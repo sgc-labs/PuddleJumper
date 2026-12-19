@@ -7,7 +7,7 @@ using Sgc.TestSupport;
 namespace PuddleJumper.App.Tests;
 
 // "Check for new versions" is in Settings' Privacy card, on unless the person turns it off. It is the person's own choice, kept in their part of the
-// registry, so Save writes it without asking Windows' permission, as it does "Open Puddle Jumper when I sign in".
+// registry, so Save writes it without asking Windows' permission, as it does "Open Puddle Jumper when I sign in to Windows".
 public sealed partial class SettingsWindowTests
 {
     [Theory]

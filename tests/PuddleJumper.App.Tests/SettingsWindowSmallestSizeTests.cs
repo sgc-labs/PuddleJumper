@@ -169,7 +169,7 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
     });
 
     /// <summary>
-    /// Every row of Settings' cards is one height at every text size: a row with only a switch (Pause on battery, Open Puddle Jumper when I sign in) is as tall as one that ends in a number box
+    /// Every row of Settings' cards is one height at every text size: a row with only a switch (Pause on battery, Open Puddle Jumper when I sign in to Windows) is as tall as one that ends in a number box
     /// and the "i", because the switch and the box keep their smallest height in step with the text (TextScale.MinHeight).
     /// </summary>
     [Theory]

@@ -239,7 +239,7 @@ internal sealed class TrayHost : ITrayHost
         try
         {
             _view = view;
-            TrayModel model = TrayModel.Of(view.Summary, view.Action);
+            TrayModel model = TrayModel.Of(view);
             IReadOnlyList<TrayMenuItem> menu = model.Menu;
             // Only what changed is touched: each icon update is a call to the shell, and a menu that is open must not be swapped under the person.
             if (model.Tooltip != _tooltip)

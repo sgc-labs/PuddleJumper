@@ -47,8 +47,22 @@ public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyLis
     /// <summary>The most characters a tray tooltip may have.</summary>
     public const int MaxTooltipCharacters = 127;
 
+    /// <summary>What Close says while sharing is on: closing the app leaves the Windows service running, so sharing carries on.</summary>
+    public const string CloseWhileSharing = "Close Puddle Jumper (sharing stays on)";
+
+    /// <summary>What Close says otherwise.</summary>
+    public const string Close = "Close Puddle Jumper";
+
+    /// <summary>The tray's model for a view of the proxy: Close says sharing stays on only when a reading shows it running or starting.</summary>
+    public static TrayModel Of(ProxyView view)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        return Of(view.Summary, view.Action, view.Reading is { State: ProxyState.Running or ProxyState.Starting });
+    }
+
     /// <summary>The tray's model for a summary and the action the person can take.</summary>
-    public static TrayModel Of(SnowflakeSummary summary, ControlAction action)
+    /// <param name="sharingOn">True only when a reading shows sharing running or starting, so the Close entry never claims more than is known.</param>
+    public static TrayModel Of(SnowflakeSummary summary, ControlAction action, bool sharingOn = false)
     {
         ArgumentNullException.ThrowIfNull(summary);
         List<TrayMenuItem> menu = [new("Open Puddle Jumper", TrayCommand.Open)];
@@ -62,7 +76,7 @@ public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyLis
         // as in the window: nothing to change before it is set up, nor while it is still checking whether it is (the window's Settings is not there yet either)
         if (!summary.HasNoSharingHere && !summary.IsLooking) { menu.Add(new("Settings", TrayCommand.Settings)); }
         menu.Add(new("About Puddle Jumper", TrayCommand.About));
-        menu.Add(new("Close Puddle Jumper", TrayCommand.Exit));
+        menu.Add(new(sharingOn ? CloseWhileSharing : Close, TrayCommand.Exit));
         // The headline does not name the app, so prefix it. Trailing dots and ellipses are cut
         // so every state reads the same way for a screen reader ("Checking…" becomes "Checking").
         string tooltip = "Puddle Jumper - " + summary.Headline.TrimEnd('…', '.', ' ');

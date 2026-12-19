@@ -6,7 +6,7 @@ using Sgc.TestSupport;
 
 namespace PuddleJumper.App.Tests;
 
-// Setting sharing up turns "Open Puddle Jumper when I sign in" on, so the app is in the tray after a restart. A copy that does not offer the choice, a person for whom it is
+// Setting sharing up turns "Open Puddle Jumper when I sign in to Windows" on, so the app is in the tray after a restart. A copy that does not offer the choice, a person for whom it is
 // already on, and Windows refusing the write all leave it as it was.
 public sealed class SignInStartTests
 {
@@ -114,7 +114,7 @@ public sealed class SignInStartTests
     {
         string main = File.ReadAllText(Repo.File("src/PuddleJumper.App/MainWindow.xaml.cs"));
         int turnOn = main.IndexOf("SignInStart.TurnOnAfterSetUp()", StringComparison.Ordinal);
-        Assert.True(turnOn > 0, "Set up no longer turns Open Puddle Jumper when I sign in on");
+        Assert.True(turnOn > 0, "Set up no longer turns Open Puddle Jumper when I sign in to Windows on");
         Assert.Equal(1, main.Split("SignInStart.TurnOnAfterSetUp()").Length - 1);
         int done = main.LastIndexOf("if (outcome.Result.Done)", turnOn, StringComparison.Ordinal);
         int setUp = main.LastIndexOf("RunSetUp(_closed)", turnOn, StringComparison.Ordinal);

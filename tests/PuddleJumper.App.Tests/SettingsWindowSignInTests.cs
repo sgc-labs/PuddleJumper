@@ -5,7 +5,7 @@ using Sgc.TestSupport;
 
 namespace PuddleJumper.App.Tests;
 
-// "Open Puddle Jumper when I sign in" is in Settings, not the tray menu. It is the person's own Run entry, so Save writes it without asking Windows' permission; only the
+// "Open Puddle Jumper when I sign in to Windows" is in Settings, not the tray menu. It is the person's own Run entry, so Save writes it without asking Windows' permission; only the
 // installed copy offers it, and any other copy shows no such switch.
 public sealed partial class SettingsWindowTests
 {
@@ -18,7 +18,7 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(on, w.ASignIn.IsChecked == true);
         Assert.Equal(Visibility.Visible, w.ASignInCard.Visibility);
         Assert.Equal(Visibility.Visible, w.ASignInTitle.Visibility);
-        Assert.Equal("Open Puddle Jumper when I sign in", w.ASignIn.Content);
+        Assert.Equal("Open Puddle Jumper when I sign in to Windows", w.ASignIn.Content);
         // on show whichever way it is set, and true whether sharing is on or off; the help text ends with the same words
         Assert.Equal("Does not start or stop sharing.", w.ASignInNote.Text);
         Assert.Equal(Visibility.Visible, w.ASignInNote.Visibility);

@@ -8,7 +8,7 @@ namespace PuddleJumper.App;
 /// Decides which copy may own the sign-in entry: only the installed
 /// <c>Program Files\PuddleJumper\current\PuddleJumper.App.exe</c>.
 /// Any other copy (a build, a test run, a copy in Downloads) neither offers Settings'
-/// "Open Puddle Jumper when I sign in" nor points an existing entry at itself.
+/// "Open Puddle Jumper when I sign in to Windows" nor points an existing entry at itself.
 /// Such a copy may be deleted later, leaving the entry starting nothing, and removal
 /// from Windows' list of apps takes away only an entry naming the installed program.
 /// </summary>

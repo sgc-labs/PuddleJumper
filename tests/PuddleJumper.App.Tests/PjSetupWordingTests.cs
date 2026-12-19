@@ -99,7 +99,7 @@ public sealed partial class PjSetupWordingTests
     public void AnUpdateDoesNotSayThatSharingWasSetUp()
     {
         Assert.Equal("If sharing is set up, it carries on with the same settings and totals.", Assert.Single(W.Update.LearnMore));
-        Assert.Equal("If sharing was set up, it carries on.", W.Done[SetupJob.Update].Line);
+        Assert.Equal("Sharing already set up carries on by itself.", W.Done[SetupJob.Update].Line);
     }
 
     /// <summary>The mid-job pages say what is true: the app may have been closed, Windows put things back, and Open is the way on; neither says nothing was changed.</summary>
@@ -243,7 +243,7 @@ public sealed partial class PjSetupWordingTests
         Assert.Contains("GitHub", versions.Line, StringComparison.Ordinal);   // to whom
         Assert.Contains("internet address", versions.Line, StringComparison.Ordinal);   // what, as PRIVACY.md says it
 
-        Assert.Equal("Open Puddle Jumper when I sign in", signIn.Label);
+        Assert.Equal("Open Puddle Jumper when I sign in to Windows", signIn.Label);
         Assert.Equal(ReleaseChoice.KeyPath, signIn.Key);
         Assert.Equal(SignInStart.ValueName, signIn.Value);
         Assert.Equal(SignInStart.OnArgument, signIn.OnArguments);
@@ -254,7 +254,7 @@ public sealed partial class PjSetupWordingTests
         // where to set each when setup could not: Settings, under the name it has there
         Assert.Equal("In Settings, choose whether it checks for new versions.", versions.NotSaved);
         Assert.Equal("In Settings, choose whether it opens at sign-in.", signIn.NotSaved);   // the name with "Set" and "in Settings" is over eight words
-        foreach ((SetupChoice choice, string inSettings) in new[] { (versions, "Check for new versions"), (signIn, "Open Puddle Jumper when I sign in") })
+        foreach ((SetupChoice choice, string inSettings) in new[] { (versions, "Check for new versions"), (signIn, "Open Puddle Jumper when I sign in to Windows") })
         {
             Assert.Contains("Content=\"" + inSettings + "\"", settings, StringComparison.Ordinal);
             Assert.True(choice.Line.Split(' ').Length <= 8, choice.Line);

@@ -7,7 +7,7 @@ using Sgc.Core;
 
 namespace PuddleJumper.App;
 
-/// <summary>The "Open Puddle Jumper when I sign in" setting: a per-user Run entry, which needs no admin rights. Only the installed copy offers it.</summary>
+/// <summary>The "Open Puddle Jumper when I sign in to Windows" setting: a per-user Run entry, which needs no admin rights. Only the installed copy offers it.</summary>
 internal static class SignInStart
 {
     /// <summary>

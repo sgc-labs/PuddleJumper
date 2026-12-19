@@ -69,21 +69,21 @@ public sealed class DesignGalleryTests
     [MemberData(nameof(Modes))]
     public void TheTrayMenuDraws(BrandMode mode) => Sta.Run(() => Scenes.Sheet(mode, "tray", scale => TrayCells(mode, scale), width: 1060));
 
-    private static readonly (SnowflakeSummary Summary, ControlAction Action)[] TrayStates =
+    private static readonly (SnowflakeSummary Summary, ControlAction Action, bool SharingOn)[] TrayStates =
     [
-        (SnowflakeSummary.NotSetUp, ControlAction.SetUp),
-        (SnowflakeSummary.NeedsAdministrator, ControlAction.None),
-        (SnowflakeSummary.Of(null), ControlAction.Start),
-        (SnowflakeSummary.Of(null), ControlAction.Pause),
-        (SnowflakeSummary.Of(null), ControlAction.Continue),
-        (SnowflakeSummary.Of(null), ControlAction.SwitchOn),
+        (SnowflakeSummary.NotSetUp, ControlAction.SetUp, false),
+        (SnowflakeSummary.NeedsAdministrator, ControlAction.None, false),
+        (SnowflakeSummary.Of(null), ControlAction.Start, false),
+        (SnowflakeSummary.Of(null), ControlAction.Pause, true),   // sharing: Close says it stays on
+        (SnowflakeSummary.Of(null), ControlAction.Continue, false),
+        (SnowflakeSummary.Of(null), ControlAction.SwitchOn, false),
     ];
 
     private static IEnumerable<Border> TrayCells(BrandMode mode, double scale)
     {
-        foreach ((SnowflakeSummary summary, ControlAction action) in TrayStates)
+        foreach ((SnowflakeSummary summary, ControlAction action, bool sharingOn) in TrayStates)
         {
-            IReadOnlyList<TrayMenuItem> items = TrayModel.Of(summary, action).Menu;
+            IReadOnlyList<TrayMenuItem> items = TrayModel.Of(summary, action, sharingOn).Menu;
             System.Windows.Media.Imaging.RenderTargetBitmap shot = TrayMenuShot(mode, items, scale);
             System.Windows.Controls.Image picture = new() { Source = shot, Stretch = System.Windows.Media.Stretch.None, SnapsToDevicePixels = true, Margin = new Thickness(0, 0, 28, 28), VerticalAlignment = VerticalAlignment.Top };
             yield return new Border { Child = picture, VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left };

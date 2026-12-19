@@ -18,7 +18,7 @@ This page describes the newest code. The release you can download now, 0.9.0, do
 - A log of crashes in the same folder, about 0.5 MB at most. Its addresses are removed the next time sharing starts. Until then, the newest crash can hold one.
 - A short note of what was done each time Windows asked for your permission. It is 32 KB at most and is kept in `Program Files\PuddleJumper\current\support`. It has no names, paths or addresses.
 - It counts connections by country, but only while sharing runs. The count is not written to disk. It keeps no list of the people it helped.
-- While **Open Puddle Jumper when I sign in** is on, one value in your own Windows sign-in list. The setup window turns it on unless you untick it under **Options**. Setting sharing up also turns it on, unless you turned it off. Settings turns it off.
+- While **Open Puddle Jumper when I sign in to Windows** is on, one value in your own Windows sign-in list. The setup window turns it on unless you untick it under **Options**. Setting sharing up also turns it on, unless you turned it off. Settings turns it off.
 - One value in your own part of the Windows registry that holds your choice of whether it starts when you sign in. It is kept once that choice has been set in the setup window, in Settings or by setting sharing up. Version 0.9.0 did not keep it.
 - While **Check for new versions** is off, one value in your own part of the Windows registry that says so. Turning it on again removes it.
 - Where you last left its windows on your screen, and their size if you changed it. This is kept in `SGC Labs\Puddle Jumper` in your own `AppData\Local` folder. Each account on this PC has its own.

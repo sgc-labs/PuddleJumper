@@ -60,8 +60,8 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
         "If this keeps happening, press Save a record for troubleshooting, then give the file to whoever is helping you.");
 
     /// <summary>Windows says sharing is stopped, and starts it by itself shortly: the PC started only minutes ago.</summary>
-    public static MainMockState StartingSoon { get; } = new("starting soon", SummaryLevel.Paused, "Starting soon", "Sharing starts by itself shortly.", "Start sharing", false,
-        "Windows starts sharing a minute or two after this PC starts. Start sharing starts it now.");
+    public static MainMockState StartingSoon { get; } = new("starting soon", SummaryLevel.Paused, "Starting soon", "Sharing starts by itself shortly.", "Start sharing now", false,
+        "Windows starts sharing a minute or two after this PC starts. Start sharing now does not wait.");
 
     /// <summary>The sharing program reports a state this version does not know: a newer version is what fixes it.</summary>
     public static MainMockState Update { get; } = new("update", SummaryLevel.Problem, "Needs an update", "Sharing may have stopped. Update Puddle Jumper.", "Open the download page", true,
@@ -69,15 +69,15 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
 
     /// <summary>The sharing program is gone, and the app's own copy can be put back.</summary>
     public static MainMockState ProgramMissing { get; } = new("program missing", SummaryLevel.Problem, "Snowflake is missing", "Put it back to share again.", "Put back Snowflake", false,
-        "An antivirus may have removed it. Put back Snowflake copies it again from Puddle Jumper's folder. If it goes again, allow it in your antivirus (Windows Security: Virus & threat protection, Protection history).");
+        "An antivirus may have removed it. Put back Snowflake brings it back. If it is removed again, allow it in your antivirus (Windows Security: Virus & threat protection, Protection history).");
 
     /// <summary>The sharing program is gone and so is the app's own copy.</summary>
     public static MainMockState ProgramAndCopyMissing { get; } = new("program and copy missing", SummaryLevel.Problem, "Snowflake is missing", "Install Puddle Jumper again.", "Open the download page", false,
-        "An antivirus may have removed it. Allow it in your antivirus first (Windows Security: Virus & threat protection, Protection history). After installing, press Put back Snowflake.");
+        "An antivirus may have removed it. Allow it in your antivirus first (Windows Security: Virus & threat protection, Protection history). Then install again and press Put back Snowflake.");
 
     /// <summary>An antivirus would not let the sharing program start.</summary>
-    public static MainMockState ProgramBlocked { get; } = new("program blocked", SummaryLevel.Problem, "Blocked by your antivirus", "Allow Snowflake to share again.", "Open Windows Security", false,
-        "Allow it in Windows Security: Virus & threat protection, Protection history. If you use another antivirus, allow it there. Then start sharing again.");
+    public static MainMockState ProgramBlocked { get; } = new("program blocked", SummaryLevel.Problem, "Blocked by your antivirus", "Allow Puddle Jumper's sharing in your antivirus.", "Open Windows Security", false,
+        "This is most likely a false alarm. Allow it in Windows Security: Virus & threat protection, Protection history. If you use another antivirus, allow it there. Then start sharing again.");
 
     /// <summary>Windows still has sharing's service, stopped, and sharing's folder is gone: what is left is removed with one button.</summary>
     public static MainMockState LeftBehind { get; } = new("left behind", SummaryLevel.Problem, "Part of sharing is left", "Remove it, then set up again.", "Remove what is left", false,
@@ -146,7 +146,7 @@ public partial class MainMock : UserControl
         "Set up" => "Shows what Puddle Jumper shares and with whom, then sets it up. Windows asks for your permission first.",
         "Continue sharing" => "Lets Puddle Jumper share again. It can take a few minutes to start.",
         "Save a record for troubleshooting" => PuddleJumper.App.SupportReportFile.WhatItIs,
-        "Start sharing" => "Turns sharing on.",
+        "Start sharing" or PuddleJumper.App.MainWindow.StartNowLabel => "Turns sharing on.",
         "Open the download page" => PuddleJumper.App.MainWindow.DownloadPageHelp,
         "Put back Snowflake" => PuddleJumper.App.MainWindow.PutBackHelp,
         PuddleJumper.App.MainWindow.OpenSecurityLabel => PuddleJumper.App.MainWindow.OpenSecurityHelp,

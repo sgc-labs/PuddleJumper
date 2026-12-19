@@ -295,7 +295,7 @@ public sealed class ProxyStatusTests
         Assert.Equal("Starting soon", s.Headline);
         Assert.True(s.Headline.Split(' ').Length <= 5);
         Assert.True(s.Line.Split(' ').Length <= 8);
-        Assert.Contains("Start sharing starts it now.", s.More, StringComparison.Ordinal);
+        Assert.Contains("Start sharing now does not wait.", s.More, StringComparison.Ordinal);   // the main window's button says "Start sharing now" in this state
     }
 
     [Fact]

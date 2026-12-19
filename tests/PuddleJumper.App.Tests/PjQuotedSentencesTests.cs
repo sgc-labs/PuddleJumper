@@ -222,7 +222,7 @@ public sealed class PjQuotedSentencesTests
         foreach (Type t in new[]
         {
             typeof(MainWindow), typeof(SettingsWindow), typeof(AboutWindow), typeof(SupportReportFile), typeof(PjShell), typeof(AppUninstall), typeof(UpdatedWhileOpen),
-            typeof(SharingNotice), typeof(PauseNotes), typeof(SetupNotice), typeof(ElevatedLauncher), typeof(ElevatedRunner), typeof(ElevatedFlow),
+            typeof(SharingNotice), typeof(PauseNotes), typeof(SetupNotice), typeof(ElevatedLauncher), typeof(ElevatedRunner), typeof(ElevatedFlow), typeof(TrayModel),
         })
         {
             foreach (FieldInfo f in t.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic).Where(f => f.IsLiteral && f.FieldType == typeof(string)))
@@ -387,7 +387,7 @@ public sealed class PjQuotedSentencesTests
     [InlineData("Not running")]
     [InlineData("Sharing is not set up yet.")]
     [InlineData("Nothing is wrong, and nothing needs changing.")]
-    [InlineData("Open Puddle Jumper when I sign in")]
+    [InlineData("Open Puddle Jumper when I sign in to Windows")]
     [InlineData("Remove Puddle Jumper...")]
     [InlineData("This copy of the app is running from a folder that is not safe for making changes to your PC, such as Downloads.")]
     [InlineData("This copy of the app is running from a folder that is not safe for making changes to your PC")]

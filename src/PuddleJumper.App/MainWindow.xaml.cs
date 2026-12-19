@@ -201,9 +201,10 @@ public partial class MainWindow : Window
         AUpdated.Text = summary.HasNoSharingHere ? string.Empty : "Checked " + taken.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
         bool actionHadFocus = AAction.IsKeyboardFocused;
         AAction.Visibility = _action == ControlAction.None ? Visibility.Hidden : Visibility.Visible;   // hidden, not collapsed: the footer keeps its height in every state, so nothing in it moves
+        string start = summary.Headline == SnowflakeSummary.StartingSoon.Headline ? StartNowLabel : "Start sharing";   // Windows starts it shortly anyway: the button says it does not wait
         AAction.Content = _action switch
         {
-            ControlAction.Start => "Start sharing",
+            ControlAction.Start => start,
             ControlAction.Continue => "Continue sharing",
             ControlAction.SetUp => "Set up",
             ControlAction.SwitchOn => "Switch sharing on",
@@ -217,7 +218,7 @@ public partial class MainWindow : Window
         };
         AutomationProperties.SetName(AAction, _action switch
         {
-            ControlAction.Start => "Start sharing",
+            ControlAction.Start => start,
             ControlAction.Continue => "Continue sharing",
             ControlAction.SetUp => "Set up Puddle Jumper on this PC",
             ControlAction.SwitchOn => "Switch sharing on",
@@ -1271,7 +1272,10 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Screen reader help for the main window's button shown while Snowflake is missing; the button puts it back.</summary>
-    internal const string PutBackHelp = "Copies Snowflake again from Puddle Jumper's folder. Asks first, and Windows asks for your permission.";
+    /// <summary>Start's label while Windows is about to start sharing by itself (<see cref="SnowflakeSummary.StartingSoon"/>).</summary>
+    internal const string StartNowLabel = "Start sharing now";
+
+    internal const string PutBackHelp ="Copies Snowflake again from Puddle Jumper's folder. Asks first, and Windows asks for your permission.";
 
     /// <summary>The line when Snowflake is a version no release of the app came with (a newer one, or a changed file). It is not called older.</summary>
     internal const string SharingDifferentLine = "Snowflake is a different version.";

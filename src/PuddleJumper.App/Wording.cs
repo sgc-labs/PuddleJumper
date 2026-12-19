@@ -12,7 +12,7 @@ internal static class SharingNotice
     /// <summary>What Puddle Jumper is for, in the words the About window, the setup notice and the README's first paragraph use.</summary>
     internal const string What = "Puddle Jumper lets you help people in countries that censor the internet. They can connect to the Tor network through your PC. It uses Tor's Snowflake technology, and is not made by the Tor Project. Tor is a network, run by volunteers, that keeps the sites people visit from learning where they are.";
 
-    internal const string Address = "People you help can see this PC's internet address. So can the Tor Project's servers Puddle Jumper talks to, and two servers, one run by Google and one by BlackBerry, that help it find that address.";
+    internal const string Address = "People you help can see this PC's internet address. So can the Tor Project's servers Puddle Jumper talks to, and two servers, one run by Google and one by BlackBerry, that help it find that address. GitHub sees it when Puddle Jumper checks for new versions.";
 
     /// <summary>Whose data passes through the PC, and where it goes.</summary>
     internal const string Data = "What the people send passes through this PC, encrypted, and goes only to the Tor Project's server. It is other people's data, and Puddle Jumper cannot read it. Sites they visit do not see your address.";
@@ -157,7 +157,7 @@ internal static class SetupNotice
     /// Shown on a PC with a battery. Sharing starts again after every restart, wherever the PC is, and a pause ends at a restart, so it says remove, not pause.
     /// <see cref="SafetyAnswers"/> holds the fuller advice.
     /// </summary>
-    internal const string LineTravels = "Going to work, school or abroad? Remove sharing first.";
+    internal const string LineTravels = "Going to work, school or a country that blocks Tor? Remove sharing in Settings first.";
 
     /// <summary>The lines that are always on show, top to bottom: everything a person might refuse over.</summary>
     internal static IReadOnlyList<string> Lines => LinesFor(BatteryPresence.Reported(), RealPc.HomeEdition());
@@ -240,12 +240,13 @@ internal static class SetupNotice
     /// <summary>
     /// First under "Exactly what is shared": three short lines, told from the side of what is shared.
     /// "Nothing else" is as strong as the code: the proxy sends data only to the Tor Project's Snowflake server (<c>RelayDomainNamePattern</c> in <c>snowflake\host\host.go</c>),
-    /// reads no files, and tells the server that gives out work only about itself (version, network kind, how many it helps).
+    /// reads no files, and tells the server that gives out work only about itself (version, network kind, how many it helps). The app's own check for new versions
+    /// asks GitHub (<c>ReleaseCheck</c>, on unless turned off), so the address line names GitHub too.
     /// </summary>
     internal static IReadOnlyList<SharedItem> Shared { get; } =
     [
         new("Some of your internet connection.", "What the people you help send passes through this PC, encrypted, and goes only to the Tor Project's server. It is their data, and Puddle Jumper cannot read it. Sites they visit do not see your address."),
-        new("This PC's internet address.", "The people you help can see it. So can the Tor Project's servers Puddle Jumper talks to, and two servers, one run by Google and one by BlackBerry, that help it find the address."),
+        new("This PC's internet address.", "The people you help can see it. So can the Tor Project's servers Puddle Jumper talks to, and two servers, one run by Google and one by BlackBerry, that help it find the address. GitHub sees it when Puddle Jumper checks for new versions."),
         new("Nothing else.", "None of your files, and nothing about you or what you do on this PC."),
     ];
 

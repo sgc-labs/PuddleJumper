@@ -352,6 +352,7 @@ public sealed class TrayHostTests
         Assert.Equal("Puddle Jumper - " + SnowflakeSummary.OnButSilent.Headline, rig.Icon.ToolTips[^1]);
         Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
         Assert.Contains("Pause sharing", rig.Icon.MenuText);                             // it may still be sharing: Pause is how to be sure it is not
+        Assert.Equal("Close Puddle Jumper", rig.Icon.MenuText[^1]);                      // but that is not known, so Close does not say it stays on
         rig.Probe = _ => Task.FromResult(ControlResult.NotRunning);
         rig.Clock = rig.Clock.AddMinutes(1);
         await rig.Host.AskAsync();
@@ -571,8 +572,10 @@ public sealed class TrayHostTests
         Assert.Contains("Pause sharing", rig.Icon.MenuText);
         Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
         Assert.Equal(SummaryLevel.Good, rig.Made[^1].Level);
+        Assert.Equal("Close Puddle Jumper (sharing stays on)", rig.Icon.MenuText[^1]);   // closing the app leaves the service sharing
         _ = rig.Status.Observe(Running(ProxyState.PausedByUser), DateTimeOffset.Now);
         Assert.Contains("Continue sharing", rig.Icon.MenuText);
+        Assert.Equal("Close Puddle Jumper", rig.Icon.MenuText[^1]);   // paused: nothing to say stays on
         Assert.Equal("Puddle Jumper - Paused", rig.Icon.ToolTips[^1]);   // the ring was drawn while it was checking, and is kept
     }
 

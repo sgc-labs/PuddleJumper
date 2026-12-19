@@ -36,6 +36,35 @@ public sealed class TrayModelTests
         Assert.Equal("Close Puddle Jumper", m.Menu[^1].Text);
     }
 
+    [Theory]
+    [InlineData(ProxyState.Running, true)]
+    [InlineData(ProxyState.Starting, true)]
+    [InlineData(ProxyState.PausedByUser, false)]
+    [InlineData(ProxyState.PausedOnBattery, false)]
+    [InlineData(ProxyState.PausedOnMetered, false)]
+    [InlineData(ProxyState.PausedByCap, false)]
+    [InlineData(ProxyState.Off, false)]
+    [InlineData(ProxyState.Error, false)]
+    [InlineData(ProxyState.Unknown, false)]
+    public void CloseSaysSharingStaysOnOnlyWhileAReadingShowsItOn(ProxyState state, bool on)
+    {
+        SnowflakeReading reading = new() { State = state, ClientsNow = 0, BrokerOk = true };
+        SnowflakeSummary summary = SnowflakeSummary.Of(reading);
+        TrayModel m = TrayModel.Of(new ProxyView(reading, summary, SnowflakeServiceControl.ActionFor(reading), DateTimeOffset.UnixEpoch));
+        Assert.Equal(TrayCommand.Exit, m.Menu[^1].Command);
+        Assert.Equal(on ? "Close Puddle Jumper (sharing stays on)" : "Close Puddle Jumper", m.Menu[^1].Text);
+    }
+
+    [Fact]
+    public void CloseClaimsNothingWithoutAReading()
+    {
+        // no reading: not set up, not answering, or a silent service whose sharing is unknown (Pause is still offered then)
+        foreach ((SnowflakeSummary s, ControlAction a) in new[] { (SnowflakeSummary.OnButSilent, ControlAction.Pause), (SnowflakeSummary.Of(null), ControlAction.Start), (SnowflakeSummary.NotSetUp, ControlAction.SetUp), (SnowflakeSummary.Looking, ControlAction.None) })
+        {
+            Assert.Equal("Close Puddle Jumper", TrayModel.Of(new ProxyView(null, s, a, DateTimeOffset.UnixEpoch)).Menu[^1].Text);
+        }
+    }
+
     [Fact]
     public void SettingsIsOfferedOnceAProxyIsSetUpAndNotBefore()
     {

@@ -18,7 +18,7 @@ Nobody browses from your internet address: what passes through goes only to the 
 - **It can pause on a metered connection**, such as a phone's hotspot. A new set-up starts with this on. If you update, first press **Update Snowflake**, then switch on **Pause on a metered connection** in Settings.
 - **Past months** in the main window shows the connections and data of each month that has ended.
 - **Its windows open where you left them.**
-- **New choices in setup.** On a first install, **Options** has **Check for new versions**, **Open Puddle Jumper when I sign in** and **Add a desktop shortcut**.
+- **New choices in setup.** On a first install, **Options** has **Check for new versions**, **Open Puddle Jumper when I sign in to Windows** and **Add a desktop shortcut**.
 - **It says when an antivirus has removed or blocked Snowflake**, with a button to put it back or to open Windows Security.
 - **Is it safe for me?** in About answers the questions people ask before they share.
 - **The record for troubleshooting says more:** what the sharing program is doing, and whether Windows Firewall is on.

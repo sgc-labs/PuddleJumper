@@ -73,7 +73,7 @@ public sealed class WordBudgetTests
     [InlineData("problem", 39)]   // 30 until its footer had the record's button; "data used" is a word longer on each tile
     [InlineData("program missing", 21)]
     [InlineData("program and copy missing", 20)]
-    [InlineData("program blocked", 21)]
+    [InlineData("program blocked", 23)]
     [InlineData("left behind", 24)]
     public void TheMainWindowStaysWithinItsBudgetInEveryState(string state, int budget) => Sta.Run(() =>
     {
@@ -180,7 +180,7 @@ public sealed class WordBudgetTests
     [InlineData("problem", 39)]   // 30 until its footer had the record's button; "data used" is a word longer on each tile
     [InlineData("program missing", 21)]
     [InlineData("program and copy missing", 20)]
-    [InlineData("program blocked", 21)]
+    [InlineData("program blocked", 23)]
     [InlineData("left behind", 24)]
     public void RealMainWindowFitsBudgetInEveryCulture(string state, int budget) => Sta.Run(() =>
     {
@@ -312,8 +312,8 @@ public sealed class WordBudgetTests
     {
         { "usual", false, false, false, 68, "current", true },
         { "standard account", false, false, false, 75, "current", true },
-        { "standard account, installed copy", true, false, false, 89, "current", true },
-        { "usual, installed copy", true, false, false, 85, "current", true },
+        { "standard account, installed copy", true, false, false, 91, "current", true },
+        { "usual, installed copy", true, false, false, 87, "current", true },
         { "usual, no battery", false, false, false, 65, "current", false },
         { "speed unreadable", false, false, true, 78, "current", true },
         { "spread ticked", false, true, false, 84, "current", true },
@@ -321,14 +321,14 @@ public sealed class WordBudgetTests
         { "country button", false, false, false, 74, "missing", true },
         { "countries could not be checked", false, false, false, 71, "none", true },
         { "list of countries old", false, false, false, 77, "old", true },
-        { "everything at once", true, true, false, 116, "old", true },
-        { "everything at once, speed unreadable", true, true, true, 114, "none", true },
+        { "everything at once", true, true, false, 118, "old", true },
+        { "everything at once, speed unreadable", true, true, true, 116, "none", true },
     };
 
     // Part of sharing left behind: the limits, the logs and the countries are not shown, so it says less than the usual window; held exactly like the others.
     [Theory]
     [InlineData(false, 29, 101)]
-    [InlineData(true, 46, 101)]
+    [InlineData(true, 48, 101)]
     public void LeftBehindSettingsHoldsItsWordBudget(bool installed, int budget, int behindBudget) => Sta.Run(() =>
     {
         (int shown, int behind) = RealSettings(installed, SnowflakeSettings.Default(SnowflakePorts.Lowest), 0, CountsCurrent, leftBehind: true);
@@ -403,11 +403,11 @@ public sealed class WordBudgetTests
 
     /// <summary>
     /// The setup notice's budget: its heading, its four lines (who connects, what they and the Tor Project's, Google's and BlackBerry's servers can see, no data or speed limit unless one is set and
-    /// the rest of what is agreed, and that Windows asks next), the band, "Exactly what is shared" and the two buttons, and on a PC with a battery a fifth line, to remove sharing before going to work,
-    /// school or abroad (98 until then, and still 98 on a PC with none). It is larger than the other windows' because it may not leave out a fact a person might refuse over, and it is the true
+    /// the rest of what is agreed, and that Windows asks next), the band, "Exactly what is shared" and the two buttons, and on a PC with a battery a fifth line, to remove sharing in Settings before going to work,
+    /// school or a country that blocks Tor (98 until then, and still 98 on a PC with none). It is larger than the other windows' because it may not leave out a fact a person might refuse over, and it is the true
     /// number (docs\design\puddle-jumper-design.md, section 10).
     /// </summary>
-    private const int SetupNoticeBudget = 107;
+    private const int SetupNoticeBudget = 113;
 
     /// <summary>The same on a PC with no battery, which has no travel line.</summary>
     private const int SetupNoticeBudgetNoBattery = 98;

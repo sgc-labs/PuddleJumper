@@ -72,7 +72,7 @@ Two screens at different scaling (for example 100% and 150%), the second smaller
 
 ## 6. A delayed-start boot
 
-Sharing is set up, and its service starts automatically after a delay (start type 2 with the delayed flag, set at setup: `SnowflakeSetup.cs`). On an English Windows `sc qc SgcSnowflake` says `AUTO_START (DELAYED)`; the label is translated on a Windows in another language. Settings shows "Open Puddle Jumper when I sign in" on (Set up turned it on, #158); restart, sign in, and note the time.
+Sharing is set up, and its service starts automatically after a delay (start type 2 with the delayed flag, set at setup: `SnowflakeSetup.cs`). On an English Windows `sc qc SgcSnowflake` says `AUTO_START (DELAYED)`; the label is translated on a Windows in another language. Settings shows "Open Puddle Jumper when I sign in to Windows" on (Set up turned it on, #158); restart, sign in, and note the time.
 
 | Time after Puddle Jumper started | Expected (tray) | Expected (window opened by hand, if you do) | Where from | Result |
 |---|---|---|---|---|
@@ -139,7 +139,7 @@ The app no longer reads any label `sc` prints (#58), because Windows translates 
 
 | Step | Expected | Where from | Result |
 |---|---|---|---|
-| Right-click the tray icon | Our own menu in the card surface, 12 px radius, dark; text grows with the size; entries: "Open Puddle Jumper", the state's one action (Start sharing, Pause sharing, Continue sharing or Switch sharing on), "Settings" (not while Checking, nor before set up), "About Puddle Jumper", a line, "Close Puddle Jumper" | design 11.7; `TrayModel`; commit `2d9f56a` | |
+| Right-click the tray icon | Our own menu in the card surface, 12 px radius, dark; text grows with the size; entries: "Open Puddle Jumper", the state's one action (Start sharing, Pause sharing, Continue sharing or Switch sharing on), "Settings" (not while Checking, nor before set up), "About Puddle Jumper", a line, "Close Puddle Jumper" ("Close Puddle Jumper (sharing stays on)" while sharing is on or starting) | design 11.7; `TrayModel`; commit `2d9f56a` | |
 | With the tray menu already opened once, switch Windows from light to dark (Settings, Personalization, Colors, Choose your mode) and back, then right-click the tray icon | The menu is dark in dark and light in light, as the main window is, with no restart; in high contrast it wears Windows' colours | `ShellTrayIcon.RefreshLook` | |
 | Right-click the tray icon about half a second after Puddle Jumper starts, then again after 5 seconds | The menu opens each time with the entries of the state (not only the tooltip); the first one, if still open when the first reading arrives, is not swapped under you and the next right-click has the state's entries | `ShellTrayIcon.SetMenu` (waits while open, applies at close or at the next right-click) | |
 | With the tray menu open, switch Windows from light to dark (or the reverse) | The open menu stays open and takes the new colours without flicker or closing | `ShellTrayIcon.RefreshLook` | |
@@ -160,7 +160,7 @@ On a PC or VM with internet, an installed build whose version is lower than the 
 | The same on a build of the newest version | "This is the newest version." | design 11.5 | |
 | With the network off, press the button | "Could not check. Try again later."; nothing else is said | design 11.5 | |
 | Settings: switch Check for new versions off and press Save, then look at `HKCU\Software\SGC Labs\Puddle Jumper` | `CheckForNewVersions` = 0; switched on and saved again, the value is gone | `ReleaseChoice`; design 11.2 | |
-| Setup, a first install: look at the page, then open **Options** | Nothing about choices on the page until then; **Check for new versions** and **Open Puddle Jumper when I sign in** ticked, **Add a desktop shortcut** not; **Privacy policy** opens `PRIVACY.md` in the browser | design 11.10 | |
+| Setup, a first install: look at the page, then open **Options** | Nothing about choices on the page until then; **Check for new versions** and **Open Puddle Jumper when I sign in to Windows** ticked, **Add a desktop shortcut** not; **Privacy policy** opens `PRIVACY.md` in the browser | design 11.10 | |
 | Same install, with the first two unticked and the shortcut ticked | `CheckForNewVersions` = 0 and `StartAtSignIn` = 0 in the signed-in person's registry, no Run value, one shortcut on the desktop; Settings shows both off, and sign-in start stays off after Set up | sgc-shared `SetupChoice`; `SignInStart.cs`; `Package.wxs` | |
 | A first install with everything left as it is | `StartAtSignIn` = 1 and a Run value naming the installed app; no desktop shortcut | `SignInStart.cs` | |
 | Setup over an install with both choices off and a desktop shortcut: update, then repair | No **Options** either time; the values and the shortcut stay | design 11.10; `Package.wxs` | |

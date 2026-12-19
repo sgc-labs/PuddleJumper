@@ -89,12 +89,15 @@ public sealed class PuddleJumperWindowTests
         Poll(w);
         Assert.Equal("Starting soon", w.AHero.Headline);
         Assert.Equal("Sharing starts by itself shortly.", w.AHero.Line);
-        Assert.Equal("Start sharing", w.AAction.Content);                                 // for a person who does not want to wait
+        Assert.Equal("Start sharing now", w.AAction.Content);                             // for a person who does not want to wait
+        Assert.Equal("Start sharing now", System.Windows.Automation.AutomationProperties.GetName(w.AAction));
         Assert.Equal(System.Windows.Visibility.Visible, w.AAction.Visibility);
         soon = false;                                                                      // minutes on, and still stopped
         pass(TimeSpan.FromMinutes(6));
         Poll(w);
         Assert.Equal("Not running", w.AHero.Headline);
+        Assert.Equal("Start sharing", w.AAction.Content);                                 // nothing starts it by itself now
+        Assert.Equal("Start sharing", System.Windows.Automation.AutomationProperties.GetName(w.AAction));
         w.Close();
     });
 

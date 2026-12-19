@@ -60,12 +60,12 @@ internal static class SetupWording
     };
 
     /// <summary>
-    /// The app's "Open Puddle Jumper when I sign in" setting, on unless turned off. The app writes the Run entry itself.
+    /// The app's "Open Puddle Jumper when I sign in to Windows" setting, on unless turned off. The app writes the Run entry itself.
     /// Once turned off, setting up sharing leaves it off.
     /// </summary>
     internal static SetupChoice StartAtSignIn { get; } = new()
     {
-        Label = "Open Puddle Jumper when I sign in",
+        Label = "Open Puddle Jumper when I sign in to Windows",
         DoneByProgram = true,
         RunValue = "PuddleJumper",   // SnowflakeOperations.StartEntryName: the entry the app writes
         Key = @"Software\SGC Labs\Puddle Jumper",
@@ -117,7 +117,7 @@ internal static class SetupWording
         Done = new Dictionary<SetupJob, SetupPage>
         {
             [SetupJob.Install] = Page("Puddle Jumper is installed", "Open it to set up sharing.", primary: "Open Puddle Jumper"),
-            [SetupJob.Update] = Page("Puddle Jumper is updated", "If sharing was set up, it carries on.", primary: "Open Puddle Jumper"),
+            [SetupJob.Update] = Page("Puddle Jumper is updated", "Sharing already set up carries on by itself.", primary: "Open Puddle Jumper"),
             [SetupJob.Repair] = Page("Puddle Jumper is repaired", "Its files are back in place.", primary: "Open Puddle Jumper"),
             [SetupJob.Remove] = Page("Puddle Jumper is removed"),
         },

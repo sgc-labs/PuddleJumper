@@ -47,7 +47,7 @@ public sealed class RealAboutProgressTests
         w.ASmallPrint.IsExpanded = true;
         w.UpdateLayout();
         int all = WordBudgetTests.Words((FrameworkElement)w.Content);
-        Assert.InRange(all - shown, 50, 160);                                  // the small print is all still there (with what Snowflake is), and not an essay
+        Assert.InRange(all - shown, 50, 170);                                  // the small print is all still there (with what Snowflake is), and not an essay
         Assert.True(w.ALegal.IsVisible && w.AShare.IsVisible && w.ASnowflake.IsVisible && w.ANotAffiliated.IsVisible);
         w.Close();
     });
