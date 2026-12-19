@@ -37,10 +37,13 @@
             </Expander>
         </StackPanel>
 
-        <Border Style="{StaticResource Brand.Style.FooterBar}" Margin="0,20,0,0">
+        <Border x:Name="AFooter" Style="{StaticResource Brand.Style.FooterBar}" Margin="0,20,0,0">
             <Grid>
                 <TextBlock x:Name="AUpdated" Style="{StaticResource Brand.Style.Text.Caption}" VerticalAlignment="Center" HorizontalAlignment="Left" />
-                <Button x:Name="AAction" Style="{StaticResource Brand.Style.Button.Primary}" HorizontalAlignment="Right" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="ACheckAgain" Style="{StaticResource Brand.Style.Button.Secondary}" Content="Check again" Margin="0,0,8,0" Visibility="Collapsed" />
+                    <Button x:Name="AAction" Style="{StaticResource Brand.Style.Button.Primary}" />
+                </StackPanel>
             </Grid>
         </Border>
     </StackPanel>

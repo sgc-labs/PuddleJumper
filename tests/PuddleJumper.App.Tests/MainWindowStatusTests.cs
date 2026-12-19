@@ -877,6 +877,93 @@ public sealed class MainWindowStatusTests
         w.Close();
     });
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void AFooterWithNothingInItIsNotDrawn(int which) => Sta.Run(() =>
+    {
+        // no button and no time: not set up (a standard account), set up by another account (a standard account); the bar would be empty
+        SnowflakeSummary summary = which switch { 0 => SnowflakeSummary.NeedsAdministrator, 1 => SnowflakeSummary.SetUpByAnotherStandard, _ => SnowflakeSummary.SetUpByAnother };
+        var w = new PjWindow();
+        Looks.ShowOutOfSight(w);
+        w.ApplyView(new ProxyView(null, summary, which == 2 ? ControlAction.RemoveSharing : ControlAction.None, Taken));
+        Looks.Settle(w);
+        Assert.Equal(string.Empty, w.AUpdated.Text);
+        if (which == 2)
+        {
+            Assert.Equal(Visibility.Visible, w.AFooter.Visibility);   // an administrator can remove it: the bar has its button
+            Assert.True(w.AAction.IsVisible);
+        }
+        else
+        {
+            Assert.Equal(Visibility.Collapsed, w.AFooter.Visibility);
+            Assert.Equal(0, w.AFooter.ActualHeight);
+        }
+        w.Apply(Reading(ProxyState.Running), Taken);   // and it comes back when the state has a button
+        Looks.Settle(w);
+        Assert.Equal(Visibility.Visible, w.AFooter.Visibility);
+        Assert.True(w.AFooter.ActualHeight > 0);
+        w.Close();
+    });
+
+    [Fact]
+    public void TheAntivirusStateNamesTheFileAndOffersCheckAgain() => Sta.Run(() =>
+    {
+        var w = new PjWindow();
+        Looks.ShowOutOfSight(w);
+        w.ApplyView(new ProxyView(null, SnowflakeSummary.ProgramBlocked, ControlAction.OpenSecurity, Taken));
+        Looks.Settle(w);
+        Assert.Contains(SnowflakeLayout.ExeName, w.AHero.Line, StringComparison.Ordinal);   // the file to allow is on the page, not only behind Learn more
+        Assert.Equal(PjWindow.OpenSecurityLabel, w.AAction.Content);
+        Assert.Equal(Visibility.Visible, w.ACheckAgain.Visibility);
+        Assert.Equal(PjWindow.CheckAgainLabel, w.ACheckAgain.Content);
+        Assert.Equal(PjWindow.CheckAgainHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.ACheckAgain));
+        Assert.True(w.ACheckAgain.IsVisible);
+        w.ApplyView(new ProxyView(null, SnowflakeSummary.Of(null), ControlAction.Start, Taken));   // any other state has no such button
+        Looks.Settle(w);
+        Assert.Equal(Visibility.Collapsed, w.ACheckAgain.Visibility);
+        w.Close();
+    });
+
+    [Fact]
+    public void CheckAgainForgetsTheBlockAndOffersStartAgain() => Sta.Run(() =>
+    {
+        int reads = 0, looks = 0;
+        (PjWindow w, _) = Stopped((_, _) => Task.FromResult(ControlResult.ProgramBlocked));
+        w.ReadSharingProgram = _ => { looks++; return Task.FromResult(SharingProgramState.UpToDate); };
+        w.Read = _ => { reads++; return Task.FromResult<SnowflakeReading?>(null); };
+        Poll(w);
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing && w.AHero.Headline == SnowflakeSummary.ProgramBlocked.Headline));
+        Assert.Equal(Visibility.Visible, w.ACheckAgain.Visibility);
+        int readsBefore = reads, looksBefore = looks;
+        Click(w.ACheckAgain);
+        Assert.True(Sta.Until(() => !w.IsActing && w.AHero.Headline != SnowflakeSummary.ProgramBlocked.Headline));
+        Assert.True(looks > looksBefore);   // it looked at the program again
+        Assert.True(reads > readsBefore);   // and at what sharing says
+        Assert.Equal("Start sharing", w.AAction.Content);   // for the person to try once more
+        Assert.Equal(Visibility.Collapsed, w.ACheckAgain.Visibility);
+        Assert.True(w.AAction.IsEnabled);
+        w.Close();
+    });
+
+    [Fact]
+    public void CheckAgainSaysSoWhenTheAntivirusTookTheProgramAway() => Sta.Run(() =>
+    {
+        SharingProgramState state = SharingProgramState.UpToDate;
+        (PjWindow w, _) = Stopped((_, _) => Task.FromResult(ControlResult.ProgramBlocked));
+        w.ReadSharingProgram = _ => Task.FromResult(state);
+        Poll(w);
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing && w.AHero.Headline == SnowflakeSummary.ProgramBlocked.Headline));
+        state = SharingProgramState.Missing;   // quarantined while the window was open
+        Click(w.ACheckAgain);
+        Assert.True(Sta.Until(() => !w.IsActing && w.AHero.Headline == SnowflakeSummary.ProgramMissing.Headline));
+        Assert.Equal(Visibility.Collapsed, w.ACheckAgain.Visibility);
+        w.Close();
+    });
+
     [Fact]
     public void UpdateSharingAsksRunsOnceAndSaysUpToDate() => Sta.Run(() =>
     {

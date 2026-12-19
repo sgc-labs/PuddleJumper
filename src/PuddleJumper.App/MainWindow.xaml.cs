@@ -201,6 +201,11 @@ public partial class MainWindow : Window
         AUpdated.Text = summary.HasNoSharingHere ? string.Empty : "Checked " + taken.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
         bool actionHadFocus = AAction.IsKeyboardFocused;
         AAction.Visibility = _action == ControlAction.None ? Visibility.Hidden : Visibility.Visible;   // hidden, not collapsed: the footer keeps its height in every state, so nothing in it moves
+        // ... but a footer with nothing in it (no button, no time: nothing is set up here, or another account set it up) is not drawn at all, rather than as an empty bar
+        AFooter.Visibility = _action == ControlAction.None && AUpdated.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        ACheckAgain.Visibility = _action == ControlAction.OpenSecurity ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetHelpText(ACheckAgain, CheckAgainHelp);
+        ACheckAgain.IsEnabled = !_acting;
         string start = summary.Headline == SnowflakeSummary.StartingSoon.Headline ? StartNowLabel : "Start sharing";   // Windows starts it shortly anyway: the button says it does not wait
         AAction.Content = _action switch
         {
@@ -890,6 +895,12 @@ public partial class MainWindow : Window
     /// <summary>The button offered when an antivirus blocked Snowflake.</summary>
     internal const string OpenSecurityLabel = "Open Windows Security";
 
+    /// <summary>The second button while an antivirus blocked Snowflake.</summary>
+    internal const string CheckAgainLabel = "Check again";
+
+    /// <summary>What a screen reader says that button does.</summary>
+    internal const string CheckAgainHelp = "Looks at sharing again. Then press Start sharing to try once more.";
+
     /// <summary>What a screen reader says that button does.</summary>
     internal const string OpenSecurityHelp = "Opens Windows Security. Once Snowflake is allowed, start sharing again.";
 
@@ -920,6 +931,40 @@ public partial class MainWindow : Window
     {
         if (!OpenWindowsSecurity()) { return; }
         if (_status.NoteProgramBlocked(false) && _shown is { Reading: null } && !_asking) { ApplyView(_status.Show(null, Clock())); }
+    }
+
+    /// <summary>
+    /// Check again, after an antivirus blocked Snowflake: forgets the block and looks at sharing as it is now. A program the antivirus took away is then
+    /// said to be missing; otherwise Start sharing is offered, and a start that is blocked again says so again.
+    /// </summary>
+    private async void OnCheckAgain(object sender, RoutedEventArgs e)
+    {
+        if (_acting) { return; }
+        _acting = true;
+        ACheckAgain.IsEnabled = AAction.IsEnabled = false;
+        try
+        {
+            _ = _status.NoteProgramBlocked(false);
+            await LookAgainAtSharingAsync();
+            await AskAsync(waitIfBusy: true);
+        }
+        catch (OperationCanceledException)
+        {
+            // the window was closed while it looked
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // a look that fails changes nothing: the next one shows what is true
+        }
+        finally
+        {
+            _acting = false;
+            if (!_closed.IsCancellationRequested)
+            {
+                if (_shown is { } view) { ApplyView(view); }   // the buttons as the state now has them, enabled again
+                if (!ACheckAgain.IsVisible || !ACheckAgain.IsEnabled) { _ = AAction.IsVisible ? AAction.Focus() : Focus(); }   // the button went with the keyboard on it: keep it somewhere
+            }
+        }
     }
 
     private void ShowAboutWindow() => OpenAbout(saveReport: false);

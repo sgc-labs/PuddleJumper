@@ -179,7 +179,7 @@ public sealed class ScreenReaderTreeTests
         // what a reader meets, in order: a button's own words are part of the button, so they are not a second stop
         List<Node> stops = [];
         for (int i = 0; i < peers.Count; i++) { if (peers[i].Type is "Text" or "Button" && !(i > 0 && peers[i - 1].Type == "Button" && peers[i].Depth > peers[i - 1].Depth)) { stops.Add(peers[i]); } }
-        string[] texts = [.. stops.Select(n => n.Name)];
+        string[] texts = [.. stops.Where(n => n.Type != "Button" || n.Box.Height > 0).Select(n => n.Name)];   // a button the state does not offer (Check again) is not drawn, so it is not a stop
         // headline and line (one statement), the two figures, Learn more, when, then what to do; the band's name and links come first
         Assert.Equal(["Settings", "About"], texts.Where(t => t is "Settings" or "About"));
         Assert.Equal("Pause sharing", texts[^1]);

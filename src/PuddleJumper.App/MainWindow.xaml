@@ -101,9 +101,11 @@
 
         <!-- When it was looked at, and the one action the state offers: on one line while they fit; when a longer label or bigger text leaves no room the
              button goes on the line below, still at the end, and wraps: nothing runs off the window. -->
-        <Border Grid.Row="2" Style="{DynamicResource Brand.Style.FooterBar}">
+        <Border x:Name="AFooter" Grid.Row="2" Style="{DynamicResource Brand.Style.FooterBar}">
             <shell:EdgeRow Gap="8">
                 <TextBlock x:Name="AUpdated" Style="{DynamicResource Brand.Style.Text.Caption}" VerticalAlignment="Center" />
+                <!-- Only while an antivirus has blocked the sharing program: looks at sharing again once it is allowed. -->
+                <Button x:Name="ACheckAgain" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Check again" Visibility="Collapsed" Click="OnCheckAgain" />
                 <Button x:Name="AAction" Style="{DynamicResource Brand.Style.Button.Primary}" Visibility="Hidden" Click="OnAction" />
             </shell:EdgeRow>
         </Border>

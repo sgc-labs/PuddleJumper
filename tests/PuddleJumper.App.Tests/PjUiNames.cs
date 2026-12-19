@@ -84,6 +84,7 @@ internal static class PjUiNames
         Add(AppUninstall.OpenInstalledAppsLabel, pressed: true);
         Add(UpdatedWhileOpen.Button, pressed: true);
         Add(MainWindow.OpenSecurityLabel, pressed: true);
+        Add(MainWindow.CheckAgainLabel, pressed: true);
         Add(MainWindow.RemoveLeftoverLabel, pressed: true);
         Add(MainWindow.RemoveSharingLabel, pressed: true);
         Add(MainWindow.StartNowLabel, pressed: true);   // the main window's Start sharing, while Windows is about to start it anyway

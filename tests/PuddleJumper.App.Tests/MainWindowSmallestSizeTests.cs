@@ -150,6 +150,15 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
                 Assert.True(box.Top <= view.Bottom - line && box.Bottom >= view.Top + line, $"{where}: {part.Name} ({box}) is taller than the part that scrolls ({view}) and not in view");
             }
         }
+        if (w.AScroll.ScrollableHeight > 0)
+        {
+            // what is out of sight is shown by the bar, with its track under the thumb (PuddleJumper#243), so a person can see there is more and how much
+            ScrollBar bar = Assert.IsType<ScrollBar>(w.AScroll.Template.FindName("PART_VerticalScrollBar", w.AScroll));
+            Assert.True(bar.IsVisible, $"{where}: the content scrolls but the bar is not shown");
+            Border track = Assert.IsType<Border>(bar.Template.FindName("ATrack", bar));
+            Assert.True(track.ActualHeight > 40, $"{where}: the bar's track is {track.ActualHeight:0.#} long");
+            Assert.Equal(0, Math.Max(0, bar.Track.Thumb.ActualHeight - track.ActualHeight), 0.5);   // the thumb is inside the track
+        }
         w.AScroll.ScrollToTop();
         w.UpdateLayout();
         foreach (TextBlock t in Visuals(w.AHero).Concat(Visuals(w.AToday)).Concat(Visuals(w.ASince)).OfType<TextBlock>().Where(t => t.IsVisible && t.Text.Length > 0))

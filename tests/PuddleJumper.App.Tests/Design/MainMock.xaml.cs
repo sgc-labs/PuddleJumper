@@ -76,7 +76,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
         "An antivirus may have removed it. Allow it in your antivirus first (Windows Security: Virus & threat protection, Protection history). Then install again and press Put back Snowflake.");
 
     /// <summary>An antivirus would not let the sharing program start.</summary>
-    public static MainMockState ProgramBlocked { get; } = new("program blocked", SummaryLevel.Problem, "Blocked by your antivirus", "Allow Puddle Jumper's sharing in your antivirus.", "Open Windows Security", false,
+    public static MainMockState ProgramBlocked { get; } = new("program blocked", SummaryLevel.Problem, "Blocked by your antivirus", SnowflakeSummary.ProgramBlocked.Line, "Open Windows Security", false,
         "This is most likely a false alarm. Allow it in Windows Security: Virus & threat protection, Protection history. If you use another antivirus, allow it there. Then start sharing again.");
 
     /// <summary>Windows still has sharing's service, stopped, and sharing's folder is gone: what is left is removed with one button.</summary>
@@ -131,6 +131,9 @@ public partial class MainMock : UserControl
         ASince.Detail = state == MainMockState.Ready ? "0 KB data used" : "4.6 MB data used";
         AUpdated.Text = state.HasNoSharingHere ? string.Empty : "Checked 10:42 AM";   // when it was last looked at, in every state once it is set up (figures or not)
         AAction.Visibility = state.Action is null ? Visibility.Hidden : Visibility.Visible;   // hidden as in the real window: the footer keeps its height
+        AFooter.Visibility = state.Action is null && AUpdated.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;   // and no bar at all when it has nothing in it
+        ACheckAgain.Visibility = state.Action == PuddleJumper.App.MainWindow.OpenSecurityLabel ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetHelpText(ACheckAgain, PuddleJumper.App.MainWindow.CheckAgainHelp);
         AAction.Content = state.Action is { } asks && AsksFirst.Contains(asks) ? PuddleJumper.App.MainWindow.AsksFirst(asks) : state.Action;   // three dots on a button that asks a question before it acts
         if (state.Action is { } action) { AutomationProperties.SetHelpText(AAction, HelpFor(action)); }
     }
