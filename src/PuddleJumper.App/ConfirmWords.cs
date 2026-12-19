@@ -106,7 +106,8 @@ internal static class ConfirmWords
         "Snowflake is the program that does the sharing. Anyone being helped moves to another volunteer after a short pause. If paused, sharing runs up to 30 seconds, then pauses again.",
         "Your settings and totals are kept. If a newer list of countries is ready, it is added at the same time. " + OnlyThisAccount + " Windows asks for your permission next.",
         "Update Snowflake",
-        "Not now");
+        "Not now",
+        GoesAheadIsMain: true);
 
     /// <summary>
     /// Put back the Snowflake that ships with this app when the one in use came with no version of it.
@@ -117,7 +118,8 @@ internal static class ConfirmWords
         "Snowflake is the program that does the sharing. Anyone being helped moves to another volunteer after a short pause. If paused, sharing runs up to 30 seconds, then pauses again.",
         "Snowflake goes back to the version that comes with Puddle Jumper, which may be older. Your settings and totals are kept. If a newer list of countries is ready, it is added at the same time. " + OnlyThisAccount + " Windows asks for your permission next.",
         "Replace Snowflake",
-        "Not now");
+        "Not now",
+        GoesAheadIsMain: true);
 
     /// <summary>Copy Snowflake back from the app's folder when it is missing. Nobody is being helped then, since it cannot run.</summary>
     internal static ConfirmCopy PutBackSharing { get; } = new(
@@ -125,7 +127,8 @@ internal static class ConfirmWords
         "Snowflake (the program that does the sharing) is copied again from Puddle Jumper's folder. Sharing can start again once it is back.",
         "Your settings and totals are kept. " + OnlyThisAccount + " Windows asks for your permission next.",
         "Put back Snowflake",
-        "Not now");
+        "Not now",
+        GoesAheadIsMain: true);
 
     /// <summary>The question for the sharing program's button in each state that offers it.</summary>
     internal static ConfirmCopy ForSharing(SharingProgramState state) => state switch
@@ -142,7 +145,8 @@ internal static class ConfirmWords
         "Snowflake is the program that does the sharing. Sharing cannot start until it is finished. Your settings and totals are kept.",
         OnlyThisAccount + " Windows asks for your permission next.",
         "Finish updating",
-        "Not now");
+        "Not now",
+        GoesAheadIsMain: true);
 
     /// <summary>Close Settings with unsaved changes. "No" goes back to the window with the changes kept.</summary>
     internal static ConfirmCopy CloseUnsaved { get; } = new(
@@ -159,7 +163,8 @@ internal static class ConfirmWords
         "Puddle Jumper was updated while it was open, so this copy cannot make changes any more.",
         string.Empty,
         UpdatedWhileOpen.Button,
-        "Not now");
+        "Not now",
+        GoesAheadIsMain: true);
 
     /// <summary>
     /// Add or update the list of countries. Sharing stops for a moment. A paused sharing runs for up to 30 seconds,
@@ -174,7 +179,8 @@ internal static class ConfirmWords
             "Sharing stops for a moment, and anyone being helped moves to another volunteer. If paused, sharing runs up to 30 seconds, then pauses again.",
             "It adds or updates the list of countries used for counts. Windows asks for your permission next.",
             add ? "Add" : "Update",
-            "Not now");
+            "Not now",
+            GoesAheadIsMain: true);
     }
 
     /// <summary>
@@ -182,7 +188,7 @@ internal static class ConfirmWords
     /// and is shown whole as the line (it is <c>SnowflakeSettingsForm.Warning</c>).
     /// <paramref name="no"/> is the text of the button that does not save.
     /// </summary>
-    internal static ConfirmCopy SaveDisconnects(string warning, string no) => new("Lower how many people at once?", warning, string.Empty, "Save the change", no);
+    internal static ConfirmCopy SaveDisconnects(string warning, string no) => new("Lower how many people at once?", warning, string.Empty, "Save the change", no, GoesAheadIsMain: true);
 
     /// <summary>Confirm setting up while Tor is on this PC. The warning (<see cref="TorOnPc.Warning"/>) is the line, shown whole and never cut.</summary>
     internal static ConfirmCopy TorOnThisPc(string warning)

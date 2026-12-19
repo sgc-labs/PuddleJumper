@@ -55,7 +55,7 @@ public sealed class ConfirmWindowTests
             // and each button says only what it does: the Tor warnings are 60 to 80 words, which were read again at every Tab between the two buttons
             Assert.Equal(PjConfirm.GoesAheadHelp, HelpOf(w.AYes));
             Assert.True(HelpOf(w.ANo).Split(' ').Length <= 12, q.Name + ": " + HelpOf(w.ANo));
-            Assert.Same(w.ANo, Looks.Focused(w));
+            Assert.Same(q.Copy.GoesAheadIsMain ? w.AYes : w.ANo, Looks.Focused(w));   // the keyboard starts on the main button, which is the safe choice either way
             w.Close();
         }
         // "Keep what is there" still saves, and its help says so; the other "keep" saves nothing
@@ -201,6 +201,37 @@ public sealed class ConfirmWindowTests
         Assert.Equal("Do not save", copy.No);
         Assert.Equal("Save the change", copy.Yes);
     }
+
+    [Fact]
+    public void AQuestionWhoseActionIsTheExpectedChoiceMakesItTheMainButtonAndARemovalNeverIs() => Sta.Run(() =>
+    {
+        string[] expected =
+        [
+            "Update Snowflake", "Finish updating Snowflake", "Replace Snowflake", "Put back Snowflake", "Open the new version",
+            "Update the list of countries", "Add the list of countries", "Changed number of people",
+        ];
+        foreach (ConfirmCopies.Real q in ConfirmCopies.Questions)
+        {
+            bool main = Array.IndexOf(expected, q.Name) >= 0;
+            Assert.False(q.Copy.Removes && q.Copy.GoesAheadIsMain, q.Name + ": a removal is never the main button");
+            Assert.Equal(main, q.Copy.GoesAheadIsMain);   // every other question, the removals and the two that keep the safe way out first, stays safe-first
+            PjConfirm w = new(MainWindow.AppName, q.Copy);
+            Assert.Same(w.TryFindResource(main ? "Brand.Style.Button.Primary" : q.Copy.Removes ? "Brand.Style.Button.QuietDanger" : "Brand.Style.Button.Secondary"), w.AYes.Style);
+            if (main)
+            {
+                Assert.True(w.AYes.IsDefault && !w.AYes.IsCancel, q.Name);
+                Assert.True(w.ANo.IsCancel && !w.ANo.IsDefault, q.Name);
+                Assert.Same(w.TryFindResource("Brand.Style.Button.Secondary"), w.ANo.Style);
+                Assert.True(((System.Windows.Controls.Panel)w.AYes.Parent).Children.IndexOf(w.AYes) > ((System.Windows.Controls.Panel)w.AYes.Parent).Children.IndexOf(w.ANo), q.Name + ": the main button is rightmost");
+            }
+            else
+            {
+                Assert.True(w.ANo.IsDefault && w.ANo.IsCancel, q.Name);
+                Assert.False(w.AYes.IsDefault, q.Name);
+            }
+            w.Close();
+        }
+    });
 
     [Fact]
     public void NoWindowsMessageBoxIsLeftInPuddleJumper()
