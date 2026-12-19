@@ -25,11 +25,11 @@ public sealed class RealSettingsPicturesTests
     public static TheoryData<BrandMode> Modes => new() { BrandMode.Light, BrandMode.Dark, BrandMode.HighContrast };
 
     /// <summary>The real window in a set, shown out of sight and as tall as it wants to be (the picture is the whole of it).</summary>
-    internal static SettingsWindow Shown(BrandMode mode, bool notesOpen, bool problem, bool standard = false, bool leftBehind = false)
+    internal static SettingsWindow Shown(BrandMode mode, bool notesOpen, bool problem, bool standard = false, bool leftBehind = false, bool? signIn = null)
     {
         using IDisposable theme = BrandTheme.Force(mode);
         using IDisposable high = Contrast.Force(mode == BrandMode.HighContrast);
-        SettingsWindow w = new(Now, 0);
+        SettingsWindow w = new(Now, 0, signIn: signIn);   // a sign-in choice only from the installed copy (MainWindow.NewSettingsWindow): null hides the switch
         w.MaxHeight = double.PositiveInfinity;
         if (mode == BrandMode.HighContrast)
         {
@@ -127,6 +127,30 @@ public sealed class RealSettingsPicturesTests
         AssertDrawn(picture, w);
         Assert.Equal(Visibility.Visible, w.AStandardNote.Visibility);
         if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-settings-standard-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
+        w.Close();
+    });
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void TheRealSettingsWindowWithTheSignInSwitchDraws(BrandMode mode) => Sta.Run(() =>
+    {
+        // the installed copy, as MainWindow.NewSettingsWindow opens it: the "Windows" heading and its card, with the switch on
+        SettingsWindow w = Shown(mode, notesOpen: false, problem: false, signIn: true);
+        BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
+        AssertDrawn(picture, w, [w.ALimitPeople, w.ASignIn, w.ASignInNote, w.AKeepLogs]);
+        Assert.All(new FrameworkElement[] { w.ASignInTitle, w.ASignInCard }, e => Assert.Equal(Visibility.Visible, e.Visibility));
+        Assert.True(w.ASignIn.IsChecked);
+        Assert.Equal("Open Puddle Jumper when I sign in to Windows", w.ASignIn.Content);
+        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-settings-sign-in-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
+        w.Close();
+    });
+
+    [Fact]
+    public void WithNoSignInChoiceTheWindowsCardIsHidden() => Sta.Run(() =>
+    {
+        // the other pictures are of a copy with no sign-in choice: the heading and its card are not drawn there
+        SettingsWindow w = Shown(BrandMode.Light, notesOpen: false, problem: false);
+        Assert.All(new FrameworkElement[] { w.ASignInTitle, w.ASignInCard }, e => Assert.Equal(Visibility.Collapsed, e.Visibility));
         w.Close();
     });
 
