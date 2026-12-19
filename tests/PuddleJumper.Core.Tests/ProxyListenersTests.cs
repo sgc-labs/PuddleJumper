@@ -11,6 +11,11 @@ public sealed class ProxyListenersTests
 {
     private const string GoodPage = "sgc_snowflake_state{state=\"running\"} 1\nsgc_snowflake_clients 2\n";
 
+    /// <summary>A key file that is never there, so these tests never read this PC's real key or send it to a test page.</summary>
+    private static readonly string NoKey = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Sgc-Core-Tests-" + Guid.NewGuid().ToString("N"), "status.key");
+
+    private static WindowsProxyRuntime Runtime(FakePc pc) => new(pc, (_, _) => Task.CompletedTask, NoKey);
+
     private static byte[] V4Table(params (uint Address, int Port, int Pid)[] rows)
     {
         using MemoryStream bytes = new();
@@ -221,9 +226,9 @@ public sealed class ProxyListenersTests
     {
         using Page page = new();
         FakePc own = new() { ServiceState = "RUNNING", Pid = Environment.ProcessId };
-        Assert.Equal(string.Empty, await new WindowsProxyRuntime(own, (_, _) => Task.CompletedTask).WaitUpAsync("Chappaai", page.Port, TimeSpan.FromSeconds(5), CancellationToken.None));
+        Assert.Equal(string.Empty, await Runtime(own).WaitUpAsync("Chappaai", page.Port, TimeSpan.FromSeconds(5), CancellationToken.None));
         FakePc other = new() { ServiceState = "RUNNING", Pid = Environment.ProcessId + 1 };   // the page answers, but not from the service's process
-        Assert.Equal("something other than Puddle Jumper listens on its port", await new WindowsProxyRuntime(other, (_, _) => Task.CompletedTask).WaitUpAsync("Chappaai", page.Port, TimeSpan.FromMilliseconds(300), CancellationToken.None));
+        Assert.Equal("something other than Puddle Jumper listens on its port", await Runtime(other).WaitUpAsync("Chappaai", page.Port, TimeSpan.FromMilliseconds(300), CancellationToken.None));
     }
 
     [Fact]
@@ -231,18 +236,18 @@ public sealed class ProxyListenersTests
     {
         using Page page = new();
         FakePc paused = new() { ServiceState = "PAUSED", Pid = Environment.ProcessId };   // sharing is paused: the process still runs and its page still answers
-        Assert.Equal(string.Empty, await new WindowsProxyRuntime(paused, (_, _) => Task.CompletedTask).WaitUpAsync("Chappaai", page.Port, TimeSpan.FromSeconds(5), CancellationToken.None));
+        Assert.Equal(string.Empty, await Runtime(paused).WaitUpAsync("Chappaai", page.Port, TimeSpan.FromSeconds(5), CancellationToken.None));
         FakePc pausedOther = new() { ServiceState = "PAUSED", Pid = Environment.ProcessId + 1 };   // a paused service still must own the page
-        Assert.Equal("something other than Puddle Jumper listens on its port", await new WindowsProxyRuntime(pausedOther, (_, _) => Task.CompletedTask).WaitUpAsync("Chappaai", page.Port, TimeSpan.FromMilliseconds(300), CancellationToken.None));
+        Assert.Equal("something other than Puddle Jumper listens on its port", await Runtime(pausedOther).WaitUpAsync("Chappaai", page.Port, TimeSpan.FromMilliseconds(300), CancellationToken.None));
         FakePc stopped = new() { ServiceState = "STOPPED", Pid = Environment.ProcessId };
-        Assert.Equal("the service is stopped", await new WindowsProxyRuntime(stopped, (_, _) => Task.CompletedTask).WaitUpAsync("Chappaai", page.Port, TimeSpan.FromMilliseconds(300), CancellationToken.None));
+        Assert.Equal("the service is stopped", await Runtime(stopped).WaitUpAsync("Chappaai", page.Port, TimeSpan.FromMilliseconds(300), CancellationToken.None));
     }
 
     [Fact]
     public async Task StatusReaderIgnoresAPageFromAnotherProcess()
     {
         using Page page = new();
-        ProxyStatusReader reader = new();
+        ProxyStatusReader reader = new(NoKey);
         Assert.NotNull(await reader.ReadAsync(page.Port, Environment.ProcessId, CancellationToken.None));
         Assert.Null(await reader.ReadAsync(page.Port, Environment.ProcessId + 1, CancellationToken.None));   // a good page from a program that is not the proxy
         Assert.Null(await reader.ReadAsync(page.Port, 0, CancellationToken.None));

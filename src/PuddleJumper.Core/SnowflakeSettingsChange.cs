@@ -366,14 +366,17 @@ public sealed class ProxyConfFile : IProxyConf
 }
 
 /// <summary>The proxy's status page on 127.0.0.1.</summary>
-public sealed class ProxyStatusReader : IProxyStatus
+/// <param name="statusKeyPath">The status page's key of the proxy being read: by default the installed proxy's (<see cref="SnowflakeProxy.StatusKeyPath"/>).</param>
+public sealed class ProxyStatusReader(string? statusKeyPath = null) : IProxyStatus
 {
+    private readonly string _statusKeyPath = statusKeyPath ?? SnowflakeProxy.StatusKeyPath;
+
     /// <inheritdoc />
     public Task<SnowflakeReading?> ReadAsync(int port, int processId, CancellationToken cancel)
     {
         string? problem;
         try { problem = ProxyListeners.Problem(ProxyListeners.Read(), port, processId); }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidDataException) { problem = "Windows would not say what listens on its port"; }
-        return problem is null ? SnowflakeProxy.FetchAsync(port, processId, cancel) : Task.FromResult<SnowflakeReading?>(null);   // not the proxy's own page: not believed
+        return problem is null ? SnowflakeProxy.FetchAsync(port, processId, _statusKeyPath, SnowflakeProxy.FetchLimit, cancel) : Task.FromResult<SnowflakeReading?>(null);   // not the proxy's own page: not believed
     }
 }

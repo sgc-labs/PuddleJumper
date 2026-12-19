@@ -398,8 +398,11 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
 /// <summary>Reads the real PC's ports and waits for the proxy's status page.</summary>
 /// <param name="sc">The service manager, used to see the service run.</param>
 /// <param name="delay">Waits a second between checks; tests replace it.</param>
-public sealed partial class WindowsProxyRuntime(IServiceManager sc, Func<TimeSpan, CancellationToken, Task>? delay = null) : IProxyRuntime
+/// <param name="statusKeyPath">The status page's key of the proxy being waited for: by default the installed proxy's (<see cref="SnowflakeProxy.StatusKeyPath"/>).</param>
+public sealed partial class WindowsProxyRuntime(IServiceManager sc, Func<TimeSpan, CancellationToken, Task>? delay = null, string? statusKeyPath = null) : IProxyRuntime
 {
+    private readonly string _statusKeyPath = statusKeyPath ?? SnowflakeProxy.StatusKeyPath;
+
     private readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? Task.Delay;
 
     /// <inheritdoc />
@@ -448,7 +451,7 @@ public sealed partial class WindowsProxyRuntime(IServiceManager sc, Func<TimeSpa
             try { problem = ProxyListeners.Problem(ProxyListeners.Read(), port, pid); }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidDataException) { problem = "Windows would not say what listens on its port"; }
             if (problem is not null) { why = problem; continue; }
-            if (await SnowflakeProxy.FetchAsync(port, pid, cancel).ConfigureAwait(false) is null) { why = "its status page does not answer"; continue; }
+            if (await SnowflakeProxy.FetchAsync(port, pid, _statusKeyPath, SnowflakeProxy.FetchLimit, cancel).ConfigureAwait(false) is null) { why = "its status page does not answer"; continue; }
             return string.Empty;
         }
         return why;

@@ -66,7 +66,10 @@ public static class SnowflakeProxy
     /// The status page's key: the proxy makes a new one each time it starts and saves it in its data folder, which only administrators,
     /// the system, the service and the account that set sharing up can read. The page answers only a request that carries it.
     /// </summary>
-    public static string StatusKeyPath => Path.Combine(RootPath, "data", "status.key");
+    public static string StatusKeyPath => StatusKeyIn(RootPath);
+
+    /// <summary>Where the proxy whose folder is <paramref name="root"/> (the folder of its snowflake.conf) saves its status page's key.</summary>
+    public static string StatusKeyIn(string root) => Path.Combine(root, "data", "status.key");
 
     /// <summary>A key's length: 32 random bytes written as lower-case hex.</summary>
     internal const int StatusKeyLength = 64;

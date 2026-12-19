@@ -125,7 +125,8 @@ public sealed class SnowflakeLifecycleWindowsTests
         WindowsServiceManager sc = new();
         RegistryEventSources events = new();
         ProxyFolder files = new();
-        WindowsProxyRuntime runtime = new(sc);
+        string statusKey = SnowflakeProxy.StatusKeyIn(root);   // this proxy's own key: the page answers nothing without it
+        WindowsProxyRuntime runtime = new(sc, statusKeyPath: statusKey);
         WindowsSpeedLimits limits = new();
         SnowflakeService control = new(sc);
         List<string> said = [];
@@ -143,13 +144,14 @@ public sealed class SnowflakeLifecycleWindowsTests
             Assert.Equal(new System.Security.Principal.NTAccount(@"NT SERVICE\" + service).Translate(typeof(System.Security.Principal.SecurityIdentifier)).Value, ServiceIdentity.Sid(service));   // the identity the folder was given is the one Windows has for the service
             Assert.Equal(EventSourceKind.Own, events.KindOf(service));
             Assert.Null(AdminOnly.Check(root));
+            Assert.NotNull(SnowflakeProxy.ReadStatusKey(statusKey));   // the key the wait above needed is where this proxy keeps it
             Assert.Equal(5_000_000, limits.Find(SnowflakeProxy.SpeedLimitName(service))?.BitsPerSecond);
             Assert.Equal(lists.V4, File.ReadAllBytes(Path.Combine(root, GeoIpLists.V4Name)));
             Assert.Equal(lists.V6, File.ReadAllBytes(Path.Combine(root, GeoIpLists.V6Name)));
             Assert.Null(AdminOnly.Check(Path.Combine(root, GeoIpLists.V4Name)));
             Assert.True(SnowflakeConf.TryParse(File.ReadAllText(Path.Combine(root, SnowflakeLayout.ConfName)), out SnowflakeSettings? written, out _) && written!.GeoIP && written.GeoIPv6);
 
-            SnowflakeSettingsChange settings = new(sc, files, new ProxyConfFile(), new ProxyStatusReader(), runtime, root, service, limits: limits);
+            SnowflakeSettingsChange settings = new(sc, files, new ProxyConfFile(), new ProxyStatusReader(statusKey), runtime, root, service, limits: limits);
             ElevatedResult changed = await RunAsync(settings, said, ("capacity", 4), ("rateMbit", 2));
             Assert.True(changed.Done, changed.Reason + " | " + string.Join("; ", said));
             Assert.Equal("RUNNING", await control.StateAsync(service, CancellationToken.None));
