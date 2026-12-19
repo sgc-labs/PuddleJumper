@@ -597,6 +597,7 @@ public sealed class MainWindowStatusTests
         Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.LeftBehind.Headline));
         Assert.Equal(SnowflakeSummary.LeftBehind.Line, w.AHero.Line);
         Assert.Equal(PjWindow.AsksFirst(PjWindow.RemoveLeftoverLabel), w.AAction.Content);
+        Assert.Same(w.FindResource("Brand.Style.Button.QuietDanger"), w.AAction.Style);   // a removal is never the filled main button
         Assert.Equal(PjWindow.RemoveLeftoverLabel, System.Windows.Automation.AutomationProperties.GetName(w.AAction));
         Assert.Equal(PjWindow.RemoveLeftoverHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
         Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);
@@ -607,6 +608,7 @@ public sealed class MainWindowStatusTests
         Assert.Equal(ConfirmWords.RemoveLeftover, question);
         Assert.Equal(SnowflakeSummary.NotSetUp.Headline, w.AHero.Headline);   // the first-time state, with its own button
         Assert.Equal("Set up", w.AAction.Content);
+        Assert.Same(w.FindResource("Brand.Style.Button.Primary"), w.AAction.Style);   // and that one is the main button again
         w.Close();
     });
 
@@ -676,6 +678,7 @@ public sealed class MainWindowStatusTests
         Poll(w);
         Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.SetUpByAnother.Headline));
         Assert.Equal(PjWindow.AsksFirst(PjWindow.RemoveSharingLabel), w.AAction.Content);
+        Assert.Same(w.FindResource("Brand.Style.Button.QuietDanger"), w.AAction.Style);   // a removal is never the filled main button
         Assert.Equal(PjWindow.RemoveSharingLabel, System.Windows.Automation.AutomationProperties.GetName(w.AAction));
         Assert.Equal(PjWindow.RemoveSharingHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
         Assert.Equal(Visibility.Collapsed, w.ASettings.Visibility);   // its settings are closed to this account
@@ -684,6 +687,7 @@ public sealed class MainWindowStatusTests
         Assert.Equal(ConfirmWords.RemoveOthersSharing, question);   // says it goes for every account
         Assert.Equal(SnowflakeSummary.NotSetUp.Headline, w.AHero.Headline);
         Assert.Equal("Set up", w.AAction.Content);
+        Assert.Same(w.FindResource("Brand.Style.Button.Primary"), w.AAction.Style);
         w.Close();
     });
 

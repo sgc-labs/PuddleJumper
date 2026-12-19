@@ -244,6 +244,7 @@ public partial class MainWindow : Window
             ControlAction.RemoveSharing => RemoveSharingHelp,
             _ => PauseNotes.PauseHelp,
         });
+        ActionButton.Dress(AAction, removes: _action is ControlAction.RemoveLeftover or ControlAction.RemoveSharing);   // an action that removes is never the filled main button
         AAction.IsEnabled = !_acting;
         AUpdateNow.IsEnabled = !_acting;
         KeepFocus(actionHadFocus);
