@@ -145,6 +145,19 @@ public sealed class RealSettingsPicturesTests
 
     [Theory]
     [MemberData(nameof(Modes))]
+    public void LeftBehindSettingsOfAStandardAccountDraws(BrandMode mode) => Sta.Run(() =>
+    {
+        SettingsWindow w = Shown(mode, notesOpen: false, problem: false, standard: true, leftBehind: true);
+        BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
+        AssertDrawn(picture, w, [w.AStandardNote, w.ACheckReleases]);   // no limits, logs, countries or Remove for this account
+        Assert.All(new FrameworkElement[] { w.ALimitsCard, w.ACountriesCard, w.ARemove, w.ARemoveAll }, e => Assert.False(e.IsVisible, e.Name));
+        Assert.StartsWith(SettingsWindow.LeftBehindStandardText, w.AStandardNote.Text, StringComparison.Ordinal);
+        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-settings-left-behind-standard-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
+        w.Close();
+    });
+
+    [Theory]
+    [MemberData(nameof(Modes))]
     public void TheRealSettingsWindowDrawsItsProblemAboveTheFooter(BrandMode mode) => Sta.Run(() =>
     {
         SettingsWindow w = Shown(mode, notesOpen: false, problem: true);
