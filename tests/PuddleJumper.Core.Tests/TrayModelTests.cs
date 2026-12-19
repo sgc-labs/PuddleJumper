@@ -8,6 +8,20 @@ public sealed class TrayModelTests
     private static readonly SnowflakeSummary Running = new(SummaryLevel.Good, "Ready to share", "Waiting for someone to connect.");
 
     [Fact]
+    public void BothCloseLinesAreTheFormsTheDesignSystemGives()
+    {
+        // DESIGN_SYSTEM.md section 8: "Close <App>", or "Close <App> (<what> stays on)" while something carries on without the app, with this app's line as its example
+        string doc = File.ReadAllText(Path.Combine(RepoRoot.Library, "DESIGN_SYSTEM.md"));
+        int from = doc.IndexOf("## 8. Tray", StringComparison.Ordinal), to = doc.IndexOf("## 9.", from + 1, StringComparison.Ordinal);
+        Assert.True(from >= 0 && to > from, "DESIGN_SYSTEM.md has no section 8, Tray");
+        string tray = doc[from..to];
+        Assert.Contains("Close <App>, or Close <App> (<what> stays on)", tray, StringComparison.Ordinal);
+        Assert.Contains($"\"{TrayModel.CloseWhileSharing}\"", tray, StringComparison.Ordinal);
+        Assert.Equal("Close Puddle Jumper", TrayModel.Close);
+        Assert.Equal(TrayModel.Close + " (sharing stays on)", TrayModel.CloseWhileSharing);
+    }
+
+    [Fact]
     public void TheTooltipNamesTheAppAndSaysWhatItIsDoing()
     {
         TrayModel m = TrayModel.Of(Running, ControlAction.Pause);
