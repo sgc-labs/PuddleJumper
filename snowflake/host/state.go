@@ -121,6 +121,23 @@ func (l *Ledger) Ended(n int64) {
 	l.mu.Unlock()
 }
 
+// Keep makes n of the pending connections part of the totals for good, for a run that ends
+// with no last traffic report to count them (the service stopping, issue PJ#241): the totals
+// are saved, the pending count is not, so without this the day's count would fall by what
+// was open when the service stopped.
+func (l *Ledger) Keep(now time.Time, n int64) {
+	if n <= 0 {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.roll(now)
+	l.t.MonthConn += n
+	l.t.DayConn += n
+	l.pending -= n
+	l.dirty = true
+}
+
 // Shown is Snapshot with the pending connections in the day's and the period's counts:
 // what the metrics page shows.
 func (l *Ledger) Shown(now time.Time) (Totals, int64) {

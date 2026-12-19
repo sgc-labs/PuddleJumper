@@ -340,6 +340,55 @@ func TestHostTodayNeverDipsWhenAConnectionEnds(t *testing.T) {
 	}
 }
 
+// The service stopping (PJ#241): the people connected are dropped and their connections end,
+// but no last report comes to count them. Today (the day's count plus people now) must stay level
+// through the stop and through the restart that reads the saved totals; it fell by what was open.
+func TestHostTodayNeverDipsWhenTheServiceStops(t *testing.T) {
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
+	h := testHost(t, "MetricsPort=9981\n", now)
+	h.runEv = make(chan runEvent, 4)
+	h.status.newRun()
+	lis := &runListener{h: h, gen: 1}
+	h.cur = &proxyRun{gen: 1, lis: lis, stoppable: true}
+	for i := 0; i < 8; i++ {
+		lis.OnNewSnowflakeEvent(event.EventOnProxyClientConnected{})
+	}
+	for i := 0; i < 4; i++ { // four end and are reported
+		lis.OnNewSnowflakeEvent(event.EventOnProxyConnectionOver{})
+	}
+	lis.OnNewSnowflakeEvent(event.EventOnProxyStats{ConnectionCount: 4, InboundUnit: "KB", OutboundUnit: "KB"})
+	today := func(when string) int64 {
+		t.Helper()
+		tot, _ := h.ledger.Shown(now)
+		return tot.DayConn + h.status.clientsNow()
+	}
+	if got := today("running"); got != 8 {
+		t.Fatalf("running: Today %d, want 8", got)
+	}
+	h.stopRun(h.cur) // four still open are dropped; their report never comes
+	if got := today("stopped"); got != 8 {
+		t.Fatalf("stopped: Today %d, want 8", got)
+	}
+	h.keepPending(h.cur) // what the shutdown does once the run has ended
+	if got := today("shut down"); got != 8 {
+		t.Fatalf("after the shutdown: Today %d, want 8", got)
+	}
+	if h.ledger.pending != 0 || !lis.retired {
+		t.Fatalf("after the shutdown: pending %d, retired %v; want 0 and retired", h.ledger.pending, lis.retired)
+	}
+	// the restart reads the saved totals: the same day, and nobody connected yet
+	if err := h.ledger.Save(h.statePath(), true); err != nil {
+		t.Fatal(err)
+	}
+	again, err := LoadLedger(h.statePath(), now, h.cfg.CapGB, h.cfg.CapDay)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tot, _ := again.Shown(now); tot.DayConn != 8 || tot.MonthConn != 8 {
+		t.Fatalf("after the restart: day %d, period %d, want 8 and 8", tot.DayConn, tot.MonthConn)
+	}
+}
+
 // People at once (issue sgc-labs/PuddleJumper#51): a smaller limit restarts the run at once (the
 // library cannot drop only the people over it); a larger one, or no limit, waits until nobody is
 // connected, so nobody is dropped to let more people in. Compared with the run's own limit, not

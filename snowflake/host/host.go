@@ -872,6 +872,20 @@ func (h *Host) detach(r *proxyRun) {
 	r.lis.mu.Unlock()
 }
 
+// keepPending counts a run's pending connections (those that ended, or were dropped by the
+// stop, and are not in a traffic report) into the totals and retires the run. Only for the
+// shutdown: while the host runs, a run that never reports gives its pending back (retire).
+func (h *Host) keepPending(r *proxyRun) {
+	if r == nil || r.lis == nil {
+		return
+	}
+	r.lis.mu.Lock()
+	h.ledger.Keep(h.now(), r.lis.pending)
+	r.lis.pending = 0
+	r.lis.retire()
+	r.lis.mu.Unlock()
+}
+
 // countBridgeLeft counts the bridge's bytes that no traffic report took (bridgecount.go):
 // those of a run that stopped without a last report, or of the moments after it.
 func (h *Host) countBridgeLeft(now time.Time) {
@@ -909,6 +923,13 @@ func (h *Host) shutdown() {
 				}
 			}
 		}
+	}
+	// the process ends here: no report will come for the connections that ended with the run
+	// (or are still pending from an earlier one), so they are counted now and saved with the
+	// totals (PJ#241)
+	h.keepPending(h.cur)
+	for _, r := range h.retiring {
+		h.keepPending(r)
 	}
 	h.status.setState(StateOff)
 	h.countBridgeLeft(h.now())
