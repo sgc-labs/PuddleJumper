@@ -19,16 +19,18 @@ trademark of [The Tor Project](https://www.torproject.org/), Inc.
 
 ## Download
 
-The download is the newest version on the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases). It is for most Windows 10 and 11 PCs: 64-bit, with an Intel or AMD processor. Windows 11 on a PC with an Arm processor may run it, but that has not been tested. Windows 10 on Arm, and Windows in S mode, cannot run it. The release notes say which Windows it was tested on.
+The download is the newest version on the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases). It is for most Windows 10 and 11 PCs: 64-bit, with an Intel or AMD processor. Windows 11 on a PC with an Arm processor may run it, but that has not been tested. Windows 10 on Arm, and Windows in S mode, cannot run it. On Windows 10 it needs version 1607 or later with the latest Windows updates, and the setup program needs .NET Framework 4.8: if either is missing, setup says so and changes nothing. The release notes say which Windows it was tested on.
 
-The newest is **0.9.0**, a pre-release: `PuddleJumperSetup-0.9.0.exe`. It was tested on one real PC, running Windows 11. Windows 10 and Windows 11 Home were tested only in virtual machines (test copies of Windows), not on real PCs. Microsoft no longer supports Windows 10 Home or Pro (since October 2025), and neither does .NET, which Puddle Jumper is built on. For IT departments: [Puddle Jumper for IT departments](docs/for-it-departments.md).
+The newest is **0.9.0**, a pre-release: `PuddleJumperSetup-0.9.0.exe`. It was tested on one real PC, running Windows 11. Windows 10 22H2 and Windows 11 Home were tested only in virtual machines (test copies of Windows), not on real PCs. Microsoft no longer supports Windows 10 Home or Pro (since October 2025), and neither does .NET, which Puddle Jumper is built on. For IT departments: [Puddle Jumper for IT departments](docs/for-it-departments.md).
 
 1. Download the file the release names and open it. From 0.9.0 that is `PuddleJumperSetup-<version>.exe`; the 0.8.0 beta was `PuddleJumper-win.msi`.
 2. Windows may say "Windows protected your PC", because this version is not signed yet. Choose **More info**, then **Run anyway**. It may say this again for each new version until Puddle Jumper is signed. If Smart App Control blocks it, it can't be installed while Smart App Control is on.
 3. Open Puddle Jumper from the Start menu and press **Set up**. You need an administrator account.
 4. Its icon is by the clock. If you can't see it, click the **^** arrow there. To keep it in view, right-click the taskbar, choose **Taskbar settings** and turn Puddle Jumper on under **Other system tray icons**.
 
-To remove it, press **Remove Puddle Jumper…** in its Settings, or use Windows Settings > Apps. Sharing is removed with it (from Windows' list, only sharing Puddle Jumper set up). Puddle Jumper does not update itself: to update, you run the next version's download over it. **0.9.0 does not tell you when a newer version is out**, so look at the Releases page now and then. The next version will tell you (**Check for new versions**, in Settings or under **Options** in the setup window on a first install, turns that off).
+To remove it, press **Remove Puddle Jumper…** in its Settings, or use Windows Settings > Apps. Sharing is removed with it (from Windows' list, only sharing Puddle Jumper set up). If sharing can't be stopped within about a minute, it is left running: install Puddle Jumper again, press **Remove sharing but keep the app…** in Settings, then remove the app.
+
+Puddle Jumper does not update itself: to update, you run the next version's download over it. From 0.9.1 it tells you when a newer version is out (**Check for new versions**, in Settings or under **Options** in the setup window on a first install, turns that off). **0.9.0 does not**, so with 0.9.0 look at the Releases page now and then.
 
 ## What it does
 
@@ -60,7 +62,7 @@ The sharing program is the Tor Project's Snowflake library, unchanged, run as a 
 ## What it shares, and with whom
 
 - The people you help can see your PC's internet address. So can the Tor Project's servers it talks to, and two servers, one
-  run by Google and one by BlackBerry, that help it find that address. The websites the people visit see the address of a Tor
+  run by Google and one by BlackBerry, that help it find that address. GitHub sees it when Puddle Jumper checks for new versions. The websites the people visit see the address of a Tor
   server, not yours. If you look at Resource Monitor or your firewall's log, you may see addresses you do not recognise next to sgc-snowflake.exe. Many will be
   the people being helped and the servers sharing uses, which is normal for sharing like this. The sharing program
   does not browse or open your files. Puddle Jumper does not show who they are and does not save a list of them.

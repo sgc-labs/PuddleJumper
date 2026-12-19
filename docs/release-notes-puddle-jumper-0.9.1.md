@@ -62,7 +62,7 @@ Use **Remove Puddle Jumper…** in its own Settings: it stops sharing, then remo
 
 ### Before you set it up
 
-- The people you help, and the Tor Project's servers, can see your PC's internet address. Google's and BlackBerry's servers also help set up each connection.
+- The people you help, and the Tor Project's servers, can see your PC's internet address. So can Google's and BlackBerry's servers, which help set up each connection, and GitHub when Puddle Jumper checks for new versions.
 - It uses your internet data. Check your provider's terms, and ask first if the connection belongs to work, school or someone else.
 - It doesn't make your own browsing private.
 - If you run a Tor bridge on this PC (a different way of helping, which you would have set up yourself), don't use Puddle Jumper there.

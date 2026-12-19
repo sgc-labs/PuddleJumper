@@ -55,7 +55,7 @@ Sharing runs as its own Windows service under a low-privilege account. The part 
 
 **This version**
 
-A pre-release. It is not code-signed, so Windows may warn you when you run it. If it does, choose More info, then Run anyway. If Smart App Control blocks it, it can't be installed while Smart App Control is on. It needs an administrator account to set up. It was tried on Windows 11, 64-bit, and in virtual machines on Windows 10 22H2 and Windows 11 Home. Microsoft ended support for Windows 10 Home and Pro in October 2025. So the .NET that Puddle Jumper is built on doesn't support them.
+A pre-release. It is not code-signed, so Windows may warn you when you run it. If it does, choose More info, then Run anyway. If Smart App Control blocks it, it can't be installed while Smart App Control is on. It needs an administrator account to set up. It was tried on one PC running Windows 11, 64-bit, and in virtual machines on Windows 10 22H2 and Windows 11 Home. Microsoft ended support for Windows 10 Home and Pro in October 2025. So the .NET that Puddle Jumper is built on doesn't support them.
 
 **Free software**
 

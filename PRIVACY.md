@@ -28,12 +28,11 @@ This page describes the newest code. The release you can download now, 0.9.0, do
 
 To remove it:
 
-- **Remove Puddle Jumper…** in Settings removes all of this, except a file you saved yourself.
-- Removing it from Windows' list of apps does the same, with two exceptions. Sharing that another SGC Labs program set up stays, with its totals and logs. So does sharing that could not be stopped within about a minute.
-
-The sign-in value and the two choices are removed only for accounts signed in at the time.
-
-Where you left the windows is removed only for the account that removes Puddle Jumper.
+- **Remove Puddle Jumper…** in Settings removes all of this, except what the lines below keep.
+- Removing it from Windows' list of apps does the same, with two more exceptions. Sharing that another SGC Labs program set up stays, with its totals and logs. So does sharing that could not be stopped within about a minute. To remove that, install Puddle Jumper again, press **Remove sharing but keep the app…** in Settings, then remove the app.
+- A file you saved yourself stays.
+- The sign-in value and the two choices are removed only for accounts signed in at the time.
+- Where you left the windows is removed only for the account that removes Puddle Jumper.
 
 ## What its window and tray contact
 
