@@ -32,13 +32,16 @@
 #   compares with the sources in the repository); otherwise all three must match what is there.
 #   -Check never writes them: a missing one fails the run before anything is downloaded or
 #   built. -Check is the default when GITHUB_ACTIONS=true and -Update is not given, and it
-#   cannot be used with -Update. Runs go vet and the unit tests unless -NoTest.
+#   cannot be used with -Update. Unless -NoTest, runs go vet, the unit tests and Go's
+#   vulnerability scanner (govulncheck v1.11.0) on snowflake\host.
 # - Runs as the signed-in user, never elevated. The one exception is GitHub-hosted runners,
 #   detected by GITHUB_ACTIONS=true (.github\workflows\snowflake.yml), which run every job
 #   as administrator. That test only keeps a developer's caches their own; it is not a
 #   security boundary, since anyone can set the variable.
 # - Contacts only go.dev and dl.google.com (only when the zip is missing: go.dev sends the
-#   download on to dl.google.com), proxy.golang.org and sum.golang.org. -Check's vulnerability scan also contacts vuln.go.dev.
+#   download on to dl.google.com), proxy.golang.org and sum.golang.org, and, unless -NoTest
+#   (with or without -Check), vuln.go.dev, the Go vulnerability database the scan looks
+#   up (govulncheck's default).
 # - Keep the repository's folder path short: go vet starts its tools in folders deep inside
 #   the module cache (the deepest is about 150 characters below the repository's folder),
 #   and Windows refuses a working folder whose path is too long. A 64-character repository
