@@ -7,7 +7,8 @@
 # API's rescans can wait in VirusTotal's queue for hours: one still waiting after -WaitMinutes shows the file's last scan, and the Scanned column says when.
 # Only release files: an upload is shared with the security companies, so test builds stay off VirusTotal.
 # VirusTotal does not remove detections: each company is asked itself (contacts: https://docs.virustotal.com/docs/contributors).
-# The API key is read from the user environment variable VT_API_KEY and is never printed or written anywhere. Set it once, in PowerShell 7:
+# The API key is read from the user environment variable VT_API_KEY and is never printed, written anywhere or put on a program's command line (curl.exe
+# gets it through its standard input). Set it once, in PowerShell 7:
 #   [Environment]::SetEnvironmentVariable('VT_API_KEY', (Read-Host 'VirusTotal API key' -MaskInput), 'User')
 # The free Public API allows 4 requests a minute and 500 a day, so every request waits until 15.5 s after the last one; uploads go through curl.exe
 # (in Windows since Windows 10 1803), and files over 32 MB through the upload URL VirusTotal gives for them. An upload is shared with the security companies.
@@ -62,8 +63,9 @@ function Send-File([IO.FileInfo]$File) {
     $url = "$api/files"
     if ($File.Length -gt 32MB) { $url = (Invoke-Vt GET "$api/files/upload_url").data }
     Wait-Turn
-    # no quotes inside file=@...: Windows PowerShell 5.1 drops them, and curl takes the spaces as they are
-    $answer = & curl.exe -sS --max-time 3600 -H "x-apikey: $key" -F "file=@$($File.FullName)" $url 2>&1 | Out-String
+    # The key goes to curl through its standard input (-H @- reads the header from there), never on its command line, which any program on this PC can read (#227).
+    # No quotes inside file=@...: Windows PowerShell 5.1 drops them, and curl takes the spaces as they are.
+    $answer = "x-apikey: $key" | & curl.exe -sS --max-time 3600 -H '@-' -F "file=@$($File.FullName)" $url 2>&1 | Out-String
     try { $parsed = $answer | ConvertFrom-Json } catch { $parsed = $null }
     if (-not $parsed -or -not $parsed.data.id) { throw "VirusTotal did not take $($File.Name): $($answer.Substring(0, [Math]::Min(200, $answer.Length)))" }
     return $parsed.data.id
