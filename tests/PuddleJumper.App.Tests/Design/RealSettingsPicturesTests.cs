@@ -265,10 +265,10 @@ public sealed class RealSettingsPicturesTests
             Assert.Equal(ScrollAccess.NeedsScrolling(w.AScroll.ScrollableHeight), w.AScroll.IsTabStop);   // if the choices scroll the keyboard can reach them, and if not (a pixel of rounding is not scrolling) nothing is a stop
             BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(BrandMode.Light));
             AssertDrawn(picture, w);
-            // the stale strip is drawn above the footer under the problem; sharing to update is first in the choices, under the title, above the problem: all inside the window, none over another
+            // the stale strip takes the problem's place above the footer; sharing to update is first in the choices, under the title, above the problem: all inside the window, none over another
             System.Windows.Rect at = Inside(strip, w), problem = Inside(w.AProblem, w), save = Inside(w.ASave, w);
             bool apart = updatedWhileOpen
-                ? problem.Bottom <= at.Top + 0.5 && at.Bottom <= save.Top + 0.5
+                ? w.AProblem.Visibility == Visibility.Collapsed && at.Bottom <= save.Top + 0.5
                 : at.Bottom <= problem.Top + 0.5 && problem.Bottom <= save.Top + 0.5;
             Assert.True(apart, $"the strips overlap: {at} {problem} {save}");
             Assert.True(save.Bottom <= ((FrameworkElement)w.Content).RenderSize.Height + 0.5, "the footer is cut off");

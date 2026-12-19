@@ -683,7 +683,7 @@ public partial class SettingsWindow : Window
 
     /// <summary>
     /// Shows or hides the updated-while-open notice. When shown, everything that changes or runs something is turned off,
-    /// and the keyboard goes to the notice's button, which sits below the scrolling part.
+    /// an earlier message goes, and the keyboard goes to the notice's button, which sits below the scrolling part.
     /// </summary>
     internal void ShowUpdatedWhileOpen(bool replaced)
     {
@@ -691,6 +691,7 @@ public partial class SettingsWindow : Window
         if (!replaced) { return; }
         _replaced = true;
         Sync();   // greyed out, as for a standard account: what is changed here cannot be saved
+        if (!_busy) { ClearStatus(); }   // an earlier message is about a change that can no longer be made; one about a save still under way stays
         AUpdate.Visibility = Visibility.Collapsed;   // see ShowSharingUpdate: the two buttons are never shown together
         ShowMetered();   // its note must not name the button just taken away
         LiveRegion.Say(AStaleText, UpdatedWhileOpen.Sentence, always: true);
