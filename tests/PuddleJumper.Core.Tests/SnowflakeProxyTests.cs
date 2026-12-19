@@ -38,7 +38,7 @@ public sealed class SnowflakeProxyTests
     private static readonly int Me = Environment.ProcessId;
 
     /// <summary>A key file that is never there, so a test never reads this PC's real key.</summary>
-    private static readonly string NoKey = Path.Combine(Path.GetTempPath(), "pj-no-key-" + Guid.NewGuid().ToString("N"), "status.key");
+    private static readonly string NoKey = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Sgc-Core-Tests-" + Guid.NewGuid().ToString("N"), "status.key");
 
     private const string KeyA = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
     private const string KeyB = "ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100";
@@ -47,21 +47,20 @@ public sealed class SnowflakeProxyTests
     private static Task<SnowflakeReading?> Fetch(int port, int processId, string? keyPath = null, CancellationToken cancel = default) =>
         SnowflakeProxy.FetchAsync(port, processId, keyPath ?? NoKey, SnowflakeProxy.FetchLimit, cancel);
 
-    /// <summary>A key file in a new folder holding <paramref name="content"/>; the folder is deleted with it.</summary>
+    /// <summary>A key file in a new test folder in the profile holding <paramref name="content"/>; the folder is deleted with it.</summary>
     private sealed class KeyFile : IDisposable
     {
-        private readonly string _folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "pj-key-" + Guid.NewGuid().ToString("N"));
+        private readonly TestFolder _folder = new();
 
         public KeyFile(string content)
         {
-            Directory.CreateDirectory(_folder);
-            Path = System.IO.Path.Combine(_folder, "status.key");
+            Path = _folder.Combine("status.key");
             File.WriteAllText(Path, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         }
 
         public string Path { get; }
 
-        public void Dispose() => Directory.Delete(_folder, recursive: true);
+        public void Dispose() => _folder.Dispose();
     }
 
     /// <summary>
@@ -126,10 +125,16 @@ public sealed class SnowflakeProxyTests
     public void AMissingKeyFileOrAFolderInItsPlaceIsNoKey()
     {
         Assert.Null(SnowflakeProxy.ReadStatusKey(NoKey));
-        string folder = Path.Combine(Path.GetTempPath(), "pj-key-dir-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(Path.Combine(folder, "status.key"));
-        try { Assert.Null(SnowflakeProxy.ReadStatusKey(Path.Combine(folder, "status.key"))); }
-        finally { Directory.Delete(folder, recursive: true); }
+        using TestFolder folder = new();
+        Assert.Null(SnowflakeProxy.ReadStatusKey(folder.MakeDirectory("status.key")));
+    }
+
+    [Fact]
+    public void TheKeyIsReadFromTheDataFolderOfTheProxy()
+    {
+        string root = Path.Combine("D:", "Elsewhere", "Snowflake");
+        Assert.Equal(Path.Combine(root, "data", "status.key"), SnowflakeProxy.StatusKeyIn(root));
+        Assert.Equal(SnowflakeProxy.StatusKeyIn(SnowflakeProxy.RootPath), SnowflakeProxy.StatusKeyPath);
     }
 
     [Fact]
