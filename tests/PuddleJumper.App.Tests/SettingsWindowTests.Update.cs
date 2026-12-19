@@ -142,7 +142,26 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(0, p.Removed);
         Assert.Equal(0, p.CountryRuns);
         Assert.False(p.Closed);
-        Assert.True(w.ASave.IsEnabled && w.ARemove.IsEnabled);   // and the window is not left busy
+        Assert.False(w.ASave.IsEnabled || w.ARemove.IsEnabled);   // greyed out with the rest, not left busy
+        Assert.True(w.AClose.IsEnabled && w.AOpenNew.IsEnabled);
+        w.Close();
+    });
+
+    [Fact]
+    public void AReplacedCopyGreysOutAllButCloseAndOpenNew() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Sharing = SharingProgramState.UpToDate };
+        p.Version.Replaced = true;
+        SettingsWindow w = Make(p, Now with { Capacity = 10 });
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => p.SharingReads >= 1 && w.AStale.Visibility == Visibility.Visible));
+        Settle(Looked(w));
+        Control[] off = [w.ALimitPeople, w.APeople, w.ALimitMonth, w.ALimitSpeed, w.APause, w.AMetered, w.ASignIn, w.AKeepLogs,
+            w.ACheckReleases, w.ADeleteLogs, w.ACountryButton, w.ARemove, w.ARemoveAll, w.ASave];
+        Assert.All(off, c => Assert.False(c.IsEnabled, c.Name));   // nothing changed here could be saved
+        Assert.True(w.AClose.IsEnabled && w.AOpenNew.IsEnabled);
+        Assert.Same(w.AOpenNew, Looks.Focused(w));
         w.Close();
     });
 
@@ -578,7 +597,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void ALateReplacedNoticeIsSaidButFocusStaysInTheBox() => Sta.Run(() =>
+    public void ALateReplacedNoticeTakesFocusFromTheGreyedBox() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new();
@@ -595,7 +614,8 @@ public sealed partial class SettingsWindowTests
             Assert.True(Sta.Until(() => w.AStale.Visibility == Visibility.Visible));
             Assert.Contains(w.AStaleText, said);        // it is announced
         }
-        Assert.Same(w.APeople, Looks.Focused(w));       // and the person is still in their box: Tab gets to the button
+        Assert.False(w.APeople.IsEnabled);              // the box is off: what is typed there could not be saved
+        Assert.Same(w.AOpenNew, Looks.Focused(w));      // so the keyboard goes to the one button that helps
         Assert.True(w.AOpenNew.IsEnabled && w.AOpenNew.IsVisible);
         w.Close();
     });

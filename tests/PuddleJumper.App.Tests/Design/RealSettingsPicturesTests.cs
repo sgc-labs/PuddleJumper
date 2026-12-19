@@ -251,8 +251,7 @@ public sealed class RealSettingsPicturesTests
             FrameworkElement strip;
             if (updatedWhileOpen)
             {
-                w.AStale.Visibility = Visibility.Visible;
-                w.AStaleText.Text = UpdatedWhileOpen.Sentence;
+                w.ShowUpdatedWhileOpen(replaced: true);   // as the window shows it: everything but Close and the notice's button greyed out
                 strip = w.AStale;
             }
             else

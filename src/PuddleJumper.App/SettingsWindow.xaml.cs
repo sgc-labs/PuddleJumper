@@ -213,6 +213,9 @@ public partial class SettingsWindow : Window
     /// <summary>Whether the choices about sharing are shown as they are and cannot be changed: for a standard account, and when part of sharing was left behind.</summary>
     private bool SharingLocked => _standard || _leftBehind;
 
+    /// <summary>True once this copy was found replaced: nothing in the window can be saved or run, so only Close and Open the new version stay on.</summary>
+    private bool _replaced;
+
     /// <summary>
     /// Sets the window up, before it is shown, for a service whose folder and settings are gone: the limits, logs and countries are hidden, Remove stays,
     /// and the per-user choices save as usual.
@@ -407,15 +410,20 @@ public partial class SettingsWindow : Window
         ShowSpreadNote();
         ASpeed.IsEnabled = SpeedUsable && ALimitSpeed.IsChecked == true;
         ALimitSpeed.IsEnabled = SpeedUsable;
-        ADeleteLogs.IsEnabled = !_busy && AKeepLogs.IsChecked != true;   // deleting is for logs that are off: while they are kept Puddle Jumper is writing them
+        ADeleteLogs.IsEnabled = !_busy && !_replaced && AKeepLogs.IsChecked != true;   // deleting is for logs that are off: while they are kept Puddle Jumper is writing them
         ADeleteLogsNote.Visibility = AKeepLogs.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         ASpeedUnknown.Visibility = SpeedUsable ?Visibility.Collapsed : Visibility.Visible;   // a switch that is greyed out says why, on Windows Home and when the limit could not be read
         ASpeedGuide.Visibility = SpeedUsable && ALimitSpeed.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;   // a limit that is on is a guide: said where it is set, not only behind the "i"
-        if (SharingLocked)
+        if (SharingLocked || _replaced)
         {
             ALimitPeople.IsEnabled = APeople.IsEnabled = ALimitMonth.IsEnabled = AGB.IsEnabled = ADay.IsEnabled = ASpread.IsEnabled = false;
             ALimitSpeed.IsEnabled = ASpeed.IsEnabled = APause.IsEnabled = AKeepLogs.IsEnabled = false;
             ADeleteLogsNote.Visibility = Visibility.Collapsed;   // there is no button for it to explain
+        }
+        if (_replaced)
+        {
+            ASignIn.IsEnabled = ACheckReleases.IsEnabled = AMetered.IsEnabled = false;
+            ASave.IsEnabled = ARemove.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = AUpdateNow.IsEnabled = false;
         }
         ADayLabel.SetResourceReference(TextBlock.ForegroundProperty, ADay.IsEnabled ? "Brand.Text" : "Brand.TextDisabled");   // the box's own words are greyed with it, as a switch's are
         APeopleUnit.SetResourceReference(TextBlock.ForegroundProperty, APeople.IsEnabled ? "Brand.TextSecondary" : "Brand.TextDisabled");   // and so is each box's unit
@@ -492,7 +500,7 @@ public partial class SettingsWindow : Window
     private void ShowMetered()
     {
         bool usable = _sharing == SharingProgramState.UpToDate;
-        AMetered.IsEnabled = usable && !SharingLocked;   // one of the sharing choices only an administrator can change
+        AMetered.IsEnabled = usable && !SharingLocked && !_replaced;   // one of the sharing choices only an administrator can change
         string note = SharingLocked ? string.Empty   // the line about sharing already says who changes it, and no note names a button this account does not have
             : _sharingLooked && !usable ? (MainWindow.OffersSharingButton(_sharing) && AStale.Visibility != Visibility.Visible ? MeteredFirstText(_sharing) : MeteredUnavailableText)
             : _cost == ConnectionCost.Unknown ? MeteredUnknownText : string.Empty;
@@ -674,13 +682,15 @@ public partial class SettingsWindow : Window
     internal const string UpdatedWhileOpenText = UpdatedWhileOpen.Sentence;
 
     /// <summary>
-    /// Shows or hides the updated-while-open notice. When shown, the keyboard goes to its button, which sits below the scrolling part,
-    /// unless the check finished on its own while the person was typing in a box.
+    /// Shows or hides the updated-while-open notice. When shown, everything that changes or runs something is turned off,
+    /// and the keyboard goes to the notice's button, which sits below the scrolling part.
     /// </summary>
-    private void ShowUpdatedWhileOpen(bool replaced, bool pressed)
+    internal void ShowUpdatedWhileOpen(bool replaced)
     {
         AStale.Visibility = replaced ? Visibility.Visible : Visibility.Collapsed;   // shown before it is said, as the problem is
         if (!replaced) { return; }
+        _replaced = true;
+        Sync();   // greyed out, as for a standard account: what is changed here cannot be saved
         AUpdate.Visibility = Visibility.Collapsed;   // see ShowSharingUpdate: the two buttons are never shown together
         ShowMetered();   // its note must not name the button just taken away
         LiveRegion.Say(AStaleText, UpdatedWhileOpen.Sentence, always: true);
@@ -688,8 +698,7 @@ public partial class SettingsWindow : Window
         // should see what a screen reader hears.
         UpdateLayout();
         AStale.BringIntoView();
-        // Do not pull a person out of a box they are typing in (the check can be slow); Tab still reaches the button.
-        if (pressed || Keyboard.FocusedElement is not TextBox) { _ = AOpenNew.Focus(); }
+        _ = AOpenNew.Focus();   // the box a person was typing in is off now too
     }
 
     /// <summary>Looks, away from the window's thread, at whether this copy was replaced, and says so if it was (as the window opens).</summary>
@@ -697,7 +706,7 @@ public partial class SettingsWindow : Window
     {
         bool replaced = await HasBeenReplacedAsync();
         if (_closed.IsCancellationRequested) { return; }
-        ShowUpdatedWhileOpen(replaced, pressed: false);
+        ShowUpdatedWhileOpen(replaced);
     }
 
     private async Task<bool> HasBeenReplacedAsync()
@@ -717,7 +726,7 @@ public partial class SettingsWindow : Window
         try { replaced = await HasBeenReplacedAsync(); }
         finally { _busy = false; }
         if (_closed.IsCancellationRequested) { return true; }
-        ShowUpdatedWhileOpen(replaced, pressed: true);
+        ShowUpdatedWhileOpen(replaced);
         return replaced;
     }
 
@@ -1030,7 +1039,7 @@ public partial class SettingsWindow : Window
         AutomationProperties.SetHelpText(ACountryInfo, reason.Length == 0 ? CountryInfoHelp : CountryInfoHelp + " " + reason);
         ACountryNote.Text = CountsNotShown;
         ACountryNote.Visibility = report is { CountsOn: true } ? Visibility.Visible : Visibility.Collapsed;   // nothing to say about counts that are off
-        ACountryButton.IsEnabled = !_busy;
+        ACountryButton.IsEnabled = !_busy && !_replaced;
         _countriesShown = true;
     }
 
@@ -1165,8 +1174,8 @@ public partial class SettingsWindow : Window
             {
                 ASave.IsEnabled = ARemove.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = AUpdateNow.IsEnabled = true;
                 Sync();   // the button that deletes logs is on only while logs are off
-                // the button that was pressed, or Save when it is gone (the update was done): the keyboard stays in the window
-                RefusalFixes.FocusAfterProgress(this, () => had is UIElement { IsVisible: true, IsEnabled: true } element ? element : ASave);
+                // the button that was pressed, or Save when it is gone (the update was done), or the new version's button: the keyboard stays in the window
+                RefusalFixes.FocusAfterProgress(this, () => had is UIElement { IsVisible: true, IsEnabled: true } element ? element : _replaced ? AOpenNew : ASave);
             }
         }
     }
