@@ -94,7 +94,7 @@ From the repository root:
 powershell -NoProfile -ExecutionPolicy Bypass -File snowflake\build.ps1
 ```
 
-This builds with the pinned Go toolchain (1.27.5). It checks the exe's hash against `snowflake\SHA256SUMS`. Then it runs `go vet ./...` and `go test -count=1 ./...` in `snowflake\host`. `-NoTest` skips the vet and tests. `snowflake\SOURCES.sha256` holds a hash of the sources `host` and `verinfo`. A unit test (`SnowflakeSourcesPinTests`) fails when they change without a rebuild.
+This builds with the pinned Go toolchain (1.27.5). It checks the exe's hash against `snowflake\SHA256SUMS`. Then it runs `go vet ./...`, `go test -count=1 ./...` and Go's vulnerability scanner (govulncheck v1.11.0, which looks up vuln.go.dev) in `snowflake\host`. `-NoTest` skips the vet, the tests and the vulnerability scan. `snowflake\SOURCES.sha256` holds a hash of the sources `host` and `verinfo`. A unit test (`SnowflakeSourcesPinTests`) fails when they change without a rebuild.
 
 With Go installed you can also run the tests directly:
 
