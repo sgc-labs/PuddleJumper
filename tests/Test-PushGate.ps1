@@ -177,20 +177,20 @@ try {
         $f = Save-PassStamp $common (& $sw $case.Sw) $case.Fail $case.Start $case.End $started ''
         Assert (-not $f -and $script:StampRefusal -and -not (Test-Path -LiteralPath (Join-Path $common ('sgc-check\passed\' + ('a' * 40))))) "no stamp is written: $($case.Name) ($script:StampRefusal)"
     }
-    # A repository with no Test-Chappaai.ps1 needs no -Ps, one with no Puddle Jumper no -Publish; one that has them still needs them
+    # A repository with no PowerShell file needs no -Ps, one with no Puddle Jumper no -Publish; one that has them still needs them
     foreach ($case in @(
-        @{ Name = 'the library (neither)'; Sw = @{ Ps = $false; Publish = $false; NeedPs = $false; NeedPublish = $false } },
-        @{ Name = 'MALP (neither)'; Sw = @{ Ps = $false; Publish = $false; NeedPs = $false; NeedPublish = $false } },
-        @{ Name = "Chappa'ai (-Ps only)"; Sw = @{ Ps = $true; Publish = $false; NeedPs = $true; NeedPublish = $false } },
-        @{ Name = 'Puddle Jumper (-Publish only)'; Sw = @{ Ps = $false; Publish = $true; NeedPs = $false; NeedPublish = $true } })) {
+        @{ Name = 'a repository with neither'; Sw = @{ Ps = $false; Publish = $false; NeedPs = $false; NeedPublish = $false } },
+        @{ Name = 'the library, MALP and Chappa''ai (-Ps only)'; Sw = @{ Ps = $true; Publish = $false; NeedPs = $true; NeedPublish = $false } },
+        @{ Name = 'a repository with Puddle Jumper and no PowerShell (-Publish only)'; Sw = @{ Ps = $false; Publish = $true; NeedPs = $false; NeedPublish = $true } })) {
         $script:StampRefusal = ''
         $f = Save-PassStamp $common (& $sw $case.Sw) 0 $clean $clean $started ''
         Assert ($f -and (Test-Path -LiteralPath $f)) "a stamp is written where a switch has nothing to run: $($case.Name) ($script:StampRefusal)"
         if ($f) { Remove-Item -LiteralPath $f }
     }
     foreach ($case in @(
-        @{ Name = "Chappa'ai without -Ps"; Sw = @{ Ps = $false; Publish = $false; NeedPs = $true; NeedPublish = $false } },
-        @{ Name = 'Puddle Jumper without -Publish'; Sw = @{ Ps = $false; Publish = $false; NeedPs = $false; NeedPublish = $true } })) {
+        @{ Name = 'the library without -Ps'; Sw = @{ Ps = $false; Publish = $false; NeedPs = $true; NeedPublish = $false } },
+        @{ Name = 'Puddle Jumper without -Ps'; Sw = @{ Ps = $false; Publish = $true; NeedPs = $true; NeedPublish = $true } },
+        @{ Name = 'Puddle Jumper without -Publish'; Sw = @{ Ps = $true; Publish = $false; NeedPs = $true; NeedPublish = $true } })) {
         $script:StampRefusal = ''
         $f = Save-PassStamp $common (& $sw $case.Sw) 0 $clean $clean $started ''
         Assert (-not $f -and $script:StampRefusal -match '^not run with') "no stamp is written: $($case.Name) ($script:StampRefusal)"
@@ -230,6 +230,19 @@ try {
     foreach ($kv in @(@('user.name', 'Test'), @('user.email', 'gate-test'), @('commit.gpgsign', 'false'), @('core.autocrlf', 'false'))) { [void](Invoke-G $stand @('config', $kv[0], $kv[1])) }
     [void](Invoke-G $stand @('add', '-A')); [void](Invoke-G $stand @('commit', '-q', '-m', 'stand-in'))
     $standHead = @(Invoke-G $stand @('rev-parse', 'HEAD'))[0].Trim()
+    # -Ps is needed where git tracks a PowerShell file: the stand-in tracks its check scripts; a folder with only an untracked one tracks none
+    $needs = Get-RepoNeeds $stand
+    Assert ($needs.NeedPs -and -not $needs.NeedPublish) 'a repository that tracks a PowerShell file needs -Ps, and one without Puddle Jumper no -Publish'
+    $bare = Join-Path $tmp 'no-powershell'
+    New-Item -ItemType Directory -Force -Path $bare | Out-Null
+    [void](Invoke-G $bare @('init', '-q', '-b', 'main'))
+    [IO.File]::WriteAllText((Join-Path $bare 'untracked.ps1'), "'only on disk'`n")
+    Assert (-not (Get-RepoNeeds $bare).NeedPs) 'a repository whose only PowerShell file is untracked needs no -Ps'
+    # each parse error is named by file and line; a file that parses gives none
+    [IO.File]::WriteAllText((Join-Path $bare 'good.ps1'), "function Get-One { 1 }`n")
+    [IO.File]::WriteAllText((Join-Path $bare 'broken.ps1'), "function Get-Two {`n    if (1 -eq 1 {`n")
+    $parse = @(Get-PowerShellParseErrors $bare @((Join-Path $bare 'good.ps1'), (Join-Path $bare 'broken.ps1')))
+    Assert ($parse.Count -ge 1 -and -not @($parse | Where-Object { $_ -notmatch '^broken\.ps1:\d+: ' }).Count) "a broken file gives errors that name it and its line, a good one none ($($parse -join ' | '))"
     $runCheck = {   # (the repository's two Pester steps are in it as files with one test each)
         $env:SGC_CHECK_LOCK_NAME = 'Local\SgcLabsFullCheckTest-' + [guid]::NewGuid().ToString('N')
         # started from a folder that is not the repository: relative paths must still be the repository's
@@ -245,7 +258,8 @@ try {
     $env:DOTNET_CLI_UI_LANGUAGE = 'de-DE'
     try { $r = & $runCheck } finally { $env:DOTNET_CLI_UI_LANGUAGE = $savedLang }
     Assert ($r.Code -eq 0) "-Ps -Publish in a repository with neither app exits 0, though dotnet was set to German (it exited $($r.Code))"
-    Assert (@($r.Out | Where-Object { $_ -match '^SKIP  Test-Chappaai\.ps1: not in this repository' }).Count -eq 1 -and @($r.Out | Where-Object { $_ -match '^SKIP  publish and pack: Puddle Jumper is not in this repository' }).Count -eq 1) 'the two steps of an app that is not there say SKIP'
+    Assert (@($r.Out | Where-Object { $_ -match '^PASS  PowerShell files parse in Windows PowerShell 5\.1: [1-9]\d* files, 0 errors' }).Count -eq 1) '-Ps parses the PowerShell files git tracks'
+    Assert (@($r.Out | Where-Object { $_ -match 'Test-Chappaai' }).Count -eq 0 -and @($r.Out | Where-Object { $_ -match '^SKIP  publish and pack: Puddle Jumper is not in this repository' }).Count -eq 1) 'the PowerShell app''s tests are not looked for where they are not, and Puddle Jumper''s step says SKIP'
     Assert (@($r.Out | Where-Object { $_ -match '^SKIP  the shared files: no tools\\Sync-Shared\.ps1' }).Count -eq 1 -and @($r.Out | Where-Object { $_ -match '^SKIP  the personal-data check: no tools\\Test-PersonalData\.ps1' }).Count -eq 1) 'and so do the shared-files and personal-data steps when their scripts are not there'
     Assert (@($r.Out | Where-Object { $_ -match '^PASS  Release build with warnings as errors' }).Count -eq 1) 'the Release build with warnings as errors runs and passes'
     Assert (@($r.Out | Where-Object { $_ -match '^FAIL' }).Count -eq 0 -and @($r.Out | Where-Object { $_ -match '^PASS' }).Count -ge 1) 'and nothing says FAIL'
@@ -253,18 +267,21 @@ try {
     Assert (Test-Path -LiteralPath $standStamp) 'and the pass stamp is written'
     if ($r.Code -ne 0 -or -not (Test-Path -LiteralPath $standStamp)) { $r.Out | Select-Object -First 25 | ForEach-Object { Write-Host "      $_" } }
     [IO.File]::WriteAllText((Join-Path $stand 'T\OneTest.cs'), "public class OneTest { [Fact] public void Passes() => Assert.True(true); [Fact] public void Breaks() => Assert.True(false); }`n")
+    [IO.File]::WriteAllText((Join-Path $stand 'tests\Broken.ps1'), "if (1 -eq 1 {`n")
     [void](Invoke-G $stand @('add', '-A')); [void](Invoke-G $stand @('commit', '-q', '-m', 'a failing test'))
     $standHead2 = @(Invoke-G $stand @('rev-parse', 'HEAD'))[0].Trim()
     $r = & $runCheck
     $failLines = @($r.Out | Where-Object { $_ -match '^FAIL' }).Count
     Assert ($r.Code -ne 0 -and $failLines -ge 1 -and $r.Code -eq $failLines) "a real failure (a failing test) still exits with the number of FAIL lines, and SKIPs are not counted (it exited $($r.Code), $failLines FAIL lines)"
-    Assert (@($r.Out | Where-Object { $_ -match '^SKIP' }).Count -eq 4 -and -not (Test-Path -LiteralPath (Join-Path $stand ('.git\sgc-check\passed\' + $standHead2)))) 'and it still says SKIP for the four steps, and writes no stamp for that commit'
+    Assert (@($r.Out | Where-Object { $_ -match '^SKIP' }).Count -eq 3 -and -not (Test-Path -LiteralPath (Join-Path $stand ('.git\sgc-check\passed\' + $standHead2)))) 'and it still says SKIP for the three steps, and writes no stamp for that commit'
+    Assert (@($r.Out | Where-Object { $_ -match '^FAIL  PowerShell files parse in Windows PowerShell 5\.1: \d+ files, [1-9]\d* errors' }).Count -eq 1 -and @($r.Out | Where-Object { $_ -match '^\s+tests\\Broken\.ps1:1: ' }).Count -ge 1) 'a PowerShell file that does not parse is one FAIL line, naming the file and line'
 
     # The Build's checks that need no network fail here too. A shared copy that is not the library's (a stand-in Sync-Shared.ps1 that says so), a
     # warning only a Release build gives (an unused variable under #if !DEBUG) and a tracked file with personal data each make one FAIL line. The failed build
     # runs no test, as the Build runs none.
     Write-Host 'check.ps1 fails as GitHub''s Build would: a shared file that drifted, a Release-only warning, personal data'
     [IO.File]::WriteAllText((Join-Path $stand 'T\OneTest.cs'), "public class OneTest { [Fact] public void Passes() => Assert.True(true); }`n")
+    Remove-Item -LiteralPath (Join-Path $stand 'tests\Broken.ps1') -Force   # run 2's file that does not parse, so these runs count only their own failures
     [IO.File]::WriteAllText((Join-Path $stand 'T\ReleaseOnly.cs'), "public static class ReleaseOnly { public static void M() {`n#if !DEBUG`n int unused;`n#endif`n } }`n")
     New-Item -ItemType Directory -Force -Path (Join-Path $stand 'tools') | Out-Null
     [IO.File]::WriteAllText((Join-Path $stand 'tools\Sync-Shared.ps1'), "'tools\stand-in.ps1 is not the library''s copy'`nexit 1`n")
@@ -437,6 +454,42 @@ try {
     try { $said = @(& $powershell -NoProfile -ExecutionPolicy Bypass -File $pdCheck -Staged -GenericOnly 2>&1 | ForEach-Object { [string]$_ }); $pdCode = $LASTEXITCODE } finally { Pop-Location }
     Assert ($pdCode -eq 1 -and ($said -join ' ') -match 'found\.txt:2: public IPv4') 'the personal-data check names the file, the line and the rule of what it found'
     Assert (-not ($said -join ' ').Contains($found)) 'and never prints the match itself'
+
+    # the private list (sgc-labs/sgc-shared#125): on a PC without it the generic rules still run, the check says the list was not found, and a
+    # hit still stops it; -RequirePrivate keeps the hard stop; with the list there, it is read. APPDATA points at a folder of the test's own.
+    $pdHome = Join-Path $tmp 'pd-appdata'
+    New-Item -ItemType Directory -Force -Path $pdHome | Out-Null
+    $pdClean = Join-Path $tmp 'pd-clean.txt'; [IO.File]::WriteAllText($pdClean, "nothing personal here`n")
+    $pdHit = Join-Path $tmp 'pd-hit.txt'; [IO.File]::WriteAllText($pdHit, "an address $found here`n")
+    $pdName = Join-Path $tmp 'pd-name.txt'; [IO.File]::WriteAllText($pdName, "a name qzkxw here`n")
+    function Invoke-Pd([string[]]$PdArgs) {
+        $saved = $env:APPDATA; $env:APPDATA = $pdHome
+        try { $o = @(& $powershell -NoProfile -ExecutionPolicy Bypass -File $pdCheck @PdArgs 2>&1 | ForEach-Object { [string]$_ }); $c = $LASTEXITCODE } finally { $env:APPDATA = $saved }
+        [pscustomobject]@{ Code = $c; Out = ($o -join ' ') }
+    }
+    $r = Invoke-Pd @('-Path', $pdClean)
+    Assert ($r.Code -eq 0 -and $r.Out -match 'private list was not found' -and $r.Out -match 'Generic rules only') "without the private list, a clean file passes on the generic rules, and the check says the list was not found: $($r.Out)"
+    Assert (-not $r.Out.Contains($pdHome) -and $r.Out.Contains('%APPDATA%')) 'and it names the list''s place as %APPDATA%, never the user''s own folder'
+    $r = Invoke-Pd @('-Path', $pdHit)
+    Assert ($r.Code -eq 1 -and $r.Out -match 'pd-hit\.txt:1: public IPv4' -and $r.Out -match 'private list was not found') "without the private list, a generic hit still stops it: $($r.Out)"
+    $r = Invoke-Pd @('-Path', $pdClean, '-RequirePrivate')
+    Assert ($r.Code -eq 1 -and $r.Out -match 'is missing, so the check fails') "with -RequirePrivate, a missing private list fails the check: $($r.Out)"
+    $r = Invoke-Pd @('-Path', $pdClean, '-GenericOnly', '-RequirePrivate')
+    Assert ($r.Code -eq 1 -and $r.Out -match 'cannot be used together') "-GenericOnly with -RequirePrivate fails the check: $($r.Out)"
+    $r = Invoke-Pd @('-Path', $pdClean, '-GenericOnly')
+    Assert ($r.Code -eq 0 -and $r.Out -notmatch 'not found') "-GenericOnly (GitHub's Build) passes a clean file and does not ask for the list: $($r.Out)"
+    New-Item -ItemType Directory -Force -Path (Join-Path $pdHome 'Chappaai') | Out-Null
+    [IO.File]::WriteAllText((Join-Path $pdHome 'Chappaai\private-patterns.txt'), "# a test pattern`nqzkxw`n")
+    $r = Invoke-Pd @('-Path', $pdName)
+    Assert ($r.Code -eq 1 -and $r.Out -match 'pd-name\.txt:1: matches a private identifier' -and $r.Out -notmatch 'not found') "with the private list there, a private identifier stops it: $($r.Out)"
+    $r = Invoke-Pd @('-Path', $pdName, '-RequirePrivate')
+    Assert ($r.Code -eq 1 -and $r.Out -match 'matches a private identifier') "and with -RequirePrivate too: $($r.Out)"
+    $r = Invoke-Pd @('-Path', $pdClean, '-RequirePrivate')
+    Assert ($r.Code -eq 0 -and $r.Out -match '1 file\(s\) clean\.' -and $r.Out -notmatch 'Generic rules only') "with the private list there, a clean file passes on both lists: $($r.Out)"
+    $r = Invoke-Pd @('-Path', $pdHit)
+    Assert ($r.Code -eq 1 -and $r.Out -match 'public IPv4') "and the generic rules still run beside it: $($r.Out)"
+    $r = Invoke-Pd @('-Path', $pdName, '-GenericOnly')
+    Assert ($r.Code -eq 0) "-GenericOnly leaves the private list out: $($r.Out)"
 
     Write-Host ''
     Write-Host 'Open issues put on the roadmap board after a push (tools\Add-IssuesToBoard.ps1), with a stand-in gh'
@@ -739,6 +792,28 @@ try {
             return $made
         }
         Assert (Test-HookCommit { [IO.File]::WriteAllText((Join-Path $pc 'notes.md'), "more notes`n"); [void](Invoke-G $pc @('add', '-A')) }) "an ordinary commit goes through: $script:HookOut"
+        # on a PC without the private list (sgc-labs/sgc-shared#125) a commit goes through on the generic rules and says so, and a hit is still
+        # refused; where git's setting sgc.requirePrivatePatterns is set to anything but false, a missing list refuses every commit. The PC's own
+        # git settings are left out (GIT_CONFIG_GLOBAL, GIT_CONFIG_NOSYSTEM), so a maintainer who set it for themselves does not change the answer.
+        $pcSaved = $env:APPDATA, $env:GIT_CONFIG_GLOBAL, $env:GIT_CONFIG_NOSYSTEM
+        $env:APPDATA = Join-Path $tmp 'pd-none'; New-Item -ItemType Directory -Force -Path $env:APPDATA | Out-Null
+        $env:GIT_CONFIG_GLOBAL = Join-Path $tmp 'pd-none\gitconfig'; [IO.File]::WriteAllText($env:GIT_CONFIG_GLOBAL, ''); $env:GIT_CONFIG_NOSYSTEM = '1'
+        try {
+            $notes = { [IO.File]::WriteAllText((Join-Path $pc 'notes.md'), "more notes`n"); [void](Invoke-G $pc @('add', '-A')) }
+            Assert ((Test-HookCommit $notes) -and $script:HookOut -match 'private list was not found') "without the private list, a commit goes through on the generic rules and says so: $script:HookOut"
+            $leak = '8.8.' + '4.5'
+            Assert ((-not (Test-HookCommit { [IO.File]::WriteAllText((Join-Path $pc 'notes.md'), "an address $leak`n"); [void](Invoke-G $pc @('add', '-A')) })) -and $script:HookOut -match 'notes\.md:1: public IPv4') "without the private list, a generic hit is still refused: $script:HookOut"
+            foreach ($v in @('true', 'yes', 'maybe')) {
+                [void](Invoke-G $pc @('config', 'sgc.requirePrivatePatterns', $v))
+                Assert ((-not (Test-HookCommit $notes)) -and $script:HookOut -match 'is missing, so the check fails') "with sgc.requirePrivatePatterns=$v, a missing private list refuses the commit: $script:HookOut"
+            }
+            [void](Invoke-G $pc @('config', 'sgc.requirePrivatePatterns', 'false'))
+            Assert ((Test-HookCommit $notes) -and $script:HookOut -match 'private list was not found') "with sgc.requirePrivatePatterns=false, it is as if unset: $script:HookOut"
+        }
+        finally {
+            [void](Invoke-G $pc @('config', '--unset', 'sgc.requirePrivatePatterns'))
+            $env:APPDATA, $env:GIT_CONFIG_GLOBAL, $env:GIT_CONFIG_NOSYSTEM = $pcSaved
+        }
         Assert (-not (Test-HookCommit { [IO.File]::WriteAllText($pcProps, (& $propsText '0.9.1')); [void](Invoke-G $pc @('add', '-A')) })) "a bump of a commit that was not audited is refused: $script:HookOut"
         $hidden = [ordered]@{
             'a version file git is told not to diff'  = { New-Item -ItemType Directory -Force -Path (Split-Path -Parent $attributes) | Out-Null; [IO.File]::WriteAllText($attributes, "*.props -diff`n"); [IO.File]::WriteAllText($pcProps, (& $propsText '0.9.1')); [void](Invoke-G $pc @('add', '-A')) }
