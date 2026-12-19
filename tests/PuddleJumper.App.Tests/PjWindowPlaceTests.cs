@@ -12,8 +12,9 @@ namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// Where About opens: centred on the window that opened it and wholly on that window's screen, or where it was last left.
-/// WPF itself centres an owned window and holds it to a real screen, so a made-up screen would show nothing: these windows are on the real one, on the hidden desktop that window
-/// tests run on, where nobody sees them.
+/// These windows are on the real screen, not a made-up one (ScrollAccess.UseWorkArea): WPF centres an owned window on its owner and then keeps it inside the usable area of the
+/// real screen nearest the owner, so a made-up area changes nothing, and an owner placed far off every screen would pull About onto the real one. They run on the hidden
+/// desktop that window tests run on, where nobody sees them.
 /// </summary>
 [Collection("TextScale")]
 public sealed class PjWindowPlaceTests : IDisposable
