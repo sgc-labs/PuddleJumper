@@ -49,6 +49,7 @@ Installing Puddle Jumper starts no sharing. When you press **Set up** and say ye
 - The sharing program, `sgc-snowflake.exe`, as a Windows service. It starts with Windows, even when nobody is signed in,
   and runs as Local Service, a built-in Windows account with few rights.
 - A Windows Firewall rule for that program. It only blocks: it keeps the people you help off your home network.
+  Sharing that the 0.8.0 beta set up gets this rule only once you press **Update Snowflake** in Settings.
 - If you choose a speed limit (not on Windows Home), a Windows setting that holds that program to it.
 
 Puddle Jumper itself shows an icon by the clock, and opens when you sign in unless you turn that off.
