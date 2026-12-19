@@ -2,6 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Principal;
 using System.Text;
 
 namespace PuddleJumper.Core.Tests;
@@ -22,7 +23,7 @@ public sealed class SnowflakeProxyTests
             System.Security.AccessControl.FileSecurity closed = new();
             closed.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);         // no one but its owner may change it back
             info.SetAccessControl(closed);
-            Assert.True(SnowflakeProxy.SettingsRefused(file));
+            Assert.True(WithoutPrivileges.Run(() => SnowflakeProxy.SettingsRefused(file)));   // as the app asks: with no Backup privilege
         }
         finally
         {
@@ -143,10 +144,35 @@ public sealed class SnowflakeProxyTests
         using KeyFile key = new(KeyA);
         using (ShutToThisAccount(key.Path))
         {
-            Assert.True(SnowflakeProxy.SettingsRefused(key.Path));   // Windows refuses this account
-            Assert.Null(SnowflakeProxy.ReadStatusKey(key.Path));
+            Assert.True(WithoutPrivileges.Run(() => SnowflakeProxy.SettingsRefused(key.Path)));   // Windows refuses this account
+            Assert.Null(WithoutPrivileges.Run(() => SnowflakeProxy.ReadStatusKey(key.Path)));
         }
         Assert.Equal(KeyA, SnowflakeProxy.ReadStatusKey(key.Path));   // and reads it once it may again
+    }
+
+    [Fact]
+    public void RefusalsAreCheckedAsThisAccountWithNoPrivileges()
+    {
+        string me = WindowsIdentity.GetCurrent().User!.Value;
+        Assert.Equal(me, WithoutPrivileges.Run(() => WindowsIdentity.GetCurrent().User!.Value));
+        Assert.False(WithoutPrivileges.Run(() => WithoutPrivileges.Enabled("SeBackupPrivilege")));
+    }
+
+    [ElevatedFact]
+    public void AnElevatedProcessWithTheBackupPrivilegeOnReadsAShutFile()
+    {
+        // Why the refusals above are checked without privileges: an elevated test that sets sharing up switches the Backup privilege on
+        // for the whole process, and with it Windows grants reading any file opened with backup semantics, whatever its permissions say.
+        SafeFs.EnablePrivileges();
+        Assert.True(WithoutPrivileges.Enabled("SeBackupPrivilege"));
+        using KeyFile key = new(KeyA);
+        using (ShutToThisAccount(key.Path))
+        {
+            Assert.Equal(KeyA, SnowflakeProxy.ReadStatusKey(key.Path));
+            Assert.False(SnowflakeProxy.SettingsRefused(key.Path));
+            Assert.Null(WithoutPrivileges.Run(() => SnowflakeProxy.ReadStatusKey(key.Path)));
+            Assert.True(WithoutPrivileges.Run(() => SnowflakeProxy.SettingsRefused(key.Path)));
+        }
     }
 
     [Fact]
@@ -202,7 +228,7 @@ public sealed class SnowflakeProxyTests
         Assert.Null(server.Authorization);            // and then no header was sent
         using (ShutToThisAccount(right.Path))
         {
-            Assert.Null(await Fetch(server.Port, Me, right.Path));   // a key file this account may not read
+            Assert.Null(await WithoutPrivileges.RunAsync(() => Fetch(server.Port, Me, right.Path)));   // a key file this account may not read
         }
         Assert.NotNull(await Fetch(server.Port, Me, right.Path));   // the key is read again for each fetch
     }

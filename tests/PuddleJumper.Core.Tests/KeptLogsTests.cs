@@ -166,8 +166,8 @@ public sealed class KeptLogsTests
             System.Security.AccessControl.DirectorySecurity closed = new();
             closed.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);   // its owner may still open it again
             info.SetAccessControl(closed);
-            Assert.False(SnowflakeLogChoice.Keeping(conf));
-            Assert.False(SnowflakeLogChoice.TurnedOff(conf));
+            Assert.False(WithoutPrivileges.Run(() => SnowflakeLogChoice.Keeping(conf)));   // as the app asks: with no Backup privilege
+            Assert.False(WithoutPrivileges.Run(() => SnowflakeLogChoice.TurnedOff(conf)));
         }
         finally
         {
