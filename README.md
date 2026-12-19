@@ -28,7 +28,7 @@ The newest is **0.9.0**, a pre-release: `PuddleJumperSetup-0.9.0.exe`. It was te
 3. Open Puddle Jumper from the Start menu and press **Set up**. You need an administrator account.
 4. Its icon is by the clock. If you can't see it, click the **^** arrow there. To keep it in view, right-click the taskbar, choose **Taskbar settings** and turn Puddle Jumper on under **Other system tray icons**.
 
-To remove it, press **Remove Puddle Jumper…** in its Settings, or use Windows Settings > Apps. Sharing is removed with it (from Windows' list, only sharing Puddle Jumper set up). If sharing can't be stopped within about a minute, it is left running: install Puddle Jumper again, press **Remove sharing but keep the app…** in Settings, then remove the app.
+To remove it, press **Remove Puddle Jumper…** in its Settings, or use Windows Settings > Apps. Sharing is removed with it, but only sharing Puddle Jumper set up. Sharing another app set up is left as it is. If sharing can't be stopped within about a minute, it is left running: install Puddle Jumper again, press **Remove sharing but keep the app…** in Settings, then remove the app.
 
 Puddle Jumper does not update itself: to update, you run the next version's download over it. From 0.9.1 it tells you when a newer version is out (**Check for new versions**, in Settings or under **Options** in the setup window on a first install, turns that off). **0.9.0 does not**, so with 0.9.0 look at the Releases page now and then.
 

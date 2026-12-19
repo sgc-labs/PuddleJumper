@@ -23,7 +23,7 @@ Nobody browses from your internet address: what passes through goes only to the 
 - **Is it safe for me?** in About answers the questions people ask before they share.
 - **The record for troubleshooting says more:** what the sharing program is doing, and whether Windows Firewall is on.
 - **Clearer in a standard account.** It says an administrator has to set up sharing, instead of offering a button that can't work.
-- **Fixes:** the data figure is now called data used, and a PC that has helped nobody says 0. The sharing program can write its crash log again. A change of time zone no longer starts the monthly limit again. A wrong clock no longer loses the date your totals started. Setting up or removing sharing handles a leftover speed limit. **Set up** no longer turns on opening at sign-in when you turned it off in Windows' Startup apps. On Windows Home, the notice before setting up no longer speaks of a speed limit. That edition does not have one.
+- **Fixes:** the data figure is now called data used, and a PC that has helped nobody says 0. The sharing program can write its crash log again. A change of time zone no longer starts the monthly limit again. A wrong clock no longer loses the date your totals started. Setting up or removing sharing handles a leftover speed limit. **Set up** no longer turns on opening at sign-in when you turned it off in Windows' Startup apps. On Windows Home, the notice before setting up no longer speaks of a speed limit. That edition does not have one. The Remove buttons leave sharing that another app set up as it is.
 
 ### Privacy: what it contacts
 
@@ -58,7 +58,7 @@ After the update, only the Windows account that set up sharing can see how shari
 
 ### Remove it
 
-Use **Remove Puddle Jumper…** in its own Settings: it stops sharing, then removes the app. Removing it from Windows' Settings > Apps also stops sharing, but only the sharing Puddle Jumper set up. If sharing can't be stopped in time (about a minute), it is left running: install Puddle Jumper again, press **Remove sharing but keep the app…** in Settings, then remove the app.
+Use **Remove Puddle Jumper…** in its own Settings: it stops sharing, then removes the app. Removing it from Windows' Settings > Apps also stops sharing. Both remove only sharing Puddle Jumper set up. If another app, such as Chappa'ai, set up the sharing on this PC, **Remove Puddle Jumper…** changes nothing and says so: remove the app from Settings > Apps. If sharing can't be stopped in time (about a minute), it is left running: install Puddle Jumper again, press **Remove sharing but keep the app…** in Settings, then remove the app.
 
 ### Before you set it up
 
@@ -116,5 +116,6 @@ Free software (GPL-3.0-or-later). Not made or endorsed by the Tor Project.
 | Windows' Startup apps | `SignInStart.Refused` (#204) |
 | The notice on Windows Home | `SetupNotice.LinesFor` and `ParagraphsFor` (#93) |
 | A leftover speed limit | `SnowflakeSetup` and the removal's check before it starts (#189, #190) |
+| The Remove buttons leave sharing another app set up | `SnowflakeRemove.Check` and `SnowflakeLayout.MarkerProvesPuddleJumper`; `ConfirmWords` (Learn more); `SettingsWindow.RemoveAllAsync` keeps the app when the removal is refused (#222) |
 | Sharing and settings kept by an update; Update Snowflake | `docs\packaging-puddle-jumper.md`, on an upgrade and the sharing program; its own version is the library's with `hostVersion` after it (`snowflake\verinfo`; `hostVersion` in `snowflake\host\host.go` is 5, and was 3) |
 | Where it was tested | 0.9.0's records (#11, #16, #93); to be checked against 0.9.1's installer test before publishing |

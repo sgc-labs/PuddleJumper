@@ -466,9 +466,9 @@ public sealed class WordBudgetTests
     /// </summary>
     private static readonly Dictionary<string, (int Shown, int Behind)> QuestionBudgets = new()
     {
-        ["Remove sharing"] = (30, 13),   // that Puddle Jumper stays is on the line
-        ["Remove Puddle Jumper (package)"] = (37, 29),
-        ["Remove Puddle Jumper (installed apps)"] = (47, 34),   // 40 until the Windows 11 three dots
+        ["Remove sharing"] = (30, 23),   // that Puddle Jumper stays is on the line; Learn more says another app's sharing is left
+        ["Remove Puddle Jumper (package)"] = (37, 39),
+        ["Remove Puddle Jumper (installed apps)"] = (47, 44),   // 40 until the Windows 11 three dots
         ["Delete the logs (button)"] = (31, 21),
         ["Delete the logs (turning logs off)"] = (40, 21),
         ["Delete the logs (button, other changes saved with it)"] = (41, 21),
@@ -476,8 +476,8 @@ public sealed class WordBudgetTests
         ["Finish updating Snowflake"] = (30, 17),
         ["Replace Snowflake"] = (38, 53),   // as Update Snowflake, and that the version that comes back may be older
         ["Put back Snowflake"] = (32, 23),   // the program gone, copied again from the app's folder
-        ["Remove what is left"] = (18, 12),
-        ["Remove another account's sharing"] = (33, 21),   // set up under another Windows account: it goes for every account
+        ["Remove what is left"] = (18, 22),
+        ["Remove another account's sharing"] = (33, 31),   // set up under another Windows account: it goes for every account
         ["Open the new version"] = (26, 0),
         ["Close Settings without saving"] = (16, 0),
         ["Update the list of countries"] = (34, 17),   // the paused case is on the line, with who is moved

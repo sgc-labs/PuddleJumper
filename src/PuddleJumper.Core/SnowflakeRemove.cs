@@ -6,8 +6,9 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// Takes away a Snowflake proxy Chappa'ai set up (the -Remove of tools\Snowflake-Setup.ps1): its service, its event log source and its
-/// folder, each only if it is this proxy's. Everything is checked before anything is removed; when the folder is gone already (a
+/// Takes away the Snowflake proxy Puddle Jumper set up: its service, its event log source, its speed limit, its home network block and its
+/// folder, each only if it is this proxy's. A folder is this proxy's only when its marker proves Puddle Jumper set it up, so sharing
+/// Chappa'ai set up is left as it is. Everything is checked before anything is removed; when the folder is gone already (a
 /// removal cut short) what is left is still taken away, each part by the same rule.
 /// </summary>
 /// <param name="sc">The service manager: sc.exe for changes, Windows' own answers for reads.</param>
@@ -17,12 +18,13 @@ namespace PuddleJumper.Core;
 /// <param name="service">The service's name.</param>
 /// <param name="delay">Waits (replaceable in tests).</param>
 /// <param name="limits">The PC's speed limits, or null to leave them.</param>
-/// <param name="onlyPuddleJumpers">
-/// True for a removal nobody was asked about (the installer's): a proxy is removed only when its marker proves Puddle Jumper set it up
-/// (<see cref="SnowflakeLayout.MarkerProvesPuddleJumper"/>), and otherwise all of it is left as it is. This is one check more, never one fewer.
+/// <param name="unasked">
+/// True for a removal nobody was asked about (the installer's): a service with no folder, or an empty folder, is left as well, so only a
+/// proxy whose marker proves Puddle Jumper set it up (<see cref="SnowflakeLayout.MarkerProvesPuddleJumper"/>) is removed.
+/// This is one check more, never one fewer.
 /// </param>
 /// <param name="blocks">The PC's home network blocks, or null to leave them.</param>
-public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IProxyFiles files, string root, string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null, bool onlyPuddleJumpers = false,
+public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IProxyFiles files, string root, string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null, bool unasked = false,
     IHomeNetworkBlocks? blocks = null) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
@@ -61,12 +63,13 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
             if (_hasRoot)
             {
                 if (remove.Files.FolderProblem(remove.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
-                // A setup or a removal cut short (power, a kill) can leave the folder with no marker. It is still this proxy's when it is where the proxy's goes,
-                // nobody else can change it (checked above), it has no marker at all (a marker for another proxy is refused, and so is one that is there but cannot be read:
-                // HoldsOnlyOurFiles counts the marker file as not ours), and nothing but what a setup puts in it is there.
+                // Chappa'ai sets up a proxy with the same service, folder and kind, so only the marker's app line tells them apart.
+                // A folder is removed only when its marker proves it is Puddle Jumper's, or when it holds nothing at all: a setup cut short
+                // before its marker leaves it empty, and a removal takes the marker last. A marker that is there but cannot be read
+                // (too big, or others can write it) is not empty, so it is left as it is.
                 string? marker = remove.Files.ReadMarker(remove.Root);
-                if (!SnowflakeLayout.MarkerIsFor(marker, remove.Service) && !(marker is null && remove.Files.HoldsOnlyOurFiles(remove.Root))) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
                 provenOurs = SnowflakeLayout.MarkerProvesPuddleJumper(marker, remove.Service);
+                if (!provenOurs && !(marker is null && remove.Files.IsEmpty(remove.Root))) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             }
             _hasService = await _service.StateAsync(remove.Service, ct).ConfigureAwait(false) is not null;
             if (_hasService)
@@ -74,9 +77,10 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
                 string? image = _service.Config(remove.Service, ct)?.ImagePath;
                 if (!string.Equals(image, SnowflakeLayout.ImagePath(remove.Root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             }
-            // Chappa'ai sets up a proxy with the same service, folder and kind, so only the marker tells them apart.
-            // With no folder and no service there is no proxy to protect, so leftovers (a record, a speed limit) are still removed.
-            if (remove.OnlyPuddleJumpers && (_hasRoot || _hasService) && !provenOurs) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+            // A service with no folder, or only an empty one, cannot share, so asking to remove it takes it away whoever set it up.
+            // The installer asks nobody, so it leaves anything that is not proved Puddle Jumper's. With no folder and no service
+            // there is no proxy to protect, so leftovers (a record, a speed limit) are still removed.
+            if (remove.Unasked && (_hasRoot || _hasService) && !provenOurs) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (FindLimit() is { } limit)
             {
                 if (!string.Equals(limit.ExePath, Path.Combine(remove.Root, SnowflakeLayout.ExeName), StringComparison.OrdinalIgnoreCase)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
@@ -162,7 +166,7 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
 
     private ISpeedLimits? Limits => limits;
 
-    private bool OnlyPuddleJumpers => onlyPuddleJumpers;
+    private bool Unasked => unasked;
 
     private IHomeNetworkBlocks? Blocks => blocks;
 }

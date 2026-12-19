@@ -281,11 +281,10 @@ public sealed class ElevatedHelperHardeningTests
         ElevatedRunner.RunAsync(new SnowflakeRemove(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask), new ElevatedRequest(SnowflakeRemove.OperationName, new Dictionary<string, JsonElement>(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
 
     [Fact]
-    public async Task AnUnmarkedFolderWithOnlySetupFilesIsRemoved()
+    public async Task AnEmptyUnmarkedFolderIsRemoved()
     {
         FakePc pc = await WithProxyAsync();
-        _ = pc.Folder!.Remove(SnowflakeLayout.MarkerName);
-        pc.HoldsOnlyOurs = true;
+        pc.Folder!.Clear();   // a setup cut short before its marker
         ElevatedResult r = await RemoveAsync(pc);
         Assert.True(r.Done);
         Assert.Null(pc.FolderRoot);
@@ -293,10 +292,10 @@ public sealed class ElevatedHelperHardeningTests
     }
 
     [Fact]
-    public async Task AnUnmarkedFolderWithOtherFilesIsLeftAlone()
+    public async Task AnUnmarkedFolderWithSetupFilesIsLeftAlone()
     {
         FakePc pc = await WithProxyAsync();
-        _ = pc.Folder!.Remove(SnowflakeLayout.MarkerName);   // HoldsOnlyOurs stays false: something else is in the folder
+        _ = pc.Folder!.Remove(SnowflakeLayout.MarkerName);   // what is left could be Chappa'ai's as well as ours
         ElevatedResult r = await RemoveAsync(pc);
         Assert.False(r.Done);
         Assert.Equal(ElevatedWhy.NotThisProxy, r.Why);
@@ -305,11 +304,10 @@ public sealed class ElevatedHelperHardeningTests
     }
 
     [Fact]
-    public async Task AnotherProxysMarkerKeepsAFolderEvenWithOnlyOurFiles()
+    public async Task AnotherProxysMarkerKeepsTheFolder()
     {
         FakePc pc = await WithProxyAsync();
-        pc.Folder![SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes("service=SomethingElse\r\nkind=snowflake\r\n");
-        pc.HoldsOnlyOurs = true;
+        pc.Folder![SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes("service=SomethingElse\r\nkind=snowflake\r\napp=PuddleJumper\r\n");
         ElevatedResult r = await RemoveAsync(pc);
         Assert.False(r.Done);
         Assert.Equal(ElevatedWhy.NotThisProxy, r.Why);
@@ -322,7 +320,6 @@ public sealed class ElevatedHelperHardeningTests
     {
         FakePc pc = await WithProxyAsync();
         pc.FolderUnsafe = "the folder can be changed by Users";
-        pc.HoldsOnlyOurs = true;
         ElevatedResult r = await RemoveAsync(pc);
         Assert.Equal(ElevatedWhy.FolderNotSafe, r.Why);
         Assert.DoesNotContain("Users", r.Reason, StringComparison.Ordinal);   // the helper's own text for it does not reach the person

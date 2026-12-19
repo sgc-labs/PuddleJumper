@@ -227,13 +227,13 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
 
     public string? FolderProblem(string root) => FolderUnsafe;
 
-    /// <summary>The folder holds nothing but what a setup puts in it (the real check lists the folder's files); false by default.</summary>
-    public bool HoldsOnlyOurs { get; set; }
+    /// <summary>The marker file is there but cannot be trusted (over 4 KB, or others can write it), so it reads as none, as the real one does.</summary>
+    public bool MarkerUnreadable { get; set; }
 
-    public bool HoldsOnlyOurFiles(string root) => HoldsOnlyOurs;
+    public bool IsEmpty(string root) => Folder is not null && FolderRoot == root && Folder.Count == 0;
 
     public string? ReadMarker(string root) =>
-        Folder is not null && FolderRoot == root && Folder.TryGetValue(SnowflakeLayout.MarkerName, out byte[]? m) ? Encoding.ASCII.GetString(m) : null;
+        !MarkerUnreadable && Folder is not null && FolderRoot == root && Folder.TryGetValue(SnowflakeLayout.MarkerName, out byte[]? m) ? Encoding.ASCII.GetString(m) : null;
 
     public Task RemoveAsync(string root, CancellationToken cancel)
     {

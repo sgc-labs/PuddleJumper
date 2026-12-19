@@ -58,13 +58,15 @@ public interface IProxyFiles
     string? ReadMarker(string root);
 
     /// <summary>
-    /// True when the folder holds only what setup puts in it (the program, settings file, country lists and data folder, none a link), apart from the marker.
-    /// Lets a removal finish a setup that was cut short. Only asked when no marker could be read, and an unreadable marker file never counts as ours.
-    /// Returns false by default.
+    /// True when the folder is there and holds nothing at all, not even a marker file. A setup cut short before its marker leaves one like this.
+    /// False when anything is in it, when it is a link or when it cannot be read. Returns false by default.
     /// </summary>
-    bool HoldsOnlyOurFiles(string root) => false;
+    bool IsEmpty(string root) => false;
 
-    /// <summary>Deletes the folder and all in it, links as links, retrying a while: the proxy lets go of its files a moment after it stops.</summary>
+    /// <summary>
+    /// Deletes the folder and all in it, links as links, retrying a while: the proxy lets go of its files a moment after it stops.
+    /// The marker goes last, so a removal cut short leaves either the marker or an empty folder.
+    /// </summary>
     Task RemoveAsync(string root, CancellationToken cancel);
 
     /// <summary>True when the folder the proxy's folder goes in (<c>ProgramData\SGC Labs</c>) exists now.</summary>

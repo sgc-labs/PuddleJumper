@@ -103,7 +103,7 @@ internal static class SetupWording
             more: ["If sharing is set up, it carries on with the same settings and totals."], primary: "Update"),
         Repair = Page("Repair Puddle Jumper?", "Repair puts back any missing files.", more: ["Puddle Jumper closes while it is repaired."], primary: "Repair"),
         // The removal takes only sharing Puddle Jumper set up (SnowflakeOperations.UninstallRemoval); sharing set up by the Chappa'ai app stays.
-        // The page does not say so, because someone sent here by the app has just had all sharing removed and the line would mislead them.
+        // The app's own Remove holds to the same rule and keeps the app when it refuses, so the line is true however the person got here.
         // The app's README and release notes explain it.
         Remove = Page("Remove Puddle Jumper?", "The sharing it set up goes too.",
             more: ["Anyone using it is moved to another volunteer. You can install Puddle Jumper again later."], primary: "Remove"),

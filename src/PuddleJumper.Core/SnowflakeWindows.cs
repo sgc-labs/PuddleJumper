@@ -177,27 +177,18 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     }
 
     /// <inheritdoc />
-    public bool HoldsOnlyOurFiles(string root)
+    public bool IsEmpty(string root)
     {
         try
         {
             using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
-            foreach (SafeEntry entry in SafeFs.ListChildren(folder))
-            {
-                bool known = entry.IsDirectory ? entry.Name.Equals("data", StringComparison.OrdinalIgnoreCase) : OurFileNames.Contains(entry.Name, StringComparer.OrdinalIgnoreCase);
-                if (entry.IsLink || !known) { return false; }
-            }
-            return true;
+            return SafeFs.ListChildren(folder).Count == 0;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return false;
         }
     }
-
-    // The marker is left out on purpose. This is asked only when no trusted marker was found, so a marker that is
-    // there but unreadable (too big, or writable by others) means the folder is not ours, and it is left alone.
-    private static readonly string[] OurFileNames = [SnowflakeLayout.ExeName, SnowflakeLayout.NewExeName, SnowflakeLayout.OldExeName, SnowflakeLayout.ConfName, GeoIpLists.V4Name, GeoIpLists.V6Name, SnowflakeLayout.ConfName + WriteThenRename.Suffix, GeoIpLists.V4Name + WriteThenRename.Suffix, GeoIpLists.V6Name + WriteThenRename.Suffix];
 
     /// <inheritdoc />
     public void Create(string root, string serviceSid, string userSid, IReadOnlyDictionary<string, byte[]> files)
@@ -386,7 +377,21 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         try
         {
             using SafeNode folder = SafeFs.OpenRoot(root, directory: true, SafeAccess.Delete);
-            SafeFs.DeleteTree(folder, includeSelf: true);
+            // Everything but the marker first: stopped part way, the folder still holds the marker that says whose it is.
+            foreach (SafeEntry entry in SafeFs.ListChildren(folder))
+            {
+                if (entry.Name.Equals(SnowflakeLayout.MarkerName, StringComparison.OrdinalIgnoreCase)) { continue; }
+                if (entry.IsDirectory && !entry.IsLink)
+                {
+                    using SafeNode child = SafeFs.OpenChild(folder, entry.Name, directory: true, SafeAccess.Delete);
+                    SafeFs.DeleteTree(child, includeSelf: true);
+                }
+                else
+                {
+                    SafeFs.DeleteChild(folder, entry.Name);   // a file, or a link taken away as a link
+                }
+            }
+            SafeFs.DeleteTree(folder, includeSelf: true);   // the marker, then the folder
         }
         catch (Exception e) when (SafeFs.IsNotThere(e))
         {

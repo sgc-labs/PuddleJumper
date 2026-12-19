@@ -78,10 +78,10 @@ public static class SnowflakeOperations
 
     /// <summary>
     /// What the helper does when Windows Installer removes the app: the same removal as the Remove button, with bounded waits so uninstall is not held up.
-    /// Nobody is asked, so only a proxy whose marker shows Puddle Jumper set it up is removed. The support log is written only if logs are not turned off.
+    /// Nobody is asked, so only a proxy whose marker shows Puddle Jumper set it up is removed, and a service with no folder is left too. The support log is written only if logs are not turned off.
     /// </summary>
     public static ElevatedUninstallJob UninstallRemoval { get; } = new(
-        delay => MakeRemove(new WindowsServiceManager(), new RegistryEventSources(), new ProxyFolder(delay), new WindowsSpeedLimits(), new WindowsHomeNetworkBlocks(), delay, onlyPuddleJumpers: true),
+        delay => MakeRemove(new WindowsServiceManager(), new RegistryEventSources(), new ProxyFolder(delay), new WindowsSpeedLimits(), new WindowsHomeNetworkBlocks(), delay, unasked: true),
         () => SnowflakeLogChoice.KeepingSafely(SnowflakeProxy.ConfPath),
         appEnder: new InstalledAppEnder(new WindowsProcessTable()),
         startEntry: StartEntryName,
@@ -103,8 +103,8 @@ public static class SnowflakeOperations
     public const string CheckForNewVersionsName = "CheckForNewVersions";
 
     /// <summary>The removal of a proxy, on the real PC's seams (the allowlist's and the installer's removal are made here, so they differ only in what is passed).</summary>
-    private static SnowflakeRemove MakeRemove(WindowsServiceManager sc, RegistryEventSources events, ProxyFolder files, WindowsSpeedLimits limits, WindowsHomeNetworkBlocks blocks, Func<TimeSpan, CancellationToken, Task>? delay = null, bool onlyPuddleJumpers = false) =>
-        new(sc, events, files, SnowflakeProxy.RootPath, delay: delay, limits: limits, onlyPuddleJumpers: onlyPuddleJumpers, blocks: blocks);
+    private static SnowflakeRemove MakeRemove(WindowsServiceManager sc, RegistryEventSources events, ProxyFolder files, WindowsSpeedLimits limits, WindowsHomeNetworkBlocks blocks, Func<TimeSpan, CancellationToken, Task>? delay = null, bool unasked = false) =>
+        new(sc, events, files, SnowflakeProxy.RootPath, delay: delay, limits: limits, unasked: unasked, blocks: blocks);
 
     /// <summary>The allowlist, keyed by operation name.</summary>
     /// <param name="appFolder">The folder the helper runs from (its own, already checked admin-only).</param>

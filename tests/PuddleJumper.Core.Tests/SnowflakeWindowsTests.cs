@@ -323,22 +323,38 @@ public sealed class SnowflakeWindowsTests
     }
 
     [Fact]
-    public void OnlyWhatASetupPutsThereCountsAsOurs()
+    public void OnlyAFolderWithNothingInItIsEmpty()
     {
         using TestFolder temp = new();
         ProxyFolder folder = new();
-        Assert.False(folder.HoldsOnlyOurFiles(temp.Combine("none")));   // not there
-        Assert.True(folder.HoldsOnlyOurFiles(temp.Path));   // empty: nothing of anyone else's
-        foreach (string name in new[] { SnowflakeLayout.ExeName, SnowflakeLayout.NewExeName, SnowflakeLayout.OldExeName, SnowflakeLayout.ConfName, GeoIpLists.V4Name, GeoIpLists.V6Name, SnowflakeLayout.ConfName + WriteThenRename.Suffix, GeoIpLists.V4Name + WriteThenRename.Suffix, GeoIpLists.V6Name + WriteThenRename.Suffix }) { _ = temp.MakeFile(name); }   // the last three: a write cut short leaves one
-        _ = temp.MakeDirectory("data");
-        Assert.True(folder.HoldsOnlyOurFiles(temp.Path));
+        Assert.False(folder.IsEmpty(temp.Combine("none")));   // not there
+        Assert.True(folder.IsEmpty(temp.Path));
         _ = temp.MakeFile(SnowflakeLayout.MarkerName);
-        Assert.False(folder.HoldsOnlyOurFiles(temp.Path));   // asked only when no marker could be read: a marker file that is there but unreadable is never taken for ours
+        Assert.False(folder.IsEmpty(temp.Path));   // a marker alone, even one that cannot be read
         File.Delete(temp.Combine(SnowflakeLayout.MarkerName));
-        foreach (string name in new[] { "state.json", "totals-since.json", "snowflake.log", "crash.log" }) { _ = temp.MakeFile(@"data\" + name); }
-        Assert.True(folder.HoldsOnlyOurFiles(temp.Path));   // what the proxy keeps in its data folder is not looked at: the whole folder is the proxy's
-        _ = temp.MakeFile("theirs.txt");
-        Assert.False(folder.HoldsOnlyOurFiles(temp.Path));   // one file that is not a setup's makes it someone else's folder
+        _ = temp.MakeFile(SnowflakeLayout.ExeName);
+        Assert.False(folder.IsEmpty(temp.Path));
+        File.Delete(temp.Combine(SnowflakeLayout.ExeName));
+        _ = temp.MakeDirectory("data");
+        Assert.False(folder.IsEmpty(temp.Path));
+    }
+
+    [ElevatedFact]
+    public async Task ARemovalCutShortLeavesTheMarker()
+    {
+        using TestFolder temp = new();
+        string root = Path.Combine(AdminParent(temp), "proxy");
+        ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
+        folder.Create(root, ServiceSid, FakePc.UserSid, Files);
+        Assert.True(string.CompareOrdinal(SnowflakeLayout.MarkerName, SnowflakeLayout.ExeName) < 0);   // listed first, so only the order of the removal keeps it
+        using (FileStream held = new(Path.Combine(root, SnowflakeLayout.ExeName), FileMode.Open, FileAccess.Read, FileShare.Read))   // a program still running holds its file like this
+        {
+            _ = await Assert.ThrowsAnyAsync<IOException>(() => folder.RemoveAsync(root, CancellationToken.None));
+        }
+        Assert.NotNull(folder.ReadMarker(root));
+        Assert.False(Directory.Exists(Path.Combine(root, "data")));
+        await folder.RemoveAsync(root, CancellationToken.None);
+        Assert.False(Directory.Exists(root));
     }
 
     [ElevatedFact]
@@ -366,18 +382,15 @@ public sealed class SnowflakeWindowsTests
     }
 
     [Fact]
-    public void AnOtherFolderOrADataLinkIsNotOurs()
+    public void AFolderHoldingOnlyALinkIsNotEmpty()
     {
         using TestFolder temp = new();
-        ProxyFolder folder = new();
-        _ = temp.MakeDirectory("other");
-        Assert.False(folder.HoldsOnlyOurFiles(temp.Path));
+        Host.MakeJunction(temp.Combine("data"), Environment.SystemDirectory);
+        Assert.False(new ProxyFolder().IsEmpty(temp.Path));
         using TestFolder second = new();
-        Host.MakeJunction(second.Combine("data"), Environment.SystemDirectory);
-        Assert.False(folder.HoldsOnlyOurFiles(second.Path));   // "data" is a link: never taken for the proxy's own
-        using TestFolder third = new();
-        _ = third.MakeFile("data");
-        Assert.False(folder.HoldsOnlyOurFiles(third.Path));   // and a file where the data folder goes is not it either
+        string link = second.Combine("link");
+        Host.MakeJunction(link, temp.MakeDirectory("empty"));
+        Assert.False(new ProxyFolder().IsEmpty(link));   // the folder itself a link: not looked through
     }
 
     private static string UnderProgramData() =>

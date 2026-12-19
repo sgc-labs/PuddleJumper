@@ -29,15 +29,15 @@ public sealed class SnowflakeOperationsTests
         Assert.True(SnowflakeOperations.UninstallRemoval.Whole < TimeSpan.FromMinutes(1));
         // the job's one wait reaches both seams that wait (the service's stop and the folder's delete): read from the source, because the seams are the real ones
         string source = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Core", "SnowflakeOperations.cs"));
-        Assert.Contains("delay => MakeRemove(new WindowsServiceManager(), new RegistryEventSources(), new ProxyFolder(delay), new WindowsSpeedLimits(), new WindowsHomeNetworkBlocks(), delay, onlyPuddleJumpers: true)", source, StringComparison.Ordinal);
+        Assert.Contains("delay => MakeRemove(new WindowsServiceManager(), new RegistryEventSources(), new ProxyFolder(delay), new WindowsSpeedLimits(), new WindowsHomeNetworkBlocks(), delay, unasked: true)", source, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void OnlyInstallerRemovalKeepsToPuddleJumpers()
+    public void OnlyInstallerRemovalLeavesAServiceWithNoFolder()
     {
-        System.Reflection.PropertyInfo only = typeof(SnowflakeRemove).GetProperty("OnlyPuddleJumpers", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-        Assert.Equal(true, only.GetValue(Make(SnowflakeOperations.UninstallRemoval)));
-        Assert.Equal(false, only.GetValue(SnowflakeOperations.Allowlist(@"C:\Program Files\Puddle Jumper")[SnowflakeRemove.OperationName]));   // the button asks first, so it removes Chappa'ai's too when told to
+        System.Reflection.PropertyInfo unasked = typeof(SnowflakeRemove).GetProperty("Unasked", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        Assert.Equal(true, unasked.GetValue(Make(SnowflakeOperations.UninstallRemoval)));
+        Assert.Equal(false, unasked.GetValue(SnowflakeOperations.Allowlist(@"C:\Program Files\Puddle Jumper")[SnowflakeRemove.OperationName]));   // the button asks first, so it takes away a service that cannot share
     }
 
     private static IElevatedOperation Make(ElevatedUninstallJob job)
