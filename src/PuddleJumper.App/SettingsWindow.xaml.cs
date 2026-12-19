@@ -182,8 +182,7 @@ public partial class SettingsWindow : Window
     internal void ForStandardAccount()
     {
         _standard = true;
-        AStandardNote.Text = StandardText + Environment.NewLine + SnowflakeSummary.AskAnAdministrator;
-        AStandardNote.Visibility = Visibility.Visible;
+        ShowNote();
         ADeleteLogsRow.Visibility = ACountryButton.Visibility = ACountryHelp.Visibility = Visibility.Collapsed;
         ARemoveTitle.Visibility = ARemovals.Visibility = Visibility.Collapsed;
         AutomationProperties.SetHelpText(ASave, StandardSaveHelp);
@@ -199,6 +198,18 @@ public partial class SettingsWindow : Window
     /// <summary>True once the window was made the one shown when part of sharing was left behind.</summary>
     private bool _leftBehind;
 
+    /// <summary>Said under the title to a standard account when part of sharing was left behind on this PC.</summary>
+    internal const string LeftBehindStandardText = "Part of sharing is left on this PC. Only an administrator can remove it.";
+
+    /// <summary>The note under the title, for a standard account, part of sharing left behind, or both, whichever was set first.</summary>
+    private void ShowNote()
+    {
+        AStandardNote.Text = _standard
+            ? (_leftBehind ? LeftBehindStandardText : StandardText) + Environment.NewLine + SnowflakeSummary.AskAnAdministrator
+            : LeftBehindText;
+        AStandardNote.Visibility = Visibility.Visible;
+    }
+
     /// <summary>Whether the choices about sharing are shown as they are and cannot be changed: for a standard account, and when part of sharing was left behind.</summary>
     private bool SharingLocked => _standard || _leftBehind;
 
@@ -209,8 +220,7 @@ public partial class SettingsWindow : Window
     internal void ForLeftBehind()
     {
         _leftBehind = true;
-        AStandardNote.Text = LeftBehindText;
-        AStandardNote.Visibility = Visibility.Visible;
+        ShowNote();
         ALimitsTitle.Visibility = ALimitsCard.Visibility = Visibility.Collapsed;
         AKeepLogsRow.Visibility = ADeleteLogsRow.Visibility = ALogsDivider.Visibility = Visibility.Collapsed;
         ACountriesTitle.Visibility = ACountriesCard.Visibility = Visibility.Collapsed;

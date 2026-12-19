@@ -91,6 +91,7 @@ public sealed class PjVocabularyTests
         yield return MainWindow.RemoveLeftoverHelp;
         yield return MainWindow.RemoveSharingHelp;
         yield return SettingsWindow.LeftBehindText;
+        yield return SettingsWindow.LeftBehindStandardText;
         yield return UpdatedWhileOpen.Sentence;
         yield return UpdatedWhileOpen.Button;
         yield return UpdatedWhileOpen.ButtonHelp;

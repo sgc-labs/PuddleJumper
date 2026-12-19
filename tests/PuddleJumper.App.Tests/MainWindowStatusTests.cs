@@ -779,6 +779,21 @@ public sealed class MainWindowStatusTests
     });
 
     [Fact]
+    public void AStandardAccountGetsNoMadeUpLimitsWhenLeftBehind() => Sta.Run(() =>
+    {
+        PjWindow w = LeftBehind(() => false, new ProxyStatus { AccountCanApprove = false });
+        w.NewSettingsWindow = (current, speed) => new PjSettings(current, speed, false, false, true) { ReadSharingProgram = _ => Task.FromResult(SharingProgramState.NotSetUp) };
+        Poll(w);
+        Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.LeftBehind.Headline));
+        PjSettings settings = w.MakeSettingsWindow(SnowflakeSettings.Default(SnowflakePorts.Lowest), 0);
+        Assert.StartsWith(PjSettings.LeftBehindStandardText, settings.AStandardNote.Text, StringComparison.Ordinal);
+        Assert.Equal(Visibility.Collapsed, settings.ALimitsCard.Visibility);
+        Assert.Equal(Visibility.Collapsed, settings.ARemoveTitle.Visibility);
+        settings.Close();
+        w.Close();
+    });
+
+    [Fact]
     public void UnreadableSettingsAreSaidWhenNothingIsLeft() => Sta.Run(() =>
     {
         bool opened = false;

@@ -959,8 +959,8 @@ public partial class MainWindow : Window
     internal SettingsWindow MakeSettingsWindow(SnowflakeSettings current, int? speed)
     {
         SettingsWindow window = NewSettingsWindow(current, speed);
-        if (!_status.AccountCanApprove) { window.ForStandardAccount(); }   // nothing in it that only an administrator can do
-        else if (_status.IsLeftBehind) { window.ForLeftBehind(); }   // only Remove and the per-user choices
+        if (_status.IsLeftBehind) { window.ForLeftBehind(); }   // its settings went with its folder: no limits, logs or countries to show
+        if (!_status.AccountCanApprove) { window.ForStandardAccount(); }   // nothing in it that only an administrator can do, Remove included
         window.ShowCost(_shown?.Reading?.ConnectionCost ?? ConnectionCost.NotReported);
         return window;
     }

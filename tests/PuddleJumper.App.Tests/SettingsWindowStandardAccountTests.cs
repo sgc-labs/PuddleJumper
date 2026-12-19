@@ -141,4 +141,27 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(1, p.Removed);
         Assert.True(w.Removed);
     });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LeftBehindForAStandardAccountShowsNoLimitsAndNoRemove(bool standardFirst) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Sharing = SharingProgramState.NotSetUp, Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
+        SettingsWindow w = Make(p, settings: SnowflakeSettings.Default(SnowflakePorts.Lowest), speed: 10);
+        w.UninstallPlan = new AppUninstallPlan(UninstallKind.Package, null);
+        if (standardFirst) { w.ForStandardAccount(); w.ForLeftBehind(); }
+        else { w.ForLeftBehind(); w.ForStandardAccount(); }
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => p.SharingReads == 1));
+        Looks.Settle(w);
+        Assert.Equal(PuddleJumper.App.SettingsWindow.LeftBehindStandardText + Environment.NewLine + PuddleJumper.Core.SnowflakeSummary.AskAnAdministrator, w.AStandardNote.Text);
+        // the defaults it was made with are not this PC's limits: none of them is shown, and nothing only an administrator can do is offered
+        Assert.All(new FrameworkElement[] { w.ALimitsTitle, w.ALimitsCard, w.AKeepLogsRow, w.ADeleteLogsRow, w.ACountriesTitle, w.ACountriesCard, w.ARemoveTitle, w.ARemove, w.ARemoveAll }, e => Assert.False(e.IsVisible, e.Name));
+        Assert.Equal(CloseAndSave, Looks.Walk(w).OfType<Button>().Where(b => b.IsVisible).Select(b => b.Name).Order(StringComparer.Ordinal));
+        Assert.True(w.ASignIn.IsEnabled);
+        Assert.Empty(p.Looked);
+        w.Close();
+    });
 }
