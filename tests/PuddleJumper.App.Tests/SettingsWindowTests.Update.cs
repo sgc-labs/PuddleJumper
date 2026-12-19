@@ -98,7 +98,11 @@ public sealed partial class SettingsWindowTests
         Assert.Equal("Open the new version", AccessName(w.AOpenNew));
         Assert.False(string.IsNullOrWhiteSpace(HelpOf(w.AOpenNew)));
         Assert.False(InsideScroller(w.AStale));   // never out of sight
-        Assert.Same(w.AOpenNew, Looks.Focused(w));   // below the scrolling part: Tab would take fourteen stops to get there
+        Rect banner = InClient(w.AStale, w), choices = InClient(w.AScroll, w);   // the first thing in the window: at the top, above the choices that are all greyed
+        Assert.True(banner.Top < choices.Top && banner.Bottom <= choices.Top + 0.5, "the notice is not above the choices: " + banner + " and " + choices);
+        Assert.True(banner.Top < 40, "the notice is not at the top of the window: " + banner);
+        Assert.False(w.ASave.IsEnabled);
+        Assert.Same(w.AOpenNew, Looks.Focused(w));   // at the top, in view: Tab would take fourteen stops to get to a button below the choices
         Click(w.AOpenNew);
         Assert.Equal(1, p.Opened);
         w.Close();

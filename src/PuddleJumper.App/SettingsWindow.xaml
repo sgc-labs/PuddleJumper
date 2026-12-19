@@ -10,17 +10,30 @@
         FocusManager.FocusedElement="{Binding ElementName=ALimitPeople}">
     <!-- Settings (docs\design\puddle-jumper-design.md section 11.2). One column of cards; each setting's explanation sits behind its "i".
          The removals have their own section, and Cancel and Save stay in a footer that is always in view. The choices scroll on a small
-         screen or with big text; errors, refusals and update notices sit outside the scrolling part so they stay visible. Enter saves, Esc cancels.
+         screen or with big text; errors, refusals and update notices sit outside the scrolling part so they stay visible. The notice that this copy was
+         replaced is the first thing in the window, above the choices, so it is seen before anything is touched. A number that cannot be used is said
+         directly under its box, which has the error edge, and Save stays off until it is mended. Enter saves, Esc cancels.
          Sub-rows are indented by a 44 spacer that grows with the text plus a fixed 12 gap, so they line up with the switch text at every size.
          Styles are dynamic resources; BrandWindow.Prepare supplies them when a test builds the window without App.xaml. -->
     <Grid>
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <ScrollViewer x:Name="AScroll" Style="{DynamicResource Brand.Style.ScrollViewer}" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <!-- Read-only: this copy was replaced by an update while it was open, so everything below is off. First, above the choices, with its one button; announced when it appears. -->
+        <ContentControl x:Name="AStale" Grid.Row="0" Style="{DynamicResource Brand.Style.Notice}" Margin="28,16,28,0" Visibility="Collapsed">
+            <shell:EdgeRow Gap="12">
+                <TextBlock x:Name="AStaleText" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center"
+                           AutomationProperties.LiveSetting="Assertive" />
+                <Button x:Name="AOpenNew" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Open the new version"
+                        AutomationProperties.HelpText="Opens the new version of Puddle Jumper that was installed, and closes this one." />
+            </shell:EdgeRow>
+        </ContentControl>
+
+        <ScrollViewer x:Name="AScroll" Style="{DynamicResource Brand.Style.ScrollViewer}" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <!-- the columns of every row (the number, its unit, the "i") are one size in every card, so the boxes line up -->
             <StackPanel Margin="28,24,28,24" Grid.IsSharedSizeScope="True">
                 <TextBlock Text="Settings" Style="{DynamicResource Brand.Style.Text.Title}" AutomationProperties.HeadingLevel="Level1" />
@@ -56,6 +69,15 @@
                             <d:InfoGlyphButton x:Name="APeopleInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About limiting people at once"
                                           AutomationProperties.HelpText="Shows or hides a note about this setting." />
                         </Grid>
+                        <!-- what is wrong with the number above, directly under it; its box has the error edge (d:InputError.HasError) -->
+                        <Grid x:Name="APeopleError" Margin="20,0,20,8" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <d:StateMark Style="{DynamicResource Brand.Style.StateMark}" Level="Problem" Margin="0,0,8,0" VerticalAlignment="Top" />
+                            <TextBlock x:Name="APeopleErrorText" Grid.Column="1" Style="{DynamicResource Brand.Style.Text.FieldError}" AutomationProperties.LiveSetting="Assertive" />
+                        </Grid>
                         <TextBlock x:Name="APeopleNote" Text="The most people who can use it at the same time. A change stops sharing for at least 3 minutes: a lower limit at once, moving anyone using it now to another volunteer, and a higher one once nobody is connected." Style="{DynamicResource Brand.Style.Text.Secondary}"
                                    Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         <Separator Style="{DynamicResource Brand.Style.Divider}" />
@@ -75,6 +97,15 @@
                             <d:InfoGlyphButton x:Name="AMonthInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About the monthly limit"
                                           AutomationProperties.HelpText="Shows or hides a note about this setting." />
                         </Grid>
+                        <!-- what is wrong with the number above, directly under it; its box has the error edge (d:InputError.HasError) -->
+                        <Grid x:Name="AGBError" Margin="20,0,20,8" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <d:StateMark Style="{DynamicResource Brand.Style.StateMark}" Level="Problem" Margin="0,0,8,0" VerticalAlignment="Top" />
+                            <TextBlock x:Name="AGBErrorText" Grid.Column="1" Style="{DynamicResource Brand.Style.Text.FieldError}" AutomationProperties.LiveSetting="Assertive" />
+                        </Grid>
                         <TextBlock x:Name="AMonthNote" Text="Counts data sent and received with the people you help and with Tor." Style="{DynamicResource Brand.Style.Text.Secondary}"
                                    Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         <Grid Margin="20,0,20,4">
@@ -90,6 +121,15 @@
                             </DockPanel>
                             <TextBox x:Name="ADay" Grid.Column="1" Style="{DynamicResource Brand.Style.TextBox}" shell:TextScale.Width="76" Margin="12,0,0,0" TextAlignment="Right"
                                      VerticalAlignment="Center" AutomationProperties.Name="Month starts on day" AutomationProperties.LabeledBy="{Binding ElementName=ADayLabel}" />
+                        </Grid>
+                        <!-- what is wrong with the number above, directly under it; its box has the error edge (d:InputError.HasError) -->
+                        <Grid x:Name="ADayError" Margin="20,0,20,8" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <d:StateMark Style="{DynamicResource Brand.Style.StateMark}" Level="Problem" Margin="0,0,8,0" VerticalAlignment="Top" />
+                            <TextBlock x:Name="ADayErrorText" Grid.Column="1" Style="{DynamicResource Brand.Style.Text.FieldError}" AutomationProperties.LiveSetting="Assertive" />
                         </Grid>
                         <Grid Margin="20,0,20,4">
                             <Grid.ColumnDefinitions>
@@ -132,6 +172,15 @@
                             <TextBlock x:Name="ASpeedUnit" Grid.Column="2" Text="Mbps" Style="{DynamicResource Brand.Style.Text.Secondary}" shell:TextScale.Width="44" Margin="8,0,8,0" VerticalAlignment="Center" />
                             <d:InfoGlyphButton x:Name="ASpeedInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About the speed limit"
                                           AutomationProperties.HelpText="Shows or hides a note about this setting." />
+                        </Grid>
+                        <!-- what is wrong with the number above, directly under it; its box has the error edge (d:InputError.HasError) -->
+                        <Grid x:Name="ASpeedError" Margin="20,0,20,8" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <d:StateMark Style="{DynamicResource Brand.Style.StateMark}" Level="Problem" Margin="0,0,8,0" VerticalAlignment="Top" />
+                            <TextBlock x:Name="ASpeedErrorText" Grid.Column="1" Style="{DynamicResource Brand.Style.Text.FieldError}" AutomationProperties.LiveSetting="Assertive" />
                         </Grid>
                         <!-- said whenever it applies, not behind the "i": the switch is greyed out and a person needs to know why -->
                         <TextBlock x:Name="ASpeedUnknown"
@@ -269,7 +318,7 @@
         <!-- What needs the person's eye is here, outside the scrolling part: a newer version is installed (one button opens it), a number is wrong, a change was refused. -->
         <!-- At most two fifths of the window (StripsShare), scrolling inside that, so the choices keep room at the biggest text size.
              A button in here takes focus and scrolls into view. -->
-        <ScrollViewer x:Name="AStrips" Style="{DynamicResource Brand.Style.ScrollViewer}" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <ScrollViewer x:Name="AStrips" Style="{DynamicResource Brand.Style.ScrollViewer}" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
         <StackPanel Margin="28,0,28,12">
             <!-- First, so it is in view when the strip scrolls to the top. The error or note in a sentence, with a shape as well
                  (a diamond for a problem, a ring for "nothing was changed"). Selectable, and announced when it appears. -->
@@ -285,19 +334,11 @@
                          AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"
                          Visibility="Collapsed" />
             </Grid>
-            <ContentControl x:Name="AStale" Style="{DynamicResource Brand.Style.Notice}" Margin="0,12,0,0" Visibility="Collapsed">
-                <shell:EdgeRow Gap="12">
-                    <TextBlock x:Name="AStaleText" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center"
-                               AutomationProperties.LiveSetting="Assertive" />
-                    <Button x:Name="AOpenNew" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Open the new version"
-                            AutomationProperties.HelpText="Opens the new version of Puddle Jumper that was installed, and closes this one." />
-                </shell:EdgeRow>
-            </ContentControl>
         </StackPanel>
         </ScrollViewer>
 
         <!-- Close and Save, always in view -->
-        <Border Grid.Row="2" Style="{DynamicResource Brand.Style.FooterBar}">
+        <Border Grid.Row="3" Style="{DynamicResource Brand.Style.FooterBar}">
             <shell:ButtonRow>
                 <Button x:Name="AClose" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Close" IsCancel="True"
                         AutomationProperties.HelpText="Closes this window. Asks first if a change is not saved." />

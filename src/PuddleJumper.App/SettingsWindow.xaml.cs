@@ -12,6 +12,7 @@ using System.Windows.Interop;
 using PuddleJumper.Core;
 using Sgc.Core;
 using Sgc.Shell;
+using Sgc.Shell.Design;
 
 namespace PuddleJumper.App;
 
@@ -126,7 +127,11 @@ public partial class SettingsWindow : Window
             choice.Checked += (_, _) => PermissionSentenceIsOld();
             choice.Unchecked += (_, _) => PermissionSentenceIsOld();
         }
-        foreach (TextBox box in new[] { APeople, AGB, ADay, ASpeed }) { box.TextChanged += (_, _) => PermissionSentenceIsOld(); }
+        foreach (TextBox box in new[] { APeople, AGB, ADay, ASpeed })
+        {
+            box.TextChanged += (_, _) => PermissionSentenceIsOld();
+            box.TextChanged += (_, _) => { _ = ShowFieldError(); };   // a number that cannot be used is said under its box as it is typed, and Save stays off until it is mended
+        }
         ASpread.Checked += (_, _) => { if (ASpreadNote.Visibility == Visibility.Visible) { LiveRegion.Announce(ASpreadNote); } };   // what ticking it does is said to a screen reader, which is not looking at it
         ALimitSpeed.Checked += (_, _) => { if (ASpeedGuide.Visibility == Visibility.Visible) { LiveRegion.Announce(ASpeedGuide); } };   // so is that the limit is a guide: said to a screen reader when it is switched on
         foreach ((ToggleButton glyph, UIElement note) in new (ToggleButton, UIElement)[]
@@ -429,6 +434,7 @@ public partial class SettingsWindow : Window
         APeopleUnit.SetResourceReference(TextBlock.ForegroundProperty, APeople.IsEnabled ? "Brand.TextSecondary" : "Brand.TextDisabled");   // and so is each box's unit
         AGBUnit.SetResourceReference(TextBlock.ForegroundProperty, AGB.IsEnabled ? "Brand.TextSecondary" : "Brand.TextDisabled");
         ASpeedUnit.SetResourceReference(TextBlock.ForegroundProperty, ASpeed.IsEnabled ? "Brand.TextSecondary" : "Brand.TextDisabled");
+        _ = ShowFieldError();   // a switch turned off takes its box's problem with it; one turned on may bring one
     }
 
     /// <summary>Opens or closes the note behind an "i"; an opened note is announced to a screen reader, which is not looking where it appears.</summary>
@@ -559,13 +565,51 @@ public partial class SettingsWindow : Window
             return true;
         }
         string problem = _form.Problem!;
-        Say(problem, isProblem: false);   // a hint in the note style (a ring, the text colour), not a fault with a diamond: Save is still refused and the keyboard still goes to the box
-        if (OffendingBox(problem) is { } box)
+        if (ShowFieldError(announce: true) is { } box)
         {
             _ = box.Focus();   // the keyboard goes to the number to fix, with what is in it selected to type over
             box.SelectAll();
         }
+        else { Say(problem, isProblem: false); }   // no box is the cause: said in the strip above the footer, a hint in the note style (a ring, the text colour), not a fault with a diamond
         return false;
+    }
+
+    /// <summary>The number box whose problem is said under it now, or null; Save is off while there is one.</summary>
+    private bool _invalid;
+
+    /// <summary>
+    /// Says what is wrong with a number directly under its box, marks the box with the error edge, and keeps Save off until it is mended: the form's first problem, at the box that causes it.
+    /// With no problem, or none that a box causes (then Save still asks and says it in the strip), every box is clean. Announced when the sentence changes, or at each call with <paramref name="announce"/>.
+    /// </summary>
+    /// <returns>The box the problem is about, or null.</returns>
+    private TextBox? ShowFieldError(bool announce = false)
+    {
+        string? problem = null;
+        TextBox? bad = null;
+        if (!SharingLocked && !_replaced && !ReadFormQuietly())
+        {
+            problem = _form.Problem;
+            bad = problem is null ? null : OffendingBox(problem);
+        }
+        foreach ((TextBox box, FrameworkElement row, TextBlock text) in new (TextBox, FrameworkElement, TextBlock)[]
+        {
+            (APeople, APeopleError, APeopleErrorText), (AGB, AGBError, AGBErrorText), (ADay, ADayError, ADayErrorText), (ASpeed, ASpeedError, ASpeedErrorText),
+        })
+        {
+            bool here = ReferenceEquals(box, bad);
+            InputError.SetHasError(box, here);
+            bool opening = here && row.Visibility != Visibility.Visible;
+            row.Visibility = here ? Visibility.Visible : Visibility.Collapsed;   // shown before it is said: a hidden line is not in what a screen reader sees
+            if (opening && box.IsKeyboardFocusWithin)
+            {
+                row.UpdateLayout();
+                row.BringIntoView();   // a person typing at the bottom of the choices sees what is wrong with the number they are typing
+            }
+            if (here) { LiveRegion.Say(text, problem!, always: announce); }
+        }
+        _invalid = bad is not null;
+        ASave.IsEnabled = !_busy && !_replaced && !_invalid;
+        return bad;
     }
 
     /// <summary>
@@ -678,12 +722,12 @@ public partial class SettingsWindow : Window
     /// <summary>What the button for the new version does: opens the installed copy and ends this one; a test swaps it.</summary>
     internal Action OpenNewVersion { get; set; } = UpdatedWhileOpen.OpenNew;
 
-    /// <summary>Said above the footer once this copy was replaced.</summary>
+    /// <summary>Said at the top of the window once this copy was replaced.</summary>
     internal const string UpdatedWhileOpenText = UpdatedWhileOpen.Sentence;
 
     /// <summary>
     /// Shows or hides the updated-while-open notice. When shown, everything that changes or runs something is turned off,
-    /// an earlier message goes, and the keyboard goes to the notice's button, which sits below the scrolling part.
+    /// an earlier message goes, and the keyboard goes to the notice's button, which sits above the scrolling part, in view.
     /// </summary>
     internal void ShowUpdatedWhileOpen(bool replaced)
     {
@@ -695,10 +739,7 @@ public partial class SettingsWindow : Window
         AUpdate.Visibility = Visibility.Collapsed;   // see ShowSharingUpdate: the two buttons are never shown together
         ShowMetered();   // its note must not name the button just taken away
         LiveRegion.Say(AStaleText, UpdatedWhileOpen.Sentence, always: true);
-        // Scroll the notice into view: it sits below any message in the strip, and a sighted person
-        // should see what a screen reader hears.
-        UpdateLayout();
-        AStale.BringIntoView();
+        UpdateLayout();   // the button is laid out before it is given the keyboard
         _ = AOpenNew.Focus();   // the box a person was typing in is off now too
     }
 

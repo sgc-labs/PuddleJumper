@@ -58,10 +58,9 @@ public sealed class RealSettingsPicturesTests
         if (leftBehind) { Looks.Settle(w); }
         if (problem)
         {
-            // as Save says it (ReadForm): a note with its ring in the strip, and the keyboard on the box to fix, with what is in it selected
-            w.APeople.Text = "500";
-            w.Say("Type a number from 1 to 200, or turn the limit off.", isProblem: false);
+            // as the window says it while a person types: the message directly under the box, the box's error edge, Save off, and the keyboard in the box with what is in it selected
             _ = w.APeople.Focus();
+            w.APeople.Text = "500";
             w.APeople.SelectAll();
             w.UpdateLayout();
         }
@@ -182,17 +181,49 @@ public sealed class RealSettingsPicturesTests
 
     [Theory]
     [MemberData(nameof(Modes))]
-    public void TheRealSettingsWindowDrawsItsProblemAboveTheFooter(BrandMode mode) => Sta.Run(() =>
+    public void TheRealSettingsWindowDrawsAWrongNumberUnderItsBoxWithSaveOff(BrandMode mode) => Sta.Run(() =>
     {
         SettingsWindow w = Shown(mode, notesOpen: false, problem: true);
         BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
         AssertDrawn(picture, w);
-        System.Windows.Rect problem = Inside(w.AProblem, w), save = Inside(w.ASave, w);
-        Assert.True(problem.Height > 10 && problem.Bottom <= save.Top + 0.5, $"the problem is not above the footer: {problem} {save}");
+        System.Windows.Rect said = Inside(w.APeopleError, w), box = Inside(w.APeople, w);
+        Assert.True(said.Height > 10 && said.Top >= box.Bottom - 0.5 && said.Top - box.Bottom <= 40, $"the message is not directly under its box: {said} {box}");
+        Assert.Equal(Visibility.Collapsed, w.AProblem.Visibility);   // nothing in the strip above the footer
+        Assert.False(w.ASave.IsEnabled);
+        Assert.True(Sgc.Shell.Design.InputError.GetHasError(w.APeople));
         Looks.Pixels pixels = new(picture);
         Color back = pixels.At(2, 2);   // the window's own colour, at its corner
-        Assert.True(pixels.NotBackground(back, (int)problem.Left, (int)problem.Top, (int)problem.Right, (int)problem.Bottom) > 100, "the problem sentence is not drawn");
+        Assert.True(pixels.NotBackground(back, (int)said.Left, (int)said.Top, (int)said.Right, (int)said.Bottom) > 100, "the message is not drawn");
+        // the error edge is drawn: the picture changes when the box's flag is taken off
+        Sgc.Shell.Design.InputError.SetHasError(w.APeople, false);
+        w.UpdateLayout();
+        BitmapSource plain = Looks.Picture(w, 1, Scenes.Backdrop(mode));
+        byte[] a = new byte[picture.PixelWidth * picture.PixelHeight * 4], b = new byte[a.Length];
+        picture.CopyPixels(a, picture.PixelWidth * 4, 0);
+        plain.CopyPixels(b, plain.PixelWidth * 4, 0);
+        Assert.False(a.AsSpan().SequenceEqual(b), "the box is drawn the same with and without its error edge");
+        Sgc.Shell.Design.InputError.SetHasError(w.APeople, true);
+        w.UpdateLayout();
         if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-settings-problem-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
+        w.Close();
+    });
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void TheRealSettingsWindowDrawsTheUpdatedNoticeFirstWithEverythingElseGreyed(BrandMode mode) => Sta.Run(() =>
+    {
+        SettingsWindow w = Shown(mode, notesOpen: false, problem: false);
+        w.ShowUpdatedWhileOpen(replaced: true);
+        w.UpdateLayout();
+        BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
+        AssertDrawn(picture, w);
+        System.Windows.Rect notice = Inside(w.AStale, w), choices = Inside(w.AScroll, w);
+        Assert.True(notice.Height > 20 && notice.Bottom <= choices.Top + 0.5, $"the notice is not above the choices: {notice} {choices}");
+        Assert.False(w.ASave.IsEnabled);
+        Looks.Pixels pixels = new(picture);
+        Color back = pixels.At(2, 2);
+        Assert.True(pixels.NotBackground(back, (int)notice.Left, (int)notice.Top, (int)notice.Right, (int)notice.Bottom) > 100, "the notice is not drawn");
+        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-settings-updated-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
         w.Close();
     });
 
@@ -208,7 +239,7 @@ public sealed class RealSettingsPicturesTests
         // 4.5 is the WCAG minimum for text, and the label is measured on the words alone, not the switch beside them
         foreach ((string name, FrameworkElement element) in new (string, FrameworkElement)[]
         {
-            ("a label", TextOf(w.ALimitPeople)), ("another label", TextOf(w.APause)), ("a note behind an i", w.ASpeedNote), ("the problem", w.AProblem), ("the logs note", w.ALogsNote),
+            ("a label", TextOf(w.ALimitPeople)), ("another label", TextOf(w.APause)), ("a note behind an i", w.ASpeedNote), ("the wrong-number message", w.APeopleErrorText), ("the logs note", w.ALogsNote),
         })
         {
             (double best, int marks) = Measure(pixels, Inside(element, w));

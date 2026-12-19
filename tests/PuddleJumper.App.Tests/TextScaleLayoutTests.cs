@@ -403,9 +403,9 @@ public sealed class TextScaleLayoutTests
     }
 
     /// <summary>
-    /// The "updated while it was open" notice sits below a message that is showing (the message is first in the strip so it is never out of sight), so when it arrives while a person is typing in a box
-    /// (the box is greyed, its message goes and the keyboard goes to the notice's button) it must still be in the visible part of the strip, not only announced; and after a message is said while the keyboard is on a button lower in the strip,
-    /// the keyboard is somewhere that can be seen.
+    /// The "updated while it was open" notice is the first thing in the window, above the choices, in no scrolling part. When it arrives while a person is typing in a box
+    /// (the box is greyed, its message goes and the keyboard goes to the notice's button) it is whole and in view, with room left for the choices, not only announced; and after a message is said while the keyboard is on its button,
+    /// the keyboard is still somewhere that can be seen.
     /// </summary>
     [Theory]
     [InlineData(150, 1.0, 1366, 720)]
@@ -437,11 +437,14 @@ public sealed class TextScaleLayoutTests
         Assert.False(w.APeople.IsEnabled);   // what is typed now could not be saved
         Assert.Same(w.AOpenNew, System.Windows.Input.Keyboard.FocusedElement);
         Assert.Equal(Visibility.Collapsed, w.AProblem.Visibility);   // the box's message went with it
-        Rect strip = Box(w.AStrips, w);
+        // the notice is the first thing in the window: whole, above the choices, and in no scrolling part, so nothing hides it
+        Size client = Frame(w).RenderSize;
         Rect notice = Box(w.AStale, w);
-        Assert.True(notice.Top >= strip.Top - 0.5 && notice.Bottom <= strip.Bottom + 0.5,
-            where + "the notice (" + notice + ") is outside the visible part of the strip (" + strip + "; scrollable " + w.AStrips.ScrollableHeight + ")");
-        // (2) the keyboard is on the update button below, and a message is said: the keyboard is in sight afterwards
+        Rect choices = Box(w.AScroll, w);
+        Assert.True(notice.Top >= -0.5 && notice.Bottom <= choices.Top + 0.5 && notice.Right <= client.Width + 0.5,
+            where + "the notice (" + notice + ") is not whole above the choices (" + choices + ") in " + client);
+        Assert.True(choices.Height >= 80, where + "the choices have only " + choices.Height + " of height left under the notice");
+        // (2) the keyboard is on the notice's button, and a message is said: the keyboard is in sight afterwards
         _ = w.AOpenNew.Focus();
         w.AStrips.ScrollToEnd();
         w.UpdateLayout();
@@ -449,8 +452,8 @@ public sealed class TextScaleLayoutTests
         w.UpdateLayout();
         FrameworkElement focused = Assert.IsAssignableFrom<FrameworkElement>(System.Windows.Input.Keyboard.FocusedElement);
         Rect where2 = Box(focused, w);
-        strip = Box(w.AStrips, w);
-        Assert.True(where2.Top >= strip.Top - 0.5 && where2.Bottom <= strip.Bottom + 0.5, where + "the keyboard is on " + focused.GetType().Name + " at " + where2 + ", outside the visible part of the strip (" + strip + ")");
+        Rect strip = Box(w.AStrips, w);
+        Assert.True(where2.Top >= -0.5 && where2.Bottom <= client.Height + 0.5, where + "the keyboard is on " + focused.GetType().Name + " at " + where2 + ", outside the window (" + client + ")");
         Rect said = Box(w.AProblem, w);
         Assert.True(said.Top >= strip.Top - 0.5 && said.Bottom <= strip.Bottom + 0.5, where + "and the message is not in sight (" + said + ")");
         w.Close();

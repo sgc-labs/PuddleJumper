@@ -582,11 +582,76 @@ public sealed partial class SettingsWindowTests
         Probe p = new();
         SettingsWindow w = Make(p);
         w.APeople.Text = text;
-        Click(w.ASave);
-        Assert.Equal(Visibility.Visible, w.AProblem.Visibility);
-        Assert.Contains("1 to 200", w.AProblem.Text, StringComparison.Ordinal);
+        Assert.Equal(Visibility.Visible, w.APeopleError.Visibility);   // said as it is typed, directly under the box
+        Assert.Contains("1 to 200", w.APeopleErrorText.Text, StringComparison.Ordinal);
+        Assert.False(w.ASave.IsEnabled);
+        Click(w.ASave);   // a press that still gets through (a shortcut) is refused the same way
         Assert.Empty(p.Saved);
         Assert.False(p.Closed);
+        w.Close();
+    });
+
+    private static readonly string[] NumberBoxes = ["APeople", "AGB", "ADay", "ASpeed"];
+
+    /// <summary>
+    /// A number that cannot be used is said directly under its own box, which alone gets the error edge, and Save is off until it is mended.
+    /// The other three numbers, and the strip above the footer, are untouched.
+    /// </summary>
+    [Theory]
+    [InlineData("APeople", "many", "1 to 200")]
+    [InlineData("AGB", "0", "999999")]
+    [InlineData("ADay", "31", "1 to 28")]
+    [InlineData("ASpeed", "x", "1 to 10000")]
+    public void AWrongNumberIsSaidUnderItsBoxWithTheErrorEdgeAndSaveIsOff(string box, string text, string said) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new();
+        SettingsWindow w = Make(p, Now with { Capacity = 10, CapGB = 50, CapSpread = true });
+        w.ALimitSpeed.IsChecked = true;
+        Looks.ShowOutOfSight(w);
+        System.Windows.Controls.TextBox field = (System.Windows.Controls.TextBox)w.FindName(box);
+        FrameworkElement row = (FrameworkElement)w.FindName(box + "Error");
+        System.Windows.Controls.TextBlock sentence = (System.Windows.Controls.TextBlock)w.FindName(box + "ErrorText");
+        Assert.True(w.ASave.IsEnabled);
+        Assert.All(NumberBoxes.Select(n => n + "Error"), n => Assert.Equal(Visibility.Collapsed, ((FrameworkElement)w.FindName(n)).Visibility));
+
+        field.Text = text;
+        w.UpdateLayout();
+        Assert.Equal(Visibility.Visible, row.Visibility);
+        Assert.Contains(said, sentence.Text, StringComparison.Ordinal);
+        Assert.True(Sgc.Shell.Design.InputError.GetHasError(field));
+        foreach (string other in NumberBoxes.Where(n => n != box))
+        {
+            Assert.False(Sgc.Shell.Design.InputError.GetHasError((System.Windows.Controls.TextBox)w.FindName(other)), other + " has the error edge");
+            Assert.Equal(Visibility.Collapsed, ((FrameworkElement)w.FindName(other + "Error")).Visibility);
+        }
+        Assert.False(w.ASave.IsEnabled);
+        Assert.Equal(Visibility.Collapsed, w.AProblem.Visibility);   // not also in the strip above the footer
+
+        // directly under its box: below the box, above whatever follows
+        Rect boxAt = InClient(field, w), rowAt = InClient(row, w);
+        Assert.True(rowAt.Top >= boxAt.Bottom - 0.5 && rowAt.Top - boxAt.Bottom <= 40, "the message is not directly under its box: " + rowAt + " under " + boxAt);
+        Assert.True(rowAt.Height >= sentence.FontSize, "the message has no room");
+
+        field.Text = box switch { "APeople" => "12", "AGB" => "100", "ADay" => "5", _ => "50" };   // mended
+        Assert.Equal(Visibility.Collapsed, row.Visibility);
+        Assert.False(Sgc.Shell.Design.InputError.GetHasError(field));
+        Assert.True(w.ASave.IsEnabled);
+        w.Close();
+    });
+
+    [Fact]
+    public void TurningALimitOffTakesItsWrongNumberAndSavesOffWithIt() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        SettingsWindow w = Make(new Probe(), Now with { Capacity = 10 });
+        Looks.ShowOutOfSight(w);
+        w.APeople.Text = "many";
+        Assert.False(w.ASave.IsEnabled);
+        w.ALimitPeople.IsChecked = false;   // a number behind a switch that is off is not a problem
+        Assert.Equal(Visibility.Collapsed, w.APeopleError.Visibility);
+        Assert.False(Sgc.Shell.Design.InputError.GetHasError(w.APeople));
+        Assert.True(w.ASave.IsEnabled);
         w.Close();
     });
 
@@ -1265,7 +1330,7 @@ public sealed partial class SettingsWindowTests
     [Theory]
     [InlineData(100, 400)]
     [InlineData(225, 600)]
-    public void AWrongNumberIsSaidInViewAboveTheButtons(int percent, int screenHeight) => Sta.Run(() =>
+    public void AWrongNumberIsSaidInViewUnderItsBox(int percent, int screenHeight) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         using IDisposable size = TextScale.Force(percent);
@@ -1276,19 +1341,19 @@ public sealed partial class SettingsWindowTests
         Assert.True(w.AScroll.ScrollableHeight > 0, "the choices should not fit, or this proves nothing");
         w.AScroll.ScrollToVerticalOffset(w.AScroll.ScrollableHeight);   // the person is at the bottom, looking at Remove
         w.UpdateLayout();
+        _ = w.APeople.Focus();   // the person is in the box they are typing in
         w.APeople.Text = "many";
-        Click(w.ASave);
         w.UpdateLayout();   // the message was drawn when the layout caught up
-        Assert.True(w.AProblem.IsVisible);
-        Assert.False(InsideScroller(w.AProblem), "the message is in the scrolling part, where it can be out of sight");
-        Size client = ((FrameworkElement)w.Content).RenderSize;
-        Rect said = InClient(w.AProblem, w), save = InClient(w.ASave, w);
-        Assert.True(said.Top >= 0 && said.Bottom <= client.Height + 0.5, "the message is off the window: " + said + " in " + client);
-        Assert.True(said.Bottom <= save.Top, "the message is not above the buttons: " + said + " and " + save);
-        Assert.True(said.Height >= w.AProblem.FontSize, "the message has no room");
-        Assert.Equal(w.AProblem.Text, w.AProblem.Text.Trim());
-        Assert.Contains("1 to 200", w.AProblem.Text, StringComparison.Ordinal);
-        Assert.Equal(SummaryLevel.Paused, w.AMark.Level);   // a hint, with a ring: not the diamond of a fault, though Save is refused
+        Assert.True(w.APeopleError.IsVisible);
+        Assert.True(InsideScroller(w.APeopleError), "the message sits with its box");
+        Rect view = InClient(w.AScroll, w);
+        Rect said = InClient(w.APeopleError, w), box = InClient(w.APeople, w);
+        Assert.True(said.Top >= view.Top - 0.5 && said.Bottom <= view.Bottom + 0.5, "the message is out of sight in the choices: " + said + " in " + view);
+        Assert.True(box.Top >= view.Top - 0.5 && box.Bottom <= view.Bottom + 0.5, "the box is out of sight in the choices: " + box + " in " + view);
+        Assert.True(said.Top - box.Bottom <= 40, "the message is not directly under its box: " + said + " under " + box);
+        Assert.Equal(w.APeopleErrorText.Text, w.APeopleErrorText.Text.Trim());
+        Assert.Contains("1 to 200", w.APeopleErrorText.Text, StringComparison.Ordinal);
+        Assert.False(w.ASave.IsEnabled);   // off until the number is mended
         w.Close();
     });
 
@@ -1302,7 +1367,10 @@ public sealed partial class SettingsWindowTests
         Click(w.ASave);
         Assert.Same(w.APeople, Looks.Focused(w));
         Assert.Equal("many", w.APeople.SelectedText);
+        Assert.Equal(Visibility.Visible, w.APeopleError.Visibility);
         w.APeople.Text = "12";
+        Assert.Equal(Visibility.Collapsed, w.APeopleError.Visibility);
+        Assert.False(Sgc.Shell.Design.InputError.GetHasError(w.APeople));
         w.APause.IsChecked = false;
         Click(w.ASave);
         Assert.Equal(Visibility.Collapsed, w.AProblem.Visibility);
