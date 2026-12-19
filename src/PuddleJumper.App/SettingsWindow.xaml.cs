@@ -1063,7 +1063,7 @@ public partial class SettingsWindow : Window
     internal const string CheckAgainHelp = "Checks the list of countries again.";
 
     /// <summary>What the button that adds or updates the list does, for a screen reader.</summary>
-    internal const string CountryButtonHelp = "Gets the latest list of countries. Sharing stops for a moment, and anyone being helped moves to another volunteer. Asks first, and Windows asks for your permission.";
+    internal const string CountryButtonHelp = "Adds or updates the list of countries. Sharing stops for a moment, and anyone being helped moves to another volunteer. Asks first, and Windows asks for your permission.";
 
     /// <summary>The row when it could not look at them (the button under it looks again).</summary>
     internal const string CountriesNotChecked = "Could not check the list of countries.";

@@ -172,7 +172,7 @@ internal static class ConfirmWords
         return new(
             action + "?",
             "Sharing stops for a moment, and anyone being helped moves to another volunteer. If paused, sharing runs up to 30 seconds, then pauses again.",
-            "It gets the latest list of countries used for counts. Windows asks for your permission next.",
+            "It adds or updates the list of countries used for counts. Windows asks for your permission next.",
             add ? "Add" : "Update",
             "Not now");
     }

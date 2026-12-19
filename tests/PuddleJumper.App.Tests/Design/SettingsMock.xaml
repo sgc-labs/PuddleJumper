@@ -128,7 +128,7 @@
                                VerticalAlignment="Center" Padding="0,8" AutomationProperties.LiveSetting="Polite" />
                     <d:InfoGlyphButton x:Name="ACountryInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About country counts" />
                 </shell:EdgeRow>
-                    <TextBlock Text="Gets the latest list of countries. Sharing stops for a moment, and anyone being helped moves to another volunteer. Asks first, and Windows asks for your permission." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
+                    <TextBlock Text="Adds or updates the list of countries. Sharing stops for a moment, and anyone being helped moves to another volunteer. Asks first, and Windows asks for your permission." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
                                Visibility="{Binding IsChecked, ElementName=ACountryInfo, Converter={StaticResource AShow}}" />
                 </StackPanel>
             </ContentControl>

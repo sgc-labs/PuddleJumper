@@ -480,8 +480,8 @@ public sealed class WordBudgetTests
         ["Remove another account's sharing"] = (33, 21),   // set up under another Windows account: it goes for every account
         ["Open the new version"] = (26, 0),
         ["Close Settings without saving"] = (16, 0),
-        ["Update the list of countries"] = (34, 16),   // the paused case is on the line, with who is moved
-        ["Add the list of countries"] = (34, 16),
+        ["Update the list of countries"] = (34, 17),   // the paused case is on the line, with who is moved
+        ["Add the list of countries"] = (34, 17),
         ["Changed number of people"] = (38, 0),
         ["Tor bridge warning"] = (67, 0),
         ["Tor unreadable warning"] = (85, 0),
