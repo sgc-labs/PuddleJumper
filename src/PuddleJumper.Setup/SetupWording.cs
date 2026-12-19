@@ -187,8 +187,8 @@ internal static class SetupWording
         InstalledIn = "Installed in {folder}",
         // when a button's app or Settings page could not be started as the person signed in (sgc-shared's UnelevatedShell): the page stays, with Close
         NotOpened = "Open {name} from the Start menu.",
-        // Windows took the start but had not answered when the setup stopped waiting: it may still open, so this says only that it has not yet
-        NotOpenedYet = "Still opening {name}. Try the Start menu.",
+        // Windows took the start but had not answered when the setup stopped waiting: it may have opened or failed, so the line holds either way
+        NotOpenedYet = "{name} may still open. Or use Start.",
         SettingsName = "Settings",
     };
 

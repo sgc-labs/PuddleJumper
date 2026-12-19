@@ -424,6 +424,14 @@ public sealed partial class PjSetupWordingTests
     });
 
     [Fact]
+    public void TheNotYetLineClaimsNeitherOpeningNorFailing()
+    {
+        // Windows gave no answer in time: the start may have worked or failed, so the line says it may open, and where else to go
+        Assert.Equal("{name} may still open. Or use Start.", W.NotOpenedYet);
+        Assert.DoesNotContain("opening", W.NotOpenedYet, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void NoScreenUsesAWordTheFamilysVoiceForbids()
     {
         List<string> all = [W.Preparing, W.CancelButton, W.CloseButton, W.RemoveButton, W.LearnMoreButton, W.CheckingStatus, W.GoHelp, W.SettingsName];
