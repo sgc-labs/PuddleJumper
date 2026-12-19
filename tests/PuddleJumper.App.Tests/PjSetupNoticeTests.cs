@@ -450,6 +450,27 @@ public sealed class PjSetupNoticeTests
         w.Close();
     });
 
+    /// <summary>
+    /// sgc-labs/sgc-shared#84: on a 1920 by 1080 screen at 100% with "Exactly what is shared" open, the window grows until it holds all the text or fills the screen's work area.
+    /// It never stops short of the screen with text still hidden; the account is a hair taller than that screen, so the last pixel or two scrolls.
+    /// </summary>
+    [Fact]
+    public void WithTheAccountOpenOnAFullHdScreenTheWindowGrowsToHoldIt() => Sta.Run(() =>
+    {
+        using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-10000, -10000, 1920, 1040));   // a 1080 screen less the taskbar
+        using IDisposable scale = TextScale.Force(100);
+        SetupNoticeWindow w = new();
+        Looks.ShowOutOfSight(w);
+        Looks.Settle(w);
+        double closed = w.ActualHeight;
+        w.AExact.IsExpanded = true;
+        Looks.Settle(w);
+        Assert.True(w.ActualHeight > closed, $"the window stayed {closed} high with the account open");
+        Assert.True(w.ActualHeight <= 1040, $"{w.ActualHeight} is taller than the screen");
+        Assert.True(w.AScroll.ScrollableHeight < 1 || w.ActualHeight >= 1040 - 0.5, $"the window is {w.ActualHeight} high, short of the screen, and {w.AScroll.ScrollableHeight} of the text is still hidden");
+        w.Close();
+    });
+
     [Fact]
     public void DefaultsCountOnlyTheChoicesThisPcHas()
     {

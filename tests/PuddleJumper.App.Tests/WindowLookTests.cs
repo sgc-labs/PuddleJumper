@@ -201,6 +201,8 @@ public sealed partial class WindowLookTests
             Looks.ShowOutOfSight(w);
             IReadOnlyList<string> bare = Tree.UnstyledScrollAreas(w);
             Assert.True(bare.Count == 0, w.GetType().Name + ": " + string.Join(", ", bare) + " without the family's scroll style");
+            IReadOnlyList<string> missed = Tree.ScrollAreasThatMissTheWheel(w);   // sgc-labs/sgc-shared#84: a wheel over a margin or a gap must reach the area
+            Assert.True(missed.Count == 0, w.GetType().Name + ": the wheel misses " + string.Join(", ", missed));
             w.Close();
         }
     });
