@@ -73,7 +73,7 @@ public sealed class WordBudgetTests
     [InlineData("problem", 39)]   // 30 until its footer had the record's button; "data used" is a word longer on each tile
     [InlineData("program missing", 21)]
     [InlineData("program and copy missing", 24)]   // 20 until the line said which part is gone too (#260)
-    [InlineData("program blocked", 25)]   // 23 until the line named the file and Check again came beside the button
+    [InlineData("program blocked", 27)]   // 23 until the line named the file and Check again came beside the button, 25 until it said whose file it is (#279)
     [InlineData("left behind", 28)]
     public void TheMainWindowStaysWithinItsBudgetInEveryState(string state, int budget) => Sta.Run(() =>
     {
@@ -180,7 +180,7 @@ public sealed class WordBudgetTests
     [InlineData("problem", 39)]   // 30 until its footer had the record's button; "data used" is a word longer on each tile
     [InlineData("program missing", 21)]
     [InlineData("program and copy missing", 24)]
-    [InlineData("program blocked", 25)]
+    [InlineData("program blocked", 27)]
     [InlineData("left behind", 28)]
     public void RealMainWindowFitsBudgetInEveryCulture(string state, int budget) => Sta.Run(() =>
     {
