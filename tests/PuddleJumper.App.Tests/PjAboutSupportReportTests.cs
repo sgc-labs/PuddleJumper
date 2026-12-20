@@ -123,7 +123,7 @@ public sealed class PjAboutSupportReportTests
             Assert.Equal(["Puddle Jumper log file.txt"], offered);
             string text = File.ReadAllText(target);
             Assert.StartsWith("Log file from Puddle Jumper, version ", text, StringComparison.Ordinal);
-            Assert.Contains("Entry 1: Setting up sharing, 2 Dec 2026 10:15 UTC", text, StringComparison.Ordinal);
+            Assert.Contains("Entry 1: Starting sharing for the first time, 2 Dec 2026 10:15 UTC", text, StringComparison.Ordinal);
             Assert.Contains("Step 2 of 2 (Starting sharing): did not work, it took too long, 30.0 s", text, StringComparison.Ordinal);
             Assert.Contains("Made 3 Dec 2026 08:30 UTC", text, StringComparison.Ordinal);
             Assert.Equal(Visibility.Visible, w.AReportState.Visibility);
