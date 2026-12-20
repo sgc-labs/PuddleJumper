@@ -56,7 +56,7 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
             new("Removing its record of what happens", RemoveSource, Irreversible: true),
             new("Removing its speed limit", RemoveLimit, Irreversible: true),
             new("Removing its files", RemoveFolder, Irreversible: true),
-            .. remove.Blocks is not null ? (ElevatedStep[])[new("Removing your home network protection", RemoveBlock, Irreversible: true)] : [],   // last: lifted only once the program is gone
+            .. remove.Blocks is not null ? (ElevatedStep[])[new("Removing the sharing program's home network rule", RemoveBlock, Irreversible: true)] : [],   // last: lifted only once the program is gone
         ];
 
         private async Task Check(CancellationToken ct)

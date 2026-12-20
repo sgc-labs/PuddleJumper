@@ -27,7 +27,7 @@ public sealed partial class PjSetupWordingTests
         { SetupStep.Ready, SetupJob.Install, SetupRefusal.None, 51 },
         { SetupStep.Ready, SetupJob.Update, SetupRefusal.None, 15 },
         { SetupStep.Ready, SetupJob.Repair, SetupRefusal.None, 19 },
-        { SetupStep.Ready, SetupJob.Remove, SetupRefusal.None, 16 },
+        { SetupStep.Ready, SetupJob.Remove, SetupRefusal.None, 24 },
         { SetupStep.Working, SetupJob.Install, SetupRefusal.None, 10 },
         { SetupStep.Working, SetupJob.Update, SetupRefusal.None, 10 },
         { SetupStep.Working, SetupJob.Repair, SetupRefusal.None, 11 },
@@ -163,7 +163,7 @@ public sealed partial class PjSetupWordingTests
             Assert.Same(PjSetup.SetupWording.Facts, PjSetup.SetupWording.FactsFor(administrator));
         }
         Assert.Contains(PjSetup.SetupWording.NothingYet, W.Install.Facts);
-        Assert.Contains("Nothing is shared until an administrator sets it up.", standard.Words.Install.Facts);
+        Assert.Contains("Nothing is shared until an administrator presses Set up.", standard.Words.Install.Facts);
         Assert.DoesNotContain(PjSetup.SetupWording.NothingYet, standard.Words.Install.Facts);
         Assert.Equal(W.Install.Facts.Count, standard.Words.Install.Facts.Count);
     }
@@ -206,7 +206,7 @@ public sealed partial class PjSetupWordingTests
     [Fact]
     public void TheMessagesWindowsShowsForTheSetupKeepToTheirBudget()
     {
-        foreach ((SetupPage page, int budget) in new[] { (W.WindowFailed, 11), (W.FrameworkNeeded, 13) })
+        foreach ((SetupPage page, int budget) in new[] { (W.WindowFailed, 11), (W.FrameworkNeeded, 18) })
         {
             int words = (page.Headline + " " + page.Line).Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
             Assert.True(words <= budget, $"\"{page.Headline}\": {words} words, budget {budget}");
@@ -300,9 +300,11 @@ public sealed partial class PjSetupWordingTests
     [Fact]
     public void AStoppedOrFailedRemovalNeverSaysNothingWasChanged()
     {
+        // a stopped removal says so, and does not reuse the failed page's headline; a failed one says it was not removed (sgc-labs/PuddleJumper#254)
+        Assert.Equal("The removal was stopped", W.RemoveCancelled.Headline);
+        Assert.Equal("Puddle Jumper was not removed", W.Failed[SetupJob.Remove].Headline);
         foreach (SetupPage p in new[] { W.RemoveCancelled, W.Failed[SetupJob.Remove] })
         {
-            Assert.Equal("Puddle Jumper was not removed", p.Headline);
             Assert.Equal("Sharing may be off.", p.Line);
             Assert.Equal("Open Puddle Jumper", p.Primary);   // the button is the step, so the line only says what may be so
             Assert.DoesNotContain("Nothing", p.Headline + p.Line, StringComparison.Ordinal);
@@ -321,7 +323,7 @@ public sealed partial class PjSetupWordingTests
     public void AStoppedRemovalWithNoProgramNeverMentionsOpen(SetupStep step)
     {
         SetupScreen s = SetupScreens.For(step, SetupJob.Remove, SetupRefusal.None, W, 1603, begun: true);
-        Assert.Equal("Puddle Jumper was not removed", s.Page.Headline);
+        Assert.Equal(step == SetupStep.Cancelled ? "The removal was stopped" : "Puddle Jumper was not removed", s.Page.Headline);
         Assert.Equal("Sharing may be off.", s.Page.Line);
         Assert.Equal(SetupButton.Close, s.Primary);
         Assert.Equal(SetupButton.None, s.Secondary);
@@ -462,8 +464,32 @@ public sealed partial class PjSetupWordingTests
     public void TheNotYetLineClaimsNeitherOpeningNorFailing()
     {
         // Windows gave no answer in time: the start may have worked or failed, so the line says it may open, and where else to go
-        Assert.Equal("{name} may still open. Or use Start.", W.NotOpenedYet);
+        Assert.Equal("{name} may open. If not, use Start.", W.NotOpenedYet);
         Assert.DoesNotContain("opening", W.NotOpenedYet, StringComparison.OrdinalIgnoreCase);
+        // a button that did not work says so, and says where to go
+        Assert.Equal("{name} did not open. Use Start.", W.NotOpened);
+    }
+
+    /// <summary>
+    /// Pages that read two ways, or said too little (sgc-labs/PuddleJumper#254): the install page says what "everyone" is about and where sharing starts;
+    /// the remove page says what happens to sharing and to anyone using it up front; the repair page says Puddle Jumper is installed; the 4.8 page says what 4.8 is.
+    /// </summary>
+    [Fact]
+    public void ThePagesSayWhatTheyMeanAndWhereTheNextStepIs()
+    {
+        Assert.Equal("One copy for every account on this PC.", W.Install.Line);
+        Assert.DoesNotContain("everyone who uses", W.Install.Line, StringComparison.Ordinal);   // read as permission for everyone to share
+        Assert.Contains("Nothing is shared until you press Set up.", W.Install.Facts);
+
+        Assert.Equal("Sharing it set up stops and is removed.", W.Remove.Line);
+        Assert.Equal(["Anyone using it moves to another volunteer."], W.Remove.Facts);   // the effect is on show, not behind Learn more
+        Assert.Equal(["You can install Puddle Jumper again later."], W.Remove.LearnMore);
+
+        Assert.Equal("Already installed. Repair puts back missing files.", W.Repair.Line);
+
+        Assert.Contains("a free part of Windows", W.FrameworkNeeded.Headline, StringComparison.Ordinal);
+        Assert.Contains(".NET Framework 4.8", W.FrameworkNeeded.Headline, StringComparison.Ordinal);
+        Assert.StartsWith("Nothing was changed.", W.FrameworkNeeded.Line, StringComparison.Ordinal);
     }
 
     [Fact]

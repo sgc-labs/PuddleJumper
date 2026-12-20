@@ -275,7 +275,7 @@ public sealed class PjVocabularyTests
     public void RemovalButtonsAreNamedAndInOrder()
     {
         string settings = File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml"));
-        int keep = settings.IndexOf("Content=\"Remove sharing but keep the app…\"", StringComparison.Ordinal);
+        int keep = settings.IndexOf("Content=\"Remove sharing…\"", StringComparison.Ordinal);
         int all = settings.IndexOf("Content=\"Remove Puddle Jumper…\"", StringComparison.Ordinal);
         Assert.True(keep > 0 && all > keep, "the removal that keeps the app comes first, the one that goes furthest last (the design's order)");
         Assert.Contains("x:Name=\"ARemove\"", settings[..keep], StringComparison.Ordinal);

@@ -948,7 +948,7 @@ public sealed class PuddleJumperWindowTests
         // it starts with Windows (DelayedStart) and how to stop it
         Assert.Contains("starts sharing by itself a short while after Windows starts", all, StringComparison.Ordinal);
         Assert.Contains("press Pause sharing", all, StringComparison.Ordinal);
-        Assert.Contains("press Remove Puddle Jumper", all, StringComparison.Ordinal);
+        Assert.Contains("press Remove sharing, or Remove Puddle Jumper", all, StringComparison.Ordinal);
         Assert.Contains("Windows will ask for your permission next.", PuddleJumper.App.SetupNotice.Lines, StringComparer.Ordinal);   // on show, once
         Assert.DoesNotContain("broker", all, StringComparison.OrdinalIgnoreCase);                 // no jargon
         Assert.DoesNotContain("relay", all, StringComparison.OrdinalIgnoreCase);

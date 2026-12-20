@@ -22,7 +22,7 @@ public sealed class PjSetupNoticeTests
         "passes through this PC, encrypted, and goes only to the Tor Project's server", "cannot read it",
         "10 people at once, no monthly limit, no speed limit, and paused while this PC is on battery or a limited-data connection", "change all five in Settings",
         "starts sharing by itself a short while after Windows starts", "whether or not its window is open",
-        "press Pause sharing", "press Remove Puddle Jumper",
+        "press Pause sharing", "press Remove sharing", "Remove Puddle Jumper to take the app off this PC as well",
         "Sites they visit do not see your address.", "Tor is a network, run by volunteers,",   // what sites see, and what Tor is
     ];
 
@@ -134,7 +134,7 @@ public sealed class PjSetupNoticeTests
         Assert.Contains("Puddle Jumper cannot read it.", SharingNotice.Data, StringComparison.Ordinal);
         Assert.Contains("starts sharing by itself", SetupNotice.StartsWithWindows, StringComparison.Ordinal);
         Assert.Contains("Pause sharing", SetupNotice.StartsWithWindows, StringComparison.Ordinal);
-        Assert.Contains("Remove Puddle Jumper", SetupNotice.StartsWithWindows, StringComparison.Ordinal);
+        Assert.Contains("press Remove sharing, or Remove Puddle Jumper to take the app off this PC as well.", SetupNotice.StartsWithWindows, StringComparison.Ordinal);
         foreach (string text in new[] { shown, Disclosure(w) })
         {
             Assert.DoesNotContain("proxy", text, StringComparison.OrdinalIgnoreCase);

@@ -58,7 +58,7 @@ After the update, only the Windows account that set up sharing can see how shari
 
 ### Remove it
 
-Use **Remove Puddle Jumper…** in its own Settings: it stops sharing, then removes the app. Removing it from Windows' Settings > Apps also stops sharing. Both remove only sharing Puddle Jumper set up. If another app, such as Chappa'ai, set up the sharing on this PC, **Remove Puddle Jumper…** changes nothing and says so: remove the app from Settings > Apps. If sharing can't be stopped in time (about a minute), it is left running: install Puddle Jumper again, press **Remove sharing but keep the app…** in Settings, then remove the app.
+Use **Remove Puddle Jumper…** in its own Settings: it stops sharing, then removes the app. Removing it from Windows' Settings > Apps also stops sharing. Both remove only sharing Puddle Jumper set up. If another app, such as Chappa'ai, set up the sharing on this PC, **Remove Puddle Jumper…** changes nothing and says so: remove the app from Settings > Apps. If sharing can't be stopped in time (about a minute), it is left running: install Puddle Jumper again, press **Remove sharing…** in Settings, then remove the app.
 
 ### Before you set it up
 

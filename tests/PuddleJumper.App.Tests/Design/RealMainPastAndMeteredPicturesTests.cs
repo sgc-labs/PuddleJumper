@@ -50,6 +50,8 @@ public sealed class RealMainPastAndMeteredPicturesTests
         { BrandMode.Dark, 100 },
         { BrandMode.HighContrast, 100 },
         { BrandMode.Light, 225 },
+        { BrandMode.Dark, 225 },
+        { BrandMode.HighContrast, 225 },
     };
 
     /// <summary>
