@@ -65,13 +65,13 @@ public sealed class PjProseNamesTests
     /// </summary>
     private static readonly (string File, string Name, int Line, string Now)[] Retired =
     [
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Start when I sign in to Windows", 85,"Open Puddle Jumper when I sign in to Windows, in Settings (#95)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Update sharing", 84,"Update Snowflake (#102)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Update sharing", 122,"Update Snowflake (#102)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Start sharing, Pause sharing, Continue sharing and Switch sharing on", 82, "Start sharing, Pause sharing (#247)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Continue sharing or the PC restarts", 116, "Start sharing or the PC restarts (#247)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Start sharing, Pause sharing, Continue sharing and Switch sharing on", 82, "Start sharing, Pause sharing (#247)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Continue sharing or the PC restarts", 121, "Start sharing or the PC restarts (#247)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Start when I sign in to Windows", 87,"Open Puddle Jumper when I sign in to Windows, in Settings (#95)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Update sharing", 86,"Update Snowflake (#102)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Update sharing", 124,"Update Snowflake (#102)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Start sharing, Pause sharing, Continue sharing and Switch sharing on", 84, "Start sharing, Pause sharing (#247)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Continue sharing or the PC restarts", 118, "Start sharing or the PC restarts (#247)"),
+        ("docs/release-notes-puddle-jumper-0.9.0.md", "Start sharing, Pause sharing, Continue sharing and Switch sharing on", 84, "Start sharing, Pause sharing (#247)"),
+        ("docs/release-notes-puddle-jumper-0.9.0.md", "Continue sharing or the PC restarts", 123, "Start sharing or the PC restarts (#247)"),
     ];
 
     [Fact]
