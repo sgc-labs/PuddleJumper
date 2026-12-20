@@ -20,14 +20,14 @@ Start Narrator (Win+Ctrl+Enter), open Puddle Jumper, press Settings.
 
 ## 2. Narrator: the setup notice
 
-On a PC or VM where sharing is not set up (main window says "Not set up yet"), press Set up with Narrator running.
+On a PC or VM where sharing has never started (main window says "Not sharing yet"), press Start sharing with Narrator running.
 
 | Step | Expected | Where from | Result |
 |---|---|---|---|
-| Window opens | The window is named "Before setting up sharing in Puddle Jumper". Keyboard is on the heading, not a button; the heading's name is the question and the four lines, so Narrator should read them as the keyboard lands. Whether it reads all of it, part, or only "Set up sharing?": not known. Reading on through the window (scan mode, or Caps Lock+Down) should not meet the four lines a second time (#15): record whether it does | design 11.3 and section 10, rule 7 ("has not been run in a reader"); `SetupNoticeWindow.xaml` `AHeading` | |
+| Window opens | The window is named "Before you start sharing in Puddle Jumper". Keyboard is on the heading, not a button; the heading's name is the question and the four lines, so Narrator should read them as the keyboard lands. Whether it reads all of it, part, or only "Start sharing?": not known. Reading on through the window (scan mode, or Caps Lock+Down) should not meet the four lines a second time (#15): record whether it does | design 11.3 and section 10, rule 7 ("has not been run in a reader"); `SetupNoticeWindow.xaml` `AHeading` | |
 | Press Enter at once | Nothing happens (neither button is the default) | design 11.3; `PjSetupNoticeTests.TheKeyboardStartsOnTheQuestion...` | |
-| Tab three times | "Exactly what is shared" (expand/collapse), then Cancel ("Does not set up sharing. Nothing is changed."), then Set up ("Sets up sharing. Windows asks for your permission next."). On a screen so small that the text scrolls, the scrolling text is also a stop ("What setting up sharing means, scrolling text"); where it falls in the order here is not tested: record | design 11.3; `PjSetupNoticeTests` (Tab reaches Set up); `SetupNoticeWindow.xaml.cs` line 48 | |
-| Enter or Space on "Exactly what is shared" | It opens; it does not press Set up | `PjSetupNoticeTests.EnterAndSpaceOnTheDisclosure...` | |
+| Tab three times | "Exactly what is shared" (expand/collapse), then Cancel ("Does not start sharing. Nothing is changed."), then Start sharing ("Starts sharing. Windows asks for your permission next."). On a screen so small that the text scrolls, the scrolling text is also a stop ("What starting sharing means, scrolling text"); where it falls in the order here is not tested: record | design 11.3; `PjSetupNoticeTests` (Tab reaches Set up); `SetupNoticeWindow.xaml.cs` line 48 | |
+| Enter or Space on "Exactly what is shared" | It opens; it does not press Start sharing | `PjSetupNoticeTests.EnterAndSpaceOnTheDisclosure...` | |
 | Count what Narrator says on open | One announcement, not several cutting each other off: tested as one event; what is heard: not known | design section 10, rule 7 | |
 | Point at one of the four lines with the mouse (Narrator's mouse reading on), and touch it on a touch screen | Narrator reads the heading's name, the question and the four lines, not nothing or "group" (#15): pointing at the lines finds the heading, tested on the automation peers only; what is heard: not known, record it | design 11.3; `PjSetupNoticeTests.PointingAtTheLinesFindsTheHeadingWhoseNameSaysThem`; the family's `SaidByStatement` | |
 
@@ -72,7 +72,7 @@ Two screens at different scaling (for example 100% and 150%), the second smaller
 
 ## 6. A delayed-start boot
 
-Sharing is set up, and its service starts automatically after a delay (start type 2 with the delayed flag, set at setup: `SnowflakeSetup.cs`). On an English Windows `sc qc SgcSnowflake` says `AUTO_START (DELAYED)`; the label is translated on a Windows in another language. Settings shows "Open Puddle Jumper when I sign in to Windows" on (Set up turned it on, #158); restart, sign in, and note the time.
+Sharing is set up, and its service starts automatically after a delay (start type 2 with the delayed flag, set at setup: `SnowflakeSetup.cs`). On an English Windows `sc qc SgcSnowflake` says `AUTO_START (DELAYED)`; the label is translated on a Windows in another language. Settings shows "Open Puddle Jumper when I sign in to Windows" on (the first Start sharing turned it on, #158); restart, sign in, and note the time.
 
 | Time after Puddle Jumper started | Expected (tray) | Expected (window opened by hand, if you do) | Where from | Result |
 |---|---|---|---|---|
@@ -107,7 +107,7 @@ Install one build, open Puddle Jumper and Settings, then install a newer build o
 | Look at the open Settings | Nothing yet: the look is made when the window opens and before each change | design 11.2; `SettingsWindow.xaml.cs` | |
 | Press Save, or a Remove button | Nothing is changed; "Puddle Jumper was updated while it was open. Open the new version to make changes." is said, with one button "Open the new version"; the keyboard is on it unless you were typing in a box | design 11.2 | |
 | Press it | The installed copy opens (from Program Files) and this one ends; if it cannot: "Puddle Jumper could not open the installed copy. Open it from the Start menu instead." | `ThisProgram.cs`, `RefusalFixes.cs` | |
-| In the open main window press Set up or Start sharing | "Nothing was changed." and an offer to open the new version | `MainWindow.xaml.cs` `StopIfReplacedAsync` | |
+| In the open main window press Start sharing | "Nothing was changed." and an offer to open the new version | `MainWindow.xaml.cs` `StopIfReplacedAsync` | |
 | Press Start, Pause or Continue | Not stopped by the notice (they do not use this copy's helper) | design 11.2 | |
 
 ## 9. Sharing update, old to new
@@ -139,7 +139,7 @@ The app no longer reads any label `sc` prints (#58), because Windows translates 
 
 | Step | Expected | Where from | Result |
 |---|---|---|---|
-| Right-click the tray icon | Our own menu in the card surface, 12 px radius, dark; text grows with the size; entries: "Open Puddle Jumper", the state's one action (Start sharing or Pause sharing), "Settings" (not while Checking, nor before set up), "About Puddle Jumper", a line, "Close Puddle Jumper"; while sharing is on or starting, "Close Puddle Jumper (sharing stays on)" and "Stop sharing and close Puddle Jumper" (pauses sharing first, and stays open if the pause is refused) | design 11.7; `TrayModel`; commit `2d9f56a` | |
+| Right-click the tray icon | Our own menu in the card surface, 12 px radius, dark; text grows with the size; entries: "Open Puddle Jumper", the state's one action (Start sharing or Pause sharing), "Settings" (not while Checking, nor before sharing first starts), "About Puddle Jumper", a line, "Close Puddle Jumper"; while sharing is on or starting, "Close Puddle Jumper (sharing stays on)" and "Stop sharing and close Puddle Jumper" (pauses sharing first, and stays open if the pause is refused) | design 11.7; `TrayModel`; commit `2d9f56a` | |
 | With the tray menu already opened once, switch Windows from light to dark (Settings, Personalization, Colors, Choose your mode) and back, then right-click the tray icon | The menu is dark in dark and light in light, as the main window is, with no restart; in high contrast it wears Windows' colours | `ShellTrayIcon.RefreshLook` | |
 | Right-click the tray icon about half a second after Puddle Jumper starts, then again after 5 seconds | The menu opens each time with the entries of the state (not only the tooltip); the first one, if still open when the first reading arrives, is not swapped under you and the next right-click has the state's entries | `ShellTrayIcon.SetMenu` (waits while open, applies at close or at the next right-click) | |
 | With the tray menu open, switch Windows from light to dark (or the reverse) | The open menu stays open and takes the new colours without flicker or closing | `ShellTrayIcon.RefreshLook` | |
@@ -161,7 +161,7 @@ On a PC or VM with internet, an installed build whose version is lower than the 
 | With the network off, press the button | "Could not check. Try again later."; nothing else is said | design 11.5 | |
 | Settings: switch Check for new versions off and press Save, then look at `HKCU\Software\SGC Labs\Puddle Jumper` | `CheckForNewVersions` = 0; switched on and saved again, the value is gone | `ReleaseChoice`; design 11.2 | |
 | Setup, a first install: look at the page, then open **Options** | Nothing about choices on the page until then; **Check for new versions** and **Open Puddle Jumper when I sign in to Windows** ticked, **Add a desktop shortcut** not; **Privacy policy** opens `PRIVACY.md` in the browser | design 11.10 | |
-| Same install, with the first two unticked and the shortcut ticked | `CheckForNewVersions` = 0 and `StartAtSignIn` = 0 in the signed-in person's registry, no Run value, one shortcut on the desktop; Settings shows both off, and sign-in start stays off after Set up | sgc-shared `SetupChoice`; `SignInStart.cs`; `Package.wxs` | |
+| Same install, with the first two unticked and the shortcut ticked | `CheckForNewVersions` = 0 and `StartAtSignIn` = 0 in the signed-in person's registry, no Run value, one shortcut on the desktop; Settings shows both off, and sign-in start stays off after the first Start sharing | sgc-shared `SetupChoice`; `SignInStart.cs`; `Package.wxs` | |
 | A first install with everything left as it is | `StartAtSignIn` = 1 and a Run value naming the installed app; no desktop shortcut | `SignInStart.cs` | |
 | Setup over an install with both choices off and a desktop shortcut: update, then repair | No **Options** either time; the values and the shortcut stay | design 11.10; `Package.wxs` | |
 | Remove the app while the desktop shortcut is there | The shortcut is gone | `Package.wxs` | |

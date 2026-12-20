@@ -79,6 +79,15 @@ public sealed class PjProseNamesTests
         ("docs/release-notes-puddle-jumper-0.9.0.md", "Remove sharing but keep the app", 29, "Remove sharing (#251)"),
         ("docs/release-notes-puddle-jumper-0.9.0.md", "Remove sharing but keep the app", 86, "Remove sharing (#251)"),
         ("docs/release-notes-puddle-jumper-0.9.0.md", "Remove sharing but keep the app", 130, "Remove sharing (#251)"),
+        // one verb for the first step (#277): the button that was Set up is Start sharing; the first time it shows the notice before it starts
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Set up", 13, "Start sharing (#277)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Set up once", 13, "Start sharing (#277)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Set up", 21, "Start sharing (#277)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Set up", 91, "Start sharing (#277)"),
+        ("docs/release-notes-puddle-jumper-0.9.0.md", "Set up", 11, "Start sharing (#277)"),
+        ("docs/release-notes-puddle-jumper-0.9.0.md", "Set up once", 11, "Start sharing (#277)"),
+        ("docs/release-notes-puddle-jumper-0.9.0.md", "Set up", 21, "Start sharing (#277)"),
+        ("docs/release-notes-puddle-jumper-0.9.0.md", "Set up", 91, "Start sharing (#277)"),
     ];
 
     [Fact]

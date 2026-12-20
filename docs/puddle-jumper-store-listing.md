@@ -5,7 +5,7 @@
 - Every sentence is backed by the code or by the sources in the table at the end. Some sentences depend on a decision still open, such as the publisher name or the category. Those are marked in square brackets. Decide each one before the text is used.
 - No claim depends on a particular store's rules, ratings, review process or search results. None of those were looked at, and they change. Read each store's current rules when (and if) a listing is made.
 - The names and marks are the project's own; no other product's name or imagery is used. "Tor" and "Snowflake" stay out of the app's name and title. No Tor or Snowflake logo is used. "Snowflake" may be used wherever it helps in the description and the tags (`docs\decisions.md`). Never "official".
-- Wording (one name for the thing): Puddle Jumper is the thing that shares. So the text says "Helping 3 people", not "the proxy". The word "proxy" is not used in the listing text; the one exception is the tag "Snowflake proxy", a name people may look for. The buttons are named as in the app: Set up, Start sharing, Pause sharing, Remove Puddle Jumper… and Remove sharing…
+- Wording (one name for the thing): Puddle Jumper is the thing that shares. So the text says "Helping 3 people", not "the proxy". The word "proxy" is not used in the listing text; the one exception is the tag "Snowflake proxy", a name people may look for. The buttons are named as in the app: Start sharing, Pause sharing, Remove Puddle Jumper… and Remove sharing…
 - Not the Microsoft Store: a listing there is not planned. GitHub Releases come first. Other channels come only after the release is signed.
 
 ---
@@ -24,7 +24,7 @@ Lend a little of your PC's internet to people whose own is censored.
 
 ## Short description (about 250 characters)
 
-A Windows app for Snowflake, the Tor Project's volunteer network. Lets people in countries that censor the internet connect to the Tor network through your PC. One button to set up, an icon by the clock, one button to remove it. Free software. Not made by the Tor Project.
+A Windows app for Snowflake, the Tor Project's volunteer network. Lets people in countries that censor the internet connect to the Tor network through your PC. One button to start sharing, an icon by the clock, one button to remove it. Free software. Not made by the Tor Project.
 
 ## Long description
 
@@ -34,7 +34,7 @@ Snowflake is the Tor Project's network of volunteers: each one lends a bit of th
 
 **What you get**
 
-- One button, **Set up**, gets it going. Windows asks for your permission first. While you use it, its window and tray menu run with your normal rights. Only the small part that makes changes gets administrator rights, and only after you say yes.
+- One button, **Start sharing**, gets it going. Windows asks for your permission first. While you use it, its window and tray menu run with your normal rights. Only the small part that makes changes gets administrator rights, and only after you say yes.
 - A few words in the window and on the icon by the clock say what Puddle Jumper is doing. Where it helps, the window adds a short line on what to do or what happens next. It also adds a button when there is one thing to press, and the reason under Learn more.
 - **Start sharing** and **Pause sharing**, in the window and the tray menu.
 - It keeps sharing in the background after you close the window, and the icon by the clock stays.
@@ -51,11 +51,11 @@ Snowflake is the Tor Project's network of volunteers: each one lends a bit of th
 
 **Safety**
 
-Sharing runs as its own Windows service under a low-privilege account. The part of Puddle Jumper that needs administrator rights does five fixed jobs and nothing else. They are: set up, change settings, remove, add or update the list of countries, and update the sharing program. If a job fails, it puts things back. The sharing program is built from the Tor Project's own library, unchanged. Puddle Jumper installs only the program whose SHA-256 it was built with.
+Sharing runs as its own Windows service under a low-privilege account. The part of Puddle Jumper that needs administrator rights does five fixed jobs and nothing else. They are: start sharing the first time, change settings, remove, add or update the list of countries, and update the sharing program. If a job fails, it puts things back. The sharing program is built from the Tor Project's own library, unchanged. Puddle Jumper installs only the program whose SHA-256 it was built with.
 
 **This version**
 
-A pre-release. It is not signed yet, so Windows can't tell who made it and may warn you when you run it. If it does, choose **More info**, then **Run anyway**. If Smart App Control blocks it, it can't be installed while Smart App Control is on. Setting up, changing or removing sharing needs an administrator account. It was tried on one PC running Windows 11, 64-bit, and in virtual machines (test copies of Windows) on Windows 10 22H2 and Windows 11 Home. Microsoft ended support for Windows 10 Home and Pro in October 2025, and .NET, the Microsoft software Puddle Jumper is built with, doesn't support them either.
+A pre-release. It is not signed yet, so Windows can't tell who made it and may warn you when you run it. If it does, choose **More info**, then **Run anyway**. If Smart App Control blocks it, it can't be installed while Smart App Control is on. Starting sharing the first time, changing it or removing it needs an administrator account. It was tried on one PC running Windows 11, 64-bit, and in virtual machines (test copies of Windows) on Windows 10 22H2 and Windows 11 Home. Microsoft ended support for Windows 10 Home and Pro in October 2025, and .NET, the Microsoft software Puddle Jumper is built with, doesn't support them either.
 
 **Free software**
 

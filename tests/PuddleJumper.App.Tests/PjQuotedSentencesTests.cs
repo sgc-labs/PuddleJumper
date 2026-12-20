@@ -514,6 +514,6 @@ public sealed class PjQuotedSentencesTests
         Assert.Contains("does one of five jobs", notes, StringComparison.Ordinal);
         Assert.Contains("| Five jobs, one at a time", notes, StringComparison.Ordinal);
         Assert.DoesNotContain("Four jobs", notes, StringComparison.Ordinal);
-        Assert.Contains("does five fixed jobs and nothing else. They are: set up, change settings, remove, add or update the list of countries, and update the sharing program.", File.ReadAllText(Repo.File("docs/puddle-jumper-store-listing.md")), StringComparison.Ordinal);
+        Assert.Contains("does five fixed jobs and nothing else. They are: start sharing the first time, change settings, remove, add or update the list of countries, and update the sharing program.", File.ReadAllText(Repo.File("docs/puddle-jumper-store-listing.md")), StringComparison.Ordinal);
     }
 }

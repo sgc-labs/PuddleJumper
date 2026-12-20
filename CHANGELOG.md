@@ -21,27 +21,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dow
 - **Is it safe for me?** in About answers the questions people ask before they share.
 - The log file says more: what the sharing program is doing, and whether Windows Firewall is on.
 - Its windows open where you left them.
-- A standard account is told an administrator has to set up sharing, instead of being offered a button that can't work.
+- A standard account is told an administrator has to start sharing, instead of being offered a button that can't work.
 - Under Paused, and in the tray, a line says that a restart of this PC ends the pause.
 - While sharing is on, the tray has two ways to close: **Close Puddle Jumper (sharing stays on)** and **Stop sharing and close Puddle Jumper**. The second pauses sharing until you press **Start sharing** or the PC restarts.
 - In the minutes before Windows starts sharing by itself, **Start sharing now** does not wait.
-- On a PC with a battery, the notice before setting up says to remove sharing before going to work, school or a country that blocks Tor.
-- When sharing's program is gone but Windows still has it, the window says "Sharing is still in Windows" and offers **Remove what is left**, then **Set up**.
+- On a PC with a battery, the notice before you start sharing says to remove sharing before going to work, school or a country that blocks Tor.
+- When sharing's program is gone but Windows still has it, the window says "Sharing is still in Windows" and offers **Remove what is left**, then **Start sharing**.
 - The new-version note can be put away with **Later**.
 - Buttons that always ask Windows for permission show the Windows shield.
-- An administrator in another Windows account can press **Remove sharing** to take sharing off this PC for every account, then set it up again.
+- An administrator in another Windows account can press **Remove sharing** to take sharing off this PC for every account, then start sharing again.
 
 ### Changed
 
+- **Set up** is now **Start sharing**. The first time, it asks before it starts.
+- The warning about Tor on this PC says first what it found, such as "This PC has a Tor bridge".
 - The data figure is called "data used", and a PC that has helped nobody says 0.
 - The connection figures say "this month" for the month so far, and "since" a date only when counting began later.
 - Several error and warning lines say what is wrong and what to do, in plainer words.
 - The file you save for troubleshooting is called the log file everywhere.
 - Settings does not show the list of countries for now.
-- After an update, only the Windows account that set up sharing can see how sharing is going. Other accounts are told that someone else set it up.
+- After an update, only the Windows account that first started sharing can see how sharing is going. Other accounts are told that sharing belongs to another account.
 - **Continue sharing** and **Switch sharing on** are now **Start sharing**, in the window and the tray.
 - The button in Settings that removes sharing but keeps the app is now called **Remove sharing…**, the same name everywhere.
-- When a change is done, its window says what happened, such as "Sharing is set up" or "Sharing was not set up".
+- When a change is done, its window says what happened, such as "Sharing has started" or "Sharing did not start".
 - While an update of Snowflake waits, **Update Snowflake…** is the main button.
 - The setup window's pages say more plainly what happened and what to do. A failed install, update or repair offers to try again. When Puddle Jumper does not open at the end, it says to open it from the Start menu.
 - Questions that move the people you help say they move to another volunteer's computer.
@@ -52,17 +54,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dow
 - The sharing program saves its crash log again.
 - Changing your PC's time zone no longer restarts the monthly data limit.
 - A wrong clock no longer loses the date your totals started.
-- Setting up or removing sharing now handles a speed limit left behind when a removal was cut short.
-- **Set up** no longer turns on opening at sign-in when you turned it off in Windows' Startup apps.
-- On Windows Home, the notice before setting up no longer speaks of a speed limit. That edition does not have one.
-- The **Remove** buttons leave sharing that another app set up as it is.
+- Starting sharing the first time, or removing it, now handles a speed limit left behind when a removal was cut short.
+- Starting sharing the first time no longer turns on opening at sign-in when you turned it off in Windows' Startup apps.
+- On Windows Home, the notice before you start sharing no longer speaks of a speed limit. That edition does not have one.
+- The **Remove** buttons leave sharing that another app started as it is.
 - At the largest text size, the figures in the main window stay on one line and past months stay readable.
 - Stopping sharing no longer drops connections that had ended from today's and this month's counts.
 - Sharing starts even when another program uses the port of its status page.
 - When the window cannot read how sharing is going, it no longer says sharing is on, and it still offers **Pause sharing**.
 - When an update of paused sharing is undone, sharing stays paused.
-- When setting up is cut short, sharing starts with Windows only once its files are in place, and then keeps doing so.
-- Setting up clears a leftover folder of its own and replaces an empty one another account made. Any other folder in the way is named, with what to do.
+- When the first start is cut short, sharing starts with Windows only once its files are in place, and then keeps doing so.
+- The first start clears a leftover folder of its own and replaces an empty one another account made. Any other folder in the way is named, with what to do.
 - Removing Puddle Jumper from Windows' list of apps also removes a sharing service left by a setup that was cut short.
 - The setup program asks a running Puddle Jumper to close before it ends it, so no stale icon is left by the clock.
 
