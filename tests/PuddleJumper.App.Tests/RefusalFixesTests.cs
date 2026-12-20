@@ -225,7 +225,9 @@ public sealed class RefusalFixesTests : IDisposable
         // The progress window's statement says what was or was not done (#253), never a bare "Done"
         Assert.Equal(RefusalFixes.SetUp, RefusalFixes.HeadlinesFor(PuddleJumper.Core.SnowflakeSetup.OperationName));
         Assert.Equal(RefusalFixes.Removed, RefusalFixes.HeadlinesFor(PuddleJumper.Core.SnowflakeRemove.OperationName));
-        Assert.Equal(RefusalFixes.Updated, RefusalFixes.HeadlinesFor(PuddleJumper.Core.SnowflakeUpdate.OperationName));
+        // the update's two callers pass its headlines, so nothing else names that operation (PjUpgradeSharingTests)
+        Assert.Contains("cancel, RefusalFixes.Updated)", File.ReadAllText(Repo.File("src/PuddleJumper.App/MainWindow.xaml.cs")), StringComparison.Ordinal);
+        Assert.Contains("operation == SnowflakeUpdate.OperationName ? RefusalFixes.Updated : null", File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml.cs")), StringComparison.Ordinal);
         Assert.Equal(RefusalFixes.Countries, RefusalFixes.HeadlinesFor(PuddleJumper.Core.SnowflakeGeoIpUpdate.OperationName));
         Assert.Equal(RefusalFixes.Saved, RefusalFixes.HeadlinesFor(PuddleJumper.Core.SnowflakeSettingsChange.OperationName));
         Assert.Equal(ProgressHeadlines.Plain, RefusalFixes.HeadlinesFor("something-new"));

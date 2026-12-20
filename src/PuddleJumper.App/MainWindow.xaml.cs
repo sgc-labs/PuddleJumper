@@ -1380,7 +1380,7 @@ public partial class MainWindow : Window
     private Task<ElevatedOutcome> UpdateWithHelper(CancellationToken cancel)
     {
         string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
-        return RefusalFixes.RunWithProgress(this, helper, SnowflakeUpdate.OperationName, SettingsWindow.SharingUpdateArguments(RealPc.UserSid()), cancel);
+        return RefusalFixes.RunWithProgress(this, helper, SnowflakeUpdate.OperationName, SettingsWindow.SharingUpdateArguments(RealPc.UserSid()), cancel, RefusalFixes.Updated);
     }
 
     /// <summary>Looks at the sharing program in use and shows the line and button only while an update is ready or one was cut short. Joins a look already under way.</summary>

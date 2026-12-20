@@ -170,7 +170,7 @@ public partial class SettingsWindow : Window
         RunSave = changes => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeSettingsChange.OperationName, changes, _closed, RefusalFixes.SaveHeadlinesFor(changes));
         RunRemove = () => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeRemove.OperationName, new Dictionary<string, JsonElement>(), _closed);
         RunCountries = () => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeGeoIpUpdate.OperationName, new Dictionary<string, JsonElement>(), _closed);
-        RunHelper = (operation, args) => RefusalFixes.RunWithProgress(this, HelperPath, operation, args, _closed);
+        RunHelper = (operation, args) => RefusalFixes.RunWithProgress(this, HelperPath, operation, args, _closed, operation == SnowflakeUpdate.OperationName ? RefusalFixes.Updated : null);
     }
 
     /// <summary>Said under the title to a standard account.</summary>

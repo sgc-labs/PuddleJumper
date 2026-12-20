@@ -70,12 +70,11 @@ internal static class RefusalFixes
     internal static ProgressHeadlines SaveHeadlinesFor(IReadOnlyDictionary<string, JsonElement> changes) =>
         changes.ContainsKey("deleteLogs") && changes.Keys.All(k => k is "deleteLogs" or "keepLogs") ? LogsDeleted : Saved;
 
-    /// <summary>The headlines for an operation the helper runs; a settings change is a save (Start sharing passes its own).</summary>
+    /// <summary>The headlines for an operation the helper runs; a settings change is a save. Start sharing and Update Snowflake pass their own (only Settings and the main window may name the update).</summary>
     internal static ProgressHeadlines HeadlinesFor(string operation) => operation switch
     {
         SnowflakeSetup.OperationName => SetUp,
         SnowflakeRemove.OperationName => Removed,
-        SnowflakeUpdate.OperationName => Updated,
         SnowflakeGeoIpUpdate.OperationName => Countries,
         SnowflakeSettingsChange.OperationName => Saved,
         _ => ProgressHeadlines.Plain,

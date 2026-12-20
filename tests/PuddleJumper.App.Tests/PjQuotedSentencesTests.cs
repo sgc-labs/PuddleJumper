@@ -194,6 +194,11 @@ public sealed class PjQuotedSentencesTests
         }
         foreach (ControlResult r in Enum.GetValues<ControlResult>()) { yield return SnowflakeServiceControl.Sentence(r); }
         foreach (string note in MainWindow.AllNotes) { yield return note; }
+        foreach (ProgressHeadlines h in RefusalFixes.AllHeadlines.Append(ProgressHeadlines.Plain))   // the progress window's statement, which names the job (#253)
+        {
+            yield return h.Done;
+            yield return h.Failed;
+        }
         foreach (SharingProgramState state in Enum.GetValues<SharingProgramState>()) { yield return SettingsWindow.MeteredFirstText(state); }   // put together from a button's label
         foreach (ConfirmCopies.Real q in ConfirmCopies.Questions)
         {
