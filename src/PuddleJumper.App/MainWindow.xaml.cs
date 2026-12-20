@@ -225,7 +225,7 @@ public partial class MainWindow : Window
         {
             ControlAction.Start => start,
             ControlAction.Continue => "Start sharing",
-            ControlAction.SetUp => "Set up Puddle Jumper on this PC",
+            ControlAction.SetUp => "Set up sharing on this PC",
             ControlAction.SwitchOn => "Start sharing",
             ControlAction.SaveRecord => SupportReportFile.ButtonLabel,
             ControlAction.GetUpdate => RefusalFixes.InstallAgain.ButtonText,

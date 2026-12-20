@@ -209,8 +209,8 @@ public sealed class PjProseNamesTests
         Assert.DoesNotContain(UiNameScan.Key(ConfirmCopies.All[0].Question), PjUiNames.Real);
         Assert.DoesNotContain(UiNameScan.Key(ConfirmCopies.All[0].Question), PjUiNames.Buttons);
         Assert.DoesNotContain("Shows what Puddle Jumper shares and with whom, then puts it on this PC. Windows asks for your permission first", PjUiNames.Real);
-        Assert.Contains("Set up Puddle Jumper on this PC", PjUiNames.Real);   // what a screen reader says for the main button when it reads Set up
-        Assert.DoesNotContain("Set up Puddle Jumper on this PC", PjUiNames.Buttons);
+        Assert.Contains("Set up sharing on this PC", PjUiNames.Real);   // what a screen reader says for the main button when it reads Set up
+        Assert.DoesNotContain("Set up sharing on this PC", PjUiNames.Buttons);
         Assert.True(PjUiNames.Buttons.IsSubsetOf(PjUiNames.Real));
         Assert.True(PjUiNames.Buttons.Count < PjUiNames.Real.Count, "every name is a button: the buttons are not told from the headings and titles");
         Assert.All(PjUiNames.Buttons, b => Assert.True(b.Split(' ').Length <= 10, $"\"{b}\" is longer than the scanner reads as a name"));

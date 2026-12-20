@@ -128,10 +128,10 @@ internal static class SetupNotice
     /// In high contrast, and before Windows 11 (which cannot colour a title bar), Windows draws the title bar and shows this title.
     /// The window is not in the taskbar.
     /// </summary>
-    internal const string WindowTitle = "Before setting up Puddle Jumper";
+    internal const string WindowTitle = "Before setting up sharing in Puddle Jumper";
 
     /// <summary>The window's heading: the question the person answers with Set up or Cancel.</summary>
-    internal const string Heading = "Set up Puddle Jumper?";
+    internal const string Heading = "Set up sharing?";
 
     /// <summary>The first of the lines always on show: who connects, through what, and that they cannot reach your files.</summary>
     internal const string LineWho = "People whose internet is censored will connect through this PC. " + SharingNotice.NoFiles;
@@ -178,7 +178,7 @@ internal static class SetupNotice
     internal static string Spoken => Heading + " " + string.Join(" ", Lines);
 
     /// <summary>What a screen reader says the Set up button does: short, since the consent is the heading's name, not the button's.</summary>
-    internal const string SetUpHelp = "Sets up Puddle Jumper. Windows asks for your permission next.";
+    internal const string SetUpHelp = "Sets up sharing. Windows asks for your permission next.";
 
     /// <summary>
     /// Shown under the heading after the first Enter on the question. Neither button is the default, so Enter agrees to nothing; this says why and where Set up is.
@@ -187,7 +187,7 @@ internal static class SetupNotice
     internal const string EnterHint = "Nothing was set up. Press Tab to reach Set up.";
 
     /// <summary>What a screen reader says the Cancel button does.</summary>
-    internal const string CancelHelp = "Does not set up Puddle Jumper. Nothing is changed.";
+    internal const string CancelHelp = "Does not set up sharing. Nothing is changed.";
 
     /// <summary>The name of the closed disclosure that holds the whole account, <see cref="Paragraphs"/>.</summary>
     internal const string ExactlyHeader = "Exactly what is shared";

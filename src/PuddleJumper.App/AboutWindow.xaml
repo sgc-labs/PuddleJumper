@@ -56,7 +56,7 @@
                          and voice commands use the same name as the button. -->
                     <Button x:Name="AReport" Content="Save a record for troubleshooting" Style="{DynamicResource Brand.Style.Button.Secondary}" HorizontalAlignment="Center" Margin="0,8,0,0" Click="OnReport"
                             AutomationProperties.Name="Save a record for troubleshooting"
-                            AutomationProperties.HelpText="Saves a text file about setup and sharing on this PC, for someone helping you. Nothing is sent." />
+                            AutomationProperties.HelpText="Saves a text file about sharing on this PC, for someone helping you. Nothing is sent." />
                     <TextBlock x:Name="AReportAbout" Style="{DynamicResource Brand.Style.Text.Secondary}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0" />
                     <TextBlock x:Name="AReportState" Style="{DynamicResource Brand.Style.Text.Body}" TextAlignment="Center" Margin="0,12,0,0"
                                AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />

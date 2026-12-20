@@ -41,7 +41,7 @@
         <Border Grid.Row="2" Style="{DynamicResource Brand.Style.FooterBar}">
             <shell:ButtonRow>
                 <Button x:Name="ACancel" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Cancel" IsCancel="True" KeyboardNavigation.AcceptsReturn="True"
-                        AutomationProperties.HelpText="Does not set up Puddle Jumper. Nothing is changed." />
+                        AutomationProperties.HelpText="Does not set up sharing. Nothing is changed." />
                 <Button x:Name="ASetUp" Style="{DynamicResource Brand.Style.Button.Primary}" Content="Set up" KeyboardNavigation.AcceptsReturn="True" />
             </shell:ButtonRow>
         </Border>

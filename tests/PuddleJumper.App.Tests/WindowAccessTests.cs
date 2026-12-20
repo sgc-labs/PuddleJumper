@@ -200,7 +200,7 @@ public sealed class WindowAccessTests
         Assert.Equal("Turns sharing on.", AutomationProperties.GetHelpText(w.AAction));
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
-        Assert.Equal("Set up Puddle Jumper on this PC", Peer(w.AAction).GetName());
+        Assert.Equal("Set up sharing on this PC", Peer(w.AAction).GetName());
         Assert.Contains("Windows asks for your permission", AutomationProperties.GetHelpText(w.AAction), StringComparison.Ordinal);
         w.Close();
     });
