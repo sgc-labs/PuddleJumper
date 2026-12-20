@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="clr-namespace:Sgc.Shell.Design;assembly=Sgc.Shell"
         xmlns:shell="clr-namespace:Sgc.Shell;assembly=Sgc.Shell"
-        Width="480" SizeToContent="Height" MinWidth="380" MinHeight="260"
+        Width="480" SizeToContent="Height" MinWidth="380" MinHeight="360"
         Style="{DynamicResource Brand.Style.Window}"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize"
         FocusManager.FocusedElement="{Binding ElementName=AHeading}">
@@ -32,7 +32,7 @@
                     <StackPanel x:Name="ALines" />
                 </d:SaidByStatement>
                 <!-- The whole of the account, closed until the person opens it. -->
-                <d:Disclosure x:Name="AExact" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,16,0,0">
+                <d:Disclosure x:Name="AExact" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,12,0,0">
                     <StackPanel x:Name="AParagraphs" />
                 </d:Disclosure>
             </StackPanel>
