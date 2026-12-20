@@ -44,7 +44,7 @@ public sealed partial class PjSetupWordingTests
         { SetupStep.Cancelled, SetupJob.Remove, SetupRefusal.None, 17 },
         { SetupStep.Refused, SetupJob.Install, SetupRefusal.NewerInstalled, 12 },
         { SetupStep.Refused, SetupJob.Install, SetupRefusal.WindowsUpdates, 19 },
-        { SetupStep.Refused, SetupJob.Install, SetupRefusal.WindowsTooOld, 20 },
+        { SetupStep.Refused, SetupJob.Install, SetupRefusal.WindowsTooOld, 22 },   // names the oldest Windows 10 it runs on (version 1607): an older Windows 10 is Windows 10
     };
 
     [Theory]
@@ -166,6 +166,9 @@ public sealed partial class PjSetupWordingTests
         Assert.Contains("Nothing is shared until an administrator presses Set up.", standard.Words.Install.Facts);
         Assert.DoesNotContain(PjSetup.SetupWording.NothingYet, standard.Words.Install.Facts);
         Assert.Equal(W.Install.Facts.Count, standard.Words.Install.Facts.Count);
+        // under administrator protection the app offers Set up to the same token, so the setup says what the app does
+        Assert.Same(PjSetup.SetupWording.Facts, PjSetup.SetupWording.FactsFor(new Sgc.Core.ProcessToken(1, false), administratorProtection: true));
+        Assert.Equal("An administrator has to set up sharing.", PjSetup.SetupWording.FactsFor(new Sgc.Core.ProcessToken(2, true), signedInIsAnother: true, administratorProtection: true).Words.Done[SetupJob.Install].Line);
     }
 
     /// <summary>
@@ -195,7 +198,7 @@ public sealed partial class PjSetupWordingTests
         string source = Path.Combine(repository.FullName, "src");
         Assert.Contains("AccountCanApprove = WindowsElevation.CanApproveItself() || WindowsElevation.AdministratorProtectionOn()",
             File.ReadAllText(Path.Combine(source, "PuddleJumper.App", "App.xaml.cs")), StringComparison.Ordinal);
-        Assert.Contains("SetupWording.FactsFor(ProcessToken.OfThisProcess(), SignedInAccount.IsAnotherThanThisProcess())",
+        Assert.Contains("SetupWording.FactsFor(ProcessToken.OfThisProcess(), SignedInAccount.IsAnotherThanThisProcess(), WindowsElevation.AdministratorProtectionOn())",
             File.ReadAllText(Path.Combine(source, "PuddleJumper.Setup", "Program.cs")), StringComparison.Ordinal);
     }
 
@@ -361,18 +364,19 @@ public sealed partial class PjSetupWordingTests
     }
 
     /// <summary>
-    /// The page for a Windows too old for Puddle Jumper names what it needs in the words people use (Windows 10 or later, not a version number),
+    /// The page for a Windows too old for Puddle Jumper names what it needs (Windows 10 version 1607 or later, the version Windows' own About page shows,
+    /// since the first two Windows 10 versions are too old too),
     /// says nothing was changed and what to do.
     /// </summary>
     [Fact]
     public void ATooOldWindowsNamesWhatItNeedsAndWhatToDo()
     {
         SetupPage p = W.WindowsTooOld;
-        Assert.Equal("It needs Windows 10 or later.", p.Line);
+        Assert.Equal("It needs Windows 10 version 1607 or later.", p.Line);
         Assert.Equal(["Nothing was changed."], p.Facts);
         Assert.Contains(p.LearnMore, line => line.Contains("not up to date", StringComparison.Ordinal));
         Assert.Contains(p.LearnMore, line => line.Contains("use a PC with Windows 10 or later", StringComparison.Ordinal));
-        Assert.DoesNotContain("1607", p.Headline + p.Line + string.Join(" ", p.Facts) + string.Join(" ", p.LearnMore), StringComparison.Ordinal);
+        Assert.DoesNotContain("14393", p.Headline + p.Line + string.Join(" ", p.Facts) + string.Join(" ", p.LearnMore), StringComparison.Ordinal);   // the build number is not what people see
     }
 
     /// <summary>

@@ -1380,7 +1380,7 @@ public partial class MainWindow : Window
     private Task<ElevatedOutcome> UpdateWithHelper(CancellationToken cancel)
     {
         string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
-        return RefusalFixes.RunWithProgress(this, helper, SnowflakeUpdate.OperationName, SettingsWindow.SharingUpdateArguments(RealPc.UserSid()), cancel, RefusalFixes.Updated);
+        return RefusalFixes.RunWithProgress(this, helper, SnowflakeUpdate.OperationName, SettingsWindow.SharingUpdateArguments(RealPc.UserSid()), cancel, RefusalFixes.SharingHeadlinesFor(_sharing));
     }
 
     /// <summary>Looks at the sharing program in use and shows the line and button only while an update is ready or one was cut short. Joins a look already under way.</summary>
@@ -1408,8 +1408,8 @@ public partial class MainWindow : Window
         bool appears = AUpdate.Visibility != Visibility.Visible;
         _sharing = state;
         // A missing program is the state itself: the hero says so and its button puts it back.
-        // Shown at once while the proxy gives no reading; the tray hears of it too.
-        if (_status.NoteProgramMissing(state is SharingProgramState.Missing or SharingProgramState.NoCopy, state == SharingProgramState.NoCopy)
+        // Shown at once while the proxy gives no reading; the tray hears of it too. A look that could not tell changes nothing.
+        if (state != SharingProgramState.Unknown && _status.NoteProgramMissing(state is SharingProgramState.Missing or SharingProgramState.NoCopy, state == SharingProgramState.NoCopy)
             && _shown is { Reading: null } && !_asking) { ApplyView(_status.Show(null, Clock())); }
         // No folder while Windows has the service stopped: part of sharing was left behind, and its button removes it. A look that could not tell changes nothing.
         if (state != SharingProgramState.Unknown && _status.NoteLeftBehind(state == SharingProgramState.NotSetUp && _status.IsStopped)

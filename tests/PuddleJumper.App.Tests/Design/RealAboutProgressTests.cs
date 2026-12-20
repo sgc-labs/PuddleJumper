@@ -218,7 +218,7 @@ public sealed class RealAboutProgressTests
                     Assert.True(ElevatedProgressModel.Words(w.ASay.Text) <= ElevatedProgressModel.MostWordsOnShow, w.ASay.Text);
                     if (SaysWhatToDo(reason)) { Assert.True(SaysWhatToDo(w.ASay.Text), $"the line on show, \"{w.ASay.Text}\", does not say what to do, which \"{reason}\" does"); }
                     Assert.True(ElevatedProgressModel.Words(reason) > ElevatedProgressModel.MostWordsOnShow);
-                    Assert.NotEqual(ElevatedLauncher.NotTheHelper, reason);                    // never shortened
+                    Assert.NotEqual(ElevatedLauncher.NotTheHelper, reason);                    // it fits, so it is never behind Learn more
                     w.AMore.IsExpanded = true;
                     w.UpdateLayout();
                     Assert.True(w.AWhy.IsVisible);
@@ -227,7 +227,7 @@ public sealed class RealAboutProgressTests
                 else
                 {
                     Assert.Equal(reason, w.ASay.Text);
-                    Assert.True(ElevatedProgressModel.Words(reason) <= ElevatedProgressModel.MostWordsOnShow || reason == ElevatedLauncher.NotTheHelper);
+                    Assert.True(ElevatedProgressModel.Words(reason) <= ElevatedProgressModel.MostWordsOnShow);
                 }
                 w.Close();
             }

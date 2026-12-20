@@ -58,6 +58,14 @@ public sealed class TrayModelTests
     }
 
     [Fact]
+    public void AnAccountThatCannotPauseSharingIsNotOfferedToStopItOnClosing()
+    {
+        TrayModel m = TrayModel.Of(Running, ControlAction.None, sharingOn: true);   // sharing set up from another account: this one may not pause it
+        Assert.DoesNotContain(m.Menu, i => i.Command == TrayCommand.StopAndExit);
+        Assert.Equal(("Close Puddle Jumper (sharing stays on)", TrayCommand.Exit), (m.Menu[^1].Text, m.Menu[^1].Command));   // closing still says sharing carries on
+    }
+
+    [Fact]
     public void WithNothingToDoTheMenuIsOpenAndClose()
     {
         TrayModel m = TrayModel.Of(Running, ControlAction.None);

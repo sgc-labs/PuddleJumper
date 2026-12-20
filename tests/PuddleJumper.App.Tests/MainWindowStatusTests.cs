@@ -875,6 +875,24 @@ public sealed class MainWindowStatusTests
     });
 
     [Fact]
+    public void ALookThatCannotTellLeavesAMissingProgramSaid() => Sta.Run(() =>
+    {
+        SharingProgramState state = SharingProgramState.UpToDate;
+        (PjWindow w, _) = Stopped((_, _) => { state = SharingProgramState.Missing; return Task.FromResult(ControlResult.ProgramMissing); });
+        w.ReadSharingProgram = _ => Task.FromResult(state);
+        Poll(w);
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal(SnowflakeSummary.ProgramMissing.Headline, w.AHero.Headline);
+        state = SharingProgramState.Unknown;   // the next look fails: that is no news that it is back
+        Wait(w.CheckSharingAsync());
+        Poll(w);
+        Assert.Equal(SnowflakeSummary.ProgramMissing.Headline, w.AHero.Headline);
+        Assert.Equal("Put back Snowflake…", w.AAction.Content);
+        w.Close();
+    });
+
+    [Fact]
     public void AStartAnAntivirusStoppedOffersWindowsSecurity() => Sta.Run(() =>
     {
         // Windows answered ERROR_VIRUS_INFECTED

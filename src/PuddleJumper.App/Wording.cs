@@ -251,9 +251,12 @@ internal static class SetupNotice
     ];
 
     /// <summary>The paragraphs, top to bottom.</summary>
-    internal static IReadOnlyList<string> Paragraphs => ParagraphsFor(BatteryPresence.Reported(), RealPc.HomeEdition());
+    internal static IReadOnlyList<string> Paragraphs => ParagraphsFor(BatteryPresence.Reported(), RealPc.HomeEdition(), WindowsTellsMetered);
 
     /// <summary>What is shared, what Puddle Jumper is, the starting choices and that it starts with Windows. <see cref="LineNext"/> is already on show, so it is not repeated.</summary>
     /// <param name="battery">True when this PC has a battery, or Windows could not say.</param>
-    internal static IReadOnlyList<string> ParagraphsFor(bool battery, bool home = false) => [.. Shared.Select(item => item.Text), What, DefaultsFor(battery, home), StartsWithWindows];
+    /// <param name="home">True on Windows Home, which cannot apply a speed limit.</param>
+    /// <param name="metered">True where Windows can say a connection is metered (<see cref="WindowsTellsMetered"/>).</param>
+    internal static IReadOnlyList<string> ParagraphsFor(bool battery, bool home = false, bool metered = true) =>
+        [.. Shared.Select(item => item.Text), What, DefaultsFor(battery, home, metered), StartsWithWindows];
 }

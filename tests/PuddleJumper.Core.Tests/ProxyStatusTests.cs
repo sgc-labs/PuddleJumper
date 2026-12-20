@@ -735,6 +735,22 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
+    public void AnAnswerAboutTheRightIsKeptForAMinute()
+    {
+        long now = 0;
+        int asked = 0, code = 5;
+        SnowflakeServiceControl.ControlRight right = new(() => { asked++; return code; }, TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(1), () => now);
+        Assert.False(right.Held());
+        code = 0;
+        now = 59_000;
+        Assert.False(right.Held());   // within the minute: Windows is not asked again
+        Assert.Equal(1, asked);
+        now = 60_000;
+        Assert.True(right.Held());
+        Assert.Equal(2, asked);
+    }
+
+    [Fact]
     public void AStandardAccountThatSetUpSharingKeepsPauseAndStart()
     {
         ProxyStatus s = new() { AccountCanApprove = false, MayControl = () => true };

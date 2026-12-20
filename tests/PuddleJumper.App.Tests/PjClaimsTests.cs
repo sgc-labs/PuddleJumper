@@ -140,7 +140,7 @@ public sealed class PjClaimsTests
         Assert.Contains("So can the Tor Project's servers that Puddle Jumper talks to", readme, StringComparison.Ordinal);
         Assert.Contains("one run by Google and one by BlackBerry", readme, StringComparison.Ordinal);
         Assert.Contains("passes through this PC to the Tor Project's Snowflake server and nowhere else", readme, StringComparison.Ordinal);
-        Assert.Contains("10 people at once, no monthly limit, no speed limit, paused while on battery", readme, StringComparison.Ordinal);   // the numbers SetupNotice tells and MainWindow sends
+        Assert.Contains("10 people at once, no monthly limit, no speed limit, and paused while on battery or a limited-data connection", readme, StringComparison.Ordinal);   // the numbers SetupNotice tells and MainWindow sends
         Assert.Contains("a bridge added later is not noticed", readme, StringComparison.Ordinal);
         Assert.Contains("or when its settings say it is off", readme, StringComparison.Ordinal);
         Assert.Contains("A pause does not last through a restart of Windows", readme, StringComparison.Ordinal);

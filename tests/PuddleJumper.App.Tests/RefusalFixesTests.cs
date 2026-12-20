@@ -7,6 +7,7 @@ using System.Windows;
 using Sgc.Core;
 using Sgc.Shell;
 using PuddleJumper.App;
+using PuddleJumper.Core;
 
 namespace PuddleJumper.App.Tests;
 
@@ -225,9 +226,13 @@ public sealed class RefusalFixesTests : IDisposable
         // The progress window's statement says what was or was not done (#253), never a bare "Done"
         Assert.Equal(RefusalFixes.SetUp, RefusalFixes.HeadlinesFor(PuddleJumper.Core.SnowflakeSetup.OperationName));
         Assert.Equal(RefusalFixes.Removed, RefusalFixes.HeadlinesFor(PuddleJumper.Core.SnowflakeRemove.OperationName));
-        // the update's two callers pass its headlines, so nothing else names that operation (PjUpgradeSharingTests)
-        Assert.Contains("cancel, RefusalFixes.Updated)", File.ReadAllText(Repo.File("src/PuddleJumper.App/MainWindow.xaml.cs")), StringComparison.Ordinal);
-        Assert.Contains("operation == SnowflakeUpdate.OperationName ? RefusalFixes.Updated : null", File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml.cs")), StringComparison.Ordinal);
+        // the update's two callers pass its headlines, so nothing else names that operation (PjUpgradeSharingTests); they name the button that was pressed
+        Assert.Contains("cancel, RefusalFixes.SharingHeadlinesFor(_sharing))", File.ReadAllText(Repo.File("src/PuddleJumper.App/MainWindow.xaml.cs")), StringComparison.Ordinal);
+        Assert.Contains("operation == SnowflakeUpdate.OperationName ? RefusalFixes.SharingHeadlinesFor(_sharing) : null", File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml.cs")), StringComparison.Ordinal);
+        Assert.Equal(RefusalFixes.Updated, RefusalFixes.SharingHeadlinesFor(SharingProgramState.UpdateReady));
+        Assert.Equal(RefusalFixes.Updated, RefusalFixes.SharingHeadlinesFor(SharingProgramState.NeedsRepair));
+        Assert.Equal(RefusalFixes.Replaced, RefusalFixes.SharingHeadlinesFor(SharingProgramState.Different));
+        Assert.Equal(RefusalFixes.PutBack, RefusalFixes.SharingHeadlinesFor(SharingProgramState.Missing));
         Assert.Equal(RefusalFixes.Countries, RefusalFixes.HeadlinesFor(PuddleJumper.Core.SnowflakeGeoIpUpdate.OperationName));
         Assert.Equal(RefusalFixes.Saved, RefusalFixes.HeadlinesFor(PuddleJumper.Core.SnowflakeSettingsChange.OperationName));
         Assert.Equal(ProgressHeadlines.Plain, RefusalFixes.HeadlinesFor("something-new"));
@@ -237,6 +242,8 @@ public sealed class RefusalFixesTests : IDisposable
         Assert.Equal(("The logs are deleted", "The logs were not deleted"), (RefusalFixes.LogsDeleted.Done, RefusalFixes.LogsDeleted.Failed));
         Assert.Equal(("Sharing is removed", "Sharing was not removed"), (RefusalFixes.Removed.Done, RefusalFixes.Removed.Failed));
         Assert.Equal(("Snowflake is updated", "Snowflake was not updated"), (RefusalFixes.Updated.Done, RefusalFixes.Updated.Failed));
+        Assert.Equal(("Snowflake is replaced", "Snowflake was not replaced"), (RefusalFixes.Replaced.Done, RefusalFixes.Replaced.Failed));
+        Assert.Equal(("Snowflake is back", "Snowflake was not put back"), (RefusalFixes.PutBack.Done, RefusalFixes.PutBack.Failed));
         Assert.Equal(("The list of countries is updated", "The list of countries was not updated"), (RefusalFixes.Countries.Done, RefusalFixes.Countries.Failed));
         foreach (ProgressHeadlines job in RefusalFixes.AllHeadlines)
         {

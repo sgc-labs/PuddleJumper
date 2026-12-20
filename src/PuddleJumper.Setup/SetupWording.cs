@@ -178,7 +178,7 @@ internal static class SetupWording
             more: [WindowsUpdatesMore], primary: "Open Windows Update"),
         // Below build 14393 (Windows 10 version 1607), the oldest Windows the app's .NET runs on, the app could never start.
         // A Windows 10 older than that is below what the app needs too, so Learn more says it needs its updates.
-        WindowsTooOld = Page("Puddle Jumper needs a newer Windows", "It needs Windows 10 or later.",
+        WindowsTooOld = Page("Puddle Jumper needs a newer Windows", "It needs Windows 10 version 1607 or later.",
             [NothingChanged],
             ["A Windows 10 PC that is not up to date needs all its Windows updates first.", "On an older Windows, use a PC with Windows 10 or later."]),
         Preparing = "Getting ready",
@@ -252,8 +252,10 @@ internal static class SetupWording
     /// Administrators, and cases where Windows would not say, get <see cref="Facts"/>.
     /// </summary>
     /// <param name="signedInIsAnother">The setup runs as a different account than the one signed in. The app then starts as the signed-in person, so the token says nothing about them and the general words are used.</param>
-    internal static SetupFacts FactsFor(ProcessToken? token, bool signedInIsAnother = false) =>
-        token is { CanApproveItself: false } || (token is { Elevated: true } && signedInIsAnother)
+    /// <param name="administratorProtection">Windows' administrator protection is on. An administrator's everyday token can then look like a standard account's, and the app
+    /// still offers Set up (<c>App.xaml.cs</c>), so the setup does not say an administrator is needed.</param>
+    internal static SetupFacts FactsFor(ProcessToken? token, bool signedInIsAnother = false, bool administratorProtection = false) =>
+        (token is { CanApproveItself: false } && !administratorProtection) || (token is { Elevated: true } && signedInIsAnother)
             ? Facts with
             {
                 Words = Words with

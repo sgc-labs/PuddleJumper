@@ -209,6 +209,7 @@ public sealed class AppUninstallTests
         Assert.Contains("Press Open installed apps", AppUninstall.CouldNotStart.Text, StringComparison.Ordinal);   // the line names the button beside it
         Assert.Null(AppUninstall.ListDidNotOpen.Fix);   // the list itself did not open: a button that opens it would fail the same way
         Assert.Contains("find Puddle Jumper and press Uninstall", AppUninstall.ListDidNotOpen.Text, StringComparison.Ordinal);
+        Assert.Contains("Open Start, type Add or remove programs", AppUninstall.ListDidNotOpen.Text, StringComparison.Ordinal);   // with no button, the way there is named (Start's search opens the list on Windows 10 and 11)
         foreach (UninstallNotice notice in AppUninstall.AllNotices)
         {
             Assert.Contains("Sharing is removed", notice.Statement + ". " + notice.Text, StringComparison.Ordinal);   // the one fact that is true in every case

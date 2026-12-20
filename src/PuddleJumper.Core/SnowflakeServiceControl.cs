@@ -279,28 +279,36 @@ public static partial class SnowflakeServiceControl
 
     private static readonly TimeSpan RightsWait = TimeSpan.FromSeconds(1);
 
-    private static readonly ControlRight ThisService = new(() => ServiceControlCalls.Rights(SnowflakeProxy.ServiceName), RightsWait);
+    private static readonly TimeSpan RightsKept = TimeSpan.FromMinutes(1);   // an account's rights seldom change, and a press is still answered by Windows
+
+    private static readonly ControlRight ThisService = new(() => ServiceControlCalls.Rights(SnowflakeProxy.ServiceName), RightsWait, RightsKept);
 
     /// <summary>
     /// Whether Windows lets this account start and pause the service. False only when Windows refuses the right itself.
     /// When it cannot tell, the last known answer stays (true at first), so the button stays and Windows answers the press.
-    /// It runs while the window is drawn, so the wait is short and a call still out is not repeated.
+    /// It runs while the window is drawn, so the wait is short, a call still out is not repeated, and an answer is kept for a minute before Windows is asked again.
     /// </summary>
     public static bool MayControl() => ThisService.Held();
 
     /// <summary>One right, asked of Windows one call at a time, so a silent service manager costs one short wait and one thread, not one per look.</summary>
     /// <param name="ask">Asks Windows; returns 0 or Windows' error number.</param>
     /// <param name="wait">How long a look waits for a new call.</param>
-    internal sealed class ControlRight(Func<int> ask, TimeSpan wait)
+    /// <param name="keep">How long an answer is used before Windows is asked again; zero asks at every look.</param>
+    /// <param name="clock">Milliseconds that only go up, for the tests; <see cref="Environment.TickCount64"/> otherwise.</param>
+    internal sealed class ControlRight(Func<int> ask, TimeSpan wait, TimeSpan keep = default, Func<long>? clock = null)
     {
         private readonly Lock _gate = new();
         private Task<int>? _out;
         private bool _held = true;
+        private long? _answeredAt;
+
+        private long Now => clock?.Invoke() ?? Environment.TickCount64;
 
         public bool Held()
         {
             lock (_gate)
             {
+                if (_out is null && _answeredAt is { } at && Now - at < (long)keep.TotalMilliseconds) { return _held; }
                 if (_out is null)
                 {
                     _out = Task.Run(ask);
@@ -309,6 +317,7 @@ public static partial class SnowflakeServiceControl
                 else if (!_out.IsCompleted) { return _held; }
                 _held = _out.Result != AccessDenied;
                 _out = null;
+                _answeredAt = Now;
                 return _held;
             }
         }

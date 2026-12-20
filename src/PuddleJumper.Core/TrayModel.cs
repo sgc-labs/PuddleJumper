@@ -53,7 +53,7 @@ public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyLis
     /// <summary>What every entry that turns sharing on says: one verb in every state (the window's button says the same).</summary>
     public const string StartSharing = "Start sharing";
 
-    /// <summary>What the entry that stops sharing and then closes says; it is there only while sharing is on, beside <see cref="CloseWhileSharing"/>.</summary>
+    /// <summary>What the entry that stops sharing and then closes says; it is there only while sharing is on and this account can pause it, beside <see cref="CloseWhileSharing"/>.</summary>
     public const string StopAndClose = "Stop sharing and close Puddle Jumper";
 
     /// <summary>What Close says while sharing is on: closing the app leaves the Windows service running, so sharing carries on.</summary>
@@ -86,7 +86,8 @@ public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyLis
         if (!summary.HasNoSharingHere && !summary.IsLooking) { menu.Add(new("Settings", TrayCommand.Settings)); }
         menu.Add(new("About Puddle Jumper", TrayCommand.About));
         menu.Add(new(sharingOn ? CloseWhileSharing : Close, TrayCommand.Exit));
-        if (sharingOn) { menu.Add(new(StopAndClose, TrayCommand.StopAndExit)); }   // the two closes say what each does to sharing
+        // the two closes say what each does to sharing; stopping it first only where this account may pause it (an account without the right is offered nothing to do)
+        if (sharingOn && action == ControlAction.Pause) { menu.Add(new(StopAndClose, TrayCommand.StopAndExit)); }
         // The headline does not name the app, so prefix it. Trailing dots and ellipses are cut
         // so every state reads the same way for a screen reader ("Checking…" becomes "Checking").
         string tooltip = "Puddle Jumper - " + summary.Headline.TrimEnd('…', '.', ' ');

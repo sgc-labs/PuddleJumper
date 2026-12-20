@@ -404,7 +404,7 @@ public sealed partial class SettingsWindowTests
         { ElevatedLauncher.DidNotStart, true, ElevatedWhy.None, "Nothing was changed. Try again." },
         { ElevatedReasons.Say(ElevatedWhy.Busy), true, ElevatedWhy.Busy, "Nothing was changed. Wait for the other change, then try again." },
         { ElevatedReasons.Say(ElevatedWhy.FolderNotSafe), true, ElevatedWhy.FolderNotSafe, "Nothing was changed. Ask whoever looks after this PC to check the folder." },
-        { ElevatedLauncher.NotTheHelper, true, ElevatedWhy.None, ElevatedLauncher.NotTheHelper },   // never shortened: another program answered
+        { ElevatedLauncher.NotTheHelper, true, ElevatedWhy.None, ElevatedLauncher.NotTheHelper },   // it fits, so it is said whole
         { "It did not work.", false, ElevatedWhy.None, "It did not work." },   // a reason that is a line is said as it is
         { "  ", false, ElevatedWhy.None, "It may be only part done." },       // no reason: what is true of the PC
         { null, true, ElevatedWhy.None, "Nothing was changed." },
@@ -429,7 +429,7 @@ public sealed partial class SettingsWindowTests
             progress.End(failure);
             Assert.Equal(progress.OnShow, w.AProblem.Text);   // the very line the progress window showed
         }
-        if (reason != ElevatedLauncher.NotTheHelper) { Assert.InRange(ElevatedProgressModel.Words(w.AProblem.Text), 1, ElevatedProgressModel.MostWordsOnShow); }   // a short line
+        Assert.InRange(ElevatedProgressModel.Words(w.AProblem.Text), 1, ElevatedProgressModel.MostWordsOnShow);   // a short line
         Assert.Equal(Name(w.AProblem), w.AProblem.Text);
         w.Close();
     });

@@ -60,11 +60,25 @@ internal static class RefusalFixes
     /// <summary>How it ends after Update Snowflake.</summary>
     internal static ProgressHeadlines Updated { get; } = new("Snowflake is updated", "Snowflake was not updated");
 
+    /// <summary>How it ends after Replace Snowflake (a different version in use, which may be newer, so not an update).</summary>
+    internal static ProgressHeadlines Replaced { get; } = new("Snowflake is replaced", "Snowflake was not replaced");
+
+    /// <summary>How it ends after Put back Snowflake (its program was gone).</summary>
+    internal static ProgressHeadlines PutBack { get; } = new("Snowflake is back", "Snowflake was not put back");
+
+    /// <summary>The headlines for the one job the Update, Replace and Put back Snowflake buttons all run, by what the sharing program was when it was pressed.</summary>
+    internal static ProgressHeadlines SharingHeadlinesFor(SharingProgramState state) => state switch
+    {
+        SharingProgramState.Different => Replaced,
+        SharingProgramState.Missing => PutBack,
+        _ => Updated,
+    };
+
     /// <summary>How it ends after adding or updating the list of countries.</summary>
     internal static ProgressHeadlines Countries { get; } = new("The list of countries is updated", "The list of countries was not updated");
 
     /// <summary>Every job's headlines, for the tests that hold them to the wording rules.</summary>
-    internal static IReadOnlyList<ProgressHeadlines> AllHeadlines { get; } = [SetUp, StartSharing, Saved, LogsDeleted, Removed, Updated, Countries];
+    internal static IReadOnlyList<ProgressHeadlines> AllHeadlines { get; } = [SetUp, StartSharing, Saved, LogsDeleted, Removed, Updated, Replaced, PutBack, Countries];
 
     /// <summary>The headlines for a save in Settings: deleting the logs, when that is all it does (logs turned off with them), else a save.</summary>
     internal static ProgressHeadlines SaveHeadlinesFor(IReadOnlyDictionary<string, JsonElement> changes) =>

@@ -483,6 +483,10 @@ public sealed class PjSetupNoticeTests
         Assert.Contains("people at once, no monthly limit and no speed limit. You can change all three in Settings.", SetupNotice.DefaultsFor(battery: false, metered: false), StringComparison.Ordinal);
         Assert.Contains("no monthly limit, and paused while this PC is on battery. You can change all three in Settings.", SetupNotice.DefaultsFor(battery: true, home: true, metered: false), StringComparison.Ordinal);
         Assert.Contains("people at once and no monthly limit. You can change both in Settings.", SetupNotice.DefaultsFor(battery: false, home: true, metered: false), StringComparison.Ordinal);
+
+        // and the notice's own paragraphs say the same, so no pause is promised that this Windows cannot make
+        Assert.Contains(SetupNotice.DefaultsFor(battery: true, metered: false), SetupNotice.ParagraphsFor(true, metered: false));
+        Assert.DoesNotContain(SetupNotice.ParagraphsFor(true, metered: false), p => p.Contains("limited-data", StringComparison.Ordinal));
     }
 
     [Theory]
