@@ -371,7 +371,7 @@ public sealed class TrayHostTests
         Assert.Equal("Puddle Jumper - " + SnowflakeSummary.OnButSilent.Headline, rig.Icon.ToolTips[^1]);
         await rig.Host.RunAsync(TrayCommand.Pause);
         Assert.Equal([ControlAction.Pause], ran);
-        Assert.Equal("Puddle Jumper - Paused", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - Paused. A restart of this PC ends the pause", rig.Icon.ToolTips[^1]);
         Assert.Contains("Start sharing", rig.Icon.MenuText);
     }
 
@@ -382,7 +382,7 @@ public sealed class TrayHostTests
         using Rig built = rig.Build(_ => Task.FromResult<SnowflakeReading?>(null));
         rig.Clock = rig.Clock.AddMinutes(1);
         await rig.Host.AskAsync();
-        Assert.Equal("Puddle Jumper - Paused", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - Paused. A restart of this PC ends the pause", rig.Icon.ToolTips[^1]);
         Assert.Contains("Start sharing", rig.Icon.MenuText);
         rig.Probe = _ => Task.FromResult(ControlResult.Done);                            // continued since, from somewhere else
         rig.Clock = rig.Clock.Add(ProxyStatus.SignInGrace);
@@ -608,7 +608,7 @@ public sealed class TrayHostTests
         _ = rig.Status.Observe(Running(ProxyState.PausedByUser), DateTimeOffset.Now);
         Assert.Contains("Start sharing", rig.Icon.MenuText);
         Assert.Equal("Close Puddle Jumper", rig.Icon.MenuText[^1]);   // paused: nothing to say stays on
-        Assert.Equal("Puddle Jumper - Paused", rig.Icon.ToolTips[^1]);   // the ring was drawn while it was checking, and is kept
+        Assert.Equal("Puddle Jumper - Paused. A restart of this PC ends the pause", rig.Icon.ToolTips[^1]);   // the ring was drawn while it was checking, and is kept
     }
 
     [Fact]
@@ -800,7 +800,7 @@ public sealed class TrayHostTests
         Assert.Contains("Pause sharing", rig.Icon.MenuText);   // the menu still follows what is offered
         _ = rig.Status.Observe(Running(ProxyState.PausedByUser), DateTimeOffset.Now);
         Assert.Contains("Start sharing", rig.Icon.MenuText);
-        Assert.Equal("Puddle Jumper - Paused", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - Paused. A restart of this PC ends the pause", rig.Icon.ToolTips[^1]);
     }
 
     [Fact]

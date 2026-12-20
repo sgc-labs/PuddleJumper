@@ -145,10 +145,10 @@ internal static class SetupNotice
     /// It also says the proxy starts with Windows (the sharing service starts by itself) and can be paused or removed.
     /// The people-at-once number is in <see cref="Defaults"/>, under "Exactly what is shared", because shown here it read as a cap the app imposes.
     /// </summary>
-    internal const string LineLimits = "There is no data or speed limit unless you set one in Settings. It starts with Windows. Pause it any time; remove it in Settings.";
+    internal const string LineLimits = "There is no data or speed limit unless you set one in Settings. It starts with Windows. Pause it any time; a restart ends the pause. Remove it in Settings.";
 
     /// <summary><see cref="LineLimits"/> for Windows Home, which cannot apply a speed limit.</summary>
-    internal const string LineLimitsHome = "There is no data limit unless you set one in Settings. It starts with Windows. Pause it any time; remove it in Settings.";
+    internal const string LineLimitsHome = "There is no data limit unless you set one in Settings. It starts with Windows. Pause it any time; a restart ends the pause. Remove it in Settings.";
 
     /// <summary>The last line: what comes next, so that nobody is surprised by Windows' permission prompt (<see cref="Next"/>).</summary>
     internal const string LineNext = Next;

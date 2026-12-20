@@ -48,7 +48,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
         "Your network does not limit who can connect." + SnowflakeSummary.WorkingMore);
 
     /// <summary>Paused by the person.</summary>
-    public static MainMockState Paused { get; } = new("paused", SummaryLevel.Paused, "Paused", "Start sharing when you are ready.", "Start sharing", true,
+    public static MainMockState Paused { get; } = new("paused", SummaryLevel.Paused, "Paused", "A restart of this PC ends the pause.", "Start sharing", true,
         "Anyone who was being helped was moved to another volunteer. After you press Start sharing, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself.");
 
     /// <summary>Sharing, but a Tor Project server did not answer.</summary>

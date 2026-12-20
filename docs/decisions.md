@@ -59,7 +59,7 @@ The app reads the key from the file for each fetch (`SnowflakeProxy.ReadStatusKe
 
 **The setup window ends the app's open copies just before its package runs** (the design is in `lib/sgc-shared/docs/decisions.md`, 13 Dec 2026). The installer test of 13 Dec showed a problem with an update over the beta. It removed the beta's program about five seconds before the MSI's closing step ended the open app. The beta's package has no closing step of its own, and Windows Installer removes it first. The MSI's step (10 Dec, below) stays for copies the setup's account cannot end.
 
-**The setup notice says there is no data or speed limit unless one is set in Settings**. Its line now reads "There is no data or speed limit unless you set one in Settings. It starts with Windows. Pause it any time; remove it in Settings." This is true to the code. The setup passes no limit or speed to the app. Home has no speed limit, and the account's limits are off until set. The number of people at a time stays in the detail text (`DefaultsFor`).
+**The setup notice says there is no data or speed limit unless one is set in Settings**. Its line now reads "There is no data or speed limit unless you set one in Settings. It starts with Windows. Pause it any time; a restart ends the pause. Remove it in Settings." This is true to the code. The setup passes no limit or speed to the app. Home has no speed limit, and the account's limits are off until set. The number of people at a time stays in the detail text (`DefaultsFor`).
 
 ## 12 Dec 2026
 

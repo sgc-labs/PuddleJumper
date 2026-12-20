@@ -68,7 +68,7 @@ public sealed class WordBudgetTests
     [InlineData("ready", 35)]
     [InlineData("limited", 37)]
     [InlineData("helping", 33)]   // 30 until it said that sharing is working
-    [InlineData("paused", 34)]
+    [InlineData("paused", 35)]
     [InlineData("warning", 37)]
     [InlineData("problem", 39)]   // 30 until its footer had the record's button; "data used" is a word longer on each tile
     [InlineData("program missing", 21)]
@@ -171,7 +171,7 @@ public sealed class WordBudgetTests
     [InlineData("helping", 33)]   // 30 until it said that sharing is working
     [InlineData("helping, limited", 37)]
     [InlineData("ready, past months", 37)]
-    [InlineData("paused", 34)]
+    [InlineData("paused", 35)]
     [InlineData("warning", 37)]
     [InlineData("warning, helping", 36)]
     [InlineData("warning, limited", 37)]
@@ -224,7 +224,7 @@ public sealed class WordBudgetTests
     {
         Dictionary<string, int> budget = new()
         {
-            ["not set up"] = 18, ["ready"] = 35, ["limited"] = 37, ["helping"] = 33, ["helping, limited"] = 37, ["paused"] = 34,
+            ["not set up"] = 18, ["ready"] = 35, ["limited"] = 37, ["helping"] = 33, ["helping, limited"] = 37, ["paused"] = 35,
             ["warning"] = 37, ["warning, helping"] = 36, ["warning, limited"] = 37, ["warning, tries again"] = 37, ["warning, unreachable"] = 38, ["problem"] = 39,
         };
         IReadOnlyList<string> notes = [.. MainWindow.AllNotes];
@@ -404,13 +404,13 @@ public sealed class WordBudgetTests
     /// <summary>
     /// The setup notice's budget: its heading, its four lines (who connects, what they and the Tor Project's, Google's and BlackBerry's servers can see, no data or speed limit unless one is set and
     /// the rest of what is agreed, and that Windows asks next), the band, "Exactly what is shared" and the two buttons, and on a PC with a battery a fifth line, to remove sharing in Settings before going to work,
-    /// school or a country that blocks Tor (98 until then, and still 98 on a PC with none). It is larger than the other windows' because it may not leave out a fact a person might refuse over, and it is the true
+    /// school or a country that blocks Tor (103 on a PC with none; both were 5 words fewer until the line about Pause said a restart ends it, #252). It is larger than the other windows' because it may not leave out a fact a person might refuse over, and it is the true
     /// number (docs\design\puddle-jumper-design.md, section 10).
     /// </summary>
-    private const int SetupNoticeBudget = 113;
+    private const int SetupNoticeBudget = 118;
 
     /// <summary>The same on a PC with no battery, which has no travel line.</summary>
-    private const int SetupNoticeBudgetNoBattery = 98;
+    private const int SetupNoticeBudgetNoBattery = 103;
 
     [Fact]
     public void SetupNoticeMockFitsBudgetWithDetailsBehind() => Sta.Run(() =>

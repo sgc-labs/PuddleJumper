@@ -15,6 +15,9 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>What a person reads when the headline asks for more: the reason and the detail, which the window keeps behind Learn more; empty when there is none.</summary>
     public string More { get; init; } = string.Empty;
 
+    /// <summary>True when the tray tooltip says the line as well as the headline: the pause a person made, whose line says how it ends (#252).</summary>
+    public bool LineInTooltip { get; init; }
+
     private const string StartingMore = "It can take a few minutes to find out whether it can help anyone.";
 
     private const string SupportMore = "If this keeps happening, open About and press Save a log file.";
@@ -121,7 +124,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// A person paused sharing: the status page says so, or Windows does when the page does not answer.
     /// Windows is told of a pause only when a person asks for one, not for battery, a metered connection or the data limit.
     /// </summary>
-    public static SnowflakeSummary PausedByPerson { get; } = new(SummaryLevel.Paused, "Paused", "Start sharing when you are ready.") { More = PausedMore };
+    public static SnowflakeSummary PausedByPerson { get; } = new(SummaryLevel.Paused, "Paused", "A restart of this PC ends the pause.") { More = PausedMore, LineInTooltip = true };
 
     /// <summary>What to show when the person pressed Start, it was accepted, and it still does not answer.</summary>
     public static SnowflakeSummary NotStaying { get; } = new(SummaryLevel.Problem, "Did not stay on", "Start it again.") { More = SupportMore };

@@ -172,7 +172,7 @@ public sealed class WindowAccessTests
         Assert.Equal("Working", Peer(w.AHero).GetItemStatus());   // the shape is a picture: the level is said in words
         Assert.Empty(Peer(w.AHero).GetChildren() ?? []);
         w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);
-        Assert.Equal("Paused. Start sharing when you are ready.", Peer(w.AHero).GetName());
+        Assert.Equal("Paused. A restart of this PC ends the pause.", Peer(w.AHero).GetName());
         Assert.Equal("Not helping right now", Peer(w.AHero).GetItemStatus());
         w.Close();
     });
@@ -596,7 +596,7 @@ public sealed class WindowAccessTests
         w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);
         Assert.True(Sta.Until(() => said.Count == 2), Said(said));
         Assert.NotEqual(first, peer.GetName());
-        Assert.Contains("Start sharing when you are ready.", peer.GetName(), StringComparison.Ordinal);   // paused has a line to say
+        Assert.Contains("A restart of this PC ends the pause.", peer.GetName(), StringComparison.Ordinal);   // paused has a line to say
         w.Close();
     });
 
@@ -677,7 +677,7 @@ public sealed class WindowAccessTests
             Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Failed), w.AHero.Line);
             w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now.AddSeconds(11));   // the ten seconds are over, the state is the same
             Settle();
-            Assert.Equal("Start sharing when you are ready.", w.AHero.Line);   // the line is the state's again...
+            Assert.Equal("A restart of this PC ends the pause.", w.AHero.Line);   // the line is the state's again...
             Assert.DoesNotContain(w.AHero, heard);                          // ...and nobody is read the whole statement a second time
             w.Apply(Running, DateTimeOffset.Now.AddSeconds(16));            // a real change is still announced
             Assert.True(Sta.Until(() => heard.Contains(w.AHero), TimeSpan.FromSeconds(5)));

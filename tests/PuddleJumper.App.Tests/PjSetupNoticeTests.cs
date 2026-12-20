@@ -122,7 +122,7 @@ public sealed class PjSetupNoticeTests
         Assert.Contains("There is no data or speed limit unless you set one in Settings.", shown, StringComparison.Ordinal);   // that nothing caps data or speed until the person sets a limit
         Assert.DoesNotContain($"{SetupNotice.People} people", shown, StringComparison.Ordinal);   // how many at once is behind "Exactly what is shared", where it is not read as a maximum
         Assert.Contains("It starts with Windows.", shown, StringComparison.Ordinal);
-        Assert.Contains("Pause it any time; remove it in Settings.", shown, StringComparison.Ordinal);
+        Assert.Contains("Pause it any time; a restart ends the pause. Remove it in Settings.", shown, StringComparison.Ordinal);
         Assert.Contains("Windows will ask for your permission next.", shown, StringComparison.Ordinal);   // what comes after Set up
         Assert.Contains($"{SetupNotice.People} people at once", SetupNotice.Defaults, StringComparison.Ordinal);   // the same number the setup sends, said in both places
         Dictionary<string, System.Text.Json.JsonElement> sent = MainWindow.SetupArguments("S-1-5-21-1-2-3-1001");

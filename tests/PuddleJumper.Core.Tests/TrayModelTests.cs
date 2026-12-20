@@ -182,6 +182,17 @@ public sealed class TrayModelTests
     }
 
     [Fact]
+    public void APausedTooltipSaysThatARestartEndsThePauseAndNoOtherStateAddsItsLine()
+    {
+        Assert.Equal("Puddle Jumper - Paused. A restart of this PC ends the pause", TrayModel.Of(SnowflakeSummary.PausedByPerson, ControlAction.Continue).Tooltip);   // #252: the window says it under "Paused"; the tray, with the window closed, says it too
+        // the line stays the window's for every other state ("Ready to share" says its line in the window only), and every tooltip fits Windows' limit
+        foreach (SnowflakeSummary s in EveryState().Where(s => !ReferenceEquals(s, SnowflakeSummary.PausedByPerson)))
+        {
+            Assert.DoesNotContain(". ", TrayModel.Of(s, ControlAction.None).Tooltip, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void EveryStateIsNamedAfterTheAppWithNoStop()
     {
         // the tooltip is the icon's name for a screen reader: "Checking" was the one that ended differently from the rest. This holds for the real headlines, which are short: a sentence cut at 127 characters ends in an ellipsis on purpose (ALongSentenceIsCut...)
