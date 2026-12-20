@@ -28,6 +28,22 @@ public interface IEventSources
     bool RemoveOwn(string name);
 }
 
+/// <summary>
+/// The record, on a service's own registry key, that Puddle Jumper made the service. Chappa'ai makes a service of the same name, so a service whose folder
+/// is gone (a set-up cut short before its folder was made) is told apart by this record alone. Windows takes it away with the service: DeleteService deletes
+/// the service's key and its subkeys (Microsoft Learn, DeleteService). Only administrators and the system can write that key, as they alone can change the
+/// service, so the record gives nobody a power they lack: whoever could write it could already change or break the service itself.
+/// </summary>
+public interface IServiceRecords
+{
+    /// <summary>Writes the record on a service that exists.</summary>
+    /// <exception cref="InvalidOperationException">It could not be written.</exception>
+    void Write(string service);
+
+    /// <summary>True only when the service's key carries the record; false when it does not, or cannot be read.</summary>
+    bool ProvesPuddleJumper(string service);
+}
+
 /// <summary>The proxy's folder on disk, so the setup can be tested without touching ProgramData.</summary>
 public interface IProxyFiles
 {

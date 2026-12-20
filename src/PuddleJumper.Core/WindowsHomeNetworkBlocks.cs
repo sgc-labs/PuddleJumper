@@ -83,8 +83,13 @@ public sealed partial class WindowsHomeNetworkBlocks : IHomeNetworkBlocks
             catch (Exception e) when (e.HResult == NotFound) { return null; }   // late-bound COM turns the error code into FileNotFoundException, not a COMException
             string? app = (string?)((dynamic)rule!).ApplicationName;
             // A rule with no program applies to every program, so it exists but is not ours.
-            // A rule saved from the Windows Firewall window may spell the folder as %ProgramData%, so expand it.
-            return app is null ? string.Empty : Environment.ExpandEnvironmentVariables(app);
+            // A rule saved from the Windows Firewall window may spell the folder as %ProgramData%, so expand it with the PC's system values:
+            // the helper's own environment has no ProgramData (docs/elevated-helper.md).
+            return app is null ? string.Empty : SystemEnvironment.Expand(app);
+        }
+        catch (System.ComponentModel.Win32Exception e)
+        {
+            throw new IOException("The program of a Windows Firewall rule could not be read.", e);   // a firewall failure (IsFirewallFailure), as a read that fails
         }
         finally
         {

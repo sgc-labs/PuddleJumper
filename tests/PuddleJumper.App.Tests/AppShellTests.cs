@@ -73,6 +73,7 @@ public sealed class AppShellTests
         public readonly Handle Watch = new();
         public bool AnotherCopyRuns;
         public Action? ShowRequested;
+        public Action? CloseRequested;
         public Action? OnAcquire;
         public Action? Changed;
         public TrayActions? Actions;
@@ -88,7 +89,7 @@ public sealed class AppShellTests
         public Rig()
         {
             Shell = new AppShell<IMainWindowHost>(PjShell.Parts(
-                show => { ShowRequested = show; OnAcquire?.Invoke(); return AnotherCopyRuns ? null : Single; },
+                (show, close) => { ShowRequested = show; CloseRequested = close; OnAcquire?.Invoke(); return AnotherCopyRuns ? null : Single; },
                 () => { WindowsMade++; return Window; },
                 actions => { TraysMade++; Actions = actions; return Tray; },
                 changed => { Changed = changed; return Watch; },
@@ -233,6 +234,21 @@ public sealed class AppShellTests
         Assert.True(rig.Window.Close());             // WPF closing the window as the app ends: not held back
         Assert.Empty(rig.Tray.Said);
         Assert.DoesNotContain("hide", rig.Window.Calls);
+    }
+
+    /// <summary>The setup asks the copy that holds the lock to close before it replaces or removes the program: it ends as Close in the tray menu does.</summary>
+    [Fact]
+    public void TheSetupAskingItToCloseEndsTheAppAsTrayCloseDoes()
+    {
+        using Rig rig = new();
+        _ = rig.Shell.Start([]);
+        rig.CloseRequested!();
+        Assert.Equal(1, rig.ShutdownCalls);
+        Assert.True(rig.Shell.IsExiting);
+        Assert.True(rig.Window.Close());             // not held back or hidden to the tray
+        Assert.DoesNotContain("hide", rig.Window.Calls);
+        Assert.Empty(rig.Tray.Said);
+        Assert.Equal("SGCLabs.PuddleJumper", PjShell.OneCopyName);   // the lock's name since 0.8.0: an earlier copy still finds it
     }
 
     [Fact]

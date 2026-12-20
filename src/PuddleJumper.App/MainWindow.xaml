@@ -38,7 +38,8 @@
                 <d:StatusHero x:Name="AHero" Style="{DynamicResource Brand.Style.Hero}" />
 
                 <!-- A newer sharing program is ready: one line and the button that installs it. Inside the scrolling part, under the headline,
-                     so it never squeezes the headline at the smallest window size. Announced when it appears without moving the keyboard focus. -->
+                     so it never squeezes the headline at the smallest window size. Announced when it appears without moving the keyboard focus. While its button
+                     is there it is the window's main button and the footer's gives way to the secondary look (DressButtons in the code). -->
                 <ContentControl x:Name="AUpdate" Style="{DynamicResource Brand.Style.Notice}" Margin="0,16,0,0" Visibility="Collapsed">
                     <shell:EdgeRow Gap="12">
                         <TextBlock x:Name="AUpdateText" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center" TextWrapping="Wrap"
@@ -106,6 +107,7 @@
                 <TextBlock x:Name="AUpdated" Style="{DynamicResource Brand.Style.Text.Caption}" VerticalAlignment="Center" />
                 <!-- Only while an antivirus has blocked the sharing program: looks at sharing again once it is allowed. -->
                 <Button x:Name="ACheckAgain" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Check again" Visibility="Collapsed" Click="OnCheckAgain" />
+                <!-- Its look is set in code with each state: filled, quiet danger for a removal, or secondary while the update's button leads. -->
                 <Button x:Name="AAction" Style="{DynamicResource Brand.Style.Button.Primary}" Visibility="Hidden" Click="OnAction" />
             </shell:EdgeRow>
         </Border>

@@ -226,6 +226,55 @@ public sealed class RealMainPicturesTests
         }
     });
 
+    /// <summary>
+    /// The window while a newer sharing program waits: the card's Update button is the filled main one and Pause gives way (sgc-labs/PuddleJumper#255), in every set
+    /// and at the biggest text, each held to a laptop screen and drawn again scrolled to its end.
+    /// </summary>
+    [Theory]
+    [InlineData(BrandMode.Light, 100)]
+    [InlineData(BrandMode.Dark, 100)]
+    [InlineData(BrandMode.HighContrast, 100)]
+    [InlineData(BrandMode.Light, 225)]
+    public void TheRealMainWindowDrawsWhileASharingUpdateWaits(BrandMode mode, int text) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        using IDisposable size = TextScale.Force(text);
+        MainWindow w;
+        using (BrandTheme.Force(mode))
+        using (Contrast.Force(mode == BrandMode.HighContrast))
+        {
+            w = new MainWindow(new ProxyStatus { AccountCanApprove = true })
+            {
+                MaxHeight = text > 100 ? 720 : double.PositiveInfinity,
+                Probe = _ => Task.FromResult(ControlResult.Done),
+                Settle = TimeSpan.Zero,
+                Read = _ => Task.FromResult(ReadingOf(MainMockState.All.Single(s => s.Name == "helping"))),
+                ReadSharingProgram = _ => Task.FromResult(SharingProgramState.UpdateReady),
+            };
+            w.Apply(ReadingOf(MainMockState.All.Single(s => s.Name == "helping")), Taken);
+            Task look = w.CheckSharingAsync();
+            Assert.True(Sta.Until(() => look.IsCompleted));
+            look.GetAwaiter().GetResult();
+            if (mode == BrandMode.HighContrast)
+            {
+                foreach ((object key, Color colour) in Scenes.HighContrastBlack) { w.Resources[key] = colour; }
+            }
+            else
+            {
+                Looks.UseFluent(w, mode == BrandMode.Light ? Looks.Theme.Light : Looks.Theme.Dark);
+            }
+            Looks.ShowOutOfSight(w);
+        }
+        Assert.True(w.UpdateLeads);
+        Assert.Same(w.FindResource("Brand.Style.Button.Primary"), w.AUpdateNow.Style);
+        Assert.Same(w.FindResource("Brand.Style.Button.Secondary"), w.AAction.Style);
+        string file = $"update-waiting{(text > 100 ? $"-{text}" : string.Empty)}-{Scenes.Slug(mode)}";
+        BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
+        PictureChecks.AssertDrawnAndLegible(w, picture, file);
+        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-main-{file}.png"), Scenes.Backdrop(mode)); }
+        w.Close();
+    });
+
     [Fact]
     public void BiggestTextOnASmallScreenIsLegible() => Sta.Run(() =>
     {

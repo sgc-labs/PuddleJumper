@@ -24,8 +24,11 @@ namespace PuddleJumper.Core;
 /// This is one check more, never one fewer.
 /// </param>
 /// <param name="blocks">The PC's home network blocks, or null to leave them.</param>
+/// <param name="records">
+/// The record set-up writes on the service it makes (<see cref="IServiceRecords"/>), which a removal nobody was asked about also accepts as proof; null to accept only the marker.
+/// </param>
 public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IProxyFiles files, string root, string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null, bool unasked = false,
-    IHomeNetworkBlocks? blocks = null) : IElevatedOperation
+    IHomeNetworkBlocks? blocks = null, IServiceRecords? records = null) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = SupportVocabulary.RemoveOperationName;
@@ -78,9 +81,11 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
                 if (!string.Equals(image, SnowflakeLayout.ImagePath(remove.Root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             }
             // A service with no folder, or only an empty one, cannot share, so asking to remove it takes it away whoever set it up.
-            // The installer asks nobody, so it leaves anything that is not proved Puddle Jumper's. With no folder and no service
-            // there is no proxy to protect, so leftovers (a record, a speed limit) are still removed.
-            if (remove.Unasked && (_hasRoot || _hasService) && !provenOurs) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+            // The installer asks nobody, so it leaves anything that is not proved Puddle Jumper's: by the folder's marker, or, for a
+            // set-up cut short before its folder was made, by the record set-up writes on the service (the folder, if any, is empty here).
+            // With no folder and no service there is no proxy to protect, so leftovers (a record, a speed limit) are still removed.
+            bool serviceProvenOurs = _hasService && remove.Records?.ProvesPuddleJumper(remove.Service) == true;
+            if (remove.Unasked && (_hasRoot || _hasService) && !provenOurs && !serviceProvenOurs) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (FindLimit() is { } limit)
             {
                 if (!string.Equals(limit.ExePath, Path.Combine(remove.Root, SnowflakeLayout.ExeName), StringComparison.OrdinalIgnoreCase)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
@@ -169,4 +174,6 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
     private bool Unasked => unasked;
 
     private IHomeNetworkBlocks? Blocks => blocks;
+
+    private IServiceRecords? Records => records;
 }

@@ -295,16 +295,55 @@ public sealed class TorOnPcTests
     public void OneUnreadableServiceFailsTheWholeLook(Exception e)
     {
         UnauthorizedAccessException thrown = Assert.Throws<UnauthorizedAccessException>(() =>
-            WindowsPcInventory.ImagePaths(() => ["one", "locked", "tor"], name => name == "locked" ? throw e : @"C:\Tor\tor.exe"));
+            WindowsPcInventory.ImagePaths(() => ["one", "locked", "tor"], name => name == "locked" ? throw e : @"C:\Tor\tor.exe", s => s));
         Assert.Same(e, thrown.InnerException);
-        Assert.Same(e, Assert.Throws<UnauthorizedAccessException>(() => WindowsPcInventory.ImagePaths(() => throw e, _ => null)).InnerException);
+        Assert.Same(e, Assert.Throws<UnauthorizedAccessException>(() => WindowsPcInventory.ImagePaths(() => throw e, _ => null, s => s)).InnerException);
+    }
+
+    [Fact]
+    public void AServicePathThatCannotBeExpandedFailsTheWholeLook()
+    {
+        System.ComponentModel.Win32Exception e = new(122);   // ERROR_INSUFFICIENT_BUFFER
+        UnauthorizedAccessException thrown = Assert.Throws<UnauthorizedAccessException>(() =>
+            WindowsPcInventory.ImagePaths(() => ["one", "tor"], _ => @"%ProgramFiles%\Tor\tor.exe", s => throw e));
+        Assert.Same(e, thrown.InnerException);
     }
 
     [Fact]
     public void EmptyServicesAreSkippedAndListsJoined()
     {
         Dictionary<string, object?> values = new() { ["gone"] = null, ["empty"] = string.Empty, ["number"] = 4, ["tor"] = @"C:\Tor\tor.exe -f C:\Tor\torrc", ["list"] = new[] { @"C:\Tor\tor.exe", "-f", @"C:\Tor\torrc" } };
-        Assert.Equal([("tor", @"C:\Tor\tor.exe -f C:\Tor\torrc"), ("list", @"C:\Tor\tor.exe -f C:\Tor\torrc")], WindowsPcInventory.ImagePaths(() => [.. values.Keys], name => values[name]));
+        Assert.Equal([("tor", @"C:\Tor\tor.exe -f C:\Tor\torrc"), ("list", @"C:\Tor\tor.exe -f C:\Tor\torrc")], WindowsPcInventory.ImagePaths(() => [.. values.Keys], name => values[name], s => s));
+    }
+
+    [Fact]
+    public void ServicePathsAreExpandedBeforeTheyAreLookedAt()
+    {
+        Dictionary<string, object?> values = new()
+        {
+            ["tor"] = @"""%ProgramFiles%\Tor\tor.exe"" -nt-service -f ""%ProgramData%\Tor\torrc""",
+            ["list"] = new[] { @"%ProgramFiles%\Tor\tor.exe", "-f", @"%ProgramData%\Tor\torrc" },
+        };
+        static string Expand(string s) => s.Replace("%ProgramFiles%", @"C:\Program Files", StringComparison.Ordinal).Replace("%ProgramData%", @"C:\ProgramData", StringComparison.Ordinal);
+        List<(string Name, string Image)> paths = WindowsPcInventory.ImagePaths(() => [.. values.Keys], name => values[name], Expand);
+        Assert.Equal(@"""C:\Program Files\Tor\tor.exe"" -nt-service -f ""C:\ProgramData\Tor\torrc""", paths[0].Image);
+        Assert.Equal(@"C:\Program Files\Tor\tor.exe -f C:\ProgramData\Tor\torrc", paths[1].Image);
+        (string exe, string torrc) = TorOnPc.SplitImagePath(paths[0].Image);   // full paths, so its settings and ports are read
+        Assert.True(Path.IsPathFullyQualified(exe) && Path.IsPathFullyQualified(torrc));
+        Assert.Equal((@"C:\Program Files\Tor\tor.exe", @"C:\ProgramData\Tor\torrc"), (exe, torrc));
+    }
+
+    [Fact]
+    public void SystemNamesAreExpandedWithThePcsOwnValues()
+    {
+        Assert.Equal(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles) + @"\Tor\tor.exe", SystemEnvironment.Expand(@"%ProgramFiles%\Tor\tor.exe"));
+        Assert.Equal(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData) + @"\Tor\torrc", SystemEnvironment.Expand(@"%ProgramData%\Tor\torrc"));
+        Assert.Equal(@"C:\Tor\tor.exe", SystemEnvironment.Expand(@"C:\Tor\tor.exe"));
+        Assert.Equal("%NoSuchNameOnAnyPc_264%", SystemEnvironment.Expand("%NoSuchNameOnAnyPc_264%"));   // left as written, as Windows leaves it
+        const string mine = "PJ_TEST_ONLY_IN_THIS_PROCESS_264";
+        Environment.SetEnvironmentVariable(mine, @"C:\Elsewhere");
+        try { Assert.Equal($"%{mine}%", SystemEnvironment.Expand($"%{mine}%")); }   // a name of this process alone is not the PC's: never taken from the caller
+        finally { Environment.SetEnvironmentVariable(mine, null); }
     }
 
     [Fact]

@@ -157,6 +157,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
                 if (ServiceState is null) { return Task.FromResult(new ScResult(1060, OpenFailed)); }
                 if (DeleteExitCode is { } code) { return Task.FromResult(new ScResult(code, DeleteOutput ?? $"[SC] DeleteService FAILED {code}:\r\n\r\n{(code == 1072 ? "The specified service has been marked for deletion." : "Access is denied.")}\r\n\r\n")); }
                 ServiceState = null;
+                ServiceRecord = null;   // Windows deletes the service's key, and the record on it, with the service
                 return Task.FromResult(new ScResult(0, "[SC] DeleteService SUCCESS"));
             case "config":
                 StartType = args[3];
