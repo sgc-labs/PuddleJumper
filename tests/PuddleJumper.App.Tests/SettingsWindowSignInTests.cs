@@ -20,7 +20,7 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(Visibility.Visible, w.ASignInTitle.Visibility);
         Assert.Equal("Open Puddle Jumper when I sign in to Windows", w.ASignIn.Content);
         // on show whichever way it is set, and true whether sharing is on or off; the help text ends with the same words
-        Assert.Equal("Does not start or stop sharing.", w.ASignInNote.Text);
+        Assert.Equal("Sharing carries on as it is.", w.ASignInNote.Text);
         Assert.Equal(Visibility.Visible, w.ASignInNote.Visibility);
         Assert.EndsWith(w.ASignInNote.Text, System.Windows.Automation.AutomationProperties.GetHelpText(w.ASignIn), StringComparison.Ordinal);
         Assert.False(w.HasUnsavedChanges);

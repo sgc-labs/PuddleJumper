@@ -1233,7 +1233,7 @@ public partial class MainWindow : Window
     // ---- A newer sharing program is ready: shown on the main window with its button, not only in Settings ----
 
     /// <summary>The line while the sharing program can be replaced by this version's own; the question says what it costs.</summary>
-    internal const string SharingUpdateLine = "A newer version of Snowflake is ready.";
+    internal const string SharingUpdateLine = "A newer Snowflake, the sharing program, is ready.";
 
     /// <summary>What it says while an update of the sharing program was cut short: what that means for the person first, then why (a line of eight words).</summary>
     internal const string SharingRepairLine = "Sharing cannot start.";   // short enough for the card to fit whole at the window's smallest with the biggest text; Settings says the whole sentence

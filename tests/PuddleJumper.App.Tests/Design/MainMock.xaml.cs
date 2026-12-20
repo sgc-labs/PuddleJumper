@@ -52,7 +52,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
         "Anyone who was being helped was moved to another volunteer. After you press Start sharing, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself.");
 
     /// <summary>Sharing, but a Tor Project server did not answer.</summary>
-    public static MainMockState Warning { get; } = new("warning", SummaryLevel.Warning, "Sharing, with a warning", "New people cannot connect just now.", "Pause sharing", true,
+    public static MainMockState Warning { get; } = new("warning", SummaryLevel.Warning, "Server not answering", "New people cannot connect just now.", "Pause sharing", true,
         "A Tor Project server did not answer as expected. This usually clears by itself. If this lasts an hour, your network, your internet provider, a firewall or an antivirus may be blocking it.");
 
     /// <summary>It ran into an error and tries again by itself.</summary>
@@ -60,7 +60,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
         "If this keeps happening, press Save a record for troubleshooting, then give the file to whoever is helping you.");
 
     /// <summary>Windows says sharing is stopped, and starts it by itself shortly: the PC started only minutes ago.</summary>
-    public static MainMockState StartingSoon { get; } = new("starting soon", SummaryLevel.Paused, "Starting soon", "Sharing starts by itself shortly.", "Start sharing now", false,
+    public static MainMockState StartingSoon { get; } = new("starting soon", SummaryLevel.Paused, "Starting soon", "Windows will start sharing soon.", "Start sharing now", false,
         "Windows starts sharing a minute or two after this PC starts. Start sharing now does not wait.");
 
     /// <summary>The sharing program reports a state this version does not know: a newer version is what fixes it.</summary>
@@ -80,8 +80,8 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
         "This is most likely a false alarm. Allow it in Windows Security: Virus & threat protection, Protection history. If you use another antivirus, allow it there. Then start sharing again.");
 
     /// <summary>Windows still has sharing's service, stopped, and sharing's folder is gone: what is left is removed with one button.</summary>
-    public static MainMockState LeftBehind { get; } = new("left behind", SummaryLevel.Problem, "Part of sharing is left", "Remove it, then set up again.", "Remove what is left", false,
-        "Part of sharing is still on this PC, but its program is gone. Setting up or removing sharing may have stopped part way. Remove what is left, then press Set up.");
+    public static MainMockState LeftBehind { get; } = new("left behind", SummaryLevel.Problem, "Sharing is still in Windows", "Its program is gone. Remove it, then set up again.", "Remove what is left", false,
+        "Windows still lists sharing, but its program, settings and totals are gone. Setting up or removing sharing may have stopped part way. Remove what is left, then press Set up. Nothing else is deleted.");
 
     /// <summary>What the app has been told when the sharing program cannot run in the state called <paramref name="name"/>; null for every other state.</summary>
     internal static ProxyStatus? WithoutProgram(string name)

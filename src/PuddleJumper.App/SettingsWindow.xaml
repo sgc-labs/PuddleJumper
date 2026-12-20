@@ -106,7 +106,7 @@
                             <d:StateMark Style="{DynamicResource Brand.Style.StateMark}" Level="Problem" Margin="0,0,8,0" VerticalAlignment="Top" />
                             <TextBlock x:Name="AGBErrorText" Grid.Column="1" Style="{DynamicResource Brand.Style.Text.FieldError}" AutomationProperties.LiveSetting="Assertive" />
                         </Grid>
-                        <TextBlock x:Name="AMonthNote" Text="Counts data sent and received with the people you help and with Tor." Style="{DynamicResource Brand.Style.Text.Secondary}"
+                        <TextBlock x:Name="AMonthNote" Text="Counts data sent and received while sharing." Style="{DynamicResource Brand.Style.Text.Secondary}"
                                    Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         <Grid Margin="20,0,20,4">
                             <Grid.ColumnDefinitions>
@@ -117,10 +117,10 @@
                             </Grid.ColumnDefinitions>
                             <DockPanel VerticalAlignment="Center">
                                 <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,12,0" shell:TextScale.Zoom="True" />
-                                <TextBlock x:Name="ADayLabel" Text="Month starts on day" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center" />
+                                <TextBlock x:Name="ADayLabel" Text="Count months from day" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center" />
                             </DockPanel>
                             <TextBox x:Name="ADay" Grid.Column="1" Style="{DynamicResource Brand.Style.TextBox}" shell:TextScale.Width="76" Margin="12,0,0,0" TextAlignment="Right"
-                                     VerticalAlignment="Center" AutomationProperties.Name="Month starts on day" AutomationProperties.LabeledBy="{Binding ElementName=ADayLabel}" />
+                                     VerticalAlignment="Center" AutomationProperties.Name="Count months from day" AutomationProperties.LabeledBy="{Binding ElementName=ADayLabel}" />
                         </Grid>
                         <!-- what is wrong with the number above, directly under it; its box has the error edge (d:InputError.HasError) -->
                         <Grid x:Name="ADayError" Margin="20,0,20,8" Visibility="Collapsed">
@@ -201,8 +201,8 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="Info" />
                             </Grid.ColumnDefinitions>
-                            <CheckBox x:Name="AMetered" Style="{DynamicResource Brand.Style.Switch}" Content="Pause on a metered connection" VerticalAlignment="Center" />
-                            <d:InfoGlyphButton x:Name="AMeteredInfo" Grid.Column="1" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About pausing on a metered connection"
+                            <CheckBox x:Name="AMetered" Style="{DynamicResource Brand.Style.Switch}" Content="Pause on a limited-data connection" VerticalAlignment="Center" />
+                            <d:InfoGlyphButton x:Name="AMeteredInfo" Grid.Column="1" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About pausing on a limited-data connection"
                                           AutomationProperties.HelpText="Shows or hides a note about this setting." />
                         </Grid>
                         <!-- on show when the switch is greyed out, or when Windows did not say whether the connection is metered: the connection does not pause sharing then -->
@@ -217,10 +217,10 @@
                     <StackPanel>
                         <Grid Margin="20,4">
                             <CheckBox x:Name="ASignIn" Style="{DynamicResource Brand.Style.Switch}" Content="Open Puddle Jumper when I sign in to Windows" VerticalAlignment="Center"
-                                      AutomationProperties.HelpText="Opens the app in the tray. Does not start or stop sharing." />
+                                      AutomationProperties.HelpText="Opens the app in the tray. Sharing carries on as it is." />
                         </Grid>
                         <!-- on show, not only in the help text (rule 8): the switch is only about opening the app; it leaves sharing as it is -->
-                        <TextBlock x:Name="ASignInNote" Text="Does not start or stop sharing." Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" />
+                        <TextBlock x:Name="ASignInNote" Text="Sharing carries on as it is." Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" />
                     </StackPanel>
                 </ContentControl>
 
@@ -262,7 +262,7 @@
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="Info" />
                             </Grid.ColumnDefinitions>
                             <CheckBox x:Name="ACheckReleases" Grid.ColumnSpan="3" Style="{DynamicResource Brand.Style.Switch}" Content="Check for new versions" VerticalAlignment="Center"
-                                      AutomationProperties.HelpText="When on, it asks GitHub about once a day if a newer version is out." />
+                                      AutomationProperties.HelpText="When on, it checks about once a day if a newer version of Puddle Jumper is out." />
                             <d:InfoGlyphButton x:Name="AReleasesInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About checking for new versions"
                                           AutomationProperties.HelpText="Shows or hides a note about this setting." />
                         </Grid>

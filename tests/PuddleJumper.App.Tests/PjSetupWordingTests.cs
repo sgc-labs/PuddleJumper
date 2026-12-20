@@ -99,7 +99,7 @@ public sealed partial class PjSetupWordingTests
     public void AnUpdateDoesNotSayThatSharingWasSetUp()
     {
         Assert.Equal("If sharing is set up, it carries on with the same settings and totals.", Assert.Single(W.Update.LearnMore));
-        Assert.Equal("Sharing already set up carries on by itself.", W.Done[SetupJob.Update].Line);
+        Assert.Equal("Sharing is left as it was.", W.Done[SetupJob.Update].Line);
     }
 
     /// <summary>The mid-job pages say what is true: the app may have been closed, Windows put things back, and Open is the way on; neither says nothing was changed.</summary>

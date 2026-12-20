@@ -332,7 +332,7 @@ public sealed class TextScaleLayoutTests
 
     /// <summary>
     /// At 100% text and the window's designed width (512), each label beside a number box is one line: the gutter before the boxes does not make "Limit people at once",
-    /// "Limit data each month" or "Month starts on day" wrap. A line is the label's own line height (its style's, or the font's line spacing where the style sets none).
+    /// "Limit data each month" or "Count months from day" wrap. A line is the label's own line height (its style's, or the font's line spacing where the style sets none).
     /// </summary>
     [Fact]
     public void NumberBoxLabelsAreOneLineAtDesignedSize() => Sta.Run(() =>

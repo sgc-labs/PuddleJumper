@@ -14,7 +14,7 @@ namespace PuddleJumper.App.Tests;
 // and the names a voice control can say. Same probe and same way of making the window as the rest of SettingsWindowTests.
 public sealed partial class SettingsWindowTests
 {
-    private static readonly string[] UpdateFacts = ["moves to another volunteer after a short pause", "If paused, sharing runs up to 30 seconds, then pauses again", "Windows asks for your permission next"];
+    private static readonly string[] UpdateFacts = ["moves to another volunteer after a short pause", "If sharing was paused, it runs for up to 30 seconds first, then pauses again", "Windows asks for your permission next"];
 
     private static string AccessName(UIElement e) => (System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(e) ?? throw new InvalidOperationException()).GetName();
 
@@ -293,7 +293,7 @@ public sealed partial class SettingsWindowTests
         }
         Assert.Equal("Update Snowflake?", copy.Question);
         Assert.Contains("moves to another volunteer after a short pause", copy.Line, StringComparison.Ordinal);   // what the person must know before agreeing is on the line, not behind Learn more
-        Assert.Contains("up to 30 seconds", copy.Line, StringComparison.Ordinal);
+        Assert.Contains("up to 30 seconds first", copy.Line, StringComparison.Ordinal);
         Assert.Contains("pauses again", copy.Line, StringComparison.Ordinal);
         Assert.Empty(p.HelperRuns);
         Assert.True(w.AUpdateNow.IsEnabled && w.ASave.IsEnabled);
@@ -746,7 +746,7 @@ public sealed partial class SettingsWindowTests
         {
             Assert.StartsWith(label, AccessName(box), StringComparison.Ordinal);
         }
-        Assert.Equal("Month starts on day", w.ADayLabel.Text);
+        Assert.Equal("Count months from day", w.ADayLabel.Text);
         Assert.Same(w.ADayLabel, System.Windows.Automation.AutomationProperties.GetLabeledBy(w.ADay));
         // and a switch or a button is named by the words on it, whatever else its name says
         foreach (ContentControl control in Looks.Walk(w).OfType<ContentControl>().Where(c => c is CheckBox or Button && c.Content is string))

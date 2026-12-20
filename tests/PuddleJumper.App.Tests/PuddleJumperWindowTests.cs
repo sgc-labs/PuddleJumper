@@ -88,7 +88,7 @@ public sealed class PuddleJumperWindowTests
         w.StartsSoon = _ => Task.FromResult(soon);
         Poll(w);
         Assert.Equal("Starting soon", w.AHero.Headline);
-        Assert.Equal("Sharing starts by itself shortly.", w.AHero.Line);
+        Assert.Equal("Windows will start sharing soon.", w.AHero.Line);
         Assert.Equal("Start sharing now", w.AAction.Content);                             // for a person who does not want to wait
         Assert.Equal("Start sharing now", System.Windows.Automation.AutomationProperties.GetName(w.AAction));
         Assert.Equal(System.Windows.Visibility.Visible, w.AAction.Visibility);
@@ -938,7 +938,7 @@ public sealed class PuddleJumperWindowTests
         Assert.True(args["pauseOnBattery"].GetBoolean());
         Assert.True(args["pauseOnMetered"].GetBoolean());
         Assert.False(args.ContainsKey("rateMbit"));              // no speed limit is sent, so "no speed limit" is true
-        Assert.Contains("10 people at once, no monthly limit, no speed limit, and paused while this PC is on battery or a metered connection", all, StringComparison.Ordinal);
+        Assert.Contains("10 people at once, no monthly limit, no speed limit, and paused while this PC is on battery or a limited-data connection", all, StringComparison.Ordinal);
         // who sees the address (library names and host.go:583-586) and where the data goes
         Assert.Contains("This PC's internet address. The people you help can see it.", all, StringComparison.Ordinal);
         Assert.Contains("Tor Project's servers", all, StringComparison.Ordinal);

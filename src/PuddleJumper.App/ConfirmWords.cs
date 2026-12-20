@@ -45,7 +45,7 @@ internal static class ConfirmWords
     /// <summary>Remove what is left of sharing, from the main window.</summary>
     internal static ConfirmCopy RemoveLeftover { get; } = new(
         "Remove what is left of sharing?",
-        "Then you can set up sharing again.",
+        "Nothing else is deleted. Then you can set up sharing again.",
         "Puddle Jumper stays on this PC. Sharing another app set up is left as it is. Windows asks for your permission next.",
         "Remove",
         "Not now",
@@ -103,7 +103,7 @@ internal static class ConfirmWords
     /// <summary>Put the newer sharing program in place (Settings, Update Snowflake): what the person must know before agreeing is on the line.</summary>
     internal static ConfirmCopy UpdateSharing { get; } = new(
         "Update Snowflake?",
-        "Snowflake is the program that does the sharing. Anyone being helped moves to another volunteer after a short pause. If paused, sharing runs up to 30 seconds, then pauses again.",
+        "Anyone being helped moves to another volunteer after a short pause. If sharing was paused, it runs for up to 30 seconds first, then pauses again.",
         "Your settings and totals are kept. If a newer list of countries is ready, it is added at the same time. " + OnlyThisAccount + " Windows asks for your permission next.",
         "Update Snowflake",
         "Not now",
@@ -115,7 +115,7 @@ internal static class ConfirmWords
     /// </summary>
     internal static ConfirmCopy ReplaceSharing { get; } = new(
         "Replace Snowflake?",
-        "Snowflake is the program that does the sharing. Anyone being helped moves to another volunteer after a short pause. If paused, sharing runs up to 30 seconds, then pauses again.",
+        "Anyone being helped moves to another volunteer after a short pause. If sharing was paused, it runs for up to 30 seconds first, then pauses again.",
         "Snowflake goes back to the version that comes with Puddle Jumper, which may be older. Your settings and totals are kept. If a newer list of countries is ready, it is added at the same time. " + OnlyThisAccount + " Windows asks for your permission next.",
         "Replace Snowflake",
         "Not now",
@@ -167,7 +167,7 @@ internal static class ConfirmWords
         GoesAheadIsMain: true);
 
     /// <summary>
-    /// Add or update the list of countries. Sharing stops for a moment. A paused sharing runs for up to 30 seconds,
+    /// Add or update the list of countries. Sharing stops for a moment. A paused sharing runs for up to 30 seconds first,
     /// because the helper starts it and pauses it again once its page answers.
     /// </summary>
     /// <param name="action">The Settings button text, such as "Update the list of countries".</param>
@@ -176,7 +176,7 @@ internal static class ConfirmWords
         bool add = action.StartsWith("Add", StringComparison.Ordinal);
         return new(
             action + "?",
-            "Sharing stops for a moment, and anyone being helped moves to another volunteer. If paused, sharing runs up to 30 seconds, then pauses again.",
+            "Sharing stops for a moment, and anyone being helped moves to another volunteer. If sharing was paused, it runs for up to 30 seconds first, then pauses again.",
             "It adds or updates the list of countries used for counts. Windows asks for your permission next.",
             add ? "Add" : "Update",
             "Not now",

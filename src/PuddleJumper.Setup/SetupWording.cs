@@ -92,7 +92,7 @@ internal static class SetupWording
         Install = Page("Install Puddle Jumper?", "It is for everyone who uses this PC.",
             [What, NoFiles, NothingYet],
             [
-                "It uses Tor's Snowflake technology, and is not made by the Tor Project.",
+                "It uses Snowflake, the program from Tor that does the sharing, and is not made by the Tor Project.",
                 "Removing Puddle Jumper later, from the app or from Windows' list of installed apps, also removes the sharing it set up.",
                 "It is free, open-source software. About shows its licence once Puddle Jumper is installed.",
             ],
@@ -117,7 +117,7 @@ internal static class SetupWording
         Done = new Dictionary<SetupJob, SetupPage>
         {
             [SetupJob.Install] = Page("Puddle Jumper is installed", "Open it to set up sharing.", primary: "Open Puddle Jumper"),
-            [SetupJob.Update] = Page("Puddle Jumper is updated", "Sharing already set up carries on by itself.", primary: "Open Puddle Jumper"),
+            [SetupJob.Update] = Page("Puddle Jumper is updated", "Sharing is left as it was.", primary: "Open Puddle Jumper"),
             [SetupJob.Repair] = Page("Puddle Jumper is repaired", "Its files are back in place.", primary: "Open Puddle Jumper"),
             [SetupJob.Remove] = Page("Puddle Jumper is removed"),
         },

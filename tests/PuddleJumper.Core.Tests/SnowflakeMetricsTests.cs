@@ -370,7 +370,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal(0, SnowflakeMetrics.Parse(With("running")).UnopenedInARow);   // a proxy from before it does not say: never a warning
         Assert.Equal((SummaryLevel.Good, "Ready to share"), (Unopened(5).Level, Unopened(5).Headline));   // a stricter router alone sees a few fail
         SnowflakeSummary s = Unopened(6);
-        Assert.Equal((SummaryLevel.Warning, "Sharing, with a warning", "People cannot reach this PC just now."), (s.Level, s.Headline, s.Line));
+        Assert.Equal((SummaryLevel.Warning, "Connections are failing", "People cannot reach this PC just now."), (s.Level, s.Headline, s.Line));
         Assert.StartsWith("The last 6 people the Tor Project sent to this PC could not connect to it. A firewall, an antivirus or a VPN on this PC,", s.More, StringComparison.Ordinal);
         Assert.Contains("the warning goes once someone connects.", s.More, StringComparison.Ordinal);
         Assert.DoesNotContain("Nothing is wrong", s.More, StringComparison.Ordinal);   // the stricter-router sentence would contradict the warning, even when the network tested strict
@@ -385,7 +385,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients 0", "sgc_snowflake_broker_ok 1", "sgc_snowflake_broker_ok 0", "sgc_snowflake_bridge_ok 1", "sgc_snowflake_bridge_ok 0");
         Assert.Equal(SummaryLevel.Warning, s.Level);   // the Tor Project may have answered with an error: nothing to blame this PC for
-        Assert.Equal("Sharing, with a warning", s.Headline);
+        Assert.Equal("Server not answering", s.Headline);
         Assert.Equal("New people cannot connect just now.", s.Line);
         Assert.Contains("usually clears by itself", s.More, StringComparison.Ordinal);
         // a filtering name server gives this state with the internet working: what may be blocking the servers is named too
@@ -449,7 +449,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         }
     }
 
-    private const string MeteredLine = "This connection is metered. Sharing will continue when it is not.";
+    private const string MeteredLine = "This is a limited-data connection. Sharing will continue when it is not.";
 
     [Fact]
     public void TheMeteredPauseGivesItsReasonUnderPaused()

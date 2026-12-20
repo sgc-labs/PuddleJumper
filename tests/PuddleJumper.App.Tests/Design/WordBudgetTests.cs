@@ -74,7 +74,7 @@ public sealed class WordBudgetTests
     [InlineData("program missing", 21)]
     [InlineData("program and copy missing", 20)]
     [InlineData("program blocked", 25)]   // 23 until the line named the file and Check again came beside the button
-    [InlineData("left behind", 24)]
+    [InlineData("left behind", 28)]
     public void TheMainWindowStaysWithinItsBudgetInEveryState(string state, int budget) => Sta.Run(() =>
     {
         MainMockState mock = MainMockState.All.Single(s => s.Name == state);
@@ -181,7 +181,7 @@ public sealed class WordBudgetTests
     [InlineData("program missing", 21)]
     [InlineData("program and copy missing", 20)]
     [InlineData("program blocked", 25)]
-    [InlineData("left behind", 24)]
+    [InlineData("left behind", 28)]
     public void RealMainWindowFitsBudgetInEveryCulture(string state, int budget) => Sta.Run(() =>
     {
         foreach (string culture in Cultures)
@@ -257,7 +257,7 @@ public sealed class WordBudgetTests
     public void SettingsShowsNoSentenceUntilAnInfoGlyphIsPressed() => Sta.Run(() =>
     {
         int closed = Shown(BrandMode.Light, new SettingsMock());
-        Assert.InRange(closed, 40, 74);   // the mock keeps the logs, so it has the line under Delete logs on show as well as the sign-in line; 66 since Check for new versions, 71 since Pause on a metered connection
+        Assert.InRange(closed, 40, 74);   // the mock keeps the logs, so it has the line under Delete logs on show as well as the sign-in line; 66 since Check for new versions, 71 since Pause on a limited-data connection
         Assert.True(Behind(BrandMode.Light, new SettingsMock(), new SettingsMock(notesOpen: true)) >= 80, "the notes exist, behind their seven glyphs, and the mock opens all seven");
     });
 
@@ -310,25 +310,25 @@ public sealed class WordBudgetTests
     // Change the number and the design table together.
     public static TheoryData<string, bool, bool, bool, int, string, bool> SettingsStates => new()
     {
-        { "usual", false, false, false, 68, "current", true },
-        { "standard account", false, false, false, 75, "current", true },
-        { "standard account, installed copy", true, false, false, 91, "current", true },
-        { "usual, installed copy", true, false, false, 87, "current", true },
-        { "usual, no battery", false, false, false, 65, "current", false },
-        { "speed unreadable", false, false, true, 78, "current", true },
-        { "spread ticked", false, true, false, 84, "current", true },
-        { "speed limit on", false, false, false, 74, "current", true },
-        { "country button", false, false, false, 74, "missing", true },
-        { "countries could not be checked", false, false, false, 71, "none", true },
-        { "list of countries old", false, false, false, 77, "old", true },
-        { "everything at once", true, true, false, 118, "old", true },
-        { "everything at once, speed unreadable", true, true, true, 116, "none", true },
+        { "usual", false, false, false, 69, "current", true },
+        { "standard account", false, false, false, 76, "current", true },
+        { "standard account, installed copy", true, false, false, 92, "current", true },
+        { "usual, installed copy", true, false, false, 88, "current", true },
+        { "usual, no battery", false, false, false, 66, "current", false },
+        { "speed unreadable", false, false, true, 79, "current", true },
+        { "spread ticked", false, true, false, 85, "current", true },
+        { "speed limit on", false, false, false, 75, "current", true },
+        { "country button", false, false, false, 75, "missing", true },
+        { "countries could not be checked", false, false, false, 72, "none", true },
+        { "list of countries old", false, false, false, 78, "old", true },
+        { "everything at once", true, true, false, 119, "old", true },
+        { "everything at once, speed unreadable", true, true, true, 117, "none", true },
     };
 
     // Part of sharing left behind: the limits, the logs and the countries are not shown, so it says less than the usual window; held exactly like the others.
     [Theory]
-    [InlineData(false, 29, 101)]
-    [InlineData(true, 48, 101)]
+    [InlineData(false, 31, 101)]
+    [InlineData(true, 50, 101)]
     public void LeftBehindSettingsHoldsItsWordBudget(bool installed, int budget, int behindBudget) => Sta.Run(() =>
     {
         (int shown, int behind) = RealSettings(installed, SnowflakeSettings.Default(SnowflakePorts.Lowest), 0, CountsCurrent, leftBehind: true);
@@ -472,16 +472,16 @@ public sealed class WordBudgetTests
         ["Delete the logs (button)"] = (31, 21),
         ["Delete the logs (turning logs off)"] = (40, 21),
         ["Delete the logs (button, other changes saved with it)"] = (41, 21),
-        ["Update Snowflake"] = (38, 38),   // what the update does to people being helped, as tested; #214: what Snowflake is
+        ["Update Snowflake"] = (34, 38),   // what the update does to people being helped, as tested; #214: what Snowflake is
         ["Finish updating Snowflake"] = (30, 17),
-        ["Replace Snowflake"] = (38, 53),   // as Update Snowflake, and that the version that comes back may be older
+        ["Replace Snowflake"] = (34, 53),   // as Update Snowflake, and that the version that comes back may be older
         ["Put back Snowflake"] = (32, 23),   // the program gone, copied again from the app's folder
-        ["Remove what is left"] = (18, 22),
+        ["Remove what is left"] = (22, 22),
         ["Remove another account's sharing"] = (33, 31),   // set up under another Windows account: it goes for every account
         ["Open the new version"] = (26, 0),
         ["Close Settings without saving"] = (16, 0),
-        ["Update the list of countries"] = (34, 17),   // the paused case is on the line, with who is moved
-        ["Add the list of countries"] = (34, 17),
+        ["Update the list of countries"] = (38, 17),   // the paused case is on the line, with who is moved
+        ["Add the list of countries"] = (38, 17),
         ["Changed number of people"] = (38, 0),
         ["Tor bridge warning"] = (67, 0),
         ["Tor unreadable warning"] = (85, 0),

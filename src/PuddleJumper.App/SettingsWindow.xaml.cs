@@ -198,13 +198,13 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>Said under the title when part of sharing was left behind on this PC.</summary>
-    internal const string LeftBehindText = "Part of sharing is left on this PC. Remove sharing, then set up again.";
+    internal const string LeftBehindText = "Sharing is still in Windows, but its program is gone. Remove it, then set up again.";
 
     /// <summary>True once the window was made the one shown when part of sharing was left behind.</summary>
     private bool _leftBehind;
 
     /// <summary>Said under the title to a standard account when part of sharing was left behind on this PC.</summary>
-    internal const string LeftBehindStandardText = "Part of sharing is left on this PC. Only an administrator can remove it.";
+    internal const string LeftBehindStandardText = "Sharing is still in Windows, but its program is gone. Only an administrator can remove it.";
 
     /// <summary>The note under the title, for a standard account, part of sharing left behind, or both, whichever was set first.</summary>
     private void ShowNote()
@@ -479,7 +479,7 @@ public partial class SettingsWindow : Window
     internal const string MeteredHelp = "When on, it pauses on a connection Windows calls metered, such as a phone's hotspot.";
 
     /// <summary>Said under the metered switch when Windows gave the proxy no answer, as on Windows 10 before version 2004.</summary>
-    internal const string MeteredUnknownText = "Windows cannot say if this connection is metered, so this does not pause sharing.";
+    internal const string MeteredUnknownText = "Windows cannot say if this connection has limited data, so this does not pause sharing.";
 
     /// <summary>Said under the greyed-out metered switch when the sharing program is not known to support it and no button here would fix that.</summary>
     internal const string MeteredUnavailableText = "Not available right now.";
@@ -784,7 +784,7 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>Said above the footer while the sharing program in use can be replaced by the one that comes with this version.</summary>
-    internal const string SharingUpdateText = "A newer version of Snowflake is ready. Anyone Puddle Jumper is helping moves to another volunteer after a short pause.";
+    internal const string SharingUpdateText = "A newer version of Snowflake, the program that does the sharing, is ready. Anyone Puddle Jumper is helping moves to another volunteer after a short pause.";
 
     /// <summary>How much of the window the messages above the footer may take before they scroll, so the choices keep room: two fifths of the window's maximum height.</summary>
     internal const double StripsShare = 0.4;

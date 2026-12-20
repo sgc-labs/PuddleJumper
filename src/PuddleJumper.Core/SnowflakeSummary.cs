@@ -42,10 +42,10 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
 
     /// <summary>
     /// Learn more for a pause on a metered connection: what Windows means by metered, in Windows' own word, and where the choice is
-    /// (the Pause on a metered connection setting). Windows marks phone hotspots and mobile data as metered, and a person can mark any network
+    /// (the Pause on a limited-data connection setting). Windows marks phone hotspots and mobile data as metered, and a person can mark any network
     /// (Microsoft Support, "Metered connections in Windows").
     /// </summary>
-    internal const string PausedOnMeteredMore = "Windows says the connection in use is metered, such as a phone's hotspot. To share on it anyway, switch off Pause on a metered connection in Settings.";
+    internal const string PausedOnMeteredMore = "Windows says the connection in use has limited data, such as a phone's hotspot. To share on it anyway, switch off Pause on a limited-data connection in Settings.";
 
     /// <summary>
     /// The advice for a PC that uses a VPN, said under Learn more while sharing works, in the README's words and meaning (its "If this PC uses a VPN" point): the Tor Project asks people not to
@@ -103,7 +103,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// Windows says sharing is stopped but will start it shortly (<see cref="ProxyStatus.NoteStopped"/>). Nothing is wrong,
     /// so it is not "Not running"; Start sharing is still offered for anyone who does not want to wait.
     /// </summary>
-    public static SnowflakeSummary StartingSoon { get; } = new(SummaryLevel.Paused, "Starting soon", "Sharing starts by itself shortly.")
+    public static SnowflakeSummary StartingSoon { get; } = new(SummaryLevel.Paused, "Starting soon", "Windows will start sharing soon.")
     {
         More = "Windows starts sharing a minute or two after this PC starts. Start sharing now does not wait.",
     };
@@ -157,12 +157,12 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// The service is there but sharing's folder, program and settings are not: nothing can start, and Set up would find the service in the way.
     /// <see cref="ControlAction.RemoveLeftover"/> leads back to Set up.
     /// </summary>
-    public static SnowflakeSummary LeftBehind { get; } = new(SummaryLevel.Problem, "Part of sharing is left", "Remove it, then set up again.")
+    public static SnowflakeSummary LeftBehind { get; } = new(SummaryLevel.Problem, "Sharing is still in Windows", "Its program is gone. Remove it, then set up again.")
     {
-        More = LeftBehindMore + " Remove what is left, then press Set up.",
+        More = LeftBehindMore + " Remove what is left, then press Set up. Nothing else is deleted.",
     };
 
-    private const string LeftBehindMore = "Part of sharing is still on this PC, but its program is gone. Setting up or removing sharing may have stopped part way.";
+    private const string LeftBehindMore = "Windows still lists sharing, but its program, settings and totals are gone. Setting up or removing sharing may have stopped part way.";
 
     /// <summary>Whether this is <see cref="LeftBehind"/>, for any account.</summary>
     public bool IsLeftBehind => Headline == LeftBehind.Headline && Level == LeftBehind.Level;
@@ -202,7 +202,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     private const string OnlyTheAccountThatSetItUp = "Only the Windows account that set up sharing can see how it is going and change its settings.";
 
     /// <summary>The metered pause for a standard account, whose switch is greyed: who can change it, not an order it cannot follow.</summary>
-    internal const string PausedOnMeteredStandardMore = "Windows says the connection in use is metered, such as a phone's hotspot. To share on it anyway, an administrator has to switch off Pause on a metered connection. " + AskAnAdministrator;
+    internal const string PausedOnMeteredStandardMore = "Windows says the connection in use has limited data, such as a phone's hotspot. To share on it anyway, an administrator has to switch off Pause on a limited-data connection. " + AskAnAdministrator;
 
     /// <summary>The line where Windows gives this account no right to start or pause sharing: the words Windows' refusal comes to (<see cref="SnowflakeServiceControl.Sentence"/>).</summary>
     internal const string OtherAccountLine = "Use the Windows account that set up sharing.";
@@ -270,7 +270,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
             ProxyState.Running => Running(reading, now ?? DateTimeOffset.Now),
             ProxyState.PausedByUser => PausedByPerson,
             ProxyState.PausedOnBattery => new(SummaryLevel.Paused, "Paused on battery", "It continues when this PC is plugged in."),
-            ProxyState.PausedOnMetered => new(SummaryLevel.Paused, "Paused", "This connection is metered. Sharing will continue when it is not.") { More = PausedOnMeteredMore },
+            ProxyState.PausedOnMetered => new(SummaryLevel.Paused, "Paused", "This is a limited-data connection. Sharing will continue when it is not.") { More = PausedOnMeteredMore },
             ProxyState.PausedByCap => new(SummaryLevel.Paused, "Paused for now", "The data limit is used up.") { More = PausedByCapMore },
             ProxyState.Off => new(SummaryLevel.Paused, "Switched off", "Start sharing to share again.") { More = "Windows asks for your permission first." },
             ProxyState.Error => new(SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.")
@@ -352,10 +352,10 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
                 ? new(SummaryLevel.Warning, helping, NoNewPeople) { More = ServerDidNotAnswer + again + limit }   // people are connected, so this PC is online: no advice to check it
                 : new(SummaryLevel.Good, helping, limited ? LimitLine : HelpingLine) { More = Network(r.Reach) + WorkingMore };   // always a line, so the cards below stay where the other states put them
         }
-        if (problem) { return new(SummaryLevel.Warning, "Sharing, with a warning", NoNewPeople) { More = ServerDidNotAnswer + again + " " + CheckConnection + limit }; }
+        if (problem) { return new(SummaryLevel.Warning, "Server not answering", NoNewPeople) { More = ServerDidNotAnswer + again + " " + CheckConnection + limit }; }
         // The servers answer but nobody sent here could connect. Not "Ready to share", which would claim this PC can help.
         // The stricter-router sentence is left out: it says nothing needs changing, and a network that blocks these connections tests as strict anyway.
-        if (r.UnopenedInARow >= UnreachableAfter) { return new(SummaryLevel.Warning, "Sharing, with a warning", UnreachableLine) { More = Unreachable(r.UnopenedInARow) }; }
+        if (r.UnopenedInARow >= UnreachableAfter) { return new(SummaryLevel.Warning, "Connections are failing", UnreachableLine) { More = Unreachable(r.UnopenedInARow) }; }
         return new(SummaryLevel.Good, "Ready to share", limited ? LimitLine : "Waiting for someone to connect.") { More = Network(r.Reach) + WorkingMore };
     }
 

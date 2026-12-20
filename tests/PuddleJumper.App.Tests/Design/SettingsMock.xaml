@@ -51,12 +51,12 @@
                             <d:InfoGlyphButton x:Name="AMonthInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About the monthly limit" />
                         </StackPanel>
                     </shell:EdgeRow>
-                    <TextBlock Text="Counts data sent and received with the people you help and with Tor." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
+                    <TextBlock Text="Counts data sent and received while sharing." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
                                Visibility="{Binding IsChecked, ElementName=AMonthInfo, Converter={StaticResource AShow}}" />
                     <shell:EdgeRow Style="{StaticResource ARow}" Margin="76,0,20,12">
-                        <TextBlock Text="Month starts on day" Style="{StaticResource Brand.Style.Text.Body}" Padding="0,8" />
+                        <TextBlock Text="Count months from day" Style="{StaticResource Brand.Style.Text.Body}" Padding="0,8" />
                         <StackPanel Orientation="Horizontal">
-                            <TextBox x:Name="ADay" Style="{StaticResource ANumber}" Text="1" AutomationProperties.Name="Month starts on day"
+                            <TextBox x:Name="ADay" Style="{StaticResource ANumber}" Text="1" AutomationProperties.Name="Count months from day"
                                      AutomationProperties.HelpText="A day of the month from 1 to 28." />
                             <Border Margin="10,0,6,0" shell:TextScale.Width="44" />
                             <Border Width="32" />
@@ -90,7 +90,7 @@
                     <Separator Style="{StaticResource Brand.Style.Divider}" />
 
                     <shell:EdgeRow Style="{StaticResource ARow}">
-                        <CheckBox x:Name="AMetered" Style="{StaticResource Brand.Style.Switch}" Content="Pause on a metered connection" IsChecked="True" />
+                        <CheckBox x:Name="AMetered" Style="{StaticResource Brand.Style.Switch}" Content="Pause on a limited-data connection" IsChecked="True" />
                     </shell:EdgeRow>
                 </StackPanel>
             </ContentControl>
@@ -111,7 +111,7 @@
                     <Separator Style="{StaticResource Brand.Style.Divider}" />
                     <shell:EdgeRow Style="{StaticResource ARow}">
                         <CheckBox x:Name="ACheckReleases" Style="{StaticResource Brand.Style.Switch}" Content="Check for new versions" IsChecked="True"
-                                  AutomationProperties.HelpText="When on, it asks GitHub about once a day if a newer version is out." />
+                                  AutomationProperties.HelpText="When on, it checks about once a day if a newer version of Puddle Jumper is out." />
                         <d:InfoGlyphButton x:Name="AReleasesInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About checking for new versions" />
                     </shell:EdgeRow>
                     <TextBlock x:Name="AReleasesNote" Text="x" Style="{StaticResource Brand.Style.Text.Secondary}" TextWrapping="Wrap" Margin="76,-4,20,12"

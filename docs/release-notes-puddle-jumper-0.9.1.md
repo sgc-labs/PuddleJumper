@@ -15,7 +15,7 @@ Nobody browses from your internet address: what passes through goes only to the 
 ### What's new
 
 - **It tells you when a new version is out**, and offers the download page. It never downloads or installs anything.
-- **It can pause on a metered connection**, such as a phone's hotspot (on Windows 11, and on Windows 10 from version 2004). A new setup starts with this on. If you update, first press **Update Snowflake**, then switch on **Pause on a metered connection** in Settings.
+- **It can pause on a metered connection**, such as a phone's hotspot (on Windows 11, and on Windows 10 from version 2004). A new setup starts with this on. If you update, first press **Update Snowflake**, then switch on **Pause on a limited-data connection** in Settings.
 - **Past months** in the main window shows the connections and data of up to 24 months that have ended.
 - **Its windows open where you left them.**
 - **New choices in setup.** On a first install, **Options** has **Check for new versions**, **Open Puddle Jumper when I sign in to Windows** and **Add a desktop shortcut**, and a link to the **Privacy policy**.
@@ -101,7 +101,7 @@ Made by SGC Labs. Free software (GPL-3.0-or-later). Not made or endorsed by the 
 | Says when a new version is out; offers the download page; never downloads or installs | `src\PuddleJumper.App\ReleaseCheck.cs`, `src\PuddleJumper.Core\ReleaseFeed.cs`; the page opened is fixed, never a link from the feed (#111) |
 | When it asks, what the request carries, the switch, the button in About | `ReleaseCheck.cs`; `PRIVACY.md`, on what its window and tray contact |
 | On unless turned off, after an update too | `ReleaseCheck.cs` (`ReleaseChoice`: only a choice to turn it off is stored, so an installed copy that never asked is on) |
-| Pause on a metered connection; on at a new setup, off after an update; not before Windows 10 version 2004 | `snowflake\host\metered.go`; `SnowflakeSetup.PauseOnMeteredUnlessSaid`; a settings file without the key never pauses (`docs\proxy-host-facts.md`, on metered connections); `SettingsWindow.MeteredFirstText` (#23) |
+| Pause on a limited-data connection; on at a new setup, off after an update; not before Windows 10 version 2004 | `snowflake\host\metered.go`; `SnowflakeSetup.PauseOnMeteredUnlessSaid`; a settings file without the key never pauses (`docs\proxy-host-facts.md`, on metered connections); `SettingsWindow.MeteredFirstText` (#23) |
 | Past months | `snowflake\host\past.go`; `src\PuddleJumper.Core\PastMonths.cs`; `MainWindow.ShowPast` (#22) |
 | Windows open where they were left | `windows.json` (#143); `PRIVACY.md`, on what it keeps |
 | Data used; 0 on a PC that has helped nobody | `SnowflakeSummary.Figures` (#224); `snowflake\host\bridgecount.go` (`checkConn`, #211) |

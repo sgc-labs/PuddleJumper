@@ -10,7 +10,7 @@ namespace PuddleJumper.App;
 internal static class SharingNotice
 {
     /// <summary>What Puddle Jumper is for, in the words the About window, the setup notice and the README's first paragraph use.</summary>
-    internal const string What = "Puddle Jumper lets you help people in countries that censor the internet. They can connect to the Tor network through your PC. It uses Tor's Snowflake technology, and is not made by the Tor Project. Tor is a network, run by volunteers, that keeps the sites people visit from learning where they are.";
+    internal const string What = "Puddle Jumper lets you help people in countries that censor the internet. They can connect to the Tor network through your PC. It uses Snowflake, the program from Tor that does the sharing, and is not made by the Tor Project. Tor is a network, run by volunteers, that keeps the sites people visit from learning where they are.";
 
     internal const string Address = "People you help can see this PC's internet address. So can the Tor Project's servers Puddle Jumper talks to, and two servers, one run by Google and one by BlackBerry, that help it find that address. GitHub sees it when Puddle Jumper checks for new versions.";
 
@@ -212,9 +212,9 @@ internal static class SetupNotice
     {
         string? pause = (battery, metered) switch
         {
-            (true, true) => "on battery or a metered connection",
+            (true, true) => "on battery or a limited-data connection",
             (true, false) => "on battery",
-            (false, true) => "on a metered connection",
+            (false, true) => "on a limited-data connection",
             _ => null,
         };
         string limits = home ? "no monthly limit" : "no monthly limit, no speed limit";

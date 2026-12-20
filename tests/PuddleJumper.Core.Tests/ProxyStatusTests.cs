@@ -652,7 +652,7 @@ public sealed class ProxyStatusTests
     {
         ProxyStatus s = new() { AccountCanApprove = false };
         ProxyView v = s.Show(Running() with { State = ProxyState.PausedOnMetered }, T);
-        Assert.Contains("an administrator has to switch off Pause on a metered connection", v.Summary.More, StringComparison.Ordinal);
+        Assert.Contains("an administrator has to switch off Pause on a limited-data connection", v.Summary.More, StringComparison.Ordinal);
         Assert.Contains(SnowflakeSummary.AskAnAdministrator, v.Summary.More, StringComparison.Ordinal);
         Assert.DoesNotContain("in Settings", v.Summary.More, StringComparison.Ordinal);
     }

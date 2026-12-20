@@ -314,7 +314,7 @@ public sealed class WindowAccessTests
         Assert.Same(w.ALimitPeople, Looks.Focused(w));   // the first choice
         Assert.Equal(
             ["Limit people at once, how many", "About limiting people at once", "Limit data each month", "About the monthly limit", "About spreading it across the month", "Limit speed", "About the speed limit",
-             "Pause on battery", "Pause on a metered connection", "About pausing on a metered connection", "Keep logs", "About logs", "Check for new versions", "About checking for new versions", "About country counts", "Check again", "Remove sharing but keep the app", "Close", "Save"],
+             "Pause on battery", "Pause on a limited-data connection", "About pausing on a limited-data connection", "Keep logs", "About logs", "Check for new versions", "About checking for new versions", "About country counts", "Check again", "Remove sharing but keep the app", "Close", "Save"],
             TabOrder(w).Where(NotTheScrollArea));   // the month, day and speed boxes are off, so Tab goes past them, and so is the button that deletes logs while they are kept
         w.AKeepLogs.IsChecked = false;
         w.ALimitPeople.Focus();
@@ -325,7 +325,7 @@ public sealed class WindowAccessTests
         w.ALimitPeople.Focus();
         Assert.Equal(
             ["Limit people at once, how many", "About limiting people at once", "Limit data each month", "Limit data each month, in gigabytes, sent and received together", "About the monthly limit",
-             "Month starts on day", "Spread it across the month"],
+             "Count months from day", "Spread it across the month"],
             TabOrder(w).Where(NotTheScrollArea).Take(7));
         w.Close();
     });

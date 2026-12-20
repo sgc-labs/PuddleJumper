@@ -894,7 +894,7 @@ public sealed partial class SettingsWindowTests
     {
         SettingsWindow w = Make(new Probe());
         Assert.DoesNotContain("bytes", w.AMonthNote.Text, StringComparison.Ordinal);   // what 1 GB is stays in the README
-        Assert.Contains("Counts data sent and received with the people you help and with Tor.", w.AMonthNote.Text, StringComparison.Ordinal);   // both sides of the relay count
+        Assert.Contains("Counts data sent and received while sharing.", w.AMonthNote.Text, StringComparison.Ordinal);   // both sides of the relay count
         Assert.Contains("sent and received together", System.Windows.Automation.AutomationProperties.GetName(w.AGB), StringComparison.Ordinal);
         Assert.Equal("A whole number of gigabytes, from 1 up.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AGB));   // what it counts is in its name; the bytes are behind the "i" (what, not why)
         w.Close();
@@ -1019,7 +1019,7 @@ public sealed partial class SettingsWindowTests
         Assert.Equal("Update the list of countries?", p.Asked[0].Question);
         Assert.Contains("stops for a moment", p.Asked[0].Line, StringComparison.Ordinal);
         Assert.Contains("moves to another volunteer", p.Asked[0].Line, StringComparison.Ordinal);   // the same restart as Update Snowflake
-        Assert.Contains("If paused, sharing runs up to 30 seconds, then pauses again.", p.Asked[0].Line, StringComparison.Ordinal);   // on show, with who is moved
+        Assert.Contains("If sharing was paused, it runs for up to 30 seconds first, then pauses again.", p.Asked[0].Line, StringComparison.Ordinal);   // on show, with who is moved
         Assert.Equal(0, p.CountryRuns);
         Assert.Single(p.Looked);   // nothing was looked at again
         w.Close();

@@ -266,7 +266,7 @@ public sealed class PjVocabularyTests
     [Fact]
     public void AboutAndSetupNoticeDescribeTheAppAlike()
     {
-        Assert.Equal("Puddle Jumper lets you help people in countries that censor the internet. They can connect to the Tor network through your PC. It uses Tor's Snowflake technology, and is not made by the Tor Project. Tor is a network, run by volunteers, that keeps the sites people visit from learning where they are.", SharingNotice.What);
+        Assert.Equal("Puddle Jumper lets you help people in countries that censor the internet. They can connect to the Tor network through your PC. It uses Snowflake, the program from Tor that does the sharing, and is not made by the Tor Project. Tor is a network, run by volunteers, that keeps the sites people visit from learning where they are.", SharingNotice.What);
         Assert.Equal(SharingNotice.What, SetupNotice.What);
         Assert.Equal("Set up Puddle Jumper?", SetupNotice.Heading);
     }
