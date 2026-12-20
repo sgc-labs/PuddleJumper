@@ -36,10 +36,10 @@ public sealed partial class PjSetupWordingTests
         { SetupStep.Done, SetupJob.Update, SetupRefusal.None, 22 },
         { SetupStep.Done, SetupJob.Repair, SetupRefusal.None, 20 },
         { SetupStep.Done, SetupJob.Remove, SetupRefusal.None, 14 },
-        { SetupStep.Failed, SetupJob.Install, SetupRefusal.None, 23 },
-        { SetupStep.Failed, SetupJob.Update, SetupRefusal.None, 24 },
-        { SetupStep.Failed, SetupJob.Repair, SetupRefusal.None, 21 },
-        { SetupStep.Failed, SetupJob.Remove, SetupRefusal.None, 19 },
+        { SetupStep.Failed, SetupJob.Install, SetupRefusal.None, 26 },   // the reason line says the job was stopped before it finished (+3, #279)
+        { SetupStep.Failed, SetupJob.Update, SetupRefusal.None, 27 },
+        { SetupStep.Failed, SetupJob.Repair, SetupRefusal.None, 24 },
+        { SetupStep.Failed, SetupJob.Remove, SetupRefusal.None, 22 },
         { SetupStep.Cancelled, SetupJob.Install, SetupRefusal.None, 8 },
         { SetupStep.Cancelled, SetupJob.Remove, SetupRefusal.None, 17 },
         { SetupStep.Refused, SetupJob.Install, SetupRefusal.NewerInstalled, 12 },
@@ -72,10 +72,10 @@ public sealed partial class PjSetupWordingTests
     {
         { SetupStep.Cancelled, SetupJob.Update, 18 },
         { SetupStep.Cancelled, SetupJob.Repair, 18 },
-        { SetupStep.Failed, SetupJob.Update, 24 },
-        { SetupStep.Failed, SetupJob.Repair, 24 },
+        { SetupStep.Failed, SetupJob.Update, 27 },   // the reason line says the job was stopped before it finished (+3, #279)
+        { SetupStep.Failed, SetupJob.Repair, 27 },
         { SetupStep.Cancelled, SetupJob.Remove, 19 },
-        { SetupStep.Failed, SetupJob.Remove, 22 },
+        { SetupStep.Failed, SetupJob.Remove, 25 },
     };
 
     [Theory]
@@ -358,7 +358,7 @@ public sealed partial class PjSetupWordingTests
     public void AFailedJobSaysWhyOnThePage(SetupJob job)
     {
         SetupScreen s = SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, 1603, programThere: true);
-        Assert.Equal(["Windows stopped with error 1603."], s.Page.Facts);
+        Assert.Equal(["Windows stopped it before it finished (error 1603)."], s.Page.Facts);
         Assert.Equal(["Restart this PC, then try again."], s.Page.LearnMore);
         if (job != SetupJob.Remove) { Assert.Equal(SetupButton.TryAgain, s.Primary); }
     }
@@ -394,13 +394,35 @@ public sealed partial class PjSetupWordingTests
         SetupPage p = SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, SetupFlow.PermissionBlocked).Page;
         Assert.Equal($"Puddle Jumper was not {done}", p.Headline);
         Assert.Equal("Nothing on this PC was changed.", p.Line);
-        Assert.Equal(["Windows stopped with error 1260."], p.Facts);
+        Assert.Equal(["Windows did not let it start (error 1260)."], p.Facts);
         Assert.Equal([$"This PC's settings refused the permission the {noun} needs. Ask an administrator of this PC to {verb} Puddle Jumper."], p.LearnMore);
         Assert.DoesNotContain("Restart", string.Join(" ", p.LearnMore), StringComparison.OrdinalIgnoreCase);
         Assert.Equal(string.Empty, p.Primary);
         // any other failure keeps its page, and so does a removal that began, which never says nothing was changed
         Assert.Equal(W.Failed[job].Line, SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, 1603, programThere: true).Page.Line);
         if (job == SetupJob.Remove) { Assert.Equal(W.Failed[job].Line, SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, 1260, begun: true, programThere: true).Page.Line); }
+    }
+
+    /// <summary>
+    /// The reason line says what Windows did, true to the page it is on: a job Windows ended part way says it stopped before it finished, and a job
+    /// Windows refused its permission (error 1260, before anything ran) says it did not let it start. Each fills in Windows' own error number.
+    /// </summary>
+    [Fact]
+    public void TheReasonLineSaysWhatWindowsDidOnEachPage()
+    {
+        foreach (SetupJob job in new[] { SetupJob.Install, SetupJob.Update, SetupJob.Repair, SetupJob.Remove })
+        {
+            Assert.Equal(["Windows stopped it before it finished (error {code})."], W.Failed[job].Facts);
+            Assert.Equal(["Windows did not let it start (error {code})."], W.Blocked[job].Facts);
+            Assert.Equal(["Windows did not let it start (error 1260)."], SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, SetupFlow.PermissionBlocked).Page.Facts);
+        }
+        foreach (SetupJob job in new[] { SetupJob.Update, SetupJob.Repair })
+        {
+            Assert.Equal(["Windows stopped it before it finished (error {code})."], W.FailedMidJob[job].Facts);
+            SetupPage midJob = SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, 1603, begun: true, programThere: true).Page;
+            Assert.Same(W.FailedMidJob[job].Headline, midJob.Headline);
+            Assert.Equal(["Windows stopped it before it finished (error 1603)."], midJob.Facts);
+        }
     }
 
     [Theory]
@@ -417,7 +439,7 @@ public sealed partial class PjSetupWordingTests
             Looks.ShowOutOfSight(w);
             Looks.Settle(w);
             int shown = Design.WordBudgetTests.Words((FrameworkElement)w.Content);
-            Assert.True(shown <= 21, $"{shown} words on show, budget 21");
+            Assert.True(shown <= 24, $"{shown} words on show, budget 24");   // the reason line says Windows did not let it start (+3, #279)
         }
         finally { w.MayClose = true; w.Close(); }
     });
