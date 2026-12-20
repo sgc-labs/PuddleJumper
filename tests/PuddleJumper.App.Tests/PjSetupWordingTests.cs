@@ -36,15 +36,15 @@ public sealed partial class PjSetupWordingTests
         { SetupStep.Done, SetupJob.Update, SetupRefusal.None, 22 },
         { SetupStep.Done, SetupJob.Repair, SetupRefusal.None, 20 },
         { SetupStep.Done, SetupJob.Remove, SetupRefusal.None, 14 },
-        { SetupStep.Failed, SetupJob.Install, SetupRefusal.None, 16 },
-        { SetupStep.Failed, SetupJob.Update, SetupRefusal.None, 17 },
-        { SetupStep.Failed, SetupJob.Repair, SetupRefusal.None, 14 },
+        { SetupStep.Failed, SetupJob.Install, SetupRefusal.None, 23 },
+        { SetupStep.Failed, SetupJob.Update, SetupRefusal.None, 24 },
+        { SetupStep.Failed, SetupJob.Repair, SetupRefusal.None, 21 },
         { SetupStep.Failed, SetupJob.Remove, SetupRefusal.None, 19 },
-        { SetupStep.Cancelled, SetupJob.Install, SetupRefusal.None, 6 },
+        { SetupStep.Cancelled, SetupJob.Install, SetupRefusal.None, 8 },
         { SetupStep.Cancelled, SetupJob.Remove, SetupRefusal.None, 17 },
         { SetupStep.Refused, SetupJob.Install, SetupRefusal.NewerInstalled, 12 },
         { SetupStep.Refused, SetupJob.Install, SetupRefusal.WindowsUpdates, 19 },
-        { SetupStep.Refused, SetupJob.Install, SetupRefusal.WindowsTooOld, 19 },
+        { SetupStep.Refused, SetupJob.Install, SetupRefusal.WindowsTooOld, 20 },
     };
 
     [Theory]
@@ -72,10 +72,10 @@ public sealed partial class PjSetupWordingTests
     {
         { SetupStep.Cancelled, SetupJob.Update, 18 },
         { SetupStep.Cancelled, SetupJob.Repair, 18 },
-        { SetupStep.Failed, SetupJob.Update, 19 },
-        { SetupStep.Failed, SetupJob.Repair, 19 },
+        { SetupStep.Failed, SetupJob.Update, 24 },
+        { SetupStep.Failed, SetupJob.Repair, 24 },
         { SetupStep.Cancelled, SetupJob.Remove, 19 },
-        { SetupStep.Failed, SetupJob.Remove, 20 },
+        { SetupStep.Failed, SetupJob.Remove, 22 },
     };
 
     [Theory]
@@ -340,6 +340,38 @@ public sealed partial class PjSetupWordingTests
     }
 
     /// <summary>
+    /// A failed install, update or repair says why on the page, not behind Learn more (sgc-labs/PuddleJumper#246): Windows' error number as a fact,
+    /// the number filled in; Learn more holds only what to try. Each page offers Try again (the shared setup window's own tests hold the button).
+    /// </summary>
+    [Theory]
+    [InlineData(SetupJob.Install)]
+    [InlineData(SetupJob.Update)]
+    [InlineData(SetupJob.Repair)]
+    [InlineData(SetupJob.Remove)]
+    public void AFailedJobSaysWhyOnThePage(SetupJob job)
+    {
+        SetupScreen s = SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, 1603, programThere: true);
+        Assert.Equal(["Windows stopped with error 1603."], s.Page.Facts);
+        Assert.Equal(["Restart this PC, then try again."], s.Page.LearnMore);
+        if (job != SetupJob.Remove) { Assert.Equal(SetupButton.TryAgain, s.Primary); }
+    }
+
+    /// <summary>
+    /// The page for a Windows too old for Puddle Jumper names what it needs in the words people use (Windows 10 or later, not a version number),
+    /// says nothing was changed and what to do.
+    /// </summary>
+    [Fact]
+    public void ATooOldWindowsNamesWhatItNeedsAndWhatToDo()
+    {
+        SetupPage p = W.WindowsTooOld;
+        Assert.Equal("It needs Windows 10 or later.", p.Line);
+        Assert.Equal(["Nothing was changed."], p.Facts);
+        Assert.Contains(p.LearnMore, line => line.Contains("not up to date", StringComparison.Ordinal));
+        Assert.Contains(p.LearnMore, line => line.Contains("use a PC with Windows 10 or later", StringComparison.Ordinal));
+        Assert.DoesNotContain("1607", p.Headline + p.Line + string.Join(" ", p.Facts) + string.Join(" ", p.LearnMore), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// A job Windows refused its permission outright (error 1260, before anything ran) changed nothing, so its page says that and what to do behind Learn more,
     /// and never asks for a restart, which would not change the PC's settings. For a removal the app's own removal asks the
     /// same permission, so it could not have removed sharing first.
@@ -354,7 +386,8 @@ public sealed partial class PjSetupWordingTests
         SetupPage p = SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, SetupFlow.PermissionBlocked).Page;
         Assert.Equal($"Puddle Jumper was not {done}", p.Headline);
         Assert.Equal("Nothing on this PC was changed.", p.Line);
-        Assert.Equal([$"Windows stopped with error 1260: this PC's settings refused the permission the {noun} needs. Ask an administrator of this PC to {verb} Puddle Jumper."], p.LearnMore);
+        Assert.Equal(["Windows stopped with error 1260."], p.Facts);
+        Assert.Equal([$"This PC's settings refused the permission the {noun} needs. Ask an administrator of this PC to {verb} Puddle Jumper."], p.LearnMore);
         Assert.DoesNotContain("Restart", string.Join(" ", p.LearnMore), StringComparison.OrdinalIgnoreCase);
         Assert.Equal(string.Empty, p.Primary);
         // any other failure keeps its page, and so does a removal that began, which never says nothing was changed
@@ -376,7 +409,7 @@ public sealed partial class PjSetupWordingTests
             Looks.ShowOutOfSight(w);
             Looks.Settle(w);
             int shown = Design.WordBudgetTests.Words((FrameworkElement)w.Content);
-            Assert.True(shown <= 16, $"{shown} words on show, budget 16");
+            Assert.True(shown <= 21, $"{shown} words on show, budget 21");
         }
         finally { w.MayClose = true; w.Close(); }
     });

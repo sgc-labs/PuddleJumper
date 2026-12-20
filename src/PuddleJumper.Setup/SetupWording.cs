@@ -132,10 +132,10 @@ internal static class SetupWording
         },
         Failed = new Dictionary<SetupJob, SetupPage>
         {
-            [SetupJob.Install] = Page("Puddle Jumper was not installed", "Nothing on this PC was changed.", more: [Retry]),
-            [SetupJob.Update] = Page("Puddle Jumper was not updated", "The version you had is still installed.", more: [Retry]),
-            [SetupJob.Repair] = Page("Puddle Jumper was not repaired", "It is still installed.", more: [Retry]),
-            [SetupJob.Remove] = Page("Puddle Jumper was not removed", SharingMayBeOff, more: [Retry], primary: "Open Puddle Jumper"),
+            [SetupJob.Install] = Page("Puddle Jumper was not installed", "Nothing on this PC was changed.", facts: [Reason], more: [Retry]),
+            [SetupJob.Update] = Page("Puddle Jumper was not updated", "The version you had is still installed.", facts: [Reason], more: [Retry]),
+            [SetupJob.Repair] = Page("Puddle Jumper was not repaired", "It is still installed.", facts: [Reason], more: [Retry]),
+            [SetupJob.Remove] = Page("Puddle Jumper was not removed", SharingMayBeOff, facts: [Reason], more: [Retry], primary: "Open Puddle Jumper"),
         },
         // Once Windows has begun changing the PC, the MSI may have closed the app, and the setup cannot tell whether it was open.
         // So these pages never say nothing was changed, and offer "Open Puddle Jumper" when the program is there.
@@ -146,8 +146,8 @@ internal static class SetupWording
         },
         FailedMidJob = new Dictionary<SetupJob, SetupPage>
         {
-            [SetupJob.Update] = Page("Puddle Jumper was not updated", "Puddle Jumper may have been closed.", more: [PutBack, Retry], primary: "Open Puddle Jumper"),
-            [SetupJob.Repair] = Page("Puddle Jumper was not repaired", "Puddle Jumper may have been closed.", more: [PutBack, Retry], primary: "Open Puddle Jumper"),
+            [SetupJob.Update] = Page("Puddle Jumper was not updated", "Puddle Jumper may have been closed.", facts: [Reason], more: [PutBack, Retry], primary: "Open Puddle Jumper"),
+            [SetupJob.Repair] = Page("Puddle Jumper was not repaired", "Puddle Jumper may have been closed.", facts: [Reason], more: [PutBack, Retry], primary: "Open Puddle Jumper"),
         },
         Cancelled = Page("Nothing was changed"),
         RemoveCancelled = Page("Puddle Jumper was not removed", SharingMayBeOff, primary: "Open Puddle Jumper"),
@@ -158,10 +158,10 @@ internal static class SetupWording
         // so it could not have removed sharing first.
         Blocked = new Dictionary<SetupJob, SetupPage>
         {
-            [SetupJob.Install] = Page("Puddle Jumper was not installed", "Nothing on this PC was changed.", more: [Refused("installation", "install")]),
-            [SetupJob.Update] = Page("Puddle Jumper was not updated", "Nothing on this PC was changed.", more: [Refused("update", "update")]),
-            [SetupJob.Repair] = Page("Puddle Jumper was not repaired", "Nothing on this PC was changed.", more: [Refused("repair", "repair")]),
-            [SetupJob.Remove] = Page("Puddle Jumper was not removed", "Nothing on this PC was changed.", more: [Refused("removal", "remove")]),
+            [SetupJob.Install] = Page("Puddle Jumper was not installed", "Nothing on this PC was changed.", facts: [Reason], more: [Refused("installation", "install")]),
+            [SetupJob.Update] = Page("Puddle Jumper was not updated", "Nothing on this PC was changed.", facts: [Reason], more: [Refused("update", "update")]),
+            [SetupJob.Repair] = Page("Puddle Jumper was not repaired", "Nothing on this PC was changed.", facts: [Reason], more: [Refused("repair", "repair")]),
+            [SetupJob.Remove] = Page("Puddle Jumper was not removed", "Nothing on this PC was changed.", facts: [Reason], more: [Refused("removal", "remove")]),
         },
         WindowFailed = Page("Puddle Jumper's setup could not open its window", "Nothing was changed."),
         // Windows' own yes-or-no message, shown before the window when .NET Framework 4.8 is missing. An install, update or repair stops;
@@ -172,9 +172,11 @@ internal static class SetupWording
         // the button opens Windows Update in Settings (ms-settings:windowsupdate, the shared window's OpenWindowsUpdate)
         WindowsUpdates = Page("Windows needs its updates first", "Install them, then run this again.",
             more: [WindowsUpdatesMore], primary: "Open Windows Update"),
-        // Below build 14393 (Windows 10 1607), the oldest Windows the app's .NET runs on, the app could never start.
-        WindowsTooOld = Page("Puddle Jumper needs a newer Windows", "It needs Windows 10, version 1607 or later.",
-            more: ["Nothing was changed."]),
+        // Below build 14393 (Windows 10 version 1607), the oldest Windows the app's .NET runs on, the app could never start.
+        // A Windows 10 older than that is below what the app needs too, so Learn more says it needs its updates.
+        WindowsTooOld = Page("Puddle Jumper needs a newer Windows", "It needs Windows 10 or later.",
+            [NothingChanged],
+            ["A Windows 10 PC that is not up to date needs all its Windows updates first.", "On an older Windows, use a PC with Windows 10 or later."]),
         Preparing = "Getting ready",
         CancelButton = "Cancel",
         CloseButton = "Close",
@@ -200,14 +202,19 @@ internal static class SetupWording
     // with the program gone there is nothing to open and no button for it, so the page does not ask
     private const string SharingMayBeOff = "Sharing may be off.";
 
+    private const string NothingChanged = "Nothing was changed.";
+
     // Burn rolls an update or repair back when it stops after Windows began.
     private const string PutBack = "Windows put back what was there before.";
 
-    private const string Retry = "Windows stopped with error {code}. Restart this PC, then run this again.";
+    // what is known of why: Windows' own error number, filled in by the shared setup window
+    private const string Reason = "Windows stopped with error {code}.";
+
+    private const string Retry = "Restart this PC, then try again.";
 
     // "{code}" stays for the shared setup window to fill in
     private static string Refused(string job, string verb) =>
-        "Windows stopped with error {code}: this PC's settings refused the permission the " + job + " needs. Ask an administrator of this PC to " + verb + " Puddle Jumper.";
+        "This PC's settings refused the permission the " + job + " needs. Ask an administrator of this PC to " + verb + " Puddle Jumper.";
 
     /// <summary>The band's mark, for the eye only; the name beside it says "Puddle Jumper". It fills the square the setup band gives it.</summary>
     private static Viewbox BandMark() => new()
