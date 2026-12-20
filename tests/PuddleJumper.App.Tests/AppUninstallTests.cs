@@ -206,7 +206,10 @@ public sealed class AppUninstallTests
         Assert.Contains("press Uninstall", AppUninstall.PressUninstall.Text, StringComparison.Ordinal);
         Assert.Null(AppUninstall.PressUninstall.Fix);   // the list is already open: Close only
         Assert.Equal("Open installed apps", AppUninstall.CouldNotStart.Fix);   // every fix is a button (DESIGN_SYSTEM.md section 11)
-        foreach (UninstallNotice notice in new[] { AppUninstall.PressUninstall, AppUninstall.CouldNotStart })
+        Assert.Contains("Press Open installed apps", AppUninstall.CouldNotStart.Text, StringComparison.Ordinal);   // the line names the button beside it
+        Assert.Null(AppUninstall.ListDidNotOpen.Fix);   // the list itself did not open: a button that opens it would fail the same way
+        Assert.Contains("find Puddle Jumper and press Uninstall", AppUninstall.ListDidNotOpen.Text, StringComparison.Ordinal);
+        foreach (UninstallNotice notice in AppUninstall.AllNotices)
         {
             Assert.Contains("Sharing is removed", notice.Statement + ". " + notice.Text, StringComparison.Ordinal);   // the one fact that is true in every case
             Assert.DoesNotContain("service", notice.Statement + notice.Text, StringComparison.OrdinalIgnoreCase);

@@ -330,7 +330,7 @@ public static partial class SnowflakeServiceControl
         ControlResult.NotAllowed => "Use the Windows account that set up sharing.",
         ControlResult.NotInstalled => "Sharing is not set up yet.",
         ControlResult.NotRunning => "Sharing is not running right now.",
-        ControlResult.Refused => "Sharing cannot do that in its current state.",
+        ControlResult.Refused => "Sharing cannot do that now. Check its status.",
         ControlResult.ProgramMissing => "Snowflake is missing from this PC.",
         ControlResult.ProgramBlocked => "Your antivirus stopped Snowflake from starting.",
         _ => "Windows did not take that, so try again.",

@@ -62,9 +62,16 @@ internal static partial class AppUninstall
     internal static readonly UninstallNotice PressUninstall = new("Sharing is removed",
         "Windows' list of installed apps is open: find Puddle Jumper in it and press Uninstall (on Windows 11, press the three dots beside it first).", null);
 
-    /// <summary>What the person is told when the removal could not be started, with the button that opens Windows' list of installed apps.</summary>
+    /// <summary>What the person is told when the setup program's removal could not be started, with the button that opens Windows' list of installed apps.</summary>
     internal static readonly UninstallNotice CouldNotStart = new("Puddle Jumper was not removed",
-        "Sharing is removed. To remove Puddle Jumper, press Uninstall beside it in Windows' list of installed apps (on Windows 11, under its three dots).", OpenInstalledAppsLabel);
+        "Sharing is removed, but removing the app did not start. Press Open installed apps, then Uninstall beside Puddle Jumper (on Windows 11, under its three dots).", OpenInstalledAppsLabel);
+
+    /// <summary>What the person is told when Windows' list of installed apps itself did not open: no button, since that list is what failed.</summary>
+    internal static readonly UninstallNotice ListDidNotOpen = new("Puddle Jumper was not removed",
+        "Sharing is removed, but Windows' list of installed apps did not open. Open it later, find Puddle Jumper and press Uninstall (on Windows 11, under its three dots).", null);
+
+    /// <summary>Every notice shown after the removal, for the tests that hold them to the wording rules.</summary>
+    internal static IReadOnlyList<UninstallNotice> AllNotices { get; } = [PressUninstall, CouldNotStart, ListDidNotOpen];
 
     /// <summary>What the button does for this copy, or null when this is not the installed copy (an unzipped download or a build folder has nothing to uninstall).</summary>
     internal static AppUninstallPlan? PlanForThisCopy() =>

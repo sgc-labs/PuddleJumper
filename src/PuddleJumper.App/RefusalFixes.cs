@@ -31,13 +31,55 @@ internal static class RefusalFixes
     /// <summary>What the person is told when the installed copy could not be started.</summary>
     internal const string CouldNotOpen = "Puddle Jumper could not open the installed copy. Open it from the Start menu instead.";
 
-    /// <summary>Runs one helper operation behind the progress window, offering a fix if the helper is refused. Every button that needs the helper goes through here.</summary>
-    internal static Task<ElevatedOutcome> RunWithProgress(Window owner, string helper, string operation, IReadOnlyDictionary<string, JsonElement> args, CancellationToken cancel)
+    /// <summary>
+    /// Runs one helper operation behind the progress window, offering a fix if the helper is refused. Every button that needs the helper goes through here.
+    /// The window ends by naming the job: <paramref name="headlines"/>, or the ones for the operation (<see cref="HeadlinesFor"/>).
+    /// </summary>
+    internal static Task<ElevatedOutcome> RunWithProgress(Window owner, string helper, string operation, IReadOnlyDictionary<string, JsonElement> args, CancellationToken cancel, ProgressHeadlines? headlines = null)
     {
         if (TestRun is { } fake) { return fake(operation, args); }
         RealPc.Counts.Reached(RealPcSeam.ElevatedHelper);   // the real one asks Windows for permission and starts the helper: a test never gets here
-        return ElevatedFlow.RunAsync(owner, (progress, c) => ElevatedLauncher.RunAsync(helper, operation, args, new RunAsHelperStarter(KeepsSupportLog(args)), progress, c, findFix: Find, installAgain: InstallAgain), cancel, MainWindow.AppName, Apply);
+        return ElevatedFlow.RunAsync(owner, (progress, c) => ElevatedLauncher.RunAsync(helper, operation, args, new RunAsHelperStarter(KeepsSupportLog(args)), progress, c, findFix: Find, installAgain: InstallAgain), cancel, MainWindow.AppName, Apply, headlines ?? HeadlinesFor(operation));
     }
+
+    /// <summary>How the progress window ends after Set up.</summary>
+    internal static ProgressHeadlines SetUp { get; } = new("Sharing is set up", "Sharing was not set up");
+
+    /// <summary>How it ends after Start sharing.</summary>
+    internal static ProgressHeadlines StartSharing { get; } = new("Sharing has started", "Sharing did not start");
+
+    /// <summary>How it ends after Save in Settings.</summary>
+    internal static ProgressHeadlines Saved { get; } = new("Settings are saved", "Settings were not saved");
+
+    /// <summary>How it ends after Delete logs, when deleting them is all the save does.</summary>
+    internal static ProgressHeadlines LogsDeleted { get; } = new("The logs are deleted", "The logs were not deleted");
+
+    /// <summary>How it ends after Remove sharing.</summary>
+    internal static ProgressHeadlines Removed { get; } = new("Sharing is removed", "Sharing was not removed");
+
+    /// <summary>How it ends after Update Snowflake.</summary>
+    internal static ProgressHeadlines Updated { get; } = new("Snowflake is updated", "Snowflake was not updated");
+
+    /// <summary>How it ends after adding or updating the list of countries.</summary>
+    internal static ProgressHeadlines Countries { get; } = new("The list of countries is updated", "The list of countries was not updated");
+
+    /// <summary>Every job's headlines, for the tests that hold them to the wording rules.</summary>
+    internal static IReadOnlyList<ProgressHeadlines> AllHeadlines { get; } = [SetUp, StartSharing, Saved, LogsDeleted, Removed, Updated, Countries];
+
+    /// <summary>The headlines for a save in Settings: deleting the logs, when that is all it does (logs turned off with them), else a save.</summary>
+    internal static ProgressHeadlines SaveHeadlinesFor(IReadOnlyDictionary<string, JsonElement> changes) =>
+        changes.ContainsKey("deleteLogs") && changes.Keys.All(k => k is "deleteLogs" or "keepLogs") ? LogsDeleted : Saved;
+
+    /// <summary>The headlines for an operation the helper runs; a settings change is a save (Start sharing passes its own).</summary>
+    internal static ProgressHeadlines HeadlinesFor(string operation) => operation switch
+    {
+        SnowflakeSetup.OperationName => SetUp,
+        SnowflakeRemove.OperationName => Removed,
+        SnowflakeUpdate.OperationName => Updated,
+        SnowflakeGeoIpUpdate.OperationName => Countries,
+        SnowflakeSettingsChange.OperationName => Saved,
+        _ => ProgressHeadlines.Plain,
+    };
 
     /// <summary>Test stand-in for running the helper; null in the app.</summary>
     internal static Func<string, IReadOnlyDictionary<string, JsonElement>, Task<ElevatedOutcome>>? TestRun { get; set; }

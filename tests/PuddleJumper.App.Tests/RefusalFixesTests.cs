@@ -220,6 +220,48 @@ public sealed class RefusalFixesTests : IDisposable
     }
 
     [Fact]
+    public void EachJobEndsWithWordsThatNameIt()
+    {
+        // The progress window's statement says what was or was not done (#253), never a bare "Done"
+        Assert.Equal(RefusalFixes.SetUp, RefusalFixes.HeadlinesFor(PuddleJumper.Core.SnowflakeSetup.OperationName));
+        Assert.Equal(RefusalFixes.Removed, RefusalFixes.HeadlinesFor(PuddleJumper.Core.SnowflakeRemove.OperationName));
+        Assert.Equal(RefusalFixes.Updated, RefusalFixes.HeadlinesFor(PuddleJumper.Core.SnowflakeUpdate.OperationName));
+        Assert.Equal(RefusalFixes.Countries, RefusalFixes.HeadlinesFor(PuddleJumper.Core.SnowflakeGeoIpUpdate.OperationName));
+        Assert.Equal(RefusalFixes.Saved, RefusalFixes.HeadlinesFor(PuddleJumper.Core.SnowflakeSettingsChange.OperationName));
+        Assert.Equal(ProgressHeadlines.Plain, RefusalFixes.HeadlinesFor("something-new"));
+        Assert.Equal(("Sharing is set up", "Sharing was not set up"), (RefusalFixes.SetUp.Done, RefusalFixes.SetUp.Failed));
+        Assert.Equal(("Sharing has started", "Sharing did not start"), (RefusalFixes.StartSharing.Done, RefusalFixes.StartSharing.Failed));
+        Assert.Equal(("Settings are saved", "Settings were not saved"), (RefusalFixes.Saved.Done, RefusalFixes.Saved.Failed));
+        Assert.Equal(("The logs are deleted", "The logs were not deleted"), (RefusalFixes.LogsDeleted.Done, RefusalFixes.LogsDeleted.Failed));
+        Assert.Equal(("Sharing is removed", "Sharing was not removed"), (RefusalFixes.Removed.Done, RefusalFixes.Removed.Failed));
+        Assert.Equal(("Snowflake is updated", "Snowflake was not updated"), (RefusalFixes.Updated.Done, RefusalFixes.Updated.Failed));
+        Assert.Equal(("The list of countries is updated", "The list of countries was not updated"), (RefusalFixes.Countries.Done, RefusalFixes.Countries.Failed));
+        foreach (ProgressHeadlines job in RefusalFixes.AllHeadlines)
+        {
+            foreach (string line in new[] { job.Done, job.Failed })
+            {
+                foreach (string jargon in new[] { "service", "state", "elevat", "helper", "operation", "Done", "finish" })
+                {
+                    Assert.DoesNotContain(jargon, line, StringComparison.OrdinalIgnoreCase);
+                }
+                Assert.False(line.EndsWith('.'), line);   // a statement, as the window's other headlines are
+            }
+        }
+        // Start sharing runs a settings change, but it is not a save: it passes its own words
+        Assert.Contains("SnowflakeSettingsChange.OperationName, SwitchOnArguments(), cancel, RefusalFixes.StartSharing)", File.ReadAllText(Repo.File("src/PuddleJumper.App/MainWindow.xaml.cs")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DeleteLogsEndsOnTheLogsOnlyWhenThatIsAllItDoes()
+    {
+        static System.Text.Json.JsonElement J(object v) => System.Text.Json.JsonSerializer.SerializeToElement(v);
+        Assert.Equal(RefusalFixes.LogsDeleted, RefusalFixes.SaveHeadlinesFor(new Dictionary<string, System.Text.Json.JsonElement> { ["keepLogs"] = J(false), ["deleteLogs"] = J(true) }));
+        Assert.Equal(RefusalFixes.Saved, RefusalFixes.SaveHeadlinesFor(new Dictionary<string, System.Text.Json.JsonElement> { ["keepLogs"] = J(false), ["deleteLogs"] = J(true), ["capacity"] = J(5) }));   // other changes saved with it
+        Assert.Equal(RefusalFixes.Saved, RefusalFixes.SaveHeadlinesFor(new Dictionary<string, System.Text.Json.JsonElement> { ["keepLogs"] = J(false) }));   // turning logs off deletes nothing
+        Assert.Contains("RefusalFixes.SaveHeadlinesFor(changes)", File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml.cs")), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void HelperButtonsAllGoThroughRunWithProgress()
     {
         // A button that called the launcher by itself would show the refusal without its button.

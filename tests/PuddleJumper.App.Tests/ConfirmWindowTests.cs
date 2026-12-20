@@ -160,7 +160,7 @@ public sealed class ConfirmWindowTests
         Assert.DoesNotContain("other changes", logs.Line, StringComparison.Ordinal);       // nothing else is waiting to be saved: nothing to say
         ConfirmCopy logsAndSave = ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, savesOthers: true);
         Assert.Contains("Your other changes in this window are saved with it", logsAndSave.Line, StringComparison.Ordinal);   // Delete logs saves the rest of what was edited: said before agreeing
-        Assert.Contains("Windows asks for your permission with the save", logs.More, StringComparison.Ordinal);
+        Assert.Contains("Windows asks for your permission first", logs.More, StringComparison.Ordinal);
         Assert.DoesNotContain("either way", logs.Line, StringComparison.Ordinal);       // the button does not save when it is answered no: it must not say that logs are turned off either way
         // Save with logs turned off goes on to save whichever button is pressed, and the line says so, on show and not behind Learn more
         ConfirmCopy turnsOff = ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true);

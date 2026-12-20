@@ -584,7 +584,7 @@ public partial class MainWindow : Window
     private Task<ElevatedOutcome> SwitchOnWithHelper(CancellationToken cancel)
     {
         string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
-        return RefusalFixes.RunWithProgress(this, helper, SnowflakeSettingsChange.OperationName, SwitchOnArguments(), cancel);
+        return RefusalFixes.RunWithProgress(this, helper, SnowflakeSettingsChange.OperationName, SwitchOnArguments(), cancel, RefusalFixes.StartSharing);
     }
 
     /// <summary>The name on the progress window and the questions the app asks.</summary>
@@ -739,7 +739,7 @@ public partial class MainWindow : Window
             SnowflakeSettings? current = ReadSettings() ?? (_status.IsLeftBehind ? SnowflakeSettings.Default(SnowflakePorts.Lowest) : null);
             if (current is null)
             {
-                Note(SettingsUnreadable);
+                Note(SettingsUnreadable, why: SettingsUnreadableWhy);
                 return;
             }
             _acting = true;
@@ -1015,8 +1015,11 @@ public partial class MainWindow : Window
     /// <summary>What a button press came to when nothing was done (the person said no, or Windows' question was declined).</summary>
     internal const string NothingChanged = "Nothing was changed.";
 
-    /// <summary>What Settings says when its file could not be read.</summary>
-    internal const string SettingsUnreadable = "Settings could not be read.";
+    /// <summary>What Settings says when its file could not be read (missing, too large, not readable as settings, or Windows would not let it be read).</summary>
+    internal const string SettingsUnreadable = "Settings could not be read. Try again.";
+
+    /// <summary>What Learn more says behind <see cref="SettingsUnreadable"/>.</summary>
+    internal const string SettingsUnreadableWhy = "Puddle Jumper could not read the file that holds the sharing settings, so Settings did not open. Press Settings again; " + ElevatedRunner.TroubleshootingAdvice;
 
     /// <summary>What Settings says when something went wrong opening it.</summary>
     internal const string SettingsNotOpened = "Settings did not open. Try again.";
@@ -1075,7 +1078,7 @@ public partial class MainWindow : Window
     /// <summary>
     /// Puts how a helper run ended in the status line, so it is still there after the progress window closes.
     /// Nothing when it worked, and that nothing was changed when the person said no.
-    /// When it did not finish: the helper's reason if it is a line of eight words or fewer, else "It did not finish" with what is true of the PC.
+    /// When it did not finish: the progress window's short line if the hero's line has room for it, else what is true of the PC (<see cref="FailureLine"/>).
     /// The whole reason is on the progress window.
     /// </summary>
     private void NoteHowItEnded(ElevatedOutcome outcome)
@@ -1123,7 +1126,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// The hero's line for a run that did not finish: the progress window's line if it fits eight words,
+    /// The hero's line for a run that did not finish: the progress window's line if it fits the hero's line (<see cref="HeroLineWords"/>),
     /// else "Nothing was changed." or "It may be only part done."
     /// </summary>
     internal static string FailureLine(ElevatedResult result) => ElevatedProgressModel.FailureLine(result, HeroLineWords);

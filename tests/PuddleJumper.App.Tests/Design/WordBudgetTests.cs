@@ -469,9 +469,9 @@ public sealed class WordBudgetTests
         ["Remove sharing"] = (34, 24),   // that Puddle Jumper stays is on the line; Learn more says another app's sharing is left (30 and 23 until #251 said whose files are deleted)
         ["Remove Puddle Jumper (package)"] = (38, 40),
         ["Remove Puddle Jumper (installed apps)"] = (48, 45),   // 40 until the Windows 11 three dots
-        ["Delete the logs (button)"] = (29, 15),
-        ["Delete the logs (turning logs off)"] = (38, 15),
-        ["Delete the logs (button, other changes saved with it)"] = (39, 15),
+        ["Delete the logs (button)"] = (29, 13),
+        ["Delete the logs (turning logs off)"] = (38, 13),
+        ["Delete the logs (button, other changes saved with it)"] = (39, 13),
         ["Update Snowflake"] = (35, 23),   // what the update does to people being helped, as tested; #214: what Snowflake is
         ["Finish updating Snowflake"] = (30, 17),
         ["Replace Snowflake"] = (35, 38),   // as Update Snowflake, and that the version that comes back may be older

@@ -49,7 +49,7 @@ public sealed class PjVocabularyTests
             yield return copy.Yes;
             yield return copy.No;
         }
-        foreach (UninstallNotice notice in new[] { AppUninstall.PressUninstall, AppUninstall.CouldNotStart })
+        foreach (UninstallNotice notice in AppUninstall.AllNotices)
         {
             yield return notice.Statement;
             yield return notice.Text;

@@ -88,7 +88,7 @@ internal static class ConfirmWords
     internal static ConfirmCopy DeleteLogs(string keep, bool savesOthers = false, bool turnsOff = false) => new(
         "Delete the logs?",
         "The sharing log, its crash log and the log of changes are deleted for good. The totals are not." + (savesOthers ? " Your other changes in this window are saved with it." : "") + (turnsOff ? " Turning logs off is saved either way." : ""),
-        "Logs help work out what went wrong. Windows asks for your permission with the save.",
+        "Logs help work out what went wrong. Windows asks for your permission first.",
         "Delete logs",
         keep,
         keep == KeepWhatIsThere ? "Keeps the logs. Your other changes are still saved." : "Keeps the logs. Nothing is saved.",

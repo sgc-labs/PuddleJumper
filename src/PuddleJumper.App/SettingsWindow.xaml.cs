@@ -167,7 +167,7 @@ public partial class SettingsWindow : Window
         Sync();
         AClose.Click += (_, _) => _personCloses = true;   // Esc presses it too (it is the window's cancel button), before it closes the window
         SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(SeeTitleBarClose);
-        RunSave = changes => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeSettingsChange.OperationName, changes, _closed);
+        RunSave = changes => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeSettingsChange.OperationName, changes, _closed, RefusalFixes.SaveHeadlinesFor(changes));
         RunRemove = () => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeRemove.OperationName, new Dictionary<string, JsonElement>(), _closed);
         RunCountries = () => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeGeoIpUpdate.OperationName, new Dictionary<string, JsonElement>(), _closed);
         RunHelper = (operation, args) => RefusalFixes.RunWithProgress(this, HelperPath, operation, args, _closed);
@@ -1018,7 +1018,7 @@ public partial class SettingsWindow : Window
                 case UninstallStart.OpenedInstalledApps: _ = Tell(AppUninstall.PressUninstall); break;
                 case UninstallStart.Failed:
                     // The fix opens Windows' list of installed apps; it is not offered when that list is what failed to open.
-                    UninstallNotice said = plan.Kind == UninstallKind.InstalledAppsPage ? AppUninstall.CouldNotStart with { Fix = null } : AppUninstall.CouldNotStart;
+                    UninstallNotice said = plan.Kind == UninstallKind.InstalledAppsPage ? AppUninstall.ListDidNotOpen : AppUninstall.CouldNotStart;
                     try
                     {
                         if (Tell(said)) { _ = StartUninstall(new AppUninstallPlan(UninstallKind.InstalledAppsPage, null)); }

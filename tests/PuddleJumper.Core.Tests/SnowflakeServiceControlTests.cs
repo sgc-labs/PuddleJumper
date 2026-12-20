@@ -133,7 +133,7 @@ public sealed class SnowflakeServiceControlTests
         // docs\design\puddle-jumper-design.md, 11.7: each is one line, in the words of the person ("sharing"), never "the proxy"
         Assert.Equal("Sharing is not set up yet.", SnowflakeServiceControl.Sentence(ControlResult.NotInstalled));
         Assert.Equal("Sharing is not running right now.", SnowflakeServiceControl.Sentence(ControlResult.NotRunning));
-        Assert.Equal("Sharing cannot do that in its current state.", SnowflakeServiceControl.Sentence(ControlResult.Refused));
+        Assert.Equal("Sharing cannot do that now. Check its status.", SnowflakeServiceControl.Sentence(ControlResult.Refused));
         Assert.Equal("Windows did not take that, so try again.", SnowflakeServiceControl.Sentence(ControlResult.Failed));
         foreach (ControlResult r in Enum.GetValues<ControlResult>())
         {

@@ -717,7 +717,7 @@ public sealed partial class SettingsWindowTests
         w.StartUninstall = _ => throw new InvalidOperationException();
         Click(w.ARemoveAll);
         Assert.True(Sta.Until(() => p.Closed));
-        Assert.Equal(AppUninstall.CouldNotStart with { Fix = null }, Assert.Single(p.Told));
+        Assert.Equal(AppUninstall.ListDidNotOpen, Assert.Single(p.Told));
     });
 
     [Fact]

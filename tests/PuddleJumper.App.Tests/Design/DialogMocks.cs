@@ -46,7 +46,7 @@ public enum ProgressStage
     /// <summary>It finished.</summary>
     Done,
 
-    /// <summary>It did not finish, and what went wrong is something a button can fix or a person can retry.</summary>
+    /// <summary>The job did not finish, and what went wrong is something a button can fix or a person can retry.</summary>
     Failed,
 }
 
@@ -67,7 +67,7 @@ public partial class ProgressMock : UserControl
                 break;
             case ProgressStage.Done:
                 AHero.Level = SummaryLevel.Good;
-                AHero.Headline = "Done";
+                AHero.Headline = RefusalFixes.Saved.Done;
                 AHero.Visibility = Visibility.Visible;
                 ASay.Visibility = Visibility.Collapsed;
                 ABar.Visibility = Visibility.Collapsed;
@@ -75,7 +75,7 @@ public partial class ProgressMock : UserControl
                 break;
             default:
                 AHero.Level = SummaryLevel.Problem;
-                AHero.Headline = "It did not finish";
+                AHero.Headline = RefusalFixes.Saved.Failed;
                 AHero.Visibility = Visibility.Visible;
                 ASay.Text = "The changes were undone. Try again.";
                 ASay.Style = (Style)FindResource("Brand.Style.Text.Body");

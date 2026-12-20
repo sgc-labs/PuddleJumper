@@ -1276,7 +1276,10 @@ public sealed class PuddleJumperWindowTests
         w.Apply(Reading(), Taken);
         w.ASettings.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Assert.False(opened);
-        Assert.Equal("Settings could not be read.", w.AHero.Line);
+        Assert.Equal("Settings could not be read. Try again.", w.AHero.Line);
+        Assert.StartsWith("Puddle Jumper could not read the file that holds the sharing settings, so Settings did not open. Press Settings again;", w.ADetails.Text, StringComparison.Ordinal);   // Learn more says why and names the button
+        Assert.Contains(ElevatedRunner.TroubleshootingAdvice, w.ADetails.Text, StringComparison.Ordinal);
+        Assert.Equal(Visibility.Visible, w.ALearn.Visibility);
         w.Close();
     });
 

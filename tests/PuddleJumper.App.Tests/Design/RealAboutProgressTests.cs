@@ -97,23 +97,28 @@ public sealed class RealAboutProgressTests
 
     // ---- Progress ----
 
-    private static ProgressWindow Working()
+    private static ProgressWindow Working() => Working(RefusalFixes.Saved);
+
+    /// <summary>The window part way through a job, which ends with that job's <paramref name="headlines"/> (a save of the speed limit, unless a test names another).</summary>
+    private static ProgressWindow Working(ProgressHeadlines headlines)
     {
-        ProgressWindow w = new("Puddle Jumper");
+        ProgressWindow w = new("Puddle Jumper") { Headlines = headlines };
         w.Step(new ElevatedProgress(3, 6, "Setting the speed limit"));
         return w;
     }
 
-    private static ProgressWindow Done()
+    private static ProgressWindow Done() => Done(RefusalFixes.Saved);
+
+    private static ProgressWindow Done(ProgressHeadlines headlines)
     {
-        ProgressWindow w = Working();
+        ProgressWindow w = Working(headlines);
         w.End(new ElevatedResult(true, null, Undone: false));
         return w;
     }
 
-    private static ProgressWindow Failed(ElevatedFix? fix = null)
+    private static ProgressWindow Failed(ElevatedFix? fix = null, ProgressHeadlines? headlines = null)
     {
-        ProgressWindow w = Working();
+        ProgressWindow w = Working(headlines ?? RefusalFixes.Saved);
         if (fix is null) { w.End(new ElevatedResult(false, ElevatedRunner.PutBack, Undone: true)); }
         else
         {
@@ -126,7 +131,13 @@ public sealed class RealAboutProgressTests
     [Fact]
     public void ProgressStaysInBudgetInEveryStage() => Sta.Run(() =>
     {
-        foreach ((string stage, Func<ProgressWindow> make, int budget) in new (string, Func<ProgressWindow>, int)[] { ("working", Working, 8), ("done", Done, 4), ("failed", () => Failed(), FailedBudget) })
+        List<(string, Func<ProgressWindow>, int)> stages = [("working", Working, 8)];
+        foreach (ProgressHeadlines job in RefusalFixes.AllHeadlines)   // every job's own words: the longest is the one held to the budget
+        {
+            stages.Add(("done: " + job.Done, () => Done(job), DoneBudget));
+            stages.Add(("failed: " + job.Failed, () => Failed(headlines: job), FailedBudget));
+        }
+        foreach ((string stage, Func<ProgressWindow> make, int budget) in stages)
         {
             ProgressWindow w = make();
             int words = Shown(w);
@@ -137,11 +148,17 @@ public sealed class RealAboutProgressTests
     });
 
     /// <summary>
-    /// The words a failed run may show (design, section 10): the headline (4), a line of at most <see cref="ElevatedProgressModel.MostWordsOnShow"/> (13), Learn more (2), Close and a fix
+    /// The words a failed run may show (design, section 10): the job's headline (at most 7), a line of at most <see cref="ElevatedProgressModel.MostWordsOnShow"/> (13), Learn more (2), Close and a fix
     /// of up to four words; or the one reason shown whole however long, that another program answered Windows' permission step (19), with the headline and Close. Raised from 20 on purpose
-    /// when the line on show was given the next step.
+    /// when the line on show was given the next step, and from 24 when the headline was made to name the job.
     /// </summary>
-    private const int FailedBudget = 24;
+    private const int FailedBudget = 27;
+
+    /// <summary>
+    /// The words a finished run may show (design, section 10): the job's headline, at most six words ("The list of countries is updated"), and Close.
+    /// Raised from 4 on purpose when the headline was made to name the job instead of the plain "Done".
+    /// </summary>
+    private const int DoneBudget = 7;
 
     /// <summary>Every sentence the app can give a person as the reason a run did not finish: the helper's refusals, what the runner says of a run that went wrong, what the launcher says when it could not even start, and what the progress flow says of a run that threw.</summary>
     private static List<string> EveryReason()
@@ -338,8 +355,8 @@ public sealed class RealAboutProgressTests
             Scenes.Cell(mode, "About Puddle Jumper", Shot(mode, About, scale: s), hideTitle: true, resize: ResizeMode.NoResize),
             Scenes.Cell(mode, "Puddle Jumper", Shot(mode, () => new ConfirmWindow(PuddleJumper.App.MainWindow.AppName, ConfirmWords.RemoveSharing), scale: s), hideTitle: false, resize: ResizeMode.NoResize),
             Scenes.Cell(mode, "Puddle Jumper", Shot(mode, Working, scale: s), hideTitle: false, resize: ResizeMode.NoResize),
-            Scenes.Cell(mode, "Puddle Jumper: Done", Shot(mode, Done, scale: s), hideTitle: false, resize: ResizeMode.NoResize),
-            Scenes.Cell(mode, "Puddle Jumper: It did not finish", Shot(mode, () => Failed(), scale: s), hideTitle: false, resize: ResizeMode.NoResize),
+            Scenes.Cell(mode, "Puddle Jumper: Settings are saved", Shot(mode, Done, scale: s), hideTitle: false, resize: ResizeMode.NoResize),
+            Scenes.Cell(mode, "Puddle Jumper: Settings were not saved", Shot(mode, () => Failed(), scale: s), hideTitle: false, resize: ResizeMode.NoResize),
             Scenes.Cell(mode, "About Puddle Jumper", Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s), hideTitle: true, resize: ResizeMode.NoResize),
         ]);
     });
@@ -352,9 +369,9 @@ public sealed class RealAboutProgressTests
         Scenes.Sheet(mode, "real-progress", s =>
         [
             Scenes.Cell(mode, "Puddle Jumper", Shot(mode, Working, scale: s), hideTitle: false, resize: ResizeMode.NoResize),
-            Scenes.Cell(mode, "Puddle Jumper: Done", Shot(mode, Done, scale: s), hideTitle: false, resize: ResizeMode.NoResize),
-            Scenes.Cell(mode, "Puddle Jumper: It did not finish", Shot(mode, () => Failed(), scale: s), hideTitle: false, resize: ResizeMode.NoResize),
-            Scenes.Cell(mode, "Puddle Jumper: It did not finish", Shot(mode, () => Failed(fix), scale: s), hideTitle: false, resize: ResizeMode.NoResize),
+            Scenes.Cell(mode, "Puddle Jumper: Settings are saved", Shot(mode, Done, scale: s), hideTitle: false, resize: ResizeMode.NoResize),
+            Scenes.Cell(mode, "Puddle Jumper: Settings were not saved", Shot(mode, () => Failed(), scale: s), hideTitle: false, resize: ResizeMode.NoResize),
+            Scenes.Cell(mode, "Puddle Jumper: Settings were not saved", Shot(mode, () => Failed(fix), scale: s), hideTitle: false, resize: ResizeMode.NoResize),
         ]);
     });
 }
