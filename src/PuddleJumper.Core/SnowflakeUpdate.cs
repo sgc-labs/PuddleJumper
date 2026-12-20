@@ -76,7 +76,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         private SnowflakeSettings _current = SnowflakeSettings.Default(SnowflakePorts.Lowest);
         private byte[] _oldConf = [], _pinned = [];
         private Work _work = Work.Nothing;
-        private bool _lists, _exeMissing, _wasPaused, _stopTried, _startTried, _newWritten, _movedOld, _renaming, _movedNew, _confBad, _recoverStart, _answered, _restore;
+        private bool _lists, _exeMissing, _wasPaused, _stopTried, _startTried, _newWritten, _movedOld, _renaming, _movedNew, _confBad, _recoverStart, _answered, _restore, _blockMade;
         private string _startType = "demand";
 
         private bool Stopping => _work == Work.Swap && _stopTried;
@@ -88,7 +88,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             new("Looking for a newer list of countries", Find, Checks: true),
             new("Stopping sharing for a moment, if needed", Stop, UndoStop),
             new("Replacing the sharing program", Swap, UndoSwap),
-            .. op.Blocks is not null ? (ElevatedStep[])[new(SnowflakeSetup.BlockStep, Block)] : [],   // once the program is in its place (a run cut short has it missing until the swap) and before it starts
+            .. op.Blocks is not null ? (ElevatedStep[])[new(SnowflakeSetup.BlockStep, Block, UndoBlock)] : [],   // once the program is in its place (a run cut short has it missing until the swap) and before it starts
             new("Saving the list of countries", Save, UndoSave),
             new("Telling Puddle Jumper to use it", Flags, UndoFlags),
             new("Starting sharing again, if it was running", Start, UndoStart),
@@ -119,6 +119,9 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _confBad = true; }
             _wasPaused = state == "PAUSED";
+            // Windows Firewall must answer before anything is changed, as in set-up: a stopped firewall then fails the run here, with nothing changed,
+            // instead of after sharing was stopped and its program swapped.
+            _ = op.Blocks?.Find(SnowflakeProxy.HomeNetworkBlockName(op.Service));
         }
 
         private Task Look(CancellationToken ct)
@@ -160,14 +163,28 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
 
         /// <summary>
         /// Gives a proxy set up before the home network block existed its block. An existing block, or a rule of that name for another program, is left alone.
-        /// There is no undo.
+        /// Undone by <see cref="UndoBlock"/>, so a failed run leaves the firewall as it was.
         /// </summary>
         private Task Block(CancellationToken ct)
         {
             string name = SnowflakeProxy.HomeNetworkBlockName(op.Service);
-            if (op.Blocks!.Find(name) is null) { op.Blocks.Create(name, Path.Combine(op.Root, SnowflakeLayout.ExeName)); }
+            if (op.Blocks!.Find(name) is not null) { return Task.CompletedTask; }
+            _blockMade = true;   // before the call, as set-up does: a rule half-made by a failure is still taken away
+            op.Blocks.Create(name, ProgramPath);
             return Task.CompletedTask;
         }
+
+        /// <summary>Takes away the block this run made. A rule of that name for another program, made since, is not this run's and stays.</summary>
+        private Task UndoBlock(CancellationToken ct)
+        {
+            if (!_blockMade) { return Task.CompletedTask; }
+            string name = SnowflakeProxy.HomeNetworkBlockName(op.Service);
+            if (op.Blocks!.Find(name) is { } app && string.Equals(app, ProgramPath, StringComparison.OrdinalIgnoreCase)) { op.Blocks.Remove(name); }
+            _blockMade = false;
+            return Task.CompletedTask;
+        }
+
+        private string ProgramPath => Path.Combine(op.Root, SnowflakeLayout.ExeName);
 
         private async Task Stop(CancellationToken ct)
         {

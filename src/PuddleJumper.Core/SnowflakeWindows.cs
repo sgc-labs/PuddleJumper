@@ -600,6 +600,8 @@ public sealed class WindowsPcInventory : IPcInventory
     /// The command line of every service that has one. If a services key, list or value cannot be read, the whole look fails with
     /// <see cref="UnauthorizedAccessException"/> instead of skipping that service, because an unread key could hide a Tor bridge or another Snowflake proxy.
     /// Every caller treats that exception as "could not look"; in the helper's setup it stops the setup before anything is changed.
+    /// Names such as %ProgramFiles% in a command line are expanded with the PC's system values (<see cref="SystemEnvironment.Expand"/>), whatever kind of
+    /// registry value holds it, so a Tor relay or another Snowflake proxy saved as %ProgramFiles%\…\tor.exe is still found: expanding can only find more.
     /// </summary>
     private static List<(string Name, string Image)> ImagePaths()
     {
@@ -612,31 +614,34 @@ public sealed class WindowsPcInventory : IPcInventory
                 {
                     using RegistryKey? key = root!.OpenSubKey(name);
                     return key?.GetValue("ImagePath", string.Empty, RegistryValueOptions.DoNotExpandEnvironmentNames);
-                });
+                },
+                SystemEnvironment.Expand);
         }
         finally { root?.Dispose(); }
     }
 
-    /// <summary>Gets the command lines of the services in <paramref name="names"/> via <paramref name="imagePathOf"/> (null for a service that is gone or has none).
-    /// A read that is refused or fails throws <see cref="UnauthorizedAccessException"/> for the whole look.</summary>
-    internal static List<(string Name, string Image)> ImagePaths(Func<IReadOnlyList<string>> names, Func<string, object?> imagePathOf)
+    /// <summary>
+    /// Gets the command lines of the services in <paramref name="names"/> via <paramref name="imagePathOf"/> (null for a service that is gone or has none),
+    /// each put through <paramref name="expand"/>. A read or an expansion that is refused or fails throws <see cref="UnauthorizedAccessException"/> for the whole look.
+    /// </summary>
+    internal static List<(string Name, string Image)> ImagePaths(Func<IReadOnlyList<string>> names, Func<string, object?> imagePathOf, Func<string, string> expand)
     {
         try
         {
             List<(string, string)> all = [];
             foreach (string name in names())
             {
-                string image = imagePathOf(name) switch
+                string image = expand(imagePathOf(name) switch
                 {
                     string one => one,
                     string[] many => string.Join(' ', many),   // a list value reads as one line, as the PowerShell's text cast did
                     _ => string.Empty,
-                };
+                });
                 if (image.Length > 0) { all.Add((name, image)); }
             }
             return all;
         }
-        catch (Exception e) when (e is SecurityException or UnauthorizedAccessException or IOException)
+        catch (Exception e) when (e is SecurityException or UnauthorizedAccessException or IOException or System.ComponentModel.Win32Exception)
         {
             throw new UnauthorizedAccessException("The services on this PC could not all be read.", e);
         }

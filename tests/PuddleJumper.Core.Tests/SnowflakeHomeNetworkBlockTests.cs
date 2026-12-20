@@ -132,16 +132,63 @@ public sealed class SnowflakeHomeNetworkBlockTests
     }
 
     [Fact]
-    public async Task AnUpdateThatFailsAfterwardsKeepsTheBlockItMade()
+    public async Task AnUpdateThatFailsAfterwardsTakesAwayTheBlockItMade()
     {
         FakePc pc = await SetUpBeforeBlocksAsync();
+        byte[] before = pc.ProgramInUse!;
         pc.BrokenProgram = FakePc.ExeBytes;   // the new program does not answer, after the block is made
         FakeHomeNetworkBlocks blocks = new();
         ElevatedResult r = await UpdateAsync(pc, blocks);
         Assert.False(r.Done);
         Assert.True(r.Undone);
-        Assert.Equal(Exe, blocks.Rules[Name]);
-        Assert.NotEqual(FakePc.ExeBytes, pc.ProgramInUse);   // the old program is back, and still kept off the home network
+        Assert.Equal(ElevatedRunner.PutBack, r.Reason);
+        Assert.Empty(blocks.Rules);   // put back as it was, as the result says
+        Assert.Equal(before, pc.ProgramInUse);
+    }
+
+    [Fact]
+    public async Task AnUpdateThatFailsTakesAwayAHalfMadeBlock()
+    {
+        FakePc pc = await SetUpBeforeBlocksAsync();
+        FakeHomeNetworkBlocks blocks = new() { FailCreate = true };
+        ElevatedResult r = await UpdateAsync(pc, blocks);
+        Assert.False(r.Done);
+        Assert.True(r.Undone);
+        Assert.Equal(ElevatedRunner.PutBack, r.Reason);
+        Assert.Empty(blocks.Rules);
+    }
+
+    [Fact]
+    public async Task AnUpdateThatFailsLeavesABlockOrRuleThatWasThere()
+    {
+        foreach (string there in new[] { Exe, Other })
+        {
+            FakePc pc = await SetUpBeforeBlocksAsync();
+            pc.BrokenProgram = FakePc.ExeBytes;
+            FakeHomeNetworkBlocks blocks = new();
+            blocks.Rules[Name] = there;
+            ElevatedResult r = await UpdateAsync(pc, blocks);
+            Assert.True(r.Undone);
+            Assert.Equal(there, blocks.Rules[Name]);
+            Assert.DoesNotContain("block create", blocks.Log);
+            Assert.DoesNotContain("block remove", blocks.Log);
+        }
+    }
+
+    [Fact]
+    public async Task UpdateChangesNothingWhenFirewallDoesNotAnswer()
+    {
+        FakePc pc = await SetUpBeforeBlocksAsync();
+        byte[] before = pc.ProgramInUse!;
+        string? state = pc.ServiceState;
+        FakeHomeNetworkBlocks blocks = new() { NotAnswering = true };
+        ElevatedResult r = await UpdateAsync(pc, blocks);
+        Assert.False(r.Done);
+        Assert.Equal(ElevatedRunner.CouldNotGoAhead, r.Reason);   // as set-up: refused while it only looked
+        Assert.Equal(before, pc.ProgramInUse);
+        Assert.Equal(state, pc.ServiceState);   // sharing was never stopped
+        Assert.Equal(["block find"], blocks.Log);
+        Assert.Empty(blocks.Rules);
     }
 
     [Fact]
