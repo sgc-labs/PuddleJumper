@@ -224,7 +224,7 @@ func (c Config) Format() string {
 	var s strings.Builder
 	fmt.Fprintf(&s, "Capacity=%d\nMetricsPort=%d\nCapGB=%d\nCapDay=%d\nPauseOnBattery=%d\nEnabled=%d\n",
 		c.Capacity, c.MetricsPort, c.CapGB, c.CapDay, b(c.PauseOnBattery), b(c.Enabled))
-	if c.CapSpread { // written only when on, as Chappa'ai writes it, so a file without it stays as it was
+	if c.CapSpread { // written only when on, as Puddle Jumper writes it, so a file without it stays as it was
 		s.WriteString("CapSpread=1\n")
 	}
 	if c.PauseOnMetered { // the same: written only when on, so a file from before it stays as it was

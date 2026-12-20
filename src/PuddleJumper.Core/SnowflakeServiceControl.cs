@@ -109,7 +109,7 @@ public enum ControlAction
 }
 
 /// <summary>
-/// Start, Pause and Continue for the proxy's service. Chappa'ai's setup gives the person the rights to start, stop,
+/// Start, Pause and Continue for the proxy's service. Puddle Jumper's setup gives the person the rights to start, stop,
 /// pause and continue it, and nothing that changes how the service is set up.
 /// It calls Windows' service functions directly (<see cref="ServiceControlCalls"/>) after checking the service name,
 /// and judges each answer by Windows' error number. The probe reads state the same way (<see cref="WindowsServiceQuery"/>),

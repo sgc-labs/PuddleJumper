@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// Where a Snowflake proxy lives on disk and how Chappa'ai recognises its own install.
+/// Where a Snowflake proxy lives on disk and how Puddle Jumper recognises its own install.
 /// Removal only touches a folder whose marker says it is this service's proxy, and setup only uses an exe with the pinned SHA-256.
 /// </summary>
 public static partial class SnowflakeLayout

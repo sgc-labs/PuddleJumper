@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 
 // sgc-snowflake runs the Tor Project's Snowflake proxy library as a Windows service for
-// Chappa'ai. The library (proxy/lib, BSD-3-Clause) is used unchanged as a module. This
+// Puddle Jumper. The library (proxy/lib, BSD-3-Clause) is used unchanged as a module. This
 // program replaces only upstream's proxy/main.go (see UPSTREAM.txt). What it does instead:
 // it runs as a service or as a console program, reads a strict config file instead of
 // flags, serves a metrics page on 127.0.0.1 only, caps its log, applies the data cap, and

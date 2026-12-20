@@ -11,7 +11,7 @@ namespace PuddleJumper.Core;
 
 /// <summary>
 /// Finds the local Snowflake proxy and asks it how it is. The proxy's settings are in a folder only administrators
-/// can change (Chappa'ai's setup makes it so); this reads them without following a link, takes the metrics port from
+/// can change (Puddle Jumper's setup makes it so); this reads them without following a link, takes the metrics port from
 /// them, and reads the proxy's page on 127.0.0.1 only. A failure gives no reading instead of an exception.
 /// </summary>
 public static class SnowflakeProxy
