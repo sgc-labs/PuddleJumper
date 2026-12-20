@@ -52,6 +52,7 @@ All colours are tokens (`Brand.<Name>`), looked up as dynamic resources, so one 
 | `Brand.HeaderText` | #F2F4F6 | #F2F4F6 | WindowText |
 | `Brand.HeaderMuted` | #A3A9AF | #A3A9AF | WindowText |
 | `Brand.AccentText` | #165CB8 | #6AADF5 | HotTrack |
+| `Brand.QuietEdge` | #165CB8 | #6AADF5 | WindowText |
 | `Brand.DangerText` | #B42828 | #FF8D8D | WindowText |
 | `Brand.Accent` | #1B66C9 | #4C9AF2 | Highlight |
 | `Brand.AccentHover` | #1757AE | #6AADF5 | Highlight |
@@ -112,13 +113,16 @@ Every pairing the design uses is listed in `BrandContrast.Pairings` and checked 
 | `TextSecondary` #4A5461 / #A9B1BB | `Well` #E9EDF2 / #0F1215 | notes in a sunken area | 6.54 | 8.67 | 4.5 |
 | `AccentText` #165CB8 / #6AADF5 | `Window` #F3F5F8 / #14171B | quiet buttons and Learn more on the window | 5.90 | 7.63 | 4.5 |
 | `AccentText` #165CB8 / #6AADF5 | `Card` #FFFFFF / #1D2127 | quiet buttons and Learn more on a card | 6.45 | 6.86 | 4.5 |
+| `QuietEdge` #165CB8 / #6AADF5 | `Window` #F3F5F8 / #14171B | the outline of a quiet button on the window | 5.90 | 7.63 | 3 |
+| `QuietEdge` #165CB8 / #6AADF5 | `Card` #FFFFFF / #1D2127 | the outline of a quiet button on a card | 6.45 | 6.86 | 3 |
+| `QuietEdge` #165CB8 / #6AADF5 | `Well` #E9EDF2 / #0F1215 | the outline of a quiet button in a sunken area | 5.48 | 7.97 | 3 |
 | `DangerText` #B42828 / #FF8D8D | `Window` #F3F5F8 / #14171B | removal buttons on the window | 5.87 | 8.09 | 4.5 |
 | `DangerText` #B42828 / #FF8D8D | `Card` #FFFFFF / #1D2127 | removal buttons on a card | 6.41 | 7.27 | 4.5 |
 | `OnAccent` #FFFFFF / #0A1220 | `Accent` #1B66C9 / #4C9AF2 | primary button label | 5.54 | 6.44 | 4.5 |
 | `OnAccent` #FFFFFF / #0A1220 | `AccentHover` #1757AE / #6AADF5 | primary button label, hovered | 6.97 | 7.95 | 4.5 |
 | `OnAccent` #FFFFFF / #0A1220 | `AccentPressed` #124790 / #3C86DB | primary button label, pressed | 9.01 | 5.02 | 4.5 |
-| `HeaderText` #F2F4F6 / #F2F4F6 | `Header` #1E2227 / #1E2227 | the name in the brand header | 14.50 | 14.50 | 4.5 |
-| `HeaderMuted` #A3A9AF / #A3A9AF | `Header` #1E2227 / #1E2227 | header links | 6.74 | 6.74 | 4.5 |
+| `HeaderText` #F2F4F6 / #F2F4F6 | `Header` #1E2227 / #1E2227 | the name in the brand header, and its links | 14.50 | 14.50 | 4.5 |
+| `HeaderMuted` #A3A9AF / #A3A9AF | `Header` #1E2227 / #1E2227 | the edged header button's edge and the line under the version, on the band | 6.74 | 6.74 | 4.5 |
 | `HeaderText` #F2F4F6 / #F2F4F6 | `HeaderHover` #2B3037 / #2B3037 | a header link, hovered | 12.05 | 12.05 | 4.5 |
 | `HeaderText` #F2F4F6 / #F2F4F6 | `HeaderPressed` #383E47 / #383E47 | a header link, pressed | 9.78 | 9.78 | 4.5 |
 | `HeaderMuted` #A3A9AF / #A3A9AF | `HeaderHover` #2B3037 / #2B3037 | the edged header button, hovered | 5.60 | 5.60 | 3 |
@@ -161,7 +165,7 @@ Every pairing the design uses is listed in `BrandContrast.Pairings` and checked 
 
 The brand blue and orange are not text colours and are not asked to be. Under the band they form a line that carries no information a word does not also carry. They have more than 3 to 1 on the band. In the progress bar they do carry information: how far the work has gone. So the fill sits on a `Card`-coloured track, where it has at least 3.32 to 1. The track's end is drawn in `BorderControl`, 3.43 to 1 on the window. The track used to be on the sunken `Well`. There the fill had only 2.82 to 2.92 in the light set, and the track's old `Border` edge had 1.23 on the window. `BrandTokenTests` reads those edges from the drawn pixels in light, dark and high contrast.
 
-Every edge or line the styles draw is either in the table or listed in `BrandContrast.UncheckedLines`, with the reason it needs no 3 to 1. A test reads the styles and fails for one that is neither. The test names the surfaces each checked edge is drawn on and asks for each of those rows. A known edge put on a new surface has to be added to the test by hand. The one that matters is `Border` (#D9DFE6 light, #2D333B dark). In light it has 1.23 to 1 on the window and 1.34 on a card; in dark, 1.41 and 1.27. It is the edge of the cards, the stat tiles, the footer bar, the dividers, the menu separators and the hero's disc. These are decoration: a card also differs by its surface and shadow, and its words tell what it holds. It is also the edge of disabled buttons and number boxes, which WCAG exempts. No button, switch or box a person uses is outlined in it. The one thing outlined in it that takes the keyboard is a stat tile whose figure is cut. It takes the keyboard only so that its tooltip can show the whole figure. Pressing it does nothing. While it has the keyboard, the focus ring marks it (`Focus`, in the table on the window and on a card). High contrast has no table: its pairs are Windows' own, and Windows checks them.
+Every edge or line the styles draw is either in the table or listed in `BrandContrast.UncheckedLines`, with the reason it needs no 3 to 1. A test reads the styles and fails for one that is neither. The test names the surfaces each checked edge is drawn on and asks for each of those rows. A known edge put on a new surface has to be added to the test by hand. The one that matters is `Border` (#D9DFE6 light, #2D333B dark). In light it has 1.23 to 1 on the window and 1.34 on a card; in dark, 1.41 and 1.27. It is the edge of the cards, the stat tiles, the footer bar, the dividers, the menu separators and the hero's disc. These are decoration: a card also differs by its surface and shadow, and its words tell what it holds. It is also the edge of disabled buttons and number boxes, which WCAG exempts. No button, switch or box a person uses is outlined in it. The one thing outlined in it that takes the keyboard is a stat tile whose figure is cut. It takes the keyboard only so that its tooltip can show the whole figure. Pressing it does nothing. While it has the keyboard, the focus ring marks it (`Focus`, in the table on the window and on a card). High contrast has no table here: its colours are Windows' own, and the shared tests check the same pairs on Windows' four contrast themes.
 
 ## 5. Type
 
