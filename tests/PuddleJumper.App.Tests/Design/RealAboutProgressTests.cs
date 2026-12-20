@@ -97,6 +97,33 @@ public sealed class RealAboutProgressTests
 
     // ---- Progress ----
 
+    /// <summary>The window still waiting for Windows' answer after the wait has gone on long enough: the line under it says where Windows' question is.</summary>
+    private static ProgressWindow WaitedLong()
+    {
+        ProgressWindow w = new("Puddle Jumper") { Clock = new AtOnce() };
+        Looks.ShowOutOfSight(w);   // shown: the wait starts, and this clock ends it at once
+        Looks.Settle(w);           // the hint goes on show on the window's own thread
+        Assert.Equal(Visibility.Visible, w.AHint.Visibility);
+        return w;
+    }
+
+    /// <summary>A clock whose every wait is already over, so a picture shows what a long wait shows without waiting.</summary>
+    private sealed class AtOnce : TimeProvider
+    {
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            callback(state);
+            return new Spent();
+        }
+
+        private sealed class Spent : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period) => false;
+            public void Dispose() { }
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
+    }
+
     private static ProgressWindow Working() => Working(RefusalFixes.Saved);
 
     /// <summary>The window part way through a job, which ends with that job's <paramref name="headlines"/> (a save of the speed limit, unless a test names another).</summary>
@@ -376,6 +403,7 @@ public sealed class RealAboutProgressTests
         ElevatedFix fix = RefusalFixes.InstallAgain;
         Scenes.Sheet(mode, "real-progress", s =>
         [
+            Scenes.Cell(mode, "Puddle Jumper", Shot(mode, WaitedLong, scale: s), hideTitle: false, resize: ResizeMode.NoResize),
             Scenes.Cell(mode, "Puddle Jumper", Shot(mode, Working, scale: s), hideTitle: false, resize: ResizeMode.NoResize),
             Scenes.Cell(mode, "Puddle Jumper: Settings are saved", Shot(mode, Done, scale: s), hideTitle: false, resize: ResizeMode.NoResize),
             Scenes.Cell(mode, "Puddle Jumper: Settings were not saved", Shot(mode, () => Failed(), scale: s), hideTitle: false, resize: ResizeMode.NoResize),
