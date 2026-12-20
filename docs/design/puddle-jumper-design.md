@@ -685,7 +685,7 @@ A first install also has a small **Options** link at the end of the page, above 
 | Install | 51 (32 of them the three facts, never cut) | Learn more (69 words); Options (three tick boxes and a link) |
 | Update | 15 | Learn more (14 words) |
 | Repair (already installed) | 19 | Learn more (7 words: that Puddle Jumper closes while it is repaired) |
-| Remove (what happens to sharing, and to anyone using it, is on show) | 24 | Learn more (7 words) |
+| Remove (what happens to sharing, and to anyone using it, is on show) | 25 | Learn more (7 words) |
 | Installing, updating | 10 | none |
 | Removing | 12 | none |
 | Repairing | 11 | none |

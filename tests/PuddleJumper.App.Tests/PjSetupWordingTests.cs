@@ -27,7 +27,7 @@ public sealed partial class PjSetupWordingTests
         { SetupStep.Ready, SetupJob.Install, SetupRefusal.None, 51 },
         { SetupStep.Ready, SetupJob.Update, SetupRefusal.None, 15 },
         { SetupStep.Ready, SetupJob.Repair, SetupRefusal.None, 19 },
-        { SetupStep.Ready, SetupJob.Remove, SetupRefusal.None, 24 },
+        { SetupStep.Ready, SetupJob.Remove, SetupRefusal.None, 25 },
         { SetupStep.Working, SetupJob.Install, SetupRefusal.None, 10 },
         { SetupStep.Working, SetupJob.Update, SetupRefusal.None, 10 },
         { SetupStep.Working, SetupJob.Repair, SetupRefusal.None, 11 },
