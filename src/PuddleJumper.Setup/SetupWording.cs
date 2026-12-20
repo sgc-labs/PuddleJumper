@@ -20,7 +20,7 @@ using Sgc.Setup;
 namespace PuddleJumper.Setup;
 
 /// <summary>
-/// Every word the setup window shows: one statement per page, eight words or fewer a line, the facts a person must see before installing up front, the rest behind Learn more.
+/// Every word the setup window shows: one statement per page, a short line (aim for eight words), the facts a person must see before installing up front, the rest behind Learn more.
 /// PjSetupWordingTests checks that the words the app also says match the app's own.
 /// More: docs/csharp-design-notes.md, "Setup window wording".
 /// </summary>

@@ -20,4 +20,4 @@ The people helped see the PC's address, as the proxy library's help for its outb
 
 ## Setup window wording
 
-The setup window follows sections 10 and 11 of DESIGN_SYSTEM.md and the Setup window section of docs/design/puddle-jumper-design.md. Each page makes one statement in a line of eight words or fewer. Facts a person must see before installing are shown. The rest sits behind Learn more. Words shared with the app are tested against the app's own.
+The setup window follows sections 10 and 11 of DESIGN_SYSTEM.md and the Setup window section of docs/design/puddle-jumper-design.md. Each page makes one statement, with a short line that aims for eight words. Facts a person must see before installing are shown. The rest sits behind Learn more. Words shared with the app are tested against the app's own.
