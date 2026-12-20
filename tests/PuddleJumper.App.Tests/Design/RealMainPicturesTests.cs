@@ -194,6 +194,8 @@ public sealed class RealMainPicturesTests
     [InlineData(BrandMode.Dark, 100)]
     [InlineData(BrandMode.HighContrast, 100)]
     [InlineData(BrandMode.Light, 225)]
+    [InlineData(BrandMode.Dark, 225)]
+    [InlineData(BrandMode.HighContrast, 225)]
     public void TheRealMainWindowDrawsWhatWindowsSaysWhenItsPageDoesNotAnswer(BrandMode mode, int text) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(text);
@@ -235,6 +237,8 @@ public sealed class RealMainPicturesTests
     [InlineData(BrandMode.Dark, 100)]
     [InlineData(BrandMode.HighContrast, 100)]
     [InlineData(BrandMode.Light, 225)]
+    [InlineData(BrandMode.Dark, 225)]
+    [InlineData(BrandMode.HighContrast, 225)]
     public void TheRealMainWindowDrawsWhileASharingUpdateWaits(BrandMode mode, int text) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
@@ -279,15 +283,18 @@ public sealed class RealMainPicturesTests
     public void BiggestTextOnASmallScreenIsLegible() => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(225);
-        foreach (MainMockState state in Biggest)
+        foreach (BrandMode mode in new[] { BrandMode.Light, BrandMode.Dark, BrandMode.HighContrast })   // large text is where cut text and weak edges show first: in every set (#263)
         {
-            MainWindow w = Shown(state, BrandMode.Light);
-            w.MaxHeight = 720;
-            w.UpdateLayout();
-            BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(BrandMode.Light));
-            PictureChecks.AssertDrawnAndLegible(w, picture, $"{state.Name}-225-light");   // what it draws is checked, not only that it draws
-            if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-main-{state.Name}-225-light.png"), Scenes.Backdrop(BrandMode.Light)); }
-            w.Close();
+            foreach (MainMockState state in Biggest)
+            {
+                MainWindow w = Shown(state, mode);
+                w.MaxHeight = 720;
+                w.UpdateLayout();
+                BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
+                PictureChecks.AssertDrawnAndLegible(w, picture, $"{state.Name}-225-{Scenes.Slug(mode)}");   // what it draws is checked, not only that it draws
+                if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-main-{state.Name}-225-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
+                w.Close();
+            }
         }
     });
 }
