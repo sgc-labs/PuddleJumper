@@ -2,7 +2,7 @@
 
 What changed in each version of Puddle Jumper, newest first. Each line is one change you can see or feel.
 
-A **Highlights** part is only there for the big changes. The app shows the entry for the version you run: in **About**, and from the **What's new** button after an update when the entry has Highlights.
+A **Highlights** part is only there for the big changes: something a person would notice or must do.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Downloads and release notes are on the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases).
 
