@@ -12,6 +12,8 @@ Puddle Jumper lets people in countries that block the internet reach the Tor net
 
 Nobody browses from your internet address: what passes through goes only to the Tor Project's Snowflake server, so the sites people visit see a Tor address. It runs the Tor Project's own Snowflake software in the background on Windows.
 
+What changed in each version is in the [changelog](https://github.com/sgc-labs/PuddleJumper/blob/main/CHANGELOG.md).
+
 ### Install
 
 1. Download `PuddleJumperSetup-0.9.0.exe` below and run it.

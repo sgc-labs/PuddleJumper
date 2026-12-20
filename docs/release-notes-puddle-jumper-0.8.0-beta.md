@@ -12,6 +12,8 @@ Published on 5 Dec 2026 with the long text kept below. Shortened on 6 Dec 2026 t
 
 Puddle Jumper lets people in countries that block the internet reach the Tor network through your PC. You press **Set up** once and it runs in the background. You don't need a server, router settings or an open browser tab.
 
+What changed in each version is in the [changelog](https://github.com/sgc-labs/PuddleJumper/blob/main/CHANGELOG.md).
+
 ### Install
 
 1. Download `PuddleJumper-win.msi` below and run it.

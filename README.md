@@ -32,6 +32,8 @@ To remove it, press **Remove Puddle Jumper…** in its Settings, or use Windows 
 
 Puddle Jumper does not update itself: to update, you run the next version's download over it. From 0.9.1 it tells you when a newer version is out (**Check for new versions**, in Settings or under **Options** in the setup window on a first install, turns that off). **0.9.0 does not**, so with 0.9.0 look at the Releases page now and then.
 
+What changed in each version is in the [changelog](CHANGELOG.md).
+
 ## What it does
 
 - **One button to set it up.** Press **Set up**, read what will be shared, press **Set up** again, then say yes when Windows asks for your permission.
