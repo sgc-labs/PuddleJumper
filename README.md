@@ -87,7 +87,7 @@ The same answers are in Puddle Jumper's About window, under **Is it safe for me?
 
 ## Taking part
 
-[CONTRIBUTING.md](CONTRIBUTING.md) for changes and problems, [SECURITY.md](SECURITY.md) for a security problem (in private).
+[CONTRIBUTING.md](CONTRIBUTING.md) for changes and problems, [SECURITY.md](SECURITY.md) for a security problem (in private). [How SGC Labs apps are built](https://github.com/sgc-labs/sgc-shared/blob/main/docs/how-apps-are-built.md) says who writes the code and how it is checked.
 
 ## Building from source (for programmers only)
 
