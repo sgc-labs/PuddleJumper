@@ -106,7 +106,7 @@ public static class SnowflakeOperations
 
     /// <summary>The removal of a proxy, on the real PC's seams (the allowlist's and the installer's removal are made here, so they differ only in what is passed).</summary>
     private static SnowflakeRemove MakeRemove(WindowsServiceManager sc, RegistryEventSources events, ProxyFolder files, WindowsSpeedLimits limits, WindowsHomeNetworkBlocks blocks, Func<TimeSpan, CancellationToken, Task>? delay = null, bool unasked = false) =>
-        new(sc, events, files, SnowflakeProxy.RootPath, delay: delay, limits: limits, unasked: unasked, blocks: blocks);
+        new(sc, events, files, SnowflakeProxy.RootPath, delay: delay, limits: limits, unasked: unasked, blocks: blocks, records: new RegistryServiceRecords());
 
     /// <summary>The allowlist, keyed by operation name.</summary>
     /// <param name="appFolder">The folder the helper runs from (its own, already checked admin-only).</param>
@@ -122,7 +122,7 @@ public static class SnowflakeOperations
         IGeoIpSource geoIp = GeoIpSource(appFolder, inventory);
         IElevatedOperation[] operations =
         [
-            new SnowflakeSetup(sc, events, files, new WindowsProxyRuntime(sc), new InstalledExeSource(InstalledExePath(appFolder)), PinnedExeSha256, root, inventory: inventory, limits: limits, geoIp: geoIp, blocks: blocks),
+            new SnowflakeSetup(sc, events, files, new WindowsProxyRuntime(sc), new InstalledExeSource(InstalledExePath(appFolder)), PinnedExeSha256, root, inventory: inventory, limits: limits, geoIp: geoIp, blocks: blocks, records: new RegistryServiceRecords()),
             MakeRemove(sc, events, files, limits, blocks),
             new SnowflakeSettingsChange(sc, files, new ProxyConfFile(), new ProxyStatusReader(), new WindowsProxyRuntime(sc), root, limits: limits, logs: new KeptLogFiles(appFolder),
                 program: new ProxyProgramFiles(), pinnedSha256: PinnedExeSha256),

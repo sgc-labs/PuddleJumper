@@ -72,6 +72,56 @@ public sealed partial class RegistryEventSources : IEventSources
     private static partial Regex EventCreateFile();
 }
 
+/// <summary>The record that Puddle Jumper made a service, as a value on the service's own key in the real registry. Writing needs an elevated process.</summary>
+public sealed partial class RegistryServiceRecords : IServiceRecords
+{
+    /// <summary>The value's name and what it holds: the same app name the folder's marker carries in its app line.</summary>
+    public const string RecordName = "SgcApp", RecordValue = "PuddleJumper";
+
+    private const string KeyBase = @"SYSTEM\CurrentControlSet\Services\";
+
+    /// <inheritdoc />
+    public void Write(string service)
+    {
+        string path = KeyFor(service);
+        try
+        {
+            using RegistryKey key = Registry.LocalMachine.OpenSubKey(path, writable: true) ?? throw new InvalidOperationException("The service is not there.");
+            key.SetValue(RecordName, RecordValue, RegistryValueKind.String);
+        }
+        catch (Exception e) when (e is SecurityException or UnauthorizedAccessException or IOException)
+        {
+            throw new InvalidOperationException("The service's record could not be written.", e);
+        }
+    }
+
+    /// <inheritdoc />
+    public bool ProvesPuddleJumper(string service)
+    {
+        string path = KeyFor(service);
+        try
+        {
+            using RegistryKey? key = Registry.LocalMachine.OpenSubKey(path);
+            return key is not null && key.GetValueNames().Contains(RecordName, StringComparer.OrdinalIgnoreCase) && key.GetValueKind(RecordName) == RegistryValueKind.String
+                && string.Equals(key.GetValue(RecordName) as string, RecordValue, StringComparison.Ordinal);
+        }
+        catch (Exception e) when (e is SecurityException or UnauthorizedAccessException or IOException)
+        {
+            return false;   // a record that cannot be read proves nothing
+        }
+    }
+
+    private static string KeyFor(string service)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        if (!PlainName().IsMatch(service)) { throw new ArgumentException($"Not a plain name: '{service}'.", nameof(service)); }
+        return KeyBase + service;
+    }
+
+    [GeneratedRegex("^[A-Za-z][A-Za-z0-9_-]{0,63}\\z", RegexOptions.CultureInvariant)]
+    private static partial Regex PlainName();
+}
+
 /// <summary>
 /// The proxy's folder on the real disk. Every step uses handles that never follow links. The folder is created with its
 /// permissions set, then checked as admin-only. Needs an elevated process.

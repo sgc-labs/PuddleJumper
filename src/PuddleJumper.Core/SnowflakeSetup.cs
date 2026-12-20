@@ -13,7 +13,7 @@ namespace PuddleJumper.Core;
 /// </summary>
 public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IProxyFiles files, IProxyRuntime runtime, ISnowflakeExeSource exe, string pinnedSha256, string root,
     string service = SnowflakeProxy.ServiceName, Func<DateTime>? now = null, Func<TimeSpan, CancellationToken, Task>? delay = null, Func<int, int>? random = null, IPcInventory? inventory = null, ISpeedLimits? limits = null, IGeoIpSource? geoIp = null,
-    IHomeNetworkBlocks? blocks = null) : IElevatedOperation
+    IHomeNetworkBlocks? blocks = null, IServiceRecords? records = null) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = SupportVocabulary.SetupOperationName;
@@ -183,6 +183,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         {
             await _service.RunAsync(SnowflakeServiceCommands.Create(setup.Service, DisplayName, SnowflakeLayout.ImagePath(setup.Root)), "creating the service", ct).ConfigureAwait(false);
             _serviceMade = true;
+            setup.Records?.Write(setup.Service);   // next, so a set-up cut short from here on leaves a service the removal from Windows' list knows as ours
             await _service.RunAsync(SnowflakeServiceCommands.Describe(setup.Service), "describing the service", ct).ConfigureAwait(false);
             await _service.RunAsync(SnowflakeServiceCommands.SidType(setup.Service), "giving the service its own identity", ct).ConfigureAwait(false);
             await _service.RunAsync(SnowflakeServiceCommands.Privs(setup.Service), "limiting the service's privileges", ct).ConfigureAwait(false);
@@ -331,6 +332,8 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
     private IGeoIpSource? GeoIp => geoIp;
 
     private IHomeNetworkBlocks? Blocks => blocks;
+
+    private IServiceRecords? Records => records;
 
     private ISnowflakeExeSource Exe => exe;
 
