@@ -98,7 +98,7 @@ public sealed partial class PjSetupWordingTests
     [Fact]
     public void AnUpdateDoesNotSayThatSharingWasSetUp()
     {
-        Assert.Equal("If sharing is set up, it carries on with the same settings and totals.", Assert.Single(W.Update.LearnMore));
+        Assert.Equal("If you started sharing before, it carries on with the same settings and totals.", Assert.Single(W.Update.LearnMore));
         Assert.Equal("Sharing is left as it was.", W.Done[SetupJob.Update].Line);
     }
 
@@ -153,22 +153,22 @@ public sealed partial class PjSetupWordingTests
     {
         SetupFacts standard = PjSetup.SetupWording.FactsFor(new Sgc.Core.ProcessToken(1, false));
         SetupPage done = standard.Words.Done[SetupJob.Install];
-        Assert.Equal("An administrator has to set up sharing.", done.Line);
+        Assert.Equal("An administrator has to start sharing.", done.Line);
         Assert.Equal(W.Done[SetupJob.Install].Headline, done.Headline);
         Assert.Equal(W.Done[SetupJob.Install].Primary, done.Primary);   // still opens the app, which says the same
         foreach (SetupJob job in new[] { SetupJob.Update, SetupJob.Repair, SetupJob.Remove }) { Assert.Equal(W.Done[job], standard.Words.Done[job]); }
-        Assert.Equal("Open it to set up sharing.", W.Done[SetupJob.Install].Line);
+        Assert.Equal("Open it to start sharing.", W.Done[SetupJob.Install].Line);
         foreach (Sgc.Core.ProcessToken? administrator in new Sgc.Core.ProcessToken?[] { new(3, false), new(2, true), new(1, true), null })
         {
             Assert.Same(PjSetup.SetupWording.Facts, PjSetup.SetupWording.FactsFor(administrator));
         }
         Assert.Contains(PjSetup.SetupWording.NothingYet, W.Install.Facts);
-        Assert.Contains("Nothing is shared until an administrator presses Set up.", standard.Words.Install.Facts);
+        Assert.Contains("Nothing is shared until an administrator starts sharing.", standard.Words.Install.Facts);
         Assert.DoesNotContain(PjSetup.SetupWording.NothingYet, standard.Words.Install.Facts);
         Assert.Equal(W.Install.Facts.Count, standard.Words.Install.Facts.Count);
         // under administrator protection the app offers Set up to the same token, so the setup says what the app does
         Assert.Same(PjSetup.SetupWording.Facts, PjSetup.SetupWording.FactsFor(new Sgc.Core.ProcessToken(1, false), administratorProtection: true));
-        Assert.Equal("An administrator has to set up sharing.", PjSetup.SetupWording.FactsFor(new Sgc.Core.ProcessToken(2, true), signedInIsAnother: true, administratorProtection: true).Words.Done[SetupJob.Install].Line);
+        Assert.Equal("An administrator has to start sharing.", PjSetup.SetupWording.FactsFor(new Sgc.Core.ProcessToken(2, true), signedInIsAnother: true, administratorProtection: true).Words.Done[SetupJob.Install].Line);
     }
 
     /// <summary>
@@ -178,7 +178,7 @@ public sealed partial class PjSetupWordingTests
     [Fact]
     public void ElevatedAsAnotherAccountSaysAdminSetsUpSharing()
     {
-        Assert.Equal("An administrator has to set up sharing.", PjSetup.SetupWording.FactsFor(new Sgc.Core.ProcessToken(2, true), signedInIsAnother: true).Words.Done[SetupJob.Install].Line);
+        Assert.Equal("An administrator has to start sharing.", PjSetup.SetupWording.FactsFor(new Sgc.Core.ProcessToken(2, true), signedInIsAnother: true).Words.Done[SetupJob.Install].Line);
         Assert.Same(PjSetup.SetupWording.Facts, PjSetup.SetupWording.FactsFor(new Sgc.Core.ProcessToken(3, false), signedInIsAnother: true));
 
         Assert.True(PjSetup.SignedInAccount.IsAnother("PC", "Sam", "PC", "Admin"));
@@ -484,9 +484,9 @@ public sealed partial class PjSetupWordingTests
         Assert.Empty(W.Install.Line);   // the headline, then the three points: who it is installed for is behind Learn more
         Assert.Equal("It is installed for every account on this PC.", W.Install.LearnMore[0]);
         Assert.DoesNotContain(W.Install.LearnMore, s => s.Contains("everyone who uses", StringComparison.Ordinal));   // read as permission for everyone to share
-        Assert.Contains("Nothing is shared until you press Set up.", W.Install.Facts);
+        Assert.Contains("Nothing is shared until you press Start sharing.", W.Install.Facts);
 
-        Assert.Equal("Sharing it set up stops and is removed.", W.Remove.Line);
+        Assert.Equal("Sharing it started stops and is removed.", W.Remove.Line);
         Assert.Equal(["Anyone using it moves to another volunteer's computer."], W.Remove.Facts);   // the effect is on show, not behind Learn more
         Assert.Equal(["You can install Puddle Jumper again later."], W.Remove.LearnMore);
 

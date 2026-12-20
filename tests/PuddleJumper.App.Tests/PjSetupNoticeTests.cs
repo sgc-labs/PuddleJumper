@@ -149,7 +149,7 @@ public sealed class PjSetupNoticeTests
     public void EnterBeforeReadingAgreesToNothing() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
-        Assert.False(w.ASetUp.IsDefault || w.ASetUp.IsCancel);                    // Enter anywhere in the window does not press Set up
+        Assert.False(w.ASetUp.IsDefault || w.ASetUp.IsCancel);                    // Enter anywhere in the window does not press Start sharing
         Assert.True(w.ACancel.IsCancel && !w.ACancel.IsDefault);
         Assert.Same(w.TryFindResource("Brand.Style.Button.Primary"), w.ASetUp.Style);   // it still looks like the main button
         Assert.Same(w.TryFindResource("Brand.Style.Button.Secondary"), w.ACancel.Style);

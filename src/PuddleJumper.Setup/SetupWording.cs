@@ -38,11 +38,11 @@ internal static class SetupWording
     /// <summary>Answers "can they reach my files?"; same sentence as the app's SharingNotice.NoFiles.</summary>
     internal const string NoFiles = "Nobody who connects can reach your files through Puddle Jumper.";
 
-    /// <summary>Installing shares nothing: the app asks first, with its Set up button (the setup notice). Says where the next step is.</summary>
-    internal const string NothingYet = "Nothing is shared until you press Set up.";
+    /// <summary>Installing shares nothing: the app asks first, with its Start sharing button (the setup notice). Says where the next step is.</summary>
+    internal const string NothingYet = "Nothing is shared until you press Start sharing.";
 
     /// <summary><see cref="NothingYet"/> where the person cannot set it up (<see cref="FactsFor"/>).</summary>
-    internal const string NothingUntilAnAdministrator = "Nothing is shared until an administrator presses Set up.";
+    internal const string NothingUntilAnAdministrator = "Nothing is shared until an administrator starts sharing.";
 
     // Shown under "Options" on a first install only, never on an update or repair, and never read or saved by a silent install.
     // Keys, values and arguments match the app's ReleaseChoice and SignInStart, which this program does not compile in.
@@ -95,20 +95,20 @@ internal static class SetupWording
             [
                 "It is installed for every account on this PC.",
                 "It uses Snowflake, the program from Tor that does the sharing, and is not made by the Tor Project.",
-                "Removing Puddle Jumper later, from the app or from Windows' list of installed apps, also removes the sharing it set up.",
+                "Removing Puddle Jumper later, from the app or from Windows' list of installed apps, also removes the sharing it started.",
                 "It is free, open-source software. About shows its licence once Puddle Jumper is installed.",
             ],
             "Install"),
         // The setup closes open copies of the app just before the package runs, and the MSI closes any left before replacing files (installer\Package.wxs).
         // This holds for updates and repairs. Only "Open Puddle Jumper" on the last page starts it again.
         Update = Page("Update Puddle Jumper?", "Puddle Jumper closes while it updates.",
-            more: ["If sharing is set up, it carries on with the same settings and totals."], primary: "Update"),
+            more: ["If you started sharing before, it carries on with the same settings and totals."], primary: "Update"),
         // The line says the app is installed (a repair only runs where it is); Learn more says what a repair does.
         Repair = Page("Repair Puddle Jumper?", "Already installed. Repair puts back missing files.", more: ["Puddle Jumper closes while it is repaired."], primary: "Repair"),
-        // The removal takes only sharing Puddle Jumper set up (SnowflakeOperations.UninstallRemoval); sharing set up by the Chappa'ai app stays.
+        // The removal takes only sharing Puddle Jumper started (SnowflakeOperations.UninstallRemoval); sharing set up by the Chappa'ai app stays.
         // The app's own Remove holds to the same rule and keeps the app when it refuses, so the line is true however the person got here.
         // The app's README and release notes explain it.
-        Remove = Page("Remove Puddle Jumper?", "Sharing it set up stops and is removed.",
+        Remove = Page("Remove Puddle Jumper?", "Sharing it started stops and is removed.",
             [AnyoneMoves], ["You can install Puddle Jumper again later."], "Remove"),
         Working = new Dictionary<SetupJob, SetupPage>
         {
@@ -119,7 +119,7 @@ internal static class SetupWording
         },
         Done = new Dictionary<SetupJob, SetupPage>
         {
-            [SetupJob.Install] = Page("Puddle Jumper is installed", "Open it to set up sharing.", primary: "Open Puddle Jumper"),
+            [SetupJob.Install] = Page("Puddle Jumper is installed", "Open it to start sharing.", primary: "Open Puddle Jumper"),
             [SetupJob.Update] = Page("Puddle Jumper is updated", "Sharing is left as it was.", primary: "Open Puddle Jumper"),
             [SetupJob.Repair] = Page("Puddle Jumper is repaired", "Its files are back in place.", primary: "Open Puddle Jumper"),
             [SetupJob.Remove] = Page("Puddle Jumper is removed"),
@@ -249,12 +249,12 @@ internal static class SetupWording
     };
 
     /// <summary>
-    /// Facts for the person who will open the app. A standard account cannot approve Set up there, so the install pages say an administrator sets sharing up.
+    /// Facts for the person who will open the app. A standard account cannot approve Start sharing there, so the install pages say an administrator starts sharing.
     /// Administrators, and cases where Windows would not say, get <see cref="Facts"/>.
     /// </summary>
     /// <param name="signedInIsAnother">The setup runs as a different account than the one signed in. The app then starts as the signed-in person, so the token says nothing about them and the general words are used.</param>
     /// <param name="administratorProtection">Windows' administrator protection is on. An administrator's everyday token can then look like a standard account's, and the app
-    /// still offers Set up (<c>App.xaml.cs</c>), so the setup does not say an administrator is needed.</param>
+    /// still offers Start sharing (<c>App.xaml.cs</c>), so the setup does not say an administrator is needed.</param>
     internal static SetupFacts FactsFor(ProcessToken? token, bool signedInIsAnother = false, bool administratorProtection = false) =>
         (token is { CanApproveItself: false } && !administratorProtection) || (token is { Elevated: true } && signedInIsAnother)
             ? Facts with
@@ -262,7 +262,7 @@ internal static class SetupWording
                 Words = Words with
                 {
                     Install = Words.Install with { Facts = [.. Words.Install.Facts.Select(fact => fact == NothingYet ? NothingUntilAnAdministrator : fact)] },
-                    Done = Words.Done.ToDictionary(page => page.Key, page => page.Key == SetupJob.Install ? page.Value with { Line = "An administrator has to set up sharing." } : page.Value),
+                    Done = Words.Done.ToDictionary(page => page.Key, page => page.Key == SetupJob.Install ? page.Value with { Line = "An administrator has to start sharing." } : page.Value),
                 },
             }
             : Facts;
