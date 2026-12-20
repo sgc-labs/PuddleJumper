@@ -310,25 +310,25 @@ public sealed class WordBudgetTests
     // Change the number and the design table together.
     public static TheoryData<string, bool, bool, bool, int, string, bool> SettingsStates => new()
     {
-        { "usual", false, false, false, 69, "current", true },
+        { "usual", false, false, false, 64, "current", true },
         { "standard account", false, false, false, 76, "current", true },
         { "standard account, installed copy", true, false, false, 92, "current", true },
-        { "usual, installed copy", true, false, false, 88, "current", true },
-        { "usual, no battery", false, false, false, 66, "current", false },
-        { "speed unreadable", false, false, true, 79, "current", true },
-        { "spread ticked", false, true, false, 85, "current", true },
-        { "speed limit on", false, false, false, 75, "current", true },
-        { "country button", false, false, false, 75, "missing", true },
-        { "countries could not be checked", false, false, false, 72, "none", true },
-        { "list of countries old", false, false, false, 78, "old", true },
-        { "everything at once", true, true, false, 119, "old", true },
-        { "everything at once, speed unreadable", true, true, true, 117, "none", true },
+        { "usual, installed copy", true, false, false, 83, "current", true },
+        { "usual, no battery", false, false, false, 61, "current", false },
+        { "speed unreadable", false, false, true, 74, "current", true },
+        { "spread ticked", false, true, false, 80, "current", true },
+        { "speed limit on", false, false, false, 70, "current", true },
+        { "country button", false, false, false, 70, "missing", true },
+        { "countries could not be checked", false, false, false, 67, "none", true },
+        { "list of countries old", false, false, false, 73, "old", true },
+        { "everything at once", true, true, false, 114, "old", true },
+        { "everything at once, speed unreadable", true, true, true, 112, "none", true },
     };
 
     // Part of sharing left behind: the limits, the logs and the countries are not shown, so it says less than the usual window; held exactly like the others.
     [Theory]
-    [InlineData(false, 31, 101)]
-    [InlineData(true, 50, 101)]
+    [InlineData(false, 27, 101)]
+    [InlineData(true, 46, 101)]
     public void LeftBehindSettingsHoldsItsWordBudget(bool installed, int budget, int behindBudget) => Sta.Run(() =>
     {
         (int shown, int behind) = RealSettings(installed, SnowflakeSettings.Default(SnowflakePorts.Lowest), 0, CountsCurrent, leftBehind: true);
@@ -466,9 +466,9 @@ public sealed class WordBudgetTests
     /// </summary>
     private static readonly Dictionary<string, (int Shown, int Behind)> QuestionBudgets = new()
     {
-        ["Remove sharing"] = (30, 23),   // that Puddle Jumper stays is on the line; Learn more says another app's sharing is left
-        ["Remove Puddle Jumper (package)"] = (37, 39),
-        ["Remove Puddle Jumper (installed apps)"] = (47, 44),   // 40 until the Windows 11 three dots
+        ["Remove sharing"] = (33, 24),   // that Puddle Jumper stays is on the line; Learn more says another app's sharing is left (30 and 23 until #251 said whose files are deleted)
+        ["Remove Puddle Jumper (package)"] = (37, 40),
+        ["Remove Puddle Jumper (installed apps)"] = (47, 45),   // 40 until the Windows 11 three dots
         ["Delete the logs (button)"] = (31, 21),
         ["Delete the logs (turning logs off)"] = (40, 21),
         ["Delete the logs (button, other changes saved with it)"] = (41, 21),
@@ -476,8 +476,8 @@ public sealed class WordBudgetTests
         ["Finish updating Snowflake"] = (30, 17),
         ["Replace Snowflake"] = (34, 38),   // as Update Snowflake, and that the version that comes back may be older
         ["Put back Snowflake"] = (32, 23),   // the program gone, copied again from the app's folder
-        ["Remove what is left"] = (22, 22),
-        ["Remove another account's sharing"] = (33, 31),   // set up under another Windows account: it goes for every account
+        ["Remove what is left"] = (22, 23),
+        ["Remove another account's sharing"] = (33, 32),   // set up under another Windows account: it goes for every account
         ["Open the new version"] = (26, 0),
         ["Close Settings without saving"] = (16, 0),
         ["Update the list of countries"] = (38, 17),   // the paused case is on the line, with who is moved
@@ -504,7 +504,7 @@ public sealed class WordBudgetTests
         }
         Assert.Equal(PuddleJumper.App.Tests.ConfirmCopies.Questions.Count, QuestionBudgets.Count);
         Assert.True(wrong.Count == 0, string.Join("; ", wrong) + " | " + string.Join("; ", measured));
-        Assert.True(QuestionBudgets["Remove sharing"].Shown <= 31, "the design's removal question stays within 31 words");   // 28 until #126 put who is moved to another volunteer on the line
+        Assert.True(QuestionBudgets["Remove sharing"].Shown <= 33, "the design's removal question stays within 33 words");   // 28 until #126 put who is moved to another volunteer on the line
     });
 
     [Fact]
@@ -515,7 +515,7 @@ public sealed class WordBudgetTests
     });
 
     [Fact]
-    public void TheRemovalQuestionIsOneSentence() => Sta.Run(() => Assert.InRange(Shown(BrandMode.Light, new ConfirmMock()), 12, 31));   // who is moved to another volunteer is on the line
+    public void TheRemovalQuestionIsOneSentence() => Sta.Run(() => Assert.InRange(Shown(BrandMode.Light, new ConfirmMock()), 12, 33));   // who is moved to another volunteer is on the line
 
     [Theory]
     [InlineData(ProgressStage.Working, 8)]

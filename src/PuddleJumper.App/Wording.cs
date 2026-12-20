@@ -59,7 +59,7 @@ internal static class SafetyAnswers
         new("Who can see my internet address?", "The people you help, the Tor Project's servers, servers run by Google and BlackBerry, and GitHub when Puddle Jumper checks for new versions. Your internet provider sees these connections, but not what passes through."),
         new("Which networks can I share on?", "Only your own connection, if your internet provider's terms allow it. Not a work, school or public network. Pause sharing while a VPN is connected, as the Tor Project asks."),
         Legal,
-        new("What if I take this PC to work, school or abroad?", "Pausing does not last past a restart: sharing starts again wherever this PC is. Before using it on a work or school network, or in a country that blocks Tor, open Settings and press Remove sharing but keep the app."),
+        new("What if I take this PC to work, school or abroad?", "Pausing does not last past a restart: sharing starts again wherever this PC is. Before using it on a work or school network, or in a country that blocks Tor, open Settings and press Remove sharing."),
     ];
 
     /// <summary>
@@ -225,7 +225,7 @@ internal static class SetupNotice
         return $"{start} You can change {all} in Settings.";
     }
 
-    internal const string StartsWithWindows = "Puddle Jumper starts sharing by itself a short while after Windows starts, whether or not its window is open. To stop for a while, press Pause sharing; it shares again when you press Start sharing or this PC restarts. To take it off this PC, open Settings and press Remove Puddle Jumper.";
+    internal const string StartsWithWindows = "Puddle Jumper starts sharing by itself a short while after Windows starts, whether or not its window is open. To stop for a while, press Pause sharing; it shares again when you press Start sharing or this PC restarts. To stop for good, open Settings and press Remove sharing, or Remove Puddle Jumper to take the app off this PC as well.";
 
     /// <summary>What comes next.</summary>
     internal const string Next = "Windows will ask for your permission next.";

@@ -54,8 +54,8 @@ public sealed class PjSafetyAnswersTests
         string settings = File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml"));
         foreach (string name in new[] { "Limit data each month", "Limit people at once", "Limit speed" }) { Assert.Contains($"Content=\"{name}\"", settings, StringComparison.Ordinal); }
         // travel: remove, not pause, with the button Settings has
-        Assert.Contains("Content=\"Remove sharing but keep the app…\"", settings, StringComparison.Ordinal);
-        Assert.Contains("in a country that blocks Tor, open Settings and press Remove sharing but keep the app.", SafetyAnswers.All[^1].Reply, StringComparison.Ordinal);
+        Assert.Contains("Content=\"Remove sharing…\"", settings, StringComparison.Ordinal);
+        Assert.Contains("in a country that blocks Tor, open Settings and press Remove sharing.", SafetyAnswers.All[^1].Reply, StringComparison.Ordinal);
     }
 
     [Theory]

@@ -125,9 +125,9 @@ public sealed class ConfirmWindowTests
         Assert.Equal("Keep it", remove.No);
         Assert.Contains("moves to another volunteer", remove.Line, StringComparison.Ordinal);        // who is affected, and what goes, is on show and not behind Learn more
         Assert.Contains("deleted", remove.Line, StringComparison.Ordinal);
-        // the line says first that the app stays, and names sharing's program, so it cannot be read as Puddle Jumper itself going
+        // the line says first that the app stays, and names the sharing program, so it cannot be read as Puddle Jumper itself going
         Assert.StartsWith("Puddle Jumper stays.", remove.Line, StringComparison.Ordinal);
-        Assert.Contains("sharing's program, settings, logs and totals are deleted", remove.Line, StringComparison.Ordinal);
+        Assert.Contains("the sharing program and its settings, logs and totals are deleted", remove.Line, StringComparison.Ordinal);
         Assert.DoesNotContain("Chappa'ai", remove.More, StringComparison.Ordinal);
         Assert.Contains("set it up again later", remove.More, StringComparison.Ordinal);
         Assert.Contains("Windows asks for your permission", remove.More, StringComparison.Ordinal);

@@ -38,11 +38,11 @@ internal static class SetupWording
     /// <summary>Answers "can they reach my files?"; same sentence as the app's SharingNotice.NoFiles.</summary>
     internal const string NoFiles = "Nobody who connects can reach your files through Puddle Jumper.";
 
-    /// <summary>Installing shares nothing: the app asks first, with Set up (the setup notice).</summary>
-    internal const string NothingYet = "Nothing is shared until you set it up.";
+    /// <summary>Installing shares nothing: the app asks first, with its Set up button (the setup notice). Says where the next step is.</summary>
+    internal const string NothingYet = "Nothing is shared until you press Set up.";
 
     /// <summary><see cref="NothingYet"/> where the person cannot set it up (<see cref="FactsFor"/>).</summary>
-    internal const string NothingUntilAnAdministrator = "Nothing is shared until an administrator sets it up.";
+    internal const string NothingUntilAnAdministrator = "Nothing is shared until an administrator presses Set up.";
 
     // Shown under "Options" on a first install only, never on an update or repair, and never read or saved by a silent install.
     // Keys, values and arguments match the app's ReleaseChoice and SignInStart, which this program does not compile in.
@@ -89,7 +89,8 @@ internal static class SetupWording
     internal static SetupWords Words { get; } = new()
     {
         Checking = Page("Checking this PC…"),
-        Install = Page("Install Puddle Jumper?", "It is for everyone who uses this PC.",
+        // One copy for every account (perMachine, with the Start menu shortcut for all users, in installer\Package.wxs). It says nothing of who may share: that is NothingYet.
+        Install = Page("Install Puddle Jumper?", "One copy for every account on this PC.",
             [What, NoFiles, NothingYet],
             [
                 "It uses Snowflake, the program from Tor that does the sharing, and is not made by the Tor Project.",
@@ -101,18 +102,19 @@ internal static class SetupWording
         // This holds for updates and repairs. Only "Open Puddle Jumper" on the last page starts it again.
         Update = Page("Update Puddle Jumper?", "Puddle Jumper closes while it updates.",
             more: ["If sharing is set up, it carries on with the same settings and totals."], primary: "Update"),
-        Repair = Page("Repair Puddle Jumper?", "Repair puts back any missing files.", more: ["Puddle Jumper closes while it is repaired."], primary: "Repair"),
+        // The line says the app is installed (a repair only runs where it is); Learn more says what a repair does.
+        Repair = Page("Repair Puddle Jumper?", "Already installed. Repair puts back missing files.", more: ["Puddle Jumper closes while it is repaired."], primary: "Repair"),
         // The removal takes only sharing Puddle Jumper set up (SnowflakeOperations.UninstallRemoval); sharing set up by the Chappa'ai app stays.
         // The app's own Remove holds to the same rule and keeps the app when it refuses, so the line is true however the person got here.
         // The app's README and release notes explain it.
-        Remove = Page("Remove Puddle Jumper?", "The sharing it set up goes too.",
-            more: ["Anyone using it is moved to another volunteer. You can install Puddle Jumper again later."], primary: "Remove"),
+        Remove = Page("Remove Puddle Jumper?", "Sharing it set up stops and is removed.",
+            [AnyoneMoves], ["You can install Puddle Jumper again later."], "Remove"),
         Working = new Dictionary<SetupJob, SetupPage>
         {
             [SetupJob.Install] = Page("Installing Puddle Jumper", "Copying Puddle Jumper's files"),
             [SetupJob.Update] = Page("Updating Puddle Jumper", "Replacing Puddle Jumper's files"),
             [SetupJob.Repair] = Page("Repairing Puddle Jumper", "Putting back Puddle Jumper's files"),
-            [SetupJob.Remove] = Page("Removing Puddle Jumper", "Removing sharing and Puddle Jumper's files"),
+            [SetupJob.Remove] = Page("Removing Puddle Jumper", "Removing sharing, then Puddle Jumper"),
         },
         Done = new Dictionary<SetupJob, SetupPage>
         {
@@ -150,7 +152,8 @@ internal static class SetupWording
             [SetupJob.Repair] = Page("Puddle Jumper was not repaired", "Puddle Jumper may have been closed.", facts: [Reason], more: [PutBack, Retry], primary: "Open Puddle Jumper"),
         },
         Cancelled = Page("Nothing was changed"),
-        RemoveCancelled = Page("Puddle Jumper was not removed", SharingMayBeOff, primary: "Open Puddle Jumper"),
+        // Not "was not removed": a stopped removal may have removed sharing already, so the page says it was stopped, as the update's and the repair's do.
+        RemoveCancelled = Page("The removal was stopped", SharingMayBeOff, primary: "Open Puddle Jumper"),
         RemoveStoppedWithoutApp = SharingMayBeOff,
         // Windows refused the job its permission (error 1260) before anything ran: the setup ran nothing,
         // and a restart would not change this PC's settings.
@@ -166,7 +169,8 @@ internal static class SetupWording
         WindowFailed = Page("Puddle Jumper's setup could not open its window", "Nothing was changed."),
         // Windows' own yes-or-no message, shown before the window when .NET Framework 4.8 is missing. An install, update or repair stops;
         // yes opens Microsoft's page for 4.8 (shared FrameworkCheck). Not shown in quiet or passive runs, nor for a removal, which goes on.
-        FrameworkNeeded = Page("Puddle Jumper's setup needs .NET Framework 4.8", "Nothing was changed. Open Microsoft's page?"),
+        // 4.8 is named with what it is, a free part of Windows, since the page it opens is Microsoft's.
+        FrameworkNeeded = Page("Puddle Jumper's setup needs .NET Framework 4.8, a free part of Windows", "Nothing was changed. Open Microsoft's page?"),
         // the button opens the newer copy, when its program is at the installed path
         NewerInstalled = Page("A newer Puddle Jumper is installed", "Nothing was changed.", primary: "Open Puddle Jumper"),
         // the button opens Windows Update in Settings (ms-settings:windowsupdate, the shared window's OpenWindowsUpdate)
@@ -188,9 +192,9 @@ internal static class SetupWording
         // Under a finished install, update or repair: the Program Files folder the MSI used. The shared window fills in {folder}.
         InstalledIn = "Installed in {folder}",
         // when a button's app or Settings page could not be started as the person signed in (sgc-shared's UnelevatedShell): the page stays, with Close
-        NotOpened = "Open {name} from the Start menu.",
+        NotOpened = "{name} did not open. Use Start.",
         // Windows took the start but had not answered when the setup stopped waiting: it may have opened or failed, so the line holds either way
-        NotOpenedYet = "{name} may still open. Or use Start.",
+        NotOpenedYet = "{name} may open. If not, use Start.",
         SettingsName = "Settings",
     };
 
@@ -203,6 +207,9 @@ internal static class SetupWording
     private const string SharingMayBeOff = "Sharing may be off.";
 
     private const string NothingChanged = "Nothing was changed.";
+
+    // what removing does to a person using it now: said up front on the remove page, not only behind Learn more
+    private const string AnyoneMoves = "Anyone using it moves to another volunteer.";
 
     // Burn rolls an update or repair back when it stops after Windows began.
     private const string PutBack = "Windows put back what was there before.";
