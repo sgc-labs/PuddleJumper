@@ -53,6 +53,7 @@ public partial class SetupNoticeWindow : Window
         }
         ScrollAccess.FitToScreen(this);
         ScrollAccess.KeyboardReachable(AScroll, "What setting up sharing means, scrolling text");
+        ActionButton.Shield(ASetUp, asksForPermission: true);   // the consent is the last step before Windows asks for permission
         ASetUp.Click += (_, _) => Choose();
         PreviewKeyDown += OnPreviewKeyDown;
         System.Windows.Input.FocusManager.AddGotFocusHandler(this, OnFocusMoved);   // the focus the window holds, which a window that is not the active one has too (a test)
