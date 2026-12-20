@@ -1153,8 +1153,8 @@ public sealed class MainWindowStatusTests
         w.ConfirmUpdate = () => true;
         Click(w.AUpdateNow);
         Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
-        Assert.Equal(ElevatedRunner.PutBack, w.AHero.Line);                                   // seven words: the line is the reason itself
-        Assert.DoesNotContain(ElevatedRunner.PutBack, w.ADetails.Text, StringComparison.Ordinal);   // and it is not said twice
+        Assert.Equal(ElevatedProgressModel.NothingChangedLine, w.AHero.Line);                 // the reason is longer than the hero's line: what is true of the PC
+        Assert.Contains(ElevatedRunner.PutBack, w.ADetails.Text, StringComparison.Ordinal);    // and the whole reason is behind Learn more
         Assert.Equal(Visibility.Visible, w.AUpdate.Visibility);
         Assert.True(w.AUpdateNow.IsEnabled);
         w.Close();

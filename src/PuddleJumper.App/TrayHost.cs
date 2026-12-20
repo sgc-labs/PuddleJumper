@@ -91,7 +91,7 @@ internal sealed class TrayHost : ITrayHost
             case TrayCommand.Settings: Do(_actions.Settings); return;
             case TrayCommand.About: Do(_actions.About); return;
             case TrayCommand.Exit: Do(_actions.Exit); return;
-            case TrayCommand.StopAndExit: await StopAndCloseAsync(); return;
+            case TrayCommand.PauseAndExit: await PauseAndCloseAsync(); return;
             case TrayCommand.SwitchOn:
                 // the window does it (it has the progress window and asks Windows); a menu that was open while sharing changed offers it no more: nothing then
                 if (_status.Current?.Action == ControlAction.SwitchOn && _actions.SwitchOn is { } switchOn) { Do(switchOn); }
@@ -136,9 +136,9 @@ internal sealed class TrayHost : ITrayHost
 
     /// <summary>
     /// Pauses sharing and closes Puddle Jumper once Windows has said it is paused. If the pause is not accepted,
-    /// Puddle Jumper stays open and says so: closing then would leave sharing on under a menu entry that said it stops it.
+    /// Puddle Jumper stays open and says so: closing then would leave sharing on under a menu entry that said it pauses it.
     /// </summary>
-    private async Task StopAndCloseAsync()
+    private async Task PauseAndCloseAsync()
     {
         // A menu that was open while sharing changed may offer what no longer fits: do nothing rather than the wrong thing.
         if (_acting || _status.Current?.Action != ControlAction.Pause) { return; }

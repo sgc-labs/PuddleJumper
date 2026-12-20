@@ -1201,7 +1201,7 @@ public sealed class PuddleJumperWindowTests
         Click(w);   // an exception here would reach the dispatcher and end the test host
         Assert.True(Sta.Until(() => !w.IsActing));
         // before the helper was asked, nothing can have been changed; once it was asked and then threw (the pipe broke), what it did is not known
-        Assert.Equal(where == "helper" ? ElevatedProgressModel.PartDoneLine + " Try again." : ElevatedProgressModel.NothingChangedLine + " Try again.", w.AHero.Line);   // the progress window's own lines
+        Assert.Equal(where == "helper" ? ElevatedProgressModel.PartDoneLine : ElevatedProgressModel.NothingChangedLine, w.AHero.Line);   // the progress window's line is over the hero's eight words: what is true of the PC
         Assert.True(w.AAction.IsEnabled);
         Assert.Equal("Start sharing", w.AAction.Content);
         w.Close();
@@ -1222,7 +1222,7 @@ public sealed class PuddleJumperWindowTests
         t.Apply(Reading(ProxyState.Off), Taken);
         Click(t);
         Assert.True(Sta.Until(() => !t.IsActing));
-        Assert.Equal(ElevatedProgressModel.PartDoneLine + " Try again.", t.AHero.Line);   // the helper was asked: nothing is said about what it changed
+        Assert.Equal(ElevatedProgressModel.PartDoneLine, t.AHero.Line);   // the helper was asked: nothing is said about what it changed
         Assert.True(t.AAction.IsEnabled);
         t.Close();
     });

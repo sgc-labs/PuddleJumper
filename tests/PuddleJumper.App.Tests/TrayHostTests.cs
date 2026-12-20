@@ -564,33 +564,33 @@ public sealed class TrayHostTests
     }
 
     [Fact]
-    public async Task StopSharingAndCloseAsksForAPauseAndThenClosesTheApp()
+    public async Task PauseSharingAndCloseAsksForAPauseAndThenClosesTheApp()
     {
         using Rig rig = new Rig().Build();
         _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
-        await rig.Host.RunAsync(TrayCommand.StopAndExit);
-        Assert.Equal([ControlAction.Pause], rig.Controls);   // sharing is stopped first
+        await rig.Host.RunAsync(TrayCommand.PauseAndExit);
+        Assert.Equal([ControlAction.Pause], rig.Controls);   // sharing is paused first
         Assert.Equal(["exit"], rig.Actions);                   // and only then does the app close
         Assert.Empty(rig.Icon.Notes);
     }
 
     [Fact]
-    public async Task StopSharingAndCloseKeepsTheAppOpenWhenSharingDidNotStop()
+    public async Task PauseSharingAndCloseKeepsTheAppOpenWhenSharingWasNotPaused()
     {
         using Rig rig = new Rig().Build();
         rig.Control = (_, _) => Task.FromResult(ControlResult.NotAllowed);
         _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
-        await rig.Host.RunAsync(TrayCommand.StopAndExit);
-        Assert.Empty(rig.Actions);   // closing now would leave sharing on under an entry that said it stops it
+        await rig.Host.RunAsync(TrayCommand.PauseAndExit);
+        Assert.Empty(rig.Actions);   // closing now would leave sharing on under an entry that said it pauses it
         Assert.Equal("Use the Windows account that first started sharing.", Assert.Single(rig.Icon.Notes));
     }
 
     [Fact]
-    public async Task StopSharingAndCloseDoesNothingWhenSharingIsNotOn()
+    public async Task PauseSharingAndCloseDoesNothingWhenSharingIsNotOn()
     {
         using Rig rig = new Rig().Build();
         _ = rig.Status.Observe(Running(ProxyState.PausedByUser), DateTimeOffset.Now);   // a menu that was open while sharing was paused
-        await rig.Host.RunAsync(TrayCommand.StopAndExit);
+        await rig.Host.RunAsync(TrayCommand.PauseAndExit);
         Assert.Empty(rig.Controls);
         Assert.Empty(rig.Actions);
     }
@@ -604,7 +604,7 @@ public sealed class TrayHostTests
         Assert.Contains("Pause sharing", rig.Icon.MenuText);
         Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
         Assert.Equal(SummaryLevel.Good, rig.Made[^1].Level);
-        Assert.Equal(["Close Puddle Jumper (sharing stays on)", "Stop sharing and close Puddle Jumper"], rig.Icon.MenuText[^2..]);   // closing the app leaves the service sharing, so each close says what happens to it
+        Assert.Equal(["Close Puddle Jumper (sharing stays on)", "Pause sharing and close Puddle Jumper"], rig.Icon.MenuText[^2..]);   // closing the app leaves the service sharing, so each close says what happens to it
         _ = rig.Status.Observe(Running(ProxyState.PausedByUser), DateTimeOffset.Now);
         Assert.Contains("Start sharing", rig.Icon.MenuText);
         Assert.Equal("Close Puddle Jumper", rig.Icon.MenuText[^1]);   // paused: nothing to say stays on

@@ -77,10 +77,9 @@ public partial class ProgressMock : UserControl
                 AHero.Level = SummaryLevel.Problem;
                 AHero.Headline = RefusalFixes.Saved.Failed;
                 AHero.Visibility = Visibility.Visible;
-                ASay.Text = "The changes were undone. Try again.";
-                ASay.Style = (Style)FindResource("Brand.Style.Text.Body");
-                ASay.HorizontalAlignment = HorizontalAlignment.Center;
-                ASay.TextAlignment = TextAlignment.Center;
+                AHero.Line = "The changes were undone. Press the same button to try again.";   // the reason is the statement's own line; the sentence is hidden, as on success
+                ASay.Text = AHero.Line;
+                ASay.Visibility = Visibility.Collapsed;
                 ABar.Visibility = Visibility.Collapsed;
                 AButtons.Visibility = Visibility.Visible;
                 break;

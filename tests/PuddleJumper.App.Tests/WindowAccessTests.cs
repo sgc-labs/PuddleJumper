@@ -749,9 +749,8 @@ public sealed class WindowAccessTests
         w.Step(new ElevatedProgress(2, 4, "Installing the proxy"));
         Assert.Equal(2, said.Count);
         w.End(new ElevatedResult(true, null, Undone: false));
-        Assert.Equal(4, said.Count);                                       // the end is told twice over: by the statement (it is on show, and is what a screen reader finds)
-        Assert.Same(w.AHero, said[2]);                                      // and by the sentence, which is hidden then and set for what reads the window's text
-        Assert.Same(w.ASay, said[3]);
+        Assert.Equal(3, said.Count);                                       // the end is told once, by the statement (it is on show, and is what a screen reader finds)
+        Assert.Same(w.AHero, said[2]);                                      // the sentence, hidden then, is set without a word, for what reads the window's text
         Assert.Equal("Done.", w.ASay.Text);
         Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(w.ASay));
         w.Close();

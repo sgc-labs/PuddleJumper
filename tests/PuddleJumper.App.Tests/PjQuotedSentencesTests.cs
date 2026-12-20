@@ -103,6 +103,7 @@ public sealed class PjQuotedSentencesTests
             ["Tor's country lists"] = "a section of the notices file",
             ["off"] = "a state of the host",
             ["did not answer"] = "what a person saw before a fix",
+            ["Windows' permission step did not finish, so nothing was changed. Try again."] = "what a person saw in a test run, before the wording changed",
             ["put back"] = "what the code could wrongly say before a fix",
             ["no program of the person's can pass itself off"] = "a claim that was corrected",
             ["removing is resumable"] = "a claim that was corrected",
@@ -227,7 +228,7 @@ public sealed class PjQuotedSentencesTests
         foreach (Type t in new[]
         {
             typeof(MainWindow), typeof(SettingsWindow), typeof(AboutWindow), typeof(SupportReportFile), typeof(PjShell), typeof(AppUninstall), typeof(UpdatedWhileOpen),
-            typeof(SharingNotice), typeof(PauseNotes), typeof(SetupNotice), typeof(ElevatedLauncher), typeof(ElevatedRunner), typeof(ElevatedFlow), typeof(TrayModel),
+            typeof(SharingNotice), typeof(PauseNotes), typeof(SetupNotice), typeof(ElevatedLauncher), typeof(ElevatedRunner), typeof(ElevatedFlow), typeof(ElevatedProgressModel), typeof(TrayModel),
         })
         {
             foreach (FieldInfo f in t.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic).Where(f => f.IsLiteral && f.FieldType == typeof(string)))

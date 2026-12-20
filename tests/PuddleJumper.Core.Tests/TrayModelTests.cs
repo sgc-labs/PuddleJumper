@@ -10,18 +10,18 @@ public sealed class TrayModelTests
     [Fact]
     public void BothCloseLinesAreTheFormsTheDesignSystemGives()
     {
-        // DESIGN_SYSTEM.md section 8: "Close <App>", or while something carries on without the app, "Close <App> (<what> stays on)" and "Stop <what> and close <App>", with this app's lines as the example
+        // DESIGN_SYSTEM.md section 8: "Close <App>", or while something carries on without the app, "Close <App> (<what> stays on)" and "Pause <what> and close <App>", with this app's lines as the example
         string doc = File.ReadAllText(Path.Combine(RepoRoot.Library, "DESIGN_SYSTEM.md"));
         int from = doc.IndexOf("## 8. Tray", StringComparison.Ordinal), to = doc.IndexOf("## 9.", from + 1, StringComparison.Ordinal);
         Assert.True(from >= 0 && to > from, "DESIGN_SYSTEM.md has no section 8, Tray");
         string tray = doc[from..to];
         Assert.Contains("Close <App>, or, while something carries on without the app, two items that each say what happens to it: Close <App> (<what> stays on)", tray, StringComparison.Ordinal);
-        Assert.Contains("Stop <what> and close <App>", tray, StringComparison.Ordinal);
+        Assert.Contains("Pause <what> and close <App>", tray, StringComparison.Ordinal);
         Assert.Contains($"\"{TrayModel.CloseWhileSharing}\"", tray, StringComparison.Ordinal);
-        Assert.Contains($"\"{TrayModel.StopAndClose}\"", tray, StringComparison.Ordinal);
+        Assert.Contains($"\"{TrayModel.PauseAndClose}\"", tray, StringComparison.Ordinal);
         Assert.Equal("Close Puddle Jumper", TrayModel.Close);
         Assert.Equal(TrayModel.Close + " (sharing stays on)", TrayModel.CloseWhileSharing);
-        Assert.Equal("Stop sharing and close Puddle Jumper", TrayModel.StopAndClose);   // "Stop <what> and close <App>"
+        Assert.Equal("Pause sharing and close Puddle Jumper", TrayModel.PauseAndClose);   // "Pause <what> and close <App>"
         Assert.Contains($"\"{TrayModel.StartSharing}\"", tray, StringComparison.Ordinal);   // the one verb that turns sharing on, in every state
     }
 
@@ -50,18 +50,18 @@ public sealed class TrayModelTests
     {
         TrayModel on = TrayModel.Of(Running, ControlAction.Pause, sharingOn: true);
         Assert.Equal(
-            [("Close Puddle Jumper (sharing stays on)", TrayCommand.Exit), ("Stop sharing and close Puddle Jumper", TrayCommand.StopAndExit)],
+            [("Close Puddle Jumper (sharing stays on)", TrayCommand.Exit), ("Pause sharing and close Puddle Jumper", TrayCommand.PauseAndExit)],
             on.Menu.TakeLast(2).Select(i => (i.Text, i.Command)).ToArray());
         TrayModel off = TrayModel.Of(Running, ControlAction.Continue, sharingOn: false);
         Assert.Equal(("Close Puddle Jumper", TrayCommand.Exit), (off.Menu[^1].Text, off.Menu[^1].Command));   // nothing carries on: one plain Close
-        Assert.DoesNotContain(off.Menu, i => i.Command == TrayCommand.StopAndExit);
+        Assert.DoesNotContain(off.Menu, i => i.Command == TrayCommand.PauseAndExit);
     }
 
     [Fact]
     public void AnAccountThatCannotPauseSharingIsNotOfferedToStopItOnClosing()
     {
         TrayModel m = TrayModel.Of(Running, ControlAction.None, sharingOn: true);   // sharing set up from another account: this one may not pause it
-        Assert.DoesNotContain(m.Menu, i => i.Command == TrayCommand.StopAndExit);
+        Assert.DoesNotContain(m.Menu, i => i.Command == TrayCommand.PauseAndExit);
         Assert.Equal(("Close Puddle Jumper (sharing stays on)", TrayCommand.Exit), (m.Menu[^1].Text, m.Menu[^1].Command));   // closing still says sharing carries on
     }
 
@@ -92,7 +92,7 @@ public sealed class TrayModelTests
         TrayMenuItem close = on ? m.Menu[^2] : m.Menu[^1];
         Assert.Equal(TrayCommand.Exit, close.Command);
         Assert.Equal(on ? "Close Puddle Jumper (sharing stays on)" : "Close Puddle Jumper", close.Text);
-        Assert.Equal(on, m.Menu.Any(i => i.Command == TrayCommand.StopAndExit));   // and the entry that stops it first is there only then
+        Assert.Equal(on, m.Menu.Any(i => i.Command == TrayCommand.PauseAndExit));   // and the entry that pauses it first is there only then
     }
 
     [Fact]

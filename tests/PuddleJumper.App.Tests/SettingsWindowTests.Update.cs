@@ -391,20 +391,20 @@ public sealed partial class SettingsWindowTests
         w.Close();
     });
 
-    /// <summary>What a run that did not finish can come back with, and the line the progress window shows for it (the whole reason where it is thirteen words or fewer, or another program's answer).</summary>
+    /// <summary>What a run that did not finish can come back with, and the line the progress window shows for it (the whole reason where it is thirteen words or fewer, or the short line that says what to do).</summary>
     public static TheoryData<string?, bool, ElevatedWhy, string> RunsThatDidNotFinish() => new()
     {
-        { ElevatedRunner.NotAllPutBack, false, ElevatedWhy.None, "It may be only part done. Try again." },
-        { ElevatedRunner.CouldNotGoAhead, true, ElevatedWhy.None, "Nothing was changed. Try again." },
+        { ElevatedRunner.NotAllPutBack, false, ElevatedWhy.None, "It may be only part done. Press the same button to try again." },
+        { ElevatedRunner.CouldNotGoAhead, true, ElevatedWhy.None, "Nothing was changed. Press the same button to try again." },
         { ElevatedLauncher.LostTouch, false, ElevatedWhy.None, "It may be only part done. Check Puddle Jumper, then try again." },
         { ElevatedLauncher.NeedsAdministrator, true, ElevatedWhy.None, "Nothing was changed. Sign in to an administrator account, then try again." },
         { ElevatedLauncher.AdministratorProtection, true, ElevatedWhy.None, "Nothing was changed. This change cannot be made with Windows' Administrator protection on." },   // no prompt, nothing to try
         { ElevatedLauncher.UnsupportedAccount, true, ElevatedWhy.None, "Nothing was changed. Sign in to a local or Microsoft account." },   // refused before Windows asks
         { ElevatedLauncher.RefusedAfterApproval, true, ElevatedWhy.None, "Nothing was changed. The app could not make this change." },        // the same account would be refused again: no "try again"
-        { ElevatedLauncher.DidNotStart, true, ElevatedWhy.None, "Nothing was changed. Try again." },
+        { ElevatedLauncher.DidNotStart, true, ElevatedWhy.None, "Nothing was changed. Press the same button to try again." },
         { ElevatedReasons.Say(ElevatedWhy.Busy), true, ElevatedWhy.Busy, "Nothing was changed. Wait for the other change, then try again." },
-        { ElevatedReasons.Say(ElevatedWhy.FolderNotSafe), true, ElevatedWhy.FolderNotSafe, "Nothing was changed. Ask whoever looks after this PC to check the folder." },
-        { ElevatedLauncher.NotTheHelper, true, ElevatedWhy.None, ElevatedLauncher.NotTheHelper },   // it fits, so it is said whole
+        { ElevatedReasons.Say(ElevatedWhy.FolderNotSafe), true, ElevatedWhy.FolderNotSafe, "Nothing was changed. Ask whoever looks after this PC to check the SGC Labs folder." },   // two past the budget: it names the folder
+        { ElevatedLauncher.NotTheHelper, true, ElevatedWhy.None, "Windows' permission step went wrong. Press the same button to try again." },   // its cause stays on show, never the calm line
         { "It did not work.", false, ElevatedWhy.None, "It did not work." },   // a reason that is a line is said as it is
         { "  ", false, ElevatedWhy.None, "It may be only part done." },       // no reason: what is true of the PC
         { null, true, ElevatedWhy.None, "Nothing was changed." },
@@ -429,7 +429,7 @@ public sealed partial class SettingsWindowTests
             progress.End(failure);
             Assert.Equal(progress.OnShow, w.AProblem.Text);   // the very line the progress window showed
         }
-        Assert.InRange(ElevatedProgressModel.Words(w.AProblem.Text), 1, ElevatedProgressModel.MostWordsOnShow);   // a short line
+        Assert.InRange(ElevatedProgressModel.Words(w.AProblem.Text), 1, ElevatedReasons.AsksForTheFolder(why) ? ElevatedReasons.MostWordsAskingForTheFolder : ElevatedProgressModel.MostWordsOnShow);   // a short line
         Assert.Equal(Name(w.AProblem), w.AProblem.Text);
         w.Close();
     });
@@ -455,7 +455,7 @@ public sealed partial class SettingsWindowTests
             default: Click(w.ARemoveAll); break;
         }
         Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled));
-        Assert.Equal("It may be only part done. Try again.", w.AProblem.Text);
+        Assert.Equal("It may be only part done. Press the same button to try again.", w.AProblem.Text);
         Assert.DoesNotContain("not every change could be put back", w.AProblem.Text, StringComparison.Ordinal);   // not the whole reason
         w.Close();
     });

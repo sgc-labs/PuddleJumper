@@ -148,8 +148,8 @@ public sealed class RealAboutProgressTests
     });
 
     /// <summary>
-    /// The words a failed run may show (design, section 10): the job's headline (at most 7), a line of at most <see cref="ElevatedProgressModel.MostWordsOnShow"/> (13), Learn more (2), Close and a fix
-    /// of up to four words; or the one reason shown whole however long, that another program answered Windows' permission step (19), with the headline and Close. Raised from 20 on purpose
+    /// The words a failed run may show (design, section 10): the job's headline (at most 7), a line of at most <see cref="ElevatedProgressModel.MostWordsOnShow"/> (13, or 15 for a line that asks for the SGC Labs folder to be checked),
+    /// Learn more (2), Close and a fix of up to four words, where the reason comes with one. Raised from 20 on purpose
     /// when the line on show was given the next step, and from 24 when the headline was made to name the job.
     /// </summary>
     private const int FailedBudget = 27;
@@ -214,11 +214,17 @@ public sealed class RealAboutProgressTests
                 {
                     Assert.Equal(reason, w.AWhy.Text);
                     Assert.False(w.AWhy.IsVisible);
-                    Assert.StartsWith(AllPutBack(reason) ? ElevatedProgressModel.NothingChangedLine : ElevatedProgressModel.PartDoneLine, w.ASay.Text, StringComparison.Ordinal);
-                    Assert.True(ElevatedProgressModel.Words(w.ASay.Text) <= ElevatedProgressModel.MostWordsOnShow, w.ASay.Text);
-                    if (SaysWhatToDo(reason)) { Assert.True(SaysWhatToDo(w.ASay.Text), $"the line on show, \"{w.ASay.Text}\", does not say what to do, which \"{reason}\" does"); }
+                    // the line on show is the statement's own line, and a screen reader hears the whole reason
+                    string line = w.AHero.Line;
+                    Assert.False(w.ASay.IsVisible);
+                    Assert.Equal(reason, w.AHero.SpokenLine);
+                    if (reason == ElevatedLauncher.NotTheHelper) { Assert.Equal(ElevatedProgressModel.NotTheHelperLine, line); }   // another program answered: the cause stays on show, never the calm line
+                    else { Assert.StartsWith(AllPutBack(reason) ? ElevatedProgressModel.NothingChangedLine : ElevatedProgressModel.PartDoneLine, line, StringComparison.Ordinal); }
+                    // the three lines that ask for the SGC Labs folder to be checked may use two more words (ElevatedReasons.MostWordsAskingForTheFolder)
+                    int most = ElevatedReasons.AsksForTheFolder(WhyOf(reason)) ? ElevatedReasons.MostWordsAskingForTheFolder : ElevatedProgressModel.MostWordsOnShow;
+                    Assert.True(ElevatedProgressModel.Words(line) <= most, line);
+                    if (SaysWhatToDo(reason)) { Assert.True(SaysWhatToDo(line), $"the line on show, \"{line}\", does not say what to do, which \"{reason}\" does"); }
                     Assert.True(ElevatedProgressModel.Words(reason) > ElevatedProgressModel.MostWordsOnShow);
-                    Assert.NotEqual(ElevatedLauncher.NotTheHelper, reason);                    // it fits, so it is never behind Learn more
                     w.AMore.IsExpanded = true;
                     w.UpdateLayout();
                     Assert.True(w.AWhy.IsVisible);
@@ -226,7 +232,8 @@ public sealed class RealAboutProgressTests
                 }
                 else
                 {
-                    Assert.Equal(reason, w.ASay.Text);
+                    Assert.Equal(reason, w.AHero.Line);
+                    Assert.False(w.ASay.IsVisible);
                     Assert.True(ElevatedProgressModel.Words(reason) <= ElevatedProgressModel.MostWordsOnShow);
                 }
                 w.Close();
@@ -266,6 +273,7 @@ public sealed class RealAboutProgressTests
             Assert.Equal(mock.AButtons.Visibility, w.AFooter.Visibility);
             Assert.Equal(mock.ABar.Visibility, w.ABar.Visibility);
             Assert.Equal(mock.ASay.Visibility, w.ASay.Visibility);
+            Assert.Equal(mock.AHero.Line, w.AHero.Line);
             if (stage != ProgressStage.Done) { Assert.Equal(mock.ASay.Text, w.ASay.Text); }
             w.Close();
         }
