@@ -79,7 +79,10 @@ public sealed class SetupOptionsPicturesTests
         {
             RenderTargetBitmap shot = Scenes.ShotOf(w, scale);
             Assert.True(shot.PixelWidth > 100 && shot.PixelHeight > 100, name);
-            if (Scenes.OutFolder is { } folder) { Scenes.Save(shot, Path.Combine(folder, $"{name}-{Scenes.Slug(mode)}{Scenes.At(scale)}.png")); }
+            if (w.TryFindResource("Brand.HeaderRim") is not SolidColorBrush rim) { throw new InvalidOperationException($"{name}: the window has no rim colour for its edge."); }
+            if (mode == BrandMode.HighContrast) { Assert.Equal(Colors.White, rim.Color); }   // the stand-in's white, so the black page does not run into the black behind it
+            // the edge Windows draws round a window (left, right and bottom), which a picture of the client area lacks (sgc-labs/sgc-shared#178)
+            if (Scenes.OutFolder is { } folder) { Scenes.Save(WindowEdge.Add(shot, rim.Color, scale), Path.Combine(folder, $"{name}-{Scenes.Slug(mode)}{Scenes.At(scale)}.png")); }
         }
     }
 }
