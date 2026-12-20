@@ -76,7 +76,7 @@ Not checked: a Puddle Jumper set up by an earlier build does not know the switch
 
 For people who want the details; the sentences above are the ones a user needs. For a company's IT, security, network, privacy and legal people there is a page of its own: [Puddle Jumper for IT departments](../../docs/for-it-departments.md).
 
-The sharing program is the Tor Project's Snowflake library, run as a Windows service with its own low-privilege identity by the host program in `snowflake\host` (`docs\proxy-host-facts.md` has what is known about it). Puddle Jumper itself is never run as an administrator. It:
+The sharing program is the Tor Project's Snowflake library, run as a Windows service with its own low-privilege identity by the host program in `snowflake\host` (`docs\proxy-host-facts.md` has what is known about it). Puddle Jumper itself does not keep running with administrator rights: a copy started with them starts again with your normal rights. It:
 
 - reads the sharing program's status page, which listens on `127.0.0.1` (this PC only),
 - asks Windows to start, pause or continue the service, using the rights the setup gives the person, and

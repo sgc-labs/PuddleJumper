@@ -307,4 +307,20 @@ public sealed class PjClaimsTests
         Assert.DoesNotContain("There is no switch here yet", readme, StringComparison.Ordinal);
         Assert.DoesNotContain("Keep logs to help fix problems", readme, StringComparison.Ordinal);
     }
+
+    /// <summary>#250: four documents that did not match the code now say what it does.</summary>
+    [Fact]
+    public void DocumentsSayWhatTheCodeDoes()
+    {
+        string privacy = Flat(Read("PRIVACY.md"));
+        Assert.Contains("The network check runs when sharing starts and once a day. It sends your PC's network addresses to the Tor Project's server that matches people with volunteers, the private ones included.", privacy, StringComparison.Ordinal);
+        Assert.Contains("two files that are about 1.3 MB at most together", privacy, StringComparison.Ordinal);   // crashlog.go: 256 KB moved aside, the last 1 MB of each kept when scrubbed
+        Assert.DoesNotContain("0.5 MB", privacy, StringComparison.Ordinal);
+        string readme = Readme;
+        Assert.DoesNotContain("never run as an administrator", readme, StringComparison.Ordinal);
+        Assert.Contains("does not keep running with administrator rights", readme, StringComparison.Ordinal);
+        string design = Read("docs/design/puddle-jumper-design.md");
+        Assert.DoesNotContain("The changes were put back. Try again.", design, StringComparison.Ordinal);
+        Assert.Contains("\"" + ElevatedRunner.PutBack + "\"", design, StringComparison.Ordinal);   // the words the progress window shows
+    }
 }

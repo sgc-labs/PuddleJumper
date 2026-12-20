@@ -39,7 +39,7 @@ A file left from before may still have the folder's list. It is rewritten with t
 
 By default the runtime writes only the crashing goroutine (`GOTRACEBACK=single`), which is a few KB.
 
-The host caps the file when it starts. Past `maxCrashLogSize` (256 KB), `crash.log` becomes `crash.log.1` and replaces the older one. So at most two files of about 256 KB each are kept.
+The host caps the file when it starts. Past `maxCrashLogSize` (256 KB), `crash.log` becomes `crash.log.1` and replaces the older one. Scrubbing keeps at most the last 1 MB (`maxCrashScrub`) of each file, and a `crash.log` over 256 KB is moved aside, so the two files are about 1.3 MB at most together (1 MB and 256 KB), plus what one more crash writes.
 
 Nothing but crash output is written to the file. An empty or missing file means no crash.
 
