@@ -2,6 +2,10 @@
 
 Puddle Jumper's own design and architecture decisions, newest first. The family's are in `lib/sgc-shared/docs/decisions.md`. Each says what was decided and why. A decision here is changed only by a newer one above it.
 
+## 20 Dec 2026
+
+**Settings hides the Countries card for now (#249)**. For 0.9.1 Settings shows no Countries card, no button for the list and no word about it. The card, its button, its confirm and their tests stay: `SettingsWindow.ShowCountriesCard` is false in the app and true in the tests, which also hold that the shipped window shows none of it. The Update and Replace Snowflake questions no longer say that a newer list of countries is added with the update; the helper still does that, so showing the card again means putting that sentence back.
+
 ## 19 Dec 2026
 
 **The Remove buttons remove only sharing proven to be Puddle Jumper's**. Chappa'ai can set up the same Snowflake service and folder, and the removal could not tell the two apart. Now Remove sharing, Remove Puddle Jumper, the main window's Remove sharing and Remove what is left go ahead only when the folder's `sgc-setup.txt` names this service, says `kind=snowflake` and has exactly one `app=` line, `app=PuddleJumper`. Two leftovers are still removed, because neither can share: the service when sharing's folder is gone (it must still point at the program in that folder), and an empty folder with no proof file. Anything else is refused with "Puddle Jumper did not recognise the sharing on this PC, so nothing was changed.", and Remove Puddle Jumper then keeps the app. The installer's removal, which nobody is asked about, goes ahead only when the proof file is there. Pause, Settings and Update still need only the service and `kind=snowflake` lines, so they work as before. The trade-off: a folder whose proof file a setup cut short left unfinished is refused too, as are leftovers of older removals cut short.

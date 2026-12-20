@@ -104,7 +104,7 @@ internal static class ConfirmWords
     internal static ConfirmCopy UpdateSharing { get; } = new(
         "Update Snowflake?",
         "Anyone being helped moves to another volunteer after a short pause. If sharing was paused, it runs for up to 30 seconds first, then pauses again.",
-        "Your settings and totals are kept. If a newer list of countries is ready, it is added at the same time. " + OnlyThisAccount + " Windows asks for your permission next.",
+        "Your settings and totals are kept. " + OnlyThisAccount + " Windows asks for your permission next.",
         "Update Snowflake",
         "Not now",
         GoesAheadIsMain: true);
@@ -116,7 +116,7 @@ internal static class ConfirmWords
     internal static ConfirmCopy ReplaceSharing { get; } = new(
         "Replace Snowflake?",
         "Anyone being helped moves to another volunteer after a short pause. If sharing was paused, it runs for up to 30 seconds first, then pauses again.",
-        "Snowflake goes back to the version that comes with Puddle Jumper, which may be older. Your settings and totals are kept. If a newer list of countries is ready, it is added at the same time. " + OnlyThisAccount + " Windows asks for your permission next.",
+        "Snowflake goes back to the version that comes with Puddle Jumper, which may be older. Your settings and totals are kept. " + OnlyThisAccount + " Windows asks for your permission next.",
         "Replace Snowflake",
         "Not now",
         GoesAheadIsMain: true);

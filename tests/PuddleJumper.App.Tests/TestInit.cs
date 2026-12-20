@@ -39,6 +39,7 @@ internal static class TestInit
         MainWindow.TestReadCountsOn = () => false;
         MainWindow.TestRunAction = (_, _) => Task.FromResult(ControlResult.Done);
         SettingsWindow.TestReadCountries = (_, _) => Task.FromResult<GeoIpReport?>(null);
+        SettingsWindow.ShowCountriesCard = true;   // the card is hidden in the app (#249); its tests look at it, and the tests of the shipped window turn it off for their own window
         SettingsWindow.TestStartUninstall = _ => UninstallStart.Failed;
         // the places that change this PC or wait on its screen: the helper is never started (a test that presses Set up, Save or Remove gets the answer of a person who said no to Windows' question),
         // nobody is signed in as anyone in particular, the installed copy is never started, and the settings file, the speed limit, the Tor services and the edition of Windows of this PC are not read

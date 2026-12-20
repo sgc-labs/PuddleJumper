@@ -29,7 +29,7 @@ public sealed class RealSettingsPicturesTests
     {
         using IDisposable theme = BrandTheme.Force(mode);
         using IDisposable high = Contrast.Force(mode == BrandMode.HighContrast);
-        SettingsWindow w = new(Now, 0, signIn: signIn);   // a sign-in choice only from the installed copy (MainWindow.NewSettingsWindow): null hides the switch
+        SettingsWindow w = SettingsWindowTests.ShippedWindow(() => new(Now, 0, signIn: signIn));   // a sign-in choice only from the installed copy (MainWindow.NewSettingsWindow): null hides the switch; the Countries card is hidden, as in the app (#249)
         w.MaxHeight = double.PositiveInfinity;
         if (mode == BrandMode.HighContrast)
         {
@@ -275,7 +275,7 @@ public sealed class RealSettingsPicturesTests
             Looks.LayOutAt(w, 1);
             BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
             Looks.Pixels pixels = new(picture);
-            foreach (ToggleButton glyph in Looks.Walk(w).OfType<ToggleButton>().Where(IsGlyph))
+            foreach (ToggleButton glyph in Looks.Walk(w).OfType<ToggleButton>().Where(IsGlyph).Where(g => g.IsVisible))   // the hidden Countries card has none to draw
             {
                 TextBlock icon = (TextBlock)glyph.Template.FindName("AIcon", glyph);
                 Assert.Equal(open ? "" : "", icon.Text);

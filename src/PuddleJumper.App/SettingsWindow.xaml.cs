@@ -152,7 +152,9 @@ public partial class SettingsWindow : Window
         UninstallPlan = AppUninstall.PlanForThisCopy();   // only the installed copy has an app to remove
         ACountryButton.Click += async (_, _) => await (_report is null ? LoadCountriesAsync() : UpdateCountriesAsync());   // after a failed look the button looks again
         // Said as the window opens, not only when something is pressed. Each look is away from the window's thread and they do not wait for one another.
-        Loaded += async (_, _) => await Task.WhenAll(CheckProgramAsync(), LoadCountriesAsync(), CheckSharingAsync());
+        bool countriesShown = ShowCountriesCard;   // as it is when the window is made
+        if (!countriesShown) { ACountriesTitle.Visibility = ACountriesCard.Visibility = Visibility.Collapsed; }   // hidden for now (#249): the card, its button and its confirm stay in the code, and nothing here looks at the lists
+        Loaded += async (_, _) => await Task.WhenAll(CheckProgramAsync(), countriesShown ? LoadCountriesAsync() : Task.CompletedTask, CheckSharingAsync());
         System.ComponentModel.PropertyChangedEventHandler look = (_, e) => { if (Contrast.IsHighContrastSetting(e)) { _ = Dispatcher.InvokeAsync(() => BrandWindow.ColourTitleBar(this, hideTitle: false)); } };
         SystemParameters.StaticPropertyChanged += look;   // high contrast switched on or off while it is open: the title bar follows at once
         Closed += (_, _) =>
@@ -363,6 +365,12 @@ public partial class SettingsWindow : Window
 
     /// <summary>Default <see cref="StartUninstall"/> for every window a test builds; null in the app.</summary>
     internal static Func<AppUninstallPlan, UninstallStart>? TestStartUninstall { get; set; }
+
+    /// <summary>
+    /// Whether Settings shows its Countries card. False in the app: the card is hidden until it comes back (#249). The code and its tests stay;
+    /// the tests that look at the card set it, and a test of the hidden window leaves it false.
+    /// </summary>
+    internal static bool ShowCountriesCard { get; set; }
 
     /// <summary>Default <see cref="ReadCountries"/> for every window a test builds; null in the app.</summary>
     internal static Func<SnowflakeSettings, CancellationToken, Task<GeoIpReport?>>? TestReadCountries { get; set; }
