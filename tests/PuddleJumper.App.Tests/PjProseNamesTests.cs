@@ -6,7 +6,7 @@ namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// The documents that tell a person what to press name only what the app has. One document said "Save a support report" for a button that
-/// says "Save a record for troubleshooting"; <c>PjAboutSupportReportTests</c> holds one sentence against that name, and these hold every document listed in <see cref="Documents"/> against every name:
+/// says "Save a log file"; <c>PjAboutSupportReportTests</c> holds one sentence against that name, and these hold every document listed in <see cref="Documents"/> against every name:
 /// the real ones are read from the program (<see cref="PjUiNames"/>, no window is shown) and the documents are read the way they quote names (<see cref="UiNameScan"/>).
 /// What a document marks as pressed (after "press", "choose" or "tick", as "the button X", in a column of buttons, in a sketch) is held to the buttons, switches and menu entries only
 /// (<see cref="PjUiNames.Buttons"/>); the other conventions (a step of Settings &gt; X, "X in Settings", a bold name with words added or taken away) are held to every name, headings and titles too.
@@ -220,7 +220,7 @@ public sealed class PjProseNamesTests
 
     private static readonly IReadOnlySet<string> Fake = new HashSet<string>(StringComparer.Ordinal)
     {
-        "Set up", "Cancel", "Settings", "About", "Save a record for troubleshooting", "Keep logs", "Remove Puddle Jumper", "Start sharing", "Pause sharing", "Start when I sign in to Windows",
+        "Set up", "Cancel", "Settings", "About", "Save a log file", "Keep logs", "Remove Puddle Jumper", "Start sharing", "Pause sharing", "Start when I sign in to Windows",
         "Keep it", "Remove sharing", "Legal, and what is shared",
     };
 
@@ -269,7 +269,7 @@ public sealed class PjProseNamesTests
     [Theory]
     [InlineData("Press **Set up** and then Windows asks.")]
     [InlineData("Press Set up. A window opens.")]
-    [InlineData("Open About and press Save a record for troubleshooting, then give the file to someone.")]
+    [InlineData("Open About and press Save a log file, then give the file to someone.")]
     [InlineData("Open it, press Settings, then press Remove Puddle Jumper...; it asks first.")]
     [InlineData("Tick \"Start when I sign in to Windows\" in the tray menu.")]
     [InlineData("**Remove Puddle Jumper...** in Settings asks first.")]
@@ -305,7 +305,7 @@ public sealed class PjProseNamesTests
 
     private static readonly IReadOnlySet<string> FakeButtons = new HashSet<string>(StringComparer.Ordinal)
     {
-        "Set up", "Cancel", "Save a record for troubleshooting", "Keep logs", "Remove Puddle Jumper", "Start sharing", "Pause sharing", "Keep it",
+        "Set up", "Cancel", "Save a log file", "Keep logs", "Remove Puddle Jumper", "Start sharing", "Pause sharing", "Keep it",
     };
 
     private static IReadOnlyList<string> NamesNotAButton(string document) => [.. UiNameScan.Scan("fake.md", document, Fake, false, FakeButtons).Hits.Select(h => h.Name)];

@@ -72,7 +72,7 @@ public enum ControlAction
     SwitchOn,
 
     /// <summary>
-    /// Save a record for troubleshooting. The proxy retries by itself, so the person only needs the record to give to whoever helps.
+    /// Save a log file. The proxy retries by itself, so the person only needs the record to give to whoever helps.
     /// The tray offers it through Open.
     /// </summary>
     SaveRecord,

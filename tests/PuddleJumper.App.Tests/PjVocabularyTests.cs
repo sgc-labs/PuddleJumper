@@ -95,7 +95,7 @@ public sealed class PjVocabularyTests
         yield return UpdatedWhileOpen.Sentence;
         yield return UpdatedWhileOpen.Button;
         yield return UpdatedWhileOpen.ButtonHelp;
-        foreach (ConfirmCopy copy in new[] { ConfirmWords.UpdateSharing, ConfirmWords.ReplaceSharing, ConfirmWords.PutBackSharing, ConfirmWords.FinishUpdate, ConfirmWords.RemoveLeftover, ConfirmWords.RemoveOthersSharing, ConfirmWords.OpenNewVersion, ConfirmWords.CloseUnsaved, ConfirmWords.DeleteLogs("Keep them", savesOthers: true), ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true) })
+        foreach (ConfirmCopy copy in new[] { ConfirmWords.UpdateSharing, ConfirmWords.ReplaceSharing, ConfirmWords.PutBackSharing, ConfirmWords.FinishUpdate, ConfirmWords.RemoveLeftover, ConfirmWords.RemoveOthersSharing, ConfirmWords.OpenNewVersion, ConfirmWords.CloseUnsaved, ConfirmWords.DeleteLogs("Keep the logs", savesOthers: true), ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true) })
         {
             yield return copy.Question;
             yield return copy.Line;

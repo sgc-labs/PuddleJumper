@@ -448,7 +448,7 @@ public sealed class TextScaleLayoutTests
         _ = w.AOpenNew.Focus();
         w.AStrips.ScrollToEnd();
         w.UpdateLayout();
-        w.Say("It could not go ahead, so nothing was changed. Try again; if it happens again, save a record for troubleshooting from About.", isProblem: true);
+        w.Say("It could not go ahead, so nothing was changed. Try again; if it happens again, save a log file from About.", isProblem: true);
         w.UpdateLayout();
         FrameworkElement focused = Assert.IsAssignableFrom<FrameworkElement>(System.Windows.Input.Keyboard.FocusedElement);
         Rect where2 = Box(focused, w);

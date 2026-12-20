@@ -53,7 +53,7 @@ public sealed class SnowflakeGeoIpUpdate(IServiceManager sc, IProxyFiles files, 
 
         public IReadOnlyList<ElevatedStep> Steps() =>
         [
-            new("Checking this is your Puddle Jumper", Check, Checks: true),
+            new("Checking that this sharing is yours", Check, Checks: true),
             new("Looking for a newer list of countries", Find, Checks: true),
             new("Stopping sharing for a moment, if needed", Stop, UndoStop),
             new("Saving the list of countries", Save, UndoSave),

@@ -264,11 +264,14 @@ public sealed class RealSettingsPicturesTests
         w.Close();
     });
 
+    private const string OutlinedInfo = "\uE946";   // Segoe MDL2 Assets: Info
+    private const string SolidInfo = "\uF167";      // Segoe MDL2 Assets: InfoSolid
+
     [Theory]
     [MemberData(nameof(Modes))]
     public void OpenAndClosedInfoGlyphsDifferInShape(BrandMode mode) => Sta.Run(() =>
     {
-        // not by colour alone (first review): the closed glyph is the "i", the open one a cross, in the glyph's own template, and each is really drawn
+        // not by colour alone (first review): the closed glyph is the outlined "i", the open one the solid "i", in the glyph's own template, and each is really drawn
         foreach (bool open in OpenOrNot)
         {
             SettingsWindow w = Shown(mode, open, problem: false);
@@ -278,7 +281,7 @@ public sealed class RealSettingsPicturesTests
             foreach (ToggleButton glyph in Looks.Walk(w).OfType<ToggleButton>().Where(IsGlyph).Where(g => g.IsVisible))   // the hidden Countries card has none to draw
             {
                 TextBlock icon = (TextBlock)glyph.Template.FindName("AIcon", glyph);
-                Assert.Equal(open ? "" : "", icon.Text);
+                Assert.Equal(open ? SolidInfo : OutlinedInfo, icon.Text);   // the outlined "i" closed, the same "i" drawn solid open: never a cross
                 (_, int marks) = Measure(pixels, Inside(icon, w));
                 Assert.True(marks >= 10, $"{mode}: the {(open ? "open" : "closed")} glyph is not drawn");
             }

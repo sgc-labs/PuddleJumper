@@ -1411,11 +1411,12 @@ public partial class MainWindow : Window
         // No folder while Windows has the service stopped: part of sharing was left behind, and its button removes it. A look that could not tell changes nothing.
         if (state != SharingProgramState.Unknown && _status.NoteLeftBehind(state == SharingProgramState.NotSetUp && _status.IsStopped)
             && _shown is { Reading: null } && !_asking) { ApplyView(_status.Show(null, Clock())); }
-        bool offer = OffersSharingButton(state);
-        bool focused = AUpdateNow.IsKeyboardFocused;
+        bool offer = OffersSharingButton(state) && !(News.SharingUpdatePutAway && state == SharingProgramState.UpdateReady);
+        bool focused = AUpdateNow.IsKeyboardFocused || AUpdateLater.IsKeyboardFocused;
         AUpdate.Visibility = offer ? Visibility.Visible : Visibility.Collapsed;   // shown before it is said, so a screen reader can find what it was told about
         if (offer)
         {
+            AUpdateLater.Visibility = state == SharingProgramState.UpdateReady ? Visibility.Visible : Visibility.Collapsed;
             AUpdateNow.Visibility = _status.AccountCanApprove ? Visibility.Visible : Visibility.Collapsed;   // a standard account is told, and given no button
             AUpdateNow.Content = AsksFirst(SharingButton(state));
             AutomationProperties.SetName(AUpdateNow, SharingButton(state));
@@ -1424,6 +1425,14 @@ public partial class MainWindow : Window
             LiveRegion.Say(AUpdateText, _status.AccountCanApprove ? SharingLine(state) : SharingStandardLine(state), always: appears);
         }
         else if (focused) { _ = AAction.IsVisible ? AAction.Focus() : Focus(); }   // the button went with the keyboard on it: keep it somewhere
+    }
+
+    /// <summary>Later on the update card: the note goes away while the app runs. The keyboard moves to the footer's button.</summary>
+    private void OnUpdateLater(object sender, RoutedEventArgs e)
+    {
+        News.SharingUpdatePutAway = true;
+        AUpdate.Visibility = Visibility.Collapsed;
+        _ = AAction.IsVisible ? AAction.Focus() : Focus();   // the button went with the keyboard on it: keep it somewhere
     }
 
     private async void OnUpdateSharing(object sender, RoutedEventArgs e) => await UpdateSharingAsync();

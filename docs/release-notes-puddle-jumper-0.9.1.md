@@ -21,7 +21,7 @@ Nobody browses from your internet address: what passes through goes only to the 
 - **New choices in setup.** On a first install, **Options** has **Check for new versions**, **Open Puddle Jumper when I sign in to Windows** and **Add a desktop shortcut**, and a link to the **Privacy policy**.
 - **It says when an antivirus has removed or blocked Snowflake**, with a button to put it back or to open Windows Security.
 - **Is it safe for me?** in About answers the questions people ask before they share.
-- **The record for troubleshooting says more:** what the sharing program is doing, and whether Windows Firewall is on.
+- **The log file says more:** what the sharing program is doing, and whether Windows Firewall is on.
 - **Clearer in a standard account.** It says an administrator has to set up sharing, instead of offering a button that can't work.
 - **Fixes:** the data figure is now called data used, and a PC that has helped nobody says 0. The sharing program saves its crash log again. Changing your PC's time zone no longer restarts the monthly data limit. A wrong clock no longer loses the date your totals started. Setting up or removing sharing now handles a speed limit left behind when a removal was cut short. **Set up** no longer turns on opening at sign-in when you turned it off in Windows' Startup apps. On Windows Home, the notice before setting up no longer speaks of a speed limit. That edition does not have one. The Remove buttons leave sharing that another app set up as it is.
 
@@ -109,7 +109,7 @@ Made by SGC Labs. Free software (GPL-3.0-or-later). Not made or endorsed by the 
 | Options on a first install, and its three choices | `src\PuddleJumper.Setup\SetupWording.cs`; `installer\Package.wxs` (the shortcut) |
 | Snowflake removed or blocked by an antivirus, and the two buttons | `SnowflakeSummary.cs` (`ProgramMissing`, `ProgramBlocked`); `ProxyStatus.cs` (#81, #82) |
 | Is it safe for me? | `Wording.cs`; `AboutWindow.xaml` (#89) |
-| The record for troubleshooting | `SharingRecord.cs` and the Windows Firewall part beside it (#105, #108) |
+| The log file | `SharingRecord.cs` and the Windows Firewall part beside it (#105, #108) |
 | A standard account is told an administrator has to set up sharing | `SnowflakeSummary.NeedsAdministrator`; `ProxyStatus.AccountCanApprove` (#201) |
 | After the update only that account sees sharing; Remove sharing in another account | `SnowflakeLayoutRights.RootSddl`, `DataSddl`; `ConfirmWords.OnlyThisAccount`, `RemoveOthersSharing`; `ControlAction.RemoveSharing`; `SnowflakeSummary.SetUpByAnother`; `docs\decisions.md`, 19 Dec 2026 |
 | A wrong clock keeps the date the totals started; only after Update Snowflake | `snowflake\host\state.go` (`Since`, `readSince`; #84); `Totals` is as it was, so 0.9.0's program and the new one read each other's totals. The settings have one new key, `PauseOnMetered`, written only for the program this version pins (`SnowflakeSettingsChange`), and past months are in a file of their own that 0.9.0's program never opens |

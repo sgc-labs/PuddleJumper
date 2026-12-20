@@ -78,7 +78,7 @@ public sealed class SettingsCloseTests
         (PjSettings w, _) = Settings(answer: true);
         Assert.Equal("Close", w.AClose.Content);
         Assert.True(w.AClose.IsCancel && !w.AClose.IsDefault);   // Esc still closes; Enter still saves
-        Assert.Equal("Closes this window. Asks first if a change is not saved.", AutomationProperties.GetHelpText(w.AClose));
+        Assert.Equal("Closes this window without saving. Asks first if a change is not saved.", AutomationProperties.GetHelpText(w.AClose));
         w.Close();
     });
 
@@ -192,6 +192,20 @@ public sealed class SettingsCloseTests
         w.APeople.Text = "010";
         Assert.True(Closed(w, PressClose));
         Assert.Empty(run.Asked);
+    });
+
+    [Fact]
+    public void ALongNumberIsShownGroupedAndTypedGroupedOrNotItIsTheSameNumber() => Sta.Run(() =>
+    {
+        PjSettings w = new(new SnowflakeSettings(150, 12345, 12000, 1, true, true), 0) { Confirm = _ => false };
+        System.Globalization.CultureInfo culture = System.Globalization.CultureInfo.CurrentCulture;
+        Assert.Equal("150", w.APeople.Text);                             // a small number is left as it is
+        Assert.Equal((12000).ToString("N0", culture), w.AGB.Text);       // a long one is grouped, like the figures the windows show
+        Assert.False(w.HasUnsavedChanges);
+        w.AGB.Text = "12000";                                            // the same number typed without the separator
+        Assert.False(w.HasUnsavedChanges);
+        w.AGB.Text = (12001).ToString("N0", culture);
+        Assert.True(w.HasUnsavedChanges);                                // a different number, typed grouped, still counts
     });
 
     [Fact]

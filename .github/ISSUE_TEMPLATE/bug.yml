@@ -25,5 +25,5 @@ body:
   - type: textarea
     id: record
     attributes:
-      label: Record for troubleshooting
+      label: Log file
       description: "About can save a text file of what Puddle Jumper changed and how sharing has run on this PC, with no folder, account or computer names or addresses in it. Paste its text here if you have it."

@@ -10,6 +10,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using PuddleJumper.Core;
+using Sgc.Core;
 using Sgc.Shell;
 using Sgc.Shell.Design;
 
@@ -348,7 +349,7 @@ public partial class AboutWindow : Window
     private readonly EventHandler _found;
 
     /// <summary>The words on the button that gets a newer version, under this copy's own version.</summary>
-    internal static string GetVersionText(ReleaseVersion newer) => "Get version " + newer;
+    internal static string GetVersionText(ReleaseVersion newer) => "Get newer version " + newer;
 
     /// <summary>
     /// Replaces the check button with the one that gets the newer version. Keyboard focus on the check moves with it,
@@ -361,7 +362,7 @@ public partial class AboutWindow : Window
         AGetNew.Content = GetVersionText(newer);
         AGetNew.Visibility = Visibility.Visible;   // shown before it takes the focus, so it can
         ACheckNew.Visibility = Visibility.Collapsed;
-        ANewState.Visibility = Visibility.Collapsed;
+        ANewState.Visibility = ANewRow.Visibility = Visibility.Collapsed;
         if (wasOnCheck) { _ = AGetNew.Focus(); }
     }
 
@@ -381,7 +382,7 @@ public partial class AboutWindow : Window
     {
         if (!ACheckNew.IsEnabled) { return; }
         ACheckNew.IsEnabled = false;   // not twice at once
-        ShowNewState(CheckingText);
+        ShowNewState(CheckingText, SummaryLevel.Paused);
         string said;
         try
         {
@@ -407,7 +408,7 @@ public partial class AboutWindow : Window
             return;
         }
         FocusUnlessMoved(ACheckNew);   // keyboard focus stays on the button that was pressed
-        ShowNewState(said);
+        ShowNewState(said, said == NewestText ? SummaryLevel.Good : SummaryLevel.Warning);
     }
 
     /// <summary>Puts the keyboard on <paramref name="to"/>, unless the person moved it to something else in the window while it asked (which can take ten seconds).</summary>
@@ -417,9 +418,11 @@ public partial class AboutWindow : Window
         _ = to.Focus();
     }
 
-    private void ShowNewState(string sentence)
+    /// <summary>Says what the check is doing or came to, with a shape beside the words: a ring while it asks, a disc for "newest", a triangle for "could not check".</summary>
+    private void ShowNewState(string sentence, SummaryLevel level)
     {
-        ANewState.Visibility = Visibility.Visible;
+        ANewMark.Level = level;
+        ANewState.Visibility = ANewRow.Visibility = Visibility.Visible;
         LiveRegion.Say(ANewState, sentence, always: true);   // again, if the same answer comes again on the next press
     }
 

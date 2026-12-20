@@ -108,7 +108,9 @@ public sealed class WindowAccessTests
                     Assert.Contains(shown.TrimEnd('…'), name, StringComparison.OrdinalIgnoreCase);
                 }
             }
-            Assert.Equal(controls.Length, controls.Select(c => Peer(c).GetName()).Distinct().Count());   // two controls never share a name
+            // two controls never share a name
+            Assert.True(controls.Length == controls.Select(c => Peer(c).GetName()).Distinct().Count(),
+                $"{w.GetType().Name}: two controls share a name: " + string.Join(", ", controls.Select(c => $"{c.Name}='{Peer(c).GetName()}'")));
             w.Close();
         }
     });
@@ -218,7 +220,7 @@ public sealed class WindowAccessTests
         Assert.False(ScrollAccess.NeedsScrolling(w.AScroll.ScrollableHeight), $"{w.AScroll.ScrollableHeight} out of view on a screen 4000 tall");
         Assert.False(w.AScroll.IsTabStop);
         Assert.False(w.AScroll.Focusable);
-        Assert.Equal(["Check for a newer version", "Licence", "Source code", "Other software", "Save a record for troubleshooting", "Is it safe for me", "Legal, and what is shared"], TabOrder(w));
+        Assert.Equal(["Check for a newer version", "Is it safe for me", "Licence", "Source code", "Other software", "Save a log file", "Legal, and what is shared"], TabOrder(w));
         Assert.Same(w.AClose, Looks.Focused(w));   // and it ends back on Close
         w.Close();
     });

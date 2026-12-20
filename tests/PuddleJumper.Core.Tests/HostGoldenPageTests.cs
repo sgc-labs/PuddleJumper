@@ -195,7 +195,7 @@ public sealed class HostGoldenPageTests
         SnowflakeReading r = SnowflakeMetrics.Parse(beta);
         Assert.Null(r.TotalsSince);
         Assert.NotNull(r.PeriodStart);
-        Assert.Equal("Connections " + SnowflakeSummary.Together("since " + r.PeriodStart!.Value.ToLocalTime().ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture)), SnowflakeSummary.Figures(r)[1].Label);
+        Assert.Equal("Connections this month", SnowflakeSummary.Figures(r)[1].Label);   // no date to name: the period itself, from its start
         Assert.Equal("Starting up", SnowflakeSummary.Of(r).Headline);
     }
 }

@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using Microsoft.Win32;
 using PuddleJumper.Core;
+using Sgc.Core;
 using Sgc.TestSupport;
 using PjAbout = PuddleJumper.App.AboutWindow;
 using PjWindow = PuddleJumper.App.MainWindow;
@@ -268,7 +269,7 @@ public sealed class ReleaseCheckTests
         PjAbout w = About(_ => Task.FromResult<ReleaseVersion?>(V("0.9.2")), news, () => opened++);
         Click(w.ACheckNew);
         Assert.True(Sta.Until(() => w.AGetNew.Visibility == Visibility.Visible));
-        Assert.Equal("Get version 0.9.2", w.AGetNew.Content);
+        Assert.Equal("Get newer version 0.9.2", w.AGetNew.Content);
         Assert.Equal("Opens the page Puddle Jumper is downloaded from, in your browser.", AutomationProperties.GetHelpText(w.AGetNew));
         Assert.Equal(Visibility.Collapsed, w.ACheckNew.Visibility);
         Assert.Equal(Visibility.Collapsed, w.ANewState.Visibility);   // the button says it
@@ -308,7 +309,7 @@ public sealed class ReleaseCheckTests
         // the two versions are read together: version, then what gets the newer one, in the banner
         PjAbout w = About(_ => Task.FromResult<ReleaseVersion?>(null));
         StackPanel actions = Assert.IsType<StackPanel>(w.AVersion.Parent);
-        Assert.Equal(new UIElement[] { w.AVersion, w.ACheckNew, w.AGetNew, w.ANewState }, actions.Children.Cast<UIElement>());
+        Assert.Equal(new UIElement[] { w.AVersion, w.ACheckNew, w.AGetNew, w.ANewRow }, actions.Children.Cast<UIElement>());
         w.Close();
     });
 
@@ -352,6 +353,30 @@ public sealed class ReleaseCheckTests
     });
 
     [Fact]
+    public void AboutPutsAShapeBesideWhatTheCheckCameTo() => Sta.Run(() =>
+    {
+        // never by words alone or colour alone: a ring while it asks, a disc for "newest", a triangle for "could not check"
+        Sta.UseDispatcherContext();
+        TaskCompletionSource<ReleaseVersion?> answer = new();
+        PjAbout w = About(_ => answer.Task);
+        Assert.Equal(Visibility.Collapsed, w.ANewRow.Visibility);
+        Click(w.ACheckNew);
+        Assert.Equal(Visibility.Visible, w.ANewRow.Visibility);
+        Assert.Equal(SummaryLevel.Paused, w.ANewMark.Level);
+        answer.SetResult(V("0.9.0"));
+        Assert.True(Sta.Until(() => w.ACheckNew.IsEnabled && w.ANewState.Text != PjAbout.CheckingText));
+        Assert.Equal(SummaryLevel.Good, w.ANewMark.Level);
+        w.Close();
+        PjAbout failed = About(_ => Task.FromResult<ReleaseVersion?>(null));
+        Click(failed.ACheckNew);
+        Assert.True(Sta.Until(() => failed.ACheckNew.IsEnabled && failed.ANewState.Text != PjAbout.CheckingText));
+        Assert.Equal(PjAbout.CouldNotCheckText, failed.ANewState.Text);
+        Assert.Equal(SummaryLevel.Warning, failed.ANewMark.Level);
+        Assert.Equal(Visibility.Visible, failed.ANewRow.Visibility);
+        failed.Close();
+    });
+
+    [Fact]
     public void AboutAsksOnceAtATimeAndSaysItIsChecking() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
@@ -375,7 +400,7 @@ public sealed class ReleaseCheckTests
         Assert.True(news.Offer(V("0.9.3")));
         PjAbout w = About(_ => Task.FromResult<ReleaseVersion?>(null), news);
         Assert.Equal(Visibility.Visible, w.AGetNew.Visibility);
-        Assert.Equal("Get version 0.9.3", w.AGetNew.Content);
+        Assert.Equal("Get newer version 0.9.3", w.AGetNew.Content);
         Assert.Equal(Visibility.Collapsed, w.ACheckNew.Visibility);
         w.Close();
     });
@@ -386,12 +411,12 @@ public sealed class ReleaseCheckTests
         ReleaseNews news = new(V("0.9.0"));
         PjAbout w = About(_ => Task.FromResult<ReleaseVersion?>(null), news);
         Assert.True(news.Offer(V("0.9.1")));
-        Assert.Equal("Get version 0.9.1", w.AGetNew.Content);
+        Assert.Equal("Get newer version 0.9.1", w.AGetNew.Content);
         Assert.Equal(Visibility.Visible, w.AGetNew.Visibility);
         Assert.Equal(Visibility.Collapsed, w.ACheckNew.Visibility);
         w.Close();
         Assert.True(news.Offer(V("0.9.2")));
-        Assert.Equal("Get version 0.9.1", w.AGetNew.Content);   // a closed window is not told
+        Assert.Equal("Get newer version 0.9.1", w.AGetNew.Content);   // a closed window is not told
     });
 
     // --- the main window's card and the tray ---

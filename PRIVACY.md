@@ -24,7 +24,7 @@ This page describes Puddle Jumper from version 0.9.1. Version 0.9.0 does not che
 - One value in your own part of the Windows registry (where Windows and apps keep settings) that holds your choice of whether it starts when you sign in. It is kept once that choice has been set in the setup window, in Settings or by setting sharing up. Version 0.9.0 did not keep it.
 - While **Check for new versions** is off, one value in your own part of the Windows registry that says so. Turning it on again removes it.
 - Where you last left its windows on your screen, and their size if you changed it. This is kept in `SGC Labs\Puddle Jumper` in your own `AppData\Local` folder. Each account on this PC has its own.
-- A file, only if you choose to save one with **Save a record for troubleshooting** in About. It goes where you choose.
+- A file, only if you choose to save one with **Save a log file** in About. It goes where you choose.
 
 **Keep logs** in Settings turns the logs and the note off. Once it is off, **Delete logs…** deletes what was kept; the totals, past months included, stay.
 

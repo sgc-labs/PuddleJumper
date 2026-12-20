@@ -9,7 +9,7 @@
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanResize" shell:TextScale.Grows="True" shell:Placement.Remembers="settings"
         FocusManager.FocusedElement="{Binding ElementName=ALimitPeople}">
     <!-- Settings (docs\design\puddle-jumper-design.md section 11.2). One column of cards; each setting's explanation sits behind its "i".
-         The removals have their own section, and Cancel and Save stay in a footer that is always in view. The choices scroll on a small
+         The removals have their own section, and Close and Save stay in a footer that is always in view. The choices scroll on a small
          screen or with big text; errors, refusals and update notices sit outside the scrolling part so they stay visible. The notice that this copy was
          replaced is the first thing in the window, above the choices, so it is seen before anything is touched. A number that cannot be used is said
          directly under its box, which has the error edge, and Save stays off until it is mended. Enter saves, Esc cancels.
@@ -293,12 +293,12 @@
                         <StackPanel x:Name="ACountryNotes" Margin="20,0,20,12" Visibility="Collapsed">
                             <TextBlock x:Name="ACountryText" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" />
                             <TextBlock x:Name="ACountryNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="0,4,0,0" Visibility="Collapsed" />
-                            <TextBlock x:Name="ACountryHelp" Text="Adds or updates the list of countries. Sharing stops for a moment, and anyone being helped moves to another volunteer. Asks first, and Windows asks for your permission." Style="{DynamicResource Brand.Style.Text.Secondary}"
+                            <TextBlock x:Name="ACountryHelp" Text="Adds or updates the list used to count the people helped by country. Sharing stops for a moment, and anyone being helped moves to another volunteer. Asks first, and Windows asks for your permission." Style="{DynamicResource Brand.Style.Text.Secondary}"
                                        Margin="0,4,0,0" Visibility="Collapsed" />
                         </StackPanel>
                         <!-- a button for the fix, there only while there is one; its own padding is 16, so 4 before it puts its words on the card's 20 inset, under the notes' words (as Delete logs) -->
                         <Button x:Name="ACountryButton" Style="{DynamicResource Brand.Style.Button.Quiet}" HorizontalAlignment="Left" Margin="4,0,20,8" Visibility="Collapsed"
-                                AutomationProperties.HelpText="Adds or updates the list of countries. Sharing stops for a moment, and anyone being helped moves to another volunteer. Asks first, and Windows asks for your permission." />
+                                AutomationProperties.HelpText="Adds or updates the list used to count the people helped by country. Sharing stops for a moment, and anyone being helped moves to another volunteer. Asks first, and Windows asks for your permission." />
                     </StackPanel>
                 </ContentControl>
 
@@ -341,7 +341,7 @@
         <Border Grid.Row="3" Style="{DynamicResource Brand.Style.FooterBar}">
             <shell:ButtonRow>
                 <Button x:Name="AClose" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Close" IsCancel="True"
-                        AutomationProperties.HelpText="Closes this window. Asks first if a change is not saved." />
+                        AutomationProperties.HelpText="Closes this window without saving. Asks first if a change is not saved." />
                 <Button x:Name="ASave" Style="{DynamicResource Brand.Style.Button.Primary}" Content="Save" IsDefault="True"
                         AutomationProperties.HelpText="Saves your changes. Windows may ask for your permission." />
             </shell:ButtonRow>

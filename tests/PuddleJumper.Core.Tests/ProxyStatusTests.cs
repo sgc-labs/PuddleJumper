@@ -179,7 +179,8 @@ public sealed class ProxyStatusTests
             Assert.True(v.Summary.HasNoSharingHere);
             Assert.Equal(SummaryLevel.Paused, v.Summary.Level);
             Assert.Equal("Someone else set sharing up", v.Summary.Headline);
-            Assert.Equal("Use the Windows account that set up sharing.", v.Summary.Line);
+            // the line says what the person can do: use that account, or have it removed (by themselves, or by an administrator)
+            Assert.Equal(canApprove ? "Use their Windows account, or remove sharing." : "Use their Windows account, or ask an administrator.", v.Summary.Line);
         }
 
         ProxyStatus pressed = new();
@@ -444,9 +445,9 @@ public sealed class ProxyStatusTests
         Assert.Equal("Did not stay on", gone.Summary.Headline);
         Assert.Equal(ControlAction.Start, gone.Action);
         s.NoteStopped(false);                                            // then it is running, and silent
-        Assert.Equal("Sharing's status cannot be read", s.Observe(null, T + ProxyStatus.StartPatience)!.Summary.Headline);
+        Assert.Equal("Cannot check sharing", s.Observe(null, T + ProxyStatus.StartPatience)!.Summary.Headline);
         s.NoteChanging();                                                // stopping: no longer said to be up
-        Assert.NotEqual("Sharing's status cannot be read", s.Show(null, T + ProxyStatus.StartPatience).Summary.Headline);
+        Assert.NotEqual("Cannot check sharing", s.Show(null, T + ProxyStatus.StartPatience).Summary.Headline);
     }
 
     [Fact]
@@ -460,7 +461,7 @@ public sealed class ProxyStatusTests
         Assert.Equal(ControlAction.None, s.Current!.Action);
         Assert.Equal("Starting up", s.Observe(null, T.AddSeconds(170))!.Summary.Headline);
         ProxyView gone = s.Observe(null, T + ProxyStatus.StartPatience)!;
-        Assert.Equal("Sharing's status cannot be read", gone.Summary.Headline);           // up for three minutes and still silent: it runs and cannot be checked
+        Assert.Equal("Cannot check sharing", gone.Summary.Headline);           // up for three minutes and still silent: it runs and cannot be checked
         Assert.Equal(ControlAction.Pause, gone.Action);                 // Start would do nothing; it may still be sharing
         Assert.Equal(TimeSpan.FromMinutes(3), ProxyStatus.StartPatience);
     }
@@ -484,8 +485,8 @@ public sealed class ProxyStatusTests
         ProxyStatus s = new();
         s.NoteStopped(false);
         ProxyView silent = s.Show(null, T);
-        Assert.Equal("Sharing's status cannot be read", silent.Summary.Headline);
-        Assert.Equal("Sharing may still be on.", silent.Summary.Line);
+        Assert.Equal("Cannot check sharing", silent.Summary.Headline);
+        Assert.Equal("It may still be on.", silent.Summary.Line);
         Assert.DoesNotContain("is on", silent.Summary.Headline + silent.Summary.Line + silent.Summary.More, StringComparison.Ordinal);
     }
 

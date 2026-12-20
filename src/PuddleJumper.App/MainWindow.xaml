@@ -43,8 +43,13 @@
                     <shell:EdgeRow Gap="12">
                         <TextBlock x:Name="AUpdateText" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center" TextWrapping="Wrap"
                                    AutomationProperties.LiveSetting="Polite" />
-                        <!-- Its help text is set with its line: an update that is ready and one that was cut short do different things. -->
-                        <Button x:Name="AUpdateNow" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Update Snowflake…" AutomationProperties.Name="Update Snowflake" Click="OnUpdateSharing" />
+                        <StackPanel Orientation="Horizontal">
+                            <!-- Later only for an update that is ready: a repair or a replacement is what lets sharing run, so it stays. -->
+                            <Button x:Name="AUpdateLater" Style="{DynamicResource Brand.Style.Button.Quiet}" Content="Later" Margin="0,0,8,0" Click="OnUpdateLater"
+                                    AutomationProperties.Name="Later, for the Snowflake update" AutomationProperties.HelpText="Puts this note away for now." />
+                            <!-- Its help text is set with its line: an update that is ready and one that was cut short do different things. -->
+                            <Button x:Name="AUpdateNow" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Update Snowflake…" AutomationProperties.Name="Update Snowflake" Click="OnUpdateSharing" />
+                        </StackPanel>
                     </shell:EdgeRow>
                 </ContentControl>
 

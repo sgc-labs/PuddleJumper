@@ -62,7 +62,7 @@ public sealed class ConfirmWindowTests
         PjConfirm keep = new(MainWindow.AppName, ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere));
         Assert.EndsWith("Your other changes are still saved.", HelpOf(keep.ANo), StringComparison.Ordinal);
         keep.Close();
-        PjConfirm keepNothing = new(MainWindow.AppName, ConfirmWords.DeleteLogs("Keep them"));
+        PjConfirm keepNothing = new(MainWindow.AppName, ConfirmWords.DeleteLogs("Keep the logs"));
         Assert.EndsWith("Nothing is saved.", HelpOf(keepNothing.ANo), StringComparison.Ordinal);
         keepNothing.Close();
         PjConfirm plain = new(MainWindow.AppName, ConfirmWords.RemoveSharing);

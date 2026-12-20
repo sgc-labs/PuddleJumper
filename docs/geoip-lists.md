@@ -27,7 +27,7 @@ A heading and a sentence, from `GeoIpReport`, and a button only when it helps:
 
 Check again looks at the lists again and asks nothing.
 
-Pressing the button first says: "Sharing stops for a moment, and anyone being helped moves to another volunteer. If sharing was paused, it runs for up to 30 seconds first, then pauses again.", and behind Learn more: "It adds or updates the list of countries used for counts. Windows asks for your permission next." (`ConfirmCopy.UpdateCountries`; `docs/elevated-helper.md`, "Country lists": a running or paused proxy is stopped and started again, and a paused one is paused again; a stopped one is not started.) Windows then asks for permission, as for every change.
+Pressing the button first says: "Sharing stops for a moment, and anyone being helped moves to another volunteer. If sharing was paused, it runs for up to 30 seconds first, then pauses again.", and behind Learn more: "It adds or updates the list Puddle Jumper uses to count the people it helps by country. Windows asks for your permission next." (`ConfirmCopy.UpdateCountries`; `docs/elevated-helper.md`, "Country lists": a running or paused proxy is stopped and started again, and a paused one is paused again; a stopped one is not started.) Windows then asks for permission, as for every change.
 
 The main window shows which countries people connected from, once there are some. This is the `ACountries` line in `MainWindow.xaml.cs`. Settings says so while counts are on. "Counting which countries people connect from." means the proxy has the lists it needs to keep them. The row is a plain statement, with no On or Off. Nothing in Settings switches counting on or off.
 

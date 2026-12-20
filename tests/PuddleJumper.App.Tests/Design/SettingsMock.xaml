@@ -100,7 +100,7 @@
                 <StackPanel>
                     <shell:EdgeRow Style="{StaticResource ARow}">
                         <CheckBox x:Name="AKeepLogs" Style="{StaticResource Brand.Style.Switch}" Content="Keep logs" IsChecked="True"
-                                  AutomationProperties.HelpText="When on, short notes are kept for working out why something went wrong." />
+                                  AutomationProperties.HelpText="When on, logs are kept for working out what went wrong." />
                         <d:InfoGlyphButton x:Name="ALogsInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About logs" />
                     </shell:EdgeRow>
                     <TextBlock x:Name="ALogsNote" Text="x" Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
@@ -128,7 +128,7 @@
                                VerticalAlignment="Center" Padding="0,8" AutomationProperties.LiveSetting="Polite" />
                     <d:InfoGlyphButton x:Name="ACountryInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About country counts" />
                 </shell:EdgeRow>
-                    <TextBlock Text="Adds or updates the list of countries. Sharing stops for a moment, and anyone being helped moves to another volunteer. Asks first, and Windows asks for your permission." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
+                    <TextBlock Text="Adds or updates the list used to count the people helped by country. Sharing stops for a moment, and anyone being helped moves to another volunteer. Asks first, and Windows asks for your permission." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
                                Visibility="{Binding IsChecked, ElementName=ACountryInfo, Converter={StaticResource AShow}}" />
                 </StackPanel>
             </ContentControl>
@@ -145,7 +145,7 @@
         <Border Style="{StaticResource Brand.Style.FooterBar}">
             <WrapPanel HorizontalAlignment="Right">
                 <Button x:Name="AClose" Style="{StaticResource Brand.Style.Button.Secondary}" Content="Close" IsCancel="True" Margin="0,0,10,0"
-                        AutomationProperties.HelpText="Closes this window without saving." />
+                        AutomationProperties.HelpText="Closes this window without saving. Asks first if a change is not saved." />
                 <Button x:Name="ASave" Style="{StaticResource Brand.Style.Button.Primary}" Content="Save" IsDefault="True"
                         AutomationProperties.HelpText="Saves your changes. If sharing is changed, Windows asks for your permission first." />
             </WrapPanel>

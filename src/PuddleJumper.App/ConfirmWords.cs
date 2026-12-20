@@ -16,7 +16,7 @@ internal static class ConfirmWords
     internal const string KeepWhatIsThere = "Keep what is there";
 
     /// <summary>The "no" button of the button that deletes the logs: nothing is saved.</summary>
-    internal const string KeepThem = "Keep them";
+    internal const string KeepThem = "Keep the logs";
 
     /// <summary>The "no" button of the question for a lowered number of people.</summary>
     internal const string DoNotSave = "Do not save";
@@ -87,8 +87,8 @@ internal static class ConfirmWords
     /// <param name="turnsOff">True when Save was pressed with logs turned off. That change is saved whichever button is pressed, and the line says so.</param>
     internal static ConfirmCopy DeleteLogs(string keep, bool savesOthers = false, bool turnsOff = false) => new(
         "Delete the logs?",
-        "Puddle Jumper's log, its record of crashes and its note of what it did are deleted for good. The totals are not." + (savesOthers ? " Your other changes in this window are saved with it." : "") + (turnsOff ? " Turning logs off is saved either way." : ""),
-        "The logs are the short notes kept for working out what went wrong. Windows asks for your permission with the save.",
+        "The sharing log, its crash log and the log of changes are deleted for good. The totals are not." + (savesOthers ? " Your other changes in this window are saved with it." : "") + (turnsOff ? " Turning logs off is saved either way." : ""),
+        "Logs help work out what went wrong. Windows asks for your permission with the save.",
         "Delete logs",
         keep,
         keep == KeepWhatIsThere ? "Keeps the logs. Your other changes are still saved." : "Keeps the logs. Nothing is saved.",
@@ -177,7 +177,7 @@ internal static class ConfirmWords
         return new(
             action + "?",
             "Sharing stops for a moment, and anyone being helped moves to another volunteer. If sharing was paused, it runs for up to 30 seconds first, then pauses again.",
-            "It adds or updates the list of countries used for counts. Windows asks for your permission next.",
+            "It adds or updates the list Puddle Jumper uses to count the people it helps by country. Windows asks for your permission next.",
             add ? "Add" : "Update",
             "Not now",
             GoesAheadIsMain: true);

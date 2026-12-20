@@ -36,7 +36,7 @@ On a PC or VM where sharing is not set up (main window says "Not set up yet"), p
 | Step | Expected | Where from | Result |
 |---|---|---|---|
 | Open About | Keyboard is on Close; Enter or Esc closes | `WindowAccessTests.TabVisitsTheAboutWindowTopToBottomAndEndsOnClose`, `EnterAndEscBothCloseTheAboutWindow` | |
-| Tab round | Check for a newer version (under the version), Licence, Source code, Other software, Save a record for troubleshooting, Is it safe for me (named without its question mark), Legal, and what is shared, then Close (a scrolling area comes first only when About scrolls on this screen) | same test | |
+| Tab round | Check for a newer version (under the version), Licence, Source code, Other software, Save a log file, Is it safe for me (named without its question mark), Legal, and what is shared, then Close (a scrolling area comes first only when About scrolls on this screen) | same test | |
 | Listen to Licence and Save a record... | Names are the labels ("Licence", "Source code", "Other software"), with the detail as help text (Licence: opens the GNU General Public License, version 3 or later); the save button's help says nothing is sent and the file has no folders, account or computer names or addresses. (commit `842fc2b` made the names the labels; design 11.5 says the same.) | `AboutWindow.xaml` lines 39-50 | |
 | Open "Is it safe for me?" | Expand state is said; seven lines, each heard whole, question first; "Open the legal FAQ" comes straight after the question about the law and opens the Tor Project's legal FAQ in the browser; Close stays on the screen | design 11.5, `PjSafetyAnswersTests` | |
 | Open "Legal, and what is shared" | Expand state is said; the small print includes what Snowflake is; Close stays on the screen | design 11.5 | |
@@ -94,7 +94,7 @@ Do it during the boot of check 6: when the window offers Start sharing and `Get-
 | Service still starting after 30 s | Still "Starting up" for up to 3 minutes while Windows says it is starting or running; never "Did not stay on" | `ProxyStatus.StartPatience` | |
 | Service stopped after the press | "Did not stay on", "Start it again.", Start sharing, once Windows is asked again (every 30 s) | same | |
 | In a test VM only: stop sharing, rename `sgc-snowflake.exe` away, open the window | "Snowflake is missing", "Put it back to share again.", Put back Snowflake; pressing it asks, Windows asks permission, and sharing starts if it was switched on (#81) | design 11.1 (Snowflake is missing row) | |
-| In a test VM only: as above, and rename the copy of `sgc-snowflake.exe` in Puddle Jumper's own folder away too | "Snowflake is missing", "Install Puddle Jumper again.", the install-again button and no Start; it opens the download page; after installing again, Put back Snowflake is offered | |
+| In a test VM only: as above, and rename the copy of `sgc-snowflake.exe` in Puddle Jumper's own folder away too | "Snowflake is missing", "Its spare copy is gone too. Install again.", the install-again button and no Start; it opens the download page; after installing again, Put back Snowflake is offered | |
 | In a test VM only: have the antivirus block the program (the EICAR test file is not the program, so record how it was blocked), press Start sharing | "Blocked by your antivirus", "Allow the file sgc-snowflake.exe in your antivirus.", Open Windows Security, which opens it, and Check again beside it: after allowing the file, Check again brings back Start sharing (#82, #243); if this cannot be made to happen, record not known | design 11.1 (Blocked row) | |
 | What the window says if you then end the service yourself (`sc stop`, administrator prompt) and Windows restarts it by its own recovery setting | Not known: record | none | |
 
@@ -118,7 +118,7 @@ An old build with sharing set up, then a new build whose sharing program differs
 |---|---|---|---|
 | Install the new build over the old one, by hand and once with `/qn`; look at the hash and the service's process before opening the app | Both unchanged: an upgrade never updates the sharing program | `docs\packaging-puddle-jumper.md`, "An upgrade and the sharing program" | |
 | Open Settings | Strip: "A newer version of Snowflake, the program that does the sharing, is ready. Anyone Puddle Jumper is helping moves to another volunteer after a short pause." and one button "Update Snowflake" | `SettingsWindow.xaml.cs` `SharingUpdateText` | |
-| Main window | A card in the scrolling part, under the headline: "A newer Snowflake, the sharing program, is ready." and one button "Update Snowflake"; it is said as it appears, and the keyboard stays where it was | `MainWindow.xaml.cs` `ShowSharingUpdate`, `SharingUpdateLine` | |
+| Main window | A card in the scrolling part, under the headline: "A newer Snowflake, the sharing program, is ready." and the buttons "Later" (only for an update that is ready) and "Update Snowflake"; it is said as it appears, and the keyboard stays where it was | `MainWindow.xaml.cs` `ShowSharingUpdate`, `SharingUpdateLine` | |
 | Press Update Snowflake | The question says sharing stops while it updates, people being helped move to another volunteer after a short pause ("They are moved to another volunteer." behind Learn more), a paused sharing runs up to 30 s before it is paused again, settings and totals are kept, Windows asks next; buttons "Update Snowflake" and "Not now" | `ConfirmCopy.UpdateSharing` | |
 | Allow it | Progress window; sharing stops and starts; the strip goes and "Sharing is up to date." shows above the footer; totals and settings the same; the hash is the installed copy's (`C:\Program Files\PuddleJumper\current\snowflake\sgc-snowflake.exe`) | design 11.2 | |
 | An older build installed over the new one, after Update Snowflake (#97) | Strip: "Snowflake is a different version. Anyone Puddle Jumper is helping moves to another volunteer after a short pause." and one button "Replace Snowflake", never "newer"; its question is "Replace Snowflake?" and says the version that comes back may be older; allowing it ends with "Snowflake is the version Puddle Jumper came with." | `SharingDifferentText`, `ConfirmWords.ReplaceSharing`, `SharingPutBack` | |
@@ -154,8 +154,8 @@ On a PC or VM with internet, an installed build whose version is lower than the 
 
 | Step | Expected | Where from | Result |
 |---|---|---|---|
-| Open About and press Check for a newer version | "Checking…" under the button, then the button becomes "Get version 0.9.x" (the newest version), right under this copy's version; the keyboard stays on it and Narrator says its name | `AboutWindow.xaml.cs`; design 11.5 | |
-| Press Get version 0.9.x | The browser opens https://github.com/sgc-labs/PuddleJumper/releases | `RefusalFixes.DownloadPage` | |
+| Open About and press Check for a newer version | "Checking…" under the button, then the button becomes "Get newer version 0.9.x" (the newest version), right under this copy's version; the keyboard stays on it and Narrator says its name | `AboutWindow.xaml.cs`; design 11.5 | |
+| Press Get newer version 0.9.x | The browser opens https://github.com/sgc-labs/PuddleJumper/releases | `RefusalFixes.DownloadPage` | |
 | Main window, after the press above | A card: the same line and the same button | `MainWindow.xaml.cs` `ShowRelease`; design 11.1 | |
 | The same on a build of the newest version | "This is the newest version." | design 11.5 | |
 | With the network off, press the button | "Could not check. Try again later."; nothing else is said | design 11.5 | |

@@ -533,13 +533,13 @@ public sealed class SnowflakeMetricsTests : IDisposable
     public void FiguresGiveTodayAndThisPeriodInPlainUnits()
     {
         SnowflakeReading r = SnowflakeMetrics.Parse(Page);
-        string since = "Connections since " + DateTimeOffset.FromUnixTimeSeconds(1795000000).ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture);
+        string from = DateTimeOffset.FromUnixTimeSeconds(1795000000).ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture);
         IReadOnlyList<SnowflakeSummary.Figure> figures = SnowflakeSummary.Figures(r);
         Assert.Equal(2, figures.Count);
         // the number large and the unit small; the data is everything passed on in the period, open connections included, so it is a detail of its own, not the finished ones' traffic
         // 5 and 41 ended, and 3 people are connected now: each figure counts both
         Assert.Equal(new SnowflakeSummary.Figure("Connections today", "8", "350 KB data used", "8 connections today, 350 KB data used"), figures[0]);
-        Assert.Equal(new SnowflakeSummary.Figure("Connections " + SnowflakeSummary.Together(since["Connections ".Length..]), "44", "4.6 MB data used", "44 connections " + since["Connections ".Length..] + ", 4.6 MB data used"), figures[1]);
+        Assert.Equal(new SnowflakeSummary.Figure("Connections this month", "44", "4.6 MB data used", "44 connections this month, from " + from + ", 4.6 MB data used"), figures[1]);
         Assert.Equal(new SnowflakeSummary.Figure("Connections today", "1", "350 KB data used", "1 connection today, 350 KB data used"), SnowflakeSummary.Figures(r with { DayConnections = 1, ClientsNow = 0 })[0]);
         Assert.Equal("Connections this month", SnowflakeSummary.Figures(r with { PeriodStart = null })[1].Label);
         Assert.Equal("Connections this month", SnowflakeSummary.Figures(r with { PeriodStart = DateTimeOffset.Now.AddDays(30) })[1].Label);   // a clock that was ahead
@@ -550,6 +550,9 @@ public sealed class SnowflakeMetricsTests : IDisposable
     private static string SinceLabel(DateTimeOffset? periodStart, DateTimeOffset? totalsSince) =>
         SnowflakeSummary.Figures(new SnowflakeReading { State = ProxyState.Running, PeriodStart = periodStart, TotalsSince = totalsSince })[1].Label;
 
+    // Counting from the period's own start reads "this month", with no date: a date there read as the day sharing began.
+    private const string Month = "Connections this month";
+
     private static string Day(DateTimeOffset t) => "Connections " + SnowflakeSummary.Together("since " + t.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture));
 
     [Fact]
@@ -558,7 +561,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         // an older proxy, such as the 0.8.0 beta's, has no such line on its page
         Assert.Null(SnowflakeMetrics.Parse(Page).TotalsSince);
         DateTimeOffset start = DateTimeOffset.Now.AddDays(-10);
-        Assert.Equal(Day(start), SinceLabel(start, null));
+        Assert.Equal(Month, SinceLabel(start, null));
         Assert.Equal("Connections this month", SinceLabel(null, null));
     }
 
@@ -566,8 +569,8 @@ public sealed class SnowflakeMetricsTests : IDisposable
     public void TotalsFromBeforeThePeriodGiveItsStart()
     {
         DateTimeOffset start = DateTimeOffset.Now.AddDays(-5);
-        Assert.Equal(Day(start), SinceLabel(start, start.AddDays(-40)));
-        Assert.Equal(Day(start), SinceLabel(start, start));
+        Assert.Equal(Month, SinceLabel(start, start.AddDays(-40)));
+        Assert.Equal(Month, SinceLabel(start, start));
     }
 
     [Fact]
@@ -577,7 +580,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         DateTimeOffset start = DateTimeOffset.Now.AddDays(-9);
         DateTimeOffset made = start.AddDays(4);
         Assert.Equal(Day(made), SinceLabel(start, made));
-        Assert.NotEqual(Day(start), SinceLabel(start, made));
+        Assert.NotEqual(Month, SinceLabel(start, made));
         // read from the page
         string page = With("running", "sgc_snowflake_period_start_seconds 1795000000",
             $"sgc_snowflake_period_start_seconds {start.ToUnixTimeSeconds()}\nsgc_snowflake_totals_since_seconds {made.ToUnixTimeSeconds()}");
@@ -585,8 +588,8 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(made.ToUnixTimeSeconds()), r.TotalsSince);
         Assert.Equal(Day(made), SnowflakeSummary.Figures(r)[1].Label);
         // a time in the future is a clock that was ahead: the period's start, as before
-        Assert.Equal(Day(start), SinceLabel(start, DateTimeOffset.Now.AddDays(30)));
-        Assert.Equal(Day(start), SinceLabel(start, DateTimeOffset.Now.AddDays(1).AddMinutes(-1)));
+        Assert.Equal(Month, SinceLabel(start, DateTimeOffset.Now.AddDays(30)));
+        Assert.Equal(Month, SinceLabel(start, DateTimeOffset.Now.AddDays(1).AddMinutes(-1)));
         // with no period start there is no date to give
         Assert.Equal("Connections this month", SinceLabel(null, made));
     }
@@ -599,13 +602,13 @@ public sealed class SnowflakeMetricsTests : IDisposable
         DateTimeOffset start = DateTimeOffset.Now.AddDays(-9);
         foreach (TimeSpan ahead in new[] { TimeSpan.FromMinutes(5), TimeSpan.FromHours(3), TimeSpan.FromHours(23) })
         {
-            Assert.Equal(Day(start), SinceLabel(start, DateTimeOffset.Now.Add(ahead)));
+            Assert.Equal(Month, SinceLabel(start, DateTimeOffset.Now.Add(ahead)));
         }
         // read from the page
         DateTimeOffset made = DateTimeOffset.Now.AddHours(3);
         string page = With("running", "sgc_snowflake_period_start_seconds 1795000000",
             $"sgc_snowflake_period_start_seconds {start.ToUnixTimeSeconds()}\nsgc_snowflake_totals_since_seconds {made.ToUnixTimeSeconds()}");
-        Assert.Equal(Day(start), SnowflakeSummary.Figures(SnowflakeMetrics.Parse(page))[1].Label);
+        Assert.Equal(Month, SnowflakeSummary.Figures(SnowflakeMetrics.Parse(page))[1].Label);
         // a time just gone is named
         DateTimeOffset gone = DateTimeOffset.Now.AddMinutes(-1);
         Assert.Equal(Day(gone), SinceLabel(start, gone));
@@ -631,6 +634,11 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal("Connections " + SnowflakeSummary.Together(want["Connections ".Length..]), SinceLabel(start, made));
         Assert.Matches("^Connections since [1-9][0-9]?" + (char)0xA0 + "[A-Z][a-z]{2}$", SinceLabel(start, made));   // en-AU: "Connections since 5 Dec", the date kept on one line
         Assert.StartsWith("1 connection " + want["Connections ".Length..] + ", ", SnowflakeSummary.Figures(new SnowflakeReading { PeriodStart = start, TotalsSince = made, PeriodConnections = 1 })[1].Spoken, StringComparison.Ordinal);
+        // the period's own start is "this month" on the card, and a screen reader says the date too
+        string startDay = start.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture);
+        SnowflakeSummary.Figure month = SnowflakeSummary.Figures(new SnowflakeReading { PeriodStart = start, PeriodConnections = 1 })[1];
+        Assert.Equal("Connections this month", month.Label);
+        Assert.Equal("1 connection this month, from " + startDay + ", 0 KB data used", month.Spoken);
     }
 
     [Fact]
@@ -657,7 +665,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         SnowflakeSummary s = Summary("error");
         Assert.Equal("It tries again every 5 minutes.", s.Line);
-        Assert.Equal("If this keeps happening, press Save a record for troubleshooting, then give the file to whoever is helping you.", s.More);
+        Assert.Equal("If this keeps happening, press Save a log file, then give the file to whoever is helping you.", s.More);
         Assert.DoesNotContain("please report", s.More, StringComparison.OrdinalIgnoreCase);
     }
 

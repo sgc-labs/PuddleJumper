@@ -83,7 +83,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
 
         public IReadOnlyList<ElevatedStep> Steps() =>
         [
-            new("Checking this is your Puddle Jumper", Check, Checks: true),
+            new("Checking that this sharing is yours", Check, Checks: true),
             new("Looking at the sharing program", Look, Checks: true),
             new("Looking for a newer list of countries", Find, Checks: true),
             new("Stopping sharing for a moment, if needed", Stop, UndoStop),

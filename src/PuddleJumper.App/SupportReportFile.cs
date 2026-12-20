@@ -7,13 +7,13 @@ using Sgc.Core;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Saves a text record for troubleshooting: the helper's masked log, then what Windows and the sharing program report (<see cref="PuddleJumper.Core.SharingRecord"/>). Nothing is sent.
+/// Saves a text log file: the helper's masked log, then what Windows and the sharing program report (<see cref="PuddleJumper.Core.SharingRecord"/>). Nothing is sent.
 /// Needs no administrator rights: both parts hold only words from fixed lists, and the log is read only when its folder is writable by administrators alone.
 /// </summary>
 internal static class SupportReportFile
 {
     /// <summary>The label on the button in About, and the title of the save box.</summary>
-    internal const string ButtonLabel = "Save a record for troubleshooting";
+    internal const string ButtonLabel = "Save a log file";
 
     /// <summary>The one line under the button in About: what the file is and that nothing is sent (it is true: the file is only written where the person chooses).</summary>
     internal const string WhatItIs = "Saves a text file about sharing on this PC, for someone helping you. Nothing is sent.";
@@ -33,7 +33,7 @@ internal static class SupportReportFile
     internal const string NotSaved = "The record could not be saved there. Try another folder.";
 
     /// <summary>The name offered in the save box.</summary>
-    internal const string SuggestedName = "Puddle Jumper record for troubleshooting.txt";
+    internal const string SuggestedName = "Puddle Jumper log file.txt";
 
     /// <summary>
     /// Opens the save box in Documents rather than the program's folder in Program Files, where a standard user may not save.

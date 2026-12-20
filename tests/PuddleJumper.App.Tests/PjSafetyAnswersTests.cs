@@ -140,6 +140,9 @@ public sealed class PjSafetyAnswersTests
         // it sits above the small print
         StackPanel body = (StackPanel)w.ASafe.Parent;
         Assert.True(body.Children.IndexOf(w.ASafe) < body.Children.IndexOf(w.ASmallPrint));
+        // and above the links to the developers' pages: the question comes before them
+        Assert.True(body.Children.IndexOf(w.AWhat) < body.Children.IndexOf(w.ASafe));
+        Assert.True(body.Children.IndexOf(w.ASafe) < body.Children.IndexOf((UIElement)w.ALicence.Parent));
         w.Close();
     });
 

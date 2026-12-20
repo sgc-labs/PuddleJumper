@@ -95,9 +95,9 @@ public partial class SettingsWindow : Window
         CancellationTokenSource cancel = new();
         _closed = cancel.Token;
         ALimitPeople.IsChecked = _form.LimitPeople;
-        APeople.Text = _form.People.ToString(CultureInfo.CurrentCulture);
+        APeople.Text = _form.People.ToString("N0", CultureInfo.CurrentCulture);   // grouped like the figures beside it: 1,000
         ALimitMonth.IsChecked = _form.LimitMonth;
-        AGB.Text = _form.MonthGB.ToString(CultureInfo.CurrentCulture);
+        AGB.Text = _form.MonthGB.ToString("N0", CultureInfo.CurrentCulture);
         ADay.Text = _form.MonthStartsOnDay.ToString(CultureInfo.CurrentCulture);
         ASpread.IsChecked = _form.SpreadMonth;
         ALimitSpeed.IsChecked = !_home && _form.LimitSpeed;   // a limit Windows Home keeps does nothing there, so it is not shown as on
@@ -884,7 +884,7 @@ public partial class SettingsWindow : Window
     }
 
     private static bool TryNumber(string text, out int value) =>
-        int.TryParse(text.Trim(), NumberStyles.None, CultureInfo.CurrentCulture, out value);
+        int.TryParse(text.Trim(), NumberStyles.AllowThousands, CultureInfo.CurrentCulture, out value);   // a typed 1,000 and 1000 are the same
 
     /// <summary>Saves; with <paramref name="deleteKept"/> (the button that deletes the logs) the logs kept so far are deleted with it, after the person says yes.</summary>
     private async Task SaveAsync(bool deleteKept = false)
@@ -1122,7 +1122,7 @@ public partial class SettingsWindow : Window
     internal const string CheckAgainHelp = "Checks the list of countries again.";
 
     /// <summary>What the button that adds or updates the list does, for a screen reader.</summary>
-    internal const string CountryButtonHelp = "Adds or updates the list of countries. Sharing stops for a moment, and anyone being helped moves to another volunteer. Asks first, and Windows asks for your permission.";
+    internal const string CountryButtonHelp = "Adds or updates the list used to count the people helped by country. Sharing stops for a moment, and anyone being helped moves to another volunteer. Asks first, and Windows asks for your permission.";
 
     /// <summary>The row when it could not look at them (the button under it looks again).</summary>
     internal const string CountriesNotChecked = "Could not check the list of countries.";
@@ -1154,7 +1154,7 @@ public partial class SettingsWindow : Window
     internal const string LogsNoteText = StandardLogsNoteText + " Delete logs works once this is off.";
 
     /// <summary>The logs note for a standard account, which has no Delete logs.</summary>
-    internal const string StandardLogsNoteText = "Logs are short notes for working out what went wrong: Puddle Jumper's log, its record of crashes and a note of each change made with your permission. With this off, none are written: Puddle Jumper still helps people, its totals still add up and your limits still work, but the record for troubleshooting in About gets nothing new.";
+    internal const string StandardLogsNoteText = "Logs help work out what went wrong. There are three: the sharing program's log, its crash log and a log of each change made with your permission. With this off, none are written: Puddle Jumper still helps people, its totals still add up and your limits still work, but the log file in About gets nothing new.";
 
     private async Task UpdateCountriesAsync()
     {
