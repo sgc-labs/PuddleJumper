@@ -71,7 +71,7 @@ public sealed class PjSafetyAnswersTests
         Assert.Contains("An administrator can limit data each month, people at once", answers[2].Reply, StringComparison.Ordinal);
         Assert.EndsWith("ask an administrator to remove sharing.", answers[^1].Reply, StringComparison.Ordinal);
         Assert.Equal(mayPause, answers[4] == SafetyAnswers.All[4]);
-        Assert.Equal(!mayPause, answers[4].Reply.Contains("The account that set up sharing should pause it while a VPN is connected", StringComparison.Ordinal));
+        Assert.Equal(!mayPause, answers[4].Reply.Contains("The account that first started sharing should pause it while a VPN is connected", StringComparison.Ordinal));
         PjAbout w = new(_ => null, Path.GetTempPath(), () => true);
         w.ForStandardAccount(mayPause);
         Assert.Equal(answers.Select(a => a.Text), w.Answers);

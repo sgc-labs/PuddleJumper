@@ -375,7 +375,7 @@ public static partial class SharingRecord
         Line();
         Line("What Windows says:");
         if (!facts.WindowsSaid && facts.Status is null) { Line("  Windows did not say."); }
-        else if (facts.Status is null) { Line("  The sharing program is not set up on this PC."); }
+        else if (facts.Status is null) { Line("  The sharing program is not on this PC."); }
         else
         {
             Line($"  It is {Say(facts.Status)}.");

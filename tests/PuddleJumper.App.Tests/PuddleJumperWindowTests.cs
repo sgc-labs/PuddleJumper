@@ -168,7 +168,7 @@ public sealed class PuddleJumperWindowTests
     {
         (PjWindow w, _, _) = Polling(ControlResult.SetUpByAnother);
         Poll(w);
-        Assert.Equal("Someone else set sharing up", w.AHero.Headline);
+        Assert.Equal("Sharing belongs to another account", w.AHero.Headline);
         Assert.Equal(System.Windows.Visibility.Visible, w.AAction.Visibility);
         Assert.Equal(PjWindow.AsksFirst(PjWindow.RemoveSharingLabel), w.AAction.Content);
         Assert.Equal(System.Windows.Visibility.Collapsed, w.ASettings.Visibility);
@@ -306,8 +306,8 @@ public sealed class PuddleJumperWindowTests
     {
         (PjWindow none, _, _) = Polling(ControlResult.NotInstalled);
         Poll(none);
-        Assert.Equal("Not set up yet", none.AHero.Headline);
-        Assert.Equal("Set up", none.AAction.Content);
+        Assert.Equal("Not sharing yet", none.AHero.Headline);
+        Assert.Equal("Start sharing", none.AAction.Content);
         none.Close();
         SnowflakeReading? answer = null;
         (PjWindow w, _, Action<TimeSpan> pass) = Polling(ControlResult.Done, answer: () => answer);
@@ -485,8 +485,8 @@ public sealed class PuddleJumperWindowTests
         var w = new PjWindow();
         w.NoteNotInstalled();
         w.Apply(null, Taken);
-        Assert.Equal("Not set up yet", w.AHero.Headline);
-        Assert.Equal("Set up", w.AAction.Content);
+        Assert.Equal("Not sharing yet", w.AHero.Headline);
+        Assert.Equal("Start sharing", w.AAction.Content);
         w.Apply(Reading(), Taken.AddSeconds(5));
         Assert.Equal("Pause sharing", w.AAction.Content);   // once it answers, that is forgotten
         w.Close();
@@ -498,8 +498,8 @@ public sealed class PuddleJumperWindowTests
         var w = new PjWindow(new ProxyStatus { AccountCanApprove = false });
         w.NoteNotInstalled();
         w.Apply(null, Taken);
-        Assert.Equal("Not set up yet", w.AHero.Headline);
-        Assert.Equal("An administrator has to set up sharing.", w.AHero.Line);
+        Assert.Equal("Not sharing yet", w.AHero.Headline);
+        Assert.Equal("An administrator has to start sharing.", w.AHero.Line);
         Assert.Equal(Visibility.Hidden, w.AAction.Visibility);   // Set up would only refuse
         Assert.Equal(Visibility.Collapsed, w.ASettings.Visibility);
         Assert.Equal(string.Empty, w.AUpdated.Text);
@@ -607,8 +607,8 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal("Start sharing", w.AAction.Content);
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal("Not set up yet", w.AHero.Headline);
-        Assert.Equal("Set up", w.AAction.Content);   // a Start that can never work is not offered again: Set up is
+        Assert.Equal("Not sharing yet", w.AHero.Headline);
+        Assert.Equal("Start sharing", w.AAction.Content);   // a Start that can never work is not offered again: Set up is
         w.Close();
     });
 
@@ -872,8 +872,8 @@ public sealed class PuddleJumperWindowTests
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal("Not set up yet", w.AHero.Headline);
-        Assert.Equal("Set up", w.AAction.Content);
+        Assert.Equal("Not sharing yet", w.AHero.Headline);
+        Assert.Equal("Start sharing", w.AAction.Content);
         Assert.Equal("Nothing was changed.", w.AHero.Line);
         w.Close();
     });
@@ -898,7 +898,7 @@ public sealed class PuddleJumperWindowTests
         Assert.True(Sta.Until(() => !w.IsActing));
         Assert.Equal(0, runs);                                   // Cancel on the confirmation: nothing was asked of Windows
         Assert.Equal("Nothing was changed.", w.AHero.Line);
-        Assert.Equal("Set up", w.AAction.Content);
+        Assert.Equal("Start sharing", w.AAction.Content);
         Assert.Equal(["tor", "tor asked", "what it shares"], order);   // the bridge question first, then the one every person sees
         w.Close();
     });
@@ -923,7 +923,7 @@ public sealed class PuddleJumperWindowTests
         var w = new PjWindow();
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
-        Assert.Contains("Shows what Puddle Jumper shares and with whom, then puts it on this PC. Windows asks for your permission first.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction), StringComparison.Ordinal);
+        Assert.Contains("Shows what Puddle Jumper shares and with whom, then starts sharing. Windows asks for your permission first.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction), StringComparison.Ordinal);
         w.Close();
     });
 
@@ -960,12 +960,12 @@ public sealed class PuddleJumperWindowTests
     public void NoticeWindowHasItsWordsTwoButtonsAndSafeEnterEsc() => Sta.Run(() =>
     {
         var notice = new PuddleJumper.App.SetupNoticeWindow();
-        Assert.Equal("Before setting up sharing in Puddle Jumper", notice.Title);   // what the window is, not only whose
+        Assert.Equal("Before you start sharing in Puddle Jumper", notice.Title);   // what the window is, not only whose
         Assert.Equal(PuddleJumper.App.SetupNotice.Heading, notice.AHeading.Text);
         Assert.Equal(System.Windows.Automation.AutomationHeadingLevel.Level2, System.Windows.Automation.AutomationProperties.GetHeadingLevel(notice.AHeading));
         Assert.Equal(PuddleJumper.App.SetupNotice.Lines, notice.ALines.Children.OfType<System.Windows.Controls.TextBlock>().Select(t => t.Text));
         Assert.Equal(PuddleJumper.App.SetupNotice.Paragraphs, PjSetupNoticeTests.Shown(notice));   // the whole account, behind "Exactly what is shared"
-        Assert.Equal("Set up", notice.ASetUp.Content);
+        Assert.Equal("Start sharing", notice.ASetUp.Content);
         Assert.Equal("Cancel", notice.ACancel.Content);
         Assert.False(notice.ASetUp.IsDefault);   // no first Enter agrees: the keyboard starts on the question (PjSetupNoticeTests holds the keyboard)
         Assert.True(notice.ACancel.IsCancel);   // Esc does not
@@ -1147,12 +1147,12 @@ public sealed class PuddleJumperWindowTests
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal("Not set up yet", w.AHero.Headline);
-        Assert.Equal("Set up", w.AAction.Content);
+        Assert.Equal("Not sharing yet", w.AHero.Headline);
+        Assert.Equal("Start sharing", w.AAction.Content);
         w.Close();
     });
 
-    private const string ShortReason = "Use the Windows account that set up sharing.";   // eight words: a line
+    private const string ShortReason = "Use the Windows account that first started sharing.";   // nine words: still a line
     private const string LongReason = "Windows did not let the setup finish. Nothing was changed.";   // ten: more than a line
 
     private static ElevatedOutcome Failed(string? reason, bool undone = true) => new(new ElevatedResult(false, reason, undone), Declined: false);
@@ -1171,8 +1171,8 @@ public sealed class PuddleJumperWindowTests
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal("Not set up yet", w.AHero.Headline);
-        Assert.Equal(line, w.AHero.Line);   // not a bare "Not set up yet"
+        Assert.Equal("Not sharing yet", w.AHero.Headline);
+        Assert.Equal(line, w.AHero.Line);   // not a bare "Not sharing yet"
         Assert.InRange(w.AHero.Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 1, 8);   // a line: the design's eight words
         w.Apply(null, DateTimeOffset.Now.AddSeconds(30));   // the next readings do not wipe it for a minute
         Assert.Equal(line, w.AHero.Line);
@@ -1203,7 +1203,7 @@ public sealed class PuddleJumperWindowTests
         // before the helper was asked, nothing can have been changed; once it was asked and then threw (the pipe broke), what it did is not known
         Assert.Equal(where == "helper" ? ElevatedProgressModel.PartDoneLine + " Try again." : ElevatedProgressModel.NothingChangedLine + " Try again.", w.AHero.Line);   // the progress window's own lines
         Assert.True(w.AAction.IsEnabled);
-        Assert.Equal("Set up", w.AAction.Content);
+        Assert.Equal("Start sharing", w.AAction.Content);
         w.Close();
     });
 
@@ -1236,7 +1236,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal("Start sharing", w.AAction.Content);   // until Windows has been asked
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
-        Assert.Equal("Set up", w.AAction.Content);
+        Assert.Equal("Start sharing", w.AAction.Content);
         w.Close();
     });
 
@@ -1263,7 +1263,7 @@ public sealed class PuddleJumperWindowTests
         Assert.True(Sta.Until(() => shown is not null));
         Assert.Equal(7, shown!.Capacity);
         w.Apply(null, Taken.AddSeconds(5));
-        Assert.Equal("Set up", w.AAction.Content);   // removed through the window: nothing is set up now
+        Assert.Equal("Start sharing", w.AAction.Content);   // removed through the window: nothing is set up now
         w.Close();
     });
 
@@ -1305,7 +1305,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal("S-1-5-21-1-2-3-1001", args["userSid"].GetString());
         // and they are ones the setup accepts: its whole plan, with no speed limit at the starting numbers (and no country list or firewall here)
         Assert.Equal(
-            ["Checking your computer", "Clearing what was left from before, if needed", "Setting up sharing", "Setting up its record of what happens", "Putting its files in their own folder", "Letting you start and pause it", "Starting sharing"],
+            ["Checking your computer", "Clearing what was left from before, if needed", "Adding sharing to Windows", "Adding its record of what happens", "Putting its files in their own folder", "Letting you start and pause it", "Starting sharing"],
             new SnowflakeSetup(null!, null!, null!, null!, null!, new string('a', 64), @"C:ProgramDataSgcSnowflake").Plan(args).Select(s => s.Say));
     }
 
@@ -1373,7 +1373,7 @@ public sealed class PuddleJumperWindowTests
         var w = new PjWindow { ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true), ReadSpeedMbit = () => 0, ShowSettings = (_, _) => { shown++; return false; } };
         w.NoteNotInstalled();                                           // nothing is set up: the window offers to set it up, and has no Settings button
         w.Apply(null, Taken);
-        Assert.Equal("Set up", w.AAction.Content);
+        Assert.Equal("Start sharing", w.AAction.Content);
         Assert.Equal(Visibility.Collapsed, w.ASettings.Visibility);
         Task notSetUp = w.OpenSettingsAsync();
         Assert.True(Sta.Until(() => notSetUp.IsCompleted));

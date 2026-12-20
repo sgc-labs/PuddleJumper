@@ -355,9 +355,9 @@ public sealed class PjClaimsTests
     [Fact]
     public void TheAppSaysSetUpSharing()
     {
-        Assert.Equal("Set up sharing?", SetupNotice.Heading);
-        Assert.Equal("Before setting up sharing in Puddle Jumper", SetupNotice.WindowTitle);
-        Assert.Equal("Sets up sharing. Windows asks for your permission next.", SetupNotice.SetUpHelp);
-        Assert.Equal("Does not set up sharing. Nothing is changed.", SetupNotice.CancelHelp);
+        Assert.Equal("Start sharing?", SetupNotice.Heading);
+        Assert.Equal("Before you start sharing in Puddle Jumper", SetupNotice.WindowTitle);
+        Assert.Equal("Starts sharing. Windows asks for your permission next.", SetupNotice.SetUpHelp);
+        Assert.Equal("Does not start sharing. Nothing is changed.", SetupNotice.CancelHelp);
     }
 }

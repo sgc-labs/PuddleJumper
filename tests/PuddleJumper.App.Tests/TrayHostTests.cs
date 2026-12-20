@@ -235,7 +235,7 @@ public sealed class TrayHostTests
         Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.NotInstalled) };   // Windows: no such service
         using Rig built = rig.Build(_ => Task.FromResult<SnowflakeReading?>(null));       // its own read: still in the first minutes
         Assert.Equal(1, rig.Probes);
-        Assert.Equal("Puddle Jumper - Not set up yet", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - Not sharing yet", rig.Icon.ToolTips[^1]);
         Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);                       // no Start that cannot work
         Assert.DoesNotContain(rig.Icon.ToolTips, t => t.Contains("Not running", StringComparison.Ordinal));
     }
@@ -336,7 +336,7 @@ public sealed class TrayHostTests
         Assert.Equal(3, rig.Probes);
         rig.Clock = rig.Clock.AddSeconds(60);
         await rig.Host.AskAsync();
-        Assert.Equal("Puddle Jumper - Not set up yet", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - Not sharing yet", rig.Icon.ToolTips[^1]);
         rig.Clock = rig.Clock.AddMinutes(10);
         await rig.Host.AskAsync();
         Assert.Equal(3, rig.Probes);                                                     // known not set up: no process every 30 seconds for as long as the tray runs
@@ -397,7 +397,7 @@ public sealed class TrayHostTests
         Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.SetUpByAnother) };
         using Rig built = rig.Build(_ => Task.FromResult<SnowflakeReading?>(null));
         await rig.Host.AskAsync();                                                       // at once: nothing here will change by itself
-        Assert.Equal("Puddle Jumper - Someone else set sharing up", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - Sharing belongs to another account", rig.Icon.ToolTips[^1]);
         Assert.Equal(["Open Puddle Jumper", "About Puddle Jumper", "Close Puddle Jumper"], rig.Icon.MenuText);   // no Start, Pause, Continue or Settings
         rig.Probe = _ => Task.FromResult(ControlResult.NotInstalled);                    // the other account removed it since
         rig.Clock = rig.Clock.Add(TrayParts.ProbeInterval);
@@ -483,7 +483,7 @@ public sealed class TrayHostTests
             await rig.Host.AskAsync();
         }
         Assert.Equal(first + 1, rig.Probes);                                             // and went again: is it still there is a new question, asked once
-        Assert.Equal("Puddle Jumper - Not set up yet", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - Not sharing yet", rig.Icon.ToolTips[^1]);
     }
 
     [Fact]
@@ -582,7 +582,7 @@ public sealed class TrayHostTests
         _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
         await rig.Host.RunAsync(TrayCommand.StopAndExit);
         Assert.Empty(rig.Actions);   // closing now would leave sharing on under an entry that said it stops it
-        Assert.Equal("Use the Windows account that set up sharing.", Assert.Single(rig.Icon.Notes));
+        Assert.Equal("Use the Windows account that first started sharing.", Assert.Single(rig.Icon.Notes));
     }
 
     [Fact]
@@ -685,7 +685,7 @@ public sealed class TrayHostTests
         rig.Control = (_, _) => Task.FromResult(ControlResult.NotInstalled);
         await rig.Host.RunAsync(TrayCommand.Start);
         Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.NotInstalled), Assert.Single(rig.Icon.Notes));
-        Assert.Equal("Puddle Jumper - Not set up yet", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - Not sharing yet", rig.Icon.ToolTips[^1]);
         Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
         Assert.DoesNotContain("Settings", rig.Icon.MenuText);   // nothing to change before it is set up
     }

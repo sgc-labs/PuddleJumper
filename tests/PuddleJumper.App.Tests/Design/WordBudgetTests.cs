@@ -406,13 +406,13 @@ public sealed class WordBudgetTests
     /// <summary>
     /// The setup notice's budget: its heading, its four lines (who connects, what they and the Tor Project's, Google's and BlackBerry's servers can see, no data or speed limit unless one is set and
     /// the rest of what is agreed, and that Windows asks next), the band, "Exactly what is shared" and the two buttons, and on a PC with a battery a fifth line, to remove sharing in Settings before going to work,
-    /// school or a country that blocks Tor (103 on a PC with none; both were 5 words fewer until the line about Pause said a restart ends it, #252). It is larger than the other windows' because it may not leave out a fact a person might refuse over, and it is the true
+    /// school or a country that blocks Tor (102 on a PC with none; both were 5 words fewer until the line about Pause said a restart ends it, #252, and one more until the heading "Set up sharing?" became "Start sharing?", #277). It is larger than the other windows' because it may not leave out a fact a person might refuse over, and it is the true
     /// number (docs\design\puddle-jumper-design.md, section 10).
     /// </summary>
-    private const int SetupNoticeBudget = 118;
+    private const int SetupNoticeBudget = 117;
 
     /// <summary>The same on a PC with no battery, which has no travel line.</summary>
-    private const int SetupNoticeBudgetNoBattery = 103;
+    private const int SetupNoticeBudgetNoBattery = 102;
 
     [Fact]
     public void SetupNoticeMockFitsBudgetWithDetailsBehind() => Sta.Run(() =>
@@ -468,9 +468,9 @@ public sealed class WordBudgetTests
     /// </summary>
     private static readonly Dictionary<string, (int Shown, int Behind)> QuestionBudgets = new()
     {
-        ["Remove sharing"] = (34, 24),   // that Puddle Jumper stays is on the line; Learn more says another app's sharing is left (30 and 23 until #251 said whose files are deleted)
-        ["Remove Puddle Jumper (package)"] = (38, 40),
-        ["Remove Puddle Jumper (installed apps)"] = (48, 45),   // 40 until the Windows 11 three dots
+        ["Remove sharing"] = (34, 23),   // that Puddle Jumper stays is on the line; Learn more says another app's sharing is left (30 and 23 until #251 said whose files are deleted; 24 behind until "set it up again" became "start sharing again", #277)
+        ["Remove Puddle Jumper (package)"] = (38, 39),   // 40 behind until "set it up again" became "start sharing again" (#277)
+        ["Remove Puddle Jumper (installed apps)"] = (48, 44),   // 40 until the Windows 11 three dots; 45 behind until "set it up again" became "start sharing again" (#277)
         ["Delete the logs (button)"] = (29, 13),
         ["Delete the logs (turning logs off)"] = (38, 13),
         ["Delete the logs (button, other changes saved with it)"] = (39, 13),
@@ -479,7 +479,7 @@ public sealed class WordBudgetTests
         ["Replace Snowflake"] = (35, 38),   // as Update Snowflake, and that the version that comes back may be older
         ["Put back Snowflake"] = (32, 23),   // the program gone, copied again from the app's folder
         ["Remove what is left"] = (22, 23),
-        ["Remove another account's sharing"] = (34, 32),   // set up under another Windows account: it goes for every account
+        ["Remove another account's sharing"] = (34, 31),   // set up under another Windows account: it goes for every account (32 behind until "set it up again" became "start sharing again", #277)
         ["Open the new version"] = (26, 0),
         ["Close Settings without saving"] = (16, 0),
         ["Update the list of countries"] = (39, 23),   // the paused case is on the line, with who is moved; 22 behind until it said what the list is for (#260)

@@ -73,7 +73,7 @@ internal static class SafetyAnswers
         All[1],
         All[2] with { Reply = "As much as the people you help need, unless a limit is set. An administrator can limit data each month, people at once and, except on Windows Home, speed." },
         All[3],
-        mayPause ? All[4] : All[4] with { Reply = "Only your own connection, if your internet provider's terms allow it. Not a work, school or public network. The account that set up sharing should pause it while a VPN is connected, as the Tor Project asks." },
+        mayPause ? All[4] : All[4] with { Reply = "Only your own connection, if your internet provider's terms allow it. Not a work, school or public network. The account that first started sharing should pause it while a VPN is connected, as the Tor Project asks." },
         All[5],
         All[6] with { Reply = "Pausing does not last past a restart: sharing starts again wherever this PC is. Before using it on a work or school network, or in a country that blocks Tor, ask an administrator to remove sharing." },
     ];
@@ -128,10 +128,10 @@ internal static class SetupNotice
     /// In high contrast, and before Windows 11 (which cannot colour a title bar), Windows draws the title bar and shows this title.
     /// The window is not in the taskbar.
     /// </summary>
-    internal const string WindowTitle = "Before setting up sharing in Puddle Jumper";
+    internal const string WindowTitle = "Before you start sharing in Puddle Jumper";
 
     /// <summary>The window's heading: the question the person answers with Set up or Cancel.</summary>
-    internal const string Heading = "Set up sharing?";
+    internal const string Heading = "Start sharing?";
 
     /// <summary>The first of the lines always on show: who connects, through what, and that they cannot reach your files.</summary>
     internal const string LineWho = "People whose internet is censored will connect through this PC. " + SharingNotice.NoFiles;
@@ -178,16 +178,16 @@ internal static class SetupNotice
     internal static string Spoken => Heading + " " + string.Join(" ", Lines);
 
     /// <summary>What a screen reader says the Set up button does: short, since the consent is the heading's name, not the button's.</summary>
-    internal const string SetUpHelp = "Sets up sharing. Windows asks for your permission next.";
+    internal const string SetUpHelp = "Starts sharing. Windows asks for your permission next.";
 
     /// <summary>
     /// Shown under the heading after the first Enter on the question. Neither button is the default, so Enter agrees to nothing; this says why and where Set up is.
     /// Announced once when it appears, and not part of <see cref="Spoken"/>.
     /// </summary>
-    internal const string EnterHint = "Nothing was set up. Press Tab to reach Set up.";
+    internal const string EnterHint = "Nothing was started. Press Tab to reach Start sharing.";
 
     /// <summary>What a screen reader says the Cancel button does.</summary>
-    internal const string CancelHelp = "Does not set up sharing. Nothing is changed.";
+    internal const string CancelHelp = "Does not start sharing. Nothing is changed.";
 
     /// <summary>The name of the closed disclosure that holds the whole account, <see cref="Paragraphs"/>.</summary>
     internal const string ExactlyHeader = "Exactly what is shared";

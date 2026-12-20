@@ -200,7 +200,7 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>Said under the title when part of sharing was left behind on this PC.</summary>
-    internal const string LeftBehindText = "Sharing is still in Windows, but its program is gone. Remove it, then set up again.";
+    internal const string LeftBehindText = "Sharing is still in Windows, but its program is gone. Remove it, then start sharing again.";
 
     /// <summary>True once the window was made the one shown when part of sharing was left behind.</summary>
     private bool _leftBehind;

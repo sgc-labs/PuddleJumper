@@ -307,7 +307,7 @@ public sealed class MainWindowStatusTests
         w.Apply(null, DateTimeOffset.Now);
         Click(w.AAction);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal("Not set up yet", w.AHero.Headline);
+        Assert.Equal("Not sharing yet", w.AHero.Headline);
         Assert.InRange(Words(w.AHero.Line), 1, 8);                                     // a line
         ElevatedProgressModel progress = new();
         progress.End(Failed(reason, undone).Result);   // what the progress window said of the same run
@@ -634,7 +634,7 @@ public sealed class MainWindowStatusTests
         Assert.Equal(1, asked);
         Assert.Equal(ConfirmWords.RemoveLeftover, question);
         Assert.Equal(SnowflakeSummary.NotSetUp.Headline, w.AHero.Headline);   // the first-time state, with its own button
-        Assert.Equal("Set up", w.AAction.Content);
+        Assert.Equal("Start sharing", w.AAction.Content);
         Assert.Same(w.FindResource("Brand.Style.Button.Primary"), w.AAction.Style);   // and that one is the main button again
         w.Close();
     });
@@ -713,7 +713,7 @@ public sealed class MainWindowStatusTests
         Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
         Assert.Equal(ConfirmWords.RemoveOthersSharing, question);   // says it goes for every account
         Assert.Equal(SnowflakeSummary.NotSetUp.Headline, w.AHero.Headline);
-        Assert.Equal("Set up", w.AAction.Content);
+        Assert.Equal("Start sharing", w.AAction.Content);
         Assert.Same(w.FindResource("Brand.Style.Button.Primary"), w.AAction.Style);
         w.Close();
     });

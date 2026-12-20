@@ -178,7 +178,7 @@ public sealed class ProxyStatusTests
             Assert.Contains(canApprove ? "Remove sharing takes it off this PC" : "An administrator can remove sharing", v.Summary.More, StringComparison.Ordinal);
             Assert.True(v.Summary.HasNoSharingHere);
             Assert.Equal(SummaryLevel.Paused, v.Summary.Level);
-            Assert.Equal("Someone else set sharing up", v.Summary.Headline);
+            Assert.Equal("Sharing belongs to another account", v.Summary.Headline);
             // the line says what the person can do: use that account, or have it removed (by themselves, or by an administrator)
             Assert.Equal(canApprove ? "Use their Windows account, or remove sharing." : "Use their Windows account, or ask an administrator.", v.Summary.Line);
         }
@@ -363,7 +363,7 @@ public sealed class ProxyStatusTests
         Assert.Equal("Starting up", pressed.Observe(null, T.AddSeconds(1))!.Summary.Headline);   // it already knows what it is waiting for
         ProxyStatus notSetUp = new();
         notSetUp.NoteNotInstalled();
-        Assert.Equal("Not set up yet", notSetUp.Observe(null, T)!.Summary.Headline);
+        Assert.Equal("Not sharing yet", notSetUp.Observe(null, T)!.Summary.Headline);
     }
 
     [Fact]
@@ -616,7 +616,7 @@ public sealed class ProxyStatusTests
         ProxyStatus s = new();
         s.NoteNotInstalled();
         ProxyView v = s.Show(null, T);
-        Assert.Equal("Not set up yet", v.Summary.Headline);
+        Assert.Equal("Not sharing yet", v.Summary.Headline);
         Assert.Equal(ControlAction.SetUp, v.Action);   // the one thing that fixes it
         Assert.Equal(ControlAction.Pause, s.Show(Running(), T.AddSeconds(5)).Action);
         Assert.Equal(ControlAction.Start, s.Show(null, T.AddSeconds(10)).Action);
@@ -628,8 +628,8 @@ public sealed class ProxyStatusTests
         ProxyStatus s = new() { AccountCanApprove = false };
         s.NoteNotInstalled();
         ProxyView v = s.Show(null, T);
-        Assert.Equal("Not set up yet", v.Summary.Headline);
-        Assert.Equal("An administrator has to set up sharing.", v.Summary.Line);
+        Assert.Equal("Not sharing yet", v.Summary.Headline);
+        Assert.Equal("An administrator has to start sharing.", v.Summary.Line);
         Assert.Equal(ControlAction.None, v.Action);   // Set up would only refuse
         Assert.True(v.Summary.IsNotSetUp);
         Assert.Equal(ControlAction.Pause, s.Show(Running(), T.AddSeconds(5)).Action);   // once an administrator has set it up, it is as for anyone
@@ -678,9 +678,9 @@ public sealed class ProxyStatusTests
             Assert.Equal(ControlAction.None, v.Action);
             Assert.DoesNotMatch("(?i)press (start|pause|continue)|start it|continue when|you press", v.Summary.Line + " " + v.Summary.More);
         });
-        Assert.Contains("the account that set up sharing should pause it", views[0].Summary.More, StringComparison.Ordinal);   // the VPN advice names who can
-        Assert.Equal("Use the Windows account that set up sharing.", views[1].Summary.Line);
-        Assert.Equal("Use the Windows account that set up sharing.", views[2].Summary.Line);
+        Assert.Contains("the account that first started sharing should pause it", views[0].Summary.More, StringComparison.Ordinal);   // the VPN advice names who can
+        Assert.Equal("Use the Windows account that first started sharing.", views[1].Summary.Line);
+        Assert.Equal("Use the Windows account that first started sharing.", views[2].Summary.Line);
         Assert.StartsWith("Anyone who was being helped was moved to another volunteer's computer. After sharing continues,", views[2].Summary.More, StringComparison.Ordinal);
     }
 
@@ -701,9 +701,9 @@ public sealed class ProxyStatusTests
         Assert.Equal("Wait a minute.", SnowflakeSummary.NotAnsweringYet.WithoutTheButtons().Line);
         Assert.Equal("Windows starts sharing a minute or two after this PC starts.", SnowflakeSummary.StartingSoon.WithoutTheButtons().More);
         SnowflakeSummary notYet = SnowflakeSummary.NotRunningYet.WithoutTheButtons();
-        Assert.Equal("Use the Windows account that set up sharing.", notYet.Line);
+        Assert.Equal("Use the Windows account that first started sharing.", notYet.Line);
         Assert.Equal("If Windows has only just started, sharing may start by itself in a few minutes.", notYet.More);
-        Assert.Equal("Use the Windows account that set up sharing.", SnowflakeSummary.NotStaying.WithoutTheButtons().Line);
+        Assert.Equal("Use the Windows account that first started sharing.", SnowflakeSummary.NotStaying.WithoutTheButtons().Line);
     }
 
     [Theory]

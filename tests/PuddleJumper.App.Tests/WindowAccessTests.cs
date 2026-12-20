@@ -202,7 +202,7 @@ public sealed class WindowAccessTests
         Assert.Equal("Turns sharing on.", AutomationProperties.GetHelpText(w.AAction));
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
-        Assert.Equal("Set up sharing on this PC", Peer(w.AAction).GetName());
+        Assert.Equal("Start sharing", Peer(w.AAction).GetName());
         Assert.Contains("Windows asks for your permission", AutomationProperties.GetHelpText(w.AAction), StringComparison.Ordinal);
         w.Close();
     });
@@ -713,9 +713,9 @@ public sealed class WindowAccessTests
     {
         PjMain w = new() { Probe = _ => Task.FromResult(ControlResult.Done) };
         w.Apply(Running with { State = ProxyState.Off }, DateTimeOffset.Now);
-        w.Note("Use the Windows account that set up sharing.", TimeSpan.FromMinutes(1));
+        w.Note("Use the Windows account that first started sharing.", TimeSpan.FromMinutes(1));
         w.Apply(Running with { State = ProxyState.Off }, DateTimeOffset.Now.AddSeconds(5));
-        Assert.Equal("Use the Windows account that set up sharing.", w.AHero.Line);   // the same state: the reason stays for the minute
+        Assert.Equal("Use the Windows account that first started sharing.", w.AHero.Line);   // the same state: the reason stays for the minute
         w.Apply(Running, DateTimeOffset.Now.AddSeconds(10));                           // the person fixed it, and sharing is back
         Assert.Equal(SnowflakeSummary.HelpingLine, w.AHero.Line);                      // the reason is not said over "Helping 3 people"
         Assert.DoesNotContain("Use the Windows account", Peer(w.AHero).GetName(), StringComparison.Ordinal);

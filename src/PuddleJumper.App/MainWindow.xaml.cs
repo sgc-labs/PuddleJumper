@@ -211,7 +211,7 @@ public partial class MainWindow : Window
         {
             ControlAction.Start => start,
             ControlAction.Continue => "Start sharing",
-            ControlAction.SetUp => "Set up",
+            ControlAction.SetUp => "Start sharing",
             ControlAction.SwitchOn => "Start sharing",
             ControlAction.SaveRecord => SupportReportFile.ButtonLabel,
             ControlAction.GetUpdate => RefusalFixes.InstallAgain.ButtonText,
@@ -225,7 +225,7 @@ public partial class MainWindow : Window
         {
             ControlAction.Start => start,
             ControlAction.Continue => "Start sharing",
-            ControlAction.SetUp => "Set up sharing on this PC",
+            ControlAction.SetUp => "Start sharing",
             ControlAction.SwitchOn => "Start sharing",
             ControlAction.SaveRecord => SupportReportFile.ButtonLabel,
             ControlAction.GetUpdate => RefusalFixes.InstallAgain.ButtonText,
@@ -239,7 +239,7 @@ public partial class MainWindow : Window
         {
             ControlAction.Start => "Turns sharing on.",
             ControlAction.Continue => PauseNotes.ContinueHelp,
-            ControlAction.SetUp => "Shows what Puddle Jumper shares and with whom, then puts it on this PC. Windows asks for your permission first.",
+            ControlAction.SetUp => "Shows what Puddle Jumper shares and with whom, then starts sharing. Windows asks for your permission first.",
             ControlAction.SwitchOn => "Starts sharing again. Windows asks for your permission first.",
             ControlAction.SaveRecord => SupportReportFile.WhatItIs,
             ControlAction.GetUpdate => DownloadPageHelp,
@@ -545,7 +545,7 @@ public partial class MainWindow : Window
             if (!_closed.IsCancellationRequested)
             {
                 AAction.IsEnabled = AUpdateNow.IsEnabled = true;
-                if (hadFocus) { RefusalFixes.FocusAfterProgress(this, () => AAction.IsVisible ? AAction : this); }   // as after Set up
+                if (hadFocus) { RefusalFixes.FocusAfterProgress(this, () => AAction.IsVisible ? AAction : this); }   // as after Start sharing
             }
         }
     }
@@ -1260,13 +1260,13 @@ public partial class MainWindow : Window
     internal const string RemoveLeftoverLabel = "Remove what is left";
 
     /// <summary>That button's help text for a screen reader.</summary>
-    internal const string RemoveLeftoverHelp = "Removes what is left of sharing, so it can be set up again. Asks first, and Windows asks for your permission.";
+    internal const string RemoveLeftoverHelp = "Removes what is left of sharing, so you can start sharing again. Asks first, and Windows asks for your permission.";
 
     /// <summary>The main window's button when another Windows account set up sharing.</summary>
     internal const string RemoveSharingLabel = "Remove sharing";
 
     /// <summary>That button's help text for a screen reader.</summary>
-    internal const string RemoveSharingHelp = "Removes sharing from this PC, for every account, so you can set it up here. Asks first, and Windows asks for your permission.";
+    internal const string RemoveSharingHelp = "Removes sharing from this PC, for every account, so you can start sharing here. Asks first, and Windows asks for your permission.";
 
     /// <summary>Asks the given question before a removal, true for yes; a test swaps it.</summary>
     internal Func<ConfirmCopy, bool> ConfirmRemoval { get; set; } = null!;
@@ -1315,7 +1315,7 @@ public partial class MainWindow : Window
             if (!_closed.IsCancellationRequested)
             {
                 AAction.IsEnabled = AUpdateNow.IsEnabled = true;
-                if (hadFocus) { RefusalFixes.FocusAfterProgress(this, () => AAction.IsVisible ? AAction : this); }   // as after Set up
+                if (hadFocus) { RefusalFixes.FocusAfterProgress(this, () => AAction.IsVisible ? AAction : this); }   // as after Start sharing
             }
         }
     }
@@ -1498,7 +1498,7 @@ public partial class MainWindow : Window
             if (!_closed.IsCancellationRequested)
             {
                 AUpdateNow.IsEnabled = AAction.IsEnabled = true;
-                if (hadFocus) { RefusalFixes.FocusAfterProgress(this, () => AUpdateNow.IsVisible ? AUpdateNow : AAction.IsVisible ? AAction : this); }   // as after Set up
+                if (hadFocus) { RefusalFixes.FocusAfterProgress(this, () => AUpdateNow.IsVisible ? AUpdateNow : AAction.IsVisible ? AAction : this); }   // as after Start sharing
             }
         }
     }

@@ -129,7 +129,7 @@ public sealed class ConfirmWindowTests
         Assert.StartsWith("Puddle Jumper stays.", remove.Line, StringComparison.Ordinal);
         Assert.Contains("the sharing program and its settings, logs and totals are deleted", remove.Line, StringComparison.Ordinal);
         Assert.DoesNotContain("Chappa'ai", remove.More, StringComparison.Ordinal);
-        Assert.Contains("set it up again later", remove.More, StringComparison.Ordinal);
+        Assert.Contains("start sharing again later", remove.More, StringComparison.Ordinal);
         Assert.Contains("Windows asks for your permission", remove.More, StringComparison.Ordinal);
 
         foreach (UninstallKind kind in Enum.GetValues<UninstallKind>())
@@ -143,7 +143,7 @@ public sealed class ConfirmWindowTests
             Assert.Contains("deleted", app.Line, StringComparison.Ordinal);   // what is deleted is on show, not behind Learn more
             Assert.DoesNotContain("Chappa'ai", app.More, StringComparison.Ordinal);
             Assert.Contains("Windows asks for your permission for each", app.More, StringComparison.Ordinal);
-            Assert.Contains("set it up again later", app.More, StringComparison.Ordinal);
+            Assert.Contains("start sharing again later", app.More, StringComparison.Ordinal);
             string how = kind == UninstallKind.Package ? "Windows removes it" : "Uninstall";   // what happens second differs between the two, and it is said
             Assert.Contains(how, app.Line + " " + app.More, StringComparison.Ordinal);
             Assert.Contains("its program, settings, logs and totals are deleted", app.Line, StringComparison.Ordinal);

@@ -236,7 +236,7 @@ public sealed class RefusalFixesTests : IDisposable
         Assert.Equal(RefusalFixes.Countries, RefusalFixes.HeadlinesFor(PuddleJumper.Core.SnowflakeGeoIpUpdate.OperationName));
         Assert.Equal(RefusalFixes.Saved, RefusalFixes.HeadlinesFor(PuddleJumper.Core.SnowflakeSettingsChange.OperationName));
         Assert.Equal(ProgressHeadlines.Plain, RefusalFixes.HeadlinesFor("something-new"));
-        Assert.Equal(("Sharing is set up", "Sharing was not set up"), (RefusalFixes.SetUp.Done, RefusalFixes.SetUp.Failed));
+        Assert.Equal(("Sharing has started", "Sharing did not start"), (RefusalFixes.SetUp.Done, RefusalFixes.SetUp.Failed));
         Assert.Equal(("Sharing has started", "Sharing did not start"), (RefusalFixes.StartSharing.Done, RefusalFixes.StartSharing.Failed));
         Assert.Equal(("Settings are saved", "Settings were not saved"), (RefusalFixes.Saved.Done, RefusalFixes.Saved.Failed));
         Assert.Equal(("The logs are deleted", "The logs were not deleted"), (RefusalFixes.LogsDeleted.Done, RefusalFixes.LogsDeleted.Failed));

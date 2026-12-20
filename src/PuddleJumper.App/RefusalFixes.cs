@@ -43,7 +43,7 @@ internal static class RefusalFixes
     }
 
     /// <summary>How the progress window ends after Set up.</summary>
-    internal static ProgressHeadlines SetUp { get; } = new("Sharing is set up", "Sharing was not set up");
+    internal static ProgressHeadlines SetUp { get; } = new("Sharing has started", "Sharing did not start");
 
     /// <summary>How it ends after Start sharing.</summary>
     internal static ProgressHeadlines StartSharing { get; } = new("Sharing has started", "Sharing did not start");

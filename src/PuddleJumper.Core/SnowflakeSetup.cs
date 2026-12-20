@@ -70,8 +70,8 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             new("Checking your computer", Check, Checks: true),
             .. setup.GeoIp is not null ? (ElevatedStep[])[new("Looking for the list of countries", FindLists, Checks: true)] : [],
             new(ClearStep, ClearLeft),   // first change: a failure here has nothing before it to undo
-            new("Setting up sharing", MakeService, UndoService),
-            new("Setting up its record of what happens", MakeSource, UndoSource),
+            new("Adding sharing to Windows", MakeService, UndoService),
+            new("Adding its record of what happens", MakeSource, UndoSource),
             new("Putting its files in their own folder", MakeFolder, UndoFolder),
             .. rateMbit > 0 ? (ElevatedStep[])[new("Limiting how fast it can send", MakeLimit, UndoLimit)] : [],
             .. setup.Blocks is not null ? (ElevatedStep[])[new(BlockStep, MakeBlock, UndoBlock)] : [],

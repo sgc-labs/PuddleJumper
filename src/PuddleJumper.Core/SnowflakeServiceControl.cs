@@ -336,7 +336,7 @@ public static partial class SnowflakeServiceControl
     /// What a refused start says: sharing is switched off in Windows, and only removing sharing and setting it up again puts it back.
     /// Longer than the hero line's eight words, which the tests allow for this one sentence: here, being clear beats being short.
     /// </summary>
-    public const string SwitchedOffInWindows = "Sharing is switched off in Windows. Remove sharing in Settings, then set it up again.";
+    public const string SwitchedOffInWindows = "Sharing is switched off in Windows. Remove sharing in Settings, then start sharing again.";
 
     /// <summary>A plain sentence for a result, shown in the window (in place of the hero line, so held to its eight words by the tests, all but <see cref="SwitchedOffInWindows"/>) and the tray notification. Empty for Done.</summary>
     /// <param name="result">What Windows answered.</param>
@@ -344,8 +344,8 @@ public static partial class SnowflakeServiceControl
     public static string Sentence(ControlResult result, ControlAction action = ControlAction.None) => result switch
     {
         ControlResult.Done => string.Empty,
-        ControlResult.NotAllowed => "Use the Windows account that set up sharing.",
-        ControlResult.NotInstalled => "Sharing is not set up yet.",
+        ControlResult.NotAllowed => "Use the Windows account that first started sharing.",
+        ControlResult.NotInstalled => "Sharing is not on this PC yet.",
         ControlResult.NotRunning => "Sharing is not running right now.",
         ControlResult.Refused => Refusal(action),
         ControlResult.ProgramMissing => "Snowflake is missing from this PC.",

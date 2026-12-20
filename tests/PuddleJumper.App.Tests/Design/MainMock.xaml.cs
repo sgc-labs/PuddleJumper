@@ -20,19 +20,19 @@ namespace PuddleJumper.App.Tests.Design;
 public sealed record MainMockState(string Name, SummaryLevel Level, string Headline, string Line, string? Action, bool Figures, string Learn)
 {
     /// <summary>What a person has to set up, before anything is shared.</summary>
-    public static MainMockState NotSetUp { get; } = new("not set up", SummaryLevel.Paused, "Not set up yet", "Help people get past internet censorship.", "Set up", false,
+    public static MainMockState NotSetUp { get; } = new("not set up", SummaryLevel.Paused, "Not sharing yet", "Help people get past internet censorship.", "Start sharing", false,
         "Puddle Jumper lets people whose internet is censored connect through this PC. You are shown what it shares before anything starts.");
 
     /// <summary>The same in a standard account, which cannot set it up: no button.</summary>
-    public static MainMockState NeedsAdministrator { get; } = new("needs administrator", SummaryLevel.Paused, "Not set up yet", "An administrator has to set up sharing.", null, false,
+    public static MainMockState NeedsAdministrator { get; } = new("needs administrator", SummaryLevel.Paused, "Not sharing yet", "An administrator has to start sharing.", null, false,
         "Puddle Jumper lets people whose internet is censored connect through this PC. " + SnowflakeSummary.AskAnAdministrator);
 
     /// <summary>Set up under another Windows account, whose settings this account may not read: no Settings, no figures; an administrator may remove it.</summary>
-    public static MainMockState SetUpByAnother { get; } = new("set up by another", SummaryLevel.Paused, "Someone else set sharing up", "Use their Windows account, or remove sharing.", "Remove sharing", false,
+    public static MainMockState SetUpByAnother { get; } = new("set up by another", SummaryLevel.Paused, "Sharing belongs to another account", "Use their Windows account, or remove sharing.", "Remove sharing", false,
         SnowflakeSummary.SetUpByAnother.More);
 
     /// <summary>The same in a standard account, which cannot remove it: no button.</summary>
-    public static MainMockState SetUpByAnotherStandard { get; } = new("set up by another, standard account", SummaryLevel.Paused, "Someone else set sharing up", "Use their Windows account, or ask an administrator.", null, false,
+    public static MainMockState SetUpByAnotherStandard { get; } = new("set up by another, standard account", SummaryLevel.Paused, "Sharing belongs to another account", "Use their Windows account, or ask an administrator.", null, false,
         SnowflakeSummary.SetUpByAnotherStandard.More);
 
     /// <summary>Set up and waiting for someone.</summary>
@@ -80,8 +80,8 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
         "This is most likely a false alarm. Allow it in Windows Security: Virus & threat protection, Protection history. If you use another antivirus, allow it there. Then start sharing again.");
 
     /// <summary>Windows still has sharing's service, stopped, and sharing's folder is gone: what is left is removed with one button.</summary>
-    public static MainMockState LeftBehind { get; } = new("left behind", SummaryLevel.Problem, "Sharing is still in Windows", "Its program is gone. Remove it, then set up again.", "Remove what is left", false,
-        "Windows still lists sharing, but its program, settings and totals are gone. Setting up or removing sharing may have stopped part way. Remove what is left, then press Set up. Nothing else is deleted.");
+    public static MainMockState LeftBehind { get; } = new("left behind", SummaryLevel.Problem, "Sharing is still in Windows", "Its program is gone. Remove it, then start sharing again.", "Remove what is left", false,
+        "Windows still lists sharing, but its program, settings and totals are gone. Starting sharing for the first time, or removing it, may have stopped part way. Remove what is left, then press Start sharing. Nothing else is deleted.");
 
     /// <summary>What the app has been told when the sharing program cannot run in the state called <paramref name="name"/>; null for every other state.</summary>
     internal static ProxyStatus? WithoutProgram(string name)
@@ -146,9 +146,9 @@ public partial class MainMock : UserControl
 
     private static string HelpFor(string action) => action switch
     {
-        "Set up" => "Shows what Puddle Jumper shares and with whom, then sets it up. Windows asks for your permission first.",
         "Save a log file" => PuddleJumper.App.SupportReportFile.WhatItIs,
-        "Start sharing" or PuddleJumper.App.MainWindow.StartNowLabel => "Turns sharing on.",
+        "Start sharing" => "Shows what Puddle Jumper shares and with whom, then starts sharing. Windows asks for your permission first.",
+        PuddleJumper.App.MainWindow.StartNowLabel => "Turns sharing on.",
         "Open the download page" => PuddleJumper.App.MainWindow.DownloadPageHelp,
         "Put back Snowflake" => PuddleJumper.App.MainWindow.PutBackHelp,
         PuddleJumper.App.MainWindow.OpenSecurityLabel => PuddleJumper.App.MainWindow.OpenSecurityHelp,

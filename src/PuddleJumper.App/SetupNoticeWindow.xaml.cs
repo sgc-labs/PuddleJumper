@@ -52,7 +52,7 @@ public partial class SetupNoticeWindow : Window
             _ = AParagraphs.Children.Add(DialogLook.Line(this, "Brand.Style.Text.Secondary", paragraph, top: 8));
         }
         ScrollAccess.FitToScreen(this);
-        ScrollAccess.KeyboardReachable(AScroll, "What setting up sharing means, scrolling text");
+        ScrollAccess.KeyboardReachable(AScroll, "What starting sharing means, scrolling text");
         ActionButton.Shield(ASetUp, asksForPermission: true);   // the consent is the last step before Windows asks for permission
         ASetUp.Click += (_, _) => Choose();
         PreviewKeyDown += OnPreviewKeyDown;

@@ -182,7 +182,7 @@ public sealed class PjProseNamesTests
     {
         foreach (string name in new[]
         {
-            PuddleJumper.App.SupportReportFile.ButtonLabel, "Set up", "Cancel", "Save", "Close", "Settings", "About", "Licence", "Source code", "Other software", "Learn more",
+            PuddleJumper.App.SupportReportFile.ButtonLabel, "Cancel", "Save", "Close", "Settings", "About", "Licence", "Source code", "Other software", "Learn more",
             "Start sharing", "Pause sharing", "Update Snowflake", "Open the new version", "Keep logs", "Delete logs",
             "Remove Puddle Jumper", "Remove sharing", "Keep it", "Exactly what is shared", "Legal, and what is shared",
             "Add the list of countries", "Update the list of countries", "About Puddle Jumper", "Close Puddle Jumper", "Open Puddle Jumper",
@@ -191,8 +191,10 @@ public sealed class PjProseNamesTests
         {
             Assert.Contains(UiNameScan.Key(name), PjUiNames.Real);
         }
-        // the old name of the About button, and wording that is not a name, are not
+        // the old name of the About button, the old name of the first start, and wording that is not a name, are not
         Assert.DoesNotContain("Save a support report", PjUiNames.Real);
+        Assert.DoesNotContain("Set up", PjUiNames.Real);
+        Assert.DoesNotContain("Set up sharing on this PC", PjUiNames.Real);
         Assert.DoesNotContain("Keep logs to help fix problems", PjUiNames.Real);
     }
 
@@ -201,7 +203,7 @@ public sealed class PjProseNamesTests
     {
         foreach (string name in new[]
         {
-            PuddleJumper.App.SupportReportFile.ButtonLabel, "Set up", "Cancel", "Save", "Close", "Settings", "About", "Licence", "Source code", "Other software", "Learn more",
+            PuddleJumper.App.SupportReportFile.ButtonLabel, "Cancel", "Save", "Close", "Settings", "About", "Licence", "Source code", "Other software", "Learn more",
             "Start sharing", "Pause sharing", "Update Snowflake", "Open the new version", "Keep logs", "Delete logs",
             "Remove Puddle Jumper", "Remove sharing", "Keep it", "Exactly what is shared", "Legal, and what is shared", "Fix it",
             "Add the list of countries", "Update the list of countries", "About Puddle Jumper", "Close Puddle Jumper", "Open Puddle Jumper",
@@ -215,9 +217,7 @@ public sealed class PjProseNamesTests
         Assert.DoesNotContain(UiNameScan.Key(PuddleJumper.App.SetupNotice.Heading), PjUiNames.Buttons);
         Assert.DoesNotContain(UiNameScan.Key(ConfirmCopies.All[0].Question), PjUiNames.Real);
         Assert.DoesNotContain(UiNameScan.Key(ConfirmCopies.All[0].Question), PjUiNames.Buttons);
-        Assert.DoesNotContain("Shows what Puddle Jumper shares and with whom, then puts it on this PC. Windows asks for your permission first", PjUiNames.Real);
-        Assert.Contains("Set up sharing on this PC", PjUiNames.Real);   // what a screen reader says for the main button when it reads Set up
-        Assert.DoesNotContain("Set up sharing on this PC", PjUiNames.Buttons);
+        Assert.DoesNotContain("Shows what Puddle Jumper shares and with whom, then starts sharing. Windows asks for your permission first", PjUiNames.Real);
         Assert.True(PjUiNames.Buttons.IsSubsetOf(PjUiNames.Real));
         Assert.True(PjUiNames.Buttons.Count < PjUiNames.Real.Count, "every name is a button: the buttons are not told from the headings and titles");
         Assert.All(PjUiNames.Buttons, b => Assert.True(b.Split(' ').Length <= 10, $"\"{b}\" is longer than the scanner reads as a name"));

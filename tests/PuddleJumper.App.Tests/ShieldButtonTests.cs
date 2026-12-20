@@ -115,7 +115,7 @@ public sealed class ShieldButtonTests
         {
             Assert.Equal(ShieldAvailable, w.ASetUp.ContentTemplate is not null);
             Assert.Null(w.ACancel.ContentTemplate);
-            Assert.Equal("Set up", UIElementAutomationPeer.CreatePeerForElement(w.ASetUp).GetName());
+            Assert.Equal("Start sharing", UIElementAutomationPeer.CreatePeerForElement(w.ASetUp).GetName());
         }
         finally { w.Close(); }
     });

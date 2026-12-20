@@ -160,18 +160,18 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// The service is there but sharing's folder, program and settings are not: nothing can start, and Set up would find the service in the way.
     /// <see cref="ControlAction.RemoveLeftover"/> leads back to Set up.
     /// </summary>
-    public static SnowflakeSummary LeftBehind { get; } = new(SummaryLevel.Problem, "Sharing is still in Windows", "Its program is gone. Remove it, then set up again.")
+    public static SnowflakeSummary LeftBehind { get; } = new(SummaryLevel.Problem, "Sharing is still in Windows", "Its program is gone. Remove it, then start sharing again.")
     {
-        More = LeftBehindMore + " Remove what is left, then press Set up. Nothing else is deleted.",
+        More = LeftBehindMore + " Remove what is left, then press Start sharing. Nothing else is deleted.",
     };
 
-    private const string LeftBehindMore = "Windows still lists sharing, but its program, settings and totals are gone. Setting up or removing sharing may have stopped part way.";
+    private const string LeftBehindMore = "Windows still lists sharing, but its program, settings and totals are gone. Starting sharing for the first time, or removing it, may have stopped part way.";
 
     /// <summary>Whether this is <see cref="LeftBehind"/>, for any account.</summary>
     public bool IsLeftBehind => Headline == LeftBehind.Headline && Level == LeftBehind.Level;
 
     /// <summary>What to show when Windows says Puddle Jumper is not set up on this PC: nothing can be started, and the one thing to do is set it up.</summary>
-    public static SnowflakeSummary NotSetUp { get; } = new(SummaryLevel.Paused, "Not set up yet", "Help people get past internet censorship.")
+    public static SnowflakeSummary NotSetUp { get; } = new(SummaryLevel.Paused, "Not sharing yet", "Help people get past internet censorship.")
     {
         More = "Puddle Jumper lets people whose internet is censored connect through this PC. You are shown what it shares before anything starts.",
     };
@@ -181,8 +181,8 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// </summary>
     public const string AskAnAdministrator = "Ask the person who looks after this PC, or sign in with an administrator account.";
 
-    /// <summary>Not set up, and this account cannot approve it, so no Set up button is offered that could only fail.</summary>
-    public static SnowflakeSummary NeedsAdministrator { get; } = new(SummaryLevel.Paused, "Not set up yet", "An administrator has to set up sharing.")
+    /// <summary>Not set up, and this account cannot approve it, so no Start sharing button is offered that could only fail.</summary>
+    public static SnowflakeSummary NeedsAdministrator { get; } = new(SummaryLevel.Paused, "Not sharing yet", "An administrator has to start sharing.")
     {
         More = "Puddle Jumper lets people whose internet is censored connect through this PC. " + AskAnAdministrator,
     };
@@ -191,9 +191,9 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// Sharing was set up under another Windows account whose settings this account may not read. Nothing can be shown or changed;
     /// an administrator is offered Remove sharing (<see cref="ControlAction.RemoveSharing"/>). The line says the two things a person can do: use that account, or remove sharing.
     /// </summary>
-    public static SnowflakeSummary SetUpByAnother { get; } = new(SummaryLevel.Paused, "Someone else set sharing up", "Use their Windows account, or remove sharing.")
+    public static SnowflakeSummary SetUpByAnother { get; } = new(SummaryLevel.Paused, "Sharing belongs to another account", "Use their Windows account, or remove sharing.")
     {
-        More = OnlyTheAccountThatSetItUp + " Remove sharing takes it off this PC, for every account. Then you can set it up here.",
+        More = OnlyTheAccountThatSetItUp + " Remove sharing takes it off this PC, for every account. Then you can start sharing here.",
     };
 
     /// <summary>The same for a standard account, which cannot remove it: who can.</summary>
@@ -203,15 +203,15 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         More = OnlyTheAccountThatSetItUp + " An administrator can remove sharing from this PC." + Environment.NewLine + Environment.NewLine + AskAnAdministrator,
     };
 
-    private const string OnlyTheAccountThatSetItUp = "Only the Windows account that set up sharing can see how it is going and change its settings.";
+    private const string OnlyTheAccountThatSetItUp = "Only the Windows account that first started sharing can see how it is going and change its settings.";
 
     /// <summary>The metered pause for a standard account, whose switch is greyed: who can change it, not an order it cannot follow.</summary>
     internal const string PausedOnMeteredStandardMore = "Windows says the connection in use has limited data, such as a phone's hotspot. To share on it anyway, an administrator has to switch off Pause on a limited-data connection. " + AskAnAdministrator;
 
     /// <summary>The line where Windows gives this account no right to start or pause sharing: the words Windows' refusal comes to (<see cref="SnowflakeServiceControl.Sentence"/>).</summary>
-    internal const string OtherAccountLine = "Use the Windows account that set up sharing.";
+    internal const string OtherAccountLine = "Use the Windows account that first started sharing.";
 
-    private const string VpnMoreOtherAccount = "If this PC uses a VPN, the account that set up sharing should pause it while the VPN is connected, as the Tor Project asks.";
+    private const string VpnMoreOtherAccount = "If this PC uses a VPN, the account that first started sharing should pause it while the VPN is connected, as the Tor Project asks.";
 
     private const string PausedMoreOtherAccount = "Anyone who was being helped was moved to another volunteer's computer. After sharing continues, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself.";
 

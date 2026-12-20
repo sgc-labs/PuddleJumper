@@ -308,7 +308,7 @@ public sealed class SharingRecordTests
         string root = Proxy(folder, "MetricsPort=2000\r\n");
         Assert.Contains("What Windows says:\r\n  Windows did not say.", SharingRecord.Section(Gather(root, new Windows(null, null, refuseStatus: true))), StringComparison.Ordinal);
         Assert.Contains("  It is running.\r\n  Windows did not say when it starts it.", SharingRecord.Section(Gather(root, new Windows(new ServiceStatus(4, 1), null, refuseConfig: true))), StringComparison.Ordinal);
-        Assert.Contains("What Windows says:\r\n  The sharing program is not set up on this PC.", SharingRecord.Section(Gather(root, new Windows(null, null))), StringComparison.Ordinal);
+        Assert.Contains("What Windows says:\r\n  The sharing program is not on this PC.", SharingRecord.Section(Gather(root, new Windows(null, null))), StringComparison.Ordinal);
     }
 
     [Fact]

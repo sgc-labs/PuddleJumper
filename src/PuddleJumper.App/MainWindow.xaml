@@ -16,7 +16,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- The band: the app's mark (set in code), its name, and Settings (not before it is set up) and About at the end. -->
+        <!-- The band: the app's mark (set in code), its name, and Settings (not before sharing is first started) and About at the end. -->
         <d:BrandHeader x:Name="AHeader" Grid.Row="0" Style="{DynamicResource Brand.Style.Header}" Title="Puddle Jumper">
             <d:BrandHeader.Actions>
                 <!-- 8 apart across and, once they wrap at a big text size or a narrow window, down, as every other row of buttons (DESIGN_SYSTEM.md section 4); the panel's own -8 takes the last row's 8 back, so on one line the band is as tall as its buttons -->

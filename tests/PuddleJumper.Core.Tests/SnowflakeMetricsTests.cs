@@ -165,7 +165,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         Assert.Equal("Did not stay on", SnowflakeSummary.NotStaying.Headline);
         Assert.Equal("Start it again.", SnowflakeSummary.NotStaying.Line);
-        Assert.Equal("Not set up yet", SnowflakeSummary.NotSetUp.Headline);
+        Assert.Equal("Not sharing yet", SnowflakeSummary.NotSetUp.Headline);
         Assert.Equal("Help people get past internet censorship.", SnowflakeSummary.NotSetUp.Line);
     }
 

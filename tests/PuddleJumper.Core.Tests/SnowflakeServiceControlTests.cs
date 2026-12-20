@@ -124,19 +124,19 @@ public sealed class SnowflakeServiceControlTests
     public void AnAccountThatMayNotGetsAWayForwardNotAMystery()
     {
         // only the account that ran Set up is given the right (SnowflakeSetup's GrantUser), so a second Windows account on the PC sees this
-        Assert.Equal("Use the Windows account that set up sharing.", SnowflakeServiceControl.Sentence(ControlResult.NotAllowed));
+        Assert.Equal("Use the Windows account that first started sharing.", SnowflakeServiceControl.Sentence(ControlResult.NotAllowed));
     }
 
     [Fact]
     public void SentencesMatchTheDesignAndNeverSayProxy()
     {
         // docs\design\puddle-jumper-design.md, 11.7: each is one line, in the words of the person ("sharing"), never "the proxy"
-        Assert.Equal("Sharing is not set up yet.", SnowflakeServiceControl.Sentence(ControlResult.NotInstalled));
+        Assert.Equal("Sharing is not on this PC yet.", SnowflakeServiceControl.Sentence(ControlResult.NotInstalled));
         Assert.Equal("Sharing is not running right now.", SnowflakeServiceControl.Sentence(ControlResult.NotRunning));
         // a refusal says what did not happen and what to do (#253)
         Assert.Equal("Sharing was not paused. Try again shortly.", SnowflakeServiceControl.Sentence(ControlResult.Refused, ControlAction.Pause));
         Assert.Equal("Sharing did not start. Try again shortly.", SnowflakeServiceControl.Sentence(ControlResult.Refused, ControlAction.Continue));
-        Assert.Equal("Sharing is switched off in Windows. Remove sharing in Settings, then set it up again.", SnowflakeServiceControl.Sentence(ControlResult.Refused, ControlAction.Start));
+        Assert.Equal("Sharing is switched off in Windows. Remove sharing in Settings, then start sharing again.", SnowflakeServiceControl.Sentence(ControlResult.Refused, ControlAction.Start));
         Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Failed), SnowflakeServiceControl.Sentence(ControlResult.Refused));   // nothing pressed: no guess at what did not happen
         Assert.Equal("Windows did not take that, so try again.", SnowflakeServiceControl.Sentence(ControlResult.Failed));
         foreach (ControlResult r in Enum.GetValues<ControlResult>())
