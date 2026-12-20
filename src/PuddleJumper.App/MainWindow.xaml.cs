@@ -1320,10 +1320,10 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Screen reader help for the main window's button shown while Snowflake is missing; the button puts it back.</summary>
     /// <summary>Start's label while Windows is about to start sharing by itself (<see cref="SnowflakeSummary.StartingSoon"/>).</summary>
     internal const string StartNowLabel = "Start sharing now";
 
+    /// <summary>Screen reader help for the main window's button shown while Snowflake is missing; the button puts it back.</summary>
     internal const string PutBackHelp ="Copies Snowflake again from Puddle Jumper's folder. Asks first, and Windows asks for your permission.";
 
     /// <summary>The line when Snowflake is a version no release of the app came with (a newer one, or a changed file). It is not called older.</summary>
@@ -1505,7 +1505,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Notes what Windows says about the service when the proxy gave no reading. Not installed: nothing to start.
-    /// Stopped or paused: Start or Continue sharing is offered at once, without waiting out the grace period.
+    /// Stopped or paused: Start sharing is offered at once, without waiting out the grace period.
     /// Under another Windows account: said at once, with nothing offered. Neither (starting): the grace period stays. Anything else is not told.
     /// A delayed-start service reads as stopped until its delay ends, so the window asks again at every poll meanwhile,
     /// and stopped shows "Starting soon" while Windows will start it by itself shortly.

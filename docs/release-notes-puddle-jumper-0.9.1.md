@@ -21,11 +21,17 @@ What changed in each version is in the [changelog](https://github.com/sgc-labs/P
 - **Past months** in the main window shows the connections and data of up to 24 months that have ended.
 - **Its windows open where you left them.**
 - **New choices in setup.** On a first install, **Options** has **Check for new versions**, **Open Puddle Jumper when I sign in to Windows** and **Add a desktop shortcut**, and a link to the **Privacy policy**.
-- **It says when an antivirus has removed or blocked Snowflake**, with a button to put it back or to open Windows Security.
+- **It says when an antivirus has removed or blocked Snowflake.** Removed, it offers **Put back Snowflake**. Blocked, it names the file to allow and offers **Open Windows Security** and **Check again**.
 - **Is it safe for me?** in About answers the questions people ask before they share.
 - **The log file says more:** what the sharing program is doing, and whether Windows Firewall is on.
 - **Clearer in a standard account.** It says an administrator has to set up sharing, instead of offering a button that can't work.
-- **Fixes:** the data figure is now called data used, and a PC that has helped nobody says 0. The sharing program saves its crash log again. Changing your PC's time zone no longer restarts the monthly data limit. A wrong clock no longer loses the date your totals started. Setting up or removing sharing now handles a speed limit left behind when a removal was cut short. **Set up** no longer turns on opening at sign-in when you turned it off in Windows' Startup apps. On Windows Home, the notice before setting up no longer speaks of a speed limit. That edition does not have one. The Remove buttons leave sharing that another app set up as it is.
+- **One way to start, two ways to close.** **Continue sharing** and **Switch sharing on** are now **Start sharing**. In the minutes before Windows starts sharing by itself, **Start sharing now** does not wait. While sharing is on, the tray has **Close Puddle Jumper (sharing stays on)** and **Stop sharing and close Puddle Jumper**. The second pauses sharing until you press **Start sharing** or the PC restarts.
+- **Plainer words.** When a change is done, its window says what happened, such as "Sharing is set up" or "Sharing was not set up". The button in Settings that removes sharing but keeps the app is now called **Remove sharing…**. The setup window, errors and warnings say more plainly what happened and what to do, and a failed install, update or repair offers to try again. The connection figures say "this month". The file you save for troubleshooting is called the log file everywhere. Under Paused, and in the tray, a line says that a restart of this PC ends the pause.
+- **Buttons that always ask Windows for permission show the Windows shield.**
+- **Remove what is left.** When sharing's program is gone but Windows still has it, the window says "Sharing is still in Windows" and offers **Remove what is left**, then **Set up**.
+- **The new-version note can be put away with Later.** While an update of Snowflake waits, **Update Snowflake…** is the main button.
+- **Settings does not show the list of countries for now.**
+- **Fixes:** the data figure is now called data used, and a PC that has helped nobody says 0. The sharing program saves its crash log again. Changing your PC's time zone no longer restarts the monthly data limit. A wrong clock no longer loses the date your totals started. Setting up or removing sharing now handles a speed limit left behind when a removal was cut short. **Set up** no longer turns on opening at sign-in when you turned it off in Windows' Startup apps. On Windows Home, the notice before setting up no longer speaks of a speed limit. That edition does not have one. The Remove buttons leave sharing that another app set up as it is. At the largest text size, the figures stay on one line and past months stay readable. Stopping sharing no longer drops connections that had ended from the day's and month's counts. Sharing starts even when another program uses the port of its status page. When the window cannot read how sharing is going, it no longer says sharing is on, and it still offers **Pause sharing**. When an update of paused sharing is undone, sharing stays paused. When setting up is cut short, sharing starts with Windows only once its files are in place. Setting up clears a leftover folder of its own, and names any other folder in the way. Removing the app from Windows' list of apps also removes a sharing service left by a setup that was cut short. The setup program asks a running Puddle Jumper to close before it ends it.
 
 ### Privacy: what it contacts
 
@@ -67,6 +73,7 @@ Use **Remove Puddle Jumper…** in its own Settings: it stops sharing, then remo
 - The people you help, and the Tor Project's servers, can see your PC's internet address. So can Google's and BlackBerry's servers, which help set up each connection, and GitHub when Puddle Jumper checks for new versions. When sharing starts and once a day, a network check also sends your PC's network addresses, the private ones included, to the Tor Project's server that matches people with volunteers.
 - It uses your internet data. Check your provider's terms, and ask first if the connection belongs to work, school or someone else.
 - It doesn't make your own browsing private.
+- If you take this PC to work, school or a country that blocks Tor, remove sharing in Settings first. On a PC with a battery, the notice before setting up says so too.
 - Pause sharing while a VPN is connected, as the Tor Project asks.
 - If you run a Tor bridge on this PC (a different way of helping, which you would have set up yourself), don't use Puddle Jumper there.
 
@@ -109,7 +116,18 @@ Made by SGC Labs. Free software (GPL-3.0-or-later). Not made or endorsed by the 
 | Data used; 0 on a PC that has helped nobody | `SnowflakeSummary.Figures` (#224); `snowflake\host\bridgecount.go` (`checkConn`, #211) |
 | The crash log can be written again | `SnowflakeSetupPieces` (#193); `SnowflakeWindowsTests`, from 0.9.0's own folder (#223) |
 | Options on a first install, and its three choices | `src\PuddleJumper.Setup\SetupWording.cs`; `installer\Package.wxs` (the shortcut) |
-| Snowflake removed or blocked by an antivirus, and the two buttons | `SnowflakeSummary.cs` (`ProgramMissing`, `ProgramBlocked`); `ProxyStatus.cs` (#81, #82) |
+| Snowflake removed or blocked by an antivirus; Put back Snowflake, the named file, Open Windows Security, Check again | `SnowflakeSummary.cs` (`ProgramMissing`, `ProgramBlocked`); `ProxyStatus.cs` (#81, #82); `MainWindow.OnCheckAgain` |
+| Start sharing in place of Continue sharing and Switch sharing on; the tray's two closes | `TrayModel.StartSharing`, `StopAndClose`, `CloseWhileSharing` |
+| Start sharing now | `MainWindow.StartNowLabel`; `SnowflakeSummary.StartingSoon` |
+| A change's window says what happened | `RefusalFixes` (the headline pairs); `Sgc.Shell` `ProgressHeadlines` (#253) |
+| Remove sharing… in Settings; Remove what is left | `SettingsWindow.xaml`; `SnowflakeSummary.LeftBehind`, `ControlAction.RemoveLeftover` |
+| Try again in the setup window | `Sgc.Setup` `SetupFacts.TryAgainButton`, `SetupApplication` |
+| A restart ends the pause, under Paused and in the tray | `SnowflakeSummary.PausedByPerson` (`LineInTooltip`) |
+| The Windows shield | `Sgc.Shell` `ActionButton`, `UacShield`, `ConfirmCopy.AsksForPermission`; `ConfirmWords` |
+| Later; Update Snowflake… as the main button | `MainWindow.xaml` (`AReleaseLater`, `AUpdateNow`) |
+| The list of countries hidden | `SettingsWindow.ShowCountriesCard` (#249) |
+| The travel line | `Wording.LineTravels`, `Wording.LinesFor` (only with a battery, or when Windows can't say) |
+| The fixes added since the first draft | connections kept on stop: `ca58c97`; the status page's port: `2bc0293`; Pause while the status can't be read: `5a3a0b5` (#233); paused after an undone update: `0e5f0cf` (#232); a setup cut short: `4ef1b97`, `18ec6fc`; leftover folders: `d054c77`, `17ae58a`, `502c1cd`; the uninstall takes a leftover service: `56edb7d`; the setup program asks the app to close: sgc-shared `117dfb3` |
 | Is it safe for me? | `Wording.cs`; `AboutWindow.xaml` (#89) |
 | The log file | `SharingRecord.cs` and the Windows Firewall part beside it (#105, #108) |
 | A standard account is told an administrator has to set up sharing | `SnowflakeSummary.NeedsAdministrator`; `ProxyStatus.AccountCanApprove` (#201) |

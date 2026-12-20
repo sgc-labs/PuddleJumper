@@ -11,18 +11,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dow
 ### Highlights
 
 - It tells you when a new version is out, and offers the download page. It never downloads or installs anything.
-- It can pause while this PC is on a limited-data connection, such as a phone's hotspot.
+- It can pause while this PC is on a limited-data connection, such as a phone's hotspot. A new setup starts with this on. After an update, press **Update Snowflake** first, then switch it on in Settings.
 - Past months in the main window shows the connections and data of up to 24 months that have ended.
 
 ### Added
 
 - A **Check for new versions** switch in Settings. A first install has it under **Options**, with **Open Puddle Jumper when I sign in to Windows**, **Add a desktop shortcut** and a link to the privacy policy.
-- It says when an antivirus has removed or blocked Snowflake, with a button to put it back or to open Windows Security.
+- It says when an antivirus has removed or blocked Snowflake. Removed, it offers **Put back Snowflake**. Blocked, it names the file to allow and offers **Open Windows Security** and **Check again**.
 - **Is it safe for me?** in About answers the questions people ask before they share.
 - The log file says more: what the sharing program is doing, and whether Windows Firewall is on.
 - Its windows open where you left them.
 - A standard account is told an administrator has to set up sharing, instead of being offered a button that can't work.
-- A short line beside Paused says that a restart of this PC ends the pause.
+- Under Paused, and in the tray, a line says that a restart of this PC ends the pause.
+- While sharing is on, the tray has two ways to close: **Close Puddle Jumper (sharing stays on)** and **Stop sharing and close Puddle Jumper**. The second pauses sharing until you press **Start sharing** or the PC restarts.
+- In the minutes before Windows starts sharing by itself, **Start sharing now** does not wait.
+- On a PC with a battery, the notice before setting up says to remove sharing before going to work, school or a country that blocks Tor.
+- When sharing's program is gone but Windows still has it, the window says "Sharing is still in Windows" and offers **Remove what is left**, then **Set up**.
+- The new-version note can be put away with **Later**.
+- Buttons that always ask Windows for permission show the Windows shield.
+- An administrator in another Windows account can press **Remove sharing** to take sharing off this PC for every account, then set it up again.
 
 ### Changed
 
@@ -32,6 +39,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dow
 - The file you save for troubleshooting is called the log file everywhere.
 - Settings does not show the list of countries for now.
 - After an update, only the Windows account that set up sharing can see how sharing is going. Other accounts are told that someone else set it up.
+- **Continue sharing** and **Switch sharing on** are now **Start sharing**, in the window and the tray.
+- The button in Settings that removes sharing but keeps the app is now called **Remove sharing…**, the same name everywhere.
+- When a change is done, its window says what happened, such as "Sharing is set up" or "Sharing was not set up".
+- While an update of Snowflake waits, **Update Snowflake…** is the main button.
+- The setup window's pages say more plainly what happened and what to do. A failed install, update or repair offers to try again. When Puddle Jumper does not open at the end, it says to open it from the Start menu.
+- Questions that move the people you help say they move to another volunteer's computer.
+- Buttons, links, scroll bars and large text look and work the same as in the other SGC Labs apps. In high contrast, windows have an edge and removal buttons a shape of their own.
 
 ### Fixed
 
@@ -43,6 +57,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dow
 - On Windows Home, the notice before setting up no longer speaks of a speed limit. That edition does not have one.
 - The **Remove** buttons leave sharing that another app set up as it is.
 - At the largest text size, the figures in the main window stay on one line and past months stay readable.
+- Stopping sharing no longer drops connections that had ended from today's and this month's counts.
+- Sharing starts even when another program uses the port of its status page.
+- When the window cannot read how sharing is going, it no longer says sharing is on, and it still offers **Pause sharing**.
+- When an update of paused sharing is undone, sharing stays paused.
+- When setting up is cut short, sharing starts with Windows only once its files are in place, and then keeps doing so.
+- Setting up clears a leftover folder of its own and replaces an empty one another account made. Any other folder in the way is named, with what to do.
+- Removing Puddle Jumper from Windows' list of apps also removes a sharing service left by a setup that was cut short.
+- The setup program asks a running Puddle Jumper to close before it ends it, so no stale icon is left by the clock.
 
 ## [0.9.0] - 2026-12-14
 
