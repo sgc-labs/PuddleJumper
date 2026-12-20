@@ -408,7 +408,8 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     public void ReleasePublishIsSelfContainedAndUntrimmed(string project)
     {
         Dictionary<string, string> p = Dotnet.Evaluate(project, releasePublish: true,
-            "RuntimeIdentifier", "SelfContained", "PublishSingleFile", "SgcSharedRuntimeLayout", "IncludeNativeLibrariesForSelfExtract", "PublishTrimmed", "PublishReadyToRun", "DebugType", "StartupHookSupport", "AppHostDotNetSearch");
+            "RuntimeIdentifier", "SelfContained", "PublishSingleFile", "SgcSharedRuntimeLayout", "IncludeNativeLibrariesForSelfExtract", "PublishTrimmed", "PublishReadyToRun", "DebugType", "StartupHookSupport", "AppHostDotNetSearch",
+            "IncludeSourceRevisionInInformationalVersion");
         Assert.Equal("win-x64", p["RuntimeIdentifier"]);
         Assert.Equal("true", p["SelfContained"]);
         Assert.Equal("true", p["SgcSharedRuntimeLayout"]);   // the app and the helper share one copy of .NET
@@ -419,6 +420,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         Assert.Equal("none", p["DebugType"], ignoreCase: true);
         Assert.Equal("AppLocal", p["AppHostDotNetSearch"]);
         Assert.Equal("false", p["StartupHookSupport"]);   // neither program reads DOTNET_STARTUP_HOOKS
+        Assert.Equal("false", p["IncludeSourceRevisionInInformationalVersion"]);   // no commit id in the version block (#271)
     }
 
     [Theory]
@@ -467,6 +469,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         Assert.Equal(app.FileVersion, helper.FileVersion);
         Assert.Equal(app.ProductVersion, helper.ProductVersion);
         Assert.Matches(@"^\d+\.\d+\.\d+\.\d+$", helper.FileVersion ?? string.Empty);
+        Assert.DoesNotContain("+", helper.ProductVersion ?? "+", StringComparison.Ordinal);   // no commit id: the same sources make the same launcher at any commit (#271)
     }
 
     // ---- nothing in it names the folder it was built in ----

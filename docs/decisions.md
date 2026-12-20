@@ -2,6 +2,26 @@
 
 Puddle Jumper's own design and architecture decisions, newest first. The family's are in `lib/sgc-shared/docs/decisions.md`. Each says what was decided and why. A decision here is changed only by a newer one above it.
 
+## 21 Dec 2026
+
+**An installer build carries no commit id in any program's version block (#271)**. Defender's machine-learning detection (`Trojan:Win32/Bearfoos.A!ml`) quarantined `PuddleJumper.Elevated.exe`, the shared Go launcher, in a release publish. The code was not the cause. Inside a git checkout the .NET SDK appends the commit id to the informational version, so the helper's product version read `0.9.0+<commit id>`, and the launcher copies the helper's version block (`Launcher.targets`, CopyProgramResources). Read-only scans (`MpCmdRun -Scan -ScanType 3 -DisableRemediation`, definitions 1.467.91.0) of `dotnet publish src/PuddleJumper.App -c Release -p:ReleasePublish=true` builds:
+
+| Sources | Commit id in the version block | The launcher |
+|---|---|---|
+| export of 4652581, no `.git` | none (`0.9.0`) | clean |
+| export of 8e04174, no `.git` | none | clean, byte-identical to the one above |
+| 4652581 | 4652581's own | clean, twice, byte-identical |
+| 4652581 | 8e04174's | quarantined, twice; the managed helper byte-identical both times |
+| 0126c0d | its own | quarantined |
+| 4652581 | 8 random ids | all clean |
+| released 0.9.0 setup, as published | 89dab11's | clean, the setup file and the helper inside it |
+
+The same code changed verdict with those 40 characters alone. The managed helper carrying the same id was never flagged, and a given id always gave the same bytes and the same verdict.
+
+The family's `Release.Publish.props` now sets `IncludeSourceRevisionInInformationalVersion=false` for a release publish (sgc-shared 79ae19a), the SDK's documented switch. The app and the helper both import it, so both read `0.9.0` and stay equal, as `PublishLayoutTests` requires; About never showed the id. A plain build and the tests keep it. `PublishLayoutTests` pins the setting and a product version with no `+` part.
+
+What it does not solve: the verdict is a guess on the file's bytes. The launcher is now steady across commits, but 0.9.1's version text is new bytes and a new guess. Follow-ups on #271: scan the exact release files with Defender before a release is published, on this PC (`tools/Test-Defender.ps1`) and in the installer test VMs; signing is the lasting cure (#3).
+
 ## 20 Dec 2026
 
 **Settings hides the Countries card for now (#249)**. For 0.9.1 Settings shows no Countries card, no button for the list and no word about it. The card, its button, its confirm and their tests stay: `SettingsWindow.ShowCountriesCard` is false in the app and true in the tests, which also hold that the shipped window shows none of it. The Update and Replace Snowflake questions no longer say that a newer list of countries is added with the update; the helper still does that, so showing the card again means putting that sentence back.
