@@ -89,10 +89,11 @@ internal static class SetupWording
     internal static SetupWords Words { get; } = new()
     {
         Checking = Page("Checking this PC…"),
-        // One copy for every account (perMachine, with the Start menu shortcut for all users, in installer\Package.wxs). It says nothing of who may share: that is NothingYet.
-        Install = Page("Install Puddle Jumper?", "One copy for every account on this PC.",
+        // Installed for every account (perMachine, with the Start menu shortcut for all users, in installer\Package.wxs). It says nothing of who may share: that is NothingYet.
+        Install = Page("Install Puddle Jumper?", "",
             [What, NoFiles, NothingYet],
             [
+                "It is installed for every account on this PC.",
                 "It uses Snowflake, the program from Tor that does the sharing, and is not made by the Tor Project.",
                 "Removing Puddle Jumper later, from the app or from Windows' list of installed apps, also removes the sharing it set up.",
                 "It is free, open-source software. About shows its licence once Puddle Jumper is installed.",

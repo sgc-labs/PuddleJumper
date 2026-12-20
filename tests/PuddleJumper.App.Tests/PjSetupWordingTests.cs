@@ -24,7 +24,7 @@ public sealed partial class PjSetupWordingTests
     public static TheoryData<SetupStep, SetupJob, SetupRefusal, int> Screens() => new()
     {
         { SetupStep.Checking, SetupJob.Install, SetupRefusal.None, 6 },
-        { SetupStep.Ready, SetupJob.Install, SetupRefusal.None, 51 },
+        { SetupStep.Ready, SetupJob.Install, SetupRefusal.None, 43 },
         { SetupStep.Ready, SetupJob.Update, SetupRefusal.None, 15 },
         { SetupStep.Ready, SetupJob.Repair, SetupRefusal.None, 19 },
         { SetupStep.Ready, SetupJob.Remove, SetupRefusal.None, 25 },
@@ -475,14 +475,15 @@ public sealed partial class PjSetupWordingTests
     }
 
     /// <summary>
-    /// Pages that read two ways, or said too little (sgc-labs/PuddleJumper#254): the install page says what "everyone" is about and where sharing starts;
+    /// Pages that read two ways, or said too little (sgc-labs/PuddleJumper#254): the install page says where sharing starts, and Learn more who it is installed for;
     /// the remove page says what happens to sharing and to anyone using it up front; the repair page says Puddle Jumper is installed; the 4.8 page says what 4.8 is.
     /// </summary>
     [Fact]
     public void ThePagesSayWhatTheyMeanAndWhereTheNextStepIs()
     {
-        Assert.Equal("One copy for every account on this PC.", W.Install.Line);
-        Assert.DoesNotContain("everyone who uses", W.Install.Line, StringComparison.Ordinal);   // read as permission for everyone to share
+        Assert.Empty(W.Install.Line);   // the headline, then the three points: who it is installed for is behind Learn more
+        Assert.Equal("It is installed for every account on this PC.", W.Install.LearnMore[0]);
+        Assert.DoesNotContain(W.Install.LearnMore, s => s.Contains("everyone who uses", StringComparison.Ordinal));   // read as permission for everyone to share
         Assert.Contains("Nothing is shared until you press Set up.", W.Install.Facts);
 
         Assert.Equal("Sharing it set up stops and is removed.", W.Remove.Line);
