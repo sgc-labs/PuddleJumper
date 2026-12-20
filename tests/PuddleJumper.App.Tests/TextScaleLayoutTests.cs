@@ -56,7 +56,7 @@ public sealed class TextScaleLayoutTests
         // the bridge (not the broker) not answering, with the time it tries again: that is the longest explanation there is (70 words, the retry time among them)
         w.Apply(Running with { ClientsNow = 0, BridgeOk = false, BridgeRetryAt = DateTimeOffset.Now.AddMinutes(20), NatType = "moderate", PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero) }, DateTimeOffset.Now);
         Assert.Contains("It tries again at about", w.ADetails.Text, StringComparison.Ordinal);   // the busiest one is the one laid out, not a shorter one
-        w.Note(SnowflakeServiceControl.Sentence(ControlResult.Refused));
+        w.Note(SnowflakeServiceControl.Sentence(ControlResult.Refused, ControlAction.Start));   // the longest of the notes
         w.ALearn.IsExpanded = true;
         return w;
     }

@@ -427,7 +427,7 @@ public partial class MainWindow : Window
             // No note where the hero already says it: nothing set up, the program missing with Put back offered, or blocked with Windows Security offered.
             bool heroSaysIt = result == ControlResult.NotInstalled || (result == ControlResult.ProgramMissing && _status.IsProgramMissing)
                 || (result == ControlResult.ProgramBlocked && _shown?.Action == ControlAction.OpenSecurity);
-            Note(heroSaysIt ? string.Empty : SnowflakeServiceControl.Sentence(result));
+            Note(heroSaysIt ? string.Empty : SnowflakeServiceControl.Sentence(result, action));
             await Task.Delay(Settle, _closed);   // the service takes a moment to change what its page says
             await AskAsync(waitIfBusy: true);
         }
@@ -1029,7 +1029,7 @@ public partial class MainWindow : Window
     /// A note takes the line's place for a few seconds, so each is held to the line's eight words; a test counts them in every state.
     /// </summary>
     internal static IEnumerable<string> AllNotes =>
-        Enum.GetValues<ControlResult>().Select(SnowflakeServiceControl.Sentence).Where(s => s.Length > 0).Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, ElevatedProgressModel.NothingChangedLine, ElevatedProgressModel.PartDoneLine, SharingUpToDate, SharingPutBack, SharingBack]);
+        Enum.GetValues<ControlResult>().SelectMany(r => Enum.GetValues<ControlAction>().Select(a => SnowflakeServiceControl.Sentence(r, a))).Where(s => s.Length > 0).Distinct().Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, ElevatedProgressModel.NothingChangedLine, ElevatedProgressModel.PartDoneLine, SharingUpToDate, SharingPutBack, SharingBack]);
 
     /// <summary>Notes that Windows accepted a Start at <paramref name="at"/>, as a press does when Windows says so (a test calls it without a press).</summary>
     internal void NoteStartAccepted(DateTimeOffset at) => StartAccepted(at);

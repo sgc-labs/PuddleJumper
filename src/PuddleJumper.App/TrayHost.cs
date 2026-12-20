@@ -115,7 +115,7 @@ internal sealed class TrayHost : ITrayHost
             if (command == TrayCommand.Start && result == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
             if (result == ControlResult.ProgramMissing) { await LookAtProgramAsync(stop); }   // the icon then says it is missing, and Open offers to put it back
             if (result == ControlResult.ProgramBlocked) { _ = _status.NoteProgramBlocked(true); }   // the icon then says an antivirus blocked it, and Open offers Windows Security
-            Say(SnowflakeServiceControl.Sentence(result));
+            Say(SnowflakeServiceControl.Sentence(result, offered));
             await Task.Delay(_parts.Settle, stop);   // the service takes a moment to change what its page says
             await AskAsync();
         }
@@ -152,7 +152,7 @@ internal sealed class TrayHost : ITrayHost
                 Do(_actions.Exit);
                 return;
             }
-            Say(SnowflakeServiceControl.Sentence(result));
+            Say(SnowflakeServiceControl.Sentence(result, ControlAction.Pause));
         }
         catch (OperationCanceledException)
         {

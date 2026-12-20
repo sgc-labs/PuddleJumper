@@ -133,12 +133,19 @@ public sealed class SnowflakeServiceControlTests
         // docs\design\puddle-jumper-design.md, 11.7: each is one line, in the words of the person ("sharing"), never "the proxy"
         Assert.Equal("Sharing is not set up yet.", SnowflakeServiceControl.Sentence(ControlResult.NotInstalled));
         Assert.Equal("Sharing is not running right now.", SnowflakeServiceControl.Sentence(ControlResult.NotRunning));
-        Assert.Equal("Sharing cannot do that now. Check its status.", SnowflakeServiceControl.Sentence(ControlResult.Refused));
+        // a refusal says what did not happen and what to do (#253)
+        Assert.Equal("Sharing was not paused. Try again shortly.", SnowflakeServiceControl.Sentence(ControlResult.Refused, ControlAction.Pause));
+        Assert.Equal("Sharing did not start. Try again shortly.", SnowflakeServiceControl.Sentence(ControlResult.Refused, ControlAction.Continue));
+        Assert.Equal("Windows keeps sharing off. Remove it in Settings.", SnowflakeServiceControl.Sentence(ControlResult.Refused, ControlAction.Start));
+        Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Failed), SnowflakeServiceControl.Sentence(ControlResult.Refused));   // nothing pressed: no guess at what did not happen
         Assert.Equal("Windows did not take that, so try again.", SnowflakeServiceControl.Sentence(ControlResult.Failed));
         foreach (ControlResult r in Enum.GetValues<ControlResult>())
         {
-            Assert.DoesNotContain("proxy", SnowflakeServiceControl.Sentence(r), StringComparison.OrdinalIgnoreCase);
-            Assert.InRange(SnowflakeServiceControl.Sentence(r).Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 0, 8);   // it takes the place of the window's line, which is eight words at most
+            foreach (ControlAction a in Enum.GetValues<ControlAction>())
+            {
+                Assert.DoesNotContain("proxy", SnowflakeServiceControl.Sentence(r, a), StringComparison.OrdinalIgnoreCase);
+                Assert.InRange(SnowflakeServiceControl.Sentence(r, a).Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 0, 8);   // it takes the place of the window's line, which is eight words at most
+            }
         }
     }
 

@@ -582,7 +582,7 @@ public sealed class PuddleJumperWindowTests
         var w = ButtonWindow((_, _) => Task.FromResult(ControlResult.Refused));
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Refused), w.AHero.Line);
+        Assert.Equal("Sharing was not paused. Try again shortly.", w.AHero.Line);   // the button said Pause: the line names the pause that did not happen
         Assert.NotEmpty(w.AHero.Line);
         w.Close();
     });

@@ -324,16 +324,32 @@ public static partial class SnowflakeServiceControl
     public static Task<ControlResult> ContinueAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => RunAsync(ServiceRequest.Continue, service, cancel);
 
     /// <summary>A plain sentence for a result, shown in the window (in place of the hero line, so held to its eight words by the tests) and the tray notification. Empty for Done.</summary>
-    public static string Sentence(ControlResult result) => result switch
+    /// <param name="result">What Windows answered.</param>
+    /// <param name="action">What was pressed: a refusal says what did not happen, and what to do, by it.</param>
+    public static string Sentence(ControlResult result, ControlAction action = ControlAction.None) => result switch
     {
         ControlResult.Done => string.Empty,
         ControlResult.NotAllowed => "Use the Windows account that set up sharing.",
         ControlResult.NotInstalled => "Sharing is not set up yet.",
         ControlResult.NotRunning => "Sharing is not running right now.",
-        ControlResult.Refused => "Sharing cannot do that now. Check its status.",
+        ControlResult.Refused => Refusal(action),
         ControlResult.ProgramMissing => "Snowflake is missing from this PC.",
         ControlResult.ProgramBlocked => "Your antivirus stopped Snowflake from starting.",
         _ => "Windows did not take that, so try again.",
+    };
+
+    /// <summary>
+    /// A refusal, by what was pressed. Windows refuses a start only when the service is switched off in Windows
+    /// (ERROR_SERVICE_DISABLED), which waiting does not change and which removing sharing and setting it up again does;
+    /// it refuses a pause or a continue that the service does not take at that moment (ERROR_INVALID_SERVICE_CONTROL),
+    /// which it takes once it is done changing.
+    /// </summary>
+    private static string Refusal(ControlAction action) => action switch
+    {
+        ControlAction.Pause => "Sharing was not paused. Try again shortly.",
+        ControlAction.Continue => "Sharing did not start. Try again shortly.",
+        ControlAction.Start => "Windows keeps sharing off. Remove it in Settings.",
+        _ => Sentence(ControlResult.Failed),
     };
 
     /// <summary>Windows' error number for a start, pause or continue (0 when it was accepted) as a result.</summary>

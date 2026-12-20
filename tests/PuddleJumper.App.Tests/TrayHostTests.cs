@@ -718,7 +718,7 @@ public sealed class TrayHostTests
         Assert.Single(rig.Controls);
         held.SetResult(ControlResult.Refused);
         await first;
-        Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Refused), Assert.Single(rig.Icon.Notes));
+        Assert.Equal("Sharing was not paused. Try again shortly.", Assert.Single(rig.Icon.Notes));   // the tray's note names the pause that did not happen
         await rig.Host.RunAsync(TrayCommand.Pause);   // once it is over, a press works again
         Assert.Equal(2, rig.Controls.Count);
     }

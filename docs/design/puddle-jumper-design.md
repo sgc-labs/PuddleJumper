@@ -663,7 +663,9 @@ Each notification is one sentence (DESIGN_SYSTEM section 8). Windows draws them.
 | Not the account that set it up | Use the Windows account that set up sharing. |
 | Not set up | Sharing is not set up yet. |
 | Not running | Sharing is not running right now. |
-| Refused | Sharing cannot do that now. Check its status. |
+| A pause refused | Sharing was not paused. Try again shortly. |
+| Start sharing after a pause refused | Sharing did not start. Try again shortly. |
+| A start refused (switched off in Windows) | Windows keeps sharing off. Remove it in Settings. |
 | Anything else | Windows did not take that, so try again. |
 | A newer version is found while the window is closed (#111) | Puddle Jumper 0.9.2 is out: open Puddle Jumper to get it. |
 

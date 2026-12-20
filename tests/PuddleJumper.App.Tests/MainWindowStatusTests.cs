@@ -208,7 +208,7 @@ public sealed class MainWindowStatusTests
         _ = status.NoteStartPressed(Taken);                           // the tray's Start: Windows has not answered it (the window does not follow the tray, so its Start is still there)
         Click(w.AAction);
         held.SetResult(ControlResult.Refused);                       // the window's own press is turned away
-        Assert.True(Sta.Until(() => w.AHero.Line == SnowflakeServiceControl.Sentence(ControlResult.Refused)));
+        Assert.True(Sta.Until(() => w.AHero.Line == SnowflakeServiceControl.Sentence(ControlResult.Refused, ControlAction.Start)));
         Assert.Equal("Starting up", w.AHero.Headline);               // the tray's press still waits: not "Not running" with a Start to press again
         Assert.Equal(Visibility.Hidden, w.AAction.Visibility);
         Assert.Equal("Starting up", status.Current!.Summary.Headline);
@@ -231,7 +231,7 @@ public sealed class MainWindowStatusTests
         Assert.Equal("Not running", w.AHero.Headline);              // no "Starting up" left behind for a press that was not taken
         Assert.Equal("Start sharing", w.AAction.Content);
         Assert.Equal(Visibility.Visible, w.AAction.Visibility);
-        Assert.Equal(SnowflakeServiceControl.Sentence(result), w.AHero.Line);   // and what the press came to stays on the line
+        Assert.Equal(SnowflakeServiceControl.Sentence(result, ControlAction.Start), w.AHero.Line);   // and what the press came to stays on the line
         w.Close();
     });
 
