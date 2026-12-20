@@ -321,7 +321,7 @@ public sealed class PjClaimsTests
         Assert.Contains("does not keep running with administrator rights", readme, StringComparison.Ordinal);
         string design = Read("docs/design/puddle-jumper-design.md");
         Assert.DoesNotContain("The changes were put back. Try again.", design, StringComparison.Ordinal);
-        Assert.Contains("\"" + ElevatedRunner.PutBack + "\"", design, StringComparison.Ordinal);   // the words the progress window shows
+        Assert.Contains("\"" + ElevatedRunner.PutBack.Replace('\u00A0', ' ') + "\"", design, StringComparison.Ordinal);   // the words the progress window shows (the document quotes its no-break space as a plain one)
     }
 
     /// <summary>

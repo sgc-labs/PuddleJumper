@@ -156,7 +156,7 @@ public sealed class PjQuotedSentencesTests
         text.Replace(AnyNumber.ToString("N0", CultureInfo.CurrentCulture), "N", StringComparison.Ordinal).Replace(AnyNumber.ToString(CultureInfo.InvariantCulture), "N", StringComparison.Ordinal);
 
     /// <summary>A text as it is compared: no white space round it, no full stop or ellipsis at its end.</summary>
-    private static string Key(string text) => text.Trim().TrimEnd('.', '…', ' ');
+    private static string Key(string text) => text.Replace('\u00A0', ' ').Trim().TrimEnd('.', '…', ' ');   // a no-break space, which keeps "try again." on one line, is quoted as a plain one
 
     private static HashSet<string> Collect()
     {

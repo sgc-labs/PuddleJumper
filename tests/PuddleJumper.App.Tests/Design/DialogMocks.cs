@@ -78,7 +78,7 @@ public partial class ProgressMock : UserControl
                 AHero.Level = SummaryLevel.Problem;
                 AHero.Headline = RefusalFixes.Saved.Failed;
                 AHero.Visibility = Visibility.Visible;
-                AHero.Line = "The changes were undone. Press the same button to try again.";   // the reason is the statement's own line; the sentence is hidden, as on success
+                AHero.Line = ElevatedRunner.PutBack;   // the reason is the statement's own line; the sentence is hidden, as on success
                 ASay.Text = AHero.Line;
                 ASay.Visibility = Visibility.Collapsed;
                 ABar.Visibility = Visibility.Collapsed;
