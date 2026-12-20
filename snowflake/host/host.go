@@ -781,9 +781,11 @@ func (h *Host) geoIP() sf.GeoIP {
 		return nil
 	}
 	// The load leaves about 90 MB of garbage (the lines read and the arrays that grew) that
-	// Go would keep for itself for minutes; give it back to Windows once, now (issue sgc-labs/Chappaai#227).
-	// Nothing else is changed about the collector: its default suits a relay that is busy,
-	// and the lists are about 14 MB, so a collection is cheap either way.
+	// Go would keep for itself for minutes, so a PC that shares for nobody would show a
+	// program several times the size of its 14 MB of lists. Give that memory back to Windows
+	// once, now. Nothing else is changed about the collector: its default suits a program
+	// that is busy, and the lists are about 14 MB, so a collection is cheap either way.
+	// See docs/snowflake-host-design-notes.md, "Compact country lists".
 	debug.FreeOSMemory()
 	h.geoKey, h.geo = key, g
 	return g

@@ -7,7 +7,7 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// Edits a service's SDDL so the user's account gets the same rights as the Chappa'ai setup scripts give it: query, start, stop, read,
+/// Edits a service's SDDL so the user's account gets the rights Puddle Jumper's setup gives it: query, start, stop, read,
 /// and pause/continue for a Snowflake proxy. It never grants the right to change the service configuration.
 /// Other rules, the DACL flags, owner, group and SACL are left as they were.
 /// </summary>
@@ -34,7 +34,7 @@ public static partial class ServiceSddl
     public static string WithUser(string sddl, string userSid, bool grant, string rights = StartStopRights)
     {
         ArgumentNullException.ThrowIfNull(sddl);
-        if (rights is not (StartStopRights or StartStopPauseRights)) { throw new ArgumentException("Rights Chappa'ai does not grant.", nameof(rights)); }
+        if (rights is not (StartStopRights or StartStopPauseRights)) { throw new ArgumentException("Rights Puddle Jumper does not grant.", nameof(rights)); }
         string who = Trustee(userSid);
         Match m = ServiceDacl().Match(sddl.Trim());
         if (!m.Success) { throw new ArgumentException("Unexpected service permissions: " + sddl, nameof(sddl)); }

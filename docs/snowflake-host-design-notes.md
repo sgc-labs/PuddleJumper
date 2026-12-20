@@ -49,6 +49,8 @@ Nothing but crash output is written to the file. An empty or missing file means 
 
 Why it exists: the upstream package keeps every range as two net.IP slices and a country string. Each slice costs a 24-byte slice header plus a 16-byte array, and 8 more bytes of rounding. That comes to about 100 bytes a range. The lists have 684,000 ranges, so they took 101 MB of live heap in a program that otherwise idles. Here a range takes 10 bytes (IPv4) or 34 bytes (IPv6), and the 250 or so country names are stored once. The total is about 14 MB.
 
+Why memory is given back once: reading the files leaves about 90 MB of garbage (the lines read and the arrays that grew while the lists were built). Go keeps freed memory for itself for some minutes before it returns it to Windows, so without the call (`debug.FreeOSMemory`, once after the lists load) the program would stay several times the size of its lists while it idles. Nothing else about the collector is changed.
+
 These behaviours are kept on purpose, so that every answer is the same:
 
 - The lookup is the same binary search. `sort.Search` finds the first range whose high end is not below the address. The lookup then checks that the address is not below that range's low end. It runs on whatever order the file had, so even an unsorted list gives the answer the old package gave.
