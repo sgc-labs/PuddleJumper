@@ -964,6 +964,55 @@ public sealed class MainWindowStatusTests
         w.Close();
     });
 
+    [Theory]
+    [InlineData(SharingProgramState.UpdateReady)]
+    [InlineData(SharingProgramState.NeedsRepair)]
+    [InlineData(SharingProgramState.Different)]
+    public void WhileAnUpdateWaitsItIsTheMainButtonAndPauseGivesWay(SharingProgramState waiting) => Sta.Run(() =>
+    {
+        // DESIGN_SYSTEM.md section 5: one main button, and it is what the state asks for (sgc-labs/PuddleJumper#255)
+        SharingProgramState state = waiting;
+        int runs = 0;
+        PjWindow w = Updating(() => state, _ => { runs++; state = SharingProgramState.UpToDate; return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, false), false)); });
+        w.Apply(Reading(), Taken);
+        Assert.Equal("Pause sharing", w.AAction.Content);
+        Assert.Same(w.FindResource("Brand.Style.Button.Primary"), w.AAction.Style);   // before it is known that an update waits, Pause is the main button
+        Wait(w.CheckSharingAsync());
+        Assert.True(w.UpdateLeads);
+        Assert.Equal(Visibility.Visible, w.AAction.Visibility);
+        Assert.Equal("Pause sharing", w.AAction.Content);
+        Assert.Same(w.FindResource("Brand.Style.Button.Primary"), w.AUpdateNow.Style);
+        Assert.Same(w.FindResource("Brand.Style.Button.Secondary"), w.AAction.Style);
+        w.Apply(Reading(), Taken);   // a new reading while the update still waits keeps it so
+        Assert.Same(w.FindResource("Brand.Style.Button.Primary"), w.AUpdateNow.Style);
+        Assert.Same(w.FindResource("Brand.Style.Button.Secondary"), w.AAction.Style);
+        Click(w.AUpdateNow);
+        Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
+        Assert.False(w.UpdateLeads);   // done: the update's button went, and Pause is the main button again
+        Assert.Same(w.FindResource("Brand.Style.Button.Primary"), w.AAction.Style);
+        Assert.Same(w.FindResource("Brand.Style.Button.Secondary"), w.AUpdateNow.Style);
+        w.Close();
+    });
+
+    [Fact]
+    public void AStandardAccountWithNoUpdateButtonKeepsPauseAsTheMainButton() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        PjWindow w = new(new ProxyStatus { AccountCanApprove = false })
+        {
+            Probe = _ => Task.FromResult(ControlResult.Done),
+            Settle = TimeSpan.Zero,
+            Read = _ => Task.FromResult<SnowflakeReading?>(Reading()),
+            ReadSharingProgram = _ => Task.FromResult(SharingProgramState.UpdateReady),
+        };
+        w.Apply(Reading(), Taken);
+        Wait(w.CheckSharingAsync());
+        Assert.Equal(Visibility.Visible, w.AUpdate.Visibility);   // told, with no button
+        Assert.False(w.UpdateLeads);
+        Assert.Same(w.FindResource("Brand.Style.Button.Primary"), w.AAction.Style);
+        w.Close();
+    });
+
     [Fact]
     public void UpdateSharingAsksRunsOnceAndSaysUpToDate() => Sta.Run(() =>
     {

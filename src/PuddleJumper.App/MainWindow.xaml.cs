@@ -249,7 +249,7 @@ public partial class MainWindow : Window
             ControlAction.RemoveSharing => RemoveSharingHelp,
             _ => PauseNotes.PauseHelp,
         });
-        ActionButton.Dress(AAction, removes: _action is ControlAction.RemoveLeftover or ControlAction.RemoveSharing);   // an action that removes is never the filled main button
+        DressButtons();
         AAction.IsEnabled = !_acting;
         AUpdateNow.IsEnabled = !_acting;
         KeepFocus(actionHadFocus);
@@ -1424,7 +1424,22 @@ public partial class MainWindow : Window
             LiveRegion.Say(AUpdateText, _status.AccountCanApprove ? SharingLine(state) : SharingStandardLine(state), always: appears);
         }
         else if (focused) { _ = AAction.IsVisible ? AAction.Focus() : Focus(); }   // the button went with the keyboard on it: keep it somewhere
+        DressButtons();
     }
+
+    /// <summary>
+    /// One main button in the window (<c>DESIGN_SYSTEM.md</c> section 5): while the update's button is there, it is what the state asks for, so it is the filled one
+    /// and the footer action gives way to the secondary look; otherwise the footer action is the filled one. An action that removes is never the filled one.
+    /// </summary>
+    private void DressButtons()
+    {
+        bool updateLeads = UpdateLeads;
+        ActionButton.Dress(AAction, removes: _action is ControlAction.RemoveLeftover or ControlAction.RemoveSharing, givesWay: updateLeads);
+        ActionButton.Lead(AUpdateNow, updateLeads);
+    }
+
+    /// <summary>True while the update's button is offered (its card is there and this account can approve it): it is then the window's main button.</summary>
+    internal bool UpdateLeads => AUpdate.Visibility == Visibility.Visible && AUpdateNow.Visibility == Visibility.Visible;
 
     private async void OnUpdateSharing(object sender, RoutedEventArgs e) => await UpdateSharingAsync();
 
