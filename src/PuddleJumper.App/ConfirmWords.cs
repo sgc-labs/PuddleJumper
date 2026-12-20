@@ -42,6 +42,16 @@ internal static class ConfirmWords
         "Keep it",
         Removes: true, AsksForPermission: true);
 
+    /// <summary>
+    /// <see cref="RemoveSharing"/> as it is said now: only sharing that is helping people moves anyone. A pause, a switched-off service or one that did not start
+    /// has nobody to move, so the line says only what is deleted.
+    /// </summary>
+    /// <param name="helping">Sharing is running, or the app could not tell (<c>MainWindow.HelpingNow</c>).</param>
+    internal static ConfirmCopy RemoveSharingFor(bool helping) => helping ? RemoveSharing : RemoveSharing with
+    {
+        Line = "Puddle Jumper stays. The sharing program and its settings, logs and totals are deleted.",
+    };
+
     /// <summary>Remove what is left of sharing, from the main window.</summary>
     internal static ConfirmCopy RemoveLeftover { get; } = new(
         "Remove what is left of sharing?",
@@ -60,9 +70,26 @@ internal static class ConfirmWords
         "Keep it",
         Removes: true, AsksForPermission: true);
 
-    /// <summary>Remove Puddle Jumper, removing sharing first.</summary>
+    /// <summary><see cref="RemoveOthersSharing"/> as it is said now, by the rule of <see cref="RemoveSharingFor"/>.</summary>
+    /// <param name="helping">Sharing is running, or the app could not tell.</param>
+    internal static ConfirmCopy RemoveOthersSharingFor(bool helping) => helping ? RemoveOthersSharing : RemoveOthersSharing with
+    {
+        Line = "It is removed for every account: its program, settings, logs and totals are deleted.",
+    };
+
+    /// <summary>Remove Puddle Jumper, removing sharing first. Settings, the only place that asks it, opens only where this account has sharing.</summary>
     /// <param name="kind">Whether the app's own package removes it, or the person does so from Windows' list of installed apps.</param>
-    internal static ConfirmCopy RemoveApp(UninstallKind kind) => kind == UninstallKind.Package
+    /// <param name="helping">Sharing is running, or the app could not tell: only then does the line say anyone moves, by the rule of <see cref="RemoveSharingFor"/>.</param>
+    internal static ConfirmCopy RemoveApp(UninstallKind kind, bool helping = true)
+    {
+        ConfirmCopy copy = RemoveAppHelping(kind);
+        return helping ? copy : copy with { Line = copy.Line.Replace(AppAnyoneMoves, " The sharing program and its settings,", StringComparison.Ordinal) };
+    }
+
+    // what RemoveApp's line says of a person using sharing; without it the line names what is deleted
+    private const string AppAnyoneMoves = " Anyone using it is moved to another volunteer's computer, and its program, settings,";
+
+    private static ConfirmCopy RemoveAppHelping(UninstallKind kind) => kind == UninstallKind.Package
         ? new(
             "Remove Puddle Jumper from this PC?",
             "Sharing is removed first, then Puddle Jumper. Anyone using it is moved to another volunteer's computer, and its program, settings, logs and totals are deleted.",

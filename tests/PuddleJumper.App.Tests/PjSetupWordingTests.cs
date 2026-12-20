@@ -98,7 +98,7 @@ public sealed partial class PjSetupWordingTests
     [Fact]
     public void AnUpdateDoesNotSayThatSharingWasSetUp()
     {
-        Assert.Equal("If you started sharing before, it carries on with the same settings and totals.", Assert.Single(W.Update.LearnMore));
+        Assert.Equal("If sharing was started on this PC, it carries on with the same settings and totals.", Assert.Single(W.Update.LearnMore));
         Assert.Equal("Sharing is left as it was.", W.Done[SetupJob.Update].Line);
     }
 
@@ -198,7 +198,7 @@ public sealed partial class PjSetupWordingTests
         string source = Path.Combine(repository.FullName, "src");
         Assert.Contains("AccountCanApprove = WindowsElevation.CanApproveItself() || WindowsElevation.AdministratorProtectionOn()",
             File.ReadAllText(Path.Combine(source, "PuddleJumper.App", "App.xaml.cs")), StringComparison.Ordinal);
-        Assert.Contains("SetupWording.FactsFor(ProcessToken.OfThisProcess(), SignedInAccount.IsAnotherThanThisProcess(), WindowsElevation.AdministratorProtectionOn())",
+        Assert.Contains("SetupWording.FactsFor(ProcessToken.OfThisProcess(), SignedInAccount.IsAnotherThanThisProcess(), WindowsElevation.AdministratorProtectionOn(), SharingService.Read())",
             File.ReadAllText(Path.Combine(source, "PuddleJumper.Setup", "Program.cs")), StringComparison.Ordinal);
     }
 

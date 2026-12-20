@@ -131,7 +131,7 @@ public sealed class SnowflakeServiceControlTests
     public void SentencesMatchTheDesignAndNeverSayProxy()
     {
         // docs\design\puddle-jumper-design.md, 11.7: each is one line, in the words of the person ("sharing"), never "the proxy"
-        Assert.Equal("Sharing is not on this PC yet.", SnowflakeServiceControl.Sentence(ControlResult.NotInstalled));
+        Assert.Equal("Sharing has not been started on this PC.", SnowflakeServiceControl.Sentence(ControlResult.NotInstalled));
         Assert.Equal("Sharing is not running right now.", SnowflakeServiceControl.Sentence(ControlResult.NotRunning));
         // a refusal says what did not happen and what to do (#253)
         Assert.Equal("Sharing was not paused. Try again shortly.", SnowflakeServiceControl.Sentence(ControlResult.Refused, ControlAction.Pause));

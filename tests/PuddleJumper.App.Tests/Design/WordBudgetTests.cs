@@ -480,6 +480,10 @@ public sealed class WordBudgetTests
         ["Put back Snowflake"] = (32, 23),   // the program gone, copied again from the app's folder
         ["Remove what is left"] = (22, 23),
         ["Remove another account's sharing"] = (34, 31),   // set up under another Windows account: it goes for every account (32 behind until "set it up again" became "start sharing again", #277)
+        ["Remove sharing (helping nobody)"] = (25, 23),   // paused, stopped or not started: nobody moves, so the line says only what is deleted; Learn more as the running form (#277)
+        ["Remove Puddle Jumper (package, helping nobody)"] = (31, 39),   // the same rule; Learn more as the running form (#277)
+        ["Remove Puddle Jumper (installed apps, helping nobody)"] = (41, 44),
+        ["Remove another account's sharing (helping nobody)"] = (25, 31),
         ["Open the new version"] = (26, 0),
         ["Close Settings without saving"] = (16, 0),
         ["Update the list of countries"] = (39, 23),   // the paused case is on the line, with who is moved; 22 behind until it said what the list is for (#260)

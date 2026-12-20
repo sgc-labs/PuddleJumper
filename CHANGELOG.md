@@ -34,6 +34,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dow
 ### Changed
 
 - **Set up** is now **Start sharing**. The first time, it asks before it starts.
+- Its questions before a removal say anyone using sharing moves to another volunteer's computer only while sharing is on.
 - The warning about Tor on this PC says first what it found, such as "This PC has a Tor bridge".
 - The data figure is called "data used", and a PC that has helped nobody says 0.
 - The connection figures say "this month" for the month so far, and "since" a date only when counting began later.

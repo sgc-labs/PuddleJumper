@@ -405,7 +405,7 @@ public partial class MainWindow : Window
         if (action == ControlAction.PutBack) { await UpdateSharingAsync(); return; }
         if (action == ControlAction.OpenSecurity) { OpenSecurityPressed(); return; }
         if (action == ControlAction.RemoveLeftover) { await RemoveAsync(ConfirmWords.RemoveLeftover); return; }
-        if (action == ControlAction.RemoveSharing) { await RemoveAsync(ConfirmWords.RemoveOthersSharing); return; }
+        if (action == ControlAction.RemoveSharing) { await RemoveAsync(ConfirmWords.RemoveOthersSharingFor(HelpingNow())); return; }
         _acting = true;
         bool hadFocus = AAction.IsKeyboardFocused;
         AAction.IsEnabled = AUpdateNow.IsEnabled = false;
@@ -1009,8 +1009,20 @@ public partial class MainWindow : Window
         if (_status.IsLeftBehind) { window.ForLeftBehind(); }   // its settings went with its folder: no limits, logs or countries to show
         if (!_status.AccountCanApprove) { window.ForStandardAccount(); }   // nothing in it that only an administrator can do, Remove included
         window.ShowCost(_shown?.Reading?.ConnectionCost ?? ConnectionCost.NotReported);
+        window.HelpingNow = HelpingNow;   // read when a removal is asked, not when the window opens: sharing can pause or continue while it is open
         return window;
     }
+
+    /// <summary>
+    /// Whether removing sharing now would move anyone to another volunteer's computer: it is running, or nothing has said it is not (then the question still says so).
+    /// A pause, a switched-off or left-behind service, one starting or gone wrong, and a service Windows says is stopped (no status page, a problem shown) help nobody.
+    /// </summary>
+    internal bool HelpingNow() => !_status.IsLeftBehind && _shown switch
+    {
+        { Reading: { } reading } => reading.State == ProxyState.Running,
+        { Summary.Level: SummaryLevel.Problem } => false,   // no status page, and Windows says it is stopped, missing or blocked
+        _ => true,
+    };
 
     /// <summary>What a button press came to when nothing was done (the person said no, or Windows' question was declined).</summary>
     internal const string NothingChanged = "Nothing was changed.";

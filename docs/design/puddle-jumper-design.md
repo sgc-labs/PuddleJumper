@@ -286,7 +286,7 @@ The main window's rows are counted on the real window, with real readings and in
 | Settings, part of sharing left behind | 27 | 27 (46 for the installed copy): the line under the title, Remove, and the person's own choices; no limits, logs or countries | the glyphs that are left (101 words) |
 | Setup notice | 117 | 117 (102 on a PC with no battery, which has no travel line; 118 and 103 until the heading said Start sharing, #277; 113 and 98 until the line about Pause said a restart ends it, #252) | "Exactly what is shared" (the full account; at least 120 words, held by `WordBudgetTests`) |
 | About | 55 | 55 (58 until the saved file was called a log file; 63 until #198 shortened the line under Save a log file) | "Is it safe for me?" (seven short answers, #89) and "Legal, and what is shared" (about 170 words, including what Snowflake is and that sites see a Tor address, #171) |
-| Remove sharing question | 34 | 34 | Learn more (24 words); the other questions have their own budgets, below |
+| Remove sharing question | 34 | 34 | Learn more (23 words); the other questions have their own budgets, below |
 | Progress: working | 8 | 4 | none |
 | Progress: done | 7 | 4 to 7 | none |
 | Progress: failed | 27 | 8 to 27 | a reason of more than 13 words is shown as a short line of at most 13 words that says whether anything was changed and what to do next, and the whole of it is behind Learn more (up to about 35 words); one reason is shown whole however long (below) |
@@ -310,6 +310,7 @@ The questions each have a budget of their own, counted in the real window (the q
 | Put back Snowflake (its program is gone) | 32 | 23 |
 | Remove what is left of sharing | 22 | 23 |
 | Remove sharing started under another Windows account | 34 | 31 |
+| Remove sharing, Remove Puddle Jumper (package, then installed apps) and another account's sharing, while sharing is paused, stopped or not started (nobody to move, so the line says only what is deleted) | 25, 31, 41 and 25 | as each one above |
 | Finish updating Snowflake (an update was cut short) | 30 | 17 |
 | Open the new version (Puddle Jumper was updated while Settings was open) | 26 | none |
 | Close Settings without saving | 16 | none |
@@ -630,8 +631,8 @@ The safe choice is the primary button and holds the keyboard. Enter and Escape b
 
 | Dialog | Question | Line | Learn more | Buttons |
 |---|---|---|---|---|
-| Remove sharing | Remove sharing from this PC? | Puddle Jumper stays. Anyone using sharing moves to another volunteer's computer, and the sharing program and its settings, logs and totals are deleted. | You can start sharing again later. Sharing that another app started is left as it is. Windows asks for your permission next. | Remove sharing, Keep it |
-| Remove Puddle Jumper | Remove Puddle Jumper from this PC? | Sharing is removed first, then Puddle Jumper. Anyone using it is moved to another volunteer's computer, and its program, settings, logs and totals are deleted. | Windows asks for your permission for each step. Sharing that another app started is left as it is. | Remove Puddle Jumper, Keep it |
+| Remove sharing | Remove sharing from this PC? | Puddle Jumper stays. Anyone using sharing moves to another volunteer's computer, and the sharing program and its settings, logs and totals are deleted. (When sharing is paused, stopped or not started: Puddle Jumper stays. The sharing program and its settings, logs and totals are deleted.) | You can start sharing again later. Sharing that another app started is left as it is. Windows asks for your permission next. | Remove sharing, Keep it |
+| Remove Puddle Jumper | Remove Puddle Jumper from this PC? | Sharing is removed first, then Puddle Jumper. Anyone using it is moved to another volunteer's computer, and its program, settings, logs and totals are deleted. (When sharing is paused, stopped or not started: Sharing is removed first, then Puddle Jumper. The sharing program and its settings, logs and totals are deleted.) | Windows asks for your permission for each step. Sharing that another app started is left as it is. | Remove Puddle Jumper, Keep it |
 | Delete logs | Delete the logs? | The sharing log, its crash log and the log of changes are deleted for good. The totals are not. (When other changes are waiting: Your other changes in this window are saved with it. When Save was pressed with logs turned off: Turning logs off is saved either way.) | Logs help work out what went wrong. Windows asks for your permission first. | Delete logs, Keep the logs (or Keep what is there) |
 | Update the country lists | Update the list of countries? | Sharing stops for a moment, and anyone being helped moves to another volunteer's computer. If sharing was paused, it runs for up to 30 seconds first, then pauses again. | It adds or updates the list Puddle Jumper uses to count the people it helps by country. Windows asks for your permission next. | Update, Not now |
 
@@ -661,7 +662,7 @@ Each notification is one sentence (DESIGN_SYSTEM section 8). Windows draws them.
 |---|---|
 | Closed to the tray | Still here, by the clock or under the arrow beside it: right-click it to close, and sharing carries on. |
 | Not the account that first started sharing | Use the Windows account that first started sharing. |
-| Sharing not on this PC | Sharing is not on this PC yet. |
+| Sharing not on this PC | Sharing has not been started on this PC. |
 | Not running | Sharing is not running right now. |
 | A pause refused | Sharing was not paused. Try again shortly. |
 | Start sharing after a pause refused | Sharing did not start. Try again shortly. |

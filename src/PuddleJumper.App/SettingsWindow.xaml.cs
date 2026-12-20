@@ -244,6 +244,12 @@ public partial class SettingsWindow : Window
     public bool Removed { get; private set; }
 
     /// <summary>
+    /// Whether sharing is helping people when a removal is asked, so the question says anyone moves only then (<see cref="ConfirmWords.RemoveSharingFor"/>).
+    /// The main window answers from its latest reading; on its own the window says it.
+    /// </summary>
+    internal Func<bool> HelpingNow { get; set; } = () => true;
+
+    /// <summary>
     /// Settings does not close while its own question is open: the question is owned by Settings and, left without it, would never be answered,
     /// so the main window would wait for good.
     /// </summary>
@@ -980,7 +986,7 @@ public partial class SettingsWindow : Window
     private async Task RemoveAsync()
     {
         if (_busy || await StopIfReplacedAsync()) { return; }
-        if (!Confirm(ConfirmWords.RemoveSharing)) { return; }
+        if (!Confirm(ConfirmWords.RemoveSharingFor(HelpingNow()))) { return; }
         await RunBusyAsync(async () =>
         {
             ElevatedOutcome outcome = await AskHelper(RunRemove);
@@ -1000,7 +1006,7 @@ public partial class SettingsWindow : Window
     private async Task RemoveAllAsync()
     {
         if (_busy || UninstallPlan is not { } plan || await StopIfReplacedAsync()) { return; }
-        if (!Confirm(ConfirmWords.RemoveApp(plan.Kind))) { return; }
+        if (!Confirm(ConfirmWords.RemoveApp(plan.Kind, HelpingNow()))) { return; }
         await RunBusyAsync(async () =>
         {
             ElevatedOutcome outcome = await AskHelper(RunRemove);

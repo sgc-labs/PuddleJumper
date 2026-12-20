@@ -345,7 +345,7 @@ public static partial class SnowflakeServiceControl
     {
         ControlResult.Done => string.Empty,
         ControlResult.NotAllowed => "Use the Windows account that first started sharing.",
-        ControlResult.NotInstalled => "Sharing is not on this PC yet.",
+        ControlResult.NotInstalled => "Sharing has not been started on this PC.",
         ControlResult.NotRunning => "Sharing is not running right now.",
         ControlResult.Refused => Refusal(action),
         ControlResult.ProgramMissing => "Snowflake is missing from this PC.",

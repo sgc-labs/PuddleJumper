@@ -774,6 +774,27 @@ public sealed partial class SettingsWindowTests
         w.Close();
     });
 
+    /// <summary>Issue 277: with sharing paused or stopped there is nobody to move, so both removal questions say only what is deleted.</summary>
+    [Fact]
+    public void TheRemoveQuestionsLeaveOutWhoMovesWhenSharingHelpsNobody() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Yes = false };
+        SettingsWindow w = Make(p);
+        Assert.True(w.HelpingNow());   // a window nothing told says it, as before
+        w.HelpingNow = () => false;
+        w.UninstallPlan = Package;
+        Click(w.ARemove);
+        Assert.True(Sta.Until(() => p.Asked.Count == 1));
+        Click(w.ARemoveAll);
+        Assert.True(Sta.Until(() => p.Asked.Count == 2));
+        Assert.Equal(ConfirmWords.RemoveSharingFor(false), p.Asked[0]);
+        Assert.Equal(ConfirmWords.RemoveApp(Package.Kind, helping: false), p.Asked[1]);
+        Assert.All(p.Asked, q => Assert.DoesNotContain("another volunteer", q.Line, StringComparison.Ordinal));
+        Assert.Equal(0, p.Removed);
+        w.Close();
+    });
+
     private static readonly AppUninstallPlan Package = new(UninstallKind.Package, @"C:\ProgramData\Package Cache\{11111111-2222-3333-4444-555555555555}\PuddleJumperSetup-0.9.0.exe");
 
     private static readonly AppUninstallPlan Page = new(UninstallKind.InstalledAppsPage, null);

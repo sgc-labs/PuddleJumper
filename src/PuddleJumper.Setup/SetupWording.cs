@@ -101,8 +101,9 @@ internal static class SetupWording
             "Install"),
         // The setup closes open copies of the app just before the package runs, and the MSI closes any left before replacing files (installer\Package.wxs).
         // This holds for updates and repairs. Only "Open Puddle Jumper" on the last page starts it again.
+        // "Was started", not "you started": another account may have started it.
         Update = Page("Update Puddle Jumper?", "Puddle Jumper closes while it updates.",
-            more: ["If you started sharing before, it carries on with the same settings and totals."], primary: "Update"),
+            more: ["If sharing was started on this PC, it carries on with the same settings and totals."], primary: "Update"),
         // The line says the app is installed (a repair only runs where it is); Learn more says what a repair does.
         Repair = Page("Repair Puddle Jumper?", "Already installed. Repair puts back missing files.", more: ["Puddle Jumper closes while it is repaired."], primary: "Repair"),
         // The removal takes only sharing Puddle Jumper started (SnowflakeOperations.UninstallRemoval); sharing set up by the Chappa'ai app stays.
@@ -212,6 +213,9 @@ internal static class SetupWording
     // what removing does to a person using it now: said up front on the remove page, not only behind Learn more
     private const string AnyoneMoves = "Anyone using it moves to another volunteer's computer.";
 
+    // the same where the setup could not see whether sharing runs (SharingOnThisPc.Unknown)
+    private const string AnyoneMovesIfOn = "If sharing is on, anyone using it moves to another volunteer's computer.";
+
     // Burn rolls an update or repair back when it stops after Windows began.
     private const string PutBack = "Windows put back what was there before.";
 
@@ -255,8 +259,11 @@ internal static class SetupWording
     /// <param name="signedInIsAnother">The setup runs as a different account than the one signed in. The app then starts as the signed-in person, so the token says nothing about them and the general words are used.</param>
     /// <param name="administratorProtection">Windows' administrator protection is on. An administrator's everyday token can then look like a standard account's, and the app
     /// still offers Start sharing (<c>App.xaml.cs</c>), so the setup does not say an administrator is needed.</param>
-    internal static SetupFacts FactsFor(ProcessToken? token, bool signedInIsAnother = false, bool administratorProtection = false) =>
-        (token is { CanApproveItself: false } && !administratorProtection) || (token is { Elevated: true } && signedInIsAnother)
+    /// <param name="sharing">What the setup saw of the sharing service when it started (<see cref="SharingService.Read"/>). The removal's pages say sharing stops,
+    /// or that anyone moves, only where it can be so. The app's own Remove removes sharing before it starts the setup, so that removal finds none.</param>
+    internal static SetupFacts FactsFor(ProcessToken? token, bool signedInIsAnother = false, bool administratorProtection = false, SharingOnThisPc sharing = SharingOnThisPc.Running)
+    {
+        SetupFacts facts = (token is { CanApproveItself: false } && !administratorProtection) || (token is { Elevated: true } && signedInIsAnother)
             ? Facts with
             {
                 Words = Words with
@@ -266,4 +273,26 @@ internal static class SetupWording
                 },
             }
             : Facts;
+        return sharing == SharingOnThisPc.Running ? facts : facts with { Words = RemovalWords(facts.Words, sharing) };
+    }
+
+    /// <summary>
+    /// The removal's words for what is on this PC. <see cref="Words"/> holds those for running sharing. Stopped sharing has nobody to move;
+    /// with no sharing at all nothing about sharing is said: a stopped or failed removal had none to switch off, so its headline stands alone.
+    /// Where Windows would not say, the line holds either way and the point says who moves "if sharing is on".
+    /// </summary>
+    internal static SetupWords RemovalWords(SetupWords words, SharingOnThisPc sharing) => sharing switch
+    {
+        SharingOnThisPc.Running => words,
+        SharingOnThisPc.Stopped => words with { Remove = words.Remove with { Line = "Sharing it started is removed.", Facts = [] } },
+        SharingOnThisPc.None => words with
+        {
+            Remove = words.Remove with { Line = "Its files are removed from this PC.", Facts = [] },
+            Working = words.Working.ToDictionary(page => page.Key, page => page.Key == SetupJob.Remove ? page.Value with { Line = "Removing Puddle Jumper's files" } : page.Value),
+            Failed = words.Failed.ToDictionary(page => page.Key, page => page.Key == SetupJob.Remove ? page.Value with { Line = "" } : page.Value),
+            RemoveCancelled = words.RemoveCancelled with { Line = "" },
+            RemoveStoppedWithoutApp = "",
+        },
+        _ => words with { Remove = words.Remove with { Line = "Any sharing it started stops and is removed.", Facts = [AnyoneMovesIfOn] } },
+    };
 }

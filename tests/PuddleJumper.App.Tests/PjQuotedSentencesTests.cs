@@ -391,7 +391,7 @@ public sealed class PjQuotedSentencesTests
     [InlineData("Helping 3 people")]
     [InlineData("Helping 1 person")]
     [InlineData("Not running")]
-    [InlineData("Sharing is not on this PC yet.")]
+    [InlineData("Sharing has not been started on this PC.")]
     [InlineData("Not sharing yet")]
     [InlineData("Nothing is wrong, and nothing needs changing.")]
     [InlineData("Open Puddle Jumper when I sign in to Windows")]
