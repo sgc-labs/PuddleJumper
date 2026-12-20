@@ -872,6 +872,7 @@ public partial class MainWindow : Window
     {
         if (!News.NoteWanted || News.Newer is not { } newer) { return; }
         ARelease.Visibility = Visibility.Visible;   // shown before it is said, so a screen reader can find what it was told about
+        DressButtons();   // its button is the main one unless a Snowflake update's is
         LiveRegion.Say(AReleaseText, ReleaseLine(newer));
     }
 
@@ -883,6 +884,7 @@ public partial class MainWindow : Window
     {
         News.PutAwayNote();
         ARelease.Visibility = Visibility.Collapsed;
+        DressButtons();   // the footer action is the main button again
         _ = AAction.IsVisible ? AAction.Focus() : Focus();   // the button went with the keyboard on it: keep it somewhere
     }
 
@@ -1444,18 +1446,26 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// One main button in the window (<c>DESIGN_SYSTEM.md</c> section 5): while the update's button is there, it is what the state asks for, so it is the filled one
-    /// and the footer action gives way to the secondary look; otherwise the footer action is the filled one. An action that removes is never the filled one.
+    /// One main button in the window (<c>DESIGN_SYSTEM.md</c> section 5): while the update's button is there, it is what the state asks for, so it is the filled one;
+    /// otherwise, while the card for a newer Puddle Jumper is there, its Open the download page is. The footer action then gives way to the secondary look, and is
+    /// the filled one when neither card asks for anything. Later on either card stays quiet. An action that removes is never the filled one.
     /// </summary>
     private void DressButtons()
     {
-        bool updateLeads = UpdateLeads;
-        ActionButton.Dress(AAction, removes: _action is ControlAction.RemoveLeftover or ControlAction.RemoveSharing, givesWay: updateLeads, asksForPermission: _action == ControlAction.SwitchOn);
+        bool updateLeads = UpdateLeads, releaseLeads = ReleaseLeads;
+        ActionButton.Dress(AAction, removes: _action is ControlAction.RemoveLeftover or ControlAction.RemoveSharing, givesWay: updateLeads || releaseLeads, asksForPermission: _action == ControlAction.SwitchOn);
         ActionButton.Lead(AUpdateNow, updateLeads);
+        ActionButton.Lead(AReleaseGet, releaseLeads);
     }
 
     /// <summary>True while the update's button is offered (its card is there and this account can approve it): it is then the window's main button.</summary>
     internal bool UpdateLeads => AUpdate.Visibility == Visibility.Visible && AUpdateNow.Visibility == Visibility.Visible;
+
+    /// <summary>
+    /// True while the card for a newer Puddle Jumper is there and no Snowflake update's button is: its Open the download page is then the window's main button.
+    /// A waiting update leads instead, since it changes sharing on this PC and is done first.
+    /// </summary>
+    internal bool ReleaseLeads => !UpdateLeads && ARelease.Visibility == Visibility.Visible;
 
     /// <summary>Later on the update card: the note goes away while the app runs. The keyboard moves to the footer's button.</summary>
     private void OnUpdateLater(object sender, RoutedEventArgs e)

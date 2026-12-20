@@ -1040,6 +1040,60 @@ public sealed class MainWindowStatusTests
     });
 
     [Fact]
+    public void TheNewVersionCardLeadsUnlessASnowflakeUpdateWaits() => Sta.Run(() =>
+    {
+        // DESIGN_SYSTEM.md section 5: one main button, and it is what the window asks for. The card for a newer Puddle Jumper asks for something, so its
+        // button leads and Pause gives way; a waiting Snowflake update leads over it; Later stays quiet, and once both cards are put away Pause leads again
+        Sta.UseDispatcherContext();
+        ReleaseNews news = new(ReleaseVersion.TryParse("0.9.0", out ReleaseVersion? running) ? running! : throw new InvalidOperationException());
+        SharingProgramState state = SharingProgramState.UpToDate;
+        PjWindow w = new(new ProxyStatus(), news)
+        {
+            Probe = _ => Task.FromResult(ControlResult.Done),
+            Settle = TimeSpan.Zero,
+            Read = _ => Task.FromResult<SnowflakeReading?>(Reading()),
+            ReadSharingProgram = _ => Task.FromResult(state),
+        };
+        Style main = (Style)w.FindResource("Brand.Style.Button.Primary"), second = (Style)w.FindResource("Brand.Style.Button.Secondary"), quiet = (Style)w.FindResource("Brand.Style.Button.Quiet");
+        try
+        {
+            w.Apply(Reading(), Taken);
+            Assert.False(w.ReleaseLeads);
+            Assert.Same(main, w.AAction.Style);
+            Assert.True(news.Offer(ReleaseVersion.TryParse("0.9.1", out ReleaseVersion? newer) ? newer! : throw new InvalidOperationException()));
+            Assert.True(w.ReleaseLeads);   // the card alone: Open the download page is the main button
+            Assert.Same(main, w.AReleaseGet.Style);
+            Assert.Same(second, w.AAction.Style);
+            Assert.Same(quiet, w.AReleaseLater.Style);
+            w.Apply(Reading(), Taken);   // a new reading keeps it so
+            Assert.Same(main, w.AReleaseGet.Style);
+            Assert.Same(second, w.AAction.Style);
+            state = SharingProgramState.UpdateReady;
+            Wait(w.CheckSharingAsync());
+            Assert.True(w.UpdateLeads);   // both cards: the Snowflake update leads, and the release card's button gives way with Pause
+            Assert.False(w.ReleaseLeads);
+            Assert.Same(main, w.AUpdateNow.Style);
+            Assert.Same(second, w.AReleaseGet.Style);
+            Assert.Same(second, w.AAction.Style);
+            Assert.Same(quiet, w.AUpdateLater.Style);
+            Assert.Same(quiet, w.AReleaseLater.Style);
+            Click(w.AUpdateLater);
+            Assert.True(w.ReleaseLeads);   // the update put away: the release card leads again
+            Assert.Same(main, w.AReleaseGet.Style);
+            Assert.Same(second, w.AUpdateNow.Style);
+            Assert.Same(second, w.AAction.Style);
+            Click(w.AReleaseLater);
+            Assert.False(w.ReleaseLeads);   // both put away: Pause is the main button again
+            Assert.Same(main, w.AAction.Style);
+            Assert.Same(second, w.AReleaseGet.Style);
+        }
+        finally
+        {
+            w.Close();
+        }
+    });
+
+    [Fact]
     public void AStandardAccountWithNoUpdateButtonKeepsPauseAsTheMainButton() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
