@@ -35,6 +35,10 @@
                 <d:Disclosure x:Name="AExact" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,12,0,0">
                     <StackPanel x:Name="AParagraphs" />
                 </d:Disclosure>
+                <!-- What comes next, last, so it is the line read just before a button is pressed. Its words end the heading's name, so it is not in the tree again. -->
+                <d:SaidByStatement x:Name="ASaidNext" Margin="0,16,0,0">
+                    <TextBlock x:Name="ANext" Style="{DynamicResource Brand.Style.Text.Body}" TextWrapping="Wrap" />
+                </d:SaidByStatement>
             </StackPanel>
         </ScrollViewer>
 

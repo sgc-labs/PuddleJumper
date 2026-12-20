@@ -34,6 +34,8 @@ public partial class SetupNoticeWindow : Window
         // so the consent is read once, not three times.
         AutomationProperties.SetName(AHeading, SetupNotice.Spoken);
         ASaid.SaidBy = AHeading;
+        ANext.Text = SetupNotice.Next;
+        ASaidNext.SaidBy = AHeading;
         AutomationProperties.SetHelpText(ASetUp, SetupNotice.SetUpHelp);   // the buttons say only what they do: the consent is the heading's name, said once, not again at every button
         AutomationProperties.SetHelpText(ACancel, SetupNotice.CancelHelp);
         AExact.Header = SetupNotice.ExactlyHeader;

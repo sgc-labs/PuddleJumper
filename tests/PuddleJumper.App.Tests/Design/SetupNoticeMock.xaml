@@ -17,10 +17,9 @@
         <StackPanel Margin="28,28,28,0">
             <TextBlock x:Name="AHeading" Text="Start sharing?" Style="{StaticResource Brand.Style.Text.Title}" AutomationProperties.HeadingLevel="Level1" />
             <TextBlock x:Name="ALine1" Text="People whose internet is censored will connect through this PC." Style="{StaticResource Brand.Style.Text.Body}" Margin="0,14,0,0" />
-            <TextBlock x:Name="ALine2" Text="They can see this PC's internet address, and so can the Tor Project's servers and servers run by Google and BlackBerry. What they send passes through encrypted, and Puddle Jumper cannot read it." Style="{StaticResource Brand.Style.Text.Body}" Margin="0,10,0,0" />
+            <TextBlock x:Name="ALine2" Text="They can see this PC's internet address, and so can the Tor Project's servers and servers run by Google and BlackBerry that help find this address. What they send passes through encrypted, and Puddle Jumper cannot read it." Style="{StaticResource Brand.Style.Text.Body}" Margin="0,10,0,0" />
             <TextBlock x:Name="ALine3" Text="There is no data or speed limit unless you set one in Settings. It starts with Windows. Pause it any time; a restart ends the pause. Remove it in Settings." Style="{StaticResource Brand.Style.Text.Body}" Margin="0,10,0,0" />
             <TextBlock x:Name="ALine4" Text="Going to work, school or a country that blocks Tor? Remove sharing in Settings first." Style="{StaticResource Brand.Style.Text.Body}" Margin="0,10,0,0" />
-            <TextBlock x:Name="ALine5" Text="Windows will ask for your permission next." Style="{StaticResource Brand.Style.Text.Body}" Margin="0,10,0,0" />
             <Expander x:Name="AExact" Header="Exactly what is shared" Style="{StaticResource Brand.Style.Disclosure}" Margin="0,14,0,0">
                 <StackPanel>
                     <TextBlock Style="{StaticResource Brand.Style.Text.Secondary}" Text="Puddle Jumper lets you help people in countries that censor the internet. They can connect to the Tor network through your PC. It uses Snowflake, the program from Tor that does the sharing, and is not made by the Tor Project. Tor is a network, run by volunteers, that keeps the sites people visit from learning where they are." />
@@ -28,9 +27,9 @@
                     <TextBlock Style="{StaticResource Brand.Style.Text.Secondary}" Margin="0,8,0,0" Text="What the people send passes through this PC to the Tor Project's Snowflake server, and nowhere else. It is other people's data, and Puddle Jumper cannot read it. Sites they visit see a Tor address, not yours." />
                     <TextBlock Style="{StaticResource Brand.Style.Text.Secondary}" Margin="0,8,0,0" Text="It starts with 10 people at once, no monthly limit, no speed limit, and paused while this PC runs on battery. You can change all four in Settings." />
                     <TextBlock Style="{StaticResource Brand.Style.Text.Secondary}" Margin="0,8,0,0" Text="Puddle Jumper starts sharing by itself a short while after Windows starts, whether or not its window is open. To stop for a while, press Pause sharing; it shares again when you press Start sharing or this PC restarts. To stop for good, open Settings and press Remove sharing, or Remove Puddle Jumper to take the app off this PC as well." />
-                    <TextBlock Style="{StaticResource Brand.Style.Text.Secondary}" Margin="0,8,0,0" Text="Windows will ask for your permission next." />
                 </StackPanel>
             </Expander>
+            <TextBlock x:Name="ANext" Text="Windows will ask for your permission next." Style="{StaticResource Brand.Style.Text.Body}" Margin="0,16,0,0" />
         </StackPanel>
         <Border Style="{StaticResource Brand.Style.FooterBar}" Margin="0,20,0,0">
             <WrapPanel HorizontalAlignment="Right">

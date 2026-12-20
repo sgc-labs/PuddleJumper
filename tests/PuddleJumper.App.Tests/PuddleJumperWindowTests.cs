@@ -949,7 +949,8 @@ public sealed class PuddleJumperWindowTests
         Assert.Contains("starts sharing by itself a short while after Windows starts", all, StringComparison.Ordinal);
         Assert.Contains("press Pause sharing", all, StringComparison.Ordinal);
         Assert.Contains("press Remove sharing, or Remove Puddle Jumper", all, StringComparison.Ordinal);
-        Assert.Contains("Windows will ask for your permission next.", PuddleJumper.App.SetupNotice.Lines, StringComparer.Ordinal);   // on show, once
+        Assert.Equal("Windows will ask for your permission next.", PuddleJumper.App.SetupNotice.Next);   // on show, once: the last line, under the account
+        Assert.DoesNotContain(PuddleJumper.App.SetupNotice.Next, PuddleJumper.App.SetupNotice.Lines, StringComparer.Ordinal);
         Assert.DoesNotContain("broker", all, StringComparison.OrdinalIgnoreCase);                 // no jargon
         Assert.DoesNotContain("relay", all, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("service", all, StringComparison.OrdinalIgnoreCase);

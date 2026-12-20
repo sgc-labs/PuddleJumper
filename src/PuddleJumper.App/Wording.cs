@@ -56,7 +56,7 @@ internal static class SafetyAnswers
         new("Do I use Tor myself?", "No. Other people reach the Tor network through this PC. Your own browsing does not go through Tor."),
         new("Can I see what they send?", "No. It is encrypted, and neither you nor Puddle Jumper can read it."),
         new("How much data does it use?", "As much as the people you help need, unless you set a limit. In Settings you can limit data each month, people at once and, except on Windows Home, speed."),
-        new("Who can see my internet address?", "The people you help, the Tor Project's servers, servers run by Google and BlackBerry, and GitHub when Puddle Jumper checks for new versions. Your internet provider sees these connections, but not what passes through."),
+        new("Who can see my internet address?", "The people you help, the Tor Project's servers, servers run by Google and BlackBerry that help find this address, and GitHub when Puddle Jumper checks for new versions. Your internet provider sees these connections, but not what passes through."),
         new("Which networks can I share on?", "Only your own connection, if your internet provider's terms allow it. Not a work, school or public network. Pause sharing while a VPN is connected, as the Tor Project asks."),
         Legal,
         new("What if I take this PC to work, school or abroad?", "Pausing does not last past a restart: sharing starts again wherever this PC is. Before using it on a work or school network, or in a country that blocks Tor, open Settings and press Remove sharing."),
@@ -137,7 +137,7 @@ internal static class SetupNotice
     internal const string LineWho = "People whose internet is censored will connect through this PC. " + SharingNotice.NoFiles;
 
     /// <summary>Second line: who sees the address, and that nobody here reads the data. The full facts are under <see cref="ExactlyHeader"/>.</summary>
-    internal const string LineSees = "They can see this PC's internet address, and so can the Tor Project's servers and servers run by Google and BlackBerry. What they send passes through encrypted, and Puddle Jumper cannot read it.";
+    internal const string LineSees = "They can see this PC's internet address, and so can the Tor Project's servers and servers run by Google and BlackBerry that help find this address. What they send passes through encrypted, and Puddle Jumper cannot read it.";
 
     /// <summary>
     /// Third line: no data or speed limit until the person sets one in Settings (setup sends none, <see cref="MainWindow.SetupArguments"/>).
@@ -150,16 +150,16 @@ internal static class SetupNotice
     /// <summary><see cref="LineLimits"/> for Windows Home, which cannot apply a speed limit.</summary>
     internal const string LineLimitsHome = "There is no data limit unless you set one in Settings. It starts with Windows. Pause it any time; a restart ends the pause. Remove it in Settings.";
 
-    /// <summary>The last line: what comes next, so that nobody is surprised by Windows' permission prompt (<see cref="Next"/>).</summary>
-    internal const string LineNext = Next;
-
     /// <summary>
     /// Shown on a PC with a battery. Sharing starts again after every restart, wherever the PC is, and a pause ends at a restart, so it says remove, not pause.
     /// <see cref="SafetyAnswers"/> holds the fuller advice.
     /// </summary>
     internal const string LineTravels = "Going to work, school or a country that blocks Tor? Remove sharing in Settings first.";
 
-    /// <summary>The lines that are always on show, top to bottom: everything a person might refuse over.</summary>
+    /// <summary>
+    /// The lines that are always on show above "Exactly what is shared", top to bottom: everything a person might refuse over.
+    /// <see cref="Next"/> is not one of them: it stands last, under the account and just above the buttons, so it is what is read before pressing one.
+    /// </summary>
     internal static IReadOnlyList<string> Lines => LinesFor(BatteryPresence.Reported(), RealPc.HomeEdition());
 
     /// <summary>Adds <see cref="LineTravels"/> only with a battery, since only such a PC is likely to be carried elsewhere.</summary>
@@ -167,7 +167,7 @@ internal static class SetupNotice
     internal static IReadOnlyList<string> LinesFor(bool battery, bool home = false)
     {
         string limits = home ? LineLimitsHome : LineLimits;
-        return battery ? [LineWho, LineSees, limits, LineTravels, LineNext] : [LineWho, LineSees, limits, LineNext];
+        return battery ? [LineWho, LineSees, limits, LineTravels] : [LineWho, LineSees, limits];
     }
 
     /// <summary>
@@ -175,7 +175,7 @@ internal static class SetupNotice
     /// It is in the tree once: the visible lines are left out of the tree and the window has no description repeating it.
     /// The buttons carry only <see cref="SetUpHelp"/> and <see cref="CancelHelp"/>.
     /// </summary>
-    internal static string Spoken => Heading + " " + string.Join(" ", Lines);
+    internal static string Spoken => Heading + " " + string.Join(" ", Lines) + " " + Next;
 
     /// <summary>What a screen reader says the Set up button does: short, since the consent is the heading's name, not the button's.</summary>
     internal const string SetUpHelp = "Starts sharing. Windows asks for your permission next.";
@@ -227,7 +227,7 @@ internal static class SetupNotice
 
     internal const string StartsWithWindows = "Puddle Jumper starts sharing by itself a short while after Windows starts, whether or not its window is open. To stop for a while, press Pause sharing; it shares again when you press Start sharing or this PC restarts. To stop for good, open Settings and press Remove sharing, or Remove Puddle Jumper to take the app off this PC as well.";
 
-    /// <summary>What comes next.</summary>
+    /// <summary>What comes next, so that nobody is surprised by Windows' permission prompt: the notice's last line, above the buttons.</summary>
     internal const string Next = "Windows will ask for your permission next.";
 
     /// <summary>One line under "Exactly what is shared": what is shared, in bold, then who gets it.</summary>
@@ -253,7 +253,7 @@ internal static class SetupNotice
     /// <summary>The paragraphs, top to bottom.</summary>
     internal static IReadOnlyList<string> Paragraphs => ParagraphsFor(BatteryPresence.Reported(), RealPc.HomeEdition(), WindowsTellsMetered);
 
-    /// <summary>What is shared, what Puddle Jumper is, the starting choices and that it starts with Windows. <see cref="LineNext"/> is already on show, so it is not repeated.</summary>
+    /// <summary>What is shared, what Puddle Jumper is, the starting choices and that it starts with Windows. <see cref="Next"/> is on show under the account, so it is not repeated in it.</summary>
     /// <param name="battery">True when this PC has a battery, or Windows could not say.</param>
     /// <param name="home">True on Windows Home, which cannot apply a speed limit.</param>
     /// <param name="metered">True where Windows can say a connection is metered (<see cref="WindowsTellsMetered"/>).</param>

@@ -18,9 +18,9 @@ public partial class SetupNoticeMock : UserControl
         AHeader.Mark = Scenes.Mark();
         // the words are the real window's (the mock only lays them out for the gallery), so the picture can never drift from the app
         AHeading.Text = SetupNotice.Heading;
-        // four lines, or five on a PC with a battery: a box with no line of its own is left out
+        // three lines, or four on a PC with a battery: a box with no line of its own is left out
         IReadOnlyList<string> lines = SetupNotice.Lines;
-        TextBlock[] boxes = [ALine1, ALine2, ALine3, ALine4, ALine5];
+        TextBlock[] boxes = [ALine1, ALine2, ALine3, ALine4];
         for (int i = 0; i < boxes.Length; i++)
         {
             boxes[i].Text = i < lines.Count ? lines[i] : string.Empty;
@@ -34,6 +34,7 @@ public partial class SetupNoticeMock : UserControl
             _ = account.Children.Add(new TextBlock { Style = (Style)FindResource("Brand.Style.Text.Secondary"), Text = paragraph, Margin = new Thickness(0, 8, 0, 0) });
         }
         AExact.IsExpanded = exactOpen;
+        ANext.Text = SetupNotice.Next;   // last, under the account and above the buttons
     }
 }
 

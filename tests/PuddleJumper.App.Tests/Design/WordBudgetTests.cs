@@ -404,15 +404,16 @@ public sealed class WordBudgetTests
     });
 
     /// <summary>
-    /// The setup notice's budget: its heading, its four lines (who connects, what they and the Tor Project's, Google's and BlackBerry's servers can see, no data or speed limit unless one is set and
-    /// the rest of what is agreed, and that Windows asks next), the band, "Exactly what is shared" and the two buttons, and on a PC with a battery a fifth line, to remove sharing in Settings before going to work,
-    /// school or a country that blocks Tor (102 on a PC with none; both were 5 words fewer until the line about Pause said a restart ends it, #252, and one more until the heading "Set up sharing?" became "Start sharing?", #277). It is larger than the other windows' because it may not leave out a fact a person might refuse over, and it is the true
+    /// The setup notice's budget: its heading, its lines (who connects, what they and the Tor Project's, Google's and BlackBerry's servers can see, no data or speed limit unless one is set and
+    /// the rest of what is agreed), the band, "Exactly what is shared", the last line under it (that Windows asks next) and the two buttons, and on a PC with a battery one more line, to remove sharing in Settings before going to work,
+    /// school or a country that blocks Tor (107 on a PC with none; both were 5 words fewer until the line about Pause said a restart ends it, #252, one more until the heading "Set up sharing?" became "Start sharing?", #277,
+    /// and 5 fewer until the line about Google's and BlackBerry's servers said what they do, "that help find this address", #279). It is larger than the other windows' because it may not leave out a fact a person might refuse over, and it is the true
     /// number (docs\design\puddle-jumper-design.md, section 10).
     /// </summary>
-    private const int SetupNoticeBudget = 117;
+    private const int SetupNoticeBudget = 122;
 
     /// <summary>The same on a PC with no battery, which has no travel line.</summary>
-    private const int SetupNoticeBudgetNoBattery = 102;
+    private const int SetupNoticeBudgetNoBattery = 107;
 
     [Fact]
     public void SetupNoticeMockFitsBudgetWithDetailsBehind() => Sta.Run(() =>

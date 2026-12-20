@@ -53,7 +53,7 @@ public sealed class PjSetupNoticeTests
         SetupNoticeWindow w = new();
         Assert.Equal("Start sharing?", w.AHeading.Text);
         Assert.Equal(AutomationHeadingLevel.Level2, AutomationProperties.GetHeadingLevel(w.AHeading));   // the band's name above it is the page's heading, so the question is the next one down
-        Assert.Equal(5, w.ALines.Children.Count);   // four, and on a PC with a battery (as here) the travel line
+        Assert.Equal(4, w.ALines.Children.Count);   // three, and on a PC with a battery (as here) the travel line
         Assert.Equal(SetupNotice.Lines, w.ALines.Children.OfType<TextBlock>().Select(t => t.Text));
         Assert.Equal("Exactly what is shared", w.AExact.Header);
         Assert.Equal("Exactly what is shared", AutomationProperties.GetName(w.AExact));
@@ -95,13 +95,14 @@ public sealed class PjSetupNoticeTests
         Assert.Equal(SetupNotice.Shared.Select(item => item.Text), Shown(w).Take(3));
         Assert.Contains(SetupNotice.Defaults, all, StringComparison.Ordinal);     // the four choices it starts with, and that Settings changes them
         Assert.Contains(SetupNotice.StartsWithWindows, all, StringComparison.Ordinal);   // that it starts by itself, and how to stop it and remove it
-        Assert.DoesNotContain(SetupNotice.Next, all, StringComparison.Ordinal);   // that Windows asks next is the notice's own last line, on show: not said again behind it
+        Assert.DoesNotContain(SetupNotice.Next, all, StringComparison.Ordinal);   // that Windows asks next is the notice's own last line, under the account: not said again in it
         // and the parts of those facts a person acts on
         foreach (string part in Acted)
         {
             Assert.Contains(part, all, StringComparison.Ordinal);
         }
-        Assert.Equal(SetupNotice.Next, SetupNotice.Lines[^1]);                   // it is there once, where it is seen
+        Assert.Equal(SetupNotice.Next, w.ANext.Text);                            // it is there once, where it is seen
+        Assert.DoesNotContain(SetupNotice.Next, SetupNotice.Lines);
         Assert.Equal(6, w.AParagraphs.Children.Count);                            // the three lines of what is shared, then the three paragraphs: nothing dropped, nothing merged
         w.Close();
     });
@@ -123,7 +124,7 @@ public sealed class PjSetupNoticeTests
         Assert.DoesNotContain($"{SetupNotice.People} people", shown, StringComparison.Ordinal);   // how many at once is behind "Exactly what is shared", where it is not read as a maximum
         Assert.Contains("It starts with Windows.", shown, StringComparison.Ordinal);
         Assert.Contains("Pause it any time; a restart ends the pause. Remove it in Settings.", shown, StringComparison.Ordinal);
-        Assert.Contains("Windows will ask for your permission next.", shown, StringComparison.Ordinal);   // what comes after Set up
+        Assert.Equal("Windows will ask for your permission next.", w.ANext.Text);   // what comes after Set up, last, under the account
         Assert.Contains($"{SetupNotice.People} people at once", SetupNotice.Defaults, StringComparison.Ordinal);   // the same number the setup sends, said in both places
         Dictionary<string, System.Text.Json.JsonElement> sent = MainWindow.SetupArguments("S-1-5-21-1-2-3-1001");
         Assert.Equal(SetupNotice.People, sent["capacity"].GetInt32());
@@ -406,7 +407,7 @@ public sealed class PjSetupNoticeTests
         Assert.Equal(string.Empty, window.GetHelpText());                           // no description repeating the consent
         Assert.Equal("Puddle Jumper", w.AHeader.Title);                            // the band, which the eye sees, keeps the name
         List<string> words = TreeWords(window);
-        foreach (string line in SetupNotice.Lines)
+        foreach (string line in SetupNotice.Lines.Append(SetupNotice.Next))
         {
             Assert.Equal(1, words.Count(text => text.Contains(line, StringComparison.Ordinal)));   // once: in the heading's name
         }
@@ -445,6 +446,9 @@ public sealed class PjSetupNoticeTests
             pointed++;
         }
         Assert.True(pointed > 0, "no line was in view to point at");
+        w.AScroll.ScrollToEnd();
+        Looks.Settle(w);
+        Assert.Same(heading, window.GetPeerFromPoint(w.ANext.PointToScreen(new Point(w.ANext.ActualWidth / 2, w.ANext.ActualHeight / 2))));   // the last line, under the account, too
         Assert.Same(heading, window.GetPeerFromPoint(w.AHeading.PointToScreen(new Point(w.AHeading.ActualWidth / 2, w.AHeading.ActualHeight / 2))));   // and the heading itself
         Assert.Equal(SetupNotice.Spoken, heading.GetName());
         w.Close();
@@ -524,7 +528,7 @@ public sealed class PjSetupNoticeTests
             SetupNoticeWindow with = new();
             Assert.Contains("and paused while this PC is on battery or a limited-data connection. You can change all five in Settings.", Disclosure(with), StringComparison.Ordinal);
             // a PC with a battery may be carried to work, school or abroad, so it is told to remove sharing first, on show and before what comes next
-            Assert.Equal([SetupNotice.LineWho, SetupNotice.LineSees, SetupNotice.LineLimits, SetupNotice.LineTravels, SetupNotice.LineNext], with.ALines.Children.OfType<TextBlock>().Select(t => t.Text));
+            Assert.Equal([SetupNotice.LineWho, SetupNotice.LineSees, SetupNotice.LineLimits, SetupNotice.LineTravels], with.ALines.Children.OfType<TextBlock>().Select(t => t.Text));
             Assert.Contains(SetupNotice.LineTravels, System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(with.AHeading).GetName(), StringComparison.Ordinal);
             with.Close();
         }
@@ -537,7 +541,7 @@ public sealed class PjSetupNoticeTests
             Assert.Equal(6, without.AParagraphs.Children.Count);                                         // the same six, one of them shorter
             Assert.DoesNotContain("battery", OnShow(without), StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain(SetupNotice.LineTravels, OnShow(without), StringComparison.Ordinal);   // no travel line on a PC with no battery
-            Assert.Equal(4, without.ALines.Children.Count);
+            Assert.Equal(3, without.ALines.Children.Count);
             Assert.DoesNotContain("battery", System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(without.AHeading).GetName(), StringComparison.OrdinalIgnoreCase);   // nor in what a reader is told
             without.Close();
         }
@@ -581,5 +585,36 @@ public sealed class PjSetupNoticeTests
             Assert.Equal(d100 * 2.25, d225, 0.02);
             Assert.Equal(l100 * 2.25, l225, 0.02);
         }
+    });
+
+    /// <summary>
+    /// "Windows will ask for your permission next." is the last thing read before a button: under "Exactly what is shared", closed or open, and above the buttons,
+    /// in the family's body text with a 16 pixel gap above it. Laid out at 100% and 225% text.
+    /// </summary>
+    [Theory]
+    [InlineData(100, false)]
+    [InlineData(100, true)]
+    [InlineData(225, false)]
+    public void WhatComesNextIsTheLastLineAboveTheButtons(int textScale, bool open) => Sta.Run(() =>
+    {
+        using IDisposable scale = TextScale.Force(textScale);
+        SetupNoticeWindow w = new();
+        Looks.ShowOutOfSight(w);
+        w.AExact.IsExpanded = open;
+        Looks.Settle(w);
+        Assert.Equal(SetupNotice.Next, w.ANext.Text);
+        Assert.Same(w.TryFindResource("Brand.Style.Text.Body"), w.ANext.Style);
+        Assert.Equal(16, w.ASaidNext.Margin.Top);
+        Panel body = (Panel)w.ASaidNext.Parent;
+        Assert.Same(body, w.AExact.Parent);
+        Assert.Equal(body.Children.Count - 1, body.Children.IndexOf(w.ASaidNext));   // the last thing in the text
+        Assert.True(body.Children.IndexOf(w.AExact) < body.Children.IndexOf(w.ASaidNext));
+        double exactBottom = w.AExact.TranslatePoint(new Point(0, w.AExact.ActualHeight), w).Y;
+        double nextTop = w.ANext.TranslatePoint(new Point(0, 0), w).Y;
+        double buttonsTop = w.ASetUp.TranslatePoint(new Point(0, 0), w).Y;
+        Assert.True(nextTop >= exactBottom, "the line is drawn under the account");
+        Assert.True(w.AScroll.TranslatePoint(new Point(0, w.AScroll.ActualHeight), w).Y <= buttonsTop + 0.5, "the text, and so the line, ends above the buttons");
+        Assert.True(w.ANext.ActualHeight > 0);
+        w.Close();
     });
 }
