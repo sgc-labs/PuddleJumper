@@ -323,7 +323,7 @@ public static partial class SnowflakeServiceControl
     /// <summary>Continues a paused service.</summary>
     public static Task<ControlResult> ContinueAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => RunAsync(ServiceRequest.Continue, service, cancel);
 
-    /// <summary>A plain sentence for a result, shown in the window (at most eight words, in place of the hero line) and the tray notification. Empty for Done.</summary>
+    /// <summary>A plain sentence for a result, shown in the window (in place of the hero line, so held to its eight words by the tests) and the tray notification. Empty for Done.</summary>
     public static string Sentence(ControlResult result) => result switch
     {
         ControlResult.Done => string.Empty,

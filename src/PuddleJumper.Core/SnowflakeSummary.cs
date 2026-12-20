@@ -7,7 +7,7 @@ namespace PuddleJumper.Core;
 
 /// <summary>
 /// What the window and tray show: a headline of at most five words (the tray tooltip is "Puddle Jumper - " plus the headline),
-/// one line of at most eight words saying what to do or what happens next, and a longer explanation kept behind Learn more.
+/// one line, aiming for eight words, saying what to do or what happens next, and a longer explanation kept behind Learn more.
 /// Wording never says "the proxy". See docs\design\puddle-jumper-design.md, section 11.1.
 /// </summary>
 public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, string Line)
@@ -33,7 +33,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// </summary>
     internal const int UnreachableAfter = 6;
 
-    /// <summary>The line when the people sent to this PC cannot reach it (at most eight words).</summary>
+    /// <summary>The line when the people sent to this PC cannot reach it (aiming for eight words).</summary>
     internal const string UnreachableLine = "People cannot reach this PC just now.";
 
     /// <summary>
@@ -378,7 +378,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         + "A firewall, an antivirus or a VPN on this PC, or the network itself, may be blocking the connections sharing needs. Work, school and public networks often do. "
         + "Puddle Jumper keeps trying, and the warning goes once someone connects.";
 
-    /// <summary>The one line a stricter network gets (at most eight words): what is limited, in plain words, with nothing to fix.</summary>
+    /// <summary>The one line a stricter network gets (aiming for eight words): what is limited, in plain words, with nothing to fix.</summary>
     internal const string LimitLine = "Your network limits who you can help.";
 
     /// <summary>The line under "Helping N people" on a network that limits nothing.</summary>
