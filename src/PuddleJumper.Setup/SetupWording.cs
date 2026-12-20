@@ -228,6 +228,7 @@ internal static class SetupWording
     {
         EarlierVelopackAppId = "PuddleJumper",
         WindowPlacesApp = "Puddle Jumper",   // the name the app gives Placement.Use
+        OneCopyName = "SGCLabs.PuddleJumper",   // PjShell.OneCopyName: the app's one-copy lock, which it listens on to be asked to close
         Options = new SetupOptions
         {
             Button = "Options",

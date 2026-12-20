@@ -289,6 +289,8 @@ public sealed partial class PjSetupWordingTests
         Assert.Contains("Id=\"CurrentFolder\" Name=\"current\"", package, StringComparison.Ordinal);
         Assert.Contains("Id=\"InstallFolder\" Name=\"PuddleJumper\"", package, StringComparison.Ordinal);
         Assert.Equal(@"PuddleJumper\current\PuddleJumper.App.exe", PjSetup.SetupWording.ProgramPath);
+        // the setup asks the open app to close by the name of the app's own one-copy lock, so its tray icon goes with it
+        Assert.Equal(PjShell.OneCopyName, PjSetup.SetupWording.Facts.OneCopyName);
     }
 
     /// <summary>

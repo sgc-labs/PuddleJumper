@@ -54,7 +54,8 @@ public partial class App : Application, IDisposable
         EarlierBetaLeftovers.Start(ownsSignIn, VelopackLeftovers.RemoveForThisPerson, EarlierBetaLeftovers.TraceLine);
         Placement.Use(SupportReportFile.AppName);   // the windows reopen where they were left; setup deletes the file under the same name (SetupWording.Facts)
         _shell = new AppShell<IMainWindowHost>(PjShell.Parts(
-            show => SingleInstance.TryAcquire("SGCLabs.PuddleJumper", () => Dispatcher.BeginInvoke(show)),   // a second copy wakes this one's window
+            // A second copy wakes this one's window; the setup asks it to close before it replaces or removes the program (SetupWording.Facts names the same lock).
+            (show, close) => SingleInstance.TryAcquire(PjShell.OneCopyName, () => Dispatcher.BeginInvoke(show), () => Dispatcher.BeginInvoke(close)),
             () => new MainWindowHost(new MainWindow(proxy, news)),
             actions => new TrayHost(proxy, TrayParts.Real(), actions),
             changed => new LookWatcher(Dispatcher, changed),
