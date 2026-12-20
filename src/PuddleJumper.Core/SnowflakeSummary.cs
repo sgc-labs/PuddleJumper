@@ -149,9 +149,10 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
 
     /// <summary>
     /// An antivirus blocked the sharing program (<see cref="ControlResult.ProgramBlocked"/>). Only the person can allow it,
-    /// so Open Windows Security is offered (<see cref="ControlAction.OpenSecurity"/>).
+    /// so Open Windows Security is offered (<see cref="ControlAction.OpenSecurity"/>). "your antivirus." is held together by a no-break space, so the line
+    /// never ends on one word alone at the window's designed width (sgc-labs/PuddleJumper#279).
     /// </summary>
-    public static SnowflakeSummary ProgramBlocked { get; } = new(SummaryLevel.Problem, "Blocked by your antivirus", "Allow " + SnowflakeLayout.ExeName + ", Puddle Jumper's sharing program, in your antivirus.")
+    public static SnowflakeSummary ProgramBlocked { get; } = new(SummaryLevel.Problem, "Blocked by your antivirus", "Allow " + SnowflakeLayout.ExeName + ", Puddle Jumper's sharing program, in your\u00A0antivirus.")
     {
         More = "This is most likely a false alarm. Allow it in Windows Security: Virus & threat protection, Protection history. If you use another antivirus, allow it there. Then start sharing again.",
     };
