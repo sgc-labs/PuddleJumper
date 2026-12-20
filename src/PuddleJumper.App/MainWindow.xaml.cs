@@ -1026,7 +1026,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Every note a button press can leave in the hero's line: the service's answers (<see cref="SnowflakeServiceControl.Sentence"/>) and the window's own.
-    /// A note takes the line's place for a few seconds, so each is held to the line's eight words; a test counts them in every state.
+    /// A note takes the line's place for a few seconds, so each is held to the line's eight words (all but the refused start, which says in full what to do); a test counts them in every state.
     /// </summary>
     internal static IEnumerable<string> AllNotes =>
         Enum.GetValues<ControlResult>().SelectMany(r => Enum.GetValues<ControlAction>().Select(a => SnowflakeServiceControl.Sentence(r, a))).Where(s => s.Length > 0).Distinct().Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, ElevatedProgressModel.NothingChangedLine, ElevatedProgressModel.PartDoneLine, SharingUpToDate, SharingPutBack, SharingBack]);

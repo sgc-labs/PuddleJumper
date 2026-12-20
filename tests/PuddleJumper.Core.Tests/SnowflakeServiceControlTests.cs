@@ -136,7 +136,7 @@ public sealed class SnowflakeServiceControlTests
         // a refusal says what did not happen and what to do (#253)
         Assert.Equal("Sharing was not paused. Try again shortly.", SnowflakeServiceControl.Sentence(ControlResult.Refused, ControlAction.Pause));
         Assert.Equal("Sharing did not start. Try again shortly.", SnowflakeServiceControl.Sentence(ControlResult.Refused, ControlAction.Continue));
-        Assert.Equal("Windows keeps sharing off. Remove it in Settings.", SnowflakeServiceControl.Sentence(ControlResult.Refused, ControlAction.Start));
+        Assert.Equal("Sharing is switched off in Windows. Remove sharing in Settings, then set it up again.", SnowflakeServiceControl.Sentence(ControlResult.Refused, ControlAction.Start));
         Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Failed), SnowflakeServiceControl.Sentence(ControlResult.Refused));   // nothing pressed: no guess at what did not happen
         Assert.Equal("Windows did not take that, so try again.", SnowflakeServiceControl.Sentence(ControlResult.Failed));
         foreach (ControlResult r in Enum.GetValues<ControlResult>())
@@ -144,7 +144,9 @@ public sealed class SnowflakeServiceControlTests
             foreach (ControlAction a in Enum.GetValues<ControlAction>())
             {
                 Assert.DoesNotContain("proxy", SnowflakeServiceControl.Sentence(r, a), StringComparison.OrdinalIgnoreCase);
-                Assert.InRange(SnowflakeServiceControl.Sentence(r, a).Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 0, 8);   // it takes the place of the window's line, which is eight words at most
+                // it takes the place of the window's line, which aims for eight words; the refused start says what to do in full, as clear beats short there (it wraps to a second line)
+                int most = SnowflakeServiceControl.Sentence(r, a) == SnowflakeServiceControl.SwitchedOffInWindows ? 15 : 8;
+                Assert.InRange(SnowflakeServiceControl.Sentence(r, a).Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 0, most);
             }
         }
     }

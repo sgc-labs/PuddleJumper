@@ -31,7 +31,24 @@ What changed in each version is in the [changelog](https://github.com/sgc-labs/P
 - **Remove what is left.** When sharing's program is gone but Windows still has it, the window says "Sharing is still in Windows" and offers **Remove what is left**, then **Set up**.
 - **The new-version note can be put away with Later.** While an update of Snowflake waits, **Update Snowflake…** is the main button.
 - **Settings does not show the list of countries for now.**
-- **Fixes:** the data figure is now called data used, and a PC that has helped nobody says 0. The sharing program saves its crash log again. Changing your PC's time zone no longer restarts the monthly data limit. A wrong clock no longer loses the date your totals started. Setting up or removing sharing now handles a speed limit left behind when a removal was cut short. **Set up** no longer turns on opening at sign-in when you turned it off in Windows' Startup apps. On Windows Home, the notice before setting up no longer speaks of a speed limit. That edition does not have one. The Remove buttons leave sharing that another app set up as it is. At the largest text size, the figures stay on one line and past months stay readable. Stopping sharing no longer drops connections that had ended from the day's and month's counts. Sharing starts even when another program uses the port of its status page. When the window cannot read how sharing is going, it no longer says sharing is on, and it still offers **Pause sharing**. When an update of paused sharing is undone, sharing stays paused. When setting up is cut short, sharing starts with Windows only once its files are in place. Setting up clears a leftover folder of its own, and names any other folder in the way. Removing the app from Windows' list of apps also removes a sharing service left by a setup that was cut short. The setup program asks a running Puddle Jumper to close before it ends it.
+- **Fixes:**
+  - The data figure is now called data used, and a PC that has helped nobody says 0.
+  - The sharing program saves its crash log again.
+  - Changing your PC's time zone no longer restarts the monthly data limit.
+  - A wrong clock no longer loses the date your totals started.
+  - Setting up or removing sharing now handles a speed limit left behind when a removal was cut short.
+  - **Set up** no longer turns on opening at sign-in when you turned it off in Windows' Startup apps.
+  - On Windows Home, the notice before setting up no longer speaks of a speed limit. That edition does not have one.
+  - The Remove buttons leave sharing that another app set up as it is.
+  - At the largest text size, the figures stay on one line and past months stay readable.
+  - Stopping sharing no longer drops connections that had ended from the day's and month's counts.
+  - Sharing starts even when another program uses the port of its status page.
+  - When the window cannot read how sharing is going, it no longer says sharing is on, and it still offers **Pause sharing**.
+  - When an update of paused sharing is undone, sharing stays paused.
+  - When setting up is cut short, sharing starts with Windows only once its files are in place.
+  - Setting up clears a leftover folder of its own, and names any other folder in the way.
+  - Removing the app from Windows' list of apps also removes a sharing service left by a setup that was cut short.
+  - The setup program asks a running Puddle Jumper to close before it ends it.
 
 ### Privacy: what it contacts
 

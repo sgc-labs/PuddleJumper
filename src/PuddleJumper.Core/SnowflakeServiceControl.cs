@@ -332,7 +332,13 @@ public static partial class SnowflakeServiceControl
     /// <summary>Continues a paused service.</summary>
     public static Task<ControlResult> ContinueAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => RunAsync(ServiceRequest.Continue, service, cancel);
 
-    /// <summary>A plain sentence for a result, shown in the window (in place of the hero line, so held to its eight words by the tests) and the tray notification. Empty for Done.</summary>
+    /// <summary>
+    /// What a refused start says: sharing is switched off in Windows, and only removing sharing and setting it up again puts it back.
+    /// Longer than the hero line's eight words, which the tests allow for this one sentence: here, being clear beats being short.
+    /// </summary>
+    public const string SwitchedOffInWindows = "Sharing is switched off in Windows. Remove sharing in Settings, then set it up again.";
+
+    /// <summary>A plain sentence for a result, shown in the window (in place of the hero line, so held to its eight words by the tests, all but <see cref="SwitchedOffInWindows"/>) and the tray notification. Empty for Done.</summary>
     /// <param name="result">What Windows answered.</param>
     /// <param name="action">What was pressed: a refusal says what did not happen, and what to do, by it.</param>
     public static string Sentence(ControlResult result, ControlAction action = ControlAction.None) => result switch
@@ -357,7 +363,7 @@ public static partial class SnowflakeServiceControl
     {
         ControlAction.Pause => "Sharing was not paused. Try again shortly.",
         ControlAction.Continue => "Sharing did not start. Try again shortly.",
-        ControlAction.Start => "Windows keeps sharing off. Remove it in Settings.",
+        ControlAction.Start => SwitchedOffInWindows,
         _ => Sentence(ControlResult.Failed),
     };
 

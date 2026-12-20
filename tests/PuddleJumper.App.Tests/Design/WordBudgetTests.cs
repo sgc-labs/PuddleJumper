@@ -231,13 +231,15 @@ public sealed class WordBudgetTests
         Assert.True(notes.Count >= 8, "the notes were not found");   // five service answers worth a note, and the window's own three
         foreach (string note in notes)
         {
-            Assert.InRange(note.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 1, 8);
+            // a line aims for eight words; the refused start says in full what to do, as clear beats short there, and wraps to a second line
+            int words = note == SnowflakeServiceControl.SwitchedOffInWindows ? 15 : 8;
+            Assert.InRange(note.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 1, words);
             foreach ((string state, int most) in budget)
             {
                 (int shown, _, _) = RealMain(state, note: note);
                 (_, _, int line) = RealMain(state);   // the state's own line, which the note replaces: a state with a short line (or none) has room for a longer note
-                int allowed = most - line + 8;
-                Assert.True(shown <= allowed, $"{state} with the note '{note}': {shown} words on show, budget {allowed} (the state's {most} with its line of {line} words made eight)");
+                int allowed = most - line + words;
+                Assert.True(shown <= allowed, $"{state} with the note '{note}': {shown} words on show, budget {allowed} (the state's {most} with its line of {line} words made {words})");
             }
         }
     });
