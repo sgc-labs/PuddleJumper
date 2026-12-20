@@ -1286,7 +1286,7 @@ public sealed class MainWindowStatusTests
     });
 
     /// <summary>
-    /// PuddleJumper#21: at the window's own size (480 x 580 at 100% text, bigger with bigger text) a person who opens it sees the update notice without scrolling, in the state that is running and in the one with a warning (the
+    /// PuddleJumper#21: at the window's own size (512 x 580 at 100% text, bigger with bigger text) a person who opens it sees the update notice without scrolling, in the state that is running and in the one with a warning (the
     /// headline that takes most room). The card is under the headline in the part that scrolls, so this is what holds that it is not below the fold at the normal size.
     /// </summary>
     [Theory]
@@ -1304,7 +1304,7 @@ public sealed class MainWindowStatusTests
         Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Visible));
         Looks.Settle(w);
         string where = percent + "% " + (warning ? "warning" : "running") + ": ";
-        if (percent == 100) { Assert.Equal(480, w.ActualWidth, 0.5); Assert.Equal(580, w.ActualHeight, 0.5); }   // the window's own size; with bigger text it opens bigger
+        if (percent == 100) { Assert.Equal(512, w.ActualWidth, 0.5); Assert.Equal(580, w.ActualHeight, 0.5); }   // the window's own size; with bigger text it opens bigger
         w.AScroll.ScrollToTop();
         w.UpdateLayout();
         Rect view = Box(w.AScroll, w);

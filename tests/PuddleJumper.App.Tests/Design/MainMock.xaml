@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:shell="clr-namespace:Sgc.Shell;assembly=Sgc.Shell"
              xmlns:d="clr-namespace:Sgc.Shell.Design;assembly=Sgc.Shell"
-             Width="480">
+             Width="512">
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>

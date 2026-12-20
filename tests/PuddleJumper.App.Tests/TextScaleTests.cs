@@ -106,22 +106,22 @@ public sealed class TextScaleTests
         double most = screenWidth * 0.92;
         double tall = screenHeight * 0.92;
         PjMain plain = ShownMain();
-        Assert.Equal(480, plain.Width);
-        Assert.Equal(580, plain.Height);
+        Assert.Equal(512, plain.Width, 0.5);   // the designed size (PuddleJumper#279), held to the screen
+        Assert.Equal(580, plain.Height, 0.5);
         Assert.Equal(400, plain.MinHeight);
         plain.Close();
 
         using (TextScale.Force(225))
         {
             PjMain big = ShownMain();
-            Assert.Equal(Math.Min(480 * 1.625, most), big.Width, 0.5);
+            Assert.Equal(Math.Min(512 * 1.625, most), big.Width, 0.5);
             Assert.Equal(Math.Min(580 * 1.625, tall), big.Height, 0.5);
             Assert.Equal(Math.Min(400 * 1.625, most), big.MinWidth, 0.5);   // the narrowest it can be made grows with the text too, never past the screen
             Assert.True(big.MinHeight > 400);
             // and it follows a change while open
             using (TextScale.Force(100))
             {
-                Assert.Equal(480, big.Width, 0.5);
+                Assert.Equal(512, big.Width, 0.5);
                 Assert.Equal(580, big.Height, 0.5);
                 Assert.Equal(400, big.MinWidth, 0.5);
                 Assert.Equal(400, big.MinHeight, 0.5);

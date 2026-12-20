@@ -33,7 +33,7 @@ public sealed class PjWindowPlaceTests : IDisposable
     {
         Window owner = new()
         {
-            Width = 480,
+            Width = 512,   // the main window's designed size
             Height = 580,
             WindowStartupLocation = WindowStartupLocation.Manual,
             Left = left,
@@ -46,7 +46,7 @@ public sealed class PjWindowPlaceTests : IDisposable
         return owner;
     }
 
-    private static Window OwnerInTheMiddle() => OwnerAt(Main.Left + ((Main.Width - 480) / 2), Main.Top + ((Main.Height - 580) / 2));
+    private static Window OwnerInTheMiddle() => OwnerAt(Main.Left + ((Main.Width - 512) / 2), Main.Top + ((Main.Height - 580) / 2));
 
     private static Rect Main => SystemParameters.WorkArea;
 
