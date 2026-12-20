@@ -259,9 +259,10 @@ The main window's rows are counted on the real window, with real readings and in
 | Main, not set up, standard account | 18 | 16 | Learn more (28 words) |
 | Main, ready | 35 | 35 | Learn more (104 words) |
 | Main, ready, stricter network | 37 | 37 | Learn more (127 words) |
+| Main, ready, with past months' totals (closed, as it opens) | 37 | 37 | Learn more (as Main, ready) |
 | Main, helping | 33 | 33 | Learn more (104 words) |
 | Main, helping, stricter network | 37 | 37 | Learn more (127 words) |
-| Main, paused | 33 | 33 | Learn more (23 words) |
+| Main, paused | 34 | 34 | Learn more (34 words) |
 | Main, warning | 37 | 37 | Learn more (32 words) |
 | Main, warning, with people | 36 | 36 | Learn more (14 words) |
 | Main, warning, stricter network | 37 | 37 | Learn more (63 words) |
@@ -270,19 +271,19 @@ The main window's rows are counted on the real window, with real readings and in
 | Main, problem | 39 | 39 | Learn more (19 words) |
 | Main, Snowflake missing | 21 | 21 | Learn more (29 words) |
 | Main, Snowflake missing and its copy too | 20 | 20 | Learn more (27 words) |
-| Main, Snowflake blocked by an antivirus | 23 | 23 | Learn more (29 words) |
-| Main, part of sharing left behind | 24 | 24 | Learn more (31 words) |
-| Settings, usual | 63 | 63 (87 for the installed copy, which has a second removal button and Open Puddle Jumper when I sign in to Windows with its line) | an info glyph beside each of seven settings (about 220 words, the speed and logs notes being the longest) |
-| Settings, standard account (sgc-labs/PuddleJumper#206) | 75 | 75 (91 for the installed copy): the usual words, the two lines under the title (the second says how to get an administrator, #212), and no Remove section | the same |
-| Settings, speed could not be read | 73 | 73 | the same |
-| Settings, spread switched on | 79 | 79 | the same |
-| Settings, speed limit on | 69 | 69 | the same |
-| Settings, list of countries missing (the button shows) | 69 | 69 | the same |
-| Settings, countries could not be checked | 71 | 71 | the same |
-| Settings, list of countries old | 72 | 72 | the same |
-| Settings, all of it at once (installed copy, spread, speed limit, list old) | 118 | 118 | the same |
-| Settings, all of it at once, speed could not be read | 116 | 116 | the same |
-| Settings, part of sharing left behind | 29 | 29 (48 for the installed copy): the line under the title, Remove, and the person's own choices; no limits, logs or countries | the glyphs that are left (101 words) |
+| Main, Snowflake blocked by an antivirus | 25 | 25 | Learn more (29 words) |
+| Main, part of sharing left behind | 28 | 28 | Learn more (31 words) |
+| Settings, usual | 64 | 64 (61 on a PC with no battery, which has no Pause on battery; 83 for the installed copy, which has a second removal button and Open Puddle Jumper when I sign in to Windows with its line) | an info glyph beside each of seven settings (about 220 words, the speed and logs notes being the longest) |
+| Settings, standard account (sgc-labs/PuddleJumper#206) | 76 | 76 (92 for the installed copy): the usual words, the two lines under the title (the second says how to get an administrator, #212), and no Remove section | the same |
+| Settings, speed could not be read | 74 | 74 | the same |
+| Settings, spread switched on | 80 | 80 | the same |
+| Settings, speed limit on | 70 | 70 | the same |
+| Settings, list of countries missing (the button shows) | 71 | 71 | the same |
+| Settings, countries could not be checked | 67 | 67 | the same |
+| Settings, list of countries old | 73 | 73 | the same |
+| Settings, all of it at once (installed copy, spread, speed limit, list old) | 114 | 114 | the same |
+| Settings, all of it at once, speed could not be read | 112 | 112 | the same |
+| Settings, part of sharing left behind | 27 | 27 (46 for the installed copy): the line under the title, Remove, and the person's own choices; no limits, logs or countries | the glyphs that are left (101 words) |
 | Setup notice | 113 | 113 (98 on a PC with no battery, which has no travel line) | "Exactly what is shared" (the full account; at least 120 words, held by `WordBudgetTests`) |
 | About | 58 | 58 (63 until #198 shortened the line under Save a record for troubleshooting) | "Is it safe for me?" (seven short answers, #89) and "Legal, and what is shared" (about 170 words, including what Snowflake is and that sites see a Tor address, #171) |
 | Remove sharing question | 34 | 34 | Learn more (24 words); the other questions have their own budgets, below |
@@ -292,7 +293,7 @@ The main window's rows are counted on the real window, with real readings and in
 | Tray menu and note | 48 | 48 | none (a menu) |
 | Installer readme page | 90 | 78 | none (a plain text page) |
 
-Settings is counted in the real window, by state. The usual state was held to the 60 the design asked for until #111 added "Check for new versions" (four words, in every state), which took it to 63; the switch is a choice a person must be able to see and turn off, so it is on show and not hidden to keep the number. A line that says something a person must know to agree to what the control does is on show only while it applies, and is short (about 16 words at most): that the speed could not be read, that a spread limit stops sharing for the rest of the day, that the speed limit is a guide, why Delete logs is greyed out, and why country counts are off or old. Each is then counted in the state it belongs to, with its own budget a little over what was measured, and the worst of them together is held to its true count (114 in the installed copy, whose sign-in switch has a line on show, #89). The budgets are a guide against wordiness, not a hard limit. The states cannot hide a fact: the longer sentence for each is still behind its glyph. The strip above the footer for an update while the window was open, and the card for sharing to update (first in the choices), are not counted: they appear only when there is something to fix, and each carries its one button.
+Settings is counted in the real window, by state. The usual state was held to the 60 the design asked for until #111 added "Check for new versions" (four words, in every state), which took it to 63 (64 now, in the table above); the switch is a choice a person must be able to see and turn off, so it is on show and not hidden to keep the number. A line that says something a person must know to agree to what the control does is on show only while it applies, and is short (about 16 words at most): that the speed could not be read, that a spread limit stops sharing for the rest of the day, that the speed limit is a guide, why Delete logs is greyed out, and why country counts are off or old. Each is then counted in the state it belongs to, with its own budget a little over what was measured, and the worst of them together is held to its true count (114 in the installed copy, whose sign-in switch has a line on show, #89). The budgets are a guide against wordiness, not a hard limit. The states cannot hide a fact: the longer sentence for each is still behind its glyph. The strip above the footer for an update while the window was open, and the card for sharing to update (first in the choices), are not counted: they appear only when there is something to fix, and each carries its one button.
 The questions each have a budget of their own, counted in the real window (the question, its line, "Learn more" and the two buttons), because a question that must say what it does cannot all be as short as the removal question. The number is the true one, held by `WordBudgetTests` (`EachQuestionKeepsItsShownAndBehindWordBudgets`), and no question meets its budget by leaving a consequence out: who is moved to another volunteer's computer, what is deleted, what else is saved and a warning about Tor are on the line, not behind "Learn more".
 
 | Question | On show | Behind Learn more |
@@ -302,11 +303,16 @@ The questions each have a budget of their own, counted in the real window (the q
 | Remove Puddle Jumper, Windows' list of installed apps | 48 | 45 |
 | Delete the logs (the button) | 31 | 21 |
 | Delete the logs (while turning logs off) | 40 | 21 |
-| Update the list of countries, or add it | 34 | 16 |
-| Update Snowflake | 38 | 27 |
-| Remove what is left of sharing | 18 | 22 |
-| Remove sharing set up under another Windows account | 34 | 31 |
-| Finish updating Snowflake (an update was cut short) | 30 | 6 |
+| Delete the logs (the button, with other changes saved with it) | 41 | 21 |
+| Update the list of countries, or add it | 39 | 17 |
+| Update Snowflake | 35 | 23 |
+| Replace Snowflake (puts back the version that comes with Puddle Jumper) | 35 | 38 |
+| Put back Snowflake (its program is gone) | 32 | 23 |
+| Remove what is left of sharing | 22 | 23 |
+| Remove sharing set up under another Windows account | 34 | 32 |
+| Finish updating Snowflake (an update was cut short) | 30 | 17 |
+| Open the new version (Puddle Jumper was updated while Settings was open) | 26 | none |
+| Close Settings without saving | 16 | none |
 | Lowered number of people at once (a higher one asks nothing, #51) | 39 | none (the warning is shown whole) |
 | Tor is set up here as a bridge (the warning is shown whole) | 67 | none |
 | Tor is set up here and its settings could not be read or fully checked (shown whole) | 85 | none |
@@ -680,17 +686,18 @@ A first install also has a small **Options** link at the end of the page, above 
 | Update | 15 | Learn more (14 words) |
 | Repair (already installed) | 19 | Learn more (7 words: that Puddle Jumper closes while it is repaired) |
 | Remove (what happens to sharing, and to anyone using it, is on show) | 24 | Learn more (7 words) |
-| Installing, updating, removing | 10 | none |
+| Installing, updating | 10 | none |
+| Removing | 12 | none |
 | Repairing | 11 | none |
 | Installed | 20 | none |
 | Updated | 22 | none |
 | Repaired | 20 | none |
 | Removed | 14 | none |
-| Not installed | 16 | Learn more (12 words) |
+| Not installed | 23 | Learn more (12 words) |
 | Not removed (says sharing may be off: never that nothing changed) | 19 | Learn more (12 words) |
-| Not updated | 17 | Learn more (12 words) |
-| Not repaired | 10 | Learn more (12 words) |
-| Cancelled | 6 | none |
+| Not updated | 24 | Learn more (12 words) |
+| Not repaired | 21 | Learn more (12 words) |
+| Cancelled | 8 | none |
 | Removal stopped (says sharing may be off: never that nothing changed) | 17 | none |
 | A newer one is installed | 12 | none |
 | Windows needs its updates (its button opens Windows Update) | 19 | Learn more (18 words) |
