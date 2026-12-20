@@ -13,7 +13,7 @@ namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// What the main window says about sharing between a press and its answer: "Starting up" from the Start press, the real reason a run of the helper did not
-/// finish kept after the progress window is closed, the tray's Switch sharing on reaching the helper, and a newer sharing program said on the main
+/// finish kept after the progress window is closed, the tray's Start sharing (when sharing is off) reaching the helper, and a newer sharing program said on the main
 /// window with its button, and in Settings away from the Remove buttons.
 /// </summary>
 [Trait("Screen", "Size")]   // also run on the runner's small screen emulated (tests\check.ps1, Sgc.TestSupport's ScreenLimits)
@@ -405,7 +405,7 @@ public sealed class MainWindowStatusTests
         w.Close();
     });
 
-    // ---- the tray's Switch sharing on reaches the helper's switch-on, through the real forwarding ----
+    // ---- the tray's Start sharing (when sharing is off) reaches the helper's switch-on, through the real forwarding ----
 
     [Fact]
     public void TraySwitchOnReachesTheHelperThroughTheHost() => Sta.Run(() =>
@@ -425,7 +425,7 @@ public sealed class MainWindowStatusTests
     {
         TrayCommand[] all = Enum.GetValues<TrayCommand>();
         Assert.Equal(all.Length, all.Select(ShellTrayIcon.HelpFor).Distinct().Count());   // none falls through to another's (Close's) words
-        Assert.Equal("Switches sharing on again. Windows asks for your permission first.", ShellTrayIcon.HelpFor(TrayCommand.SwitchOn));
+        Assert.Equal("Starts sharing again. Windows asks for your permission first.", ShellTrayIcon.HelpFor(TrayCommand.SwitchOn));
     }
 
     // ---- a newer sharing program waits ----

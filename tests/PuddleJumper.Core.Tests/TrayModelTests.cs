@@ -10,15 +10,19 @@ public sealed class TrayModelTests
     [Fact]
     public void BothCloseLinesAreTheFormsTheDesignSystemGives()
     {
-        // DESIGN_SYSTEM.md section 8: "Close <App>", or "Close <App> (<what> stays on)" while something carries on without the app, with this app's line as its example
+        // DESIGN_SYSTEM.md section 8: "Close <App>", or while something carries on without the app, "Close <App> (<what> stays on)" and "Stop <what> and close <App>", with this app's lines as the example
         string doc = File.ReadAllText(Path.Combine(RepoRoot.Library, "DESIGN_SYSTEM.md"));
         int from = doc.IndexOf("## 8. Tray", StringComparison.Ordinal), to = doc.IndexOf("## 9.", from + 1, StringComparison.Ordinal);
         Assert.True(from >= 0 && to > from, "DESIGN_SYSTEM.md has no section 8, Tray");
         string tray = doc[from..to];
-        Assert.Contains("Close <App>, or Close <App> (<what> stays on)", tray, StringComparison.Ordinal);
+        Assert.Contains("Close <App>, or, while something carries on without the app, two items that each say what happens to it: Close <App> (<what> stays on)", tray, StringComparison.Ordinal);
+        Assert.Contains("Stop <what> and close <App>", tray, StringComparison.Ordinal);
         Assert.Contains($"\"{TrayModel.CloseWhileSharing}\"", tray, StringComparison.Ordinal);
+        Assert.Contains($"\"{TrayModel.StopAndClose}\"", tray, StringComparison.Ordinal);
         Assert.Equal("Close Puddle Jumper", TrayModel.Close);
         Assert.Equal(TrayModel.Close + " (sharing stays on)", TrayModel.CloseWhileSharing);
+        Assert.Equal("Stop sharing and close Puddle Jumper", TrayModel.StopAndClose);   // "Stop <what> and close <App>"
+        Assert.Contains($"\"{TrayModel.StartSharing}\"", tray, StringComparison.Ordinal);   // the one verb that turns sharing on, in every state
     }
 
     [Fact]
@@ -32,13 +36,25 @@ public sealed class TrayModelTests
     [Theory]
     [InlineData(ControlAction.Start, "Start sharing", TrayCommand.Start)]
     [InlineData(ControlAction.Pause, "Pause sharing", TrayCommand.Pause)]
-    [InlineData(ControlAction.Continue, "Continue sharing", TrayCommand.Continue)]
-    [InlineData(ControlAction.SwitchOn, "Switch sharing on", TrayCommand.SwitchOn)]   // sharing was switched off in its settings: the tray can switch it on again
+    [InlineData(ControlAction.Continue, "Start sharing", TrayCommand.Continue)]   // one verb turns sharing on in every state
+    [InlineData(ControlAction.SwitchOn, "Start sharing", TrayCommand.SwitchOn)]   // sharing was switched off in its settings: the tray can switch it on again
     public void TheMenuOffersOnlyWhatWorksNow(ControlAction action, string text, TrayCommand command)
     {
         TrayModel m = TrayModel.Of(Running, action);
         Assert.Equal([TrayCommand.Open, command, TrayCommand.Settings, TrayCommand.About, TrayCommand.Exit], m.Menu.Select(i => i.Command).ToArray());
         Assert.Equal(text, m.Menu[1].Text);
+    }
+
+    [Fact]
+    public void WhileSharingIsOnTheTwoClosesSayWhatHappensToSharing()
+    {
+        TrayModel on = TrayModel.Of(Running, ControlAction.Pause, sharingOn: true);
+        Assert.Equal(
+            [("Close Puddle Jumper (sharing stays on)", TrayCommand.Exit), ("Stop sharing and close Puddle Jumper", TrayCommand.StopAndExit)],
+            on.Menu.TakeLast(2).Select(i => (i.Text, i.Command)).ToArray());
+        TrayModel off = TrayModel.Of(Running, ControlAction.Continue, sharingOn: false);
+        Assert.Equal(("Close Puddle Jumper", TrayCommand.Exit), (off.Menu[^1].Text, off.Menu[^1].Command));   // nothing carries on: one plain Close
+        Assert.DoesNotContain(off.Menu, i => i.Command == TrayCommand.StopAndExit);
     }
 
     [Fact]
@@ -65,8 +81,10 @@ public sealed class TrayModelTests
         SnowflakeReading reading = new() { State = state, ClientsNow = 0, BrokerOk = true };
         SnowflakeSummary summary = SnowflakeSummary.Of(reading);
         TrayModel m = TrayModel.Of(new ProxyView(reading, summary, SnowflakeServiceControl.ActionFor(reading), DateTimeOffset.UnixEpoch));
-        Assert.Equal(TrayCommand.Exit, m.Menu[^1].Command);
-        Assert.Equal(on ? "Close Puddle Jumper (sharing stays on)" : "Close Puddle Jumper", m.Menu[^1].Text);
+        TrayMenuItem close = on ? m.Menu[^2] : m.Menu[^1];
+        Assert.Equal(TrayCommand.Exit, close.Command);
+        Assert.Equal(on ? "Close Puddle Jumper (sharing stays on)" : "Close Puddle Jumper", close.Text);
+        Assert.Equal(on, m.Menu.Any(i => i.Command == TrayCommand.StopAndExit));   // and the entry that stops it first is there only then
     }
 
     [Fact]

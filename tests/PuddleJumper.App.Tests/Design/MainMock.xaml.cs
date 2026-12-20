@@ -48,8 +48,8 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
         "Your network does not limit who can connect." + SnowflakeSummary.WorkingMore);
 
     /// <summary>Paused by the person.</summary>
-    public static MainMockState Paused { get; } = new("paused", SummaryLevel.Paused, "Paused", "Continue when you are ready.", "Continue sharing", true,
-        "Anyone who was being helped was moved to another volunteer. After you press Continue sharing, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself.");
+    public static MainMockState Paused { get; } = new("paused", SummaryLevel.Paused, "Paused", "Start sharing when you are ready.", "Start sharing", true,
+        "Anyone who was being helped was moved to another volunteer. After you press Start sharing, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself.");
 
     /// <summary>Sharing, but a Tor Project server did not answer.</summary>
     public static MainMockState Warning { get; } = new("warning", SummaryLevel.Warning, "Sharing, with a warning", "New people cannot connect just now.", "Pause sharing", true,
@@ -135,7 +135,7 @@ public partial class MainMock : UserControl
         ACheckAgain.Visibility = state.Action == PuddleJumper.App.MainWindow.OpenSecurityLabel ? Visibility.Visible : Visibility.Collapsed;
         AutomationProperties.SetHelpText(ACheckAgain, PuddleJumper.App.MainWindow.CheckAgainHelp);
         AAction.Content = state.Action is { } asks && AsksFirst.Contains(asks) ? PuddleJumper.App.MainWindow.AsksFirst(asks) : state.Action;   // three dots on a button that asks a question before it acts
-        if (state.Action is { } action) { AutomationProperties.SetHelpText(AAction, HelpFor(action)); }
+        if (state.Action is { } action) { AutomationProperties.SetHelpText(AAction, state == MainMockState.Paused ? PuddleJumper.App.PauseNotes.ContinueHelp : HelpFor(action)); }
     }
 
     /// <summary>The buttons that ask a question first, as the real window marks them.</summary>
@@ -147,7 +147,6 @@ public partial class MainMock : UserControl
     private static string HelpFor(string action) => action switch
     {
         "Set up" => "Shows what Puddle Jumper shares and with whom, then sets it up. Windows asks for your permission first.",
-        "Continue sharing" => "Lets Puddle Jumper share again. It can take a few minutes to start.",
         "Save a record for troubleshooting" => PuddleJumper.App.SupportReportFile.WhatItIs,
         "Start sharing" or PuddleJumper.App.MainWindow.StartNowLabel => "Turns sharing on.",
         "Open the download page" => PuddleJumper.App.MainWindow.DownloadPageHelp,

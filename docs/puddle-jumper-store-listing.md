@@ -5,7 +5,7 @@
 - Every sentence is backed by the code or by the sources in the table at the end. Some sentences depend on a decision still open, such as the publisher name or the category. Those are marked in square brackets. Decide each one before the text is used.
 - No claim depends on a particular store's rules, ratings, review process or search results. None of those were looked at, and they change. Read each store's current rules when (and if) a listing is made.
 - The names and marks are the project's own; no other product's name or imagery is used. "Tor" and "Snowflake" stay out of the app's name and title. No Tor or Snowflake logo is used. "Snowflake" may be used wherever it helps in the description and the tags (`docs\decisions.md`). Never "official".
-- Wording (one name for the thing): Puddle Jumper is the thing that shares. So the text says "Helping 3 people", not "the proxy". The word "proxy" is not used in the listing text; the one exception is the tag "Snowflake proxy", a name people may look for. The buttons are named as in the app: Set up, Start sharing, Pause sharing, Continue sharing, Switch sharing on, Remove Puddle Jumper… and Remove sharing but keep the app…
+- Wording (one name for the thing): Puddle Jumper is the thing that shares. So the text says "Helping 3 people", not "the proxy". The word "proxy" is not used in the listing text; the one exception is the tag "Snowflake proxy", a name people may look for. The buttons are named as in the app: Set up, Start sharing, Pause sharing, Remove Puddle Jumper… and Remove sharing but keep the app…
 - Not the Microsoft Store: a listing there is not planned. GitHub Releases come first. Other channels come only after the release is signed.
 
 ---
@@ -36,7 +36,7 @@ Snowflake is the Tor Project's network of volunteers: each one lends a bit of th
 
 - One button, **Set up**, gets it going. Windows asks for your permission first. While you use it, its window and tray menu run with your normal rights. Only the small part that makes changes gets administrator rights, and only after you say yes.
 - A few words in the window and on the icon by the clock say what Puddle Jumper is doing. Where it helps, the window adds a short line on what to do or what happens next. It also adds a button when there is one thing to press, and the reason under Learn more.
-- **Start sharing**, **Pause sharing**, **Continue sharing** and **Switch sharing on**, in the window and the tray menu.
+- **Start sharing** and **Pause sharing**, in the window and the tray menu.
 - It keeps sharing in the background after you close the window, and the icon by the clock stays.
 - Settings for how many people at once (1 to 200), a monthly data limit and a speed limit. The speed limit is not on Windows Home. One setting pauses sharing on a metered connection (on Windows 11, and on Windows 10 from version 2004). On a PC that has a battery, another setting pauses sharing while it runs on battery. A button, **Update Snowflake**, shows in Settings and in the main window only when the sharing program needs updating.
 - One button, **Remove Puddle Jumper…** in Settings, stops sharing, removes what it set up and then removes the app. **Remove sharing but keep the app…** does the first two only.

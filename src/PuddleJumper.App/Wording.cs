@@ -92,7 +92,7 @@ internal static class SafetyAnswers
 internal static class PauseNotes
 {
     /// <summary>What Pause does: the run is stopped, so anyone connected is dropped; a pause is kept only until Continue or until Windows restarts.</summary>
-    internal const string PauseHelp = "Stops sharing until you continue or restart this PC. Anyone being helped is moved to another volunteer.";
+    internal const string PauseHelp = "Stops sharing until you start sharing again or restart this PC. Anyone being helped is moved to another volunteer.";
 
     /// <summary>What Continue does: a new run waits at least 3 minutes after the last one stopped, so it may not start at once.</summary>
     internal const string ContinueHelp = "Starts sharing again. It can take a few minutes to start.";
@@ -225,7 +225,7 @@ internal static class SetupNotice
         return $"{start} You can change {all} in Settings.";
     }
 
-    internal const string StartsWithWindows = "Puddle Jumper starts sharing by itself a short while after Windows starts, whether or not its window is open. To stop for a while, press Pause sharing; it shares again when you press Continue sharing or this PC restarts. To take it off this PC, open Settings and press Remove Puddle Jumper.";
+    internal const string StartsWithWindows = "Puddle Jumper starts sharing by itself a short while after Windows starts, whether or not its window is open. To stop for a while, press Pause sharing; it shares again when you press Start sharing or this PC restarts. To take it off this PC, open Settings and press Remove Puddle Jumper.";
 
     /// <summary>What comes next.</summary>
     internal const string Next = "Windows will ask for your permission next.";

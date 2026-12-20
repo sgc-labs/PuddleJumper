@@ -30,6 +30,9 @@ public enum TrayCommand
 
     /// <summary>Close Puddle Jumper itself (the proxy keeps its own state).</summary>
     Exit,
+
+    /// <summary>Pause the proxy, and close Puddle Jumper once Windows has said it is paused.</summary>
+    StopAndExit,
 }
 
 /// <summary>One entry in the tray menu.</summary>
@@ -46,6 +49,12 @@ public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyLis
 {
     /// <summary>The most characters a tray tooltip may have.</summary>
     public const int MaxTooltipCharacters = 127;
+
+    /// <summary>What every entry that turns sharing on says: one verb in every state (the window's button says the same).</summary>
+    public const string StartSharing = "Start sharing";
+
+    /// <summary>What the entry that stops sharing and then closes says; it is there only while sharing is on, beside <see cref="CloseWhileSharing"/>.</summary>
+    public const string StopAndClose = "Stop sharing and close Puddle Jumper";
 
     /// <summary>What Close says while sharing is on: closing the app leaves the Windows service running, so sharing carries on.</summary>
     public const string CloseWhileSharing = "Close Puddle Jumper (sharing stays on)";
@@ -68,15 +77,16 @@ public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyLis
         List<TrayMenuItem> menu = [new("Open Puddle Jumper", TrayCommand.Open)];
         switch (action)
         {
-            case ControlAction.Start: menu.Add(new("Start sharing", TrayCommand.Start)); break;
+            case ControlAction.Start: menu.Add(new(StartSharing, TrayCommand.Start)); break;
             case ControlAction.Pause: menu.Add(new("Pause sharing", TrayCommand.Pause)); break;
-            case ControlAction.Continue: menu.Add(new("Continue sharing", TrayCommand.Continue)); break;
-            case ControlAction.SwitchOn: menu.Add(new("Switch sharing on", TrayCommand.SwitchOn)); break;
+            case ControlAction.Continue: menu.Add(new(StartSharing, TrayCommand.Continue)); break;
+            case ControlAction.SwitchOn: menu.Add(new(StartSharing, TrayCommand.SwitchOn)); break;
         }
         // as in the window: nothing to change before it is set up, nor while it is still checking whether it is (the window's Settings is not there yet either)
         if (!summary.HasNoSharingHere && !summary.IsLooking) { menu.Add(new("Settings", TrayCommand.Settings)); }
         menu.Add(new("About Puddle Jumper", TrayCommand.About));
         menu.Add(new(sharingOn ? CloseWhileSharing : Close, TrayCommand.Exit));
+        if (sharingOn) { menu.Add(new(StopAndClose, TrayCommand.StopAndExit)); }   // the two closes say what each does to sharing
         // The headline does not name the app, so prefix it. Trailing dots and ellipses are cut
         // so every state reads the same way for a screen reader ("Checking…" becomes "Checking").
         string tooltip = "Puddle Jumper - " + summary.Headline.TrimEnd('…', '.', ' ');

@@ -55,7 +55,7 @@ public sealed class PjClaimsTests
         Assert.Contains("`SnowflakeSummary.VpnMore`", Read("docs/proxy-host-facts.md"), StringComparison.Ordinal);
         // no reason of our own in the window: the README gives it, marked as our reading; the window gives only what the Tor Project asks and what a pause lasts for
         Assert.DoesNotContain("guess", SnowflakeSummary.VpnMore, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("A pause lasts until you press Continue sharing or this PC restarts.", SnowflakeSummary.VpnMore, StringComparison.Ordinal);
+        Assert.Contains("A pause lasts until you press Start sharing or this PC restarts.", SnowflakeSummary.VpnMore, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -142,7 +142,7 @@ public sealed class PjClaimsTests
         Assert.Contains("passes through this PC to the Tor Project's Snowflake server and nowhere else", readme, StringComparison.Ordinal);
         Assert.Contains("10 people at once, no monthly limit, no speed limit, paused while on battery", readme, StringComparison.Ordinal);   // the numbers SetupNotice tells and MainWindow sends
         Assert.Contains("a bridge added later is not noticed", readme, StringComparison.Ordinal);
-        Assert.Contains("Switch sharing on", readme, StringComparison.Ordinal);
+        Assert.Contains("or when its settings say it is off", readme, StringComparison.Ordinal);
         Assert.Contains("A pause does not last through a restart of Windows", readme, StringComparison.Ordinal);
         Assert.Contains("it waits at least 3 minutes after it stopped", readme, StringComparison.Ordinal);
         Assert.Contains("it cannot tell one person from another", readme, StringComparison.Ordinal);

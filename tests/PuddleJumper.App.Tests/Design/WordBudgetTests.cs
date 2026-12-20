@@ -68,7 +68,7 @@ public sealed class WordBudgetTests
     [InlineData("ready", 35)]
     [InlineData("limited", 37)]
     [InlineData("helping", 33)]   // 30 until it said that sharing is working
-    [InlineData("paused", 33)]
+    [InlineData("paused", 34)]
     [InlineData("warning", 37)]
     [InlineData("problem", 39)]   // 30 until its footer had the record's button; "data used" is a word longer on each tile
     [InlineData("program missing", 21)]
@@ -171,7 +171,7 @@ public sealed class WordBudgetTests
     [InlineData("helping", 33)]   // 30 until it said that sharing is working
     [InlineData("helping, limited", 37)]
     [InlineData("ready, past months", 37)]
-    [InlineData("paused", 33)]
+    [InlineData("paused", 34)]
     [InlineData("warning", 37)]
     [InlineData("warning, helping", 36)]
     [InlineData("warning, limited", 37)]
@@ -224,7 +224,7 @@ public sealed class WordBudgetTests
     {
         Dictionary<string, int> budget = new()
         {
-            ["not set up"] = 18, ["ready"] = 35, ["limited"] = 37, ["helping"] = 33, ["helping, limited"] = 37, ["paused"] = 33,
+            ["not set up"] = 18, ["ready"] = 35, ["limited"] = 37, ["helping"] = 33, ["helping, limited"] = 37, ["paused"] = 34,
             ["warning"] = 37, ["warning, helping"] = 36, ["warning, limited"] = 37, ["warning, tries again"] = 37, ["warning, unreachable"] = 38, ["problem"] = 39,
         };
         IReadOnlyList<string> notes = [.. MainWindow.AllNotes];

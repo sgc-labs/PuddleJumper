@@ -264,7 +264,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.DoesNotContain("reach a VPN", vpn, StringComparison.Ordinal);
         Assert.Contains("as the Tor Project asks", vpn, StringComparison.Ordinal);   // what the Tor Project asks, in its name
         Assert.DoesNotContain("guess", vpn, StringComparison.OrdinalIgnoreCase);   // no reason of our own in the window (the README gives it, marked as our reading)
-        Assert.Contains("A pause lasts until you press Continue sharing or this PC restarts.", vpn, StringComparison.Ordinal);   // the host keeps a pause in memory only (PausedMore says the same)
+        Assert.Contains("A pause lasts until you press Start sharing or this PC restarts.", vpn, StringComparison.Ordinal);   // the host keeps a pause in memory only (PausedMore says the same)
         foreach (string claim in new[] { "detect", "found", "blocked", "stop", "turn off", "turn the VPN off", "service", "relay" })
         {
             Assert.DoesNotContain(claim, vpn, StringComparison.OrdinalIgnoreCase);   // the app does not look for a VPN, does not stop anyone, and a beginner is told no jargon
@@ -638,15 +638,15 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         SnowflakeSummary s = Summary("paused_user");
         Assert.Equal(SummaryLevel.Paused, s.Level);
-        Assert.Equal("Continue when you are ready.", s.Line);
-        Assert.Equal("Anyone who was being helped was moved to another volunteer. After you press Continue sharing, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself.", s.More);
+        Assert.Equal("Start sharing when you are ready.", s.Line);
+        Assert.Equal("Anyone who was being helped was moved to another volunteer. After you press Start sharing, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself.", s.More);
     }
 
     [Fact]
     public void ASwitchedOffProxyHasAButtonAndSaysSo()
     {
         SnowflakeSummary s = Summary("off");
-        Assert.Equal("Switch it on to share again.", s.Line);
+        Assert.Equal("Start sharing to share again.", s.Line);
         Assert.Equal("Windows asks for your permission first.", s.More);
         Assert.Equal(ControlAction.SwitchOn, SnowflakeServiceControl.ActionFor(SnowflakeMetrics.Parse(With("off"))));   // the line points at a button that is offered
         Assert.NotEqual(ControlAction.SwitchOn, SnowflakeServiceControl.ActionFor(SnowflakeMetrics.Parse(With("running"))));

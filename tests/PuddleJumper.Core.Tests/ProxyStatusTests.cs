@@ -538,7 +538,7 @@ public sealed class ProxyStatusTests
         ProxyView paused = s.Show(null, T);
         Assert.Equal("Paused", paused.Summary.Headline);
         Assert.Equal(ControlAction.None, paused.Action);
-        Assert.DoesNotContain("Continue sharing", paused.Summary.More, StringComparison.Ordinal);
+        Assert.DoesNotContain("Start sharing", paused.Summary.More, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -643,7 +643,7 @@ public sealed class ProxyStatusTests
         ProxyStatus s = new() { AccountCanApprove = false };
         ProxyView v = s.Show(Off(), T);
         Assert.Equal(ControlAction.None, v.Action);
-        Assert.Equal("An administrator can switch sharing on.", v.Summary.Line);
+        Assert.Equal("An administrator can start sharing.", v.Summary.Line);
         Assert.Equal(SnowflakeSummary.AskAnAdministrator, v.Summary.More);
     }
 

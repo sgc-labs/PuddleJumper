@@ -170,7 +170,7 @@ public sealed class WindowAccessTests
         Assert.Equal("Working", Peer(w.AHero).GetItemStatus());   // the shape is a picture: the level is said in words
         Assert.Empty(Peer(w.AHero).GetChildren() ?? []);
         w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);
-        Assert.Equal("Paused. Continue when you are ready.", Peer(w.AHero).GetName());
+        Assert.Equal("Paused. Start sharing when you are ready.", Peer(w.AHero).GetName());
         Assert.Equal("Not helping right now", Peer(w.AHero).GetItemStatus());
         w.Close();
     });
@@ -194,7 +194,7 @@ public sealed class WindowAccessTests
         PjMain w = new();
         w.Apply(Running, DateTimeOffset.Now);
         Assert.Equal("Pause sharing", Peer(w.AAction).GetName());
-        Assert.Contains("until you continue", AutomationProperties.GetHelpText(w.AAction), StringComparison.Ordinal);
+        Assert.Contains("until you start sharing again", AutomationProperties.GetHelpText(w.AAction), StringComparison.Ordinal);
         w.Apply(null, DateTimeOffset.Now);
         Assert.Equal("Start sharing", Peer(w.AAction).GetName());
         Assert.Equal("Turns sharing on.", AutomationProperties.GetHelpText(w.AAction));
@@ -594,7 +594,7 @@ public sealed class WindowAccessTests
         w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);
         Assert.True(Sta.Until(() => said.Count == 2), Said(said));
         Assert.NotEqual(first, peer.GetName());
-        Assert.Contains("Continue when you are ready.", peer.GetName(), StringComparison.Ordinal);   // paused has a line to say
+        Assert.Contains("Start sharing when you are ready.", peer.GetName(), StringComparison.Ordinal);   // paused has a line to say
         w.Close();
     });
 
@@ -675,7 +675,7 @@ public sealed class WindowAccessTests
             Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Failed), w.AHero.Line);
             w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now.AddSeconds(11));   // the ten seconds are over, the state is the same
             Settle();
-            Assert.Equal("Continue when you are ready.", w.AHero.Line);   // the line is the state's again...
+            Assert.Equal("Start sharing when you are ready.", w.AHero.Line);   // the line is the state's again...
             Assert.DoesNotContain(w.AHero, heard);                          // ...and nobody is read the whole statement a second time
             w.Apply(Running, DateTimeOffset.Now.AddSeconds(16));            // a real change is still announced
             Assert.True(Sta.Until(() => heard.Contains(w.AHero), TimeSpan.FromSeconds(5)));
@@ -718,7 +718,7 @@ public sealed class WindowAccessTests
         Assert.Equal(SnowflakeSummary.HelpingLine, w.AHero.Line);                      // the reason is not said over "Helping 3 people"
         Assert.DoesNotContain("Use the Windows account", Peer(w.AHero).GetName(), StringComparison.Ordinal);
         w.Apply(Running with { State = ProxyState.Off }, DateTimeOffset.Now.AddSeconds(15));
-        Assert.Equal("Switch it on to share again.", w.AHero.Line);                   // and it does not come back with the old state
+        Assert.Equal("Start sharing to share again.", w.AHero.Line);                   // and it does not come back with the old state
         w.Close();
     });
 

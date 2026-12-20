@@ -134,7 +134,7 @@ public sealed class ProgressHoldTests
         w.Show();
         try
         {
-            w.Apply(new SnowflakeReading { State = ProxyState.Off }, DateTimeOffset.Now);   // sharing is off, so the tray offers Switch sharing on, and Settings
+            w.Apply(new SnowflakeReading { State = ProxyState.Off }, DateTimeOffset.Now);   // sharing is off, so the tray offers Start sharing, and Settings
             Click(w.AAction);
             ProgressWindow progress = OpenProgress(w);
             Assert.True(Sta.Until(() => !w.IsActing, TimeSpan.FromSeconds(5)));   // the run is over; its window still says how it ended

@@ -91,6 +91,7 @@ internal sealed class TrayHost : ITrayHost
             case TrayCommand.Settings: Do(_actions.Settings); return;
             case TrayCommand.About: Do(_actions.About); return;
             case TrayCommand.Exit: Do(_actions.Exit); return;
+            case TrayCommand.StopAndExit: await StopAndCloseAsync(); return;
             case TrayCommand.SwitchOn:
                 // the window does it (it has the progress window and asks Windows); a menu that was open while sharing changed offers it no more: nothing then
                 if (_status.Current?.Action == ControlAction.SwitchOn && _actions.SwitchOn is { } switchOn) { Do(switchOn); }
@@ -129,6 +130,40 @@ internal sealed class TrayHost : ITrayHost
         finally
         {
             if (pressing) { _status.NoteStartNotAccepted(); }   // it failed or Puddle Jumper is closing: no "Starting up" for a press that was not accepted
+            _acting = false;
+        }
+    }
+
+    /// <summary>
+    /// Pauses sharing and closes Puddle Jumper once Windows has said it is paused. If the pause is not accepted,
+    /// Puddle Jumper stays open and says so: closing then would leave sharing on under a menu entry that said it stops it.
+    /// </summary>
+    private async Task StopAndCloseAsync()
+    {
+        // A menu that was open while sharing changed may offer what no longer fits: do nothing rather than the wrong thing.
+        if (_acting || _status.Current?.Action != ControlAction.Pause) { return; }
+        _acting = true;
+        try
+        {
+            ControlResult result = await _parts.Control(ControlAction.Pause, _stop.Token);
+            if (result is ControlResult.Done or ControlResult.NotRunning)   // paused, or Windows says it was not running: either way sharing is off
+            {
+                if (result == ControlResult.Done) { _status.NotePaused(); }
+                Do(_actions.Exit);
+                return;
+            }
+            Say(SnowflakeServiceControl.Sentence(result));
+        }
+        catch (OperationCanceledException)
+        {
+            // Puddle Jumper is closing
+        }
+        catch (Exception)
+        {
+            Say(SnowflakeServiceControl.Sentence(ControlResult.Failed));
+        }
+        finally
+        {
             _acting = false;
         }
     }

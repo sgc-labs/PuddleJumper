@@ -68,6 +68,10 @@ public sealed class PjProseNamesTests
         ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Start when I sign in to Windows", 85,"Open Puddle Jumper when I sign in to Windows, in Settings (#95)"),
         ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Update sharing", 84,"Update Snowflake (#102)"),
         ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Update sharing", 122,"Update Snowflake (#102)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Start sharing, Pause sharing, Continue sharing and Switch sharing on", 82, "Start sharing, Pause sharing (#247)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Continue sharing or the PC restarts", 116, "Start sharing or the PC restarts (#247)"),
+        ("docs/release-notes-puddle-jumper-0.9.0.md", "Start sharing, Pause sharing, Continue sharing and Switch sharing on", 82, "Start sharing, Pause sharing (#247)"),
+        ("docs/release-notes-puddle-jumper-0.9.0.md", "Continue sharing or the PC restarts", 121, "Start sharing or the PC restarts (#247)"),
     ];
 
     [Fact]
@@ -172,7 +176,7 @@ public sealed class PjProseNamesTests
         foreach (string name in new[]
         {
             PuddleJumper.App.SupportReportFile.ButtonLabel, "Set up", "Cancel", "Save", "Close", "Settings", "About", "Licence", "Source code", "Other software", "Learn more",
-            "Start sharing", "Pause sharing", "Continue sharing", "Switch sharing on", "Update Snowflake", "Open the new version", "Keep logs", "Delete logs",
+            "Start sharing", "Pause sharing", "Update Snowflake", "Open the new version", "Keep logs", "Delete logs",
             "Remove Puddle Jumper", "Remove sharing but keep the app", "Keep it", "Exactly what is shared", "Legal, and what is shared",
             "Add the list of countries", "Update the list of countries", "About Puddle Jumper", "Close Puddle Jumper", "Open Puddle Jumper",
             "Limit people at once", "Spread it across the month", "Pause on battery", "Countries", "Privacy",
@@ -191,7 +195,7 @@ public sealed class PjProseNamesTests
         foreach (string name in new[]
         {
             PuddleJumper.App.SupportReportFile.ButtonLabel, "Set up", "Cancel", "Save", "Close", "Settings", "About", "Licence", "Source code", "Other software", "Learn more",
-            "Start sharing", "Pause sharing", "Continue sharing", "Switch sharing on", "Update Snowflake", "Open the new version", "Keep logs", "Delete logs",
+            "Start sharing", "Pause sharing", "Update Snowflake", "Open the new version", "Keep logs", "Delete logs",
             "Remove Puddle Jumper", "Remove sharing but keep the app", "Keep it", "Exactly what is shared", "Legal, and what is shared", "Fix it",
             "Add the list of countries", "Update the list of countries", "About Puddle Jumper", "Close Puddle Jumper", "Open Puddle Jumper",
             "Limit people at once", "Spread it across the month", "Pause on battery", "Limit data each month", "Limit speed",

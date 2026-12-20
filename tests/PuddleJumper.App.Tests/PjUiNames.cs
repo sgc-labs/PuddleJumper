@@ -90,6 +90,7 @@ internal static class PjUiNames
         Add(MainWindow.StartNowLabel, pressed: true);   // the main window's Start sharing, while Windows is about to start it anyway
         Add(TrayModel.Close, pressed: true);   // the tray's Close, which says so while sharing is on
         Add(TrayModel.CloseWhileSharing, pressed: true);
+        Add(TrayModel.StopAndClose, pressed: true);   // the tray's other Close, beside it while sharing is on
         Add(SetupNotice.Heading);   // a heading, not a button
         Add(SetupNotice.ExactlyHeader, pressed: true);   // the header of a disclosure a person opens
         Add(AppUninstall.YesLabel, pressed: true);

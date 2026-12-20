@@ -52,7 +52,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// share while connected to one; the reason is our reading of it, not a quotation; the pause is what the app offers, and it ends when Windows restarts (<see cref="PausedMore"/>). Puddle Jumper
     /// does not look for a VPN (<c>docs\for-it-departments.md</c>), so it never says it found one.
     /// </summary>
-    public const string VpnMore = "If this PC uses a VPN, pause sharing while the VPN is connected, as the Tor Project asks. A pause lasts until you press Continue sharing or this PC restarts.";
+    public const string VpnMore = "If this PC uses a VPN, pause sharing while the VPN is connected, as the Tor Project asks. A pause lasts until you press Start sharing or this PC restarts.";
 
     /// <summary>
     /// What a person may see in Resource Monitor or a firewall log: visitors connect over UDP, the program also talks to Tor Project, Google and BlackBerry servers,
@@ -76,7 +76,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// the host keeps it only in memory, so a Windows restart ends it and starts the proxy again.
     /// After Continue it waits at least 3 minutes before it helps again (<c>docs\proxy-host-facts.md</c>).
     /// </summary>
-    internal const string PausedMore = "Anyone who was being helped was moved to another volunteer. After you press Continue sharing, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself.";
+    internal const string PausedMore = "Anyone who was being helped was moved to another volunteer. After you press Start sharing, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself.";
 
     /// <summary>What to show before the first reading is in (the window just opened, the tray just started): it is looking, so it does not say it is not running.</summary>
     public static SnowflakeSummary Looking { get; } = new(SummaryLevel.Paused, "Checking…", "It will be a moment.");
@@ -121,7 +121,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// A person paused sharing: the status page says so, or Windows does when the page does not answer.
     /// Windows is told of a pause only when a person asks for one, not for battery, a metered connection or the data limit.
     /// </summary>
-    public static SnowflakeSummary PausedByPerson { get; } = new(SummaryLevel.Paused, "Paused", "Continue when you are ready.") { More = PausedMore };
+    public static SnowflakeSummary PausedByPerson { get; } = new(SummaryLevel.Paused, "Paused", "Start sharing when you are ready.") { More = PausedMore };
 
     /// <summary>What to show when the person pressed Start, it was accepted, and it still does not answer.</summary>
     public static SnowflakeSummary NotStaying { get; } = new(SummaryLevel.Problem, "Did not stay on", "Start it again.") { More = SupportMore };
@@ -231,7 +231,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         }
         if (Equals(SetUpByAnother)) { return SetUpByAnotherStandard; }
         if (More == PausedOnMeteredMore) { return this with { More = PausedOnMeteredStandardMore }; }
-        return this == Of(new SnowflakeReading { State = ProxyState.Off }) ? this with { Line = "An administrator can switch sharing on.", More = AskAnAdministrator } : this;
+        return this == Of(new SnowflakeReading { State = ProxyState.Off }) ? this with { Line = "An administrator can start sharing.", More = AskAnAdministrator } : this;
     }
 
     /// <summary>The same state for a standard account when installing again is offered. Putting Snowflake back afterwards needs an administrator, so no button is named.</summary>
@@ -272,7 +272,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
             ProxyState.PausedOnBattery => new(SummaryLevel.Paused, "Paused on battery", "It continues when this PC is plugged in."),
             ProxyState.PausedOnMetered => new(SummaryLevel.Paused, "Paused", "This connection is metered. Sharing will continue when it is not.") { More = PausedOnMeteredMore },
             ProxyState.PausedByCap => new(SummaryLevel.Paused, "Paused for now", "The data limit is used up.") { More = PausedByCapMore },
-            ProxyState.Off => new(SummaryLevel.Paused, "Switched off", "Switch it on to share again.") { More = "Windows asks for your permission first." },
+            ProxyState.Off => new(SummaryLevel.Paused, "Switched off", "Start sharing to share again.") { More = "Windows asks for your permission first." },
             ProxyState.Error => new(SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.")
             {
                 More = "If this keeps happening, press Save a record for troubleshooting, then give the file to whoever is helping you.",

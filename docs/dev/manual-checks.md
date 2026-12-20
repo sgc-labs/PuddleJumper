@@ -107,7 +107,7 @@ Install one build, open Puddle Jumper and Settings, then install a newer build o
 | Look at the open Settings | Nothing yet: the look is made when the window opens and before each change | design 11.2; `SettingsWindow.xaml.cs` | |
 | Press Save, or a Remove button | Nothing is changed; "Puddle Jumper was updated while it was open. Open the new version to make changes." is said, with one button "Open the new version"; the keyboard is on it unless you were typing in a box | design 11.2 | |
 | Press it | The installed copy opens (from Program Files) and this one ends; if it cannot: "Puddle Jumper could not open the installed copy. Open it from the Start menu instead." | `ThisProgram.cs`, `RefusalFixes.cs` | |
-| In the open main window press Set up or Switch sharing on | "Nothing was changed." and an offer to open the new version | `MainWindow.xaml.cs` `StopIfReplacedAsync` | |
+| In the open main window press Set up or Start sharing | "Nothing was changed." and an offer to open the new version | `MainWindow.xaml.cs` `StopIfReplacedAsync` | |
 | Press Start, Pause or Continue | Not stopped by the notice (they do not use this copy's helper) | design 11.2 | |
 
 ## 9. Sharing update, old to new
@@ -139,7 +139,7 @@ The app no longer reads any label `sc` prints (#58), because Windows translates 
 
 | Step | Expected | Where from | Result |
 |---|---|---|---|
-| Right-click the tray icon | Our own menu in the card surface, 12 px radius, dark; text grows with the size; entries: "Open Puddle Jumper", the state's one action (Start sharing, Pause sharing, Continue sharing or Switch sharing on), "Settings" (not while Checking, nor before set up), "About Puddle Jumper", a line, "Close Puddle Jumper" ("Close Puddle Jumper (sharing stays on)" while sharing is on or starting) | design 11.7; `TrayModel`; commit `2d9f56a` | |
+| Right-click the tray icon | Our own menu in the card surface, 12 px radius, dark; text grows with the size; entries: "Open Puddle Jumper", the state's one action (Start sharing or Pause sharing), "Settings" (not while Checking, nor before set up), "About Puddle Jumper", a line, "Close Puddle Jumper"; while sharing is on or starting, "Close Puddle Jumper (sharing stays on)" and "Stop sharing and close Puddle Jumper" (pauses sharing first, and stays open if the pause is refused) | design 11.7; `TrayModel`; commit `2d9f56a` | |
 | With the tray menu already opened once, switch Windows from light to dark (Settings, Personalization, Colors, Choose your mode) and back, then right-click the tray icon | The menu is dark in dark and light in light, as the main window is, with no restart; in high contrast it wears Windows' colours | `ShellTrayIcon.RefreshLook` | |
 | Right-click the tray icon about half a second after Puddle Jumper starts, then again after 5 seconds | The menu opens each time with the entries of the state (not only the tooltip); the first one, if still open when the first reading arrives, is not swapped under you and the next right-click has the state's entries | `ShellTrayIcon.SetMenu` (waits while open, applies at close or at the next right-click) | |
 | With the tray menu open, switch Windows from light to dark (or the reverse) | The open menu stays open and takes the new colours without flicker or closing | `ShellTrayIcon.RefreshLook` | |

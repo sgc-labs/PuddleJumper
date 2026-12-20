@@ -159,7 +159,7 @@ public sealed class PuddleJumperWindowTests
         w.AAction.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Assert.True(Sta.Until(() => w.AHero.Headline == "Paused"));
         Assert.Equal(ControlAction.Pause, ran);
-        Assert.Equal("Continue sharing", w.AAction.Content);
+        Assert.Equal("Start sharing", w.AAction.Content);
         w.Close();
     });
 
@@ -183,7 +183,7 @@ public sealed class PuddleJumperWindowTests
         w.RunAction = (action, _) => { ran = action; return Task.FromResult(ControlResult.Done); };
         Poll(w);
         Assert.Equal("Paused", w.AHero.Headline);
-        Assert.Equal("Continue sharing", w.AAction.Content);
+        Assert.Equal("Start sharing", w.AAction.Content);
         Assert.Equal(System.Windows.Visibility.Visible, w.AAction.Visibility);
         w.AAction.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Assert.True(Sta.Until(() => w.AHero.Headline != "Paused"));
@@ -331,7 +331,7 @@ public sealed class PuddleJumperWindowTests
         w.RunSwitchOn = _ => { switchedOn++; return Task.FromResult(Outcome(done: true)); };
         Click(w);                                        // Pause is working
         Assert.True(w.IsActing);
-        Task chosen = w.SwitchOnFromTrayAsync();         // the tray's Switch sharing on, meanwhile
+        Task chosen = w.SwitchOnFromTrayAsync();         // the tray's Start sharing (it was switched off), meanwhile
         Assert.True(chosen.IsCompleted);
         Assert.Equal(PjWindow.StillWorking, w.AHero.Line);   // said, not dropped in silence: the person is told to try again
         Assert.Equal(0, switchedOn);                         // and nothing else was started
@@ -434,11 +434,11 @@ public sealed class PuddleJumperWindowTests
     [Theory]
     [InlineData(ProxyState.Running, "Pause sharing")]
     [InlineData(ProxyState.Starting, "Pause sharing")]
-    [InlineData(ProxyState.PausedByUser, "Continue sharing")]
+    [InlineData(ProxyState.PausedByUser, "Start sharing")]
     [InlineData(ProxyState.PausedOnBattery, null)]
     [InlineData(ProxyState.PausedOnMetered, null)]
     [InlineData(ProxyState.PausedByCap, null)]
-    [InlineData(ProxyState.Off, "Switch sharing on")]
+    [InlineData(ProxyState.Off, "Start sharing")]
     [InlineData(ProxyState.Error, "Save a record for troubleshooting")]   // a problem always has a button
     public void TheButtonOffersWhatThePersonCanDoInThatState(ProxyState state, string? label) => Sta.Run(() =>
     {
@@ -985,10 +985,10 @@ public sealed class PuddleJumperWindowTests
         var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, RunSwitchOn = _ => { runs++; return Task.FromResult(Outcome(done: true)); } };
         w.Apply(Reading(ProxyState.Off), Taken);
         Assert.Equal("Switched off", w.AHero.Headline);
-        Assert.Equal("Switch sharing on", w.AAction.Content);
+        Assert.Equal("Start sharing", w.AAction.Content);
         Assert.Equal(System.Windows.Visibility.Visible, w.AAction.Visibility);
-        Assert.Equal("Switch sharing on", System.Windows.Automation.AutomationProperties.GetName(w.AAction));
-        Assert.Contains("Switch it on", w.AHero.Line, StringComparison.Ordinal);   // the line says what to do, in the words of the button that is there
+        Assert.Equal("Start sharing", System.Windows.Automation.AutomationProperties.GetName(w.AAction));
+        Assert.Contains("Start sharing to share again", w.AHero.Line, StringComparison.Ordinal);   // the line says what to do, in the words of the button that is there
         Click(w);
         Click(w);   // pressed again while it works
         Assert.True(Sta.Until(() => runs >= 1 && !w.IsActing));
@@ -1131,7 +1131,7 @@ public sealed class PuddleJumperWindowTests
     {
         var w = new PjWindow();
         w.Apply(Reading(), Taken);
-        Assert.Equal("Stops sharing until you continue or restart this PC. Anyone being helped is moved to another volunteer.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
+        Assert.Equal("Stops sharing until you start sharing again or restart this PC. Anyone being helped is moved to another volunteer.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
         w.Apply(Reading(ProxyState.PausedByUser), Taken);
         Assert.Equal("Starts sharing again. It can take a few minutes to start.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
         Assert.Equal(SnowflakeSummary.Of(Reading(ProxyState.PausedByUser)).Line, w.AHero.Line);

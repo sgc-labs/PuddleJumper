@@ -130,7 +130,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Brings a helper run's progress window forward and returns true when one is up over this window or Settings.
-    /// The tray's Switch sharing on, Settings and About reach this window without its buttons, which the progress window holds off,
+    /// The tray's Start sharing (when sharing is switched off), Settings and About reach this window without its buttons, which the progress window holds off,
     /// so each calls this first and does nothing else when it returns true.
     /// That prevents a second run (and a second permission question) and any window that could switch the run off under itself.
     /// </summary>
@@ -210,9 +210,9 @@ public partial class MainWindow : Window
         AAction.Content = _action switch
         {
             ControlAction.Start => start,
-            ControlAction.Continue => "Continue sharing",
+            ControlAction.Continue => "Start sharing",
             ControlAction.SetUp => "Set up",
-            ControlAction.SwitchOn => "Switch sharing on",
+            ControlAction.SwitchOn => "Start sharing",
             ControlAction.SaveRecord => SupportReportFile.ButtonLabel,
             ControlAction.GetUpdate => RefusalFixes.InstallAgain.ButtonText,
             ControlAction.PutBack => AsksFirst("Put back Snowflake"),
@@ -224,9 +224,9 @@ public partial class MainWindow : Window
         AutomationProperties.SetName(AAction, _action switch
         {
             ControlAction.Start => start,
-            ControlAction.Continue => "Continue sharing",
+            ControlAction.Continue => "Start sharing",
             ControlAction.SetUp => "Set up Puddle Jumper on this PC",
-            ControlAction.SwitchOn => "Switch sharing on",
+            ControlAction.SwitchOn => "Start sharing",
             ControlAction.SaveRecord => SupportReportFile.ButtonLabel,
             ControlAction.GetUpdate => RefusalFixes.InstallAgain.ButtonText,
             ControlAction.PutBack => "Put back Snowflake",
@@ -240,7 +240,7 @@ public partial class MainWindow : Window
             ControlAction.Start => "Turns sharing on.",
             ControlAction.Continue => PauseNotes.ContinueHelp,
             ControlAction.SetUp => "Shows what Puddle Jumper shares and with whom, then puts it on this PC. Windows asks for your permission first.",
-            ControlAction.SwitchOn => "Switches sharing on again. Windows asks for your permission first.",
+            ControlAction.SwitchOn => "Starts sharing again. Windows asks for your permission first.",
             ControlAction.SaveRecord => SupportReportFile.WhatItIs,
             ControlAction.GetUpdate => DownloadPageHelp,
             ControlAction.PutBack => PutBackHelp,
@@ -1053,7 +1053,7 @@ public partial class MainWindow : Window
     internal const string StillWorking = "Still working. Try again in a moment.";
 
     /// <summary>
-    /// The tray's Switch sharing on. Brings an open progress window forward instead (<see cref="BringProgressForward"/>),
+    /// The tray's Start sharing when sharing is switched off. Brings an open progress window forward instead (<see cref="BringProgressForward"/>),
     /// and says "Still working" while another press is busy.
     /// </summary>
     internal async Task SwitchOnFromTrayAsync()
@@ -1109,7 +1109,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Completes when the progress window a helper run left on screen is closed, or at once if there is none. A test swaps it.
-    /// That window shows how the run ended until the person closes it. It belongs to this window when this window is on screen, as it is for Set up and Switch sharing on.
+    /// That window shows how the run ended until the person closes it. It belongs to this window when this window is on screen, as it is for Set up and Start sharing when sharing is switched off.
     /// </summary>
     internal Func<Task> ProgressClosed { get; set; } = null!;
 
