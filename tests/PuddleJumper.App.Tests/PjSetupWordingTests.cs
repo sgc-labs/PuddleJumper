@@ -510,7 +510,7 @@ public sealed partial class PjSetupWordingTests
             .Concat(W.Working.Values).Concat(W.Done.Values).Concat(W.Failed.Values).Concat(W.CancelledMidJob.Values).Concat(W.FailedMidJob.Values).Concat(W.Blocked.Values).Concat(W.RestartNeeded.Values))
         {
             all.AddRange([p.Headline, p.Line, p.Primary, .. p.Facts, .. p.LearnMore]);
-            Assert.True(p.Line.Length == 0 || p.Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= 8, $"\"{p.Line}\": a line is eight words or fewer (DESIGN_SYSTEM.md section 11)");
+            Assert.True(p.Line.Length == 0 || p.Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= 8, $"\"{p.Line}\": \"at most one short line (aim for eight words)\", DESIGN_SYSTEM.md section 11");
         }
         string text = string.Join("\n", all);
         // DESIGN_SYSTEM.md sections 10 and 11

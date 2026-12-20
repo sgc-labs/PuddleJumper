@@ -108,7 +108,9 @@ public sealed class WindowAccessTests
                     Assert.Contains(shown.TrimEnd('…'), name, StringComparison.OrdinalIgnoreCase);
                 }
             }
-            Assert.Equal(controls.Length, controls.Select(c => Peer(c).GetName()).Distinct().Count());   // two controls never share a name
+            // two controls never share a name
+            Assert.True(controls.Length == controls.Select(c => Peer(c).GetName()).Distinct().Count(),
+                $"{w.GetType().Name}: two controls share a name: " + string.Join(", ", controls.Select(c => $"{c.Name}='{Peer(c).GetName()}'")));
             w.Close();
         }
     });
@@ -170,7 +172,7 @@ public sealed class WindowAccessTests
         Assert.Equal("Working", Peer(w.AHero).GetItemStatus());   // the shape is a picture: the level is said in words
         Assert.Empty(Peer(w.AHero).GetChildren() ?? []);
         w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);
-        Assert.Equal("Paused. Start sharing when you are ready.", Peer(w.AHero).GetName());
+        Assert.Equal("Paused. A restart of this PC ends the pause.", Peer(w.AHero).GetName());
         Assert.Equal("Not helping right now", Peer(w.AHero).GetItemStatus());
         w.Close();
     });
@@ -200,7 +202,7 @@ public sealed class WindowAccessTests
         Assert.Equal("Turns sharing on.", AutomationProperties.GetHelpText(w.AAction));
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
-        Assert.Equal("Set up Puddle Jumper on this PC", Peer(w.AAction).GetName());
+        Assert.Equal("Set up sharing on this PC", Peer(w.AAction).GetName());
         Assert.Contains("Windows asks for your permission", AutomationProperties.GetHelpText(w.AAction), StringComparison.Ordinal);
         w.Close();
     });
@@ -218,7 +220,7 @@ public sealed class WindowAccessTests
         Assert.False(ScrollAccess.NeedsScrolling(w.AScroll.ScrollableHeight), $"{w.AScroll.ScrollableHeight} out of view on a screen 4000 tall");
         Assert.False(w.AScroll.IsTabStop);
         Assert.False(w.AScroll.Focusable);
-        Assert.Equal(["Check for a newer version", "Licence", "Source code", "Other software", "Save a record for troubleshooting", "Is it safe for me", "Legal, and what is shared"], TabOrder(w));
+        Assert.Equal(["Check for a newer version", "Is it safe for me", "Licence", "Source code", "Other software", "Save a log file", "Legal, and what is shared"], TabOrder(w));
         Assert.Same(w.AClose, Looks.Focused(w));   // and it ends back on Close
         w.Close();
     });
@@ -594,7 +596,7 @@ public sealed class WindowAccessTests
         w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);
         Assert.True(Sta.Until(() => said.Count == 2), Said(said));
         Assert.NotEqual(first, peer.GetName());
-        Assert.Contains("Start sharing when you are ready.", peer.GetName(), StringComparison.Ordinal);   // paused has a line to say
+        Assert.Contains("A restart of this PC ends the pause.", peer.GetName(), StringComparison.Ordinal);   // paused has a line to say
         w.Close();
     });
 
@@ -675,7 +677,7 @@ public sealed class WindowAccessTests
             Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Failed), w.AHero.Line);
             w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now.AddSeconds(11));   // the ten seconds are over, the state is the same
             Settle();
-            Assert.Equal("Start sharing when you are ready.", w.AHero.Line);   // the line is the state's again...
+            Assert.Equal("A restart of this PC ends the pause.", w.AHero.Line);   // the line is the state's again...
             Assert.DoesNotContain(w.AHero, heard);                          // ...and nobody is read the whole statement a second time
             w.Apply(Running, DateTimeOffset.Now.AddSeconds(16));            // a real change is still announced
             Assert.True(Sta.Until(() => heard.Contains(w.AHero), TimeSpan.FromSeconds(5)));

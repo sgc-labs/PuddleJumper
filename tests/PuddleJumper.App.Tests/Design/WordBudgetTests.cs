@@ -68,11 +68,11 @@ public sealed class WordBudgetTests
     [InlineData("ready", 35)]
     [InlineData("limited", 37)]
     [InlineData("helping", 33)]   // 30 until it said that sharing is working
-    [InlineData("paused", 34)]
+    [InlineData("paused", 35)]
     [InlineData("warning", 37)]
     [InlineData("problem", 39)]   // 30 until its footer had the record's button; "data used" is a word longer on each tile
     [InlineData("program missing", 21)]
-    [InlineData("program and copy missing", 20)]
+    [InlineData("program and copy missing", 24)]   // 20 until the line said which part is gone too (#260)
     [InlineData("program blocked", 25)]   // 23 until the line named the file and Check again came beside the button
     [InlineData("left behind", 28)]
     public void TheMainWindowStaysWithinItsBudgetInEveryState(string state, int budget) => Sta.Run(() =>
@@ -99,7 +99,7 @@ public sealed class WordBudgetTests
         DayKB = 350,
         PeriodConnections = 41,
         PeriodKB = 4600,
-        PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero),   // the normal case: "Connections since 1 Dec" is four words, "Connections this period" three
+        PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero),   // the normal case: "Connections this month" is three words
     };
 
     /// <summary>The states of the real main window that are counted, with the reading each one is given: every state the person can be in, the ones with a stricter network and the ones with a warning too.</summary>
@@ -160,7 +160,7 @@ public sealed class WordBudgetTests
     private static readonly string[] Cultures = ["en-US", "en-AU", "de-DE", "ja-JP"];
 
     // What is on show in the real window, counted with a 12-hour clock (the time says "AM" or "PM": a word the mock-up's "10:42" has not) and a start date
-    // for the period ("Connections since 1 Dec"), which is what a person normally sees.
+    // for the period ("Connections this month"), which is what a person normally sees.
     [Theory]
     [InlineData("checking", 10)]
     [InlineData("not answering yet", 21)]
@@ -171,7 +171,7 @@ public sealed class WordBudgetTests
     [InlineData("helping", 33)]   // 30 until it said that sharing is working
     [InlineData("helping, limited", 37)]
     [InlineData("ready, past months", 37)]
-    [InlineData("paused", 34)]
+    [InlineData("paused", 35)]
     [InlineData("warning", 37)]
     [InlineData("warning, helping", 36)]
     [InlineData("warning, limited", 37)]
@@ -179,7 +179,7 @@ public sealed class WordBudgetTests
     [InlineData("warning, unreachable", 38)]   // #85
     [InlineData("problem", 39)]   // 30 until its footer had the record's button; "data used" is a word longer on each tile
     [InlineData("program missing", 21)]
-    [InlineData("program and copy missing", 20)]
+    [InlineData("program and copy missing", 24)]
     [InlineData("program blocked", 25)]
     [InlineData("left behind", 28)]
     public void RealMainWindowFitsBudgetInEveryCulture(string state, int budget) => Sta.Run(() =>
@@ -224,7 +224,7 @@ public sealed class WordBudgetTests
     {
         Dictionary<string, int> budget = new()
         {
-            ["not set up"] = 18, ["ready"] = 35, ["limited"] = 37, ["helping"] = 33, ["helping, limited"] = 37, ["paused"] = 34,
+            ["not set up"] = 18, ["ready"] = 35, ["limited"] = 37, ["helping"] = 33, ["helping, limited"] = 37, ["paused"] = 35,
             ["warning"] = 37, ["warning, helping"] = 36, ["warning, limited"] = 37, ["warning, tries again"] = 37, ["warning, unreachable"] = 38, ["problem"] = 39,
         };
         IReadOnlyList<string> notes = [.. MainWindow.AllNotes];
@@ -404,13 +404,13 @@ public sealed class WordBudgetTests
     /// <summary>
     /// The setup notice's budget: its heading, its four lines (who connects, what they and the Tor Project's, Google's and BlackBerry's servers can see, no data or speed limit unless one is set and
     /// the rest of what is agreed, and that Windows asks next), the band, "Exactly what is shared" and the two buttons, and on a PC with a battery a fifth line, to remove sharing in Settings before going to work,
-    /// school or a country that blocks Tor (98 until then, and still 98 on a PC with none). It is larger than the other windows' because it may not leave out a fact a person might refuse over, and it is the true
+    /// school or a country that blocks Tor (103 on a PC with none; both were 5 words fewer until the line about Pause said a restart ends it, #252). It is larger than the other windows' because it may not leave out a fact a person might refuse over, and it is the true
     /// number (docs\design\puddle-jumper-design.md, section 10).
     /// </summary>
-    private const int SetupNoticeBudget = 113;
+    private const int SetupNoticeBudget = 118;
 
     /// <summary>The same on a PC with no battery, which has no travel line.</summary>
-    private const int SetupNoticeBudgetNoBattery = 98;
+    private const int SetupNoticeBudgetNoBattery = 103;
 
     [Fact]
     public void SetupNoticeMockFitsBudgetWithDetailsBehind() => Sta.Run(() =>
@@ -469,9 +469,9 @@ public sealed class WordBudgetTests
         ["Remove sharing"] = (34, 24),   // that Puddle Jumper stays is on the line; Learn more says another app's sharing is left (30 and 23 until #251 said whose files are deleted)
         ["Remove Puddle Jumper (package)"] = (38, 40),
         ["Remove Puddle Jumper (installed apps)"] = (48, 45),   // 40 until the Windows 11 three dots
-        ["Delete the logs (button)"] = (31, 21),
-        ["Delete the logs (turning logs off)"] = (40, 21),
-        ["Delete the logs (button, other changes saved with it)"] = (41, 21),
+        ["Delete the logs (button)"] = (29, 15),
+        ["Delete the logs (turning logs off)"] = (38, 15),
+        ["Delete the logs (button, other changes saved with it)"] = (39, 15),
         ["Update Snowflake"] = (35, 23),   // what the update does to people being helped, as tested; #214: what Snowflake is
         ["Finish updating Snowflake"] = (30, 17),
         ["Replace Snowflake"] = (35, 38),   // as Update Snowflake, and that the version that comes back may be older
@@ -480,8 +480,8 @@ public sealed class WordBudgetTests
         ["Remove another account's sharing"] = (34, 32),   // set up under another Windows account: it goes for every account
         ["Open the new version"] = (26, 0),
         ["Close Settings without saving"] = (16, 0),
-        ["Update the list of countries"] = (39, 17),   // the paused case is on the line, with who is moved
-        ["Add the list of countries"] = (39, 17),
+        ["Update the list of countries"] = (39, 23),   // the paused case is on the line, with who is moved; 22 behind until it said what the list is for (#260)
+        ["Add the list of countries"] = (39, 23),
         ["Changed number of people"] = (39, 0),
         ["Tor bridge warning"] = (67, 0),
         ["Tor unreadable warning"] = (85, 0),
@@ -510,7 +510,7 @@ public sealed class WordBudgetTests
     [Fact]
     public void AboutShowsOneSentenceAndItsButtons() => Sta.Run(() =>
     {
-        Assert.InRange(Shown(BrandMode.Light, new AboutMock()), 56, 58);   // exact: 58, of which the line under Save a record for troubleshooting is 18 and Check for a newer version 5
+        Assert.InRange(Shown(BrandMode.Light, new AboutMock()), 54, 55);   // exact: 55 (58 until the saved file was called a log file, #260), of which the line under Save a log file is 18 and Check for a newer version 5
         Assert.True(Behind(BrandMode.Light, new AboutMock(), new AboutMock()) >= 50, "the small print is behind its disclosure");
     });
 

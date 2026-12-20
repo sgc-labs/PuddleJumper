@@ -110,7 +110,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
         {
             List<ElevatedStep> steps =
             [
-                new("Checking this is your Puddle Jumper", Check, Checks: true),
+                new("Checking that this sharing is yours", Check, Checks: true),
                 new("Waiting for Puddle Jumper to be ready", Settle, Checks: true),
                 new("Saving your settings", Save, Restore),
             ];

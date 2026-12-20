@@ -140,7 +140,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal(System.Windows.Visibility.Hidden, w.AAction.Visibility);   // Windows says it is up: nothing for Start to do, and the tray offers none
         pass(TimeSpan.FromMinutes(3));
         Poll(w);
-        Assert.Equal("Sharing's status cannot be read", w.AHero.Headline);                            // the grace is over: Windows says it runs, so it is not "Not running"
+        Assert.Equal("Cannot check sharing", w.AHero.Headline);                            // the grace is over: Windows says it runs, so it is not "Not running"
         Assert.Equal("Pause sharing", w.AAction.Content);                                             // it may still be sharing: Pause is how to be sure it is not
         Assert.Equal(System.Windows.Visibility.Visible, w.AAction.Visibility);
         w.Close();
@@ -155,7 +155,7 @@ public sealed class PuddleJumperWindowTests
         Poll(w);
         pass(TimeSpan.FromMinutes(4));
         Poll(w);
-        Assert.Equal("Sharing's status cannot be read", w.AHero.Headline);
+        Assert.Equal("Cannot check sharing", w.AHero.Headline);
         w.AAction.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Assert.True(Sta.Until(() => w.AHero.Headline == "Paused"));
         Assert.Equal(ControlAction.Pause, ran);
@@ -217,7 +217,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal(System.Windows.Visibility.Hidden, w.AAction.Visibility);
         pass(TimeSpan.FromMinutes(3));
         Poll(w);
-        Assert.Equal("Sharing's status cannot be read", w.AHero.Headline);                // up for three minutes and silent: it runs and cannot be checked
+        Assert.Equal("Cannot check sharing", w.AHero.Headline);                // up for three minutes and silent: it runs and cannot be checked
         Assert.Equal("Pause sharing", w.AAction.Content);
         w.Close();
     });
@@ -381,7 +381,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal("8", w.AToday.Content);                 // 5 ended and the 3 people connected now: never fewer than the headline
         Assert.Equal("350 KB data used", w.AToday.Detail);
         Assert.Equal("8 connections today, 350 KB data used", AutomationProperties.GetName(w.AToday));
-        Assert.Equal("Connections this month", w.ASince.Header);   // no date for the start of the period in this reading
+        Assert.Equal("Connections this month", w.ASince.Header);   // counting from the period start, which is the month
         Assert.Equal("44", w.ASince.Content);
         Assert.Equal(Visibility.Visible, w.ALearn.Visibility);
         Assert.False(w.ALearn.IsExpanded);   // closed until the person opens it
@@ -439,7 +439,7 @@ public sealed class PuddleJumperWindowTests
     [InlineData(ProxyState.PausedOnMetered, null)]
     [InlineData(ProxyState.PausedByCap, null)]
     [InlineData(ProxyState.Off, "Start sharing")]
-    [InlineData(ProxyState.Error, "Save a record for troubleshooting")]   // a problem always has a button
+    [InlineData(ProxyState.Error, "Save a log file")]   // a problem always has a button
     public void TheButtonOffersWhatThePersonCanDoInThatState(ProxyState state, string? label) => Sta.Run(() =>
     {
         var w = new PjWindow();
@@ -960,7 +960,7 @@ public sealed class PuddleJumperWindowTests
     public void NoticeWindowHasItsWordsTwoButtonsAndSafeEnterEsc() => Sta.Run(() =>
     {
         var notice = new PuddleJumper.App.SetupNoticeWindow();
-        Assert.Equal("Before setting up Puddle Jumper", notice.Title);   // what the window is, not only whose
+        Assert.Equal("Before setting up sharing in Puddle Jumper", notice.Title);   // what the window is, not only whose
         Assert.Equal(PuddleJumper.App.SetupNotice.Heading, notice.AHeading.Text);
         Assert.Equal(System.Windows.Automation.AutomationHeadingLevel.Level2, System.Windows.Automation.AutomationProperties.GetHeadingLevel(notice.AHeading));
         Assert.Equal(PuddleJumper.App.SetupNotice.Lines, notice.ALines.Children.OfType<System.Windows.Controls.TextBlock>().Select(t => t.Text));

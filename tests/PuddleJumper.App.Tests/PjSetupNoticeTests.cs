@@ -51,7 +51,7 @@ public sealed class PjSetupNoticeTests
     public void ShowsTheQuestionAndLinesWithDetailsClosed() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
-        Assert.Equal("Set up Puddle Jumper?", w.AHeading.Text);
+        Assert.Equal("Set up sharing?", w.AHeading.Text);
         Assert.Equal(AutomationHeadingLevel.Level2, AutomationProperties.GetHeadingLevel(w.AHeading));   // the band's name above it is the page's heading, so the question is the next one down
         Assert.Equal(5, w.ALines.Children.Count);   // four, and on a PC with a battery (as here) the travel line
         Assert.Equal(SetupNotice.Lines, w.ALines.Children.OfType<TextBlock>().Select(t => t.Text));
@@ -122,7 +122,7 @@ public sealed class PjSetupNoticeTests
         Assert.Contains("There is no data or speed limit unless you set one in Settings.", shown, StringComparison.Ordinal);   // that nothing caps data or speed until the person sets a limit
         Assert.DoesNotContain($"{SetupNotice.People} people", shown, StringComparison.Ordinal);   // how many at once is behind "Exactly what is shared", where it is not read as a maximum
         Assert.Contains("It starts with Windows.", shown, StringComparison.Ordinal);
-        Assert.Contains("Pause it any time; remove it in Settings.", shown, StringComparison.Ordinal);
+        Assert.Contains("Pause it any time; a restart ends the pause. Remove it in Settings.", shown, StringComparison.Ordinal);
         Assert.Contains("Windows will ask for your permission next.", shown, StringComparison.Ordinal);   // what comes after Set up
         Assert.Contains($"{SetupNotice.People} people at once", SetupNotice.Defaults, StringComparison.Ordinal);   // the same number the setup sends, said in both places
         Dictionary<string, System.Text.Json.JsonElement> sent = MainWindow.SetupArguments("S-1-5-21-1-2-3-1001");
@@ -153,7 +153,7 @@ public sealed class PjSetupNoticeTests
         Assert.True(w.ACancel.IsCancel && !w.ACancel.IsDefault);
         Assert.Same(w.TryFindResource("Brand.Style.Button.Primary"), w.ASetUp.Style);   // it still looks like the main button
         Assert.Same(w.TryFindResource("Brand.Style.Button.Secondary"), w.ACancel.Style);
-        Assert.Equal("Does not set up Puddle Jumper. Nothing is changed.", AutomationProperties.GetHelpText(w.ACancel));
+        Assert.Equal("Does not set up sharing. Nothing is changed.", AutomationProperties.GetHelpText(w.ACancel));
         Looks.ShowOutOfSight(w);
         Assert.Same(w.AHeading, Looks.Focused(w));                                // the keyboard starts on the question
         // Enter, pressed once or held (it repeats), does nothing while the keyboard is there: the person who pressed Set up in the main window and is still holding Enter has agreed to nothing
@@ -401,7 +401,7 @@ public sealed class PjSetupNoticeTests
         Looks.Settle(w);
         System.Windows.Automation.Peers.AutomationPeer window = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(w);
         Assert.Equal(SetupNotice.WindowTitle, window.GetName());                   // what a reader says as the window opens
-        Assert.Equal("Before setting up Puddle Jumper", w.Title);
+        Assert.Equal("Before setting up sharing in Puddle Jumper", w.Title);
         Assert.Contains("Puddle Jumper", w.Title, StringComparison.Ordinal);      // still whose window it is
         Assert.Equal(string.Empty, window.GetHelpText());                           // no description repeating the consent
         Assert.Equal("Puddle Jumper", w.AHeader.Title);                            // the band, which the eye sees, keeps the name

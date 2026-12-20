@@ -49,7 +49,7 @@
                 <TextBlock Text="Figures" Style="{StaticResource ALabel}" />
                 <UniformGrid Columns="2">
                     <d:StatTile Style="{StaticResource Brand.Style.Stat}" Header="Connections today" Content="5" Detail="350 KB shared" Margin="0,0,6,0" />
-                    <d:StatTile Style="{StaticResource Brand.Style.Stat}" Header="Connections since 1 Dec" Content="41" Detail="4.6 MB shared" Margin="6,0,0,0" />
+                    <d:StatTile Style="{StaticResource Brand.Style.Stat}" Header="Connections this month" Content="41" Detail="4.6 MB shared" Margin="6,0,0,0" />
                 </UniformGrid>
 
                 <TextBlock Text="Progress" Style="{StaticResource ALabel}" />
@@ -71,7 +71,7 @@
                 </WrapPanel>
                 <Border Background="{DynamicResource Brand.Header}" CornerRadius="8" Padding="12,8" HorizontalAlignment="Left">
                     <StackPanel Orientation="Horizontal">
-                        <Button Style="{StaticResource Brand.Style.Button.Header}" Content="Header link" />
+                        <Button Style="{StaticResource Brand.Style.Button.Header}" Content="Header link" Margin="0,0,8,0" />
                         <Button Style="{StaticResource Brand.Style.Button.Header}" Content="Another" />
                     </StackPanel>
                 </Border>

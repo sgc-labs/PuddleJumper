@@ -15,9 +15,12 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>What a person reads when the headline asks for more: the reason and the detail, which the window keeps behind Learn more; empty when there is none.</summary>
     public string More { get; init; } = string.Empty;
 
+    /// <summary>True when the tray tooltip says the line as well as the headline: the pause a person made, whose line says how it ends (#252).</summary>
+    public bool LineInTooltip { get; init; }
+
     private const string StartingMore = "It can take a few minutes to find out whether it can help anyone.";
 
-    private const string SupportMore = "If this keeps happening, open About and press Save a record for troubleshooting.";
+    private const string SupportMore = "If this keeps happening, open About and press Save a log file.";
 
     private const string ServerDidNotAnswer = "A Tor Project server did not answer as expected. This usually clears by itself.";
 
@@ -115,13 +118,13 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// The service is up but its status page does not answer, for example because another program holds the port.
     /// Whether it shares is unknown, so the text claims neither, and there is nothing to start.
     /// </summary>
-    public static SnowflakeSummary OnButSilent { get; } = new(SummaryLevel.Warning, "Sharing's status cannot be read", "Sharing may still be on.") { More = SupportMore };
+    public static SnowflakeSummary OnButSilent { get; } = new(SummaryLevel.Warning, "Cannot check sharing", "It may still be on.") { More = SupportMore };
 
     /// <summary>
     /// A person paused sharing: the status page says so, or Windows does when the page does not answer.
     /// Windows is told of a pause only when a person asks for one, not for battery, a metered connection or the data limit.
     /// </summary>
-    public static SnowflakeSummary PausedByPerson { get; } = new(SummaryLevel.Paused, "Paused", "Start sharing when you are ready.") { More = PausedMore };
+    public static SnowflakeSummary PausedByPerson { get; } = new(SummaryLevel.Paused, "Paused", "A restart of this PC ends the pause.") { More = PausedMore, LineInTooltip = true };
 
     /// <summary>What to show when the person pressed Start, it was accepted, and it still does not answer.</summary>
     public static SnowflakeSummary NotStaying { get; } = new(SummaryLevel.Problem, "Did not stay on", "Start it again.") { More = SupportMore };
@@ -139,9 +142,9 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// The sharing program and the bundled copy are both gone. Installing again restores the copy, so the download page is offered
     /// (<see cref="ControlAction.GetUpdate"/>) and never Start.
     /// </summary>
-    public static SnowflakeSummary ProgramAndCopyMissing { get; } = new(SummaryLevel.Problem, "Snowflake is missing", "Install Puddle Jumper again.")
+    public static SnowflakeSummary ProgramAndCopyMissing { get; } = new(SummaryLevel.Problem, "Snowflake is missing", "Its spare copy is gone too. Install again.")
     {
-        More = "An antivirus may have removed it. Allow it in your antivirus first (Windows Security: Virus & threat protection, Protection history). Then install again and press Put back Snowflake.",
+        More = "An antivirus may have removed Snowflake and Puddle Jumper's spare copy of it. Allow it in your antivirus first (Windows Security: Virus & threat protection, Protection history). Then install again and press Put back Snowflake.",
     };
 
     /// <summary>
@@ -186,9 +189,9 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
 
     /// <summary>
     /// Sharing was set up under another Windows account whose settings this account may not read. Nothing can be shown or changed;
-    /// an administrator is offered Remove sharing (<see cref="ControlAction.RemoveSharing"/>). The line matches Windows' refusal (<see cref="OtherAccountLine"/>).
+    /// an administrator is offered Remove sharing (<see cref="ControlAction.RemoveSharing"/>). The line says the two things a person can do: use that account, or remove sharing.
     /// </summary>
-    public static SnowflakeSummary SetUpByAnother { get; } = new(SummaryLevel.Paused, "Someone else set sharing up", OtherAccountLine)
+    public static SnowflakeSummary SetUpByAnother { get; } = new(SummaryLevel.Paused, "Someone else set sharing up", "Use their Windows account, or remove sharing.")
     {
         More = OnlyTheAccountThatSetItUp + " Remove sharing takes it off this PC, for every account. Then you can set it up here.",
     };
@@ -196,6 +199,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>The same for a standard account, which cannot remove it: who can.</summary>
     public static SnowflakeSummary SetUpByAnotherStandard { get; } = SetUpByAnother with
     {
+        Line = "Use their Windows account, or ask an administrator.",
         More = OnlyTheAccountThatSetItUp + " An administrator can remove sharing from this PC." + Environment.NewLine + Environment.NewLine + AskAnAdministrator,
     };
 
@@ -236,7 +240,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
 
     /// <summary>The same state for a standard account when installing again is offered. Putting Snowflake back afterwards needs an administrator, so no button is named.</summary>
     internal SnowflakeSummary AfterInstallingAsStandard() => Equals(ProgramAndCopyMissing)
-        ? this with { More = "An antivirus may have removed it. Allow it in your antivirus first (Windows Security: Virus & threat protection, Protection history). After installing, an administrator has to put Snowflake back." + Environment.NewLine + Environment.NewLine + AskAnAdministrator }
+        ? this with { More = "An antivirus may have removed Snowflake and Puddle Jumper's spare copy of it. Allow it in your antivirus first (Windows Security: Virus & threat protection, Protection history). After installing, an administrator has to put Snowflake back." + Environment.NewLine + Environment.NewLine + AskAnAdministrator }
         : this;
 
     /// <summary>
@@ -275,15 +279,15 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
             ProxyState.Off => new(SummaryLevel.Paused, "Switched off", "Start sharing to share again.") { More = "Windows asks for your permission first." },
             ProxyState.Error => new(SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.")
             {
-                More = "If this keeps happening, press Save a record for troubleshooting, then give the file to whoever is helping you.",
+                More = "If this keeps happening, press Save a log file, then give the file to whoever is helping you.",
             },
-            _ => new(SummaryLevel.Problem, "Needs an update", "Sharing may have stopped. Update Puddle Jumper.") { More = "This version does not know what Puddle Jumper reported." },
+            _ => new(SummaryLevel.Problem, "Needs an update", "Update Puddle Jumper to check on sharing.") { More = "This version does not know what Puddle Jumper reported." },
         };
     }
 
     /// <summary>One of the two figures in the main window: a label, the count, and the data sent and received.</summary>
-    /// <param name="Label">What the number counts and the time it covers: "Connections today", "Connections since 1 Dec" (the later of the period's start and when the proxy's totals were first made),
-    /// or "Connections this month" when there is no date. It always carries the unit and time, because at a large text size the line under it can scroll out of view,
+    /// <param name="Label">What the number counts and the time it covers: "Connections today", "Connections this month" (the period, from its start) or "Connections since 5 Dec" (when the proxy's totals were first made, later in the period),
+    /// It always carries the unit and time, because at a large text size the line under it can scroll out of view,
     /// and the number must read as a count over that time, not as people connected now. It says connections, not people: one person can make several.</param>
     /// <param name="Number">Connections that ended in that time, plus those open now.</param>
     /// <param name="Detail">Data this PC sent and received, such as "350 KB data used".</param>
@@ -296,8 +300,8 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// The count is the same: the proxy counts a connection when it ends, so the people connected now are added to it, and a figure never shows fewer than the headline's
     /// "Helping N people" (a first-time sharer saw "Helping 2 people" beside "0 connections" and took it to mean nothing worked). When a connection ends, the
     /// headline drops it at once and the proxy adds it to its totals at its next report, at most 10 seconds later, so for those seconds the figures are one lower.
-    /// The second figure is "Since" the later of the period's start and the time the proxy's totals were first made: a PC set up on the 5th says
-    /// "Connections since 5 Dec", not the period's "Connections since 1 Dec", which read as sharing since the 1st. A proxy that does not say when its totals were made (one from before
+    /// The second figure says "this month" from the period's start, or "since" the later time the proxy's totals were first made: a PC set up on the 5th says
+    /// "Connections since 5 Dec", not "this month", which read as sharing since the 1st; "since 1 Dec" for the period itself read as a date sharing began. A proxy that does not say when its totals were made (one from before
     /// it, such as the 0.8.0 beta's, or totals such a proxy made) keeps the period's start, and so does a time later than now (a clock that was ahead).
     /// </summary>
     /// <param name="reading">A reading.</param>
@@ -306,15 +310,20 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         ArgumentNullException.ThrowIfNull(reading);
         DateTimeOffset now = DateTimeOffset.Now;
         string since = "this month";
+        string spoken = since;
         if (reading.PeriodStart is { } start && start <= now.AddDays(1))   // a period start in the future is a clock that was ahead: not shown
         {
             // A totals time later than now means the clock was ahead then. Never use it: it would say counting began after it did.
             // The proxy also drops such a time.
-            DateTimeOffset from = reading.TotalsSince is { } made && made > start && made <= now ? made : start;
-            since = "since " + from.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture);
+            bool later = reading.TotalsSince is { } made && made > start && made <= now;
+            DateTimeOffset from = later ? reading.TotalsSince!.Value : start;
+            string date = from.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture);
+            // Counting from the period's own start is "this month": a date there read as the day sharing began. The screen reader still says the date.
+            if (later) { since = "since " + date; spoken = since; }
+            else { spoken = "this month, from " + date; }
         }
         long open = reading.State == ProxyState.Running ? Math.Max(0, reading.ClientsNow) : 0;   // the headline counts people only while it runs
-        return [Figure1("today", Plus(reading.DayConnections, open), reading.DayKB), Figure1(since, Plus(reading.PeriodConnections, open), reading.PeriodKB)];
+        return [Figure1("today", "today", Plus(reading.DayConnections, open), reading.DayKB), Figure1(since, spoken, Plus(reading.PeriodConnections, open), reading.PeriodKB)];
     }
 
     /// <summary>The card's words with the date's day and month kept on one line: at large text a card no longer splits "1 Dec" in two. What is spoken keeps plain spaces.</summary>
@@ -322,13 +331,14 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
 
     private static long Plus(long ended, long open) => ended > long.MaxValue - open ? long.MaxValue : ended + open;
 
-    /// <param name="when">The time the figure covers, as it follows "Connections": "today", "since 1 Dec" or "this month".</param>
-    private static Figure Figure1(string when, long connections, long kb)
+    /// <param name="when">The time the figure covers, as it follows "Connections": "today", "since 5 Dec" or "this month".</param>
+    /// <param name="spoken">The same time as a screen reader says it, which may add the date the label leaves out.</param>
+    private static Figure Figure1(string when, string spoken, long connections, long kb)
     {
         int n = (int)Math.Min(connections, int.MaxValue);
         string data = Formats.FormatTotal(kb * 1000.0);
         string number = n < 0 ? "?" : n.ToString("N0", CultureInfo.CurrentCulture);
-        return new Figure("Connections " + Together(when), number, data + " data used", $"{Formats.FormatCount(n, "connection", "connections")} {when}, {data} data used");
+        return new Figure("Connections " + Together(when), number, data + " data used", $"{Formats.FormatCount(n, "connection", "connections")} {spoken}, {data} data used");
     }
 
     private static SnowflakeSummary Running(SnowflakeReading r, DateTimeOffset now)

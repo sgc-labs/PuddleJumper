@@ -161,6 +161,9 @@ internal sealed class ReleaseNews
     /// <summary>Whether the main window's note is wanted: a newer version is known and its note was not put away.</summary>
     internal bool NoteWanted => Newer is { } newer && (PutAway is not { } away || newer > away);
 
+    /// <summary>Whether the person put away, with Later, the main window's note that an update of the sharing program is ready; it stays away in any window opened after, for as long as the app runs.</summary>
+    internal bool SharingUpdatePutAway { get; set; }
+
     /// <summary>Puts the note for the version known now away, for as long as the app runs.</summary>
     internal void PutAwayNote() => PutAway = Newer;
 

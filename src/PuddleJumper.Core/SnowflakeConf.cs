@@ -26,7 +26,7 @@ public sealed record SnowflakeSettings(int Capacity, int MetricsPort, int CapGB,
 }
 
 /// <summary>
-/// Writes and reads snowflake.conf as strictly as the host does (see New-SnowflakeConf and ConvertFrom-SnowflakeConf in tools\ChappaaiSnowflake.ps1).
+/// Writes and reads snowflake.conf as strictly as the host does (see <c>ParseConfig</c> in snowflake/host/config.go).
 /// Rules: ASCII, at most 4 KB, one Key=Value per line, known keys once each, numbers in range with no sign or leading zero, test endpoints only for a test proxy.
 /// The strictness means nothing else can reach the file.
 /// </summary>
@@ -116,7 +116,7 @@ public static partial class SnowflakeConf
             if (test && (!has || e != value)) { why = $"a test proxy's {key} must be {value}"; return false; }
             if (!test && has) { why = $"{key} may only be set for a test proxy"; return false; }
         }
-        if (seen.Count > 0) { why = $"a key Chappa'ai does not write: {seen.Keys.First()}"; return false; }
+        if (seen.Count > 0) { why = $"a key Puddle Jumper does not write: {seen.Keys.First()}"; return false; }
         settings = new SnowflakeSettings(numbers["Capacity"], numbers["MetricsPort"], numbers["CapGB"], numbers["CapDay"], numbers["PauseOnBattery"] == 1, numbers["Enabled"] == 1, geo, geo6, test, keepLogs, spread, metered);
         return true;
     }

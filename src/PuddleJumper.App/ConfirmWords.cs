@@ -16,7 +16,7 @@ internal static class ConfirmWords
     internal const string KeepWhatIsThere = "Keep what is there";
 
     /// <summary>The "no" button of the button that deletes the logs: nothing is saved.</summary>
-    internal const string KeepThem = "Keep them";
+    internal const string KeepThem = "Keep the logs";
 
     /// <summary>The "no" button of the question for a lowered number of people.</summary>
     internal const string DoNotSave = "Do not save";
@@ -40,7 +40,7 @@ internal static class ConfirmWords
         "You can set it up again later. Sharing that another app set up is left as it is. Windows asks for your permission next.",
         "Remove sharing",
         "Keep it",
-        Removes: true);
+        Removes: true, AsksForPermission: true);
 
     /// <summary>Remove what is left of sharing, from the main window.</summary>
     internal static ConfirmCopy RemoveLeftover { get; } = new(
@@ -49,7 +49,7 @@ internal static class ConfirmWords
         "Puddle Jumper stays on this PC. Sharing that another app set up is left as it is. Windows asks for your permission next.",
         "Remove",
         "Not now",
-        Removes: true);
+        Removes: true, AsksForPermission: true);
 
     /// <summary>Remove sharing that another Windows account set up, from the main window. The line says that it goes for every account.</summary>
     internal static ConfirmCopy RemoveOthersSharing { get; } = new(
@@ -58,7 +58,7 @@ internal static class ConfirmWords
         "Puddle Jumper stays on this PC. Then you can set up sharing in this account. Sharing that another app set up is left as it is. Windows asks for your permission next.",
         "Remove sharing",
         "Keep it",
-        Removes: true);
+        Removes: true, AsksForPermission: true);
 
     /// <summary>Remove Puddle Jumper, removing sharing first.</summary>
     /// <param name="kind">Whether the app's own package removes it, or the person does so from Windows' list of installed apps.</param>
@@ -69,14 +69,14 @@ internal static class ConfirmWords
             "Then Puddle Jumper closes and Windows removes it. Windows asks for your permission for each of the two steps. Sharing that another app set up is left as it is. You can install it and set it up again later.",
             AppUninstall.YesLabel,
             AppUninstall.NoLabel,
-            Removes: true)
+            Removes: true, AsksForPermission: true)
         : new(
             "Remove Puddle Jumper from this PC?",
             "Sharing is removed first, then Windows' list of installed apps opens and you remove Puddle Jumper there. Anyone using it is moved to another volunteer's computer, and its program, settings, logs and totals are deleted.",
             "In the list, you press Uninstall beside Puddle Jumper (on Windows 11, under its three dots). Windows asks for your permission for each step. Sharing that another app set up is left as it is. You can install it and set it up again later.",
             AppUninstall.YesLabel,
             AppUninstall.NoLabel,
-            Removes: true);
+            Removes: true, AsksForPermission: true);
 
     /// <summary>
     /// Asks before deleting the logs. The line says what goes, that it is for good, what is spared (the totals)
@@ -87,12 +87,12 @@ internal static class ConfirmWords
     /// <param name="turnsOff">True when Save was pressed with logs turned off. That change is saved whichever button is pressed, and the line says so.</param>
     internal static ConfirmCopy DeleteLogs(string keep, bool savesOthers = false, bool turnsOff = false) => new(
         "Delete the logs?",
-        "Puddle Jumper's log, its record of crashes and its note of what it did are deleted for good. The totals are not." + (savesOthers ? " Your other changes in this window are saved with it." : "") + (turnsOff ? " Turning logs off is saved either way." : ""),
-        "The logs are the short notes kept for working out what went wrong. Windows asks for your permission with the save.",
+        "The sharing log, its crash log and the log of changes are deleted for good. The totals are not." + (savesOthers ? " Your other changes in this window are saved with it." : "") + (turnsOff ? " Turning logs off is saved either way." : ""),
+        "Logs help work out what went wrong. Windows asks for your permission with the save.",
         "Delete logs",
         keep,
         keep == KeepWhatIsThere ? "Keeps the logs. Your other changes are still saved." : "Keeps the logs. Nothing is saved.",
-        Removes: true);
+        Removes: true, AsksForPermission: true);
 
     /// <summary>
     /// Said by each question that leads to the helper's update, which closes sharing's folders to every account but this one, administrators, SYSTEM and the service
@@ -107,7 +107,7 @@ internal static class ConfirmWords
         "Your settings and totals are kept. " + OnlyThisAccount + " Windows asks for your permission next.",
         "Update Snowflake",
         "Not now",
-        GoesAheadIsMain: true);
+        GoesAheadIsMain: true, AsksForPermission: true);
 
     /// <summary>
     /// Put back the Snowflake that ships with this app when the one in use came with no version of it.
@@ -119,7 +119,7 @@ internal static class ConfirmWords
         "Snowflake goes back to the version that comes with Puddle Jumper, which may be older. Your settings and totals are kept. " + OnlyThisAccount + " Windows asks for your permission next.",
         "Replace Snowflake",
         "Not now",
-        GoesAheadIsMain: true);
+        GoesAheadIsMain: true, AsksForPermission: true);
 
     /// <summary>Copy Snowflake back from the app's folder when it is missing. Nobody is being helped then, since it cannot run.</summary>
     internal static ConfirmCopy PutBackSharing { get; } = new(
@@ -128,7 +128,7 @@ internal static class ConfirmWords
         "Your settings and totals are kept. " + OnlyThisAccount + " Windows asks for your permission next.",
         "Put back Snowflake",
         "Not now",
-        GoesAheadIsMain: true);
+        GoesAheadIsMain: true, AsksForPermission: true);
 
     /// <summary>The question for the sharing program's button in each state that offers it.</summary>
     internal static ConfirmCopy ForSharing(SharingProgramState state) => state switch
@@ -146,7 +146,7 @@ internal static class ConfirmWords
         OnlyThisAccount + " Windows asks for your permission next.",
         "Finish updating",
         "Not now",
-        GoesAheadIsMain: true);
+        GoesAheadIsMain: true, AsksForPermission: true);
 
     /// <summary>Close Settings with unsaved changes. "No" goes back to the window with the changes kept.</summary>
     internal static ConfirmCopy CloseUnsaved { get; } = new(
@@ -177,10 +177,10 @@ internal static class ConfirmWords
         return new(
             action + "?",
             "Sharing stops for a moment, and anyone being helped moves to another volunteer's computer. If sharing was paused, it runs for up to 30 seconds first, then pauses again.",
-            "It adds or updates the list of countries used for counts. Windows asks for your permission next.",
+            "It adds or updates the list Puddle Jumper uses to count the people it helps by country. Windows asks for your permission next.",
             add ? "Add" : "Update",
             "Not now",
-            GoesAheadIsMain: true);
+            GoesAheadIsMain: true, AsksForPermission: true);
     }
 
     /// <summary>

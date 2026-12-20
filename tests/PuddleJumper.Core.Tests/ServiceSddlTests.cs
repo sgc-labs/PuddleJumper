@@ -104,9 +104,10 @@ public sealed class ServiceSddlTests
     }
 
     [Fact]
-    public void RightsOtherThanTheTwoChappaaiGrantsAreRefused()
+    public void RightsOtherThanTheTwoGrantsAreRefused()
     {
-        Assert.Throws<ArgumentException>(() => ServiceSddl.WithUser(Typical, User, true, "GA"));
+        ArgumentException refused = Assert.Throws<ArgumentException>(() => ServiceSddl.WithUser(Typical, User, true, "GA"));
+        Assert.StartsWith("Rights Puddle Jumper does not grant.", refused.Message, StringComparison.Ordinal);   // names this app, not another
         Assert.Throws<ArgumentException>(() => ServiceSddl.WithUser(Typical, User, true, "CCDCLCSWRPWPDTLOCRSDRCWDWO"));   // full control
     }
 }

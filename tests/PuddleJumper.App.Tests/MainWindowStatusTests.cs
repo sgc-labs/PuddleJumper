@@ -134,9 +134,9 @@ public sealed class MainWindowStatusTests
         var w = new PjWindow { SaveRecord = () => saves++ };
         w.Apply(Reading(ProxyState.Error), Taken);
         Assert.Equal(Visibility.Visible, w.AAction.Visibility);
-        Assert.Equal("Save a record for troubleshooting", w.AAction.Content);
-        Assert.Equal("Save a record for troubleshooting", System.Windows.Automation.AutomationProperties.GetName(w.AAction));
-        Assert.Contains("press Save a record for troubleshooting", SnowflakeSummary.Of(Reading(ProxyState.Error)).More, StringComparison.Ordinal);
+        Assert.Equal("Save a log file", w.AAction.Content);
+        Assert.Equal("Save a log file", System.Windows.Automation.AutomationProperties.GetName(w.AAction));
+        Assert.Contains("press Save a log file", SnowflakeSummary.Of(Reading(ProxyState.Error)).More, StringComparison.Ordinal);
         Click(w.AAction);
         Assert.Equal(1, saves);
         w.Close();
@@ -353,7 +353,7 @@ public sealed class MainWindowStatusTests
     });
 
     /// <summary>
-    /// Issue 18: the whole reason a run did not finish is on the progress window and, once that is closed, behind Learn more for a minute. After that the way back to it is the record for troubleshooting in About,
+    /// Issue 18: the whole reason a run did not finish is on the progress window and, once that is closed, behind Learn more for a minute. After that the way back to it is the log file in About,
     /// not a Details button: what a person does after a failure is press the same button again (which gives the reason again), or give someone the record, and the reasons that need that say so by the
     /// button's name. This holds the pieces together on the real window: the reason names the button, the minute ends, About is still on the window and the button it names is in About.
     /// </summary>
@@ -443,6 +443,33 @@ public sealed class MainWindowStatusTests
             RunUpdate = run ?? (_ => Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, false), false))),
         };
     }
+
+    [Fact]
+    public void OnlyAnUpdateThatIsReadyCanBePutAwayWithLater() => Sta.Run(() =>
+    {
+        // a repair or a replacement is what lets sharing run, so it keeps its card; an update that is ready may wait
+        foreach (SharingProgramState state in new[] { SharingProgramState.NeedsRepair, SharingProgramState.Different })
+        {
+            PjWindow other = Updating(() => state);
+            other.Apply(Reading(), Taken);
+            Wait(other.CheckSharingAsync());
+            Assert.Equal(Visibility.Visible, other.AUpdate.Visibility);
+            Assert.Equal(Visibility.Collapsed, other.AUpdateLater.Visibility);
+            other.Close();
+        }
+        PjWindow w = Updating(() => SharingProgramState.UpdateReady);
+        w.Apply(Reading(), Taken);
+        Wait(w.CheckSharingAsync());
+        Assert.Equal(Visibility.Visible, w.AUpdateLater.Visibility);
+        Assert.Equal("Later", w.AUpdateLater.Content);
+        Assert.Equal("Puts this note away for now.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AUpdateLater));
+        w.AUpdateLater.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);
+        Assert.True(w.News.SharingUpdatePutAway);   // kept with the news, so a window opened later leaves it away too
+        Wait(w.CheckSharingAsync());   // a look that finds the same update does not bring the card back
+        Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);
+        w.Close();
+    });
 
     [Theory]
     [InlineData(SharingProgramState.UpdateReady, PjWindow.SharingUpdateLine)]

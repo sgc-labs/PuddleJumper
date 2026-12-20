@@ -8,7 +8,7 @@ namespace PuddleJumper.Core;
 public static class SnowflakeOperations
 {
     /// <summary>SHA-256 of the one sgc-snowflake.exe this version may install. Change it together with the program; a test checks it matches snowflake\SHA256SUMS.</summary>
-    public const string PinnedExeSha256 = "8d978aa3d3bf7fbf7fe75f9eaeac7c0c29c63f992681f969e3d29ed74d10d103";
+    public const string PinnedExeSha256 = "8b517c92887f58bb80310baa2e654b7976f7c763e0faee4bebc771ac3def2023";
 
     /// <summary>
     /// SHA-256 of earlier programs that read the <c>PauseOnMetered</c> line. When the pin changes and the old program reads that line,
@@ -21,6 +21,7 @@ public static class SnowflakeOperations
         "a424f49abfd074d4193823a65ac0deb06bb0f756e6db381f8053e318ce5ac0ab",
         "913d6a807fd1679afda28688751bd207307ff4558040265a11b45e4f115c9b23",
         "d9d6c89c014d492bd3d3ca00e1b5595d2d84bbee5e903b81ed0da6d225993c73",
+        "8d978aa3d3bf7fbf7fe75f9eaeac7c0c29c63f992681f969e3d29ed74d10d103",
     ];
 
     /// <summary>
@@ -54,6 +55,7 @@ public static class SnowflakeOperations
         "a424f49abfd074d4193823a65ac0deb06bb0f756e6db381f8053e318ce5ac0ab",
         "913d6a807fd1679afda28688751bd207307ff4558040265a11b45e4f115c9b23",
         "d9d6c89c014d492bd3d3ca00e1b5595d2d84bbee5e903b81ed0da6d225993c73",
+        "8d978aa3d3bf7fbf7fe75f9eaeac7c0c29c63f992681f969e3d29ed74d10d103",
     ];
 
     /// <summary>

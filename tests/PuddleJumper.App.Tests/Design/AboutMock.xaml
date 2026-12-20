@@ -25,6 +25,12 @@
         <StackPanel Margin="28,24,28,0">
             <TextBlock x:Name="AWhat" Text="Lets people whose internet is censored connect through this PC." Style="{StaticResource Brand.Style.Text.Body}"
                        TextAlignment="Center" HorizontalAlignment="Center" />
+            <Expander x:Name="ASafe" Header="Is it safe for me?" Style="{StaticResource Brand.Style.Disclosure}" Margin="0,16,0,0" HorizontalAlignment="Center">
+                <StackPanel x:Name="AAnswers" Width="384">
+                    <Button x:Name="ALegalFaq" Style="{StaticResource Brand.Style.Button.Quiet}" Content="Open the legal FAQ" HorizontalAlignment="Left" Margin="0,4,0,0"
+                            AutomationProperties.HelpText="Opens the Tor Project's legal FAQ for Tor relay operators in your browser." />
+                </StackPanel>
+            </Expander>
             <WrapPanel HorizontalAlignment="Center" Margin="0,16,0,0">
                 <Button x:Name="ALicence" Style="{StaticResource Brand.Style.Button.Quiet}" Content="Licence" Margin="2,0"
                         AutomationProperties.HelpText="Opens the licence, GNU GPL version 3 or later." />
@@ -33,18 +39,12 @@
                 <Button x:Name="ANotices" Style="{StaticResource Brand.Style.Button.Quiet}" Content="Other software" Margin="2,0"
                         AutomationProperties.HelpText="Opens the list of other software it uses, and their licences." />
             </WrapPanel>
-            <Button x:Name="AReport" Style="{StaticResource Brand.Style.Button.Secondary}" Content="Save a record for troubleshooting" HorizontalAlignment="Center" Margin="0,8,0,0"
-                    AutomationProperties.Name="Save a record for troubleshooting"
-                    AutomationProperties.HelpText="Saves a text file about setup and sharing on this PC, for someone helping you. Nothing is sent." />
+            <Button x:Name="AReport" Style="{StaticResource Brand.Style.Button.Secondary}" Content="Save a log file" HorizontalAlignment="Center" Margin="0,8,0,0"
+                    AutomationProperties.Name="Save a log file"
+                    AutomationProperties.HelpText="Saves a text file about sharing on this PC, for someone helping you. Nothing is sent." />
             <TextBlock x:Name="AReportAbout" Style="{StaticResource Brand.Style.Text.Secondary}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0"
-                       Text="Saves a text file about setup and sharing on this PC, for someone helping you. Nothing is sent." />
-            <Expander x:Name="ASafe" Header="Is it safe for me?" Style="{StaticResource Brand.Style.Disclosure}" Margin="0,16,0,0" HorizontalAlignment="Center">
-                <StackPanel x:Name="AAnswers" Width="384">
-                    <Button x:Name="ALegalFaq" Style="{StaticResource Brand.Style.Button.Quiet}" Content="Open the legal FAQ" HorizontalAlignment="Left" Margin="0,4,0,0"
-                            AutomationProperties.HelpText="Opens the Tor Project's legal FAQ for Tor relay operators in your browser." />
-                </StackPanel>
-            </Expander>
-            <Expander x:Name="ASmallPrint" Header="Legal, and what is shared" Style="{StaticResource Brand.Style.Disclosure}" Margin="0,8,0,0" HorizontalAlignment="Center">
+                       Text="Saves a text file about sharing on this PC, for someone helping you. Nothing is sent." />
+            <Expander x:Name="ASmallPrint" Header="Legal, and what is shared" Style="{StaticResource Brand.Style.Disclosure}" Margin="0,16,0,0" HorizontalAlignment="Center">
                 <StackPanel Width="384">
                     <TextBlock Style="{StaticResource Brand.Style.Text.Caption}" Text="Copyright (C) 2026 SGC Labs contributors. This program comes with ABSOLUTELY NO WARRANTY. This is free software, and you are welcome to redistribute it under the terms of the GNU General Public License, version 3 or later." />
                     <TextBlock Style="{StaticResource Brand.Style.Text.Caption}" Margin="0,8,0,0" Text="People you help can see this PC's internet address. So can the Tor Project's servers Puddle Jumper talks to, and two servers, one run by Google and one by BlackBerry, that help it find that address. GitHub sees it when Puddle Jumper checks for new versions. What the people send passes through this PC, encrypted, and goes only to the Tor Project's server. It is other people's data, and Puddle Jumper cannot read it. Sites they visit do not see your address." />

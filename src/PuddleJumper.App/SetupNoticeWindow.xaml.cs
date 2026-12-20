@@ -8,7 +8,7 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Explains what setting up Puddle Jumper means before Set up does anything, with every detail behind "Exactly what is shared".
+/// Explains what setting up sharing means before Set up does anything, with every detail behind "Exactly what is shared".
 /// Closes with true when the person chooses Set up.
 /// More: docs/csharp-design-notes.md, "Setup notice keyboard and reader".
 /// </summary>
@@ -52,7 +52,8 @@ public partial class SetupNoticeWindow : Window
             _ = AParagraphs.Children.Add(DialogLook.Line(this, "Brand.Style.Text.Secondary", paragraph, top: 8));
         }
         ScrollAccess.FitToScreen(this);
-        ScrollAccess.KeyboardReachable(AScroll, "What setting up Puddle Jumper means, scrolling text");
+        ScrollAccess.KeyboardReachable(AScroll, "What setting up sharing means, scrolling text");
+        ActionButton.Shield(ASetUp, asksForPermission: true);   // the consent is the last step before Windows asks for permission
         ASetUp.Click += (_, _) => Choose();
         PreviewKeyDown += OnPreviewKeyDown;
         System.Windows.Input.FocusManager.AddGotFocusHandler(this, OnFocusMoved);   // the focus the window holds, which a window that is not the active one has too (a test)

@@ -113,6 +113,10 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
             Assert.True(b.Left >= band.Left - 0.5 && b.Right <= band.Right + 0.5 && b.Top >= band.Top - 0.5 && b.Bottom <= band.Bottom + 0.5, $"{where}: a band button ({b}) is not inside the band ({band})");
         }
         Assert.False(settings.IntersectsWith(Inflate(about, -1)), $"{where}: Settings and About overlap");
+        if (settings.Top < about.Bottom && about.Top < settings.Bottom)   // side by side: the gap keeps their high contrast boxes apart (sgc-labs/sgc-shared#178, DESIGN_SYSTEM.md)
+        {
+            Assert.True(about.Left - settings.Right >= 7.5, $"{where}: Settings and About are {about.Left - settings.Right} apart; links side by side on the band sit 8 apart");
+        }
         foreach (TextBlock name in Visuals(w.AHeader).OfType<TextBlock>().Where(t => t.IsVisible && t.Text.Length > 0 && !InsideButton(t)))
         {
             Rect n = Box(name, w);

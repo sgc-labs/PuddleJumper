@@ -39,7 +39,7 @@ A file left from before may still have the folder's list. It is rewritten with t
 
 By default the runtime writes only the crashing goroutine (`GOTRACEBACK=single`), which is a few KB.
 
-The host caps the file when it starts. Past `maxCrashLogSize` (256 KB), `crash.log` becomes `crash.log.1` and replaces the older one. So at most two files of about 256 KB each are kept.
+The host caps the file when it starts. Past `maxCrashLogSize` (256 KB), `crash.log` becomes `crash.log.1` and replaces the older one. Scrubbing keeps at most the last 1 MB (`maxCrashScrub`) of each file, and a `crash.log` over 256 KB is moved aside, so the two files are about 1.3 MB at most together (1 MB and 256 KB), plus what one more crash writes.
 
 Nothing but crash output is written to the file. An empty or missing file means no crash.
 
@@ -48,6 +48,8 @@ Nothing but crash output is written to the file. An empty or missing file means 
 `countryList` (snowflake/host/geolist.go) holds the two country lists, IPv4 and IPv6, as compact, sorted arrays. It answers exactly what the Tor Project's geoip package answers (module `gitlab.torproject.org/tpo/anti-censorship/geoip`, which this host used before). The proxy library calls it through its GeoIP interface: `GetCountryByAddr` in `proxy/lib/snowflake.go`, once for each connection that ends. The library does not load the lists. The host does, in `geoIP()`.
 
 Why it exists: the upstream package keeps every range as two net.IP slices and a country string. Each slice costs a 24-byte slice header plus a 16-byte array, and 8 more bytes of rounding. That comes to about 100 bytes a range. The lists have 684,000 ranges, so they took 101 MB of live heap in a program that otherwise idles. Here a range takes 10 bytes (IPv4) or 34 bytes (IPv6), and the 250 or so country names are stored once. The total is about 14 MB.
+
+Why memory is given back once: reading the files leaves about 90 MB of garbage (the lines read and the arrays that grew while the lists were built). Go keeps freed memory for itself for some minutes before it returns it to Windows, so without the call (`debug.FreeOSMemory`, once after the lists load) the program would stay several times the size of its lists while it idles. Nothing else about the collector is changed.
 
 These behaviours are kept on purpose, so that every answer is the same:
 

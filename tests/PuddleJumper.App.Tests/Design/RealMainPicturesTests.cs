@@ -219,7 +219,7 @@ public sealed class RealMainPicturesTests
                 }
                 Looks.ShowOutOfSight(w);
             }
-            Assert.Equal(paused ? "Paused" : "Sharing's status cannot be read", w.AHero.Headline);
+            Assert.Equal(paused ? "Paused" : "Cannot check sharing", w.AHero.Headline);
             string file = $"{name}{(text > 100 ? $"-{text}" : string.Empty)}-{Scenes.Slug(mode)}";
             BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
             PictureChecks.AssertDrawnAndLegible(w, picture, file);

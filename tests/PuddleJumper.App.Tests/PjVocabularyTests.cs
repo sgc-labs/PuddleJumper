@@ -95,7 +95,7 @@ public sealed class PjVocabularyTests
         yield return UpdatedWhileOpen.Sentence;
         yield return UpdatedWhileOpen.Button;
         yield return UpdatedWhileOpen.ButtonHelp;
-        foreach (ConfirmCopy copy in new[] { ConfirmWords.UpdateSharing, ConfirmWords.ReplaceSharing, ConfirmWords.PutBackSharing, ConfirmWords.FinishUpdate, ConfirmWords.RemoveLeftover, ConfirmWords.RemoveOthersSharing, ConfirmWords.OpenNewVersion, ConfirmWords.CloseUnsaved, ConfirmWords.DeleteLogs("Keep them", savesOthers: true), ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true) })
+        foreach (ConfirmCopy copy in new[] { ConfirmWords.UpdateSharing, ConfirmWords.ReplaceSharing, ConfirmWords.PutBackSharing, ConfirmWords.FinishUpdate, ConfirmWords.RemoveLeftover, ConfirmWords.RemoveOthersSharing, ConfirmWords.OpenNewVersion, ConfirmWords.CloseUnsaved, ConfirmWords.DeleteLogs("Keep the logs", savesOthers: true), ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true) })
         {
             yield return copy.Question;
             yield return copy.Line;
@@ -182,7 +182,7 @@ public sealed class PjVocabularyTests
     /// <summary>What names the program being updated: the card, the strip, the button and its help, and the question. "Sharing" stays the word for the state.</summary>
     private static readonly string[] UpdateOfSnowflake =
     [
-        MainWindow.SharingUpdateLine, MainWindow.SharingRepairLine, MainWindow.SharingUpdateHelp, MainWindow.SharingRepairHelp,
+        MainWindow.SharingUpdateLine, MainWindow.SharingRepairLine, MainWindow.SharingUpdateHelp, MainWindow.SharingRepairHelp, "Later, for the Snowflake update",   // the spoken name of Later on the update card
         SettingsWindow.SharingUpdateText, SettingsWindow.SharingRepairText, ConfirmWords.UpdateSharing.Question, ConfirmWords.UpdateSharing.Yes, ConfirmWords.FinishUpdate.Question,
         MainWindow.SharingDifferentLine, MainWindow.SharingDifferentHelp, MainWindow.SharingPutBack, SettingsWindow.SharingDifferentText,
         ConfirmWords.ReplaceSharing.Question, ConfirmWords.ReplaceSharing.Yes, ConfirmWords.ReplaceSharing.More,   // a different version put back
@@ -268,7 +268,7 @@ public sealed class PjVocabularyTests
     {
         Assert.Equal("Puddle Jumper lets you help people in countries that censor the internet. They can connect to the Tor network through your PC. It uses Snowflake, the program from Tor that does the sharing, and is not made by the Tor Project. Tor is a network, run by volunteers, that keeps the sites people visit from learning where they are.", SharingNotice.What);
         Assert.Equal(SharingNotice.What, SetupNotice.What);
-        Assert.Equal("Set up Puddle Jumper?", SetupNotice.Heading);
+        Assert.Equal("Set up sharing?", SetupNotice.Heading);
     }
 
     [Fact]

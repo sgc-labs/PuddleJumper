@@ -135,7 +135,7 @@ internal static class PjUiNames
         ConfirmWords.RemoveSharing,
         ConfirmWords.RemoveApp(UninstallKind.Package),
         ConfirmWords.RemoveApp(UninstallKind.InstalledAppsPage),
-        ConfirmWords.DeleteLogs("Keep them"),
+        ConfirmWords.DeleteLogs("Keep the logs"),
         ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, savesOthers: true),
         ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true),
         ConfirmWords.UpdateSharing,

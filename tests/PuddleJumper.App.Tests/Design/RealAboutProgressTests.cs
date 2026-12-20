@@ -40,8 +40,8 @@ public sealed class RealAboutProgressTests
     {
         AboutWindow w = About();
         int shown = Shown(w);
-        Assert.True(shown <= 58, $"{shown} words on show in the real About window, budget 58");   // 63 until #198 shortened the line under Save a record for troubleshooting
-        Assert.True(shown >= 57, $"{shown} words is more than one under the budget of 58: set the budget to the true number");
+        Assert.True(shown <= 55, $"{shown} words on show in the real About window, budget 55");   // 63 until #198 shortened the line under Save a log file
+        Assert.True(shown >= 54, $"{shown} words is more than one under the budget of 55: set the budget to the true number");
         Assert.False(w.ASmallPrint.IsExpanded);                               // closed until a person opens it
         Assert.False(w.ALegal.IsVisible || w.AShare.IsVisible || w.ASnowflake.IsVisible || w.ANotAffiliated.IsVisible);
         w.ASmallPrint.IsExpanded = true;

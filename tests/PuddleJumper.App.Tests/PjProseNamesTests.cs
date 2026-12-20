@@ -6,7 +6,7 @@ namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// The documents that tell a person what to press name only what the app has. One document said "Save a support report" for a button that
-/// says "Save a record for troubleshooting"; <c>PjAboutSupportReportTests</c> holds one sentence against that name, and these hold every document listed in <see cref="Documents"/> against every name:
+/// says "Save a log file"; <c>PjAboutSupportReportTests</c> holds one sentence against that name, and these hold every document listed in <see cref="Documents"/> against every name:
 /// the real ones are read from the program (<see cref="PjUiNames"/>, no window is shown) and the documents are read the way they quote names (<see cref="UiNameScan"/>).
 /// What a document marks as pressed (after "press", "choose" or "tick", as "the button X", in a column of buttons, in a sketch) is held to the buttons, switches and menu entries only
 /// (<see cref="PjUiNames.Buttons"/>); the other conventions (a step of Settings &gt; X, "X in Settings", a bold name with words added or taken away) are held to every name, headings and titles too.
@@ -65,20 +65,20 @@ public sealed class PjProseNamesTests
     /// </summary>
     private static readonly (string File, string Name, int Line, string Now)[] Retired =
     [
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Start when I sign in to Windows", 85,"Open Puddle Jumper when I sign in to Windows, in Settings (#95)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Update sharing", 84,"Update Snowflake (#102)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Update sharing", 122,"Update Snowflake (#102)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Start sharing, Pause sharing, Continue sharing and Switch sharing on", 82, "Start sharing, Pause sharing (#247)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Continue sharing or the PC restarts", 116, "Start sharing or the PC restarts (#247)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Start sharing, Pause sharing, Continue sharing and Switch sharing on", 82, "Start sharing, Pause sharing (#247)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Continue sharing or the PC restarts", 121, "Start sharing or the PC restarts (#247)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Start when I sign in to Windows", 87,"Open Puddle Jumper when I sign in to Windows, in Settings (#95)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Update sharing", 86,"Update Snowflake (#102)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Update sharing", 124,"Update Snowflake (#102)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Start sharing, Pause sharing, Continue sharing and Switch sharing on", 84, "Start sharing, Pause sharing (#247)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Continue sharing or the PC restarts", 118, "Start sharing or the PC restarts (#247)"),
+        ("docs/release-notes-puddle-jumper-0.9.0.md", "Start sharing, Pause sharing, Continue sharing and Switch sharing on", 84, "Start sharing, Pause sharing (#247)"),
+        ("docs/release-notes-puddle-jumper-0.9.0.md", "Continue sharing or the PC restarts", 123, "Start sharing or the PC restarts (#247)"),
         // one name for each removal, said the same everywhere (#251): the button Settings called "Remove sharing but keep the app" is "Remove sharing"
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Remove sharing but keep the app", 61, "Remove sharing (#251)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Remove sharing but keep the app", 84, "Remove sharing (#251)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Remove sharing but keep the app", 123, "Remove sharing (#251)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Remove sharing but keep the app", 27, "Remove sharing (#251)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Remove sharing but keep the app", 84, "Remove sharing (#251)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Remove sharing but keep the app", 128, "Remove sharing (#251)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Remove sharing but keep the app", 63, "Remove sharing (#251)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Remove sharing but keep the app", 86, "Remove sharing (#251)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Remove sharing but keep the app", 125, "Remove sharing (#251)"),
+        ("docs/release-notes-puddle-jumper-0.9.0.md", "Remove sharing but keep the app", 29, "Remove sharing (#251)"),
+        ("docs/release-notes-puddle-jumper-0.9.0.md", "Remove sharing but keep the app", 86, "Remove sharing (#251)"),
+        ("docs/release-notes-puddle-jumper-0.9.0.md", "Remove sharing but keep the app", 130, "Remove sharing (#251)"),
     ];
 
     [Fact]
@@ -216,8 +216,8 @@ public sealed class PjProseNamesTests
         Assert.DoesNotContain(UiNameScan.Key(ConfirmCopies.All[0].Question), PjUiNames.Real);
         Assert.DoesNotContain(UiNameScan.Key(ConfirmCopies.All[0].Question), PjUiNames.Buttons);
         Assert.DoesNotContain("Shows what Puddle Jumper shares and with whom, then puts it on this PC. Windows asks for your permission first", PjUiNames.Real);
-        Assert.Contains("Set up Puddle Jumper on this PC", PjUiNames.Real);   // what a screen reader says for the main button when it reads Set up
-        Assert.DoesNotContain("Set up Puddle Jumper on this PC", PjUiNames.Buttons);
+        Assert.Contains("Set up sharing on this PC", PjUiNames.Real);   // what a screen reader says for the main button when it reads Set up
+        Assert.DoesNotContain("Set up sharing on this PC", PjUiNames.Buttons);
         Assert.True(PjUiNames.Buttons.IsSubsetOf(PjUiNames.Real));
         Assert.True(PjUiNames.Buttons.Count < PjUiNames.Real.Count, "every name is a button: the buttons are not told from the headings and titles");
         Assert.All(PjUiNames.Buttons, b => Assert.True(b.Split(' ').Length <= 10, $"\"{b}\" is longer than the scanner reads as a name"));
@@ -227,7 +227,7 @@ public sealed class PjProseNamesTests
 
     private static readonly IReadOnlySet<string> Fake = new HashSet<string>(StringComparer.Ordinal)
     {
-        "Set up", "Cancel", "Settings", "About", "Save a record for troubleshooting", "Keep logs", "Remove Puddle Jumper", "Start sharing", "Pause sharing", "Start when I sign in to Windows",
+        "Set up", "Cancel", "Settings", "About", "Save a log file", "Keep logs", "Remove Puddle Jumper", "Start sharing", "Pause sharing", "Start when I sign in to Windows",
         "Keep it", "Remove sharing", "Legal, and what is shared",
     };
 
@@ -276,7 +276,7 @@ public sealed class PjProseNamesTests
     [Theory]
     [InlineData("Press **Set up** and then Windows asks.")]
     [InlineData("Press Set up. A window opens.")]
-    [InlineData("Open About and press Save a record for troubleshooting, then give the file to someone.")]
+    [InlineData("Open About and press Save a log file, then give the file to someone.")]
     [InlineData("Open it, press Settings, then press Remove Puddle Jumper...; it asks first.")]
     [InlineData("Tick \"Start when I sign in to Windows\" in the tray menu.")]
     [InlineData("**Remove Puddle Jumper...** in Settings asks first.")]
@@ -312,7 +312,7 @@ public sealed class PjProseNamesTests
 
     private static readonly IReadOnlySet<string> FakeButtons = new HashSet<string>(StringComparer.Ordinal)
     {
-        "Set up", "Cancel", "Save a record for troubleshooting", "Keep logs", "Remove Puddle Jumper", "Start sharing", "Pause sharing", "Keep it",
+        "Set up", "Cancel", "Save a log file", "Keep logs", "Remove Puddle Jumper", "Start sharing", "Pause sharing", "Keep it",
     };
 
     private static IReadOnlyList<string> NamesNotAButton(string document) => [.. UiNameScan.Scan("fake.md", document, Fake, false, FakeButtons).Hits.Select(h => h.Name)];

@@ -90,6 +90,8 @@ public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyLis
         // The headline does not name the app, so prefix it. Trailing dots and ellipses are cut
         // so every state reads the same way for a screen reader ("Checking…" becomes "Checking").
         string tooltip = "Puddle Jumper - " + summary.Headline.TrimEnd('…', '.', ' ');
+        // A pause is the one state whose line the tray says too: the pause does not last a restart, and the tray is where a person sees "Paused" with the window closed.
+        if (summary.LineInTooltip) { tooltip += ". " + summary.Line.TrimEnd('…', '.', ' '); }
         return new TrayModel(Fit(tooltip), summary.IsLooking ? null : summary.Level, menu);
     }
 

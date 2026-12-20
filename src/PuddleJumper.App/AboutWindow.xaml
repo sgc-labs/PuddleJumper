@@ -34,14 +34,32 @@
                                     AutomationProperties.HelpText="Asks GitHub if a newer version is out. Nothing is downloaded." />
                             <Button x:Name="AGetNew" Style="{DynamicResource Brand.Style.Button.Header.Edged}" HorizontalAlignment="Center" Margin="0,12,0,0" Click="OnGetNew"
                                     AutomationProperties.HelpText="Opens the page Puddle Jumper is downloaded from, in your browser." Visibility="Collapsed" />
-                            <TextBlock x:Name="ANewState" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0"
-                                       AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
+                            <!-- What the check came to: a shape and the words, so it is never said by colour alone. The row, and with it the words, shows only once a check has answered. -->
+                            <Grid x:Name="ANewRow" HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <d:StateMark x:Name="ANewMark" Style="{DynamicResource Brand.Style.StateMark}" Level="Paused" Margin="0,0,8,0" VerticalAlignment="Top" />
+                                <TextBlock x:Name="ANewState" Grid.Column="1" TextAlignment="Center" TextWrapping="Wrap"
+                                           AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
+                            </Grid>
                         </StackPanel>
                     </d:BrandHeader.Actions>
                 </d:BrandHeader>
 
                 <StackPanel Margin="28,24,28,20">
                     <TextBlock x:Name="AWhat" Style="{DynamicResource Brand.Style.Text.Body}" TextAlignment="Center" HorizontalAlignment="Center" />
+
+                    <!-- A beginner's questions before they share, one line each, the question in bold (SafetyAnswers, filled in by the code), and the Tor Project's
+                         legal FAQ under the answer about the law. Right under what the app is, above the links to the developers' pages. Closed until the person opens it. -->
+                    <d:Disclosure x:Name="ASafe" Header="Is it safe for me?" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,16,0,0" HorizontalContentAlignment="Center"
+                              AutomationProperties.Name="Is it safe for me">
+                        <StackPanel x:Name="AAnswers">
+                            <Button x:Name="ALegalFaq" Content="Open the legal FAQ" Style="{DynamicResource Brand.Style.Button.Quiet}" HorizontalAlignment="Left" Margin="0,4,0,0" Click="OnLegalFaq"
+                                    AutomationProperties.HelpText="Opens the Tor Project's legal FAQ for Tor relay operators in your browser." />
+                        </StackPanel>
+                    </d:Disclosure>
 
                     <!-- a wrapping row: with a long translation or a big font the three buttons go onto a second line, never off the edge -->
                     <WrapPanel HorizontalAlignment="Center" Margin="0,16,0,-8">
@@ -54,9 +72,9 @@
                     </WrapPanel>
                     <!-- One line under the button says what it is for. The label stays short and the detail is the help text, so a screen reader
                          and voice commands use the same name as the button. -->
-                    <Button x:Name="AReport" Content="Save a record for troubleshooting" Style="{DynamicResource Brand.Style.Button.Secondary}" HorizontalAlignment="Center" Margin="0,8,0,0" Click="OnReport"
-                            AutomationProperties.Name="Save a record for troubleshooting"
-                            AutomationProperties.HelpText="Saves a text file about setup and sharing on this PC, for someone helping you. Nothing is sent." />
+                    <Button x:Name="AReport" Content="Save a log file" Style="{DynamicResource Brand.Style.Button.Secondary}" HorizontalAlignment="Center" Margin="0,8,0,0" Click="OnReport"
+                            AutomationProperties.Name="Save a log file"
+                            AutomationProperties.HelpText="Saves a text file about sharing on this PC, for someone helping you. Nothing is sent." />
                     <TextBlock x:Name="AReportAbout" Style="{DynamicResource Brand.Style.Text.Secondary}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0" />
                     <TextBlock x:Name="AReportState" Style="{DynamicResource Brand.Style.Text.Body}" TextAlignment="Center" Margin="0,12,0,0"
                                AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
@@ -77,19 +95,9 @@
                                  Visibility="Collapsed" />
                     </Grid>
 
-                    <!-- A beginner's questions before they share, one line each, the question in bold (SafetyAnswers, filled in by the code), and the Tor Project's
-                         legal FAQ under the answer about the law. Closed until the person opens it. -->
-                    <d:Disclosure x:Name="ASafe" Header="Is it safe for me?" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,16,0,0" HorizontalContentAlignment="Center"
-                              AutomationProperties.Name="Is it safe for me">
-                        <StackPanel x:Name="AAnswers">
-                            <Button x:Name="ALegalFaq" Content="Open the legal FAQ" Style="{DynamicResource Brand.Style.Button.Quiet}" HorizontalAlignment="Left" Margin="0,4,0,0" Click="OnLegalFaq"
-                                    AutomationProperties.HelpText="Opens the Tor Project's legal FAQ for Tor relay operators in your browser." />
-                        </StackPanel>
-                    </d:Disclosure>
-
                     <!-- The small print: the notice GPL-3.0 asks for, who sees the address and where the data goes, what Snowflake is (the one place besides the setup
                          notice that names it), and that this is not the Tor Project's. Closed until the person opens it. -->
-                    <d:Disclosure x:Name="ASmallPrint" Header="Legal, and what is shared" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,8,0,0" HorizontalContentAlignment="Center"
+                    <d:Disclosure x:Name="ASmallPrint" Header="Legal, and what is shared" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,16,0,0" HorizontalContentAlignment="Center"
                               AutomationProperties.Name="Legal, and what is shared">
                         <StackPanel>
                             <TextBlock x:Name="ALegal" Style="{DynamicResource Brand.Style.Text.Caption}" />

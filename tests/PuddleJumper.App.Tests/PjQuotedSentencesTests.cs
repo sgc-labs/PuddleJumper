@@ -108,9 +108,9 @@ public sealed class PjQuotedSentencesTests
             ["removing is resumable"] = "a claim that was corrected",
             ["something else"] = "what the vocabulary writes for a value off its list",
             ["not valid"] = "what the message reader says, in short",
-            ["Ended: a check refused to go ahead, so nothing was changed"] = "a line of the record for troubleshooting, put together from parts (SupportReport)",
-            ["Why:"] = "the label of a line in the record for troubleshooting (SupportReport)",
-            ["a reason this version does not know"] = "what the record for troubleshooting says for a reason off its list (SupportReport)",
+            ["Ended: a check refused to go ahead, so nothing was changed"] = "a line of the log file, put together from parts (SupportReport)",
+            ["Why:"] = "the label of a line in the log file (SupportReport)",
+            ["a reason this version does not know"] = "what the log file says for a reason off its list (SupportReport)",
             ["continue whatever it returns"] = "a flag of Windows Installer's",
             ["no log"] = "what a missing settings file counts as",
             ["i"] = "the small button of a setting",
@@ -232,7 +232,7 @@ public sealed class PjQuotedSentencesTests
         }
     }
 
-    /// <summary>What the record for troubleshooting says for a kind of failure (<c>SupportReport.Say</c>, which is the library's own).</summary>
+    /// <summary>What the log file says for a kind of failure (<c>SupportReport.Say</c>, which is the library's own).</summary>
     private static string RecordWords(SupportError error)
     {
         MethodInfo say = typeof(SupportReport).GetMethod("Say", BindingFlags.Static | BindingFlags.NonPublic, [typeof(SupportError)]) ?? throw new InvalidOperationException("SupportReport.Say(SupportError) is gone");
@@ -421,7 +421,7 @@ public sealed class PjQuotedSentencesTests
     [Fact]
     public void DocsPromiseAButtonOnlyWhenThereIsOne()
     {
-        // Paused on battery, Paused: this connection is metered and Paused for now offer no button; Something went wrong offers the record for troubleshooting, Needs an update the download page
+        // Paused on battery, Paused: this connection is metered and Paused for now offer no button; Something went wrong offers the log file, Needs an update the download page
         ProxyState[] none = [.. Enum.GetValues<ProxyState>().Where(s => SnowflakeServiceControl.ActionFor(new SnowflakeReading { State = s }) == ControlAction.None)];
         Assert.Equal([ProxyState.PausedOnBattery, ProxyState.PausedOnMetered, ProxyState.PausedByCap], none);
         string listing = File.ReadAllText(Repo.File("docs/puddle-jumper-store-listing.md"));

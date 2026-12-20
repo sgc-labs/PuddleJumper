@@ -111,7 +111,7 @@ public sealed class SnowflakeConfTests
 
     [Theory]
     [InlineData("MetricsPort=2000\nCapacity=10\nCapacity=11\n")]                 // a key twice
-    [InlineData("MetricsPort=2000\nUnknown=1\n")]                                // a key Chappa'ai does not write
+    [InlineData("MetricsPort=2000\nUnknown=1\n")]                                // a key Puddle Jumper does not write
     [InlineData("Capacity=10\n")]                                                // no MetricsPort
     [InlineData("MetricsPort=02000\n")]                                          // a leading zero
     [InlineData("MetricsPort=+2000\n")]
@@ -130,6 +130,13 @@ public sealed class SnowflakeConfTests
         Assert.False(SnowflakeConf.TryParse(text, out SnowflakeSettings? s, out string why));
         Assert.Null(s);
         Assert.NotEmpty(why);
+    }
+
+    [Fact]
+    public void AnUnknownKeyIsNamedWithThisAppsName()
+    {
+        Assert.False(SnowflakeConf.TryParse("MetricsPort=2000\nUnknown=1\n", out _, out string why));
+        Assert.Equal("a key Puddle Jumper does not write: Unknown", why);
     }
 
     [Fact]

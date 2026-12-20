@@ -6,7 +6,7 @@ using System.Text;
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>
-/// The record for troubleshooting's part about the sharing program: what Windows and the sharing program say, and what its log shows, in words from
+/// The log file's part about the sharing program: what Windows and the sharing program say, and what its log shows, in words from
 /// closed lists alone. Everything is read from fakes and folders of the test's own, never this PC's service or ProgramData.
 /// </summary>
 public sealed class SharingRecordTests

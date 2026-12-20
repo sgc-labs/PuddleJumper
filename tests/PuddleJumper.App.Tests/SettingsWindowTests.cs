@@ -330,7 +330,7 @@ public sealed partial class SettingsWindowTests
         Assert.Contains("still helps people", w.ALogsNote.Text, StringComparison.Ordinal);
         Assert.Contains("totals still add up", w.ALogsNote.Text, StringComparison.Ordinal);
         Assert.Contains("limits still work", w.ALogsNote.Text, StringComparison.Ordinal);
-        Assert.Contains("record for troubleshooting", w.ALogsNote.Text, StringComparison.Ordinal);
+        Assert.Contains("log file", w.ALogsNote.Text, StringComparison.Ordinal);
         Assert.Equal("Keep logs", Name(w.AKeepLogs));   // the name is the words on the switch
         Assert.False(string.IsNullOrWhiteSpace(System.Windows.Automation.AutomationProperties.GetHelpText(w.AKeepLogs)));
         Assert.False(string.IsNullOrWhiteSpace(System.Windows.Automation.AutomationProperties.GetHelpText(w.ADeleteLogs)));
@@ -420,7 +420,7 @@ public sealed partial class SettingsWindowTests
         Click(w.ADeleteLogs);
         Assert.True(Sta.Until(() => p.Closed));
         Assert.Equal(ConfirmWords.DeleteLogs(ConfirmWords.KeepThem), p.Asked.Single());   // once, not again for the save
-        Assert.Equal("Delete logs|Keep them", p.Labels.Single());
+        Assert.Equal("Delete logs|Keep the logs", p.Labels.Single());
         IReadOnlyDictionary<string, JsonElement> sent = p.Saved.Single();
         Assert.False(sent["keepLogs"].GetBoolean());
         Assert.True(sent["deleteLogs"].GetBoolean());

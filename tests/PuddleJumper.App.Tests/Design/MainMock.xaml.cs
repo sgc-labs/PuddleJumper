@@ -28,11 +28,11 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
         "Puddle Jumper lets people whose internet is censored connect through this PC. " + SnowflakeSummary.AskAnAdministrator);
 
     /// <summary>Set up under another Windows account, whose settings this account may not read: no Settings, no figures; an administrator may remove it.</summary>
-    public static MainMockState SetUpByAnother { get; } = new("set up by another", SummaryLevel.Paused, "Someone else set sharing up", "Use the Windows account that set up sharing.", "Remove sharing", false,
+    public static MainMockState SetUpByAnother { get; } = new("set up by another", SummaryLevel.Paused, "Someone else set sharing up", "Use their Windows account, or remove sharing.", "Remove sharing", false,
         SnowflakeSummary.SetUpByAnother.More);
 
     /// <summary>The same in a standard account, which cannot remove it: no button.</summary>
-    public static MainMockState SetUpByAnotherStandard { get; } = new("set up by another, standard account", SummaryLevel.Paused, "Someone else set sharing up", "Use the Windows account that set up sharing.", null, false,
+    public static MainMockState SetUpByAnotherStandard { get; } = new("set up by another, standard account", SummaryLevel.Paused, "Someone else set sharing up", "Use their Windows account, or ask an administrator.", null, false,
         SnowflakeSummary.SetUpByAnotherStandard.More);
 
     /// <summary>Set up and waiting for someone.</summary>
@@ -48,7 +48,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
         "Your network does not limit who can connect." + SnowflakeSummary.WorkingMore);
 
     /// <summary>Paused by the person.</summary>
-    public static MainMockState Paused { get; } = new("paused", SummaryLevel.Paused, "Paused", "Start sharing when you are ready.", "Start sharing", true,
+    public static MainMockState Paused { get; } = new("paused", SummaryLevel.Paused, "Paused", "A restart of this PC ends the pause.", "Start sharing", true,
         "Anyone who was being helped was moved to another volunteer's computer. After you press Start sharing, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself.");
 
     /// <summary>Sharing, but a Tor Project server did not answer.</summary>
@@ -56,15 +56,15 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
         "A Tor Project server did not answer as expected. This usually clears by itself. If this lasts an hour, your network, your internet provider, a firewall or an antivirus may be blocking it.");
 
     /// <summary>It ran into an error and tries again by itself.</summary>
-    public static MainMockState Problem { get; } = new("problem", SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.", "Save a record for troubleshooting", true,
-        "If this keeps happening, press Save a record for troubleshooting, then give the file to whoever is helping you.");
+    public static MainMockState Problem { get; } = new("problem", SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.", "Save a log file", true,
+        "If this keeps happening, press Save a log file, then give the file to whoever is helping you.");
 
     /// <summary>Windows says sharing is stopped, and starts it by itself shortly: the PC started only minutes ago.</summary>
     public static MainMockState StartingSoon { get; } = new("starting soon", SummaryLevel.Paused, "Starting soon", "Windows will start sharing soon.", "Start sharing now", false,
         "Windows starts sharing a minute or two after this PC starts. Start sharing now does not wait.");
 
     /// <summary>The sharing program reports a state this version does not know: a newer version is what fixes it.</summary>
-    public static MainMockState Update { get; } = new("update", SummaryLevel.Problem, "Needs an update", "Sharing may have stopped. Update Puddle Jumper.", "Open the download page", true,
+    public static MainMockState Update { get; } = new("update", SummaryLevel.Problem, "Needs an update", "Update Puddle Jumper to check on sharing.", "Open the download page", true,
         "This version does not know what Puddle Jumper reported.");
 
     /// <summary>The sharing program is gone, and the app's own copy can be put back.</summary>
@@ -72,8 +72,8 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
         "An antivirus may have removed it. Put back Snowflake brings it back. If it is removed again, allow it in your antivirus (Windows Security: Virus & threat protection, Protection history).");
 
     /// <summary>The sharing program is gone and so is the app's own copy.</summary>
-    public static MainMockState ProgramAndCopyMissing { get; } = new("program and copy missing", SummaryLevel.Problem, "Snowflake is missing", "Install Puddle Jumper again.", "Open the download page", false,
-        "An antivirus may have removed it. Allow it in your antivirus first (Windows Security: Virus & threat protection, Protection history). Then install again and press Put back Snowflake.");
+    public static MainMockState ProgramAndCopyMissing { get; } = new("program and copy missing", SummaryLevel.Problem, "Snowflake is missing", "Its spare copy is gone too. Install again.", "Open the download page", false,
+        "An antivirus may have removed Snowflake and Puddle Jumper's spare copy of it. Allow it in your antivirus first (Windows Security: Virus & threat protection, Protection history). Then install again and press Put back Snowflake.");
 
     /// <summary>An antivirus would not let the sharing program start.</summary>
     public static MainMockState ProgramBlocked { get; } = new("program blocked", SummaryLevel.Problem, "Blocked by your antivirus", SnowflakeSummary.ProgramBlocked.Line, "Open Windows Security", false,
@@ -126,7 +126,7 @@ public partial class MainMock : UserControl
         AToday.Header = "Connections today";
         AToday.Content = state == MainMockState.Ready ? "0" : state == MainMockState.Helping ? "8" : "5";
         AToday.Detail = state == MainMockState.Ready ? "0 KB data used" : "350 KB data used";
-        ASince.Header = "Connections since 1" + (char)0xA0 + "Dec";   // the day and month kept on one line, as the real window does
+        ASince.Header = "Connections this month";
         ASince.Content = state == MainMockState.Ready ? "0" : state == MainMockState.Helping ? "44" : "41";
         ASince.Detail = state == MainMockState.Ready ? "0 KB data used" : "4.6 MB data used";
         AUpdated.Text = state.HasNoSharingHere ? string.Empty : "Checked 10:42 AM";   // when it was last looked at, in every state once it is set up (figures or not)
@@ -147,7 +147,7 @@ public partial class MainMock : UserControl
     private static string HelpFor(string action) => action switch
     {
         "Set up" => "Shows what Puddle Jumper shares and with whom, then sets it up. Windows asks for your permission first.",
-        "Save a record for troubleshooting" => PuddleJumper.App.SupportReportFile.WhatItIs,
+        "Save a log file" => PuddleJumper.App.SupportReportFile.WhatItIs,
         "Start sharing" or PuddleJumper.App.MainWindow.StartNowLabel => "Turns sharing on.",
         "Open the download page" => PuddleJumper.App.MainWindow.DownloadPageHelp,
         "Put back Snowflake" => PuddleJumper.App.MainWindow.PutBackHelp,

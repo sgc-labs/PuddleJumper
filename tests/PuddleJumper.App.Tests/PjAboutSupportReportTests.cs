@@ -9,7 +9,7 @@ using PjAbout = PuddleJumper.App.AboutWindow;
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>Puddle Jumper's "Save a record for troubleshooting" button: a record of what the helper did, to a file the person chooses, with nothing about their PC in it.</summary>
+/// <summary>Puddle Jumper's "Save a log file" button: a record of what the helper did, to a file the person chooses, with nothing about their PC in it.</summary>
 public sealed class PjAboutSupportReportTests
 {
     private const string Log = "run 2026-12-02T10:15Z SnowflakeSetup\nbegin 1/2 CheckPc\nstep 1/2 CheckPc ok 12\nbegin 2/2 StartProxy\nstep 2/2 StartProxy TimedOut 30000\nundo 1/2 CheckPc ok 1\nend PutBack exit=1 30100\n";
@@ -67,9 +67,9 @@ public sealed class PjAboutSupportReportTests
     [Fact]
     public void HelperSentencesNameTheAboutButton()
     {
-        // the shared helper runner says "save a record for troubleshooting from About" (Sgc.Core.Tests checks the sentences): it must stay true for this app
+        // the shared helper runner says "save a log file from About" (Sgc.Core.Tests checks the sentences): it must stay true for this app
         string about = File.ReadAllText(Repo.File("src/PuddleJumper.App/AboutWindow.xaml"));
-        Assert.Contains("Content=\"Save a record for troubleshooting\"", about, StringComparison.Ordinal);
+        Assert.Contains("Content=\"Save a log file\"", about, StringComparison.Ordinal);
         // and the sentences name the button by the name the app gives it (SupportReportFile.ButtonLabel), the failed run's and the run that threw included
         foreach (string sentence in new[] { Sgc.Core.ElevatedRunner.NotAllPutBack, Sgc.Core.ElevatedRunner.StoppedNotAllPutBack, Sgc.Core.ElevatedRunner.CouldNotGoAhead, Sgc.Shell.ElevatedFlow.DidNotFinish })
         {
@@ -102,7 +102,7 @@ public sealed class PjAboutSupportReportTests
             };
             w.Show();
             Assert.True(Sta.Until(() => offered.Count == 1 && w.AReport.IsEnabled));
-            Assert.Equal(["Puddle Jumper record for troubleshooting.txt"], offered);
+            Assert.Equal(["Puddle Jumper log file.txt"], offered);
             w.Close();
         }
         finally { Directory.Delete(dir, recursive: true); }
@@ -120,9 +120,9 @@ public sealed class PjAboutSupportReportTests
             List<string> offered = [];
             PjAbout w = Window(dir, name => { offered.Add(name); return target; });
             Finish(w.SaveReportAsync());
-            Assert.Equal(["Puddle Jumper record for troubleshooting.txt"], offered);
+            Assert.Equal(["Puddle Jumper log file.txt"], offered);
             string text = File.ReadAllText(target);
-            Assert.StartsWith("Record for troubleshooting from Puddle Jumper, version ", text, StringComparison.Ordinal);
+            Assert.StartsWith("Log file from Puddle Jumper, version ", text, StringComparison.Ordinal);
             Assert.Contains("Entry 1: Setting up sharing, 2 Dec 2026 10:15 UTC", text, StringComparison.Ordinal);
             Assert.Contains("Step 2 of 2 (Starting sharing): did not work, it took too long, 30.0 s", text, StringComparison.Ordinal);
             Assert.Contains("Made 3 Dec 2026 08:30 UTC", text, StringComparison.Ordinal);
@@ -387,8 +387,8 @@ public sealed class PjAboutSupportReportTests
             string target = Path.Combine(dir, "pressed.txt");
             PjAbout w = Window(dir, _ => target);
             // the name is the label that is on the button (a voice command says what it sees), the help text says what it does and that nothing is sent
-            Assert.Equal("Save a record for troubleshooting", w.AReport.Content);
-            Assert.Equal("Save a record for troubleshooting", AutomationProperties.GetName(w.AReport));
+            Assert.Equal("Save a log file", w.AReport.Content);
+            Assert.Equal("Save a log file", AutomationProperties.GetName(w.AReport));
             string help = AutomationProperties.GetHelpText(w.AReport);
             Assert.Contains("Nothing is sent.", help, StringComparison.Ordinal);   // what the file holds is said when it is saved (SupportReportFile.Saved)
             Assert.Contains("Nothing is sent", help, StringComparison.Ordinal);
@@ -433,8 +433,8 @@ public sealed class PjAboutSupportReportTests
     public void TheSaveBoxIsTitledLikeTheButtonAndOffersATxtInDocuments() => Sta.Run(() =>
     {
         Microsoft.Win32.SaveFileDialog box = PjAbout.SaveBox(SupportReportFile.SuggestedName, @"D:\My documents");
-        Assert.Equal("Save a record for troubleshooting", box.Title);   // the words on the button that opened it, not the old "support report"
-        Assert.Equal("Puddle Jumper record for troubleshooting.txt", box.FileName);
+        Assert.Equal("Save a log file", box.Title);   // the words on the button that opened it, not the old "support report"
+        Assert.Equal("Puddle Jumper log file.txt", box.FileName);
         Assert.Equal("txt", box.DefaultExt);   // the box keeps it without its dot
         Assert.Equal("Text file (*.txt)|*.txt", box.Filter);
         Assert.True(box.AddExtension && box.OverwritePrompt);   // asks before it replaces a file
@@ -445,10 +445,10 @@ public sealed class PjAboutSupportReportTests
     [Fact]
     public void LineUnderButtonMatchesDesignAndMockUp() => Sta.Run(() =>
     {
-        // the exact words, so the design document, the mock-up and the window cannot drift apart (18 words: rule 1 of the design's section 10 counts them in About's budget of 59)
-        const string Line = "Saves a text file about setup and sharing on this PC, for someone helping you. Nothing is sent.";
+        // the exact words, so the design document, the mock-up and the window cannot drift apart (16 words: rule 1 of the design's section 10 counts them in About's budget of 59)
+        const string Line = "Saves a text file about sharing on this PC, for someone helping you. Nothing is sent.";
         Assert.Equal(Line, SupportReportFile.WhatItIs);
-        Assert.Equal(18, Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length);
+        Assert.Equal(16, Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length);
         Assert.Equal(Line, new Design.AboutMock().AReportAbout.Text);
     });
 

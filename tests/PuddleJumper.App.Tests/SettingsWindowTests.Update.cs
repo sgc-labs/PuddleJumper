@@ -650,7 +650,7 @@ public sealed partial class SettingsWindowTests
         Assert.False(viaSave.Saved.Single()["keepLogs"].GetBoolean());       // and it was: the keepLogs setting went in, though the logs were kept
         Assert.False(viaSave.Saved.Single().ContainsKey("deleteLogs"));
 
-        Probe viaButton = new() { Yes = false };   // "Keep them": nothing is saved at all, so the sentence would be false here
+        Probe viaButton = new() { Yes = false };   // "Keep the logs": nothing is saved at all, so the sentence would be false here
         SettingsWindow b = Make(viaButton);
         b.AKeepLogs.IsChecked = false;
         Click(b.ADeleteLogs);
