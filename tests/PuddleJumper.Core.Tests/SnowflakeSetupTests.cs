@@ -46,7 +46,7 @@ public sealed class SnowflakeSetupTests
         Assert.Equal(EventSourceKind.Own, pc.Source);
         Assert.Equal(Root, pc.FolderRoot);
         Assert.Equal(FakePc.ServiceSid, pc.FolderOwnerSid);
-        Assert.Equal(6, said.Count);
+        Assert.Equal(7, said.Count);
         Assert.All(said, s => Assert.DoesNotContain("\\", s, StringComparison.Ordinal));
         Assert.Equal("delayed-auto", pc.StartType);
         Assert.Equal(SnowflakeLayout.ImagePath(Root), pc.ImagePath);

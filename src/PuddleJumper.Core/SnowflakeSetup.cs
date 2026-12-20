@@ -32,6 +32,9 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
     /// <summary>The step that makes the home network block. The update reuses this text for proxies set up before the block existed.</summary>
     internal const string BlockStep = "Keeping it off your home network";
 
+    /// <summary>The step that takes away a folder of ours left by a set-up or removal cut short. On most set-ups there is none, and it does nothing.</summary>
+    internal const string ClearStep = "Clearing what was left from before, if needed";
+
     /// <inheritdoc />
     public string Name => OperationName;
 
@@ -60,12 +63,13 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         private GeoIpFiles? _lists;
         private int _port;
         private string _serviceSid = string.Empty;
-        private bool _serviceMade, _sourceMade, _folderMade, _limitMade, _blockMade, _parentExisted = true;
+        private bool _serviceMade, _sourceMade, _folderMade, _limitMade, _blockMade, _parentExisted = true, _clearLeft;
 
         public IReadOnlyList<ElevatedStep> Steps() =>
         [
             new("Checking your computer", Check, Checks: true),
             .. setup.GeoIp is not null ? (ElevatedStep[])[new("Looking for the list of countries", FindLists, Checks: true)] : [],
+            new(ClearStep, ClearLeft),   // first change: a failure here has nothing before it to undo
             new("Setting up sharing", MakeService, UndoService),
             new("Setting up its record of what happens", MakeSource, UndoSource),
             new("Putting its files in their own folder", MakeFolder, UndoFolder),
@@ -83,8 +87,11 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             if (await _service.StateAsync(setup.Service, ct).ConfigureAwait(false) is not null) { throw new ElevatedRefusal(ElevatedWhy.ProxyExists); }
             if (setup.Files.Exists(setup.Root) && !setup.Files.LeftEmptyByAnother(setup.Root))
             {
-                // Uninstalling clears only a folder of our own, so it is not advised for one that other accounts can change.
-                throw new ElevatedRefusal(setup.Files.FolderProblem(setup.Root) is null ? ElevatedWhy.FolderInTheWay : Unsafe());
+                // One that other accounts can change is never cleared: the person is told which folder to fix.
+                if (setup.Files.FolderProblem(setup.Root) is not null) { throw new ElevatedRefusal(Unsafe()); }
+                // Ours, left by a set-up or removal cut short, is cleared by the first change below; anything else is not ours to delete.
+                if (!LeftByUs()) { throw new ElevatedRefusal(ElevatedWhy.FolderInTheWay); }
+                _clearLeft = true;
             }
             if (setup.Events.KindOf(setup.Service) != EventSourceKind.None) { throw new ElevatedRefusal(ElevatedWhy.NameInUse); }
             if (setup.Files.ParentProblem(setup.Root) is not null) { throw new ElevatedRefusal(Unsafe()); }
@@ -144,6 +151,32 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             if (proxies.Any(s => !string.Equals(s, setup.Service, StringComparison.OrdinalIgnoreCase))) { throw new ElevatedRefusal(ElevatedWhy.OtherProxy); }
             foreach (TorService tor in tors) { taken.AddRange(TorOnPc.Ports(tor.Text)); }
             taken.AddRange(proxyPorts);
+        }
+
+        /// <summary>
+        /// True when the admin-only folder already there is this program's: its marker proves it (<see cref="SnowflakeLayout.MarkerProvesPuddleJumper"/>),
+        /// or it has no marker and is empty (a removal takes the marker last, so one cut short leaves the marker or an empty folder).
+        /// The same rule decides what a removal the person asked for deletes. A marker that cannot be read counts as none, so a folder holding it is not empty.
+        /// </summary>
+        private bool LeftByUs()
+        {
+            string? marker = setup.Files.ReadMarker(setup.Root);
+            return SnowflakeLayout.MarkerProvesPuddleJumper(marker, setup.Service) || (marker is null && setup.Files.IsEmpty(setup.Root));
+        }
+
+        /// <summary>
+        /// Takes away the folder of ours that Check found, so the new one is made clean. It is looked at again first, as Check saw it:
+        /// anything that changed since is not deleted. There is no undo: what it held was left behind, and a set-up that fails after
+        /// this leaves no folder, so the next try goes ahead.
+        /// </summary>
+        private async Task ClearLeft(CancellationToken ct)
+        {
+            if (!_clearLeft || !setup.Files.Exists(setup.Root)) { return; }
+            if (setup.Files.LeftEmptyByAnother(setup.Root) || setup.Files.FolderProblem(setup.Root) is not null || !LeftByUs())
+            {
+                throw new InvalidOperationException("The folder changed after it was checked.");
+            }
+            await setup.Files.RemoveAsync(setup.Root, ct).ConfigureAwait(false);
         }
 
         private async Task MakeService(CancellationToken ct)

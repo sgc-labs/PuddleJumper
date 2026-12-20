@@ -43,7 +43,7 @@ public sealed class SnowflakeGeoIpSetupTests
         Assert.True(s.GeoIP);
         Assert.True(s.GeoIPv6);
         Assert.Contains("GeoIP=geoip\r\nGeoIPv6=geoip6\r\n", Encoding.ASCII.GetString(pc.Folder[SnowflakeLayout.ConfName]), StringComparison.Ordinal);   // as the host's own test data has them
-        Assert.Equal(7, said.Count);
+        Assert.Equal(8, said.Count);
         Assert.Equal("Looking for the list of countries", said[1]);
         Assert.All(said, line => Assert.DoesNotContain("geoip", line, StringComparison.OrdinalIgnoreCase));
     }
@@ -67,12 +67,12 @@ public sealed class SnowflakeGeoIpSetupTests
     }
 
     [Fact]
-    public async Task NoSourceMeansSixStepsAndNoLists()
+    public async Task NoSourceMeansSevenStepsAndNoLists()
     {
         FakePc pc = new() { Offered = GeoIpTestLists.Pair(Made) };
         (ElevatedResult r, List<string> said) = await SetUpAsync(pc, source: null);
         Assert.True(r.Done);
-        Assert.Equal(6, said.Count);
+        Assert.Equal(7, said.Count);
         Assert.Equal(0, pc.Fetches);
         Assert.False(pc.Folder!.ContainsKey(GeoIpLists.V4Name));
         Assert.False(pc.Settings().GeoIP);
