@@ -485,10 +485,10 @@ public sealed class WordBudgetTests
         ["Update the list of countries"] = (39, 23),   // the paused case is on the line, with who is moved; 22 behind until it said what the list is for (#260)
         ["Add the list of countries"] = (39, 23),
         ["Changed number of people"] = (39, 0),
-        ["Tor bridge warning"] = (67, 0),
-        ["Tor unreadable warning"] = (85, 0),
-        ["Tor could not be checked warning"] = (92, 0),
-        ["Tor found after all"] = (88, 0),
+        ["Tor bridge warning"] = (42, 14),   // the heading says what was found and the line what it means; what a bridge is went behind Learn more (67 on show and none behind until #277)
+        ["Tor unreadable warning"] = (68, 0),   // 85 until the heading said what was found (#277)
+        ["Tor could not be checked warning"] = (63, 0),   // 92 until the heading said what was found (#277)
+        ["Tor found after all"] = (73, 0),   // 88 until the heading said what was found (#277)
     };
 
     [Fact]

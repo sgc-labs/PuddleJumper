@@ -164,7 +164,7 @@ public sealed partial class SettingsWindowTests
             seen.Add($"About enabled {main.AAbout.IsEnabled}, for a screen reader {PeerOf(main.AAbout).IsEnabled()}");
             question.Close();
         }, () => { Dispatcher.ExitAllFrames(); });
-        bool yes = main.AskYesNo(ConfirmWords.TorOnThisPc("Tor is set up on this PC."));
+        bool yes = main.AskYesNo(ConfirmWords.TorOnThisPc(TorOnPc.UnreadableWarning));
         Assert.False(yes);
         Assert.Equal(["About enabled False, for a screen reader False"], seen);
         Assert.True(main.AAbout.IsEnabled);              // and back

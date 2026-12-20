@@ -49,7 +49,7 @@ public sealed class ShieldButtonTests
         { "CloseUnsaved", ConfirmWords.CloseUnsaved, false },
         { "OpenNewVersion", ConfirmWords.OpenNewVersion, false },
         { "SaveDisconnects", ConfirmWords.SaveDisconnects("Fewer people can be helped at once.", "Do not save"), false },
-        { "TorOnThisPc", ConfirmWords.TorOnThisPc("Tor is on this PC."), false },
+        { "TorOnThisPc", ConfirmWords.TorOnThisPc(TorOnPc.UnreadableWarning), false },
     };
 
     [Theory]

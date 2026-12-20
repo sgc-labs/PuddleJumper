@@ -23,7 +23,8 @@ public sealed class ConfirmWindowTests
             Assert.NotEqual("Yes", copy.Yes);
             Assert.NotEqual("No", copy.No);
             Assert.NotEqual(copy.Yes, copy.No);
-            Assert.EndsWith("?", copy.Question, StringComparison.Ordinal);
+            // the Tor warnings lead with what was found, a statement ("This PC has a Tor bridge"), and their buttons carry the choice (#277); every other heading asks
+            if (!q.Name.StartsWith("Tor ", StringComparison.Ordinal)) { Assert.EndsWith("?", copy.Question, StringComparison.Ordinal); }
             Assert.NotEmpty(copy.Line);
         }
     }
@@ -103,16 +104,21 @@ public sealed class ConfirmWindowTests
     });
 
     [Fact]
-    public void TheTorWarningIsShownWholeUnderTheQuestion() => Sta.Run(() =>
+    public void TheTorWarningIsShownWholeUnderWhatWasFound() => Sta.Run(() =>
     {
         string warning = TorOnPc.Warning([new("T", "tor.exe --defaults-torrc x", null)]) ?? throw new InvalidOperationException("no warning");
         PjConfirm w = new(MainWindow.AppName, ConfirmWords.TorOnThisPc(warning));
-        Assert.Equal("Do you want to set it up anyway?", w.AQuestion.Text);
+        Assert.Equal("Tor is set up on this PC", w.AQuestion.Text);
         Assert.Equal(warning, w.ALine.Text);                       // a warning is never shortened or hidden
         Assert.Equal(Visibility.Collapsed, w.AMore.Visibility);
-        Assert.Equal("Set it up anyway", w.AYes.Content);
-        Assert.Equal("Do not set it up", w.ANo.Content);
+        Assert.Equal("Start sharing anyway", w.AYes.Content);
+        Assert.Equal("Do not start sharing", w.ANo.Content);
         w.Close();
+        PjConfirm b = new(MainWindow.AppName, ConfirmWords.TorOnThisPc(TorOnPc.BridgeWarning));
+        Assert.Equal("This PC has a Tor bridge", b.AQuestion.Text);
+        Assert.Equal(TorOnPc.BridgeWarning, b.ALine.Text);
+        Assert.Equal(Visibility.Visible, b.AMore.Visibility);   // what a bridge is, behind Learn more
+        b.Close();
     });
 
     /// <summary>What the Settings window and the main window hand the dialog: the design's words, buttons included, and no consequence lost.</summary>

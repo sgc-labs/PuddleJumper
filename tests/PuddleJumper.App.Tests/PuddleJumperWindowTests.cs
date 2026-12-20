@@ -640,13 +640,13 @@ public sealed class PuddleJumperWindowTests
         Sta.UseDispatcherContext();
         int runs = 0;
         ConfirmCopy? asked = null;
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => "A Tor bridge runs here.", AskYesNo = t => { asked = t; return false; }, ConfirmSetUp = () => true, RunSetUp = _ => { runs++; return Task.FromResult(Outcome(done: true)); } };
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => TorOnPc.BridgeWarning, AskYesNo = t => { asked = t; return false; }, ConfirmSetUp = () => true, RunSetUp = _ => { runs++; return Task.FromResult(Outcome(done: true)); } };
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal(ConfirmWords.TorOnThisPc("A Tor bridge runs here."), asked);   // the warning whole, then the question, and the two buttons
-        Assert.Equal("Set it up anyway", asked!.Yes);
+        Assert.Equal(ConfirmWords.TorOnThisPc(TorOnPc.BridgeWarning), asked);   // what was found, the warning whole, and the two buttons
+        Assert.Equal("Start sharing anyway", asked!.Yes);
         Assert.Equal(0, runs);
         Assert.Equal("Nothing was changed.", w.AHero.Line);
         w.Close();
@@ -657,7 +657,7 @@ public sealed class PuddleJumperWindowTests
     {
         Sta.UseDispatcherContext();
         int runs = 0;
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => "A Tor bridge runs here.", AskYesNo = _ => true, ConfirmSetUp = () => true, RunSetUp = _ => { runs++; return Task.FromResult(Outcome(done: true)); } };
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => TorOnPc.BridgeWarning, AskYesNo = _ => true, ConfirmSetUp = () => true, RunSetUp = _ => { runs++; return Task.FromResult(Outcome(done: true)); } };
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
@@ -887,7 +887,7 @@ public sealed class PuddleJumperWindowTests
         var w = new PjWindow
         {
             Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero,
-            CheckTor = () => { order.Add("tor"); return "A Tor bridge runs here."; },
+            CheckTor = () => { order.Add("tor"); return TorOnPc.BridgeWarning; },
             AskYesNo = _ => { order.Add("tor asked"); return true; },
             ConfirmSetUp = () => { order.Add("what it shares"); return false; },
             RunSetUp = _ => { runs++; return Task.FromResult(Outcome(done: true)); },

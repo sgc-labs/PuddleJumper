@@ -27,11 +27,11 @@ internal static class ConfirmWords
     /// <summary>The button that goes back to Settings with the changes still there.</summary>
     internal const string CloseUnsavedNo = "Go back";
 
-    /// <summary>The button that sets up while Tor is on this PC.</summary>
-    internal const string TorYes = "Set it up anyway";
+    /// <summary>The button that starts sharing while Tor is on this PC.</summary>
+    internal const string TorYes = "Start sharing anyway";
 
     /// <summary>The button that does not.</summary>
-    internal const string TorNo = "Do not set it up";
+    internal const string TorNo = "Do not start sharing";
 
     /// <summary>Remove sharing, the app stays (Settings, Remove sharing).</summary>
     internal static ConfirmCopy RemoveSharing { get; } = new(
@@ -190,10 +190,13 @@ internal static class ConfirmWords
     /// </summary>
     internal static ConfirmCopy SaveDisconnects(string warning, string no) => new("Lower how many people at once?", warning, string.Empty, "Save the change", no, GoesAheadIsMain: true);
 
-    /// <summary>Confirm setting up while Tor is on this PC. The warning (<see cref="TorOnPc.Warning"/>) is the line, shown whole and never cut.</summary>
+    /// <summary>
+    /// Confirm starting sharing while Tor is on this PC. The heading says what was found (<see cref="TorOnPc.Headline"/>), not a question:
+    /// the reason comes first and the two buttons carry the choice. The warning (<see cref="TorOnPc.Warning"/>) is the line, shown whole and never cut.
+    /// </summary>
     internal static ConfirmCopy TorOnThisPc(string warning)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(warning);
-        return new("Do you want to set it up anyway?", warning, string.Empty, TorYes, TorNo);
+        return new(TorOnPc.Headline(warning), warning, TorOnPc.LearnMore(warning), TorYes, TorNo);
     }
 }
