@@ -1300,8 +1300,10 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal(10, args["capacity"].GetInt32());
         Assert.True(args["pauseOnBattery"].GetBoolean());
         Assert.Equal("S-1-5-21-1-2-3-1001", args["userSid"].GetString());
-        // and they are ones the setup accepts
-        Assert.Equal(6, new SnowflakeSetup(null!, null!, null!, null!, null!, new string('a', 64), @"C:ProgramDataSgcSnowflake").Plan(args).Count);
+        // and they are ones the setup accepts: its whole plan, with no speed limit at the starting numbers (and no country list or firewall here)
+        Assert.Equal(
+            ["Checking your computer", "Clearing what was left from before, if needed", "Setting up sharing", "Setting up its record of what happens", "Putting its files in their own folder", "Letting you start and pause it", "Starting sharing"],
+            new SnowflakeSetup(null!, null!, null!, null!, null!, new string('a', 64), @"C:ProgramDataSgcSnowflake").Plan(args).Select(s => s.Say));
     }
 
     private static PjWindow OffScreen(PjWindow w)
