@@ -14,7 +14,7 @@ namespace PuddleJumper.App.Tests;
 // and the names a voice control can say. Same probe and same way of making the window as the rest of SettingsWindowTests.
 public sealed partial class SettingsWindowTests
 {
-    private static readonly string[] UpdateFacts = ["moves to another volunteer after a short pause", "If sharing was paused, it runs for up to 30 seconds first, then pauses again", "Windows asks for your permission next"];
+    private static readonly string[] UpdateFacts = ["moves to another volunteer's computer after a short pause", "If sharing was paused, it runs for up to 30 seconds first, then pauses again", "Windows asks for your permission next"];
 
     private static string AccessName(UIElement e) => (System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(e) ?? throw new InvalidOperationException()).GetName();
 
@@ -263,12 +263,12 @@ public sealed partial class SettingsWindowTests
         else
         {
             Assert.Equal(PuddleJumper.App.MainWindow.SharingUpdateHelp, help);
-            Assert.Contains("moves to another volunteer after a short pause", help, StringComparison.Ordinal);   // the cost; what a paused one does is on the line on show
+            Assert.Contains("moves to another volunteer's computer after a short pause", help, StringComparison.Ordinal);   // the cost; what a paused one does is on the line on show
         }
         Assert.Contains("Windows asks", help, StringComparison.Ordinal);
         Assert.True(w.AUpdate.IsDescendantOf(w.AScroll));   // first in the choices, under the title, away from the Remove buttons at the end; the main window says it outside its scrolling part
         Assert.Single(Looks.Walk(w).OfType<Button>(), b => b.IsVisible && b.Content as string == "Update Snowflake…");
-        Assert.Contains("moves to another volunteer after a short pause", SettingsWindow.SharingUpdateText, StringComparison.Ordinal);   // what the handover test showed
+        Assert.Contains("moves to another volunteer's computer after a short pause", SettingsWindow.SharingUpdateText, StringComparison.Ordinal);   // what the handover test showed
         Assert.DoesNotContain("minute", SettingsWindow.SharingUpdateText, StringComparison.Ordinal);   // how long the update takes was never measured
         w.Close();
     });
@@ -292,7 +292,7 @@ public sealed partial class SettingsWindowTests
             Assert.Contains(fact, asked, StringComparison.Ordinal);
         }
         Assert.Equal("Update Snowflake?", copy.Question);
-        Assert.Contains("moves to another volunteer after a short pause", copy.Line, StringComparison.Ordinal);   // what the person must know before agreeing is on the line, not behind Learn more
+        Assert.Contains("moves to another volunteer's computer after a short pause", copy.Line, StringComparison.Ordinal);   // what the person must know before agreeing is on the line, not behind Learn more
         Assert.Contains("up to 30 seconds first", copy.Line, StringComparison.Ordinal);
         Assert.Contains("pauses again", copy.Line, StringComparison.Ordinal);
         Assert.Empty(p.HelperRuns);
@@ -725,9 +725,9 @@ public sealed partial class SettingsWindowTests
         SettingsWindow w = Make(p);
         Settle(Looked(w));
         Assert.Contains("stops for a moment", HelpOf(w.ACountryButton), StringComparison.Ordinal);
-        Assert.Contains("moves to another volunteer", HelpOf(w.ACountryButton), StringComparison.Ordinal);   // the same restart as Update Snowflake
+        Assert.Contains("moves to another volunteer's computer", HelpOf(w.ACountryButton), StringComparison.Ordinal);   // the same restart as Update Snowflake
         Assert.Contains("stops for a moment", w.ACountryHelp.Text, StringComparison.Ordinal);
-        Assert.Contains("moves to another volunteer", w.ACountryHelp.Text, StringComparison.Ordinal);
+        Assert.Contains("moves to another volunteer's computer", w.ACountryHelp.Text, StringComparison.Ordinal);
         w.Close();
     });
 

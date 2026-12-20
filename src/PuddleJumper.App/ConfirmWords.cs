@@ -36,7 +36,7 @@ internal static class ConfirmWords
     /// <summary>Remove sharing, the app stays (Settings, Remove sharing).</summary>
     internal static ConfirmCopy RemoveSharing { get; } = new(
         "Remove sharing from this PC?",
-        "Puddle Jumper stays. Anyone using sharing moves to another volunteer, and the sharing program and its settings, logs and totals are deleted.",
+        "Puddle Jumper stays. Anyone using sharing moves to another volunteer's computer, and the sharing program and its settings, logs and totals are deleted.",
         "You can set it up again later. Sharing that another app set up is left as it is. Windows asks for your permission next.",
         "Remove sharing",
         "Keep it",
@@ -54,7 +54,7 @@ internal static class ConfirmWords
     /// <summary>Remove sharing that another Windows account set up, from the main window. The line says that it goes for every account.</summary>
     internal static ConfirmCopy RemoveOthersSharing { get; } = new(
         "Remove sharing from this PC?",
-        "It is removed for every account: anyone using it moves to another volunteer, and its program, settings, logs and totals are deleted.",
+        "It is removed for every account: anyone using it moves to another volunteer's computer, and its program, settings, logs and totals are deleted.",
         "Puddle Jumper stays on this PC. Then you can set up sharing in this account. Sharing that another app set up is left as it is. Windows asks for your permission next.",
         "Remove sharing",
         "Keep it",
@@ -65,14 +65,14 @@ internal static class ConfirmWords
     internal static ConfirmCopy RemoveApp(UninstallKind kind) => kind == UninstallKind.Package
         ? new(
             "Remove Puddle Jumper from this PC?",
-            "Sharing is removed first, then Puddle Jumper. Anyone using it is moved to another volunteer, and its program, settings, logs and totals are deleted.",
+            "Sharing is removed first, then Puddle Jumper. Anyone using it is moved to another volunteer's computer, and its program, settings, logs and totals are deleted.",
             "Then Puddle Jumper closes and Windows removes it. Windows asks for your permission for each of the two steps. Sharing that another app set up is left as it is. You can install it and set it up again later.",
             AppUninstall.YesLabel,
             AppUninstall.NoLabel,
             Removes: true)
         : new(
             "Remove Puddle Jumper from this PC?",
-            "Sharing is removed first, then Windows' list of installed apps opens and you remove Puddle Jumper there. Anyone using it is moved to another volunteer, and its program, settings, logs and totals are deleted.",
+            "Sharing is removed first, then Windows' list of installed apps opens and you remove Puddle Jumper there. Anyone using it is moved to another volunteer's computer, and its program, settings, logs and totals are deleted.",
             "In the list, you press Uninstall beside Puddle Jumper (on Windows 11, under its three dots). Windows asks for your permission for each step. Sharing that another app set up is left as it is. You can install it and set it up again later.",
             AppUninstall.YesLabel,
             AppUninstall.NoLabel,
@@ -103,7 +103,7 @@ internal static class ConfirmWords
     /// <summary>Put the newer sharing program in place (Settings, Update Snowflake): what the person must know before agreeing is on the line.</summary>
     internal static ConfirmCopy UpdateSharing { get; } = new(
         "Update Snowflake?",
-        "Anyone being helped moves to another volunteer after a short pause. If sharing was paused, it runs for up to 30 seconds first, then pauses again.",
+        "Anyone being helped moves to another volunteer's computer after a short pause. If sharing was paused, it runs for up to 30 seconds first, then pauses again.",
         "Your settings and totals are kept. " + OnlyThisAccount + " Windows asks for your permission next.",
         "Update Snowflake",
         "Not now",
@@ -115,7 +115,7 @@ internal static class ConfirmWords
     /// </summary>
     internal static ConfirmCopy ReplaceSharing { get; } = new(
         "Replace Snowflake?",
-        "Anyone being helped moves to another volunteer after a short pause. If sharing was paused, it runs for up to 30 seconds first, then pauses again.",
+        "Anyone being helped moves to another volunteer's computer after a short pause. If sharing was paused, it runs for up to 30 seconds first, then pauses again.",
         "Snowflake goes back to the version that comes with Puddle Jumper, which may be older. Your settings and totals are kept. " + OnlyThisAccount + " Windows asks for your permission next.",
         "Replace Snowflake",
         "Not now",
@@ -176,7 +176,7 @@ internal static class ConfirmWords
         bool add = action.StartsWith("Add", StringComparison.Ordinal);
         return new(
             action + "?",
-            "Sharing stops for a moment, and anyone being helped moves to another volunteer. If sharing was paused, it runs for up to 30 seconds first, then pauses again.",
+            "Sharing stops for a moment, and anyone being helped moves to another volunteer's computer. If sharing was paused, it runs for up to 30 seconds first, then pauses again.",
             "It adds or updates the list of countries used for counts. Windows asks for your permission next.",
             add ? "Add" : "Update",
             "Not now",

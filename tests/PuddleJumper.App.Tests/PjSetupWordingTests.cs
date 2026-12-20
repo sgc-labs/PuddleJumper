@@ -464,10 +464,10 @@ public sealed partial class PjSetupWordingTests
     public void TheNotYetLineClaimsNeitherOpeningNorFailing()
     {
         // Windows gave no answer in time: the start may have worked or failed, so the line says it may open, and where else to go
-        Assert.Equal("{name} may open. If not, use Start.", W.NotOpenedYet);
+        Assert.Equal("{name} may open. If not, open it from the Start menu.", W.NotOpenedYet);
         Assert.DoesNotContain("opening", W.NotOpenedYet, StringComparison.OrdinalIgnoreCase);
         // a button that did not work says so, and says where to go
-        Assert.Equal("{name} did not open. Use Start.", W.NotOpened);
+        Assert.Equal("{name} did not open. Open it from the Start menu.", W.NotOpened);
     }
 
     /// <summary>
@@ -482,7 +482,7 @@ public sealed partial class PjSetupWordingTests
         Assert.Contains("Nothing is shared until you press Set up.", W.Install.Facts);
 
         Assert.Equal("Sharing it set up stops and is removed.", W.Remove.Line);
-        Assert.Equal(["Anyone using it moves to another volunteer."], W.Remove.Facts);   // the effect is on show, not behind Learn more
+        Assert.Equal(["Anyone using it moves to another volunteer's computer."], W.Remove.Facts);   // the effect is on show, not behind Learn more
         Assert.Equal(["You can install Puddle Jumper again later."], W.Remove.LearnMore);
 
         Assert.Equal("Already installed. Repair puts back missing files.", W.Repair.Line);
@@ -503,7 +503,7 @@ public sealed partial class PjSetupWordingTests
             {
                 string said = line.Replace("{name}", name, StringComparison.Ordinal);
                 all.Add(said);
-                Assert.True(said.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= 8, $"\"{said}\": a line is eight words or fewer (DESIGN_SYSTEM.md section 11)");
+                Assert.True(said.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= 12, $"\"{said}\": twelve words or fewer, as \"open it from the Start menu\" needs (sgc-labs/PuddleJumper#270)");
             }
         }
         foreach (SetupPage p in new[] { W.Checking, W.Install, W.Update, W.Repair, W.Remove, W.Cancelled, W.RemoveCancelled, W.NewerInstalled, W.WindowsUpdates, W.WindowsTooOld, W.WindowFailed, W.FrameworkNeeded }

@@ -38,7 +38,7 @@
                             <d:InfoGlyphButton x:Name="APeopleInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About limiting people at once" />
                         </StackPanel>
                     </shell:EdgeRow>
-                    <TextBlock Text="The most people who can use it at the same time. A change stops sharing for at least 3 minutes: a lower limit at once, moving anyone using it now to another volunteer, and a higher one once nobody is connected." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
+                    <TextBlock Text="The most people who can use it at the same time. A change stops sharing for at least 3 minutes: a lower limit at once, moving anyone using it now to another volunteer's computer, and a higher one once nobody is connected." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
                                Visibility="{Binding IsChecked, ElementName=APeopleInfo, Converter={StaticResource AShow}}" />
                     <Separator Style="{StaticResource Brand.Style.Divider}" />
 
@@ -128,7 +128,7 @@
                                VerticalAlignment="Center" Padding="0,8" AutomationProperties.LiveSetting="Polite" />
                     <d:InfoGlyphButton x:Name="ACountryInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About country counts" />
                 </shell:EdgeRow>
-                    <TextBlock Text="Adds or updates the list of countries. Sharing stops for a moment, and anyone being helped moves to another volunteer. Asks first, and Windows asks for your permission." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
+                    <TextBlock Text="Adds or updates the list of countries. Sharing stops for a moment, and anyone being helped moves to another volunteer's computer. Asks first, and Windows asks for your permission." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
                                Visibility="{Binding IsChecked, ElementName=ACountryInfo, Converter={StaticResource AShow}}" />
                 </StackPanel>
             </ContentControl>

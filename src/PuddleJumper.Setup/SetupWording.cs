@@ -192,9 +192,9 @@ internal static class SetupWording
         // Under a finished install, update or repair: the Program Files folder the MSI used. The shared window fills in {folder}.
         InstalledIn = "Installed in {folder}",
         // when a button's app or Settings page could not be started as the person signed in (sgc-shared's UnelevatedShell): the page stays, with Close
-        NotOpened = "{name} did not open. Use Start.",
+        NotOpened = "{name} did not open. Open it from the Start menu.",
         // Windows took the start but had not answered when the setup stopped waiting: it may have opened or failed, so the line holds either way
-        NotOpenedYet = "{name} may open. If not, use Start.",
+        NotOpenedYet = "{name} may open. If not, open it from the Start menu.",
         SettingsName = "Settings",
     };
 
@@ -209,7 +209,7 @@ internal static class SetupWording
     private const string NothingChanged = "Nothing was changed.";
 
     // what removing does to a person using it now: said up front on the remove page, not only behind Learn more
-    private const string AnyoneMoves = "Anyone using it moves to another volunteer.";
+    private const string AnyoneMoves = "Anyone using it moves to another volunteer's computer.";
 
     // Burn rolls an update or repair back when it stops after Windows began.
     private const string PutBack = "Windows put back what was there before.";

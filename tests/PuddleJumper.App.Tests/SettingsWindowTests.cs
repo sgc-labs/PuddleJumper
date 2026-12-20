@@ -480,7 +480,7 @@ public sealed partial class SettingsWindowTests
         w.ALimitPeople.IsChecked = true;
         Click(w.ASave);
         Assert.True(Sta.Until(() => p.Asked.Count == 1));
-        Assert.StartsWith("Lowering how many people can use it at once moves anyone using it now to another volunteer.", p.Asked[0].Line, StringComparison.Ordinal);
+        Assert.StartsWith("Lowering how many people can use it at once moves anyone using it now to another volunteer's computer.", p.Asked[0].Line, StringComparison.Ordinal);
         Assert.Empty(p.Saved);
         w.Close();
         // a raise with another change in the same save: still nothing to ask, both are saved
@@ -536,7 +536,7 @@ public sealed partial class SettingsWindowTests
         w.APeople.Text = "5";
         Click(w.ASave);
         Assert.True(Sta.Until(() => p.Asked.Count == 1));
-        Assert.Contains("moves anyone using it now to another volunteer", p.Asked[0].Line, StringComparison.Ordinal);
+        Assert.Contains("moves anyone using it now to another volunteer's computer", p.Asked[0].Line, StringComparison.Ordinal);
         Assert.Equal(ConfirmWords.SaveDisconnects(p.Asked[0].Line, ConfirmWords.DoNotSave), p.Asked[0]);   // the warning is the line, whole, with the design's words around it
         Assert.Empty(p.Saved);
         Assert.False(p.Closed);
@@ -768,7 +768,7 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(ConfirmWords.RemoveSharing, p.Asked[0]);
         string said = p.Asked[0].Question + " " + p.Asked[0].Line + " " + p.Asked[0].More;
         Assert.Contains("deleted", said, StringComparison.Ordinal);       // the totals live in its folder, which is removed whole
-        Assert.Contains("Anyone using sharing moves to another volunteer", said, StringComparison.Ordinal);
+        Assert.Contains("Anyone using sharing moves to another volunteer's computer", said, StringComparison.Ordinal);
         Assert.DoesNotContain("Chappa'ai", said, StringComparison.Ordinal);   // another app's name means nothing to most people here
         Assert.Contains("Windows asks for your permission next", said, StringComparison.Ordinal);
         w.Close();
@@ -1018,7 +1018,7 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(ConfirmWords.UpdateCountries("Update the list of countries"), p.Asked[0]);   // the design's words, buttons included
         Assert.Equal("Update the list of countries?", p.Asked[0].Question);
         Assert.Contains("stops for a moment", p.Asked[0].Line, StringComparison.Ordinal);
-        Assert.Contains("moves to another volunteer", p.Asked[0].Line, StringComparison.Ordinal);   // the same restart as Update Snowflake
+        Assert.Contains("moves to another volunteer's computer", p.Asked[0].Line, StringComparison.Ordinal);   // the same restart as Update Snowflake
         Assert.Contains("If sharing was paused, it runs for up to 30 seconds first, then pauses again.", p.Asked[0].Line, StringComparison.Ordinal);   // on show, with who is moved
         Assert.Equal(0, p.CountryRuns);
         Assert.Single(p.Looked);   // nothing was looked at again

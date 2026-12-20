@@ -680,7 +680,7 @@ public sealed class ProxyStatusTests
         Assert.Contains("the account that set up sharing should pause it", views[0].Summary.More, StringComparison.Ordinal);   // the VPN advice names who can
         Assert.Equal("Use the Windows account that set up sharing.", views[1].Summary.Line);
         Assert.Equal("Use the Windows account that set up sharing.", views[2].Summary.Line);
-        Assert.StartsWith("Anyone who was being helped was moved to another volunteer. After sharing continues,", views[2].Summary.More, StringComparison.Ordinal);
+        Assert.StartsWith("Anyone who was being helped was moved to another volunteer's computer. After sharing continues,", views[2].Summary.More, StringComparison.Ordinal);
     }
 
     [Fact]

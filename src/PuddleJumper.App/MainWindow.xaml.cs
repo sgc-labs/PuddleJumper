@@ -1239,7 +1239,7 @@ public partial class MainWindow : Window
     internal const string SharingRepairLine = "Sharing cannot start.";   // short enough for the card to fit whole at the window's smallest with the biggest text; Settings says the whole sentence
 
     /// <summary>What the Update Snowflake button does while a newer sharing program is ready (a screen reader's help text).</summary>
-    internal const string SharingUpdateHelp = "Replaces Snowflake with the newer version. Anyone being helped moves to another volunteer after a short pause. Asks first, and Windows asks for your permission.";
+    internal const string SharingUpdateHelp = "Replaces Snowflake with the newer version. Anyone being helped moves to another volunteer's computer after a short pause. Asks first, and Windows asks for your permission.";
 
     /// <summary>What it does while an update was cut short: it finishes that update, and sharing cannot start until it is finished.</summary>
     internal const string SharingRepairHelp = "Finishes the cut-short update of Snowflake. Asks first, and Windows asks for your permission.";
@@ -1327,7 +1327,7 @@ public partial class MainWindow : Window
     internal const string SharingDifferentLine = "Snowflake is a different version.";
 
     /// <summary>The button's help then: it puts back the one that comes with this app.</summary>
-    internal const string SharingDifferentHelp = "Puts back the version of Snowflake that comes with Puddle Jumper. Anyone being helped moves to another volunteer after a short pause. Asks first, and Windows asks for your permission.";
+    internal const string SharingDifferentHelp = "Puts back the version of Snowflake that comes with Puddle Jumper. Anyone being helped moves to another volunteer's computer after a short pause. Asks first, and Windows asks for your permission.";
 
     /// <summary>A button's words when pressing it asks a question first: with the ellipsis the design gives such a button. Its name for a screen reader stays without.</summary>
     internal static string AsksFirst(string words) => words + ProgressLine.Ellipsis;

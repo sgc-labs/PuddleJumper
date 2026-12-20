@@ -318,7 +318,7 @@ public sealed class WordBudgetTests
         { "speed unreadable", false, false, true, 74, "current", true },
         { "spread ticked", false, true, false, 80, "current", true },
         { "speed limit on", false, false, false, 70, "current", true },
-        { "country button", false, false, false, 70, "missing", true },
+        { "country button", false, false, false, 71, "missing", true },
         { "countries could not be checked", false, false, false, 67, "none", true },
         { "list of countries old", false, false, false, 73, "old", true },
         { "everything at once", true, true, false, 114, "old", true },
@@ -461,28 +461,28 @@ public sealed class WordBudgetTests
 
     /// <summary>
     /// The words on show in each real question, as the real window is counted (the question, its line, "Learn more" and two buttons), and the words behind its Learn more, which are
-    /// the budget the design document's section 10 states for it. A question that must say a consequence on its line (who is moved to another volunteer, what is deleted, what else is saved, a
+    /// the budget the design document's section 10 states for it. A question that must say a consequence on its line (who is moved to another volunteer's computer, what is deleted, what else is saved, a
     /// Tor warning shown whole) is longer than eight words, and the number here is the true one: no question meets its budget by leaving a consequence out.
     /// </summary>
     private static readonly Dictionary<string, (int Shown, int Behind)> QuestionBudgets = new()
     {
-        ["Remove sharing"] = (33, 24),   // that Puddle Jumper stays is on the line; Learn more says another app's sharing is left (30 and 23 until #251 said whose files are deleted)
-        ["Remove Puddle Jumper (package)"] = (37, 40),
-        ["Remove Puddle Jumper (installed apps)"] = (47, 45),   // 40 until the Windows 11 three dots
+        ["Remove sharing"] = (34, 24),   // that Puddle Jumper stays is on the line; Learn more says another app's sharing is left (30 and 23 until #251 said whose files are deleted)
+        ["Remove Puddle Jumper (package)"] = (38, 40),
+        ["Remove Puddle Jumper (installed apps)"] = (48, 45),   // 40 until the Windows 11 three dots
         ["Delete the logs (button)"] = (31, 21),
         ["Delete the logs (turning logs off)"] = (40, 21),
         ["Delete the logs (button, other changes saved with it)"] = (41, 21),
-        ["Update Snowflake"] = (34, 23),   // what the update does to people being helped, as tested; #214: what Snowflake is
+        ["Update Snowflake"] = (35, 23),   // what the update does to people being helped, as tested; #214: what Snowflake is
         ["Finish updating Snowflake"] = (30, 17),
-        ["Replace Snowflake"] = (34, 38),   // as Update Snowflake, and that the version that comes back may be older
+        ["Replace Snowflake"] = (35, 38),   // as Update Snowflake, and that the version that comes back may be older
         ["Put back Snowflake"] = (32, 23),   // the program gone, copied again from the app's folder
         ["Remove what is left"] = (22, 23),
-        ["Remove another account's sharing"] = (33, 32),   // set up under another Windows account: it goes for every account
+        ["Remove another account's sharing"] = (34, 32),   // set up under another Windows account: it goes for every account
         ["Open the new version"] = (26, 0),
         ["Close Settings without saving"] = (16, 0),
-        ["Update the list of countries"] = (38, 17),   // the paused case is on the line, with who is moved
-        ["Add the list of countries"] = (38, 17),
-        ["Changed number of people"] = (38, 0),
+        ["Update the list of countries"] = (39, 17),   // the paused case is on the line, with who is moved
+        ["Add the list of countries"] = (39, 17),
+        ["Changed number of people"] = (39, 0),
         ["Tor bridge warning"] = (67, 0),
         ["Tor unreadable warning"] = (85, 0),
         ["Tor could not be checked warning"] = (92, 0),
@@ -504,7 +504,7 @@ public sealed class WordBudgetTests
         }
         Assert.Equal(PuddleJumper.App.Tests.ConfirmCopies.Questions.Count, QuestionBudgets.Count);
         Assert.True(wrong.Count == 0, string.Join("; ", wrong) + " | " + string.Join("; ", measured));
-        Assert.True(QuestionBudgets["Remove sharing"].Shown <= 33, "the design's removal question stays within 33 words");   // 28 until #126 put who is moved to another volunteer on the line
+        Assert.True(QuestionBudgets["Remove sharing"].Shown <= 34, "the design's removal question stays within 34 words");   // 28 until #126 put who is moved to another volunteer's computer on the line
     });
 
     [Fact]
@@ -515,7 +515,7 @@ public sealed class WordBudgetTests
     });
 
     [Fact]
-    public void TheRemovalQuestionIsOneSentence() => Sta.Run(() => Assert.InRange(Shown(BrandMode.Light, new ConfirmMock()), 12, 33));   // who is moved to another volunteer is on the line
+    public void TheRemovalQuestionIsOneSentence() => Sta.Run(() => Assert.InRange(Shown(BrandMode.Light, new ConfirmMock()), 12, 34));   // who is moved to another volunteer's computer is on the line
 
     [Theory]
     [InlineData(ProgressStage.Working, 8)]

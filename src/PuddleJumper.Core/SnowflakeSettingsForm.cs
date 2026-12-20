@@ -129,7 +129,7 @@ public sealed class SnowflakeSettingsForm
     /// "Lower" compares with the saved setting, not the limit in force while a raise waits, so the warning may overstate but never understates.
     /// </summary>
     public string? Warning => LowersPeopleLimit
-        ? "Lowering how many people can use it at once moves anyone using it now to another volunteer. It starts helping again after at least 3 minutes."
+        ? "Lowering how many people can use it at once moves anyone using it now to another volunteer's computer. It starts helping again after at least 3 minutes."
         : null;
 
     /// <summary>True when the change saves a smaller limit on people at once than the saved one (a limit where there was none counts as smaller).</summary>

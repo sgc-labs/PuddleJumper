@@ -185,7 +185,7 @@ public sealed class AppUninstallTests
             string said = copy.Question + " " + copy.Line + " " + copy.More;
             Assert.StartsWith("Remove Puddle Jumper from this PC?", said, StringComparison.Ordinal);
             Assert.Contains("settings, logs and totals are deleted", copy.Line, StringComparison.Ordinal);
-            Assert.Contains("Anyone using it is moved to another volunteer", copy.Line, StringComparison.Ordinal);
+            Assert.Contains("Anyone using it is moved to another volunteer's computer", copy.Line, StringComparison.Ordinal);
             Assert.DoesNotContain("Chappa'ai", said, StringComparison.Ordinal);
             Assert.Contains("Windows asks for your permission for each", said, StringComparison.Ordinal);
             Assert.Contains("You can install it and set it up again later", said, StringComparison.Ordinal);

@@ -639,7 +639,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         SnowflakeSummary s = Summary("paused_user");
         Assert.Equal(SummaryLevel.Paused, s.Level);
         Assert.Equal("Start sharing when you are ready.", s.Line);
-        Assert.Equal("Anyone who was being helped was moved to another volunteer. After you press Start sharing, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself.", s.More);
+        Assert.Equal("Anyone who was being helped was moved to another volunteer's computer. After you press Start sharing, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself.", s.More);
     }
 
     [Fact]

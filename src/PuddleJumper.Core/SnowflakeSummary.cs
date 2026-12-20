@@ -72,11 +72,11 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     internal const string CheckConnection = "If this lasts an hour, your network, your internet provider, a firewall or an antivirus may be blocking it.";
 
     /// <summary>
-    /// Learn more for a pause. A pause stops the proxy's run, so anyone using it moves to another volunteer. It lasts until Continue;
+    /// Learn more for a pause. A pause stops the proxy's run, so anyone using it moves to another volunteer's computer. It lasts until Continue;
     /// the host keeps it only in memory, so a Windows restart ends it and starts the proxy again.
     /// After Continue it waits at least 3 minutes before it helps again (<c>docs\proxy-host-facts.md</c>).
     /// </summary>
-    internal const string PausedMore = "Anyone who was being helped was moved to another volunteer. After you press Start sharing, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself.";
+    internal const string PausedMore = "Anyone who was being helped was moved to another volunteer's computer. After you press Start sharing, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself.";
 
     /// <summary>What to show before the first reading is in (the window just opened, the tray just started): it is looking, so it does not say it is not running.</summary>
     public static SnowflakeSummary Looking { get; } = new(SummaryLevel.Paused, "Checking…", "It will be a moment.");
@@ -209,7 +209,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
 
     private const string VpnMoreOtherAccount = "If this PC uses a VPN, the account that set up sharing should pause it while the VPN is connected, as the Tor Project asks.";
 
-    private const string PausedMoreOtherAccount = "Anyone who was being helped was moved to another volunteer. After sharing continues, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself.";
+    private const string PausedMoreOtherAccount = "Anyone who was being helped was moved to another volunteer's computer. After sharing continues, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself.";
 
     /// <summary>
     /// The same state for a standard account when the fix needs an administrator (switched off, or the program gone), so no button is offered.

@@ -792,7 +792,7 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>Said above the footer while the sharing program in use can be replaced by the one that comes with this version.</summary>
-    internal const string SharingUpdateText = "A newer version of Snowflake, the program that does the sharing, is ready. Anyone Puddle Jumper is helping moves to another volunteer after a short pause.";
+    internal const string SharingUpdateText = "A newer version of Snowflake, the program that does the sharing, is ready. Anyone Puddle Jumper is helping moves to another volunteer's computer after a short pause.";
 
     /// <summary>How much of the window the messages above the footer may take before they scroll, so the choices keep room: two fifths of the window's maximum height.</summary>
     internal const double StripsShare = 0.4;
@@ -803,7 +803,7 @@ public partial class SettingsWindow : Window
     internal const string SharingUpdated = "Sharing is up to date.";
 
     /// <summary>Said while a version of Snowflake the app does not know is in use, so it is not called older.</summary>
-    internal const string SharingDifferentText = MainWindow.SharingDifferentLine + " Anyone Puddle Jumper is helping moves to another volunteer after a short pause.";
+    internal const string SharingDifferentText = MainWindow.SharingDifferentLine + " Anyone Puddle Jumper is helping moves to another volunteer's computer after a short pause.";
 
     /// <summary>Said above the footer while an update of the sharing program was cut short: sharing cannot start until it is finished.</summary>
     internal const string SharingRepairText = "Sharing cannot start: Snowflake's update was cut short. Update Snowflake finishes it.";   // the main window's card says less, to fit whole at its smallest
@@ -1122,7 +1122,7 @@ public partial class SettingsWindow : Window
     internal const string CheckAgainHelp = "Checks the list of countries again.";
 
     /// <summary>What the button that adds or updates the list does, for a screen reader.</summary>
-    internal const string CountryButtonHelp = "Adds or updates the list of countries. Sharing stops for a moment, and anyone being helped moves to another volunteer. Asks first, and Windows asks for your permission.";
+    internal const string CountryButtonHelp = "Adds or updates the list of countries. Sharing stops for a moment, and anyone being helped moves to another volunteer's computer. Asks first, and Windows asks for your permission.";
 
     /// <summary>The row when it could not look at them (the button under it looks again).</summary>
     internal const string CountriesNotChecked = "Could not check the list of countries.";
