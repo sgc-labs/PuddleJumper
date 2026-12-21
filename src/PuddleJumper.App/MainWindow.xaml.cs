@@ -1419,7 +1419,7 @@ public partial class MainWindow : Window
     private async Task LookAtSharingAsync()
     {
         SharingProgramState state;
-        _presenceAtLook = ProgramPresence();   // taken before the look, so a change while it reads is seen at the next poll
+        _presenceAtLook = ProgramPresence();   // taken before the look, so a change while it reads is seen the next time Windows is asked
         try { state = await ReadSharingProgram(_closed); }
         catch (OperationCanceledException) { return; }   // the window was closed while it looked
         catch (Exception e) when (e is not OutOfMemoryException) { state = SharingProgramState.Unknown; }
@@ -1551,7 +1551,7 @@ public partial class MainWindow : Window
                 bool newlyStopped = !_status.IsStopped;
                 _status.NoteStopped(true, await StartsSoon(_closed));
                 // Stopped may be a program that is gone. Looked at once a stop, and again whenever the folder or the program comes or goes,
-                // so a folder deleted after the stop is seen at the next poll. The program itself is read only then, not at every poll.
+                // so a folder deleted after the stop is seen the next time Windows is asked about sharing. The program itself is read only then.
                 if (newlyStopped || ProgramPresenceChanged()) { await LookAgainAtSharingAsync(); }
                 break;
             case ControlResult.Done: _status.NoteStopped(false); break;
