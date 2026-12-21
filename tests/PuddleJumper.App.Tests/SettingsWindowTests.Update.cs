@@ -273,6 +273,32 @@ public sealed partial class SettingsWindowTests
         w.Close();
     });
 
+    [Theory]
+    [InlineData(SharingProgramState.UpToDate, false, false, "Save")]
+    [InlineData(SharingProgramState.UpdateReady, false, false, "Update Snowflake…")]
+    [InlineData(SharingProgramState.NeedsRepair, false, false, "Update Snowflake…")]
+    [InlineData(SharingProgramState.Different, false, false, "Replace Snowflake…")]
+    [InlineData(SharingProgramState.UpdateReady, true, false, "Save")]   // a standard account is told, with no button: Save stays the main one
+    [InlineData(SharingProgramState.UpdateReady, false, true, "Open the new version")]
+    [InlineData(SharingProgramState.UpToDate, false, true, "Open the new version")]
+    public void TheWindowHasOneMainButtonInEachState(SharingProgramState state, bool standard, bool replaced, string main) => Sta.Run(() =>
+    {
+        // DESIGN_SYSTEM section 5: one primary button per window, the one the state asks for most; the rest give way to the secondary look
+        Sta.UseDispatcherContext();
+        Probe p = new() { Sharing = state };
+        p.Version.Replaced = replaced;
+        SettingsWindow w = Make(p);
+        if (standard) { w.ForStandardAccount(); }
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => p.SharingReads >= 1 && (!replaced || w.AStale.Visibility == Visibility.Visible)));
+        Settle(Looked(w));
+        Style primary = (Style)w.FindResource(ActionButton.MainStyleKey);
+        Button[] mains = [.. Looks.Walk(w).OfType<Button>().Where(b => b.IsVisible && ReferenceEquals(b.Style, primary))];
+        Assert.Equal(main, Assert.Single(mains).Content as string);
+        if (main != "Save") { Assert.Same(w.FindResource(ActionButton.GivesWayStyleKey), w.ASave.Style); }
+        w.Close();
+    });
+
     [Fact]
     public void UpdateAsksFirstAndANoDoesNothing() => Sta.Run(() =>
     {

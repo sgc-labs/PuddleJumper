@@ -764,6 +764,7 @@ public partial class SettingsWindow : Window
         LiveRegion.Say(AStaleText, UpdatedWhileOpen.Sentence, always: true);
         UpdateLayout();   // the button is laid out before it is given the keyboard
         _ = AOpenNew.Focus();   // the box a person was typing in is off now too
+        DressButtons();
     }
 
     /// <summary>Looks, away from the window's thread, at whether this copy was replaced, and says so if it was (as the window opens).</summary>
@@ -852,10 +853,30 @@ public partial class SettingsWindow : Window
         ShowMetered();
     }
 
+        DressButtons();
     /// <summary>Whether the first sharing check has been shown; only later results are announced.</summary>
     private bool _sharingLooked;
 
     private async Task UpdateSharingAsync()
+    /// <summary>
+    /// One main button in the window (<c>DESIGN_SYSTEM.md</c> section 5), as the main window keeps it: once this copy was replaced, Open the new version is the
+    /// one thing to press; while an update or repair waits, its button is what the state asks for. Save then gives way to the secondary look, and is the
+    /// main button again when neither is there.
+    /// </summary>
+    private void DressButtons()
+    {
+        bool replacedLeads = ReplacedLeads, updateLeads = UpdateLeads;
+        ActionButton.Dress(ASave, removes: false, givesWay: replacedLeads || updateLeads);
+        ActionButton.Lead(AOpenNew, replacedLeads);
+        ActionButton.Lead(AUpdateNow, updateLeads);
+    }
+
+    /// <summary>True while the notice that this copy was replaced is there: its Open the new version is then the window's main button.</summary>
+    internal bool ReplacedLeads => AStale.Visibility == Visibility.Visible;
+
+    /// <summary>True while the update's button is offered (its notice is there and this account can approve it): it is then the window's main button.</summary>
+    internal bool UpdateLeads => !ReplacedLeads && AUpdate.Visibility == Visibility.Visible && AUpdateNow.Visibility == Visibility.Visible;
+
     {
         if (_busy || SharingLocked || !MainWindow.OffersSharingButton(_sharing) || await StopIfReplacedAsync()) { return; }
         SharingProgramState was = _sharing;
