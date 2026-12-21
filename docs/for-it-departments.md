@@ -2,7 +2,7 @@
 
 For the people in a company who decide whether Puddle Jumper may be used, and who install it, limit it or block it: IT, security, network, privacy and legal.
 
-Written for version 0.9.0. The check for new versions (under "Updates") is newer: 0.9.0 does not have it. 0.9.0 is installed with a setup program built with WiX. The 0.8.0 beta was a Velopack MSI, released on 5 Dec 2026 as a pre-release. 0.9.0 replaces it in place: its MSI removes the beta in the same install, and sharing and its settings stay. **Nothing is signed.** "Tested" on this page means run in a virtual machine from unsigned test builds. For the setup program, these were builds numbered 0.8.0, made before the version number was raised to 0.9.0. They were run on 13 Dec 2026 on Windows 10 Pro 22H2 and Windows 11 Enterprise (evaluation, 26H2). They were also run on Windows 10 1607, for the .NET Framework check only. Before those runs, builds numbered 0.9.0 to 0.9.8 of the earlier MSI were run on Windows 11 Enterprise with no network. Those setup builds are not the published one. The setup program published as 0.9.0 on 14 Dec 2026 was installed, repaired, upgraded and removed in virtual machines on Windows 10 22H2 and Windows 11. Not everything this page says of earlier builds was repeated with it. "By the code" means read from the source and not tried. Where something is not known, the page says so.
+Written for version 0.9.1. The check for new versions (under "Updates") came in 0.9.1: 0.9.0 does not have it. From 0.9.0 Puddle Jumper is installed with a setup program built with WiX. The 0.8.0 beta was a Velopack MSI, released on 5 Dec 2026 as a pre-release. 0.9.0 and later replace it in place: its MSI removes the beta in the same install, and sharing and its settings stay. **Nothing is signed.** "Tested" on this page means run in a virtual machine from unsigned test builds. For the setup program, these were builds numbered 0.8.0, made before the version number was raised to 0.9.0. They were run on 13 Dec 2026 on Windows 10 Pro 22H2 and Windows 11 Enterprise (evaluation, 26H2). They were also run on Windows 10 1607, for the .NET Framework check only. Before those runs, builds numbered 0.9.0 to 0.9.8 of the earlier MSI were run on Windows 11 Enterprise with no network. Those setup builds are not the published one. The setup program published as 0.9.0 on 14 Dec 2026 was installed, repaired, upgraded and removed in virtual machines on Windows 10 22H2 and Windows 11. Not everything this page says of earlier builds was repeated with it, or with 0.9.1. "By the code" means read from the source and not tried. Where something is not known, the page says so.
 
 ## What it is, and is not
 
@@ -16,7 +16,7 @@ Puddle Jumper is a Windows app and a Windows service that make a PC a volunteer 
 
 ## What is installed, and where
 
-The installer is one file, `PuddleJumperSetup-<version>.exe` (for example `PuddleJumperSetup-0.9.0.exe`), for everyone who uses the PC: WiX's setup engine, with Puddle Jumper's setup window and its MSI inside it. It makes:
+The installer is one file, `PuddleJumperSetup-<version>.exe` (for example `PuddleJumperSetup-0.9.1.exe`), for everyone who uses the PC: WiX's setup engine, with Puddle Jumper's setup window and its MSI inside it. It makes:
 
 | What | Where |
 |---|---|
@@ -120,8 +120,8 @@ The files in `ProgramData\SGC Labs\Snowflake` and in `data` can be read by admin
 WiX's setup engine takes the usual switches. The basic forms are:
 
 ```
-PuddleJumperSetup-0.9.0.exe /quiet /norestart
-"C:\ProgramData\Package Cache\{bundle code}\PuddleJumperSetup-0.9.0.exe" /uninstall /quiet /norestart
+PuddleJumperSetup-0.9.1.exe /quiet /norestart
+"C:\ProgramData\Package Cache\{bundle code}\PuddleJumperSetup-0.9.1.exe" /uninstall /quiet /norestart
 ```
 
 The second is in the `QuietUninstallString` of the list-of-apps entry, which WiX's engine writes as the cached setup program's path followed by `/uninstall /quiet` (WiX's source, `src/burn/engine/registration.cpp`).
