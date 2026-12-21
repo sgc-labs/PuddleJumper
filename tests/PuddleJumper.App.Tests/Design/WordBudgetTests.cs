@@ -489,11 +489,12 @@ public sealed class WordBudgetTests
         ["Close Settings without saving"] = (16, 0),
         ["Update the list of countries"] = (39, 23),   // the paused case is on the line, with who is moved; 22 behind until it said what the list is for (#260)
         ["Add the list of countries"] = (39, 23),
-        ["Changed number of people"] = (39, 0),
+        ["Changed number of people"] = (41, 6),   // the save goes straight to the helper: Learn more says Windows asks for permission next (39 and none behind until then, #284)
         ["Tor bridge warning"] = (42, 14),   // the heading says what was found and the line what it means; what a bridge is went behind Learn more (67 on show and none behind until #277)
         ["Tor unreadable warning"] = (68, 0),   // 85 until the heading said what was found (#277)
         ["Tor could not be checked warning"] = (63, 0),   // 92 until the heading said what was found (#277)
-        ["Tor found after all"] = (73, 0),   // 88 until the heading said what was found (#277)
+        ["Tor found after all"] = (75, 6),   // 88 until the heading said what was found (#277); asked after the helper found Tor, its yes goes straight to Windows' prompt and Learn more says so (73 and none behind until #284)
+        ["Tor bridge found after all"] = (42, 20),   // as Tor bridge warning, and Learn more also says Windows asks for permission next (#284)
     };
 
     [Fact]

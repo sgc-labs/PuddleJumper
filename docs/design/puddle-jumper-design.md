@@ -152,6 +152,10 @@ Every pairing the design uses is listed in `BrandContrast.Pairings` and checked 
 | `Warning` #9A5B00 / #E8A93A | `Card` #FFFFFF / #1D2127 | warning shape on a card | 5.43 | 7.83 | 3 |
 | `Problem` #C23030 / #FF7B7B | `Window` #F3F5F8 / #14171B | not working shape on the window | 5.11 | 7.17 | 3 |
 | `Problem` #C23030 / #FF7B7B | `Card` #FFFFFF / #1D2127 | not working shape on a card | 5.59 | 6.44 | 3 |
+| `GoodOnHeader` #3DBB78 / #3DBB78 | `Header` #1E2227 / #1E2227 | working shape on the dark band (an app's About) | 6.53 | 6.53 | 3 |
+| `PausedOnHeader` #9AA5B4 / #9AA5B4 | `Header` #1E2227 / #1E2227 | not helping shape on the dark band (an app's About) | 6.41 | 6.41 | 3 |
+| `WarningOnHeader` #E8A93A / #E8A93A | `Header` #1E2227 / #1E2227 | warning shape on the dark band (an app's About) | 7.74 | 7.74 | 3 |
+| `ProblemOnHeader` #FF7B7B / #FF7B7B | `Header` #1E2227 / #1E2227 | not working shape on the dark band (an app's About) | 6.37 | 6.37 | 3 |
 | `KnobOn` #FFFFFF / #0A1220 | `Accent` #1B66C9 / #4C9AF2 | switch knob when on | 5.54 | 6.44 | 3 |
 | `KnobOn` #FFFFFF / #0A1220 | `TextDisabled` #7C8591 / #79818B | switch knob when on and greyed out, on its grey track | 3.74 | 4.75 | 3 |
 | `KnobOff` #5A6472 / #C5CCD5 | `Well` #E9EDF2 / #0F1215 | switch knob when off, in a sunken area | 5.10 | 11.61 | 3 |
