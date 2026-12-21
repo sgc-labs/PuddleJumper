@@ -341,7 +341,9 @@ public sealed class TextScaleLayoutTests
         using IDisposable size = TextScale.Force(100);
         PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);
         Looks.UseFluent(w, Looks.Theme.Light);
-        w.MaxHeight = workHeight;
+        // a made-up screen of that height, as CheckNothingClipped has: a MaxHeight of 720 set here is the emulated runner's own usable height, which the rule that holds the window
+        // to its screen takes for its own and raises (to the out-of-sight screen's 2160), so nothing would scroll
+        using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 1920, workHeight));
         Looks.ShowOutOfSight(w);
         w.UpdateLayout();
         Assert.Equal(DesignedWidth, w.ActualWidth, 0.5);   // the designed width, not one the test chose
