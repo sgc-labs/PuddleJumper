@@ -91,7 +91,7 @@ public static class SnowflakeOperations
         () => SnowflakeLogChoice.KeepingSafely(SnowflakeProxy.ConfPath),
         appEnder: new InstalledAppEnder(new WindowsProcessTable()),
         startEntry: StartEntryName,
-        personal: new PersonalValues(PersonalKeyPath, StartAtSignInName, CheckForNewVersionsName));
+        personal: new PersonalValues(PersonalKeyPath, StartAtSignInName, CheckForNewVersionsName, VersionSeenName));
 
     /// <summary>Name of Puddle Jumper's value in the user's Run key. The app writes it; the installer's removal deletes it.</summary>
     public const string StartEntryName = "PuddleJumper";
@@ -107,6 +107,9 @@ public static class SnowflakeOperations
 
     /// <summary>The value that, at 0, turns the check for new versions off.</summary>
     public const string CheckForNewVersionsName = "CheckForNewVersions";
+
+    /// <summary>The value that keeps the last version of Puddle Jumper the person has seen started, such as 0.9.2, to tell a start after an update from a new install.</summary>
+    public const string VersionSeenName = "VersionSeen";
 
     /// <summary>The removal of a proxy, on the real PC's seams (the allowlist's and the installer's removal are made here, so they differ only in what is passed).</summary>
     private static SnowflakeRemove MakeRemove(WindowsServiceManager sc, RegistryEventSources events, ProxyFolder files, WindowsSpeedLimits limits, WindowsHomeNetworkBlocks blocks, Func<TimeSpan, CancellationToken, Task>? delay = null, bool byTheInstaller = false) =>

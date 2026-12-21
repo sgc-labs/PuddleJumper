@@ -19,6 +19,8 @@
     <EmbeddedResource Include="..\..\assets\logo-pj\src\map-mono-16.txt" LogicalName="PuddleJumper.maps.map-mono-16.txt" />
     <EmbeddedResource Include="..\..\assets\logo-pj\src\map-mono-20.txt" LogicalName="PuddleJumper.maps.map-mono-20.txt" />
     <EmbeddedResource Include="..\..\assets\logo-pj\src\map-mono-24.txt" LogicalName="PuddleJumper.maps.map-mono-24.txt" />
+    <!-- what changed in each version: About's "What's new" and the main window's note after an update (WhatsNew.cs) -->
+    <EmbeddedResource Include="..\..\CHANGELOG.md" LogicalName="CHANGELOG.md" />
   </ItemGroup>
 
   <!-- Tor's country lists are copied by ..\PuddleJumper.Publish.targets, imported below: the one place that owns them (build output and publish layout) -->

@@ -110,7 +110,19 @@
              button goes on the line below, still at the end, and wraps: nothing runs off the window. -->
         <Border x:Name="AFooter" Grid.Row="2" Style="{DynamicResource Brand.Style.FooterBar}">
             <shell:EdgeRow Gap="8">
-                <TextBlock x:Name="AUpdated" Style="{DynamicResource Brand.Style.Text.Caption}" VerticalAlignment="Center" />
+                <Grid VerticalAlignment="Center">
+                    <!-- The first start after an update to a version that added something: here, in the time's place, so what the window says keeps its room and
+                         nothing scrolls. What's new opens About with its list open; Hide puts the note away for good. Said once, without taking the keyboard. -->
+                    <WrapPanel x:Name="AChanged" Visibility="Collapsed">
+                        <TextBlock x:Name="AChangedText" Style="{DynamicResource Brand.Style.Text.Caption}" VerticalAlignment="Center" Margin="0,0,16,0"
+                                   AutomationProperties.LiveSetting="Polite" />
+                        <Button x:Name="AChangedOpen" Style="{DynamicResource Brand.Style.Button.Link}" Content="What's new" Margin="0,0,16,0" Click="OnChangedOpen"
+                                AutomationProperties.HelpText="Opens About, at what this version added." />
+                        <Button x:Name="AChangedHide" Style="{DynamicResource Brand.Style.Button.Link}" Content="Hide" Click="OnChangedHide"
+                                AutomationProperties.Name="Hide, for what's new" AutomationProperties.HelpText="Puts this note away for good." />
+                    </WrapPanel>
+                    <TextBlock x:Name="AUpdated" Style="{DynamicResource Brand.Style.Text.Caption}" VerticalAlignment="Center" />
+                </Grid>
                 <!-- Only while an antivirus has blocked the sharing program: looks at sharing again once it is allowed. -->
                 <Button x:Name="ACheckAgain" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Check again" Visibility="Collapsed" Click="OnCheckAgain" />
                 <!-- Its look is set in code with each state: filled, quiet danger for a removal, or secondary while the update's button leads. -->

@@ -146,6 +146,19 @@ public sealed class DisclosureRevealTests
 
     [Theory]
     [MemberData(nameof(Cases))]
+    public void WhatsNewInAboutShowsWhatItHolds(int percent, BrandMode theme, bool keyboardOnHeader) => Sta.Run(() =>
+    {
+        using IDisposable look = PjLooks.Force(theme);
+        using IDisposable size = TextScale.Force(percent);
+        PjAbout w = new(_ => null, Path.GetTempPath(), () => true);
+        OnASmallScreen(w, theme);
+        w.ShowChanges(WhatsNewTests.SampleEntry);
+        Check($"About's What's new, {percent}% text, {theme}, keyboard on the header {keyboardOnHeader}", w, w.AScroll, w.ANews, w.ANewsLines, keyboardOnHeader);
+        w.Close();
+    });
+
+    [Theory]
+    [MemberData(nameof(Cases))]
     public void QuestionLearnMoreShowsItsEnd(int percent, BrandMode theme, bool keyboardOnHeader) => Sta.Run(() =>
     {
         using IDisposable look = PjLooks.Force(theme);

@@ -58,6 +58,9 @@ internal static class TestInit
         ReleaseCheck.TestNewest = _ => Task.FromResult<ReleaseVersion?>(null);   // and the internet is never asked for the newest version: nothing is found
         ReleaseChoice.TestRead = () => true;   // the person's choice to check is the one a new PC has, and is never written
         ReleaseChoice.TestWrite = _ => { };
+        VersionSeen.TestRead = () => null;   // the last version started is never read or written: a new install
+        VersionSeen.TestWrite = _ => { };
+        VersionSeen.TestPlacesKept = () => false;
         Sta.Prepare = XamlWarmUp.Run;   // runs before the first test body (not here: this thread holds the module's start-up lock), with the Text size already fixed
     }
 }

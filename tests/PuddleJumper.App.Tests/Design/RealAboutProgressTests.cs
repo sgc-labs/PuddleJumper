@@ -39,9 +39,11 @@ public sealed class RealAboutProgressTests
     public void AboutStaysInBudgetWithSmallPrintClosed() => Sta.Run(() =>
     {
         AboutWindow w = About();
+        w.ShowChanges(WhatsNewTests.SampleEntry);   // a version that only fixes things has none, and two words fewer
         int shown = Shown(w);
-        Assert.True(shown <= 55, $"{shown} words on show in the real About window, budget 55");   // 63 until #198 shortened the line under Save a log file
-        Assert.True(shown >= 54, $"{shown} words is more than one under the budget of 55: set the budget to the true number");
+        Assert.True(shown <= 57, $"{shown} words on show in the real About window, budget 57");   // 55 until #266 added the closed "What's new"
+        Assert.True(shown >= 56, $"{shown} words is more than one under the budget of 57: set the budget to the true number");
+        Assert.False(w.ANews.IsExpanded || w.ANewsLines.IsVisible);           // there, and closed too
         Assert.False(w.ASmallPrint.IsExpanded);                               // closed until a person opens it
         Assert.False(w.ALegal.IsVisible || w.AShare.IsVisible || w.ASnowflake.IsVisible || w.ANotAffiliated.IsVisible);
         w.ASmallPrint.IsExpanded = true;

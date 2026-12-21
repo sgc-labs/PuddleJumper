@@ -61,6 +61,16 @@
                         </StackPanel>
                     </d:Disclosure>
 
+                    <!-- What this version added, from the changelog built into the program (WhatsNew, filled in by the code), then the page with every change.
+                         There only when this version added something. Closed until the person opens it, or the main window's What's new opens it. -->
+                    <d:Disclosure x:Name="ANews" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,16,0,0" HorizontalContentAlignment="Center" Visibility="Collapsed">
+                        <StackPanel>
+                            <StackPanel x:Name="ANewsLines" />
+                            <Button x:Name="AAllChanges" Content="All changes" Style="{DynamicResource Brand.Style.Button.Link}" Margin="0,4,0,0" Click="OnAllChanges"
+                                    AutomationProperties.HelpText="Opens the list of every change, in every version, in your browser." />
+                        </StackPanel>
+                    </d:Disclosure>
+
                     <!-- a wrapping row: with a long translation or a big font the three buttons go onto a second line, never off the edge -->
                     <WrapPanel HorizontalAlignment="Center" Margin="0,16,0,-8">
                         <Button x:Name="ALicence" Content="Licence" Style="{DynamicResource Brand.Style.Button.Quiet}" Margin="4,0,4,8" Click="OnLicence"
@@ -96,7 +106,7 @@
                     </Grid>
 
                     <!-- The small print: the notice GPL-3.0 asks for, who sees the address and where the data goes, what Snowflake is (the one place besides the setup
-                         notice that names it), and that this is not the Tor Project's. Closed until the person opens it. -->
+                         notice that says so), and that this is not the Tor Project's. Closed until the person opens it. -->
                     <d:Disclosure x:Name="ASmallPrint" Header="Legal, and what is shared" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,16,0,0" HorizontalContentAlignment="Center"
                               AutomationProperties.Name="Legal, and what is shared">
                         <StackPanel>

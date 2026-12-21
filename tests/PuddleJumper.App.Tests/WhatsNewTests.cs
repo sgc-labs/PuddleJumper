@@ -1,0 +1,537 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.IO;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using Microsoft.Win32;
+using PuddleJumper.Core;
+using Sgc.Shell;
+using Sgc.Shell.Design;
+using Sgc.TestSupport;
+using PjAbout = PuddleJumper.App.AboutWindow;
+using PjWindow = PuddleJumper.App.MainWindow;
+
+namespace PuddleJumper.App.Tests;
+
+/// <summary>
+/// What's new: the changelog built into the program, read for what a version added; the version last seen, kept in the person's part of the registry; the start
+/// that decides whether the main window shows its note after an update; the note itself; and About's "What's new", which the note opens.
+/// </summary>
+public sealed class WhatsNewTests
+{
+    private static ReleaseVersion V(string text) => ReleaseVersion.TryParse(text, out ReleaseVersion? v) ? v! : throw new ArgumentException(text, nameof(text));
+
+    private static void Click(System.Windows.Controls.Primitives.ButtonBase b) => b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+    private const string Sample = """
+        # Changelog
+
+        Newest first.
+
+        ## [0.9.2] - 2027-01-10
+
+        Press this first.
+
+        ### Added
+
+        - It says **what changed** after an update.
+        - The `VersionSeen` value. See [the decisions](docs/decisions.md).
+
+        ### Fixed
+
+        - A line with one ** mark.
+
+        ## [0.9.1] - 2026-12-22
+
+        ### Added
+
+        - Something older.
+
+        ## [0.8.0 beta] - 2026-11-30
+
+        ### Changed
+
+        - The beta's line.
+
+        ## [0.7.0-beta] - 2026-11-02
+
+        ### Added
+
+        - A thing.
+
+        ## [0.7.0] - 2026-11-01
+
+        ### Added
+
+        """;
+
+    // --- the changelog ---
+
+    /// <summary>An entry with two lines added, for the tests of the windows: the running version may have added nothing.</summary>
+    internal static WhatsNew SampleEntry => WhatsNew.For(Sample, V("0.9.2"))!;
+
+    [Fact]
+    public void OnlyWhatTheVersionAddedIsRead()
+    {
+        WhatsNew? entry = WhatsNew.For(Sample, V("0.9.2"));
+        Assert.NotNull(entry);
+        Assert.Equal(V("0.9.2"), entry.Version);
+        // not the sentence before the first part, what was fixed or the next version's lines; code marks gone, a link's words kept
+        Assert.Equal(["It says **what changed** after an update.", "The VersionSeen value. See the decisions."], entry.Added);
+        Assert.Equal(["Something older."], WhatsNew.For(Sample, V("0.9.1"))!.Added);
+    }
+
+    [Fact]
+    public void AVersionIsFoundByItsWholeName()
+    {
+        Assert.Equal(["A thing."], WhatsNew.For(Sample, V("0.7.0-beta"))!.Added);
+        Assert.Null(WhatsNew.For(Sample, V("0.7.0")));   // another entry, with no line in its Added part
+        Assert.NotNull(WhatsNew.For("## [0.8.0 beta] - 2026-11-30\n### Added\n- A line", V("0.8.0-beta")));   // the heading writes a label after a space
+    }
+
+    [Fact]
+    public void NoEntryOrNothingAddedIsNothing()
+    {
+        Assert.Null(WhatsNew.For(Sample, V("0.9.3")));
+        Assert.Null(WhatsNew.For(Sample, V("0.8.0-beta")));   // only changed
+        Assert.Null(WhatsNew.For(string.Empty, V("0.9.2")));
+    }
+
+    [Fact]
+    public void ALineIsCutIntoPlainAndBoldPieces()
+    {
+        Assert.Equal([("Press ", false), ("Update Snowflake…", true), (" first.", false)], WhatsNew.Spans("Press **Update Snowflake…** first."));
+        Assert.Equal([("Bold", true), (" start", false)], WhatsNew.Spans("**Bold** start"));
+        Assert.Equal([("A line with one ** mark.", false)], WhatsNew.Spans("A line with one ** mark."));   // no partner: as it is written
+        Assert.Equal("Press Update Snowflake… first.", WhatsNew.Spoken("Press **Update Snowflake…** first."));
+    }
+
+    [Fact]
+    public void TheProgramCarriesTheChangelogAndItsOwnEntry()
+    {
+        Assert.Equal(File.ReadAllText(Repo.File("CHANGELOG.md")), WhatsNew.Embedded());
+        Assert.NotNull(ReleaseCheck.Running);
+        if (WhatsNew.Running is not { } running) { return; }   // a version that added nothing
+        Assert.Equal(ReleaseCheck.Running, running.Version);
+        Assert.All(running.Added, line =>
+        {
+            Assert.DoesNotContain("`", line, StringComparison.Ordinal);
+            Assert.DoesNotContain("](", line, StringComparison.Ordinal);
+            Assert.True(line.Split("**").Length % 2 == 1, line);   // every bold mark has its partner, so nothing is shown with marks in it
+        });
+    }
+
+    // --- the version last seen ---
+
+    [Theory]
+    [InlineData("0.9.1", false, "0.9.2", "Show")]        // updated
+    [InlineData("0.9.1", true, "0.9.2", "Show")]
+    [InlineData(null, true, "0.9.2", "Show")]            // from 0.9.1, which kept the windows' places and not the value
+    [InlineData(null, false, "0.9.2", "Remember")]       // a new install, or an update from 0.9.0, which kept neither
+    [InlineData("0.9.2", true, "0.9.2", "Nothing")]      // seen already
+    [InlineData("0.9.3", true, "0.9.2", "Remember")]     // an older version put back: no note, and this one is remembered
+    [InlineData("not a version", false, "0.9.2", "Remember")]
+    [InlineData("not a version", true, "0.9.2", "Remember")]
+    [InlineData("0.8.0-beta", false, "0.9.2", "Show")]
+    public void TheStartDecidesFromTheVersionSeen(string? seen, bool placesKept, string running, string expected)
+    {
+        WhatsNew entry = WhatsNew.For(Sample, V("0.9.2"))!;
+        Assert.Equal(Enum.Parse<UpdatedNote>(expected), VersionSeen.Decide(seen, placesKept, V(running), entry));
+    }
+
+    [Fact]
+    public void OnlyAnUpdateThatAddedSomethingIsShown()
+    {
+        Assert.Equal(UpdatedNote.Remember, VersionSeen.Decide("0.9.1", true, V("0.9.2"), null));   // no entry, or nothing added
+        Assert.Equal(UpdatedNote.Remember, VersionSeen.Decide("0.9.1", true, V("0.9.3"), WhatsNew.For(Sample, V("0.9.2"))));   // another version's entry
+        Assert.Equal(UpdatedNote.Nothing, VersionSeen.Decide("0.9.1", true, null, null));   // a build of its own
+    }
+
+    [Fact]
+    public void TheVersionSeenIsAStringInThePersonsKey()
+    {
+        string root = @"Software\PuddleJumperTest-" + Guid.NewGuid().ToString("N")[..8];
+        try
+        {
+            using RegistryKey user = Registry.CurrentUser.CreateSubKey(root, writable: true);
+            Assert.Null(VersionSeen.Read(user));
+            Assert.True(VersionSeen.Write(user, V("0.9.2")));
+            Assert.Equal("0.9.2", VersionSeen.Read(user));
+            using (RegistryKey? key = user.OpenSubKey(VersionSeen.KeyPath))
+            {
+                Assert.NotNull(key);
+                Assert.Equal(RegistryValueKind.String, key.GetValueKind(VersionSeen.ValueName));
+            }
+            Assert.True(VersionSeen.Write(user, V("1.0.0-beta.2")));
+            Assert.Equal("1.0.0-beta.2", VersionSeen.Read(user));
+            Assert.Equal(@"Software\SGC Labs\Puddle Jumper", VersionSeen.KeyPath);
+            Assert.Equal("VersionSeen", VersionSeen.ValueName);
+            Assert.Contains(VersionSeen.ValueName, Assert.IsType<Sgc.Core.PersonalValues>(SnowflakeOperations.UninstallRemoval.Personal).Names);   // a removal takes it with the person's other values
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(root, throwOnMissingSubKey: false);
+        }
+    }
+
+    [Fact]
+    public void TheStartShowsTheNoteOrRemembersAtOnce()
+    {
+        Func<string?>? read = VersionSeen.TestRead;
+        Action<ReleaseVersion>? write = VersionSeen.TestWrite;
+        Func<bool>? places = VersionSeen.TestPlacesKept;
+        try
+        {
+            ReleaseVersion running = V("0.9.2");
+            WhatsNew entry = WhatsNew.For(Sample, running)!;
+            List<ReleaseVersion> written = [];
+            VersionSeen.TestWrite = written.Add;
+
+            // a new install: remembered at once, no note
+            VersionSeen.TestRead = () => null;
+            VersionSeen.TestPlacesKept = () => false;
+            ReleaseNews fresh = new(running);
+            VersionSeen.AtStart(fresh, true, running, entry);
+            Assert.Null(fresh.Updated);
+            Assert.Equal([running], written);
+
+            // seen already: nothing
+            written.Clear();
+            VersionSeen.TestRead = () => running.Text;
+            ReleaseNews same = new(running);
+            VersionSeen.AtStart(same, true, running, entry);
+            Assert.Null(same.Updated);
+            Assert.Empty(written);
+
+            // an update: the note, and nothing remembered until it has been on screen
+            written.Clear();
+            VersionSeen.TestRead = () => "0.1.0";
+            ReleaseNews updated = new(running);
+            VersionSeen.AtStart(updated, true, running, entry);
+            Assert.Same(entry, updated.Updated);
+            Assert.Empty(written);
+            updated.UpdatedNoteSeen();
+            Assert.Equal([running], written);
+
+            // an update to a version that added nothing: remembered at once, no note
+            written.Clear();
+            ReleaseNews plain = new(V("0.8.0-beta"));
+            VersionSeen.AtStart(plain, true, V("0.8.0-beta"), WhatsNew.For(Sample, V("0.8.0-beta")));
+            Assert.Null(plain.Updated);
+            Assert.Equal([V("0.8.0-beta")], written);
+
+            // a copy that could not start again without administrator rights: the same note, and nothing written, now or once it is seen
+            written.Clear();
+            ReleaseNews elevated = new(running);
+            VersionSeen.AtStart(elevated, false, running, entry);
+            Assert.Same(entry, elevated.Updated);
+            elevated.UpdatedNoteSeen();
+            VersionSeen.TestPlacesKept = () => false;
+            VersionSeen.TestRead = () => null;
+            VersionSeen.AtStart(new ReleaseNews(running), false, running, entry);
+            Assert.Empty(written);
+
+            // the real start reads the running version and its entry
+            VersionSeen.TestRead = () => ReleaseCheck.Running?.Text;
+            ReleaseNews real = new();
+            VersionSeen.AtStart(real, true);
+            Assert.Null(real.Updated);
+        }
+        finally
+        {
+            VersionSeen.TestRead = read;
+            VersionSeen.TestWrite = write;
+            VersionSeen.TestPlacesKept = places;
+        }
+    }
+
+    // --- the main window's note ---
+
+    private static readonly DateTimeOffset Now = new(2026, 12, 2, 10, 42, 0, TimeSpan.Zero);
+
+    private static readonly SnowflakeReading Sharing = new() { State = ProxyState.Running, NatType = "open", BrokerOk = true, BridgeOk = true };
+
+    private static (PjWindow Window, List<ReleaseVersion> Written, Action Restore) Updated(bool show = true)
+    {
+        Action<ReleaseVersion>? write = VersionSeen.TestWrite;
+        List<ReleaseVersion> written = [];
+        VersionSeen.TestWrite = written.Add;
+        ReleaseNews news = new(V("0.9.2")) { Updated = show ? WhatsNew.For(Sample, V("0.9.2")) : null };
+        PjWindow w = new(new ProxyStatus(), news);
+        return (w, written, () => { w.Close(); VersionSeen.TestWrite = write; });
+    }
+
+    [Fact]
+    public void TheNoteIsThereOnlyAfterAnUpdate() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        (PjWindow w, List<ReleaseVersion> written, Action restore) = Updated(show: false);
+        try
+        {
+            w.Apply(Sharing, Now);
+            Looks.ShowOutOfSight(w);
+            Assert.Equal(Visibility.Collapsed, w.AChanged.Visibility);
+            Assert.Empty(written);
+        }
+        finally
+        {
+            restore();
+        }
+    });
+
+    [Fact]
+    public void TheNoteSaysTheVersionAndIsRememberedOnceShown() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        List<UIElement> said = [];
+        using IDisposable listening = LiveRegion.Watch(said);
+        (PjWindow w, List<ReleaseVersion> written, Action restore) = Updated();
+        try
+        {
+            w.Apply(Sharing, Now);
+            Assert.Equal(Visibility.Visible, w.AChanged.Visibility);
+            Assert.Equal("Updated to 0.9.2.", w.AChangedText.Text);
+            Assert.Equal(Visibility.Collapsed, w.AUpdated.Visibility);   // in the time's place
+            Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(w.AChangedText));
+            Assert.Empty(written);   // made, not yet on screen (a start in the tray)
+            Assert.DoesNotContain(w.AChangedText, said);   // nothing on screen yet to say it from
+            Looks.ShowOutOfSight(w);
+            Assert.Equal([V("0.9.2")], written);
+            Assert.True(Sta.Until(() => said.Contains(w.AChangedText)), "the note was not said to a screen reader once the window was on screen");
+            w.Hide();
+            Looks.ShowOutOfSight(w);
+            Looks.Settle(w);
+            Assert.Single(written);   // once
+            Assert.Single(said, e => ReferenceEquals(e, w.AChangedText));   // and said once
+            Assert.Equal("Hide", w.AChangedHide.Content);
+            Assert.Equal("Hide, for what's new", AutomationProperties.GetName(w.AChangedHide));
+            Assert.Equal("Puts this note away for good.", AutomationProperties.GetHelpText(w.AChangedHide));
+            Assert.Equal("What's new", w.AChangedOpen.Content);
+            Assert.Equal("Opens About, at what this version added.", AutomationProperties.GetHelpText(w.AChangedOpen));
+            Assert.Same(w.FindResource("Brand.Style.Button.Link"), w.AChangedOpen.Style);   // it never leads: the footer's button stays the main one
+            Assert.Same(w.FindResource("Brand.Style.Button.Link"), w.AChangedHide.Style);
+        }
+        finally
+        {
+            restore();
+        }
+    });
+
+    [Fact]
+    public void HidePutsTheNoteAwayForGood() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        (PjWindow w, List<ReleaseVersion> written, Action restore) = Updated();
+        try
+        {
+            w.Apply(Sharing, Now);
+            Looks.ShowOutOfSight(w);
+            Assert.True(w.AChangedHide.Focus());
+            Click(w.AChangedHide);
+            Assert.Equal(Visibility.Collapsed, w.AChanged.Visibility);
+            Assert.True(w.AUpdated.IsVisible);   // the time is back
+            Assert.True(w.AAction.IsVisible);
+            Assert.Same(w.AAction, Looks.Focused(w));   // the keyboard is kept somewhere
+            Assert.False(w.News.UpdatedNoteWanted);
+            Assert.Equal([V("0.9.2")], written);
+            PjWindow again = new(new ProxyStatus(), w.News);   // a window made again while the app runs: the note stays away
+            again.Apply(Sharing, Now);
+            Assert.Equal(Visibility.Collapsed, again.AChanged.Visibility);
+            again.Close();
+        }
+        finally
+        {
+            restore();
+        }
+    });
+
+    [Fact]
+    public void WhatsNewOpensAboutAtWhatChanged() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        (PjWindow w, List<ReleaseVersion> written, Action restore) = Updated();
+        try
+        {
+            PjAbout? shown = null;
+            w.ShowModal = window => { shown = (PjAbout)window; window.Close(); return true; };
+            w.Apply(Sharing, Now);
+            Looks.ShowOutOfSight(w);   // About is owned by the main window, which must have been shown
+            Click(w.AChangedOpen);
+            Assert.NotNull(shown);
+            Assert.True(shown.OpensWhatsNew);
+            Assert.Equal(Visibility.Collapsed, w.AChanged.Visibility);
+            Assert.Equal([V("0.9.2")], written);
+        }
+        finally
+        {
+            restore();
+        }
+    });
+
+    /// <summary>
+    /// A problem needs the footer's whole row, and before the first answer nobody knows if there is one: on a window already on screen the note waits, is not
+    /// taken as seen and is not said, and comes when sharing is known to have no problem.
+    /// </summary>
+    [Fact]
+    public void TheNoteWaitsUntilSharingIsKnownToHaveNoProblem() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        List<UIElement> said = [];
+        using IDisposable listening = LiveRegion.Watch(said);
+        (PjWindow w, List<ReleaseVersion> written, Action restore) = Updated();
+        try
+        {
+            void Waits(string when)
+            {
+                Looks.Settle(w);
+                Assert.False(w.AChanged.IsVisible, when);
+                Assert.Empty(written);
+                Assert.DoesNotContain(w.AChangedText, said);
+            }
+            Looks.ShowOutOfSight(w);
+            Waits("still checking");
+            w.ApplyView(Design.MainMockState.WithoutProgram(Design.MainMockState.ProgramBlocked.Name)!.Show(null, Now));
+            Assert.True(w.ACheckAgain.IsVisible && w.AUpdated.IsVisible);
+            Waits("a problem");
+            w.Apply(Sharing, Now);
+            Assert.True(w.AChanged.IsVisible);
+            Assert.Equal([V("0.9.2")], written);
+            Assert.True(Sta.Until(() => said.Contains(w.AChangedText)), "the note was not said when it came");
+        }
+        finally
+        {
+            restore();
+        }
+    });
+
+    [Fact]
+    public void AProblemWithTheKeyboardOnTheNoteKeepsTheKeyboardInTheWindow() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        (PjWindow w, _, Action restore) = Updated();
+        try
+        {
+            w.Apply(Sharing, Now);
+            Looks.ShowOutOfSight(w);
+            Assert.True(w.AChangedOpen.Focus());
+            w.ApplyView(Design.MainMockState.WithoutProgram(Design.MainMockState.ProgramBlocked.Name)!.Show(null, Now));
+            Assert.False(w.AChanged.IsVisible);
+            Assert.Same(w.AAction, Looks.Focused(w));
+
+            w.Apply(Sharing, Now);   // the problem has gone: the note is back
+            Assert.True(w.AChangedHide.Focus());
+            w.AAction.IsEnabled = false;   // as while a press is being carried out
+            Click(w.AChangedHide);
+            Assert.Same(w.AAbout, Looks.Focused(w));
+        }
+        finally
+        {
+            restore();
+        }
+    });
+
+    /// <summary>With nothing else to say, the footer is there for the note alone and goes with it, never an empty bar.</summary>
+    [Fact]
+    public void AFooterThatHeldOnlyTheNoteGoesWithIt() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Action<ReleaseVersion>? write = VersionSeen.TestWrite;
+        VersionSeen.TestWrite = _ => { };
+        PjWindow w = Design.RealMainPicturesTests.Built(Design.MainMockState.SetUpByAnotherStandard, new ReleaseNews(V("0.9.2")) { Updated = SampleEntry });
+        try
+        {
+            Looks.ShowOutOfSight(w);
+            Assert.True(w.AFooter.IsVisible && w.AChanged.IsVisible && !w.AAction.IsVisible);
+            Click(w.AChangedHide);
+            Assert.False(w.AFooter.IsVisible);
+        }
+        finally
+        {
+            w.Close();
+            VersionSeen.TestWrite = write;
+        }
+    });
+
+    // --- About ---
+
+    [Fact]
+    public void AboutListsWhatWasAddedThenLinksToEveryChange() => Sta.Run(() =>
+    {
+        List<string> opened = [];
+        PjAbout w = new(start => { opened.Add(start.FileName); return null; }, Path.GetTempPath(), () => true);
+        try
+        {
+            w.ShowChanges(SampleEntry);
+            Assert.Equal(Visibility.Visible, w.ANews.Visibility);
+            Assert.Equal("What's new", w.ANews.Header);
+            Assert.Equal("What's new", AutomationProperties.GetName(w.ANews));
+            Assert.False(w.ANews.IsExpanded);   // closed: About's words on show stay few
+            Assert.Equal(["It says what changed after an update.", "The VersionSeen value. See the decisions."], w.Changes);
+            TextBlock line = w.ANewsLines.Children.OfType<TextBlock>().First();
+            Assert.Same(w.FindResource("Brand.Style.Text.Caption"), line.Style);
+            Run[] runs = [.. line.Inlines.OfType<Run>()];
+            Assert.Equal(["It says ", "what changed", " after an update."], runs.Select(r => r.Text));
+            Assert.Equal([FontWeights.Normal, FontWeights.SemiBold, FontWeights.Normal], runs.Select(r => r.FontWeight));
+            // under "Is it safe for me?", above the links
+            StackPanel body = (StackPanel)w.ANews.Parent;
+            Assert.True(body.Children.IndexOf(w.ASafe) < body.Children.IndexOf(w.ANews));
+            Assert.True(body.Children.IndexOf(w.ANews) < body.Children.IndexOf((UIElement)w.ALicence.Parent));
+
+            Assert.Equal("All changes", w.AAllChanges.Content);
+            Assert.Equal("Opens the list of every change, in every version, in your browser.", AutomationProperties.GetHelpText(w.AAllChanges));
+            Click(w.AAllChanges);
+            Assert.Equal(["https://github.com/sgc-labs/PuddleJumper/blob/main/CHANGELOG.md"], opened);
+
+            w.ShowChanges(null);   // a build of its own, or a version that added nothing: not there
+            Assert.Equal(Visibility.Collapsed, w.ANews.Visibility);
+            Assert.Empty(w.Changes);
+        }
+        finally
+        {
+            w.Close();
+        }
+    });
+
+    [Fact]
+    public void AboutHasWhatTheRunningVersionAdded() => Sta.Run(() =>
+    {
+        PjAbout w = new(_ => null, Path.GetTempPath(), () => true);
+        try
+        {
+            Assert.Equal(WhatsNew.Running is null ? Visibility.Collapsed : Visibility.Visible, w.ANews.Visibility);
+            Assert.Equal(WhatsNew.Running?.Added.Select(WhatsNew.Spoken) ?? [], w.Changes);
+        }
+        finally
+        {
+            w.Close();
+        }
+    });
+
+    [Fact]
+    public void OpenedFromTheNoteAboutShowsWhatChangedWithTheKeyboardOnIt() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        using IDisposable size = TextScale.Force(225);   // large text on a laptop's screen: the list is far below the top, so where it opens matters
+        using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 1366, 720));
+        PjAbout w = new(_ => null, Path.GetTempPath(), () => true) { OpensWhatsNew = true };
+        try
+        {
+            w.ShowChanges(SampleEntry);
+            w.MaxHeight = 720;
+            Looks.ShowOutOfSight(w);
+            Looks.Settle(w);
+            Assert.True(w.ANews.IsExpanded);
+            FrameworkElement header = (FrameworkElement)w.ANews.Template.FindName("AHeader", w.ANews);
+            Assert.Same(header, Looks.Focused(w));
+            Assert.True(w.AScroll.ScrollableHeight > 1, "nothing to scroll, so the test would not be about where it opens");
+            string? wrong = Looks.OpenedNotInView(w.AScroll, w.ANewsLines, w.ANews);
+            Assert.True(wrong is null, wrong);
+        }
+        finally
+        {
+            w.Close();
+        }
+    });
+}

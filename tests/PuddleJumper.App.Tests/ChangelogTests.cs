@@ -41,6 +41,10 @@ public sealed class ChangelogTests
                 Assert.NotNull(part);   // a line outside a part has no heading to say what it is
                 part.Add(line[2..].Trim());
             }
+            else
+            {
+                Assert.True(part is null || string.IsNullOrWhiteSpace(line), $"in {entries[^1].Version}, a line under a part that does not start with a dash (About would leave it out): {line}");
+            }
         }
         return entries;
     }

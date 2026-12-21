@@ -83,7 +83,7 @@ public partial class MainWindow : Window
         ScrollAccess.KeyboardReachable(AScroll, "What Puddle Jumper is doing, scrolling text");
         ShowSummary(SnowflakeSummary.Looking, SnowflakeSummary.Looking.Line);   // until the first answer it is looking, not "not running"
         _timer.Tick += async (_, _) => await AskAsync();
-        IsVisibleChanged += (_, _) => Resume();
+        IsVisibleChanged += (_, _) => { Resume(); ChangedSeen(); };
         StateChanged += (_, _) => Resume();
         _look = (_, e) => { if (Contrast.IsHighContrastSetting(e)) { _ = Dispatcher.InvokeAsync(RefreshLook); } };
         EventHandler found = (_, _) => ShowRelease();
@@ -201,9 +201,10 @@ public partial class MainWindow : Window
         AUpdated.Text = summary.HasNoSharingHere ? string.Empty : "Checked " + taken.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
         bool actionHadFocus = AAction.IsKeyboardFocused;
         AAction.Visibility = _action == ControlAction.None ? Visibility.Hidden : Visibility.Visible;   // hidden, not collapsed: the footer keeps its height in every state, so nothing in it moves
-        // ... but a footer with nothing in it (no button, no time: nothing is set up here, or another account set it up) is not drawn at all, rather than as an empty bar
-        AFooter.Visibility = _action == ControlAction.None && AUpdated.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         ACheckAgain.Visibility = _action == ControlAction.OpenSecurity ? Visibility.Visible : Visibility.Collapsed;
+        ShowChanged(room: !summary.IsLooking && summary.Level != SummaryLevel.Problem);   // a problem keeps the footer to itself: its buttons need the row; before the first answer it is not known
+        // ... but a footer with nothing in it (no button, no time, no note: nothing is set up here, or another account set it up) is not drawn at all, rather than as an empty bar
+        AFooter.Visibility = _action == ControlAction.None && AUpdated.Text.Length == 0 && AChanged.Visibility != Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
         AutomationProperties.SetHelpText(ACheckAgain, CheckAgainHelp);
         ACheckAgain.IsEnabled = !_acting;
         string start = summary.Headline == SnowflakeSummary.StartingSoon.Headline ? StartNowLabel : "Start sharing";   // Windows starts it shortly anyway: the button says it does not wait
@@ -890,6 +891,58 @@ public partial class MainWindow : Window
         _ = AAction.IsVisible ? AAction.Focus() : Focus();   // the button went with the keyboard on it: keep it somewhere
     }
 
+    /// <summary>The note's line after an update: "Updated to 0.9.2."</summary>
+    internal static string ChangedLine(ReleaseVersion version)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        return "Updated to " + version.Text + ".";
+    }
+
+    /// <summary>Shows the note that Puddle Jumper was updated in the footer, in the time's place, from the first start after an update until it is put away.</summary>
+    /// <param name="room">False while the state needs the whole footer, or is not known yet: the note waits.</param>
+    private void ShowChanged(bool room)
+    {
+        bool show = room && News.UpdatedNoteWanted && News.Updated is not null;
+        bool hadFocus = AChanged.IsKeyboardFocusWithin;
+        AUpdated.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
+        AChanged.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (show)
+        {
+            AChangedText.Text = ChangedLine(News.Updated!.Version);
+            ChangedSeen();
+        }
+        else if (hadFocus) { _ = AAction is { IsVisible: true, IsEnabled: true } ? AAction.Focus() : AAbout.Focus(); }   // the link went with the keyboard on it: keep it somewhere
+    }
+
+    /// <summary>
+    /// Once the note has been in a window on screen, the version is remembered, so the next start does not show it again. The first time, the note's line is said
+    /// to a screen reader, once the window is drawn: a window made before it is shown, as at a start at sign-in, has nothing on screen to say it from.
+    /// </summary>
+    private void ChangedSeen()
+    {
+        if (!IsVisible || AChanged.Visibility != Visibility.Visible) { return; }
+        if (!News.UpdatedNoteSeen()) { return; }   // seen, and said, before
+        _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { if (IsVisible && AChanged.Visibility == Visibility.Visible) { LiveRegion.Announce(AChangedText); } });
+    }
+
+    /// <summary>Hide: the note goes away for good. The keyboard moves to the footer's button.</summary>
+    private void OnChangedHide(object sender, RoutedEventArgs e) => PutAwayChanged();
+
+    /// <summary>What's new: the note goes away for good, and About opens with what this version added open and in view.</summary>
+    private void OnChangedOpen(object sender, RoutedEventArgs e)
+    {
+        PutAwayChanged();
+        OpenAbout(saveReport: false, showNews: true);
+    }
+
+    private void PutAwayChanged()
+    {
+        _ = News.UpdatedNoteSeen();
+        News.PutAwayUpdatedNote();
+        ShowChanged(room: false);
+        AFooter.Visibility = _action == ControlAction.None && AUpdated.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     /// <summary>
     /// Windows Security's address, where a file an antivirus stopped can be allowed (Microsoft Learn, "Launch the Windows Settings app").
     /// No documented address opens Protection history itself, so the words say where it is.
@@ -973,7 +1026,7 @@ public partial class MainWindow : Window
 
     private void ShowAboutWindow() => OpenAbout(saveReport: false);
 
-    private void OpenAbout(bool saveReport)
+    private void OpenAbout(bool saveReport, bool showNews = false)
     {
         if (_about is { } open)
         {
@@ -982,7 +1035,7 @@ public partial class MainWindow : Window
             if (saveReport) { _ = open.SaveReportSafelyAsync(); }
             return;
         }
-        _about = new AboutWindow { Owner = this, SavesReportWhenShown = saveReport, News = News, OpenDownloadPage = () => OpenDownloadPage() };
+        _about = new AboutWindow { Owner = this, SavesReportWhenShown = saveReport, OpensWhatsNew = showNews, News = News, OpenDownloadPage = () => OpenDownloadPage() };
         if (!_status.AccountCanApprove) { _about.ForStandardAccount(_status.MayControl()); }   // no answer names a button this account does not have
         try { _ = ShowModal(_about); }
         finally { _about = null; }

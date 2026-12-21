@@ -445,7 +445,7 @@ public sealed class PjAboutSupportReportTests
     [Fact]
     public void LineUnderButtonMatchesDesignAndMockUp() => Sta.Run(() =>
     {
-        // the exact words, so the design document, the mock-up and the window cannot drift apart (16 words: rule 1 of the design's section 10 counts them in About's budget of 59)
+        // the exact words, so the design document, the mock-up and the window cannot drift apart (16 words: rule 1 of the design's section 10 counts them in About's budget of 57)
         const string Line = "Saves a text file about sharing on this PC, for someone helping you. Nothing is sent.";
         Assert.Equal(Line, SupportReportFile.WhatItIs);
         Assert.Equal(16, Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length);

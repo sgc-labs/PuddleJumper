@@ -518,7 +518,7 @@ public sealed class WordBudgetTests
     [Fact]
     public void AboutShowsOneSentenceAndItsButtons() => Sta.Run(() =>
     {
-        Assert.InRange(Shown(BrandMode.Light, new AboutMock()), 54, 55);   // exact: 55 (58 until the saved file was called a log file, #260), of which the line under Save a log file is 18 and Check for a newer version 5
+        Assert.InRange(Shown(BrandMode.Light, new AboutMock()), 54, 55);   // exact: 55, as the drawing has no What's new (the window has it, and 57 words: RealAboutProgressTests); 58 until the saved file was called a log file (#260). Of these the line under Save a log file is 18 and Check for a newer version 5
         Assert.True(Behind(BrandMode.Light, new AboutMock(), new AboutMock()) >= 50, "the small print is behind its disclosure");
     });
 

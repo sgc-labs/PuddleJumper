@@ -158,6 +158,10 @@ On a PC or VM with internet, an installed build whose version is lower than the 
 | Press Get newer version 0.9.x | The browser opens https://github.com/sgc-labs/PuddleJumper/releases | `RefusalFixes.DownloadPage` | |
 | Main window, after the press above | A card: the same line and the same button | `MainWindow.xaml.cs` `ShowRelease`; design 11.1 | |
 | The same on a build of the newest version | "This is the newest version." | design 11.5 | |
+| Install a version that added something over 0.9.1, then open the main window | The footer says "Updated to 0.9.x." with What's new and Hide, on one row with its button; nothing scrolls that did not before; a screen reader says the line once | `VersionSeen`; design 11.1 | |
+| Press What's new | The note goes and the time is back; About opens with its What's new open, scrolled into view, the keyboard on its header; All changes opens the changelog in the browser | `MainWindow.OnChangedOpen`; design 11.5 | |
+| Close and open the app again | No note; `VersionSeen` in `HKCU\Software\SGC Labs\Puddle Jumper` names the running version | `VersionSeen` | |
+| A first install on a clean account, then open the window | No note; `VersionSeen` is written | decisions 22 Dec 2026 | |
 | With the network off, press the button | "Could not check. Try again later."; nothing else is said | design 11.5 | |
 | Settings: switch Check for new versions off and press Save, then look at `HKCU\Software\SGC Labs\Puddle Jumper` | `CheckForNewVersions` = 0; switched on and saved again, the value is gone | `ReleaseChoice`; design 11.2 | |
 | Setup, a first install: look at the page, then open **Options** | Nothing about choices on the page until then; **Check for new versions** and **Open Puddle Jumper when I sign in to Windows** ticked, **Add a desktop shortcut** not; **Privacy policy** opens `PRIVACY.md` in the browser | design 11.10 | |

@@ -48,19 +48,22 @@ public sealed class RealMainPicturesTests
     };
 
     /// <summary>The real window told what it is told in a state: nothing set up, Windows saying sharing is stopped and starts by itself shortly, or a reading.</summary>
-    private static MainWindow Built(MainMockState state)
+    /// <param name="news">What the window has news of; nothing unless given.</param>
+    /// <param name="state">The state it shows.</param>
+    internal static MainWindow Built(MainMockState state, ReleaseNews? news = null)
     {
+        news ??= new ReleaseNews();
         if (state == MainMockState.StartingSoon)
         {
             ProxyStatus status = new();
             status.NoteStopped(true, startsSoon: true);
-            MainWindow soon = new(status);
+            MainWindow soon = new(status, news);
             soon.ApplyView(status.Observe(null, Taken, forWindow: true)!);
             return soon;
         }
         if (MainMockState.WithoutProgram(state.Name) is { } without)
         {
-            MainWindow stuck = new(without);
+            MainWindow stuck = new(without, news);
             stuck.ApplyView(without.Show(null, Taken));
             return stuck;
         }
@@ -68,11 +71,11 @@ public sealed class RealMainPicturesTests
         {
             ProxyStatus elsewhere = new() { AccountCanApprove = state == MainMockState.SetUpByAnother };
             elsewhere.NoteSetUpByAnother();
-            MainWindow other = new(elsewhere);
+            MainWindow other = new(elsewhere, news);
             other.Apply(null, Taken);
             return other;
         }
-        MainWindow w = new(new ProxyStatus { AccountCanApprove = state != MainMockState.NeedsAdministrator });
+        MainWindow w = new(new ProxyStatus { AccountCanApprove = state != MainMockState.NeedsAdministrator }, news);
         if (state.IsNotSetUp) { w.NoteNotInstalled(); }
         w.Apply(ReadingOf(state), Taken);
         return w;

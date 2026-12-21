@@ -42,6 +42,7 @@ Upgrade codes: setup `{52886EC8-B836-4757-A111-2FD85949E850}`, and the MSI insid
 | `Microsoft\Windows\CurrentVersion\Run`, `PuddleJumper` | opens the app at sign-in |
 | `SGC Labs\Puddle Jumper`, `StartAtSignIn` | that person's choice, 1 or 0 |
 | `SGC Labs\Puddle Jumper`, `CheckForNewVersions` = 0 | the timed check for new versions is off. You can set this yourself |
+| `SGC Labs\Puddle Jumper`, `VersionSeen` | the last version that person opened, from 0.9.2: how the app knows it was updated |
 
 The setup window turns opening at sign-in on unless the person unticks it, and so does setting sharing up unless they have turned it off. A quiet install does not.
 

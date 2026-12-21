@@ -70,6 +70,9 @@ internal enum RealPcSeam
     /// <summary>The user's choice to check for new versions. Settings reads and writes it; each timed check reads it (<see cref="ReleaseChoice"/>).</summary>
     ReleaseChoice,
 
+    /// <summary>The last version the person has seen started, and whether the file of where the windows were is kept, read as the app starts (<see cref="VersionSeen"/>).</summary>
+    VersionSeen,
+
     /// <summary>The clipboard, written by "Copy" under Past months (<see cref="MainWindow.CopyToClipboard"/>).</summary>
     Clipboard,
 }

@@ -40,8 +40,13 @@ public sealed class WindowAccessTests
         Version = "0.9.0",
     };
 
-    private static PjAbout About(Action<ProcessStartInfo>? started = null) =>
-        new(info => { started?.Invoke(info); return null; }, Path.GetTempPath(), () => true);
+    /// <summary>About with a What's new in it, whatever the running version added.</summary>
+    private static PjAbout About(Action<ProcessStartInfo>? started = null)
+    {
+        PjAbout w = new(info => { started?.Invoke(info); return null; }, Path.GetTempPath(), () => true);
+        w.ShowChanges(WhatsNewTests.SampleEntry);
+        return w;
+    }
 
     private static PjSettings Settings(bool saveDone = true) => new(Now, 0)
     {
@@ -220,7 +225,7 @@ public sealed class WindowAccessTests
         Assert.False(ScrollAccess.NeedsScrolling(w.AScroll.ScrollableHeight), $"{w.AScroll.ScrollableHeight} out of view on a screen 4000 tall");
         Assert.False(w.AScroll.IsTabStop);
         Assert.False(w.AScroll.Focusable);
-        Assert.Equal(["Check for a newer version", "Is it safe for me", "Licence", "Source code", "Other software", "Save a log file", "Legal, and what is shared"], TabOrder(w));
+        Assert.Equal(["Check for a newer version", "Is it safe for me", "What's new", "Licence", "Source code", "Other software", "Save a log file", "Legal, and what is shared"], TabOrder(w));
         Assert.Same(w.AClose, Looks.Focused(w));   // and it ends back on Close
         w.Close();
     });
@@ -236,7 +241,7 @@ public sealed class WindowAccessTests
         string[] order = TabOrder(w);
         Assert.Equal("About Puddle Jumper, scrolling text", order[0]);
         Assert.Equal("Legal, and what is shared", order[^1]);
-        Assert.Equal(8, order.Length);   // and "Is it safe for me"
+        Assert.Equal(9, order.Length);   // and "Is it safe for me" and "What's new"
         Assert.Same(w.AClose, Looks.Focused(w));
         Assert.True(w.AClose.TransformToAncestor(w).TransformBounds(new Rect(w.AClose.RenderSize)).Bottom <= w.RenderSize.Height + 0.5);   // Close is in the window, below the scrolling area
         w.Close();

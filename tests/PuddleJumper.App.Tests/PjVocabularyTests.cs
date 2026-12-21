@@ -11,7 +11,7 @@ namespace PuddleJumper.App.Tests;
 /// <summary>
 /// Puddle Jumper is one thing to the person: it is what shares, and "the proxy" is never a second thing in any text they read.
 /// "Snowflake" is said where the app says what it is and whose technology it uses: the setup notice (and the README) and, behind About's small print,
-/// the paragraph that says what Snowflake is. Everywhere else the person is told about "sharing". Code, comments and the developer documents keep their
+/// the paragraph that says what Snowflake is. The update of the program names it too, and so may the changelog's lines behind About's What's new. Everywhere else the person is told about "sharing". Code, comments and the developer documents keep their
 /// own words; these tests read only what a person reads.
 /// </summary>
 public sealed class PjVocabularyTests
@@ -198,7 +198,7 @@ public sealed class PjVocabularyTests
     [Fact]
     public void SnowflakeIsNamedOnlyInAllowedSentences()
     {
-        // allowed: the setup notice, About (its small print: what Snowflake is, and the data sentence that names the Tor Project's server), and the update of the program
+        // allowed: the setup notice, About (its small print: what Snowflake is, and the data sentence that names the Tor Project's server; the changelog's lines behind What's new), and the update of the program
         foreach ((string file, string value) in XamlTexts())
         {
             if (file is "AboutWindow.xaml" or "SetupNoticeWindow.xaml" || UpdateOfSnowflake.Contains(value)) { continue; }
@@ -234,7 +234,7 @@ public sealed class PjVocabularyTests
     }
 
     [Fact]
-    public void NoWindowButAboutAndTheSetupNoticeSaysSnowflakeButForItsUpdateAndAboutSaysItOnlyBehindItsSmallPrint() => Sta.Run(() =>
+    public void NoWindowButAboutAndTheSetupNoticeSaysSnowflakeButForItsUpdateAndAboutSaysItOnlyBehindItsClosedParts() => Sta.Run(() =>
     {
         // the update's words may be part of a longer text (a question's accessible name holds its line): what is left once they are taken out must not say it
         static string Rest(string text) => UpdateOfSnowflake.OrderByDescending(u => u.Length).Aggregate(text, (t, u) => t.Replace(u, string.Empty, StringComparison.Ordinal));
@@ -254,9 +254,12 @@ public sealed class PjVocabularyTests
         AboutWindow about = new(_ => null, Path.GetTempPath(), () => true);
         string[] mentions = [.. WindowTexts(about).Where(t => t.Contains("Snowflake", StringComparison.OrdinalIgnoreCase))];
         Assert.Contains(AboutWindow.SnowflakeText, mentions);
-        foreach (string text in mentions) { Assert.Contains(text, (string[])[AboutWindow.SnowflakeText, SharingNotice.Both]); }   // and the data sentence, which names the Tor Project's server
+        // and the data sentence, which names the Tor Project's server, and the changelog's own lines behind "What's new", when this version added any
+        foreach (string text in mentions) { Assert.Contains(text, (string[])[AboutWindow.SnowflakeText, SharingNotice.Both, .. about.Changes]); }
         Assert.DoesNotContain("Snowflake", about.AWhat.Text, StringComparison.Ordinal);   // the one sentence on show says "sharing"
-        Assert.False(about.ASnowflake.IsVisible);                                          // closed until the person opens the small print
+        Assert.False(about.ASmallPrint.IsExpanded || about.ASnowflake.IsVisible);          // closed until the person opens the small print
+        Assert.False(about.ANews.IsExpanded || about.ANewsLines.IsVisible);                // and so is what changed
+        Assert.DoesNotContain("Snowflake", WhatsNew.Title, StringComparison.Ordinal);
         about.Close();
         SetupNoticeWindow notice = new();
         Assert.Contains(WindowTexts(notice), t => t.Contains("Snowflake", StringComparison.Ordinal));

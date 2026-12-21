@@ -167,6 +167,37 @@ internal sealed class ReleaseNews
     /// <summary>Puts the note for the version known now away, for as long as the app runs.</summary>
     internal void PutAwayNote() => PutAway = Newer;
 
+    /// <summary>
+    /// What this version added, when this start is the first after an update to it (<see cref="VersionSeen.Decide"/>);
+    /// null otherwise. Set once, as the app starts, before any window is made.
+    /// </summary>
+    internal WhatsNew? Updated { get; set; }
+
+    /// <summary>Whether the main window's note that Puddle Jumper was updated is wanted: there is one, and it was not put away.</summary>
+    internal bool UpdatedNoteWanted => Updated is not null && !_updatedPutAway;
+
+    /// <summary>Puts the note that Puddle Jumper was updated away, for as long as the app runs.</summary>
+    internal void PutAwayUpdatedNote() => _updatedPutAway = true;
+
+    /// <summary>
+    /// The note that Puddle Jumper was updated was on screen: this version is remembered as seen, once, so the next start does not show the note again.
+    /// The note itself stays until it is put away.
+    /// </summary>
+    /// <returns>True the first time, when the note is to be said to a screen reader.</returns>
+    internal bool UpdatedNoteSeen()
+    {
+        if (Updated is not { } updated || _updatedSeen) { return false; }
+        _updatedSeen = true;
+        if (RemembersSeen) { VersionSeen.Write(updated.Version); }
+        return true;
+    }
+
+    /// <summary>False in a copy that could not start again without administrator rights, which writes nothing (<see cref="VersionSeen.AtStart(ReleaseNews, bool)"/>).</summary>
+    internal bool RemembersSeen { get; set; } = true;
+
+    private bool _updatedPutAway;
+    private bool _updatedSeen;
+
     /// <summary>Raised when <see cref="Newer"/> changes.</summary>
     internal event EventHandler? Found;
 

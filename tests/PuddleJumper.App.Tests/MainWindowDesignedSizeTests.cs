@@ -8,6 +8,7 @@ using Sgc.Shell;
 using Sgc.Shell.Design;
 using Xunit.Abstractions;
 using PjMain = PuddleJumper.App.MainWindow;
+using SummaryLevel = Sgc.Core.SummaryLevel;
 
 namespace PuddleJumper.App.Tests;
 
@@ -86,6 +87,81 @@ public sealed class MainWindowDesignedSizeTests(ITestOutputHelper output)
             double spare = w.AScroll.ViewportHeight - w.AScroll.ExtentHeight;
             output.WriteLine($"sharing, {mode}: the content is {w.AScroll.ExtentHeight:0.##} tall in a view {w.AScroll.ViewportHeight:0.##} tall, {spare:0.##} to spare");
             Assert.True(spare >= Spare - 0.01, $"sharing, {mode}: only {spare:0.##} to spare under the content, at least {Spare} wanted");
+        }
+        finally { w.Close(); }
+    });
+
+    /// <summary>
+    /// The note after an update takes no room from what the window says: in every state, at the designed size, a footer that is there is as tall with it as without
+    /// and what scrolls is the same. On one row with the state's button (#266).
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void TheUpdatedNoteAddsNoHeightInAnyState(BrandMode mode) => Sta.Run(() =>
+    {
+        using IDisposable size = TextScale.Force(100);
+        using IDisposable look = PjLooks.Force(mode);
+        int noted = 0;
+        foreach (MainMockState state in MainMockState.All)
+        {
+            double[] footers = [0, 0], views = [0, 0], contents = [0, 0];
+            for (int with = 0; with < 2; with++)
+            {
+                Assert.True(ReleaseVersion.TryParse("10.20.30", out ReleaseVersion? wide));   // wider than any version is likely to be
+                ReleaseNews news = new(wide) { Updated = with == 1 ? WhatsNew.For("## [10.20.30] - 2030-01-01\n### Added\n- A line", wide!) : null };
+                PjMain w = RealMainPicturesTests.Built(state, news);
+                try
+                {
+                    ShowAsDesigned(w, mode);
+                    Assert.Equal(w.Height, w.ActualHeight, 0.5);
+                    (footers[with], views[with], contents[with]) = (w.AFooter.ActualHeight, w.AScroll.ViewportHeight, w.AScroll.ExtentHeight);
+                    if (with == 0) { continue; }
+                    Assert.Equal(state.Level != SummaryLevel.Problem, w.AChanged.IsVisible);
+                    if (!w.AChanged.IsVisible) { continue; }
+                    noted++;
+                    Assert.False(w.AUpdated.IsVisible);
+                    FrameworkElement frame = (FrameworkElement)w.Content;
+                    Rect Box(FrameworkElement e) => e.TransformToAncestor(frame).TransformBounds(new Rect(e.RenderSize));
+                    Rect said = Box(w.AChangedText), hide = Box(w.AChangedHide), action = Box(w.AAction);
+                    Assert.True(hide.Top < said.Bottom && said.Top < hide.Bottom, $"{state.Name}, {mode}: Hide went under the line");
+                    if (w.AAction.IsVisible) { Assert.True(hide.Right + 8 <= action.Left + 0.5 && action.Top < hide.Bottom && hide.Top < action.Bottom, $"{state.Name}, {mode}: the note and the button are not on one row ({hide} and {action})"); }
+                }
+                finally { w.Close(); }
+            }
+            if (footers[0] == 0)
+            {
+                Assert.True(contents[1] <= views[1] + 0.5, $"{state.Name}, {mode}: scrolls with the note");   // a footer with nothing in it is not drawn; with the note it is, and what the window says still fits
+                continue;
+            }
+            Assert.Equal(footers[0], footers[1], 0.5);
+            Assert.Equal(views[0], views[1], 0.5);
+            Assert.Equal(contents[0], contents[1], 0.5);
+        }
+        Assert.True(noted > 5, $"the note was shown in only {noted} states");
+    });
+
+    /// <summary>In the smallest window, and at the largest text, the note wraps with the footer's button and nothing of it is cut off.</summary>
+    [Theory]
+    [InlineData(100)]
+    [InlineData(225)]
+    public void TheUpdatedNoteIsWholeInTheSmallestWindow(int percent) => Sta.Run(() =>
+    {
+        using IDisposable size = TextScale.Force(percent);
+        Assert.True(ReleaseVersion.TryParse("10.20.30", out ReleaseVersion? wide));
+        ReleaseNews news = new(wide) { Updated = WhatsNew.For("## [10.20.30] - 2030-01-01\n### Added\n- A line", wide!) };
+        PjMain w = RealMainPicturesTests.Built(MainMockState.Helping, news);
+        try
+        {
+            (w.Width, w.Height) = (w.MinWidth, w.MinHeight);
+            Looks.ShowOutOfSight(w);
+            Looks.Settle(w);
+            FrameworkElement frame = (FrameworkElement)w.Content;
+            foreach (FrameworkElement part in new FrameworkElement[] { w.AChangedText, w.AChangedOpen, w.AChangedHide, w.AAction })
+            {
+                Rect box = part.TransformToAncestor(frame).TransformBounds(new Rect(part.RenderSize));
+                Assert.True(part.IsVisible && box.Left >= 0 && box.Right <= frame.ActualWidth + 0.5 && box.Bottom <= frame.ActualHeight + 0.5, $"{percent}%: {part.Name} is cut off ({box} in {frame.RenderSize})");
+            }
+            Assert.True(w.AScroll.ViewportHeight > 60, $"{percent}%: only {w.AScroll.ViewportHeight:0} left for what the window says");
         }
         finally { w.Close(); }
     });

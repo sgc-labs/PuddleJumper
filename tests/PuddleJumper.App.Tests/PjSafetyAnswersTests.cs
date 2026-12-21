@@ -39,7 +39,7 @@ public sealed class PjSafetyAnswersTests
     public void AnswersStickToWhatCodeAndTorBackNoLegalAdvice()
     {
         string all = string.Join(" ", SafetyAnswers.All.Select(a => a.Text));
-        Assert.DoesNotContain("Snowflake", all, StringComparison.OrdinalIgnoreCase);   // About names it only in its small print (PjVocabularyTests)
+        Assert.DoesNotContain("Snowflake", all, StringComparison.OrdinalIgnoreCase);   // About names it only in its small print and in What's new (PjVocabularyTests)
         Assert.DoesNotContain("proxy", all, StringComparison.OrdinalIgnoreCase);
         // the law: no answer of our own, and the page it points to described as what it is
         Assert.StartsWith("Puddle Jumper cannot tell you", SafetyAnswers.Legal.Reply, StringComparison.Ordinal);

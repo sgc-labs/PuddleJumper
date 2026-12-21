@@ -26,7 +26,7 @@ public partial class AboutWindow : Window
     internal const string LegalText = "Copyright (C) 2026 SGC Labs contributors. This program comes with ABSOLUTELY NO WARRANTY. " +
         "This is free software, and you are welcome to redistribute it under the terms of the GNU General Public License, version 3 or later.";
 
-    /// <summary>The one line About shows on what Puddle Jumper is. The design caps the window at 59 words (section 10), so the fuller account stays in the setup notice.</summary>
+    /// <summary>The one line About shows on what Puddle Jumper is. The design caps the window at 57 words (section 10), so the fuller account stays in the setup notice.</summary>
     internal const string Sentence = "Lets people whose internet is censored connect through this PC.";
 
     /// <summary>What sharing means for the person who installs it (the same as the README and the confirmation before Set up say).</summary>
@@ -43,6 +43,9 @@ public partial class AboutWindow : Window
 
     /// <summary>The notices for other software, opened when the file is not beside the program.</summary>
     internal const string NoticesOnline = SourceOnline + "/blob/main/THIRD-PARTY-NOTICES.md";
+
+    /// <summary>Every change in every version, on the project's own page.</summary>
+    internal const string ChangesOnline = SourceOnline + "/blob/main/CHANGELOG.md";
 
     private readonly Func<ProcessStartInfo, Process?> _start;
     private readonly string _programDir;
@@ -84,6 +87,7 @@ public partial class AboutWindow : Window
         ALegal.Text = LegalText;
         ASnowflake.Text = SnowflakeText;
         AddAnswers(SafetyAnswers.All);
+        ShowChanges(WhatsNew.Running);
         ScrollAccess.FitToScreen(this);
         ScrollAccess.KeyboardReachable(AScroll, "About Puddle Jumper, scrolling text");
         SetMark();
@@ -104,6 +108,45 @@ public partial class AboutWindow : Window
             if (answer == SafetyAnswers.Legal) { _ = AAnswers.Children.Add(ALegalFaq); }
             first = false;
         }
+    }
+
+    /// <summary>Fills "What's new" with the lines of <paramref name="entry"/>, the file's bold kept. Hidden when there is none (a build of its own, or a version that added nothing).</summary>
+    internal void ShowChanges(WhatsNew? entry)
+    {
+        ANewsLines.Children.Clear();
+        ANews.Visibility = entry is null ? Visibility.Collapsed : Visibility.Visible;
+        if (entry is null) { return; }
+        ANews.Header = WhatsNew.Title;
+        AutomationProperties.SetName(ANews, WhatsNew.Title);
+        foreach (string text in entry.Added)
+        {
+            TextBlock line = DialogLook.Line(this, "Brand.Style.Text.Caption", string.Empty, top: ANewsLines.Children.Count == 0 ? 0 : 8);
+            foreach ((string words, bool bold) in WhatsNew.Spans(text))
+            {
+                line.Inlines.Add(new System.Windows.Documents.Run(words) { FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal });
+            }
+            AutomationProperties.SetName(line, WhatsNew.Spoken(text));   // a line built from runs has no Text of its own: a screen reader is given the whole line as its name
+            _ = ANewsLines.Children.Add(line);
+        }
+    }
+
+    /// <summary>The lines under "What's new", top to bottom, each as a screen reader is given it.</summary>
+    internal IReadOnlyList<string> Changes => [.. ANewsLines.Children.OfType<TextBlock>().Select(AutomationProperties.GetName)];
+
+    /// <summary>True to open "What's new" as the window shows, in view, with the keyboard on its header; set by the main window's What's new.</summary>
+    internal bool OpensWhatsNew { get; init; }
+
+    /// <summary>
+    /// Opens "What's new" with the keyboard on its header, as if the person had pressed it; nothing when the window has no entry. The disclosure scrolls what it opened
+    /// into view by itself (sgc-shared's ScrollAccess.RevealWhenOpened). The keyboard is put on the header before it opens, so a request to bring the header into view, made
+    /// when it takes the keyboard, comes before the reveal's and cannot undo it (DisclosureRevealTests opens it so, with the keyboard really on the header).
+    /// </summary>
+    internal void OpenWhatsNew()
+    {
+        if (ANews.Visibility != Visibility.Visible) { return; }
+        ANews.ApplyTemplate();
+        if (ANews.Template?.FindName("AHeader", ANews) is UIElement header) { FocusManager.SetFocusedElement(this, header); }
+        ANews.IsExpanded = true;
     }
 
     /// <summary>Makes the answers the ones a standard account gets (<see cref="SafetyAnswers.ForStandardAccount"/>).</summary>
@@ -242,6 +285,7 @@ public partial class AboutWindow : Window
     protected override void OnContentRendered(EventArgs e)
     {
         base.OnContentRendered(e);
+        if (OpensWhatsNew) { OpenWhatsNew(); }
         if (!SavesReportWhenShown) { return; }
         AReport.BringIntoView();   // what the save came to is said beside the button, so it is in view
         _ = SaveReportSafelyAsync();
@@ -431,6 +475,8 @@ public partial class AboutWindow : Window
     internal void OnLicence(object sender, RoutedEventArgs e) => Open(StartFor(_programDir, "LICENSE", LicenceOnline), LicenceOnline);
 
     internal void OnSource(object sender, RoutedEventArgs e) => Open(new ProcessStartInfo(SourceOnline) { UseShellExecute = true }, SourceOnline);
+
+    internal void OnAllChanges(object sender, RoutedEventArgs e) => Open(new ProcessStartInfo(ChangesOnline) { UseShellExecute = true }, ChangesOnline);
 
     internal void OnLegalFaq(object sender, RoutedEventArgs e) => Open(new ProcessStartInfo(SafetyAnswers.LegalFaq) { UseShellExecute = true }, SafetyAnswers.LegalFaq);
 

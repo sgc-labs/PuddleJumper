@@ -52,6 +52,9 @@ public partial class App : Application, IDisposable
         // A second copy, which only wakes the first, starts it too: running twice is safe,
         // and once the files are gone it finds nothing to do.
         EarlierBetaLeftovers.Start(ownsSignIn, VelopackLeftovers.RemoveForThisPerson, EarlierBetaLeftovers.TraceLine);
+        // The first start after an update to a version that added something shows a note in the main window. Decided before any window is made; a second copy, which
+        // only wakes the first, decides the same and writes nothing new. A copy that could not start again without administrator rights (a start note) writes nothing at all.
+        VersionSeen.AtStart(news, mayWrite: StartNote is null);
         Placement.Use(SupportReportFile.AppName);   // the windows reopen where they were left; setup deletes the file under the same name (SetupWording.Facts)
         _shell = new AppShell<IMainWindowHost>(PjShell.Parts(
             // A second copy wakes this one's window; the setup asks it to close before it replaces or removes the program (SetupWording.Facts names the same lock).
