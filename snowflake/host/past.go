@@ -205,23 +205,42 @@ func (l *Ledger) Past(now time.Time) []PastMonth {
 	return over
 }
 
-// readPastAgain tries once more to read a file of past months that could not be read before. The
-// error is that it still cannot be.
-func (l *Ledger) readPastAgain(statePath string) error {
+// readPastAgain tries once more to read a file of past months that could not be read before.
+// While it still cannot be read nothing changes, and that is not a failed save: nothing is
+// written to it meanwhile (pastData), and the host has said so once (PuddleJumper#273). Once it
+// can be read, what the reading said is kept for the host to log (TakePastNote).
+func (l *Ledger) readPastAgain(statePath string) {
 	l.mu.Lock()
 	unread := l.pastUnread
 	l.mu.Unlock()
 	if !unread {
-		return nil
+		return
 	}
 	r, err := readPast(PastPath(statePath))
 	if errors.Is(err, errPastUnread) {
-		return err
+		return
 	}
 	l.mu.Lock()
 	l.setPast(r, err, time.Local)
+	l.pastNote, l.pastNoted = err, true
 	l.mu.Unlock()
-	return err
+}
+
+// PastUnread says whether the file of past months is there and cannot be read yet.
+func (l *Ledger) PastUnread() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.pastUnread
+}
+
+// TakePastNote gives, once, what happened when a file of past months that could not be read was
+// read at last: ok is false when there is nothing new; err is nil when the months were taken.
+func (l *Ledger) TakePastNote() (err error, ok bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	err, ok = l.pastNote, l.pastNoted
+	l.pastNote, l.pastNoted = nil, false
+	return err, ok
 }
 
 // pastData is what past-months.json is to hold, or nil when it is not to be written: nothing

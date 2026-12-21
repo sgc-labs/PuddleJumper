@@ -4,8 +4,10 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -586,4 +588,101 @@ func TestHostCountsConnectionsThatDidNotOpenInARow(t *testing.T) {
 	unopened(6, "a run told to stop no longer counts")
 	h.status.newRun()
 	unopened(0, "a new run starts again from none")
+}
+
+// minutes runs the host's tick n times, a minute apart, with traffic counted in each so that
+// there is something to save.
+func minutes(h *Host, now *time.Time, n int) {
+	for i := 0; i < n; i++ {
+		*now = now.Add(time.Minute)
+		h.ledger.Add(*now, 1, 1, 1)
+		h.tick()
+	}
+}
+
+// logTo sends the log to a buffer for the test.
+func logTo(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var out bytes.Buffer
+	old, flags := log.Writer(), log.Flags()
+	log.SetOutput(&out)
+	log.SetFlags(0)
+	t.Cleanup(func() { log.SetOutput(old); log.SetFlags(flags) })
+	return &out
+}
+
+// A file of past months that is there and cannot be read (here a folder in its place) is said
+// once when the host starts, in its own words, and never as a failed save, minute after minute
+// (PuddleJumper#273). The totals are saved all the while, and the reading that works at last is
+// said once.
+func TestPastMonthsThatCannotBeReadAreSaidOnceAndNotAsAFailedSave(t *testing.T) {
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
+	h := testHost(t, "MetricsPort=9981\n", now)
+	h.now = func() time.Time { return now }
+	h.lastSummary = now // no hourly lines in these minutes
+	if err := os.Mkdir(PastPath(h.statePath()), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	out := logTo(t)
+	var err error
+	h.ledger, err = LoadLedger(h.statePath(), now, 0, 1)
+	if !errors.Is(err, errPastUnread) {
+		t.Fatalf("LoadLedger: %v", err)
+	}
+	log.Printf("host: %v", err) // as NewHost says it
+	minutes(h, &now, 5)
+	if n := strings.Count(out.String(), "could not save the totals"); n != 0 {
+		t.Fatalf("%d lines say the totals could not be saved:\n%s", n, out)
+	}
+	if n := strings.Count(out.String(), "past months"); n != 1 {
+		t.Fatalf("the past months are named in %d lines, want the one from the start:\n%s", n, out)
+	}
+	saved, err := LoadLedger(h.statePath(), now, 0, 1)
+	if saved == nil || !errors.Is(err, errPastUnread) {
+		t.Fatalf("the totals beside them: %v", err)
+	}
+	if tot, _ := saved.Snapshot(now); tot.DayConn != 5 {
+		t.Fatalf("the totals were not saved meanwhile: %+v", tot)
+	}
+	// the folder goes: the file can be read (there is none), which is said once
+	if err := os.Remove(PastPath(h.statePath())); err != nil {
+		t.Fatal(err)
+	}
+	minutes(h, &now, 3)
+	if n := strings.Count(out.String(), "the past months can be read again"); n != 1 {
+		t.Fatalf("read again is said %d times:\n%s", n, out)
+	}
+	if n := strings.Count(out.String(), "could not save the totals"); n != 0 {
+		t.Fatalf("%d lines say the totals could not be saved:\n%s", n, out)
+	}
+}
+
+// A save that fails every minute for the same reason (here a folder where state.json goes) is
+// one line in the log, and the save that works again is one more (PuddleJumper#273).
+func TestASaveThatKeepsFailingIsSaidOnce(t *testing.T) {
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
+	h := testHost(t, "MetricsPort=9981\n", now)
+	h.now = func() time.Time { return now }
+	h.lastSummary = now // no hourly lines in these minutes
+	out := logTo(t)
+	if err := os.Mkdir(h.statePath(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	minutes(h, &now, 5)
+	if n := strings.Count(out.String(), "could not save the totals"); n != 1 {
+		t.Fatalf("a save that failed 5 times is said %d times:\n%s", n, out)
+	}
+	if !strings.Contains(out.String(), "state.json") {
+		t.Fatalf("the line does not name the file:\n%s", out)
+	}
+	if err := os.Remove(h.statePath()); err != nil {
+		t.Fatal(err)
+	}
+	minutes(h, &now, 3)
+	if n := strings.Count(out.String(), "the totals are saved again"); n != 1 {
+		t.Fatalf("saved again is said %d times:\n%s", n, out)
+	}
+	if n := strings.Count(out.String(), "could not save the totals"); n != 1 {
+		t.Fatalf("after it worked again: %d lines:\n%s", n, out)
+	}
 }

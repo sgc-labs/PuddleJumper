@@ -44,6 +44,8 @@ type Status struct {
 	httpErrors    int64  // "remote returned status code" lines in this process
 	settings      string // SHA-256 (hex) of the settings file in use; "" before one is read
 	cost          string // Windows' last answer about the connection's cost (metered.go)
+	choiceSaved   bool   // the person's stop or start is in the data folder (choice.go)
+	stoppedSince  int64  // when the person stopped sharing (unix seconds, 0 not known or not stopped)
 }
 
 func newStatus() *Status {
@@ -64,18 +66,28 @@ type StatusView struct {
 	HTTPErrors    int64
 	Settings      string
 	Cost          string
+	ChoiceSaved   bool
+	StoppedSince  int64
 }
 
 func (s *Status) View() StatusView {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v := StatusView{State: s.state, NAT: s.nat, BrokerOK: s.brokerOK, BrokerLastOK: s.brokerLastOK,
-		BridgeOK: s.bridgeOK, BridgeRetryAt: s.bridgeRetryAt, Starts: s.starts, HTTPErrors: s.httpErrors, Settings: s.settings, Cost: s.cost}
+		BridgeOK: s.bridgeOK, BridgeRetryAt: s.bridgeRetryAt, Starts: s.starts, HTTPErrors: s.httpErrors, Settings: s.settings, Cost: s.cost,
+		ChoiceSaved: s.choiceSaved, StoppedSince: s.stoppedSince}
 	if s.state == StateRunning || s.state == StateStarting {
 		v.Clients = max(0, s.connected-s.over)
 		v.Unopened = s.unopened
 	}
 	return v
+}
+
+// setChoice records whether the person's stop or start is saved, and when they stopped.
+func (s *Status) setChoice(saved bool, since int64) {
+	s.mu.Lock()
+	s.choiceSaved, s.stoppedSince = saved, since
+	s.mu.Unlock()
 }
 
 func (s *Status) setState(state string) {

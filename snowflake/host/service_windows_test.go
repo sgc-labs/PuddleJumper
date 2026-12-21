@@ -6,10 +6,14 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"os"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -31,13 +35,22 @@ type svcHarness struct {
 
 func startSvc(t *testing.T, onHost func(*Host)) *svcHarness {
 	t.Helper()
+	x := startSvcIn(t, t.TempDir(), nil, onHost)
+	x.expect(svc.Running)
+	return x
+}
+
+// startSvcIn starts the service in dir with the start arguments args, as far as the host
+// being made: the caller reads the states that follow StartPending.
+func startSvcIn(t *testing.T, dir string, args []string, onHost func(*Host)) *svcHarness {
+	t.Helper()
 	ln, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 	ln.Close()
-	x := &svcHarness{t: t, conf: filepath.Join(t.TempDir(), "snowflake.conf"),
+	x := &svcHarness{t: t, conf: filepath.Join(dir, "snowflake.conf"),
 		req: make(chan svc.ChangeRequest), st: make(chan svc.Status, 16), ret: make(chan [2]uint64, 1)}
 	x.write(fmt.Sprintf("MetricsPort=%d\nEnabled=0\n", port))
 	got := make(chan *Host, 1)
@@ -50,7 +63,7 @@ func startSvc(t *testing.T, onHost func(*Host)) *svcHarness {
 			got <- h
 		}}
 	go func() {
-		specific, code := s.Execute([]string{"SgcSnowflakeUnitTest"}, x.req, x.st)
+		specific, code := s.Execute(append([]string{"SgcSnowflakeUnitTest"}, args...), x.req, x.st)
 		b := uint64(0)
 		if specific {
 			b = 1
@@ -59,8 +72,32 @@ func startSvc(t *testing.T, onHost func(*Host)) *svcHarness {
 	}()
 	x.expect(svc.StartPending)
 	x.host = <-got
-	x.expect(svc.Running)
 	return x
+}
+
+// pause and resume send the control and read the two states Windows is told.
+func (x *svcHarness) pause() {
+	x.t.Helper()
+	x.req <- svc.ChangeRequest{Cmd: svc.Pause}
+	x.expect(svc.PausePending)
+	x.expect(svc.Paused)
+}
+
+func (x *svcHarness) resume() {
+	x.t.Helper()
+	x.req <- svc.ChangeRequest{Cmd: svc.Continue}
+	x.expect(svc.ContinuePending)
+	x.expect(svc.Running)
+}
+
+// stop sends Stop and checks that it was a clean one.
+func (x *svcHarness) stop() {
+	x.t.Helper()
+	x.req <- svc.ChangeRequest{Cmd: svc.Stop}
+	x.expect(svc.StopPending)
+	if specific, code := x.result(); specific || code != 0 {
+		x.t.Fatalf("a stop returned (%v, %d), want a clean stop", specific, code)
+	}
 }
 
 func (x *svcHarness) write(conf string) {
@@ -77,7 +114,7 @@ func (x *svcHarness) expect(want svc.State) {
 		if s.State != want {
 			x.t.Fatalf("service status %d, want %d", s.State, want)
 		}
-		if want == svc.Running || want == svc.Paused {
+		if want == svc.Running || want == svc.Paused || want == svc.PausePending || want == svc.ContinuePending {
 			if s.Accepts != accepted {
 				x.t.Fatalf("accepts %v, want %v", s.Accepts, accepted)
 			}
@@ -102,12 +139,9 @@ func TestServiceControls(t *testing.T) {
 	x := startSvc(t, nil)
 	x.req <- svc.ChangeRequest{Cmd: svc.Interrogate, CurrentStatus: svc.Status{State: svc.Running, Accepts: accepted}}
 	x.expect(svc.Running)
-	x.req <- svc.ChangeRequest{Cmd: svc.Pause}
-	x.expect(svc.Paused)
-	x.req <- svc.ChangeRequest{Cmd: svc.Continue}
-	x.expect(svc.Running)
-	x.req <- svc.ChangeRequest{Cmd: svc.Pause}
-	x.expect(svc.Paused)
+	x.pause()
+	x.resume()
+	x.pause()
 	// a new cap, read again on ParamChange
 	port := x.host.cfg.MetricsPort
 	x.write(fmt.Sprintf("MetricsPort=%d\nEnabled=0\nCapGB=5\n", port))
@@ -155,9 +189,7 @@ func TestServiceRecycleExit(t *testing.T) {
 // lost in a new process).
 func TestServiceRecycleWaitsForPause(t *testing.T) {
 	x := startSvc(t, func(h *Host) { h.tickEvery = 20 * time.Millisecond })
-	x.req <- svc.ChangeRequest{Cmd: svc.Pause}
-	x.expect(svc.Paused)
-	time.Sleep(300 * time.Millisecond) // the controller takes the pause before the errors
+	x.pause() // the controller has taken it before Paused is said
 	for i := 0; i < maxHTTPErrors; i++ {
 		x.host.status.httpError()
 	}
@@ -167,8 +199,262 @@ func TestServiceRecycleWaitsForPause(t *testing.T) {
 	case <-time.After(500 * time.Millisecond):
 	}
 	x.req <- svc.ChangeRequest{Cmd: svc.Continue}
-	x.expect(svc.Running)
+	x.expect(svc.ContinuePending)
+	// the host may recycle before Running is said, or just after
+	select {
+	case s := <-x.st:
+		if s.State != svc.Running {
+			t.Fatalf("after continue: service status %d", s.State)
+		}
+	case r := <-x.ret:
+		x.ret <- r
+	case <-time.After(10 * time.Second):
+		t.Fatal("after continue: nothing")
+	}
 	if specific, code := x.result(); !specific || code != exitRecycle {
 		t.Fatalf("after continue: (%v, %d), want (true, %d)", specific, code, exitRecycle)
+	}
+}
+
+// Windows is told Paused only once the stop is in the data folder and written to the disk,
+// so a PC that loses power just after Paused keeps it, and Running only once the file is
+// deleted (PuddleJumper#278).
+func TestServiceSavesTheChoiceBeforeItAnswers(t *testing.T) {
+	x := startSvc(t, func(h *Host) { h.tickEvery = time.Hour })
+	data := filepath.Join(filepath.Dir(x.conf), "data")
+	x.pause()
+	if stopped, since, err := readStopped(data, time.Now()); !stopped || since == 0 || err != nil {
+		t.Fatalf("as Windows was told Paused: stopped %v since %d (%v)", stopped, since, err)
+	}
+	x.resume()
+	if stopped, _, err := readStopped(data, time.Now()); stopped || err != nil {
+		t.Fatalf("as Windows was told Running: stopped %v (%v)", stopped, err)
+	}
+	x.pause()
+	x.stop()
+	if stopped, _, _ := readStopped(data, time.Now()); !stopped {
+		t.Fatal("a stop of the service deleted the person's stop")
+	}
+}
+
+// A service that starts after the person stopped sharing tells Windows Running, then Paused
+// at once, and Start sharing (Continue) works from there.
+func TestServiceStartsStopped(t *testing.T) {
+	dir := t.TempDir()
+	data := filepath.Join(dir, "data")
+	if err := os.Mkdir(data, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeStopped(data, time.Now().Add(-time.Hour).Unix(), false); err != nil {
+		t.Fatal(err)
+	}
+	x := startSvcIn(t, dir, nil, func(h *Host) { h.tickEvery = time.Hour })
+	x.expect(svc.Running)
+	x.expect(svc.PausePending)
+	x.expect(svc.Paused)
+	x.resume()
+	if stopped, _, err := readStopped(data, time.Now()); stopped || err != nil {
+		t.Fatalf("after Start sharing: stopped %v (%v)", stopped, err)
+	}
+	x.stop()
+	if x.host.userPaused {
+		t.Fatal("the host is still stopped after Continue")
+	}
+}
+
+// The start argument "stopped" is the person's Stop sharing for a service that was not
+// running: it starts stopped and stays so. Any other argument is ignored.
+func TestServiceStartArgument(t *testing.T) {
+	dir := t.TempDir()
+	x := startSvcIn(t, dir, []string{startStoppedArg}, func(h *Host) { h.tickEvery = time.Hour })
+	x.expect(svc.Running)
+	x.expect(svc.PausePending)
+	x.expect(svc.Paused)
+	x.stop()
+	if stopped, since, err := readStopped(filepath.Join(dir, "data"), time.Now()); !stopped || since == 0 || err != nil {
+		t.Fatalf("after a start with %q: stopped %v since %d (%v)", startStoppedArg, stopped, since, err)
+	}
+
+	dir = t.TempDir()
+	x = startSvcIn(t, dir, []string{"Stopped", "start", "-stopped", ""}, func(h *Host) { h.tickEvery = time.Hour })
+	x.expect(svc.Running)
+	x.req <- svc.ChangeRequest{Cmd: svc.Interrogate, CurrentStatus: svc.Status{State: svc.Running, Accepts: accepted}}
+	x.expect(svc.Running) // and no Paused before it
+	x.stop()
+	if x.host.userPaused {
+		t.Fatal("another start argument stopped sharing")
+	}
+	if stopped, _, _ := readStopped(filepath.Join(dir, "data"), time.Now()); stopped {
+		t.Fatal("another start argument left a stop behind")
+	}
+}
+
+// Controls the service does not name change nothing: the user-defined ones (128 to 255) can
+// be sent by every account that is signed in, so none of them may stop or start sharing.
+func TestServiceIgnoresOtherControls(t *testing.T) {
+	x := startSvc(t, func(h *Host) { h.tickEvery = time.Hour })
+	data := filepath.Join(filepath.Dir(x.conf), "data")
+	for _, c := range []svc.Cmd{128, 129, 200, 255, svc.NetBindAdd, svc.SessionChange, svc.PreShutdown} {
+		x.req <- svc.ChangeRequest{Cmd: c}
+	}
+	x.req <- svc.ChangeRequest{Cmd: svc.Interrogate, CurrentStatus: svc.Status{State: svc.Running, Accepts: accepted}}
+	x.expect(svc.Running) // the next thing Windows is told is the answer to Interrogate
+	if stopped, _, _ := readStopped(data, time.Now()); stopped {
+		t.Fatal("a control the service does not name stopped sharing")
+	}
+	x.pause()
+	for _, c := range []svc.Cmd{128, 255} {
+		x.req <- svc.ChangeRequest{Cmd: c}
+	}
+	x.req <- svc.ChangeRequest{Cmd: svc.Interrogate, CurrentStatus: svc.Status{State: svc.Paused, Accepts: accepted}}
+	x.expect(svc.Paused)
+	x.stop()
+	if !x.host.userPaused {
+		t.Fatal("a control the service does not name started sharing")
+	}
+	if stopped, _, _ := readStopped(data, time.Now()); !stopped {
+		t.Fatal("a control the service does not name deleted the person's stop")
+	}
+}
+
+// Windows is not told Paused while the stop is still being saved: here the save is held, and
+// Paused comes only when it is let go.
+func TestServiceAnswersOnlyOnceTheChoiceIsSaved(t *testing.T) {
+	var hold atomic.Bool
+	asked, release := make(chan struct{}, 1), make(chan struct{})
+	lstat = func(p string) (fs.FileInfo, error) {
+		if hold.Load() {
+			asked <- struct{}{}
+			<-release
+		}
+		return os.Lstat(p)
+	}
+	t.Cleanup(func() { lstat = os.Lstat })
+	x := startSvc(t, func(h *Host) { h.tickEvery = time.Hour })
+	hold.Store(true)
+	x.req <- svc.ChangeRequest{Cmd: svc.Pause}
+	x.expect(svc.PausePending)
+	<-asked // the controller is saving
+	select {
+	case s := <-x.st:
+		t.Fatalf("Windows was told %d while the stop was being saved", s.State)
+	case <-time.After(300 * time.Millisecond):
+	}
+	hold.Store(false)
+	close(release)
+	x.expect(svc.Paused)
+	x.stop()
+}
+
+// A pause that comes as the host is ending by itself (a recycle) is kept: the controller
+// never takes it, so the service loop writes it down, and the process Windows starts next
+// starts stopped (PuddleJumper#278).
+func TestServiceKeepsAPauseThatComesAsTheHostEnds(t *testing.T) {
+	dir := t.TempDir()
+	ending, release := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	x := startSvcIn(t, dir, nil, func(h *Host) {
+		h.tickEvery = 20 * time.Millisecond
+		for i := 0; i < maxHTTPErrors; i++ {
+			h.status.httpError()
+		}
+		realNow := h.now
+		h.now = func() time.Time {
+			if h.quit { // on the controller's goroutine only: the recycle is decided
+				once.Do(func() { close(ending) })
+				<-release // stands for the wait, of up to 10 s, for the run to end
+			}
+			return realNow()
+		}
+	})
+	x.expect(svc.Running)
+	<-ending
+	x.req <- svc.ChangeRequest{Cmd: svc.Pause}
+	x.expect(svc.PausePending)
+	close(release)
+	if specific, code := x.result(); !specific || code != exitRecycle {
+		t.Fatalf("the service returned (%v, %d), want (true, %d)", specific, code, exitRecycle)
+	}
+	if stopped, since, err := readStopped(filepath.Join(dir, "data"), time.Now()); !stopped || since == 0 || err != nil {
+		t.Fatalf("after a pause that came as the host ended: stopped %v since %d (%v)", stopped, since, err)
+	}
+	logTo(t)
+	h2, stop2 := newTestHost(t, dir) // the process the failure action starts
+	defer stop2()
+	if !h2.Stopped() || h2.desired() {
+		t.Fatal("the next process shares against the stop")
+	}
+}
+
+// The start argument is kept even when the host cannot start: the start Windows tries next
+// has no argument, and must still find the stop.
+func TestServiceKeepsTheStartArgumentWhenTheHostCannotStart(t *testing.T) {
+	dir := t.TempDir()
+	s := &service{path: filepath.Join(dir, "snowflake.conf"),
+		newHost: func(string) (*Host, error) { return nil, errors.New("the totals could not be read") }}
+	st := make(chan svc.Status, 4)
+	if specific, code := s.Execute([]string{"SgcSnowflakeUnitTest", startStoppedArg}, make(chan svc.ChangeRequest), st); !specific || code != 1 {
+		t.Fatalf("a host that cannot start returned (%v, %d), want (true, 1)", specific, code)
+	}
+	if stopped, since, err := readStopped(filepath.Join(dir, "data"), time.Now()); !stopped || since == 0 || err != nil {
+		t.Fatalf("after a start with %q that failed: stopped %v since %d (%v)", startStoppedArg, stopped, since, err)
+	}
+	// without the argument a failed start leaves nothing behind
+	dir = t.TempDir()
+	s.path = filepath.Join(dir, "snowflake.conf")
+	s.Execute([]string{"SgcSnowflakeUnitTest"}, make(chan svc.ChangeRequest), st)
+	if _, err := os.Stat(filepath.Join(dir, "data")); !os.IsNotExist(err) {
+		t.Fatalf("a failed start without the argument made the data folder: %v", err)
+	}
+}
+
+// Controls nobody read before the host ended are taken in their order, and a stop among
+// them makes the ending a clean stop.
+func TestDrainControls(t *testing.T) {
+	req := make(chan svc.ChangeRequest, 8)
+	var kept []string
+	keep := func(cmd string) { kept = append(kept, cmd) }
+	if drainControls(req, keep) || len(kept) != 0 {
+		t.Fatalf("nothing waiting: %v", kept)
+	}
+	for _, c := range []svc.Cmd{svc.Continue, svc.Interrogate, svc.Pause, 200, svc.ParamChange} {
+		req <- svc.ChangeRequest{Cmd: c}
+	}
+	if drainControls(req, keep) || len(kept) != 2 || kept[0] != "continue" || kept[1] != "pause" {
+		t.Fatalf("continue then pause: %v", kept)
+	}
+	kept = nil
+	for _, c := range []svc.Cmd{svc.Pause, svc.Stop} {
+		req <- svc.ChangeRequest{Cmd: c}
+	}
+	if !drainControls(req, keep) || len(kept) != 1 || kept[0] != "pause" {
+		t.Fatalf("pause then stop: %v", kept)
+	}
+	req <- svc.ChangeRequest{Cmd: svc.Shutdown}
+	if !drainControls(req, keep) {
+		t.Fatal("a shutdown is not a stop")
+	}
+}
+
+// A start that could not tell whether sharing was stopped tells Windows Paused; when it can
+// tell, and there was no stop, Windows is told Running again.
+func TestServiceTellsWindowsWhenADoubtIsOver(t *testing.T) {
+	var calls atomic.Int32
+	lstat = func(p string) (fs.FileInfo, error) {
+		if calls.Add(1) == 1 {
+			return nil, &fs.PathError{Op: "GetFileAttributesEx", Path: p, Err: fs.ErrPermission}
+		}
+		return os.Lstat(p)
+	}
+	t.Cleanup(func() { lstat = os.Lstat })
+	x := startSvcIn(t, t.TempDir(), nil, func(h *Host) { h.tickEvery = 20 * time.Millisecond })
+	x.expect(svc.Running)
+	x.expect(svc.PausePending)
+	x.expect(svc.Paused)
+	x.expect(svc.ContinuePending)
+	x.expect(svc.Running)
+	x.stop()
+	if x.host.userPaused || x.host.choiceUnread {
+		t.Fatalf("after the doubt: stopped %v, unread %v", x.host.userPaused, x.host.choiceUnread)
 	}
 }

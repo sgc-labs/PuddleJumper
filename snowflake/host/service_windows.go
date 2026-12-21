@@ -6,6 +6,9 @@
 package main
 
 import (
+	"os"
+	"time"
+
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/eventlog"
 )
@@ -39,35 +42,82 @@ const accepted = svc.AcceptStop | svc.AcceptShutdown | svc.AcceptPauseAndContinu
 const defaultServiceName = "SgcSnowflake"
 
 // Execute is the service's control loop. Stop and Shutdown stop the host; Pause and
-// Continue are the user's pause; ParamChange reads snowflake.conf again. args[0] is the
-// name the service manager started us as.
+// Continue are the person's Stop sharing and Start sharing, which the host keeps through a
+// restart (choice.go); ParamChange reads snowflake.conf again. Any other control is ignored:
+// the user-defined ones can be sent by every account that is signed in. args[0] is the name
+// the service manager started us as; a start argument "stopped" after it is the person's Stop
+// sharing too, and any other is ignored.
 func (s *service) Execute(args []string, req <-chan svc.ChangeRequest, st chan<- svc.Status) (bool, uint32) {
 	st <- svc.Status{State: svc.StartPending, WaitHint: 10000}
+	// Nothing else can say why something failed here: the log may not be open. The source
+	// is this service's own name, so a test service's errors never appear under the real
+	// one's; the setup tool registers it (DESIGN section 5).
+	report := func(text string) {
+		name := defaultServiceName
+		if len(args) > 0 && args[0] != "" {
+			name = args[0]
+		}
+		if el, e := eventlog.Open(name); e == nil {
+			el.Error(1, text)
+			el.Close()
+		}
+	}
+	startStopped := false
+	for _, a := range args[min(1, len(args)):] {
+		startStopped = startStopped || a == startStoppedArg
+	}
+	if startStopped {
+		// Kept before the host is made: a host that cannot start (its totals held open by
+		// another program, say) ends here, and the start Windows tries next has no argument.
+		dir := dataDirOf(s.path)
+		err := os.MkdirAll(dir, 0o750)
+		if err == nil {
+			err = writeStopped(dir, time.Now().Unix(), true)
+		}
+		if err != nil {
+			report("sgc-snowflake could not keep the stop it was started with: " + err.Error())
+		}
+	}
 	newHost := s.newHost
 	if newHost == nil {
 		newHost = func(path string) (*Host, error) { return startHost(path, nil) }
 	}
 	h, err := newHost(s.path)
 	if err != nil {
-		// Nothing else can say why: the log may not be open. The source is this service's
-		// own name, so a test service's errors never appear under the real one's; the
-		// setup tool registers it (DESIGN section 5).
-		name := defaultServiceName
-		if len(args) > 0 && args[0] != "" {
-			name = args[0]
-		}
-		if el, e := eventlog.Open(name); e == nil {
-			el.Error(1, "sgc-snowflake could not start: "+err.Error())
-			el.Close()
-		}
+		report("sgc-snowflake could not start: " + err.Error())
 		return true, 1
 	}
 	if s.onHost != nil {
 		s.onHost(h)
 	}
+	if startStopped {
+		h.StartStopped()
+	}
+	stopped := h.Stopped()
+	keep := func(cmd string) {
+		if err := h.AfterRun(cmd); err != nil {
+			report("sgc-snowflake could not keep the last " + cmd + ": " + err.Error())
+		}
+	}
+	// ended is what Execute returns once the host has ended by itself with this code. A
+	// pause or continue that Windows handed over as it ended is kept for the next process,
+	// and a stop is a clean stop, so that Windows does not start the service again.
+	ended := func(code int) (bool, uint32) {
+		if drainControls(req, keep) {
+			return false, 0
+		}
+		return code != 0, uint32(code)
+	}
 	done := make(chan int, 1)
 	go func() { done <- h.Run() }()
+	// Running first, also for a host that starts stopped: any other state after
+	// StartPending may be read as a start that failed (Microsoft Learn, "Service State
+	// Transitions"). Paused follows at once, by the way a pause goes.
 	st <- svc.Status{State: svc.Running, Accepts: accepted}
+	if stopped {
+		st <- svc.Status{State: svc.PausePending, Accepts: accepted, WaitHint: 10000}
+		st <- svc.Status{State: svc.Paused, Accepts: accepted}
+	}
 	for {
 		select {
 		case c := <-req:
@@ -83,20 +133,67 @@ func (s *service) Execute(args []string, req <-chan svc.ChangeRequest, st chan<-
 				// recycle (code 3) at the same moment: reporting it as a failure would make
 				// the service manager start the service again (failureflag 1).
 				return false, 0
-			case svc.Pause:
-				h.Control("pause")
-				st <- svc.Status{State: svc.Paused, Accepts: accepted}
-			case svc.Continue:
-				h.Control("continue")
-				st <- svc.Status{State: svc.Running, Accepts: accepted}
+			case svc.Pause, svc.Continue:
+				// Windows is told Paused or Running only once the host has taken the choice
+				// and tried to save it: a PC that loses power just after Paused keeps the
+				// stop. Stop and Shutdown stay accepted meanwhile; they wait their turn.
+				cmd, pending, after := "pause", svc.PausePending, svc.Paused
+				if c.Cmd == svc.Continue {
+					cmd, pending, after = "continue", svc.ContinuePending, svc.Running
+				}
+				st <- svc.Status{State: pending, Accepts: accepted, WaitHint: 10000}
+				select {
+				case <-h.Ask(cmd):
+					st <- svc.Status{State: after, Accepts: accepted}
+				case code := <-done:
+					// The host ended by itself meanwhile (a recycle), and may not have taken
+					// the choice: it is kept here, or the process Windows starts next would
+					// share against a stop.
+					keep(cmd)
+					return ended(code)
+				}
 			case svc.ParamChange:
 				h.Control("reload")
 				st <- c.CurrentStatus
 			}
+		case <-h.Changed():
+			// The host found that sharing was not stopped after all (a start that could not
+			// tell, rereadChoice), after Windows was told Paused. What Windows is told now
+			// is what the controller says now: the person may have stopped it since.
+			select {
+			case paused := <-h.Ask("state"):
+				if !paused {
+					st <- svc.Status{State: svc.ContinuePending, Accepts: accepted, WaitHint: 10000}
+					st <- svc.Status{State: svc.Running, Accepts: accepted}
+				}
+			case code := <-done:
+				return ended(code)
+			}
 		case code := <-done:
 			// the host ended by itself (code 3: start a clean process; the service's
 			// failure actions restart it)
-			return code != 0, uint32(code)
+			return ended(code)
+		}
+	}
+}
+
+// drainControls takes, without waiting, the controls Windows has handed over and nobody has
+// read, in their order: keep is called for each pause and continue, and the answer is whether
+// a stop or shutdown was among them.
+func drainControls(req <-chan svc.ChangeRequest, keep func(cmd string)) (stop bool) {
+	for {
+		select {
+		case c := <-req:
+			switch c.Cmd {
+			case svc.Pause:
+				keep("pause")
+			case svc.Continue:
+				keep("continue")
+			case svc.Stop, svc.Shutdown:
+				stop = true
+			}
+		default:
+			return stop
 		}
 	}
 }

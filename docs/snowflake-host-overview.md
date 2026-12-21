@@ -2,7 +2,7 @@
 
 `snowflake\host` builds `sgc-snowflake.exe`, a Windows service that runs a Tor Snowflake proxy. The proxy itself is the Tor Project's `proxy/lib` package, v2.15.4 (commit `1c644981`), used as a module dependency and not changed. Nothing from it is copied into this repository. `go.mod` and `go.sum` pin it. The host replaces only upstream's `proxy/main.go`: it starts and stops the library, reads the settings, counts traffic, keeps a log and serves a status page. `UPSTREAM.txt` lists which upstream flags map to what.
 
-The main package is 9,532 lines of Go: 3,815 of program and 5,717 of tests (every line of the `.go` files directly in `snowflake/host`, blank lines and comments included; `internal` and `soak` not counted). The Tor Project did not make this program. It is Windows-only; a few `_other.go` files stub the Windows calls so the portable parts build and test elsewhere.
+The main package is 11,442 lines of Go: 4,450 of program and 6,992 of tests (every line of the `.go` files directly in `snowflake/host`, blank lines and comments included; `internal` and `soak` not counted). The Tor Project did not make this program. It is Windows-only; a few `_other.go` files stub the Windows calls so the portable parts build and test elsewhere.
 
 ## Where to start reading
 
@@ -19,7 +19,8 @@ The rest can wait until a question sends you there.
 |---|---|
 | `main.go` | Command line (`-config`, `-console`), starts the host, wraps it as a service or a console program. |
 | `host.go` | The controller: one goroutine that starts, stops and restarts the proxy. |
-| `service_windows.go` | Maps service manager commands (stop, pause, continue, parameter change) to `Host.Control`. |
+| `service_windows.go` | Maps service manager commands (stop, pause, continue, parameter change) to `Host.Control`, and answers a pause or continue once the host has saved it (`Host.Ask`). |
+| `choice.go` | The person's stop, kept through a restart: the file `data\stopped`. |
 | `config.go` | Parses `snowflake.conf` and checks every value. |
 | `state.go` | `Ledger`: totals in and out, the day and month periods, the data cap, `state.json`. |
 | `past.go` | Up to 24 finished months, `past-months.json`. |
@@ -40,7 +41,7 @@ The rest can wait until a question sends you there.
 
 `Host.Run` is the only goroutine that decides anything. It waits on three things: a command (`Control`), an event from the running proxy, and a ten-second tick. After each one it calls `reconcile`.
 
-`reconcile` asks `desired`: the proxy should run when `Enabled` is on and nothing has paused it. Four things can pause it: the person (pause from the service manager), the battery, a metered connection and the data cap. If a run exists and is no longer wanted, `stopRun` stops it. If none exists and one is wanted, and the restart gap is over, `startRun` builds a fresh `SnowflakeProxy` and calls its `Start` in a goroutine. When `Start` returns, the controller gets an event.
+`reconcile` asks `desired`: the proxy should run when `Enabled` is on and nothing has paused it. Four things can pause it: the person (Stop sharing, which is the service manager's pause, kept through a restart by `choice.go`), the battery, a metered connection and the data cap. If a run exists and is no longer wanted, `stopRun` stops it. If none exists and one is wanted, and the restart gap is over, `startRun` builds a fresh `SnowflakeProxy` and calls its `Start` in a goroutine. When `Start` returns, the controller gets an event.
 
 `stopRun` waits until the library has finished its first NAT check, because its `Stop` closes a channel that `Start` creates late. Then it stops counting for that run and calls `Stop`.
 
@@ -48,7 +49,7 @@ The rest can wait until a question sends you there.
 
 **A run that dies on its own** puts the state at `error` and is retried after five minutes (`errorRetry`).
 
-**Recycling.** In three cases the host exits with code 3, so the service manager starts a clean process. The first is after 50 runs (`maxRunsPerProcess`). The second is after 200 HTTP error answers from the broker or relay (`maxHTTPErrors`). The third is when a stopped run has not returned after five minutes (`stuckStop`). A recycle waits while the person has paused, because the pause is kept only in memory.
+**Recycling.** In three cases the host exits with code 3, so the service manager starts a clean process. The first is after 50 runs (`maxRunsPerProcess`). The second is after 200 HTTP error answers from the broker or relay (`maxHTTPErrors`). The third is when a stopped run has not returned after five minutes (`stuckStop`). A recycle waits while the person has stopped sharing: nothing runs meanwhile, and a stop that could not be saved yet is not lost to a new process.
 
 **Capacity.** A lower `Capacity` restarts the run at once. A higher one, or none, waits for the first moment nobody is connected (`checkLimit`, `reload`). Either way the stop starts the gap.
 

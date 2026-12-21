@@ -32,7 +32,7 @@ import (
 // state.json, the log) lives for the whole process.
 
 const (
-	hostVersion     = "5"
+	hostVersion     = "6"
 	upstreamModule  = "gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2"
 	upstreamCommit  = "1c644981fb5628880eb7d66baa8099a02aad4052" // tag v2.15.4; see UPSTREAM.txt
 	summaryInterval = 10 * time.Second                           // how often the library reports traffic
@@ -75,8 +75,12 @@ type Host struct {
 	upstream *sf.Metrics
 	now      func() time.Time
 
-	ctl   chan string
-	runEv chan runEvent
+	ctl chan string
+	ask chan ctlAsk
+	// told when the host itself finds that sharing is not stopped, after a start that took
+	// it as stopped (rereadChoice): the service loop has told Windows Paused
+	changed chan struct{}
+	runEv   chan runEvent
 
 	logFile *cappedFile
 	// onKeepLogs, when set, is told each time a reload switches logging off or on, so the
@@ -92,10 +96,20 @@ type Host struct {
 	geoKey string
 
 	// controller-owned
-	gen           int
-	cur           *proxyRun
-	retiring      []*proxyRun
-	userPaused    bool
+	gen        int
+	cur        *proxyRun
+	retiring   []*proxyRun
+	userPaused bool
+	// the person's Stop sharing, kept through a restart (choice.go): when they stopped (unix
+	// seconds, 0 not known or not stopped), whether the data folder says what userPaused says,
+	// and what the log last said about saving it ("" for saved)
+	stoppedSince  int64
+	freshStop     bool // a stop made in this process whose time is not in the file yet
+	choiceUnread  bool // stopped only because the file could not be asked about at the start
+	choiceSaved   bool
+	choiceSaid    string
+	choiceAgain   bool // say a failure that still stands once more (sayAgain)
+	choiceLines   sayLimit
 	batteryPaused bool
 	meteredPaused bool
 	capPaused     bool
@@ -110,6 +124,11 @@ type Host struct {
 	lastPower     time.Time
 	lastSave      time.Time
 	lastSummary   time.Time
+	// what the log last said about saving the totals ("" for a save that worked): said once,
+	// until it changes (saveTotals, PuddleJumper#273)
+	saveSaid  string
+	saveAgain bool // say a failure that still stands once more (sayAgain)
+	saveLines sayLimit
 
 	hourConn, hourIn, hourOut atomic.Int64
 
@@ -278,10 +297,10 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 		return nil, fmt.Errorf("%s: %w", confPath, err)
 	}
 	h := &Host{confPath: confPath, cfg: cfg, status: newStatus(), now: time.Now,
-		ctl: make(chan string, 16), runEv: make(chan runEvent, 16), gap: restartGap, maxRuns: maxRunsPerProcess, tickEvery: tickEvery}
+		ctl: make(chan string, 16), ask: make(chan ctlAsk, 16), changed: make(chan struct{}, 1), runEv: make(chan runEvent, 16), gap: restartGap, maxRuns: maxRunsPerProcess, tickEvery: tickEvery}
 	h.status.setSettings(sum)
 	countBridgeTraffic() // before any run dials the bridge
-	h.dataDir = filepath.Join(filepath.Dir(confPath), "data")
+	h.dataDir = dataDirOf(confPath)
 	if err := os.MkdirAll(h.dataDir, 0o750); err != nil {
 		return nil, err
 	}
@@ -332,6 +351,7 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	if lnErr != nil {
 		log.Printf("host: the status page is off until its port is free: %v", lnErr)
 	}
+	h.readChoice(now)
 	go h.serveStatus(ln, cfg.MetricsPort, statusRetry)
 	return h, nil
 }
@@ -394,6 +414,150 @@ func (h *Host) statePath() string { return filepath.Join(h.dataDir, "state.json"
 // Control sends "pause", "continue", "reload" or "stop" to the controller.
 func (h *Host) Control(cmd string) { h.ctl <- cmd }
 
+// ctlAsk is a command whose sender waits until the controller has taken it.
+type ctlAsk struct {
+	cmd  string
+	done chan bool
+}
+
+// Ask sends a command as Control does; the channel it returns gives, once the controller has
+// taken it, whether the person has stopped sharing: for "pause" and "continue", once the
+// choice is in the data folder, or could not be put there (choice.go). "state" only asks.
+// A controller that has ended never answers.
+func (h *Host) Ask(cmd string) <-chan bool {
+	done := make(chan bool, 1)
+	h.ask <- ctlAsk{cmd: cmd, done: done}
+	return done
+}
+
+// Changed is told when the host itself finds that sharing is not stopped after a start that
+// took it as stopped; the service loop then asks ("state") and tells Windows.
+func (h *Host) Changed() <-chan struct{} { return h.changed }
+
+// readChoice reads, once, as the host starts, whether the person stopped sharing (choice.go).
+// The log's own "paused" line follows the start line, as after a pause, so that whoever reads
+// the log sees a start that did not share.
+func (h *Host) readChoice(now time.Time) {
+	stopped, since, err := readStopped(h.dataDir, now)
+	h.userPaused, h.stoppedSince, h.choiceSaved, h.choiceUnread = stopped, since, err == nil, err != nil
+	if err != nil {
+		h.choiceSaid = err.Error()
+		log.Printf("host: whether sharing was stopped could not be read, so it is taken as stopped: %v", err)
+	}
+	if stopped {
+		log.Printf("host: paused")
+	}
+	h.status.setChoice(h.choiceSaved, h.stoppedSince)
+}
+
+// rereadChoice asks again whether sharing was stopped, after a start that could not tell
+// (readChoice). That doubt is never written down as the person's stop: it is asked again at
+// every tick until Windows answers, and the answer is taken, either way. A stop or start the
+// person makes meanwhile ends the doubt (command).
+func (h *Host) rereadChoice() {
+	stopped, since, err := readStopped(h.dataDir, h.now())
+	if err != nil {
+		if h.choiceAgain && h.choiceLines.ok(h.now()) { // each hour, and when logs come on
+			log.Printf("host: whether sharing was stopped still cannot be read, so it stays stopped: %v", err)
+			h.choiceAgain = false
+		}
+		return
+	}
+	h.choiceUnread, h.choiceSaved, h.choiceSaid = false, true, ""
+	h.userPaused, h.stoppedSince = stopped, since
+	if stopped {
+		log.Printf("host: whether sharing was stopped can be read now: it was")
+	} else {
+		log.Printf("host: whether sharing was stopped can be read now: it was not")
+		log.Printf("host: resumed")
+		select { // Windows was told Paused
+		case h.changed <- struct{}{}:
+		default:
+		}
+	}
+	h.status.setChoice(true, since)
+}
+
+// StartStopped is the start argument "stopped" (choice.go): the person's Stop sharing, asked
+// for while the service was not running. Call it before Run.
+func (h *Host) StartStopped() { h.command("pause") }
+
+// AfterRun keeps a pause or continue that the controller never took because it had ended
+// (a recycle, say, decided as the control came): without it the next process would not know
+// of it. Call it only once Run has returned; it writes only the file, since the log is closed.
+func (h *Host) AfterRun(cmd string) error {
+	switch cmd {
+	case "pause":
+		return writeStopped(h.dataDir, h.now().Unix(), !h.userPaused)
+	case "continue":
+		return clearStopped(h.dataDir)
+	}
+	return nil
+}
+
+// sayAgain has a save of the totals or of the choice that is still failing said once more,
+// at its next try.
+func (h *Host) sayAgain() { h.saveAgain, h.choiceAgain = true, true }
+
+// sayLimit keeps the lines about one thing that keeps changing to a few an hour: a save
+// that fails and works by turns would otherwise write two lines each time, and push the
+// start and stop lines out of the capped log.
+type sayLimit struct {
+	from time.Time
+	n    int
+}
+
+const maxSaidAnHour = 6
+
+// ok says whether one more line may be written now, and counts it.
+func (s *sayLimit) ok(now time.Time) bool {
+	if now.Before(s.from) || now.Sub(s.from) >= time.Hour {
+		s.from, s.n = now, 0
+	}
+	if s.n >= maxSaidAnHour {
+		return false
+	}
+	s.n++
+	return true
+}
+
+// Stopped says whether the person has stopped sharing. Call it before Run.
+func (h *Host) Stopped() bool { return h.userPaused }
+
+// saveChoice puts the person's choice in the data folder: the file is there while they have
+// stopped sharing, and not there otherwise. A failure does not undo the choice, which holds
+// for this process; it is logged once, shown on the status page (choice_saved 0) and tried
+// again at every tick and as the host ends.
+func (h *Host) saveChoice() {
+	if h.choiceUnread {
+		h.rereadChoice()
+		return
+	}
+	var err error
+	if h.userPaused {
+		if err = writeStopped(h.dataDir, h.stoppedSince, h.freshStop); err == nil {
+			h.freshStop = false
+		}
+	} else {
+		err = clearStopped(h.dataDir)
+	}
+	said := ""
+	if err != nil {
+		said = err.Error()
+	}
+	// what was not said for the limit is said at a later try, so the last line is true
+	if (said != h.choiceSaid || h.choiceAgain && err != nil) && h.choiceLines.ok(h.now()) {
+		if err != nil {
+			log.Printf("host: this choice is not kept through a restart yet: %v", err)
+		} else {
+			log.Printf("host: this choice is kept through a restart")
+		}
+		h.choiceSaid, h.choiceAgain = said, false
+	}
+	h.choiceSaved = err == nil
+	h.status.setChoice(h.choiceSaved, h.stoppedSince)
+}
+
 // Run is the controller loop. It returns the process exit code.
 func (h *Host) Run() int {
 	tick := time.NewTicker(h.tickEvery)
@@ -408,6 +572,9 @@ func (h *Host) Run() int {
 		select {
 		case c := <-h.ctl:
 			h.command(c)
+		case a := <-h.ask:
+			h.command(a.cmd)
+			a.done <- h.userPaused
 		case ev := <-h.runEv:
 			h.runEvent(ev)
 		case <-tick.C:
@@ -425,12 +592,17 @@ func (h *Host) command(c string) {
 		if !h.userPaused {
 			log.Printf("host: paused")
 		}
-		h.userPaused = true
+		if !h.userPaused || h.choiceUnread {
+			h.stoppedSince, h.freshStop = h.now().Unix(), true
+		}
+		h.userPaused, h.choiceUnread = true, false
+		h.saveChoice()
 	case "continue":
 		if h.userPaused {
 			log.Printf("host: resumed")
 		}
-		h.userPaused = false
+		h.userPaused, h.stoppedSince, h.freshStop, h.choiceUnread = false, 0, false, false
+		h.saveChoice()
 	case "reload":
 		h.reload()
 	case "stop":
@@ -480,9 +652,7 @@ func (h *Host) reload() {
 	now := h.now()
 	h.ledger.SetCap(now, n.CapGB, n.CapDay)
 	if n.CapDay != o.CapDay { // saved at once: past.go
-		if err := h.ledger.Save(h.statePath(), false); err != nil {
-			log.Printf("host: could not save the totals: %v", err)
-		}
+		h.saveTotals(false)
 	}
 	h.ledger.SetSpread(n.CapSpread)
 	h.checkPower(now, true)
@@ -494,6 +664,9 @@ func (h *Host) reload() {
 func (h *Host) setKeepLogs(keep bool) {
 	if h.logFile != nil {
 		h.logFile.setKeep(keep)
+	}
+	if keep {
+		h.sayAgain() // what was said while logs were off went nowhere
 	}
 	if h.onKeepLogs != nil {
 		h.onKeepLogs(keep)
@@ -554,15 +727,18 @@ func (h *Host) tick() {
 	h.checkCap(now)
 	if now.Sub(h.lastSave) >= saveEvery {
 		h.lastSave = now
-		if err := h.ledger.Save(h.statePath(), false); err != nil {
-			log.Printf("host: could not save the totals: %v", err)
-		}
+		h.saveTotals(false)
 	}
 	if now.Sub(h.lastSummary) >= hourlySummary {
 		h.lastSummary = now
 		v := h.status.View()
 		log.Printf("host: in the last hour %d connections ended, in %d KB, out %d KB; people now %d; NAT type %s; %s",
 			h.hourConn.Swap(0), h.hourIn.Swap(0)/1000, h.hourOut.Swap(0)/1000, v.Clients, v.NAT, v.State)
+		// each hour: the one line a lasting failure got would otherwise roll out of the capped log
+		h.sayAgain()
+		if h.ledger.PastUnread() {
+			log.Printf("host: the past months still cannot be read: their file is left as it is")
+		}
 	}
 	// a stopped run's last traffic report comes within one summary interval; then let it go
 	keep := h.retiring[:0]
@@ -578,11 +754,45 @@ func (h *Host) tick() {
 		r.disp.RemoveSnowflakeEventListener(r.em)
 	}
 	h.retiring = keep
-	// The person's pause is kept only in memory (the service manager's own state says
-	// paused), so a new process would run the proxy. While paused, a recycle waits until
-	// they continue: nothing runs meanwhile, so nothing more is left behind.
+	if !h.choiceSaved {
+		h.saveChoice()
+	}
+	// While the person has stopped sharing, a recycle waits until they continue: nothing runs
+	// meanwhile, so nothing more is left behind, and a stop that could not be saved
+	// (saveChoice) is not lost to a new process. A start that could not be saved does not
+	// hold a recycle back, which is how a run that is stuck ends: the next process may then
+	// start stopped, the safe way round, and the person starts sharing again.
 	if !h.userPaused {
 		h.recycleIfDue(now)
+	}
+}
+
+// saveTotals saves the totals and the past months (Ledger.Save) and logs what came of it only
+// when that differs from the last time: a save that fails every minute is one line, not 1,440 a
+// day pushing the start and stop lines out of the capped log, and the save that works again
+// is said too (a few lines an hour at most: sayLimit). A file of past months that is there and cannot be read is not a failed save
+// (nothing is written to it meanwhile): NewHost said so once, in the reading's own words, and
+// what comes of reading it at last is said once here (PuddleJumper#273).
+func (h *Host) saveTotals(force bool) {
+	err := h.ledger.Save(h.statePath(), force)
+	said := ""
+	if err != nil {
+		said = err.Error()
+	}
+	if (said != h.saveSaid || h.saveAgain && err != nil) && h.saveLines.ok(h.now()) {
+		if err != nil {
+			log.Printf("host: could not save the totals: %v", err)
+		} else {
+			log.Printf("host: the totals are saved again")
+		}
+		h.saveSaid, h.saveAgain = said, false
+	}
+	if note, noted := h.ledger.TakePastNote(); noted {
+		if note != nil {
+			log.Printf("host: %v", note)
+		} else {
+			log.Printf("host: the past months can be read again")
+		}
 	}
 }
 
@@ -905,8 +1115,9 @@ func (h *Host) shutdown() {
 	// Save first: at a system shutdown Windows may end the process during the wait below.
 	// The run's last traffic report may come during the wait; the save after it adds that.
 	h.countBridgeLeft(h.now())
-	if err := h.ledger.Save(h.statePath(), true); err != nil {
-		log.Printf("host: could not save the totals: %v", err)
+	h.saveTotals(true)
+	if !h.choiceSaved && !h.choiceUnread {
+		h.saveChoice() // the last chance before a new process reads it
 	}
 	if r := h.cur; r != nil {
 		h.stopRun(r)
@@ -935,9 +1146,7 @@ func (h *Host) shutdown() {
 	}
 	h.status.setState(StateOff)
 	h.countBridgeLeft(h.now())
-	if err := h.ledger.Save(h.statePath(), false); err != nil {
-		log.Printf("host: could not save the totals: %v", err)
-	}
+	h.saveTotals(false)
 	h.stopStatus()
 	log.Printf("host: stopped")
 	h.logFile.Close()

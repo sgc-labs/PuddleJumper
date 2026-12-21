@@ -105,12 +105,15 @@ type Ledger struct {
 	carryIn, carryOut int64
 	// past: the periods that have ended, oldest first; from: the first day counted in the running
 	// one; pastDirty: past-months.json is to be written at the next Save; pastUnread: the file is
-	// there and could not be read yet; pastKeep: it is a newer host's (all five: past.go)
+	// there and could not be read yet; pastKeep: it is a newer host's; pastNote, pastNoted: what
+	// reading it at last said, until the host has taken it (all seven: past.go)
 	past       []PastMonth
 	from       string
 	pastDirty  bool
 	pastUnread bool
 	pastKeep   bool
+	pastNote   error
+	pastNoted  bool
 }
 
 // Ended counts n connections that ended (or, negative, takes back a run's leftover when it
@@ -563,7 +566,7 @@ func (l *Ledger) Save(path string, force bool) error {
 // something changed (state.json also when force is set). A since-file that is to be deleted
 // (dropSince) is deleted before state.json is written (see the top of this file).
 func (l *Ledger) save(path string, force bool) (pastErr, err error) {
-	pastErr = l.readPastAgain(path)
+	l.readPastAgain(path)
 	l.mu.Lock()
 	past, perr := l.pastData()
 	drop := l.dropSince
@@ -575,7 +578,7 @@ func (l *Ledger) save(path string, force bool) (pastErr, err error) {
 		}
 	}
 	l.mu.Unlock()
-	pastErr = errors.Join(pastErr, perr, l.writePast(path, past))
+	pastErr = errors.Join(perr, l.writePast(path, past))
 	if !write || err != nil {
 		return pastErr, err
 	}
@@ -599,10 +602,12 @@ func (l *Ledger) save(path string, force bool) (pastErr, err error) {
 // writeReplacing writes data to path through a temporary file in the same folder (named by
 // pattern, as os.CreateTemp takes it), then renames it over path, so a crash never leaves a
 // half-written file. The file gets the folder's inherited permissions, as any file made there.
+// A failure names the file and Windows' reason, never the temporary file, whose name is new
+// each time: the same failure reads the same, so the host can say it once (saveTotals).
 func writeReplacing(path, pattern string, data []byte) error {
 	tmp, err := os.CreateTemp(filepath.Dir(path), pattern)
 	if err != nil {
-		return err
+		return fmt.Errorf("writing %s: %w", filepath.Base(path), rootCause(err))
 	}
 	name := tmp.Name()
 	_, err = tmp.Write(data)
@@ -617,6 +622,18 @@ func writeReplacing(path, pattern string, data []byte) error {
 	}
 	if err != nil {
 		os.Remove(name)
+		return fmt.Errorf("writing %s: %w", filepath.Base(path), rootCause(err))
 	}
-	return err
+	return nil
+}
+
+// rootCause is the innermost error err wraps: for a file operation, Windows' own reason.
+func rootCause(err error) error {
+	for {
+		inner := errors.Unwrap(err)
+		if inner == nil {
+			return err
+		}
+		err = inner
+	}
 }

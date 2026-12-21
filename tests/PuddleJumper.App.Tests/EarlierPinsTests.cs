@@ -70,4 +70,22 @@ public sealed class EarlierPinsTests
         Assert.True(missing.Length == 0, "add to SnowflakeOperations.EarlierExeSha256: " + string.Join(", ", missing));
         Assert.DoesNotContain(SnowflakeOperations.PinnedExeSha256, SnowflakeOperations.EarlierExeSha256);
     }
+
+    /// <summary>
+    /// A settings change writes the <c>PauseOnMetered</c> line only for a program known to read it: the pinned one, or one in
+    /// <see cref="SnowflakeOperations.EarlierMeteredExeSha256"/>. Every program since the first that read the line reads it, so each
+    /// pin added to <see cref="SnowflakeOperations.EarlierExeSha256"/> after that one (new pins go at the end) must be in both lists.
+    /// One left out would have the pause on a limited-data connection refused for people who have not pressed Update Snowflake yet.
+    /// </summary>
+    [Fact]
+    public void EveryEarlierPinSinceTheFirstThatReadsTheLimitedDataLineIsInBothLists()
+    {
+        List<string> earlier = [.. SnowflakeOperations.EarlierExeSha256];
+        int first = earlier.IndexOf(SnowflakeOperations.EarlierMeteredExeSha256[0]);
+        Assert.True(first >= 0, "the first program that read the line is not in EarlierExeSha256");
+        string[] missing = [.. earlier.Skip(first).Where(h => !SnowflakeOperations.EarlierMeteredExeSha256.Contains(h, StringComparer.Ordinal))];
+        Assert.True(missing.Length == 0, "add to SnowflakeOperations.EarlierMeteredExeSha256: " + string.Join(", ", missing));
+        Assert.DoesNotContain(SnowflakeOperations.PinnedExeSha256, SnowflakeOperations.EarlierMeteredExeSha256);
+        Assert.All(SnowflakeOperations.EarlierMeteredExeSha256, h => Assert.Contains(h, earlier));
+    }
 }

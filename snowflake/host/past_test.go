@@ -357,8 +357,8 @@ func TestMetricsPastMonths(t *testing.T) {
 }
 
 // A file that is there and cannot be read when the host starts (here a folder in its place) is not
-// written over: Save says so, writes state.json, and takes the months once they can be read, with
-// the ones that ended meanwhile.
+// written over: Save writes state.json, without calling that a failure (PuddleJumper#273), and
+// takes the months once they can be read, with the ones that ended meanwhile.
 func TestPastUnreadFileIsNotWrittenOver(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	l := mustLoad(t, path, at(time.Local, 2026, 9, 20), 1)
@@ -396,11 +396,20 @@ func TestPastUnreadFileIsNotWrittenOver(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := l.Save(path, true); !errors.Is(err, errPastUnread) {
-			t.Fatalf("error %v", err)
+		if err := l.Save(path, true); err != nil {
+			t.Fatalf("a save beside past months that cannot be read: %v", err)
+		}
+		if note, noted := l.TakePastNote(); noted {
+			t.Fatalf("a note before the past months could be read: %v", note)
 		}
 		back()
 		mustSave(t, l, path)
+		if note, noted := l.TakePastNote(); !noted || note != nil {
+			t.Fatalf("after the past months were read: noted %v, %v", noted, note)
+		}
+		if _, noted := l.TakePastNote(); noted {
+			t.Fatal("the note was given twice")
+		}
 		l = mustLoad(t, path, at(time.Local, 2026, 11, 15), 15)
 		want := oct
 		if ends { // only the file knew that the traffic began before the 15th
