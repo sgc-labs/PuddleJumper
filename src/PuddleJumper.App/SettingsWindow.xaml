@@ -34,8 +34,20 @@
         </ContentControl>
 
         <ScrollViewer x:Name="AScroll" Style="{DynamicResource Brand.Style.ScrollViewer}" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-            <!-- the columns of every row (the number, its unit, the "i") are one size in every card, so the boxes line up -->
-            <StackPanel Margin="28,24,28,24" Grid.IsSharedSizeScope="True">
+            <!-- the columns of every row (the number, its unit, the "i") are one size in every card, so the boxes line up. When the choices scroll, the
+                 12 px scroll bar sits in the right margin (16 left between the cards and the bar) instead of taking its width from them, so the choices keep
+                 one width whether or not they scroll and "Count months from day" stays on one line at 100% text. -->
+            <StackPanel Grid.IsSharedSizeScope="True">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Margin" Value="28,24,28,24" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ComputedVerticalScrollBarVisibility, ElementName=AScroll}" Value="Visible">
+                                <Setter Property="Margin" Value="28,24,16,24" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
                 <TextBlock Text="Settings" Style="{DynamicResource Brand.Style.Text.Title}" AutomationProperties.HeadingLevel="Level1" />
                 <!-- only for a standard account: why the choices about sharing cannot be changed -->
                 <TextBlock x:Name="AStandardNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="0,8,0,0" Visibility="Collapsed" />

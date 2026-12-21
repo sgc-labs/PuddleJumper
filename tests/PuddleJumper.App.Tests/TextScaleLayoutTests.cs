@@ -39,6 +39,7 @@ public sealed class TextScaleLayoutTests
     };
 
     private static readonly int[] SmallSizes = [16, 20];
+    private const double DesignedWidth = 512;   // SettingsWindow.xaml's Width
 
     private const string LongLabel = "A label much longer than ours";
 
@@ -331,18 +332,25 @@ public sealed class TextScaleLayoutTests
     });
 
     /// <summary>
-    /// At 100% text and the window's designed width (512), each label beside a number box is one line: the gutter before the boxes does not make "Limit people at once",
+    /// At 100% text and the window's designed width, each label beside a number box is one line: the gutter before the boxes does not make "Limit people at once",
     /// "Limit data each month" or "Count months from day" wrap. A line is the label's own line height (its style's, or the font's line spacing where the style sets none).
+    /// Held at the height the window really has on a small screen (the work area of 1366 by 768 with the taskbar, and of a common 1080p laptop at 150%), where the
+    /// choices scroll and the scroll bar takes its width from them, and on a tall screen where nothing scrolls.
     /// </summary>
-    [Fact]
-    public void NumberBoxLabelsAreOneLineAtDesignedSize() => Sta.Run(() =>
+    [Theory]
+    [InlineData(720, true)]
+    [InlineData(1032 / 1.5, true)]
+    [InlineData(2000, false)]
+    public void NumberBoxLabelsAreOneLineAtDesignedSize(double workHeight, bool scrolls) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(100);
         PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);
         Looks.UseFluent(w, Looks.Theme.Light);
-        w.MaxHeight = 5000;
+        w.MaxHeight = workHeight;
         Looks.ShowOutOfSight(w);
-        Assert.Equal(512, w.ActualWidth, 0.5);   // the designed width, not one the test chose
+        w.UpdateLayout();
+        Assert.Equal(DesignedWidth, w.ActualWidth, 0.5);   // the designed width, not one the test chose
+        Assert.Equal(scrolls ? Visibility.Visible : Visibility.Collapsed, w.AScroll.ComputedVerticalScrollBarVisibility);   // the case this height is for
         TextBlock[] labels =
         [
             Visuals(w.ALimitPeople).OfType<TextBlock>().Single(),
