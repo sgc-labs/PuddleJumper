@@ -118,10 +118,11 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             new("Adding sharing to Windows", MakeService, UndoService),
             new("Adding its record of what happens", MakeSource, UndoSource),
             new("Putting its files in their own folder", MakeFolder, UndoFolder),
+            // Before anyone but an administrator may start the service: a start from here on comes up stopped. The folder's undo takes the file with it.
+            .. install is not null ? (ElevatedStep[])[new(StoppedStep, LeaveStopped)] : [],
             .. rateMbit > 0 ? (ElevatedStep[])[new("Limiting how fast it can send", MakeLimit, UndoLimit)] : [],
             .. setup.Blocks is not null ? (ElevatedStep[])[new(BlockStep, MakeBlock, UndoBlock)] : [],
             new(install is null ? "Letting you start and pause it" : WhoStep, GrantUser),
-            .. install is not null ? (ElevatedStep[])[new(StoppedStep, LeaveStopped)] : [],   // the folder's undo takes the file with it
             new(install is null ? "Starting sharing" : ReadyStep, Start, UndoStart),
         ];
 

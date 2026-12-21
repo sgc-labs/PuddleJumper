@@ -31,8 +31,9 @@ public static partial class SnowflakeServiceControl
         SwitchSharingAsync(on: true, ThisPc, ServiceControlCalls.Send, service, Task.Delay, cancel);
 
     /// <summary>
-    /// Stops sharing so that it stays stopped: when this returns <see cref="ControlResult.Done"/>, Windows says the service is paused,
-    /// or it is switched off in Windows and cannot start.
+    /// Stops sharing so that it stays stopped: when this returns <see cref="ControlResult.Done"/>, Windows says the service is paused.
+    /// <see cref="ControlResult.SwitchedOff"/> says the service is switched off in Windows: nothing is sharing and nothing here can start it, but no
+    /// stop is kept either, so whoever switches it on again in Windows decides what it does.
     /// </summary>
     public static Task<ControlResult> StopSharingAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) =>
         SwitchSharingAsync(on: false, ThisPc, ServiceControlCalls.Send, service, Task.Delay, cancel);
@@ -76,7 +77,7 @@ public static partial class SnowflakeServiceControl
                     return ControlResult.Failed;   // it started and ended again
                 case StoppedState:
                     int startError = await Task.Run(() => send(service, on ? ServiceRequest.Start : ServiceRequest.StartStopped), cancel).ConfigureAwait(false);
-                    if (startError == ServiceDisabled) { return on ? ControlResult.SwitchedOff : ControlResult.Done; }   // switched off in Windows: nothing shares and nothing starts it
+                    if (startError == ServiceDisabled) { return ControlResult.SwitchedOff; }   // switched off in Windows: nothing shares, nothing here starts it, and no stop is kept
                     if (startError is not (0 or AlreadyRunning)) { return ResultOf(startError); }
                     started = true;
                     break;
@@ -89,9 +90,9 @@ public static partial class SnowflakeServiceControl
                     }
                     break;
                 case RunningState:
-                    // A program this press started says Running first and Paused a moment later when it kept a stop: it counts once it has been seen twice.
-                    // One that was running already, or that has taken this press's Continue, is sharing.
-                    if (!started || sent || ++runningSeen >= 2) { return ControlResult.Done; }
+                    // A program that kept a stop says Running first and Paused a moment later, whoever started it (this press, or Windows as the PC
+                    // started): Running counts once it has been seen twice. One that has taken this press's Continue is sharing.
+                    if (sent || ++runningSeen >= 2) { return ControlResult.Done; }
                     break;
                 case PausedState when !on:
                     return ControlResult.Done;

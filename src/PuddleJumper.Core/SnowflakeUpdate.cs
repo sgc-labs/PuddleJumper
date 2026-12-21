@@ -193,6 +193,13 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         /// </summary>
         private async Task Who(CancellationToken ct)
         {
+            // Looked at again: the look for newer lists came between, and rules changed since are not written over or put back from an old copy.
+            ScResult now = await op.Sc.RunAsync(SnowflakeServiceCommands.SdShow(op.Service), ct).ConfigureAwait(false);
+            if (!now.Ok || !string.Equals(now.Output.Trim(), _rulesBefore, StringComparison.Ordinal))
+            {
+                _rulesBefore = null;   // nothing of this step's to put back
+                throw new InvalidOperationException("The service's permissions changed while this was being checked.");
+            }
             if (install!.Records is { } records && !records.ProvesPuddleJumper(op.Service)) { records.Write(op.Service); }   // not undone: it says only what the checks already showed
             string updated = _rulesBefore!;
             foreach (string person in ServiceSddl.PeopleGranted(updated))
@@ -289,6 +296,9 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             // A proxy set up by an earlier version let every account read its folder and its data folder (see SnowflakeLayoutRights.RootSddl and DataSddl): closed here, in the
             // first step that changes anything, whether or not there is a program to replace. The checks before it change nothing, so a refusal from them changes nothing.
             // There is nothing to undo: a later failure is no reason to open them again.
+            // Not put back if a later step fails: the folders' rules are only ever written, never read, so what they were is not known. When the reader is
+            // new (the service's rules named nobody, or several), a failed run leaves the folders open to that one account and the service's rules as they
+            // were found; no account reads what it should not, and the next run sets both again.
             op.Files.ProtectFolders(op.Root, ServiceIdentity.Sid(op.Service), _reader);
             if (_work != Work.Swap) { return; }
             string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);

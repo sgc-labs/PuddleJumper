@@ -71,8 +71,9 @@ public sealed class SnowflakeInstallTests
     {
         FakePc pc = new();
         Assert.True((await RunAsync(pc)).Done);
-        List<string> order = [.. pc.Log.Where(l => l is "stop make" or "sc config" or "sc start" or "folder create" or "sc create")];
-        Assert.Equal(["sc create", "folder create", "stop make", "sc config", "sc start"], order);
+        List<string> order = [.. pc.Log.Where(l => l is "stop make" or "sc config" or "sc start" or "folder create" or "sc create" or "sc sdset")];
+        // also before the rule that lets everyone signed in start it: nobody but an administrator can start it without the stop in place
+        Assert.Equal(["sc create", "folder create", "stop make", "sc sdset", "sc config", "sc start"], order);
     }
 
     [Fact]
@@ -371,6 +372,19 @@ public sealed class SnowflakeInstallTests
         Assert.Equal(OldProgram, pc.ProgramInUse);
         Assert.Equal(rules, pc.Sddl);
         Assert.Equal("RUNNING", pc.ServiceState);
+    }
+
+    [Fact]
+    public async Task RulesChangedBetweenTheCheckAndTheChangeAreNotWrittenOver()
+    {
+        FakePc pc = await WithEarlierSetUpAsync();
+        string changed = ServiceSddl.WithUser(pc.Sddl, Other, grant: true, ServiceSddl.StartStopPauseRights);
+        pc.SddlAfterShows = (1, changed);   // an administrator changes them after the check has read them
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.Equal(changed, pc.Sddl);
+        Assert.DoesNotContain("sc sdset", pc.Log);
+        Assert.Equal(OldProgram, pc.ProgramInUse);
     }
 
     // ---- what it is given

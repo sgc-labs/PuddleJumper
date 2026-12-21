@@ -37,6 +37,9 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
 
     public string Sddl { get; set; } = Original;
 
+    /// <summary>When set, the service's rules become these once they have been shown this many times (someone else changes them in between).</summary>
+    public (int Shows, string Sddl)? SddlAfterShows { get; set; }
+
     public string? ImagePath { get; set; }
 
     public string StartType { get; set; } = "demand";
@@ -154,7 +157,13 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
                 ImagePath = args[3];
                 return Task.FromResult(new ScResult(0, "[SC] CreateService SUCCESS"));
             case "sdshow":
-                return Task.FromResult(new ScResult(0, "\r\n" + Sddl + "\r\n"));
+                string shown = Sddl;
+                if (SddlAfterShows is { } swap)
+                {
+                    if (swap.Shows <= 1) { Sddl = swap.Sddl; SddlAfterShows = null; }
+                    else { SddlAfterShows = (swap.Shows - 1, swap.Sddl); }
+                }
+                return Task.FromResult(new ScResult(0, "\r\n" + shown + "\r\n"));
             case "sdset":
                 Sddl = args[2];
                 return Task.FromResult(new ScResult(0, "[SC] SetServiceObjectSecurity SUCCESS"));

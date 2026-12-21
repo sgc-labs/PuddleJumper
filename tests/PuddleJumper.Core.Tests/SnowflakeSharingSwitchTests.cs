@@ -153,10 +153,32 @@ public sealed class SnowflakeSharingSwitchTests
     }
 
     [Fact]
-    public async Task StopOnAServiceSwitchedOffInWindowsIsDone()
+    public async Task StopOnAServiceSwitchedOffInWindowsSaysSoBecauseNoStopIsKept()
     {
         Standin pc = new(Stopped) { StartError = 1058 };
-        Assert.Equal(ControlResult.Done, await StopAsync(pc));   // nothing shares, and nothing can start it
+        Assert.Equal(ControlResult.SwitchedOff, await StopAsync(pc));   // nothing shares, but nothing says it stays stopped once it is switched on again
+        Assert.False(pc.StopKept);
+    }
+
+    [Theory]
+    [InlineData(StartPending, 1)]   // Windows is starting it as the PC starts: Running, then Paused a moment later
+    [InlineData(StartPending, 0)]
+    [InlineData(Running, 1)]        // the first look lands between its Running and its Paused
+    public async Task StartIsNotDoneOnTheFirstRunningOfAProgramSomethingElseStarted(int state, int looksWhileRunning)
+    {
+        Standin pc = new(state) { StopKept = true, LooksWhileRunningBeforePaused = looksWhileRunning, RunningLooksLeft = state == Running ? looksWhileRunning : -1 };
+        Assert.Equal(ControlResult.Done, await StartAsync(pc));
+        Assert.Equal(["continue"], pc.Sent);   // it never said sharing had started before the stop was taken away
+        Assert.Equal(Running, pc.State);
+        Assert.False(pc.StopKept);
+    }
+
+    [Fact]
+    public async Task ARunningServiceIsLookedAtTwiceBeforeStartSaysItIsSharing()
+    {
+        Standin pc = new(Running);
+        Assert.Equal(ControlResult.Done, await StartAsync(pc));
+        Assert.Equal(2, pc.Looks);
     }
 
     [Fact]
@@ -243,6 +265,9 @@ public sealed class SnowflakeSharingSwitchTests
 
         /// <summary>How many looks show Running before a program that kept a stop shows Paused.</summary>
         public int LooksWhileRunningBeforePaused { get; init; }
+
+        /// <summary>For a service that is Running at the first look: how many looks show Running before it shows Paused (-1: it stays Running).</summary>
+        public int RunningLooksLeft { init => _runningLooksLeft = value; }
 
         /// <summary>How many controls are answered "cannot accept a control now" (1061) first.</summary>
         public int BusyForControls { get; init; }
