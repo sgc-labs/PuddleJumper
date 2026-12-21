@@ -1,6 +1,6 @@
-# Puddle Jumper 0.9.1 (pre-release): draft release notes
+# Puddle Jumper 0.9.1 (pre-release): release notes
 
-**Draft: 0.9.1 is not released.** Everything between the two rules below is the text for the release page. It follows the shape of 0.9.0's (`docs\release-notes-puddle-jumper-0.9.0.md`). Everything outside the rules is for whoever publishes it. The long text and the table of sources in the 0.9.0 notes still hold for 0.9.1, except where the list after the second rule says otherwise. The table at the end names the source of each new or changed sentence. Before publishing, fill in `[add the values]` from the build. Also check the line on where it was tested against the installer test's record for the exact file.
+**Released 22 Dec 2026** as a pre-release. Everything between the two rules below is the text of the published release page. It follows the shape of 0.9.0's (`docs\release-notes-puddle-jumper-0.9.0.md`). Everything outside the rules is for whoever publishes it. The long text and the table of sources in the 0.9.0 notes still hold for 0.9.1, except where the list after the second rule says otherwise. The table at the end names the source of each new or changed sentence.
 
 ---
 
@@ -111,7 +111,7 @@ Use **Remove Puddle Jumper…** in its own Settings: it stops sharing, then remo
 
 ### Check the download (optional)
 
-If you saved it in Downloads, run `Get-FileHash "$HOME\Downloads\PuddleJumperSetup-0.9.1.exe"` in PowerShell. The long code it prints (the file's SHA-256) must match the one in `SHA256SUMS.txt` below. `[add the values]`
+If you saved it in Downloads, run `Get-FileHash "$HOME\Downloads\PuddleJumperSetup-0.9.1.exe"` in PowerShell. The long code it prints (the file's SHA-256) must match the one in `SHA256SUMS.txt` below. For the setup program it is `7D3754E3F22522225D0621F6E953BBEF2E9D22D5D3881EBAEAEE3043BC50DA40`.
 
 Made by SGC Labs. Free software (GPL-3.0-or-later). Not made or endorsed by the Tor Project.
 
@@ -164,4 +164,4 @@ Made by SGC Labs. Free software (GPL-3.0-or-later). Not made or endorsed by the 
 | The Remove buttons leave sharing another app started | `SnowflakeRemove.Check` and `SnowflakeLayout.MarkerProvesPuddleJumper`; `ConfirmWords` (Learn more); `SettingsWindow.RemoveAllAsync` keeps the app when the removal is refused (#222) |
 | Settings' changes and its Remove only on this account's sharing; the main window's Remove sharing for every account | `SnowflakeSettingsChange.Check`, `SnowflakeService.IsThePersonsAsync` (as `SnowflakeUpdate`); `SnowflakeRemoveMode` (`PersonRemovingTheirOwn` from Settings and Remove what is left, `AdministratorRemovingForEveryone` only from `ControlAction.RemoveSharing`, after `ConfirmWords.RemoveOthersSharingFor`) (#284) |
 | Sharing and settings kept by an update; Update Snowflake | `docs\packaging-puddle-jumper.md`, on an upgrade and the sharing program; its own version is the library's with `hostVersion` after it (`snowflake\verinfo`; `hostVersion` in `snowflake\host\host.go` is 5, and was 3) |
-| Where it was tested | 0.9.0's records (#11, #16, #93); to be checked against 0.9.1's installer test before publishing |
+| Where it was tested | 0.9.0's records (#11, #16, #93), and 0.9.1's installer test record, which passed on the published setup program in the Windows 10 and Windows 11 virtual machines |

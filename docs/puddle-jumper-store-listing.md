@@ -38,7 +38,7 @@ Snowflake is the Tor Project's network of volunteers: each one lends a bit of th
 - A few words in the window and on the icon by the clock say what Puddle Jumper is doing. Where it helps, the window adds a short line on what to do or what happens next. It also adds a button when there is one thing to press, and the reason under Learn more.
 - **Start sharing** and **Pause sharing**, in the window and the tray menu.
 - It keeps sharing in the background after you close the window, and the icon by the clock stays.
-- Settings for how many people at once (1 to 200), a monthly data limit and a speed limit. The speed limit is not on Windows Home. One setting pauses sharing on a metered connection (on Windows 11, and on Windows 10 from version 2004). On a PC that has a battery, another setting pauses sharing while it runs on battery. A button, **Update Snowflake…**, shows in Settings and in the main window only when the sharing program needs updating.
+- Settings for how many people at once (1 to 200), a monthly data limit and a speed limit. The speed limit is not on Windows Home. One setting, **Pause on a limited-data connection**, pauses sharing on a connection such as a phone's hotspot (on Windows 11, and on Windows 10 from version 2004). On a PC that has a battery, another setting pauses sharing while it runs on battery. A button, **Update Snowflake…**, shows in Settings and in the main window only when the sharing program needs updating.
 - One button, **Remove Puddle Jumper…** in Settings, stops sharing, removes what it set up and then removes the app. **Remove sharing…** does the first two only.
 - Light and dark themes that follow Windows, high contrast, and Windows' animation settings.
 
@@ -95,7 +95,7 @@ Take them from a build, with no personal paths, names or addresses on screen (th
 
 | Channel | State |
 |---|---|
-| GitHub Releases | First. 0.9.0 is published there as a pre-release; each later release goes there once its checklist is done (the repository is public since 5 Dec 2026) |
+| GitHub Releases | First. 0.9.0 and 0.9.1 are published there as pre-releases; each later release goes there once its checklist is done (the repository is public since 5 Dec 2026) |
 | winget and any other package index | Only after the release is signed; each has its own rules to read at the time |
 | Microsoft Store | Not planned |
 

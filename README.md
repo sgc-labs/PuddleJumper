@@ -30,7 +30,7 @@ Every version so far is a pre-release. Each was tested on one real PC, running W
 
 To remove it, press **Remove Puddle Jumper…** in its Settings, or use Windows Settings > Apps. Sharing is removed with it, but only sharing Puddle Jumper started. Sharing that another app started is left as it is. If sharing can't be stopped within about a minute, it is left running: install Puddle Jumper again, press **Remove sharing…** in Settings, then remove the app.
 
-Puddle Jumper does not update itself: to update, you run the next version's download over it. From 0.9.1 it tells you when a newer version is out (**Check for new versions**, in Settings or under **Options** in the setup window on a first install, turns that off). **0.9.0 does not**, so with 0.9.0 look at the Releases page now and then.
+Puddle Jumper does not update itself: to update, you run the next version's download over it. From 0.9.1 it tells you when a newer version is out (**Check for new versions**, in Settings or under **Options** in the setup window on a first install, turns that off). **0.9.0 does not**, so with 0.9.0 look at the Releases page now and then. After you update from 0.9.0 or the 0.8.0 beta, open Puddle Jumper and press **Update Snowflake…**, in its window or in Settings. It needs an administrator account. Until you do, sharing goes on with the Snowflake program you had, without the fixes to sharing, the pause on a limited-data connection or past months.
 
 What changed in each version is in the [changelog](CHANGELOG.md).
 
@@ -39,7 +39,7 @@ What changed in each version is in the [changelog](CHANGELOG.md).
 - **One button to start sharing.** Press **Start sharing**, read what will be shared, press **Start sharing** again, then say yes when Windows asks for your permission.
 - **Says what it is doing in plain words**, in its window and on its icon by the clock, and gives a button when something needs fixing.
 - **Pauses and limits.** How many people at once, data each month, speed (not on Windows Home), and pausing on battery or on a
-  metered connection, such as a phone's hotspot (on Windows 11, and on Windows 10 from version 2004).
+  limited-data connection, such as a phone's hotspot (on Windows 11, and on Windows 10 from version 2004).
 - **Keeps going in the background.** Sharing carries on when you close the window, and starts with Windows. It stops while the PC sleeps. The sharing program does not browse or open
   your files.
 - **One button to remove it**, with everything it set up.

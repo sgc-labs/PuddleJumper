@@ -30,7 +30,7 @@ public sealed class PjReleaseSumsTests
     public void TheReleasePageGivesTheCommandAndNamesEveryProgram()
     {
         string page = File.ReadAllText(Repo.File("docs/release-puddle-jumper.md"));
-        Assert.Contains(@".\tools\Get-ReleaseSums.ps1 -Setup dist\PuddleJumper\releases\PuddleJumperSetup-0.9.1.exe", page, StringComparison.Ordinal);
+        Assert.Matches(@"\.\\tools\\Get-ReleaseSums\.ps1 -Setup dist\\PuddleJumper\\releases\\PuddleJumperSetup-\d+\.\d+\.\d+\.exe -Also LICENSE,THIRD-PARTY-NOTICES\.md -Out SHA256SUMS\.txt", page);
         foreach (string program in Programs)
         {
             Assert.Contains("`" + program + "`", page, StringComparison.Ordinal);

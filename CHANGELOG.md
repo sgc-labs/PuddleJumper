@@ -6,7 +6,7 @@ A **Highlights** part is only there for the big changes: something a person woul
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Downloads and release notes are on the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases).
 
-## [0.9.1] - not released yet
+## [0.9.1] - 2026-12-22
 
 ### Highlights
 
