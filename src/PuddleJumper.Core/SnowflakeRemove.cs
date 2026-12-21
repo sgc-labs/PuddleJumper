@@ -18,16 +18,15 @@ namespace PuddleJumper.Core;
 /// <param name="service">The service's name.</param>
 /// <param name="delay">Waits (replaceable in tests).</param>
 /// <param name="limits">The PC's speed limits, or null to leave them.</param>
-/// <param name="unasked">
-/// True for a removal nobody was asked about (the installer's): a service with no folder, or an empty folder, is left as well, so only a
-/// proxy whose marker proves Puddle Jumper set it up (<see cref="SnowflakeLayout.MarkerProvesPuddleJumper"/>) is removed.
-/// This is one check more, never one fewer.
+/// <param name="byTheInstaller">
+/// True only for the installer's removal (<see cref="SnowflakeRemoveMode.InstallerRemovingTheApp"/>), made in one place and never on the pipe's allowlist: it takes
+/// no arguments. False for the app's removals, whose every request names its mode (<see cref="ModeKey"/>), one of the two the pipe may ask for, and the account.
 /// </param>
 /// <param name="blocks">The PC's home network blocks, or null to leave them.</param>
 /// <param name="records">
 /// The record set-up writes on the service it makes (<see cref="IServiceRecords"/>), which a removal nobody was asked about also accepts as proof; null to accept only the marker.
 /// </param>
-public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IProxyFiles files, string root, string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null, bool unasked = false,
+public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IProxyFiles files, string root, string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null, bool byTheInstaller = false,
     IHomeNetworkBlocks? blocks = null, IServiceRecords? records = null) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
@@ -36,22 +35,64 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
     /// <inheritdoc />
     public string Name => OperationName;
 
+    /// <summary>The request's key that names the mode; its value is a <see cref="SnowflakeRemoveMode"/> name the pipe may ask for.</summary>
+    public const string ModeKey = "mode";
+
+    /// <summary>
+    /// Each removal's first step, which checks before anything is changed. Only the person's own says the sharing is theirs; the other two check the PC,
+    /// in the words the support log already knows (<c>SupportVocabulary</c>).
+    /// </summary>
+    public static string CheckSays(SnowflakeRemoveMode mode) => mode switch
+    {
+        SnowflakeRemoveMode.PersonRemovingTheirOwn => "Checking that this is yours to remove",
+        SnowflakeRemoveMode.AdministratorRemovingForEveryone or SnowflakeRemoveMode.InstallerRemovingTheApp => "Checking your computer",
+        _ => throw new ArgumentOutOfRangeException(nameof(mode)),
+    };
+
+    /// <summary>Whether this is the installer's removal, which takes no arguments; the app's name their mode in each request.</summary>
+    public bool ByTheInstaller => byTheInstaller;
+
     /// <inheritdoc />
+    /// <exception cref="ArgumentException">
+    /// The installer's removal was given any argument; or an app's request named no mode, a mode the pipe may not ask for (the installer's, or one this helper does not know), or no account.
+    /// </exception>
     public IReadOnlyList<ElevatedStep> Plan(IReadOnlyDictionary<string, JsonElement> args)
     {
-        ElevatedArgs.Keys(args, []);
+        SnowflakeRemoveMode mode;
+        string? userSid = null;
+        if (byTheInstaller)
+        {
+            ElevatedArgs.Keys(args, []);
+            mode = SnowflakeRemoveMode.InstallerRemovingTheApp;
+        }
+        else
+        {
+            ElevatedArgs.Keys(args, [ModeKey, "userSid"]);
+            // Named exactly: there is no default, so a request that leaves the mode out, or names one this helper does not know, is refused before anything is changed.
+            mode = ElevatedArgs.Text(args, ModeKey) switch
+            {
+                nameof(SnowflakeRemoveMode.PersonRemovingTheirOwn) => SnowflakeRemoveMode.PersonRemovingTheirOwn,
+                nameof(SnowflakeRemoveMode.AdministratorRemovingForEveryone) => SnowflakeRemoveMode.AdministratorRemovingForEveryone,
+                _ => throw new ArgumentException("Not a removal the app may ask for.", nameof(args)),
+            };
+            userSid = ElevatedArgs.Text(args, "userSid");
+            _ = ServiceSddl.Trustee(userSid);   // throws for anything but a local or domain account
+        }
         _ = SnowflakeServiceCommands.Create(service, "x", SnowflakeLayout.ImagePath(root));   // throws for a name that is not plain
-        return new Run(this).Steps();
+        return new Run(this, mode, userSid).Steps();
     }
 
-    private sealed class Run(SnowflakeRemove remove)
+    /// <param name="remove">The removal.</param>
+    /// <param name="mode">Whose removal this is.</param>
+    /// <param name="userSid">The account that asked, or null for the installer's removal, which names nobody.</param>
+    private sealed class Run(SnowflakeRemove remove, SnowflakeRemoveMode mode, string? userSid)
     {
         private readonly SnowflakeService _service = new(remove.Sc, remove.Delay);
         private bool _hasRoot, _hasService, _hasSource, _hasLimit, _hasBlock;
 
         public IReadOnlyList<ElevatedStep> Steps() =>
         [
-            new("Checking that this is yours to remove", Check, Checks: true),
+            new(CheckSays(mode), Check, Checks: true),
             new("Stopping sharing and removing it from Windows", RemoveService, Irreversible: true),
             new("Removing its record of what happens", RemoveSource, Irreversible: true),
             new("Removing its speed limit", RemoveLimit, Irreversible: true),
@@ -85,7 +126,18 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
             // set-up cut short before its folder was made, by the record set-up writes on the service (the folder, if any, is empty here).
             // With no folder and no service there is no proxy to protect, so leftovers (a record, a speed limit) are still removed.
             bool serviceProvenOurs = _hasService && remove.Records?.ProvesPuddleJumper(remove.Service) == true;
-            if (remove.Unasked && (_hasRoot || _hasService) && !provenOurs && !serviceProvenOurs) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+            if (mode == SnowflakeRemoveMode.InstallerRemovingTheApp && (_hasRoot || _hasService) && !provenOurs && !serviceProvenOurs) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+            // Removal for every account does not ask whose sharing it is, on purpose: an administrator approved it after a question that says so, and it only
+            // takes away what is there, never changes it. Every check above and below, which keeps it to Puddle Jumper's own proxy, still holds.
+            if (mode == SnowflakeRemoveMode.PersonRemovingTheirOwn && _hasService)
+            {
+                // The person's removal takes away only sharing that is theirs: the service lets their account start and stop it, as setup does.
+                // A service that lets no account do so (a setup cut short before that step) is no one's sharing, so it is theirs to clear away.
+                // Rules that cannot be read are refused, so nothing is taken on a guess.
+                IReadOnlyList<string>? people = await _service.PeopleGrantedAsync(remove.Service, ct).ConfigureAwait(false);
+                if (people is null) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+                if (people.Count > 0 && !await _service.IsThePersonsAsync(remove.Service, userSid!, ct).ConfigureAwait(false)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+            }
             if (FindLimit() is { } limit)
             {
                 if (!string.Equals(limit.ExePath, Path.Combine(remove.Root, SnowflakeLayout.ExeName), StringComparison.OrdinalIgnoreCase)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
@@ -171,9 +223,35 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
 
     private ISpeedLimits? Limits => limits;
 
-    private bool Unasked => unasked;
 
     private IHomeNetworkBlocks? Blocks => blocks;
 
     private IServiceRecords? Records => records;
+}
+
+/// <summary>
+/// Whose removal a <see cref="SnowflakeRemove"/> is. The app names one of the first two in each request, and the helper refuses a request that names none
+/// or another; the third is made only by the uninstall route and the pipe cannot ask for it.
+/// </summary>
+public enum SnowflakeRemoveMode
+{
+    /// <summary>
+    /// The person's own, from Settings' Remove buttons and the main window's Remove what is left. It takes their account (<c>userSid</c>), which the
+    /// helper has already checked is its own, and removes a service only when that account is the one setup let start and stop it, or when no account is.
+    /// </summary>
+    PersonRemovingTheirOwn,
+
+    /// <summary>
+    /// An administrator's, for every account, from the main window's Remove sharing, which is offered only when another account set sharing up and asks first
+    /// with a question that says it goes for every account. It does not ask whose sharing it is: an administrator approved it, and it only takes away what is
+    /// there. Every other check holds (Puddle Jumper's own service, folder and program, the folders admin-only, the speed limit and the rule for this program).
+    /// </summary>
+    AdministratorRemovingForEveryone,
+
+    /// <summary>
+    /// The installer's, while Puddle Jumper itself is removed from the PC (<see cref="SnowflakeOperations.UninstallRemoval"/>, reached only through
+    /// <c>--remove-for-uninstall</c>, never the pipe). It names no account and does not ask whose sharing it is: removing the app takes away the sharing it set up,
+    /// whoever set it up. It is one check stricter in another way: only a proxy proved Puddle Jumper's is removed, never one that merely cannot share.
+    /// </summary>
+    InstallerRemovingTheApp,
 }

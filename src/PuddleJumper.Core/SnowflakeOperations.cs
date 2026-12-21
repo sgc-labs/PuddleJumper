@@ -81,11 +81,13 @@ public static class SnowflakeOperations
     }
 
     /// <summary>
-    /// What the helper does when Windows Installer removes the app: the same removal as the Remove button, with bounded waits so uninstall is not held up.
-    /// Nobody is asked, so only a proxy whose marker shows Puddle Jumper set it up is removed, and a service with no folder is left too. The support log is written only if logs are not turned off.
+    /// What the helper does when Windows Installer removes the app: the same removal as the Remove buttons, in its own mode (<see cref="SnowflakeRemoveMode.InstallerRemovingTheApp"/>),
+    /// with bounded waits so uninstall is not held up. This is the one place that mode is made, and only <c>--remove-for-uninstall</c> reaches it, never the pipe.
+    /// Nobody is asked and no account is named, so whose sharing it is is not asked either; only a proxy proved Puddle Jumper's is removed, and a service with no folder is left too.
+    /// The support log is written only if logs are not turned off.
     /// </summary>
     public static ElevatedUninstallJob UninstallRemoval { get; } = new(
-        delay => MakeRemove(new WindowsServiceManager(), new RegistryEventSources(), new ProxyFolder(delay), new WindowsSpeedLimits(), new WindowsHomeNetworkBlocks(), delay, unasked: true),
+        delay => MakeRemove(new WindowsServiceManager(), new RegistryEventSources(), new ProxyFolder(delay), new WindowsSpeedLimits(), new WindowsHomeNetworkBlocks(), delay, byTheInstaller: true),
         () => SnowflakeLogChoice.KeepingSafely(SnowflakeProxy.ConfPath),
         appEnder: new InstalledAppEnder(new WindowsProcessTable()),
         startEntry: StartEntryName,
@@ -107,8 +109,8 @@ public static class SnowflakeOperations
     public const string CheckForNewVersionsName = "CheckForNewVersions";
 
     /// <summary>The removal of a proxy, on the real PC's seams (the allowlist's and the installer's removal are made here, so they differ only in what is passed).</summary>
-    private static SnowflakeRemove MakeRemove(WindowsServiceManager sc, RegistryEventSources events, ProxyFolder files, WindowsSpeedLimits limits, WindowsHomeNetworkBlocks blocks, Func<TimeSpan, CancellationToken, Task>? delay = null, bool unasked = false) =>
-        new(sc, events, files, SnowflakeProxy.RootPath, delay: delay, limits: limits, unasked: unasked, blocks: blocks, records: new RegistryServiceRecords());
+    private static SnowflakeRemove MakeRemove(WindowsServiceManager sc, RegistryEventSources events, ProxyFolder files, WindowsSpeedLimits limits, WindowsHomeNetworkBlocks blocks, Func<TimeSpan, CancellationToken, Task>? delay = null, bool byTheInstaller = false) =>
+        new(sc, events, files, SnowflakeProxy.RootPath, delay: delay, limits: limits, byTheInstaller: byTheInstaller, blocks: blocks, records: new RegistryServiceRecords());
 
     /// <summary>The allowlist, keyed by operation name.</summary>
     /// <param name="appFolder">The folder the helper runs from (its own, already checked admin-only).</param>

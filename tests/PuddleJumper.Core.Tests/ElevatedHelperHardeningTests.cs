@@ -278,7 +278,7 @@ public sealed class ElevatedHelperHardeningTests
     }
 
     private static Task<ElevatedResult> RemoveAsync(FakePc pc) =>
-        ElevatedRunner.RunAsync(new SnowflakeRemove(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask), new ElevatedRequest(SnowflakeRemove.OperationName, new Dictionary<string, JsonElement>(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+        ElevatedRunner.RunAsync(new SnowflakeRemove(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask), new ElevatedRequest(SnowflakeRemove.OperationName, FakePc.OwnRemoval(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
 
     [Fact]
     public async Task AnEmptyUnmarkedFolderIsRemoved()

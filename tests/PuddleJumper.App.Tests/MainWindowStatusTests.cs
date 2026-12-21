@@ -618,8 +618,9 @@ public sealed class MainWindowStatusTests
         int runs = 0, asked = 0;
         PjWindow w = LeftBehind(() => removed);
         ConfirmCopy? question = null;
+        SnowflakeRemoveMode? asked4 = null;
         w.ConfirmRemoval = copy => { asked++; question = copy; return true; };
-        w.RunRemoval = _ => { runs++; removed = true; return Task.FromResult(RemovedOutcome); };
+        w.RunRemoval = (mode, _) => { runs++; asked4 = mode; removed = true; return Task.FromResult(RemovedOutcome); };
         Poll(w);
         Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.LeftBehind.Headline));
         Assert.Equal(SnowflakeSummary.LeftBehind.Line, w.AHero.Line);
@@ -633,6 +634,7 @@ public sealed class MainWindowStatusTests
         Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
         Assert.Equal(1, asked);
         Assert.Equal(ConfirmWords.RemoveLeftover, question);
+        Assert.Equal(SnowflakeRemoveMode.PersonRemovingTheirOwn, asked4);   // what is left of this account's own setup
         Assert.Equal(SnowflakeSummary.NotSetUp.Headline, w.AHero.Headline);   // the first-time state, with its own button
         Assert.Equal("Start sharing", w.AAction.Content);
         Assert.Same(w.FindResource("Brand.Style.Button.Primary"), w.AAction.Style);   // and that one is the main button again
@@ -652,7 +654,7 @@ public sealed class MainWindowStatusTests
             int runs = 0;
             PjWindow w = LeftBehind(() => false);
             w.ConfirmRemoval = _ => yes;
-            w.RunRemoval = _ => { runs++; return Task.FromResult(outcome); };
+            w.RunRemoval = (_, _) => { runs++; return Task.FromResult(outcome); };
             w.ProgressClosed = () => Task.CompletedTask;
             Poll(w);
             Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.LeftBehind.Headline));
@@ -672,7 +674,7 @@ public sealed class MainWindowStatusTests
         int runs = 0;
         PjWindow w = LeftBehind(() => false, new ProxyStatus { AccountCanApprove = false });
         w.ConfirmRemoval = _ => true;
-        w.RunRemoval = _ => { runs++; return Task.FromResult(RemovedOutcome); };
+        w.RunRemoval = (_, _) => { runs++; return Task.FromResult(RemovedOutcome); };
         Poll(w);
         Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.LeftBehind.Headline));
         Assert.Equal("An administrator has to remove it.", w.AHero.Line);
@@ -699,9 +701,10 @@ public sealed class MainWindowStatusTests
         bool removed = false;
         int runs = 0;
         ConfirmCopy? question = null;
+        SnowflakeRemoveMode? asked4 = null;
         PjWindow w = ByAnother(() => removed);
         w.ConfirmRemoval = copy => { question = copy; return true; };
-        w.RunRemoval = _ => { runs++; removed = true; return Task.FromResult(RemovedOutcome); };
+        w.RunRemoval = (mode, _) => { runs++; asked4 = mode; removed = true; return Task.FromResult(RemovedOutcome); };
         Poll(w);
         Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.SetUpByAnother.Headline));
         Assert.Equal(PjWindow.AsksFirst(PjWindow.RemoveSharingLabel), w.AAction.Content);
@@ -712,6 +715,7 @@ public sealed class MainWindowStatusTests
         Click(w.AAction);
         Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
         Assert.Equal(ConfirmWords.RemoveOthersSharing, question);   // says it goes for every account
+        Assert.Equal(SnowflakeRemoveMode.AdministratorRemovingForEveryone, asked4);   // and asks the helper for exactly that
         Assert.Equal(SnowflakeSummary.NotSetUp.Headline, w.AHero.Headline);
         Assert.Equal("Start sharing", w.AAction.Content);
         Assert.Same(w.FindResource("Brand.Style.Button.Primary"), w.AAction.Style);
@@ -724,7 +728,7 @@ public sealed class MainWindowStatusTests
         int runs = 0;
         PjWindow w = ByAnother(() => false);
         w.ConfirmRemoval = _ => false;
-        w.RunRemoval = _ => { runs++; return Task.FromResult(RemovedOutcome); };
+        w.RunRemoval = (_, _) => { runs++; return Task.FromResult(RemovedOutcome); };
         Poll(w);
         Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.SetUpByAnother.Headline));
         Click(w.AAction);
@@ -746,7 +750,7 @@ public sealed class MainWindowStatusTests
             int runs = 0;
             PjWindow w = ByAnother(() => false);
             w.ConfirmRemoval = _ => true;
-            w.RunRemoval = _ => { runs++; return Task.FromResult(outcome); };
+            w.RunRemoval = (_, _) => { runs++; return Task.FromResult(outcome); };
             w.ProgressClosed = () => Task.CompletedTask;
             Poll(w);
             Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.SetUpByAnother.Headline));
@@ -766,7 +770,7 @@ public sealed class MainWindowStatusTests
         int runs = 0;
         PjWindow w = ByAnother(() => false, new ProxyStatus { AccountCanApprove = false });
         w.ConfirmRemoval = _ => true;
-        w.RunRemoval = _ => { runs++; return Task.FromResult(RemovedOutcome); };
+        w.RunRemoval = (_, _) => { runs++; return Task.FromResult(RemovedOutcome); };
         Poll(w);
         Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.SetUpByAnother.Headline));
         Assert.Equal(Visibility.Hidden, w.AAction.Visibility);

@@ -368,7 +368,7 @@ public sealed class SnowflakeWindowsTests
             Assert.Null(folder.ReadMarker(root));   // too big to be read, so no marker as far as the removal can tell
             FakePc pc = new();   // no service, record or speed limit: only the folder decides
             SnowflakeRemove remove = new(pc, pc, folder, root, "SgcSnowflake", (_, _) => Task.CompletedTask);
-            ElevatedResult r = await ElevatedRunner.RunAsync(remove, new ElevatedRequest(SnowflakeRemove.OperationName, new Dictionary<string, JsonElement>(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+            ElevatedResult r = await ElevatedRunner.RunAsync(remove, new ElevatedRequest(SnowflakeRemove.OperationName, FakePc.OwnRemoval(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
             Assert.False(r.Done);
             Assert.Equal(ElevatedWhy.NotThisProxy, r.Why);
             Assert.True(File.Exists(Path.Combine(root, SnowflakeLayout.MarkerName)));

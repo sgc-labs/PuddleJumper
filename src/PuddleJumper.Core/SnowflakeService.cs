@@ -87,6 +87,18 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
         return shown.Ok && shown.Output.Contains(rule, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The accounts the service lets start and stop it as setup lets a person (<see cref="ServiceSddl.PeopleGranted"/>), or null when sc.exe cannot show
+    /// its rules or they are not a service's.
+    /// </summary>
+    public async Task<IReadOnlyList<string>?> PeopleGrantedAsync(string name, CancellationToken cancel)
+    {
+        ScResult shown = await sc.RunAsync(SnowflakeServiceCommands.SdShow(name), cancel).ConfigureAwait(false);
+        if (!shown.Ok) { return null; }
+        try { return ServiceSddl.PeopleGranted(shown.Output); }
+        catch (ArgumentException) { return null; }
+    }
+
     /// <summary>Runs one sc.exe command and throws when it fails; <paramref name="what"/> is for the log only.</summary>
     public async Task RunAsync(IReadOnlyList<string> args, string what, CancellationToken cancel)
     {

@@ -170,7 +170,7 @@ public sealed class ElevatedHostSafetyTests
         using CancellationTokenSource limit = new(Wait);
         Task<int> helper = ElevatedHost.RunAsync(name, Ops(remove), SnowflakeRemove.OperationName, new AnyPeerRule(), limit.Token);
         await server.WaitForConnectionAsync(limit.Token);
-        await ElevatedPipe.WriteLineAsync(server, RequestLine(SnowflakeRemove.OperationName), limit.Token);
+        await ElevatedPipe.WriteLineAsync(server, RequestLine(SnowflakeRemove.OperationName, FakePc.OwnMode, ("userSid", new AnyPeerRule().UserSid)), limit.Token);   // the helper's own account, as the app sends it
         // The person closes the progress window as soon as the removal is under way: after the check, as the service is being removed.
         Assert.True(ElevatedMessage.TryReadProgress(await ElevatedPipe.ReadLineAsync(server, limit.Token), out ElevatedProgress? check));
         Assert.True(ElevatedMessage.TryReadProgress(await ElevatedPipe.ReadLineAsync(server, limit.Token), out ElevatedProgress? removing));

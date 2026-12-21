@@ -16,28 +16,65 @@ public sealed class SnowflakeOperationsTests
         Assert.All(all.Keys, name => Assert.Matches("^[a-z0-9-]{1,40}$", name));   // a name the helper's command line accepts
     }
 
+    private static Dictionary<string, System.Text.Json.JsonElement> Asked(string? mode, string? sid = "S-1-5-21-1-2-3-1001")
+    {
+        Dictionary<string, System.Text.Json.JsonElement> args = [];
+        if (mode is not null) { args[SnowflakeRemove.ModeKey] = System.Text.Json.JsonSerializer.SerializeToElement(mode); }
+        if (sid is not null) { args["userSid"] = System.Text.Json.JsonSerializer.SerializeToElement(sid); }
+        return args;
+    }
+
     [Fact]
     public void InstallerRemovalMatchesButtonAndWaitsAreBounded()
     {
+        Dictionary<string, System.Text.Json.JsonElement> none = [];
+        Dictionary<string, System.Text.Json.JsonElement> own = Asked(nameof(SnowflakeRemoveMode.PersonRemovingTheirOwn));
+        Dictionary<string, System.Text.Json.JsonElement> everyone = Asked(nameof(SnowflakeRemoveMode.AdministratorRemovingForEveryone));
         IElevatedOperation button = SnowflakeOperations.Allowlist(@"C:\Program Files\Puddle Jumper")[SnowflakeRemove.OperationName];
         IElevatedOperation installers = Make(SnowflakeOperations.UninstallRemoval);
         Assert.Equal(button.Name, installers.Name);
         Assert.IsType<SnowflakeRemove>(installers);
-        Assert.Equal(button.Plan(new Dictionary<string, System.Text.Json.JsonElement>()).Select(s => s.Say), installers.Plan(new Dictionary<string, System.Text.Json.JsonElement>()).Select(s => s.Say));
-        Assert.Equal(button.Plan(new Dictionary<string, System.Text.Json.JsonElement>()).Select(s => s.Irreversible), installers.Plan(new Dictionary<string, System.Text.Json.JsonElement>()).Select(s => s.Irreversible));
+        // the same steps, the same parts that cannot be put back, in all three; only the check says whose sharing it is
+        foreach (IReadOnlyList<ElevatedStep> plan in new[] { button.Plan(everyone), installers.Plan(none) })
+        {
+            Assert.Equal(button.Plan(own).Select(s => s.Say).Skip(1), plan.Select(s => s.Say).Skip(1));
+            Assert.Equal(button.Plan(own).Select(s => s.Irreversible), plan.Select(s => s.Irreversible));
+        }
+        Assert.Equal("Checking that this is yours to remove", button.Plan(own)[0].Say);
+        Assert.Equal("Checking your computer", button.Plan(everyone)[0].Say);
+        Assert.Equal("Checking your computer", installers.Plan(none)[0].Say);
         Assert.Equal(TimeSpan.FromSeconds(35), SnowflakeOperations.UninstallRemoval.Waits);
         Assert.True(SnowflakeOperations.UninstallRemoval.Whole < TimeSpan.FromMinutes(1));
         // the job's one wait reaches both seams that wait (the service's stop and the folder's delete): read from the source, because the seams are the real ones
         string source = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Core", "SnowflakeOperations.cs"));
-        Assert.Contains("delay => MakeRemove(new WindowsServiceManager(), new RegistryEventSources(), new ProxyFolder(delay), new WindowsSpeedLimits(), new WindowsHomeNetworkBlocks(), delay, unasked: true)", source, StringComparison.Ordinal);
+        Assert.Contains("delay => MakeRemove(new WindowsServiceManager(), new RegistryEventSources(), new ProxyFolder(delay), new WindowsSpeedLimits(), new WindowsHomeNetworkBlocks(), delay, byTheInstaller: true)", source, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void OnlyInstallerRemovalLeavesAServiceWithNoFolder()
+    public void ThePipesRemovalNamesItsModeAndTheInstallersCannotBeAskedFor()
     {
-        System.Reflection.PropertyInfo unasked = typeof(SnowflakeRemove).GetProperty("Unasked", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-        Assert.Equal(true, unasked.GetValue(Make(SnowflakeOperations.UninstallRemoval)));
-        Assert.Equal(false, unasked.GetValue(SnowflakeOperations.Allowlist(@"C:\Program Files\Puddle Jumper")[SnowflakeRemove.OperationName]));   // the button asks first, so it takes away a service that cannot share
+        SnowflakeRemove button = Assert.IsType<SnowflakeRemove>(SnowflakeOperations.Allowlist(@"C:\Program Files\Puddle Jumper")[SnowflakeRemove.OperationName]);
+        SnowflakeRemove installers = Assert.IsType<SnowflakeRemove>(Make(SnowflakeOperations.UninstallRemoval));
+        Assert.False(button.ByTheInstaller);
+        Assert.True(installers.ByTheInstaller);
+        _ = button.Plan(Asked(nameof(SnowflakeRemoveMode.PersonRemovingTheirOwn)));
+        _ = button.Plan(Asked(nameof(SnowflakeRemoveMode.AdministratorRemovingForEveryone)));
+        // no default: a request with no mode, an unknown one, the installer's, or no account is refused before any step
+        _ = Assert.ThrowsAny<ArgumentException>(() => button.Plan(Asked(null)));
+        _ = Assert.ThrowsAny<ArgumentException>(() => button.Plan(Asked("Everyone")));
+        _ = Assert.ThrowsAny<ArgumentException>(() => button.Plan(Asked("personremovingtheirown")));
+        _ = Assert.ThrowsAny<ArgumentException>(() => button.Plan(Asked(nameof(SnowflakeRemoveMode.InstallerRemovingTheApp))));
+        _ = Assert.ThrowsAny<ArgumentException>(() => button.Plan(Asked(nameof(SnowflakeRemoveMode.AdministratorRemovingForEveryone), sid: null)));
+        _ = Assert.ThrowsAny<ArgumentException>(() => button.Plan(new Dictionary<string, System.Text.Json.JsonElement>()));
+        Dictionary<string, System.Text.Json.JsonElement> number = Asked(null);
+        number[SnowflakeRemove.ModeKey] = System.Text.Json.JsonSerializer.SerializeToElement(1);
+        _ = Assert.ThrowsAny<ArgumentException>(() => button.Plan(number));   // the enum's number for a mode is not its name
+        // and the installer's takes nothing, so it cannot be asked for as anyone's
+        _ = Assert.ThrowsAny<ArgumentException>(() => installers.Plan(Asked(nameof(SnowflakeRemoveMode.PersonRemovingTheirOwn))));
+        // made in one place, the uninstall job, and nothing on the pipe's allowlist is it
+        Assert.DoesNotContain(SnowflakeOperations.Allowlist(@"C:\Program Files\Puddle Jumper").Values, op => op is SnowflakeRemove { ByTheInstaller: true });
+        string source = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Core", "SnowflakeOperations.cs"));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(source, "byTheInstaller: true"));
     }
 
     private static IElevatedOperation Make(ElevatedUninstallJob job)

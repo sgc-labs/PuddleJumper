@@ -32,7 +32,7 @@ public sealed class SnowflakeHomeNetworkBlockTests
         RunAsync(new SnowflakeUpdate(pc, pc, pc, pc, pc, FakePc.ExeSha, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, blocks), ("userSid", FakePc.UserSid));
 
     private static Task<ElevatedResult> RemoveAsync(FakePc pc, FakeHomeNetworkBlocks blocks) =>
-        RunAsync(new SnowflakeRemove(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, pc, blocks: blocks));
+        RunAsync(new SnowflakeRemove(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, pc, blocks: blocks), FakePc.OwnMode, ("userSid", FakePc.UserSid));
 
     /// <summary>A proxy set up before there was a block, running the program before the upgrade.</summary>
     private static async Task<FakePc> SetUpBeforeBlocksAsync()
@@ -204,7 +204,7 @@ public sealed class SnowflakeHomeNetworkBlockTests
     public void ARemovalLiftsTheBlockLastOnceTheProgramIsGone()
     {
         FakePc pc = new();
-        List<string> says = [.. new SnowflakeRemove(pc, pc, pc, Root, Service, blocks: new FakeHomeNetworkBlocks()).Plan(Args()).Select(s => s.Say)];
+        List<string> says = [.. new SnowflakeRemove(pc, pc, pc, Root, Service, blocks: new FakeHomeNetworkBlocks()).Plan(FakePc.OwnRemoval()).Select(s => s.Say)];
         Assert.Equal("Removing the sharing program's home network rule", says[^1]);
     }
 
@@ -228,7 +228,7 @@ public sealed class SnowflakeHomeNetworkBlockTests
         Assert.True((await RemoveAsync(pc, blocks)).Done);
         Assert.Empty(blocks.Rules);
         Assert.Null(pc.ServiceState);
-        Assert.Contains("Removing the sharing program's home network rule", new SnowflakeRemove(pc, pc, pc, Root, Service, blocks: blocks).Plan(Args()).Select(s => s.Say));
+        Assert.Contains("Removing the sharing program's home network rule", new SnowflakeRemove(pc, pc, pc, Root, Service, blocks: blocks).Plan(FakePc.OwnRemoval()).Select(s => s.Say));
         Assert.Equal(SupportStep.RemoveHomeNetworkBlock, SupportVocabulary.StepOf("Removing the sharing program's home network rule"));
         Assert.Equal(SupportStep.RemoveHomeNetworkBlock, SupportVocabulary.StepOf("Removing your home network protection"));   // a log written by an earlier version
     }

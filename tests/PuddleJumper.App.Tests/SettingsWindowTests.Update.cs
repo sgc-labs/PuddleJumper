@@ -588,9 +588,9 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void ASaveAndTheCountryListsAreSentForTheAccountTheAppRunsAs()
+    public void ASaveTheCountryListsAndARemovalAreSentForTheAccountTheAppRunsAs()
     {
-        // the helper refuses a change of settings or of the country lists without the account, and checks it is the one that set sharing up
+        // the helper refuses a change of settings, of the country lists or a removal without the account, and checks it is the one that set sharing up
         Dictionary<string, System.Text.Json.JsonElement> changes = new() { ["capacity"] = System.Text.Json.JsonSerializer.SerializeToElement(20) };
         Dictionary<string, System.Text.Json.JsonElement> sent = SettingsWindow.ForThePerson(changes, "S-1-5-21-1-2-3-1001");
         Assert.Equal(["capacity", "userSid"], sent.Keys.Order());
@@ -600,6 +600,24 @@ public sealed partial class SettingsWindowTests
         string code = System.IO.File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml.cs"));
         Assert.Contains("SnowflakeSettingsChange.OperationName, ForThePerson(changes, UserSid())", code, StringComparison.Ordinal);
         Assert.Contains("SnowflakeGeoIpUpdate.OperationName, ForThePerson(new Dictionary<string, JsonElement>(), UserSid())", code, StringComparison.Ordinal);
+        foreach (SnowflakeRemoveMode mode in new[] { SnowflakeRemoveMode.PersonRemovingTheirOwn, SnowflakeRemoveMode.AdministratorRemovingForEveryone })
+        {
+            Dictionary<string, System.Text.Json.JsonElement> removal = SettingsWindow.RemoveArguments(mode, "S-1-5-21-1-2-3-1001");
+            Assert.Equal([SnowflakeRemove.ModeKey, "userSid"], removal.Keys.Order());
+            Assert.Equal(mode.ToString(), removal[SnowflakeRemove.ModeKey].GetString());
+        }
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() => SettingsWindow.RemoveArguments(SnowflakeRemoveMode.InstallerRemovingTheApp, "S-1-5-21-1-2-3-1001"));   // never sent on the pipe
+        Assert.Contains("SnowflakeRemove.OperationName, RemoveArguments(SnowflakeRemoveMode.PersonRemovingTheirOwn, UserSid())", code, StringComparison.Ordinal);
+        string main = System.IO.File.ReadAllText(Repo.File("src/PuddleJumper.App/MainWindow.xaml.cs"));
+        Assert.Contains("SnowflakeRemove.OperationName, SettingsWindow.RemoveArguments(mode, RealPc.UserSid())", main, StringComparison.Ordinal);
+        // the removal for every account is asked for by one button only, the main window's Remove sharing; Settings never asks for it
+        Assert.DoesNotContain(code.Split('\n'), l => l.Contains("OperationName", StringComparison.Ordinal) && l.Contains(nameof(SnowflakeRemoveMode.AdministratorRemovingForEveryone), StringComparison.Ordinal));
+        string[] forEveryone = [.. main.Split('\n').Where(l => l.Contains(nameof(SnowflakeRemoveMode.AdministratorRemovingForEveryone), StringComparison.Ordinal))];
+        string only = Assert.Single(forEveryone);
+        Assert.Contains("ControlAction.RemoveSharing", only, StringComparison.Ordinal);
+        Assert.Contains("ConfirmWords.RemoveOthersSharingFor(", only, StringComparison.Ordinal);
+        Assert.DoesNotContain(nameof(SnowflakeRemoveMode.InstallerRemovingTheApp), main, StringComparison.Ordinal);
+        Assert.DoesNotContain("SnowflakeRemove.OperationName, new Dictionary", code + main, StringComparison.Ordinal);
     }
 
     // ---- the question for deleting the logs says what else is saved

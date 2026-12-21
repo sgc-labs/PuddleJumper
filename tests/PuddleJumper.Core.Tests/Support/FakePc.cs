@@ -17,6 +17,16 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
 
     public static readonly byte[] ExeBytes = Encoding.ASCII.GetBytes("pretend this is the proxy");
 
+    /// <summary>What the app sends to remove sharing: the person's own removal, for <paramref name="sid"/>.</summary>
+    public static Dictionary<string, System.Text.Json.JsonElement> OwnRemoval(string sid = UserSid) => new()
+    {
+        [SnowflakeRemove.ModeKey] = System.Text.Json.JsonSerializer.SerializeToElement(nameof(SnowflakeRemoveMode.PersonRemovingTheirOwn)),
+        ["userSid"] = System.Text.Json.JsonSerializer.SerializeToElement(sid),
+    };
+
+    /// <summary>The request's mode, as the tuples some tests build a request from.</summary>
+    public static readonly (string Key, object Value) OwnMode = (SnowflakeRemove.ModeKey, nameof(SnowflakeRemoveMode.PersonRemovingTheirOwn));
+
     public static string ExeSha => SnowflakeLayout.Sha256(ExeBytes);
 
     /// <summary>Everything asked of the PC, in order, as short words.</summary>

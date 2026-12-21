@@ -404,8 +404,8 @@ public partial class MainWindow : Window
         if (action == ControlAction.GetUpdate) { OpenDownloadPage(); return; }
         if (action == ControlAction.PutBack) { await UpdateSharingAsync(); return; }
         if (action == ControlAction.OpenSecurity) { OpenSecurityPressed(); return; }
-        if (action == ControlAction.RemoveLeftover) { await RemoveAsync(ConfirmWords.RemoveLeftover); return; }
-        if (action == ControlAction.RemoveSharing) { await RemoveAsync(ConfirmWords.RemoveOthersSharingFor(HelpingNow())); return; }
+        if (action == ControlAction.RemoveLeftover) { await RemoveAsync(ConfirmWords.RemoveLeftover, SnowflakeRemoveMode.PersonRemovingTheirOwn); return; }
+        if (action == ControlAction.RemoveSharing) { await RemoveAsync(ConfirmWords.RemoveOthersSharingFor(HelpingNow()), SnowflakeRemoveMode.AdministratorRemovingForEveryone); return; }   // the only place the removal for every account is asked for
         _acting = true;
         bool hadFocus = AAction.IsKeyboardFocused;
         AAction.IsEnabled = AUpdateNow.IsEnabled = false;
@@ -1287,18 +1287,21 @@ public partial class MainWindow : Window
     /// <summary>Asks the given question before a removal, true for yes; a test swaps it.</summary>
     internal Func<ConfirmCopy, bool> ConfirmRemoval { get; set; } = null!;
 
-    /// <summary>What Remove what is left and Remove sharing do after a yes; a test swaps it for one that touches nothing.</summary>
-    internal Func<CancellationToken, Task<ElevatedOutcome>> RunRemoval { get; set; } = null!;
+    /// <summary>What Remove what is left and Remove sharing do after a yes, given which removal each asks for; a test swaps it for one that touches nothing.</summary>
+    internal Func<SnowflakeRemoveMode, CancellationToken, Task<ElevatedOutcome>> RunRemoval { get; set; } = null!;
 
-    /// <summary>The helper's removal, the one Settings' Remove sharing asks for: it removes the service whether or not sharing's folder is there, and whichever account set it up.</summary>
-    private Task<ElevatedOutcome> RemoveWithHelper(CancellationToken cancel)
+    /// <summary>
+    /// The helper's removal. Remove what is left asks for this account's own (it removes the service whether or not sharing's folder is there, when this account
+    /// or no account may start it); Remove sharing, offered when another account set sharing up, asks for the removal for every account.
+    /// </summary>
+    private Task<ElevatedOutcome> RemoveWithHelper(SnowflakeRemoveMode mode, CancellationToken cancel)
     {
         string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
-        return RefusalFixes.RunWithProgress(this, helper, SnowflakeRemove.OperationName, new Dictionary<string, JsonElement>(), cancel);
+        return RefusalFixes.RunWithProgress(this, helper, SnowflakeRemove.OperationName, SettingsWindow.RemoveArguments(mode, RealPc.UserSid()), cancel);
     }
 
     /// <summary>Asks <paramref name="question"/>, then runs the helper's removal; once it is done the window offers Set up. A no, a declined prompt or a failed removal leaves the state as it was.</summary>
-    private async Task RemoveAsync(ConfirmCopy question)
+    private async Task RemoveAsync(ConfirmCopy question, SnowflakeRemoveMode mode)
     {
         if (!_status.AccountCanApprove) { return; }   // the helper would refuse it
         _acting = true;
@@ -1310,7 +1313,7 @@ public partial class MainWindow : Window
             if (await StopIfReplacedAsync()) { return; }
             if (!ConfirmRemoval(question)) { Note(NothingChanged); return; }
             helper = Helper.Asked;
-            ElevatedOutcome outcome = await RunRemoval(_closed);
+            ElevatedOutcome outcome = await RunRemoval(mode, _closed);
             helper = Helper.Answered;
             NoteHowItEnded(outcome);
             if (outcome.Result.Done) { _status.NoteNotInstalled(); }   // removed: nothing is set up now

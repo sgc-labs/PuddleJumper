@@ -44,6 +44,27 @@ public static partial class ServiceSddl
         return m.Groups["pre"].Value + "D:" + m.Groups["flags"].Value + string.Concat(kept) + m.Groups["rest"].Value;
     }
 
+    /// <summary>
+    /// The accounts the service's rules let start and stop it as setup lets a person: every allow rule (<c>A</c>, no flags) whose rights are exactly
+    /// <see cref="StartStopPauseRights"/> or <see cref="StartStopRights"/>, as Windows writes the account (<see cref="Trustee"/>).
+    /// Windows' own rules for a service never have exactly these rights, so an empty list means no account was given them.
+    /// </summary>
+    /// <param name="sddl">The current SDDL, as printed by <c>sc sdshow</c>.</param>
+    /// <exception cref="ArgumentException">The SDDL is not a service SDDL.</exception>
+    public static IReadOnlyList<string> PeopleGranted(string sddl)
+    {
+        ArgumentNullException.ThrowIfNull(sddl);
+        Match m = ServiceDacl().Match(sddl.Trim());
+        if (!m.Success) { throw new ArgumentException("Unexpected service permissions: " + sddl, nameof(sddl)); }
+        List<string> people = [];
+        foreach (Match ace in AceList().Matches(m.Groups["aces"].Value))
+        {
+            string[] parts = ace.Value[1..^1].Split(';');
+            if (parts.Length == 6 && parts[0] == "A" && parts[1].Length == 0 && parts[2] is StartStopPauseRights or StartStopRights) { people.Add(parts[5]); }
+        }
+        return people;
+    }
+
     private static void RequireUser(string userSid)
     {
         ArgumentNullException.ThrowIfNull(userSid);

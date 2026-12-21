@@ -25,8 +25,8 @@ public sealed class SnowflakeServiceRecordTests
             new ElevatedRequest(SnowflakeSetup.OperationName, SetupArgs(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
 
     private static Task<ElevatedResult> RemoveAsync(FakePc pc, bool unasked) =>
-        ElevatedRunner.RunAsync(new SnowflakeRemove(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, pc, unasked: unasked, records: pc),
-            new ElevatedRequest(SnowflakeRemove.OperationName, new Dictionary<string, JsonElement>(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+        ElevatedRunner.RunAsync(new SnowflakeRemove(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, pc, byTheInstaller: unasked, records: pc),
+            new ElevatedRequest(SnowflakeRemove.OperationName, unasked ? new Dictionary<string, JsonElement>() : FakePc.OwnRemoval(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
 
     /// <summary>A PC set up whole by the real set-up, with its speed limit, then cut back to what a set-up stopped after making the service leaves.</summary>
     private static async Task<FakePc> LeftAfterTheServiceAsync(bool emptyFolder)

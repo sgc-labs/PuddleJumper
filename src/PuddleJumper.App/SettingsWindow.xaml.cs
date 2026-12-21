@@ -168,7 +168,7 @@ public partial class SettingsWindow : Window
         AClose.Click += (_, _) => _personCloses = true;   // Esc presses it too (it is the window's cancel button), before it closes the window
         SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(SeeTitleBarClose);
         RunSave = changes => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeSettingsChange.OperationName, ForThePerson(changes, UserSid()), _closed, RefusalFixes.SaveHeadlinesFor(changes));
-        RunRemove = () => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeRemove.OperationName, new Dictionary<string, JsonElement>(), _closed);
+        RunRemove = () => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeRemove.OperationName, RemoveArguments(SnowflakeRemoveMode.PersonRemovingTheirOwn, UserSid()), _closed);
         RunCountries = () => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeGeoIpUpdate.OperationName, ForThePerson(new Dictionary<string, JsonElement>(), UserSid()), _closed);
         RunHelper = (operation, args) => RefusalFixes.RunWithProgress(this, HelperPath, operation, args, _closed, operation == SnowflakeUpdate.OperationName ? RefusalFixes.SharingHeadlinesFor(_sharing) : null);
     }
@@ -404,8 +404,19 @@ public partial class SettingsWindow : Window
     internal static Dictionary<string, JsonElement> SharingUpdateArguments(string userSid) => ForThePerson(new Dictionary<string, JsonElement>(), userSid);
 
     /// <summary>
+    /// What the helper is asked to do to remove sharing: which removal, and the account that asks, and nothing else. The person's own removal takes only that
+    /// account's sharing; the one for every account is the main window's Remove sharing alone. The installer's cannot be asked for here.
+    /// </summary>
+    /// <param name="mode">Which removal.</param>
+    /// <param name="userSid">The account the app runs as.</param>
+    internal static Dictionary<string, JsonElement> RemoveArguments(SnowflakeRemoveMode mode, string userSid) =>
+        mode is SnowflakeRemoveMode.PersonRemovingTheirOwn or SnowflakeRemoveMode.AdministratorRemovingForEveryone
+            ? ForThePerson(new Dictionary<string, JsonElement> { [SnowflakeRemove.ModeKey] = JsonSerializer.SerializeToElement(mode.ToString()) }, userSid)
+            : throw new ArgumentOutOfRangeException(nameof(mode));
+
+    /// <summary>
     /// <paramref name="args"/> and the account the helper acts for, which it checks is the one that set sharing up
-    /// (a change of settings, the country lists and an update each refuse sharing that is not the person's).
+    /// (a change of settings, the country lists, an update and a removal each refuse sharing that is not the person's).
     /// </summary>
     /// <param name="args">What the operation is asked to do; left as it is.</param>
     /// <param name="userSid">The account the app runs as.</param>
@@ -760,11 +771,11 @@ public partial class SettingsWindow : Window
         Sync();   // greyed out, as for a standard account: what is changed here cannot be saved
         if (!_busy) { ClearStatus(); }   // an earlier message is about a change that can no longer be made; one about a save still under way stays
         AUpdate.Visibility = Visibility.Collapsed;   // see ShowSharingUpdate: the two buttons are never shown together
+        DressButtons();
         ShowMetered();   // its note must not name the button just taken away
         LiveRegion.Say(AStaleText, UpdatedWhileOpen.Sentence, always: true);
         UpdateLayout();   // the button is laid out before it is given the keyboard
         _ = AOpenNew.Focus();   // the box a person was typing in is off now too
-        DressButtons();
     }
 
     /// <summary>Looks, away from the window's thread, at whether this copy was replaced, and says so if it was (as the window opens).</summary>
@@ -849,15 +860,11 @@ public partial class SettingsWindow : Window
             AutomationProperties.SetHelpText(AUpdateNow, MainWindow.SharingHelp(state));   // the same words as the main window's button, so a repair is not described as an update
         }
         else { AUpdateText.Text = string.Empty; }   // gone: if it comes back, that is a change to announce, even in the very same words
+        DressButtons();
         _sharingLooked = true;
         ShowMetered();
     }
 
-        DressButtons();
-    /// <summary>Whether the first sharing check has been shown; only later results are announced.</summary>
-    private bool _sharingLooked;
-
-    private async Task UpdateSharingAsync()
     /// <summary>
     /// One main button in the window (<c>DESIGN_SYSTEM.md</c> section 5), as the main window keeps it: once this copy was replaced, Open the new version is the
     /// one thing to press; while an update or repair waits, its button is what the state asks for. Save then gives way to the secondary look, and is the
@@ -877,6 +884,10 @@ public partial class SettingsWindow : Window
     /// <summary>True while the update's button is offered (its notice is there and this account can approve it): it is then the window's main button.</summary>
     internal bool UpdateLeads => !ReplacedLeads && AUpdate.Visibility == Visibility.Visible && AUpdateNow.Visibility == Visibility.Visible;
 
+    /// <summary>Whether the first sharing check has been shown; only later results are announced.</summary>
+    private bool _sharingLooked;
+
+    private async Task UpdateSharingAsync()
     {
         if (_busy || SharingLocked || !MainWindow.OffersSharingButton(_sharing) || await StopIfReplacedAsync()) { return; }
         SharingProgramState was = _sharing;

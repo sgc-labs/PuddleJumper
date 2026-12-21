@@ -19,6 +19,17 @@ public sealed class ServiceSddlTests
     }
 
     [Fact]
+    public void ThePeopleGrantedAreOnlyThoseGivenSetupsRights()
+    {
+        Assert.Empty(ServiceSddl.PeopleGranted(Typical));   // Windows' own rules never have exactly these rights
+        string both = ServiceSddl.WithUser(ServiceSddl.WithUser(Typical, User, grant: true, ServiceSddl.StartStopPauseRights), Other, grant: true);
+        Assert.Equal([User, Other], ServiceSddl.PeopleGranted(both));
+        Assert.Empty(ServiceSddl.PeopleGranted(Typical + $"(D;;CCLCSWRPWPDTLORC;;;{User})(A;OI;CCLCSWRPWPDTLORC;;;{Other})"));   // a deny, or a rule with flags, is not setup's
+        Assert.Equal(["LA"], ServiceSddl.PeopleGranted(Typical + "(A;;CCLCSWRPWPDTLORC;;;LA)S:(AU;FA;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;WD)"));
+        _ = Assert.Throws<ArgumentException>(() => ServiceSddl.PeopleGranted("not a service's rules"));
+    }
+
+    [Fact]
     public void ARelaysRightsHaveNoPauseAndContinue()
     {
         string s = ServiceSddl.WithUser(Typical, User, grant: true);
