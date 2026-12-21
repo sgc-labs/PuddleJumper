@@ -59,6 +59,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dow
 - Starting sharing the first time no longer turns on opening at sign-in when you turned it off in Windows' Startup apps.
 - On Windows Home, the notice before you start sharing no longer speaks of a speed limit. That edition does not have one.
 - The **Remove** buttons do not touch sharing that another app started.
+- Changing settings and removing sharing from Settings now work only on sharing that the same Windows account set up, as updating Snowflake already did. An administrator in another account can still remove sharing for every account from the main window, which says so first.
 - At the largest text size, the figures in the main window stay on one line and past months stay readable.
 - Stopping sharing no longer drops connections that had ended from today's and this month's counts.
 - Sharing starts even when another program uses the port of its status page.

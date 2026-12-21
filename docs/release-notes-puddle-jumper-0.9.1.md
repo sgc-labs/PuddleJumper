@@ -43,6 +43,7 @@ What changed in each version is in the [changelog](https://github.com/sgc-labs/P
   - Starting sharing the first time no longer turns on opening at sign-in when you turned it off in Windows' Startup apps.
   - On Windows Home, the notice before you start sharing no longer speaks of a speed limit. That edition does not have one.
   - The Remove buttons do not touch sharing that another app started.
+  - Changing settings and removing sharing from Settings now work only on sharing that the same Windows account set up, as updating Snowflake already did. An administrator in another account can still remove sharing for every account from the main window, which says so first.
   - At the largest text size, the figures stay on one line and past months stay readable.
   - Stopping sharing no longer drops connections that had ended from the day's and month's counts.
   - Sharing starts even when another program uses the port of its status page.
@@ -161,5 +162,6 @@ Made by SGC Labs. Free software (GPL-3.0-or-later). Not made or endorsed by the 
 | The notice on Windows Home | `SetupNotice.LinesFor` and `ParagraphsFor` (#93) |
 | A leftover speed limit | `SnowflakeSetup` and the removal's check before it starts (#189, #190) |
 | The Remove buttons leave sharing another app started | `SnowflakeRemove.Check` and `SnowflakeLayout.MarkerProvesPuddleJumper`; `ConfirmWords` (Learn more); `SettingsWindow.RemoveAllAsync` keeps the app when the removal is refused (#222) |
+| Settings' changes and its Remove only on this account's sharing; the main window's Remove sharing for every account | `SnowflakeSettingsChange.Check`, `SnowflakeService.IsThePersonsAsync` (as `SnowflakeUpdate`); `SnowflakeRemoveMode` (`PersonRemovingTheirOwn` from Settings and Remove what is left, `AdministratorRemovingForEveryone` only from `ControlAction.RemoveSharing`, after `ConfirmWords.RemoveOthersSharingFor`) (#284) |
 | Sharing and settings kept by an update; Update Snowflake | `docs\packaging-puddle-jumper.md`, on an upgrade and the sharing program; its own version is the library's with `hostVersion` after it (`snowflake\verinfo`; `hostVersion` in `snowflake\host\host.go` is 5, and was 3) |
 | Where it was tested | 0.9.0's records (#11, #16, #93); to be checked against 0.9.1's installer test before publishing |
