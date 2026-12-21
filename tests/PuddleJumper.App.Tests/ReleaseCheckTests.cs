@@ -314,6 +314,15 @@ public sealed class ReleaseCheckTests
     });
 
     [Fact]
+    public void TheMarkOnTheBandTakesTheBandsColours() => Sta.Run(() =>
+    {
+        // the band is dark in every theme: the check's mark sits on it, the problem mark under it does not
+        PjAbout w = About(_ => Task.FromResult<ReleaseVersion?>(null));
+        Assert.Equal((true, false), (w.ANewMark.OnHeader, w.AProblemMark.OnHeader));
+        w.Close();
+    });
+
+    [Fact]
     public void AboutSaysThisIsTheNewestWhenNothingNewerIsOut() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
