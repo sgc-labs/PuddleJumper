@@ -323,6 +323,7 @@ public sealed class SnowflakeGeoIpUpdateTests
         FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
         pc.WhileFetching = () => pc.Settling("PAUSE_PENDING", 3, "PAUSED");   // the person pauses sharing while the lists are found
         Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal(["sc stop", "list write geoip", "list write geoip6", "conf write", "sc start", "wait up", "sc pause"], Moves(pc));
         Assert.Equal("PAUSED", pc.ServiceState);   // started with the new lists, then paused again as the person left it
         Assert.True(pc.Settings().GeoIP);
     }
