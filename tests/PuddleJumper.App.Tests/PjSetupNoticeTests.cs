@@ -45,7 +45,7 @@ public sealed class PjSetupNoticeTests
     /// <summary>The account's lines as they are drawn: a line with a bold part is made of runs and has no Text of its own.</summary>
     internal static IEnumerable<string> Shown(SetupNoticeWindow w) => w.AParagraphs.Children.OfType<TextBlock>().Select(t => string.Concat(t.Inlines.OfType<System.Windows.Documents.Run>().Select(r => r.Text)));
 
-    private static string OnShow(SetupNoticeWindow w) => string.Join("\n", w.ALines.Children.OfType<TextBlock>().Select(t => t.Text));
+    private static string OnShow(SetupNoticeWindow w) => string.Join("\n", w.ALines.Children.OfType<TextBlock>().Select(t => t.Text)).Replace('\u00A0', ' ');   // a no-break space keeps a line's last two words together; read as a space
 
     [Fact]
     public void ShowsTheQuestionAndLinesWithDetailsClosed() => Sta.Run(() =>
@@ -409,7 +409,7 @@ public sealed class PjSetupNoticeTests
         List<string> words = TreeWords(window);
         foreach (string line in SetupNotice.Lines.Append(SetupNotice.Next))
         {
-            Assert.Equal(1, words.Count(text => text.Contains(line, StringComparison.Ordinal)));   // once: in the heading's name
+            Assert.Equal(1, words.Count(text => text.Contains(line.Replace('\u00A0', ' '), StringComparison.Ordinal)));   // once: in the heading's name
         }
         Assert.Equal(1, words.Count(text => text.Contains(SetupNotice.Heading, StringComparison.Ordinal)));
         Assert.Contains(SetupNotice.Spoken, words);
@@ -506,7 +506,7 @@ public sealed class PjSetupNoticeTests
             {
                 SetupNoticeWindow w = new();
                 Assert.Contains(ending, Disclosure(w), StringComparison.Ordinal);
-                Assert.Contains(SetupNotice.LineLimitsHome, OnShow(w), StringComparison.Ordinal);
+                Assert.Contains(SetupNotice.LineLimitsHome.Replace('\u00A0', ' '), OnShow(w), StringComparison.Ordinal);
                 string heard = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(w.AHeading).GetName();
                 Assert.DoesNotContain("speed", OnShow(w) + Disclosure(w) + heard, StringComparison.OrdinalIgnoreCase);
                 w.Close();

@@ -24,7 +24,7 @@ internal static class SharingNotice
     /// Only as strong as the code: the sharing program just passes data to the Tor Project's Snowflake server and opens no files.
     /// Shown on Set up and on the installer's first page; a test keeps the two the same.
     /// </summary>
-    internal const string NoFiles = "Nobody who connects can reach your files through Puddle Jumper.";
+    internal const string NoFiles = "Nobody who connects can reach your files through Puddle\u00A0Jumper.";
 }
 
 /// <summary>
@@ -145,10 +145,10 @@ internal static class SetupNotice
     /// It also says the proxy starts with Windows (the sharing service starts by itself) and can be paused or removed.
     /// The people-at-once number is in <see cref="Defaults"/>, under "Exactly what is shared", because shown here it read as a cap the app imposes.
     /// </summary>
-    internal const string LineLimits = "There is no data or speed limit unless you set one in Settings. It starts with Windows. Pause it any time; a restart ends the pause. Remove it in Settings.";
+    internal const string LineLimits = "There is no data or speed limit unless you set one in Settings. It starts with Windows. Pause it any time; a restart ends the pause. Remove it in\u00A0Settings.";
 
     /// <summary><see cref="LineLimits"/> for Windows Home, which cannot apply a speed limit.</summary>
-    internal const string LineLimitsHome = "There is no data limit unless you set one in Settings. It starts with Windows. Pause it any time; a restart ends the pause. Remove it in Settings.";
+    internal const string LineLimitsHome = "There is no data limit unless you set one in Settings. It starts with Windows. Pause it any time; a restart ends the pause. Remove it in\u00A0Settings.";
 
     /// <summary>
     /// Shown on a PC with a battery. Sharing starts again after every restart, wherever the PC is, and a pause ends at a restart, so it says remove, not pause.
@@ -175,7 +175,7 @@ internal static class SetupNotice
     /// It is in the tree once: the visible lines are left out of the tree and the window has no description repeating it.
     /// The buttons carry only <see cref="SetUpHelp"/> and <see cref="CancelHelp"/>.
     /// </summary>
-    internal static string Spoken => Heading + " " + string.Join(" ", Lines) + " " + Next;
+    internal static string Spoken => (Heading + " " + string.Join(" ", Lines) + " " + Next).Replace('\u00A0', ' ');   // the no-break spaces only place line breaks
 
     /// <summary>What a screen reader says the Set up button does: short, since the consent is the heading's name, not the button's.</summary>
     internal const string SetUpHelp = "Starts sharing. Windows asks for your permission next.";

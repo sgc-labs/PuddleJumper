@@ -36,7 +36,7 @@ internal static class SetupWording
     internal const string What = "Puddle Jumper shares some of this PC's internet connection with people whose internet is censored.";
 
     /// <summary>Answers "can they reach my files?"; same sentence as the app's SharingNotice.NoFiles.</summary>
-    internal const string NoFiles = "Nobody who connects can reach your files through Puddle Jumper.";
+    internal const string NoFiles = "Nobody who connects can reach your files through Puddle\u00A0Jumper.";
 
     /// <summary>Installing shares nothing: the app asks first, with its Start sharing button (the setup notice). Says where the next step is.</summary>
     internal const string NothingYet = "Nothing is shared until you press Start sharing.";
