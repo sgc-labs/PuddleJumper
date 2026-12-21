@@ -70,9 +70,9 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
     }
 
     /// <summary>Puts the window at exactly its minimum size, on a screen far bigger than it, and in a set of colours.</summary>
-    private static void ShowAtItsSmallest(PjMain w, Looks.Theme theme, bool updateCard = true)
+    private static void ShowAtItsSmallest(PjMain w, BrandMode theme, bool updateCard = true)
     {
-        Looks.UseFluent(w, theme);
+        PjLooks.Dress(w, theme);
         w.MaxHeight = double.PositiveInfinity;
         Looks.ShowOutOfSight(w);
         if (updateCard)
@@ -258,8 +258,9 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
         SharingProgramState[] cards = updateCard ? [SharingProgramState.UpdateReady, SharingProgramState.NeedsRepair, SharingProgramState.Different] : [SharingProgramState.UpToDate];
         foreach (SharingProgramState card in cards)
         {
-            foreach (Looks.Theme theme in new[] { Looks.Theme.Light, Looks.Theme.Dark })
+            foreach (BrandMode theme in PjLooks.All)
             {
+                using IDisposable look = PjLooks.Force(theme);
                 PjMain w = Busiest(warning, card);
                 ShowAtItsSmallest(w, theme, updateCard);
                 CheckWhole(w, $"{percent}% text, {theme}, {(warning ? "warning" : "running")}, {(updateCard ? "update card " + card : "no update card")}", updateCard);
@@ -287,8 +288,9 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
         Sta.UseDispatcherContext();
         using IDisposable size = TextScale.Force(percent);
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 3840, 2160));
-        foreach (Looks.Theme theme in new[] { Looks.Theme.Light, Looks.Theme.Dark })
+        foreach (BrandMode theme in PjLooks.All)
         {
+            using IDisposable look = PjLooks.Force(theme);
             ReleaseNews news = new(V("0.9.0"));
             Assert.True(news.Offer(V("0.9.1")));
             PjMain w = Busiest(warning: true, news: news);
@@ -303,10 +305,12 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
 
     /// <summary>At ordinary text the band is one row even at the window's smallest width: the name, then the two links beside it. At bigger text it may wrap (above).</summary>
     [Theory]
-    [InlineData(Looks.Theme.Light)]
-    [InlineData(Looks.Theme.Dark)]
-    public void AtItsSmallestAtOrdinaryTextTheBandIsOneRow(Looks.Theme theme) => Sta.Run(() =>
+    [InlineData(BrandMode.Light)]
+    [InlineData(BrandMode.Dark)]
+    [InlineData(BrandMode.HighContrast)]
+    public void AtItsSmallestAtOrdinaryTextTheBandIsOneRow(BrandMode theme) => Sta.Run(() =>
     {
+        using IDisposable look = PjLooks.Force(theme);
         Sta.UseDispatcherContext();
         using IDisposable size = TextScale.Force(100);
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 3840, 2160));
@@ -343,11 +347,7 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
             using IDisposable theme = BrandTheme.Force(mode);
             using IDisposable high = Contrast.Force(mode == BrandMode.HighContrast);
             PjMain w = Busiest(warning: true);
-            if (mode == BrandMode.HighContrast)
-            {
-                foreach ((object key, Color colour) in Design.Scenes.HighContrastBlack) { w.Resources[key] = colour; }
-            }
-            ShowAtItsSmallest(w, mode == BrandMode.Light ? Looks.Theme.Light : Looks.Theme.Dark);
+            ShowAtItsSmallest(w, mode);   // in high contrast, the high contrast colours
             if (mode == BrandMode.HighContrast) { w.UpdateLayout(); }
             BitmapSource picture = Looks.Picture(w, 1, Design.Scenes.Backdrop(mode));
             Design.PictureChecks.AssertDrawnAndLegible(w, picture, $"smallest-{name}");

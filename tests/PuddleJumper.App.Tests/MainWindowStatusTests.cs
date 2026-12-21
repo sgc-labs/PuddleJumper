@@ -6,6 +6,7 @@ using System.Windows.Media;
 using PuddleJumper.Core;
 using Sgc.Core;
 using Sgc.Shell;
+using Sgc.Shell.Design;
 using PjSettings = PuddleJumper.App.SettingsWindow;
 using PjWindow = PuddleJumper.App.MainWindow;
 
@@ -1249,21 +1250,23 @@ public sealed class MainWindowStatusTests
     }
 
     [Theory]
-    [InlineData(100, Looks.Theme.Light, false)]
-    [InlineData(150, Looks.Theme.Dark, false)]
-    [InlineData(225, Looks.Theme.Light, false)]
-    [InlineData(225, Looks.Theme.Dark, true)]
-    public void UpdateCardScrollsWholeUnderHeadlineAtEveryTextSize(int percent, Looks.Theme theme, bool highContrast) => Sta.Run(() =>
+    [InlineData(100, BrandMode.Light)]
+    [InlineData(150, BrandMode.Dark)]
+    [InlineData(225, BrandMode.Light)]
+    [InlineData(225, BrandMode.Dark)]
+    [InlineData(100, BrandMode.HighContrast)]
+    [InlineData(225, BrandMode.HighContrast)]
+    public void UpdateCardScrollsWholeUnderHeadlineAtEveryTextSize(int percent, BrandMode theme) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(percent);
-        using IDisposable contrast = Contrast.Force(highContrast);
+        using IDisposable look = PjLooks.Force(theme);
         PjWindow w = Updating(() => SharingProgramState.UpdateReady);
-        Looks.UseFluent(w, theme);
+        PjLooks.Dress(w, theme);
         w.Height = 480;   // a small window (PuddleJumper#21: the card is inside the part that scrolls, so it never takes the room the headline needs)
         Looks.ShowOutOfSight(w);                                      // coming on screen is what makes it look
         Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Visible));
         Looks.Settle(w);
-        string where = percent + "% " + theme + (highContrast ? " high contrast" : string.Empty) + ": ";
+        string where = percent + "% " + theme + ": ";
         Size client = ((FrameworkElement)w.Content).RenderSize;
         Assert.True(InsideScroller(w.AUpdate) && InsideScroller(w.AUpdateNow), where + "the card is not in the part that scrolls");
         Assert.True(Box(w.AHero, w).Bottom <= Box(w.AUpdate, w).Top + 0.5, where + "the card is not under the headline");
@@ -1298,12 +1301,12 @@ public sealed class MainWindowStatusTests
     [InlineData(100, true)]
     [InlineData(150, false)]
     [InlineData(150, true)]
-    public void TheUpdateCardIsInViewWithoutScrolling(int percent, bool warning) => Sta.Run(() =>
+    public void TheUpdateCardIsInViewWithoutScrolling(int percent, bool warning) => Sta.Run(() => PjLooks.Each(mode =>
     {
         using IDisposable size = TextScale.Force(percent);
         PjWindow w = Updating(() => SharingProgramState.UpdateReady);
         w.Read = _ => Task.FromResult<SnowflakeReading?>(warning ? Reading() with { ClientsNow = 0, BrokerOk = false } : Reading());
-        Looks.UseFluent(w, Looks.Theme.Light);
+        PjLooks.Dress(w, mode);
         Looks.ShowOutOfSight(w);
         Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Visible));
         Looks.Settle(w);
@@ -1315,7 +1318,7 @@ public sealed class MainWindowStatusTests
         Rect card = Box(w.AUpdate, w);
         Assert.True(card.Top >= view.Top - 0.5 && card.Bottom <= view.Bottom + 0.5, where + $"the window is {w.ActualWidth:0}x{w.ActualHeight:0}, the update card " + card + " is not in view of the part that scrolls " + view + " before any scrolling");
         w.Close();
-    });
+    }));
 
     [Theory]
     [InlineData(100)]

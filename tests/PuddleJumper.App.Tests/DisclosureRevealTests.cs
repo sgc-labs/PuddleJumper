@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using PuddleJumper.Core;
 using Sgc.Shell;
+using Sgc.Shell.Design;
 using PjAbout = PuddleJumper.App.AboutWindow;
 using PjMain = PuddleJumper.App.MainWindow;
 
@@ -69,12 +70,12 @@ public sealed class DisclosureRevealTests
 
     private static readonly double[] ScreenHeights = [580.0, 400.0];
 
-    public static TheoryData<int, Looks.Theme, bool> Cases()
+    public static TheoryData<int, BrandMode, bool> Cases()
     {
-        TheoryData<int, Looks.Theme, bool> data = [];
+        TheoryData<int, BrandMode, bool> data = [];
         foreach (int percent in new[] { 100, 225 })
         {
-            foreach (Looks.Theme theme in new[] { Looks.Theme.Light, Looks.Theme.Dark })
+            foreach (BrandMode theme in PjLooks.All)
             {
                 foreach (bool keyboard in new[] { true, false }) { data.Add(percent, theme, keyboard); }
             }
@@ -83,9 +84,9 @@ public sealed class DisclosureRevealTests
     }
 
     /// <summary>A window that sizes itself to what it holds, on a screen only a little taller than it is closed (<paramref name="taller"/> units taller): opening what it holds must scroll.</summary>
-    private static void OnASmallScreen(Window w, Looks.Theme theme, double taller = 30)
+    private static void OnASmallScreen(Window w, BrandMode theme, double taller = 30)
     {
-        Looks.UseFluent(w, theme);
+        PjLooks.Dress(w, theme);
         Looks.ShowOutOfSight(w);
         Looks.Settle(w);
         w.MaxHeight = w.ActualHeight + taller;
@@ -94,15 +95,16 @@ public sealed class DisclosureRevealTests
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public void MainWindowLearnMoreShowsItsEnd(int percent, Looks.Theme theme, bool keyboardOnHeader) => Sta.Run(() =>
+    public void MainWindowLearnMoreShowsItsEnd(int percent, BrandMode theme, bool keyboardOnHeader) => Sta.Run(() =>
     {
+        using IDisposable look = PjLooks.Force(theme);
         using IDisposable size = TextScale.Force(percent);
         foreach (double screenHeight in ScreenHeights)
         {
             PjMain w = new();
             // the longest explanation there is
             w.Apply(Running with { ClientsNow = 0, BridgeOk = false, BridgeRetryAt = DateTimeOffset.Now.AddMinutes(20), NatType = "moderate", PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero) }, DateTimeOffset.Now);
-            Looks.UseFluent(w, theme);
+            PjLooks.Dress(w, theme);
             w.MaxHeight = screenHeight;
             Looks.ShowOutOfSight(w);
             Looks.Settle(w);
@@ -113,14 +115,15 @@ public sealed class DisclosureRevealTests
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public void MainWindowPastMonthsShowsItsEnd(int percent, Looks.Theme theme, bool keyboardOnHeader) => Sta.Run(() =>
+    public void MainWindowPastMonthsShowsItsEnd(int percent, BrandMode theme, bool keyboardOnHeader) => Sta.Run(() =>
     {
+        using IDisposable look = PjLooks.Force(theme);
         using IDisposable size = TextScale.Force(percent);
         foreach (double screenHeight in ScreenHeights)
         {
             PjMain w = new();
             w.Apply(Running with { PastMonths = [new PastMonth(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), 350, 12), new PastMonth(new DateOnly(2026, 10, 15), new DateOnly(2026, 10, 31), 350, 12)] }, DateTimeOffset.Now);
-            Looks.UseFluent(w, theme);
+            PjLooks.Dress(w, theme);
             w.MaxHeight = screenHeight;
             Looks.ShowOutOfSight(w);
             Looks.Settle(w);
@@ -131,8 +134,9 @@ public sealed class DisclosureRevealTests
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public void OpeningLegalInAboutShowsTheEndOfWhatItHolds(int percent, Looks.Theme theme, bool keyboardOnHeader) => Sta.Run(() =>
+    public void OpeningLegalInAboutShowsTheEndOfWhatItHolds(int percent, BrandMode theme, bool keyboardOnHeader) => Sta.Run(() =>
     {
+        using IDisposable look = PjLooks.Force(theme);
         using IDisposable size = TextScale.Force(percent);
         PjAbout w = new(_ => null, Path.GetTempPath(), () => true);
         OnASmallScreen(w, theme);
@@ -142,8 +146,9 @@ public sealed class DisclosureRevealTests
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public void QuestionLearnMoreShowsItsEnd(int percent, Looks.Theme theme, bool keyboardOnHeader) => Sta.Run(() =>
+    public void QuestionLearnMoreShowsItsEnd(int percent, BrandMode theme, bool keyboardOnHeader) => Sta.Run(() =>
     {
+        using IDisposable look = PjLooks.Force(theme);
         using IDisposable size = TextScale.Force(percent);
         ConfirmCopy longest = ConfirmCopies.All.Where(c => !string.IsNullOrWhiteSpace(c.More)).OrderByDescending(c => c.More.Length).First();
         ConfirmWindow w = new(PuddleJumper.App.MainWindow.AppName, longest);
@@ -154,8 +159,9 @@ public sealed class DisclosureRevealTests
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public void SetupNoticeWhatIsSharedShowsItsEnd(int percent, Looks.Theme theme, bool keyboardOnHeader) => Sta.Run(() =>
+    public void SetupNoticeWhatIsSharedShowsItsEnd(int percent, BrandMode theme, bool keyboardOnHeader) => Sta.Run(() =>
     {
+        using IDisposable look = PjLooks.Force(theme);
         using IDisposable size = TextScale.Force(percent);
         SetupNoticeWindow w = new();
         // Its text is taller than what the window can show at either size, so it is the first-line rule that is looked at. The old pair of requests (the expander, then the header) passed

@@ -8,6 +8,7 @@ using System.Windows.Media;
 using PuddleJumper.Core;
 using Sgc.Core;
 using Sgc.Shell;
+using Sgc.Shell.Design;
 using PjAbout = PuddleJumper.App.AboutWindow;
 using PjMain = PuddleJumper.App.MainWindow;
 using PjSettings = PuddleJumper.App.SettingsWindow;
@@ -21,7 +22,7 @@ namespace PuddleJumper.App.Tests;
 /// </summary>
 public sealed partial class WindowLookTests
 {
-    private static readonly Looks.Theme[] Themes = [Looks.Theme.Light, Looks.Theme.Dark];
+    private static readonly BrandMode[] Themes = PjLooks.All;
     private static readonly bool[] HighOrNot = [true, false];
     private static readonly string[] SourceProjects = ["PuddleJumper.App", "Sgc.Shell"];   // the second is the shared library's: in the library's folder when it is a submodule
 
@@ -396,19 +397,19 @@ public sealed partial class WindowLookTests
         { "2560x1440 at 200%", 1392, 2.0 },
     };
 
-    private static void CheckFits(Window w, string where, double scale, Looks.Theme theme, IEnumerable<Button> buttons, ScrollViewer scroll)
+    private static void CheckFits(Window w, string where, double scale, BrandMode theme, IEnumerable<Button> buttons, ScrollViewer scroll)
     {
         Looks.ShowOutOfSight(w);
         Looks.LayOutAt(w, scale);   // the layout checked is the one for that scale, not the machine's own
         Assert.True(w.ActualHeight <= w.MaxHeight + 0.5, where + ": the window is " + w.ActualHeight + " tall on a screen " + w.MaxHeight + " tall");
         Size client = w.RenderSize;
-        Looks.Pixels px = new(Looks.Picture(w, scale, Looks.Backdrop(theme)));
+        Looks.Pixels px = new(Looks.Picture(w, scale, Design.Scenes.Backdrop(theme)));
         foreach (Button b in buttons)
         {
             Rect box = b.TransformToAncestor(w).TransformBounds(new Rect(b.RenderSize));
             Assert.True(b.IsVisible, where + ": " + b.Name + " is not there");
             Assert.True(box.Bottom <= client.Height + 0.5 && box.Top >= 0, where + ": " + b.Name + " is off the window (" + box + " in " + client + ")");   // never cut off by the screen
-            Assert.True(px.NotBackground(Looks.Backdrop(theme), (int)(box.X * scale), (int)(box.Y * scale), (int)(box.Right * scale), (int)(box.Bottom * scale)) > 20, where + ": " + b.Name + " is not drawn");
+            Assert.True(px.NotBackground(Design.Scenes.Backdrop(theme), (int)(box.X * scale), (int)(box.Y * scale), (int)(box.Right * scale), (int)(box.Bottom * scale)) > 20, where + ": " + b.Name + " is not drawn");
         }
         foreach (TextBlock t in Looks.Walk(w).OfType<TextBlock>().Where(t => t.IsVisible && t.Text.Length > 0))
         {
@@ -419,19 +420,19 @@ public sealed partial class WindowLookTests
     }
 
     /// <summary>Buttons in the scrolling part: after scrolling to the end each is inside what the person sees, and drawn.</summary>
-    private static void CheckReachedByScrolling(PjSettings w, string where, double scale, Looks.Theme theme, IEnumerable<Button> buttons)
+    private static void CheckReachedByScrolling(PjSettings w, string where, double scale, BrandMode theme, IEnumerable<Button> buttons)
     {
         Looks.LayOutAt(w, scale);
         w.AScroll.ScrollToEnd();
         w.UpdateLayout();
-        Looks.Pixels px = new(Looks.Picture(w, scale, Looks.Backdrop(theme)));
+        Looks.Pixels px = new(Looks.Picture(w, scale, Design.Scenes.Backdrop(theme)));
         foreach (Button b in buttons)
         {
             Assert.True(b.IsVisible, where + ": " + b.Name + " is not there");
             Rect inScroll = b.TransformToAncestor(w.AScroll).TransformBounds(new Rect(b.RenderSize));
             Assert.True(inScroll.Top >= -0.5 && inScroll.Bottom <= w.AScroll.ViewportHeight + 0.5, where + ": " + b.Name + " is out of view at the end of the scroll (" + inScroll + " in " + w.AScroll.ViewportHeight + ")");
             Rect box = b.TransformToAncestor(w).TransformBounds(new Rect(b.RenderSize));
-            Assert.True(px.NotBackground(Looks.Backdrop(theme), (int)(box.X * scale), (int)(box.Y * scale), (int)(box.Right * scale), (int)(box.Bottom * scale)) > 20, where + ": " + b.Name + " is not drawn");
+            Assert.True(px.NotBackground(Design.Scenes.Backdrop(theme), (int)(box.X * scale), (int)(box.Y * scale), (int)(box.Right * scale), (int)(box.Bottom * scale)) > 20, where + ": " + b.Name + " is not drawn");
         }
     }
 
@@ -440,17 +441,18 @@ public sealed partial class WindowLookTests
     public void EveryWindowFitsEachScaleWithButtonsInView(string screen, double heightDevicePixels, double scale) => Sta.Run(() =>
     {
         double height = heightDevicePixels / scale;   // what the window may be, in WPF's units
-        foreach (Looks.Theme theme in Themes)
+        foreach (BrandMode theme in Themes)
         {
+            using IDisposable look = PjLooks.Force(theme);
             string where = screen + " " + theme;
             PjAbout about = About();
-            Looks.UseFluent(about, theme);
+            PjLooks.Dress(about, theme);
             about.MaxHeight = height;
             CheckFits(about, where + " About", scale, theme, [about.AClose], about.AScroll);
             about.Close();
 
             PjSettings settings = Settings();
-            Looks.UseFluent(settings, theme);
+            PjLooks.Dress(settings, theme);
             settings.MaxHeight = height;
             settings.Say(SettingsScenes.ProblemSaid, isProblem: true);
             settings.UninstallPlan = new PuddleJumper.App.AppUninstallPlan(PuddleJumper.App.UninstallKind.Package, @"C:\ProgramData\Package Cache\{11111111-2222-3333-4444-555555555555}\PuddleJumperSetup-0.9.0.exe");   // the installed copy's extra button, which wraps beside the other
@@ -459,7 +461,7 @@ public sealed partial class WindowLookTests
             settings.Close();
 
             PjMain main = Shown();
-            Looks.UseFluent(main, theme);
+            PjLooks.Dress(main, theme);
             main.MaxHeight = height;
             CheckFits(main, where + " Main", scale, theme, [main.AAction, main.ASettings, main.AAbout], main.AScroll);
             main.Close();
@@ -467,17 +469,17 @@ public sealed partial class WindowLookTests
     });
 
     [Fact]
-    public void SmallScreenSettingsScrollByKeyboardSaveInView() => Sta.Run(() =>
+    public void SmallScreenSettingsScrollByKeyboardSaveInView() => Sta.Run(() => PjLooks.Each(mode =>
     {
         PjSettings w = Settings();
-        Looks.UseFluent(w, Looks.Theme.Light);
+        PjLooks.Dress(w, mode);
         w.MaxHeight = 480;   // 1920x1080 at 200% is 516 units; this is the 1366x768 at 150%
         Looks.ShowOutOfSight(w);
         Assert.True(w.AScroll.ScrollableHeight > 0);   // it really does not fit: the scroll viewer is doing the work
         Assert.True(w.AScroll.IsTabStop && w.AScroll.Focusable);
         Assert.True(w.ASave.IsVisible && w.ASave.TransformToAncestor(w).TransformBounds(new Rect(w.ASave.RenderSize)).Bottom <= w.RenderSize.Height);
         w.Close();
-    });
+    }));
 
     [RealScreenFact]
     public void WindowMaxHeightIsWorkAreaButNotBelowMinimum() => Sta.Run(() =>
@@ -530,18 +532,19 @@ public sealed partial class WindowLookTests
     [Fact]
     public void LongerSentencesWrapInsteadOfRunningOff() => Sta.Run(() =>
     {
-        foreach (Looks.Theme theme in Themes)
+        foreach (BrandMode theme in Themes)
         {
+            using IDisposable look = PjLooks.Force(theme);
             PjAbout about = About();
-            Looks.UseFluent(about, theme);
+            PjLooks.Dress(about, theme);
             PjSettings settings = Settings();
-            Looks.UseFluent(settings, theme);
+            PjLooks.Dress(settings, theme);
             settings.Say(SettingsScenes.ProblemSaid, isProblem: true);
             PjMain main = Shown();
-            Looks.UseFluent(main, theme);
+            PjLooks.Dress(main, theme);
             main.Width = main.MinWidth;   // the narrowest the window can be
             ProgressWindow progress = new();
-            Looks.UseFluent(progress, theme);
+            PjLooks.Dress(progress, theme);
             progress.End(new ElevatedResult(false, "The proxy could not be set up because Windows would not let the helper start, so nothing was changed.", Undone: true));
             foreach (Window w in new Window[] { about, settings, main, progress })
             {
@@ -553,12 +556,12 @@ public sealed partial class WindowLookTests
     });
 
     [Fact]
-    public void LongerSentencesGrowOrScrollWithCloseInView() => Sta.Run(() =>
+    public void LongerSentencesGrowOrScrollWithCloseInView() => Sta.Run(() => PjLooks.Each(mode =>
     {
         PjAbout w = About();
-        Looks.UseFluent(w, Looks.Theme.Light);
+        PjLooks.Dress(w, mode);
         PjAbout plain = About();
-        Looks.UseFluent(plain, Looks.Theme.Light);
+        PjLooks.Dress(plain, mode);
         Looks.ShowOutOfSight(plain);
         double before = plain.ActualHeight;
         plain.Close();
@@ -567,5 +570,5 @@ public sealed partial class WindowLookTests
         Assert.True(w.ActualHeight > before || w.AScroll.ScrollableHeight > 0);   // it made room or it scrolls
         Assert.True(w.AClose.TransformToAncestor(w).TransformBounds(new Rect(w.AClose.RenderSize)).Bottom <= w.RenderSize.Height);
         w.Close();
-    });
+    }));
 }

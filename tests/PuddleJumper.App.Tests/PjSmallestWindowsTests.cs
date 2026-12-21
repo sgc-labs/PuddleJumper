@@ -16,7 +16,8 @@ namespace PuddleJumper.App.Tests;
 /// PuddleJumper#245: the setup notice and Settings as small as a person can make them (their MinHeight, which grows with the text size) still hold a body worth reading between a
 /// header and footer that stay put, and nothing is cut at any text size from 100% to 225%. At 225% the minimum used to leave the setup notice's body about a line and a half and Settings,
 /// with its error showing, a sliver of its choices. Both windows keep their body in a scroll area with the family's bar and its track; the buttons are whole below it. The body of
-/// the notice is at least its question and three lines of text, and Settings' choices at least four, in every state tried (the account open, an error showing, an update showing).
+/// the notice is at least its question and three lines of text, and Settings' choices at least four, in every state tried (the account open, an error showing, an update showing),
+/// in light, dark and high contrast.
 /// </summary>
 [Collection("TextScale")]   // the text size is process-wide: never beside a test that draws a window at 100%
 [Trait("Screen", "Size")]   // also run on the runner's small screen emulated (tests\check.ps1, Sgc.TestSupport's ScreenLimits)
@@ -102,16 +103,21 @@ public sealed class PjSmallestWindowsTests(ITestOutputHelper output)
     {
         using IDisposable size = TextScale.Force(percent);
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 3840, 2160));
-        foreach (bool open in Opens)
+        foreach (BrandMode mode in PjLooks.All)
         {
-            SetupNoticeWindow w = new();
-            AtItsSmallest(w);
-            w.AExact.IsExpanded = open;
-            w.UpdateLayout();
-            double wanted = w.AHeading.ActualHeight + (3 * BodyLine(w));
-            CheckBody(w, w.AScroll, [w.ACancel, w.ASetUp], wanted, $"setup notice, {percent}%, account {(open ? "open" : "closed")}");
-            Assert.True(Box(w.AHeading, w).Bottom <= Box(w.AScroll, w).Bottom + 0.5, "the question is not in view");
-            w.Close();
+            using IDisposable look = PjLooks.Force(mode);
+            foreach (bool open in Opens)
+            {
+                SetupNoticeWindow w = new();
+                PjLooks.Dress(w, mode);
+                AtItsSmallest(w);
+                w.AExact.IsExpanded = open;
+                w.UpdateLayout();
+                double wanted = w.AHeading.ActualHeight + (3 * BodyLine(w));
+                CheckBody(w, w.AScroll, [w.ACancel, w.ASetUp], wanted, $"setup notice, {percent}%, {mode}, account {(open ? "open" : "closed")}");
+                Assert.True(Box(w.AHeading, w).Bottom <= Box(w.AScroll, w).Bottom + 0.5, $"{mode}: the question is not in view");
+                w.Close();
+            }
         }
     });
 
@@ -121,25 +127,30 @@ public sealed class PjSmallestWindowsTests(ITestOutputHelper output)
     {
         using IDisposable size = TextScale.Force(percent);
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 3840, 2160));
-        foreach ((bool problem, bool update) in Cases)
+        foreach (BrandMode mode in PjLooks.All)
         {
-            SettingsWindow w = new(new SnowflakeSettings(10, 12345, 0, 1, true, true), 0, signIn: null);
-            w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);
-            Looks.ShowOutOfSight(w);
-            if (problem)
+            using IDisposable look = PjLooks.Force(mode);
+            foreach ((bool problem, bool update) in Cases)
             {
-                _ = w.APeople.Focus();
-                w.APeople.Text = "500";
-                _ = w.AClose.Focus();
+                SettingsWindow w = new(new SnowflakeSettings(10, 12345, 0, 1, true, true), 0, signIn: null);
+                w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);
+                PjLooks.Dress(w, mode);
+                Looks.ShowOutOfSight(w);
+                if (problem)
+                {
+                    _ = w.APeople.Focus();
+                    w.APeople.Text = "500";
+                    _ = w.AClose.Focus();
+                }
+                if (update)
+                {
+                    _ = SettingsScenes.Answer(w, SharingProgramState.UpdateReady);   // as the sharing check shows it
+                }
+                AtItsSmallest(w);
+                double wanted = 4 * BodyLine(w);
+                CheckBody(w, w.AScroll, [w.AClose, w.ASave], wanted, $"settings, {percent}%, {mode}, error {problem}, update {update}");
+                w.Close();
             }
-            if (update)
-            {
-                _ = SettingsScenes.Answer(w, SharingProgramState.UpdateReady);   // as the sharing check shows it
-            }
-            AtItsSmallest(w);
-            double wanted = 4 * BodyLine(w);
-            CheckBody(w, w.AScroll, [w.AClose, w.ASave], wanted, $"settings, {percent}%, error {problem}, update {update}");
-            w.Close();
         }
     });
 }

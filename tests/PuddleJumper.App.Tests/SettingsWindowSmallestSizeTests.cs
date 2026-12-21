@@ -49,9 +49,9 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
     }
 
     /// <summary>Puts the window at exactly its minimum size, on a screen far bigger than it, in a set of colours.</summary>
-    private static void ShowAtItsSmallest(PjSettings w, Looks.Theme theme)
+    private static void ShowAtItsSmallest(PjSettings w, BrandMode mode)
     {
-        Looks.UseFluent(w, theme);
+        PjLooks.Dress(w, mode);
         w.MaxHeight = double.PositiveInfinity;
         Looks.ShowOutOfSight(w);
         w.SizeToContent = SizeToContent.Manual;   // as when a person drags its edge: it no longer fits its height to what it holds
@@ -101,12 +101,13 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
         w.AScroll.ScrollToTop();
         w.UpdateLayout();
 
-        // the words of a label beside a number box keep the 12 px gutter from it
-        foreach ((CheckBox label, TextBox box) in new[] { (w.ALimitPeople, w.APeople), (w.ALimitMonth, w.AGB), (w.ALimitSpeed, w.ASpeed) })
+        // the words of a label beside a number box keep the 12 px gutter from it, the day's label too
+        foreach ((FrameworkElement label, TextBox box) in new (FrameworkElement, TextBox)[] { (w.ALimitPeople, w.APeople), (w.ALimitMonth, w.AGB), (w.ADayLabel, w.ADay), (w.ALimitSpeed, w.ASpeed) })
         {
+            if (!label.IsVisible) { continue; }
             label.BringIntoView();
             w.UpdateLayout();
-            TextBlock words = Visuals(label).OfType<TextBlock>().Single();
+            TextBlock words = label as TextBlock ?? Visuals(label).OfType<TextBlock>().Single();
             double wordsRight = Box(words, w).Left + Math.Min(words.RenderSize.Width, words.DesiredSize.Width);
             Assert.True(Box(box, w).Left - wordsRight >= 12 - 0.6, $"{where}: the words of '{words.Text}' end {Box(box, w).Left - wordsRight:0.#} px before {box.Name}");
         }
@@ -137,8 +138,9 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
         Sta.UseDispatcherContext();
         using IDisposable size = TextScale.Force(percent);
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 3840, 2160));
-        foreach (Looks.Theme theme in new[] { Looks.Theme.Light, Looks.Theme.Dark })
+        foreach (BrandMode theme in PjLooks.All)   // high contrast too: its window edge makes the inside the narrowest
         {
+            using IDisposable look = PjLooks.Force(theme);
             foreach (bool replaced in SettingsScenes.EitherWay)
             {
                 PjSettings w = SettingsScenes.Busiest(Now, replaced);
@@ -157,16 +159,25 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
     /// Every row of Settings' cards is one height at every text size: a row with only a switch (Pause on battery, Open Puddle Jumper when I sign in to Windows) is as tall as one that ends in a number box
     /// and the "i", because the switch and the box keep their smallest height in step with the text (TextScale.MinHeight).
     /// </summary>
+    public static TheoryData<int, BrandMode> SizesAndLooks()
+    {
+        TheoryData<int, BrandMode> cases = new();
+        foreach (int percent in new[] { 100, 150, 225 })
+        {
+            foreach (BrandMode mode in PjLooks.All) { cases.Add(percent, mode); }
+        }
+        return cases;
+    }
+
     [Theory]
-    [InlineData(100)]
-    [InlineData(150)]
-    [InlineData(225)]
-    public void EveryRowOfTheCardsIsOneHeightAtEveryTextSize(int percent) => Sta.Run(() =>
+    [MemberData(nameof(SizesAndLooks))]
+    public void EveryRowOfTheCardsIsOneHeightAtEveryTextSize(int percent, BrandMode mode) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         using IDisposable size = TextScale.Force(percent);
+        using IDisposable look = PjLooks.Force(mode);
         PjSettings w = new(Now with { CapGB = 50 }, 20);
-        Looks.UseFluent(w, Looks.Theme.Light);
+        PjLooks.Dress(w, mode);
         w.MaxHeight = 5000;
         Looks.ShowOutOfSight(w);
         FrameworkElement[] rows = new CheckBox[] { w.ALimitPeople, w.ALimitMonth, w.ALimitSpeed, w.APause, w.AMetered, w.ASignIn, w.AKeepLogs }
@@ -193,14 +204,14 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
         string folder = Design.Scenes.OutFolder ?? Path.Combine(AppContext.BaseDirectory, "pictures");
         using IDisposable size = TextScale.Force(225);
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 3840, 2160));
-        foreach ((string name, BrandMode mode) in new[] { ("light", BrandMode.Light), ("dark", BrandMode.Dark) })
+        foreach ((string name, BrandMode mode) in new[] { ("light", BrandMode.Light), ("dark", BrandMode.Dark), ("high-contrast", BrandMode.HighContrast) })
         {
-            using IDisposable theme = BrandTheme.Force(mode);
+            using IDisposable theme = PjLooks.Force(mode);
             foreach (bool replaced in SettingsScenes.EitherWay)
             {
                 string stem = $"settings-smallest-225-{name}" + (replaced ? "-replaced" : string.Empty);
                 PjSettings w = SettingsScenes.Busiest(Now, replaced);
-                ShowAtItsSmallest(w, mode == BrandMode.Light ? Looks.Theme.Light : Looks.Theme.Dark);
+                ShowAtItsSmallest(w, mode);
                 BitmapSource picture = Looks.Picture(w, 1, Design.Scenes.Backdrop(mode));
                 Design.PictureChecks.AssertDrawnAndLegible(w, picture, stem);
                 Design.Scenes.SaveWindow(w, picture, Path.Combine(folder, stem + ".png"), Design.Scenes.Backdrop(mode));

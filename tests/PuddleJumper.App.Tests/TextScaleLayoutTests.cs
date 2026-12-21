@@ -9,6 +9,7 @@ using System.Windows.Media.Imaging;
 using PuddleJumper.Core;
 using Sgc.Core;
 using Sgc.Shell;
+using Sgc.Shell.Design;
 using PjAbout = PuddleJumper.App.AboutWindow;
 using PjMain = PuddleJumper.App.MainWindow;
 using PjSettings = PuddleJumper.App.SettingsWindow;
@@ -86,9 +87,9 @@ public sealed class TextScaleLayoutTests
     }
 
     /// <summary>Shows the window on a screen of that size and scale, and checks nothing is clipped, drawn off the window or left out.</summary>
-    private static void CheckNothingClipped(Window w, string where, double scale, Looks.Theme theme, double workWidth, double workHeight)
+    private static void CheckNothingClipped(Window w, string where, double scale, BrandMode theme, double workWidth, double workHeight)
     {
-        Looks.UseFluent(w, theme);
+        PjLooks.Dress(w, theme);
         // the screen is made up (a work area that holds the place the window is shown at), and the window is held to it by the rule that holds it in the app; a MaxHeight set here to the screen's
         // height would be the same number as the real screen's on a runner whose usable height is 720, and the rule would then take it for its own and raise it
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, workWidth, workHeight));
@@ -131,8 +132,8 @@ public sealed class TextScaleLayoutTests
         }
 
         // and it is really drawn: not a blank window
-        Looks.Pixels px = new(Looks.Picture(w, scale, Looks.Backdrop(theme)));
-        Assert.True(px.NotBackground(Looks.Backdrop(theme), 0, 0, px.Width, px.Height) > 200, where + ": nothing is drawn");
+        Looks.Pixels px = new(Looks.Picture(w, scale, Design.Scenes.Backdrop(theme)));
+        Assert.True(px.NotBackground(Design.Scenes.Backdrop(theme), 0, 0, px.Width, px.Height) > 200, where + ": nothing is drawn");
     }
 
     /// <summary>The work areas of three real screens: 1366x768 at 100%, 1920x1080 at 150%, 2560x1440 at 200% (the taskbar taken off).</summary>
@@ -154,8 +155,9 @@ public sealed class TextScaleLayoutTests
     public void NoWindowClipsAnythingAtThatTextSizeOnThatScreen(int percent, double scale, double workWidth, double workHeight) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(percent);
-        foreach (Looks.Theme theme in new[] { Looks.Theme.Light, Looks.Theme.Dark })
+        foreach (BrandMode theme in PjLooks.All)
         {
+            using IDisposable look = PjLooks.Force(theme);
             string where = percent + "% text at " + (int)(scale * 100) + "% scaling, " + theme + ": ";
             PjMain main = ShownMain();
             CheckNothingClipped(main, where + "Main", scale, theme, workWidth, workHeight);
@@ -237,11 +239,11 @@ public sealed class TextScaleLayoutTests
     });
 
     [Fact]
-    public void PeopleBoxesFitTheirBiggestNumberAtBiggestText() => Sta.Run(() =>
+    public void PeopleBoxesFitTheirBiggestNumberAtBiggestText() => Sta.Run(() => PjLooks.Each(mode =>
     {
         using IDisposable size = TextScale.Force(225);
         PjSettings w = new(Now, 0);
-        Looks.UseFluent(w, Looks.Theme.Light);
+        PjLooks.Dress(w, mode);
         w.APeople.Text = "88888";
         w.AGB.Text = "88888";
         w.ASpeed.Text = "88888";
@@ -255,7 +257,7 @@ public sealed class TextScaleLayoutTests
             Assert.Equal(0, box.HorizontalOffset);
         }
         w.Close();
-    });
+    }));
 
     /// <summary>
     /// The sub-rows of Settings (the month's start day, Spread it across the month, the notes under it, Delete logs) start where the words of the switch above them start, MEASURED at every
@@ -267,11 +269,11 @@ public sealed class TextScaleLayoutTests
     [InlineData(150)]
     [InlineData(200)]
     [InlineData(225)]
-    public void SubRowsLineUpWithTheirSwitchWords(int percent) => Sta.Run(() =>
+    public void SubRowsLineUpWithTheirSwitchWords(int percent) => Sta.Run(() => PjLooks.Each(mode =>
     {
         using IDisposable size = TextScale.Force(percent);
         PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);   // the spread note is on show
-        Looks.UseFluent(w, Looks.Theme.Light);
+        PjLooks.Dress(w, mode);
         w.ASpreadInfo.IsChecked = true;                                       // and the note behind its glyph
         w.MaxHeight = 5000;
         Looks.ShowOutOfSight(w);
@@ -289,7 +291,7 @@ public sealed class TextScaleLayoutTests
         // and the other cards' switches put their words in the same place, so the whole window has one left edge for words
         Assert.Equal(words, Left(Visuals(w.ALimitSpeed).OfType<TextBlock>().Single()), 0.6);
         w.Close();
-    });
+    }));
 
     /// <summary>
     /// The words of Settings' labels never touch the number box beside them (a 12 px gutter, Brand.Space.3, on the 4 px grid): measured at 100% and 225% text, the right edge of each label's
@@ -298,11 +300,11 @@ public sealed class TextScaleLayoutTests
     [Theory]
     [InlineData(100)]
     [InlineData(225)]
-    public void LabelsKeepAGutterFromTheNumberBoxes(int percent) => Sta.Run(() =>
+    public void LabelsKeepAGutterFromTheNumberBoxes(int percent) => Sta.Run(() => PjLooks.Each(mode =>
     {
         using IDisposable size = TextScale.Force(percent);
         PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);
-        Looks.UseFluent(w, Looks.Theme.Light);
+        PjLooks.Dress(w, mode);
         w.ALimitPeople.IsChecked = true;
         w.ALimitSpeed.IsChecked = true;
         w.MaxHeight = 5000;
@@ -324,28 +326,45 @@ public sealed class TextScaleLayoutTests
         double left = Box(w.APeople, w).Left;
         foreach (TextBox box in new[] { w.AGB, w.ADay, w.ASpeed }) { Assert.Equal(left, Box(box, w).Left, 0.6); }
         w.Close();
-    });
+    }));
 
     /// <summary>
     /// At 100% text and the window's designed width, each label beside a number box is one line: the gutter before the boxes does not make "Limit people at once",
-    /// "Limit data each month" or "Count months from day" wrap. A line is the label's own line height (its style's, or the font's line spacing where the style sets none).
+    /// "Limit data each month", "Count months from day" or "Limit speed" wrap. A line is the label's own line height (its style's, or the font's line spacing where the style sets none).
     /// Held at the height the window really has on a small screen (the work area of 1366 by 768 with the taskbar, and of a common 1080p laptop at 150%), where the
-    /// choices scroll and the scroll bar takes its width from them, and on a tall screen where nothing scrolls.
+    /// choices scroll and the scroll bar shows, and on a tall screen where nothing scrolls; in light, dark and high contrast, whose window edge makes the inside the
+    /// narrowest; and at 100% and 150% screen scale, where the widths are rounded to whole pixels of the screen.
     /// </summary>
+    public static TheoryData<double, bool, BrandMode, double> LabelCases()
+    {
+        TheoryData<double, bool, BrandMode, double> cases = new();
+        foreach (BrandMode mode in PjLooks.All)
+        {
+            foreach (double scale in new[] { 1.0, 1.5 })
+            {
+                cases.Add(720, true, mode, scale);
+                cases.Add(1032 / 1.5, true, mode, scale);
+                cases.Add(2000, false, mode, scale);
+            }
+        }
+        return cases;
+    }
+
     [Theory]
-    [InlineData(720, true)]
-    [InlineData(1032 / 1.5, true)]
-    [InlineData(2000, false)]
-    public void NumberBoxLabelsAreOneLineAtDesignedSize(double workHeight, bool scrolls) => Sta.Run(() =>
+    [MemberData(nameof(LabelCases))]
+    public void NumberBoxLabelsAreOneLineAtDesignedSize(double workHeight, bool scrolls, BrandMode mode, double scale) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(100);
+        using IDisposable look = PjLooks.Force(mode);
         PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);
-        Looks.UseFluent(w, Looks.Theme.Light);
+        PjLooks.Dress(w, mode);
         // a made-up screen of that height, as CheckNothingClipped has: a MaxHeight of 720 set here is the emulated runner's own usable height, which the rule that holds the window
         // to its screen takes for its own and raises (to the out-of-sight screen's 2160), so nothing would scroll
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 1920, workHeight));
         Looks.ShowOutOfSight(w);
+        Looks.LayOutAt(w, scale);
         w.UpdateLayout();
+        string where = mode + " at " + (int)(scale * 100) + "% scaling, " + workHeight + " high: ";
         Assert.Equal(DesignedWidth, w.ActualWidth, 0.5);   // the designed width, not one the test chose
         Assert.Equal(scrolls ? Visibility.Visible : Visibility.Collapsed, w.AScroll.ComputedVerticalScrollBarVisibility);   // the case this height is for
         TextBlock[] labels =
@@ -358,7 +377,11 @@ public sealed class TextScaleLayoutTests
         foreach (TextBlock label in labels)
         {
             double line = double.IsNaN(label.LineHeight) ? label.FontFamily.LineSpacing * label.FontSize : label.LineHeight;
-            Assert.True(label.ActualHeight < line * 1.5, "\"" + label.Text + "\" is " + label.ActualHeight + " px high, more than one line of " + line + " px");
+            label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            double wants = label.DesiredSize.Width;
+            label.InvalidateMeasure();
+            w.UpdateLayout();
+            Assert.True(label.ActualHeight < line * 1.5, where + "\"" + label.Text + "\" is " + label.ActualHeight + " px high, more than one line of " + line + " px; it needs " + wants + " and has " + label.ActualWidth);
         }
         w.Close();
     });
@@ -374,11 +397,11 @@ public sealed class TextScaleLayoutTests
     [InlineData(225, 1.0, 1366, 720)]
     [InlineData(225, 1.5, 1920 / 1.5, 1032 / 1.5)]
     [InlineData(225, 2.0, 2560 / 2.0, 1392 / 2.0)]
-    public void NewestMessageNeverFallsBelowTheStripAtAnyScale(int percent, double scale, double workWidth, double workHeight) => Sta.Run(() =>
+    public void NewestMessageNeverFallsBelowTheStripAtAnyScale(int percent, double scale, double workWidth, double workHeight) => Sta.Run(() => PjLooks.Each(mode =>
     {
         using IDisposable size = TextScale.Force(percent);
         PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);
-        Looks.UseFluent(w, Looks.Theme.Light);
+        PjLooks.Dress(w, mode);
         w.MaxHeight = workHeight;
         _ = SettingsScenes.Answer(w, SharingProgramState.UpdateReady);   // the update's strip above the message, as the sharing check shows it
         Looks.ShowOutOfSight(w);
@@ -397,7 +420,7 @@ public sealed class TextScaleLayoutTests
                 where + "the message (" + said + ") is outside the visible part of the strip (" + strip + "; scrollable " + w.AStrips.ScrollableHeight + ")");
         }
         w.Close();
-    });
+    }));
 
     /// <summary>
     /// The "updated while it was open" notice is the first thing in the window, above the choices, in no scrolling part. When it arrives while a person is typing in a box
@@ -408,12 +431,12 @@ public sealed class TextScaleLayoutTests
     [InlineData(150, 1.0, 1366, 720)]
     [InlineData(225, 1.0, 1366, 720)]
     [InlineData(225, 1.5, 1920 / 1.5, 1032 / 1.5)]
-    public void WhileOpenNoticeBelowAMessageAndKeyboardStayInSight(int percent, double scale, double workWidth, double workHeight) => Sta.Run(() =>
+    public void WhileOpenNoticeBelowAMessageAndKeyboardStayInSight(int percent, double scale, double workWidth, double workHeight) => Sta.Run(() => PjLooks.Each(mode =>
     {
         Sta.UseDispatcherContext();
         using IDisposable size = TextScale.Force(percent);
         PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);
-        Looks.UseFluent(w, Looks.Theme.Light);
+        PjLooks.Dress(w, mode);
         w.MaxHeight = workHeight;
         SettingsScenes.ProgramIs program = SettingsScenes.Answer(w, SharingProgramState.UpdateReady);   // sharing to update; this copy not replaced yet
         Looks.ShowOutOfSight(w);
@@ -454,16 +477,16 @@ public sealed class TextScaleLayoutTests
         Rect said = Box(w.AProblem, w);
         Assert.True(said.Top >= strip.Top - 0.5 && said.Bottom <= strip.Bottom + 0.5, where + "and the message is not in sight (" + said + ")");
         w.Close();
-    });
+    }));
 
     [Fact]
-    public void FiguresStartInViewAtBiggestTextOnSmallScreen() => Sta.Run(() =>
+    public void FiguresStartInViewAtBiggestTextOnSmallScreen() => Sta.Run(() => PjLooks.Each(mode =>
     {
         // the emblem grows with the text, but not past one and a half times (it filled the window at 225% and pushed the figures out of sight)
         using IDisposable size = TextScale.Force(225);
         PjMain w = new();
         w.Apply(Running with { ClientsNow = 0, BrokerOk = false, PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero) }, DateTimeOffset.Now);
-        Looks.UseFluent(w, Looks.Theme.Light);
+        PjLooks.Dress(w, mode);
         w.MaxHeight = 720;   // a 1366x768 screen's work area
         Looks.ShowOutOfSight(w);
         FrameworkElement emblem = (FrameworkElement)w.AHero.Template.FindName("AEmblem", w.AHero);
@@ -473,18 +496,18 @@ public sealed class TextScaleLayoutTests
         double top = Box(w.AToday, w).Top - Box(scroll, w).Top;
         Assert.True(top < scroll.ViewportHeight - 100, "the figures start at " + top + " in a viewport " + scroll.ViewportHeight + " tall: at least 100 of them must show without scrolling");
         w.Close();
-    });
+    }));
 
     // ---- the footer ----
 
     [Theory]
     [InlineData(100)]
     [InlineData(225)]
-    public void FooterWrapsLongLabelsAtNarrowestWidth(int percent) => Sta.Run(() =>
+    public void FooterWrapsLongLabelsAtNarrowestWidth(int percent) => Sta.Run(() => PjLooks.Each(mode =>
     {
         using IDisposable size = TextScale.Force(percent);
         PjMain w = ShownMain();
-        Looks.UseFluent(w, Looks.Theme.Light);
+        PjLooks.Dress(w, mode);
         w.Width = w.MinWidth;   // the narrowest a person can make it (it grows with the text)
         string label = LongLabel + " and then some more words after that";   // more than one line at either text size, the narrowest width growing with the text
         w.AAction.Content = label;
@@ -514,13 +537,13 @@ public sealed class TextScaleLayoutTests
         Assert.True(settings.Top >= title.Bottom - 0.5 && about.Top >= title.Bottom - 0.5, "the band's links did not go below its name (" + title + ")");
         Assert.True(action.Top >= Box(w.AUpdated, w).Bottom - 0.5, "the button did not go below the time");
         w.Close();
-    });
+    }));
 
     [Fact]
-    public void WithRoomFooterAndHeaderLinksSitFlushOnOneLine() => Sta.Run(() =>
+    public void WithRoomFooterAndHeaderLinksSitFlushOnOneLine() => Sta.Run(() => PjLooks.Each(mode =>
     {
         PjMain w = ShownMain();
-        Looks.UseFluent(w, Looks.Theme.Light);
+        PjLooks.Dress(w, mode);
         Looks.ShowOutOfSight(w);   // 480 wide: room for all of it
         Rect action = Box(w.AAction, w), settings = Box(w.ASettings, w), about = Box(w.AAbout, w), updated = Box(w.AUpdated, w);
         // the footer: the time at the start, the button flush with the end of what the bar holds, on one line
@@ -536,7 +559,7 @@ public sealed class TextScaleLayoutTests
         Assert.True(title.Right < settings.Left);
         Assert.Equal(Box(w.AHeader, w).Right - 16, about.Right, 1.0);   // the band keeps 16 at its end
         w.Close();
-    });
+    }));
 
     // ---- high contrast: what a real switch showed ----
 
