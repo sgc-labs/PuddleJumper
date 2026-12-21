@@ -38,8 +38,7 @@
     <UseWPF>true</UseWPF>
     <!-- WPF's generated Main (App.xaml) is not the entry: Program.Main is, so a copy started with administrator rights starts again as the person before anything else -->
     <StartupObject>PuddleJumper.App.Program</StartupObject>
-    <!-- what Explorer's Properties, Task Manager and the installer's list show for the program (Directory.Build.props says SGC Labs, the name the shared libraries carry) -->
-    <Product>Puddle Jumper</Product>
+    <!-- what Explorer's Properties and Task Manager show for the program; its product name, Puddle Jumper, is Directory.Build.props', as for every program of the app -->
     <AssemblyTitle>Puddle Jumper</AssemblyTitle>
     <!-- the program's icon in Explorer, and its windows' in Alt+Tab and the taskbar -->
     <ApplicationIcon>..\..\assets\logo-pj\PuddleJumper.ico</ApplicationIcon>

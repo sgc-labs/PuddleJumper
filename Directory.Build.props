@@ -17,6 +17,7 @@
     <Deterministic>true</Deterministic>
     <InvariantGlobalization>false</InvariantGlobalization>
     <Company>SGC Labs</Company>
+    <!-- every program of the app; the shared libraries are built under lib\sgc-shared's own Directory.Build.props and carry the name it gives them -->
     <Product>Puddle Jumper</Product>
     <Copyright>Copyright (C) 2026 SGC Labs contributors</Copyright>
     <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
