@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.ComponentModel;
+
+namespace PuddleJumper.Core;
+
+/// <summary>
+/// The person's Start sharing and Stop sharing, whatever the service is doing when they press. The sharing program keeps a stop itself
+/// (the file <c>data\stopped</c>), so both are sent to the service and nothing here writes a file or needs more than the rights to start,
+/// pause and continue it.
+/// <para>Start: a paused service is continued; one that is not running is started, and continued if it comes up stopped.
+/// Stop: a running service is paused; one that is not running is started with the one argument that makes it come up stopped, so that
+/// Windows starting it later (after a restart of the PC, or after a failure) shares nothing.</para>
+/// </summary>
+public static partial class SnowflakeServiceControl
+{
+    /// <summary>How often the service is asked for its state while a Start or a Stop is going on.</summary>
+    internal static readonly TimeSpan SwitchStep = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>The longest a Start or a Stop waits for the service to get there: 30 seconds, the time Windows gives a service to start.</summary>
+    internal const int SwitchSteps = 120;
+
+    private const int StartPending = 2, StopPending = 3;   // SERVICE_START_PENDING, SERVICE_STOP_PENDING
+    private const int Disabled = 4;                    // SERVICE_DISABLED
+    private const int ServiceDisabled = 1058;          // ERROR_SERVICE_DISABLED
+    private const int AlreadyRunning = 1056;           // ERROR_SERVICE_ALREADY_RUNNING
+    private const int CannotAcceptControl = 1061;      // ERROR_SERVICE_CANNOT_ACCEPT_CTRL: between states; asked again at the next look
+
+    /// <summary>Starts sharing: when this returns <see cref="ControlResult.Done"/>, Windows says the service is running and not paused.</summary>
+    public static Task<ControlResult> StartSharingAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) =>
+        SwitchSharingAsync(on: true, ThisPc, ServiceControlCalls.Send, service, Task.Delay, cancel);
+
+    /// <summary>
+    /// Stops sharing so that it stays stopped: when this returns <see cref="ControlResult.Done"/>, Windows says the service is paused,
+    /// or it is switched off in Windows and cannot start.
+    /// </summary>
+    public static Task<ControlResult> StopSharingAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) =>
+        SwitchSharingAsync(on: false, ThisPc, ServiceControlCalls.Send, service, Task.Delay, cancel);
+
+    /// <summary>Whether the service is switched off in Windows (start type Disabled), so that no press here can start it. False when Windows will not say.</summary>
+    public static Task<bool> IsSwitchedOffAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) =>
+        IsSwitchedOffAsync(ThisPc, service, cancel);
+
+    internal static async Task<bool> IsSwitchedOffAsync(IServiceQuery query, string service, CancellationToken cancel, TimeSpan? wait = null)
+    {
+        CheckName(service);
+        try
+        {
+            return await Task.Run(() => query.Config(service) is { StartCode: Disabled }, cancel).WaitAsync(wait ?? Wait, cancel).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is Win32Exception or TimeoutException)
+        {
+            return false;   // not being able to tell is "no": a press then gets Windows' own answer
+        }
+    }
+
+    /// <summary><see cref="StartSharingAsync"/> and <see cref="StopSharingAsync"/> with the service manager, the sender and the wait given (for the tests).</summary>
+    internal static async Task<ControlResult> SwitchSharingAsync(
+        bool on, IServiceQuery query, Func<string, ServiceRequest, int> send, string service, Func<TimeSpan, CancellationToken, Task> delay, CancellationToken cancel)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(send);
+        ArgumentNullException.ThrowIfNull(delay);
+        CheckName(service);
+        bool started = false, sent = false;
+        int runningSeen = 0;
+        for (int step = 0; step < SwitchSteps; step++)
+        {
+            cancel.ThrowIfCancellationRequested();
+            (ServiceStatus? status, int? error) = await Task.Run(() => Read(query, service), cancel).ConfigureAwait(false);
+            if (error is { } refused) { return ResultOf(refused); }
+            if (status is null) { return ControlResult.NotInstalled; }
+            switch (status.State)
+            {
+                case StoppedState when started:
+                    return ControlResult.Failed;   // it started and ended again
+                case StoppedState:
+                    int startError = await Task.Run(() => send(service, on ? ServiceRequest.Start : ServiceRequest.StartStopped), cancel).ConfigureAwait(false);
+                    if (startError == ServiceDisabled) { return on ? ControlResult.SwitchedOff : ControlResult.Done; }   // switched off in Windows: nothing shares and nothing starts it
+                    if (startError is not (0 or AlreadyRunning)) { return ResultOf(startError); }
+                    started = true;
+                    break;
+                case RunningState when !on:
+                    if (!sent)
+                    {
+                        int pauseError = await Task.Run(() => send(service, ServiceRequest.Pause), cancel).ConfigureAwait(false);
+                        if (pauseError is not (0 or CannotAcceptControl)) { return ResultOf(pauseError); }
+                        sent = pauseError == 0;
+                    }
+                    break;
+                case RunningState:
+                    // A program this press started says Running first and Paused a moment later when it kept a stop: it counts once it has been seen twice.
+                    // One that was running already, or that has taken this press's Continue, is sharing.
+                    if (!started || sent || ++runningSeen >= 2) { return ControlResult.Done; }
+                    break;
+                case PausedState when !on:
+                    return ControlResult.Done;
+                case PausedState:
+                    if (!sent)
+                    {
+                        int continueError = await Task.Run(() => send(service, ServiceRequest.Continue), cancel).ConfigureAwait(false);
+                        if (continueError is not (0 or CannotAcceptControl)) { return ResultOf(continueError); }
+                        sent = continueError == 0;
+                    }
+                    break;
+                case StartPending or StopPending:
+                default:
+                    break;   // between states: looked at again
+            }
+            await delay(SwitchStep, cancel).ConfigureAwait(false);
+        }
+        return ControlResult.Failed;   // it did not get there in the time Windows gives a service to start
+    }
+}

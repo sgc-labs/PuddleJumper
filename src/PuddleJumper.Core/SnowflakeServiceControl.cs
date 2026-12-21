@@ -48,6 +48,9 @@ public enum ControlResult
 
     /// <summary>The service exists, but its settings are closed to this Windows account because another account set up sharing.</summary>
     SetUpByAnother,
+
+    /// <summary>The service is switched off in Windows (start type Disabled, ERROR_SERVICE_DISABLED): no press in the app can start it.</summary>
+    SwitchedOff,
 }
 
 /// <summary>What the person can do with the proxy from its window, given what it is doing.</summary>
@@ -350,6 +353,7 @@ public static partial class SnowflakeServiceControl
         ControlResult.Refused => Refusal(action),
         ControlResult.ProgramMissing => "Snowflake is missing from this PC.",
         ControlResult.ProgramBlocked => "Your antivirus stopped Snowflake from starting.",
+        ControlResult.SwitchedOff => SwitchedOffInWindows,
         _ => "Windows did not take that, so try again.",
     };
 

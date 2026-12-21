@@ -11,6 +11,9 @@ internal enum ServiceRequest
     Start,
     Pause,
     Continue,
+
+    /// <summary>Start, with the one argument the sharing program takes: it comes up stopped and keeps that (the person's Stop sharing while it was not running).</summary>
+    StartStopped,
 }
 
 /// <summary>
@@ -27,17 +30,22 @@ internal static class ServiceControlCalls
     private const int ControlContinue = 3;              // SERVICE_CONTROL_CONTINUE
     private const int StatusBytes = 28;                 // SERVICE_STATUS: seven 32-bit numbers
 
+    /// <summary>The start argument of <see cref="ServiceRequest.StartStopped"/>: the sharing program's <c>startStoppedArg</c> (snowflake/host/choice.go). It takes no other.</summary>
+    internal const string StartStoppedArgument = "stopped";
+
     /// <summary>Sends the request. Returns 0 if Windows accepted it, else the Windows error number (see <see cref="SnowflakeServiceControl.ResultOf"/>).</summary>
     internal static int Send(string service, ServiceRequest request)
     {
         ArgumentNullException.ThrowIfNull(service);
         using ServiceHandle manager = NativeMethods.OpenSCManagerW(null, null, ScManagerConnect);
         if (manager.IsInvalid) { return Marshal.GetLastPInvokeError(); }
-        using ServiceHandle handle = NativeMethods.OpenServiceW(manager, service, request == ServiceRequest.Start ? ServiceStart : ServicePauseContinue);
+        using ServiceHandle handle = NativeMethods.OpenServiceW(manager, service, request is ServiceRequest.Start or ServiceRequest.StartStopped ? ServiceStart : ServicePauseContinue);
         if (handle.IsInvalid) { return Marshal.GetLastPInvokeError(); }
         bool accepted = request switch
         {
             ServiceRequest.Start => NativeMethods.StartServiceW(handle, 0, IntPtr.Zero),
+            // The first string is the service's name and the arguments follow it (Microsoft Learn, StartServiceW, lpServiceArgVectors).
+            ServiceRequest.StartStopped => NativeMethods.StartServiceW(handle, 2, [service, StartStoppedArgument]),
             ServiceRequest.Pause => NativeMethods.ControlService(handle, ControlPause, new byte[StatusBytes]),
             _ => NativeMethods.ControlService(handle, ControlContinue, new byte[StatusBytes]),
         };
@@ -81,6 +89,11 @@ internal static class ServiceControlCalls
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool StartServiceW(ServiceHandle service, int argumentCount, IntPtr arguments);
+
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool StartServiceW(ServiceHandle service, int argumentCount, [MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.LPWStr)] string[] arguments);
 
         [DllImport("advapi32.dll", ExactSpelling = true, SetLastError = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
