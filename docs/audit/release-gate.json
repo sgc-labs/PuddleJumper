@@ -1,5 +1,27 @@
 {
   "versionFiles": ["Directory.Build.props"],
   "versionLine": "<Version(Prefix|Suffix)?>",
-  "installer": true
+  "installer": true,
+  "sensitivePaths": [
+    "src/PuddleJumper.Elevated/",
+    "src/PuddleJumper.Setup/",
+    "installer/",
+    "lib/sgc-shared/src/Sgc.Launcher/",
+    "lib/sgc-shared/src/Sgc.Setup/",
+    "lib/sgc-shared/src/Sgc.Core/Security/",
+    "lib/sgc-shared/src/Sgc.Core/Elevated*",
+    "src/PuddleJumper.Core/SnowflakeOperations.cs",
+    "src/PuddleJumper.Core/SnowflakeSetup*.cs",
+    "src/PuddleJumper.Core/SnowflakeUpdate.cs",
+    "src/PuddleJumper.Core/SnowflakeRemove.cs",
+    "src/PuddleJumper.Core/SnowflakeSettingsChange.cs",
+    "src/PuddleJumper.Core/SnowflakeGeoIpUpdate.cs",
+    "src/PuddleJumper.Core/SnowflakeService*.cs",
+    "src/PuddleJumper.Core/ServiceSddl.cs",
+    "src/PuddleJumper.App/RefusalFixes.cs",
+    "src/PuddleJumper.App/AsThePerson.cs",
+    "src/PuddleJumper.App/UnelevatedStart.cs",
+    "src/PuddleJumper.App/AppUninstall.cs",
+    "tools/PjPack/"
+  ]
 }
