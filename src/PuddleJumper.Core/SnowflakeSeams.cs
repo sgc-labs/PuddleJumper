@@ -59,13 +59,13 @@ public interface IProxyFiles
     /// <summary>Creates the proxy folder with its permissions set at creation, plus its data folder and the given files. None of them may already exist.</summary>
     /// <param name="userSid">The account that runs setup. Besides the service, administrators and the system, only this account may read the folders.</param>
     /// <param name="files">File name to content.</param>
-    void Create(string root, string serviceSid, string userSid, IReadOnlyDictionary<string, byte[]> files);
+    void Create(string root, string serviceSid, string? userSid, IReadOnlyDictionary<string, byte[]> files);
 
     /// <summary>
     /// Gives an existing proxy folder, its data folder and the files that inherit from them the permissions <see cref="Create"/> sets.
     /// A file with its own permissions (the crash records) keeps them.
     /// </summary>
-    void ProtectFolders(string root, string serviceSid, string userSid);
+    void ProtectFolders(string root, string serviceSid, string? userSid);
 
     /// <summary>Why this folder is not one that may be acted on (not admin-only, a link anywhere in it), or null.</summary>
     string? FolderProblem(string root);

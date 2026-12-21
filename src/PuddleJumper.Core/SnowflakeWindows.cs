@@ -241,7 +241,7 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     }
 
     /// <inheritdoc />
-    public void Create(string root, string serviceSid, string userSid, IReadOnlyDictionary<string, byte[]> files)
+    public void Create(string root, string serviceSid, string? userSid, IReadOnlyDictionary<string, byte[]> files)
     {
         ArgumentNullException.ThrowIfNull(files);
         string full = Path.GetFullPath(root).TrimEnd('\\');
@@ -313,7 +313,7 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     }
 
     /// <inheritdoc />
-    public void ProtectFolders(string root, string serviceSid, string userSid)
+    public void ProtectFolders(string root, string serviceSid, string? userSid)
     {
         byte[] rootSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.RootSddl(serviceSid, userSid));
         byte[] dataSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.DataSddl(serviceSid, userSid));

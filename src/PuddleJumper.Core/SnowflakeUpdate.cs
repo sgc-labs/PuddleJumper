@@ -63,6 +63,29 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         return new Run(this, userSid).Steps();
     }
 
+    /// <summary>
+    /// The steps for the setup program, and for the app's Start sharing when sharing needs putting right: the same steps as <see cref="Plan"/>, with these differences:
+    /// <list type="bullet">
+    /// <item>No account has to be the one that set sharing up. The sharing must be provably Puddle Jumper's instead: the folder's marker says so
+    /// (<see cref="SnowflakeLayout.MarkerProvesPuddleJumper"/>) or the service carries its record (<paramref name="records"/>). The marker naming the
+    /// service is not enough.</item>
+    /// <item>The one person in the service's rules stays the one account that may read the folders. With none there, or more than one,
+    /// <paramref name="candidateSid"/> becomes that person (null: nobody), and is then the only person in the rules.</item>
+    /// <item>With <paramref name="everyone"/>, everyone signed in at the PC may start, pause and continue the service; without it that rule is taken away.</item>
+    /// <item>A service from before the record existed gets its record.</item>
+    /// </list>
+    /// </summary>
+    internal IReadOnlyList<ElevatedStep> PlanForInstall(string? candidateSid, bool everyone, IServiceRecords? records)
+    {
+        if (candidateSid is not null) { _ = ServiceSddl.Trustee(candidateSid); }   // throws for anything but a local or domain account
+        _ = SnowflakeServiceCommands.Create(service, "x", SnowflakeLayout.ImagePath(root));
+        _ = SnowflakeLayout.IsPinned([], pinnedSha256);
+        return new Run(this, candidateSid, new ForInstall(everyone, records)).Steps();
+    }
+
+    /// <summary>What a run for the setup program does differently (<see cref="PlanForInstall"/>).</summary>
+    private sealed record ForInstall(bool Everyone, IServiceRecords? Records);
+
     private enum Work
     {
         /// <summary>The program in use is the right one and nothing is beside it: nothing to do.</summary>
@@ -75,8 +98,11 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         Swap,
     }
 
-    private sealed class Run(SnowflakeUpdate op, string userSid)
+    private sealed class Run(SnowflakeUpdate op, string? userSid, ForInstall? install = null)
     {
+        private string? _reader = install is null ? userSid : null;
+        private string? _rulesBefore;
+
         private readonly SnowflakeService _service = new(op.Sc, op.Delay);
         private readonly GeoIpRefresh? _refresh = op.GeoIp is null ? null : new GeoIpRefresh(op.Conf, op.Lists, op.GeoIp, op.Root);
         private SnowflakeSettings _current = SnowflakeSettings.Default(SnowflakePorts.Lowest);
@@ -94,6 +120,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             new("Checking that this sharing is yours", Check, Checks: true),
             new("Looking at the sharing program", Look, Checks: true),
             new("Looking for a newer list of countries", Find, Checks: true),
+            .. install is not null ? (ElevatedStep[])[new(SnowflakeSetup.WhoStep, Who, UndoWho)] : [],
             new("Stopping sharing for a moment, if needed", Stop, UndoStop),
             new("Replacing the sharing program", Swap, UndoSwap),
             .. op.Blocks is not null ? (ElevatedStep[])[new(SnowflakeSetup.BlockStep, Block, UndoBlock)] : [],   // once the program is in its place (a run cut short has it missing until the swap) and before it starts
@@ -113,9 +140,19 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             string? image = config?.ImagePath;
             if (!string.Equals(image, SnowflakeLayout.ImagePath(op.Root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (op.Files.FolderProblem(op.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
-            if (!SnowflakeLayout.MarkerIsFor(op.Files.ReadMarker(op.Root), op.Service)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
-            // The person is the one who set it up: the service lets them start, stop and pause it (the helper itself already refused any account but the app's).
-            if (!await _service.IsThePersonsAsync(op.Service, userSid, ct).ConfigureAwait(false)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+            string? marker = op.Files.ReadMarker(op.Root);
+            if (!SnowflakeLayout.MarkerIsFor(marker, op.Service)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+            if (install is null)
+            {
+                // The person is the one who set it up: the service lets them start, stop and pause it (the helper itself already refused any account but the app's).
+                if (!await _service.IsThePersonsAsync(op.Service, userSid!, ct).ConfigureAwait(false)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+            }
+            else
+            {
+                // Nobody's own: it must be provably Puddle Jumper's. The marker's own line, or the record on the service; a marker that only names the service is another app's too.
+                if (!SnowflakeLayout.MarkerProvesPuddleJumper(marker, op.Service) && install.Records?.ProvesPuddleJumper(op.Service) != true) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+                await FindReaderAsync(ct).ConfigureAwait(false);
+            }
             _startType = config?.StartType ?? "demand";
             // The settings are kept as they are, so a swap needs settings the new program reads.
             // Look refuses otherwise. With nothing to swap, the settings are not this run's concern.
@@ -130,6 +167,59 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             // Windows Firewall must answer before anything is changed, as in set-up: a stopped firewall then fails the run here, with nothing changed,
             // instead of after sharing was stopped and its program swapped.
             _ = op.Blocks?.Find(SnowflakeProxy.HomeNetworkBlockName(op.Service));
+        }
+
+        /// <summary>
+        /// Who may read the folders after this run: the one person in the service's rules, as an earlier set-up left it. With none, or more than one, the
+        /// account this run was given (null: nobody). The folder's own rules are never read: they are only ever written from this.
+        /// </summary>
+        private async Task FindReaderAsync(CancellationToken ct)
+        {
+            ScResult shown = await op.Sc.RunAsync(SnowflakeServiceCommands.SdShow(op.Service), ct).ConfigureAwait(false);
+            if (!shown.Ok) { throw new InvalidOperationException("The service's permissions could not be read."); }
+            _rulesBefore = shown.Output.Trim();
+            IReadOnlyList<string> people = ServiceSddl.PeopleGranted(_rulesBefore);   // throws for rules that are not a service's: nothing has been changed
+            _reader = userSid;
+            if (people is [var one])
+            {
+                try { _reader = ServiceSddl.SidOf(one); }
+                catch (ArgumentException) { _reader = userSid; }   // a rule for something that is not a person's account: not kept
+            }
+        }
+
+        /// <summary>
+        /// Writes the service's rules as this version sets them: the reader's rule and no other person's, and the rule for everyone signed in, there or
+        /// not as asked. Also gives a service from before the record existed its record. Rules that are already so are not written again.
+        /// </summary>
+        private async Task Who(CancellationToken ct)
+        {
+            if (install!.Records is { } records && !records.ProvesPuddleJumper(op.Service)) { records.Write(op.Service); }   // not undone: it says only what the checks already showed
+            string updated = _rulesBefore!;
+            foreach (string person in ServiceSddl.PeopleGranted(updated))
+            {
+                string sid;
+                try { sid = ServiceSddl.SidOf(person); }
+                catch (ArgumentException) { continue; }   // not a person's account: Windows' own or another program's rule, left as it is
+                if (!string.Equals(sid, _reader, StringComparison.OrdinalIgnoreCase)) { updated = ServiceSddl.WithUser(updated, sid, grant: false); }
+            }
+            string? readerRule = _reader is null ? null : $"(A;;{ServiceSddl.StartStopPauseRights};;;{ServiceSddl.Trustee(_reader)})";
+            if (readerRule is not null && !updated.Contains(readerRule, StringComparison.Ordinal)) { updated = ServiceSddl.WithUser(updated, _reader!, grant: true, ServiceSddl.StartStopPauseRights); }
+            updated = ServiceSddl.WithEveryone(updated, install.Everyone);
+            if (string.Equals(updated, _rulesBefore, StringComparison.Ordinal)) { _rulesBefore = null; return; }   // nothing to write, nothing to put back
+            await _service.RunAsync(SnowflakeServiceCommands.SdSet(op.Service, updated), "setting the service's permissions", ct).ConfigureAwait(false);
+            ScResult after = await op.Sc.RunAsync(SnowflakeServiceCommands.SdShow(op.Service), ct).ConfigureAwait(false);
+            bool everyoneThere = after.Ok && after.Output.Contains(ServiceSddl.EveryoneRule, StringComparison.Ordinal);
+            if (!after.Ok || everyoneThere != install.Everyone || (readerRule is not null && !after.Output.Contains(readerRule, StringComparison.Ordinal)))
+            {
+                throw new InvalidOperationException("The service's permissions were not recorded.");
+            }
+        }
+
+        /// <summary>The service's rules as they were found.</summary>
+        private async Task UndoWho(CancellationToken ct)
+        {
+            if (_rulesBefore is null) { return; }
+            await _service.RunAsync(SnowflakeServiceCommands.SdSet(op.Service, _rulesBefore), "putting the service's permissions back", ct).ConfigureAwait(false);
         }
 
         private Task Look(CancellationToken ct)
@@ -199,7 +289,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             // A proxy set up by an earlier version let every account read its folder and its data folder (see SnowflakeLayoutRights.RootSddl and DataSddl): closed here, in the
             // first step that changes anything, whether or not there is a program to replace. The checks before it change nothing, so a refusal from them changes nothing.
             // There is nothing to undo: a later failure is no reason to open them again.
-            op.Files.ProtectFolders(op.Root, ServiceIdentity.Sid(op.Service), userSid);
+            op.Files.ProtectFolders(op.Root, ServiceIdentity.Sid(op.Service), _reader);
             if (_work != Work.Swap) { return; }
             string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
             if (state is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }

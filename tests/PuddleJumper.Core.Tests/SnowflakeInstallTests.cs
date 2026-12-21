@@ -1,0 +1,414 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.ComponentModel;
+using System.Text;
+using System.Text.Json;
+
+namespace PuddleJumper.Core.Tests;
+
+/// <summary>
+/// Putting sharing right, as the setup program and the app's Start sharing run it: one test or more for each thing it can find on a PC.
+/// It asks nothing, never starts sharing that was stopped, names no account on the folders but the one reader, and changes nothing that is
+/// not provably Puddle Jumper's.
+/// </summary>
+public sealed class SnowflakeInstallTests
+{
+    private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
+    private const string Service = "SgcSnowflake";
+    private const string Other = "S-1-5-21-1000000000-2000000000-3000000000-1002";
+    private static readonly byte[] OldProgram = Encoding.ASCII.GetBytes("the program before the upgrade");
+    private static readonly string ReaderRule = $"(A;;{ServiceSddl.StartStopPauseRights};;;{FakePc.UserSid})";
+
+    private static SnowflakeInstall Install(FakePc pc, bool protection = false)
+    {
+        SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask, random: _ => 1, inventory: pc, limits: pc, records: pc);
+        SnowflakeUpdate update = new(pc, pc, pc, pc, pc, FakePc.ExeSha, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, stop: pc);
+        return new SnowflakeInstall(setup, update, pc, pc, pc, pc, pc, pc, Root, Service, pc, (_, _) => Task.CompletedTask, () => protection);
+    }
+
+    private static Dictionary<string, JsonElement> Args(string? account = FakePc.UserSid) =>
+        account is null ? [] : new() { ["userSid"] = JsonSerializer.SerializeToElement(account) };
+
+    private static Task<ElevatedResult> RunAsync(FakePc pc, string? account = FakePc.UserSid, bool protection = false) =>
+        ElevatedRunner.RunAsync(Install(pc, protection), new ElevatedRequest(SnowflakeInstall.OperationName, Args(account), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+
+    /// <summary>A PC with sharing as an earlier version's set-up left it: running, this account its one person, the program before the upgrade.</summary>
+    private static async Task<FakePc> WithEarlierSetUpAsync(string state = "RUNNING", bool oldProgram = true)
+    {
+        FakePc pc = new();
+        SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask, random: _ => 1, limits: pc, records: pc);
+        Dictionary<string, JsonElement> args = new()
+        {
+            ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid), ["capacity"] = JsonSerializer.SerializeToElement(25), ["capGB"] = JsonSerializer.SerializeToElement(50),
+            ["capDay"] = JsonSerializer.SerializeToElement(7), ["pauseOnBattery"] = JsonSerializer.SerializeToElement(false), ["pauseOnMetered"] = JsonSerializer.SerializeToElement(false),
+        };
+        Assert.True((await ElevatedRunner.RunAsync(setup, new ElevatedRequest(SnowflakeSetup.OperationName, args, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None)).Done);
+        if (oldProgram) { pc.Folder![SnowflakeLayout.ExeName] = OldProgram; }
+        pc.ServiceState = state;
+        pc.Log.Clear();
+        return pc;
+    }
+
+    // ---- nothing of ours on the PC
+
+    [Fact]
+    public async Task ANewPcIsSetUpAndLeftStopped()
+    {
+        FakePc pc = new();
+        ElevatedResult r = await RunAsync(pc);
+        Assert.True(r.Done);
+        Assert.Equal("PAUSED", pc.ServiceState);                      // the program is up and shares nothing
+        Assert.Equal("delayed-auto", pc.StartType);
+        Assert.Equal(ProxyStop.NoTime, pc.StopContent);               // nobody stopped it: it has not been started
+        Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
+        Assert.Equal(SnowflakeSetup.StartingSettings with { MetricsPort = pc.Settings().MetricsPort }, pc.Settings() with { GeoIP = false, GeoIPv6 = false });
+        Assert.Equal(RegistryServiceRecords.RecordValue, pc.ServiceRecord);
+        Assert.DoesNotContain("sc pause", pc.Log);                    // it came up stopped by itself
+    }
+
+    [Fact]
+    public async Task TheStopIsInPlaceBeforeWindowsIsToldToStartItAndBeforeItsFirstStart()
+    {
+        FakePc pc = new();
+        Assert.True((await RunAsync(pc)).Done);
+        List<string> order = [.. pc.Log.Where(l => l is "stop make" or "sc config" or "sc start" or "folder create" or "sc create")];
+        Assert.Equal(["sc create", "folder create", "stop make", "sc config", "sc start"], order);
+    }
+
+    [Fact]
+    public async Task TheStartingSettingsAreTheOnesThePersonIsTold()
+    {
+        SnowflakeSettings s = SnowflakeSetup.StartingSettings;
+        Assert.Equal((10, 0, 1, true, true, true), (s.Capacity, s.CapGB, s.CapDay, s.PauseOnBattery, s.PauseOnMetered, s.Enabled));
+        await Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task TheAccountGivenIsTheOneReaderAndEveryoneMayStartAndStop()
+    {
+        FakePc pc = new();
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal(FakePc.UserSid, pc.FolderReaderSid);
+        Assert.Contains(ReaderRule, pc.Sddl, StringComparison.Ordinal);
+        Assert.Equal(SnowflakeInstall.EveryoneMayStartAndStop, pc.Sddl.Contains(ServiceSddl.EveryoneRule, StringComparison.Ordinal));
+        Assert.Equal([FakePc.UserSid], ServiceSddl.PeopleGranted(pc.Sddl));   // the group's rule is never counted as a person
+    }
+
+    [Theory]
+    [InlineData(null, false)]             // a setup run by the system: no person to name
+    [InlineData(FakePc.UserSid, true)]    // administrator protection: the approving account is not the person's
+    public async Task WithNoPersonToNameNobodyReadsTheFolders(string? account, bool protection)
+    {
+        FakePc pc = new();
+        Assert.True((await RunAsync(pc, account, protection)).Done);
+        Assert.Null(pc.FolderReaderSid);
+        Assert.Empty(ServiceSddl.PeopleGranted(pc.Sddl));
+        Assert.Equal("PAUSED", pc.ServiceState);
+    }
+
+    [Fact]
+    public void TheFoldersRulesNameNoGroupAndNoOneWhenThereIsNoReader()
+    {
+        string sid = ServiceIdentity.Sid(Service);
+        foreach (string rules in new[] { SnowflakeLayoutRights.RootSddl(sid, null), SnowflakeLayoutRights.DataSddl(sid, null), SnowflakeLayoutRights.RootFileDacl(sid, null), SnowflakeLayoutRights.DataFileDacl(sid, null) })
+        {
+            Assert.DoesNotContain("S-1-5-21", rules, StringComparison.Ordinal);
+            foreach (string group in new[] { ";IU)", ";AU)", ";BU)", ";WD)", ";S-1-5-4)", ";S-1-1-0)", ";S-1-5-11)", ";S-1-5-32-545)" }) { Assert.DoesNotContain(group, rules, StringComparison.Ordinal); }
+        }
+        Assert.Equal(SnowflakeLayoutRights.RootSddl(sid, FakePc.UserSid).Replace($"(A;OICI;0x1200a9;;;{FakePc.UserSid})", string.Empty, StringComparison.Ordinal), SnowflakeLayoutRights.RootSddl(sid, null));
+    }
+
+    [Fact]
+    public async Task ATorBridgeDoesNotRefuseItButAnotherProxyDoes()
+    {
+        FakePc bridge = new();
+        bridge.Tors.Add(new("tor", @"C:\Tor\torrc", "BridgeRelay 1"));
+        Assert.True((await RunAsync(bridge)).Done);                   // nothing is shared yet: the app asks when Start sharing is pressed
+        Assert.Equal("PAUSED", bridge.ServiceState);
+
+        FakePc other = new();
+        other.OtherProxies.Add("SomeoneElsesSnowflake");
+        ElevatedResult r = await RunAsync(other);
+        Assert.False(r.Done);
+        Assert.Equal(ElevatedWhy.OtherProxy, r.Why);
+        Assert.Null(other.ServiceState);
+    }
+
+    [Fact]
+    public async Task AProgramThatDoesNotStayStoppedLeavesNothingBehind()
+    {
+        FakePc pc = new() { StopNeverShows = true, PauseNeverShows = true };   // it would be sharing with nobody having pressed Start
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.Null(pc.ServiceState);
+        Assert.Null(pc.Folder);
+        Assert.Null(pc.StopContent);
+    }
+
+    [Fact]
+    public async Task AFailedStartLeavesNothingWindowsStartsByItself()
+    {
+        FakePc pc = new() { Answer = "it did not answer" };
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.Equal(ElevatedRunner.PutBack, r.Reason);
+        Assert.Null(pc.ServiceState);
+        Assert.Null(pc.Folder);
+    }
+
+    // ---- a folder of ours, its service gone
+
+    [Fact]
+    public async Task AFolderOfOursWithNoServiceKeepsItsSettingsAndItsSpeedLimit()
+    {
+        FakePc pc = await WithEarlierSetUpAsync();
+        SnowflakeSettings before = pc.Settings();
+        pc.Limits[SnowflakeProxy.SpeedLimitName(Service)] = new SpeedLimit(Path.Combine(Root, SnowflakeLayout.ExeName), 20_000_000);
+        pc.ServiceState = null;   // deleted by hand, or a removal cut short
+        pc.ServiceRecord = null;
+        pc.Sddl = FakePc.Original;
+        Assert.True((await RunAsync(pc)).Done);
+        SnowflakeSettings after = pc.Settings();
+        Assert.Equal((before.Capacity, before.CapGB, before.CapDay, before.PauseOnBattery, before.PauseOnMetered), (after.Capacity, after.CapGB, after.CapDay, after.PauseOnBattery, after.PauseOnMetered));
+        Assert.Equal(20_000_000, pc.Limits[SnowflakeProxy.SpeedLimitName(Service)].BitsPerSecond);
+        Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
+        Assert.Equal("PAUSED", pc.ServiceState);
+        Assert.Equal(ProxyStop.NoTime, pc.StopContent);
+    }
+
+    [Fact]
+    public async Task AFolderThatIsNotOursRefusesItAndIsNotTouched()
+    {
+        FakePc pc = await WithEarlierSetUpAsync();
+        pc.ServiceState = null;
+        pc.Folder![SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes("service=SgcSnowflake\r\nkind=snowflake\r\napp=Chappaai\r\n");
+        Dictionary<string, byte[]> before = new(pc.Folder);
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.Equal(ElevatedWhy.FolderInTheWay, r.Why);
+        Assert.Equal(before, pc.Folder);
+        Assert.Null(pc.ServiceState);
+    }
+
+    // ---- a service of ours, its folder gone
+
+    [Fact]
+    public async Task AServiceOfOursWithNoFolderIsClearedThenSetUp()
+    {
+        FakePc pc = await WithEarlierSetUpAsync();
+        pc.ServiceState = "STOPPED";
+        pc.FolderRoot = null;
+        pc.Folder = null;
+        pc.StopContent = null;
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.True(pc.Log.IndexOf("sc delete") < pc.Log.IndexOf("sc create"));
+        Assert.Equal("PAUSED", pc.ServiceState);
+        Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
+        Assert.Equal(RegistryServiceRecords.RecordValue, pc.ServiceRecord);
+    }
+
+    [Fact]
+    public async Task AServiceWithNoFolderAndNoRecordIsNotOursToClear()
+    {
+        FakePc pc = await WithEarlierSetUpAsync();
+        pc.ServiceState = "STOPPED";
+        pc.FolderRoot = null;
+        pc.Folder = null;
+        pc.ServiceRecord = null;
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.Equal(ElevatedWhy.NotThisProxy, r.Why);
+        Assert.DoesNotContain("sc delete", pc.Log);
+        Assert.Equal("STOPPED", pc.ServiceState);
+    }
+
+    // ---- a service and folder of ours
+
+    [Fact]
+    public async Task RunningSharingGetsTheNewProgramAndIsRunningAgain()
+    {
+        FakePc pc = await WithEarlierSetUpAsync("RUNNING");
+        Assert.True((await RunAsync(pc, Other)).Done);
+        Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
+        Assert.Equal("RUNNING", pc.ServiceState);
+        Assert.Null(pc.StopContent);
+        Assert.Equal(25, pc.Settings().Capacity);   // its settings are the person's
+    }
+
+    [Fact]
+    public async Task StoppedSharingGetsTheNewProgramAndStaysStopped()
+    {
+        FakePc pc = await WithEarlierSetUpAsync("PAUSED");
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
+        Assert.Equal("PAUSED", pc.ServiceState);
+        Assert.NotNull(pc.StopContent);
+        Assert.DoesNotContain("sc pause", pc.Log);   // never running in between
+    }
+
+    [Fact]
+    public async Task TheOnePersonAlreadyThereStaysTheReaderWhoeverRunsTheSetup()
+    {
+        FakePc pc = await WithEarlierSetUpAsync();
+        Assert.True((await RunAsync(pc, Other)).Done);
+        Assert.Equal((Root, ServiceIdentity.Sid(Service), (string?)FakePc.UserSid), pc.FoldersProtected);
+        Assert.Equal([FakePc.UserSid], ServiceSddl.PeopleGranted(pc.Sddl));
+        Assert.DoesNotContain(Other, pc.Sddl, StringComparison.Ordinal);
+        Assert.Equal(SnowflakeInstall.EveryoneMayStartAndStop, pc.Sddl.Contains(ServiceSddl.EveryoneRule, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task WithNoPersonInTheRulesTheAccountGivenBecomesTheOnlyOne()
+    {
+        FakePc pc = await WithEarlierSetUpAsync();
+        pc.Sddl = FakePc.Original;
+        Assert.True((await RunAsync(pc, Other)).Done);
+        Assert.Equal((Root, ServiceIdentity.Sid(Service), (string?)Other), pc.FoldersProtected);
+        Assert.Equal([Other], ServiceSddl.PeopleGranted(pc.Sddl));
+    }
+
+    [Fact]
+    public async Task WithTwoPeopleInTheRulesOnlyTheAccountGivenIsKept()
+    {
+        FakePc pc = await WithEarlierSetUpAsync();
+        const string third = "S-1-5-21-1000000000-2000000000-3000000000-1003";
+        pc.Sddl = ServiceSddl.WithUser(pc.Sddl, third, grant: true, ServiceSddl.StartStopPauseRights);
+        Assert.True((await RunAsync(pc, Other)).Done);
+        Assert.Equal([Other], ServiceSddl.PeopleGranted(pc.Sddl));
+        Assert.Equal((Root, ServiceIdentity.Sid(Service), (string?)Other), pc.FoldersProtected);
+    }
+
+    [Fact]
+    public async Task WithNoPersonAndNoneGivenTheFoldersAreClosedToEveryAccount()
+    {
+        FakePc pc = await WithEarlierSetUpAsync();
+        pc.Sddl = FakePc.Original;
+        Assert.True((await RunAsync(pc, account: null)).Done);
+        Assert.Equal((Root, ServiceIdentity.Sid(Service), (string?)null), pc.FoldersProtected);
+        Assert.Empty(ServiceSddl.PeopleGranted(pc.Sddl));
+    }
+
+    [Fact]
+    public async Task ThePinnedProgramIsNeitherStoppedNorStarted()
+    {
+        FakePc pc = await WithEarlierSetUpAsync("RUNNING", oldProgram: false);
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.DoesNotContain("sc stop", pc.Log);
+        Assert.DoesNotContain("sc start", pc.Log);
+        Assert.Equal("RUNNING", pc.ServiceState);
+        Assert.NotNull(pc.FoldersProtected);   // the rules are set as this version sets them
+    }
+
+    [Fact]
+    public async Task ASetUpFromBeforeTheRecordGetsItsRecord()
+    {
+        FakePc pc = await WithEarlierSetUpAsync();
+        pc.ServiceRecord = null;   // the marker's own line proves it
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal(RegistryServiceRecords.RecordValue, pc.ServiceRecord);
+    }
+
+    [Fact]
+    public async Task AServiceSwitchedOffInWindowsIsLeftSwitchedOff()
+    {
+        FakePc pc = await WithEarlierSetUpAsync("STOPPED");
+        pc.StartType = "disabled";
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal("disabled", pc.StartType);
+        Assert.Equal("STOPPED", pc.ServiceState);
+        Assert.DoesNotContain("sc start", pc.Log);
+    }
+
+    [Theory]
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\n")]                              // names the service, says no app: another app writes that too
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=Chappaai\r\n")]
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\napp=Chappaai\r\n")]
+    public async Task SharingThatIsNotProvablyOursIsNotChanged(string marker)
+    {
+        FakePc pc = await WithEarlierSetUpAsync();
+        pc.Folder![SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes(marker);
+        pc.ServiceRecord = null;
+        string rules = pc.Sddl;
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.Equal(ElevatedWhy.NotThisProxy, r.Why);
+        Assert.Equal(OldProgram, pc.ProgramInUse);
+        Assert.Equal(rules, pc.Sddl);
+        Assert.Null(pc.FoldersProtected);
+        Assert.DoesNotContain("sc stop", pc.Log);
+        Assert.DoesNotContain("record write", pc.Log);
+    }
+
+    [Fact]
+    public async Task AMarkerThatOnlyNamesTheServiceIsOursWhenTheServiceCarriesTheRecord()
+    {
+        FakePc pc = await WithEarlierSetUpAsync();
+        pc.Folder![SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes("service=SgcSnowflake\r\nkind=snowflake\r\n");
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
+    }
+
+    [Fact]
+    public async Task AFolderOthersCanChangeIsNotTouched()
+    {
+        FakePc pc = await WithEarlierSetUpAsync();
+        pc.FolderUnsafe = "others can write here";
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.Equal(ElevatedWhy.FolderNotSafe, r.Why);
+        Assert.Equal(OldProgram, pc.ProgramInUse);
+    }
+
+    [Fact]
+    public async Task AFailedSwapPutsTheRulesAndTheProgramBack()
+    {
+        FakePc pc = await WithEarlierSetUpAsync();
+        pc.Sddl = ServiceSddl.WithEveryone(pc.Sddl, grant: false);
+        string rules = pc.Sddl;
+        pc.BrokenProgram = FakePc.ExeBytes;
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.Equal(OldProgram, pc.ProgramInUse);
+        Assert.Equal(rules, pc.Sddl);
+        Assert.Equal("RUNNING", pc.ServiceState);
+    }
+
+    // ---- what it is given
+
+    [Theory]
+    [InlineData("S-1-5-18")]
+    [InlineData("S-1-5-32-544")]
+    [InlineData("S-1-5-4")]
+    [InlineData("not a sid")]
+    public async Task AnAccountThatIsNotAPersonsIsNotUnderstoodAndNothingIsDone(string account)
+    {
+        FakePc pc = new();
+        ElevatedResult r = await RunAsync(pc, account);
+        Assert.False(r.Done);
+        Assert.Equal(ElevatedRunner.NotUnderstood, r.Reason);
+        Assert.Null(pc.ServiceState);
+    }
+
+    [Fact]
+    public async Task AnythingElseInTheRequestIsNotUnderstood()
+    {
+        FakePc pc = new();
+        Dictionary<string, JsonElement> args = Args();
+        args["capacity"] = JsonSerializer.SerializeToElement(50);
+        ElevatedResult r = await ElevatedRunner.RunAsync(Install(pc), new ElevatedRequest(SnowflakeInstall.OperationName, args, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+        Assert.False(r.Done);
+        Assert.Equal(ElevatedRunner.NotUnderstood, r.Reason);
+        Assert.Null(pc.ServiceState);
+    }
+
+    [Fact]
+    public async Task WhenWindowsWillNotSayWhatIsThereNothingIsDone()
+    {
+        FakePc pc = new() { QueryRefused = 5 };
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.Equal(ElevatedRunner.CouldNotGoAhead, r.Reason);
+        Assert.DoesNotContain("sc create", pc.Log);
+        _ = new Win32Exception(5);
+    }
+}

@@ -13,18 +13,22 @@ public static partial class SnowflakeLayoutRights
     /// <summary>
     /// Security descriptor for the proxy's folder. Administrators and SYSTEM get full control; the service and the user who set up sharing
     /// (<paramref name="userSid"/>) can only read. The descriptor is protected, so nothing is inherited.
+    /// With no such account (null: a set-up by the setup program that found no person to name), nobody else is named: no group ever is.
     /// </summary>
-    public static string RootSddl(string serviceSid, string userSid)
+    public static string RootSddl(string serviceSid, string? userSid)
     {
         RequireServiceSid(serviceSid);
-        return $"O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;{ReadRights};;;{serviceSid})(A;OICI;{ReadRights};;;{ServiceSddl.Trustee(userSid)})";
+        return $"O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;{ReadRights};;;{serviceSid}){Reader("OICI", userSid)}";
     }
 
+    /// <summary>The one person's read rule, or nothing when there is no such person.</summary>
+    private static string Reader(string flags, string? userSid) => userSid is null ? string.Empty : $"(A;{flags};{ReadRights};;;{ServiceSddl.Trustee(userSid)})";
+
     /// <summary>The permissions a file in the proxy's folder has from it (<see cref="RootSddl"/>), for a file that was there before the folder's were changed.</summary>
-    public static string RootFileDacl(string serviceSid, string userSid)
+    public static string RootFileDacl(string serviceSid, string? userSid)
     {
         RequireServiceSid(serviceSid);
-        return $"D:AI(A;ID;FA;;;BA)(A;ID;FA;;;SY)(A;ID;{ReadRights};;;{serviceSid})(A;ID;{ReadRights};;;{ServiceSddl.Trustee(userSid)})";
+        return $"D:AI(A;ID;FA;;;BA)(A;ID;FA;;;SY)(A;ID;{ReadRights};;;{serviceSid}){Reader("ID", userSid)}";
     }
 
     /// <summary>
@@ -34,17 +38,17 @@ public static partial class SnowflakeLayoutRights
     /// The service may set permissions on the files inside, not on the folder, so it can give each new crash record its own list.
     /// Windows refuses that when new files inherit the owner's limit and the service has no such right from the folder.
     /// </summary>
-    public static string DataSddl(string serviceSid, string userSid)
+    public static string DataSddl(string serviceSid, string? userSid)
     {
         RequireServiceSid(serviceSid);
-        return $"O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;{ChangeRights};;;{serviceSid})(A;OIIO;WD;;;{serviceSid})(A;OICI;{ReadRights};;;{ServiceSddl.Trustee(userSid)})(A;OICI;RC;;;OW)";
+        return $"O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;{ChangeRights};;;{serviceSid})(A;OIIO;WD;;;{serviceSid}){Reader("OICI", userSid)}(A;OICI;RC;;;OW)";
     }
 
     /// <summary>The permissions a file in the data folder has from it (<see cref="DataSddl"/>), for a file that was there before the folder's were changed.</summary>
-    public static string DataFileDacl(string serviceSid, string userSid)
+    public static string DataFileDacl(string serviceSid, string? userSid)
     {
         RequireServiceSid(serviceSid);
-        return $"D:AI(A;ID;FA;;;BA)(A;ID;FA;;;SY)(A;ID;{ChangeRights};;;{serviceSid})(A;ID;WD;;;{serviceSid})(A;ID;{ReadRights};;;{ServiceSddl.Trustee(userSid)})(A;ID;RC;;;OW)";
+        return $"D:AI(A;ID;FA;;;BA)(A;ID;FA;;;SY)(A;ID;{ChangeRights};;;{serviceSid})(A;ID;WD;;;{serviceSid}){Reader("ID", userSid)}(A;ID;RC;;;OW)";
     }
 
     private static void RequireServiceSid(string serviceSid)

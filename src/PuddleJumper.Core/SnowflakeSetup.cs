@@ -35,8 +35,53 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
     /// <summary>The step that takes away a folder of ours left by a set-up or removal cut short. On most set-ups there is none, and it does nothing.</summary>
     internal const string ClearStep = "Clearing what was left from before, if needed";
 
+    /// <summary>The step that names who may start and stop sharing, in a set-up the setup program runs.</summary>
+    internal const string WhoStep = "Setting who may start and stop it";
+
+    /// <summary>The step that puts the stop in place, so that nothing is shared until Start sharing is pressed.</summary>
+    internal const string StoppedStep = "Leaving it stopped until you start it";
+
+    /// <summary>The last step of a set-up the setup program runs.</summary>
+    internal const string ReadyStep = "Getting it ready to start";
+
+    /// <summary>
+    /// The settings a set-up by the setup program starts with: 10 people, no monthly limit, a month that starts on the 1st, paused on battery
+    /// and on a limited-data connection. The port is chosen when it runs.
+    /// </summary>
+    public static SnowflakeSettings StartingSettings { get; } = new(10, SnowflakePorts.Lowest, 0, 1, PauseOnBattery: true, Enabled: true, PauseOnMetered: PauseOnMeteredUnlessSaid);
+
     /// <inheritdoc />
     public string Name => OperationName;
+
+    /// <summary>
+    /// The steps of a set-up that asks nothing: the one the setup program runs, and the app's Start sharing when sharing is missing. The same steps
+    /// in the same order as <see cref="Plan"/>, with <see cref="StartingSettings"/> and no speed limit, and with these differences:
+    /// <list type="bullet">
+    /// <item>The person's stop is put in the data folder (<paramref name="stop"/>) before the service is told to start with Windows and before it is first
+    /// started, so the program comes up stopped, then and after every restart, until Start sharing is pressed.</item>
+    /// <item><paramref name="readerSid"/> is the one account that may read the folders, or null for none. Nothing but that account, the service,
+    /// administrators and the system is ever named there.</item>
+    /// <item>With <paramref name="everyone"/>, everyone signed in at the PC may start, pause and continue the service (<see cref="ServiceSddl.EveryoneRule"/>).</item>
+    /// <item>Tor on the PC does not refuse it: nothing is shared yet, and the question about a bridge is the app's, when Start sharing is pressed.
+    /// Another Snowflake proxy, or services that cannot be read, still do.</item>
+    /// <item>With <paramref name="startNow"/> false the service is left not running; Windows starts it, stopped, when the PC next starts.</item>
+    /// <item><paramref name="keep"/> and <paramref name="keepRateMbit"/> are the settings and the speed limit of a folder of ours whose service is gone:
+    /// they are used in place of the starting ones (the port is chosen again).</item>
+    /// </list>
+    /// </summary>
+    internal IReadOnlyList<ElevatedStep> PlanForInstall(string? readerSid, IProxyStop stop, bool everyone, bool startNow = true, SnowflakeSettings? keep = null, int keepRateMbit = 0)
+    {
+        ArgumentNullException.ThrowIfNull(stop);
+        if (readerSid is not null) { _ = ServiceSddl.Trustee(readerSid); }   // throws for anything but a local or domain account
+        SnowflakeSettings settings = keep ?? StartingSettings;
+        _ = SnowflakeConf.Write(settings);
+        _ = SnowflakeServiceCommands.Create(service, DisplayName, SnowflakeLayout.ImagePath(root));
+        int rate = keepRateMbit is > 0 and <= SnowflakeProxy.MaxMbit && limits is not null ? keepRateMbit : 0;
+        return new Run(this, readerSid, settings, rate, bridgeAccepted: false, notCheckedAccepted: false, new ForInstall(stop, everyone, startNow)).Steps();
+    }
+
+    /// <summary>What a set-up by the setup program does differently (<see cref="PlanForInstall"/>).</summary>
+    private sealed record ForInstall(IProxyStop Stop, bool Everyone, bool StartNow);
 
     /// <inheritdoc />
     public IReadOnlyList<ElevatedStep> Plan(IReadOnlyDictionary<string, JsonElement> args)
@@ -56,14 +101,14 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         return new Run(this, userSid, settings, rate, bridgeAccepted, bridgeAccepted || notCheckedAccepted).Steps();
     }
 
-    private sealed class Run(SnowflakeSetup setup, string userSid, SnowflakeSettings settings, int rateMbit, bool bridgeAccepted, bool notCheckedAccepted)
+    private sealed class Run(SnowflakeSetup setup, string? userSid, SnowflakeSettings settings, int rateMbit, bool bridgeAccepted, bool notCheckedAccepted, ForInstall? install = null)
     {
         private readonly SnowflakeService _service = new(setup.Sc, setup.Delay);
         private byte[] _exe = [];
         private GeoIpFiles? _lists;
         private int _port;
         private string _serviceSid = string.Empty;
-        private bool _serviceMade, _sourceMade, _folderMade, _limitMade, _blockMade, _parentExisted = true, _clearLeft;
+        private bool _serviceMade, _sourceMade, _folderMade, _limitMade, _blockMade, _parentExisted = true, _clearLeft, _clearSource;
 
         public IReadOnlyList<ElevatedStep> Steps() =>
         [
@@ -75,8 +120,9 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             new("Putting its files in their own folder", MakeFolder, UndoFolder),
             .. rateMbit > 0 ? (ElevatedStep[])[new("Limiting how fast it can send", MakeLimit, UndoLimit)] : [],
             .. setup.Blocks is not null ? (ElevatedStep[])[new(BlockStep, MakeBlock, UndoBlock)] : [],
-            new("Letting you start and pause it", GrantUser),
-            new("Starting sharing", Start, UndoStart),
+            new(install is null ? "Letting you start and pause it" : WhoStep, GrantUser),
+            .. install is not null ? (ElevatedStep[])[new(StoppedStep, LeaveStopped)] : [],   // the folder's undo takes the file with it
+            new(install is null ? "Starting sharing" : ReadyStep, Start, UndoStart),
         ];
 
         // The folder above is named as the one to delete only when it is there and is the one other accounts can change.
@@ -93,7 +139,11 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
                 if (!LeftByUs()) { throw new ElevatedRefusal(ElevatedWhy.FolderInTheWay); }
                 _clearLeft = true;
             }
-            if (setup.Events.KindOf(setup.Service) != EventSourceKind.None) { throw new ElevatedRefusal(ElevatedWhy.NameInUse); }
+            // A record of ours left with no service (deleted by hand, or a removal cut short) is cleared with the folder by a set-up that asks nothing:
+            // there is no button left to clear it with. Anyone else's of that name still refuses.
+            EventSourceKind source = setup.Events.KindOf(setup.Service);
+            _clearSource = install is not null && source == EventSourceKind.Own;
+            if (source != EventSourceKind.None && !_clearSource) { throw new ElevatedRefusal(ElevatedWhy.NameInUse); }
             if (setup.Files.ParentProblem(setup.Root) is not null) { throw new ElevatedRefusal(Unsafe()); }
             _parentExisted = setup.Files.ParentExists(setup.Root);   // a folder above the proxy's that this setup makes is taken away again if the setup fails
             // A speed limit left for this program by an interrupted removal is made again, like the home network block below.
@@ -145,7 +195,8 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             // The app asks first. torWarningAccepted covers the bridge warning (any Tor); torNotCheckedAccepted covers Tor whose settings could not be checked,
             // and never covers a bridge we can see. Without the matching yes, the refusal says what was found so the app can ask again.
             // The need is decided from the torrc facts (TorOnPc.YesNeeded), not from the warning's text.
-            TorYes needed = TorOnPc.YesNeeded(tors);
+            // A set-up by the setup program shares nothing until Start sharing is pressed, and the app asks then: Tor does not refuse it.
+            TorYes needed = install is null ? TorOnPc.YesNeeded(tors) : TorYes.None;
             if (needed == TorYes.Bridge && !bridgeAccepted) { throw new ElevatedRefusal(ElevatedWhy.TorBridgeFound); }
             if (needed == TorYes.NotChecked && !notCheckedAccepted) { throw new ElevatedRefusal(ElevatedWhy.TorFoundNotChecked); }
             if (proxies.Any(s => !string.Equals(s, setup.Service, StringComparison.OrdinalIgnoreCase))) { throw new ElevatedRefusal(ElevatedWhy.OtherProxy); }
@@ -171,6 +222,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         /// </summary>
         private async Task ClearLeft(CancellationToken ct)
         {
+            if (_clearSource && setup.Events.KindOf(setup.Service) == EventSourceKind.Own) { _ = setup.Events.RemoveOwn(setup.Service); }
             if (!_clearLeft || !setup.Files.Exists(setup.Root)) { return; }
             if (setup.Files.LeftEmptyByAnother(setup.Root) || setup.Files.FolderProblem(setup.Root) is not null || !LeftByUs())
             {
@@ -285,13 +337,35 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         {
             ScResult shown = await setup.Sc.RunAsync(SnowflakeServiceCommands.SdShow(setup.Service), ct).ConfigureAwait(false);
             if (!shown.Ok) { throw new InvalidOperationException("The service's permissions could not be read."); }
-            string updated = ServiceSddl.WithUser(shown.Output.Trim(), userSid, grant: true, ServiceSddl.StartStopPauseRights);
+            string before = shown.Output.Trim(), updated = before;
+            List<string> added = [];
+            if (userSid is not null)
+            {
+                updated = ServiceSddl.WithUser(updated, userSid, grant: true, ServiceSddl.StartStopPauseRights);
+                added.Add($"(A;;{ServiceSddl.StartStopPauseRights};;;{ServiceSddl.Trustee(userSid)})");
+            }
+            if (install is { Everyone: true })
+            {
+                updated = ServiceSddl.WithEveryone(updated, grant: true);
+                added.Add(ServiceSddl.EveryoneRule);
+            }
+            if (added.Count == 0) { return; }   // nobody to name: the service keeps the rules Windows gave it
             await _service.RunAsync(SnowflakeServiceCommands.SdSet(setup.Service, updated), "setting the service's permissions", ct).ConfigureAwait(false);
             ScResult after = await setup.Sc.RunAsync(SnowflakeServiceCommands.SdShow(setup.Service), ct).ConfigureAwait(false);
-            if (!after.Ok || !after.Output.Contains($"(A;;{ServiceSddl.StartStopPauseRights};;;{ServiceSddl.Trustee(userSid)})", StringComparison.Ordinal))
+            if (!after.Ok || added.Exists(rule => !after.Output.Contains(rule, StringComparison.Ordinal)))
             {
                 throw new InvalidOperationException("The permission to pause sharing was not recorded.");
             }
+        }
+
+        /// <summary>
+        /// Puts the person's stop in the new data folder, with no time: nobody has stopped sharing, it has not been started. It is there before
+        /// <see cref="Start"/> tells Windows to start the service by itself, so no start, by Windows or by anyone, shares before Start sharing is pressed.
+        /// </summary>
+        private Task LeaveStopped(CancellationToken ct)
+        {
+            install!.Stop.Make(setup.Root, ProxyStop.NoTime);
+            return Task.CompletedTask;
         }
 
         private async Task Start(CancellationToken ct)
@@ -299,10 +373,14 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             // Set to start with Windows only now that the folder is there with its program, and before the proxy is started: until here the service is started by hand
             // only, so a set-up cut short (power, a restart) never leaves Windows to start, on its own, a program that is not there yet (any account could make the folders
             // above it and put one there), and one cut short from here on leaves sharing starting with Windows.
+            if (install is not null && install.Stop.Read(setup.Root) is null) { throw new InvalidOperationException("The stop is not in place."); }   // never set to start by itself without it
             await _service.RunAsync(SnowflakeServiceCommands.DelayedStart(setup.Service), "starting it with Windows", ct).ConfigureAwait(false);
+            if (install is { StartNow: false }) { return; }
             _ = await setup.Sc.RunAsync(SnowflakeServiceCommands.Start(setup.Service), ct).ConfigureAwait(false);   // a refusal shows as the proxy not answering
             string why = await setup.Runtime.WaitUpAsync(setup.Service, _port, StartLimit, ct).ConfigureAwait(false);
             if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start: {why}."); }
+            // The program is up and its page answers. It must also show as stopped: one that shares here would share with nobody having pressed Start.
+            if (install is not null && !await _service.ShowsPausedAsync(setup.Service, ct).ConfigureAwait(false)) { throw new InvalidOperationException("Sharing did not stay stopped."); }
         }
 
         private async Task UndoStart(CancellationToken ct)

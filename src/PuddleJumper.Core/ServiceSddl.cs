@@ -19,6 +19,33 @@ public static partial class ServiceSddl
     /// <summary>The same plus pause and continue (DT): a Snowflake proxy's rights.</summary>
     public const string StartStopPauseRights = "CCLCSWRPWPDTLORC";
 
+    /// <summary>
+    /// What everyone signed in at the PC gets on a Snowflake proxy's service when sharing is theirs to start and stop: query, start, and pause and
+    /// continue (CC LC SW RP DT LO RC). No stop (WP), no change, no delete, no writing of its rules.
+    /// </summary>
+    public const string EveryoneRights = "CCLCSWRPDTLORC";
+
+    /// <summary>Everyone signed in at the PC, as Windows writes the group in SDDL: the Interactive group (S-1-5-4).</summary>
+    public const string Everyone = "IU";
+
+    /// <summary>The rule <see cref="WithEveryone"/> adds.</summary>
+    public static string EveryoneRule => $"(A;;{EveryoneRights};;;{Everyone})";
+
+    /// <summary>
+    /// Removes that one rule from the service's SDDL and, if <paramref name="grant"/> is true, adds it back. Windows' own rule for the group
+    /// (fewer rights, written differently) and every other rule are left as they were.
+    /// </summary>
+    /// <exception cref="ArgumentException">The SDDL is not a service SDDL.</exception>
+    public static string WithEveryone(string sddl, bool grant)
+    {
+        ArgumentNullException.ThrowIfNull(sddl);
+        Match m = ServiceDacl().Match(sddl.Trim());
+        if (!m.Success) { throw new ArgumentException("Unexpected service permissions: " + sddl, nameof(sddl)); }
+        List<string> kept = [.. AceList().Matches(m.Groups["aces"].Value).Select(a => a.Value).Where(a => !string.Equals(a, EveryoneRule, StringComparison.OrdinalIgnoreCase))];
+        if (grant) { kept.Add(EveryoneRule); }
+        return m.Groups["pre"].Value + "D:" + m.Groups["flags"].Value + string.Concat(kept) + m.Groups["rest"].Value;
+    }
+
     /// <summary>The account as Windows writes it in SDDL: this PC's built-in Administrator (RID 500) is LA, its Guest LG, any other account its SID.</summary>
     public static string Trustee(string userSid)
     {
@@ -63,6 +90,21 @@ public static partial class ServiceSddl
             if (parts.Length == 6 && parts[0] == "A" && parts[1].Length == 0 && parts[2] is StartStopPauseRights or StartStopRights) { people.Add(parts[5]); }
         }
         return people;
+    }
+
+    /// <summary>
+    /// The account's SID from the way Windows writes it in a rule (<see cref="Trustee"/>: a SID, or LA or LG for this PC's built-in accounts).
+    /// </summary>
+    /// <exception cref="ArgumentException">It is not a local or domain user account.</exception>
+    public static string SidOf(string trustee)
+    {
+        ArgumentNullException.ThrowIfNull(trustee);
+        string? sid;
+        try { sid = new RawSecurityDescriptor("O:" + trustee).Owner?.Value; }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or FormatException) { sid = null; }
+        if (sid is null) { throw new ArgumentException($"Not an account: '{trustee}'.", nameof(trustee)); }
+        RequireUser(sid);
+        return sid;
     }
 
     private static void RequireUser(string userSid)

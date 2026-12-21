@@ -217,10 +217,14 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
 
     public bool LeftEmptyByAnother(string root) => LeftEmpty && FolderRoot == root;
 
-    public void Create(string root, string serviceSid, string userSid, IReadOnlyDictionary<string, byte[]> files)
+    /// <summary>The one person the folder was made readable for; null when for nobody.</summary>
+    public string? FolderReaderSid { get; private set; }
+
+    public void Create(string root, string serviceSid, string? userSid, IReadOnlyDictionary<string, byte[]> files)
     {
         Log.Add("folder create");
         if (ThrowOnCreateFolder) { throw new IOException("disk full"); }
+        FolderReaderSid = userSid;
         ParentFolderExists = true;   // made if it was not there
         FolderRoot = root;
         FolderOwnerSid = serviceSid;
@@ -246,9 +250,9 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     }
 
     /// <summary>What <see cref="ProtectFolders"/> was last asked for, or null when it never was.</summary>
-    public (string Root, string ServiceSid, string UserSid)? FoldersProtected { get; set; }
+    public (string Root, string ServiceSid, string? UserSid)? FoldersProtected { get; set; }
 
-    public void ProtectFolders(string root, string serviceSid, string userSid) => FoldersProtected = (root, serviceSid, userSid);
+    public void ProtectFolders(string root, string serviceSid, string? userSid) => FoldersProtected = (root, serviceSid, userSid);
 
     public string? FolderProblem(string root) => FolderUnsafe;
 
@@ -264,7 +268,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     {
         Log.Add("folder remove");
         if (FailRemoveFolder) { throw new IOException("in use"); }
-        if (FolderRoot == root) { FolderRoot = null; Folder = null; }
+        if (FolderRoot == root) { FolderRoot = null; Folder = null; StopContent = null; }   // the stop file is in its data folder and goes with it
         return Task.CompletedTask;
     }
 
