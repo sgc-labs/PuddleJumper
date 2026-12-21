@@ -128,7 +128,9 @@ public sealed class TextScaleLayoutTests
         }
         foreach (ScrollViewer s in Visuals(w).OfType<ScrollViewer>().Where(s => s.Name == "AScroll"))
         {
-            Assert.Equal(s.ScrollableHeight > 0, s.IsTabStop);
+            // the window's own rule: an overhang of a unit or less is not scrolling (ScrollAccess)
+            Assert.True(ScrollAccess.NeedsScrolling(s.ScrollableHeight) == s.IsTabStop,
+                where + ": " + s.Name + " has ScrollableHeight " + s.ScrollableHeight + " and IsTabStop " + s.IsTabStop + ", against ScrollAccess.NeedsScrolling");
         }
 
         // and it is really drawn: not a blank window
@@ -175,7 +177,9 @@ public sealed class TextScaleLayoutTests
                 CheckNothingClipped(settings, scene, scale, theme, workWidth, workHeight);
                 // the strips and the footer sit outside the scrolling choices: with them on show on a small screen the choices must still have room to be read (before the strips scrolled inside two fifths of the window, 17 was all that was left at 225% on a 1080p screen at 150%)
                 Assert.True(settings.AScroll.ViewportHeight >= 200, scene + ": the choices have only " + settings.AScroll.ViewportHeight + " of height left");
-                Assert.Equal(settings.AStrips.ScrollableHeight > 0, settings.AStrips.IsTabStop);   // if the messages scroll the keyboard can reach them, and if not they are not a stop
+                // if the messages scroll (by the window's own rule) the keyboard can reach them, and if not they are not a stop
+                Assert.True(ScrollAccess.NeedsScrolling(settings.AStrips.ScrollableHeight) == settings.AStrips.IsTabStop,
+                    scene + ": AStrips has ScrollableHeight " + settings.AStrips.ScrollableHeight + " and IsTabStop " + settings.AStrips.IsTabStop + ", against ScrollAccess.NeedsScrolling");
                 settings.Close();
             }
 
