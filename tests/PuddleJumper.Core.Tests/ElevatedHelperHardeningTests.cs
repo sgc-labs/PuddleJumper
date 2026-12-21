@@ -346,6 +346,21 @@ public sealed class ElevatedHelperHardeningTests
     }
 
     [Fact]
+    public async Task APausedProxyWhoseTurnOffStopsTooSlowlyIsPausedAgain()
+    {
+        FakePc pc = await WithProxyAsync();
+        pc.ServiceState = "PAUSED";
+        pc.StopTakesQueries = 130;
+        ElevatedResult r = await ElevatedRunner.RunAsync(
+            new SnowflakeSettingsChange(pc, pc, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask),
+            new ElevatedRequest(SnowflakeSettingsChange.OperationName, Args(("userSid", FakePc.UserSid), ("enabled", false)), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+        Assert.False(r.Done);
+        Assert.True(r.Undone);
+        Assert.Equal("PAUSED", pc.ServiceState);   // started again and paused again, as it was: a service cannot be started paused
+        Assert.Equal("delayed-auto", pc.StartType);
+    }
+
+    [Fact]
     public async Task ATurnOffThatWorksStillEndsStopped()
     {
         FakePc pc = await WithProxyAsync();

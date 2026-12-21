@@ -51,7 +51,7 @@ public sealed class SnowflakeGeoIpUpdate(IServiceManager sc, IProxyFiles files, 
         private readonly GeoIpRefresh _refresh = new(op.Conf, op.Lists, op.Source, op.Root);
         private SnowflakeSettings _current = SnowflakeSettings.Default(SnowflakePorts.Lowest);
         private byte[] _oldConf = [];
-        private bool _wasRunning, _wasPaused, _stopTried, _startTried;
+        private bool _wasPaused, _stopTried, _startTried;
 
         public IReadOnlyList<ElevatedStep> Steps() =>
         [
@@ -77,25 +77,39 @@ public sealed class SnowflakeGeoIpUpdate(IServiceManager sc, IProxyFiles files, 
             _oldConf = op.Conf.Read(op.Root);
             if (!SnowflakeConf.TryParse(Encoding.ASCII.GetString(_oldConf), out SnowflakeSettings? current, out _)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             _current = current!;
-            _wasPaused = state == "PAUSED";
-            _wasRunning = state == "RUNNING" || _wasPaused;   // a paused proxy's program is still running, with the old lists
         }
 
         private Task Find(CancellationToken ct) => _refresh.FindAsync(_current, _oldConf, ct);
 
         private async Task Stop(CancellationToken ct)
         {
-            if (_refresh.NothingToDo || !_wasRunning) { return; }
+            if (_refresh.NothingToDo) { return; }
+            // Read now, not in the check: the person may have paused, continued, started or stopped it while the lists were found.
+            string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
+            if (state is null) { throw new InvalidOperationException("Puddle Jumper is no longer there."); }
+            if (state.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new InvalidOperationException("Puddle Jumper is starting or stopping."); }
+            if (state is not ("RUNNING" or "PAUSED")) { return; }   // stopped: the lists are put in for its next start
+            _wasPaused = state == "PAUSED";   // a paused proxy's program is still running, with the old lists
             _stopTried = true;   // before the call: a stop that fails part-way is put back by starting it again
             await _service.StopAsync(op.Service, ct).ConfigureAwait(false);
         }
 
-        /// <summary>Starts it again unless it is still running or paused (a stop that never took), and pauses it again if it was paused.</summary>
+        /// <summary>
+        /// Waits for a stop that is still going on to finish, then starts it again unless it is still running or paused (a stop that never took),
+        /// and pauses it again if it was paused.
+        /// </summary>
         private async Task UndoStop(CancellationToken ct)
         {
             if (!_stopTried) { return; }
             string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
+            // Windows refuses a start until the stop has finished, so a start sent now would be lost and the proxy left stopped.
+            for (TimeSpan waited = TimeSpan.Zero; state is not null && state.EndsWith("_PENDING", StringComparison.Ordinal) && waited <= SnowflakeSettingsChange.SettleLimit; waited += TimeSpan.FromSeconds(1))
+            {
+                await (op.Delay ?? Task.Delay)(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
+                state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
+            }
             if (state is null) { return; }
+            if (state.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new InvalidOperationException("Sharing did not finish stopping, so it could not be started again."); }
             if (state is not ("RUNNING" or "PAUSED"))
             {
                 _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);

@@ -130,6 +130,21 @@ public sealed class SnowflakeSettingsChangeTests
     }
 
     [Fact]
+    public async Task AStartCutShortAfterWindowsStartedItIsStoppedAgain()
+    {
+        FakePc pc = await WithProxyAsync();
+        Assert.True((await RunAsync(pc, ("enabled", false))).Done);
+        byte[] offConf = pc.Folder![SnowflakeLayout.ConfName];
+        pc.StartThrowsAfterStarting = new OperationCanceledException("stopped while sc.exe ran");
+        ElevatedResult r = await RunAsync(pc, ("enabled", true));
+        Assert.False(r.Done);
+        Assert.True(r.Undone);
+        Assert.Equal("STOPPED", pc.ServiceState);   // off, as it was: not left sharing with the old settings
+        Assert.Equal("demand", pc.StartType);
+        Assert.Equal(offConf, pc.Folder[SnowflakeLayout.ConfName]);
+    }
+
+    [Fact]
     public async Task AStoppedProxyJustGetsTheNewFile()
     {
         FakePc pc = await WithProxyAsync();

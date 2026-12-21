@@ -262,8 +262,8 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             }
             else if (!_running && changes.Enabled == true)
             {
+                _startedByUs = true;   // before the call: a start that fails after Windows started the service is stopped again, as it was
                 _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);
-                _startedByUs = true;   // a failure from here on stops it again, as it was
                 string why = await op.Runtime.WaitUpAsync(op.Service, _new.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false);
                 if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start: {why}."); }
             }
@@ -280,14 +280,28 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
                 await op.WaitAsync(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
                 now = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
             }
-            if (_stateBefore == "RUNNING" && now == "STOPPED")
+            if (now is null || now.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new InvalidOperationException("Puddle Jumper's state could not be put back."); }
+            bool wasPaused = _stateBefore == "PAUSED";
+            if (_stateBefore is "RUNNING" or "PAUSED" && now == "STOPPED")
             {
+                // A service cannot be started paused: a proxy that was paused is started, waited for, then paused again, and never left sharing.
                 _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);
                 string why = await op.Runtime.WaitUpAsync(op.Service, _new.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false);
-                if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start again: {why}."); }
+                if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start again: {why}.{await HeldAsync(wasPaused, ct).ConfigureAwait(false)}"); }
+                now = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
             }
-            else if (_stateBefore == "PAUSED" && now != "PAUSED") { throw new InvalidOperationException("Puddle Jumper cannot be put back paused."); }
-            else if (now is null || now.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new InvalidOperationException("Puddle Jumper's state could not be put back."); }
+            if (wasPaused && now != "PAUSED" && !await _service.HoldPausedAsync(op.Service, ct).ConfigureAwait(false))
+            {
+                throw new InvalidOperationException("Sharing could not be paused again; it was left stopped.");
+            }
+        }
+
+        /// <summary>After a start that could not be confirmed: a proxy that was paused is left paused, or else stopped, and the failure says which.</summary>
+        private async Task<string> HeldAsync(bool wasPaused, CancellationToken ct)
+        {
+            if (!wasPaused) { return string.Empty; }
+            try { return await _service.HoldPausedAsync(op.Service, ct).ConfigureAwait(false) ? " It was left paused." : " It was left stopped."; }
+            catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or TimeoutException) { return " It could not be left paused."; }   // the reason before it stays first
         }
 
         private async Task<bool> TookAsync(CancellationToken ct)

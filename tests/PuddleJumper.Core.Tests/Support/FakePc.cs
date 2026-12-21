@@ -50,6 +50,9 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     /// <summary>When above 0, a stopping service is asked about this many times before it has stopped (it shows STOP_PENDING until then).</summary>
     public int StopTakesQueries { get; set; }
 
+    /// <summary>A start that is cut short after Windows has already started the service (the run was stopped while sc.exe ran): it throws this.</summary>
+    public Exception? StartThrowsAfterStarting { get; set; }
+
     private int _stopQueriesLeft;
 
     // ---- event log sources
@@ -147,8 +150,10 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
                 Sddl = args[2];
                 return Task.FromResult(new ScResult(0, "[SC] SetServiceObjectSecurity SUCCESS"));
             case "start":
+                if (ServiceState is not (null or "STOPPED")) { return Task.FromResult(new ScResult(1056, "An instance of the service is already running.")); }   // as Windows: only a stopped service starts, so a start sent while it is still stopping is lost
                 ServiceState = "RUNNING";
                 TakeConf();
+                if (StartThrowsAfterStarting is { } thrown) { throw thrown; }
                 return Task.FromResult(new ScResult(0, "started"));
             case "control":
                 if (ServiceState is not ("RUNNING" or "PAUSED")) { return Task.FromResult(new ScResult(1062, "The service has not been started.")); }

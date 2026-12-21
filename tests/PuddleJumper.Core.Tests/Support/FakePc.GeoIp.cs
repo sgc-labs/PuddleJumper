@@ -20,6 +20,9 @@ internal sealed partial class FakePc : IProxyLists, IGeoIpSource
 
     public int Fetches { get; private set; }
 
+    /// <summary>Done while the lists are fetched: what the person may do in the meantime.</summary>
+    public Action? WhileFetching { get; set; }
+
     public byte[]? Read(string root, string name) => Folder is not null && FolderRoot == root && Folder.TryGetValue(name, out byte[]? bytes) ? bytes : null;
 
     public byte[]? ReadHead(string root, string name, int count) => Read(root, name) is { } all ? all[..Math.Min(count, all.Length)] : null;
@@ -42,6 +45,7 @@ internal sealed partial class FakePc : IProxyLists, IGeoIpSource
     {
         Fetches++;
         Log.Add("lists fetch");
+        WhileFetching?.Invoke();
         return SourceThrows is { } e ? throw e : Task.FromResult(Offered);
     }
 

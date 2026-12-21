@@ -270,6 +270,39 @@ public sealed class SnowflakeGeoIpUpdateTests
     }
 
     [Fact]
+    public async Task AStopThatGivesUpWhileStillStoppingIsWaitedForBeforeTheStartAgain()
+    {
+        FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
+        pc.StopTakesQueries = 130;   // longer than the three tries of a stop, shorter than the wait to put it back
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.True(r.Undone);
+        Assert.Equal("RUNNING", pc.ServiceState);   // a start sent while it was still stopping would have been refused, and the proxy left stopped
+        Assert.DoesNotContain(pc.Log, l => l.StartsWith("list ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task APauseWhileTheListsAreFoundIsKept()
+    {
+        FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
+        pc.WhileFetching = () => pc.ServiceState = "PAUSED";   // the person pauses sharing after the check and before the stop
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal("PAUSED", pc.ServiceState);   // started with the new lists, then paused again as the person left it
+        Assert.True(pc.Settings().GeoIP);
+    }
+
+    [Fact]
+    public async Task AStopWhileTheListsAreFoundIsKept()
+    {
+        FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
+        pc.WhileFetching = () => pc.ServiceState = "STOPPED";   // the person stops sharing after the check and before the stop
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal("STOPPED", pc.ServiceState);   // the lists are in place for its next start, and it is not started
+        Assert.True(pc.Settings().GeoIP);
+        Assert.DoesNotContain("sc start", pc.Log);
+    }
+
+    [Fact]
     public async Task AFailedListWriteRestoresAndRestarts()
     {
         GeoIpFiles installed = GeoIpTestLists.Pair(Old);
