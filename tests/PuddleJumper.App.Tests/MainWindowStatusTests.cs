@@ -593,6 +593,53 @@ public sealed class MainWindowStatusTests
         w.Close();
     });
 
+    [Fact]
+    public void AnOpenWindowSeesTheFolderGoAfterTheStop() => Sta.Run(() =>
+    {
+        // Sharing stopped first and its folder went a moment later: the look at the stop found the program, and the next poll sees it gone.
+        SharingProgramState state = SharingProgramState.UpToDate;
+        SharingProgramPresence presence = SharingProgramPresence.Program;
+        int looks = 0;
+        (PjWindow w, Action<TimeSpan> pass) = Stopped((_, _) => Task.FromResult(ControlResult.Done));
+        w.ReadSharingProgram = _ => { looks++; return Task.FromResult(state); };
+        w.ProgramPresence = () => presence;
+        Poll(w);
+        Assert.True(Sta.Until(() => looks == 1 && !w.IsActing));
+        Assert.NotEqual(SnowflakeSummary.LeftBehind.Headline, w.AHero.Headline);
+        pass(TimeSpan.FromSeconds(31));   // the next time Windows is asked
+        Poll(w);
+        Assert.Equal(1, looks);   // nothing came or went: the program is not read again
+        state = SharingProgramState.NotSetUp;
+        presence = SharingProgramPresence.NoFolder;
+        pass(TimeSpan.FromSeconds(31));   // the next time Windows is asked
+        Poll(w);   // one refresh
+        Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.LeftBehind.Headline));
+        Assert.Equal(2, looks);
+        Assert.Equal(PjWindow.AsksFirst(PjWindow.RemoveLeftoverLabel), w.AAction.Content);
+        pass(TimeSpan.FromSeconds(31));   // the next time Windows is asked
+        Poll(w);
+        Assert.Equal(2, looks);
+        w.Close();
+    });
+
+    [Fact]
+    public void AnOpenWindowSeesTheProgramGoAfterTheStop() => Sta.Run(() =>
+    {
+        SharingProgramState state = SharingProgramState.UpToDate;
+        SharingProgramPresence presence = SharingProgramPresence.Program;
+        (PjWindow w, Action<TimeSpan> pass) = Stopped((_, _) => Task.FromResult(ControlResult.Done));
+        w.ReadSharingProgram = _ => Task.FromResult(state);
+        w.ProgramPresence = () => presence;
+        Poll(w);
+        Assert.True(Sta.Until(() => w.AHero.Headline != SnowflakeSummary.ProgramMissing.Headline));
+        state = SharingProgramState.Missing;   // removed by an antivirus, say, after the stop
+        presence = SharingProgramPresence.NoProgram;
+        pass(TimeSpan.FromSeconds(31));   // the next time Windows is asked
+        Poll(w);
+        Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.ProgramMissing.Headline));
+        w.Close();
+    });
+
     // ---- part of sharing left behind: Windows has the service, and sharing's folder is gone ----
 
     private static readonly ElevatedOutcome RemovedOutcome = new(new ElevatedResult(true, null, false), false);

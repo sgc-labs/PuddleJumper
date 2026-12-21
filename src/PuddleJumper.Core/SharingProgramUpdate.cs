@@ -45,6 +45,22 @@ public enum SharingProgramState
     NoCopy,
 }
 
+/// <summary>What <see cref="SharingProgramUpdate.Presence"/> finds on disk: whether sharing's folder and its program are there.</summary>
+public enum SharingProgramPresence
+{
+    /// <summary>It could not tell.</summary>
+    Unknown = 0,
+
+    /// <summary>Sharing's folder is not there.</summary>
+    NoFolder,
+
+    /// <summary>The folder is there and the program is in it.</summary>
+    Program,
+
+    /// <summary>The folder is there and the program is not.</summary>
+    NoProgram,
+}
+
 /// <summary>
 /// Tells whether the sharing program in use is the one this version comes with, by hashing it and comparing with the pinned hash.
 /// Only the account that set up sharing can read the program; under any other account it cannot tell, and nothing is offered.
@@ -102,6 +118,24 @@ public static class SharingProgramUpdate
         catch (Exception)
         {
             return SharingProgramState.Unknown;   // never an exception: whatever went wrong, nothing is offered
+        }
+    }
+
+    /// <summary>
+    /// What is on disk, without reading the program: cheap enough for every poll, so a window can tell when to look again with <see cref="CheckAsync"/>.
+    /// Does not throw; <see cref="SharingProgramPresence.Unknown"/> when it cannot tell.
+    /// </summary>
+    public static SharingProgramPresence Presence(string proxyRoot)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(proxyRoot) || !Path.IsPathFullyQualified(proxyRoot)) { return SharingProgramPresence.Unknown; }
+            if (!Directory.Exists(proxyRoot)) { return SharingProgramPresence.NoFolder; }
+            return Path.Exists(Path.Combine(proxyRoot, SnowflakeLayout.ExeName)) ? SharingProgramPresence.Program : SharingProgramPresence.NoProgram;
+        }
+        catch (Exception)
+        {
+            return SharingProgramPresence.Unknown;
         }
     }
 

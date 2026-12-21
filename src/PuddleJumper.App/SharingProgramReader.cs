@@ -23,4 +23,12 @@ internal static class SharingProgramReader
         try { return SharingProgramUpdate.CheckAsync(SnowflakeProxy.RootPath, SnowflakeOperations.PinnedExeSha256, SnowflakeOperations.InstalledExePath(AppContext.BaseDirectory), SnowflakeOperations.EarlierExeSha256, cancel); }
         catch (Exception e) when (e is not OutOfMemoryException) { return Task.FromResult(SharingProgramState.Unknown); }   // nothing is offered on a guess
     }
+
+    /// <summary>Whether sharing's folder and program are on disk, without reading the program. Unknown while tests read a fake program instead of the PC.</summary>
+    internal static SharingProgramPresence Presence()
+    {
+        if (TestReader is not null) { return SharingProgramPresence.Unknown; }
+        RealPc.Counts.Reached(RealPcSeam.SharingProgram);
+        return SharingProgramUpdate.Presence(SnowflakeProxy.RootPath);
+    }
 }

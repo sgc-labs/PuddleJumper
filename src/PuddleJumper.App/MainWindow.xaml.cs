@@ -1386,6 +1386,10 @@ public partial class MainWindow : Window
 
     private SharingProgramState _sharing = SharingProgramState.Unknown;
     private Task? _sharingCheck;
+    private SharingProgramPresence _presenceAtLook = SharingProgramPresence.Unknown;
+
+    /// <summary>Whether sharing's folder and program are on disk, without reading the program; cheap enough for every poll. A test swaps it.</summary>
+    internal Func<SharingProgramPresence> ProgramPresence { get; set; } = SharingProgramReader.Presence;
 
     /// <summary>Whether the sharing program in use is the one that comes with this version; the real one reads the PC away from the window's thread. A test swaps it.</summary>
     internal Func<CancellationToken, Task<SharingProgramState>> ReadSharingProgram { get; set; } = SharingProgramReader.ReadAsync;
@@ -1415,6 +1419,7 @@ public partial class MainWindow : Window
     private async Task LookAtSharingAsync()
     {
         SharingProgramState state;
+        _presenceAtLook = ProgramPresence();   // taken before the look, so a change while it reads is seen at the next poll
         try { state = await ReadSharingProgram(_closed); }
         catch (OperationCanceledException) { return; }   // the window was closed while it looked
         catch (Exception e) when (e is not OutOfMemoryException) { state = SharingProgramState.Unknown; }
@@ -1545,7 +1550,9 @@ public partial class MainWindow : Window
             case ControlResult.NotRunning:
                 bool newlyStopped = !_status.IsStopped;
                 _status.NoteStopped(true, await StartsSoon(_closed));
-                if (newlyStopped) { await LookAgainAtSharingAsync(); }   // stopped may be a program that is gone (once a stop, not at every poll)
+                // Stopped may be a program that is gone. Looked at once a stop, and again whenever the folder or the program comes or goes,
+                // so a folder deleted after the stop is seen at the next poll. The program itself is read only then, not at every poll.
+                if (newlyStopped || ProgramPresenceChanged()) { await LookAgainAtSharingAsync(); }
                 break;
             case ControlResult.Done: _status.NoteStopped(false); break;
             case ControlResult.Changing: _status.NoteChanging(); break;
@@ -1553,6 +1560,13 @@ public partial class MainWindow : Window
             case ControlResult.SetUpByAnother: _status.NoteSetUpByAnother(); break;
             default: break;
         }
+    }
+
+    private bool ProgramPresenceChanged()
+    {
+        if (_acting) { return false; }   // a button's own run looks again when it ends
+        SharingProgramPresence now = ProgramPresence();
+        return now != SharingProgramPresence.Unknown && now != _presenceAtLook;
     }
 
     /// <summary>Asks the proxy once now, as a poll does (a test calls it; the window's own timer does it every few seconds while it is on screen).</summary>

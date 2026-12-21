@@ -210,4 +210,16 @@ public sealed class SharingProgramUpdateTests
         Assert.Equal(wrote, File.GetLastWriteTimeUtc(path));
         Assert.Equal([SnowflakeLayout.ExeName], Directory.GetFileSystemEntries(root.Path).Select(Path.GetFileName).ToList());
     }
+    [Fact]
+    public void PresenceSaysWhatIsOnDiskWithoutReadingIt()
+    {
+        using TestFolder root = new();
+        string gone = root.Combine("not-there");
+        Assert.Equal(SharingProgramPresence.NoFolder, SharingProgramUpdate.Presence(gone));
+        Assert.Equal(SharingProgramPresence.NoProgram, SharingProgramUpdate.Presence(root.Path));
+        _ = Program(root, SnowflakeLayout.ExeName, Current);
+        Assert.Equal(SharingProgramPresence.Program, SharingProgramUpdate.Presence(root.Path));
+        Assert.Equal(SharingProgramPresence.Unknown, SharingProgramUpdate.Presence("relative"));
+        Assert.Equal(SharingProgramPresence.Unknown, SharingProgramUpdate.Presence(""));
+    }
 }
