@@ -4,7 +4,7 @@ using System.Text;
 
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>How a Snowflake proxy is laid out, and how Chappa'ai recognises its own and the one exe it will install.</summary>
+/// <summary>How a Snowflake proxy is laid out, how Puddle Jumper recognises its own, and the one exe it will install.</summary>
 public sealed class SnowflakeLayoutTests
 {
     private const string Sha = "3c9bf72d907efdafc390474a7568b8e636042e92a88c9b44601b75926b9608b1";
@@ -40,6 +40,7 @@ public sealed class SnowflakeLayoutTests
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\nset up=2026-12-03 09:05 UTC by Chappa'ai\r\nhost-sha256-at-setup=" + Sha + "\r\n")]   // what both apps wrote before the line was: whose it is cannot be told
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=SomethingElse\r\n")]
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=Chappaai\r\nset up=2026-12-04 09:05 UTC by Chappa'ai\r\n")]   // the other app
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=Chappaai\r\nset up=2026-12-04 09:05 UTC by Chappa'ai\r\nhost-sha256-at-setup=" + Sha + "\r\n")]   // the whole marker Chappa'ai wrote until it stopped setting up proxies
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\napp=Chappaai\r\n")]
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\napp=SomethingElse\r\n")]   // two names prove nothing, in either order and in any case
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\nAPP=Chappaai\r\napp=PuddleJumper\r\n")]
@@ -61,18 +62,6 @@ public sealed class SnowflakeLayoutTests
     [InlineData("service=SgcSnowflake\r\nkind=tor\r\napp=PuddleJumper\r\n")]
     public void AMissingOrForeignMarkerIsNotProof(string? text) =>
         Assert.False(SnowflakeLayout.MarkerProvesPuddleJumper(text, "SgcSnowflake"));
-
-    [WithChappaaiScriptFact]
-    public void ChappaaisScriptMarkerIsNeverProofOfUs()
-    {
-        string script = Path.Combine(RepoRoot.Path, "tools", "Snowflake-Setup.ps1");
-        System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(script), "'sgc-setup\\.txt'\\) \\(\\[Text\\.Encoding\\]::ASCII\\.GetBytes\\(\"(service=\\$Service.*)\"\\)\\)");
-        Assert.True(m.Success);
-        string written = m.Groups[1].Value.Replace("$Service", "SgcSnowflake", StringComparison.Ordinal).Replace("`r`n", "\r\n", StringComparison.Ordinal);
-        Assert.True(SnowflakeLayout.MarkerIsFor(written, "SgcSnowflake"));
-        Assert.Contains("\r\napp=Chappaai\r\n", written, StringComparison.Ordinal);   // the name it writes now
-        Assert.False(SnowflakeLayout.MarkerProvesPuddleJumper(written, "SgcSnowflake"));
-    }
 
     [Theory]
     [InlineData("service=Other\r\nkind=snowflake\r\n")]                  // another service's folder
@@ -123,14 +112,5 @@ public sealed class SnowflakeLayoutTests
     {
         Assert.Throws<ArgumentException>(() => SnowflakeLayout.Marker(service, DateTime.UtcNow, Sha));
         Assert.Throws<ArgumentException>(() => SnowflakeLayout.MarkerIsFor("x", service));
-    }
-
-    // Chappa'ai's script is not in the checkout once the apps are split: the test then shows as skipped, never as a pass that checked nothing.
-    private sealed class WithChappaaiScriptFactAttribute : FactAttribute
-    {
-        public WithChappaaiScriptFactAttribute()
-        {
-            if (!File.Exists(Path.Combine(RepoRoot.Path, "tools", "Snowflake-Setup.ps1"))) { Skip = @"Chappa'ai's tools\Snowflake-Setup.ps1 is not in this checkout (the apps are split)"; }
-        }
     }
 }
