@@ -65,4 +65,28 @@ public sealed class MainWindowDesignedSizeTests(ITestOutputHelper output)
         }
         finally { w.Close(); }
     });
+
+    /// <summary>The room the main window keeps under its content, sharing, at its designed size and 100% text: a window frame a few units taller than this PC's still shows it whole, with no scroll bar.</summary>
+    private const double Spare = 4;
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void SharingFitsWithRoomToSpare(BrandMode mode) => Sta.Run(() =>
+    {
+        // high contrast draws a 2 wide edge round the window (DESIGN_SYSTEM.md section 12), which takes 4 off the height: before, it fitted there with nothing to spare (sgc-labs/PuddleJumper#290)
+        using IDisposable size = TextScale.Force(100);
+        using IDisposable look = PjLooks.Force(mode);
+        PjMain w = new();
+        try
+        {
+            w.Apply(new SnowflakeReading { State = ProxyState.Running, ClientsNow = 3, NatType = "unrestricted", BrokerOk = true, BridgeOk = true, Version = "0.9.0", DayConnections = 5, PeriodConnections = 41, DayKB = 350, PeriodKB = 4600 }, Taken);
+            ShowAsDesigned(w, mode);
+            Assert.Equal(w.Height, w.ActualHeight, 0.5);   // the designed size, not one a screen cut
+            Assert.True(w.AFigures.IsVisible && w.ALearn.IsVisible, "the two figures and Learn more are not both shown");
+            double spare = w.AScroll.ViewportHeight - w.AScroll.ExtentHeight;
+            output.WriteLine($"sharing, {mode}: the content is {w.AScroll.ExtentHeight:0.##} tall in a view {w.AScroll.ViewportHeight:0.##} tall, {spare:0.##} to spare");
+            Assert.True(spare >= Spare - 0.01, $"sharing, {mode}: only {spare:0.##} to spare under the content, at least {Spare} wanted");
+        }
+        finally { w.Close(); }
+    });
 }
