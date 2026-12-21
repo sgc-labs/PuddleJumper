@@ -789,7 +789,7 @@ public sealed class PuddleJumperWindowTests
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal([ConfirmWords.TorOnThisPc(TorOnPc.BridgeWarning)], asked);   // the helper's kind names the bridge, though the app could not see it
+        Assert.Equal([ConfirmWords.TorOnThisPc(TorOnPc.BridgeWarning, asksForPermission: true)], asked);   // the helper's kind names the bridge, though the app could not see it
         Assert.Equal(1, looks);
         Assert.Equal("Nothing was changed.", w.AHero.Line);
         w.Close();
@@ -828,7 +828,7 @@ public sealed class PuddleJumperWindowTests
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
         Assert.True(Sta.Until(() => told.Count == 2 && !w.IsActing));
-        Assert.Equal([ConfirmWords.TorOnThisPc(TorOnPc.UnreadableWarning), ConfirmWords.TorOnThisPc(TorOnPc.BridgeWarning)], asked);   // asked again, naming the bridge
+        Assert.Equal([ConfirmWords.TorOnThisPc(TorOnPc.UnreadableWarning), ConfirmWords.TorOnThisPc(TorOnPc.BridgeWarning, asksForPermission: true)], asked);   // asked again, naming the bridge
         Assert.Equal([TorYes.NotChecked, TorYes.Bridge], told);                                                                      // and only that yes is passed on as a yes to a bridge
         w.Close();
     });

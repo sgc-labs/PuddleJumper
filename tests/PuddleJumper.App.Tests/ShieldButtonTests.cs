@@ -51,8 +51,9 @@ public sealed class ShieldButtonTests
         { "Update countries", ConfirmWords.UpdateCountries("Update the list of countries"), true },
         { "CloseUnsaved", ConfirmWords.CloseUnsaved, false },
         { "OpenNewVersion", ConfirmWords.OpenNewVersion, false },
-        { "SaveDisconnects", ConfirmWords.SaveDisconnects("Fewer people can be helped at once.", "Do not save"), false },
+        { "SaveDisconnects", ConfirmWords.SaveDisconnects("Fewer people can be helped at once.", "Do not save"), true },
         { "TorOnThisPc", ConfirmWords.TorOnThisPc(TorOnPc.UnreadableWarning), false },
+        { "TorOnThisPc (asked again)", ConfirmWords.TorOnThisPc(TorOnPc.BridgeWarning, asksForPermission: true), true },
     };
 
     [Theory]
