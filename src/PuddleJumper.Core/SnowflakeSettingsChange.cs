@@ -273,7 +273,8 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
         {
             if (_startedByUs) { await _service.StopAsync(op.Service, ct).ConfigureAwait(false); }
             if (!_stopTried) { return; }
-            // The stop was sent and did not finish in time (or the step failed some other way after it): a proxy that was running is running again, as it was.
+            // The stop was sent and did not finish in time (or the step failed some other way after it): a proxy that was running is running again,
+            // and one that was paused is started and paused again, as it was.
             string? now = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
             for (TimeSpan waited = TimeSpan.Zero; now is not null && now.EndsWith("_PENDING", StringComparison.Ordinal) && waited <= SettleLimit; waited += TimeSpan.FromSeconds(1))
             {
@@ -284,7 +285,8 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             bool wasPaused = _stateBefore == "PAUSED";
             if (_stateBefore is "RUNNING" or "PAUSED" && now == "STOPPED")
             {
-                // A service cannot be started paused: a proxy that was paused is started, waited for, then paused again, and never left sharing.
+                // A service cannot be started paused: a proxy that was paused is started, waited for, then paused again. It shares from its start
+                // until its page answers and it is paused, and is never left sharing.
                 _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);
                 string why = await op.Runtime.WaitUpAsync(op.Service, _new.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false);
                 if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start again: {why}.{await HeldAsync(wasPaused, ct).ConfigureAwait(false)}"); }

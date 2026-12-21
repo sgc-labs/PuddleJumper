@@ -292,6 +292,17 @@ public sealed class SnowflakeGeoIpUpdateTests
     }
 
     [Fact]
+    public async Task AStopStillGoingOnAfterTheListsAreFoundIsWaitedFor()
+    {
+        FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
+        pc.WhileFetching = () => pc.StoppingElsewhere(3);   // the person stops sharing while the lists are found, and it is still stopping at the Stop step
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal("STOPPED", pc.ServiceState);   // waited for, not given up on: the lists are in place for its next start
+        Assert.True(pc.Settings().GeoIP);
+        Assert.DoesNotContain("sc start", pc.Log);
+    }
+
+    [Fact]
     public async Task AStopWhileTheListsAreFoundIsKept()
     {
         FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));

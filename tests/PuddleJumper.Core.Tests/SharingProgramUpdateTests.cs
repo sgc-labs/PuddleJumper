@@ -210,6 +210,7 @@ public sealed class SharingProgramUpdateTests
         Assert.Equal(wrote, File.GetLastWriteTimeUtc(path));
         Assert.Equal([SnowflakeLayout.ExeName], Directory.GetFileSystemEntries(root.Path).Select(Path.GetFileName).ToList());
     }
+
     [Fact]
     public void PresenceSaysWhatIsOnDiskWithoutReadingIt()
     {

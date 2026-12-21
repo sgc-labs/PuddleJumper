@@ -85,7 +85,13 @@ public sealed class SnowflakeGeoIpUpdate(IServiceManager sc, IProxyFiles files, 
         {
             if (_refresh.NothingToDo) { return; }
             // Read now, not in the check: the person may have paused, continued, started or stopped it while the lists were found.
+            // One that is still starting, stopping, pausing or continuing is waited for, as the settings change waits for it.
             string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
+            for (TimeSpan waited = TimeSpan.Zero; state is not null && state.EndsWith("_PENDING", StringComparison.Ordinal) && waited <= SnowflakeSettingsChange.SettleLimit; waited += TimeSpan.FromSeconds(1))
+            {
+                await (op.Delay ?? Task.Delay)(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
+                state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
+            }
             if (state is null) { throw new InvalidOperationException("Puddle Jumper is no longer there."); }
             if (state.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new InvalidOperationException("Puddle Jumper is starting or stopping."); }
             if (state is not ("RUNNING" or "PAUSED")) { return; }   // stopped: the lists are put in for its next start

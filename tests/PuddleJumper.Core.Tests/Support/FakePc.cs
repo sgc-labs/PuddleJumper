@@ -55,6 +55,9 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
 
     private int _stopQueriesLeft;
 
+    /// <summary>The service is stopping, as if a stop had been sent from elsewhere, and has stopped after <paramref name="queries"/> questions.</summary>
+    public void StoppingElsewhere(int queries) => (ServiceState, _stopQueriesLeft) = ("STOP_PENDING", queries);
+
     // ---- event log sources
     public EventSourceKind Source { get; set; }
 
