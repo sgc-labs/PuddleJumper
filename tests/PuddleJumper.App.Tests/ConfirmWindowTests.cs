@@ -206,6 +206,22 @@ public sealed class ConfirmWindowTests
         Assert.Equal(warning, copy.Line);                          // the whole warning, on show
         Assert.Equal("Do not save", copy.No);
         Assert.Equal("Save the change", copy.Yes);
+        Assert.True(copy.AsksForPermission);                       // the save goes straight to the helper: its yes wears the shield
+        Assert.Equal("Windows asks for your permission next.", copy.More);
+    }
+
+    /// <summary>Tor asked about before the setup notice leads to the notice, so that yes wears no shield; asked again after the helper found it, the yes goes straight to the helper and wears it.</summary>
+    [Fact]
+    public void TheTorQuestionWearsTheShieldOnlyWhenItsYesGoesStraightToTheHelper()
+    {
+        ConfirmCopy first = ConfirmWords.TorOnThisPc(TorOnPc.CouldNotCheckWarning);
+        Assert.False(first.AsksForPermission);
+        Assert.Equal(string.Empty, first.More);
+        ConfirmCopy again = ConfirmWords.TorOnThisPc(TorOnPc.FoundAfterAllWarning, asksForPermission: true);
+        Assert.True(again.AsksForPermission);
+        Assert.Equal("Windows asks for your permission next.", again.More);
+        ConfirmCopy bridge = ConfirmWords.TorOnThisPc(TorOnPc.BridgeWarning, asksForPermission: true);
+        Assert.Equal(TorOnPc.LearnMore(TorOnPc.BridgeWarning) + " Windows asks for your permission next.", bridge.More);   // what a bridge is, then what comes next
     }
 
     [Fact]
@@ -297,7 +313,8 @@ internal static class ConfirmCopies
         new("Tor bridge warning", ConfirmWords.TorOnThisPc(TorWarning("BridgeRelay 1"))),
         new("Tor unreadable warning", ConfirmWords.TorOnThisPc(TorWarning(null))),
         new("Tor could not be checked warning", ConfirmWords.TorOnThisPc(TorOnPc.CouldNotCheckWarning)),
-        new("Tor found after all", ConfirmWords.TorOnThisPc(TorOnPc.FoundAfterAllWarning)),
+        new("Tor found after all", ConfirmWords.TorOnThisPc(TorOnPc.FoundAfterAllWarning, asksForPermission: true)),
+        new("Tor bridge found after all", ConfirmWords.TorOnThisPc(TorOnPc.BridgeWarning, asksForPermission: true)),
     ];
 
     /// <summary>The words of each question.</summary>

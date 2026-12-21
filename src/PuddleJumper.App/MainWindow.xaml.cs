@@ -479,7 +479,7 @@ public partial class MainWindow : Window
                 try { await ProgressClosed(); }
                 catch (InvalidOperationException) { /* no progress window to wait for */ }
                 string found = await WarningForTorFound(outcome.Result.Why);
-                if (!AskYesNo(ConfirmWords.TorOnThisPc(found))) { Note(NothingChanged); return; }
+                if (!AskYesNo(ConfirmWords.TorOnThisPc(found, asksForPermission: true))) { Note(NothingChanged); return; }   // the setup notice was agreed to: this yes goes straight to Windows' prompt
                 _torYes = TorOnPc.YesTo(found);
                 helper = Helper.Asked;
                 outcome = await RunSetUp(_closed);

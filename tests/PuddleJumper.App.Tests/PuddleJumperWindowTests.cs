@@ -740,7 +740,7 @@ public sealed class PuddleJumperWindowTests
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal([ConfirmWords.TorOnThisPc(TorOnPc.CouldNotCheckWarning), ConfirmWords.TorOnThisPc(warning)], asked);   // asked again, with what the helper found
+        Assert.Equal([ConfirmWords.TorOnThisPc(TorOnPc.CouldNotCheckWarning), ConfirmWords.TorOnThisPc(warning, asksForPermission: true)], asked);   // asked again, with what the helper found, its yes wearing the shield: Windows' prompt comes next
         Assert.Equal(expectedLooks, looks);
         Assert.Equal([TorYes.None], told);                                            // the yes to "cannot tell" was not passed on as a yes to Tor
         Assert.Equal("Nothing was changed.", w.AHero.Line);                           // and a no to the second question sets nothing up
@@ -769,7 +769,7 @@ public sealed class PuddleJumperWindowTests
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal([ConfirmWords.TorOnThisPc(bridge)], asked);   // asked once, naming what is there, and never with the sentence that cannot say what the helper found
+        Assert.Equal([ConfirmWords.TorOnThisPc(bridge, asksForPermission: true)], asked);   // asked once, naming what is there, and never with the sentence that cannot say what the helper found
         Assert.Equal(2, looks);
         Assert.Equal("Nothing was changed.", w.AHero.Line);
         w.Close();

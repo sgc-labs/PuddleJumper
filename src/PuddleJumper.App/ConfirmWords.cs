@@ -215,15 +215,22 @@ internal static class ConfirmWords
     /// and is shown whole as the line (it is <c>SnowflakeSettingsForm.Warning</c>).
     /// <paramref name="no"/> is the text of the button that does not save.
     /// </summary>
-    internal static ConfirmCopy SaveDisconnects(string warning, string no) => new("Lower how many people at once?", warning, string.Empty, "Save the change", no, GoesAheadIsMain: true);
+    internal static ConfirmCopy SaveDisconnects(string warning, string no) => new("Lower how many people at once?", warning, AsksNext, "Save the change", no, GoesAheadIsMain: true, AsksForPermission: true);
+
+    /// <summary>Said by a question whose yes goes straight to Windows' permission prompt, when nothing else is to be said behind Learn more.</summary>
+    internal const string AsksNext = "Windows asks for your permission next.";
 
     /// <summary>
     /// Confirm starting sharing while Tor is on this PC. The heading says what was found (<see cref="TorOnPc.Headline"/>), not a question:
     /// the reason comes first and the two buttons carry the choice. The warning (<see cref="TorOnPc.Warning"/>) is the line, shown whole and never cut.
+    /// <paramref name="asksForPermission"/> is true when the yes goes straight to the helper: the question asked again after the helper found Tor,
+    /// once the setup notice was already agreed to. The first question leads to the setup notice, so its yes wears no shield.
     /// </summary>
-    internal static ConfirmCopy TorOnThisPc(string warning)
+    internal static ConfirmCopy TorOnThisPc(string warning, bool asksForPermission = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(warning);
-        return new(TorOnPc.Headline(warning), warning, TorOnPc.LearnMore(warning), TorYes, TorNo);
+        string more = TorOnPc.LearnMore(warning);
+        if (asksForPermission) { more = more.Length == 0 ? AsksNext : more + " " + AsksNext; }
+        return new(TorOnPc.Headline(warning), warning, more, TorYes, TorNo, AsksForPermission: asksForPermission);
     }
 }
