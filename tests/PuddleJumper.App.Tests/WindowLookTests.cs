@@ -452,8 +452,7 @@ public sealed partial class WindowLookTests
             PjSettings settings = Settings();
             Looks.UseFluent(settings, theme);
             settings.MaxHeight = height;
-            settings.AProblem.Visibility = Visibility.Visible;
-            settings.AProblem.Text = "Type a number from 1 to 200, or turn the limit off.";
+            settings.Say(SettingsScenes.ProblemSaid, isProblem: true);
             settings.UninstallPlan = new PuddleJumper.App.AppUninstallPlan(PuddleJumper.App.UninstallKind.Package, @"C:\ProgramData\Package Cache\{11111111-2222-3333-4444-555555555555}\PuddleJumperSetup-0.9.0.exe");   // the installed copy's extra button, which wraps beside the other
             CheckFits(settings, where + " Settings", scale, theme, [settings.ASave, settings.AClose], settings.AScroll);   // the removals are in the scrolling part: reached by scrolling or Tab, not always in view
             CheckReachedByScrolling(settings, where + " Settings", scale, theme, [settings.ARemove, settings.ARemoveAll]);   // and when scrolled to the end they are in view and drawn
@@ -537,8 +536,7 @@ public sealed partial class WindowLookTests
             Looks.UseFluent(about, theme);
             PjSettings settings = Settings();
             Looks.UseFluent(settings, theme);
-            settings.AProblem.Visibility = Visibility.Visible;
-            settings.AProblem.Text = "Type a number from 1 to 200, or turn the limit off.";
+            settings.Say(SettingsScenes.ProblemSaid, isProblem: true);
             PjMain main = Shown();
             Looks.UseFluent(main, theme);
             main.Width = main.MinWidth;   // the narrowest the window can be

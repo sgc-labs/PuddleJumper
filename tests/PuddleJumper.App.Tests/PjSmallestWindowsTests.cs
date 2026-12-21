@@ -134,9 +134,7 @@ public sealed class PjSmallestWindowsTests(ITestOutputHelper output)
             }
             if (update)
             {
-                w.AUpdate.Visibility = Visibility.Visible;
-                w.AUpdateText.Text = SettingsWindow.SharingUpdateText;
-                w.AUpdateNow.Content = PjMain.SharingButton(SharingProgramState.UpdateReady);
+                _ = SettingsScenes.Answer(w, SharingProgramState.UpdateReady);   // as the sharing check shows it
             }
             AtItsSmallest(w);
             double wanted = 4 * BodyLine(w);

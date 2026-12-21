@@ -314,9 +314,8 @@ public sealed class RealSettingsPicturesTests
             }
             else
             {
-                w.AUpdate.Visibility = Visibility.Visible;
-                w.AUpdateText.Text = line.Text;
-                w.AUpdateNow.Content = PuddleJumper.App.MainWindow.SharingButton(line.State);
+                _ = SettingsScenes.Answer(w, line.State);   // as the sharing check shows it: its sentence, and its button that asks first
+                Assert.Equal(line.Text, w.AUpdateText.Text);
                 strip = w.AUpdate;
             }
             w.UpdateLayout();

@@ -73,21 +73,23 @@ public sealed class AccessibleNamesTests
         yield return ("main, warning", () => MainWith(Reading(ProxyState.Running, brokerOk: false)));
         yield return ("main, problem", () => MainWith(Reading(ProxyState.Error)));
         yield return ("settings", () => Settings());
-        yield return ("settings, with the app removal, an update offered and the app replaced", () => Settings(w =>
+        yield return ("settings, with the app removal and an update offered", () => Settings(w =>
         {
             w.UninstallPlan = new AppUninstallPlan(UninstallKind.Package, null);
-            w.AUpdate.Visibility = Visibility.Visible;
-            w.AUpdateText.Text = PjSettings.SharingUpdateText;
-            w.AStale.Visibility = Visibility.Visible;
-            w.AStaleText.Text = PjSettings.UpdatedWhileOpenText;
+            _ = SettingsScenes.Answer(w, SharingProgramState.UpdateReady);
+        }));
+        yield return ("settings, the app replaced while open", () => Settings(w =>
+        {
+            w.UninstallPlan = new AppUninstallPlan(UninstallKind.Package, null);
+            _ = SettingsScenes.Answer(w, SharingProgramState.UpdateReady, replaced: true);
         }));
         yield return ("settings, every note open", () => Settings(w =>
         {
             foreach (System.Windows.Controls.Primitives.ToggleButton glyph in Looks.Walk(w).OfType<System.Windows.Controls.Primitives.ToggleButton>()) { glyph.IsChecked = true; }
         }));
         yield return ("settings, metered connection not known", () => Settings(w => w.ShowCost(ConnectionCost.Unknown)));
-        yield return ("settings, with a problem", () => Settings(w => w.Say("Type a number from 1 to 200, or turn the limit off.", isProblem: true)));
-        yield return ("settings, with a note", () => Settings(w => w.Say("Saved.", isProblem: false)));
+        yield return ("settings, with a problem", () => Settings(w => w.Say(SettingsScenes.ProblemSaid, isProblem: true)));
+        yield return ("settings, with a note", () => Settings(w => w.Say(PjSettings.SharingUpdated, isProblem: false)));
         yield return ("about", () => new PjAbout(_ => null, Path.GetTempPath(), () => true));
         yield return ("about, with a problem", () =>
         {

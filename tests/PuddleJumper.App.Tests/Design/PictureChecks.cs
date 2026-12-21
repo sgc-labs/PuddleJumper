@@ -25,7 +25,7 @@ internal static class PictureChecks
     internal static string Describe(FrameworkElement e) => e is TextBlock t ? "\"" + t.Text[..Math.Min(30, t.Text.Length)] + "\"" : e.GetType().Name + " " + (e as ContentControl)?.Content;
 
     /// <summary>
-    /// What the picture must show, read from its pixels and the drawn tree: every word that is on show is inside the window (or in a scroll area that scrolls), is drawn and has
+    /// What the picture must show, read from its pixels and the drawn tree: every word that is on show is inside the window (or in a scroll area that scrolls), is drawn and, unless its control is off, has
     /// at least <see cref="LeastContrast"/> to 1 against what is behind it, and the buttons are whole and inside the window. The picture is one at 100%, and the window is
     /// left laid out for that, so a box read from it is the same box in the picture whatever the machine's own scale is.
     /// </summary>
@@ -52,13 +52,21 @@ internal static class PictureChecks
             {
                 Assert.True(box.Left >= -1 && box.Top >= -1 && box.Right <= window.Right + 1 && box.Bottom <= window.Bottom + 1, $"{name}: {Describe(e)} is cut off by the window's edge ({box} in {window})");
             }
-            if (!text) { continue; }
+            if (!text || IsOff(w, e)) { continue; }   // text on a control that is off has no contrast to meet (WCAG 2.2, 1.4.3; BrandContrast's TextDisabled)
             double ratio = BestContrast(pixels, box);
             Assert.True(ratio >= LeastContrast, $"{name}: {Describe(e)} is drawn with contrast {ratio:0.0} to 1, below {LeastContrast}");
             measured++;
         }
         Assert.True(measured >= 2, $"{name}: only {measured} pieces of text could be measured");
     }
+
+    /// <summary>
+    /// Whether <paramref name="e"/> belongs to a control that is off: it is not enabled, or it is a label the window greys with its box
+    /// (drawn in <c>Brand.TextDisabled</c>, as a box's unit is while the box is off).
+    /// </summary>
+    private static bool IsOff(Window w, FrameworkElement e) =>
+        !e.IsEnabled
+        || (e is TextBlock t && t.Foreground is SolidColorBrush drawn && w.TryFindResource("Brand.TextDisabled") is SolidColorBrush off && drawn.Color == off.Color);
 
     /// <summary>The strongest contrast between any pixel in the box and the colour most of the box is: where text is drawn, that is the text against its background.</summary>
     internal static double BestContrast(Looks.Pixels pixels, Rect box)

@@ -15,7 +15,7 @@ using PjSettings = PuddleJumper.App.SettingsWindow;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// Settings as small as a person can make it (its MinWidth and MinHeight), at 100%, 150% and 225% text, in the busiest state it has: its smallest width grows with the text, so
+/// Settings as small as a person can make it (its MinWidth and MinHeight), at 100%, 150% and 225% text, in the two busiest states it really reaches: its smallest width grows with the text, so
 /// the rows that end in a number box, its unit and the "i" never run off the side; every label, box and button is whole once scrolled to; the strips and the footer are whole below
 /// the choices; and the choices keep at least a line of room. Pictures at 225% are written to the test output (<c>pictures</c> beside the test program), never to the repository.
 /// </summary>
@@ -25,24 +25,6 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
 {
     private static readonly SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);
 
-    /// <summary>The busiest Settings gets: every limit on with its note, a problem, an update while it was open, sharing to update, the longest reason counts are off, every "i" open.</summary>
-    private static PjSettings Busiest()
-    {
-        PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);
-        w.ALimitPeople.IsChecked = true;
-        w.ALimitSpeed.IsChecked = true;
-        w.AProblem.Visibility = Visibility.Visible;
-        w.AProblem.Text = "Type a number from 1 to 200, or turn the limit off.";
-        w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);
-        w.AStale.Visibility = Visibility.Visible;
-        w.AStaleText.Text = UpdatedWhileOpen.Sentence;
-        w.AUpdate.Visibility = Visibility.Visible;
-        w.AUpdateText.Text = PjSettings.SharingUpdateText;
-        w.ACountryReason.Visibility = Visibility.Visible;
-        w.ACountryReason.Text = PjSettings.CountryReason(new GeoIpReport(GeoIpState.NotThere, null, Fixable: false));
-        foreach (ToggleButton glyph in new[] { w.APeopleInfo, w.AMonthInfo, w.ASpreadInfo, w.ASpeedInfo, w.AMeteredInfo, w.ALogsInfo, w.ACountryInfo }) { glyph.IsChecked = true; }
-        return w;
-    }
 
     private static FrameworkElement Frame(Window w) => (FrameworkElement)w.Content;
 
@@ -157,14 +139,17 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 3840, 2160));
         foreach (Looks.Theme theme in new[] { Looks.Theme.Light, Looks.Theme.Dark })
         {
-            PjSettings w = Busiest();
-            ShowAtItsSmallest(w, theme);
-            if (percent > 100)
+            foreach (bool replaced in SettingsScenes.EitherWay)
             {
-                Assert.True(w.MinWidth > 460, $"{percent}%: the smallest width ({w.MinWidth}) did not grow with the text");
+                PjSettings w = SettingsScenes.Busiest(Now, replaced);
+                ShowAtItsSmallest(w, theme);
+                if (percent > 100)
+                {
+                    Assert.True(w.MinWidth > 460, $"{percent}%: the smallest width ({w.MinWidth}) did not grow with the text");
+                }
+                CheckWhole(w, $"{percent}% text, {theme}, {(replaced ? "replaced while open" : "sharing to update")}");
+                w.Close();
             }
-            CheckWhole(w, $"{percent}% text, {theme}");
-            w.Close();
         }
     });
 
@@ -211,13 +196,17 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
         foreach ((string name, BrandMode mode) in new[] { ("light", BrandMode.Light), ("dark", BrandMode.Dark) })
         {
             using IDisposable theme = BrandTheme.Force(mode);
-            PjSettings w = Busiest();
-            ShowAtItsSmallest(w, mode == BrandMode.Light ? Looks.Theme.Light : Looks.Theme.Dark);
-            BitmapSource picture = Looks.Picture(w, 1, Design.Scenes.Backdrop(mode));
-            Design.PictureChecks.AssertDrawnAndLegible(w, picture, $"settings-smallest-{name}");
-            Design.Scenes.SaveWindow(w, picture, Path.Combine(folder, $"settings-smallest-225-{name}.png"), Design.Scenes.Backdrop(mode));
-            output.WriteLine($"{name}: {w.ActualWidth:0}x{w.ActualHeight:0}, written to {folder}");
-            w.Close();
+            foreach (bool replaced in SettingsScenes.EitherWay)
+            {
+                string stem = $"settings-smallest-225-{name}" + (replaced ? "-replaced" : string.Empty);
+                PjSettings w = SettingsScenes.Busiest(Now, replaced);
+                ShowAtItsSmallest(w, mode == BrandMode.Light ? Looks.Theme.Light : Looks.Theme.Dark);
+                BitmapSource picture = Looks.Picture(w, 1, Design.Scenes.Backdrop(mode));
+                Design.PictureChecks.AssertDrawnAndLegible(w, picture, stem);
+                Design.Scenes.SaveWindow(w, picture, Path.Combine(folder, stem + ".png"), Design.Scenes.Backdrop(mode));
+                output.WriteLine($"{stem}: {w.ActualWidth:0}x{w.ActualHeight:0}, written to {folder}");
+                w.Close();
+            }
         }
     });
 }

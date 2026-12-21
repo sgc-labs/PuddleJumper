@@ -54,8 +54,7 @@ public sealed class ScreenReaderTreeTests
     private static PjSettings Settings()
     {
         PjSettings w = new(Now, 0);
-        w.AProblem.Visibility = Visibility.Visible;
-        w.AProblem.Text = "Type a number from 1 to 200, or turn the limit off.";
+        w.Say(SettingsScenes.ProblemSaid, isProblem: true);   // as the window says a save that could not go ahead
         return w;
     }
 
@@ -210,7 +209,7 @@ public sealed class ScreenReaderTreeTests
     {
         PjSettings w = Settings();
         List<Node> peers = PeerTree(w);
-        Node problem = peers.First(n => n.Name.StartsWith("Type a number from 1 to 200", StringComparison.Ordinal));
+        Node problem = peers.First(n => n.Name == SettingsScenes.ProblemSaid);
         Assert.Equal("Assertive", problem.Live);
         Assert.Contains(peers, n => n.Name == "Settings" && n.Heading == "Level1");
         Assert.Contains(peers, n => n.Name == "Countries" && n.Heading == "Level2");

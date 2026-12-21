@@ -165,22 +165,17 @@ public sealed class TextScaleLayoutTests
             CheckNothingClipped(busiest, where + "Main, a warning with everything open", scale, theme, workWidth, workHeight);
             busiest.Close();
 
-            PjSettings settings = new(Now with { CapGB = 50, CapSpread = true }, 20);   // the monthly limit spread, and a speed limit: the lines that say what they do are on show
-            settings.AProblem.Visibility = Visibility.Visible;
-            settings.AProblem.Text = "Type a number from 1 to 200, or turn the limit off.";
-            settings.UninstallPlan = new PuddleJumper.App.AppUninstallPlan(PuddleJumper.App.UninstallKind.InstalledAppsPage, null);   // the installed copy has both removals
-            settings.AStale.Visibility = Visibility.Visible;   // the busiest the window gets: an update while it was open, sharing to update, a problem, every note open
-            settings.AStaleText.Text = PuddleJumper.App.UpdatedWhileOpen.Sentence;
-            settings.AUpdate.Visibility = Visibility.Visible;
-            settings.AUpdateText.Text = PjSettings.SharingUpdateText;
-            settings.ACountryReason.Visibility = Visibility.Visible;   // the longest of the reasons counts are off
-            settings.ACountryReason.Text = PjSettings.CountryReason(new GeoIpReport(GeoIpState.NotThere, null, Fixable: false));
-            foreach (ToggleButton glyph in new[] { settings.APeopleInfo, settings.AMonthInfo, settings.ASpreadInfo, settings.ASpeedInfo, settings.AMeteredInfo, settings.ALogsInfo, settings.ACountryInfo }) { glyph.IsChecked = true; }
-            CheckNothingClipped(settings, where + "Settings", scale, theme, workWidth, workHeight);
-            // the three strips and the footer sit outside the scrolling choices: with all of them on show on a small screen the choices must still have room to be read (before the strips scrolled inside two fifths of the window, 17 was all that was left at 225% on a 1080p screen at 150%)
-            Assert.True(settings.AScroll.ViewportHeight >= 200, where + "Settings: the choices have only " + settings.AScroll.ViewportHeight + " of height left");
-            Assert.Equal(settings.AStrips.ScrollableHeight > 0, settings.AStrips.IsTabStop);   // if the messages scroll the keyboard can reach them, and if not they are not a stop
-            settings.Close();
+            foreach (bool replaced in SettingsScenes.EitherWay)
+            {
+                // the busiest the window really gets (SettingsScenes): sharing to update with a problem said and every note open, or this copy replaced while it was open
+                PjSettings settings = SettingsScenes.Busiest(Now, replaced);
+                string scene = where + "Settings, " + (replaced ? "replaced while open" : "sharing to update");
+                CheckNothingClipped(settings, scene, scale, theme, workWidth, workHeight);
+                // the strips and the footer sit outside the scrolling choices: with them on show on a small screen the choices must still have room to be read (before the strips scrolled inside two fifths of the window, 17 was all that was left at 225% on a 1080p screen at 150%)
+                Assert.True(settings.AScroll.ViewportHeight >= 200, scene + ": the choices have only " + settings.AScroll.ViewportHeight + " of height left");
+                Assert.Equal(settings.AStrips.ScrollableHeight > 0, settings.AStrips.IsTabStop);   // if the messages scroll the keyboard can reach them, and if not they are not a stop
+                settings.Close();
+            }
 
             PjAbout about = new(_ => null, Path.GetTempPath(), () => true);
             CheckNothingClipped(about, where + "About", scale, theme, workWidth, workHeight);
@@ -383,15 +378,12 @@ public sealed class TextScaleLayoutTests
         PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);
         Looks.UseFluent(w, Looks.Theme.Light);
         w.MaxHeight = workHeight;
-        w.AStale.Visibility = Visibility.Visible;
-        w.AStaleText.Text = PuddleJumper.App.UpdatedWhileOpen.Sentence;
-        w.AUpdate.Visibility = Visibility.Visible;
-        w.AUpdateText.Text = PjSettings.SharingUpdateText;
+        _ = SettingsScenes.Answer(w, SharingProgramState.UpdateReady);   // the update's strip above the message, as the sharing check shows it
         Looks.ShowOutOfSight(w);
         Looks.LayOutAt(w, scale);
         string where = percent + "% text at " + (int)(scale * 100) + "% scaling: ";
         Assert.True(w.ActualWidth <= workWidth + 0.5, where + "the window is wider than the screen");
-        foreach ((string sentence, bool problem) in new[] { ("Windows did not get your permission, so nothing was changed.", false), ("Type a number from 1 to 200, or turn the limit off.", true) })
+        foreach ((string sentence, bool problem) in new[] { (PjSettings.PermissionNotGiven, false), (SettingsScenes.ProblemSaid, true) })
         {
             w.AStrips.ScrollToEnd();   // the person had scrolled the strip down to the update cards
             w.UpdateLayout();
@@ -404,11 +396,6 @@ public sealed class TextScaleLayoutTests
         }
         w.Close();
     });
-
-    private sealed class Replaced : PuddleJumper.App.IProgramReplaced
-    {
-        public Task<bool> HasBeenReplacedAsync() => Task.FromResult(true);
-    }
 
     /// <summary>
     /// The "updated while it was open" notice is the first thing in the window, above the choices, in no scrolling part. When it arrives while a person is typing in a box
@@ -423,28 +410,28 @@ public sealed class TextScaleLayoutTests
     {
         Sta.UseDispatcherContext();
         using IDisposable size = TextScale.Force(percent);
-        PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20) { ProgramCheck = new Replaced() };
+        PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);
         Looks.UseFluent(w, Looks.Theme.Light);
         w.MaxHeight = workHeight;
-        w.AUpdate.Visibility = Visibility.Visible;
-        w.AUpdateText.Text = PjSettings.SharingUpdateText;
+        SettingsScenes.ProgramIs program = SettingsScenes.Answer(w, SharingProgramState.UpdateReady);   // sharing to update; this copy not replaced yet
         Looks.ShowOutOfSight(w);
         Looks.LayOutAt(w, scale);
-        _ = Sta.Until(() => w.AStale.Visibility == Visibility.Visible, TimeSpan.FromMilliseconds(500));   // the look that runs as it opens finds the copy replaced
-        w.AStale.Visibility = Visibility.Collapsed;
+        Assert.Equal(Visibility.Collapsed, w.AStale.Visibility);
         string where = percent + "% text at " + (int)(scale * 100) + "% scaling: ";
         Assert.True(w.ActualWidth <= workWidth + 0.5, where + "the window is wider than the screen");
         // (1) a message is showing and the person is typing in a box when the notice arrives
-        w.Say("Type a number from 1 to 200, or turn the limit off.", isProblem: true);
+        w.Say(SettingsScenes.ProblemSaid, isProblem: true);
         _ = w.APeople.Focus();
         w.UpdateLayout();
+        program.Replaced = true;   // an update is installed while the window is open
         Task look = w.CheckProgramAsync();
         Assert.True(Sta.Until(() => look.IsCompleted));
         w.UpdateLayout();
         Assert.Equal(Visibility.Visible, w.AStale.Visibility);
         Assert.False(w.APeople.IsEnabled);   // what is typed now could not be saved
         Assert.Same(w.AOpenNew, System.Windows.Input.Keyboard.FocusedElement);
-        Assert.Equal(Visibility.Collapsed, w.AProblem.Visibility);   // the box's message went with it
+        Assert.Equal(Visibility.Collapsed, w.AProblem.Visibility);   // the earlier message went with it
+        Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);   // and the update's strip: the new copy offers the update itself
         // the notice is the first thing in the window: whole, above the choices, and in no scrolling part, so nothing hides it
         Size client = Frame(w).RenderSize;
         Rect notice = Box(w.AStale, w);
@@ -456,7 +443,7 @@ public sealed class TextScaleLayoutTests
         _ = w.AOpenNew.Focus();
         w.AStrips.ScrollToEnd();
         w.UpdateLayout();
-        w.Say("It could not go ahead, so nothing was changed. Try again; if it happens again, save a log file from About.", isProblem: true);
+        w.Say(SettingsScenes.ProblemSaid, isProblem: true);
         w.UpdateLayout();
         FrameworkElement focused = Assert.IsAssignableFrom<FrameworkElement>(System.Windows.Input.Keyboard.FocusedElement);
         Rect where2 = Box(focused, w);
