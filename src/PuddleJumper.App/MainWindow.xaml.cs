@@ -915,10 +915,10 @@ public partial class MainWindow : Window
         RealPc.Counts.Reached(RealPcSeam.WindowsSecurity);
         try
         {
-            using Process? _ = Process.Start(new ProcessStartInfo(WindowsSecurityAddress) { UseShellExecute = true });
+            _ = AsThePerson.Start(new ProcessStartInfo(WindowsSecurityAddress) { UseShellExecute = true });   // as the person, never with administrator rights a copy may carry on with
             return true;
         }
-        catch (Exception e) when (e is Win32Exception or InvalidOperationException) { return false; }   // no handler for the address on this PC
+        catch (InvalidOperationException) { return false; }   // the shell could not open it: no handler for the address on this PC
     };
 
     /// <summary>Test override for <see cref="OpenWindowsSecurity"/> in every window unless a test sets its own; null in the app.</summary>
