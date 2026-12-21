@@ -34,7 +34,7 @@ To remove it:
 - Removing it from Windows' list of apps does the same, with two more exceptions. Sharing that another SGC Labs program set up stays, with its totals and logs. So does sharing that could not be stopped within about a minute. To remove that, install Puddle Jumper again, press **Remove sharing…** in Settings, then remove the app.
 - A file you saved yourself stays.
 - The sign-in value and the two choices are removed only for accounts signed in at the time.
-- Where you left the windows is removed only for the account that removes Puddle Jumper.
+- Where you left the windows is removed only for the account that removes Puddle Jumper, and only when that account removes it in the usual way, from Settings or from Windows' list of apps. It stays when the removal runs with full administrator rights: by an IT tool, from the built-in Administrator account, or on a PC with User Account Control turned off. Every other account keeps its own. It is one small file, `windows.json` in the folder named above, that holds only where the windows were. You can delete it.
 
 ## What its window and tray contact
 
