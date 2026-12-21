@@ -28,7 +28,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dow
 - On a PC with a battery, the notice before you start sharing says to remove sharing before going to work, school or a country that blocks Tor.
 - When sharing's program is gone but Windows still has it, the window says "Sharing is still in Windows" and offers **Remove what is left…**, then **Start sharing**.
 - The new-version note can be put away with **Later**.
-- Buttons that always ask Windows for permission show the Windows shield.
+- Buttons that always ask Windows for permission show the Windows shield. So do the yes buttons of questions that go straight to it, and those questions say "Windows asks for your permission next."
 - An administrator in another Windows account can press **Remove sharing…** to take sharing off this PC for every account, then start sharing again.
 
 ### Changed
