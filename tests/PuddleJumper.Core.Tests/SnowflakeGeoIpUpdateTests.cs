@@ -13,13 +13,15 @@ public sealed class SnowflakeGeoIpUpdateTests
     private static readonly DateTime Old = new(2026, 8, 14, 4, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime New = new(2026, 11, 13, 4, 47, 8, DateTimeKind.Utc);
 
-    private static SnowflakeGeoIpUpdate Update(FakePc pc) => new(pc, pc, pc, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask);
+    private static SnowflakeGeoIpUpdate Update(FakePc pc, Func<TimeSpan, CancellationToken, Task>? delay = null) => new(pc, pc, pc, pc, pc, pc, Root, Service, delay ?? ((_, _) => Task.CompletedTask));
 
     /// <summary>The request the app sends: the account it runs as, and nothing else.</summary>
     private static Dictionary<string, JsonElement> Mine(string userSid = FakePc.UserSid) => new() { ["userSid"] = JsonSerializer.SerializeToElement(userSid) };
 
-    private static Task<ElevatedResult> RunAsync(FakePc pc, Dictionary<string, JsonElement>? args = null) =>
-        ElevatedRunner.RunAsync(Update(pc), new ElevatedRequest(SnowflakeGeoIpUpdate.OperationName, args ?? Mine(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+    private static Task<ElevatedResult> RunAsync(FakePc pc, Dictionary<string, JsonElement>? args = null) => RunAsync(pc, null, args);
+
+    private static Task<ElevatedResult> RunAsync(FakePc pc, Func<TimeSpan, CancellationToken, Task>? delay, Dictionary<string, JsonElement>? args = null) =>
+        ElevatedRunner.RunAsync(Update(pc, delay), new ElevatedRequest(SnowflakeGeoIpUpdate.OperationName, args ?? Mine(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
 
     /// <summary>A PC with a running proxy set up with these lists (none when null), then offering these.</summary>
     private static async Task<FakePc> WithProxyAsync(GeoIpFiles? installed, GeoIpFiles? offered)
@@ -296,11 +298,53 @@ public sealed class SnowflakeGeoIpUpdateTests
     {
         FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
         pc.WhileFetching = () => pc.StoppingElsewhere(3);   // the person stops sharing while the lists are found, and it is still stopping at the Stop step
-        Assert.True((await RunAsync(pc)).Done);
+        int waits = 0;
+        Assert.True((await RunAsync(pc, Counting(() => waits++))).Done);
         Assert.Equal("STOPPED", pc.ServiceState);   // waited for, not given up on: the lists are in place for its next start
         Assert.True(pc.Settings().GeoIP);
         Assert.DoesNotContain("sc start", pc.Log);
+        Assert.Equal(2, waits);   // a second between questions to Windows, not asked again at once
     }
+
+    [Fact]
+    public async Task AStartStillGoingOnAfterTheListsAreFoundIsWaitedForThenRestarted()
+    {
+        FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
+        pc.WhileFetching = () => pc.Settling("START_PENDING", 3, "RUNNING");   // the person starts sharing while the lists are found
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal("RUNNING", pc.ServiceState);   // stopped once it had started, and started again with the new lists
+        Assert.True(pc.Settings().GeoIP);
+        Assert.Equal(["sc stop", "list write geoip", "list write geoip6", "conf write", "sc start", "wait up"], Moves(pc));
+    }
+
+    [Fact]
+    public async Task APauseStillGoingOnAfterTheListsAreFoundIsWaitedForAndKept()
+    {
+        FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
+        pc.WhileFetching = () => pc.Settling("PAUSE_PENDING", 3, "PAUSED");   // the person pauses sharing while the lists are found
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal("PAUSED", pc.ServiceState);   // started with the new lists, then paused again as the person left it
+        Assert.True(pc.Settings().GeoIP);
+    }
+
+    [Fact]
+    public async Task AServiceStillBusyPastTheLimitChangesNothing()
+    {
+        FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
+        byte[] conf = pc.Folder![SnowflakeLayout.ConfName];
+        pc.WhileFetching = () => pc.StoppingElsewhere(0);   // a stop that never finishes
+        int waits = 0;
+        ElevatedResult r = await RunAsync(pc, Counting(() => waits++));
+        Assert.False(r.Done);
+        Assert.Equal("STOP_PENDING", pc.ServiceState);
+        Assert.Empty(Moves(pc));   // nothing stopped, started or written
+        Assert.Same(conf, pc.Folder[SnowflakeLayout.ConfName]);
+        Assert.False(pc.Folder.ContainsKey(GeoIpLists.V4Name));
+        Assert.Equal((int)SnowflakeSettingsChange.SettleLimit.TotalSeconds + 1, waits);   // waited out its limit, a second at a time, then gave up
+    }
+
+    /// <summary>A wait that takes no time and is counted.</summary>
+    private static Func<TimeSpan, CancellationToken, Task> Counting(Action counted) => (_, _) => { counted(); return Task.CompletedTask; };
 
     [Fact]
     public async Task AStopWhileTheListsAreFoundIsKept()

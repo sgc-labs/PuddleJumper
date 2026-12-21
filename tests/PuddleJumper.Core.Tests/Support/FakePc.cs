@@ -56,7 +56,12 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     private int _stopQueriesLeft;
 
     /// <summary>The service is stopping, as if a stop had been sent from elsewhere, and has stopped after <paramref name="queries"/> questions.</summary>
-    public void StoppingElsewhere(int queries) => (ServiceState, _stopQueriesLeft) = ("STOP_PENDING", queries);
+    public void StoppingElsewhere(int queries) => Settling("STOP_PENDING", queries, "STOPPED");
+
+    private string _settlesTo = "STOPPED";
+
+    /// <summary>The service is in <paramref name="pending"/>, as if it were changed from elsewhere, and is <paramref name="end"/> after <paramref name="queries"/> questions (never, with 0).</summary>
+    public void Settling(string pending, int queries, string end) => (ServiceState, _stopQueriesLeft, _settlesTo) = (pending, queries, end);
 
     // ---- event log sources
     public EventSourceKind Source { get; set; }
@@ -124,7 +129,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     {
         Log.Add("service status");
         if (QueryRefused is { } refused) { throw new Win32Exception(refused); }
-        if (_stopQueriesLeft != 0 && ServiceState == "STOP_PENDING" && --_stopQueriesLeft == 0) { ServiceState = "STOPPED"; }   // a stop that was sent finishes after the set number of questions
+        if (_stopQueriesLeft != 0 && ServiceState is { } s && s.EndsWith("_PENDING", StringComparison.Ordinal) && --_stopQueriesLeft == 0) { ServiceState = _settlesTo; }   // a change that was sent finishes after the set number of questions
         return ServiceState is null ? null : new ServiceStatus(Code(ServiceState), ServiceState is "RUNNING" or "PAUSED" ? Pid : 0);
     }
 
@@ -169,7 +174,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
                 return Task.FromResult(new ScResult(0, "paused"));
             case "stop":
                 ServiceState = StopTakesQueries > 0 ? "STOP_PENDING" : "STOPPED";
-                _stopQueriesLeft = StopTakesQueries;
+                (_stopQueriesLeft, _settlesTo) = (StopTakesQueries, "STOPPED");
                 return Task.FromResult(new ScResult(0, "stopped"));
             case "delete":
                 if (ServiceState is null) { return Task.FromResult(new ScResult(1060, OpenFailed)); }
