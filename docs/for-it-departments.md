@@ -138,7 +138,7 @@ The switches it takes:
 | `/repair` (also `/modify`) | puts the installed version back as it should be |
 | `/layout [folder]` | copies the setup program into a folder |
 
-`/?`, `/h`, `/help` and any switch it does not know show nothing and end with 0.
+`/?`, `/h` and `/help` list these switches in a message box and end with 0 once it is closed; with `/quiet` they show nothing and end with 0 at once. A switch it does not know is ignored: the setup runs as if it were not there, so on its own it opens the setup window.
 
 The exit codes (`lib\sgc-shared\src\Sgc.Setup\SetupFlow.cs`):
 
