@@ -197,6 +197,32 @@ public sealed class SnowflakeGeoIpUpdateTests
     }
 
     [Fact]
+    public async Task AProxyStoppedByThePersonComesBackStoppedByItselfAndNoPauseIsSent()
+    {
+        // the program that keeps the person's stop in its data folder pauses by itself when it starts; Windows refuses a pause sent to a paused service
+        FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
+        pc.ServiceState = "PAUSED";
+        pc.StopContent = ProxyStop.Since(new DateTimeOffset(New));
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal("PAUSED", pc.ServiceState);
+        Assert.True(pc.Settings().GeoIP);
+        Assert.Equal(["sc stop", "list write geoip", "list write geoip6", "conf write", "sc start", "wait up"], Moves(pc));
+        Assert.Equal(ProxyStop.Since(new DateTimeOffset(New)), pc.StopContent);   // with its time
+    }
+
+    [Fact]
+    public async Task AProxyThatShowsPausedAMomentAfterAPauseWasRefusedIsNotAFailure()
+    {
+        FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
+        pc.ServiceState = "PAUSED";
+        pc.StopContent = ProxyStop.NoTime;
+        pc.StopShowsAfterQueries = 4;   // still shows as running when the update looks; pausing itself when the pause arrives
+        pc.FailCommand = "pause";
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal("PAUSED", pc.ServiceState);
+    }
+
+    [Fact]
     public async Task AFailureWhilePausedRestoresAndPausesAgain()
     {
         GeoIpFiles installed = GeoIpTestLists.Pair(Old);

@@ -20,9 +20,10 @@ namespace PuddleJumper.Core;
 /// The old program is never deleted before the new one answers. If it cannot be deleted it stays (up to
 /// <see cref="SharingProgramUpdate.MaxBytes"/>) until the next update or removal; the app then shows no button, so <see cref="Work.Tidy"/>
 /// runs only when the app and helper disagree.</para>
-/// <para>A paused proxy runs unpaused for the few seconds until its page answers (at most the 30 s start limit): the host keeps a pause
-/// only in memory and a service cannot be started paused. Writing Enabled=0 for that time was rejected, as a crash would leave sharing
-/// switched off in the person's own settings file.</para>
+/// <para>A paused proxy stays stopped through the swap: the program put in place keeps the person's stop in a file in its data folder
+/// (<see cref="IProxyStop"/>), which is made, while the service is stopped, before that program is started, so it comes up paused and
+/// shares nothing in between. A proxy that was running has a file left there from before taken away, so it shares again as it did.
+/// An earlier program kept a pause only in memory; the one that goes back after a failure is started and then paused again, as before.</para>
 /// </summary>
 /// <param name="sc">The service manager: sc.exe for changes, Windows' own answers for reads.</param>
 /// <param name="files">The proxy's folder (checked, never changed here).</param>
@@ -37,11 +38,16 @@ namespace PuddleJumper.Core;
 /// <param name="service">The service's name.</param>
 /// <param name="delay">Waits (replaceable in tests).</param>
 /// <param name="blocks">The PC's home network blocks, or null to leave them.</param>
+/// <param name="stop">The file that keeps the person's stop, or null to leave it (a paused proxy is then started and paused again).</param>
 public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProxyConf conf, IProxyProgram program, ISnowflakeExeSource installed, string pinnedSha256,
-    IProxyLists lists, IGeoIpSource? geoIp, IProxyRuntime runtime, string root, string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, IHomeNetworkBlocks? blocks = null) : IElevatedOperation
+    IProxyLists lists, IGeoIpSource? geoIp, IProxyRuntime runtime, string root, string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, IHomeNetworkBlocks? blocks = null,
+    IProxyStop? stop = null) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = SupportVocabulary.UpdateOperationName;
+
+    /// <summary>The step that makes the stop file match how sharing was left.</summary>
+    public const string KeepStep = "Keeping sharing as you left it";
 
     /// <inheritdoc />
     public string Name => OperationName;
@@ -77,6 +83,8 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         private byte[] _oldConf = [], _pinned = [];
         private Work _work = Work.Nothing;
         private bool _lists, _exeMissing, _wasPaused, _stopTried, _startTried, _newWritten, _movedOld, _renaming, _movedNew, _confBad, _recoverStart, _answered, _restore, _blockMade;
+        private bool _stopMade, _stopKept;
+        private byte[]? _stopTaken;
         private string _startType = "demand";
 
         private bool Stopping => _work == Work.Swap && _stopTried;
@@ -91,6 +99,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             .. op.Blocks is not null ? (ElevatedStep[])[new(SnowflakeSetup.BlockStep, Block, UndoBlock)] : [],   // once the program is in its place (a run cut short has it missing until the swap) and before it starts
             new("Saving the list of countries", Save, UndoSave),
             new("Telling Puddle Jumper to use it", Flags, UndoFlags),
+            .. op.StopFile is not null ? (ElevatedStep[])[new(KeepStep, Keep, UndoKeep)] : [],   // while the service is stopped, and before the new program starts
             new("Starting sharing again, if it was running", Start, UndoStart),
             new("Removing the old sharing program", Remove, Irreversible: true),
         ];
@@ -316,6 +325,39 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             return Task.CompletedTask;
         }
 
+        /// <summary>
+        /// Makes the stop file match how sharing was found, for a service this run stopped: paused, the file is there before the new program starts
+        /// (made now, with this moment as its time: an earlier program kept no time); running, a file left from before is taken away, since the
+        /// earlier program shared with it there and the new one would not. A service found stopped is left with what it has.
+        /// </summary>
+        private Task Keep(CancellationToken ct)
+        {
+            if (!Stopping) { return Task.CompletedTask; }
+            byte[]? there = op.StopFile!.Read(op.Root);
+            if (_wasPaused)
+            {
+                _stopKept = true;
+                if (there is not null) { return Task.CompletedTask; }   // the program that was paused made it, with its own time
+                _stopMade = true;   // before the call: a file half-made by a failure is still taken away
+                op.StopFile.Make(op.Root, ProxyStop.Since(DateTimeOffset.UtcNow));
+                return Task.CompletedTask;
+            }
+            if (there is null) { return Task.CompletedTask; }
+            _stopTaken = there;
+            op.StopFile.Delete(op.Root);
+            return Task.CompletedTask;
+        }
+
+        /// <summary>The file as it was found: one this run made is taken away, one it took away is put back.</summary>
+        private Task UndoKeep(CancellationToken ct)
+        {
+            if (_stopMade) { op.StopFile!.Delete(op.Root); }
+            if (_stopTaken is { } was && op.StopFile!.Read(op.Root) is null) { op.StopFile.Make(op.Root, was); }
+            _stopMade = _stopKept = false;
+            _stopTaken = null;
+            return Task.CompletedTask;
+        }
+
         private async Task Start(CancellationToken ct)
         {
             if (!Stopping && !_recoverStart) { return; }
@@ -331,7 +373,11 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             }
             string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
             _answered = state is "RUNNING" or "PAUSED";   // seen running with its page answering: only now is the old program not needed
-            if (_wasPaused) { await PauseAsync(ct).ConfigureAwait(false); }
+            if (!_wasPaused) { return; }
+            // With the stop file there, the program pauses by itself a moment after it starts, and a pause sent meanwhile would be refused: wait for it.
+            // Without the file, or if it does not show as paused in time, it is paused as before.
+            if (_stopKept && await _service.ShowsPausedAsync(op.Service, ct).ConfigureAwait(false)) { return; }
+            await PauseAsync(ct).ConfigureAwait(false);
         }
 
         private async Task UndoStart(CancellationToken ct)
@@ -386,6 +432,8 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
     private string PinnedSha256 => pinnedSha256;
 
     private IProxyLists Lists => lists;
+
+    private IProxyStop? StopFile => stop;
 
     private IGeoIpSource? GeoIp => geoIp;
 

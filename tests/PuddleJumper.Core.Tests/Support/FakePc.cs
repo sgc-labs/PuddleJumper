@@ -130,6 +130,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
         Log.Add("service status");
         if (QueryRefused is { } refused) { throw new Win32Exception(refused); }
         if (_stopQueriesLeft != 0 && ServiceState is { } s && s.EndsWith("_PENDING", StringComparison.Ordinal) && --_stopQueriesLeft == 0) { ServiceState = _settlesTo; }   // a change that was sent finishes after the set number of questions
+        if (_pauseQueriesLeft != 0 && ServiceState == "RUNNING" && --_pauseQueriesLeft == 0) { ServiceState = "PAUSED"; }   // a program that read the stop file shows as paused a moment after its start
         return ServiceState is null ? null : new ServiceStatus(Code(ServiceState), ServiceState is "RUNNING" or "PAUSED" ? Pid : 0);
     }
 
@@ -159,7 +160,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
                 return Task.FromResult(new ScResult(0, "[SC] SetServiceObjectSecurity SUCCESS"));
             case "start":
                 if (ServiceState is not (null or "STOPPED")) { return Task.FromResult(new ScResult(1056, "An instance of the service is already running.")); }   // as Windows: only a stopped service starts, so a start sent while it is still stopping is lost
-                ServiceState = "RUNNING";
+                ServiceState = StateOnStart();
                 TakeConf();
                 if (StartThrowsAfterStarting is { } thrown) { throw thrown; }
                 return Task.FromResult(new ScResult(0, "started"));

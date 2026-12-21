@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Globalization;
+using System.Text;
+using Sgc.Core;
+
+namespace PuddleJumper.Core;
+
+/// <summary>
+/// The file in the proxy's data folder whose name is the person's stop: while it is there, the sharing program starts no proxy and tells Windows
+/// it is paused (snowflake\host\choice.go). The program makes it on a pause and deletes it on a continue. The helper makes or deletes it only while
+/// the service is stopped, so that a program put in place of an older one starts as the person left sharing.
+/// Tests can swap this out to avoid touching ProgramData.
+/// </summary>
+public interface IProxyStop
+{
+    /// <summary>The file's content (at most <see cref="ProxyStop.MaxBytes"/>), or null when there is none.</summary>
+    byte[]? Read(string root);
+
+    /// <summary>Makes the file with this content and reads it back. Fails when the name is taken: a file that is there is never written over.</summary>
+    void Make(string root, byte[] content);
+
+    /// <summary>Deletes the file; nothing happens when there is none.</summary>
+    void Delete(string root);
+}
+
+/// <summary>What the stop file holds.</summary>
+public static class ProxyStop
+{
+    /// <summary>The file's name in the data folder (<c>stoppedName</c> in the sharing program).</summary>
+    public const string FileName = "stopped";
+
+    /// <summary>The data folder's name in the proxy's folder.</summary>
+    public const string DataFolder = "data";
+
+    /// <summary>The most bytes the sharing program reads from the file (<c>maxStoppedSize</c>); a longer one still means stopped.</summary>
+    public const int MaxBytes = 32;
+
+    /// <summary>A stop with no time: the name alone is the state.</summary>
+    public static byte[] NoTime => [];
+
+    /// <summary>A stop made at this time, as the sharing program writes it: unix seconds in digits and a line end.</summary>
+    public static byte[] Since(DateTimeOffset when) => Encoding.ASCII.GetBytes(when.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture) + "\n");
+}
+
+/// <summary>
+/// The stop file in the proxy's real data folder. Every step uses handles that follow no link: the service can write its data folder, so a name in it
+/// is never trusted to be a plain file. A new file takes the folder's permissions, which let the service delete it when the person starts sharing.
+/// </summary>
+public sealed class ProxyStopFile : IProxyStop
+{
+    // Only the owner is set (to administrators, not whoever runs this): the permissions are inherited from the data folder, as the service's own files there are.
+    private const string FileSddl = "O:BAG:SY";
+
+    /// <inheritdoc />
+    public byte[]? Read(string root)
+    {
+        using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
+        using SafeNode data = SafeFs.OpenChild(folder, ProxyStop.DataFolder, directory: true);
+        try
+        {
+            using SafeNode file = SafeFs.OpenChild(data, ProxyStop.FileName, directory: false, SafeAccess.Read);
+            return SafeFs.ReadHead(file, ProxyStop.MaxBytes);   // a longer file still means stopped; its start is all that is kept
+        }
+        catch (Exception e) when (SafeFs.IsNotThere(e))
+        {
+            return null;
+        }
+    }
+
+    /// <inheritdoc />
+    public void Make(string root, byte[] content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        if (content.Length > ProxyStop.MaxBytes) { throw new ArgumentException("Not a stop file of this size.", nameof(content)); }
+        using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
+        using SafeNode data = SafeFs.OpenChild(folder, ProxyStop.DataFolder, directory: true);
+        SafeFs.EnablePrivileges();   // setting the owner of a new file needs them
+        using SafeNode file = SafeFs.CreateChild(data, ProxyStop.FileName, directory: false, SafeFs.FromSddl(FileSddl));
+        if (content.Length != 0) { SafeFs.ReplaceAll(file, content); }
+        if (!SafeFs.ReadAll(file, ProxyStop.MaxBytes).AsSpan().SequenceEqual(content)) { throw new IOException("The stop was not written as given."); }
+    }
+
+    /// <inheritdoc />
+    public void Delete(string root)
+    {
+        using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
+        using SafeNode data = SafeFs.OpenChild(folder, ProxyStop.DataFolder, directory: true);
+        try
+        {
+            SafeFs.DeleteChild(data, ProxyStop.FileName);
+        }
+        catch (Exception e) when (SafeFs.IsNotThere(e))
+        {
+            // already gone
+        }
+    }
+}

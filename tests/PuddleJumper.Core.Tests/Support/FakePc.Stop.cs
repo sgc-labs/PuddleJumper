@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+namespace PuddleJumper.Core.Tests;
+
+/// <summary>
+/// The file that keeps the person's stop, in the fake proxy's data folder. The pinned program (<see cref="ExeBytes"/>) reads it as the real one does:
+/// started with the file there, it shows as paused. Any other program shares with the file there, as the programs before it did.
+/// </summary>
+internal sealed partial class FakePc : IProxyStop
+{
+    /// <summary>The stop file's content; null when there is none.</summary>
+    public byte[]? StopContent { get; set; }
+
+    /// <summary>Making the stop file fails (after the name is taken, as a full disk would).</summary>
+    public bool FailStopMake { get; set; }
+
+    /// <summary>When above 0, a program started with the stop file there shows as running for this many questions before it shows as paused.</summary>
+    public int StopShowsAfterQueries { get; set; }
+
+    /// <summary>A program started with the stop file there never shows as paused (it is not one that reads the file).</summary>
+    public bool StopNeverShows { get; set; }
+
+    private int _pauseQueriesLeft;
+
+    private bool ReadsStop => StopContent is not null && !StopNeverShows && ProgramInUse is { } running && running.AsSpan().SequenceEqual(ExeBytes);
+
+    /// <summary>What a start leaves the service as: paused when the program in use reads the stop file and it is there.</summary>
+    private string StateOnStart()
+    {
+        if (!ReadsStop) { return "RUNNING"; }
+        _pauseQueriesLeft = StopShowsAfterQueries;
+        return StopShowsAfterQueries > 0 ? "RUNNING" : "PAUSED";
+    }
+
+    byte[]? IProxyStop.Read(string root) => StopContent;
+
+    void IProxyStop.Make(string root, byte[] content)
+    {
+        Log.Add("stop make");
+        if (StopContent is not null) { throw new IOException("already there"); }
+        StopContent = FailStopMake ? [] : content;
+        if (FailStopMake) { throw new IOException("disk full"); }
+    }
+
+    void IProxyStop.Delete(string root)
+    {
+        Log.Add("stop delete");
+        StopContent = null;
+    }
+}

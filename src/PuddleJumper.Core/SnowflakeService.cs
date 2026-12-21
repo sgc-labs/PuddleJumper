@@ -130,18 +130,35 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
 
     /// <summary>
     /// Pauses the service again after a change that stopped and started it, then waits until Windows shows it paused.
-    /// The host keeps a pause only in memory and a service cannot be started paused, so a paused proxy is started, waited for, then paused.
+    /// A service cannot be started paused, and a program from before the stop file kept a pause only in memory, so such a proxy is started, waited for, then paused.
+    /// A program that keeps the person's stop pauses by itself a moment after its start: one that already shows as paused is sent nothing, and a pause
+    /// Windows refuses while it is pausing itself is no failure once it shows as paused.
     /// </summary>
-    /// <exception cref="InvalidOperationException">sc.exe refused, or the service was not paused within <see cref="PauseSeconds"/> seconds.</exception>
+    /// <exception cref="InvalidOperationException">The service was not paused within <see cref="PauseSeconds"/> seconds; the message says so when sc.exe refused the pause.</exception>
     public async Task PauseAgainAsync(string name, CancellationToken cancel)
     {
-        await RunAsync(SnowflakeServiceCommands.Pause(name), "pausing sharing again", cancel).ConfigureAwait(false);
+        if (await StateAsync(name, cancel).ConfigureAwait(false) == "PAUSED") { return; }
+        ScResult sent = await sc.RunAsync(SnowflakeServiceCommands.Pause(name), cancel).ConfigureAwait(false);
         for (int i = 0; i < PauseSeconds; i++)
         {
             if (await StateAsync(name, cancel).ConfigureAwait(false) == "PAUSED") { return; }
             await _delay(TimeSpan.FromSeconds(1), cancel).ConfigureAwait(false);
         }
-        throw new InvalidOperationException("Sharing could not be paused again.");
+        throw new InvalidOperationException(sent.Ok ? "Sharing could not be paused again." : $"pausing sharing again failed (sc.exe said {sent.ExitCode}).");
+    }
+
+    /// <summary>
+    /// Waits up to <see cref="PauseSeconds"/> seconds for a service that pauses by itself to show as paused: a program started with the person's
+    /// stop kept in its data folder tells Windows it is running and then that it is paused. False when it does not in that time.
+    /// </summary>
+    public async Task<bool> ShowsPausedAsync(string name, CancellationToken cancel)
+    {
+        for (int i = 0; i < PauseSeconds; i++)
+        {
+            if (await StateAsync(name, cancel).ConfigureAwait(false) == "PAUSED") { return true; }
+            await _delay(TimeSpan.FromSeconds(1), cancel).ConfigureAwait(false);
+        }
+        return false;
     }
 
     /// <summary>
