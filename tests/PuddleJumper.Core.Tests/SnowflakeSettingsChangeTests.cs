@@ -16,8 +16,11 @@ public sealed class SnowflakeSettingsChangeTests
     private static Dictionary<string, JsonElement> Args(params (string Key, object Value)[] values) =>
         values.ToDictionary(v => v.Key, v => JsonSerializer.SerializeToElement(v.Value));
 
+    /// <summary>The request the app sends: these settings, for the account it runs as.</summary>
+    private static Dictionary<string, JsonElement> Mine(params (string Key, object Value)[] values) => Args([("userSid", FakePc.UserSid), .. values]);
+
     private static Task<ElevatedResult> RunAsync(FakePc pc, params (string Key, object Value)[] values) =>
-        ElevatedRunner.RunAsync(Change(pc), new ElevatedRequest(SnowflakeSettingsChange.OperationName, Args(values), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+        ElevatedRunner.RunAsync(Change(pc), new ElevatedRequest(SnowflakeSettingsChange.OperationName, Mine(values), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
 
     private static async Task<FakePc> WithProxyAsync()
     {
@@ -236,6 +239,39 @@ public sealed class SnowflakeSettingsChangeTests
         Assert.Empty(pc.Log);
     }
 
+    [Fact]
+    public async Task OnlyTheOwnerMayChangeTheSettings()
+    {
+        FakePc pc = await WithProxyAsync();
+        SnowflakeSettings before = Conf(pc);
+        Dictionary<string, JsonElement>[] notUnderstood =
+        [
+            Args(("capacity", 25)),   // no account: the helper cannot tell whose sharing it is
+            Args(("userSid", "S-1-5-18"), ("capacity", 25)),   // not a person's account
+            Args(("userSid", 5), ("capacity", 25)),
+        ];
+        foreach (Dictionary<string, JsonElement> args in notUnderstood)
+        {
+            ElevatedResult r = await ElevatedRunner.RunAsync(Change(pc), new ElevatedRequest(SnowflakeSettingsChange.OperationName, args, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+            Assert.Equal(ElevatedRunner.NotUnderstood, r.Reason);
+        }
+        Assert.Empty(pc.Log);
+
+        // another account: the service does not let it start, stop or pause, so the sharing is not theirs
+        ElevatedResult other = await ElevatedRunner.RunAsync(Change(pc), new ElevatedRequest(SnowflakeSettingsChange.OperationName,
+            Args(("userSid", "S-1-5-21-1000000000-2000000000-3000000000-1002"), ("enabled", false)), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+        Assert.False(other.Done);
+        Assert.Equal(ElevatedWhy.NotThisProxy, other.Why);
+        Assert.DoesNotContain("conf write", pc.Log);
+        Assert.DoesNotContain("sc stop", pc.Log);
+        Assert.DoesNotContain("sc control", pc.Log);
+
+        pc.Sddl = FakePc.Original;   // the person's rights are gone
+        Assert.Equal(ElevatedWhy.NotThisProxy, (await RunAsync(pc, ("capacity", 25))).Why);
+        Assert.Equal(before, Conf(pc));
+        Assert.Equal("RUNNING", pc.ServiceState);
+    }
+
     // ---- logs
 
     [Fact]
@@ -353,7 +389,7 @@ public sealed class SnowflakeSettingsChangeTests
     {
         FakePc pc = await WithProxyAsync();
         SnowflakeSettingsChange bare = new(pc, pc, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask);
-        ElevatedResult r = await ElevatedRunner.RunAsync(bare, new ElevatedRequest(SnowflakeSettingsChange.OperationName, Args(("keepLogs", false), ("deleteLogs", true)), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+        ElevatedResult r = await ElevatedRunner.RunAsync(bare, new ElevatedRequest(SnowflakeSettingsChange.OperationName, Mine(("keepLogs", false), ("deleteLogs", true)), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
         Assert.False(r.Done);
         Assert.Equal(ElevatedRunner.CouldNotGoAhead, r.Reason);
         Assert.Empty(pc.Log);
@@ -363,11 +399,11 @@ public sealed class SnowflakeSettingsChangeTests
     public async Task TheDeletionStepIsPlainAndLast()
     {
         FakePc pc = await WithProxyAsync();
-        IReadOnlyList<ElevatedStep> steps = Change(pc).Plan(Args(("keepLogs", false), ("deleteLogs", true)));
+        IReadOnlyList<ElevatedStep> steps = Change(pc).Plan(Mine(("keepLogs", false), ("deleteLogs", true)));
         Assert.Equal(SnowflakeSettingsChange.DeleteLogsStep, steps[^1].Say);
         Assert.True(steps[^1].Irreversible);
         Assert.Equal("Deleting the logs kept so far", SnowflakeSettingsChange.DeleteLogsStep);
-        Assert.Equal(4, Change(pc).Plan(Args(("keepLogs", false))).Count);   // without the request, no step for it
+        Assert.Equal(4, Change(pc).Plan(Mine(("keepLogs", false))).Count);   // without the request, no step for it
     }
 
     [Fact]
@@ -375,7 +411,7 @@ public sealed class SnowflakeSettingsChangeTests
     {
         // a save of the number of people is not told "Setting how fast it can send" or "Setting whether it starts with Windows", which it does not do
         FakePc pc = await WithProxyAsync();
-        string[] Say(params (string, object)[] args) => [.. Change(pc).Plan(Args(args)).Select(s => s.Say)];
+        string[] Say(params (string, object)[] args) => [.. Change(pc).Plan(Mine(args)).Select(s => s.Say)];
         string[] people = Say(("capacity", 20));
         Assert.DoesNotContain("Setting how fast it can send", people);
         Assert.DoesNotContain("Setting whether it starts with Windows", people);
@@ -442,7 +478,7 @@ public sealed class SnowflakeSettingsChangeTests
         pc.Folder![SnowflakeLayout.ExeName] = [1, 2, 3];
         SnowflakeSettingsChange change = new(pc, pc, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, logs: pc, program: pc, pinnedSha256: FakePc.ExeSha,
             earlierMeteredSha256: [SnowflakeLayout.Sha256([1, 2, 3])]);
-        ElevatedResult r = await ElevatedRunner.RunAsync(change, new ElevatedRequest(SnowflakeSettingsChange.OperationName, Args(("capacity", 7)), Guid.NewGuid().ToString("D")),
+        ElevatedResult r = await ElevatedRunner.RunAsync(change, new ElevatedRequest(SnowflakeSettingsChange.OperationName, Mine(("capacity", 7)), Guid.NewGuid().ToString("D")),
             _ => Task.CompletedTask, CancellationToken.None);
         Assert.True(r.Done);
         Assert.True(Conf(pc).PauseOnMetered);

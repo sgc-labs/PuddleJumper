@@ -55,8 +55,10 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
     /// <inheritdoc />
     public IReadOnlyList<ElevatedStep> Plan(IReadOnlyDictionary<string, JsonElement> args)
     {
-        ElevatedArgs.Keys(args, [], Optional);
-        if (args.Count == 0) { throw new ArgumentException("Nothing to set."); }
+        ElevatedArgs.Keys(args, ["userSid"], Optional);
+        string userSid = ElevatedArgs.Text(args, "userSid");
+        _ = ServiceSddl.Trustee(userSid);   // throws for anything but a local or domain account
+        if (args.Count == 1) { throw new ArgumentException("Nothing to set."); }
         Changes changes = new(
             args.ContainsKey("capacity") ? ElevatedArgs.Number(args, "capacity") : null,
             args.ContainsKey("capGB") ? ElevatedArgs.Number(args, "capGB") : null,
@@ -75,7 +77,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
         if (changes.DeleteLogs && logs is null) { throw new InvalidOperationException("Deleting logs is not available here."); }
         _ = SnowflakeConf.Write(changes.ApplyTo(SnowflakeSettings.Default(SnowflakePorts.Lowest)));   // throws for a value out of range
         _ = SnowflakeServiceCommands.Create(service, "x", SnowflakeLayout.ImagePath(root));         // and for a name that is not plain
-        return new Run(this, changes).Steps();
+        return new Run(this, changes, userSid).Steps();
     }
 
     private sealed record Changes(int? Capacity, int? CapGB, int? CapDay, bool? CapSpread, bool? PauseOnBattery, bool? Enabled, int? RateMbit = null, bool? KeepLogs = null, bool DeleteLogs = false, bool? PauseOnMetered = null)
@@ -93,7 +95,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
         };
     }
 
-    private sealed class Run(SnowflakeSettingsChange op, Changes changes)
+    private sealed class Run(SnowflakeSettingsChange op, Changes changes, string userSid)
     {
         private readonly SnowflakeService _service = new(op.Sc, op.Delay);
         private SnowflakeSettings _current = SnowflakeSettings.Default(SnowflakePorts.Lowest);
@@ -137,6 +139,8 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             if (!string.Equals(image, SnowflakeLayout.ImagePath(op.Root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (op.Files.FolderProblem(op.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
             if (!SnowflakeLayout.MarkerIsFor(op.Files.ReadMarker(op.Root), op.Service)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+            // The person is the one who set it up: the service lets them start, stop and pause it (the helper itself already refused any account but the app's).
+            if (!await _service.IsThePersonsAsync(op.Service, userSid, ct).ConfigureAwait(false)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (changes.RateMbit is not null && op.Limits!.Find(SnowflakeProxy.SpeedLimitName(op.Service)) is { } limit)
             {
                 if (!string.Equals(limit.ExePath, Path.Combine(op.Root, SnowflakeLayout.ExeName), StringComparison.OrdinalIgnoreCase)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }

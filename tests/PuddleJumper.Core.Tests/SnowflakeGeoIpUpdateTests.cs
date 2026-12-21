@@ -15,8 +15,11 @@ public sealed class SnowflakeGeoIpUpdateTests
 
     private static SnowflakeGeoIpUpdate Update(FakePc pc) => new(pc, pc, pc, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask);
 
+    /// <summary>The request the app sends: the account it runs as, and nothing else.</summary>
+    private static Dictionary<string, JsonElement> Mine(string userSid = FakePc.UserSid) => new() { ["userSid"] = JsonSerializer.SerializeToElement(userSid) };
+
     private static Task<ElevatedResult> RunAsync(FakePc pc, Dictionary<string, JsonElement>? args = null) =>
-        ElevatedRunner.RunAsync(Update(pc), new ElevatedRequest(SnowflakeGeoIpUpdate.OperationName, args ?? [], Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+        ElevatedRunner.RunAsync(Update(pc), new ElevatedRequest(SnowflakeGeoIpUpdate.OperationName, args ?? Mine(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
 
     /// <summary>A PC with a running proxy set up with these lists (none when null), then offering these.</summary>
     private static async Task<FakePc> WithProxyAsync(GeoIpFiles? installed, GeoIpFiles? offered)
@@ -377,12 +380,37 @@ public sealed class SnowflakeGeoIpUpdateTests
     }
 
     [Fact]
-    public async Task AnyArgumentIsRefusedAndNothingIsDone()
+    public async Task AnyArgumentButTheAccountIsRefusedAndNothingIsDone()
     {
         FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
-        ElevatedResult r = await RunAsync(pc, new Dictionary<string, JsonElement> { ["path"] = JsonSerializer.SerializeToElement(@"C:\Windows") });
-        Assert.Equal(ElevatedRunner.NotUnderstood, r.Reason);
-        Assert.Empty(pc.Log);
+        Dictionary<string, JsonElement>[] bad =
+        [
+            [],   // no account: the helper cannot tell whose sharing it is
+            new() { ["userSid"] = JsonSerializer.SerializeToElement("S-1-5-18") },   // not a person's account
+            new() { ["userSid"] = JsonSerializer.SerializeToElement(5) },
+            new() { ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid), ["path"] = JsonSerializer.SerializeToElement(@"C:\Windows") },
+        ];
+        foreach (Dictionary<string, JsonElement> args in bad)
+        {
+            ElevatedResult r = await RunAsync(pc, args);
+            Assert.Equal(ElevatedRunner.NotUnderstood, r.Reason);
+            Assert.Empty(pc.Log);
+        }
+    }
+
+    [Fact]
+    public async Task OnlyTheOwnerMayUpdateTheLists()
+    {
+        FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
+        ElevatedResult r = await RunAsync(pc, Mine("S-1-5-21-1000000000-2000000000-3000000000-1002"));   // another account: the service does not let it start, stop or pause
+        Assert.False(r.Done);
+        Assert.Equal(ElevatedWhy.NotThisProxy, r.Why);
+        Assert.Empty(Moves(pc));
+
+        FakePc noRights = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
+        noRights.Sddl = FakePc.Original;   // the person's rights are gone
+        Assert.Equal(ElevatedWhy.NotThisProxy, (await RunAsync(noRights)).Why);
+        Assert.Empty(Moves(noRights));
     }
 
     [Fact]
@@ -390,7 +418,7 @@ public sealed class SnowflakeGeoIpUpdateTests
     {
         FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
         List<string> said = [];
-        _ = await ElevatedRunner.RunAsync(Update(pc), new ElevatedRequest(SnowflakeGeoIpUpdate.OperationName, new Dictionary<string, JsonElement>(), Guid.NewGuid().ToString("D")), p => { said.Add(p.Say); return Task.CompletedTask; }, CancellationToken.None);
+        _ = await ElevatedRunner.RunAsync(Update(pc), new ElevatedRequest(SnowflakeGeoIpUpdate.OperationName, Mine(), Guid.NewGuid().ToString("D")), p => { said.Add(p.Say); return Task.CompletedTask; }, CancellationToken.None);
         Assert.Equal(6, said.Count);
         Assert.All(said, s =>
         {

@@ -267,7 +267,7 @@ public sealed class SnowflakeSettingsFormTests
     {
         FakePc pc = new();
         SnowflakeSettingsChange op = new(pc, pc, pc, pc, pc, @"C:\ProgramData\SGC Labs\Snowflake");
-        Assert.NotEmpty(op.Plan(changes));
+        Assert.NotEmpty(op.Plan(new Dictionary<string, JsonElement>(changes) { ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid) }));
     }
 
     // ---- pause on a metered connection

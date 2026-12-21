@@ -273,6 +273,7 @@ public sealed class ProxyListenersTests
         FakePc pc = new() { ServiceState = "RUNNING", Pid = 7654, Source = EventSourceKind.Own, Answer = string.Empty };
         string root = @"C:\ProgramData\SGC Labs\Snowflake";
         pc.ImagePath = SnowflakeLayout.ImagePath(root);
+        pc.Sddl = ServiceSddl.WithUser(FakePc.Original, FakePc.UserSid, grant: true, ServiceSddl.StartStopPauseRights);   // set up by this person
         SnowflakeSettings settings = new(10, 10000, 0, 1, true, Enabled: true);
         pc.Create(root, FakePc.ServiceSid, FakePc.UserSid, new Dictionary<string, byte[]>
         {
@@ -280,7 +281,7 @@ public sealed class ProxyListenersTests
             [SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes(SnowflakeLayout.Marker(SnowflakeProxy.ServiceName, DateTime.UtcNow, FakePc.ExeSha)),
         });
         SnowflakeSettingsChange change = new(pc, pc, pc, pc, pc, root, delay: (_, _) => Task.CompletedTask);
-        ElevatedResult result = await ElevatedRunner.RunAsync(change, new ElevatedRequest(change.Name, new Dictionary<string, System.Text.Json.JsonElement> { ["capacity"] = System.Text.Json.JsonSerializer.SerializeToElement(20) }, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+        ElevatedResult result = await ElevatedRunner.RunAsync(change, new ElevatedRequest(change.Name, new Dictionary<string, System.Text.Json.JsonElement> { ["userSid"] = System.Text.Json.JsonSerializer.SerializeToElement(FakePc.UserSid), ["capacity"] = System.Text.Json.JsonSerializer.SerializeToElement(20) }, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
         Assert.True(result.Done, result.Reason);
         Assert.NotEmpty(pc.StatusAskedForPids);
         Assert.All(pc.StatusAskedForPids, p => Assert.Equal(7654, p));

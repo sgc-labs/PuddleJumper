@@ -167,9 +167,9 @@ public partial class SettingsWindow : Window
         Sync();
         AClose.Click += (_, _) => _personCloses = true;   // Esc presses it too (it is the window's cancel button), before it closes the window
         SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(SeeTitleBarClose);
-        RunSave = changes => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeSettingsChange.OperationName, changes, _closed, RefusalFixes.SaveHeadlinesFor(changes));
+        RunSave = changes => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeSettingsChange.OperationName, ForThePerson(changes, UserSid()), _closed, RefusalFixes.SaveHeadlinesFor(changes));
         RunRemove = () => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeRemove.OperationName, new Dictionary<string, JsonElement>(), _closed);
-        RunCountries = () => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeGeoIpUpdate.OperationName, new Dictionary<string, JsonElement>(), _closed);
+        RunCountries = () => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeGeoIpUpdate.OperationName, ForThePerson(new Dictionary<string, JsonElement>(), UserSid()), _closed);
         RunHelper = (operation, args) => RefusalFixes.RunWithProgress(this, HelperPath, operation, args, _closed, operation == SnowflakeUpdate.OperationName ? RefusalFixes.SharingHeadlinesFor(_sharing) : null);
     }
 
@@ -401,7 +401,16 @@ public partial class SettingsWindow : Window
 
     /// <summary>What the helper is asked to do to update the sharing program: the account it is for, and nothing else.</summary>
     /// <param name="userSid">The account the app runs as.</param>
-    internal static Dictionary<string, JsonElement> SharingUpdateArguments(string userSid) => new() { ["userSid"] = JsonSerializer.SerializeToElement(userSid) };
+    internal static Dictionary<string, JsonElement> SharingUpdateArguments(string userSid) => ForThePerson(new Dictionary<string, JsonElement>(), userSid);
+
+    /// <summary>
+    /// <paramref name="args"/> and the account the helper acts for, which it checks is the one that set sharing up
+    /// (a change of settings, the country lists and an update each refuse sharing that is not the person's).
+    /// </summary>
+    /// <param name="args">What the operation is asked to do; left as it is.</param>
+    /// <param name="userSid">The account the app runs as.</param>
+    internal static Dictionary<string, JsonElement> ForThePerson(IReadOnlyDictionary<string, JsonElement> args, string userSid) =>
+        new(args) { ["userSid"] = JsonSerializer.SerializeToElement(userSid) };
 
     /// <summary>
     /// Checks the proxy's country list and whether a newer one is available, off the window's thread (it reads about 26 MB).

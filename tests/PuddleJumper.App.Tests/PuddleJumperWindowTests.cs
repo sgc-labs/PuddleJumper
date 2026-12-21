@@ -979,8 +979,9 @@ public sealed class PuddleJumperWindowTests
     public void SwitchedOffOffersSwitchOnAndAsksOnlyForThat() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        Dictionary<string, System.Text.Json.JsonElement> sent = PjWindow.SwitchOnArguments();
-        Assert.Equal("enabled", Assert.Single(sent).Key);   // that setting and nothing else
+        Dictionary<string, System.Text.Json.JsonElement> sent = PjWindow.SwitchOnArguments("S-1-5-21-1-2-3-1001");
+        Assert.Equal(["enabled", "userSid"], sent.Keys.Order());   // that setting, for the account the app runs as, and nothing else
+        Assert.Equal("S-1-5-21-1-2-3-1001", sent["userSid"].GetString());
         Assert.True(sent["enabled"].GetBoolean());
         int runs = 0;
         var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, RunSwitchOn = _ => { runs++; return Task.FromResult(Outcome(done: true)); } };

@@ -38,12 +38,14 @@ public sealed class SnowflakeGeoIpUpdate(IServiceManager sc, IProxyFiles files, 
     /// <inheritdoc />
     public IReadOnlyList<ElevatedStep> Plan(IReadOnlyDictionary<string, JsonElement> args)
     {
-        ElevatedArgs.Keys(args, []);
+        ElevatedArgs.Keys(args, ["userSid"]);
+        string userSid = ElevatedArgs.Text(args, "userSid");
+        _ = ServiceSddl.Trustee(userSid);   // throws for anything but a local or domain account
         _ = SnowflakeServiceCommands.Create(service, "x", SnowflakeLayout.ImagePath(root));   // throws for a name that is not plain
-        return new Run(this).Steps();
+        return new Run(this, userSid).Steps();
     }
 
-    private sealed class Run(SnowflakeGeoIpUpdate op)
+    private sealed class Run(SnowflakeGeoIpUpdate op, string userSid)
     {
         private readonly SnowflakeService _service = new(op.Sc, op.Delay);
         private readonly GeoIpRefresh _refresh = new(op.Conf, op.Lists, op.Source, op.Root);
@@ -70,6 +72,8 @@ public sealed class SnowflakeGeoIpUpdate(IServiceManager sc, IProxyFiles files, 
             if (!string.Equals(image, SnowflakeLayout.ImagePath(op.Root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (op.Files.FolderProblem(op.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
             if (!SnowflakeLayout.MarkerIsFor(op.Files.ReadMarker(op.Root), op.Service)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+            // The person is the one who set it up: the service lets them start, stop and pause it (the helper itself already refused any account but the app's).
+            if (!await _service.IsThePersonsAsync(op.Service, userSid, ct).ConfigureAwait(false)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             _oldConf = op.Conf.Read(op.Root);
             if (!SnowflakeConf.TryParse(Encoding.ASCII.GetString(_oldConf), out SnowflakeSettings? current, out _)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             _current = current!;

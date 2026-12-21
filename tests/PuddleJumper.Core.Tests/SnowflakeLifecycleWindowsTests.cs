@@ -152,7 +152,7 @@ public sealed class SnowflakeLifecycleWindowsTests
             Assert.True(SnowflakeConf.TryParse(File.ReadAllText(Path.Combine(root, SnowflakeLayout.ConfName)), out SnowflakeSettings? written, out _) && written!.GeoIP && written.GeoIPv6);
 
             SnowflakeSettingsChange settings = new(sc, files, new ProxyConfFile(), new ProxyStatusReader(statusKey), runtime, root, service, limits: limits);
-            ElevatedResult changed = await RunAsync(settings, said, ("capacity", 4), ("rateMbit", 2));
+            ElevatedResult changed = await RunAsync(settings, said, ("userSid", "S-1-5-21-1-2-3-1001"), ("capacity", 4), ("rateMbit", 2));
             Assert.True(changed.Done, changed.Reason + " | " + string.Join("; ", said));
             Assert.Equal("RUNNING", await control.StateAsync(service, CancellationToken.None));
             Assert.Equal(2_000_000, limits.Find(SnowflakeProxy.SpeedLimitName(service))?.BitsPerSecond);
@@ -162,7 +162,7 @@ public sealed class SnowflakeLifecycleWindowsTests
             GeoIpFiles newer = GeoIpTestLists.Pair(new DateTime(2026, 12, 1, 4, 0, 0, DateTimeKind.Utc), country: "NZ");
             int before = await control.ProcessIdAsync(service, CancellationToken.None);
             SnowflakeGeoIpUpdate update = new(sc, files, new ProxyConfFile(), new ProxyLists(), new Offering(newer), runtime, root, service);
-            ElevatedResult updated = await RunAsync(update, said);
+            ElevatedResult updated = await RunAsync(update, said, ("userSid", "S-1-5-21-1-2-3-1001"));
             Assert.True(updated.Done, updated.Reason + " | " + string.Join("; ", said));
             Assert.Equal("RUNNING", await control.StateAsync(service, CancellationToken.None));
             Assert.NotEqual(before, await control.ProcessIdAsync(service, CancellationToken.None));

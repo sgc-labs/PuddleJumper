@@ -575,8 +575,10 @@ public partial class MainWindow : Window
         return true;
     }
 
-    /// <summary>What the helper is asked to do to switch the proxy on: its one setting, <c>enabled</c>, and nothing else.</summary>
-    internal static Dictionary<string, JsonElement> SwitchOnArguments() => new() { ["enabled"] = JsonSerializer.SerializeToElement(true) };
+    /// <summary>What the helper is asked to do to switch the proxy on: its one setting, <c>enabled</c>, for the account the app runs as, and nothing else.</summary>
+    /// <param name="userSid">The account the app runs as; the helper checks it is the one that set sharing up.</param>
+    internal static Dictionary<string, JsonElement> SwitchOnArguments(string userSid) =>
+        SettingsWindow.ForThePerson(new Dictionary<string, JsonElement> { ["enabled"] = JsonSerializer.SerializeToElement(true) }, userSid);
 
     /// <summary>What the Switch on button does; a test swaps it for one that touches nothing.</summary>
     internal Func<CancellationToken, Task<ElevatedOutcome>> RunSwitchOn { get; set; } = null!;
@@ -584,7 +586,7 @@ public partial class MainWindow : Window
     private Task<ElevatedOutcome> SwitchOnWithHelper(CancellationToken cancel)
     {
         string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
-        return RefusalFixes.RunWithProgress(this, helper, SnowflakeSettingsChange.OperationName, SwitchOnArguments(), cancel, RefusalFixes.StartSharing);
+        return RefusalFixes.RunWithProgress(this, helper, SnowflakeSettingsChange.OperationName, SwitchOnArguments(RealPc.UserSid()), cancel, RefusalFixes.StartSharing);
     }
 
     /// <summary>The name on the progress window and the questions the app asks.</summary>

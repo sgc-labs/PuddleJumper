@@ -142,13 +142,13 @@ public sealed class SnowflakeSpeedLimitTests
     public async Task TheSettingsMakeChangeAndRemoveTheLimit()
     {
         FakePc pc = await WithProxyAsync(null);
-        Assert.True((await RunAsync(Change(pc), ("rateMbit", 8))).Done);
+        Assert.True((await RunAsync(Change(pc), ("userSid", FakePc.UserSid), ("rateMbit", 8))).Done);
         Assert.Equal(new SpeedLimit(Exe, 8_000_000), pc.Limits[Name]);
-        Assert.True((await RunAsync(Change(pc), ("rateMbit", 3))).Done);
+        Assert.True((await RunAsync(Change(pc), ("userSid", FakePc.UserSid), ("rateMbit", 3))).Done);
         Assert.Equal(3_000_000, pc.Limits[Name].BitsPerSecond);
-        Assert.True((await RunAsync(Change(pc), ("rateMbit", 0))).Done);
+        Assert.True((await RunAsync(Change(pc), ("userSid", FakePc.UserSid), ("rateMbit", 0))).Done);
         Assert.Empty(pc.Limits);
-        Assert.True((await RunAsync(Change(pc), ("rateMbit", 0))).Done);   // none to remove is fine
+        Assert.True((await RunAsync(Change(pc), ("userSid", FakePc.UserSid), ("rateMbit", 0))).Done);   // none to remove is fine
     }
 
     [Fact]
@@ -156,13 +156,13 @@ public sealed class SnowflakeSpeedLimitTests
     {
         FakePc pc = await WithProxyAsync(5);
         pc.IgnoreReload = true;   // the proxy never shows it took the new file, so the change fails after the limit was set
-        ElevatedResult r = await RunAsync(Change(pc), ("capacity", 25), ("rateMbit", 9));
+        ElevatedResult r = await RunAsync(Change(pc), ("userSid", FakePc.UserSid), ("capacity", 25), ("rateMbit", 9));
         Assert.False(r.Done);
         Assert.Equal(5_000_000, pc.Limits[Name].BitsPerSecond);
 
         FakePc none = await WithProxyAsync(5);
         none.IgnoreReload = true;
-        Assert.False((await RunAsync(Change(none), ("capacity", 25), ("rateMbit", 0))).Done);
+        Assert.False((await RunAsync(Change(none), ("userSid", FakePc.UserSid), ("capacity", 25), ("rateMbit", 0))).Done);
         Assert.Equal(new SpeedLimit(Exe, 5_000_000), none.Limits[Name]);   // a limit taken away is made again as it was
     }
 
@@ -171,7 +171,7 @@ public sealed class SnowflakeSpeedLimitTests
     {
         FakePc pc = await WithProxyAsync(null);
         pc.IgnoreReload = true;
-        Assert.False((await RunAsync(Change(pc), ("capacity", 25), ("rateMbit", 9))).Done);
+        Assert.False((await RunAsync(Change(pc), ("userSid", FakePc.UserSid), ("capacity", 25), ("rateMbit", 9))).Done);
         Assert.Empty(pc.Limits);
     }
 
@@ -180,7 +180,7 @@ public sealed class SnowflakeSpeedLimitTests
     {
         FakePc pc = await WithProxyAsync(5);
         pc.FailRemoveLimit = true;   // taking it away fails, so it is still there as it was
-        ElevatedResult r = await RunAsync(Change(pc), ("rateMbit", 0));
+        ElevatedResult r = await RunAsync(Change(pc), ("userSid", FakePc.UserSid), ("rateMbit", 0));
         Assert.False(r.Done);
         Assert.True(r.Undone);   // nothing was lost, so nothing is reported as lost
         Assert.Equal(5_000_000, pc.Limits[Name].BitsPerSecond);
@@ -192,7 +192,7 @@ public sealed class SnowflakeSpeedLimitTests
     {
         FakePc pc = await WithProxyAsync(null);
         pc.Limits[Name] = new SpeedLimit(Exe.ToUpperInvariant(), 2_000_000);
-        Assert.True((await RunAsync(Change(pc), ("rateMbit", 4))).Done);
+        Assert.True((await RunAsync(Change(pc), ("userSid", FakePc.UserSid), ("rateMbit", 4))).Done);
         Assert.Equal(4_000_000, pc.Limits[Name].BitsPerSecond);
     }
 
@@ -203,7 +203,7 @@ public sealed class SnowflakeSpeedLimitTests
         pc.Limits[Name] = new SpeedLimit(@"C:\Other\x.exe", 1);
         byte[] confBefore = pc.Folder![SnowflakeLayout.ConfName];
         string stateBefore = pc.ServiceState!;
-        ElevatedResult r = await RunAsync(Change(pc), ("rateMbit", 4));
+        ElevatedResult r = await RunAsync(Change(pc), ("userSid", FakePc.UserSid), ("rateMbit", 4));
         Assert.False(r.Done);
         Assert.Equal(confBefore, pc.Folder[SnowflakeLayout.ConfName]);
         Assert.Equal(stateBefore, pc.ServiceState);

@@ -561,6 +561,21 @@ public sealed partial class SettingsWindowTests
         w.Close();
     });
 
+    [Fact]
+    public void ASaveAndTheCountryListsAreSentForTheAccountTheAppRunsAs()
+    {
+        // the helper refuses a change of settings or of the country lists without the account, and checks it is the one that set sharing up
+        Dictionary<string, System.Text.Json.JsonElement> changes = new() { ["capacity"] = System.Text.Json.JsonSerializer.SerializeToElement(20) };
+        Dictionary<string, System.Text.Json.JsonElement> sent = SettingsWindow.ForThePerson(changes, "S-1-5-21-1-2-3-1001");
+        Assert.Equal(["capacity", "userSid"], sent.Keys.Order());
+        Assert.Equal(20, sent["capacity"].GetInt32());
+        Assert.Equal("S-1-5-21-1-2-3-1001", sent["userSid"].GetString());
+        Assert.Equal(["capacity"], changes.Keys);   // the changes themselves, which name what the save says it does, are left as they were
+        string code = System.IO.File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml.cs"));
+        Assert.Contains("SnowflakeSettingsChange.OperationName, ForThePerson(changes, UserSid())", code, StringComparison.Ordinal);
+        Assert.Contains("SnowflakeGeoIpUpdate.OperationName, ForThePerson(new Dictionary<string, JsonElement>(), UserSid())", code, StringComparison.Ordinal);
+    }
+
     // ---- the question for deleting the logs says what else is saved
 
     [Fact]

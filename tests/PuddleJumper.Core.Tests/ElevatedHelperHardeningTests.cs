@@ -336,7 +336,7 @@ public sealed class ElevatedHelperHardeningTests
         pc.StopTakesQueries = 130;   // longer than the three tries of a stop, shorter than the wait to put it back
         ElevatedResult r = await ElevatedRunner.RunAsync(
             new SnowflakeSettingsChange(pc, pc, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask),
-            new ElevatedRequest(SnowflakeSettingsChange.OperationName, Args(("enabled", false)), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+            new ElevatedRequest(SnowflakeSettingsChange.OperationName, Args(("userSid", FakePc.UserSid), ("enabled", false)), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
         Assert.False(r.Done);
         Assert.True(r.Undone);
         Assert.Equal("RUNNING", pc.ServiceState);   // the stop that was sent and then took too long is not left to finish on its own: the proxy is started again
@@ -352,7 +352,7 @@ public sealed class ElevatedHelperHardeningTests
         pc.StopTakesQueries = 3;
         ElevatedResult r = await ElevatedRunner.RunAsync(
             new SnowflakeSettingsChange(pc, pc, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask),
-            new ElevatedRequest(SnowflakeSettingsChange.OperationName, Args(("enabled", false)), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+            new ElevatedRequest(SnowflakeSettingsChange.OperationName, Args(("userSid", FakePc.UserSid), ("enabled", false)), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
         Assert.True(r.Done);
         Assert.Equal("STOPPED", pc.ServiceState);
     }

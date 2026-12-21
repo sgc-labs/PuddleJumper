@@ -74,6 +74,19 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
         catch (Win32Exception) { return null; }
     }
 
+    /// <summary>
+    /// Whether the service is this person's: its access list gives <paramref name="userSid"/> the rights Puddle Jumper's setup gives the person who set it up
+    /// (<see cref="ServiceSddl.StartStopPauseRights"/>). Only setup grants them, and only to the account that pressed Start sharing.
+    /// False when sc.exe cannot show the list.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="userSid"/> is not a user account.</exception>
+    public async Task<bool> IsThePersonsAsync(string name, string userSid, CancellationToken cancel)
+    {
+        string rule = $"(A;;{ServiceSddl.StartStopPauseRights};;;{ServiceSddl.Trustee(userSid)})";
+        ScResult shown = await sc.RunAsync(SnowflakeServiceCommands.SdShow(name), cancel).ConfigureAwait(false);
+        return shown.Ok && shown.Output.Contains(rule, StringComparison.Ordinal);
+    }
+
     /// <summary>Runs one sc.exe command and throws when it fails; <paramref name="what"/> is for the log only.</summary>
     public async Task RunAsync(IReadOnlyList<string> args, string what, CancellationToken cancel)
     {

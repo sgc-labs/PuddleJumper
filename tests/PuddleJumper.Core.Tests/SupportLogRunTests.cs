@@ -157,7 +157,7 @@ public sealed class SupportLogRunTests
         };
         Dictionary<string, JsonElement> settingsArgs = new()
         {
-            ["capacity"] = JsonSerializer.SerializeToElement(10), ["capGB"] = JsonSerializer.SerializeToElement(1), ["capDay"] = JsonSerializer.SerializeToElement(1),
+            ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid), ["capacity"] = JsonSerializer.SerializeToElement(10), ["capGB"] = JsonSerializer.SerializeToElement(1), ["capDay"] = JsonSerializer.SerializeToElement(1),
             ["pauseOnBattery"] = JsonSerializer.SerializeToElement(true), ["enabled"] = JsonSerializer.SerializeToElement(true), ["rateMbit"] = JsonSerializer.SerializeToElement(5),
             ["keepLogs"] = JsonSerializer.SerializeToElement(false), ["deleteLogs"] = JsonSerializer.SerializeToElement(true),
         };
@@ -165,7 +165,7 @@ public sealed class SupportLogRunTests
         foreach (IElevatedOperation op in real)
         {
             Assert.NotEqual(SupportOp.Other, SupportVocabulary.OpOf(op.Name));
-            IReadOnlyList<ElevatedStep> steps = op.Plan(op.Name == SnowflakeSetup.OperationName ? setupArgs : op.Name == SnowflakeSettingsChange.OperationName ? settingsArgs : op.Name == SnowflakeUpdate.OperationName ? new Dictionary<string, JsonElement> { ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid) } : new Dictionary<string, JsonElement>());
+            IReadOnlyList<ElevatedStep> steps = op.Plan(op.Name == SnowflakeSetup.OperationName ? setupArgs : op.Name == SnowflakeSettingsChange.OperationName ? settingsArgs : op.Name is SnowflakeUpdate.OperationName or SnowflakeGeoIpUpdate.OperationName ? new Dictionary<string, JsonElement> { ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid) } : new Dictionary<string, JsonElement>());
             Assert.NotEmpty(steps);
             foreach (ElevatedStep step in steps)
             {

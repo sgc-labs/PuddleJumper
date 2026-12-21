@@ -257,7 +257,7 @@ public sealed class RefusalFixesTests : IDisposable
             }
         }
         // Start sharing runs a settings change, but it is not a save: it passes its own words
-        Assert.Contains("SnowflakeSettingsChange.OperationName, SwitchOnArguments(), cancel, RefusalFixes.StartSharing)", File.ReadAllText(Repo.File("src/PuddleJumper.App/MainWindow.xaml.cs")), StringComparison.Ordinal);
+        Assert.Contains("SnowflakeSettingsChange.OperationName, SwitchOnArguments(RealPc.UserSid()), cancel, RefusalFixes.StartSharing)", File.ReadAllText(Repo.File("src/PuddleJumper.App/MainWindow.xaml.cs")), StringComparison.Ordinal);
     }
 
     [Fact]

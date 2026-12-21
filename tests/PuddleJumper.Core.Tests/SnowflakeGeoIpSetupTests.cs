@@ -142,7 +142,7 @@ public sealed class SnowflakeGeoIpSetupTests
         Assert.True((await SetUpAsync(pc, pc)).Result.Done);
         pc.Log.Clear();
         SnowflakeSettingsChange change = new(pc, pc, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask);
-        Dictionary<string, JsonElement> args = new() { ["capacity"] = JsonSerializer.SerializeToElement(25), ["capGB"] = JsonSerializer.SerializeToElement(5), ["pauseOnBattery"] = JsonSerializer.SerializeToElement(true) };
+        Dictionary<string, JsonElement> args = new() { ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid), ["capacity"] = JsonSerializer.SerializeToElement(25), ["capGB"] = JsonSerializer.SerializeToElement(5), ["pauseOnBattery"] = JsonSerializer.SerializeToElement(true) };
         ElevatedResult r = await ElevatedRunner.RunAsync(change, new ElevatedRequest(SnowflakeSettingsChange.OperationName, args, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
         Assert.True(r.Done);
         SnowflakeSettings s = pc.Settings();
