@@ -99,7 +99,7 @@ public sealed class PjUpgradeSharingTests
         Assert.Contains("**The rule it sets for every later release.**", packaging, StringComparison.Ordinal);
         string release = File.ReadAllText(Repo.File("docs/release-puddle-jumper.md"));
         Assert.Contains("If `SnowflakeOperations.PinnedExeSha256` is not the previous release's", release, StringComparison.Ordinal);
-        Assert.Contains("only after **Update Snowflake** in Settings is pressed", release, StringComparison.Ordinal);
+        Assert.Contains("only after **Update Snowflake…** in Settings is pressed", release, StringComparison.Ordinal);
         Assert.Contains("**Update Snowflake** in Settings puts the newer one in when you press it", File.ReadAllText(Repo.File("docs/release-notes-puddle-jumper-0.9.0.md")), StringComparison.Ordinal);
         // the numbers the reasons rest on
         Assert.Equal(30, (int)SnowflakeSetup.StartLimit.TotalSeconds);
