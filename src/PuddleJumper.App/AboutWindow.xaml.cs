@@ -150,8 +150,7 @@ public partial class AboutWindow : Window
     }
 
     /// <summary>Makes the answers the ones a standard account gets (<see cref="SafetyAnswers.ForStandardAccount"/>).</summary>
-    /// <param name="mayStop">Whether Windows lets this account start and stop sharing.</param>
-    internal void ForStandardAccount(bool mayStop) => AddAnswers(SafetyAnswers.ForStandardAccount(mayStop));
+    internal void ForStandardAccount() => AddAnswers(SafetyAnswers.ForStandardAccount);
 
     /// <summary>The lines behind "Is it safe for me?", top to bottom, each as a screen reader is given it (the button under the answer about the law left out).</summary>
     internal IReadOnlyList<string> Answers => [.. AAnswers.Children.OfType<TextBlock>().Select(AutomationProperties.GetName)];

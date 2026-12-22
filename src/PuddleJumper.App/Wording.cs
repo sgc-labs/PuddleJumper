@@ -51,7 +51,7 @@ internal static class SafetyAnswers
         new("Can I see what they send?", "No. It is encrypted, and neither you nor Puddle Jumper can read it."),
         new("How much data does it use?", "As much as the people you help need, unless you set a limit. In Settings you can limit data each month, people at once and, except on Windows Home, speed."),
         new("Who can see my internet address?", "The people you help, the Tor Project's servers, servers run by Google and BlackBerry that help find this address, and GitHub when Puddle Jumper checks for new versions. Your internet provider sees these connections, but not what passes through."),
-        new("Which networks can I share on?", "Only your own connection, if your internet provider's terms allow it. Not a work, school or public network. Stop sharing while a VPN is connected, as the Tor Project asks."),
+        new("Which networks can I share on?", "Only your own connection, if your internet provider's terms allow it. Not a work, school or public network. Stop sharing while a VPN is connected."),
         Legal,
         new("What if I take this PC to work, school or abroad?", StopBeforeYouGo),
     ];
@@ -61,18 +61,16 @@ internal static class SafetyAnswers
 
     /// <summary>
     /// Answers for a standard account, which cannot change limits, so that answer names an administrator.
-    /// If it cannot stop sharing either, the answers about networks leave that to an administrator too.
     /// </summary>
-    /// <param name="mayStop">Whether Windows lets this account start and stop sharing (<see cref="ProxyStatus.MayControl"/>).</param>
-    internal static IReadOnlyList<Answer> ForStandardAccount(bool mayStop) =>
+    internal static IReadOnlyList<Answer> ForStandardAccount { get; } =
     [
         All[0],
         All[1],
         All[2] with { Reply = "As much as the people you help need, unless a limit is set. An administrator can limit data each month, people at once and, except on Windows Home, speed." },
         All[3],
-        mayStop ? All[4] : All[4] with { Reply = "Only your own connection, if your internet provider's terms allow it. Not a work, school or public network. An administrator should stop sharing while a VPN is connected, as the Tor Project asks." },
+        All[4],
         All[5],
-        mayStop ? All[6] : All[6] with { Reply = "Ask an administrator to stop sharing before you go. It stays off, even after a restart." },
+        All[6],
     ];
 
     /// <summary>The Tor Project's page the answer about the law points to.</summary>

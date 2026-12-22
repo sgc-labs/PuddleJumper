@@ -930,7 +930,7 @@ public partial class MainWindow : Window
             return;
         }
         _about = new AboutWindow { Owner = this, OpensWhatsNew = showNews, News = News, OpenDownloadPage = () => OpenDownloadPage() };
-        if (!_status.AccountCanApprove) { _about.ForStandardAccount(_status.MayControl()); }   // no answer names a button this account does not have
+        if (!_status.AccountCanApprove) { _about.ForStandardAccount(); }   // no answer names a button this account does not have
         try { _ = ShowModal(_about); }
         finally { _about = null; }
     }
