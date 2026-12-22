@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.Diagnostics;
 using System.IO;
 
 namespace PuddleJumper.App.Tests;
@@ -24,6 +25,59 @@ public sealed class PjReleaseSumsTests
         Assert.Contains("msiexec", script, StringComparison.Ordinal);
         Assert.Contains("'/a'", script, StringComparison.Ordinal);
         Assert.Contains("must hold exactly one", script, StringComparison.Ordinal);
+    }
+
+    /// <summary>Runs the script on a file that is no setup program, so it always fails; gives all it said.</summary>
+    private static string RunOnNoSetupProgram(string setup, params string[] extra)
+    {
+        ProcessStartInfo start = new(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"))
+        {
+            UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(setup)!,
+        };
+        foreach (string a in (string[])["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", Repo.File("tools/Get-ReleaseSums.ps1"), "-Setup", setup, .. extra]) { start.ArgumentList.Add(a); }
+        _ = start.Environment.Remove("PSModulePath");   // one inherited from PowerShell 7 hides Get-FileHash from Windows PowerShell
+        using Process process = Process.Start(start)!;
+        Task<string> error = process.StandardError.ReadToEndAsync();
+        string said = process.StandardOutput.ReadToEnd() + error.GetAwaiter().GetResult();
+        Assert.True(process.WaitForExit(TimeSpan.FromMinutes(2)), "the script did not finish");
+        Assert.NotEqual(0, process.ExitCode);
+        return System.Text.RegularExpressions.Regex.Replace(said, @"\s+", string.Empty);   // PowerShell breaks its errors into lines
+    }
+
+    /// <summary>A failed run leaves no list and no Defender record of an earlier one, read-only or not; one it cannot delete is what it stops at.</summary>
+    [Fact]
+    public void AFailedRunLeavesNoEarlierListBehind()
+    {
+        string folder = Directory.CreateTempSubdirectory("pj-sums-test-").FullName;
+        try
+        {
+            string setup = Path.Combine(folder, "PuddleJumperSetup-9.9.9.exe"), list = Path.Combine(folder, "SHA256SUMS.txt"), record = Path.Combine(folder, "PuddleJumperSetup-9.9.9-defender.txt");
+            File.WriteAllText(setup, "not a setup program");
+            foreach (FileAttributes as_ in new[] { FileAttributes.Normal, FileAttributes.ReadOnly, FileAttributes.ReadOnly | FileAttributes.Hidden })
+            {
+                foreach (string old in new[] { list, record }) { File.WriteAllText(old, "from an earlier run"); File.SetAttributes(old, as_); }
+                _ = RunOnNoSetupProgram(setup);
+                Assert.False(File.Exists(list), as_.ToString());
+                Assert.False(File.Exists(record), as_.ToString());
+            }
+            File.WriteAllText(list, "from an earlier run");
+            using (new FileStream(list, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                Assert.Contains("SHA256SUMS.txt", RunOnNoSetupProgram(setup), StringComparison.Ordinal);   // held by another program: said, and nothing goes on
+                Assert.False(File.Exists(record));
+            }
+            foreach (string[] wrong in new string[][] { ["-Out", setup], ["-Out", "PuddleJumperSetup-9.9.9.exe"], ["-ScanOut", setup], ["-Also", list, "-Out", list] })
+            {
+                File.WriteAllText(list, "a file to list");
+                Assert.Contains("isoneofthefilestolist", RunOnNoSetupProgram(setup, wrong), StringComparison.Ordinal);
+                Assert.True(File.Exists(setup) && (wrong[0] != "-Also" || File.Exists(list)), string.Join(' ', wrong));
+            }
+        }
+        finally
+        {
+            foreach (string f in Directory.EnumerateFiles(folder)) { File.SetAttributes(f, FileAttributes.Normal); }
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Fact]

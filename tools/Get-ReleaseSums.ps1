@@ -41,8 +41,18 @@ function Get-Line([string]$path, [string]$name) {
     return "$h  $name"
 }
 
+# A file from an earlier run must not survive a failure, a read-only one either: one that cannot be deleted stops the run
+function Remove-Earlier([string]$path) {
+    foreach ($kept in @($Setup) + $Also) {
+        if ([IO.Path]::GetFullPath([IO.Path]::Combine((Get-Location).ProviderPath, $kept)) -eq [IO.Path]::GetFullPath($path)) { throw "$path is one of the files to list: give another place to write." }
+    }
+    if (Test-Path -LiteralPath $path -PathType Container) { throw "$path is a folder, not a file to write." }
+    if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force -ErrorAction Stop }
+    if (Test-Path -LiteralPath $path) { throw "$path is from an earlier run and could not be deleted." }
+}
+
 $target = if ([IO.Path]::IsPathRooted($Out)) { $Out } else { Join-Path (Get-Location).Path $Out }
-Remove-Item -LiteralPath $target -ErrorAction SilentlyContinue   # a file from an earlier run must not survive a failure
+Remove-Earlier $target
 $setupPath = (Resolve-Path -LiteralPath $Setup).Path
 # a trial (PjPack trial) was never scanned and is never released: known by its name and, under another name, by the mark in its copyright line
 if ([IO.Path]::GetFileNameWithoutExtension($setupPath) -match '(?i)-trial$' -or "$([Diagnostics.FileVersionInfo]::GetVersionInfo($setupPath).LegalCopyright)" -match '(?i)Trial build, not for release') {
@@ -50,12 +60,13 @@ if ([IO.Path]::GetFileNameWithoutExtension($setupPath) -match '(?i)-trial$' -or 
 }
 if (-not $ScanOut) { $ScanOut = Join-Path (Split-Path -Parent $setupPath) ([IO.Path]::GetFileNameWithoutExtension($setupPath) + '-defender.txt') }
 $scanRecord = if ([IO.Path]::IsPathRooted($ScanOut)) { $ScanOut } else { Join-Path (Get-Location).Path $ScanOut }
-Remove-Item -LiteralPath $scanRecord -ErrorAction SilentlyContinue   # nor a Defender record from an earlier run
+Remove-Earlier $scanRecord   # a Defender record
 $packages = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path ([Environment]::GetFolderPath('UserProfile')) '.nuget\packages' }
 $wix = Join-Path $packages "wixtoolset.sdk\$WixVersion\tools\net472\x64\wix.exe"
 if (-not (Test-Path -LiteralPath $wix)) { throw "WiX $WixVersion is not in this PC's NuGet packages ($wix): build installer\PuddleJumper.Package.wixproj once first." }
 $work = Join-Path ([IO.Path]::GetTempPath()) ('pj-sums-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $work | Out-Null
+$written = $false
 try {
     $bundle = Join-Path $work 'setup'
     $ba = Join-Path $bundle 'ba'
@@ -92,8 +103,10 @@ try {
     $defender = $LASTEXITCODE
     if ($defender -ne 0) { throw "Microsoft Defender's check did not pass (exit code $defender; record: $scanRecord), so no SHA256SUMS.txt is written and the release stops." }
     [IO.File]::WriteAllText($target, (($lines -join "`n") + "`n"), (New-Object Text.UTF8Encoding $false))
+    $written = $true
     $lines | ForEach-Object { Write-Host $_ }
 }
 finally {
+    if (-not $written) { Remove-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue }   # nor half of a new one
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }
