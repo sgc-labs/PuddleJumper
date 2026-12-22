@@ -14,7 +14,7 @@ import (
 // folder stay closed to them. They go to one registry value (summary_windows.go) once an hour,
 // on the hour by the PC's clock, whether or not anything changed: at any other moment the
 // writing itself would show when somebody connected, or when the PC woke or sharing started.
-// An hour in which the PC slept, or the program had not started, is left out, not made up.
+// An hour that began while the PC slept, or before the program had started, is left out.
 const summaryVersion = 1
 
 // summaryLate is how long after the hour the value may still be written. The host looks at every
@@ -53,14 +53,18 @@ func localHour(now time.Time) (hour int64, in time.Duration) {
 // writeSummary writes the value if a new hour has just begun. The first look only notes the
 // hour, and so does one after a sleep or with the clock set back: the registry keeps the time of
 // a key's last change, and a write at a start or a wake would tell everybody when that was.
-// When summer time ends, the hour that comes twice is written once.
+// An hour that comes twice, at the end of summer time or with the clock put back a little, is
+// written once. Go reads the time zone once: after a change of zone the hours are the old zone's
+// until the program starts again.
 func (h *Host) writeSummary(now time.Time) {
 	if h.putSummary == nil {
 		return
 	}
 	hour, in := localHour(now)
 	last, slept := h.summaryHour, elapsed(h.summaryLook, now) > summaryLate
-	h.summaryHour, h.summaryLook = hour, now
+	if h.summaryLook = now; hour != last-1 {
+		h.summaryHour = hour
+	}
 	if last == 0 || slept || hour <= last || in >= summaryLate {
 		return
 	}

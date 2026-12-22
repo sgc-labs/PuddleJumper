@@ -4,6 +4,8 @@
 package main
 
 import (
+	"fmt"
+
 	"golang.org/x/sys/windows/registry"
 )
 
@@ -26,7 +28,7 @@ func registrySummary(root registry.Key, path string) func(lines []string) error 
 	return func(lines []string) error {
 		k, err := registry.OpenKey(root, path, registry.SET_VALUE)
 		if err != nil {
-			return err
+			return fmt.Errorf("%s: %w", path, err)
 		}
 		defer k.Close()
 		return k.SetStringsValue(summaryValue, lines)

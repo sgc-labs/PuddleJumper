@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 
 	"golang.org/x/sys/windows/registry"
@@ -55,7 +56,8 @@ func TestServiceGivesItsHostTheSummaryAndTheName(t *testing.T) {
 			t.Errorf("the numbers: %v, the name: %v", h.putSummary != nil, h.askName != nil)
 			return
 		}
-		if err := h.putSummary(nil); !errors.Is(err, registry.ErrNotExist) { // no such service
+		err := h.putSummary(nil) // no such service, and the error names the key
+		if !errors.Is(err, registry.ErrNotExist) || !strings.HasPrefix(err.Error(), summaryKey("SgcSnowflakeUnitTest")+":") {
 			t.Errorf("the numbers of a service that is not there: %v", err)
 		}
 	})

@@ -43,7 +43,7 @@ Puddle Jumper's own design and architecture decisions, newest first: what was de
 - The app reads the key through handles that follow no link. A file it cannot read, or one that is not exactly a key, means no reading.
 
 **Every account may see how many connections there were and how much was passed on, today and this month** (23 Dec 2026, #293).
-- Nothing else is opened to them: not the folder, the settings, the logs or the status page, and not whether a limit is near. One setting can be read from the numbers: the day the month starts on.
+- Nothing else is opened to them: not the folder, the settings, the logs or the status page, and not how near a limit is. Two settings can be read from the numbers: the day the month starts on, and a data limit once it is reached, because the numbers then stand still just above it.
 - The sharing program writes the numbers to one registry value of its own service. A file would need its own folder with its own rights beside the closed one, and a rename for each write. A registry value is replaced in one call, Windows removes it with the service, and its key can be opened for writing to this one service and no other.
 - The key is `Parameters`, where Windows has a service keep its own data. Nobody reads a setting from it, so a value there cannot change what sharing does.
 - It is written once an hour, on the hour. A number that changed as people came and went would tell anyone signed in when somebody connected. So does a write at a start or a wake, which is why there is none.
