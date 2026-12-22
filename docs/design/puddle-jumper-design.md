@@ -89,8 +89,8 @@ Every pairing the design uses is in `BrandContrast.Pairings`, checked by `BrandT
 | `AccentPressed` #124790 / #3C86DB | `Window` #F3F5F8 / #14171B | primary button on the window, pressed | 8.25 | 4.82 | 3 |
 | `AccentPressed` #124790 / #3C86DB | `Card` #FFFFFF / #1D2127 | primary button on a card, pressed | 9.01 | 4.33 | 3 |
 | `BorderControl` #7A8594 / #7C8591 | `Window` #F3F5F8 / #14171B | edge of a control on the window | 3.43 | 4.81 | 3 |
-| `BorderControl` #7A8594 / #7C8591 | `Card` #FFFFFF / #1D2127 | edge of a control on a card | 3.74 | 4.33 | 3 |
-| `BorderControl` #7A8594 / #7C8591 | `Well` #E9EDF2 / #0F1215 | edge of a control in a sunken area | 3.18 | 5.03 | 3 |
+| `BorderControl` #7A8594 / #7C8591 | `Card` #FFFFFF / #1D2127 | edge of a control on a card, and the ring of a menu's highlighted row | 3.74 | 4.33 | 3 |
+| `BorderControl` #7A8594 / #7C8591 | `Well` #E9EDF2 / #0F1215 | edge of a control in a sunken area, and the ring of a menu's highlighted row | 3.18 | 5.03 | 3 |
 | `Focus` #1B66C9 / #79B6FF | `Window` #F3F5F8 / #14171B | keyboard focus ring on the window | 5.07 | 8.52 | 3 |
 | `Focus` #1B66C9 / #79B6FF | `Card` #FFFFFF / #1D2127 | keyboard focus ring on a card | 5.54 | 7.66 | 3 |
 | `FocusOnHeader` #79B6FF / #79B6FF | `Header` #1E2227 / #1E2227 | keyboard focus ring on the dark band (Settings and About) | 7.57 | 7.57 | 3 |

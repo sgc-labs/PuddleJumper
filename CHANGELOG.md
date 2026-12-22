@@ -40,6 +40,7 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 - Small faults in saving choices and in noticing an update
 - The main window had no room to spare in high contrast
 - The tray menu could say sharing stays on after it had paused
+- The highlighted line in the tray menu was hard to see
 
 ## [0.9.1] - 2026-12-22
 
