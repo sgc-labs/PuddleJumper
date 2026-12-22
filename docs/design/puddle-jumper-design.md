@@ -167,7 +167,7 @@ All are in sgc-shared's `src/Sgc.Shell/Design`, and drawn in the `components-*.p
 4. A hint for a screen reader is there only for what the label leaves out. It never repeats the label.
 5. The exception to rule 3 is a fact a person needs to use a control well. It is on show in a short line while it applies, and in the control's hint.
 6. What a press comes to takes the place of the state's line for ten seconds, in eight words or fewer.
-7. Until an account has started sharing, or stopped it, the main window says who will connect and that they can see this PC's internet address. Every other fact a person might refuse over is behind Learn more: who else sees the address, that what people send is encrypted, that they cannot reach the person's files, that sharing carries on after a restart, and that there is no data limit unless one is set. Until the account has started sharing, Start sharing is only in the window and not in the tray menu, so the words are with the button (`StartsInWindow`).
+7. While nobody has shared yet (Ready to start), the main window says who will connect and that they can see this PC's internet address. Every other fact a person might refuse over is behind Learn more: who else sees the address, that what people send is encrypted, that they cannot reach the person's files, that sharing carries on after a restart, and that there is no data limit unless one is set. Until the account has started sharing, Start sharing is only in the window and not in the tray menu, as it may ask about Tor first (`StartsInWindow`).
 
 ## 11. The windows
 

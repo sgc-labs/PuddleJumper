@@ -554,6 +554,11 @@ public sealed class SnowflakeUpdateTests
         Assert.Equal(ElevatedWhy.ProxyBusy, (await RunAsync(busy)).Why);
         Assert.NotEqual(FakePc.ExeBytes, busy.ProgramInUse);
 
+        FakePc held = await WithOldProgramAsync();
+        held.HeldFile = "marker";   // another program holds it just now
+        Assert.Equal(ElevatedWhy.ProxyBusy, (await RunAsync(held)).Why);
+        Assert.NotEqual(FakePc.ExeBytes, held.ProgramInUse);
+
         FakePc otherImage = await WithOldProgramAsync();
         otherImage.ImagePath = "\"C:\\Tools\\other.exe\"";
         Assert.Equal(ElevatedWhy.NotThisProxy, (await RunAsync(otherImage)).Why);

@@ -197,6 +197,17 @@ public sealed class SnowflakeRemoveTests
         Assert.Null(pc.FolderRoot);
     }
 
+    [Fact]
+    public async Task AMarkerAnotherProgramHoldsAsksForAnotherTryAndNothingIsRemoved()
+    {
+        FakePc pc = await WithProxyAsync();
+        pc.HeldFile = "marker";
+        ElevatedResult r = await RunAsync(pc);
+        Assert.Equal((false, ElevatedWhy.ProxyBusy), (r.Done, r.Why));
+        Assert.Equal(Root, pc.FolderRoot);
+        Assert.NotNull(pc.ServiceState);
+    }
+
     /// <summary>Chappa'ai's marker as its setup writes it: the same service, folder and kind as ours, and its own app line.</summary>
     private const string ChappaaisMarker = "service=SgcSnowflake\r\nkind=snowflake\r\napp=Chappaai\r\nset up=2026-12-04 00:00 UTC by Chappa'ai\r\n";
 

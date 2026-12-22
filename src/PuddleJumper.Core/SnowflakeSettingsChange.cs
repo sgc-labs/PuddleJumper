@@ -141,7 +141,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             string? image = _service.Config(op.Service, ct)?.ImagePath;
             if (!string.Equals(image, SnowflakeLayout.ImagePath(op.Root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (op.Files.FolderProblem(op.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
-            if (!SnowflakeLayout.MarkerIsFor(op.Files.ReadMarker(op.Root), op.Service)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+            if (!SnowflakeLayout.MarkerIsFor(op.Files.CheckedMarker(op.Root), op.Service)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             // The person is the one who set it up: the service lets them start, stop and pause it (the helper itself already refused any account but the app's).
             if (!await _service.IsThePersonsAsync(op.Service, userSid, ct).ConfigureAwait(false)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (changes.RateMbit is not null && op.Limits!.Find(SnowflakeProxy.SpeedLimitName(op.Service)) is { } limit)

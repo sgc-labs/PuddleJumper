@@ -144,7 +144,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             string? image = config?.ImagePath;
             if (!string.Equals(image, SnowflakeLayout.ImagePath(op.Root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (op.Files.FolderProblem(op.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
-            string? marker = op.Files.ReadMarker(op.Root);
+            string? marker = op.Files.CheckedMarker(op.Root);
             if (!SnowflakeLayout.MarkerIsFor(marker, op.Service)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (install is null)
             {

@@ -217,6 +217,16 @@ public sealed class SnowflakeSettingsChangeTests
     }
 
     [Fact]
+    public async Task AMarkerAnotherProgramHoldsAsksForAnotherTryAndNothingIsChanged()
+    {
+        FakePc pc = await WithProxyAsync();
+        pc.HeldFile = "marker";
+        ElevatedResult r = await RunAsync(pc, ("capacity", 25));
+        Assert.Equal((false, ElevatedWhy.ProxyBusy), (r.Done, r.Why));
+        Assert.DoesNotContain("conf write", pc.Log);
+    }
+
+    [Fact]
     public async Task AFolderThatIsNotThisProxysOrIsUnsafeIsNeverChanged()
     {
         FakePc pc = await WithProxyAsync();

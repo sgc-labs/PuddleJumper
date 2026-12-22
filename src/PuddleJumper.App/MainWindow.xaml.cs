@@ -412,13 +412,13 @@ public partial class MainWindow : Window
             ControlResult? started = null;
             ElevatedOutcome outcome = await RunPutRight(async cancel =>
             {
+                _ = _status.NoteProgram(SharingProgramState.UpToDate);   // the helper is done, so this version's program is in use, and its folder may now be closed to this account: no later look would say so
                 press.Starting();
                 ControlResult result = await RunAction(ControlAction.Start, cancel);
                 started = result;
                 return result;
             }, _closed);
             helper = Helper.Answered;
-            if (outcome.Result.Done) { _ = _status.NoteProgram(SharingProgramState.UpToDate); }   // a finished run leaves this version's program in use, and its folder may now be closed to this account, so no later look would say so
             if (started is { } answer) { await TakeAsync(answer, ControlAction.Start, press); }
             else { await LookAgainAtSharingAsync(); }   // looked at again, not assumed: a run cut short may have changed what is there
             NoteHowItEnded(outcome);

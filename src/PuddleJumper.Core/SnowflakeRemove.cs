@@ -68,7 +68,7 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
                 // A folder is removed only when its marker proves it is Puddle Jumper's, or when it holds nothing at all: a setup cut short
                 // before its marker leaves it empty, and a removal takes the marker last. A marker that is there but cannot be read
                 // (too big, or others can write it) is not empty, so it is left as it is.
-                string? marker = remove.Files.ReadMarker(remove.Root);
+                string? marker = remove.Files.CheckedMarker(remove.Root);
                 provenOurs = SnowflakeLayout.MarkerProvesPuddleJumper(marker, remove.Service);
                 if (!provenOurs && !(marker is null && remove.Files.IsEmpty(remove.Root))) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             }

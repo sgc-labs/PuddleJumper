@@ -496,6 +496,11 @@ public sealed class SnowflakeGeoIpUpdateTests
         ElevatedResult r = await RunAsync(pc);
         Assert.Equal(ElevatedWhy.ProxyBusy, r.Why);
         Assert.Empty(Moves(pc));
+
+        pc.ServiceState = "STOPPED";
+        pc.HeldFile = "marker";   // nor one whose marker another program holds
+        Assert.Equal(ElevatedWhy.ProxyBusy, (await RunAsync(pc)).Why);
+        Assert.Empty(Moves(pc));
     }
 
     [Fact]

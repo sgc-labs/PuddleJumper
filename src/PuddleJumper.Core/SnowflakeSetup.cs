@@ -226,7 +226,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         /// </summary>
         private bool LeftByUs()
         {
-            string? marker = setup.Files.ReadMarker(setup.Root);
+            string? marker = setup.Files.CheckedMarker(setup.Root);
             return SnowflakeLayout.MarkerProvesPuddleJumper(marker, setup.Service) || (marker is null && setup.Files.IsEmpty(setup.Root));
         }
 

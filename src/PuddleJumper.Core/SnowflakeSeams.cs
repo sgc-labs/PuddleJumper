@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using Sgc.Core;
+
 namespace PuddleJumper.Core;
 
 /// <summary>What an Application event log source of a given name is.</summary>
@@ -73,6 +75,14 @@ public interface IProxyFiles
     /// <summary>The marker's text, or null when there is none (or it is over 4 KB).</summary>
     /// <exception cref="IOException">Another program holds it just now (<see cref="KeptSharing.IsHeld"/>): read as none, a folder of ours would be taken for another's, and what it keeps lost.</exception>
     string? ReadMarker(string root);
+
+    /// <summary>The marker's text for a step's check, which asks for another try while another program holds it.</summary>
+    /// <exception cref="ElevatedRefusal">Another program holds it just now.</exception>
+    sealed string? CheckedMarker(string root)
+    {
+        try { return ReadMarker(root); }
+        catch (IOException e) when (KeptSharing.IsHeld(e)) { throw new ElevatedRefusal(ElevatedWhy.ProxyBusy); }
+    }
 
     /// <summary>
     /// True when the folder is there and holds nothing at all, not even a marker file. A setup cut short before its marker leaves one like this.
