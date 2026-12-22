@@ -9,7 +9,8 @@
 # same steps one at a time and prints the same lines. A step that ended without a result, said nothing, ran no test or ran past its time limit is a FAIL.
 # 0. the checks GitHub's Build makes that need no network, made here first so a push cannot pass here and fail there: the shared files are the
 #    library's copies (tools\Sync-Shared.ps1, in an app's repository; the library holds the masters, so it says SKIP there), and the personal-data check's generic
-#    rules over every tracked file (tools\Test-PersonalData.ps1 -GenericOnly, as the Build runs it; the commit hook checks only what is staged);
+#    rules over every tracked file (tools\Test-PersonalData.ps1 -GenericOnly, as the Build runs it; the commit hook checks only what is staged); and no commit that
+#    is not on origin/main yet takes tests away without saying so (tools\Test-WeakenedTests.ps1; before the stamp the number of tests that ran is compared too);
 # 1. builds the solution (Chappaai.sln, PuddleJumper.sln, MALP.sln or Sgc.sln) with the user-level .NET SDK (the dotnet on PATH has none) as GitHub's Build does,
 #    Release with warnings as errors, so a warning only a Release build gives fails here too, and tests that build, as the Build does; a failed
 #    build is one FAIL line and no test is run. The tests include the apps' AssetOwnershipTests: a project names only its own app's assets folder, and
@@ -192,6 +193,10 @@ else {
 $pdUnit = $null
 if (-not (Get-PersonalDataScript $repo)) { Add-Slot (Skip 'the personal-data check: no tools\Test-PersonalData.ps1 in this repository') }
 else { $pdUnit = New-Step 'pd'; Add-Slot $pdUnit }
+# no commit about to be pushed takes tests away without saying so, and its report of what to look at
+$weakGuard = Get-WeakenedGuard $repo; $weakUnit = $null
+if (-not $weakGuard) { Add-Slot (Skip 'weakened tests: no tools\Test-WeakenedTests.ps1 in this repository or in the library it pins') }
+else { $weakUnit = New-Step 'weakened'; Add-Slot $weakUnit }
 
 # 1. build as GitHub's Build does, Release with warnings as errors (a warning only a Release build gives, in code under #if !DEBUG say, failed only there
 # before), then test that build, as the Build does (a test that behaved differently under #if DEBUG passed here and failed there)
@@ -225,6 +230,7 @@ $plainLane = New-Object System.Collections.ArrayList
 $scriptLane = New-Object System.Collections.ArrayList
 $pdLane = New-Object System.Collections.ArrayList
 if ($pdUnit) { [void]$pdLane.Add($pdUnit) }
+if ($weakUnit) { [void]$pdLane.Add($weakUnit) }
 if ($built) {
     # each test project of the solution is a step: one line each, as dotnet test prints it. -Quick: all but Tier=Slow (the filter also keeps tests that have no Tier);
     # -Quick and -Push never both reach here (dropped at the top), so a push is never of the quick set. A project with window tests runs in a lane of its own; the
@@ -291,19 +297,18 @@ if ($inPlace) { Add-Slot (Skip 'the library''s own script tests (push gate, atte
 elseif (Test-Path -LiteralPath (Join-Path $repo 'lib\sgc-shared\tests\check.ps1')) {
     foreach ($why in @(Get-CopiesProblem $repo)) { Add-Slot (Say $false $why) }
 }
-# in every repository that carries a copy of the gate's scripts, and in the library. The longest step, so a lane of its own
-if ((Test-Path -LiteralPath (Join-Path $repo 'tests\Test-PushGate.ps1')) -and -not (Test-LeftOut 'Test-PushGate.ps1')) { $u = New-Step 'pushgate'; Add-Slot $u; [void]$lanes.Add([System.Collections.ArrayList]@($u)) }
-# the server-side release check and its starter, the installer lifecycle record, and the sign-off: as long as the push gate's tests, so a lane of its own
-foreach ($s in @(@('attest', 'Test-AuditAttestation.ps1'), @('lifecycle', 'Lifecycle.Tests.ps1'), @('signoff', 'AuditSignOff.Tests.ps1'))) {
+# the push gate's tests (in every repository that carries a copy of the gate's scripts, and in the library) and the audit tests, the two longest, each in a lane of its own;
+# the server-side release check and its starter, the installer lifecycle record and the weakened tests' guard one after another in another lane
+foreach ($s in @(@('pushgate', 'Test-PushGate.ps1'), @('attest', 'Test-AuditAttestation.ps1'), @('lifecycle', 'Lifecycle.Tests.ps1'), @('signoff', 'AuditSignOff.Tests.ps1'), @('guard', 'WeakenedTests.Tests.ps1'))) {
     if ((Test-Path -LiteralPath (Join-Path $repo "tests\$($s[1])")) -and -not (Test-LeftOut $s[1])) {
-        # the audit tests may be split into groups of their own (tests\check-parts.json, Read-ScriptParts), each a lane; then one line and one count for the whole file
-        $split = if ($s[0] -eq 'signoff') { Read-ScriptParts $repo $s[1] }
+        # the two longest may be split into groups of their own (tests\check-parts.json, Read-ScriptParts), each a lane; then one line and one count for the whole file
+        $split = if ($s[0] -in 'pushgate', 'signoff') { Read-ScriptParts $repo $s[1] }
         if ($split -and $split.Problem) { Add-Slot (Say $false $split.Problem) }
         elseif ($split) {
             $parts = @(for ($k = 1; $k -le $split.Groups.Count; $k++) { $u = New-Step "$($s[0]):$k"; Add-Slot $u; [void]$lanes.Add([System.Collections.ArrayList]@($u)); $u })
             Add-Slot @{ Script = $s[1]; Parts = $parts }
         }
-        else { $u = New-Step $s[0]; Add-Slot $u; if ($s[0] -eq 'signoff') { [void]$lanes.Add([System.Collections.ArrayList]@($u)) } else { [void]$scriptLane.Add($u) } }
+        else { $u = New-Step $s[0]; Add-Slot $u; if ($s[0] -in 'pushgate', 'signoff') { [void]$lanes.Add([System.Collections.ArrayList]@($u)) } else { [void]$scriptLane.Add($u) } }
     }
 }
 if ($built -and -not $Quick -and $debugUnit) { [void]$scriptLane.Add($debugUnit) }
@@ -355,7 +360,7 @@ function Format-ScriptParts($g) {
     $bad = @($r | Where-Object { $_.Fails }).Count
     $total = 0; $failed = 0; foreach ($x in $r) { $total += $x.Total; $failed += $x.Failed }
     if ($bad) { return }   # its parts have said so
-    Say ($total -gt 0 -and $failed -eq 0) "$($g.Script): $($total - $failed) passed, $failed failed, in $($g.Parts.Count) parts that hold each of its Describes once"
+    Say ($total -gt 0 -and $failed -eq 0) "$($g.Script): $($total - $failed) passed, $failed failed, in $($g.Parts.Count) parts that hold each of its cases once"
     $script:otherCounts.Add("$($g.Script): $($total - $failed) passed, $failed failed")
 }
 foreach ($s in $slots) {
@@ -459,7 +464,15 @@ if ($Pack) {
 
 if ($clock.Elapsed.TotalSeconds -ge 1) { $times.Add("smoke runs, publish and pack $(Format-Seconds $clock.Elapsed.TotalSeconds)") }
 
-# 3d. the pass stamp: only a run of everything, on a tree nothing changed in, says "this commit passed"
+# 3d. as many tests ran as the newest earlier commit with a stamp ran, give or take the change in their sources: a test taken out of a data list, a
+# class the build or a filter leaves out, a skip that is new. Only for a run that could be stamped: a failed or a quick one has other totals
+if ($weakGuard -and $common -and $built -and -not $Quick -and -not $fail) {
+    $said = New-UnitResult
+    Add-GuardLines $said @(Invoke-Program $windowsPs @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $weakGuard, '-Repo', $repo, '-Counts', ($counts -split "`n")[0], '-Stamps', (Join-Path $common 'sgc-check\passed'))) $LASTEXITCODE
+    $said.Lines; $fail += $said.Fails
+}
+
+# 3e. the pass stamp: only a run of everything, on a tree nothing changed in, says "this commit passed"
 $stamp = Save-PassStamp $common @{ Ps = $Ps.IsPresent; Publish = $Publish.IsPresent; NeedPs = $needs.NeedPs; NeedPublish = $needs.NeedPublish; Pack = $Pack.IsPresent; EmulateAll = $EmulateAll.IsPresent; Quick = $Quick.IsPresent; NoSmoke = $NoSmoke.IsPresent; NoStamp = $noStamp; Repo = $repo } $fail $treeAtStart (Get-TreeState $repo) $startedAt $counts
 $total = Format-Seconds ((Get-Date) - $startedAt).TotalSeconds
 'TIME  ' + ($times -join ' | ') + " | total $total"
