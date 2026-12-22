@@ -41,6 +41,10 @@ const accepted = svc.AcceptStop | svc.AcceptShutdown | svc.AcceptPauseAndContinu
 // defaultServiceName names the event log source when the service manager gave no name.
 const defaultServiceName = "SgcSnowflake"
 
+// lastLook is how long the service goes on reading controls once it has told Windows that it
+// takes no more: one that Windows had let through just before is still on its way.
+const lastLook = 250 * time.Millisecond
+
 // Execute is the service's control loop. Stop and Shutdown stop the host; Pause and
 // Continue are the person's Stop sharing and Start sharing, which the host keeps through a
 // restart (choice.go); ParamChange reads snowflake.conf again. Any other control is ignored:
@@ -62,6 +66,10 @@ func (s *service) Execute(args []string, req <-chan svc.ChangeRequest, st chan<-
 			el.Close()
 		}
 	}
+	// stopLost: the person's last word was a stop, and it could not be written down. A process
+	// that Windows started after this one would share against it, so this one then ends as a
+	// clean stop, which Windows does not follow with a start: nothing shares, as they asked.
+	stopLost := false
 	startStopped := false
 	for _, a := range args[min(1, len(args)):] {
 		startStopped = startStopped || a == startStoppedArg
@@ -76,6 +84,8 @@ func (s *service) Execute(args []string, req <-chan svc.ChangeRequest, st chan<-
 		}
 		if err != nil {
 			report("sgc-snowflake could not keep the stop it was started with: " + err.Error())
+			stopped, _, _ := readStopped(dir, time.Now())
+			stopLost = !stopped
 		}
 	}
 	newHost := s.newHost
@@ -85,6 +95,9 @@ func (s *service) Execute(args []string, req <-chan svc.ChangeRequest, st chan<-
 	h, err := newHost(s.path)
 	if err != nil {
 		report("sgc-snowflake could not start: " + err.Error())
+		if stopLost {
+			return false, 0
+		}
 		return true, 1
 	}
 	if s.onHost != nil {
@@ -94,16 +107,32 @@ func (s *service) Execute(args []string, req <-chan svc.ChangeRequest, st chan<-
 		h.StartStopped()
 	}
 	stopped := h.Stopped()
+	stopLost = false // the host has the stop now, and does not end by itself while it stands
 	keep := func(cmd string) {
-		if err := h.AfterRun(cmd); err != nil {
+		err := h.AfterRun(cmd)
+		stopLost = false
+		if err != nil {
+			if cmd == "pause" {
+				// a file that is there and could not be written to the disk still counts
+				stopped, _, _ := readStopped(dataDirOf(s.path), time.Now())
+				stopLost = !stopped
+			}
 			report("sgc-snowflake could not keep the last " + cmd + ": " + err.Error())
 		}
 	}
 	// ended is what Execute returns once the host has ended by itself with this code. A
 	// pause or continue that Windows handed over as it ended is kept for the next process,
-	// and a stop is a clean stop, so that Windows does not start the service again.
+	// and a stop is a clean stop, so that Windows does not start the service again. Windows is
+	// told first that no more controls are taken: whoever sends one from here on is told so
+	// (ERROR_SERVICE_CANNOT_ACCEPT_CTRL; Microsoft Learn, ControlService), where one that came
+	// after the last look would be lost with nobody told.
 	ended := func(code int) (bool, uint32) {
-		if drainControls(req, keep) {
+		st <- svc.Status{State: svc.StopPending, WaitHint: 10000}
+		if drainControls(req, keep, lastLook) {
+			return false, 0
+		}
+		if stopLost {
+			report("sgc-snowflake ended by itself with a stop it could not keep; it stays stopped until somebody starts it, or Windows starts again")
 			return false, 0
 		}
 		return code != 0, uint32(code)
@@ -177,10 +206,10 @@ func (s *service) Execute(args []string, req <-chan svc.ChangeRequest, st chan<-
 	}
 }
 
-// drainControls takes, without waiting, the controls Windows has handed over and nobody has
-// read, in their order: keep is called for each pause and continue, and the answer is whether
-// a stop or shutdown was among them.
-func drainControls(req <-chan svc.ChangeRequest, keep func(cmd string)) (stop bool) {
+// drainControls takes the controls Windows has handed over and nobody has read, in their
+// order, until none has come for the time quiet: keep is called for each pause and continue,
+// and the answer is whether a stop or shutdown was among them.
+func drainControls(req <-chan svc.ChangeRequest, keep func(cmd string), quiet time.Duration) (stop bool) {
 	for {
 		select {
 		case c := <-req:
@@ -192,7 +221,7 @@ func drainControls(req <-chan svc.ChangeRequest, keep func(cmd string)) (stop bo
 			case svc.Stop, svc.Shutdown:
 				stop = true
 			}
-		default:
+		case <-time.After(quiet):
 			return stop
 		}
 	}

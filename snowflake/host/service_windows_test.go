@@ -180,6 +180,7 @@ func TestServiceRecycleExit(t *testing.T) {
 		}
 		h.tickEvery = 20 * time.Millisecond
 	})
+	x.expect(svc.StopPending) // Windows is told that no more controls are taken
 	if specific, code := x.result(); !specific || code != exitRecycle {
 		t.Fatalf("a recycle returned (%v, %d), want (true, %d)", specific, code, exitRecycle)
 	}
@@ -203,7 +204,7 @@ func TestServiceRecycleWaitsForPause(t *testing.T) {
 	// the host may recycle before Running is said, or just after
 	select {
 	case s := <-x.st:
-		if s.State != svc.Running {
+		if s.State != svc.Running && s.State != svc.StopPending {
 			t.Fatalf("after continue: service status %d", s.State)
 		}
 	case r := <-x.ret:
@@ -351,27 +352,10 @@ func TestServiceAnswersOnlyOnceTheChoiceIsSaved(t *testing.T) {
 // starts stopped (PuddleJumper#278).
 func TestServiceKeepsAPauseThatComesAsTheHostEnds(t *testing.T) {
 	dir := t.TempDir()
-	ending, release := make(chan struct{}), make(chan struct{})
-	var once sync.Once
-	x := startSvcIn(t, dir, nil, func(h *Host) {
-		h.tickEvery = 20 * time.Millisecond
-		for i := 0; i < maxHTTPErrors; i++ {
-			h.status.httpError()
-		}
-		realNow := h.now
-		h.now = func() time.Time {
-			if h.quit { // on the controller's goroutine only: the recycle is decided
-				once.Do(func() { close(ending) })
-				<-release // stands for the wait, of up to 10 s, for the run to end
-			}
-			return realNow()
-		}
-	})
-	x.expect(svc.Running)
-	<-ending
+	x, end := endingSvc(t, dir) // stands for the wait, of up to 10 s, for the run to end
 	x.req <- svc.ChangeRequest{Cmd: svc.Pause}
 	x.expect(svc.PausePending)
-	close(release)
+	end()
 	if specific, code := x.result(); !specific || code != exitRecycle {
 		t.Fatalf("the service returned (%v, %d), want (true, %d)", specific, code, exitRecycle)
 	}
@@ -414,25 +398,118 @@ func TestDrainControls(t *testing.T) {
 	req := make(chan svc.ChangeRequest, 8)
 	var kept []string
 	keep := func(cmd string) { kept = append(kept, cmd) }
-	if drainControls(req, keep) || len(kept) != 0 {
+	const quiet = 20 * time.Millisecond
+	if drainControls(req, keep, quiet) || len(kept) != 0 {
 		t.Fatalf("nothing waiting: %v", kept)
 	}
 	for _, c := range []svc.Cmd{svc.Continue, svc.Interrogate, svc.Pause, 200, svc.ParamChange} {
 		req <- svc.ChangeRequest{Cmd: c}
 	}
-	if drainControls(req, keep) || len(kept) != 2 || kept[0] != "continue" || kept[1] != "pause" {
+	if drainControls(req, keep, quiet) || len(kept) != 2 || kept[0] != "continue" || kept[1] != "pause" {
 		t.Fatalf("continue then pause: %v", kept)
 	}
 	kept = nil
 	for _, c := range []svc.Cmd{svc.Pause, svc.Stop} {
 		req <- svc.ChangeRequest{Cmd: c}
 	}
-	if !drainControls(req, keep) || len(kept) != 1 || kept[0] != "pause" {
+	if !drainControls(req, keep, quiet) || len(kept) != 1 || kept[0] != "pause" {
 		t.Fatalf("pause then stop: %v", kept)
 	}
 	req <- svc.ChangeRequest{Cmd: svc.Shutdown}
-	if !drainControls(req, keep) {
+	if !drainControls(req, keep, quiet) {
 		t.Fatal("a shutdown is not a stop")
+	}
+}
+
+// endingSvc is a service whose host is ending by itself and waits, with Windows not yet told:
+// end lets it go on. A control sent before that is one the controller never takes.
+func endingSvc(t *testing.T, dir string) (x *svcHarness, end func()) {
+	t.Helper()
+	ending, release := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	x = startSvcIn(t, dir, nil, func(h *Host) {
+		h.tickEvery = 20 * time.Millisecond
+		for i := 0; i < maxHTTPErrors; i++ {
+			h.status.httpError()
+		}
+		realNow := h.now
+		h.now = func() time.Time {
+			if h.quit { // on the controller's goroutine only
+				once.Do(func() { close(ending) })
+				<-release
+			}
+			return realNow()
+		}
+	})
+	x.expect(svc.Running)
+	<-ending
+	return x, func() { close(release) }
+}
+
+// A control that Windows let through just before it was told that no more are taken is still
+// read: a pause is kept for the next process, and a stop is a clean stop (PuddleJumper#299).
+func TestServiceTakesAControlOnItsWayAsItEnds(t *testing.T) {
+	for _, c := range []struct {
+		cmd      svc.Cmd
+		specific bool
+		code     uint32
+	}{{svc.Pause, true, exitRecycle}, {svc.Stop, false, 0}} {
+		dir := t.TempDir()
+		x, end := endingSvc(t, dir)
+		end()
+		s := <-x.st
+		if s.State != svc.StopPending || s.Accepts != 0 {
+			t.Fatalf("the host ended: Windows was told state %d, accepts %d, want StopPending and none", s.State, s.Accepts)
+		}
+		x.req <- svc.ChangeRequest{Cmd: c.cmd}
+		if specific, code := x.result(); specific != c.specific || code != c.code {
+			t.Fatalf("control %d: the service returned (%v, %d), want (%v, %d)", c.cmd, specific, code, c.specific, c.code)
+		}
+		stopped, _, err := readStopped(filepath.Join(dir, "data"), time.Now())
+		if stopped != (c.cmd == svc.Pause) || err != nil {
+			t.Fatalf("control %d: stopped %v (%v)", c.cmd, stopped, err)
+		}
+	}
+}
+
+// noStopFile has every try to make the file of the stop refused, as a full or a locked disk may.
+func noStopFile(t *testing.T) {
+	openStopped = func(p string, _ int, _ fs.FileMode) (*os.File, error) {
+		return nil, &fs.PathError{Op: "open", Path: p, Err: fs.ErrPermission}
+	}
+	t.Cleanup(func() { openStopped = os.OpenFile })
+}
+
+// A stop that comes as the host ends by itself and cannot be written down ends the service
+// cleanly: Windows would follow a failure with a process that shares against it. A continue
+// after it is the last word, and the service starts again.
+func TestServiceStaysStoppedWhenTheStopCannotBeKept(t *testing.T) {
+	noStopFile(t)
+	for _, again := range []bool{false, true} {
+		x, end := endingSvc(t, t.TempDir())
+		x.req <- svc.ChangeRequest{Cmd: svc.Pause}
+		x.expect(svc.PausePending)
+		end()
+		x.expect(svc.StopPending)
+		wantSpecific, wantCode := false, uint32(0)
+		if again {
+			x.req <- svc.ChangeRequest{Cmd: svc.Continue}
+			wantSpecific, wantCode = true, exitRecycle
+		}
+		if specific, code := x.result(); specific != wantSpecific || code != wantCode {
+			t.Fatalf("continued %v: the service returned (%v, %d), want (%v, %d)", again, specific, code, wantSpecific, wantCode)
+		}
+	}
+}
+
+// The same for the stop it was started with, when the host cannot start either.
+func TestServiceStaysStoppedWhenTheStartArgumentCannotBeKept(t *testing.T) {
+	noStopFile(t)
+	s := &service{path: filepath.Join(t.TempDir(), "snowflake.conf"),
+		newHost: func(string) (*Host, error) { return nil, errors.New("the totals could not be read") }}
+	st := make(chan svc.Status, 4)
+	if specific, code := s.Execute([]string{"SgcSnowflakeUnitTest", startStoppedArg}, make(chan svc.ChangeRequest), st); specific || code != 0 {
+		t.Fatalf("a host that cannot start or keep its stop returned (%v, %d), want (false, 0)", specific, code)
 	}
 }
 

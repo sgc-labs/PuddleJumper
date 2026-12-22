@@ -92,6 +92,16 @@ A run begins with the library's NAT check. Until it ends, the run shares nothing
 
 It is the same for IPv4 and IPv6: both are settled in the one check.
 
+## When the program ends by itself
+
+A run that cannot be stopped, a first check that never ends and connections left open by the library go only with the process. The host then exits with code 3, and Windows' failure actions start a clean one: after one minute, one minute, and five minutes from the third time in a day on.
+
+**The restarts do not run out.** Windows repeats the last action for every failure past the list, and forgets the count after a day without one (Microsoft Learn, SERVICE_FAILURE_ACTIONSW). So a network on which the first check never ends gives one try about every 15 minutes, with one line in the log each time, for as long as it lasts.
+
+**A Stop at that moment.** The service first tells Windows that it takes no more controls, and then looks once more for one that was already on its way. A stop makes the end a clean one, which Windows does not follow with a start. A pause is kept for the next process. Whoever comes later is refused with an error that says why, and the app asks again.
+
+**A stop that cannot be kept.** When the file of the stop cannot be written and the program ends by itself as well, the next process would share against it. So the service ends cleanly instead, says so in the event log, and stays stopped until somebody starts it or Windows starts again. Nothing covers a crash at that moment: the file is tried again at every tick, so it takes both faults within the same ten seconds, or a disk that refuses for longer.
+
 ## A network that comes back
 
 The library checks the NAT type and the relay when a run starts, and asks the broker for people only while the relay's last check worked. A check that fails is repeated late: the relay's after 5 minutes, then twice as long each time, up to a day; the NAT type's after a day (proxy/lib, v2.15.5: Start). So a run that started, or was checked, without a network could sit idle for hours after the network was back. Neither wait can be cut short from outside. A fresh run does both checks at once.

@@ -58,12 +58,13 @@ func dataDirOf(confPath string) string { return filepath.Join(filepath.Dir(confP
 
 func stoppedPath(dataDir string) string { return filepath.Join(dataDir, stoppedName) }
 
-// lstat asks Windows about the name, and fsync has Windows write a file to the disk (the tests
-// put a refusal in their place). Lstat, not Stat: a link that leads nowhere is still a name
+// lstat asks Windows about the name, openStopped makes or opens the file, and fsync has Windows
+// write a file to the disk (the tests put a refusal in their place). Lstat, not Stat: a link that leads nowhere is still a name
 // that is there.
 var (
-	lstat = os.Lstat
-	fsync = func(f *os.File) error { return f.Sync() }
+	lstat       = os.Lstat
+	openStopped = os.OpenFile
+	fsync       = func(f *os.File) error { return f.Sync() }
 )
 
 // readStopped says whether the person stopped sharing, and when (unix seconds; 0 when the
@@ -114,7 +115,7 @@ func writeStopped(dataDir string, since int64, fresh bool) error {
 		}
 		there, flags = true, os.O_WRONLY|os.O_TRUNC
 	}
-	f, err := os.OpenFile(path, flags, 0o640)
+	f, err := openStopped(path, flags, 0o640)
 	if err != nil {
 		if there {
 			return nil
