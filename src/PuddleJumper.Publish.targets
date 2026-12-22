@@ -33,24 +33,28 @@
     <PjSnowflakeLicence Condition="'$(PjSnowflakeLicence)' == ''">$(PjSnowflakeFolder)LICENSE-snowflake.txt</PjSnowflakeLicence>
     <PjSnowflakeSums Condition="'$(PjSnowflakeSums)' == ''">$(PjSnowflakeFolder)SHA256SUMS</PjSnowflakeSums>
     <PjRequireSnowflake Condition="'$(PjRequireSnowflake)' == ''">true</PjRequireSnowflake>
-    <PjGeoIpFolder Condition="'$(PjGeoIpFolder)' == ''">$(MSBuildThisFileDirectory)..\assets\geoip\</PjGeoIpFolder>
+    <!-- a name of its own: a property given on the command line cannot be set again here, and one without the last \ named no list and shipped none -->
+    <_PjGeoIpPinned>$(MSBuildThisFileDirectory)..\assets\geoip\</_PjGeoIpPinned>
+    <_PjGeoIpDir>$(_PjGeoIpPinned)</_PjGeoIpDir>
+    <_PjGeoIpDir Condition="'$(PjGeoIpFolder)' != ''">$([MSBuild]::EnsureTrailingSlash('$(PjGeoIpFolder)'))</_PjGeoIpDir>
     <PjHelperName>PuddleJumper.Elevated</PjHelperName>
     <PjHelperProject>$(MSBuildThisFileDirectory)PuddleJumper.Elevated\PuddleJumper.Elevated.csproj</PjHelperProject>
   </PropertyGroup>
 
   <!-- Tor's country lists: the one place that copies them, into the build output and the publish layout alike (snowflake\geoip, snowflake\geoip6 and
-       snowflake\geoip-NOTICE.txt, where the helper looks; docs\geoip-lists.md). Copied only when $(PjGeoIpFolder) holds the whole pair with its sums file,
-       which is also what PuddleJumper.Core embeds the pin from; GeoIpShippingTests fails a set that is half there, and a release publish checks the pair
-       (PJ0009 to PJ0011 below). A release layout made without the proxy program carries none of it: the lists are data nothing reads without the program. -->
+       snowflake\geoip-NOTICE.txt, where the helper looks; docs\geoip-lists.md). Copied only when the folder holds the whole pair with its sums file.
+       GeoIpShippingTests fails a set that is half there, and a release publish checks it (PJ0009 to PJ0011, PJ0014 and PJ0015 below).
+       PuddleJumper.Core embeds the pin from assets\geoip, so a folder given in its place must hold that very pair and its notice.
+       A release layout made without the proxy program carries none of it: the lists are data nothing reads without the program. -->
   <PropertyGroup>
     <_PjShipGeoIp>false</_PjShipGeoIp>
-    <_PjShipGeoIp Condition="Exists('$(PjGeoIpFolder)geoip') And Exists('$(PjGeoIpFolder)geoip6') And Exists('$(PjGeoIpFolder)SHA256SUMS')">true</_PjShipGeoIp>
+    <_PjShipGeoIp Condition="Exists('$(_PjGeoIpDir)geoip') And Exists('$(_PjGeoIpDir)geoip6') And Exists('$(_PjGeoIpDir)SHA256SUMS')">true</_PjShipGeoIp>
     <_PjShipGeoIp Condition="'$(ReleasePublish)' == 'true' And !Exists('$(PjSnowflakeExe)')">false</_PjShipGeoIp>
   </PropertyGroup>
   <ItemGroup Condition="'$(_PjShipGeoIp)' == 'true'">
-    <None Include="$(PjGeoIpFolder)geoip" Link="snowflake\geoip" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
-    <None Include="$(PjGeoIpFolder)geoip6" Link="snowflake\geoip6" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
-    <None Include="$(PjGeoIpFolder)NOTICE.txt" Link="snowflake\geoip-NOTICE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Condition="Exists('$(PjGeoIpFolder)NOTICE.txt')" />
+    <None Include="$(_PjGeoIpDir)geoip" Link="snowflake\geoip" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="$(_PjGeoIpDir)geoip6" Link="snowflake\geoip6" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="$(_PjGeoIpDir)NOTICE.txt" Link="snowflake\geoip-NOTICE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Condition="Exists('$(_PjGeoIpDir)NOTICE.txt')" />
   </ItemGroup>
 
   <Import Project="$(SgcRoot)src\Sgc.Launcher\Launcher.targets" />
@@ -101,15 +105,15 @@
     <!-- Tor's country lists: both or neither, and exactly the pair named in assets\geoip\SHA256SUMS (a pair is chosen by putting it there) -->
     <PropertyGroup>
       <_PjHaveGeoIp4>false</_PjHaveGeoIp4>
-      <_PjHaveGeoIp4 Condition="Exists('$(PjGeoIpFolder)geoip')">true</_PjHaveGeoIp4>
+      <_PjHaveGeoIp4 Condition="Exists('$(_PjGeoIpDir)geoip')">true</_PjHaveGeoIp4>
       <_PjHaveGeoIp6>false</_PjHaveGeoIp6>
-      <_PjHaveGeoIp6 Condition="Exists('$(PjGeoIpFolder)geoip6')">true</_PjHaveGeoIp6>
+      <_PjHaveGeoIp6 Condition="Exists('$(_PjGeoIpDir)geoip6')">true</_PjHaveGeoIp6>
       <_PjHaveGeoIp>false</_PjHaveGeoIp>
       <_PjHaveGeoIp Condition="'$(_PjHaveGeoIp4)' == 'true' And '$(_PjHaveGeoIp6)' == 'true'">true</_PjHaveGeoIp>
     </PropertyGroup>
     <Error Condition="'$(_PjHaveGeoIp4)' != '$(_PjHaveGeoIp6)'" Code="PJ0009"
-           Text="Only one of the two country lists is in $(PjGeoIpFolder): both geoip and geoip6 are needed, or neither." />
-    <ReadLinesFromFile File="$(PjGeoIpFolder)SHA256SUMS" Condition="'$(_PjHaveGeoIp)' == 'true' And Exists('$(PjGeoIpFolder)SHA256SUMS')">
+           Text="Only one of the two country lists is in $(_PjGeoIpDir): both geoip and geoip6 are needed, or neither." />
+    <ReadLinesFromFile File="$(_PjGeoIpDir)SHA256SUMS" Condition="'$(_PjHaveGeoIp)' == 'true' And Exists('$(_PjGeoIpDir)SHA256SUMS')">
       <Output TaskParameter="Lines" ItemName="_PjGeoSumLine" />
     </ReadLinesFromFile>
     <PropertyGroup Condition="'$(_PjHaveGeoIp)' == 'true'">
@@ -118,15 +122,36 @@
       <_PjWantGeo6>$([System.Text.RegularExpressions.Regex]::Match('$(_PjGeoSums)', '(?i)\b([0-9a-f]{64})\s+\*?geoip6(\||$)').Groups[1].Value)</_PjWantGeo6>
     </PropertyGroup>
     <Error Condition="'$(_PjHaveGeoIp)' == 'true' And ('$(_PjWantGeo4)' == '' Or '$(_PjWantGeo6)' == '')" Code="PJ0010"
-           Text="The country lists are in $(PjGeoIpFolder) but its SHA256SUMS does not name both with a SHA-256: an unapproved pair is never shipped." />
-    <GetFileHash Files="$(PjGeoIpFolder)geoip" Algorithm="SHA256" Condition="'$(_PjHaveGeoIp)' == 'true'">
+           Text="The country lists are in $(_PjGeoIpDir) but its SHA256SUMS does not name both with a SHA-256: an unapproved pair is never shipped." />
+    <GetFileHash Files="$(_PjGeoIpDir)geoip" Algorithm="SHA256" Condition="'$(_PjHaveGeoIp)' == 'true'">
       <Output TaskParameter="Hash" PropertyName="_PjHaveGeo4Hash" />
     </GetFileHash>
-    <GetFileHash Files="$(PjGeoIpFolder)geoip6" Algorithm="SHA256" Condition="'$(_PjHaveGeoIp)' == 'true'">
+    <GetFileHash Files="$(_PjGeoIpDir)geoip6" Algorithm="SHA256" Condition="'$(_PjHaveGeoIp)' == 'true'">
       <Output TaskParameter="Hash" PropertyName="_PjHaveGeo6Hash" />
     </GetFileHash>
     <Error Condition="'$(_PjHaveGeoIp)' == 'true' And ('$(_PjHaveGeo4Hash)' != '$(_PjWantGeo4)' Or '$(_PjHaveGeo6Hash)' != '$(_PjWantGeo6)')" Code="PJ0011"
-           Text="The country lists in $(PjGeoIpFolder) are not the pair named in its SHA256SUMS." />
+           Text="The country lists in $(_PjGeoIpDir) are not the pair named in its SHA256SUMS." />
+    <Error Condition="'$(PjGeoIpFolder)' != '' And '$(_PjHaveGeoIp)' != 'true'" Code="PJ0014"
+           Text="The country-list folder given holds no lists: $(_PjGeoIpDir)" />
+    <Error Condition="'$(_PjHaveGeoIp)' == 'true' And !Exists('$(_PjGeoIpDir)NOTICE.txt')" Code="PJ0014"
+           Text="The country lists' licence notice is not beside them: $(_PjGeoIpDir)NOTICE.txt. It must be shipped with them." />
+    <GetFileHash Files="$(_PjGeoIpDir)NOTICE.txt;$(_PjGeoIpPinned)NOTICE.txt" Algorithm="SHA256" Condition="'$(PjGeoIpFolder)' != '' And Exists('$(_PjGeoIpPinned)NOTICE.txt')">
+      <Output TaskParameter="Items" ItemName="_PjGeoNotice" />
+    </GetFileHash>
+    <PropertyGroup Condition="'$(PjGeoIpFolder)' != ''">
+      <_PjGeoNotices>@(_PjGeoNotice->'%(FileHash)', '|')</_PjGeoNotices>
+      <_PjGeoSameNotice>$([System.Text.RegularExpressions.Regex]::IsMatch('$(_PjGeoNotices)', '^([0-9A-Fa-f]{64})\|\1$'))</_PjGeoSameNotice>
+    </PropertyGroup>
+    <ReadLinesFromFile File="$(_PjGeoIpPinned)SHA256SUMS" Condition="'$(PjGeoIpFolder)' != '' And Exists('$(_PjGeoIpPinned)SHA256SUMS')">
+      <Output TaskParameter="Lines" ItemName="_PjGeoPinLine" />
+    </ReadLinesFromFile>
+    <PropertyGroup Condition="'$(PjGeoIpFolder)' != ''">
+      <_PjGeoPins>@(_PjGeoPinLine, '|')</_PjGeoPins>
+      <_PjPinGeo4>$([System.Text.RegularExpressions.Regex]::Match('$(_PjGeoPins)', '(?i)\b([0-9a-f]{64})\s+\*?geoip(\||$)').Groups[1].Value)</_PjPinGeo4>
+      <_PjPinGeo6>$([System.Text.RegularExpressions.Regex]::Match('$(_PjGeoPins)', '(?i)\b([0-9a-f]{64})\s+\*?geoip6(\||$)').Groups[1].Value)</_PjPinGeo6>
+    </PropertyGroup>
+    <Error Condition="'$(PjGeoIpFolder)' != '' And ('$(_PjHaveGeo4Hash)' != '$(_PjPinGeo4)' Or '$(_PjHaveGeo6Hash)' != '$(_PjPinGeo6)' Or '$(_PjGeoSameNotice)' != 'True')" Code="PJ0015"
+           Text="The country lists in $(_PjGeoIpDir) are not the pair in assets\geoip with its notice, which is the one the app accepts." />
   </Target>
 
   <!-- The helper, published into a folder of its own, where SgcPlaceLauncher (Launcher.targets) then puts the launcher in front of it -->

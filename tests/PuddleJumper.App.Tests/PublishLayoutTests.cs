@@ -691,9 +691,23 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         // a pair that is not the one approved
         File.WriteAllText(sums, new string('c', 64) + "  geoip\n" + new string('d', 64) + "  geoip6\n");
         Assert.Contains("PJ0011", fixture.PublishExpectingFailure("lists-other", withProgram).Result.Output, StringComparison.Ordinal);
-        // the approved pair goes beside the program, unchanged
+        // a pair approved only by the sums file beside it: with no licence notice, then with one but not the pair the app accepts
         File.WriteAllText(sums, PublishFixture.Sha256(v4) + "  geoip\n" + PublishFixture.Sha256(v6) + "  geoip6\n");
-        string layout = fixture.Publish("lists-approved", arg);
+        Assert.Contains("PJ0014", fixture.PublishExpectingFailure("lists-no-notice", withProgram).Result.Output, StringComparison.Ordinal);
+        File.WriteAllText(Path.Combine(lists, "NOTICE.txt"), "a stand-in notice");
+        Assert.Contains("PJ0015", fixture.PublishExpectingFailure("lists-not-pinned", withProgram).Result.Output, StringComparison.Ordinal);
+        // a folder with no lists, or not there: never a layout quietly without them
+        foreach (string none in new[] { Directory.CreateDirectory(Path.Combine(fixture.Scratch, "no-lists")).FullName, Path.Combine(fixture.Scratch, "not-there") })
+        {
+            Assert.Contains("PJ0014", fixture.PublishExpectingFailure("lists-none", [.. fixture.Inputs.Args, "-p:PjGeoIpFolder=" + none]).Result.Output, StringComparison.Ordinal);
+        }
+        // the app's own pair goes beside the program, unchanged, also from a folder given with no separator at its end
+        foreach (string file in new[] { "geoip", "geoip6", "SHA256SUMS", "NOTICE.txt" }) { File.Copy(Repo.File("assets/geoip/" + file), Path.Combine(lists, file), overwrite: true); }
+        File.AppendAllText(Path.Combine(lists, "NOTICE.txt"), "one line more");
+        Assert.Contains("PJ0015", fixture.PublishExpectingFailure("lists-other-notice", withProgram).Result.Output, StringComparison.Ordinal);
+        File.Copy(Repo.File("assets/geoip/NOTICE.txt"), Path.Combine(lists, "NOTICE.txt"), overwrite: true);
+        string layout = fixture.Publish("lists-approved", "-p:PjGeoIpFolder=" + lists);
+        Assert.True(File.Exists(Path.Combine(layout, "snowflake", "geoip-NOTICE.txt")));
         (string four, string six) = SnowflakeOperations.InstalledGeoIpPaths(layout);
         Assert.Equal(File.ReadAllBytes(v4), File.ReadAllBytes(four));
         Assert.Equal(File.ReadAllBytes(v6), File.ReadAllBytes(six));
