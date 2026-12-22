@@ -1,10 +1,10 @@
 # Packaging Puddle Jumper
 
-Status: from 0.9.0 the installer is one setup program, built with WiX 7.0.1 around an MSI, with the family's setup window. The publish, the install layout and the setup program are built and tested (`PublishLayoutTests`, `PjPackTests`, `tests\check.ps1 -Publish` and `-Pack`). A real build is read back and checked file by file without installing it. The setup program published as 0.9.0 was installed, repaired, upgraded and removed in the test virtual machines on Windows 10 22H2 and Windows 11 on 14 Dec 2026, and passed (its lifecycle record). The one published as 0.9.1 was tested the same way on 22 Dec 2026, and passed. The virtual machine runs that showed how the earlier Velopack MSI behaved are history. From 0.9.2 the installer also gets sharing ready (#278, "An upgrade and the sharing program"). That has not been run in a virtual machine yet. The list to run is under "Still to run in the virtual machines". Nothing is signed.
+A release is one file: a setup program built with WiX 7.0.1 around an MSI, with the family's setup window. It is not signed.
 
-Written 2 Dec 2026, and rewritten for WiX on 9 Dec 2026 against the .NET 11 SDK and WiX 7.0.1. "Checked" below means I ran it or read it in the code or in the files the build made on this PC; "not checked" says what I could not.
+The setup programs published as 0.9.0 (14 Dec 2026) and 0.9.1 (22 Dec 2026) were installed, repaired, upgraded and removed in the Windows 10 22H2 and Windows 11 test machines, and passed. From 0.9.2 the installer also gets sharing ready (#278). That has not been run there yet: see "Still to run in the virtual machines".
 
-## One command, and the order of a release
+## Build it
 
 ```
 if (Test-Path dist\PuddleJumper\publish) { Remove-Item -Recurse -Force dist\PuddleJumper\publish }
@@ -12,248 +12,69 @@ dotnet publish src\PuddleJumper.App -c Release -p:ReleasePublish=true -p:UseArti
 dotnet run -c Release --project tools\PjPack -- pack
 ```
 
-The first line empties the publish folder, the second publishes the layout below into it, and the third builds the setup program from it and checks the result without installing it (`tools\PjPack`; `--version`, `--publish`, `--out` and `--work` change what it reads and writes; the version is the one in `Directory.Build.props`). The release folder, `dist\PuddleJumper\releases`, then holds one file, **`PuddleJumperSetup-<version>.exe`, the only file of the installer that is published (the version in its name, #87)**.
+`dist\PuddleJumper\releases` then holds `PuddleJumperSetup-<version>.exe`, the only file of the installer that is published. The version is the one in `Directory.Build.props`.
 
-Give `ArtifactsPath` a full path, as above: a relative one is resolved from each project's own folder, which leaves a `dist` folder with generated `.cs` files inside `src\Sgc.Core`, `src\PuddleJumper.Core` and the others, and the next build then fails on duplicate attributes. (Found when this page's earlier command, which was relative, was run.)
+- Give `ArtifactsPath` a full path. A relative one leaves generated `.cs` files inside `src`, and the next build fails.
+- Publish into an emptied folder: `PjPack` refuses a file left from an earlier one.
+- The publish needs the `win-x64` runtime pack in the NuGet cache, and otherwise downloads nothing.
+- `tests\check.ps1 -Publish` runs the publish and what it made. `-Pack` also packs and checks. Both clean up.
 
-`tests\check.ps1 -Publish` runs the publish into `.publish-check\` and runs what it made; `-Pack` does the same publish and then the pack and the checks into `.pack-check\`, and deletes both.
+`ReleasePublish=true` is the one switch. Without it a build is as it always was. With it (`src\Release.Publish.props`, `src\PuddleJumper.Publish.targets`):
 
-`ReleasePublish=true` is the one switch. Without it nothing changes: a build, a test run and a debug session are as they were (checked: `WithoutReleasePublishABuildIsAsItWas`). With it:
+- **One copy of .NET,** in the install folder, shared by the app and the helper (#130). The helper runs as administrator, so it must not load .NET from anywhere the person's account names. Its settings name the copy beside it and no other.
+- **Nothing is unpacked at start,** and `createdump.exe` is left out.
+- **Not trimmed.** WPF cannot be. The helper could, but a trimmed one that failed would be found by the person, until a run with administrator rights (`tests\Run-ElevatedTests.ps1`) proves it.
+- **Not ReadyToRun.** It needs a compiler that is not in the SDK. The first start is a little slower.
 
-| Setting | Why | Where |
-|---|---|---|
-| Self-contained, `win-x64`, one shared copy of .NET (#130) | .NET is in the install folder, loose files beside the two programs, and both use that copy (`SgcSharedRuntimeLayout`). The helper runs as administrator and must not load .NET from anywhere the person's environment names: its runtime settings name the included .NET and no other, and `AdminOnly.CheckInstall` checks every file of the folder before it runs. The app needs no .NET installed first. Until #130 each program was one compressed file with its own copy. | `src\Release.Publish.props` |
-| Nothing unpacked at start, no crash-dump program | Every file is in the install folder from the start, so nothing is ever unpacked into a per-user folder. `createdump.exe`, which the runtime starts only when `DOTNET_DbgEnableMiniDump` asks for a crash dump, is left out (`SgcLeaveOutCreateDump`). The helper takes WPF's copies of `WindowsBase.dll` and `System.CodeDom.dll`, the only two files the programs share that differ: `TheTwoFilesTheHelperTakesFromWpfAreSafeForIt`. | same, `src\PuddleJumper.Publish.targets` |
-| Not trimmed | WPF cannot be trimmed. The helper could, but its real work (service, registry, folders) runs only with administrator rights, which the build and the routine tests do not have. A trimmed helper that failed on first use would be found by the person, so it stays untrimmed until a tested run on a real PC (`tests\Run-ElevatedTests.ps1`) can prove a trimmed one. Trimming would make the helper smaller (not measured). | same |
-| Not ReadyToRun | It needs a compiler package (crossgen2) that is not part of the SDK, so it would be a download. The cost is a slower first start (not measured). | same |
-| No symbols, English resources only | Nothing installed names the folder it was built in. | `Directory.Build.props`, same |
-| The helper is built with the app and put in the same folder | One publish makes the whole layout. | `src\PuddleJumper.Publish.targets` |
-
-Sizes (measured 9 Dec 2026 on .NET 11): the folder holds 272 files, 266 beside the programs and 6 in `snowflake`. That is 189 MB in all (188,623,777 bytes). The `snowflake` folder, with the proxy program and the country lists, is 41 MB. The single-file layout before it was 148 MB on disk, compressed. The shared layout is larger installed but much smaller to download. The MSI compresses one copy of .NET instead of two, and the setup window carries none. The setup program is 61.1 MB and its MSI 60.1 MB (154 MB and 96 MB before; see "The installer", below).
+On 9 Dec 2026 the install was 272 files and 189 MB, and the setup program 61.1 MB.
 
 ## The install layout
 
 ```
-<install folder>\
-  PuddleJumper.App.exe             the app; it and the helper share one copy of .NET, the .dll files beside them, each program with its own .deps.json and .runtimeconfig.json
-  PuddleJumper.Elevated.exe        the elevated launcher (lib\sgc-shared\src\Sgc.Launcher): the app starts it by this name from its own folder
-  PuddleJumper.Elevated.Helper.exe   the elevated helper, on the same .NET; the launcher starts it with a clean environment
-  snowflake\sgc-snowflake.exe   the one proxy program this version may install
-  snowflake\THIRD-PARTY-NOTICES.txt, snowflake\LICENSE-snowflake.txt   the proxy's licences, which must go with it
-  snowflake\geoip, snowflake\geoip6   Tor's country lists: they ship, pinned by `assets\geoip\SHA256SUMS` (below)
+Program Files\PuddleJumper\current\
+  PuddleJumper.App.exe               the app
+  PuddleJumper.Elevated.exe          the elevated launcher, a small native program
+  PuddleJumper.Elevated.Helper.exe   the elevated helper: the launcher starts it with a clean environment
+  *.dll                              .NET and the libraries, one copy for both
+  snowflake\sgc-snowflake.exe        the one sharing program this version may install
+  snowflake\geoip, geoip6            Tor's country lists, with their notice
+  snowflake\...                      the sharing program's licences
   LICENSE, THIRD-PARTY-NOTICES.md, THIRD-PARTY-NOTICES-dotnet.txt
 ```
 
-`THIRD-PARTY-NOTICES-dotnet.txt` is the runtime pack's own notices file, which `THIRD-PARTY-NOTICES.md` promises with each .exe. The GPL and the notices are copied by `PuddleJumper.App.csproj`; the layout test compares them byte for byte with the repository's.
+The country lists are pinned by `assets\geoip\SHA256SUMS`: see [`geoip-lists.md`](geoip-lists.md).
 
-### Where it can be installed, and why
+### Where it can be installed
 
-The app builds the helper's path as `AppContext.BaseDirectory\PuddleJumper.Elevated.exe`, in the folder of the .exe (`MainWindow`, `SettingsWindow`). Before starting it, `ElevatedLauncher` runs `AdminOnly.CheckInstall` on that path. That runs `CheckChain` on the program and every folder above it, then `CheckTree` on everything in its folder. The helper runs the same check on itself (`ElevatedEntry`). The setup runs it on `snowflake\sgc-snowflake.exe` (`InstalledExeSource`) and on the lists. The rule, from `AdminOnly`:
+Only in a folder that administrators alone can change. The app checks this before it starts the helper, and the helper checks it again (`AdminOnly.CheckInstall`):
 
-- the file's owner is Administrators, SYSTEM or TrustedInstaller. No other account may write to it, append, delete it, change its permissions or take it over;
-- every folder above it, up to the drive root, is owned by one of those. It lets no one else delete or rename what is inside it, change its permissions or take it over. Others may add items: the root of `C:` lets every user add folders;
-- no link anywhere on the path, no file with more than one name (hard link), and a local drive.
+- every file is owned by Administrators, SYSTEM or TrustedInstaller, and nobody else may change it;
+- nobody else may delete, rename or take over a folder above it;
+- there is no link on the path, no file with a second name, and the drive is local.
 
-So the install folder must be one only administrators can change. **Program Files is: checked** by running `AdminOnly.CheckChain` on this PC. It passed on `C:\Program Files\dotnet\dotnet.exe`, `7-Zip\7z.exe`, `Docker\Docker\Docker Desktop.exe` and a folder in Program Files. `C:\Program Files\Git\cmd\git.exe` and `notepad.exe` were refused, because each is a hard link. A layout must hold no file with two names. The publish makes none, and the layout test checks that there is no link. It cannot see hard links, so check that when the installer is tested.
-
-A per-user install (`%LocalAppData%`), an unzipped copy, Downloads and a build folder are all folders the person can change. The app and the helper both refuse to run there. The person is offered the installed copy or the download page (`RefusalFixes`). Checked: `HelperWillNotRunFromAUserFolder` runs the check on the published folder, which is under the profile, and it is refused. So a dev build or a zip extract never runs a helper as administrator.
+Program Files passes. A per-user install, an unzipped copy, Downloads and a build folder do not, so a copy there never runs a helper as administrator. The person is offered the installed copy or the download page (`RefusalFixes`).
 
 ## What stops a publish
 
-Each is a plain message with a code; none is skipped quietly. Every one is tested by running the real publish (`PublishLayoutTests`).
+Each has a plain message, and `PublishLayoutTests` tries each on the real publish.
 
 | Code | When |
 |---|---|
-| PJ0001 | `snowflake\sgc-snowflake.exe` is missing. Build it with `snowflake\build.ps1`. `-p:PjRequireSnowflake=false` publishes without it (PJ0002 says so; that layout must never be released). |
-| PJ0003, PJ0004 | `snowflake\SHA256SUMS` does not name the program or its notices. |
-| PJ0005 | The program is not the one in `SHA256SUMS` (the hash is in the message). `SnowflakeOperations.PinnedExeSha256` is the same hash; `TheSumsFilePinsTheProgramSetupWillInstall` keeps the two equal. |
-| PJ0006, PJ0007, PJ0008 | The proxy's licence files are missing, or its notices are not the approved ones. |
-| PJ0009, PJ0010, PJ0011 | Country lists: only one of two; a pair with no entry in `assets\geoip\SHA256SUMS`; a pair that is not the one named. |
-| PJ0012 | The app and the helper both ship a file of the same name that differs. |
-| PJ0013 | The runtime pack's notices file was not found. |
+| PJ0001 | `sgc-snowflake.exe` is missing. Build it with `snowflake\build.ps1`. `-p:PjRequireSnowflake=false` publishes without it, and PJ0002 says so: never release that |
+| PJ0003, PJ0004 | `snowflake\SHA256SUMS` does not name the program or its notices |
+| PJ0005 | the program is not the one in `SHA256SUMS`, which is also the one in the code (`PinnedExeSha256`) |
+| PJ0006, PJ0007, PJ0008 | its licence files are missing, or its notices are not the approved ones |
+| PJ0009, PJ0010, PJ0011 | one country list of two, a pair with no pin, or a pair that is not the pinned one |
+| PJ0012 | the app and the helper ship different files with the same name |
+| PJ0013 | .NET's own notices file was not found |
 
-Nothing is downloaded by the publish. It needs the runtime pack for `win-x64` in the NuGet cache, and restores it like any package. A machine with no network needs the pack in the NuGet cache already, as this PC has it.
+**Microsoft Defender scans what is packed** (#276). `PjPack` runs the release's own check, `tools\Test-Defender.ps1`, on the publish folder, then on the setup program it built, then on everything taken out of that. Only a clean scan lets the pack go on (`DefenderScan`, `PjPackDefenderTests`).
 
-## Country lists (sgc-labs/sgc-shared#6)
-
-**They ship** (decided 2 Dec 2026). An earlier version of this page said none were shipped; that is no longer true. The pair is in `assets\geoip` (`geoip`, `geoip6`, `SHA256SUMS`, `NOTICE.txt`). It was taken once from a verified Tor Expert Bundle. `assets\geoip\SHA256SUMS` is embedded in the shared library and is the pin the code reads (`GeoIpManifest.Bundled`, `SnowflakeOperations.BundledGeoIpPin`). The publish copies the pair into the install as `snowflake\geoip` and `snowflake\geoip6` only when its hashes match `SHA256SUMS`. This is tested with stand-in files. The pair's notice goes in as `snowflake\geoip-NOTICE.txt`. The CC BY-SA 4.0 entry is in `THIRD-PARTY-NOTICES.md`. `CountryListsInTheRepoMatchTheCodesPin` fails if the pin and the files ever disagree in either direction. So a pair is never shipped unused, or pinned and missing. `docs\geoip-lists.md` records where the pair came from, how it was verified and how it is refreshed. The issue comments from the virtual machine run do not say whether the lists were looked for in the installed folder. This page does not claim it.
-
-## The installer (a WiX setup program, per machine; #109)
-
-From 0.9.0 a release is one file, `PuddleJumperSetup-<version>.exe`, built with the WiX Toolset 7.0.1 (`WixToolset.Sdk`, MS-RL). Its builder's licence, the OSMF EULA, was accepted on 9 Dec 2026. It costs nothing below US$10,000 a year of revenue. The setup program replaces the Velopack MSI of the 0.8.0 beta and the test builds; `docs\decisions.md` explains this. Nothing of Velopack is left: no library in the app, no `vpk` tool, no `Update.exe` or launcher in the install.
-
-### What it is made of
-
-| Part | Source | What it is |
-|---|---|---|
-| The MSI, `PuddleJumper-<version>.msi` | `installer\Package.wxs`, `installer\PuddleJumper.Package.wixproj` | Our published files in `Program Files\PuddleJumper\current`, one Start menu entry, a desktop shortcut when asked for, Puddle Jumper's two custom actions (getting sharing ready, and the removal of sharing) and WiX's three that close an open copy of the app (#139), run from WiX's DLL in its `Binary` table, which is not installed. No pages of its own. |
-| The setup window, `PuddleJumper.Setup.exe` | `src\PuddleJumper.Setup`, on sgc-shared's `Sgc.Setup` (#42) | The family's setup window with Puddle Jumper's name, mark and words (`docs\design\puddle-jumper-design.md`, 11.10). Built for .NET Framework 4.8, which Windows 10 (1903 and later) and Windows 11 have built in, so it carries no .NET (#130, sgc-labs/sgc-shared#60): the window, the two shared libraries and WiX's `WixToolset.BootstrapperApplicationApi.dll` and `mbanative.dll` (`THIRD-PARTY-NOTICES.md`, "WiX Toolset"), 841 KB in all. Its `.config` is the family's (`Sgc.SetupProgram.props`): it names .NET Framework 4 and no version, so where 4.8 is missing the setup's own check decides, not .NET's message (`docs\decisions.md`, 9 Dec 2026; seen on 13 Dec 2026 in a Windows 10 1607 virtual machine with .NET Framework 4.6.2: exit code 1654 and nothing changed, #154). The build and PjPack refuse a `.config` that names a version. |
-| The setup program, `PuddleJumperSetup-<version>.exe` | `installer\Bundle.wxs`, `installer\PuddleJumper.Bundle.wixproj` | WiX's engine, Burn, with the setup window and the MSI inside it. The one download. |
-
-The two upgrade codes are new (decided 9 Dec 2026, `docs\decisions.md`). The setup program's is `{52886EC8-B836-4757-A111-2FD85949E850}` and the MSI's is `{DA699A74-CEF3-4AB4-BF24-C922A3A6926F}`. The beta's Velopack code, `{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}`, is neither. But the MSI has an Upgrade row for it that matches every version, from 0.0.0 with no upper limit. So installing 0.9.0 removes the beta in the same install and keeps sharing and its settings. The setup window shows the run as an update (decided 10 Dec 2026).
-
-Size, from the pack of 9 Dec 2026: the MSI is 60.1 MB, the setup window 841 KB and the setup program 61.1 MB. The beta's MSI was 104 MB. The first pack of the same day was 154 MB. The setup window carried its own copy of .NET, and the app and the helper one each. Then the setup window moved to .NET Framework 4.8, and the app and the helper got one shared copy.
-
-### The app at start
-
-`Program.cs` is the project's `StartupObject`, in place of the entry WPF writes from `App.xaml`. Its first statement is `UnelevatedStart.Resolve`. A program started with administrator rights starts itself again as the person and ends (see below). That covers an installer or a prompt that was run elevated. Then come `new App()`, `InitializeComponent()` and `Run()`, as in the generated entry. The setup window runs as the person; Burn asks for administrator rights for its engine only. So its "Open Puddle Jumper" starts the app as the person. A setup program that was itself started elevated hands that start to Explorer. It uses sgc-shared's `UnelevatedShell`, the family's one way to start something as the person. So the app still starts as the person, never with administrator rights. The window closes once the app has started. Otherwise it stays on its page with Close and says "Puddle Jumper did not open. Open it from the Start menu." If Explorer took the start but had not answered within 10 seconds, it says "Puddle Jumper may open. If not, open it from the Start menu." instead, since the app may still open. The buttons that open Settings do the same. This is from the code and tested with fakes; the run in a virtual machine is still to do. The restart below is for a copy started elevated some other way, for example from an elevated prompt.
-
-- **It starts again as the person.** When the process token's elevation type is 2 (a split-token administrator running elevated), the app restarts. It starts `Environment.ProcessPath` again with the same arguments plus `--restarted-unelevated`, and ends. It asks the desktop's own Explorer to start it (`DesktopShellStarter`, through sgc-shared's `UnelevatedShell`). The shell's windows give the desktop's view, whose application is the shell's own `Shell.Application`. Its `ShellExecute` is run by Explorer. So the new copy has Explorer's token, the person's, not elevated. A start that Explorer took but had not answered within 10 seconds counts as done, and this copy ends. The new copy may still open, and an elevated copy carrying on beside it would be a second copy. The app's own links open the same way: About, the fix for a refused permission, and Windows' list of installed apps. So a copy that kept administrator rights does not pass them to a browser or to Settings.
-- **When the restart cannot be done**, the app carries on. That covers no Explorer desktop, a call that fails or is refused, or no full path to the program. It says once, in a notification at its tray icon (`UnelevatedStart.RestartFailedNote`): "Puddle Jumper is running with administrator rights. Close it from the tray menu, then open it from the Start menu."
-- **When the restarted copy is still elevated**, Explorer itself is elevated; the copy has `--restarted-unelevated`. It carries on and says once, with no advice, since the Start menu would give it the same rights (`UnelevatedStart.StillElevatedNote`): "Puddle Jumper is running with administrator rights and could not start again without them."
-- **With elevation type 1 and the token elevated** (UAC off, or the built-in Administrator) it carries on and says nothing. All the combinations are in `UnelevatedStartTests`.
-- **Open Puddle Jumper when I sign in to Windows.** `startup.Refresh(exe, "PuddleJumper.App.exe")` registers `Environment.ProcessPath`. In an install that is `<install folder>\current\PuddleJumper.App.exe`, the same path in every version.
-
-### Updates: told, never installed by the app
-
-The app has no update source and installs nothing by itself. It looks at GitHub's public list of the repository's releases (`ReleaseFeed.Address`). It looks a random 5 minutes to 6 hours after each start, then every 20 to 28 hours while it runs. It also looks when About's **Check for a newer version** is pressed. When a newer version is listed, it says so and offers **Open the download page**, a fixed address. **Check for new versions** turns the timed look off. It is in Settings, and under **Options** in the setup window on a first install (`docs/decisions.md`, 15 Dec 2026). To update, a person runs the newer setup program. It replaces the older version in one step (below). The app stops at telling for two reasons. An update to a per-machine install needs administrator rights, and an app that asks by itself would teach people to approve unasked. And the setup program is what the release gate tests.
-
-### What the MSI does (read from its tables by `PjPack`; nothing here has been run in a VM yet)
-
-`PjPack` reads the setup program back with WiX's own tool (`wix burn extract`). It then reads the MSI's tables through Windows Installer's scripting object, opened read only. Each fact below becomes a check that fails the pack (`ReleaseInspector`, `PjReleaseInspectorTests`).
-
-- **Per machine, in Program Files.** `ALLUSERS=1`. The files go to `[ProgramFiles64Folder]PuddleJumper\current`, which is `C:\Program Files\PuddleJumper\current` on a 64-bit PC. The app, the helper and the sign-in entry already expect that folder. No folder can be chosen. Every file is in `current\`; nothing is in the install folder above it.
-- **The folders' permissions are Program Files'.** The MSI has no `LockPermissions` table. So what it creates inherits from `C:\Program Files`: administrators and SYSTEM may change it, others may only read.
-- **One Start menu entry**, for everyone, running `current\PuddleJumper.App.exe` directly. A desktop shortcut, for everyone, comes only when a first install asked for one (`DESKTOPSHORTCUT=1`, passed by the setup program). An update or a repair keeps it through `HKLM\SOFTWARE\SGC Labs\PuddleJumper`, and removal takes it away. The MSI's own tables make no service, no environment change and no file association; the service is made by the helper (below). The MSI makes no start-with-Windows entry; the sign-in entry is the app's, in the person's own registry.
-- **Its own entry is hidden from the Apps list** (`ARPSYSTEMCOMPONENT=1`, which Burn sets). So Windows' list shows one entry, the setup program's (Puddle Jumper, by SGC Labs). Its Uninstall runs the setup program Windows keeps for it in `ProgramData\Package Cache`.
-- **A newer version replaces an older one** in one step (`MajorUpgrade`). The older product is removed after `InstallInitialize`, inside the same transaction, so an update that fails puts the older one back. An older version over a newer one is refused: "A newer version of Puddle Jumper is already installed."
-- **What it runs:** the helper, to get sharing ready and to remove it, and WiX's closing of an open copy of the app, both below, and nothing else. The setup program keeps no copy of the MSI once it is installed (`Cache="remove"`).
-
-### Closing an open app (#139)
-
-**Decision (#139, 10 Dec 2026, `docs\decisions.md`): every install, update, repair and removal closes `PuddleJumper.App.exe` before files are replaced or removed**, with WiX's `util:CloseApplication` (`WixToolset.Util.wixext` 7.0.1). `installer\Package.wxs` declares it, `PjAppCloseSourceTests` holds the source, and `PjPack` checks the built MSI carries exactly this (`AppClose`, `PjReleaseInspectorTests`):
-
-| Table | Row |
-|---|---|
-| `Wix4CloseApplication` | one row: target `PuddleJumper.App.exe`, no condition, attributes 40 (`EndSessionMessage` 8 + `TerminateProcess` 32; no `CloseMessage`, `RebootPrompt`, elevated message or `PromptToContinue`), exit code 1, timeout 5000 ms |
-| `CustomAction` | `Wix4CloseApplications_X64`, type 1, `Wix4UtilCA_X64`, `WixCloseApplications`; `Wix4CloseApplicationsDeferred_X64`, type 3073 (1 + 1024 deferred + 2048 as the system), `WixCloseApplicationsDeferred`; `Wix4CheckRebootRequired_X64`, type 65 (1 + 64 continue on failure), `WixCheckRebootRequired` |
-| `Binary` | `Wix4UtilCA_X64`: WiX's DLL, signed by FireGiant, version 7.0.1, run by Windows Installer from a temporary file and not installed |
-| `InstallExecuteSequence` | `Wix4CloseApplications_X64` with no condition, after `RemoveExistingProducts` and before `RemoveFiles` and `InstallFiles` (moved there by the `override` line in `Package.wxs`; WiX's own place, before `InstallFiles`, would come after `RemoveFiles`); `Wix4CloseApplicationsDeferred_X64` is never in it: the first writes it to the script |
-
-- **The ask.** It runs as the person installing. Each top-level window of each copy on that person's desktop is sent `WM_QUERYENDSESSION`, then `WM_ENDSESSION`, with `ENDSESSION_CLOSEAPP`. Each send is allowed up to 5 seconds. Then the copies asked get up to 5 seconds to end. WPF ends the app at that message as at sign-out (`App.SessionEnding` is not cancelled). With no copy open there is no wait. A run as the system reaches no one's desktop. So when a copy is open it waits the full 5 seconds, as any run does for a copy only in another session.
-- **The end.** When the install's script runs, the deferred action runs as the system. It ends any copy still running, in any session and under any account, with exit code 1. `TerminateProcess` does not wait for the copy to be gone.
-- **By name.** Any process named `PuddleJumper.App.exe` is closed, wherever it runs from. This replaces, on purpose, an earlier and narrower promise: that a removal ends only the installed copy, found by its full path (`docs\decisions.md`, 10 Dec 2026). The helper's `InstalledAppEnder` still runs at a complete removal, after this, and finds nothing left to end.
-- **No restart is asked for by this step** (`RebootPrompt="no"`). It does not close a helper at work during an update, and that helper can still leave files for a restart.
-- **A blocked DLL stops setup.** WiX marks both close actions to fail the install if they fail. So where a rule blocks WiX's DLL (AppLocker's DLL rules, App Control for Business), an install, update, repair and removal all fail.
-- **Over the 0.8.0 beta**, which has no such step, Windows Installer moves the beta's in-use files aside when it removes it. Its copy is then ended here. The files moved aside are to be deleted at the end with no restart. This is still to be shown in a virtual machine.
-- **After a quiet or passive run** nothing starts the app again. It starts at the next sign-in, or from the Start menu. The setup window's last page offers "Open Puddle Jumper".
-- **Shown in virtual machines** (`docs\audit\reports\pj139-vm`): over an older setup build with the app open, on Windows 11 by the setup window and on Windows 10 quietly. The lifecycle records of 11 Dec 2026 (20261211-160709 and 20261211-162227) ran a repair, a removal and an update over the beta with the app open, and a cancelled update. Each job with the app open ended with exit code 0 and no restart, though the records fail overall. Not yet run: a second signed-in person's copy open. The VMs have one test account, so the test opens only a copy as the system in session 0.
-
-### An upgrade and the sharing program
-
-**Decision (22 Dec 2026, #278): installing Puddle Jumper gets sharing ready, and an update replaces the sharing program in the same run.** This reverses the decision of 4 Dec 2026, that an update leaves the sharing program for a button in the app. The reasons are in `docs\decisions.md`. None of this has been run in a virtual machine yet.
-
-`installer\Package.wxs` declares the action that does it. `PjPack` holds it to these exact rows (`InstallReady`):
-
-| Table | Row |
-|---|---|
-| `CustomAction` | `PjReadySharing`, type 3666, source the `File` key of `PuddleJumper.Elevated.exe`, target `--ready-for-install [UserSID]` |
-| `InstallExecuteSequence` | `PjReadySharing`, condition `NOT Installed`, after `InstallFiles` and before `InstallFinalize` |
-
-- **Type 3666 = 18 + 64 + 512 + 1024 + 2048.** 18, 64, 1024 and 2048 are as for the removal's action (below). 512 with 1024 makes it a commit action. WiX writes it from `Execute="commit" Impersonate="no" Return="ignore"`.
-- **Why a commit action.** Windows Installer runs it only once everything else in the install has succeeded. So a cancelled or failed install never leaves a service, and there is nothing to undo. Where a policy turns rollback off, Windows Installer runs no commit actions (Microsoft Learn, "Commit Custom Actions"). Puddle Jumper is then installed without sharing, and the first **Start sharing** puts it in place.
-- **The condition.** `NOT Installed` is a first install or an update. A repair, a change and a removal do not run it, so they do not start it by mistake.
-- **`[UserSID]`** is Windows Installer's own property for the account running the install. That account may see sharing's numbers when nobody is named yet. The helper checks it strictly and decides whether to use it. `PjPack` fails an MSI that sets the property itself.
-- **The result is ignored.** Sharing that could not be got ready never fails the install. The app's **Start sharing** then shows Windows' shield, and one permission question puts it right.
-
-**What the helper does then** (`SnowflakeInstall`; the security review is in `docs\elevated-helper.md`):
-
-- With no sharing on the PC, it sets it up and leaves it stopped. Nothing is shared until someone presses **Start sharing**.
-- With Puddle Jumper's sharing on the PC, it puts in the program this version comes with, when it differs. Sharing that is on stops for a moment and carries on, and the people connected move to another volunteer's computer once. Sharing that is stopped stays stopped. Settings and totals are kept. If the new program does not start, the old one is put back.
-- Sharing that is not provably Puddle Jumper's is left as it is.
-
-**What it accepts.** Windows' approval of the installer now covers the sharing program too. An update of a PC that is sharing moves the people being helped, also in a quiet install that asks nobody. The setup window says so before it starts.
-
-**The rule it sets for every later release.** An update can leave the old sharing program in use, when the helper could not replace it. Until **Start sharing** replaces it, the new app drives the old program: it writes the settings file the old program reads and reads the old program's status page. The program refuses a settings file with a key it does not know (`config.go`, "unknown key"). So a release that adds a setting must keep Save working against the previous program.
-
-**What holds it.** `PjUpgradeSharingTests`, `PjPack`'s inspection of both actions, and its refusal of any third action that starts the helper.
-
-### Uninstall and the proxy
-
-**Decision: removing Puddle Jumper removes sharing too**, from Windows' list of apps, from the app's own button and from a quiet removal, and only a proxy whose marker proves Puddle Jumper set it up. A repair leaves sharing as it is. An install and an update never remove it; what they do is above.
-
-`installer\Package.wxs` declares Puddle Jumper's other custom action. `PjPack` checks that the MSI carries exactly the two, with only WiX's three that close an open copy of the app beside it ("Closing an open app", above). The checks are `UninstallRemoval` and `PjUninstallRemovalTests`, including `TheWixSourceDeclaresItSo`:
-
-| Table | Row |
-|---|---|
-| `CustomAction` | `PjRemoveSharingOnUninstall`, type 3154, source the `File` key of `PuddleJumper.Elevated.exe`, target `--remove-for-uninstall` |
-| `InstallExecuteSequence` | `PjRemoveSharingOnUninstall`, condition `REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE`, before `RemoveFiles` |
-
-- **Type 3154 = 18 + 64 + 1024 + 2048.** 18: run an executable that is a file installed with the product. So the path is wherever the installer put the helper, never a path in the table. 64: continue whatever it returns, so it can never fail or roll back the removal. 1024: deferred, in the install script. 2048: no impersonation, so it runs as the Windows Installer service's account (LocalSystem), not as the person. This is from Microsoft's Custom Action Types documentation. WiX writes it from `Execute="deferred" Impersonate="no" Return="ignore"`.
-- **The place.** After `InstallInitialize` and before `RemoveFiles` and `InstallFiles`, so the helper's file exists when it runs. `PjPack` reads the sequence's own numbers rather than expecting one.
-- **The condition.** `REMOVE="ALL"` is a complete removal. `UPGRADINGPRODUCTCODE` is set only while an older product is removed because a newer one replaces it (Microsoft's property documentation). So an upgrade, a repair and a reinstall do not run the removal.
-- **Fail closed.** `PjPack` fails a release whose MSI lacks either action, has one altered, or has any other action that runs the helper.
-- **Order: build, read back, then sign.** A signature covers the file, so it comes last.
-
-**What the helper does** (`ElevatedEntry`, `ElevatedUninstallJob`). The security review is in `docs\elevated-helper.md`, "Removal by the installer". The helper refuses unless it is the installed copy with administrator rights, as LocalSystem or as a real account on this PC. A refusal exits with 2, changes nothing and writes no log. Then it ends any open copy of the installed app (`InstalledAppEnder`). It runs `SnowflakeRemove`, which nothing else can ask for: the app's helper no longer takes it. It also takes the person's "Open Puddle Jumper when I sign in to Windows" value from every account that is signed in, with the other values Puddle Jumper keeps there (`docs\for-it-departments.md`).
-
-**What goes, and what does not.** Removed: the service `SgcSnowflake`, its event log source, the speed limit if one was made, the home network rule, `ProgramData\SGC Labs\Snowflake`, `Snowflake.kept` beside it (left by a repair that failed), and `ProgramData\SGC Labs` when that is then empty. The helper's `current\support` folder goes too. What was in it when the removal began goes by the MSI's `SupportCleanup`. The lock the removal's own helper makes is deleted by that helper once it has let go (`docs\elevated-helper.md`, "Removal by the installer"). Then `current` and `Program Files\PuddleJumper` themselves go, each by its own `RemoveFolder` row in `SupportCleanup` and only when it is empty. They need these rows because the app's files go while `support` is still in `current`, and Windows Installer then leaves `current`. The VM's removal log showed this. `PjUninstallRemovalTests` checks that every folder the package names from the install folder down has its row, deepest first. `current` holds one more folder, `snowflake`. It comes only with the app's own files and goes with its last file, as the same VM removals showed. Not touched: anything that is not this proxy, or not proven to be Puddle Jumper's. Removal by the installer goes ahead only when the folder's `sgc-setup.txt` says `app=PuddleJumper` for this service. Sharing that another app set up, a marker for another proxy, a folder others can change, a link, or a service running another program all make the removal refuse and leave it as it is.
-
-**"Remove Puddle Jumper…".** Settings has one button that removes Puddle Jumper and sharing together, shown only in the installed copy (`Program Files\PuddleJumper\current`). `src\PuddleJumper.App\AppUninstall.cs`:
-
-1. The window asks first, in its own window, with the buttons "Remove Puddle Jumper" and "Keep it". No means nothing changes.
-2. Nothing is removed by the app itself. Sharing goes in the removal the setup program runs, so Windows asks for permission once.
-3. On a yes it starts the setup program Windows keeps for the Apps list, with `/uninstall /passive /norestart`, with the person's own rights. The setup window shows its progress with nothing to answer. When the removal begins, WiX's engine asks Windows' permission itself, for its own elevated part only. It is never started with `runas`. The setup window is a .NET Framework program. One started as an administrator would take the variables the person's account sets in `HKCU\Environment`, a profiler among them. An administrator who starts the setup with "Run as administrator" themselves still runs its window elevated; that is their own choice. Whether Windows' list of installed apps starts the setup elevated is not yet seen. The app then ends. The setup program is a separate program, so it carries on.
-4. **The setup program is found by the setup's upgrade code, not by a name.** `SetupRegistrations` reads the uninstall entries in `HKLM` (both views) whose `BundleUpgradeCode` is the setup program's. It takes the `BundleCachePath` of exactly one. That path must be a `.exe` directly in its own folder under `ProgramData\Package Cache`, and must exist (`AppUninstall.IsCachedSetup`). A test ties the app's copy of the code to `installer\Bundle.wxs`.
-5. **The fallback**: if there is none, more than one, a path that is not as above, or an error, nothing is guessed at. The app asks no question of its own. It opens `ms-settings:appsfeatures` and tells the person to find Puddle Jumper and press Uninstall.
-6. If the person says no to Windows' permission question, the setup window stays open on "Puddle Jumper was not removed" and "Sharing may be off.", with an "Open Puddle Jumper" button. A passive run closes by itself only when it finished or failed. A stopped or failed removal never says that nothing was changed. Sharing is gone by then, and the removal's own sharing step has no rollback. The one exception is a removal where Windows refuses the permission outright (error 1260). One case is a standard account where this PC refuses every request for an administrator's permission. No package ran. So that page says "Nothing on this PC was changed." It is reached from the list of installed apps, never from the app. An install, update or repair refused the same way has its own such page and does not ask for a restart. If the setup cannot be started at all, the app says that nothing was changed. It offers a button that opens the list of installed apps.
-
-### Still to run in the virtual machines (#109, #117)
-
-Before 0.9.0, only test builds of the setup program were installed in the virtual machines, and the lifecycle records of 11 Dec 2026 from those runs fail overall. The setup program published as 0.9.0 passed its lifecycle record on 14 Dec 2026. Before each release, these runs are made in the Windows 11 and Windows 10 VMs, on the exact setup program to publish, recorded as the lifecycle record asks:
-
-- Install by the window and quietly (`/quiet /norestart`, as the system). Then look at the Start menu entry, the Apps entry (name, version, publisher, size) and `icacls` on the install folder and each folder above it.
-- **Getting sharing ready (#278), none of it run yet.** After a first install by the window and one quietly as the system: the service, its rules, the folder, the home network rule and the event log source are there, sharing is stopped, and still is after a restart. Nothing connects to the internet before **Start sharing**. Who is named to see the numbers after each, and with a standard account that typed an administrator's password. The result when the helper cannot do it, and with Windows Installer's rollback turned off by policy: the install succeeds, and **Start sharing** puts sharing right behind one permission question.
-- Start and stop from a second account and from a standard account, with no permission question. A stop that is still there after a restart.
-- An upgrade from 0.9.1 and between two builds of the setup program, with the app open, once with sharing on and once with it stopped (paused in 0.9.1): the sharing program is the new one, sharing is on or stopped as it was, settings and totals are kept, and the removal action is skipped. The same with sharing that another app set up, which is left as it is.
-- A repair: `PjReadySharing` is skipped and sharing is not touched.
-- The open app, each run with a verbose MSI log: an update by the window and by `/quiet /norestart`, a repair, and a removal. Each runs with the app open on the desktop of the person installing, and once with a second copy open in another person's session. In each: the old process is gone, the exit code is 0 and not 3010, and the log has no files-in-use or scheduled-restart lines. After an update the new version is the one installed and starts.
-- Cancel in the middle of an update with the app open: what the window says, and whether the app can be opened again.
-- An older setup program over a newer one: refused.
-- Removal from Settings > Apps, from "Remove Puddle Jumper…" in the app, and quietly (`/uninstall /quiet`). Nothing of Puddle Jumper's is left, sharing and the sign-in value included, but `windows.json`, where each person left the windows: only that person's own removal, without full rights, deletes theirs, and a quiet removal keeps every copy (`docs/for-it-departments.md`). `BundleCachePath` is where `AppUninstall` expects it.
-- A standard account, and an administrator with UAC: who is asked what.
-- Over the 0.8.0 beta, by the window and quietly: the beta is replaced, and sharing and its settings stay. Windows' list of apps shows one Puddle Jumper, and a removal afterwards leaves nothing but `windows.json` (above). Shown on Windows 10 22H2 on 10 Dec 2026 with a build of the same sources. To repeat on the setup program to publish, with the beta open: the MSI now closes it, and the run is to show the beta's copy ended with no restart asked. Also with 0.9.0 open, closed first, by the window and as the system with `/quiet`. Also a quiet repair with the app open (no restart, exit code 0).
-- Windows 10 without its updates: the refusal, and with them: the app starts.
-- Windows 10 LTSC 1809 without the .NET Framework 4.8 update (`Release` 461814), for the setup's own 4.8 check (`docs/decisions.md`, 9 Dec 2026). By double-click: Windows' own message, with No as the default, and its Yes opening Microsoft's 4.8 page. `/quiet /norestart` signed in, and as SYSTEM: no window and an end by itself. For each: its exit code (1654 expected), the Burn log line, nothing installed and the time to exit. `/uninstall /quiet` of an installed copy goes on without the window. Then the same PC after the 4.8 update installs. Run on 13 Dec 2026 on Windows 10 1607 with .NET Framework 4.6.2 in place of 1809. It showed Windows' message with No as the default, and Yes opening Microsoft's 4.8 page. `/quiet` and `/passive`, signed in and as SYSTEM, gave 1654 with no window and nothing changed. A copy was installed with the check made to pass. Its removal by `/uninstall` and by `/uninstall /quiet /norestart` ended with 0, with no window and nothing left. `docs/for-it-departments.md` says so. The install after the 4.8 update is still to run.
-- winget's silent install and removal.
-
-### What the virtual machine run showed (the 0.8.0 beta's Velopack MSI; #31, #25)
-
-History: these runs were of the Velopack MSI, before the WiX setup program. They are kept because the helper and release pages cite them. For what has been run with the setup program, see "Still to run in the virtual machines", above.
-
-
-Windows 11 Enterprise evaluation 26H2, offline, unsigned, a checkpoint before each run, the real Windows Installer and the real sharing program. These are the results the issues' comments record:
-
-- **0.9.0, first run (#31).** Worked: silent and by-hand install; 20 files only administrators can change; the Start menu and Apps entries; first run; set up offline in 7 seconds; pause; settings; reports; an upgrade to a test 0.9.1 (silent, and by hand with the app open) with the sharing service keeping its process; a downgrade refused; uninstall and reinstall; a restart (sharing started by itself after about two minutes); a copy in Downloads refused; a standard account refused politely. It found #25 and four more faults, and that the installer has stock art (#26).
-- **After #226's first fixes.** `/passive` is used by the app's own button and shows no third question; no log and no `Update.exe` copy in the account after install, use and removal; no `packages` folder (the notices no longer call the library, above).
-- **Installers packed from 1ed9306 and later.**
-  - Uninstall from Settings > Apps with the app open: Windows Installer asks "are you sure", then offers to close the app; after OK everything goes, sharing, the event source and the speed limit included (removal success 0).
-  - Silent `/x /qn` by the system with the app open: all gone in 4 seconds, exit 0; the open app kept running without its files, which is what the "app left open" step above fixes. That fix was seen on 6 Dec 2026: `msiexec /x {ProductCode} /qn` by the system with the app open, exit 0 in 3.1 s, the app ended and nothing of Puddle Jumper's left (#9).
-  - Upgrades 0.9.1 (unpatched) to 0.9.2 and 0.9.2 to 0.9.3, and a repair: sharing kept its process and settings; the removal action was skipped ("condition is false").
-  - Cancel after the sharing step, from Settings > Apps: the app stays installed, sharing is gone, and Set up works again. That is what this page already said would happen (a deferred action has no rollback). The app's own "Remove Puddle Jumper…" button starts Windows Installer with `/passive`, where Windows Installer hides Cancel, so that route cannot end half done.
-  - "Remove Puddle Jumper…" in the app: two questions only (the app's own and Windows' permission), nothing left. Since #133 the setup's permission question comes from its engine, not from a `runas` start; to be seen again, with a "no" to it (#117).
-- **The approval prompt (sgc-labs/sgc-shared#5).** For an unsigned helper Windows' prompt shows the file name `PuddleJumper.Elevated.exe` and "Publisher: Unknown", not the product description the file's properties carry. A better name comes with signing.
-- **Memory.** After the country lists became sorted arrays, the app's idle working set in the VM was 32 MB, against 226 MB before (private memory 64 MB, against 222 MB). These are idle numbers only, not a measure of the app while sharing is serving people and not a promise.
-
-### The pack command
-
-```
-dotnet run -c Release --project tools\PjPack -- pack [--version x.y.z] [--publish <folder>] [--out <folder>] [--work <folder>]
-```
-
-`PjPack pack` checks the publish folder and the repository's files. The publish folder must be exactly what a release publish makes (`PackPlan.RuntimeLayoutProblems`). That means: both programs' files, with .NET's own host and core beside them; runtime settings that name that .NET and none on the PC; no other folder to look for libraries in (`additionalProbingPaths`); startup hooks off; every file the dependency lists name; and no `createdump.exe`. Nothing else may be there. A file left from an earlier publish is refused, so publish into an emptied folder. Then it gives .NET's command line three commands, each with `-c Release --nologo --disable-build-servers`. They come from `PackPlan.Steps`, and `PjPackPlanTests` checks each argument:
-
-1. `dotnet build installer\PuddleJumper.Package.wixproj -p:PjVersion=<version> -p:PjPublish=<publish folder>`: the MSI.
-2. `dotnet publish src\PuddleJumper.Setup\PuddleJumper.Setup.csproj -f net48 -p:ReleasePublish=true`: the setup window, its .NET Framework 4.8 build.
-3. `dotnet build installer\PuddleJumper.Bundle.wixproj -p:PjVersion -p:PjMsi -p:PjSetup`: the setup program around both.
-
-**Microsoft Defender scans what is packed (#276).** `PjPack` runs the release's own check, `tools\Test-Defender.ps1`, on the publish folder before it looks at the files in it, then on the setup program it built, then on everything taken out of that setup program. Only a clean scan lets the pack go on (`DefenderScan`, `PjPackDefenderTests`):
-
-- A detection stops the pack with the threat, the file and the version of Defender's security intelligence.
-- A scan that could not be made stops it too: Defender off, passive or not set as on a home PC, definitions that did not update, no answer in 15 minutes, or a script that ended without a record of a clean scan. So a PC without Defender, or without the internet, cannot pack.
-- The script holds every file open while Defender scans it, so none can be locked, changed or taken away then. Defender passes over a file it cannot open and still says a folder is clean, so such a file, or an empty folder, stops the pack.
-- The SHA-256 of the published files and of the setup program are taken before their scans. One that changed by the end, or could not be read, stops the pack.
-- It adds no exclusion, changes no Defender setting and restores nothing from quarantine. It does update Defender's security intelligence.
+- A detection stops it, with the threat, the file and the version of Defender's security intelligence.
+- So does a scan that could not be made: Defender off, passive or not set as on a home PC, definitions that did not update, or no answer in 15 minutes. A PC without Defender, or without the internet, cannot pack.
+- The script holds every file open during the scan, so none can be changed or taken away. A file Defender cannot open, or an empty folder, stops the pack, since Defender would call it clean.
+- The SHA-256 of the published files and the setup program is taken before their scans. One that changed by the end stops the pack.
+- It adds no exclusion, changes no Defender setting and restores nothing from quarantine. It does update the security intelligence.
 
 A clean scan is Defender's word on that day, on this PC. `tools\Get-ReleaseSums.ps1` scans the finished files again before a release.
 
@@ -261,51 +82,170 @@ A clean scan is Defender's word on that day, on this PC. `tools\Get-ReleaseSums.
 
 **The installer is tested on GitHub's Windows machine (#310)** when the installer, the setup window, the elevated helper or the sharing program changes on `main` or in a pull request, and by hand before a release (`.github\workflows\installer.yml`). It installs silently, repairs with the app's program deleted first, removes, installs the last published release, updates it and removes it. After each step `tools\Test-InstallerOnRunner.ps1` takes what is on the PC with the shared library's guest script and judges it by the rules of the installer test of a release. `docs\audit\installer-on-runner.json` says what installing leaves of sharing. Nothing is shared from there: the sharing program is blocked from every address before the first step, and the run stops if that is not confirmed. It does not take the place of the test machines (`docs\installer-lifecycle.md` in the library) and writes no lifecycle record. It cannot show Windows' permission prompt, Windows 10 or 11, the setup window, a standard account or real sharing.
 
-Everything is made in the work folder, `dist\PuddleJumper\pack-work` unless `--work` says otherwise. It is emptied first. So a folder given there must be empty, not there yet, or one `PjPack` made. Only the setup program is copied to the release folder, which must be empty to start with. Then `PjPack` reads it back with `wix burn extract`, never installing it. It fails the pack if the release folder holds any file other than the setup program. It fails if the setup program's registration, upgrade codes, Apps entry or package are not as above. It fails if the setup window is not the one built, or has a symbol file. It fails if the MSI is not per machine, does not install to Program Files, or has a folder whose id is public. A public id is all capitals, so `msiexec`'s command line could move the folder. That matters because the removal runs the helper in the install folder as the system. It also fails if the MSI does not put every file in `current\`, misses a layout file, or holds a symbol file or anything of Velopack's. The same goes for a table it must not have, a start-with-Windows entry, or any Start menu entry but the one. It fails if the MSI lacks its upgrade rows or the one row that replaces every version of the 0.8.0 beta, or carries the beta's upgrade code as its own. It fails if the setup program would not count the beta as a product it replaces. It fails if the MSI has any custom action but the removal. `PjPack inspect --out <folder>` runs the same checks on a setup program already made.
+## The parts of the installer
 
-A real run shows the list of steps, the setup program's SHA-256 and the MSI's, where it installs, and "The release is as the design needs."
+| Part | Source | What it is |
+|---|---|---|
+| The MSI | `installer\Package.wxs` | the files, one Start menu entry, a desktop shortcut when asked for, and the custom actions below. No pages of its own |
+| The setup window | `src\PuddleJumper.Setup`, on sgc-shared's `Sgc.Setup` | built for the .NET Framework 4.8 that Windows has, so it carries no .NET |
+| The setup program | `installer\Bundle.wxs` | WiX's engine, Burn, with both inside. The one download |
 
-Determinism: not checked whether two packs of the same publish give the same bytes. WiX makes a new product code at each build, so the MSI is not expected to be reproducible. The SHA-256 that counts is the one of the setup program built for the release and published.
+WiX's licence for builders (the OSMF EULA) was accepted on 9 Dec 2026. It costs nothing below US$10,000 a year of revenue.
+
+**Upgrade codes.** The setup program's is `{52886EC8-B836-4757-A111-2FD85949E850}` and the MSI's is `{DA699A74-CEF3-4AB4-BF24-C922A3A6926F}`. The 0.8.0 beta had its own, `{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}`. The MSI has a row for it, so installing over the beta replaces it and keeps sharing and its settings.
+
+**.NET Framework.** The window's `.config` names .NET Framework 4 and no version. So where 4.8 is missing, the setup's own check decides and not .NET's message (`docs\decisions.md`, 9 Dec 2026).
+
+### What the MSI does
+
+`PjPack` reads the finished setup program back with WiX's own tool, without installing it, and fails the pack when any of this is not so (`ReleaseInspector`):
+
+- It installs for everyone, in Program Files, and no folder can be chosen or moved from the command line.
+- It sets no permissions of its own, so the folder has those of Program Files.
+- It makes one Start menu entry. A desktop shortcut comes only when a first install asked for one, stays through updates and goes with the app.
+- It makes no service, no start-with-Windows entry, no environment change and no file association. The helper makes the service, and the app makes the sign-in entry in the person's own registry.
+- Windows' list of apps shows one entry, the setup program's.
+- A newer version replaces an older one in one step, and an update that fails puts the older one back. An older version over a newer one is refused.
+- It runs the helper twice at most, as below, and WiX's three actions that close an open app. A third action that runs the helper fails the pack.
+
+The MSI has a new product code at each build, so it is not reproducible. The SHA-256 that counts is that of the setup program that is published.
+
+### Closing an open app
+
+Every install, update, repair and removal closes `PuddleJumper.App.exe` before files change (#139), with WiX's `util:CloseApplication`:
+
+- The app is asked first, as at sign-out, and has 5 seconds. Then any copy still running is ended, in any session and under any account.
+- It goes by name, so a copy running from another folder is closed too.
+- No restart is asked for. A helper at work during an update is not closed, and can still leave files for one.
+- Where a rule blocks WiX's DLL (AppLocker's DLL rules, App Control for Business), setup fails. WiX marks both actions so.
+- After a quiet run nothing starts the app again until the next sign-in.
+
+### An upgrade and the sharing program
+
+**Installing Puddle Jumper gets sharing ready, and an update replaces the sharing program in the same run** (#278, `docs\decisions.md`, 22 Dec 2026).
+
+| Table | Row |
+|---|---|
+| `CustomAction` | `PjReadySharing`, type 3666, source the `File` key of `PuddleJumper.Elevated.exe`, target `--ready-for-install [UserSID]` |
+| `InstallExecuteSequence` | `PjReadySharing`, condition `NOT Installed`, after `InstallFiles` and before `InstallFinalize` |
+
+- **It is a commit action:** Windows Installer runs it only once everything else has succeeded, so a cancelled or failed install never leaves a service. Where a policy turns rollback off, Windows Installer runs no commit actions. Puddle Jumper is then installed without sharing.
+- **`NOT Installed`** is a first install or an update, and not a repair or a removal.
+- **`[UserSID]`** is the account running the install, which may see sharing's numbers when nobody is named yet. The helper checks it strictly.
+- **Its result is ignored.** Where sharing could not be got ready, the **Start sharing** button puts it right behind one permission question.
+
+What the helper then does (`SnowflakeInstall`):
+
+- With no sharing on the PC, it sets it up and leaves it stopped.
+- With Puddle Jumper's sharing there, it puts in this version's program when it differs. Sharing that is on stops for a moment, and the people connected move to another volunteer once. Settings and totals are kept. If the new program does not start, the old one is put back.
+- Sharing that is not provably Puddle Jumper's is left as it is.
+
+So an update also moves the people being helped in a quiet install that asks nobody. The setup window says so before it starts.
+
+**The rule it sets for every later release.** An update can leave the old sharing program in use. Until a press of **Start sharing** replaces it, the new app writes the old program's settings file and reads its status page, and that program refuses a settings file with a key it does not know. So a release that adds a setting must keep Save working against the previous program.
+
+### Uninstall and the proxy
+
+**Removing Puddle Jumper removes sharing too,** from Windows' list of apps, from the app and quietly.
+
+| Table | Row |
+|---|---|
+| `CustomAction` | `PjRemoveSharingOnUninstall`, type 3154, source the `File` key of `PuddleJumper.Elevated.exe`, target `--remove-for-uninstall` |
+| `InstallExecuteSequence` | `PjRemoveSharingOnUninstall`, condition `REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE`, before `RemoveFiles` |
+
+- It runs as the system, and only at a complete removal: not at an update, a repair or a reinstall.
+- It carries on whatever the helper returns, so it can never stop the removal. It has no rollback either: a removal cancelled after this step leaves the app without sharing.
+
+**What goes:** the service, its event log source, the speed limit, the home network rule, `ProgramData\SGC Labs\Snowflake`, and `ProgramData\SGC Labs` when it is then empty. Also the sign-in entry and the app's other values, for every account that is signed in. Then `Program Files\PuddleJumper`.
+
+**What stays:** sharing that is not proven to be Puddle Jumper's. The folder's `sgc-setup.txt` must say `app=PuddleJumper`. A folder others can change, a link, or a service that runs another program makes the helper leave it all as it is. [`for-it-departments.md`](for-it-departments.md) says what a quiet removal leaves of a person's own.
+
+**Remove Puddle Jumper…** in Settings is shown only in the installed copy (`AppUninstall.cs`):
+
+1. The app asks its own question.
+2. It starts the setup program Windows keeps, with `/uninstall /passive /norestart` and the person's own rights, and ends. WiX's engine asks Windows' permission for its own part. The setup window is never started as administrator, since it would then take variables that the person's account sets.
+3. It finds that program by the upgrade code, in `ProgramData\Package Cache`, and only when there is exactly one. Otherwise it opens Windows' list of apps.
+4. After a "no" to Windows, the setup window says that Puddle Jumper was not removed and that sharing may be off. It says that nothing was changed only where Windows refused the permission outright, because then nothing ran.
+
+## The app at start
+
+`UnelevatedStart.Resolve` is the first statement of `Program.cs`. The app never needs administrator rights, so a copy that was started with them asks Explorer to start it again without, and ends.
+
+- When that cannot be done it carries on, and says once in a notification that it has administrator rights.
+- With User Account Control off there is no other way to run, so it says nothing.
+- About's links and Windows' list of apps are opened through Explorer too, so a browser never gets those rights.
+- The setup window opens the app the same way.
+
+The app tells of a newer version and never installs one. An update needs administrator rights, and an app that asks by itself would teach people to say yes. The setup program is also what the release gate tests.
 
 ## Signing
 
-What must be signed, and what the layout means for it:
+Nothing is signed yet. When it is:
 
-- `PuddleJumper.App.exe` and `PuddleJumper.Elevated.exe` (the launcher; its file properties are put in after its hash is checked, so it is signed after the publish) are ours, and with `PuddleJumper.Elevated.Helper.exe` they are **the three files that are not signed until #13 is decided**; #13 blocks signing them. The reason is the same for each: a program running as the person can ask Windows to run a signed file of ours as administrator, and Windows' prompt then shows our verified publisher name while that program decides what runs. For the helper: it can start that file itself, with variables that make .NET load a library of its choosing before any code of ours runs. For the launcher: it starts whatever file is named `<name>.Helper.exe` beside itself and checks neither the folder nor the file, so a program of the person's can copy the signed launcher into a folder of its own, put its own program there under the helper's name and ask for the administrator prompt (shown unelevated: the launcher built as `d565b83d` ran `whoami.exe`, renamed as the helper, from a folder of the person's). For the app: the same asks apply to a signed `PuddleJumper.App.exe`, which is a .NET program as the helper is (shown unelevated on the earlier single-file build: `DOTNET_GCPath` and `COREHOST_TRACEFILE` made it write a trace file and stop the runtime before any app code, exit code 0x80008089). Nothing of this was tried elevated. What would close it for the launcher is a later decision (#13): refuse unless its folder and every folder above it can be changed only by administrators, or put the helper's SHA-256 into the launcher at publish and check it on a handle held without write sharing; for the app, accept and document it, or put a native program in front (`docs\elevated-helper.md`, "Gaps that remain"). (Windows' approval prompt, seen in the VM for the unsigned helper before the launcher was added, shows the file name `PuddleJumper.Elevated.exe` and "Publisher: Unknown", not the product description in the file's properties; a signature gives it a publisher name, and a better name comes with signing). Since #130 the app and the helper are each a small .exe with our own code beside them in five .dll files (`PuddleJumper.App.dll`, `PuddleJumper.Core.dll`, `PuddleJumper.Elevated.dll`, `Sgc.Core.dll`, `Sgc.Shell.dll`), which are ours to sign too, after publish; the launcher is a small native program, signed once. Not checked: what Smart App Control does with signed programs beside the unsigned files below (there is no certificate yet), and what Smart App Control does with a signed launcher in front of an unsigned helper (#13): do this in #98's spike, and run the signed launcher, and the helper alone, once each with a made-up `DOTNET_ROOT` as `check.ps1 -Publish` does. Both must exit 2, which is the helper's own refusal; 3 from the launcher means it did not start the helper, so nothing was checked.
-- The other .exe and .dll files beside the programs (the runtime, WPF and the libraries) are not ours to sign, with three exceptions. Checked with `Get-AuthenticodeSignature` on the shared-layout publish of 9 Dec 2026 (#130): of 259 such files, our eight are unsigned, as they must be before signing; 248 are validly signed by Microsoft (.NET, .NET DAC, Microsoft Corporation and the Windows Software Compatibility Publisher); and three are not signed at all: `H.NotifyIcon.dll`, `H.NotifyIcon.Wpf.dll` and `H.GeneratedIcons.System.Drawing.dll`, the tray icon library (MIT, `THIRD-PARTY-NOTICES.md`), which used to be inside the one-file app. The Store's every-PE-file rule needs every one signed, so those three are signed with ours when signing comes (#13).
-- **The setup program, its window and the MSI.** WiX's engine inside the setup program is not signed by the WiX project; it is signed as part of ours, in WiX's documented order: `wix burn detach` takes the engine out, the engine is signed, `wix burn reattach` puts it back, and the whole setup program is signed last (WiX's "Signing bundles"; not yet tried). The setup window (and the family's two libraries beside it, `Sgc.Setup.dll` and `Sgc.Shell.dll`) and the MSI are signed before the setup program is built, since the build copies them in. The setup window carries no file of Microsoft's: it runs on the .NET Framework 4.8 Windows has (#130). WiX's two files beside it are WiX's. Whether SignPath signs a WiX setup program is still to ask (#110).
-- **The proxy program.** `SnowflakeOperations.PinnedExeSha256` is the SHA-256 of the unsigned file `snowflake\build.ps1` makes, and setup refuses any other bytes. Signing `sgc-snowflake.exe` changes its bytes (and, being timestamped, differs per signing), so a signed copy cannot meet the pin, and the pin cannot be known before the signature exists. Not signing it follows the reasoning already applied to tor.exe, which is not signed with this certificate either, but then Smart App Control, which blocks unsigned programs it does not know, may stop the Windows service from starting the proxy on PCs where it is on. Not checked: whether it does (it needs a PC with the feature on and a fresh build). The decision is below.
+- **The app, the launcher and the helper are not signed until #13 is decided.** A program running as the person can ask Windows to run a signed file of ours as administrator, and the prompt would show our name while that program decides what runs. The app and the helper are .NET programs, which load what the person's variables name before any code of ours runs. The launcher is a native program, and now refuses a folder that others can change (sgc-labs/sgc-shared#141). For the app, the choice is to accept and document it, or to put a native program in front. See "Gaps that remain" in `docs\elevated-helper.md`.
+- **Our own libraries** are signed too: `PuddleJumper.App.dll`, `PuddleJumper.Core.dll`, `PuddleJumper.Elevated.dll`, `Sgc.Core.dll` and `Sgc.Shell.dll`.
+- **The tray icon library** is not signed by its makers, so we sign its three files: `H.NotifyIcon.dll`, `H.NotifyIcon.Wpf.dll` and `H.GeneratedIcons.System.Drawing.dll`. Everything else beside the programs is signed by Microsoft (checked on 9 Dec 2026).
+- **The setup window** (with `Sgc.Setup.dll` and `Sgc.Shell.dll`) and the MSI are signed before the setup program is built around them.
+- **The setup program** is signed last. WiX's engine is taken out (`wix burn detach`), signed and put back (`wix burn reattach`) first. This has not been tried. Whether SignPath signs a WiX setup program is still to ask (#110).
+- **`sgc-snowflake.exe` is best left unsigned.** Setup accepts only the bytes that `PinnedExeSha256` names, and a signature changes them.
+
+Not checked: whether Smart App Control stops the unsigned `sgc-snowflake.exe`, or a signed launcher in front of an unsigned helper. If it stops the service, the answer is another design and not a weaker check. Either the helper checks the signature and the unsigned hash, or the pin becomes the hash of the signed file.
+
+Until then, Windows' permission question shows the file name `PuddleJumper.Elevated.exe` and "Publisher: Unknown". It does not use the description in the file's properties.
 
 ## Steps to publish
 
-In order. This page's installer, tests and tool are done.
+The [release guide](release-puddle-jumper.md) has the whole job. This is the installer's part, in order.
 
-1. **On a real PC or a throwaway VM:** `tests\Run-ElevatedTests.ps1` (the administrator-only tests, including the lifecycle test with a pinned pair). This is part of the release gate.
-2. (The country-lists pair is decided and shipped, sgc-labs/sgc-shared#6; nothing to do here beyond the refresh in `docs\geoip-lists.md` when the pair is old.)
-3. Decide whether `sgc-snowflake.exe` is signed (below). The installer's text already says what removing does, and the VM run found it true.
-4. Build the proxy program from the pinned source: `powershell -File snowflake\build.ps1 -Check` (it builds twice and fails unless both match `SHA256SUMS`).
-5. Publish and pack (the commands at the top) on the PC that runs the virtual machine tests, because the file published must be the file tested (step 7). A signed release is built on GitHub's runner instead, which needs a release workflow that is not written (it needs its own approval: it signs and publishes).
-6. Sign, only after #13 is decided: none of the app, the launcher and the helper is signed before that. Then sign what #13 decides, in the order above. Check that the signed launcher and the helper alone each exit 2 under a made-up `DOTNET_ROOT` (3 is the launcher not starting the helper) and that the signed app stays up with `--tray`.
-7. **Every release, in the Windows 11 and Windows 10 VMs, on the exact setup program to publish:** the list in "Still to run in the virtual machines", above, recorded as the lifecycle record in `docs\audit\reports\` (#117). Then, once signing exists, the signed build installed as an administrator and as a standard user with an administrator's credentials; a quiet removal with the app open in another session, to see the helper end it (#25); a removal while sharing is really serving people; and the first upgrade from a published release.
-8. Check every sentence in the app, the README and the listings against the code (`docs/review-checklist.md`), and the notices against what the build contains (`THIRD-PARTY-NOTICES.md` says what is checked "before each release").
-9. `SHA256SUMS.txt` after the last signature, made with `tools\Get-ReleaseSums.ps1` (the setup program, then each of the five programs in it taken out of the setup program itself, step 13 of the release page; it runs Microsoft Defender's check, `tools\Test-Defender.ps1`, on all of them first, and writes nothing if that does not pass, #3); the signed tag with the agreed prefix; the attestation; the GitHub Release with the setup program and nothing else of the installer (not the MSI on its own). Assets are never replaced: a fix is a new version.
-10. Then winget (`InstallerType: burn`, `Scope: machine`; no "leaves nothing behind"), AlternativeTo and the rest in the order the release plan sets, and a Defender full scan of the installed app before winget sees it.
+1. Run `tests\Run-ElevatedTests.ps1` in a throwaway virtual machine or on a spare PC.
+2. Refresh the country lists when they are old ([`geoip-lists.md`](geoip-lists.md)).
+3. Build the sharing program from its pinned source: `powershell -File snowflake\build.ps1 -Check`. It builds twice and fails unless both match `SHA256SUMS`.
+4. Publish and pack, on the PC that runs the virtual machines: the file published must be the file tested. A signed release would be built on GitHub instead, by a workflow that is not written.
+5. Sign, once #13 is decided, in the order above. Then start the signed launcher, and the helper alone, with a made-up `DOTNET_ROOT`. Both must exit with 2, the helper's own refusal. A 3 means the launcher did not start the helper, so nothing was checked.
+6. Check every sentence in the app, the README and the listings against the code, and the notices against what the build contains.
+7. Run the list below in the test machines, on the exact setup program to publish.
+8. Make `SHA256SUMS.txt` with `tools\Get-ReleaseSums.ps1`, after the last signature. It runs Microsoft Defender's check first.
+9. Tag, attest and publish, with the setup program and nothing else of the installer. A file that is out is never replaced: a fix is a new version.
+10. Then winget (`InstallerType: burn`, `Scope: machine`), after a full Defender scan of the installed app.
 
-## Open decisions
+## Still to run in the virtual machines
 
-1. **Uninstall and the proxy**: the MSI removes the proxy at a complete removal, not at an upgrade or a repair, and gets it ready at an install or an update (above). Nothing is left to decide. It is to be seen again in the VM with the setup program.
-2. **Sign `sgc-snowflake.exe` or not** (above). Recommendation: do not sign it, and keep the pin as it is. Test Smart App Control on a real PC before the first release. If the service is blocked, the answer is a different design, not a weaker check. Either the helper checks the signature and the program's unsigned hash, or the proxy is signed and the pin becomes a hash of the signed file, made after signing in a later commit.
-3. **Updates.** The app installs none; people run the newer setup program. After 0.9.0 it says when there is one and opens the download page. `PRIVACY.md` says what it asks and when.
+Before each release, on Windows 10 and Windows 11, recorded as the lifecycle record.
 
-(Decided and done: WiX 7.0.1 and the family's setup window in place of Velopack, 8 Dec 2026; one download, the setup program; new upgrade codes, 9 Dec 2026.)
+**Install**
+- By the window, and with `/quiet /norestart` as the system. Look at the Start menu entry, the entry in Windows' list of apps, and `icacls` on the install folder and each folder above it.
+- As an administrator, and as a standard account: who is asked what.
+- An older setup program over a newer one: refused.
+- Windows 10 without its updates: refused. With them: the app starts.
+- Without .NET Framework 4.8: Windows' own message, with No as the default, and Yes opening Microsoft's page. Quietly: exit code 1654 and nothing changed. Seen on Windows 10 1607 on 13 Dec 2026. The install after the 4.8 update is still to run.
+- winget's silent install and removal.
+
+**Getting sharing ready (#278), none of it run yet**
+- After a first install by the window, and one quietly as the system: the service, its rules, the folder, the home network rule and the event log source are there. Sharing is stopped, and still is after a restart. Nothing connects to the internet before someone presses **Start sharing**.
+- Who is named to see the numbers after each, and after a standard account typed an administrator's password.
+- When the helper cannot do it, and with rollback turned off by policy: the install succeeds, and the **Start sharing** button puts it right.
+- Start and stop from a second account and a standard one, with no permission question.
+
+**Update and repair**
+- From 0.9.1, and between two builds, with the app open, once with sharing on and once stopped: the sharing program is the new one, sharing is as it was, settings and totals are kept.
+- The same with sharing that another app set up: left as it is.
+- Over the 0.8.0 beta, with it open: replaced, sharing kept, one entry in Windows' list, no restart asked.
+- A repair, by the window and quietly: sharing is not touched.
+- Cancel in the middle: what the window says, and whether the app opens again.
+- With a second copy open in another person's session. In every run the old process is gone, the exit code is 0 and not 3010, and the MSI's log has no files-in-use or restart lines.
+
+**Remove**
+- From Windows' list of apps, from Settings in the app, and quietly. Nothing of Puddle Jumper's is left but `windows.json` after a quiet removal.
+- A "no" to Windows' permission question.
+- While sharing is really helping people.
+
+## What the virtual machine run showed
+
+From before the setup program: the 0.8.0 beta's MSI on Windows 11, offline (#31, #25). Installing, making sharing ready, settings and saving a record worked. An upgrade and a repair kept sharing and skipped the removal step. A removal, from Windows' list of apps and quietly as the system, left nothing. A copy in Downloads was refused.
 
 ## Not done
 
-- **The setup program is not signed** (#109, #117). The one published as 0.9.0 passed its lifecycle record in the virtual machines on 14 Dec 2026. The earlier Velopack MSI was run in a VM and once on this PC (5 Dec 2026: installed, sharing set up and helping people from 15:17, removed from Settings > Apps at 15:50, sharing gone with it and the bridge still running). The runs each release makes with its own setup program are under "Still to run in the virtual machines".
 - Nothing is signed.
-- The helper's file properties (sgc-labs/sgc-shared#5): `Sgc.Elevated.props` gives every helper `AssemblyTitle` "<product> setup helper", a one-sentence description and the product of the app it belongs to ("Puddle Jumper" for `PuddleJumper.Elevated`, chosen by the project's name); `Directory.Build.props` gives every program Company "SGC Labs" and the one version. Tests: `HelpersFilePropertiesNameTheAppTheyBelongTo` (each helper against its app, nothing built) and `ThePublishedHelperSaysWhoItIsInItsFileProperties` (reads the published helper's version resource). **Seen in the VM (sgc-labs/sgc-shared#5):** for an unsigned helper Windows' approval prompt does not use them: it shows the file name `PuddleJumper.Elevated.exe` and "Publisher: Unknown". A signed helper's prompt was not seen.
-- A refusal for a folder the person can change (a copy run from Downloads, a zip or a build folder) says in plain words what is wrong and has a button: "Open the installed copy" when `Program Files\PuddleJumper\current\PuddleJumper.App.exe` is there, passes the same folder check and is not the copy that was refused (this copy closes and that one opens), otherwise "Open the download page" (`RefusalFixes.DownloadPage`, the project's releases page; it is only useful once a release is published). Tests: `RefusalFixesTests`, `ElevatedLauncherTests`. The installed copy path was not run on a real install (the VM run does not say it was tried); the button's hand-over (let go of the one-copy lock, start the other copy, end this one) is tested with a fake shell.
-- The install check reads every file in the install folder (up to 20,000 entries and 32 folders deep; more is refused), as the person, each time a button is pressed. On a real install that is 272 files since the app and the helper share one .NET (#130), checked before the administrator prompt and again by the helper; it is to be timed on a real Program Files install in the test virtual machines (#117).
-- The environment: at the prompt the app raises, nothing the person's variables say reaches the helper (`docs\elevated-helper.md`, "The launcher", with the measurements). They still reach a helper that another program of the person's starts directly, at a prompt of its own ("Gaps that remain" there). Unsigned, that gives such a program nothing new; signed, it would, so none of the app, the launcher and the helper is signed until #13 is decided (above, "Signing").
-- No release workflow on GitHub yet: until the release is signed, the published files are packed on the PC that runs the virtual machine tests (step 5).
-- The two release pages (`docs\release-puddle-jumper.md`, `docs\release-notes-puddle-jumper-0.9.0.md`) were rewritten for the setup program on 9 Dec 2026 (#109); the claim "no update check" was true and tested until #111 added the timed look at the list of releases, which the 0.9.1 notes say. Their `[to check]` markers were resolved on 11 Dec 2026 against the virtual-machine runs (#135, #138, #139) and the code; what is still unseen is stated in the sentences themselves, and the lifecycle record on the published installer (#117) is a release-gate item.
+- There is no release workflow on GitHub.
+- The button **Open the installed copy**, offered to a copy run from Downloads, was tested with a stand-in and not on a real install.
+- The time the folder check takes on a real install has not been measured.

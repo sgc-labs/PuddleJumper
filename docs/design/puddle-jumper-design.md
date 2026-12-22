@@ -1,107 +1,57 @@
 # Puddle Jumper design language
 
-Status: built, drawn in the gallery and applied to every window of Puddle Jumper.
+How Puddle Jumper applies the family's [design system](https://github.com/sgc-labs/sgc-shared/blob/main/DESIGN_SYSTEM.md), window by window. It gives the rules and the reasons that the code cannot show.
 
-The words and numbers here are not a second copy of anything. The colours and pairings in sections 3 and 4 are generated from `src/Sgc.Shell/Design/BrandLight.xaml`, `BrandDark.xaml` and `BrandContrast.cs`, the copy in section 11 is what the mock-ups in `tests/PuddleJumper.App.Tests/Design/` show, and the word budgets in section 10 are enforced by `WordBudgetTests`. If one of them changes, a test fails until this document says the same.
+The words and numbers themselves are in the code, and tests hold them:
 
-## 1. What was wrong, and what this is
+| What | Where |
+|---|---|
+| Colours | `BrandLight.xaml`, `BrandDark.xaml`, `BrandHighContrast.xaml` in sgc-shared's `src/Sgc.Shell/Design` |
+| Sizes, spacing, type | `BrandMetrics.xaml` and `BrandStyles.xaml`, same folder |
+| The main window's words | `SnowflakeSummary.cs`, `SnowflakeServiceControl.cs` |
+| The answers in About, the questions | `Wording.cs`, `ConfirmWords.cs` |
+| The setup window's words | `SetupWording.cs` |
+| How many words each window shows | `WordBudgetTests.cs`, `PjSetupWordingTests.cs`, `RealAboutProgressTests.cs` |
+| Pictures of every window | `docs/design/*.png`, drawn from the real windows |
 
-The windows were stock Fluent with no brand colour, a plain header, and a paragraph of explanation under every control. They read as generic and wordy. The design language below fixes both with one idea each:
+## 1. The two ideas
 
-- **Brand.** A calm, dark brand band sits at the top of every window. The logo's own blue and orange appear once, as a thin line under the band, and nowhere else. The "working" emblem's ring is blue alone. Each window has one large statement, and everything else is quiet.
-- **Words.** Every window has a hard budget of words on show. Anything that explains goes behind a closed "Learn more" or an info glyph. The first start keeps its honesty: before a person first presses Start sharing, the main window says who will connect and what they can see, and the rest is one click away.
-
-The built-in Fluent theme is only the base the controls are drawn on. Every control that matters is restyled, so nothing here depends on it.
+- **Brand.** A calm, dark band sits at the top of a window. The logo's blue and orange appear once, as a thin line under it. Each window has one large statement, and everything else is quiet.
+- **Words.** A window shows few words. Anything that explains is behind a closed "Learn more" or an info glyph. What a person agrees to is never hidden: before the first Start sharing, the main window says who will connect and what they can see.
 
 ## 2. Brand character
 
-Calm, capable and kind. The app helps strangers get online, quietly, in the background. It should feel like a well made piece of infrastructure, not a toy and not a security product.
+Calm, capable and kind: a well made piece of infrastructure, not a toy and not a security product.
 
 | Is | Is not |
 |---|---|
 | Quiet, with one clear thing to look at | Busy, with every state shouting |
-| Dark band, light page (or dark page): a ring seen from outside | Neon, gradient everywhere, glass |
+| A dark band over a light or dark page | Neon, gradients everywhere, glass |
 | Plain words a beginner knows | Jargon, "the proxy", "the service", "the host" |
-| Honest: what is shared is one click away, always | Hiding the consent behind friendliness |
+| Honest: what is shared is one click away | Consent hidden behind friendliness |
 | One slow breath while it works | Spinners, pulsing, anything that asks for attention |
 
-Signature elements, used the same way in every window:
+1. **The band.** The app's mark and name on the left, its links on the right, and a 3 px blue to orange line along the bottom.
+2. **The emblem.** A disc with a shape in it, so the state is a shape as well as a colour. While it works a thin blue ring surrounds it. The ring is one colour: a ring split in blue and orange reads as another well-known pair of rings.
+3. **The page.** Pale grey or near black, with cards.
+4. **A banner,** only for About: the band made large, with a few faint stars. It is the one place for decoration.
 
-1. **The band.** The brand surface (`#1E2227` in light and dark). The app's mark and name sit on the left, and the app's own links on the right. A 3 px line along its bottom edge runs from the logo's blue (`#338CED`) to its orange (`#E76624`).
-2. **The emblem.** A disc with a shape in it, so the state is a shape as well as a colour. When it is working, a thin ring in the logo's blue surrounds it. The ring is one colour, never blue to orange, because a split ring reads as another well-known pair of rings. It is the only large graphic in a window.
-3. **The page.** A pale cool grey (light) or near black (dark), with white or slightly raised cards. The band and the emblem are then the only strong things.
-4. **The banner** (About only): the band made large, with the mark, the name, the version and a few faint stars. It is the one place decoration is allowed.
-
-The shared library holds no app's mark: each app passes its own mark to the band (`BrandHeader.Mark`). Chappa'ai and MALP take the same tokens, styles and controls and bring their own mark.
+The shared library holds no app's mark. Each app passes its own to the band (`BrandHeader.Mark`).
 
 ## 3. Colour
 
-All colours are tokens (`Brand.<Name>`), looked up as dynamic resources, so one dictionary swap changes every window. Three dictionaries hold the same keys: `BrandLight.xaml`, `BrandDark.xaml` and `BrandHighContrast.xaml`. `BrandTheme.Follow` puts the current set at the top level of the application's resources. It swaps the set there when Windows' theme or high contrast changes. A swap inside the dictionary loaded from `Brand.xaml` does not reach windows that are already open, so it is not used. A test with a real application and an open window checks dark, high contrast and light.
+Every colour is a token (`Brand.<Name>`), looked up as a dynamic resource. Light, dark and high contrast hold the same keys, so one swap changes every window. `BrandTheme.Follow` swaps the set at the top level of the application's resources. A swap inside `Brand.xaml` does not reach windows that are already open.
 
-| Token | Light | Dark | High contrast |
-|---|---|---|---|
-| `Brand.Window` | #F3F5F8 | #14171B | Window |
-| `Brand.Card` | #FFFFFF | #1D2127 | Window |
-| `Brand.Well` | #E9EDF2 | #0F1215 | Window |
-| `Brand.Header` | #1E2227 | #1E2227 | Window |
-| `Brand.HeaderRim` | #2B3037 | #2B3037 | WindowText |
-| `Brand.HeaderHover` | #2B3037 | #2B3037 | Window |
-| `Brand.Text` | #14181D | #F2F4F6 | WindowText |
-| `Brand.TextSecondary` | #4A5461 | #A9B1BB | WindowText |
-| `Brand.TextDisabled` | #7C8591 | #79818B | GrayText |
-| `Brand.HeaderText` | #F2F4F6 | #F2F4F6 | WindowText |
-| `Brand.HeaderMuted` | #A3A9AF | #A3A9AF | WindowText |
-| `Brand.AccentText` | #165CB8 | #6AADF5 | HotTrack |
-| `Brand.QuietEdge` | #165CB8 | #6AADF5 | WindowText |
-| `Brand.DangerText` | #B42828 | #FF8D8D | WindowText |
-| `Brand.Accent` | #1B66C9 | #4C9AF2 | Highlight |
-| `Brand.AccentHover` | #1757AE | #6AADF5 | Highlight |
-| `Brand.AccentPressed` | #124790 | #3C86DB | Highlight |
-| `Brand.OnAccent` | #FFFFFF | #0A1220 | HighlightText |
-| `Brand.Focus` | #1B66C9 | #79B6FF | Highlight |
-| `Brand.FocusOnHeader` | #79B6FF | #79B6FF | Highlight |
-| `Brand.Ring` | Transparent | Transparent | WindowText |
-| `Brand.Border` | #D9DFE6 | #2D333B | WindowText |
-| `Brand.BorderControl` | #7A8594 | #7C8591 | WindowText |
-| `Brand.KnobOn` | #FFFFFF | #0A1220 | HighlightText |
-| `Brand.KnobOff` | #5A6472 | #C5CCD5 | WindowText |
-| `Brand.Good` | #1C7C45 | #3DBB78 | WindowText |
-| `Brand.Paused` | #5B6675 | #9AA5B4 | WindowText |
-| `Brand.Warning` | #9A5B00 | #E8A93A | WindowText |
-| `Brand.Problem` | #C23030 | #FF7B7B | WindowText |
-| `Brand.GoodTint` | #381C7C45 | #403DBB78 | Transparent |
-| `Brand.PausedTint` | #385B6675 | #409AA5B4 | Transparent |
-| `Brand.WarningTint` | #389A5B00 | #40E8A93A | Transparent |
-| `Brand.ProblemTint` | #38C23030 | #40FF7B7B | Transparent |
-| `Brand.Blue` | #338CED | #338CED | WindowText |
-| `Brand.Orange` | #E76624 | #E76624 | WindowText |
-| `Brand.Star` | #A3A9AF | #A3A9AF | Transparent |
+- `TextDisabled` is only for things that are off, and is never the only sign that they are.
+- `AccentText` and `DangerText` are darker or lighter than the fills `Accent` and `Problem`: text needs 4.5 to 1, a fill 3 to 1.
+- `Good`, `Paused`, `Warning` and `Problem` are never the only signal. Each has its own shape (circle, ring, triangle, diamond) and a word.
+- The blue to orange gradient is used for the line under the band and the progress bar, and nowhere else.
 
-Notes:
-
-- **Surfaces.** `Window` is the page, `Card` is a raised card on it, `Well` is a sunken area (a disabled number box, a code block), `Header` is the band.
-- **Text.** `Text` is for what a person reads, and `TextSecondary` for notes and units. `TextDisabled` is only for things that are off. It is exempt from contrast, as WCAG allows for disabled controls, and is never the only way to tell something is off.
-- **Two text accents.** `AccentText` (quiet buttons and Learn more) and `DangerText` (the removal buttons) are separate from the fills `Accent` and `Problem`. Text needs 4.5 to 1 and a fill needs 3 to 1, so the text versions are darker in light and lighter in dark.
-- **State.** `Good`, `Paused`, `Warning` and `Problem` are the four states. They are never the only signal: each has its own shape (circle, ring, triangle, diamond) and a word. The `*Tint` tokens are the faint halo behind the emblem and are decoration only.
-- **The brand pair.** `Blue` and `Orange` are the logo's colours, and `Hairline` is the gradient between them. The gradient is used only for the line under the band and the progress bar's fill. The ring on the working emblem is `Blue` alone.
-- **Stars.** `Star` is the faint dots on the About banner.
-
-### High contrast
-
-In a Windows high contrast theme the brand colours disappear. Every token in `BrandHighContrast.xaml` is a Windows system colour. The file has no colour of its own, and a test fails if it ever gets one. So the window follows whichever theme the person chose:
-
-- surfaces are `Window`, text is `WindowText`, a link-like accent is `HotTrack`, the primary button is `Highlight` with `HighlightText`, disabled things are `GrayText`;
-- the band is a window-coloured bar with a `WindowText` line under it, and the hairline is that one line. The tints, the halo, the stars and the shadows are gone;
-- the four states are all `WindowText` and differ only by shape and word, which is why the shapes exist;
-- borders are `WindowText`, one pixel, so every card and control has an edge. The quiet buttons have no fill: Licence, Delete logs, the removal buttons, and Settings and About on the band. They take their edge from `Brand.Ring`, which is clear in the light and dark sets and `WindowText` here. So they too look like buttons.
-
-Puddle Jumper also follows a change from one high contrast theme to another while it is open, such as high contrast black to white. The answer to "which set" stays high contrast, so a swap would do nothing. The colours stay as Windows had them when the set was loaded. So `BrandTheme.Follow` keeps a snapshot of the six Windows colours the high contrast set takes: window, window text, highlight, highlight text, hot track and grey text. It loads the set again only when one of them differs from the last load. Windows sends a report for many settings, and several times for one change. A report that moves neither the set nor a colour leaves the dictionary alone, and so every open window. The first report can arrive before WPF has updated its own copy of the colours. So the follower looks once more a second after the last report. This is the same wait as `LookWatcher`, the tray icons' watcher. Its timer is stopped and detached when the follower is let go. After a look that reloaded, the follower tells its callback again. Tests hold four things. The open windows' tokens take the new colours, and the stand-in for the application's resources is told no more than the application's is. Colours that arrive after the first look are taken by the later one. A report that moves nothing loads nothing. A follower let go of with a look waiting does nothing and is not kept alive. `BrandTheme.cs` is in the shared library, which Chappa'ai and MALP are built against. Neither calls it today. Puddle Jumper does, and so does the shared progress window, which only Puddle Jumper uses. So nothing changes for Chappa'ai and MALP now, and when they do call it their high contrast follows the same way. In high contrast the logo is the one-colour mark (`assets/logo-pj/mark-mono.svg`). It is drawn by reference to Windows' text colour, so it follows without being drawn again.
-
-The gallery draws high contrast with a stand-in for Windows' "High contrast black" colours, because a test cannot switch on the real theme. These are the `-high-contrast` set of pictures.
+**High contrast** uses only Windows' system colours, and a test fails if a colour of our own gets in. The tints, stars and shadows go. The four states differ by shape and word. Every card and control has an edge, quiet buttons included. The logo is the one-colour mark. A change from one high contrast theme to another while the app is open is followed too: `BrandTheme.Follow` compares the six Windows colours it uses, and looks again a second after Windows' last report, because the first can come before WPF has the new colours.
 
 ## 4. Contrast
 
-Every pairing the design uses is listed in `BrandContrast.Pairings` and checked by `BrandTokenTests` for light and for dark (text 4.5 to 1 or better, shapes a person must see 3 to 1 or better, WCAG 2.2). The table below is worked out from the same token files, and `ContrastTableTests` fails when a row differs from them, so it cannot drift.
+Every pairing the design uses is in `BrandContrast.Pairings`, checked by `BrandTokenTests` (WCAG 2.2). The table is worked out from the token files, and `ContrastTableTests` fails when a row differs.
 
 | Drawn | On | Used for | Light | Dark | Needs |
 |---|---|---|---|---|---|
@@ -171,575 +121,202 @@ Every pairing the design uses is listed in `BrandContrast.Pairings` and checked 
 | `ChartLimit` #9A7000 / #F2C230 | `Card` #FFFFFF / #1D2127 | the history chart's allowance line on a card | 4.48 | 9.65 | 3 |
 | `ChartLimit` #9A7000 / #F2C230 | `Window` #F3F5F8 / #14171B | the history chart's allowance line on the window | 4.10 | 10.73 | 3 |
 
-The brand blue and orange are not text colours and are not asked to be. Under the band they form a line that carries no information a word does not also carry. They have more than 3 to 1 on the band. In the progress bar they do carry information: how far the work has gone. So the fill sits on a `Card`-coloured track, where it has at least 3.32 to 1. The track's end is drawn in `BorderControl`, 3.43 to 1 on the window. The track used to be on the sunken `Well`. There the fill had only 2.82 to 2.92 in the light set, and the track's old `Border` edge had 1.23 on the window. `BrandTokenTests` reads those edges from the drawn pixels in light, dark and high contrast.
-
-Every edge or line the styles draw is either in the table or listed in `BrandContrast.UncheckedLines`, with the reason it needs no 3 to 1. A test reads the styles and fails for one that is neither. The test names the surfaces each checked edge is drawn on and asks for each of those rows. A known edge put on a new surface has to be added to the test by hand. The one that matters is `Border` (#D9DFE6 light, #2D333B dark). In light it has 1.23 to 1 on the window and 1.34 on a card; in dark, 1.41 and 1.27. It is the edge of the cards, the stat tiles, the footer bar, the dividers, the menu separators and the hero's disc. These are decoration: a card also differs by its surface and shadow, and its words tell what it holds. It is also the edge of disabled buttons and number boxes, which WCAG exempts. No button, switch or box a person uses is outlined in it. The one thing outlined in it that takes the keyboard is a stat tile whose figure is cut. It takes the keyboard only so that its tooltip can show the whole figure. Pressing it does nothing. While it has the keyboard, the focus ring marks it (`Focus`, in the table on the window and on a card). High contrast has no table here: its colours are Windows' own, and the shared tests check the same pairs on Windows' four contrast themes.
+Every other line the styles draw is in `BrandContrast.UncheckedLines` with the reason it needs no 3 to 1. The one that matters is `Border`, the edge of cards, tiles and dividers: it is decoration, since a card also differs by its surface. No button, switch or box a person uses is outlined in it.
 
 ## 5. Type
 
-Segoe UI Variable Text where Windows has it (Windows 11), Segoe UI otherwise. The token is `Brand.Font.Text`, with `Brand.Font.Display` for large sizes. Sizes are given at Windows' 100 percent text size. Every text style hands its size, line height and widths to `TextScale`. So all of them follow Windows' Text size setting, and the layout grows with them.
+Segoe UI Variable where Windows has it, Segoe UI otherwise. Every text style follows Windows' Text size setting through `TextScale`, and the layout grows with it.
 
-| Style (`Brand.Style.Text.*`) | Size / line | Weight | Used for |
-|---|---|---|---|
-| `Hero` | 28 / 34 (Display face) | Semibold | the one headline of a window |
-| `Numeric` | 32 / 36 (Display face) | Semibold, tabular figures | the figure in a tile |
-| `Title` | 20 / 26 | Semibold | a dialog's question, "Settings" |
-| `Subtitle` | 16 / 22 | Semibold | the step in the progress window |
-| `Body` | 14 / 20 | Regular | everything a person reads first |
-| `Secondary` | 13 / 18 | Regular | notes behind a disclosure, units |
-| `Caption` | 12 / 16 | Regular | "Checked 10:42", legal text |
-| `Section` | 13 / 18 | Semibold | the small heading above a group |
-| `Label` | the control's own | Regular | text inside a button: wraps and is centred |
-
-Rules: one size step between neighbours at most; sentence case everywhere; no all capitals; no italics; a window has at most one `Hero` and the page never has more than three sizes on it.
+Neighbours differ by one size step at most. Sentence case everywhere: no all capitals, no italics. A window has at most one `Hero` and three sizes.
 
 ## 6. Spacing, radius and elevation
 
-**Spacing** is a 4 point grid: `Brand.Space.1` to `.7` are 4, 8, 12, 16, 24, 32 and 48. Windows have a 28 px side gutter (`Brand.Gutter`); a card's rows have 20 px; the footer bar is 16 px high on each side of its buttons. The smallest control is 36 px high (`Brand.Size.Control`).
-
-**Radius.** `Small` 6 (a tooltip), `Control` 8 (a button, a text box), `Card` 12 (a card, a tile, a menu), `Pill` 999 (a switch). Nothing else.
-
-**Elevation** has three levels and no more:
-
-| Level | What | How |
-|---|---|---|
-| 0 | the page | none |
-| 1 | a card or tile | a 1 px `Border` line, and a shadow of blur 18, depth 3, opacity `Brand.ShadowOpacity` (0.10 light, 0.35 dark, 0 in high contrast) |
-| 2 | a menu, a tooltip | the same colour and opacity of shadow: a menu's is level 1's, a tooltip's smaller (blur 12, depth 2); with a `BorderControl` line |
-
-Dialogs are not elevated: they are windows, and Windows draws their shadow.
+A 4 point grid (`Brand.Space.1` to `.7`). Windows have a 28 px side gutter, card rows 20 px. The smallest control is 36 px high. Three levels of elevation: the page, a card or tile, a menu or tooltip.
 
 ## 7. Motion
 
-Motion follows the family's rules (`lib/sgc-shared/DESIGN_SYSTEM.md` section 9): short Fluent transitions for controls, the hero, Learn more and the dialogs; one signature moment, the ring locking in when sharing connects while the window is open; and two loops, the breath and the mark in About. This section is about the breath. While the state is Good, the halo behind the emblem eases between its resting size and 6 percent larger, and between full strength and 55 percent, over 2.6 seconds each way (`BrandMotion.Breathe`, a sine ease).
+The family's rules are in DESIGN_SYSTEM section 9. There are two loops: the picture in About, and the breath, a slow swell of the halo while sharing works.
 
-Rules for the breath:
-
-- It stops, and the emblem is still, when Windows' animation effects are off, over Remote Desktop and without hardware drawing (`MotionPreference.PrefersStill`). It follows that setting while the window is open.
-- It stops while the window is not shown or is minimised. WPF still counts a minimised window as shown, so the breath watches the window's state too. It stops while the PC is locked or the session is disconnected (`SystemEvents.SessionSwitch`). That is one answer for the whole app. It is followed from the first breath, and Windows is asked then whether the PC is locked and whether the session is disconnected. So a state that turns Good, or a window that opens, while the PC is locked stays still until it is unlocked. Being connected again is not being unlocked, but Windows is asked again then whether it is still locked. At an unlock, Windows is asked whether a screen is connected. So a report that never came does not keep the breath still for good. It also stops when the state is not Good. A paused, warned or failed emblem never moves. A window that is only covered by another keeps breathing. WPF does not say when that happens, and finding out would cost more than the breath does.
-- Asking again does not start it again. It changes only when whether it should breathe changes. So a window going from normal to maximised does not make the halo jump back to its resting size. When it stops, the clocks that drive it are taken out of WPF's timing tree, so none is left ticking.
-- It is drawn at 20 frames a second (`BrandMotion.FramesPerSecond`), not WPF's 60. The breath takes five seconds a cycle, so more frames would add no change anyone can see.
-- No state change is animated: the shape and colour change at once. The hero is a polite live region, so a screen reader is told when what it says changes. It is not told when only a number in it changes, such as "Helping 3 people" becoming "Helping 4 people" with a reading. It is not told while the hero is off the screen.
-- No transitions on buttons beyond colour; no slides, no fades of whole windows.
+- The breath stops when Windows' animation effects are off, over Remote Desktop, without hardware drawing, while the window is hidden or minimised, and while the PC is locked. A window only covered by another keeps breathing: WPF does not say when that happens.
+- It runs at 20 frames a second, which is enough for a five second cycle.
+- A screen reader is told when the state changes, not when only a number in it does.
 
 ## 8. Icons
 
-Segoe Fluent Icons where Windows has it, Segoe MDL2 Assets otherwise (`Brand.Font.Icon`). Icons are used for three things only: the info glyph (U+E946), the disclosure chevron and the title bar's own buttons (Windows draws them). Every icon has an accessible name on its control; none stands alone. The four state shapes are drawn as vector shapes, not font glyphs, so they never depend on a font. The app's mark is the app's own picture and is drawn once, in the band.
+Segoe Fluent Icons where Windows has it, Segoe MDL2 Assets otherwise, for the info glyph and the disclosure's chevron. The state shapes are drawn as vectors, so they never depend on a font. No icon stands alone: its control has a name.
 
 ## 9. Components
 
-All in `src/Sgc.Shell/Design/`, shown in the `components-*.png` pictures.
+All are in sgc-shared's `src/Sgc.Shell/Design`, and drawn in the `components-*.png` pictures. What a style does not say for itself:
 
-| Component | Style or class | Notes |
-|---|---|---|
-| Window | `Brand.Style.Window` | page colour, text colour, font |
-| Brand band | `BrandHeader`, `Brand.Style.Header` | mark, name, links; 3 px hairline |
-| Banner | `Brand.Style.Banner` | the band, large, with stars (About) |
-| Status hero | `StatusHero`, `Brand.Style.Hero` | emblem, headline, one line; polite live region; the name a screen reader hears is "headline. line", the item status is the level in words |
-| Stat tile | `StatTile`, `Brand.Style.Stat` | label, number, one small detail; read as "5 connections today, 350 KB data used". A figure too wide for its tile is drawn smaller (`FigureFit`), down to half its size; beyond that it is cut short with an ellipsis on one line, never wrapped, and the whole figure stays in the name a screen reader says; while it is cut the tile also shows the whole figure in a tooltip, and the keyboard can reach the tile (a tab stop only then, or while a person who was on it when the figure stopped being cut has not left it, so their place is not taken) so the tooltip shows for it too; a tooltip or Focusable the app sets itself is the app's and is left alone |
-| Card | `Brand.Style.Card` | elevation 1 |
-| Primary button | `Brand.Style.Button.Primary` | one per window, the safe choice; accent fill |
-| Secondary button | `Brand.Style.Button.Secondary` | an outline |
-| Quiet button | `Brand.Style.Button.Quiet` | text only, accent text |
-| Quiet danger button | `Brand.Style.Button.QuietDanger` | danger text and a 1 px outline in the same colour (Windows' text colour in high contrast), so it is told apart by a shape, not by colour alone; the removal buttons |
-| Header button | `Brand.Style.Button.Header` | a link on the band |
-| Switch | `Brand.Style.Switch` | a check box drawn as a switch; 36 px high |
-| Number box | `Brand.Style.TextBox` | right aligned numbers, 8 px radius, visible edge |
-| Progress bar | `Brand.Style.ProgressBar` | filled with the hairline, on a `Card`-coloured track with a `BorderControl` edge (both 3 to 1, section 4) |
-| Disclosure | `Brand.Style.Disclosure`, on a `Disclosure` (an expander) | an expander with a quiet "Learn more" header, closed by default; to a screen reader and to Tab it is the header alone, one button with one name |
-| Info glyph | `Brand.Style.InfoGlyph` | a toggle with a 44 px touch target (it and the circle grow with the text size) around a 32 px circle; its keyboard ring is round and close around the circle (`Brand.Style.FocusVisual.Round`); it opens a note beside its control |
-| Footer bar | `Brand.Style.FooterBar`, `Brand.Style.Divider` | where the buttons live, always in view |
-| Menu | `Brand.Style.ContextMenu`, `.MenuItem`, `.MenuSeparator` | the tray menu |
-
-Every control keeps the repository's accessibility rules. Each has an accessible name and help text. The focus ring is visible (`Brand.Focus`, 2 px, 3 to 1 on every surface). Content scrolls and the buttons stay in view. Button rows sit in a wrapping panel. Errors go in a read-only text box with a live setting.
+- **Status hero.** A screen reader hears "headline. line", and the level in words as its status.
+- **Stat tile.** A figure too wide for its tile is drawn smaller, down to half its size, then cut on one line. While it is cut, the tile takes the keyboard and shows the whole figure in a tooltip.
+- **Primary button.** One in a window, and the safe choice.
+- **Quiet danger button.** Danger text and an edge in the same colour, so it is told apart by a shape too.
+- **Disclosure.** To a screen reader and to Tab it is one button with one name.
+- **Info glyph.** It expands and collapses, it is not an on and off switch. Open is shown by a solid "i", not by colour alone.
+- **Shield.** A button whose press always ends in Windows' permission question wears the Windows shield. The shield is drawn and not spoken, so the button's hint says "Windows asks for your permission."
 
 ## 10. Word budget
 
-A hard limit on the words a person can read in a window as it opens: text that is on screen, not collapsed, counting words and not symbols. Everything that explains is behind a closed "Learn more" or an info glyph, and is counted separately. `WordBudgetTests` counts the mock-ups and the real windows, in each state that changes what is on show, and fails if one goes over.
+`WordBudgetTests` counts the words on show in each real window, in each state, and the words behind Learn more. The recorded number is the true one, so a sentence added or cut fails the test. A number goes up only on purpose.
 
-The main window's rows are counted on the real window, with real readings and in a 12-hour clock. With real readings the period has a start date, so a tile says "Connections this month", three words. In a 12-hour clock the time says "AM" or "PM", a word that "Checked 10:42" has not; a 24-hour clock is one word fewer. The other rows are counted on their mock-ups. The real windows are held to the same budgets by their own tests.
-
-| Window | Budget | Now | Behind a disclosure |
-|---|---|---|---|
-| Main, checking | 10 | 9 | none |
-| Main, not answering yet | 21 | 21 | none |
-| Main, ready to start (the first start on an account) | 30 | 30 or fewer | Learn more (50 words) |
-| Main, an administrator has to start sharing | 18 | 18 or fewer | Learn more (31 words) |
-| Main, sharing or stopped, on an account that is not shown the numbers | 18 | 18 or fewer | Learn more (9 words) while sharing, none when stopped |
-| Main, needs putting right | 18 | 18 or fewer | none |
-| Main, switched off | 20 | 20 or fewer | none |
-| Main, settings were reset | 21 | 21 | none |
-| Main, ready | 33 | 33 | Learn more (85 words, held to 104) |
-| Main, ready, stricter network | 35 | 35 | Learn more (108 words, held to 127) |
-| Main, ready, with past months' totals (closed, as it opens) | 35 | 35 | Learn more (as Main, ready) |
-| Main, helping | 33 | 33 | Learn more (as Main, ready) |
-| Main, helping, stricter network | 37 | 37 | Learn more (as Main, ready, stricter network) |
-| Main, stopped | 39 | 39 (35 until it said since when it is off) | none |
-| Main, warning | 37 | 37 | Learn more (32 words) |
-| Main, warning, with people | 36 | 36 | Learn more (14 words) |
-| Main, warning, stricter network | 37 | 37 | Learn more (63 words) |
-| Main, warning, retry time and stricter network | 37 | 37 | Learn more (71 words) |
-| Main, warning, nobody can reach it | 38 | 38 | Learn more (55 words) |
-| Main, problem | 39 | 39 | Learn more (19 words) |
-| Main, Snowflake missing | 21 | 21 | Learn more (29 words) |
-| Main, Snowflake missing and its copy too | 24 | 24 | Learn more (33 words) |
-| Main, Snowflake blocked by an antivirus | 27 | 27 (25 until the line said whose file it is, #279) | Learn more (29 words) |
-| Settings, usual | 61 | 61 (58 on a PC with no battery, which has no Pause on battery; 81 for the installed copy, which has Remove Puddle Jumper and Open Puddle Jumper when I sign in to Windows with its line) | an info glyph beside each of seven settings (about 220 words, the speed and logs notes being the longest) |
-| Settings, standard account (sgc-labs/PuddleJumper#206) | 76 | 76 (92 for the installed copy): the usual words, the two lines under the title (the second says how to get an administrator, #212), and no Remove section | the same |
-| Settings, speed could not be read | 71 | 71 | the same |
-| Settings, spread switched on | 77 | 77 | the same |
-| Settings, speed limit on | 67 | 67 | the same |
-| Settings, list of countries missing (the button shows) | 67 | 67 | the same |
-| Settings, countries could not be checked | 64 | 64 | the same |
-| Settings, list of countries old | 70 | 70 | the same |
-| Settings, all of it at once (installed copy, spread, speed limit, list old) | 112 | 112 | the same |
-| Settings, all of it at once, speed could not be read | 110 | 110 | the same |
-| About | 55 | 55 (58 until the saved file was called a log file; 63 until #198 shortened the line under Save a log file) | "Is it safe for me?" (seven short answers, #89) and "Legal, and what is shared" (about 170 words, including what Snowflake is and that sites see a Tor address, #171) |
-| Remove Puddle Jumper question | 34 | 34 | Learn more (16 words); the other questions have their own budgets, below |
-| Progress: working | 8 | 4 | none |
-| Progress: done | 7 | 4 to 7 | none |
-| Progress: failed | 27 | 8 to 27 | a reason of more than 13 words is shown as a short line of at most 13 words that says whether anything was changed and what to do next, and the whole of it is behind Learn more (up to about 35 words); one reason is shown whole however long (below) |
-| Tray menu and note | 48 | 48 | none (a menu) |
-| Installer readme page | 90 | 78 | none (a plain text page) |
-
-Settings is counted in the real window, by state. The usual state was held to the 60 the design asked for until #111 added "Check for new versions" (four words, in every state), which took it to 63 (61 now, in the table above); the switch is a choice a person must be able to see and turn off, so it is on show and not hidden to keep the number. A line that says something a person must know to agree to what the control does is on show only while it applies, and is short (about 16 words at most): that the speed could not be read, that a spread limit stops sharing for the rest of the day, that the speed limit is a guide, why Delete logs is greyed out, and why country counts are off or old. Each is then counted in the state it belongs to, with its own budget a little over what was measured, and the worst of them together is held to its true count (112 in the installed copy, whose sign-in switch has a line on show, #89). The budgets are a guide against wordiness, not a hard limit. The states cannot hide a fact: the longer sentence for each is still behind its glyph. The notice for an update while the window was open is not counted: it appears only when there is something to fix, and carries its one button.
-The questions each have a budget of their own, counted in the real window (the question, its line, "Learn more" and the two buttons), because a question that must say what it does cannot all be as short as the removal question. The number is the true one, held by `WordBudgetTests` (`EachQuestionKeepsItsShownAndBehindWordBudgets`), and no question meets its budget by leaving a consequence out: who is moved to another volunteer's computer, what is deleted, what else is saved and a warning about Tor are on the line, not behind "Learn more".
-
-| Question | On show | Behind Learn more |
-|---|---|---|
-| Remove Puddle Jumper | 34 | 16 |
-| Remove Puddle Jumper, while it is helping nobody (nobody to move, so the line says only what is deleted) | 25 | 16 |
-| Delete the logs (the button) | 29 | 13 |
-| Delete the logs (while turning logs off) | 38 | 13 |
-| Delete the logs (the button, with other changes saved with it) | 39 | 13 |
-| Update the list of countries, or add it | 30 | 23 |
-| Open the new version (Puddle Jumper was updated while Settings was open) | 26 | none |
-| Close Settings without saving | 16 | none |
-| Lowered number of people at once (a higher one asks nothing, #51) | 41 | 6 (that Windows asks next; the warning is shown whole) |
-| Tor is set up here as a bridge (what a bridge is goes behind Learn more; 67 on show until #277) | 42 | 14 |
-| Tor is set up here and its settings could not be read or fully checked (shown whole; 85 until #277) | 68 | none |
-| This PC's services could not be looked at, so whether Tor is here is not known (shown whole; does not say Tor is here; 92 until #277) | 63 | none |
-| The same two questions when Windows asks straight after (Learn more then says so, #284): a bridge, and services that could not be looked at | 42 and 65 | 20 and 6 |
-
-Every main-window state that shows the two tiles was raised by two words. Each tile's label now names what it counts and the time ("Connections today"). Its line says what the data is ("350 KB data used"). So a number is never on show without its unit, and never reads as people connected now. The warning with people already had the room. They rose by up to two more words when each tile said "data used" in place of "shared". The problem state's budget was raised on purpose from 30 to 35, and has been 37 since the tile change. Its footer now has the button DESIGN_SYSTEM section 12 asks every problem for: Save a log file. These five words name the same button as About's. Learn more no longer has to send the person to About, so it went from 21 words to 19. Three of the main window's budgets were moved to fit, not met. Ready (30 to 31), ready with a stricter network (32 to 33) and problem (29 to 30) were each raised by one word to the number measured. "Checked 10:42 AM" is one word more than the time without "AM", which the budgets were first set with. Nothing was shortened to make them fit, and no consequence was taken off the screen. The budgets are still the true numbers, with no headroom in a 12-hour clock. A language that writes its AM and PM marker as two words would be one over. The four tested (en-US, en-AU, de-DE and ja-JP) do not. The two warning states with a stricter network have a "Learn more" of 63 and 70 words; the second includes the retry time. They are held to 65, and to 70 with the retry time, where the design first said about 25. It is closed, and it carries consequences: what the stricter router means, when it tries again and what to check. These are kept rather than cut.
-
-The "Learn more" of the four main-window states where sharing works (ready and helping, on any network) was raised on purpose. It went from 45 to 104 words, or 66 to 127 with a stricter network, to the numbers measured then. The sentence about a VPN is 11 words since a stop lasts through a restart (#278), so both are 19 words shorter now. The added sentence says what a person sees in Resource Monitor or their firewall's log. The program's own page cannot say this for them. It is hedged with "many" because the library also checks addresses a person offers, which can be private. The text says the sharing program does not save a list, and a crash record can hold an address until sharing next starts. A beginner who finds an unfamiliar list of addresses needs this more than the window needs to be short. It is closed, and nothing on show changed (31, 33, 26 and 33 words). The sentence is the one string `SnowflakeSummary.AddressesMore`, used by the window, the mock-up and the tests. It was kept out of About's "Legal, and what is shared" and out of the words before the first start. A person looks for it in the window while sharing runs. The words before the first start keep to what a person might refuse over.
-
-The failed progress window's budget was raised on purpose from 20 to 24. Its line on show used to be "Nothing was changed." or "It may be only part done." alone. What to do next was only behind Learn more: press the same button again, try again, or install Puddle Jumper again from the download page. The line now carries the next step, which the 13 words allow; a line that asks for the SGC Labs folder to be checked may use 15. The window offers only Close, so the next step names the button that started the run: "Press the same button to try again." It was raised again, to 27, when the headline was made to name the job: a headline of up to seven words, the line, Learn more, Close and a four-word fix button. `RealAboutProgressTests` crosses every reason with every fix button. When another program answered Windows' permission step, the line keeps that cause on show ("Windows' permission step went wrong. Press the same button to try again."), so an unusual security event never looks like an ordinary refusal. `RealAboutProgressTests` and `ElevatedProgressModelTests` hold every real reason to this budget.
-
-Both end budgets were raised again on purpose (#253), done from 4 to 7 and failed from 24 to 27, when the statement was made to name the job in place of "Done" and "It did not finish" (11.4). The longest statements are "The list of countries is updated" (6 words) and "The list of countries was not updated" (7), three more than "It did not finish". `RealAboutProgressTests` holds every job's statements to both budgets.
-
-For comparison, the windows before this design carried a sentence under almost every control and a paragraph or two of explanation on the main window and Settings.
-
-Rules that make the budget hold:
-
-1. One statement per window (the hero or the question), then at most one short line. A line aims for eight words, as a guide and not a limit, and says what to do or what happens next, never why. Four kinds of line go well past it. Each is a line that tells a person what they must know and cannot be told in about eight words. The first is the main window's line before the first start, and the questions. What a person must know before agreeing is never shortened away. So their lines are as long as the facts need, and their budgets above are the true numbers. The second is the one line on About that says what the file Save a log file makes, what it holds and that nothing is sent. It is 23 words. The About budget is 63. That includes the five words of "Check for a newer version" and the five of the closed "Is it safe for me?". That disclosure is on show because a beginner must be able to find the answers before they share. The line is not shortened because a person deciding whether to press the button must know that it sends nothing. The third is the fact lines in Settings. They are on show only while they apply and are about 16 words at most (rule 8). The fourth is the line of a progress window whose run did not finish. It says whether anything was changed and what to do next in at most 13 words. Or it shows whole the one reason that is never shortened (19 words). Section 10's table and the paragraph after it say this. Every one of them is still counted in the real window by `WordBudgetTests`, and the budgets are the true numbers.
-2. No sentence under a control, with one exception (rule 8). A control's meaning is its label. What it does in detail is its help text for a screen reader. If a person might wonder, it is also the note behind its info glyph.
-3. Never explain a button that is named after what it does.
-4. The reason, the history and the detail go behind "Learn more". It is closed and is a real disclosure: keyboard, screen reader and high contrast all work.
-5. What a button press comes to ("Nothing was changed.", "Sharing is not running right now.") takes the place of the state's line for ten seconds. So it is a line too, and each note is held to eight words. The window then holds the state's budget with the note's words in place of the line's. `WordBudgetTests` counts every note in every state.
-6. The first start may not hide its substance. Until an account has started or stopped sharing once, the main window's line says who will connect and that they can see this PC's internet address (`SnowflakeSummary.FirstStartLine`). It is on show, with the button. Behind Learn more is every other fact a person might refuse over: who else sees the address, that what people send is encrypted and cannot be read, that they cannot reach the person's files, that sharing carries on after a restart until Stop sharing, and that there is no data limit unless one is set. Start sharing is then offered only in the window, not in the tray's menu, so the words are with the button that is pressed (`StartsInWindow`). Its budget is not met by leaving a consequence out.
-7. A person who uses a screen reader hears a question before a button can be pressed. A question carries its question and line as the window's description (`ConfirmCopy.Spoken`). In a question the keyboard starts on a button, the safe one. So the keyboard's own announcement of that button ("Keep it, button, Changes nothing") still comes with the one live announcement of the question. The question's name is the question and its line. A live region is read by its name, so the line has to be in it. A reader that then walks the window reads the line once more. The Tor warnings of 60 to 80 words can still be cut short, and that is not claimed otherwise. `ConfirmWindowTests` reads the names, descriptions and heading from the automation tree. It counts the live announcements raised (one each). What a screen reader then says, and in what order, has not been run in a reader.
-8. A fact that a person needs to use a control well is never only behind a glyph. It is on show in a short line for as long as it applies (the exception to rule 2). It is also in the help text. A glyph is for the reason, not for the consequence.
+1. One statement in a window, then at most one short line. A line says what to do or what happens next, never why, and aims for eight words.
+2. What a person must know before agreeing is never shortened away and never behind Learn more: who is moved, what is deleted, what else is saved, a warning about Tor.
+3. No sentence under a control. Its label is its meaning. If a person might wonder, the answer is behind its info glyph.
+4. A hint for a screen reader is there only for what the label leaves out. It never repeats the label.
+5. The exception to rule 3 is a fact a person needs to use a control well. It is on show in a short line while it applies, and in the control's hint.
+6. What a press comes to takes the place of the state's line for ten seconds, in eight words or fewer.
+7. Until an account has started or stopped sharing once, the main window says who will connect and that they can see this PC's internet address. Every other fact a person might refuse over is behind Learn more: who else sees the address, that what people send is encrypted, that they cannot reach the person's files, that sharing carries on after a restart, and that there is no data limit unless one is set. Start sharing is offered only in the window then, not in the tray menu, so the words are with the button (`StartsInWindow`).
 
 ## 11. The windows
 
-Sketches are 56 columns wide and not to scale. `[ x ]` is a button, `( o )` the emblem, `v` a disclosure chevron, `(i)` an info glyph. Every visible string is quoted. Strings not quoted are in the pictures only as symbols.
-
-Vocabulary, for every string: Puddle Jumper is the thing that shares, and nothing says "the proxy" to a person. The buttons are Start sharing, Stop sharing, Settings and "Remove Puddle Jumper…".
+Puddle Jumper is the thing that shares. Nothing says "the proxy" to a person.
 
 ### 11.1 Main window
 
-```
-+----------------------------------------------------+
-| [mark] Puddle Jumper                Settings  About | <- band (dark), links at the end
-+====================================================+ <- 3 px blue-to-orange line
-|                      ( o )                          | <- emblem: shape and colour = state
-|                 Helping 3 people                    | <- hero headline, 28/34, one line
-|            Waiting for someone to connect.          | <- one line, 15/22, only when it helps
-|  +-------------------+  +-------------------------+ |
-|  | Connections today |  | Connections this month | | <- two tiles: what is counted, then the number
-|  | 5                 |  | 41                      | |
-|  | 350 KB data used  |  | 4.6 MB data used        | |
-|  +-------------------+  +-------------------------+ |
-|   Learn more v                                      | <- closed
-+----------------------------------------------------+
-| Checked 10:42 AM                   [ Stop sharing ] | <- footer bar: time, and the one action
-+----------------------------------------------------+
-```
+The band; the emblem, a headline of at most five words and one line; two tiles; Learn more; and a footer with the time of the reading and the one action.
 
-Always on screen: the band (name, Settings, About; only About while it is checking, and where this account is not shown the numbers, unless it is an administrator and no account is), the hero, and the footer with the one button the state offers. A state with no button and no time to show (an administrator has to start sharing) has no footer at all, rather than an empty bar. While an antivirus has blocked the sharing program, a second button, Check again, sits beside Open Windows Security: it forgets the block, looks at sharing again (a program the antivirus took away is then said to be missing) and leaves Start sharing to try once more. The hero's line names the file to allow, `sgc-snowflake.exe`, and says it is Puddle Jumper's sharing program, so it is not taken for something else on the PC. The two figures show whenever there is a reading to take them from. The window has no other buttons, no paragraph, no table, with one exception.
+The words of each state are in `SnowflakeSummary`. This is when each is said, where that is not plain:
 
-That exception is a card (`ARelease` in `MainWindow.xaml`), in the part that scrolls. It says a newer Puddle Jumper is out: "Puddle Jumper 0.9.2 is out." Its button, "Open the download page", opens the fixed download page in the browser, and a quiet Later beside it puts the card away while the app runs. While the card is there, Open the download page is the window's one main button and the footer's action gives way to the secondary look. After Later the footer's action leads again. That is the same page and words as "Needs an update" and the refused-permission fix. The card appears only once the timed check or About's button has found a version newer than this one. It is said to a screen reader as it appears, without taking the keyboard, and stays while the app runs. The app downloads and installs nothing. It is not counted in the state budgets: it is there only when there is something to do, and carries its one button.
-
-The timed check (`ReleaseWatch`) runs first at a random time 5 minutes to 6 hours after each start of the app. Then it runs every 20 to 28 hours while the app runs, each time at a random moment. Nothing is kept between runs, so each start brings its own first check. It does not run if "Check for new versions" is off in Settings, which is read again before each check. It is one request, for the repository's releases feed (`ReleaseFeed.Address`, https://github.com/sgc-labs/PuddleJumper/releases.atom). It sends a plain User-Agent, no cookies and nothing that identifies the PC or the person. Redirects are followed only to github.com by https, at most 3. The request is limited to 1 MB and 20 seconds. Every version read from it must have a release's shape, and the page opened is never taken from it. Offline, an error or an odd answer shows nothing, and the next check is tried as usual. Why the feed and not GitHub's "latest release" is in `docs/decisions.md` (15 Dec 2026).
-
-The hero's emblem: circle (Good), ring (Paused), triangle (Warning), diamond (Problem); the tint and halo follow the state; only Good breathes.
-
-#### States and their exact copy
-
-The headline is at most five words. The line is at most eight, except the metered pause's, the stop's, which says since when, and the first start's, which says what a person agrees to. The button is the one the status offers. "Learn more" is closed in every state.
-
-| State | Shape | Headline | Line | Button | Behind Learn more |
-|---|---|---|---|---|---|
-| Ready to start (#278) | ring | Ready to start | People whose internet is censored will connect through this PC. They can see its internet address. | Start sharing | The Tor Project's servers see the address too, and so do two run by Google and BlackBerry. What people send is encrypted, and Puddle Jumper cannot read it. They cannot reach your files. Sharing carries on after a restart. There is no data limit unless you set one in Settings. |
-| An administrator has to start sharing (sgc-labs/PuddleJumper#201) | ring | Not sharing yet | An administrator has to start sharing. | none | People whose internet is censored will connect through this PC. They can see its internet address. Ask the person who looks after this PC, or sign in with an administrator account. (Only a standard account, one whose Windows token is not split and not elevated, and only where something must be put in place first. Otherwise a standard account starts and stops sharing as any other. An administrator, elevated or not, is offered Start sharing, and so is an account Windows would not read, and every account while Windows' Administrator protection is on, where Start sharing says itself why it cannot run.) |
-| Sharing, on an account that is not shown the numbers (#278) | circle | Sharing | Numbers are not shown on this Windows account. | Stop sharing | It can pause by itself, for example on battery. (Windows says the service runs, and its folder is closed to this account. No time. Settings, with the shield, only for an administrator where no account sees them yet, and the line then says: Open Settings to see the numbers.) |
-| Stopped, on such an account | ring | Stopped | It stays off until you start it. | Start sharing | As Stopped, below. |
-| Needs putting right (#278) | diamond | Not running | Start sharing puts this right. | Start sharing, with the shield | (none) |
-| Checking (no answer yet) | ring | Checking… | It will be a moment. | none | none (while there is no answer it lasts for the first three minutes after Puddle Jumper started, however many times it has asked: sharing is set to start a short while after Windows does, which is a minute or two, and Puddle Jumper can start at sign-in. It is counted from the clock, not from a number of misses, because the tray asks every 30 seconds and the window every 5. After three minutes with no answer it says "Not running", at once if Start was pressed, nothing is set up, or Windows says the service is there and stopped (the window asks Windows whenever nothing answers, so a person who opens it by hand with sharing stopped sees "Not running" and Start sharing at the first look). "Stopped" is what Windows reports now, not a promise that nothing is coming: a service set to start after Windows does reads as stopped until its delay is over, so in these first minutes that "Not running" has a Learn more that says sharing may start by itself in a minute or two and that Start sharing starts it now, and it is replaced by "Checking…" (or, for an open window after 15 seconds, "Sharing is not ready yet") at the next poll once Windows says the service is starting: the window asks Windows at every poll while it shows "Not running" for a stopped service in these first minutes, and every 30 seconds after them. A screen reader hears the status "Checking", not the words for a ring) |
-| Not answering yet (an open window, 15 seconds on) | ring | Sharing is not ready yet | Wait a minute, or press Start sharing. | Start sharing | none (shown only by an open window, 15 seconds after Puddle Jumper started, when Windows has not said the service is stopped: it is true whether sharing is still starting or is stuck, and the person is not left with nothing to press. It is the window's alone: the tray keeps "Checking" and offers nothing until the three minutes are up. A screen reader hears the status "Not helping right now", which is true) |
-| Starting | ring | Starting up | This can take a few minutes. | Stop sharing | It can take a few minutes to find out whether it can help anyone. (Start sharing shows "Starting up", with no button, from the press itself, in the window and the tray, not once Windows has answered the press: sc.exe and the wait after it take a few seconds, and Windows is starting the service all that time. If Windows does not take it, what was shown before comes back, with what Windows said on the line.) |
-| Ready | circle | Sharing | Waiting for someone to connect. | Stop sharing | Your network does not limit who can connect. (Before the network has been tested, or after a test that failed: "Puddle Jumper does not know yet what your network allows.") In all four rows that say a network sentence (Ready and Helping, on an open or a stricter network), a VPN sentence follows it, in a paragraph of its own as each subject here is (sgc-labs/PuddleJumper#213): `Stop sharing while a VPN is connected. Press Start sharing afterwards.` (`SnowflakeSummary.VpnMore`), the README's advice in short, and what the code backs: the app does not look for a VPN, so it says this to everyone. It is not in the warning, stopped, paused or problem rows. After the VPN sentence, in the same four rows, comes what a person sees in Resource Monitor or their firewall's log (sgc-labs/PuddleJumper#8): "Resource Monitor or your firewall's log may show addresses you do not recognise. Many will be the people being helped and the servers that help people find you or pass their traffic on, which is normal for sharing like this. The sharing program does not browse or open your files. Puddle Jumper does not show who they are and does not save a list of them." It is `SnowflakeSummary.AddressesMore`, and the README and the release notes say it in their own words. |
-| Helping | circle | Helping 3 people (1 person) | Sharing is working. | Stop sharing | Your network does not limit who can connect. The VPN sentence follows, then the Resource Monitor sentence. |
-| Stopped (#278) | ring | Stopped | Stopped since 21 Dec. It stays off until you start it. | Start sharing | (none) (Without a time the line is "It stays off until you start it." While an earlier sharing program, which keeps no stop, is still in use, it is "Stopped until this PC restarts.", and the tray's tooltip says that line too.) |
-| Paused on battery | ring | Paused on battery | It continues when this PC is plugged in. | Stop sharing | none |
-| Paused on a metered connection (#23) | ring | Paused | This is a limited-data connection. Sharing will continue when it is not. | Stop sharing | Windows says the connection in use has limited data, such as a phone's hotspot. To share on it anyway, switch off Pause on a limited-data connection in Settings. |
-| Paused on a metered connection, in a standard account | ring | Paused | This is a limited-data connection. Sharing will continue when it is not. | Stop sharing | Windows says the connection in use has limited data, such as a phone's hotspot. To share on it anyway, an administrator has to switch off Pause on a limited-data connection. Ask the person who looks after this PC, or sign in with an administrator account. |
-| Paused, data limit used | ring | Paused for now | The data limit is used up. | Stop sharing | It continues by itself: at midnight if the limit is spread across the month, or when the next month starts. |
-| Settings were reset (#278) | triangle | Settings were reset | Check them in Settings, then start sharing. | Start sharing | (none) (The data limit could not be read back from damaged settings. Start sharing in the tray menu is not offered: Open Puddle Jumper is.) |
-| Switched off | ring | Switched off | Sharing is switched off on this PC. | Start sharing, with the shield | (none) (The service is disabled in Windows, or sharing's settings say it is off.) |
-| Snowflake is missing (#81) | diamond | Snowflake is missing | Start sharing puts it back. | Start sharing, with the shield | An antivirus may have removed it. If it goes again, allow it in Windows Security: Virus & threat protection, then Protection history. (Said when the program is not at its name and Puddle Jumper's own copy is the right one. The window and the tray look at the program file for this.) |
-| Snowflake is missing, and its copy too (#192) | diamond | Snowflake is missing | Install Puddle Jumper again. | Open the download page | An antivirus may have removed it. First allow it in Windows Security: Virus & threat protection, then Protection history. |
-| Blocked by your antivirus (#82) | diamond | Blocked by your antivirus | Allow sgc-snowflake.exe, Puddle Jumper's sharing program, in your antivirus. | Open Windows Security, and beside it Check again | This is most likely a false alarm. Allow it in Windows Security: Virus & threat protection, Protection history. If you use another antivirus, allow it there. Then start sharing again. (Said when Windows answers a Start with "virus infected". A missing program comes first.) |
-| Did not stay on | diamond | Did not stay on | Start it again. | Start sharing | If this keeps happening, open About and press Save a log file. (After Start was accepted it says "Starting up" for 30 seconds, and for up to 3 minutes while Windows says, after the press, that the service is starting or running, because a service that was already starting can take longer to answer; Windows saying it is stopped, or three minutes with no answer, ends it, at the next time Windows is asked (the window asks every 30 seconds then). While it waits no button is offered. The tray asks Windows only whether sharing is there at all, not whether it is stopped or starting (it also looks whether the program is there, sgc-labs/PuddleJumper#81), but it shares what an open window learned, so with the window open it has the same patience; with no window open it is 30 seconds.) |
-| Running, and not answering | triangle | Cannot check sharing | It may still be on. | Stop sharing | If this keeps happening, open About and press Save a log file. (Only while Windows says the service is running and its page does not answer. When Windows says it is paused instead, the window says "Stopped", as it does when the page says so, with Start sharing. A service that Windows says is still starting or stopping is said to be neither: after Start, one still only starting at the three minutes is "Did not stay on".) |
-| Starting soon (#159) | ring | Starting soon | Windows will start sharing soon. | Start sharing now | Windows starts sharing a minute or two after this PC starts. Start sharing now does not wait. (Shown instead of "Not running" when Windows says the service is stopped, the service is set to start a short while after Windows does, and Windows started less than 5 minutes ago: nothing is wrong. Read from Windows' own service settings and the time since this PC started, by the window, when it learns that the service is stopped; once those 5 minutes are over, a stopped service is "Not running".) |
-| Not running | diamond | Not running | Start it to share again. | Start sharing | If this keeps happening, open About and press Save a log file. (In the first three minutes after Puddle Jumper started, when Windows says the service is stopped and nothing was pressed, and it is not "Starting soon": "If Windows has only just started, sharing may start by itself in a few minutes. Start sharing starts it now.") |
-| Warning, with people | triangle | Helping 3 people | New people cannot connect just now. | Stop sharing | A Tor Project server did not answer as expected. This usually clears by itself. (No advice to check this PC's internet connection: people are connected, so it is online. On a stricter network the stricter network's note follows.) |
-| Warning, none | triangle | Server not answering | New people cannot connect just now. | Stop sharing | A Tor Project server did not answer as expected. This usually clears by itself. If this lasts an hour, your network, your internet provider, a firewall or an antivirus may be blocking it. |
-| Warning, nobody can reach it (#85) | triangle | Connections are failing | People cannot reach this PC just now. | Stop sharing | The last 6 people the Tor Project sent to this PC could not connect to it. A firewall, an antivirus or a VPN on this PC, or the network itself, may be blocking the connections sharing needs. Work, school and public networks often do. Puddle Jumper keeps trying, and the warning goes once someone connects. (No stricter-router sentence: it says nothing is wrong.) |
-| Ready, stricter network | circle | Sharing | Your network limits who you can help. | Stop sharing | Your router only lets in connections it is expecting, as most home routers do. So Puddle Jumper can help some people but not others. Nothing is wrong, and nothing needs changing. The VPN sentence follows, then the Resource Monitor sentence. |
-| Helping, stricter network | circle | Helping 3 people | Your network limits who you can help. | Stop sharing | The same note, then the VPN sentence, then the Resource Monitor sentence. |
-| Error | diamond | Something went wrong | It tries again every 5 minutes. | Stop sharing | If this keeps happening, open About and press Save a log file. |
-| Unknown state | diamond | Needs an update | Update Puddle Jumper to check on sharing. | Open the download page (opens the page Puddle Jumper is downloaded from in the browser, the same page and words as the refused-permission fix) | This version does not know what Puddle Jumper reported. |
-
-"People cannot reach this PC just now" is said when three things hold. The sharing program reports that the last 6 people the Tor Project matched with it, in a row, could not open their connection to it (`sgc_snowflake_unopened_in_a_row`). This is the library's "Timed out waiting for client to open data channel". The Tor Project's servers answer. And nobody is connected. In the test virtual machine with outbound UDP blocked, every match failed (4 of 4). The window said that sharing was ready for as long as it ran, which was not true. A stricter home router alone sees some fail too (2 of 6 on one evening with UDP open), so a short run is not enough. At the pace seen there, 6 in a row is about 9 minutes of matches on a blocked network, and rare on one that works. The count is per run of the sharing program and goes back to none when someone connects. So the warning goes at once then. A server that did not answer is said first, as it explains the failures too. A sharing program from before this does not report the count, and the window then never shows this warning. Its Learn more names what may be blocking it and does not say how to unblock it. The app cannot tell which it is, and on a work or school network it is not the person's to change.
-
-The "Something went wrong" state has no button to try at once. That is a choice, not a limit. The host reports this state only when a run could not start and no run exists now (`snowflake/host/host.go`, `state()`: `h.cur == nil && h.lastErr != nil`). So nobody is connected in it, and a restart disconnects no one. The host waits five minutes after such a run (`errorRetry`, kept in `notBefore`). Only the process starting again clears that wait. Windows' pause and continue messages, which Stop sharing and Start sharing send, do not touch it. A new process starts with `notBefore` at zero, so it tries at once. But a new process needs the service itself stopped and started, and the people signed in at the PC may not stop the service (`ServiceSddl`). So a "Try now" would need Windows' permission question. The line says what is true: it tries again every 5 minutes. The footer offers Stop sharing (#278): sharing is on and keeps trying, and that button is the only way to switch it off. The log file is one press away in About, and Learn more says so.
-
-Figures. The tile labels are "Connections today" and "Connections this month". Counting from the start of the period (the day of the month the data limit starts on) is "this month", with no date: "since 1 Dec" did not say it was the start of the month. A screen reader says the date too ("44 connections this month, from 1 Dec"). A PC set up on the 5th says "Connections since 5 Dec", the day the proxy's totals were first made. When the proxy does not say, as the 0.8.0 beta's does not, it is "this month". The label says what the number counts and the time it covers. So the number is never on show without its unit, since at a large text size the line under it can be scrolled out of view. It reads as a count over that time, never as people connected now. Above all, it must not read that way beside a headline that says nobody can connect just now. It says connections, not people: one person can make several, and the proxy counts connections. Each tile shows the number large and, under it, "350 KB data used". That is the data this PC sent and received, with the unit Windows people know. The number counts the connections open now as well as those that finished. So a tile never shows fewer than the headline's "Helping N people". The proxy counts a connection only when it ends, so a first person still connected used to read as "0 connections" beside "Helping 1 person". When a connection ends, the headline drops it at once. The proxy adds it to its totals at its next report, at most 10 seconds later, so for those seconds the tiles are one lower. The tile is read as "5 connections today, 350 KB data used". Its help text says "Connections open now and those that finished, and the data this PC sent and received." The footer's "Checked 10:42 AM" is the time of the reading, to the minute, in the clock Windows is set to. On a 24-hour clock it is "10:42". It never shows seconds.
-
-A button press can end in a note, such as "Nothing was changed.", "Sharing is not running right now.", "Sharing is missing from this PC." or "Settings did not open. Try again." The note takes the place of the state's line for ten seconds, in the same place and size. It is announced like any change of the statement. Each is eight words or fewer, and `WordBudgetTests` counts them all in every state. When a run of the helper (a Start sharing that has something to put right) did not finish, the line is the progress window's short line for the run when it fits the line's eight words. Those that name the next step are longer, so then the line says only what is true of the PC: "Nothing was changed." or "It may be only part done." A reason that is itself a line is said as it is. The whole reason the run came back with, in its own plain words, is put first behind Learn more. So it is still in the main window once the progress window is closed. Both stay while the progress window is open and for a minute after it closes, so they can be read again. Every note goes at once when the state it was about changes (its level or its button). So the reason for a failed Start sharing is never left over "Helping 3 people" once the person has fixed it. A note announced twice in a row with the same words is announced both times, as when a second try fails for the same reason. When a note runs out, only the state's own line comes back, and a screen reader is not read the whole statement again. While nothing is known yet ("Checking…") a screen reader hears the status "Checking", not the words for a ring. When something unexpected stops a press, the line says "Nothing was changed." only if the helper was never asked to do anything. Otherwise it says "It may be only part done.", because what the helper did is then not known. The progress window says the same for a run that threw after the helper was asked, with "Press the same button to try again." after it. Settings also shows the progress window's short line, in the strip above its footer, when Save, Delete logs or the country list did not finish. A refusal of Windows' permission prompt is said in its own words.
-
-At the biggest text size the emblem grows with the text, but never past one and a half times its size (156 px). So on a small screen the figures start in view, and the window scrolls only for what is below them.
-
-Moved behind Learn more from the main window as it is today: the sentence under the headline that explains the state, the second paragraph of what to do, and the two-line totals text. Moved out of the window entirely: the sharing program's version. "Proxy version 1" meant nothing to a person and sat under the wrong name. About shows the app's own version.
-
-**A standard account is offered nothing Windows would only refuse it**. It is the same account as in the row above. An administrator, elevated or not, sees everything as written. Where a button needs an administrator there is none, and the line says who can do it:
-
-| State | Line | Under Learn more |
+| State | Said when | Button |
 |---|---|---|
-| Not running (needs putting right), Switched off | An administrator has to start sharing. | Ask the person who looks after this PC, or sign in with an administrator account. |
-| Snowflake is gone, a copy is here | An administrator has to start sharing. | An antivirus may have removed Snowflake. If it is removed again, allow it in your antivirus (Windows Security: Virus & threat protection, Protection history). Then, on its own: "Ask the person who looks after this PC, or sign in with an administrator account." |
-| Snowflake and its copy are gone | unchanged, with Open the download page: installing needs no button of ours | unchanged |
+| Ready to start | this account has never started or stopped sharing | Start sharing |
+| Not sharing yet | the same, on a standard account where something must be put in place first | none |
+| Sharing, or Stopped, without numbers | sharing's folder is closed to this account, so only what Windows says of the service is known. Settings is there, with the shield, only for an administrator while no account sees them; the line then says "Open Settings to see the numbers." | Stop sharing, or Start sharing |
+| Checking… | nothing has answered, for the first three minutes after Puddle Jumper started. It is counted on the clock, not in misses: the tray asks every 30 seconds and the window every 5 | none |
+| Sharing is not ready yet | an open window has had no answer for 15 seconds. The tray stays at Checking | Start sharing |
+| Starting up | from the press itself, for 30 seconds, and up to three minutes while Windows says it is starting. Stop sharing is there once sharing itself says it is starting | none |
+| Starting soon | the service is stopped, starts a while after Windows does, and Windows started less than five minutes ago | Start sharing now |
+| Not running | Windows says the service is there and stopped. In the first three minutes Learn more says sharing may start by itself | Start sharing |
+| Did not stay on | a start was accepted, and then Windows says it stopped, or nothing answers for three minutes | Start sharing |
+| Cannot check sharing | Windows says the service runs, and its status page does not answer | Stop sharing |
+| Stopped until this PC restarts | an earlier sharing program is still in use, which keeps no stop | Start sharing |
+| Settings were reset | the settings were damaged, so the data limit could not be read back. The tray offers no Start sharing | Start sharing |
+| Switched off | the service is disabled in Windows, or sharing's settings say it is off | Start sharing |
+| Snowflake is missing | the program is not at its name. Start sharing puts it back from Puddle Jumper's copy, or, with no copy, the person installs again | Start sharing, or Open the download page |
+| Blocked by your antivirus | Windows answered a start with "virus infected". A missing program comes first | Open Windows Security, and Check again |
+| Connections are failing | the last 6 people in a row could not connect, the Tor Project's servers answer, and nobody is connected | Stop sharing |
+| Something went wrong | a run could not start. Nobody is connected in it | Stop sharing |
+| Needs an update | this version does not know the state it was told | Open the download page |
 
-Start sharing and Stop sharing are another matter. The installer gives Windows' right to them to everyone signed in at the PC (#278). Windows is asked whether this account holds it (`SnowflakeServiceControl.MayControl`), but only when one of those buttons would be offered. If Windows cannot answer, the button stays. Without the right there is no button, and no line or Learn more asks for one. Where the line named the press, it says "Windows does not let this account start it." (`SnowflakeSummary.NoRightLine`). That is met where an earlier version set sharing up and it has not been updated. While sharing is not ready yet it says "Wait a minute." The tray menu follows the window, so it offers none of these either.
+**Connections are failing.** With outbound UDP blocked, every match failed (4 of 4 in a test machine) while the window said that sharing was ready. A stricter home router alone sees some fail (2 of 6 one evening). Six in a row is about 9 minutes on a blocked network, and rare on one that works. The app cannot tell what blocks the connections, so it names what may, and not how to unblock it.
+
+**Something went wrong has no "Try now".** The sharing program waits five minutes after such a run, and only a new process clears the wait. That needs the service stopped and started, which the people signed in may not do, so a button would need Windows' permission. Stop sharing is offered, as the only way to switch it off.
+
+**A stricter router is a note, not a warning.** The dot stays the working one. The note is left out of the warnings, since it says that nothing needs changing.
+
+**While sharing works,** Learn more says `Stop sharing while a VPN is connected. Press Start sharing afterwards.` The app does not look for a VPN, so it says this to everyone. Then: "Your firewall may show addresses you do not know. Many are people you are helping." "Many", not "all": the servers sharing uses are among them.
+
+**The figures.** A tile says what it counts and for how long, so a number is never without its unit and never reads as people connected now. It counts connections, not people: one person can make several. Those open now are counted too, so a tile never shows fewer than "Helping 3 people". When one ends, the tiles can be one lower for up to 10 seconds. "This month" starts on the day the data limit does. A PC set up later says "since 5 Dec".
+
+**A standard account** is offered nothing that Windows would only refuse. Where a button needs an administrator there is none, and the line says so. The installer gives everyone signed in the right to start and stop sharing. Windows is asked whether this account has it (`MayControl`), and if it cannot answer the button stays.
+
+**After a press.** A note goes when the state it was about changes. When a run of the helper did not finish, its whole reason is behind Learn more for a minute after the progress window closes. The line says "Nothing was changed." only when that is certain, and "It may be only part done." otherwise.
+
+**A newer version** is a card in the part that scrolls, there only when the check found one. While it is there, its button, **Open the download page**, is the main one, with **Later** beside it. The check runs at a random time 5 minutes to 6 hours after each start, then every 20 to 28 hours. It is one request to GitHub's releases feed, with nothing that identifies the PC. The page it opens is fixed and never read from the feed. An error shows nothing. Why the feed: `docs/decisions.md`, 15 Dec 2026.
+
+**After an update** to a version that added something, the footer says "Updated to 0.9.2." in the place of the time, with two links. **What's new** opens About with its What's new open and the keyboard on its header. **Hide** only puts the note away. Both do so for good. Nothing scrolls because of the note at the size the window opens at (`MainWindowDesignedSizeTests`). It waits while there is a problem or the window is still checking, and is said to a screen reader once. What tells an update from a new install: `docs/decisions.md`, 22 Dec 2026.
+
+The emblem grows with the text to one and a half times its size and no more, so the figures start in view on a small screen.
 
 ### 11.2 Settings
 
-```
-+----------------------------------------------------+
-| Puddle Jumper settings                      - [] x  |  <- title bar in the band colour
-+----------------------------------------------------+
-|  Settings                                           |  <- Title 20/26
-|  Limits                                             |  <- Section
-|  +------------------------------------------------+ |
-|  | [on ] Limit people at once        [ 10 ] people (i)|
-|  |------------------------------------------------| |
-|  | [on ] Limit data each month       [ 50 ] GB     (i)|
-|  |        Count months from day        [  1 ]           |
-|  |        [off] Spread it across the month      (i)|
-|  |------------------------------------------------| |
-|  | [off] Limit speed                 [ 20 ] Mbps (i)|
-|  |------------------------------------------------| |
-|  | [on ] Pause on battery                           | |  <- only when Windows reports a battery
-|  +------------------------------------------------+ |
-|  Windows                                            |  <- only in the installed copy (#68)
-|  | [on ] Open Puddle Jumper when I sign in to Windows          |  <- the first start turns it on unless turned off (#158)
-|  | Sharing carries on as it is. |  <- on show either way (#89, #210)
-|  Privacy                                            |
-|  | [on ] Keep logs                               (i)|
-|  |       Delete logs…                               |
-|  |       Turn Keep logs off to delete them.         |  <- only while logs are kept
-|  |------------------------------------------------| |
-|  | [on ] Check for new versions                  (i)|  <- #111, on unless turned off
-|  Countries                                          |
-|  | Counting which countries people connect from. (i)|
-|  Remove                                             |
-|  Remove Puddle Jumper…                              |  <- a quiet danger button, only in the installed copy
-+----------------------------------------------------+
-|                               [ Close ]  [ Save ]   |  <- footer bar, always in view
-+----------------------------------------------------+
-```
+Cards of switches and number boxes, then Privacy and Remove. The buttons **Close** and **Save** are in a footer that is always in view. The number boxes line up in one column, and the info glyphs in the last. `TextScaleLayoutTests` measures this at 100% to 225%.
 
-The content scrolls; the footer does not. The number boxes line up in one column on the right of every row. Units are a fixed width, and the info glyphs are the last column. Every explanation is behind its glyph, which opens a note under its row. The note is a read-only line of text; pressing the glyph again closes it. The sub-rows are the month's start day, Spread it across the month, the notes and Delete logs. They are indented by a spacer made the way the switch is made: a 44-wide part that grows with the text, then a 12 gap that does not. So the words of a sub-row start where the words of the switch above start. `TextScaleLayoutTests` measures this at 100%, 125%, 150%, 200% and 225%. The month's start day box is on the number boxes' column. Each number box keeps a 12 px gap (`Brand.Space.3`) after the words of its label. The window opens 512 wide, so at 100% text every label beside a box is on one line. When the choices scroll, the scroll bar sits in their right margin (16 px left between the cards and the bar) rather than taking its width from them, so the choices are as wide whether or not they scroll. At bigger text a label may wrap. `TextScaleLayoutTests` measures the gap at 100% and 225%, and the one line at 100% at the height of a small screen, where the choices scroll, and of a tall one, where they do not.
+- **Names.** A box is named by its visible label first ("Limit speed, in megabits a second"), so a voice command says what is on screen. A name is a label: it never ends in a full stop or an ellipsis. A button that shows "…" is named without it. `AccessibleNamesTests` checks every window.
+- **What went wrong** is in a box that can be selected and copied but reports itself as text (`StatusText`). The cost: a screen reader cannot go through it by character. If a pass with Narrator or NVDA shows that copying cannot be done by ear, it can be made a field again. That pass has not been made.
+- **A wrong number** is said under its own box as it is typed. It says what to type, and does not blame. Save is off until it is mended.
+- **It says Close and not Cancel:** a person who opened Settings to look has nothing to cancel. With changes that Save would write, it asks first. A change typed back to what it was asks nothing.
+- **Delete logs** works once Keep logs is off. It saves the window's other changes too, and says so. Turning logs off is not "another change".
+- **Pause on battery** is shown only when Windows reports a battery. An unknown answer shows it. Hiding it never changes what is saved.
+- **A limited-data connection** is Windows' "metered". When Windows cannot tell, a line says so.
+- **A standard account** sees what is set and cannot change it. Open Puddle Jumper when I sign in to Windows and Check for new versions are the person's own, and stay theirs to change.
+- **Countries** is a fact and not a setting, so it has no switch. The card is hidden for now (PuddleJumper#249).
+- **Updated while it was open.** A notice at the top, with one button. It is looked for as the window opens and before each change. "Not sure" is never "replaced". Start sharing and Stop sharing are not held back: they do not use this copy's helper, and stopping is a safety action.
+- **A permission that was not given** is said in the strip above the footer. It goes at the next edit, but never sooner than three seconds, so a screen reader can fetch it.
 
-The glyph is a toggle that a screen reader says is expanded or collapsed (it has the expand and collapse pattern, not the toggle one), and open is shown by a shape and not by colour alone: a closed glyph is an "i" in a ring, an open one the same "i" drawn solid (`&#xF167;`), and high contrast also draws a ring round the open one (and round the one under the pointer). The tests press it with the keyboard.
+Nothing here updates Snowflake: installing a newer Puddle Jumper does. How long a person being helped waits when sharing stops for that was measured with the real client: 9 to 13 seconds, with nothing lost (`tests/snowflake-handover`).
 
-Every box is named by its visible label first, so a screen reader and a voice command say what is on screen: "Limit people at once, how many", "Limit data each month, in gigabytes, sent and received together", "Count months from day" (labelled by the text beside it) and "Limit speed, in megabits a second".
+### 11.4 Progress
 
-A name is a label, not a sentence. Nothing a person operates has an accessible name that ends in a full stop, a question mark, an exclamation mark or an ellipsis, so a name is the words alone. Two buttons show "…" to say a question follows: Delete logs and Remove Puddle Jumper. They keep it on the screen and are named without it. The 0.9.8 test in the virtual machine recorded a listing of the Settings window through UI Automation (a dump and a tab walk). It gave those names with a trailing ".", and nothing was heard with a screen reader. The character at the end of the button's label is "…". So the "." in the listing is probably that character as the tool showed it, but this was not checked by its character code. A pass with Narrator or NVDA is still to be made, to hear whether the old names sounded wrong and the new ones do not. The re-run of the listing should print the last character's code. A line of text, such as a status or a dialog's question and its line, is read as written and keeps its punctuation. A dialog's question is a heading, and it keeps its question mark. The line that says what went wrong or what was done, in Settings and About, is the read-only text box the rules ask for. So it can be selected and copied from. But it is a `StatusText`: it reports itself to a screen reader as text, with a live setting and its words as its name, not as a field to type in. Its class name is `StatusText`, not `TextBox`, which a script that finds the box by class has to know. A plain read-only text box is an Edit to a reader; tests read the control type through the automation peer. The trade-off: the peer has no Value or Text pattern. So a screen-reader user cannot review the line by character or hear what is selected in it. The box is still a tab stop and Ctrl+C copies the selection, but a reader announces no selection. About's line holds the address a person may want to copy. If the Narrator and NVDA pass shows that copying cannot be done by ear, the Text pattern can be given back. That makes it an Edit to a reader again. `AccessibleNamesTests` walks every window in every state it has, and every question, through the automation peers. It fails for any name that is not a line of text and ends like a sentence.
+Working: the step in one sentence and a bar, with no buttons. Done or failed: a statement that names the job ("Settings are saved", "Settings were not saved"), the reason, and Close.
 
-Exact copy on show: Settings (title); Limits; Limit people at once, people; Limit data each month, GB, Count months from day, Spread it across the month; Limit speed, Mbps; Pause on battery (only on a PC with a battery, see below); Windows; Open Puddle Jumper when I sign in to Windows (only in the installed copy; Save writes it without Windows' permission question, #95; a first start that worked turns it on for the person who pressed it, and Settings turns it off, #158), and under it Sharing carries on as it is. (on show either way, rule 8: the switch only opens the app in the tray and leaves sharing as it is, #89, #210); Privacy; Keep logs; Delete logs…, and under it Turn Keep logs off to delete them. (only while logs are kept); Check for new versions (#111: on unless the person turns it off; off is kept as the person's own registry value `CheckForNewVersions` = 0 under `HKEY_CURRENT_USER\Software\SGC Labs\Puddle Jumper`, written by Save with no permission question, and on takes the value away again); Countries; Counting which countries people connect from. (or Not counting which countries people connect from., Checking the list of countries…, or Could not check the list of countries.: a fact, not a setting, so no On or Off, #50); Remove Puddle Jumper… (only in the installed copy); Close; Save.
+A reason of 13 words or fewer is shown whole, such as "The changes were undone. Press the same button to try again." A longer one is a short line that says whether anything was changed and what to do next, with the whole reason behind Learn more. When the helper offers a fix, its button is the main one. When another program answered Windows' permission step, the line keeps that cause on show, so a security event never looks like an ordinary refusal.
 
-The footer says Close, not Cancel: a person who opened Settings to look, or to press the removal button, has nothing to cancel. Close leaves without saving, and its help says so. When Save would change something, closing with Close, Esc, the title bar's X or Alt+F4 first asks "Close without saving?". Under it, the question says that what was changed in Settings is not saved. It offers the buttons "Close without saving" and "Go back". Go back leaves the window as it was, changes and all. The question follows what Save would do, not what is typed. Some edits save nothing and ask nothing: a change typed back to what it was, a limit switched on, edited and off again, or the same number written another way (`010` for `10`). A number typed in wrong still asks, because Save would refuse it. The window closing itself, after a save or a removal or with the app, asks nothing. `SettingsCloseTests` holds each of these.
-
-"Count months from day" is drawn in the disabled colour whenever its box cannot be used, for every account.
-
-Lines on show only while they apply (rule 6 in section 10), each in the row it is about:
-
-| Line | When |
-|---|---|
-| Could not read the speed limit. Close and reopen Settings. | the speed could not be read; the speed switch is greyed out beside it |
-| Not available on Windows Home. | on Windows Home (#93): the speed switch is off and greyed out beside it, and Save never asks for a limit |
-| Treat this limit as a guide. | the speed limit is on |
-| That is {share}. When that much is used, it stops until midnight. (or, with no amount yet: After 1/30 of the monthly amount is used, it stops until midnight.) | Spread it across the month is on with a monthly amount; said again to a screen reader when it appears |
-| There is no list of countries on this PC. | there is no list and no button to add one |
-| The list of countries could not be read. | the list is damaged |
-| The list of countries may be out of date. | the list is old |
-| Add (or Update) the list of countries… | a button, when the list is missing or can be updated; its help text and the note behind the glyph say that sharing stops for a moment, and anyone being helped moves to another volunteer's computer, and that Windows asks first |
-| Turn Keep logs off to delete them. | Keep logs is on: Delete logs, above it, is greyed out |
-
-Behind the glyphs (all closed):
-
-| Glyph | Note |
-|---|---|
-| Limit people at once | The most people who can use it at the same time. A change stops sharing for at least 3 minutes: a lower limit at once, moving anyone using it now to another volunteer's computer, and a higher one once nobody is connected. |
-| Limit data each month | Counts data sent and received while sharing. |
-| Spread it across the month | Each day gets 1/30 of the monthly amount. Unused data does not carry over. |
-| Limit speed | Only Puddle Jumper is limited, not the rest of your internet. |
-| Keep logs | What the logs are, what still works with them off and what is lost, and that Delete logs works once they are off (the whole `LogsNoteText`). |
-| Check for new versions | A while after it starts, then about once a day while it runs, Puddle Jumper asks GitHub for its list of releases. GitHub sees your internet address, as any website does. Nothing is downloaded or installed. (`ReleasesNoteText`) |
-| Country counts (hidden for now, #249: the card, its button and its confirm stay in the code and the tests, and Settings shows none of it) | Whether counts are on and why, the date of the list, that the main window shows the countries once there are some, and what the button does, including that sharing stops for a moment. |
-
-The same sentences stay on the controls as help text, for a screen reader. The removal button's help text is "Removes sharing too. Asks first." Problems such as a number out of range or a failed save appear in the existing read-only error box above the footer, with a live setting, not in a dialog. A permission that was not given says "Windows did not get your permission, so nothing was changed." It is said when the helper did not start, which is also what happens when Windows refused. It goes at the next press. It also goes at the first edit of any box or switch made at least three seconds after it was said (`SettingsWindow.PermissionSentenceHold`). The line is announced when it is said, and a line gone before a screen reader fetches it is heard as nothing. An edit inside those three seconds does not leave it up for good. It goes when the three seconds are over, if it is still what is shown. A one-shot timer does this, and it is stopped when anything else is said or the window closes. The line goes because it is about the form as it was when Windows was asked. An edit does not clear any other line.
-
-Delete logs asks first and says what is deleted and that the totals are not. When other things in the window were changed, the question also says "Your other changes in this window are saved with it", because they are. Turning Keep logs off is not "another change": it is why the button is there, so a person who has only done that is not told so. A test presses the button after turning logs off in a window that started with them on.
-
-**A standard account** has two lines under the title: "Only an administrator can change how sharing works." and "Ask the person who looks after this PC, or sign in with an administrator account." The limits, Pause on battery and Keep logs show what is set and cannot be changed. The switches, the boxes and their names are drawn in the disabled colours; the units beside the boxes keep their grey. The note behind Keep logs ends before its sentence about Delete logs. Delete logs, the button for the list of countries and the whole Remove section are not there. Open Puddle Jumper when I sign in to Windows and Check for new versions are the person's own. So they are changed and saved as anyone's are, and Save never asks Windows for anything. The keyboard starts on the first of those two.
-
-**Pause on battery is shown only when Windows reports a battery**. `GetSystemPowerStatus` says "no system battery" for a desktop PC. The choice is then hidden, with its divider, so a desktop is not asked about something that cannot happen. Any other answer shows it, and so does every failure or "unknown" answer; nothing is hidden on a guess. A UPS that Windows reports as a battery counts as one, and pausing on it is right. Hiding it never changes what is saved. The setting stays as it is: a drive moved to a laptop still pauses on battery, and saving from a desktop leaves it alone. It is read each time the window opens, so a PC that gains or loses a battery follows. The release notes say the choice is shown only on a PC that has a battery. The tests run both with a battery and without one.
-
-The facts a person needs to know about a setting are also in its control's help text, so the one control the keyboard lands on says them: the speed limit is a guide (on the switch and the box, and said when it is switched on), that the speed could not be read, or that the limit is not available on Windows Home (on the greyed switch, #93), and why country counts are off or old (on the "i" of that row, and said when it appears after a later look). The first look at the country lists, made as the window opens, is filled in silently: "Checking the list of countries…" and then the line that says whether it counts, or that it could not check, and the reason, are read with the window, not announced as if they had changed; a look made after the list is added or updated is announced, the state and any reason that appears with it. Each test says the sentence is in the help text.
-
-The notice "Updated while it was open" is the first thing in the window, above the choices and in no scrolling part, so it is seen before anything is touched. One strip sits above the footer, outside the scrolling choices, for the sentence of a problem or a note. It takes at most two fifths of the window's tallest height (`StripsShare`) and scrolls inside it when taller. So at the biggest text on a small screen the choices keep at least 200 device-independent pixels. A test holds this on three screen sizes at 100% to 225%. Before this, three strips on show left the choices 17. A wrong number is said as it is typed, directly under its own box, after the problem mark, and the box gets the error edge (`InputError`, a 2 px line in the danger colour, in Windows' text colour in high contrast). The person is told what to type rather than blamed. Save is off until the number is mended; a press that gets through anyway is refused and the keyboard goes to the box to mend. All four read the same way: "Type a number from 1 to 200, or turn the limit off.", "Type an amount from 1 to 999999 GB, or turn the limit off.", "Type a day from 1 to 28 for the month to start on." and "Type a speed from 1 to 10000 megabits a second, or turn the limit off." A problem that no one box causes is said in the strip above the footer. Saying one scrolls the strip back to their top, so the newest message is never below the visible part. A test holds it inside the strips view at 150% and 225% on three screen sizes.
-
-- **Updated while it was open.** When an update replaces Puddle Jumper while Settings is open, the window says "Puddle Jumper was updated while it was open. Open the new version to make changes." It shows one button, "Open the new version". It is the first thing in the window, above the choices. The text is announced and the keyboard goes to the button. The exception is when the check finished by itself while the person was typing in a box. They are not pulled out of it: the notice is announced and Tab gets to the button. The check runs when the window opens and again before each change (Save, Delete logs, Remove Puddle Jumper, the list of countries). It runs off the window's thread, and "not sure" is never "replaced". The main window does the same before a Start sharing that has something to put right. A plain Start sharing, and Stop sharing, are not held back: they do not use the helper of this copy, and stopping is a safety action.
-- **Nothing here updates Snowflake (#278).** Installing a newer Puddle Jumper replaces the sharing program in the same run. If it could not, Start sharing in the main window has the shield and does it. How long a person being helped waits when sharing stops for this was measured with the real Snowflake client and bridge code: about 9 to 13 seconds, with nothing lost and nothing out of order, whether this PC came back or another volunteer took over. `tests/snowflake-handover` runs it again.
-
-### 11.3 Setup notice: gone in 0.9.2 (#278); the main window says it instead (11.1, Ready to start)
-
-### 11.4 Setup progress
-
-```
-+----------------------------------------------------+
-| Puddle Jumper                              - [] x   |
-+----------------------------------------------------+
-|  Setting the speed limit                            |  <- the step, 16/22, a live region
-|  [=========-------------------------------------]   |  <- hairline progress
-+----------------------------------------------------+
-```
-
-Working: the step as the helper reports it, in one sentence, and the bar. There are no buttons, since there is nothing the keyboard could do. Done: the Good emblem, a statement that names what is done, and Close. Failed: the Problem emblem, a statement that names what was not done, the reason, and Close. Each job has its own pair (`RefusalFixes`): "Sharing has started" or "Sharing did not start" (a Start sharing that had something to put right), "Settings are saved" or "Settings were not saved", "The logs are deleted" or "The logs were not deleted" (when deleting them is all a save does), and "The list of countries is updated" or "The list of countries was not updated". When the helper offers a fix, a button for it, such as Open the download page, is the main button. A reason of 13 words or fewer is shown whole, such as "The changes were undone. Press the same button to try again." or "It could not be finished. Press the same button again to finish it." The helper's refusals run up to about 35 words. A longer reason is shown as one short true line of at most 13 words, with the whole reason behind a closed Learn more. The line starts with "Nothing was changed." or "It may be only part done." Which of the two is read from the run: whether it undid what it had done. The line goes on with what to do next. Examples are "Nothing was changed. Its spare copy is gone too. Install again." beside Open the download page, or "It may be only part done. Press the same button to try again." The window offers only Close, so the line names the button that started the run. A line that asks someone to check the SGC Labs folder may run to 15 words. The advice to save a log file if it happens again stays behind Learn more. A reason the app does not know gets the first sentence alone. When another program answered Windows' permission step, the line keeps the cause on show: "Windows' permission step went wrong. Press the same button to try again." A screen reader is told the whole reason either way. The loop in `RealAboutProgressTests` holds every real reason and every real step sentence to the window's word budget. The end of a run is always announced. Once the statement is on screen, it is read with its status, "Finished" or "Not finished", then the line under it. The status says what ended, not whether something is working. The halo then stands still, since nothing goes on any more. The title bar text is "Puddle Jumper" while it works. Then it is the app's name and the statement, such as "Puddle Jumper: Sharing has started" or "Puddle Jumper: Settings were not saved". Where the app holds the family's look, the window uses it. Where it does not (Chappa'ai and MALP until they take it), the window dresses itself in the same look in the colours Windows asks for.
-
-The whole reason after the progress window is closed. There is no Details button. After a run that did not finish, a person presses the same button again or gives someone the log file. Pressing again gives the reason again if it still fails. The reasons that call for the record say so and name the button (`ElevatedRunner.TroubleshootingAdvice`, held by `PjAboutSupportReportTests`). So the whole reason stays behind Learn more for a minute after the progress window is closed (`MainWindow.KeepFailureFor`). After that, the way back to what happened is About, Save a log file. The record holds what the helper did, which step failed and why a check refused, in the closed list's words. The reason's own sentence is not copied into the record. The record is made only from that list, so it can never hold a folder, an account or a computer's name. A sentence from the helper's pipe is checked only to be plain text. `MainWindowStatusTests` holds the pieces together on the real window.
+There is no Details button. The log file (About, Save a log file) holds what the helper did and which check refused, in words from a closed list, so it can never hold a folder, an account or a computer's name.
 
 ### 11.5 About
 
-```
-+----------------------------------------------------+
-|   .       *          [mark]        .      *         |  <- banner: stars, mark, name, version
-|                   Puddle Jumper                     |
-|                    Version 0.9.0                    |
-|           [ Check for a newer version ]             |  <- on the band, under the version (#111)
-+====================================================+
-|   Lets people whose internet is censored            |
-|   connect through this PC.                          |
-|        Is it safe for me? v                         |  <- closed (#89), above the links to the developers
-|        Licence   Source code   Other software       |  <- quiet buttons
-|        [ Save a log file ]        |
-|   Saves a text file about sharing on this PC, for   |
-|   someone helping you. Nothing is sent.             |
-|                                                     |
-|        Legal, and what is shared v                  |  <- closed
-+----------------------------------------------------+
-|                                        [ Close ]    |
-+----------------------------------------------------+
-```
+The banner, with one sentence under it. The buttons are **Check for a newer version**, **Licence**, **Source code**, **Other software** and **Save a log file**. Behind closed headings are **Is it safe for me?**, **What's new** and **Legal**.
 
-Exact copy on show: Puddle Jumper; Version 0.9.0; "Lets people whose internet is censored connect through this PC."; Licence; Source code; Other software; Check for a newer version; Save a log file; "Saves a text file about sharing on this PC, for someone helping you. Nothing is sent."; Is it safe for me?; Legal, and what is shared; Close. The save line is 16 words, as rule 1 in section 10 counts it. The button has a short name and the detail in its help text, so a screen reader and a voice command have the label that is on the button.
+- **Is it safe for me?** has the seven questions a beginner asks before sharing. The README has the same answers, word for word. It is in About because that is the one window a person can open both before the first start and after.
+- **No legal advice.** The answer about the law points to the Tor Project's copy of the EFF's FAQ and says what it covers.
+- **What's new** has the lines the changelog lists as added in the running version, and **All changes**, a link to the whole changelog. It is not there when nothing was added.
+- **Legal** has the copyright and no-warranty line, that Puddle Jumper uses Snowflake and is not made or endorsed by the Tor Project, and the trademark line. Here, and where its program is missing or blocked, are the only places the app names Snowflake, apart from the changelog's own lines (`PjVocabularyTests`).
+- **Check for a newer version** asks even when the timed check is off, since the person asked.
 
-"Check for a newer version" (help text "Asks GitHub if a newer version is out. Nothing is downloaded.") makes the same one request as the timed check. It does so even when the timed check is off in Settings, since the person asked. It stands right under the version, on the band, as the edged header button. While it asks, a line under it reads Checking…, with a ring beside it; a disc goes with the line that says this is the newest version and a triangle with "Could not check. Try again later." A screen reader is told the line (not the shape), and the keyboard stays where it was. When this is the newest version, the line says so. Offline, after an error or after an odd answer, it says "Could not check. Try again later." Once a newer version is known, from this check or the timed one, a button that names it takes its place, as in "Get newer version 0.9.2". Its help text is "Opens the page Puddle Jumper is downloaded from, in your browser." It opens the fixed page, as the main window's card does, and has no line under it. If the keyboard was on the check, it moves to this button. A newer version the check finds also shows the main window's card, and the tray's notification when the window is closed.
+### 11.6 Questions
 
-Behind "Is it safe for me?" (closed) are a beginner's seven questions before they share. Each is a line led in bold by its question and answered in a sentence or three. They cover whether they use Tor themselves and whether they can see what passes through. They cover how much data it uses and the limits Settings has. They cover who can see their internet address, and what their internet provider sees. They cover which networks to share on: their own, never work, school or public, and not while a VPN is connected. They cover whether it is legal where they live, and what to do before taking the PC to work, school or abroad. The words are `SafetyAnswers.All` in `Wording.cs`, with the source of each fact beside them. The README's "Questions before you share" has them word for word, and `PjSafetyAnswersTests` holds the two together. Puddle Jumper gives no legal advice. Under the question about the law, the quiet button "Open the legal FAQ" opens the Tor Project's copy of the EFF's Legal FAQ for Tor Relay Operators. Its help text is "Opens the Tor Project's legal FAQ for Tor relay operators in your browser." The answer says that page is about the law in the United States and is not legal advice. A screen reader gets each line whole, question and answer, as its name. About is the place for them because it is the one window a person can open both before the first Start sharing, from the main window's band, and any time after.
+A question, one line saying what happens, Learn more where there is more, and two buttons that say what they do, never Yes and No. Where something is lost, the safe one is the main button. Escape always presses the one that keeps things as they are.
 
-Behind "Legal, and what is shared" is first the copyright and no-warranty line. Then comes the "People you help can see this PC's internet address…" account, in two sentences. Then what Snowflake is: "Snowflake is technology from the Tor Project that lets people reach the internet through volunteers' computers. Puddle Jumper uses it, but is not made by or endorsed by the Tor Project." `PjVocabularyTests` holds where the app may name Snowflake: here, and where its program is missing or blocked. Last comes "Puddle Jumper is not affiliated with the Tor Project. Tor is a trademark of The Tor Project, Inc." Opening it never pushes Close off the screen. The window scrolls. A window that grows after it opens is moved up so its footer stays within the work area (the Place of `ScreenFollower`, section 11.9). Each button is named by its label: "Licence", "Source code", "Other software", "Save a log file". So a screen reader and a voice command have the words that are on the button. What a button does is its help text. For the first three, that is what each opens, such as "Opens the licence, GNU GPL version 3 or later." for Licence. For the save button, it is that nothing is sent. What the file holds is said once it is saved, because help texts say what, not why. The save box opens in Documents.
-
-### 11.6 Confirm dialogs
-
-```
-+----------------------------------------------------+
-| Puddle Jumper                              - [] x   |
-+----------------------------------------------------+
-|  Remove Puddle Jumper from this PC?                 |  <- Title
-|  Sharing stops for good, and its settings, logs     |
-|  and totals are deleted. Anyone using it is moved   |
-|  to another volunteer's computer.                   |
-|  Learn more v                                       |  <- closed
-+----------------------------------------------------+
-|              [ Remove Puddle Jumper ] [ Keep it ]   |  <- the safe one is the main button
-+----------------------------------------------------+
-```
-
-The safe choice is the primary button and holds the keyboard. Enter and Escape both press it. The two buttons say what they do, never Yes and No. The question and its line are the window's description. One polite live announcement is raised as it opens, and the question's name holds its line. The keyboard's own announcement of the button it starts on comes with it (see rule 7). The buttons carry only a short help text of their own: "Goes ahead." on the one that does it, "Changes nothing." on the other, unless the copy says something else. So the question is not read again at each button. Every confirmation in `ConfirmCopies.All` goes through the size, fit and look checks. That includes Open the new version, and Delete logs with other changes saved with it. Each keeps its own word budget in section 10, has nothing clipped at 225% on three screens, and is drawn in light and dark.
-
-| Dialog | Question | Line | Learn more | Buttons |
-|---|---|---|---|---|
-| Remove Puddle Jumper | Remove Puddle Jumper from this PC? | Sharing stops for good, and its settings, logs and totals are deleted. Anyone using it is moved to another volunteer's computer. (When it is helping nobody: Sharing stops for good, and its settings, logs and totals are deleted.) | Sharing that another app started is left as it is. Windows asks for your permission next. | Remove Puddle Jumper, Keep it |
-| Delete logs | Delete the logs? | The sharing log, its crash log and the log of changes are deleted for good. The totals are not. (When other changes are waiting: Your other changes in this window are saved with it. When Save was pressed with logs turned off: Turning logs off is saved either way.) | Logs help work out what went wrong. Windows asks for your permission first. | Delete logs, Keep the logs (or Keep what is there) |
-| Update the country lists | Update the list of countries? | Sharing stops for a moment, and anyone being helped moves to another volunteer's computer. Sharing that is stopped stays stopped. | It adds or updates the list Puddle Jumper uses to count the people it helps by country. Windows asks for your permission next. | Update, Not now |
-
-Each keeps the facts of the confirmations before this design: what happens, and that Windows asks. They say more than before where a person needs it. Delete logs went from about 10 words on show to about 30. So each has a word budget of its own in section 10. The application phase checked each against the existing wording.
-
-As applied (#24), in `ConfirmCopy` (the real window and the mock-up read the same words, and tests hold every consequence): Settings and the main window hand the dialog a `ConfirmCopy`, so the words a test holds are the words on screen, button labels included, and nothing is recognised from a long sentence (#20); each question is shown as question, line, Learn more and two buttons. Where checking against the code changed a row: Remove Puddle Jumper says who is moved to another volunteer's computer while it is helping someone, and names what is deleted (what the removal takes away, `SnowflakeRemove`), with no "not yours", which made people ask why their files were in question (#12); it is asked only when the app starts the setup program's own removal, and where that program cannot be found the app opens Windows' list of installed apps with no question of its own (`AppUninstall`); Delete logs says on its line that the logs are deleted for good, that the totals are not and that the other settings being changed are saved too (Delete logs saves everything that was edited; Windows asks with the save, which is behind Learn more), and its "keep" button is the caller's ("Keep what is there" when turning logs off, because the save still goes ahead, and its help text says so; the other "keep" saves nothing). Asked from Save with logs turned off (`ConfirmCopy.DeleteLogs(..., turnsOff: true)`), both answers go on to save, so its line also says "Turning logs off is saved either way."; the button's question does not say it, since answering "Keep the logs" there saves nothing; the country lists question is "Update the list of countries?" or "Add the list of countries?" as the Settings button says, and its line keeps the consequence the old sentence had (sharing stops for a moment, and anyone being helped moves to another volunteer's computer, #125), since that must not sit behind Learn more; the warning shown before saving a lower number of people at once (a higher one, or no limit, disconnects nobody and asks nothing, #51), and the Tor warning before Start sharing, are shown whole on the line. The removal's question says behind Learn more that sharing another app started is left as it is: the removal checks whose sharing it is, and leaves what is not Puddle Jumper's (`SnowflakeRemove`, #222). A notice (one button) has no question and is shown whole. Each button and the window carry the question and its line as their description for a screen reader (`ConfirmCopy.Spoken`), and the button that keeps things as they are says so ("Changes nothing.", or for the logs "Keeps the logs. Your other changes are still saved.").
+- A question is heard once as it opens, with its line. The keyboard starts on a button, and the buttons do not repeat the question.
+- What is deleted and who is moved is on the line, true of the moment: Remove Puddle Jumper says that people move only while it is helping.
+- Asked from Save with logs turned off, both answers save the rest, and the line and the keep button's hint say so.
+- Only a lower number of people at once is asked about. A higher one disconnects nobody.
+- The warnings about Tor are shown whole.
+- While a question is up, the window under it is switched off for a screen reader and voice control too (`ModalOwner`): Windows does that only for the mouse and keyboard.
 
 ### 11.7 Tray menu, tooltip and notifications
 
-```
-+------------------------------+
-|  Open Puddle Jumper          |
-|  Stop sharing                |  <- the one the status offers: Start sharing or Stop sharing; none at Ready to start
-|  Settings                    |     (no Settings while checking, or where this account is not shown the numbers)
-|  About Puddle Jumper         |
-|  ---------------------------- |
-|  Close Puddle Jumper (sharing stays on) |  <- while sharing is on or starting; otherwise Close Puddle Jumper
-+------------------------------+
-```
+The menu has **Open Puddle Jumper**, the one action the status offers, **Settings**, **About Puddle Jumper** and **Close Puddle Jumper**. While sharing is on, the close says that sharing stays on.
 
-Tooltip: "Puddle Jumper - " and the hero's headline ("Puddle Jumper - Helping 3 people"). A stop says "Puddle Jumper - Stopped". While an earlier sharing program is in use, whose stop a restart ends, it also says its line: "Puddle Jumper - Stopped. Stopped until this PC restarts". Before the first reading is in, it says "Puddle Jumper - Checking". That is the window's "Checking…" without its ellipsis. No state's tooltip ends in a full stop or an ellipsis, so every one reads the same way to a screen reader. `TrayModelTests` checks every state. At that point the icon shows the mark alone, with no health badge, since a ring would say paused. There is nothing to press, not even Settings, which the window does not show yet either. It never says not running about something it has not asked yet. For the first three minutes after Puddle Jumper started, no answer is still "Checking". Sharing starts a short while after Windows does, and the tray can start at sign-in. The tray asks every 30 seconds, so it counts the clock, not the misses. After that it says "Not running". When nothing answers, the tray also asks Windows whether sharing is there at all. It asks at its first ask, then at most every 30 seconds (the window's pace) while Windows does not answer. It stops once Windows has answered. Once Windows has said sharing is there, stopped or not, the tray does not ask again until sharing has answered and stopped answering again. So a service that stays stopped does not cost a process every 30 seconds for as long as the tray runs. When Windows says sharing is not there, the tray says at once what the window says, such as "Puddle Jumper - Ready to start" on an account that has never started sharing. It does not wait three minutes. A service that is there and stopped does not end the tray's three minutes. That is how a service set to start a little after Windows looks at sign-in. The tray has no Start during that time, since nobody is looking at it. A person who opens Puddle Jumper by hand in those minutes is not left waiting. The window asks Windows whether the service is there and stopped. If so, it says "Not running" with Start sharing at once. Its Learn more says sharing may still start by itself, because a service set to start after Windows does reads as stopped until its delay is over. Otherwise the window says "Sharing is not ready yet" with Start sharing after 15 seconds. That second case is the window's alone: the tray keeps "Checking". A stopped service ends the grace for the tray too, since the two share what is known, so the tray then says "Not running" at its next ask. A Start sharing that has something to put right is done by the window, which Windows' permission question and the progress window belong over. So the tray shows the window first. The menu is the app's own: a WPF menu in the card surface, 12 px radius, elevation 2. It follows Windows' light, dark and high contrast looks while the app runs, the open menu included (`ShellTrayIcon.RefreshLook`). `PjAppLookTests` switches the look in a process of its own and reads the held menu's colours. An open menu is never swapped for a new one when the state changes under it. The newest entries go in when it closes, or at the next right-click if the app was never told the menu closed. A menu that is open when the look changes is restyled where it stands, not closed or swapped. Windows draws the tooltip and notifications, so only their words are ours. The tooltip is also what a screen reader says for the tray icon. Windows builds that name from the tooltip the icon was added with and the current one. "Puddle Jumper - Checking. Puddle Jumper - Sharing, with a warning" was heard in a VM. So the icon is added with no tooltip and given its words straight after (`ShellTrayIcon`). This was seen in Windows' accessibility tree with a bare icon. Added with "first" and changed to "second", it was named "first second". Added with none and given "second", it was named "second" with a space before it. Only the order is tested (`TrayShellTests`). The test holds that the icon is added with no tooltip and given the latest held words straight after the add. The add itself is swapped for a stand-in, so no icon goes into the real tray. What Windows then names the icon was seen in that trial and is not tested.
-
-Each notification is one sentence (DESIGN_SYSTEM section 8). Windows draws them. A notification that a button press also leaves in the window is eight words or fewer. None has a title or an icon of its own. Windows already puts the app's name and mark at the top of a notification, and a title repeated the name:
-
-| When | Text |
-|---|---|
-| Closed to the tray | Still here, by the clock or under the arrow beside it: right-click it to close, and sharing carries on. |
-| Windows refuses this account | Windows does not let this account do that. |
-| Sharing not on this PC | Sharing is missing from this PC. |
-| Not running | Sharing is not running right now. |
-| A stop refused | Sharing was not stopped. Try again shortly. |
-| A start refused | Sharing did not start. Try again shortly. |
-| A start refused (switched off in Windows) | Sharing is switched off on this PC. |
-| Snowflake is gone | Snowflake is missing from this PC. |
-| An antivirus blocked it | Your antivirus stopped Snowflake from starting. |
-| Anything else | Windows did not take that, so try again. |
-| A newer version is found while the window is closed (#111) | Puddle Jumper 0.9.2 is out: open Puddle Jumper to get it. |
+- The tooltip is "Puddle Jumper - " and the headline. While nothing is known it says "Checking", and the icon has no badge, since a ring would say paused.
+- The tray asks Windows about the service only until Windows has answered once, so a stopped service does not cost a process every 30 seconds.
+- A start that has something to put right shows the window first: Windows' question belongs over it.
+- An open menu is never swapped for a new one. It is restyled where it stands when Windows' look changes.
+- The icon is added with no tooltip and given its words straight after. Windows builds the name a screen reader says from both, so one added with words was heard with the old words and the new.
+- A notification has no title: Windows already shows the app's name.
 
 ### 11.8 Installer text pages
 
-None since 0.9.0. The MSI (`installer/Package.wxs`) has no pages of its own. The setup program carries it and shows the family's setup window instead (11.10), as DESIGN_SYSTEM §10 asks. The stock Windows Installer pages of the 0.8.0 beta, their three text files and their pictures are gone with Velopack.
-
-### 11.10 Setup window
-
-From 0.9.0 the download is one setup `.exe` (`installer\Bundle.wxs`, around the MSI of `installer\Package.wxs`). Its window is the family's setup window, sgc-shared's `Sgc.Setup`. It shows Puddle Jumper's name, its band mark and its words (`src\PuddleJumper.Setup\SetupWording.cs`). The mark is the same `PuddleJumperMark` the app's band draws. It replaces the stock pages of 11.8. Each screen has one statement and a line that aims for eight words. Install shows the three facts a person needs before installing: what it is for, that nobody who connects can reach the person's files, and that nothing is shared until Start sharing is pressed in the app. Learn more holds the rest. It says that every account on the PC gets it and can start and stop sharing, that Puddle Jumper is not made by the Tor Project, and that removing it removes the sharing it started. It also says that the licence need not be accepted (GPL-3.0 section 9) and is in About. There is no licence page. Over the 0.8.0 beta the run is an update. The MSI replaces the beta in the same install, through an Upgrade row for the beta's upgrade code (`docs/decisions.md`, 10 Dec 2026). So the window shows the update page and its words.
-
-The words are the same in every account, since a standard account can start sharing after an ordinary install (#278). The removal page's words follow what sharing is on this PC (`SetupWording.FactsFor`): running, stopped, not there, or not known.
-
-A first install also has a small **Options** link at the end of the page, above the buttons. It is closed until it is pressed. Nothing else about the choices is on the page. It holds three tick boxes and a **Privacy policy** link to `PRIVACY.md`. **Check for new versions** is ticked, with one line: "Asks GitHub daily; it sees your internet address." **Open Puddle Jumper when I sign in to Windows** is ticked. **Add a desktop shortcut** is not ticked. The first two are the app's own choices, the same as **Check for new versions** and **Open Puddle Jumper when I sign in to Windows** in Settings (11.2). So a choice kept from an earlier install shows as it was. If starting at sign-in is turned off here, it stays off: the first Start sharing does not turn it on. An update or a repair has no **Options** and keeps every choice. Setup saves a choice only after the job succeeded, and only in that person's own part of the registry. A setup that runs with administrator rights, or under another account, never writes it itself. It starts the installed app as the signed-in person to save it. When a choice cannot be saved, the last page says where to set it. The shortcut is the MSI's (`installer\Package.wxs`). An update or a repair keeps it, and removing the app removes it. A silent install reads and saves nothing. Where setup cannot tell who is signed in, **Options** is not shown.
-
-`PjSetupWordingTests` counts every screen on the real window and holds the words to the app's own where both say the same thing (such as the Tor Project sentence of `SharingNotice.What`, and the Windows updates sentence the release notes quote).
-
-| Setup screen | Budget | Behind a disclosure |
-|---|---|---|
-| Checking | 6 | none |
-| Install (the headline, then the three facts; who it is installed for is in Learn more) | 43 (33 of them the three facts, never cut) | Learn more (70 words); Options (three tick boxes and a link) |
-| Update | 15 | Learn more (24 words) |
-| Repair (already installed) | 19 | Learn more (7 words: that Puddle Jumper closes while it is repaired) |
-| Remove (what happens to sharing, and to anyone using it, is on show) | 25 | Learn more (7 words) |
-| Installing, updating | 10 | none |
-| Removing | 12 | none |
-| Repairing | 11 | none |
-| Installed | 20 | none |
-| Updated | 22 | none |
-| Repaired | 20 | none |
-| Removed | 14 | none |
-| Not installed | 26 | Learn more (6 words) |
-| Not removed (says sharing may be off: never that nothing changed) | 22 (25 once the removal had begun) | Learn more (6 words) |
-| Not updated | 27 | Learn more (6 words; 13 once the update had begun) |
-| Not repaired | 24 (27 once the repair had begun) | Learn more (6 words; 13 once the repair had begun) |
-| Cancelled | 8 | none |
-| Removal stopped (says sharing may be off: never that nothing changed) | 17 (19 once it had begun) | none |
-| Update or repair stopped part-way | 18 | Learn more (7 words) |
-| A newer one is installed | 12 | none |
-| Windows needs its updates (its button opens Windows Update) | 19 | Learn more (18 words) |
-| Windows older than Windows 10 1607 (from 0.9.1 Windows' own message, from the setup engine; no setup window) | none | none |
-| The setup could not open its window (Windows' own message, before the window; its OK is Windows') | 11 | none |
-| .NET Framework 4.8 is missing (Windows' own message, before the window; it says 4.8 is a free part of Windows; its Yes and No, No first, are Windows') | 18 | none |
+None since 0.9.0: the setup window (11.10) replaced them.
 
 ### 11.9 Windows on the screen
 
-One rule decides how a window sits on a screen, and it is written once, in `ScreenFollower` (`Sgc.Shell`). The text size (`TextScale.Grows`, which every window with the family style has) and `ScrollAccess.FitToScreen` both go through it, so they cannot disagree. The usable area is that of the screen the window is on, from the moment it has a handle (before the first draw), not the main screen's. Whenever that area may have changed (the window is shown, is moved to another screen, its DPI changes, the display settings or the taskbar change, the text size changes, its content grows after it opens, the person lets go of a drag, it is loaded), in this order:
+One rule, in `ScreenFollower`, decides how a window sits on its screen. It uses the usable area of the screen the window is on, in this order:
 
-1. **Size.** A window that grows with the text works out its width, height and minimum height from the size it was designed at. At 100% it is that size, whatever screen it has passed over. The size is held to 92% of the area. Nothing else sets a window's size.
-2. **Limit.** The maximum height and width are the area's, both ways: a bigger screen raises them again. They are never below the window's own minimums and never above a maximum its own code gave it. A raise is made before the size is asked for, and a cut after it. So the size is never cut by the old limit and taken for the design.
-3. **Place.** A visible window that is partly outside the area is moved up or left. It moves just far enough that all of it, and the buttons at its foot, are in view. A window that is not on the area at its top left is left alone (it is kept out of sight).
+1. **Size.** Worked out from the size the window was designed at and the text size, and held to 92% of the area.
+2. **Limit.** The largest size is the area, and never below the window's own smallest.
+3. **Place.** A window partly outside the area is moved just far enough that all of it is in view.
 
-Where Size and Limit disagree, the window is the smaller of the two. Place never changes a size. While the person drags or sizes a window, and while it is minimised, nothing is resized or moved. A window changing size under the hand that holds it is the worst of both. What changed meanwhile is applied when they let go, or when the window is shown again. Letting go runs the Size only if the text size or the area changed. After a resize of their own it runs only the Limit and the Place. So a size they chose, up to the whole screen, is never taken back to the 92% held for the text size. A DPI change is applied once more when Windows' own DPI message is done. WPF sets the rectangle Windows suggests in that message, and the size from the rule must come last. That rectangle is not taken for a size the person chose, so the Size after it works from the design while the window keeps that size. A size the person chose before the DPI change is taken as theirs as the change begins, before the rectangle replaces it. That is a resize they let go of, which the Size has not seen yet. A size they make after the rectangle, still dragging the edge, is theirs too. So moving a window they resized to a screen at another scale never takes their size back. A change of the display settings that leaves the area as it was changes nothing. Windows' own end-of-move message says when a drag ends. If that message is ever missed, the next fit asks Windows whether a move is still going on. It reads Windows' own record of the move, which a keyboard move also has, with no mouse button down. When no move is going on, it lets go then, so a window never stops following its screen. The window's state and the focus are not used for this. Dragging a maximised window out of its maximum changes its state inside the move, and another window can take the focus mid-drag. The listeners for Windows' settings and the window's own messages are taken on when the window has a handle. They are let go when it is closed. `Chappa'ai`'s About window is held the same way, with its text in a scroll area under its title and Close.
+Nothing is resized or moved while the person drags the window or while it is minimised. A size the person chose is kept, also when the window goes to a screen at another scale.
 
-A scroll area is a keyboard stop. It shows its scroll bar only when more than one device-independent unit is out of view (`ScrollAccess.ScrollTolerance`). The tolerance adds a thousandth of a unit for floating-point sums, since exactly one unit is not something to scroll to. Layout rounding can leave a fraction of a pixel that is not worth either. A viewer whose XAML says Hidden or Visible keeps what it was given. Only one that was Auto is managed. A "Learn more" that opens near the foot of a scrolling window is scrolled into view once. The position is worked out from where it stands (`ScrollAccess.ScrollOpenedIntoView`). `BringIntoView` is not used, because its second request, for the focused header, undid the first. When the whole of it fits, header and text, all of it is shown. When only the text fits, the last line of the text goes at the foot of the viewer. The exception is when that would hide more than half of what is above the text, meaning the header and the space under it. The header holds the keyboard, and a focus mostly out of sight is lost. In that case the header's top is at the viewer's top, and the end of the text may be below the fold, to be scrolled to. When the text is taller than the window, the header is at the top with the first line of the text under it, and the rest is reached by scrolling. When the text cannot be told from the rest of the expander, the header's top is put at the top. After a click or a key, the keyboard is on the header, the control that was pressed, and stays there. So Enter or Space closes it again, and a screen reader goes on from there into what opened. When a screen reader or code opens it, the keyboard stays where it was. The exception is when the scroll would take that mostly out of sight in the same scroll area. Then the keyboard is put on the header, where the new text begins, because a focus mostly out of sight is lost. A keyboard on the window's own buttons, outside the scroll area, or still at least half in sight is left where it is.
+A scroll area is a keyboard stop only when there is something to scroll to. A Learn more that opens near the foot is scrolled into view once, and its header stays in sight while it has the keyboard.
+
+### 11.10 Setup window
+
+The family's setup window, sgc-shared's `Sgc.Setup`, with Puddle Jumper's name, mark and words. `PjSetupWordingTests` counts every page.
+
+- **Install** shows what a person needs before installing: what it is for, that the people who connect see this PC's address and cannot reach its files, and that nothing is shared until Start sharing is pressed.
+- **There is no licence page.** The GPL need not be accepted to use the app (section 9), and it is in About.
+- **Remove, and a removal that stopped,** never say that nothing changed once sharing may be off.
+- **Options** is a small closed link on a first install: Check for new versions and Open Puddle Jumper when I sign in to Windows, both ticked, and Add a desktop shortcut, not ticked. An update or a repair keeps every choice.
+- **A choice is saved** only after the install worked, and only for the person signed in. A setup that runs as another account starts the installed app as that person to save it. Where it cannot tell who is signed in, Options is not shown. A silent install reads and saves nothing.
 
 ## 12. The title bar
 
-`BrandTitleBar.Apply(window, mode, hideTitle)` colours a window's own title bar with the brand surface so it and the band read as one (Windows 11, build 22000 and later). Windows 10 from version 2004 cannot take those colours and gets Windows' own dark title bar instead, in light and dark mode alike, since the band is dark in both (sgc-labs/sgc-shared#40); in high contrast the title bar is Windows' own. It sets only colours: the buttons, the keyboard handling (Alt+Space) and the screen reader behaviour are Windows'. With `hideTitle: true`, for windows whose band already says the name and shows the mark, Windows is asked not to draw the caption's text or small icon (#104: the icon sat right above the band's larger mark), on every Windows and in high contrast too, so the name and the mark are said once, by the band (sgc-labs/sgc-shared#48). The window keeps its `Title` and icon for the taskbar, Alt+Tab, the system menu and screen readers. The band always draws the name (`BrandHeader.ShowName` is true unless a window sets it).
+`BrandTitleBar.Apply` colours a window's title bar like the band on Windows 11. Windows 10 from version 2004 gets Windows' own dark title bar. In high contrast it is Windows' own. It sets only colours: the buttons, Alt+Space and the screen reader's words are Windows'.
 
-Hide is used for the main window and About, which have the band or the banner. It is not used for Settings, the confirm dialogs and the progress window. They have no band, so the title bar shows its title. Windows with it follow high contrast when it is switched on or off while they are open. The progress window and About re-apply it. Each window is coloured when it is shown, in the set Windows asks for then, not the one it was made in. `BrandWindow.ColourTitleBar` gives `BrandTitleBar.Apply` a function for the set, read when the window gets its handle. The progress window colours it in `OnSourceInitialized`. So if high contrast is switched between making a window and showing it, the title bar shows the new set. The progress window also follows Windows' light, dark and high contrast sets in its body when the app has not got the family's look (Chappa'ai, MALP). It lets go of Windows' settings when it closes (`BrandTheme.FollowWhile`).
+The main window and About hide the title's text and small icon, since the band says the name and shows the mark. The other windows have no band and show their title.
 
 ## 13. The gallery and the tests
 
-Never shipped; in `tests/PuddleJumper.App.Tests/Design/` and `tests/Sgc.Shell.Tests/Design/`.
+`DesignGalleryTests` and `RealAboutProgressTests` draw the real windows in light, dark and high contrast into `docs/design/`, with made-up data. Set `PJ_DESIGN_OUT` to a folder to write the pictures: 100%, and 150% beside it for the audit. Without it the tests only check that everything draws. The drawn stand-ins in `tests/PuddleJumper.App.Tests/Design` are the tests' own and are never shipped or published.
 
-- `DesignGalleryTests` draws every component (`components`). It draws the real main window in every state of `MainMockState.All` (`main-states`), such as ready to start, helping, stopped, needs putting right, switched off and the sharing program missing. It also draws the real Settings with its notes closed and open (`settings`), and the real tray menu for each thing a state offers (`tray`). Each is drawn in light, dark and high contrast, as `docs/design/<name>-<set>.png`. No picture is drawn from a mock-up. The mock-ups stay only as the tests' record of what each window says. Set `PJ_DESIGN_OUT` to a folder to write the PNGs. Each is written at 100% and drawn again at 150% (`-150`, for the audit); `docs/design/` keeps the 100% ones. Without it the tests only check that everything draws.
-- `RealAboutProgressTests.TheRealDialogsSheetDrawsEveryOtherWindow` writes the kept `dialogs-*.png`. It has six cells, each the real About, removal question or progress window, put in the gallery's window frame. They use made-up data only.
-- `BrandTokenTests`: every pairing in `BrandContrast.Pairings` meets its ratio in light and in dark. The three sets hold the same keys, and every token a style uses is in every set. High contrast holds only system colours and follows whatever colours Windows gives. The styles contain no colour of their own. Every style resolves and builds its control in all three sets. The text styles follow Windows' text size, and the sets swap.
-- `BrandControlTests`: what a screen reader is told by the hero and the tile; the halo breathes only while Good and only while Windows allows motion; the title bar never throws.
-- `DisclosureTests`: Learn more is an expander that a screen reader is told is expanded or collapsed (ExpandCollapse, not a toggle). Enter and Space on it open and close it, and never press a window's default button. The tree a reader walks holds one element of its name, the header button, and Tab stops on it once. The expander around it is not a control, not a stop and has no name of its own.
-- `DisclosureRevealTests` (Sgc.Shell.Tests and PuddleJumper.App.Tests) run in a real laid-out window, with the keyboard on the header. They run at 100% and 225% text, in light and dark, in the main window, About, a question and the progress window. An opened Learn more shows what the rule above asks for (`Looks.OpenedNotInView`). That is header and text when they fit; else the last line with most of the header, or the header at the top; else the header at the top and the first line of the text wholly in view. Both sides of the half-of-the-header rule are tested on a rig. The keyboard is put on the header with `Looks.FocusWithoutActivating`, which never asks Windows for the foreground. A desktop in use may refuse it, and a window nobody can see must not take someone's keys. Where the window is already the active one, the keyboard is really on the header. Elsewhere only the window's own choice of what has the keyboard is set. So a test also counts the requests to bring something into view, and there must be none. `DisclosureStyleUseTests` reads the XAML in `src` and fails for any element that names `Brand.Style.Disclosure` and is not a `Disclosure`. `DisclosureOneNameTests`: the same windows have one element of that name and one tab stop.
-- `WordBudgetTests`: the budgets in section 10, counted on the mock-ups and on the real main window in every state. The real window is counted with a start date for the period, a 12-hour clock, a stricter network, a warning, and every note a button press can leave.
-- `RealMainPicturesTests`: in every state the real main window says what the mock-up says, so the pictures of the mock-ups are true. It draws in all three sets and at 225% on a small screen. With `PJ_DESIGN_OUT` it writes the real window's own pictures as `real-main-*.png`.
-- The existing `DependencyRuleTests`, `AssetOwnershipRules` and `WindowLookTests` stay green. The shared library names no app's asset. The new files are in a subfolder that the colour scan of the windows does not read, since the colours are tokens by design.
+## 14. Decisions
 
-The pictures in `docs/design/`:
-
-| Picture | Shows |
-|---|---|
-| `main-states-light.png`, `-dark.png`, `-high-contrast.png` | the real main window in the states `DesignGalleryTests` lists above, Snowflake missing (with and without its copy) and blocked by an antivirus among them |
-| `settings-light.png`, `-dark.png`, `-high-contrast.png` | the real Settings, notes closed and open |
-| `dialogs-light.png`, `-dark.png`, `-high-contrast.png` | the real windows: About (closed and open), the removal question, progress (working, done, failed); regenerated from the built windows, no longer mock-ups |
-| `tray-light.png`, `-dark.png`, `-high-contrast.png` | the real tray menu: before sharing first starts, and with Start sharing, Stop sharing and, while sharing is on, the close that says it stays on (the tooltip and the note are Windows' own and are not drawn) |
-| `components-light.png`, `-dark.png`, `-high-contrast.png` | every component and the palette |
-
-## 14. Applying it (issue #24)
-
-Per window, this is what the application phase changes. A large change is its own commit and issue. Every change keeps the window's accessibility (names, help text, live regions, focus order) and its tests. It updates the tests that assert the old words.
-
-**All windows.** Merge `Brand.xaml` in `App.xaml`, call `BrandTheme.Follow` once at start, set `Style="{StaticResource Brand.Style.Window}"`, call `BrandTitleBar.Apply`. Replace every "the proxy" with the vocabulary in section 11. Replace hard-coded colours, sizes and thicknesses with tokens.
-
-- **MainWindow.** Band with the app's mark, name, Settings and About. `StatusHero` fed by `SnowflakeSummary` (headline, one line, level). Two `StatTile`s replace the totals text. The footer bar holds "Checked" and the one action. Everything else goes into one `Brand.Style.Disclosure` named Learn more: `NextStep` beyond one line, and the explanation. Shorten the summary's headlines to the table in 11.1. The tray tooltip shares them, so the tray follows.
-- **SettingsWindow.** Cards per group; switches for the ticks; number boxes in one column with fixed-width units. An info glyph beside each setting holds the sentence now under it. The removal button is quiet danger, in a Remove section. The footer with Close and Save is always in view. Errors stay in the read-only live box. As applied: the budget is counted by state in the real window, and the facts a person needs are on show while they apply. The boxes are named by their labels, and the two strips above the footer are in (see 11.2).
-- **ProgressWindow (shared).** Hero for the end states, the step in `Subtitle`, the hairline bar. The helper's step texts keep their words (reworded for "the proxy").
-- **AboutWindow.** Banner with the mark, name and version; one sentence; Licence, Source code and Other software as quiet buttons; Save a log file secondary; the legal text behind a disclosure.
-- **ConfirmWindow.** Question, one line, Learn more, and two buttons, with the safe one primary and holding Enter and Escape. While a question is up, the window it was asked in is switched off for a screen reader or a voice control too. Windows disables it for the mouse and keyboard only. So nothing under the question can be pressed, and Settings does not close under its own question. Both come back as they were when it is answered (`ModalOwner`).
-- **Tray.** The menu uses `Brand.Style.ContextMenu`; tooltip and notification texts as in 11.7 (`SnowflakeServiceControl.Sentence`, `PjShell.ClosedToTrayNote`).
-- **Installer.** The family's setup window in place of the stock pages (11.8, 11.10).
-- **Chappa'ai and MALP.** Take the same files from the shared library, pass their own mark to the band, and write their own copy to the same budgets.
-
-Before the application phase starts: run the gallery with `PJ_DESIGN_OUT` to see the target, and check each new string against the code that produces the old one (some states in 11.1 are new combinations of states the code already reports).
-
-## 15. Decisions
-
-- The Fluent theme is a base, not a rule. Controls that matter are restyled. The library depends on nothing new: no package, no download, no font that Windows does not have. Segoe UI Variable and Segoe Fluent Icons fall back to Segoe UI and Segoe MDL2 Assets.
-- No dark-only or light-only look. The band is the same dark surface in both, and the page follows Windows.
-- The state is never colour alone, in any set.
-- Motion is quiet and follows DESIGN_SYSTEM §9. The only loops are the breath while sharing works and the picture in About. Nothing moves when Windows or the machine asks for stillness.
-- The brand is used once (a line and a ring) so that it stays a signature.
-- Not done here, and not proposed: QR codes, a speed test, and anything that adds a feature. Every string above is a shortening of a string the app already has.
+- Windows' Fluent theme is the base. Every control that matters is restyled. No package, download or font is added.
+- Light and dark both follow Windows. The band is the same dark surface in both.
+- The sharing program's version is not in the main window: it meant nothing to a person. About shows the app's own.
+- Not proposed: QR codes, a speed test.

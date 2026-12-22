@@ -179,7 +179,7 @@ public sealed class PjProseNamesTests
             ["README.txt"] = 1,
             ["PRIVACY.md"] = 5,
             ["src/PuddleJumper.App/README.md"] = 1,   // 25 until the page's account of every window went
-            ["docs/design/puddle-jumper-design.md"] = 38,
+            ["docs/design/puddle-jumper-design.md"] = 27,   // 38 until the page stopped listing every word of the windows
             ["docs/puddle-jumper-store-listing.md"] = 5,   // 7 until the listing was shortened
             ["docs/elevated-helper.md"] = 3,
             ["docs/packaging-puddle-jumper.md"] = 5,   // 6 until the Velopack installer's text went
@@ -209,7 +209,7 @@ public sealed class PjProseNamesTests
         {
             PuddleJumper.App.SupportReportFile.ButtonLabel, "Save", "Close", "Settings", "About", "Licence", "Source code", "Other software", "Learn more",
             "Start sharing", "Stop sharing", "Open the new version", "Keep logs", "Delete logs",
-            "Remove Puddle Jumper", "Keep it", "Legal, and what is shared",
+            "Remove Puddle Jumper", "Keep it", "Legal",
             "Add the list of countries", "Update the list of countries", "About Puddle Jumper", "Close Puddle Jumper", "Open Puddle Jumper",
             "Limit people at once", "Spread it across the month", "Pause on battery", "Countries", "Privacy",
         })
@@ -230,7 +230,7 @@ public sealed class PjProseNamesTests
         {
             PuddleJumper.App.SupportReportFile.ButtonLabel, "Save", "Close", "Settings", "About", "Licence", "Source code", "Other software", "Learn more",
             "Start sharing", "Stop sharing", "Open the new version", "Keep logs", "Delete logs",
-            "Remove Puddle Jumper", "Keep it", "Legal, and what is shared", "Fix it",
+            "Remove Puddle Jumper", "Keep it", "Legal", "Fix it",
             "Add the list of countries", "Update the list of countries", "About Puddle Jumper", "Close Puddle Jumper", "Open Puddle Jumper",
             "Limit people at once", "Spread it across the month", "Pause on battery", "Limit data each month", "Limit speed",
         })
