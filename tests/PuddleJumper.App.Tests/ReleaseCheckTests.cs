@@ -313,20 +313,29 @@ public sealed class ReleaseCheckTests
     });
 
     [Theory]
-    [InlineData("0.9.2", true)]
-    [InlineData("0.9.2", false)]
-    [InlineData("0.9.0", true)]
-    [InlineData("0.9.0", false)]
-    public void AboutKeepsKeyboardWherePersonPutIt(string found, bool moved) => Sta.Run(() =>
+    [InlineData("0.9.2", true, false)]
+    [InlineData("0.9.2", false, false)]
+    [InlineData("0.9.0", true, false)]
+    [InlineData("0.9.0", false, false)]
+    [InlineData("0.9.2", true, true)]
+    [InlineData("0.9.2", false, true)]   // on a small screen About scrolls, and its scrolling area takes the keyboard from the button while it asks
+    [InlineData("0.9.0", true, true)]
+    [InlineData("0.9.0", false, true)]
+    public void AboutKeepsKeyboardWherePersonPutIt(string found, bool moved, bool small) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         TaskCompletionSource<ReleaseVersion?> answer = new();
         PjAbout w = About(_ => answer.Task);
-        Looks.ShowOutOfSight(w);   // only a control on show can take the keyboard; on a roomy screen, as About scrolls on a small one and its scrolling area then takes the keyboard
+        using IDisposable screen = Sgc.Shell.ScrollAccess.UseWorkArea(_ => new Rect(-20000, -20000, 1366, small ? 500 : 2000));
+        (w.WindowStartupLocation, w.Left, w.Top, w.ShowActivated, w.ShowInTaskbar) = (WindowStartupLocation.Manual, -20000, -20000, false, false);
+        w.Show();   // off screen: only a control on show can take the keyboard
+        w.UpdateLayout();
+        Assert.True(Sta.Until(() => w.AScroll.Focusable == small));   // it takes the keyboard only while there is something to scroll
         FocusManager.SetFocusedElement(w, w.ACheckNew);
         Task checking = w.CheckNewAsync();
         // WPF takes the keyboard off a button that can no longer be pressed, a moment later; a person may have put it elsewhere meanwhile
         Assert.True(Sta.Until(() => Keyboard.FocusedElement != w.ACheckNew));
+        if (small) { Assert.True(Sta.Until(() => FocusManager.GetFocusedElement(w) == w.AScroll)); }
         if (moved) { FocusManager.SetFocusedElement(w, w.AClose); }
         answer.SetResult(V(found));
         Assert.True(Sta.Until(() => checking.IsCompleted));

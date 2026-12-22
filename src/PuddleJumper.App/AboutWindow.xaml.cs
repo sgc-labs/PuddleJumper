@@ -455,10 +455,13 @@ public partial class AboutWindow : Window
         ShowNewState(said, said == NewestText ? SummaryLevel.Good : SummaryLevel.Warning);
     }
 
-    /// <summary>Puts the keyboard on <paramref name="to"/>, unless the person moved it to something else in the window while it asked (which can take ten seconds).</summary>
+    /// <summary>
+    /// Puts the keyboard on <paramref name="to"/>, unless the person moved it to something else in the window while it asked (which can take ten seconds). Where
+    /// About scrolls, Windows moves it from the pressed button, which is off while it asks, to the scrolling area: that is not the person's doing.
+    /// </summary>
     private void FocusUnlessMoved(Button to)
     {
-        if (FocusManager.GetFocusedElement(this) is UIElement { IsEnabled: true, IsVisible: true } now && now != this && now != ACheckNew) { return; }
+        if (FocusManager.GetFocusedElement(this) is UIElement { IsEnabled: true, IsVisible: true } now && now != this && now != ACheckNew && now != AScroll) { return; }
         _ = to.Focus();
     }
 
