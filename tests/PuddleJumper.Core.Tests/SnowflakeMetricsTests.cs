@@ -263,7 +263,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Contains("while the VPN is connected", vpn, StringComparison.Ordinal);   // not "it": a PC or a VPN, a beginner cannot tell which
         Assert.DoesNotContain("reach a VPN", vpn, StringComparison.Ordinal);
         Assert.Contains("as the Tor Project asks", vpn, StringComparison.Ordinal);   // what the Tor Project asks, in its name
-        Assert.DoesNotContain("guess", vpn, StringComparison.OrdinalIgnoreCase);   // no reason of our own in the window (the README gives it, marked as our reading)
+        Assert.DoesNotContain("guess", vpn, StringComparison.OrdinalIgnoreCase);   // no reason of our own in the window
         Assert.Contains("A pause lasts until you press Start sharing or this PC restarts.", vpn, StringComparison.Ordinal);   // the host keeps a pause in memory only (PausedMore says the same)
         foreach (string claim in new[] { "detect", "found", "blocked", "stop", "turn off", "turn the VPN off", "service", "relay" })
         {
