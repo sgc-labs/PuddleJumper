@@ -171,3 +171,23 @@ The table goes in #3. Each company that flags a file gets a false-positive repor
 
 - **"This copy of the app is running from a folder that is not safe for making changes to your PC"**: the copy was not installed by the setup program (Downloads, a zip, a build folder). It is not a fault in the helper.
 - **Sharing is half set up**: an administrator's Start sharing puts right what is missing, or a removal finishes what is left. If neither can run, the parts are the service `SgcSnowflake`, its event log source, the policy `SgcLabs-SgcSnowflake` and the folder `ProgramData\SGC Labs\Snowflake`.
+
+## If a release is bad
+
+1. **Say so on its release page the same day**, above everything else: what goes wrong, and the steps below. A published release's title and notes can still be changed; its files cannot. A security fault goes in a private advisory first, and the page says only what to do.
+2. **Publish the fix as a new version.** It installs over the bad one and keeps the settings.
+3. **Point the public pages that name the bad version at the one to use** until then.
+
+What a person does to go back, for the release page:
+
+> 1. Open Windows Settings, then Apps, then Installed apps, and uninstall Puddle Jumper.
+> 2. Download the version before from its release page, and install it.
+> 3. Press Start sharing.
+>
+> Your settings and numbers are not kept.
+
+- The bad version has to be uninstalled first: setup never installs an older version over a newer one.
+- Tested in the Windows 10 test machine, from a build of 0.9.2 back to the published 0.9.1, with limits set: the removal left nothing behind, and 0.9.1 then set sharing up with its own standard limits.
+- The older version goes on saying that a newer one is out, for as long as the bad version's tag is there.
+
+**Taking a release down is the Product Owner's decision.** GitHub lets a published release be deleted, but its version number can then never be used again, and it stays on every PC that has it.
