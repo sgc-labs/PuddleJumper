@@ -22,10 +22,10 @@ import (
 // as it starts, before any run: a host that finds it starts stopped and stays so.
 //
 // Who can change it is who can change the file or send those controls. The data folder lets
-// only this service, administrators and SYSTEM write; the account that set sharing up can
-// read it, and nobody else can. The controls and a start need rights that only that account,
-// administrators and SYSTEM hold (the app's ServiceSddl). So a program in another account
-// can neither stop sharing for good nor start it again.
+// only this service, administrators and SYSTEM write; the one account that may see sharing's
+// numbers can read it, and nobody else can. The controls and a start are for administrators,
+// SYSTEM, that account and everyone signed in at the PC (the app's ServiceSddl). So a program
+// that runs as none of these can neither stop sharing for good nor start it again.
 //
 // Every doubt is read as stopped: a name that is there and is not a file, a file that cannot
 // be read, a folder that cannot be asked. A host that shares when the person said stop is the
