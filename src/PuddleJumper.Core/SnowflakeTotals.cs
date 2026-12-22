@@ -6,7 +6,7 @@ namespace PuddleJumper.Core;
 
 /// <summary>
 /// The files in the proxy's data folder that hold what was shared: this month's totals, which the data limit counts with, when counting began, and
-/// the months before. They are carried over, never read for meaning: the sharing program checks each as it starts and begins again at zero for one that is damaged.
+/// the days and months before. They are carried over, never read for meaning: the sharing program checks each as it starts and begins again at zero for one that is damaged.
 /// </summary>
 public interface IProxyTotals
 {
@@ -21,8 +21,8 @@ public interface IProxyTotals
 /// <summary>The totals in the proxy's real data folder, by handles that follow no link, as <see cref="ProxyStopFile"/> does.</summary>
 public sealed class ProxyTotalsFiles : IProxyTotals
 {
-    /// <summary>The files and the most bytes the sharing program reads of each (statePath, sinceName and pastName in snowflake\host).</summary>
-    internal static readonly IReadOnlyList<(string Name, int Most)> Names = [("state.json", 64 * 1024), ("totals-since.json", 4 * 1024), ("past-months.json", 64 * 1024)];
+    /// <summary>The files and the most bytes the sharing program reads of each (statePath, sinceName, pastName and daysName in snowflake\host).</summary>
+    internal static readonly IReadOnlyList<(string Name, int Most)> Names = [("state.json", 64 * 1024), ("totals-since.json", 4 * 1024), ("past-months.json", 64 * 1024), ("past-days.json", 64 * 1024)];
 
     private const string FileSddl = "O:BAG:SY";
 
