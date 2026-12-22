@@ -92,6 +92,19 @@ public static partial class ServiceSddl
         return people;
     }
 
+    /// <summary>The SIDs of the people's accounts among <see cref="PeopleGranted"/>; a rule for anything else names nobody.</summary>
+    /// <exception cref="ArgumentException">The SDDL is not a service SDDL.</exception>
+    public static IReadOnlyList<string> PeopleNamed(string sddl)
+    {
+        List<string> people = [];
+        foreach (string trustee in PeopleGranted(sddl))
+        {
+            try { people.Add(SidOf(trustee)); }
+            catch (ArgumentException) { }   // not a person's account
+        }
+        return people;
+    }
+
     /// <summary>
     /// The account's SID from the way Windows writes it in a rule (<see cref="Trustee"/>: a SID, or LA or LG for this PC's built-in accounts).
     /// </summary>

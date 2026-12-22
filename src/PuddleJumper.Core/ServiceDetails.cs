@@ -46,7 +46,8 @@ public sealed record StopFound(bool There, DateTimeOffset? Since = null, bool Se
 /// <param name="StartsSoon">Windows starts it by itself shortly.</param>
 /// <param name="Stop">The person's stop, or null when this account cannot tell.</param>
 /// <param name="SettingsDamaged">The service is stopped and its settings file is gone or is no settings file, so it cannot start.</param>
-public sealed record ServiceDetails(bool Closed = false, bool SwitchedOff = false, bool StartsSoon = false, StopFound? Stop = null, bool SettingsDamaged = false)
+/// <param name="NobodyNamed">No account sees the numbers and settings. Looked at only where they are closed to this one; false when Windows does not say.</param>
+public sealed record ServiceDetails(bool Closed = false, bool SwitchedOff = false, bool StartsSoon = false, StopFound? Stop = null, bool SettingsDamaged = false, bool NobodyNamed = false)
 {
     /// <summary>Nothing more is known.</summary>
     public static ServiceDetails None { get; } = new();
@@ -64,7 +65,14 @@ public static partial class SnowflakeServiceControl
         return await Task.Run(() =>
         {
             bool closed = SnowflakeProxy.SettingsRefused();
-            return new ServiceDetails(closed, off, soon, closed ? null : StopFound.Read(), stopped && !closed && SnowflakeProxy.SettingsDamaged());
+            return new ServiceDetails(closed, off, soon, closed ? null : StopFound.Read(), stopped && !closed && SnowflakeProxy.SettingsDamaged(), closed && NobodyNamed(() => WindowsServiceQuery.Rules(SnowflakeProxy.ServiceName)));
         }, cancel).ConfigureAwait(false);
+    }
+
+    /// <summary>Whether the service's rules name no person's account. False when there are none to read or they cannot be read.</summary>
+    internal static bool NobodyNamed(Func<string?> rules)
+    {
+        try { return rules() is { } sddl && ServiceSddl.PeopleNamed(sddl).Count == 0; }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or ArgumentException) { return false; }
     }
 }

@@ -1028,4 +1028,52 @@ public sealed class ProxyStatusTests
         s.NoteStartAccepted(T);
         Assert.False(s.IsNotInstalled);
     }
+
+    [Theory]
+    [InlineData(true, true, true)]     // nobody named, an administrator
+    [InlineData(true, false, false)]   // nobody named, a standard account
+    [InlineData(false, true, false)]   // somebody named already
+    public void SettingsAreOfferedWhereNobodyIsNamedToAnAdministratorOnly(bool nobody, bool administrator, bool offered)
+    {
+        foreach (bool stopped in new[] { false, true })
+        {
+            ProxyStatus s = new() { AccountCanApprove = administrator, AccountCanBeNamed = administrator };
+            s.NoteDetails(new ServiceDetails(Closed: true, NobodyNamed: nobody));
+            if (stopped) { s.NotePaused(); } else { s.NoteStopped(false); }
+            ProxyView view = s.Show(null, DateTimeOffset.Now);
+            Assert.Equal(offered, view.Summary.OffersSettings);
+            Assert.Equal(offered, view.Summary.SettingsAskFirst);
+            Assert.Equal(stopped ? "Stopped" : "Sharing", view.Summary.Headline);
+            Assert.True(view.Summary.HasNoSharingHere);
+            Assert.Equal(stopped ? ControlAction.Start : ControlAction.Stop, view.Action);
+            Assert.Equal(offered, TrayModel.Of(view).Menu.Any(m => m.Command == TrayCommand.Settings));
+        }
+    }
+
+    [Fact]
+    public void WhereSomethingHasToBePutRightSettingsWait()
+    {
+        ProxyStatus off = new() { AccountCanBeNamed = true };
+        off.NoteDetails(new ServiceDetails(Closed: true, SwitchedOff: true, NobodyNamed: true));
+        off.NoteStopped(true);
+        Assert.False(off.Show(null, DateTimeOffset.Now).Summary.OffersSettings);
+
+        ProxyStatus missing = new() { AccountCanBeNamed = true };
+        missing.NoteDetails(new ServiceDetails(Closed: true, NobodyNamed: true));
+        missing.NoteStopped(true);
+        _ = missing.NoteProgram(SharingProgramState.Missing);
+        Assert.False(missing.Show(null, DateTimeOffset.Now).Summary.OffersSettings);
+    }
+
+    [Fact]
+    public void NobodyIsNamedOnlyWhereTheRulesSaySo()
+    {
+        const string windows = "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCLCSWLOCRRC;;;IU)";
+        Assert.True(SnowflakeServiceControl.NobodyNamed(() => windows));
+        Assert.True(SnowflakeServiceControl.NobodyNamed(() => ServiceSddl.WithEveryone(windows, grant: true)));   // everyone's rule names nobody
+        Assert.False(SnowflakeServiceControl.NobodyNamed(() => ServiceSddl.WithUser(windows, "S-1-5-21-1-2-3-1001", grant: true, ServiceSddl.StartStopPauseRights)));
+        Assert.False(SnowflakeServiceControl.NobodyNamed(() => null));
+        Assert.False(SnowflakeServiceControl.NobodyNamed(() => "no rules"));
+        Assert.False(SnowflakeServiceControl.NobodyNamed(() => throw new System.ComponentModel.Win32Exception(5)));
+    }
 }

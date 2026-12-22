@@ -530,6 +530,101 @@ public sealed class MainWindowStatusTests
         w.Close();
     });
 
+    // ---- where no account sees the numbers and settings ----
+
+    /// <summary>A window on an administrator's account where nobody is named, with a helper that answers this.</summary>
+    private static PjWindow Unnamed(Func<ElevatedOutcome> helper, List<string> did, bool administrator = true, bool nobody = true)
+    {
+        bool open = false;
+        return new(new ProxyStatus { AccountCanApprove = administrator, AccountCanBeNamed = administrator })
+        {
+            Read = _ => Task.FromResult(open ? Reading() : null),
+            Probe = _ => Task.FromResult(ControlResult.Done),
+            Details = (_, _) => Task.FromResult(new ServiceDetails(Closed: !open, NobodyNamed: nobody && !open)),
+            RunOpenSettings = _ => { did.Add("asked"); ElevatedOutcome o = helper(); open = o.Result.Done; return Task.FromResult(o); },
+            ReadSettings = () => { did.Add("read"); return SnowflakeSettings.Default(20000); },
+            ReadSpeedMbit = () => 0,
+            ShowSettings = (_, _) => did.Add("shown"),
+            ProgressClosed = () => Task.CompletedTask,
+        };
+    }
+
+    [Fact]
+    public void WithNobodyNamedAnAdministratorsSettingsAskWindowsOnceThenOpen() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        List<string> did = [];
+        PjWindow w = Unnamed(() => new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false), did);
+        Poll(w);
+        Assert.Equal("Sharing", w.AHero.Headline);
+        Assert.Equal(Visibility.Visible, w.ASettings.Visibility);
+        Assert.Equal("Settings", w.ASettings.Content);
+        Assert.NotNull(w.ASettings.ContentTemplate);   // the shield: this press ends in Windows' prompt
+        Assert.Equal("Windows asks for your permission.", System.Windows.Automation.AutomationProperties.GetHelpText(w.ASettings));
+        Wait(w.OpenSettingsAsync());
+        Assert.Equal(["asked", "read", "shown"], did);
+        Poll(w);
+        Assert.Equal(Visibility.Visible, w.ASettings.Visibility);
+        Assert.Null(w.ASettings.ContentTemplate);
+        Assert.Equal(Visibility.Visible, w.AFigures.Visibility);   // and the numbers are there
+        Wait(w.OpenSettingsAsync());
+        Assert.Equal(["asked", "read", "shown", "read", "shown"], did);   // never asked again
+        w.Close();
+    });
+
+    [Fact]
+    public void TheProgressWindowOfARunThatWorkedGivesWayToSettings() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        List<string> did = [];
+        PjWindow w = Unnamed(() => throw new InvalidOperationException("swapped below"), did);
+        Looks.ShowOutOfSight(w);
+        ProgressWindow? progress = null;
+        ElevatedResult done = new(true, null, Undone: false);
+        w.RunOpenSettings = _ =>
+        {
+            progress = new ProgressWindow("Puddle Jumper") { Owner = w };
+            Looks.ShowOutOfSight(progress);
+            progress.End(done, null, null);
+            return Task.FromResult(new ElevatedOutcome(done, Declined: false));
+        };
+        w.ShowSettings = (_, _) => did.Add(progress!.IsVisible ? "over it" : "alone");
+        Poll(w);
+        Wait(w.OpenSettingsAsync());
+        Assert.Equal(["read", "alone"], did);
+        w.Close();
+    });
+
+    [Fact]
+    public void WindowsPromptRefusedOpensNothingAndSaysSo() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        List<string> did = [];
+        PjWindow w = Unnamed(() => new ElevatedOutcome(new ElevatedResult(false, "Nothing was changed.", Undone: true), Declined: true), did);
+        Poll(w);
+        Wait(w.OpenSettingsAsync());
+        Assert.Equal(["asked"], did);
+        Assert.Equal("Nothing was changed.", w.AHero.Line);
+        Assert.Equal(Visibility.Visible, w.ASettings.Visibility);
+        Assert.False(w.IsActing);
+        w.Close();
+    });
+
+    [Theory]
+    [InlineData(false, true)]   // nobody named, a standard account
+    [InlineData(true, false)]   // an administrator, and somebody is named already
+    public void NobodyElseIsOfferedSettingsOrAsked(bool administrator, bool nobody) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        List<string> did = [];
+        PjWindow w = Unnamed(() => throw new InvalidOperationException("nothing is asked for this account"), did, administrator, nobody);
+        Poll(w);
+        Assert.Equal(Visibility.Collapsed, w.ASettings.Visibility);
+        Wait(w.OpenSettingsAsync());
+        Assert.Empty(did);
+        w.Close();
+    });
+
     // ---- the reason a run of the helper did not finish is kept in the main window ----
 
     /// <summary>Every sentence a Start sharing that did not finish can come back with: the helper's refusals, the runner's and the launcher's.</summary>

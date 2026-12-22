@@ -40,6 +40,7 @@ public partial class App : Application, IDisposable
         ProxyStatus proxy = new()
         {
             AccountCanApprove = WindowsElevation.CanApproveItself() || WindowsElevation.AdministratorProtectionOn(),
+            AccountCanBeNamed = WindowsElevation.CanApproveItself() && !WindowsElevation.AdministratorProtectionOn(),
             MayControl = () => SnowflakeServiceControl.MayControl(),
             HasShared = SharedBefore.Read,
             RememberShared = SharedBefore.Remember,

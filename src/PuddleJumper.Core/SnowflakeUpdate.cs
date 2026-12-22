@@ -70,23 +70,24 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
     /// (<see cref="SnowflakeLayout.MarkerProvesPuddleJumper"/>) or the service carries its record (<paramref name="records"/>). The marker naming the
     /// service is not enough.</item>
     /// <item>The one person in the service's rules stays the one account that may read the folders. With none there, or more than one,
-    /// <paramref name="candidateSid"/> becomes that person (null: nobody), and is then the only person in the rules.</item>
+    /// <paramref name="candidateSid"/> becomes that person (null: nobody), and is then the only person in the rules.
+    /// With <paramref name="onlyIfNobodyElse"/>, any other person there, or no <paramref name="candidateSid"/>, ends the run before anything is changed.</item>
     /// <item>With <paramref name="everyone"/>, everyone signed in at the PC may start, pause and continue the service; without it that rule is taken away.</item>
     /// <item>A service from before the record existed gets its record.</item>
     /// <item>A service that is not running is never started, even one a cut-short run left with its program missing: the program is put back and
     /// Start sharing starts it.</item>
     /// </list>
     /// </summary>
-    internal IReadOnlyList<ElevatedStep> PlanForInstall(string? candidateSid, bool everyone, IServiceRecords? records)
+    internal IReadOnlyList<ElevatedStep> PlanForInstall(string? candidateSid, bool everyone, IServiceRecords? records, bool onlyIfNobodyElse = false)
     {
         if (candidateSid is not null) { _ = ServiceSddl.Trustee(candidateSid); }   // throws for anything but a local or domain account
         _ = SnowflakeServiceCommands.Create(service, "x", SnowflakeLayout.ImagePath(root));
         _ = SnowflakeLayout.IsPinned([], pinnedSha256);
-        return new Run(this, candidateSid, new ForInstall(everyone, records)).Steps();
+        return new Run(this, candidateSid, new ForInstall(everyone, records, onlyIfNobodyElse)).Steps();
     }
 
     /// <summary>What a run for the setup program does differently (<see cref="PlanForInstall"/>).</summary>
-    private sealed record ForInstall(bool Everyone, IServiceRecords? Records);
+    private sealed record ForInstall(bool Everyone, IServiceRecords? Records, bool OnlyIfNobodyElse);
 
     private enum Work
     {
@@ -104,6 +105,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
     {
         private string? _reader = install is null ? userSid : null;
         private string? _rulesBefore;
+        private bool _nobodyBefore, _openedToSomeone;
 
         private readonly SnowflakeService _service = new(op.Sc, op.Delay);
         private readonly GeoIpRefresh? _refresh = op.GeoIp is null ? null : new GeoIpRefresh(op.Conf, op.Lists, op.GeoIp, op.Root);
@@ -183,6 +185,11 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             if (!shown.Ok) { throw new InvalidOperationException("The service's permissions could not be read."); }
             _rulesBefore = shown.Output.Trim();
             IReadOnlyList<string> people = ServiceSddl.PeopleGranted(_rulesBefore);   // throws for rules that are not a service's: nothing has been changed
+            if (install!.OnlyIfNobodyElse && (userSid is null || ServiceSddl.PeopleNamed(_rulesBefore).Any(p => !string.Equals(p, userSid, StringComparison.OrdinalIgnoreCase))))
+            {
+                throw new InvalidOperationException("Another account already sees the numbers and settings.");
+            }
+            _nobodyBefore = ServiceSddl.PeopleNamed(_rulesBefore).Count == 0;
             _reader = userSid;
             if (people is [var one])
             {
@@ -302,9 +309,10 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             // A proxy set up by an earlier version let every account read its folder and its data folder (see SnowflakeLayoutRights.RootSddl and DataSddl): closed here, in the
             // first step that changes anything, whether or not there is a program to replace. The checks before it change nothing, so a refusal from them changes nothing.
             // There is nothing to undo: a later failure is no reason to open them again.
-            // Not put back if a later step fails: the folders' rules are only ever written, never read, so what they were is not known. When the reader is
-            // new (the service's rules named nobody, or several), a failed run leaves the folders open to that one account and the service's rules as they
-            // were found; no account reads what it should not, and the next run sets both again.
+            // The folders' rules are only ever written, never read, so what they were is not known. Where the service's rules named nobody, a failed run closes the
+            // folders to everybody again: an account that could read the settings and not change them would not be asked for permission again. Where they named
+            // several, they stay open to this one, and the next run sets both again.
+            _openedToSomeone = _nobodyBefore && _reader is not null;   // before the call: it may fail half-way
             op.Files.ProtectFolders(op.Root, ServiceIdentity.Sid(op.Service), _reader);
             if (_work != Work.Swap) { return; }
             string? state = await SettledAsync(ct).ConfigureAwait(false);   // a start, a stop or a pause still going on is waited for, as the settings change waits for it
@@ -328,6 +336,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
 
         private async Task UndoStop(CancellationToken ct)
         {
+            if (_openedToSomeone) { op.Files.ProtectFolders(op.Root, ServiceIdentity.Sid(op.Service), null); }
             if (!_stopTried) { return; }
             // For the setup program and for Start sharing: sharing the person had stopped is left not running, not started and then paused. The program going back
             // may be one that shares as soon as it starts. Start sharing starts it.

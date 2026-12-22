@@ -77,7 +77,7 @@ public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyLis
             case ControlAction.Stop: menu.Add(new(StopSharing, TrayCommand.Stop)); break;
         }
         // as in the window: nothing to change before it is set up, nor while it is still checking whether it is (the window's Settings is not there yet either)
-        if (!summary.HasNoSharingHere && !summary.IsLooking) { menu.Add(new("Settings", TrayCommand.Settings)); }
+        if (summary.OffersSettings) { menu.Add(new("Settings", TrayCommand.Settings)); }
         menu.Add(new("About Puddle Jumper", TrayCommand.About));
         menu.Add(new(sharingOn ? CloseWhileSharing : Close, TrayCommand.Exit));
         // The headline does not name the app, so prefix it. Trailing dots and ellipses are cut

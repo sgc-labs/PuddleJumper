@@ -174,4 +174,15 @@ public sealed class ServiceQueryTests
             Assert.False(Regex.IsMatch(text, @"(STATE|PID)\\s\*:"), $"{Path.GetFileName(file)} has a pattern for sc's STATE or PID line");   // as the old readers wrote them: STATE\s*:
         }
     }
+
+    [Fact]
+    public async Task TheRulesReadAreTheOnesScShows()
+    {
+        string? rules = WindowsServiceQuery.Rules("EventLog");
+        ScResult sc = await new ScExe().RunAsync(SnowflakeServiceCommands.SdShow("EventLog"), CancellationToken.None);
+        Assert.True(sc.Ok);
+        Assert.NotNull(rules);
+        Assert.StartsWith(rules, sc.Output.Trim(), StringComparison.Ordinal);   // sc also shows the audit rules, after these, where it may
+        Assert.Null(WindowsServiceQuery.Rules("NoSuchServiceHere"));
+    }
 }

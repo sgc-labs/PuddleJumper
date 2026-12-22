@@ -21,6 +21,12 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>True where there are no numbers and no settings for this Windows account to see: nothing is set up, or they are closed to it. The window then shows no time and no Settings.</summary>
     public bool HasNoSharingHere { get; init; }
 
+    /// <summary>True where no account sees the numbers and settings yet and this one may: Settings is there, and Windows asks for permission before it opens.</summary>
+    public bool SettingsAskFirst { get; init; }
+
+    /// <summary>Whether the window and the tray offer Settings.</summary>
+    public bool OffersSettings => !IsLooking && (!HasNoSharingHere || SettingsAskFirst);
+
     /// <summary>True where the state's words have to be read before sharing is started: Start is then offered in the window only, beside them, and not in the tray's menu.</summary>
     public bool StartsInWindow { get; init; }
 

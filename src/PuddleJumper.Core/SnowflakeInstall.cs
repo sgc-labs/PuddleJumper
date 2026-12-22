@@ -20,6 +20,8 @@ namespace PuddleJumper.Core;
 /// is kept and the file written again (<see cref="SnowflakeConf.Salvage"/>), or sharing is switched on; then the update's steps. The totals are not touched.</description></item>
 /// <item><term>A data limit that may have been lost, in any of these</term><description>The stop says so (<see cref="ProxyStop.SettingsReset"/>) and the step is
 /// <see cref="ResetStep"/>: the app then starts nothing until the person has been told.</description></item>
+/// <item><term>Opening Settings where no account sees them (<see cref="OpenSettingsArgument"/>)</term><description>The update's steps and nothing else: the account
+/// is named if no other is. Nothing is set up, repaired or switched on, and another account's place is never taken: the run then fails with nothing changed.</description></item>
 /// <item><term>A service that is not provably Puddle Jumper's</term><description>Refused; nothing is changed.</description></item>
 /// </list>
 /// The look is made when the plan is: it only reads, and the steps of the plan it chooses check again before they change anything.
@@ -76,6 +78,9 @@ public sealed partial class SnowflakeInstall(
     /// <summary>The step that switches on sharing that was switched off in Windows or in its settings.</summary>
     public const string SwitchOnStep = "Switching sharing on";
 
+    /// <summary>The argument, always true, of a run that only opens the numbers and settings to the account that approved it.</summary>
+    public const string OpenSettingsArgument = "openSettings";
+
     private const string OursStep = "Checking that this sharing is yours";
 
     /// <inheritdoc />
@@ -87,13 +92,16 @@ public sealed partial class SnowflakeInstall(
     /// <inheritdoc />
     public IReadOnlyList<ElevatedStep> Plan(IReadOnlyDictionary<string, JsonElement> args)
     {
-        ElevatedArgs.Keys(args, [], "userSid");
+        ElevatedArgs.Keys(args, [], "userSid", OpenSettingsArgument);
+        bool openSettings = args.ContainsKey(OpenSettingsArgument);
+        if (openSettings && (byTheInstaller || !ElevatedArgs.Bool(args, OpenSettingsArgument) || !args.ContainsKey("userSid"))) { throw new ArgumentException("Not a request to open the settings.", nameof(args)); }
         string? account = args.ContainsKey("userSid") ? ElevatedArgs.Text(args, "userSid") : null;
         if (account is not null) { _ = ServiceSddl.Trustee(account); }   // throws for anything but a local or domain account
         // Under administrator protection the account that approved is a separate one Windows keeps, not the person's: it is never made the reader.
         if ((administratorProtectionOn ?? WindowsElevation.AdministratorProtectionOn)()) { account = null; }
         _ = SnowflakeServiceCommands.Create(service, "x", SnowflakeLayout.ImagePath(root));   // throws for a name that is not plain
 
+        if (openSettings) { return update.PlanForInstall(account, EveryoneMayStartAndStop, records, onlyIfNobodyElse: true); }   // its checks refuse sharing that is not there or not ours
         if (sc.Status(service) is null) { return [.. MadeAgain(account, SavedBefore() ?? Kept(serviceThere: false))]; }
         bool folder = files.Exists(root) && !files.LeftEmptyByAnother(root);
         // Its own checks refuse a folder or service that is not provably ours. From the setup program no account is offered as the reader.

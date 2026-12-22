@@ -77,6 +77,9 @@ internal static class RefusalFixes
     /// <summary>How it ends after Start sharing.</summary>
     internal static ProgressHeadlines StartSharing { get; } = new("Sharing has started", "Sharing did not start");
 
+    /// <summary>How it ends after Settings, where no account saw them yet.</summary>
+    internal static ProgressHeadlines OpenSettings { get; } = new("Settings are open to you", "Settings did not open");
+
     /// <summary>How it ends after Save in Settings.</summary>
     internal static ProgressHeadlines Saved { get; } = new("Settings are saved", "Settings were not saved");
 
@@ -87,7 +90,7 @@ internal static class RefusalFixes
     internal static ProgressHeadlines Countries { get; } = new("The list of countries is updated", "The list of countries was not updated");
 
     /// <summary>Every job's headlines, for the tests that hold them to the wording rules.</summary>
-    internal static IReadOnlyList<ProgressHeadlines> AllHeadlines { get; } = [StartSharing, Saved, LogsDeleted, Countries];
+    internal static IReadOnlyList<ProgressHeadlines> AllHeadlines { get; } = [StartSharing, OpenSettings, Saved, LogsDeleted, Countries];
 
     /// <summary>The headlines for a save in Settings: deleting the logs, when that is all it does (logs turned off with them), else a save.</summary>
     internal static ProgressHeadlines SaveHeadlinesFor(IReadOnlyDictionary<string, JsonElement> changes) =>

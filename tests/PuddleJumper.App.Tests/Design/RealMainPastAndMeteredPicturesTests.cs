@@ -12,8 +12,9 @@ using Sgc.Shell.Design;
 namespace PuddleJumper.App.Tests.Design;
 
 /// <summary>
-/// Two states of the real main window that the mock-up has no picture of: Past months open with months in it, and paused because the connection is
-/// metered. With <c>PJ_DESIGN_OUT</c> set they are written as <c>real-main-past-months-*.png</c> and <c>real-main-paused-metered-*.png</c>.
+/// Three states of the real main window that the mock-up has no picture of: Past months open with months in it, paused because the connection is
+/// metered, and Settings with the shield. With <c>PJ_DESIGN_OUT</c> set they are written as <c>real-main-past-months-*.png</c>, <c>real-main-paused-metered-*.png</c>
+/// and <c>real-main-settings-ask-*.png</c>.
 /// </summary>
 public sealed class RealMainPastAndMeteredPicturesTests
 {
@@ -58,11 +59,11 @@ public sealed class RealMainPastAndMeteredPicturesTests
     /// The real window given a reading, in a colour set, shown out of sight. At 100% text it is as tall as its content, so the open section is in the
     /// picture; at a bigger text size it is held to a small screen's height and scrolled to the end, where the open section is.
     /// </summary>
-    private static MainWindow Shown(SnowflakeReading reading, BrandMode mode, int text, Action<MainWindow> before)
+    private static MainWindow Shown(SnowflakeReading? reading, BrandMode mode, int text, Action<MainWindow> before, ProxyStatus? status = null)
     {
         using IDisposable theme = BrandTheme.Force(mode);
         using IDisposable high = Contrast.Force(mode == BrandMode.HighContrast);
-        MainWindow w = new(new ProxyStatus());
+        MainWindow w = new(status ?? new ProxyStatus());
         if (text > 100) { w.MaxHeight = 720; }
         else
         {
@@ -147,5 +148,21 @@ public sealed class RealMainPastAndMeteredPicturesTests
         {
             CultureInfo.CurrentCulture = before;
         }
+    });
+
+    [Theory]
+    [MemberData(nameof(Sets))]
+    public void SettingsThatAskWindowsFirstDrawInEverySet(BrandMode mode, int text) => Sta.Run(() =>
+    {
+        using IDisposable size = TextScale.Force(text);
+        ProxyStatus status = new() { AccountCanBeNamed = true };
+        status.NoteDetails(new ServiceDetails(Closed: true, NobodyNamed: true));
+        status.NoteStopped(false);
+        MainWindow w = Shown(null, mode, text, _ => { }, status);
+        Assert.Equal("Sharing", w.AHero.Headline);
+        Assert.True(w.ASettings.IsVisible);
+        Assert.NotNull(w.ASettings.ContentTemplate);
+        Draw(w, "settings-ask", mode, text);
+        w.Close();
     });
 }

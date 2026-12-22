@@ -40,6 +40,12 @@ public sealed class ProxyStatus
     public bool AccountCanApprove { get; init; } = true;
 
     /// <summary>
+    /// Whether this Windows account can become the one that sees the numbers and settings, where none does: an administrator who approves with this same account.
+    /// Not under Windows' administrator protection, where the account that approves is another one.
+    /// </summary>
+    public bool AccountCanBeNamed { get; init; }
+
+    /// <summary>
     /// Whether Windows lets this account start and stop sharing, asked only when such a button would be shown. The setup program lets everyone signed in at the PC;
     /// sharing an earlier version set up lets only the account that did, until it is updated.
     /// </summary>
@@ -189,7 +195,8 @@ public sealed class ProxyStatus
             : silent ? ControlAction.Stop
             : SnowflakeServiceControl.ActionFor(reading);
         ProxyView view = Offered(reading, summary, action, now);
-        if (reading is null && (notSetUp || damaged || _details.Closed) && !unseen) { view = view with { Summary = view.Summary with { HasNoSharingHere = true } }; }   // last: the words for this account are found by the state's own summary
+        bool settingsAsk = AccountCanBeNamed && _details is { Closed: true, NobodyNamed: true } && !notSetUp && !damaged && !missing && !off;   // where something has to be put right, Start sharing comes first
+        if (reading is null && (notSetUp || damaged || _details.Closed) && !unseen) { view = view with { Summary = view.Summary with { HasNoSharingHere = true, SettingsAskFirst = settingsAsk } }; }   // last: the words for this account are found by the state's own summary
         Current = view;
         Changed?.Invoke(view);
         return view;

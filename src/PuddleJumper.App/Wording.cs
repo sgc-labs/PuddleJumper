@@ -83,6 +83,16 @@ internal static class SafetyAnswers
     internal const string LegalFaqHelp = "Opens the Tor Project's legal FAQ for Tor relay operators in your browser.";
 }
 
+/// <summary>What the main window's Settings button does, for a screen reader.</summary>
+internal static class SettingsNotes
+{
+    /// <summary>Where this account sees the settings.</summary>
+    internal const string Help = "Shows Puddle Jumper's settings, and lets you remove it.";
+
+    /// <summary>Where no account does yet: what every button that ends in Windows' prompt says.</summary>
+    internal const string AsksHelp = SwitchNotes.PutRightHelp;
+}
+
 /// <summary>What Start sharing and Stop sharing do, in the words the button and the tray give a screen reader (the facts: <c>docs\proxy-host-facts.md</c>).</summary>
 internal static class SwitchNotes
 {

@@ -66,6 +66,7 @@ public partial class MainWindow : Window
         AHeader.Mark = NewMark();
         AskYesNo = AskInWindow;
         RunPutRight = PutRightWithHelper;
+        RunOpenSettings = OpenSettingsWithHelper;
         OfferNewVersion = () => ConfirmWindow.Ask(AppName, this, ConfirmWords.OpenNewVersion);
         ShowSettings = ShowSettingsWindow;
         ShowAbout = ShowAboutWindow;
@@ -220,8 +221,16 @@ public partial class MainWindow : Window
         DressButtons();
         AAction.IsEnabled = !_acting;
         KeepFocus(actionHadFocus);
-        ASettings.Visibility = summary.HasNoSharingHere || summary.IsLooking ? Visibility.Collapsed : Visibility.Visible;   // nothing to change before it is set up, nor while it is still checking whether it is (the tray's menu has no Settings then either)
+        ASettings.Visibility = summary.OffersSettings ? Visibility.Visible : Visibility.Collapsed;   // nothing to change before it is set up, nor while it is still checking whether it is (the tray's menu has no Settings then either)
+        if (_settingsAsk != summary.SettingsAskFirst)
+        {
+            _settingsAsk = summary.SettingsAskFirst;
+            ActionButton.Shield(ASettings, _settingsAsk);
+            AutomationProperties.SetHelpText(ASettings, _settingsAsk ? SettingsNotes.AsksHelp : SettingsNotes.Help);
+        }
     }
+
+    private bool _settingsAsk;
 
     /// <summary>
     /// True while the proxy counts connections by country (it has a country list it can read); countries are shown only then.
@@ -636,6 +645,7 @@ public partial class MainWindow : Window
                 return;
             }
         }
+        if (NewestView()?.Summary.SettingsAskFirst == true && !await OpenToThisAccountAsync()) { return; }
         try
         {
             SnowflakeSettings? current = ReadSettings();
@@ -670,10 +680,58 @@ public partial class MainWindow : Window
     /// <param name="unknown">True when nothing is known yet or it is still the first look, so a look may change the answer.</param>
     private bool SettingsOffered(out bool unknown)
     {
-        ProxyView? shared = _status.Current;
-        ProxyView? view = _shown is { } mine && (shared is null || mine.Taken >= shared.Taken) ? mine : shared;
+        ProxyView? view = NewestView();
         unknown = view is null || view.Summary.IsLooking;
-        return !unknown && !view!.Summary.HasNoSharingHere;
+        return !unknown && view!.Summary.OffersSettings;
+    }
+
+    private ProxyView? NewestView()
+    {
+        ProxyView? shared = _status.Current;
+        return _shown is { } mine && (shared is null || mine.Taken >= shared.Taken) ? mine : shared;
+    }
+
+    /// <summary>
+    /// Where no account sees the numbers and settings: Windows asks for permission once and the helper opens them to this account, which is the one that approved.
+    /// The helper looks again itself and never takes another account's place.
+    /// </summary>
+    /// <returns>True when Settings can be opened now. A no, a declined prompt or a failed run is said in the window.</returns>
+    private async Task<bool> OpenToThisAccountAsync()
+    {
+        Helper helper = Helper.NotAsked;
+        bool opened = false;
+        await PressAsync(async _ =>
+        {
+            if (await StopIfReplacedAsync()) { return; }
+            helper = Helper.Asked;
+            ElevatedOutcome outcome = await RunOpenSettings(_closed);
+            helper = Helper.Answered;
+            opened = outcome.Result.Done;
+            if (opened) { CloseEndedProgress(); }   // Settings itself says that it worked
+            NoteHowItEnded(outcome);
+            _probedAt = DateTimeOffset.MinValue;
+            await AskAsync(waitIfBusy: true);
+        }, _ => NoteFailedBefore(helper));
+        return opened && !_closed.IsCancellationRequested;
+    }
+
+    /// <summary>Has the helper open the numbers and settings to this account, behind Windows' prompt. A test swaps it.</summary>
+    internal Func<CancellationToken, Task<ElevatedOutcome>> RunOpenSettings { get; set; } = null!;
+
+    private Task<ElevatedOutcome> OpenSettingsWithHelper(CancellationToken cancel)
+    {
+        string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
+        return RefusalFixes.RunWithProgress(this, helper, SnowflakeInstall.OperationName, OpenSettingsArguments(RealPc.UserSid()), cancel, RefusalFixes.OpenSettings);
+    }
+
+    /// <summary>What the helper is told: this account, and that nothing else is asked for.</summary>
+    internal static Dictionary<string, JsonElement> OpenSettingsArguments(string userSid) =>
+        new() { ["userSid"] = JsonSerializer.SerializeToElement(userSid), [SnowflakeInstall.OpenSettingsArgument] = JsonSerializer.SerializeToElement(true) };
+
+    /// <summary>Closes the progress window of a run that has ended. One still working does not close.</summary>
+    private void CloseEndedProgress()
+    {
+        foreach (ProgressWindow done in OwnedWindows.OfType<ProgressWindow>().Where(p => p.IsVisible).ToList()) { done.Close(); }
     }
 
     private bool _settingsOpen;

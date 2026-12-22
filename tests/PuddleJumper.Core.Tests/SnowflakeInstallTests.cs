@@ -798,6 +798,104 @@ public sealed class SnowflakeInstallTests
         Assert.Equal(OldProgram, pc.ProgramInUse);
     }
 
+    // ---- opening the settings where no account sees them
+
+    private static Task<ElevatedResult> OpenSettingsAsync(FakePc pc, string? account = Other, bool protection = false, bool byTheInstaller = false, bool value = true)
+    {
+        Dictionary<string, JsonElement> args = Args(account);
+        args[SnowflakeInstall.OpenSettingsArgument] = JsonSerializer.SerializeToElement(value);
+        return ElevatedRunner.RunAsync(Install(pc, protection, byTheInstaller), new ElevatedRequest(SnowflakeInstall.OperationName, args, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+    }
+
+    [Theory]
+    [InlineData("RUNNING")]
+    [InlineData("PAUSED")]
+    [InlineData("STOPPED")]
+    public async Task OpeningSettingsNamesTheAccountAndLeavesSharingAsItWas(string state)
+    {
+        FakePc pc = await WithEarlierSetUpAsync(state, oldProgram: false);
+        pc.Sddl = FakePc.Original;
+        byte[] settings = [.. pc.Folder![SnowflakeLayout.ConfName]];
+        Assert.True((await OpenSettingsAsync(pc)).Done);
+        Assert.Equal([Other], ServiceSddl.PeopleGranted(pc.Sddl));
+        Assert.Equal((Root, ServiceIdentity.Sid(Service), (string?)Other), pc.FoldersProtected);
+        Assert.Equal(state, pc.ServiceState);
+        Assert.DoesNotContain(pc.Log, l => l.StartsWith("sc start", StringComparison.Ordinal) || l.StartsWith("sc stop", StringComparison.Ordinal) || l.StartsWith("sc pause", StringComparison.Ordinal) || l.StartsWith("sc continue", StringComparison.Ordinal));
+        Assert.Equal(settings, pc.Folder![SnowflakeLayout.ConfName]);
+        Assert.True((await OpenSettingsAsync(pc)).Done);   // the same account again: nothing left to do
+        Assert.Equal([Other], ServiceSddl.PeopleGranted(pc.Sddl));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OpeningSettingsNeverTakesAnotherAccountsPlace(bool two)
+    {
+        FakePc pc = await WithEarlierSetUpAsync(oldProgram: false);
+        if (two) { pc.Sddl = ServiceSddl.WithUser(pc.Sddl, "S-1-5-21-1000000000-2000000000-3000000000-1003", grant: true, ServiceSddl.StartStopPauseRights); }
+        string rules = pc.Sddl;
+        (string, string, string?)? folders = pc.FoldersProtected;
+        ElevatedResult r = await OpenSettingsAsync(pc);
+        Assert.False(r.Done);
+        Assert.Equal(ElevatedRunner.CouldNotGoAhead, r.Reason);
+        Assert.Equal(rules, pc.Sddl);
+        Assert.Equal(folders, pc.FoldersProtected);
+        Assert.Equal("RUNNING", pc.ServiceState);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARunThatFailsAfterOpeningTheFoldersClosesThemAgain(bool openSettings)
+    {
+        FakePc pc = await WithEarlierSetUpAsync(oldProgram: false);
+        pc.Sddl = FakePc.Original;
+        pc.FailCommand = "sdset";
+        ElevatedResult r = openSettings ? await OpenSettingsAsync(pc) : await RunAsync(pc, Other);
+        Assert.False(r.Done);
+        Assert.Equal(FakePc.Original, pc.Sddl);
+        Assert.Equal((Root, ServiceIdentity.Sid(Service), (string?)null), pc.FoldersProtected);
+        Assert.Equal("RUNNING", pc.ServiceState);
+    }
+
+    [Fact]
+    public async Task OpeningSettingsSetsNothingUpAndSwitchesNothingOn()
+    {
+        FakePc bare = new();
+        Assert.False((await OpenSettingsAsync(bare)).Done);
+        Assert.Null(bare.ServiceState);
+        Assert.Null(bare.Folder);
+
+        // switched off in its settings: Start sharing switches it on, Settings does not
+        FakePc off = await WithEarlierSetUpAsync("RUNNING", oldProgram: false);
+        off.Sddl = FakePc.Original;
+        string text = Encoding.ASCII.GetString(off.Folder![SnowflakeLayout.ConfName]);
+        Assert.True(SnowflakeConf.TryParse(text, out SnowflakeSettings? s, out _));
+        byte[] switchedOff = Encoding.ASCII.GetBytes(SnowflakeConf.Write(s! with { Enabled = false }));
+        off.Folder![SnowflakeLayout.ConfName] = switchedOff;
+        Assert.True((await OpenSettingsAsync(off)).Done);
+        Assert.Equal(switchedOff, off.Folder![SnowflakeLayout.ConfName]);
+    }
+
+    [Fact]
+    public async Task OnlyAPersonsOwnRequestOpensTheSettings()
+    {
+        foreach ((string? account, bool byTheInstaller, bool value) in new (string?, bool, bool)[] { (null, false, true), (Other, true, true), (Other, false, false) })
+        {
+            FakePc pc = await WithEarlierSetUpAsync(oldProgram: false);
+            pc.Sddl = FakePc.Original;
+            ElevatedResult r = await OpenSettingsAsync(pc, account, byTheInstaller: byTheInstaller, value: value);
+            Assert.False(r.Done);
+            Assert.Equal(ElevatedRunner.NotUnderstood, r.Reason);
+            Assert.Equal(FakePc.Original, pc.Sddl);
+        }
+        // under administrator protection the account that approves is not the person's
+        FakePc shadow = await WithEarlierSetUpAsync(oldProgram: false);
+        shadow.Sddl = FakePc.Original;
+        Assert.False((await OpenSettingsAsync(shadow, protection: true)).Done);
+        Assert.Equal(FakePc.Original, shadow.Sddl);
+    }
+
     // ---- what it is given
 
     [Theory]

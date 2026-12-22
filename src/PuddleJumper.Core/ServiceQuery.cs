@@ -3,6 +3,7 @@
 using System.Buffers.Binary;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
@@ -90,6 +91,8 @@ public sealed class WindowsServiceQuery : IServiceQuery
     private const uint ScManagerConnect = 0x0001;
     private const uint ServiceQueryConfig = 0x0001;
     private const uint ServiceQueryStatus = 0x0004;
+    private const uint ReadControl = 0x00020000;
+    private const int DaclSecurityInformation = 4;
     private const int ScStatusProcessInfo = 0;
     private const int ServiceConfigDelayedAutoStartInfo = 3;
     private const int ErrorServiceDoesNotExist = 1060;
@@ -143,6 +146,25 @@ public sealed class WindowsServiceQuery : IServiceQuery
         }
     }
 
+    /// <summary>The service's rules as SDDL (the DACL only), or null when there is no such service.</summary>
+    /// <exception cref="Win32Exception">Windows did not say, for example because this account may not read them.</exception>
+    public static string? Rules(string name)
+    {
+        using SafeServiceHandle? service = Open(name, ReadControl);
+        if (service is null) { return null; }
+        byte[] rules = [];
+        for (int attempt = 1; ; attempt++)
+        {
+            if (NativeMethods.QueryServiceObjectSecurity(service, DaclSecurityInformation, rules, rules.Length, out int needed))
+            {
+                return new RawSecurityDescriptor(rules, 0).GetSddlForm(AccessControlSections.Access);
+            }
+            int error = Marshal.GetLastPInvokeError();
+            if (error != ErrorInsufficientBuffer || attempt > ConfigReads || needed is <= 0 or > MaxConfigBytes) { throw new Win32Exception(error); }
+            rules = new byte[needed];
+        }
+    }
+
     private static bool Delayed(SafeServiceHandle service)
     {
         byte[] info = new byte[4];   // SERVICE_DELAYED_AUTO_START_INFO: one BOOL
@@ -179,6 +201,11 @@ public sealed class WindowsServiceQuery : IServiceQuery
 
     private static class NativeMethods
     {
+        [DllImport("advapi32.dll", ExactSpelling = true, SetLastError = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool QueryServiceObjectSecurity(SafeServiceHandle service, int what, byte[] buffer, int size, out int needed);
+
         [DllImport("advapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         internal static extern SafeServiceHandle OpenSCManagerW(string? machine, string? database, uint access);
