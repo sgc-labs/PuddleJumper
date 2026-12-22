@@ -42,7 +42,7 @@ After updating, press **Update Snowflake…** to get the changes to sharing itse
 - Undoing an update could end a pause
 - The window could say "Not running" when it could not tell
 - An interrupted setup or removal could get in the way of the next one
-- Removing the app could leave a half-installed sharing service behind
+- Removing the app also removes sharing that 0.9.1 could not finish setting up
 - The **Remove** buttons could remove sharing that another app started
 - Starting sharing the first time turned opening at sign-in back on after you had turned it off in Windows
 - The notice on Windows Home mentioned a speed limit it does not have

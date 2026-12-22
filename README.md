@@ -22,9 +22,9 @@ Puddle Jumper is a pre-release. It is not made, endorsed or supported by the Tor
 
 1. Download `PuddleJumperSetup-<version>.exe` from the newest [release](https://github.com/sgc-labs/PuddleJumper/releases) and run it.
 2. It is not signed yet, so Windows may say "Windows protected your PC" for each new version. Choose **More info**, then **Run anyway**. If Smart App Control blocks it, it can't be installed while that is on.
-3. Open Puddle Jumper from the Start menu and press **Start sharing**. Nothing is shared until you do. The first time needs an administrator account. Puddle Jumper stays by the clock, perhaps behind the **^** arrow.
+3. Open Puddle Jumper from the Start menu and press **Start sharing**. Nothing is shared until you do. The first time needs an administrator account. Its icon is by the clock, or behind the **^** arrow.
 
-It needs 64-bit Windows 11, or Windows 10 version 1607 or later with the latest updates, on an Intel or AMD processor. Windows 11 on Arm is untested, and Windows in S mode can't run it. So far it has been tested on one Windows 11 PC, and on Windows 10 22H2 and Windows 11 Home in virtual machines. Microsoft and .NET no longer support Windows 10 Home and Pro.
+It needs 64-bit Windows 11, or Windows 10 version 1607 or later with the latest updates, on an Intel or AMD processor. Windows 11 on Arm is untested. Windows in S mode or Windows 10 on Arm can't run it. So far it has been tested on one Windows 11 PC, and on Windows 10 22H2 and Windows 11 Home in virtual machines.
 
 **To update,** run the new version's installer, then press **Update Snowflake…** if Puddle Jumper offers it. Until you do, sharing runs on the old program, and sharing first set up by the 0.8.0 beta has no firewall rule.
 
