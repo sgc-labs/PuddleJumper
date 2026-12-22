@@ -438,7 +438,7 @@ public partial class SettingsWindow : Window
     internal const string SpeedGuideText = "This is only a guide.";
 
     /// <summary>What the metered switch does, for a screen reader and behind its "i": Windows' own word, with the case most people meet.</summary>
-    internal const string MeteredHelp = "A connection Windows calls metered. Turn that on for phone hotspots, in Windows' Wi-Fi settings.";
+    internal const string MeteredHelp = "Pauses when Windows calls the connection metered. For a phone's hotspot, set that in Windows' Wi-Fi settings.";
 
     /// <summary>Said under the metered switch when Windows gave the proxy no answer, as on Windows 10 before version 2004.</summary>
     internal const string MeteredUnknownText = "Windows cannot tell if this connection has limited data, so this does nothing.";
@@ -1024,7 +1024,7 @@ public partial class SettingsWindow : Window
     /// being written (the proxy's settings file says so), the helper writes no support log for the runs that follow,
     /// and the proxy's totals, which the monthly limit counts from, are kept either way: the README says so.
     /// </summary>
-    internal const string LogsNoteText = "Logs help find out what went wrong. They stay on this PC.";
+    internal const string LogsNoteText = "Logs show what went wrong. They stay on this PC.";
 
     private async Task UpdateCountriesAsync()
     {

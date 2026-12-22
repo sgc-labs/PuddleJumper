@@ -230,7 +230,7 @@ Cards of switches and number boxes, then Privacy and Remove. The buttons **Close
 - **It says Close and not Cancel:** a person who opened Settings to look has nothing to cancel. With changes that Save would write, it asks first. A change typed back to what it was asks nothing.
 - **Delete logs** works once Keep logs is off. It saves the window's other changes too, and says so. Turning logs off is not "another change".
 - **Pause on battery** is shown only when Windows reports a battery. An unknown answer shows it. Hiding it never changes what is saved.
-- **A limited-data connection** is Windows' "metered". Windows often does not mark a phone's hotspot, so the note says to turn that on yourself, and nothing promises a pause there. When Windows cannot tell, a line says so.
+- **A limited-data connection** is Windows' "metered". Windows often does not mark a phone's hotspot, so the switch's note says to set that, and nothing promises a pause there. When Windows cannot tell, a line says so.
 - **A standard account** sees what is set and cannot change it. Open Puddle Jumper when I sign in to Windows and Check for new versions are the person's own, and stay theirs to change.
 - **Countries** is a fact and not a setting, so it has no switch. The card is hidden for now (PuddleJumper#249).
 - **Updated while it was open.** A notice at the top, with one button. It is looked for as the window opens and before each change. "Not sure" is never "replaced". Start sharing and Stop sharing are not held back: they do not use this copy's helper, and stopping is a safety action.

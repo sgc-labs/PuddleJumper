@@ -58,7 +58,7 @@ Puddle Jumper asks GitHub for its [list of releases](https://github.com/sgc-labs
 - It never downloads or installs anything.
 - To turn off the automatic check, use **Check for new versions** in Settings, or under **Options** when you first install.
 
-Any other web page opens only when you press a button or a link for it. **Report a problem** in About opens the forms on GitHub and sends nothing by itself. Anyone can read what you post there.
+Any other web page opens only when you press a button or a link for it. **Report a problem** in About opens GitHub's forms, and what you post there is public.
 
 ## Not checked
 

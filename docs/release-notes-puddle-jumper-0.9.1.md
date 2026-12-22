@@ -24,7 +24,7 @@ The [changelog](https://github.com/sgc-labs/PuddleJumper/blob/main/CHANGELOG.md)
 
 - The people you help can see your internet address. So can the Tor Project's servers, and two servers run by Google and BlackBerry.
 - GitHub sees it too, about once a day, when Puddle Jumper checks for a newer version. You can turn that off in Settings, or under **Options** when you first install.
-- It uses your internet data. There is no limit until you set one. A phone's hotspot is often not marked as metered: turn on Metered connection for it in Windows' Wi-Fi settings.
+- It uses your internet data. There is no limit until you set one.
 - Share only on your own connection, if your provider's terms allow it: not on a work, school or public network, and not while a VPN is connected.
 - Sharing starts again when the PC restarts. Before you take the PC to work, school or a country that blocks Tor, press **Remove sharing…** in Settings.
 - Don't use it on a PC that runs a Tor bridge. A bridge's address should stay secret.
