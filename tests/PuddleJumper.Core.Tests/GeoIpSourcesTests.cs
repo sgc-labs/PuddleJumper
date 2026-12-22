@@ -92,7 +92,7 @@ public sealed class GeoIpSourcesTests
 
     // ---- a relay on this PC
 
-    private static TorService Tor(string exe = @"C:\Tor\tor\tor.exe", string torrc = @"C:\Tor\data\torrc", string? text = "") => new("TorRelay", torrc, text, exe);
+    private static TorService Tor(string exe = @"C:\Tor\tor\tor.exe", string torrc = @"C:\Tor\data\torrc", string? text = "", bool adminOnly = true) => new("TorRelay", torrc, text, exe, adminOnly);
 
     [Fact]
     public void WithoutATorrcLineTorsOwnFoldersAreSearched()
@@ -110,11 +110,25 @@ public sealed class GeoIpSourcesTests
     [InlineData("GeoIPFile \"D:\\\\Lists\\\\geoip\"", "D:\\Lists\\geoip")]                            // quoted, with its backslashes doubled
     [InlineData("GeoIPFile \"D:\\\\Tor Lists\\\\geoip\"", "D:\\Tor Lists\\geoip")]
     [InlineData("GeoIPFile D:\\Lists\\geoip # mine", "D:\\Lists\\geoip")]                            // a comment after it
+    [InlineData("GeoIPFile \"D:/Tor #1/geoip\" # mine", "D:/Tor #1/geoip")]                           // a "#" in quotes is part of the name
+    [InlineData("GeoIPFile D:\\Lists\\\\\ngeoip", "D:\\Lists\\geoip")]                              // carried on to the next line
     [InlineData("GeoIPFile lists\\geoip", "C:\\Tor\\data\\lists\\geoip")]                              // beside the torrc
     [InlineData("GeoIPFile C:\\one\\geoip\nGeoIPFile D:\\Lists\\geoip", "D:\\Lists\\geoip")]        // the last one counts
     public void WhenTheTorrcNamesAListOnlyThatOneIsLookedAt(string torrc, string expected)
     {
         Assert.Equal([expected], RelayGeoIpSource.Candidates(Tor(text: torrc), "geoip", "GeoIPFile"));
+    }
+
+    [Fact]
+    public async Task WhatATorrcOthersCanChangeNamesIsNotLookedAt()
+    {
+        GeoIpFiles pair = GeoIpTestLists.Pair(Made);
+        Disk disk = new() { Files = { [@"D:\Lists\geoip"] = pair.V4, [@"D:\Lists\geoip6"] = pair.V6 } };
+        const string Named = "GeoIPFile D:\\Lists\\geoip\nGeoIPv6File D:\\Lists\\geoip6\n";
+        Assert.Empty(RelayGeoIpSource.Candidates(Tor(text: Named, adminOnly: false), "geoip", "GeoIPFile"));
+        Assert.Null(await new RelayGeoIpSource(new Pc(Tor(text: Named, adminOnly: false)), disk).FetchAsync(CancellationToken.None));
+        Assert.NotNull(await new RelayGeoIpSource(new Pc(Tor(text: Named)), disk).FetchAsync(CancellationToken.None));
+        Assert.Equal(3, RelayGeoIpSource.Candidates(Tor(text: "SocksPort 0", adminOnly: false), "geoip", "GeoIPFile").Count);   // it names nothing: beside tor.exe, as ever
     }
 
     [Fact]

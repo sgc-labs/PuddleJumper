@@ -90,13 +90,17 @@ public static class SnowflakeLogChoice
 
     /// <summary>
     /// For runs with no app, such as removal by the installer. True only if the settings file is read without following links
-    /// (the helper is a system account then) and says logs are kept. A missing or unreadable file gives false.
+    /// (the helper is a system account then), only administrators can change it and every folder above it, and it says logs are kept.
+    /// A missing or unreadable file, or one others can change, gives false.
     /// </summary>
-    public static bool KeepingSafely(string confPath)
+    public static bool KeepingSafely(string confPath) => KeepingSafely(() => AdminOnly.OpenChecked(confPath, directory: false, SafeAccess.Read));
+
+    /// <summary>For tests: <paramref name="open"/> opens the settings file.</summary>
+    internal static bool KeepingSafely(Func<SafeNode> open)
     {
         try
         {
-            using SafeNode file = SafeFs.OpenRoot(confPath, directory: false, SafeAccess.Read);
+            using SafeNode file = open();
             return SnowflakeConf.TryParse(System.Text.Encoding.ASCII.GetString(SafeFs.ReadAll(file, SnowflakeConf.MaxBytes)), out SnowflakeSettings? settings, out _) && settings!.KeepLogs;
         }
         catch (Exception)

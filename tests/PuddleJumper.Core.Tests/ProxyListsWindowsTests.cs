@@ -179,8 +179,13 @@ public sealed class ProxyListsWindowsTests
     {
         using TestFolder temp = new();
         AdminOnlyFileReader reader = new();
-        Assert.Null(reader.Read(temp.Combine("geoip")));
-        Assert.Null(reader.Read(temp.Combine("nowhere", "geoip")));
+        Assert.Null(reader.Read(Path.Combine(Environment.SystemDirectory, "not-there-geoip")));
+        Assert.Null(reader.Read(Path.Combine(Environment.SystemDirectory, "not-there-folder", "geoip")));
+        // below a folder others can change nothing is looked for, so whether it is there is not told either
+        _ = Assert.Throws<UnsafePathException>(() => reader.Read(temp.Combine("geoip")));
+        _ = Assert.Throws<UnsafePathException>(() => reader.Read(temp.Combine("nowhere", "geoip")));
+        // refused from the path's text alone, before anything is looked for
+        _ = Assert.Throws<UnsafePathException>(() => reader.Read(@"\\?\" + Path.Combine(Environment.SystemDirectory, "not-there-geoip")));
         File.WriteAllBytes(temp.Combine("geoip"), GeoIpTestLists.Make(false, Made));   // in the person's own folder: not admin-only
         _ = Assert.Throws<UnsafePathException>(() => reader.Read(temp.Combine("geoip")));
         _ = Assert.ThrowsAny<ArgumentException>(() => reader.Read(string.Empty));

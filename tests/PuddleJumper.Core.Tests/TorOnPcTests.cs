@@ -16,12 +16,46 @@ public sealed class TorOnPcTests
         Assert.Equal((exe, torrc), TorOnPc.SplitImagePath(image));
 
     [Theory]
+    [InlineData("\"C:\\Program Files\\Tor\\tor.exe\" --nt-service -f \"C:\\Program Files\\Tor\\torrc\"", false)]
+    [InlineData("\"C:\\Tor\\tor.exe\" \"--nt-service\" \"-f\" \"C:\\Tor\\torrc\"", false)]
+    [InlineData(@"C:\Tor Bridge\tor.exe -nt-service -f C:\Tor\torrc ", false)]
+    [InlineData(@"C:\Tor\tor.exe", false)]
+    [InlineData(@"C:\Tor\tor.exe --nt-service -f C:\Tor\torrc BridgeRelay 1", true)]
+    [InlineData(@"C:\Tor\tor.exe --nt-service --defaults-torrc C:\Tor\more -f C:\Tor\torrc", true)]
+    [InlineData(@"C:\Tor\tor.exe --nt-service -f C:\Tor\torrc -f C:\Tor\other", true)]
+    public void ACommandLineThatGivesTorMoreThanATorrcIsNotTheWholeStory(string image, bool more)
+    {
+        Assert.Equal(more, TorOnPc.SaysMore(image));
+        Assert.Equal(more ? TorYes.NotChecked : TorYes.None, TorOnPc.YesNeeded([new("T", "t", "ORPort 9001", SaysMore: TorOnPc.SaysMore(image))]));
+        Assert.Equal(TorYes.Bridge, TorOnPc.YesNeeded([new("T", "t", "BridgeRelay 1", SaysMore: TorOnPc.SaysMore(image))]));
+    }
+
+    [Theory]
     [InlineData("BridgeRelay 1", "bridge")]
     [InlineData("bridgerelay 1  # a bridge", "bridge")]
     [InlineData("ORPort 9001\nBridgeRelay 1\n", "bridge")]
     [InlineData("ORPort 9001\nExitRelay 0\n", "")]
     [InlineData("# BridgeRelay 1", "")]
-    [InlineData("BridgeRelay 10", "")]
+    [InlineData("BridgeRelay 0", "")]
+    [InlineData("BridgeRelay \"1\"", "bridge")]
+    [InlineData("BridgeRelay \"1\"  # a bridge", "bridge")]
+    [InlineData("BridgeRelay \"\\x31\"", "bridge")]
+    [InlineData("BridgeRelay \\\n1\n", "bridge")]
+    [InlineData("BridgeRelay\\\r\n1\r\n", "bridge")]
+    [InlineData("BridgeRelay \\\n# a word between\n1", "bridge")]
+    [InlineData("BridgeRelay 1#a bridge", "bridge")]
+    [InlineData("+BridgeRelay 1", "bridge")]
+    [InlineData("BridgeRel 1", "bridge")]                 // tor still takes the start of a name
+    [InlineData("BridgeRelay \"0\"", "")]
+    [InlineData("Bridge 1", "")]
+    [InlineData("BridgeRecordUsageByCountry 1", "")]
+    [InlineData("BridgeRelay 10", "unknown")]             // tor takes 0 and 1 only: a value it does not take is never "no bridge"
+    [InlineData("BridgeRelay yes", "unknown")]
+    [InlineData("BridgeRelay", "unknown")]
+    [InlineData("BridgeRelay \"1", "unknown")]
+    [InlineData("ORPort \"9001\" x\nBridgeRelay 1", "unknown")]   // tor stops at the first line it cannot read, and so does this
+    [InlineData("BridgeRelay 1\nORPort \"9001", "bridge")]
+    [InlineData("BridgeRelay 0\n%include C:\\other.torrc", "unknown")]
     [InlineData("%include C:\\other.torrc", "unknown")]
     public void ATorrcIsABridgeOnlyWhenItSaysSo(string text, string kind) => Assert.Equal(kind, TorOnPc.BridgeKind(text));
 
@@ -119,7 +153,35 @@ public sealed class TorOnPcTests
     }
 
     [Fact]
-    public void ADashFInAnyCaseNamesTheTorrc() => Assert.Equal((@"C:\T\tor.exe", @"C:\T\torrc"), TorOnPc.SplitImagePath(@"C:\T\tor.exe -nt-service -F C:\T\torrc"));
+    public void EveryPortOptionOfTorsCounts()
+    {
+        Assert.Equal([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], TorOnPc.Ports("ORPort 1\nDirPort 2\nExtORPort 3\nSocksPort 4\nHTTPTunnelPort 5\nControlPort 6\nMetricsPort 7\nTransPort 8\nNATDPort 9\nDNSPort 10"));
+        Assert.Equal([9001, 10500], TorOnPc.Ports("HTTPTunnelPort \"127.0.0.1:10500 IPv6Traffic\"\nORPort \\\n9001\nORPort \"9002 NoListen\""));
+    }
+
+    [Fact]
+    public void ATorrcOthersCanChangeIsReadButNotTrusted()
+    {
+        using TestFolder temp = new();   // the person's own folder
+        string torrc = temp.Combine("torrc");
+        File.WriteAllText(torrc, "BridgeRelay 1");
+        Assert.Equal(("BridgeRelay 1", false), WindowsPcInventory.ReadTorrc(torrc));
+        Assert.Equal((null, false), WindowsPcInventory.ReadTorrc(temp.Combine("missing")));
+        Assert.Equal((null, false), WindowsPcInventory.ReadTorrc("relative.txt"));
+        Assert.Equal((null, false), WindowsPcInventory.ReadTorrc(string.Empty));
+        // a text file every Windows has, in a folder only administrators and Windows can change
+        (string? text, bool adminOnly) = WindowsPcInventory.ReadTorrc(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "win.ini"));
+        Assert.True(adminOnly);
+        Assert.NotNull(text);
+    }
+
+    [Fact]
+    public void OnlyASmallDashFNamesTheTorrcAsInTor()
+    {
+        const string Image = @"C:\T\tor.exe -nt-service -F C:\T\torrc";
+        Assert.Equal((@"C:\T\tor.exe", string.Empty), TorOnPc.SplitImagePath(Image));
+        Assert.True(TorOnPc.SaysMore(Image));
+    }
 
     [Fact]
     public void ReadTextDropsTheMarkAndRefusesOddFiles()

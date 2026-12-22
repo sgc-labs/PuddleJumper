@@ -7,7 +7,9 @@ namespace PuddleJumper.Core;
 /// <summary>A Windows service that runs tor.exe, with its torrc path, the torrc text (null if missing or not fully read) and its tor.exe path.</summary>
 /// <param name="Torrc">The torrc path from the service's command line, or empty.</param>
 /// <param name="Exe">The tor.exe path from the service's command line, or empty if it could not be found.</param>
-public sealed record TorService(string Name, string Torrc, string? Text, string Exe = "");
+/// <param name="AdminOnlyTorrc">True when only administrators can change the torrc the text was read from, and every folder above it. A file it names is used only then.</param>
+/// <param name="SaysMore">True when the service's command line gives tor more than a torrc (<see cref="TorOnPc.SaysMore"/>), so the torrc alone does not say what tor is.</param>
+public sealed record TorService(string Name, string Torrc, string? Text, string Exe = "", bool AdminOnlyTorrc = false, bool SaysMore = false);
 
 /// <summary>
 /// What a yes to a Tor warning covers when the app passes it to the setup. A yes to the bridge warning covers any Tor.
@@ -58,6 +60,18 @@ public static partial class TorOnPc
     }
 
     /// <summary>
+    /// True when a service's command line holds anything besides tor.exe, <c>--nt-service</c> and one <c>-f</c> with its torrc: tor takes any of its options
+    /// there, and a second file of them (<c>--defaults-torrc</c>), and neither is read here.
+    /// </summary>
+    public static bool SaysMore(string imagePath)
+    {
+        ArgumentNullException.ThrowIfNull(imagePath);
+        Match exe = QuotedExe().Match(imagePath) is { Success: true } quoted ? quoted : BareExe().Match(imagePath);
+        string rest = exe.Success ? imagePath[(exe.Index + exe.Length)..] : imagePath;
+        return NtService().Replace(TorrcArg().Replace(rest, " ", 1), " ").Trim().Length > 0;
+    }
+
+    /// <summary>
     /// The warning to show before setting up beside these tor services, or null when there is no reason to warn.
     /// It is a warning, not a stop: the app shows it under its heading (<see cref="Headline"/>) with the buttons Start sharing anyway and Do not start sharing, and the person may go ahead.
     /// Every warning says "bridge", and <see cref="LearnMore"/> explains it. No warning says "relay".
@@ -77,7 +91,7 @@ public static partial class TorOnPc
     public static TorYes YesNeeded(IEnumerable<TorService> services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        List<string> kinds = [.. services.Select(t => BridgeKind(t.Text))];
+        List<string> kinds = [.. services.Select(t => BridgeKind(t.Text) is { Length: > 0 } kind ? kind : t.SaysMore ? "unknown" : string.Empty)];
         if (kinds.Contains("bridge")) { return TorYes.Bridge; }
         return kinds.Contains("unknown") ? TorYes.NotChecked : TorYes.None;
     }
@@ -128,51 +142,54 @@ public static partial class TorOnPc
     /// <summary>What a bridge is, in plain words, behind Learn more under every warning, since each says the word.</summary>
     public const string LearnMore = "A Tor bridge gives people whose internet is censored a private way into Tor.";
 
-    /// <summary>"bridge" if the torrc makes tor a bridge; "unknown" if it cannot be told (no readable torrc, or one that includes others); otherwise empty.</summary>
+    /// <summary>
+    /// "bridge" if the torrc makes tor a bridge; "unknown" if it cannot be told (no readable torrc, one tor itself would not take, one that includes others,
+    /// or a BridgeRelay line that says neither 0 nor 1, the two values tor takes); otherwise empty.
+    /// </summary>
     public static string BridgeKind(string? text)
     {
         if (text is null) { return "unknown"; }
-        List<string> lines = Lines(text);
-        if (lines.Exists(l => BridgeRelay().IsMatch(l))) { return "bridge"; }
-        if (lines.Exists(l => Include().IsMatch(l))) { return "unknown"; }
-        return string.Empty;
+        IReadOnlyList<TorrcLine> lines = Torrc.Read(text, out bool whole);
+        List<string> said = [.. lines.Where(IsBridgeRelay).Select(l => l.Value)];
+        if (said.Contains("1")) { return "bridge"; }
+        return whole && said.TrueForAll(v => v == "0") && !lines.Any(l => l.Is("%include")) ? string.Empty : "unknown";
     }
 
-    /// <summary>The ports a torrc listens on or reserves (relay, directory, socks, control, metrics, transport). Ports marked NoListen are only advertised, so they are skipped.</summary>
+    /// <summary>Tor still takes the start of an option's name for the first option that begins with it; from "BridgeRel" on that is this one.</summary>
+    private static bool IsBridgeRelay(TorrcLine line) =>
+        line.Option.Length >= "BridgeRel".Length && "BridgeRelay".StartsWith(line.Option, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The ports a torrc listens on or reserves (relay, directory, socks, HTTP tunnel, control, metrics, transport). Ports marked NoListen are only advertised, so they are skipped.</summary>
     public static IReadOnlyList<int> Ports(string? text)
     {
         if (text is null) { return []; }
         SortedSet<int> ports = [];
-        foreach (string line in Lines(text))
+        foreach (TorrcLine line in Torrc.Read(text, out _))
         {
-            Match m = PortLine().Match(line);
-            if (m.Success)
+            if (PortOptions.Contains(line.Option))
             {
-                if (NoListen().IsMatch(m.Groups[2].Value)) { continue; }
-                AddPort(ports, m.Groups[1].Value);
-                continue;
+                Match port = PortValue().Match(line.Value);
+                if (port.Success && !NoListen().IsMatch(port.Groups[2].Value)) { AddPort(ports, port.Groups[1].Value); }
             }
-            Match transport = TransportLine().Match(line);
-            if (transport.Success) { AddPort(ports, transport.Groups[1].Value); }
+            else if (line.Is("ServerTransportListenAddr"))
+            {
+                Match transport = TransportValue().Match(line.Value);
+                if (transport.Success) { AddPort(ports, transport.Groups[1].Value); }
+            }
         }
         return [.. ports];
     }
+
+    /// <summary>Every option of tor's that opens a port of its own (VPORT in tor's src/app/config/config.c).</summary>
+    private static readonly HashSet<string> PortOptions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "ORPort", "DirPort", "ExtORPort", "SocksPort", "HTTPTunnelPort", "ControlPort", "MetricsPort", "TransPort", "NATDPort", "DNSPort",
+    };
 
     private static void AddPort(SortedSet<int> ports, string token)
     {
         Match last = LastNumber().Match(token);
         if (last.Success && int.TryParse(last.Groups[1].Value, out int port) && port is > 0 and <= 65535) { _ = ports.Add(port); }
-    }
-
-    private static List<string> Lines(string text)
-    {
-        List<string> lines = [];
-        foreach (string raw in text.Split('\n'))
-        {
-            string line = Comment().Replace(raw.TrimEnd('\r'), string.Empty).Trim();
-            if (line.Length > 0) { lines.Add(line); }
-        }
-        return lines;
     }
 
     [GeneratedRegex("^\\s*\"([^\"]+)\"", RegexOptions.CultureInvariant)]
@@ -181,26 +198,20 @@ public static partial class TorOnPc
     [GeneratedRegex(@"^\s*(.+?\.exe)(?=\s|\z)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex BareExe();
 
-    [GeneratedRegex("(?:^|\\s)\"?-f\"?\\s+(?:\"([^\"]+)\"|(\\S+))", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    [GeneratedRegex("(?:^|\\s)\"?-f\"?\\s+(?:\"([^\"]+)\"|(\\S+))", RegexOptions.CultureInvariant)]   // tor looks at the case: "-F" is not "-f"
     private static partial Regex TorrcArg();
 
-    [GeneratedRegex(@"(^|\s)#.*\z", RegexOptions.CultureInvariant)]
-    private static partial Regex Comment();
+    [GeneratedRegex("(?:^|\\s)\"?--?nt-service\"?(?=\\s|\\z)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex NtService();
 
-    [GeneratedRegex(@"^BridgeRelay\s+1\z", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
-    private static partial Regex BridgeRelay();
-
-    [GeneratedRegex(@"^%include\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
-    private static partial Regex Include();
-
-    [GeneratedRegex(@"^(?:ORPort|DirPort|ExtORPort|SocksPort|ControlPort|MetricsPort|TransPort|DNSPort)\s+(\S+)(.*)\z", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
-    private static partial Regex PortLine();
+    [GeneratedRegex(@"^\s*(\S+)(.*)\z", RegexOptions.CultureInvariant | RegexOptions.Singleline)]
+    private static partial Regex PortValue();
 
     [GeneratedRegex(@"\bNoListen\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex NoListen();
 
-    [GeneratedRegex(@"^ServerTransportListenAddr\s+\S+\s+(\S*:\d+)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
-    private static partial Regex TransportLine();
+    [GeneratedRegex(@"^\s*\S+\s+(\S*:\d+)", RegexOptions.CultureInvariant)]
+    private static partial Regex TransportValue();
 
     [GeneratedRegex(@"(?:^|:)(\d+)\z", RegexOptions.CultureInvariant)]
     private static partial Regex LastNumber();

@@ -196,17 +196,26 @@ public sealed class KeptLogsTests
     public void RemovalLogsOnlyWhenTheFileSaysKeepLogs()
     {
         using TestFolder folder = new();
-        Assert.False(SnowflakeLogChoice.KeepingSafely(folder.Combine("snowflake.conf")));   // no proxy: nothing to remove, nothing to log
+        Assert.False(SnowflakeLogChoice.KeepingSafely(() => Open(folder.Combine("snowflake.conf"))));   // no proxy: nothing to remove, nothing to log
         string conf = Conf(folder, "MetricsPort=2000\r\n");
-        Assert.True(SnowflakeLogChoice.KeepingSafely(conf));
+        Assert.True(SnowflakeLogChoice.KeepingSafely(() => Open(conf)));
         File.WriteAllText(conf, "MetricsPort=2000\r\nKeepLogs=1\r\n");
-        Assert.True(SnowflakeLogChoice.KeepingSafely(conf));
+        Assert.True(SnowflakeLogChoice.KeepingSafely(() => Open(conf)));
         File.WriteAllText(conf, "MetricsPort=2000\r\nKeepLogs=0\r\n");
-        Assert.False(SnowflakeLogChoice.KeepingSafely(conf));   // the person turned logs off
+        Assert.False(SnowflakeLogChoice.KeepingSafely(() => Open(conf)));   // the person turned logs off
         File.WriteAllText(conf, "this is not a settings file");
-        Assert.False(SnowflakeLogChoice.KeepingSafely(conf));   // not read: not a choice to write
+        Assert.False(SnowflakeLogChoice.KeepingSafely(() => Open(conf)));   // not read: not a choice to write
         File.WriteAllText(conf, "MetricsPort=2000\r\n# " + new string('x', SnowflakeConf.MaxBytes));
-        Assert.False(SnowflakeLogChoice.KeepingSafely(conf));
+        Assert.False(SnowflakeLogChoice.KeepingSafely(() => Open(conf)));
+
+        static SafeNode Open(string path) => SafeFs.OpenRoot(path, directory: false, SafeAccess.Read);
+    }
+
+    [Fact]
+    public void RemovalDoesNotReadASettingsFileOthersCanChange()
+    {
+        using TestFolder folder = new();   // the person's own folder
+        Assert.False(SnowflakeLogChoice.KeepingSafely(Conf(folder, "MetricsPort=2000\r\nKeepLogs=1\r\n")));
     }
 
     [Fact]

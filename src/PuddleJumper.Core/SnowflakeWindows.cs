@@ -172,12 +172,12 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     {
         try
         {
-            _ = File.GetAttributes(root);
+            using SafeNode node = SafeFs.OpenRoot(root, directory: true);
             return true;
         }
-        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return false;
+            return !SafeFs.IsNotThere(e);   // a link, a file or a folder that cannot be opened is there: the checks that follow say what is wrong with it
         }
     }
 
@@ -595,9 +595,15 @@ public sealed class InstalledExeSource(string path) : ISnowflakeExeSource
     /// <inheritdoc />
     public byte[] Read()
     {
-        if (AdminOnly.CheckChain(path) is { } reason) { throw new UnsafePathException($"Refusing to use {path} as administrator: {reason}."); }
-        using SafeNode file = SafeFs.OpenRoot(path, directory: false, SafeAccess.Read);
-        return SafeFs.ReadAll(file, MaxBytes);
+        try
+        {
+            using SafeNode file = AdminOnly.OpenChecked(path, directory: false, SafeAccess.Read);
+            return SafeFs.ReadAll(file, MaxBytes);
+        }
+        catch (UnsafePathException e)
+        {
+            throw new UnsafePathException($"Refusing to use {path} as administrator: {e.Message}.");
+        }
     }
 }
 
@@ -637,7 +643,8 @@ public sealed class WindowsPcInventory : IPcInventory
             if (!image.Contains("tor.exe", StringComparison.OrdinalIgnoreCase)) { continue; }
             (string exe, string torrc) = TorOnPc.SplitImagePath(image);
             if (!string.Equals(Path.GetFileName(exe), "tor.exe", StringComparison.OrdinalIgnoreCase)) { continue; }
-            found.Add(new TorService(name, torrc, torrc.Length > 0 ? ReadText(torrc) : null, exe));
+            (string? text, bool adminOnly) = ReadTorrc(torrc);
+            found.Add(new TorService(name, torrc, text, exe, adminOnly, TorOnPc.SaysMore(image)));
         }
         return found;
     }
@@ -709,6 +716,24 @@ public sealed class WindowsPcInventory : IPcInventory
         catch (Exception e) when (e is SecurityException or UnauthorizedAccessException or IOException or System.ComponentModel.Win32Exception)
         {
             throw new UnauthorizedAccessException("The services on this PC could not all be read.", e);
+        }
+    }
+
+    /// <summary>
+    /// A torrc's text, and whether only administrators can change the file it came from and every folder above it. One that others can change is still
+    /// read, to see whether tor is a bridge and which ports it uses, but no file it names is used (<see cref="RelayGeoIpSource"/>).
+    /// </summary>
+    internal static (string? Text, bool AdminOnly) ReadTorrc(string path)
+    {
+        if (!Path.IsPathFullyQualified(path)) { return (null, false); }
+        try
+        {
+            using SafeNode file = AdminOnly.OpenChecked(path, directory: false, SafeAccess.Read);
+            return (Decode(SafeFs.ReadAll(file, MaxTextBytes)), true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return (ReadText(path), false);
         }
     }
 

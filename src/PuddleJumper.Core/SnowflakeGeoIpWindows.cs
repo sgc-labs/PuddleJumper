@@ -6,7 +6,8 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// Reads a file only if it and every folder above it can be changed by administrators alone, and opens it with a handle that refuses links.
+/// Reads a file only if it and every folder above it can be changed by administrators alone, each folder checked before anything in it is opened, and
+/// through the handle that was checked. A link, or a path off this PC's own drives, is refused.
 /// Anyone who could change the file could change what the proxy counts.
 /// </summary>
 public sealed class AdminOnlyFileReader : IGeoIpFileReader
@@ -17,15 +18,17 @@ public sealed class AdminOnlyFileReader : IGeoIpFileReader
         ArgumentException.ThrowIfNullOrEmpty(path);
         try
         {
-            _ = File.GetAttributes(path);
+            using SafeNode file = AdminOnly.OpenChecked(path, directory: false, SafeAccess.Read);
+            return SafeFs.ReadAll(file, GeoIpLists.MaxBytes);
         }
-        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        catch (UnsafePathException e)
+        {
+            throw new UnsafePathException($"Refusing to use {path} as administrator: {e.Message}.");
+        }
+        catch (IOException e) when (SafeFs.IsNotThere(e))
         {
             return null;
         }
-        if (AdminOnly.CheckChain(path) is { } reason) { throw new UnsafePathException($"Refusing to use {path} as administrator: {reason}."); }
-        using SafeNode file = SafeFs.OpenRoot(path, directory: false, SafeAccess.Read);
-        return SafeFs.ReadAll(file, GeoIpLists.MaxBytes);
     }
 }
 

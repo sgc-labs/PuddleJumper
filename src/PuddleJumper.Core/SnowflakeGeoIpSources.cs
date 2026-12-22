@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
-using System.Text.RegularExpressions;
 
 namespace PuddleJumper.Core;
 
@@ -51,7 +50,7 @@ public sealed class PinnedGeoIpSource(IGeoIpFileReader reader, string v4Path, st
 /// Reads the lists of a tor relay on this PC: the files its torrc names, or those beside its tor.exe.
 /// Files are read only from places that only administrators can change, and only if the proxy can parse them.
 /// </summary>
-public sealed partial class RelayGeoIpSource(IPcInventory inventory, IGeoIpFileReader reader) : IGeoIpSource
+public sealed class RelayGeoIpSource(IPcInventory inventory, IGeoIpFileReader reader) : IGeoIpSource
 {
     /// <inheritdoc />
     public Task<GeoIpFiles?> FetchAsync(CancellationToken cancel)
@@ -66,13 +65,14 @@ public sealed partial class RelayGeoIpSource(IPcInventory inventory, IGeoIpFileR
     }
 
     /// <summary>
-    /// Lists where to look for one of a relay's list files, best first. If the torrc names the file, only that path is returned.
+    /// Lists where to look for one of a relay's list files, best first. If the torrc names the file, only that path is returned, and nothing
+    /// when others than administrators can change that torrc: what it names is not looked at.
     /// Otherwise it tries beside tor.exe, in a data folder beside it, and in the data folder one level up (the Tor Expert Bundle layout).
     /// </summary>
     public static IReadOnlyList<string> Candidates(TorService tor, string name, string option)
     {
         ArgumentNullException.ThrowIfNull(tor);
-        if (NamedPath(tor, option) is { } named) { return [named]; }
+        if (NamedPath(tor, option) is { } named) { return tor.AdminOnlyTorrc ? [named] : []; }
         if (!Path.IsPathFullyQualified(tor.Exe)) { return []; }
         string folder = Path.GetDirectoryName(tor.Exe)!;
         List<string> found = [Path.Combine(folder, name), Path.Combine(folder, "data", name)];
@@ -83,14 +83,7 @@ public sealed partial class RelayGeoIpSource(IPcInventory inventory, IGeoIpFileR
     private static string? NamedPath(TorService tor, string option)
     {
         if (tor.Text is null || tor.Torrc.Length == 0 || !Path.IsPathFullyQualified(tor.Torrc)) { return null; }
-        string? value = null;
-        foreach (string raw in tor.Text.Split('\n'))
-        {
-            Match m = Option().Match(Comment().Replace(raw.TrimEnd('\r'), string.Empty));
-            if (m.Success && string.Equals(m.Groups[1].Value, option, StringComparison.OrdinalIgnoreCase)) { value = m.Groups[2].Value; }   // the last one counts, as in tor
-        }
-        if (value is null) { return null; }
-        if (value.Length > 1 && value[0] == '"' && value[^1] == '"') { value = value[1..^1].Replace(@"\\", @"\", StringComparison.Ordinal); }
+        string value = Torrc.Read(tor.Text, out _).LastOrDefault(l => l.Is(option)).Value ?? string.Empty;   // the last one counts, as in tor
         if (value.Length == 0) { return null; }
         string full = Path.IsPathRooted(value) ? value : Path.Combine(Path.GetDirectoryName(tor.Torrc)!, value);
         return Path.IsPathFullyQualified(full) ? full : null;
@@ -112,12 +105,6 @@ public sealed partial class RelayGeoIpSource(IPcInventory inventory, IGeoIpFileR
         }
         return null;
     }
-
-    [GeneratedRegex(@"^\s*([A-Za-z0-9]+)\s+(.+?)\s*\z", RegexOptions.CultureInvariant)]
-    private static partial Regex Option();
-
-    [GeneratedRegex(@"(^|\s)#.*\z", RegexOptions.CultureInvariant)]
-    private static partial Regex Comment();
 }
 
 /// <summary>Returns the lists from the first source that has a usable pair. A source with nothing, or with bad files, is skipped.</summary>
