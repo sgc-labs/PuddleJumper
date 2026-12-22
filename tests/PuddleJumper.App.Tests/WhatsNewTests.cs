@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.IO;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -126,27 +128,26 @@ public sealed class WhatsNewTests
     // --- the version last seen ---
 
     [Theory]
-    [InlineData("0.9.1", false, "0.9.2", "Show")]        // updated
-    [InlineData("0.9.1", true, "0.9.2", "Show")]
-    [InlineData(null, true, "0.9.2", "Show")]            // from 0.9.1, which kept the windows' places and not the value
-    [InlineData(null, false, "0.9.2", "Remember")]       // a new install, or an update from 0.9.0, which kept neither
-    [InlineData("0.9.2", true, "0.9.2", "Nothing")]      // seen already
-    [InlineData("0.9.3", true, "0.9.2", "Remember")]     // an older version put back: no note, and this one is remembered
-    [InlineData("not a version", false, "0.9.2", "Remember")]
-    [InlineData("not a version", true, "0.9.2", "Remember")]
-    [InlineData("0.8.0-beta", false, "0.9.2", "Show")]
-    public void TheStartDecidesFromTheVersionSeen(string? seen, bool placesKept, string running, string expected)
+    [InlineData("0.9.1", "0.9.2", "Show")]        // updated
+    [InlineData(null, "0.9.2", "Remember")]       // a new install, the same version installed again, or an update from 0.9.1 or older, which kept no value
+    [InlineData("0.9.2", "0.9.2", "Nothing")]     // seen already
+    [InlineData("0.9.3", "0.9.2", "Remember")]    // an older version put back: no note, and this one is remembered
+    [InlineData("not a version", "0.9.2", "Remember")]
+    [InlineData("", "0.9.2", "Remember")]
+    [InlineData("0.8.0-beta", "0.9.2", "Show")]
+    [InlineData("0.9.2-beta", "0.9.2", "Show")]
+    public void TheStartDecidesFromTheVersionSeen(string? seen, string running, string expected)
     {
         WhatsNew entry = WhatsNew.For(Sample, V("0.9.2"))!;
-        Assert.Equal(Enum.Parse<UpdatedNote>(expected), VersionSeen.Decide(seen, placesKept, V(running), entry));
+        Assert.Equal(Enum.Parse<UpdatedNote>(expected), VersionSeen.Decide(seen, V(running), entry));
     }
 
     [Fact]
     public void OnlyAnUpdateThatAddedSomethingIsShown()
     {
-        Assert.Equal(UpdatedNote.Remember, VersionSeen.Decide("0.9.1", true, V("0.9.2"), null));   // no entry, or nothing added
-        Assert.Equal(UpdatedNote.Remember, VersionSeen.Decide("0.9.1", true, V("0.9.3"), WhatsNew.For(Sample, V("0.9.2"))));   // another version's entry
-        Assert.Equal(UpdatedNote.Nothing, VersionSeen.Decide("0.9.1", true, null, null));   // a build of its own
+        Assert.Equal(UpdatedNote.Remember, VersionSeen.Decide("0.9.1", V("0.9.2"), null));   // no entry, or nothing added
+        Assert.Equal(UpdatedNote.Remember, VersionSeen.Decide("0.9.1", V("0.9.3"), WhatsNew.For(Sample, V("0.9.2"))));   // another version's entry
+        Assert.Equal(UpdatedNote.Nothing, VersionSeen.Decide("0.9.1", null, null));   // a build of its own
     }
 
     [Fact]
@@ -168,6 +169,17 @@ public sealed class WhatsNewTests
             Assert.Equal("1.0.0-beta.2", VersionSeen.Read(user));
             Assert.Equal(@"Software\SGC Labs\Puddle Jumper", VersionSeen.KeyPath);
             Assert.Equal("VersionSeen", VersionSeen.ValueName);
+            using (RegistryKey own = user.OpenSubKey(VersionSeen.KeyPath, RegistryKeyPermissionCheck.ReadWriteSubTree, RegistryRights.ReadPermissions | RegistryRights.ChangePermissions)!)
+            {
+                RegistrySecurity rights = own.GetAccessControl(AccessControlSections.Access);
+                RegistryAccessRule refused = new(WindowsIdentity.GetCurrent().User!, RegistryRights.QueryValues, AccessControlType.Deny);
+                rights.AddAccessRule(refused);
+                own.SetAccessControl(rights);
+                Assert.Throws<System.Security.SecurityException>(() => VersionSeen.Read(user));   // refused is told apart from no value
+                Assert.True(rights.RemoveAccessRule(refused));
+                own.SetAccessControl(rights);
+            }
+            Assert.Equal("1.0.0-beta.2", VersionSeen.Read(user));
             Assert.Contains(VersionSeen.ValueName, Assert.IsType<Sgc.Core.PersonalValues>(SnowflakeOperations.UninstallRemoval.Personal).Names);   // a removal takes it with the person's other values
         }
         finally
@@ -181,7 +193,6 @@ public sealed class WhatsNewTests
     {
         Func<string?>? read = VersionSeen.TestRead;
         Action<ReleaseVersion>? write = VersionSeen.TestWrite;
-        Func<bool>? places = VersionSeen.TestPlacesKept;
         try
         {
             ReleaseVersion running = V("0.9.2");
@@ -191,7 +202,6 @@ public sealed class WhatsNewTests
 
             // a new install: remembered at once, no note
             VersionSeen.TestRead = () => null;
-            VersionSeen.TestPlacesKept = () => false;
             ReleaseNews fresh = new(running);
             VersionSeen.AtStart(fresh, true, running, entry);
             Assert.Null(fresh.Updated);
@@ -228,10 +238,19 @@ public sealed class WhatsNewTests
             VersionSeen.AtStart(elevated, false, running, entry);
             Assert.Same(entry, elevated.Updated);
             elevated.UpdatedNoteSeen();
-            VersionSeen.TestPlacesKept = () => false;
             VersionSeen.TestRead = () => null;
             VersionSeen.AtStart(new ReleaseNews(running), false, running, entry);
             Assert.Empty(written);
+
+            // Windows refuses the read: no note and nothing written, so a note that is due is not lost
+            foreach (Exception refusal in new Exception[] { new System.Security.SecurityException(), new UnauthorizedAccessException(), new IOException() })
+            {
+                VersionSeen.TestRead = () => throw refusal;
+                ReleaseNews unread = new(running);
+                VersionSeen.AtStart(unread, true, running, entry);
+                Assert.Null(unread.Updated);
+                Assert.Empty(written);
+            }
 
             // the real start reads the running version and its entry
             VersionSeen.TestRead = () => ReleaseCheck.Running?.Text;
@@ -243,7 +262,6 @@ public sealed class WhatsNewTests
         {
             VersionSeen.TestRead = read;
             VersionSeen.TestWrite = write;
-            VersionSeen.TestPlacesKept = places;
         }
     }
 

@@ -64,7 +64,6 @@ internal static class TestInit
         ReleaseChoice.TestWrite = _ => { };
         VersionSeen.TestRead = () => null;   // the last version started is never read or written: a new install
         VersionSeen.TestWrite = _ => { };
-        VersionSeen.TestPlacesKept = () => false;
         Sta.Prepare = XamlWarmUp.Run;   // runs before the first test body (not here: this thread holds the module's start-up lock), with the Text size already fixed
     }
 }

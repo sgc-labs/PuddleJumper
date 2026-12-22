@@ -104,10 +104,11 @@ Then the note after an update. `VersionSeen` is in `HKCU\Software\SGC Labs\Puddl
 
 | Step | Expected |
 |---|---|
-| Install a version that added something over 0.9.1, and open the window | "Updated to 0.9.x." with What's new and Hide, on one row with the button. Nothing new scrolls. A screen reader says it once |
+| Set `VersionSeen` to 0.9.1, install a version that added something, and open the window | "Updated to 0.9.x." with What's new and Hide, on one row with the button. Nothing new scrolls. A screen reader says it once |
 | Press What's new | The time is back. About opens with its What's new open and in view, the keyboard on its header. All changes opens the changelog |
 | Close and open the app again | No note. `VersionSeen` names the running version |
 | Install on a clean account, and open the window | No note. `VersionSeen` is written |
+| Remove it and install the same version again, also with `/quiet` | No note |
 
 ## 9. Sharing through an update
 

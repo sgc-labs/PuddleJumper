@@ -114,7 +114,7 @@ internal enum UpdatedNote
     /// <summary>Nothing: the version seen is this one already.</summary>
     Nothing,
 
-    /// <summary>Remembers this version as seen at once: a new install, a version that added nothing, or a version older than the one seen.</summary>
+    /// <summary>Remembers this version as seen at once: a new install, an update from 0.9.1 or older (which kept no value), a value that is not a version, a version that added nothing, or one older than the one seen.</summary>
     Remember,
 
     /// <summary>Shows the note in the main window, and remembers this version once the note has been on screen.</summary>
@@ -140,24 +140,6 @@ internal static class VersionSeen
     /// <summary>Test replacement for <see cref="Write(ReleaseVersion)"/>; null in the app.</summary>
     internal static Action<ReleaseVersion>? TestWrite { get; set; }
 
-    /// <summary>Test replacement for <see cref="PlacesKept"/>; null in the app.</summary>
-    internal static Func<bool>? TestPlacesKept { get; set; }
-
-    /// <summary>Whether the file of where the windows were is there for this person (sgc-shared's <see cref="Sgc.Core.WindowPlacesFile"/>). Read before any window is made.</summary>
-    internal static bool PlacesKept()
-    {
-        if (TestPlacesKept is { } fake) { return fake(); }
-        RealPc.Counts.Reached(RealPcSeam.VersionSeen);
-        try
-        {
-            return Sgc.Core.WindowPlacesFile.PathFor(SupportReportFile.AppName) is { } path && File.Exists(path);
-        }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException)
-        {
-            return false;
-        }
-    }
-
     /// <summary>
     /// Decides, as the app starts and before any window is made, whether the main window shows the note that Puddle Jumper was updated, and remembers this version
     /// at once when it does not.
@@ -172,7 +154,13 @@ internal static class VersionSeen
     {
         ArgumentNullException.ThrowIfNull(news);
         news.RemembersSeen = mayWrite;
-        switch (Decide(Read(), PlacesKept(), running, entry))
+        string? seen;
+        try { seen = Read(); }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+        {
+            return;   // refused is not the same as no value: nothing is shown or written, so a note that is due waits for a start that can read
+        }
+        switch (Decide(seen, running, entry))
         {
             case UpdatedNote.Show:
                 news.Updated = entry;
@@ -186,7 +174,7 @@ internal static class VersionSeen
         }
     }
 
-    /// <summary>The version last seen, as it was written; null when none was, or it cannot be read.</summary>
+    /// <summary>The version last seen, as it was written; null when none was. A refusal by Windows is thrown (<see cref="AtStart(ReleaseNews, bool)"/> takes it).</summary>
     internal static string? Read()
     {
         if (TestRead is { } fake) { return fake(); }
@@ -198,15 +186,8 @@ internal static class VersionSeen
     internal static string? Read(RegistryKey user)
     {
         ArgumentNullException.ThrowIfNull(user);
-        try
-        {
-            using RegistryKey? key = user.OpenSubKey(KeyPath);
-            return key?.GetValue(ValueName) as string;
-        }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException)
-        {
-            return null;
-        }
+        using RegistryKey? key = user.OpenSubKey(KeyPath);
+        return key?.GetValue(ValueName) as string;
     }
 
     /// <summary>Remembers <paramref name="version"/> as seen. A refusal by Windows is let go: the note is then shown again at the next start.</summary>
@@ -236,19 +217,16 @@ internal static class VersionSeen
     }
 
     /// <summary>
-    /// What to do at start. <paramref name="seen"/> is the value as read, <paramref name="placesKept"/> whether the file of where the windows were is there,
-    /// <paramref name="running"/> this copy's version and <paramref name="entry"/> its entry in the changelog.
-    /// Updated means the value names an older version, or there is no value but the windows' places are kept: 0.9.1 kept those and not the value, and the setup
-    /// deletes them when it removes the app, not when an update replaces it. A removal that leaves them (by an IT tool, PRIVACY.md) and a new install then count as
-    /// an update: the note says the version, which is true, and is shown once. A first start after a new install has neither, and 0.9.0 kept neither, so an update from
-    /// 0.9.0 counts as a new install. Only an update to a version that added something shows the note.
+    /// What to do at start. <paramref name="seen"/> is the value as read, <paramref name="running"/> this copy's version and <paramref name="entry"/> its entry in the changelog.
+    /// Updated means the value names an older version, and nothing else does; the value of an account that was not signed in outlives a removal, and still says what that person saw last. With no value this may be a new install, the same version installed again, or an update from
+    /// 0.9.1 or older, which kept no value: they cannot be told apart, so none of them is called an update. Only an update to a version that added something shows the note.
     /// </summary>
-    internal static UpdatedNote Decide(string? seen, bool placesKept, ReleaseVersion? running, WhatsNew? entry)
+    internal static UpdatedNote Decide(string? seen, ReleaseVersion? running, WhatsNew? entry)
     {
         if (running is null) { return UpdatedNote.Nothing; }   // a build of its own: nothing to compare or keep
         ReleaseVersion? before = ReleaseVersion.TryParse(seen, out ReleaseVersion? v) ? v : null;
         if (before is not null && before == running) { return UpdatedNote.Nothing; }
-        bool updated = before is not null ? before < running : seen is null && placesKept;
+        bool updated = before is not null && before < running;
         return updated && entry?.Version == running ? UpdatedNote.Show : UpdatedNote.Remember;
     }
 }
