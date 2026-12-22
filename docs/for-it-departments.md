@@ -180,7 +180,7 @@ A switch it does not know is ignored.
 - **Use `/norestart`.** Without it, Windows Installer may restart the PC if a file was in use.
 - **Removing** also stops and removes sharing, but only sharing that Puddle Jumper set up. If Windows cannot stop or remove it, the removal fails and Puddle Jumper stays: run it again. A removal can take three minutes or more when another change to sharing is still running.
 - **A quiet removal leaves** each person's `windows.json`, and the registry values of accounts that are not signed in.
-- **Tested** in virtual machines on Windows 10 22H2 and Windows 11, as the system account: install, repair, update and removal of 0.9.1. What 0.9.2 does with sharing during an install is not tested there yet. Not tested: Intune, Configuration Manager, Group Policy and winget.
+- **Tested** in virtual machines on Windows 10 22H2 and Windows 11, as the system account: install, repair, update and removal of 0.9.1, and of 0.9.2 before its release. Not tested: Intune, Configuration Manager, Group Policy and winget.
 
 ## Updates
 

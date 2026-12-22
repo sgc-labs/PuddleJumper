@@ -25,6 +25,7 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 - The tray menu has one way to close, which says when sharing stays on
 - Advice for work, school or abroad: press **Stop sharing** before you go
 - Fewer words in every window
+- The setup program says what is deleted when you remove Puddle Jumper
 
 ### Fixed
 
@@ -34,6 +35,7 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 - Settings could say that logs were turned off when nothing was saved
 - Small faults in saving choices and in noticing an update
 - The main window had no room to spare in high contrast
+- The tray menu could say sharing stays on after it had paused
 
 ## [0.9.1] - 2026-12-22
 

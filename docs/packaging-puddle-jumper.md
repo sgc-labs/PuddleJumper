@@ -2,7 +2,7 @@
 
 A release is one file: a setup program built with WiX 7.0.1 around an MSI, with the family's setup window. It is not signed.
 
-The setup programs published as 0.9.0 (14 Dec 2026) and 0.9.1 (22 Dec 2026) were installed, repaired, upgraded and removed in the Windows 10 22H2 and Windows 11 test machines, and passed. From 0.9.2 the installer also gets sharing ready (#278). That has not been run there yet: see "Still to run in the virtual machines".
+The setup programs published as 0.9.0 (14 Dec 2026) and 0.9.1 (22 Dec 2026) were installed, repaired, upgraded and removed in the Windows 10 22H2 and Windows 11 test machines, and passed. From 0.9.2 the installer also gets sharing ready (#278). That was tried there on builds made before the release.
 
 ## Build it
 
@@ -225,7 +225,7 @@ Before each release, on Windows 10 and Windows 11, recorded as the lifecycle rec
 - Without .NET Framework 4.8: Windows' own message, with No as the default, and Yes opening Microsoft's page. Quietly: exit code 1654 and nothing changed. Seen on Windows 10 1607 on 13 Dec 2026. The install after the 4.8 update is still to run.
 - winget's silent install and removal.
 
-**Getting sharing ready (#278), none of it run yet**
+**Getting sharing ready (#278)**
 - After a first install by the window, and one quietly as the system: the service, its rules, the folder, the home network rule and the event log source are there. Sharing is stopped, and still is after a restart. Nothing connects to the internet before someone presses **Start sharing**.
 - Who is named to see the numbers after each, and after a standard account typed an administrator's password.
 - When the helper cannot do it, and with rollback turned off by policy: the install succeeds, and the **Start sharing** button puts it right.

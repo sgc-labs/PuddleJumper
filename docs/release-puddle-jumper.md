@@ -115,7 +115,7 @@ The tray icon library's three .dll files are not ours and are not listed.
 
 **Microsoft Defender checks everything first** (`tools\Test-Defender.ps1`). The script refuses unless Defender is the PC's antivirus and set as on a home PC, updates it, then runs `MpCmdRun -Scan -ScanType 3 -File <path> -DisableRemediation` on the setup program and all that came out of it. A detection, or a check that could not be made, writes no list and stops the release. The record is `PuddleJumperSetup-<version>-defender.txt` in the releases folder; it is kept, not published. A detection goes in #3.
 
-Paste the values into the notes.
+The setup program's value goes into the copy of the text that is published (step 10), never into the notes: they may not change after the audit.
 
 ## 10. Tag and publish
 
@@ -129,7 +129,7 @@ $rules = @(0..($lines.Count - 1) | Where-Object { $lines[$_] -eq '---' })
 [System.IO.File]::WriteAllLines((Join-Path $PWD 'dist\PuddleJumper\release-text-0.9.2.md'), $lines[($rules[0] + 1)..($rules[1] - 1)])
 ```
 
-Open that file and check it. It says the release is not signed and what Windows will show: "Windows protected your PC", then More info and Run anyway. Smart App Control blocks unsigned programs and offers no exception.
+Open that file, put the setup program's SHA-256 in its place, and check it. It says the release is not signed and what Windows will show: "Windows protected your PC", then More info and Run anyway. Smart App Control blocks unsigned programs and offers no exception.
 
 Then, on the pushed `main` commit:
 
@@ -187,7 +187,7 @@ What a person does to go back, for the release page:
 > Your settings and numbers are not kept.
 
 - The bad version has to be uninstalled first: setup never installs an older version over a newer one.
-- Tested in the Windows 10 test machine, from a build of 0.9.2 back to the published 0.9.1, with limits set, once while sharing and once stopped: the removal left nothing behind, and 0.9.1 then shared, with its own standard limits.
+- Tested in the Windows 10 and Windows 11 test machines, from a build of 0.9.2 back to the published 0.9.1, with limits set, once while sharing and once stopped: the removal left nothing behind, and 0.9.1 then shared, with its own standard limits.
 - The older version goes on saying that the bad one is out, until the fix is.
 
 **Taking a release down is the Product Owner's decision.** GitHub lets a published release be deleted, but its version number can then never be used again, and it stays on every PC that has it.
