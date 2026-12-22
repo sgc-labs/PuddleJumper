@@ -33,12 +33,14 @@ public interface IProxyStatus
 /// </summary>
 /// <param name="files">The proxy's folder; checked, never changed here.</param>
 /// <param name="records">The record on the service that says whose it is; read, never written here.</param>
-/// <param name="program">Read only to learn which program is installed. Older programs refuse a settings file with an unknown line, so <c>PauseOnMetered</c> is added only for a program known to read it, and never without both this and <paramref name="pinnedSha256"/>. A line already there is kept unless the request turns it off.</param>
+/// <param name="program">Read only to learn which program is installed. Older programs refuse a settings file with an unknown line, so <c>PauseOnMetered</c> and <c>RateMbit</c> are added only for a program known to read them, and never without both this and <paramref name="pinnedSha256"/>. A line already there is kept unless the request turns it off.</param>
 /// <param name="pinnedSha256">The SHA-256 of the program this app was built with.</param>
 public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles files, IProxyConf conf, IProxyStatus status, IProxyRuntime runtime, string root, IServiceRecords records,
     string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null, IKeptLogs? logs = null,
-    IProxyProgram? program = null, string? pinnedSha256 = null, IReadOnlyCollection<string>? earlierMeteredSha256 = null) : IElevatedOperation
+    IProxyProgram? program = null, string? pinnedSha256 = null, IReadOnlyCollection<string>? earlierMeteredSha256 = null, Func<bool>? home = null) : IElevatedOperation
 {
+    private readonly OldSpeedLimit _oldLimit = new(limits, service, root, home);
+
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = SupportVocabulary.SettingsOperationName;
 
@@ -75,7 +77,6 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             args.ContainsKey("deleteLogs") && ElevatedArgs.Bool(args, "deleteLogs"),
             args.ContainsKey("pauseOnMetered") ? ElevatedArgs.Bool(args, "pauseOnMetered") : null);
         if (changes.RateMbit is < 0 or > SnowflakeProxy.MaxMbit) { throw new ArgumentException("The speed limit is out of range."); }
-        if (changes.RateMbit is not null && limits is null) { throw new InvalidOperationException("Speed limits are not available here."); }
         // Logs are deleted only for a proxy that keeps none, so a request to delete logs must also say keepLogs is false.
         if (changes.DeleteLogs && changes.KeepLogs is not false) { throw new ArgumentException("Logs are deleted only together with keepLogs false."); }
         if (changes.DeleteLogs && logs is null) { throw new InvalidOperationException("Deleting logs is not available here."); }
@@ -96,6 +97,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             Enabled = Enabled ?? s.Enabled,
             KeepLogs = KeepLogs ?? s.KeepLogs,
             PauseOnMetered = PauseOnMetered ?? s.PauseOnMetered,
+            RateMbit = RateMbit ?? s.RateMbit,
         };
     }
 
@@ -108,7 +110,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
         private bool _changed, _running, _wroteConf, _startedByUs, _stopTried;
         private string _stateBefore = string.Empty;
         private SpeedLimit? _limitNow;
-        private string _limitDone = string.Empty;
+        private bool _limitTouched, _limitTaken;
         private int _pid;
         private string _typeWas = string.Empty;
 
@@ -145,11 +147,9 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             if (!SnowflakeLayout.IsPuddleJumpers(op.Files.CheckedMarker(op.Root), op.Service, op.Records)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             // The person is the one who set it up: the service lets them start, stop and pause it (the helper itself already refused any account but the app's).
             if (!await _service.IsThePersonsAsync(op.Service, userSid, ct).ConfigureAwait(false)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
-            if (changes.RateMbit is not null && op.Limits!.Find(SnowflakeProxy.SpeedLimitName(op.Service)) is { } limit)
-            {
-                if (!string.Equals(limit.ExePath, Path.Combine(op.Root, SnowflakeLayout.ExeName), StringComparison.OrdinalIgnoreCase)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
-                _limitNow = limit;
-            }
+            // An earlier version's speed limit in Windows. When a new one is being set, Windows must say whether there is one: it could be the lower.
+            if (changes.RateMbit is not null) { _limitNow = op._oldLimit.Find(); }
+            else { _ = op._oldLimit.TryFind(out _limitNow); }
             _oldBytes = op.Conf.Read(op.Root);
             if (!SnowflakeConf.TryParse(Encoding.ASCII.GetString(_oldBytes), out SnowflakeSettings? current, out _)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             _current = current!;
@@ -157,6 +157,14 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             // The program installed by an earlier version refuses a settings file with a line it does not know, and would not start again after a restart.
             // So the line is added only for a program known to read it. A line already in the file stays as it is: the program there reads the file it always read.
             if (_new.PauseOnMetered && !_current.PauseOnMetered && !op.ProgramReadsMetered()) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+            // The speed limit's line is newer still: only the program this app was built with is known to read it.
+            if (_new.RateMbit > 0 && _current.RateMbit == 0 && !op.ProgramIsPinned()) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+            if (changes.RateMbit is null && _limitNow is not null)
+            {
+                // Nothing was asked of the speed limit, so what holds now goes on: the program takes the Windows one over where it can, or that one is left alone.
+                if (op.ProgramIsPinned()) { _new = _new with { RateMbit = OldSpeedLimit.Lower(_current.RateMbit, op._oldLimit.Counts(_limitNow)) }; }
+                else { _limitNow = null; }
+            }
             _newBytes = Encoding.ASCII.GetBytes(SnowflakeConf.Write(_new));   // ASCII, no byte-order mark: the proxy refuses one
             _changed = _new != _current;
         }
@@ -196,41 +204,45 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             if (await IsRunningOrPausedAsync(ct).ConfigureAwait(false)) { await _service.RunAsync(SnowflakeServiceCommands.ParamChange(op.Service), "asking Puddle Jumper to read its old settings again", ct).ConfigureAwait(false); }
         }
 
+        /// <summary>
+        /// An earlier version's speed limit in Windows takes the new number at once, or goes when there is to be none: the lower of the two holds,
+        /// so the old number would win until the program has taken over. None is ever made.
+        /// </summary>
         private Task Limit(CancellationToken ct)
         {
-            if (changes.RateMbit is not { } mbit) { return Task.CompletedTask; }
-            string name = SnowflakeProxy.SpeedLimitName(op.Service);
-            long want = mbit * 1_000_000L;
-            if (_limitNow is null)
-            {
-                if (want == 0) { return Task.CompletedTask; }
-                _limitDone = "made";
-                op.Limits!.Create(name, Path.Combine(op.Root, SnowflakeLayout.ExeName), want);
-            }
-            else if (want == 0)
-            {
-                _limitDone = "removed";
-                op.Limits!.Remove(name);
-            }
-            else if (_limitNow.BitsPerSecond != want)
-            {
-                _limitDone = "changed";
-                op.Limits!.SetRate(name, want);
-            }
+            if (changes.RateMbit is not { } mbit || _limitNow is null) { return Task.CompletedTask; }
+            _limitTouched = true;
+            if (mbit == 0) { op._oldLimit.Remove(); }
+            else { op._oldLimit.Set(mbit); }
             return Task.CompletedTask;
         }
 
         private Task UndoLimit(CancellationToken ct)
         {
-            string name = SnowflakeProxy.SpeedLimitName(op.Service);
-            switch (_limitDone)
-            {
-                case "made": op.Limits!.Remove(name); break;
-                case "removed" when op.Limits!.Find(name) is null: op.Limits.Create(name, _limitNow!.ExePath, _limitNow.BitsPerSecond); break;   // not when the removal itself failed and the limit is still there
-                case "changed": op.Limits!.SetRate(name, _limitNow!.BitsPerSecond); break;
-            }
-            _limitDone = string.Empty;
+            if (_limitTouched) { op._oldLimit.PutBack(_limitNow!); }
+            _limitTouched = false;
             return Task.CompletedTask;
+        }
+
+        /// <summary>
+        /// The program is up with the new file: once it reports the speed limit in it, an earlier version's in Windows goes. When it does not, that one stays and
+        /// still holds sharing to the number; with none there, a new number that was not taken fails the change.
+        /// </summary>
+        private async Task HandOverLimitAsync(CancellationToken ct)
+        {
+            bool old = _limitNow is not null && changes.RateMbit != 0;
+            bool counts = old && op._oldLimit.Counts(_limitNow) > 0;
+            if (!old && _new.RateMbit == _current.RateMbit) { return; }
+            if (_new.RateMbit > 0 || _current.RateMbit > 0)
+            {
+                bool holds = await op.Runtime.ReportsRateAsync(op.Service, _new.MetricsPort, _new.RateMbit, OldSpeedLimit.ReportLimit, ct).ConfigureAwait(false);
+                if (!holds && counts) { return; }
+                if (!holds) { throw new InvalidOperationException("Puddle Jumper did not show that it took the new speed limit."); }
+            }
+            if (!old) { return; }
+            _limitTaken = true;   // before the call: the undo makes it again even if this half fails
+            try { op._oldLimit.Remove(); }
+            catch (Exception e) when (WindowsSpeedLimits.IsLookupFailure(e)) { /* it stays, at the same number, until the next change */ }
         }
 
         private async Task StartType(CancellationToken ct)
@@ -264,18 +276,23 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
                 await _service.RunAsync(SnowflakeServiceCommands.ParamChange(op.Service), "asking Puddle Jumper to read its settings again", ct).ConfigureAwait(false);
                 if (!await TookAsync(ct).ConfigureAwait(false)) { throw new InvalidOperationException("Puddle Jumper did not show that it took the new settings."); }
                 if (await _service.ProcessIdAsync(op.Service, ct).ConfigureAwait(false) != _pid) { throw new InvalidOperationException("Puddle Jumper restarted, which it should not have."); }
+                await HandOverLimitAsync(ct).ConfigureAwait(false);
             }
+            else if (_running) { await HandOverLimitAsync(ct).ConfigureAwait(false); }
             else if (!_running && changes.Enabled == true)
             {
                 _startedByUs = true;   // before the call: a start that fails after Windows started the service is stopped again, as it was
                 _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);
                 string why = await op.Runtime.WaitUpAsync(op.Service, _new.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false);
                 if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start: {why}."); }
+                await HandOverLimitAsync(ct).ConfigureAwait(false);
             }
         }
 
         private async Task UndoApply(CancellationToken ct)
         {
+            if (_limitTaken) { op._oldLimit.PutBack(_limitNow!); }
+            _limitTaken = false;
             if (_startedByUs) { await _service.StopAsync(op.Service, ct).ConfigureAwait(false); }
             if (!_stopTried) { return; }
             // The stop was sent and did not finish in time (or the step failed some other way after it): a proxy that was running is running again,
@@ -335,8 +352,6 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
 
     private IProxyConf Conf => conf;
 
-    private ISpeedLimits? Limits => limits;
-
     private IKeptLogs? Logs => logs;
 
     private IProxyStatus Status => status;
@@ -349,11 +364,16 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
 
     private string Service => service;
 
-    private bool ProgramReadsMetered()
+    private bool ProgramReadsMetered() => ProgramIsOneOf(earlierMeteredSha256 ?? SnowflakeOperations.EarlierMeteredExeSha256);
+
+    private bool ProgramIsPinned() => ProgramIsOneOf([]);
+
+    /// <summary>True for the program this app was built with or one of the earlier ones given.</summary>
+    private bool ProgramIsOneOf(IReadOnlyCollection<string> earlier)
     {
         if (program is null || pinnedSha256 is null) { return false; }
         try { return program.Read(root, SnowflakeLayout.ExeName) is { } installed
-            && (SnowflakeLayout.IsPinned(installed, pinnedSha256) || (earlierMeteredSha256 ?? SnowflakeOperations.EarlierMeteredExeSha256).Any(sha => SnowflakeLayout.IsPinned(installed, sha))); }
+            && (SnowflakeLayout.IsPinned(installed, pinnedSha256) || earlier.Any(sha => SnowflakeLayout.IsPinned(installed, sha))); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }   // a program that cannot be read is not known to be it
     }
 

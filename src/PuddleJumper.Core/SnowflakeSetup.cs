@@ -13,8 +13,11 @@ namespace PuddleJumper.Core;
 /// </summary>
 public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IProxyFiles files, IProxyRuntime runtime, ISnowflakeExeSource exe, string pinnedSha256, string root,
     string service = SnowflakeProxy.ServiceName, Func<DateTime>? now = null, Func<TimeSpan, CancellationToken, Task>? delay = null, Func<int, int>? random = null, IPcInventory? inventory = null, ISpeedLimits? limits = null, IGeoIpSource? geoIp = null,
-    IHomeNetworkBlocks? blocks = null, IServiceRecords? records = null) : IElevatedOperation
+    IHomeNetworkBlocks? blocks = null, IServiceRecords? records = null, Func<bool>? home = null) : IElevatedOperation
 {
+    /// <summary>The speed limit an earlier version left in Windows.</summary>
+    private readonly OldSpeedLimit _oldLimit = new(limits, service, root, home);
+
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = SupportVocabulary.SetupOperationName;
 
@@ -66,7 +69,8 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
     /// Another Snowflake proxy, or services that cannot be read, still do.</item>
     /// <item>With <paramref name="startNow"/> false the service is left not running; Windows starts it, stopped, when the PC next starts.</item>
     /// <item><paramref name="keep"/> and <paramref name="keepRateMbit"/> are the settings and the speed limit of a folder of ours whose service is gone:
-    /// they are used in place of the starting ones (the port is chosen again). A speed limit of null is one Windows did not tell: it is left as it is.</item>
+    /// they are used in place of the starting ones (the port is chosen again). The speed limit is an earlier version's in Windows, 0 for none; the lower of it and
+    /// the settings' own is used. Null is one Windows did not tell: it is left as it is.</item>
     /// <item><paramref name="stopContent"/> is what the stop says (<see cref="ProxyStop.NoTime"/> when null).</item>
     /// <item><paramref name="putTotals"/> puts what was shared before in the new data folder, before the program first runs.</item>
     /// <item><paramref name="again"/> saves what was kept before anything is cleared, and takes that away once the new sharing holds it.</item>
@@ -79,10 +83,10 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         ArgumentNullException.ThrowIfNull(stop);
         if (readerSid is not null) { _ = ServiceSddl.Trustee(readerSid); }   // throws for anything but a local or domain account
         SnowflakeSettings settings = keep ?? StartingSettings;
+        settings = settings with { RateMbit = OldSpeedLimit.Lower(settings.RateMbit, Math.Clamp(keepRateMbit ?? 0, 0, SnowflakeProxy.MaxMbit)) };
         _ = SnowflakeConf.Write(settings);
         _ = SnowflakeServiceCommands.Create(service, DisplayName, SnowflakeLayout.ImagePath(root));
-        int rate = keepRateMbit is int kept and > 0 and <= SnowflakeProxy.MaxMbit && limits is not null ? kept : 0;
-        return new Run(this, readerSid, settings, rate, bridgeAccepted: false, notCheckedAccepted: false, new ForInstall(stop, everyone, startNow, stopContent ?? ProxyStop.NoTime, putTotals, again, LeavesLimit: keepRateMbit is null, clearService)).Steps();
+        return new Run(this, readerSid, settings, bridgeAccepted: false, notCheckedAccepted: false, new ForInstall(stop, everyone, startNow, stopContent ?? ProxyStop.NoTime, putTotals, again, LeavesLimit: keepRateMbit is null, clearService)).Steps();
     }
 
     /// <summary>What a set-up by the setup program does differently (<see cref="PlanForInstall"/>).</summary>
@@ -101,17 +105,17 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         _ = ServiceSddl.Trustee(userSid);   // throws for anything but a local or domain account
         SnowflakeSettings settings = new(ElevatedArgs.Number(args, "capacity"), SnowflakePorts.Lowest, ElevatedArgs.Number(args, "capGB"), ElevatedArgs.Number(args, "capDay"), ElevatedArgs.Bool(args, "pauseOnBattery"), Enabled: true,
             PauseOnMetered: args.ContainsKey("pauseOnMetered") ? ElevatedArgs.Bool(args, "pauseOnMetered") : PauseOnMeteredUnlessSaid);
-        _ = SnowflakeConf.Write(settings);   // throws for a value out of range
-        _ = SnowflakeServiceCommands.Create(service, DisplayName, SnowflakeLayout.ImagePath(root));   // and for a name that is not plain
         int rate = args.ContainsKey("rateMbit") ? ElevatedArgs.Number(args, "rateMbit") : 0;
         if (rate is < 0 or > SnowflakeProxy.MaxMbit) { throw new ArgumentException("The speed limit is out of range."); }
-        if (rate > 0 && limits is null) { throw new InvalidOperationException("Speed limits are not available here."); }
+        settings = settings with { RateMbit = rate };
+        _ = SnowflakeConf.Write(settings);   // throws for a value out of range
+        _ = SnowflakeServiceCommands.Create(service, DisplayName, SnowflakeLayout.ImagePath(root));   // and for a name that is not plain
         bool bridgeAccepted = args.ContainsKey("torWarningAccepted") && ElevatedArgs.Bool(args, "torWarningAccepted");
         bool notCheckedAccepted = args.ContainsKey("torNotCheckedAccepted") && ElevatedArgs.Bool(args, "torNotCheckedAccepted");
-        return new Run(this, userSid, settings, rate, bridgeAccepted, bridgeAccepted || notCheckedAccepted).Steps();
+        return new Run(this, userSid, settings, bridgeAccepted, bridgeAccepted || notCheckedAccepted).Steps();
     }
 
-    private sealed class Run(SnowflakeSetup setup, string? userSid, SnowflakeSettings settings, int rateMbit, bool bridgeAccepted, bool notCheckedAccepted, ForInstall? install = null)
+    private sealed class Run(SnowflakeSetup setup, string? userSid, SnowflakeSettings settings, bool bridgeAccepted, bool notCheckedAccepted, ForInstall? install = null)
     {
         private readonly SnowflakeService _service = new(setup.Sc, setup.Delay);
         private byte[] _exe = [];
@@ -119,7 +123,8 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         private int _port;
         private string _serviceSid = string.Empty;
         private string? _rulesBefore;
-        private bool _serviceMade, _sourceMade, _folderMade, _limitMade, _blockMade, _parentExisted = true, _clearLeft, _clearSource, _forgotten;
+        private SpeedLimit? _oldTaken;
+        private bool _serviceMade, _sourceMade, _folderMade, _blockMade, _parentExisted = true, _clearLeft, _clearSource, _forgotten;
 
         public IReadOnlyList<ElevatedStep> Steps() =>
         [
@@ -132,7 +137,6 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             new("Putting its files in their own folder", MakeFolder, UndoFolder),
             // Before anyone but an administrator may start the service: a start from here on comes up stopped. The folder's undo takes the file with it.
             .. install is not null ? (ElevatedStep[])[new(StoppedStep, LeaveStopped)] : [],
-            .. rateMbit > 0 ? (ElevatedStep[])[new("Limiting how fast it can send", MakeLimit, UndoLimit)] : [],
             .. setup.Blocks is not null ? (ElevatedStep[])[new(BlockStep, MakeBlock, UndoBlock)] : [],
             // A person's set-up gives them their rule and then starts. The setup program's starts first, as the system, and writes the rules last:
             // until the program is up and seen stopped nobody but an administrator can start, pause or continue it, so no other account can get
@@ -163,10 +167,6 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             if (source != EventSourceKind.None && !_clearSource) { throw new ElevatedRefusal(ElevatedWhy.NameInUse); }
             if (setup.Files.ParentProblem(setup.Root) is not null) { throw new ElevatedRefusal(Unsafe()); }
             _parentExisted = setup.Files.ParentExists(setup.Root);   // a folder above the proxy's that this setup makes is taken away again if the setup fails
-            // A speed limit left for this program by an interrupted removal is made again, like the home network block below.
-            // A limit of that name for another program is not ours to replace, so setup refuses (SpeedLimitInTheWay).
-            // The block works the same way: ours is made again, another program's is refused.
-            if (rateMbit > 0 && setup.Limits!.Find(SnowflakeProxy.SpeedLimitName(setup.Service)) is { } limit && !setup.IsOurExe(limit.ExePath)) { throw new ElevatedRefusal(ElevatedWhy.SpeedLimitInTheWay); }
             // A home network block for this program may be left over from an interrupted removal; it is made again.
             // A block with that name for another program is not ours to replace.
             if (setup.LookForBlock() is { } blocked && !setup.IsOurExe(blocked)) { throw new ElevatedRefusal(ElevatedWhy.NameInUse); }
@@ -289,7 +289,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             }
             setup.Files.Create(setup.Root, _serviceSid, userSid, contents);
             _folderMade = true;
-            if (rateMbit == 0 && install?.LeavesLimit != true) { ClearLeftLimit(); }
+            if (settings.RateMbit == 0 && install?.LeavesLimit != true) { ClearLeftLimit(); }
             return Task.CompletedTask;
         }
 
@@ -299,17 +299,24 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             if (!_parentExisted) { _ = setup.Files.RemoveEmptyParent(setup.Root); }   // the folder above, if this setup made it and nothing else is in it
         }
 
-        private Task MakeLimit(CancellationToken ct)
+        /// <summary>
+        /// The program is up: it must report the speed limit it was given, and then an earlier version's in Windows goes. When it does not report it,
+        /// the one in Windows stays and still holds sharing back. The set-up fails where that one is not known to be there, or is higher than what was asked for.
+        /// </summary>
+        private async Task HandOverLimit(CancellationToken ct)
         {
-            string name = SnowflakeProxy.SpeedLimitName(setup.Service);
-            if (setup.Limits!.Find(name) is { } left)
+            if (settings.RateMbit == 0) { return; }
+            bool holds = await setup.Runtime.ReportsRateAsync(setup.Service, _port, settings.RateMbit, OldSpeedLimit.ReportLimit, ct).ConfigureAwait(false);
+            bool told = setup._oldLimit.TryFind(out SpeedLimit? old);
+            if (!holds)
             {
-                if (!setup.IsOurExe(left.ExePath)) { throw new InvalidOperationException("Another program's speed limit has the name."); }   // made since Check looked: the undo must not take it
-                setup.Limits.Remove(name);
+                if (!told || setup._oldLimit.Counts(old) is not (> 0 and var held) || held > settings.RateMbit) { throw new InvalidOperationException("Sharing did not take the speed limit."); }
+                return;
             }
-            _limitMade = true;   // before the call, so a limit half-made by a failure is still taken away
-            setup.Limits.Create(name, Path.Combine(setup.Root, SnowflakeLayout.ExeName), rateMbit * 1_000_000L);
-            return Task.CompletedTask;
+            if (old is null || install?.LeavesLimit == true) { return; }
+            _oldTaken = old;   // before the call: the undo makes it again even if this half fails
+            try { setup._oldLimit.Remove(); }
+            catch (Exception e) when (WindowsSpeedLimits.IsLookupFailure(e)) { /* it stays, at the same number or a higher one, until the next run */ }
         }
 
         /// <summary>
@@ -319,17 +326,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         /// </summary>
         private void ClearLeftLimit()
         {
-            string name = SnowflakeProxy.SpeedLimitName(setup.Service);
-            SpeedLimit? left;
-            try { left = setup.Limits?.Find(name); }
-            catch (Exception e) when (WindowsSpeedLimits.IsLookupFailure(e)) { return; }
-            if (left is not null && setup.IsOurExe(left.ExePath)) { setup.Limits!.Remove(name); }
-        }
-
-        private Task UndoLimit(CancellationToken ct)
-        {
-            if (_limitMade) { setup.Limits!.Remove(SnowflakeProxy.SpeedLimitName(setup.Service)); }
-            return Task.CompletedTask;
+            if (setup._oldLimit.TryFind(out SpeedLimit? left) && left is not null) { setup._oldLimit.Remove(); }
         }
 
         private Task MakeBlock(CancellationToken ct)
@@ -404,6 +401,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start: {why}."); }
             // The program is up and its page answers. It must also show as stopped: one that shares here would share with nobody having pressed Start.
             if (install is not null && !await _service.ShowsPausedAsync(setup.Service, ct).ConfigureAwait(false)) { throw new InvalidOperationException("Sharing did not stay stopped."); }
+            await HandOverLimit(ct).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -436,7 +434,11 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
                 // Windows is asked how it is set now, not what was tried: a change it made and then reported as failed is undone too, and one it refused is left alone.
                 if (_service.Config(setup.Service, ct)?.StartType is not "demand") { await _service.RunAsync(SnowflakeServiceCommands.StartType(setup.Service, "demand"), "setting it back to start by hand", ct).ConfigureAwait(false); }
             }
-            finally { await _service.StopAsync(setup.Service, ct).ConfigureAwait(false); }
+            finally
+            {
+                try { await _service.StopAsync(setup.Service, ct).ConfigureAwait(false); }
+                finally { if (_oldTaken is { } old) { setup._oldLimit.PutBack(old); } }
+            }
         }
     }
 
@@ -452,8 +454,6 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
     private IProxyRuntime Runtime => runtime;
 
     private IPcInventory? Inventory => inventory;
-
-    private ISpeedLimits? Limits => limits;
 
     private IGeoIpSource? GeoIp => geoIp;
 

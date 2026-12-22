@@ -121,14 +121,6 @@ internal static class RealPc
     {
         if (TestHomeEdition is { } fake) { return fake(); }
         Counts.Reached(RealPcSeam.WindowsEdition);
-        try
-        {
-            using Microsoft.Win32.RegistryKey? key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
-            return Core.WindowsEdition.IsHome(key?.GetValue("EditionID") as string);
-        }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or System.IO.IOException)
-        {
-            return false;   // not known: the switch stays as it is everywhere else
-        }
+        return Core.WindowsEdition.ThisPcIsHome();
     }
 }

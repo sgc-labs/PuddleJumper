@@ -14,7 +14,7 @@ public sealed class SnowflakeUpdateTests
     private static readonly DateTime When = new(2026, 11, 13, 4, 47, 8, DateTimeKind.Utc);
 
     private static SnowflakeUpdate Update(FakePc pc, string? pin = null) =>
-        new(pc, pc, pc, pc, pc, pin ?? FakePc.ExeSha, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask);
+        new(pc, pc, pc, pc, pc, pin ?? FakePc.ExeSha, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, limits: pc, home: () => false);
 
     private static Dictionary<string, JsonElement> Args(string userSid = FakePc.UserSid) => new() { ["userSid"] = JsonSerializer.SerializeToElement(userSid) };
 
@@ -29,7 +29,7 @@ public sealed class SnowflakeUpdateTests
         Dictionary<string, JsonElement> args = new()
         {
             ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid), ["capacity"] = JsonSerializer.SerializeToElement(10), ["capGB"] = JsonSerializer.SerializeToElement(0),
-            ["capDay"] = JsonSerializer.SerializeToElement(1), ["pauseOnBattery"] = JsonSerializer.SerializeToElement(false), ["rateMbit"] = JsonSerializer.SerializeToElement(5),
+            ["capDay"] = JsonSerializer.SerializeToElement(1), ["pauseOnBattery"] = JsonSerializer.SerializeToElement(false), ["rateMbit"] = JsonSerializer.SerializeToElement(0),
             ["pauseOnMetered"] = JsonSerializer.SerializeToElement(false),   // an earlier version's set-up writes no such line
         };
         Assert.True((await ElevatedRunner.RunAsync(setup, new ElevatedRequest(SnowflakeSetup.OperationName, args, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None)).Done);
@@ -97,17 +97,15 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task SettingsLimitsRightsAndPathAreUntouched()
+    public async Task SettingsRightsAndPathAreUntouched()
     {
         FakePc pc = await WithOldProgramAsync();
         byte[] conf = pc.Folder![SnowflakeLayout.ConfName];
         byte[] marker = pc.Folder[SnowflakeLayout.MarkerName];
-        SpeedLimit limit = pc.Limits.Values.Single();
         string sddl = pc.Sddl, startType = pc.StartType, image = pc.ImagePath!;
         Assert.True((await RunAsync(pc)).Done);
         Assert.Same(conf, pc.Folder[SnowflakeLayout.ConfName]);
         Assert.Same(marker, pc.Folder[SnowflakeLayout.MarkerName]);
-        Assert.Equal(limit, pc.Limits.Values.Single());   // it names the program's path, which is the same
         Assert.Equal(sddl, pc.Sddl);
         Assert.Equal(startType, pc.StartType);
         Assert.Equal(image, pc.ImagePath);

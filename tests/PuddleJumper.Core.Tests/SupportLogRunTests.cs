@@ -142,13 +142,14 @@ public sealed class SupportLogRunTests
         FakePc pc = new();
         FakeHomeNetworkBlocks blocks = new();
         const string root = @"C:\ProgramData\SGC Labs\Snowflake";
+        pc.Limits[SnowflakeProxy.SpeedLimitName("SgcSnowflake")] = new SpeedLimit(Path.Combine(root, SnowflakeLayout.ExeName), 5_000_000);
         IElevatedOperation[] real =
         [
             new SnowflakeSetup(pc, pc, pc, pc, pc, FakePc.ExeSha, root, "SgcSnowflake", delay: (_, _) => Task.CompletedTask, random: _ => 1, inventory: pc, limits: pc, geoIp: pc, blocks: blocks),
             new SnowflakeRemove(pc, pc, pc, root, "SgcSnowflake", (_, _) => Task.CompletedTask, limits: pc, blocks: blocks),
             new SnowflakeSettingsChange(pc, pc, pc, pc, pc, root, pc, "SgcSnowflake", (_, _) => Task.CompletedTask, limits: pc, logs: pc),
             new SnowflakeGeoIpUpdate(pc, pc, pc, pc, pc, pc, root, pc, "SgcSnowflake", (_, _) => Task.CompletedTask),
-            new SnowflakeUpdate(pc, pc, pc, pc, pc, FakePc.ExeSha, pc, pc, pc, root, "SgcSnowflake", (_, _) => Task.CompletedTask, blocks),
+            new SnowflakeUpdate(pc, pc, pc, pc, pc, FakePc.ExeSha, pc, pc, pc, root, "SgcSnowflake", (_, _) => Task.CompletedTask, blocks, limits: pc),   // with an earlier version's speed limit to move
             PutRight(new FakePc()),                                                                                        // no sharing
             PutRight(new FakePc { ServiceState = "STOPPED", ServiceRecord = RegistryServiceRecords.RecordValue }),         // a service whose folder is gone
             PutRight(new FakePc { ServiceState = "STOPPED", Folder = [], FolderRoot = root }),                             // sharing that is there
@@ -188,8 +189,8 @@ public sealed class SupportLogRunTests
                 _ = seen.Add(named);
             }
         }
-        // and no name is left over: every named step is one a real plan has, or one an earlier version wrote in a log that is still there (Remove sharing's first step)
-        Assert.Equal(Enum.GetValues<SupportStep>().Where(s => s is not (SupportStep.Unnamed or SupportStep.CheckRemovable)).Order(), seen.Order());
+        // and no name is left over: every named step is one a real plan has, or one an earlier version wrote in a log that is still there (Remove sharing's first step, and the limit set-up made in Windows)
+        Assert.Equal(Enum.GetValues<SupportStep>().Where(s => s is not (SupportStep.Unnamed or SupportStep.CheckRemovable or SupportStep.MakeSpeedLimit)).Order(), seen.Order());
         // the operations on the real allowlist are all named too
         foreach (string name in SnowflakeOperations.Allowlist(@"C:\Program Files\Puddle Jumper").Keys) { Assert.NotEqual(SupportOp.Other, SupportVocabulary.OpOf(name)); }
         Assert.Equal(Enum.GetValues<SupportOp>().Count(o => o != SupportOp.Other), SupportVocabulary.KnownOperationNames.Count);

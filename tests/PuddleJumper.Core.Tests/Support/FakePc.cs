@@ -91,6 +91,15 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
 
     public long TookCapKB { get; private set; }
 
+    /// <summary>The speed limit of the settings the proxy last took.</summary>
+    public int TookRateMbit { get; private set; }
+
+    /// <summary>A program that says nothing of a speed limit on its page, as one from before the limit was its own.</summary>
+    public bool SaysNoRate { get; set; }
+
+    /// <summary>How long the program takes to show a new speed limit.</summary>
+    public TimeSpan RateShowsAfter { get; set; }
+
     /// <summary>A proxy that ignores a request to read its settings again.</summary>
     public bool IgnoreReload { get; set; }
 
@@ -184,6 +193,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
                 if (ServiceState is not (null or "STOPPED")) { return Task.FromResult(new ScResult(1056, "An instance of the service is already running.")); }   // as Windows: only a stopped service starts, so a start sent while it is still stopping is lost
                 if (StartType == "disabled") { return Task.FromResult(new ScResult(1058, "The service cannot be started, either because it is disabled or because it has no enabled devices associated with it.")); }
                 ServiceState = StateOnStart();
+                if (RefusesItsSettings()) { ServiceState = "STOPPED"; }
                 TakeConf();
                 if (StartThrowsAfterStarting is { } thrown) { throw thrown; }
                 return Task.FromResult(new ScResult(0, "started"));
@@ -364,6 +374,13 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
         return Task.FromResult(BrokenProgram is not null && ProgramInUse is { } running && running.AsSpan().SequenceEqual(BrokenProgram) ? "it did not answer" : Answer);
     }
 
+    public Task<bool> ReportsRateAsync(string service, int port, int mbit, TimeSpan limit, CancellationToken cancel)
+    {
+        Log.Add("rate asked");
+        Assert.InRange(limit, TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(1));   // a run never waits for ever
+        return Task.FromResult(!SaysNoRate && RateShowsAfter <= limit && ServiceState is "RUNNING" or "PAUSED" && TookRateMbit == mbit);
+    }
+
     public byte[] Read() => ExeUnreadable ? throw new IOException("missing") : ExeBytes;
 
     public byte[] Read(string root) => HeldFile == "settings" ? throw Held() : Folder is not null && Folder.TryGetValue(SnowflakeLayout.ConfName, out byte[]? bytes) ? bytes : throw new FileNotFoundException("no conf");
@@ -393,15 +410,20 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     {
         Log.Add("status read");
         StatusAskedForPids.Add(processId);
-        return Task.FromResult<SnowflakeReading?>(ServiceState == "RUNNING" ? new SnowflakeReading { State = ProxyState.Running, SettingsSha256 = TookSha, CapKB = TookCapKB } : null);
+        return Task.FromResult<SnowflakeReading?>(ServiceState is "RUNNING" or "PAUSED" ? new SnowflakeReading { State = ServiceState == "PAUSED" ? ProxyState.PausedByUser : ProxyState.Running, SettingsSha256 = TookSha, CapKB = TookCapKB, RateMbit = SaysNoRate ? null : TookRateMbit } : null);
     }
+
+    /// <summary>A program from before the speed limit was its own does not start with settings that have the line.</summary>
+    private bool RefusesItsSettings() =>
+        ProgramInUse is { } program && !program.AsSpan().SequenceEqual(ExeBytes) && Folder is not null && Folder.TryGetValue(SnowflakeLayout.ConfName, out byte[]? conf)
+        && Encoding.ASCII.GetString(conf).Contains("RateMbit", StringComparison.Ordinal);
 
     /// <summary>The proxy reads its settings file: what its status page then shows.</summary>
     private void TakeConf()
     {
         if (Folder is null || !Folder.TryGetValue(SnowflakeLayout.ConfName, out byte[]? bytes)) { return; }
         TookSha = SnowflakeLayout.Sha256(bytes);
-        if (SnowflakeConf.TryParse(Encoding.ASCII.GetString(bytes), out SnowflakeSettings? s, out _)) { TookCapKB = (long)s!.CapGB * 1_000_000; }
+        if (SnowflakeConf.TryParse(Encoding.ASCII.GetString(bytes), out SnowflakeSettings? s, out _)) { (TookCapKB, TookRateMbit) = ((long)s!.CapGB * 1_000_000, s.RateMbit); }
     }
 
     private int StartCode() => StartType switch { "delayed-auto" or "auto" => 2, "disabled" => 4, _ => 3 };

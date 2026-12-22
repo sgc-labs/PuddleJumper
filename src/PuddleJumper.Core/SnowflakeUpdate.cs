@@ -11,8 +11,9 @@ namespace PuddleJumper.Core;
 /// Runs only when the service and folder pass the usual checks, the app's copy matches the pinned
 /// hash, and the program in use differs from it. A part of <see cref="SnowflakeInstall"/>: the installer and Start sharing run it.
 /// <para>Steps: stop the service (dropping current connections), place the new program beside the old one, swap them with two renames,
-/// start the service and wait for it to answer, then delete the old program. Settings, totals, permissions, the speed limit and start-up
-/// are left alone, except that a proxy without a home network block gets one. A paused proxy is paused again; a stopped one stays stopped.
+/// start the service and wait for it to answer, then delete the old program. Settings, totals, permissions and start-up
+/// are left alone, except that a proxy without a home network block gets one, and an earlier version's speed limit in Windows moves into the settings
+/// (<see cref="OldSpeedLimit"/>). A paused proxy is paused again; a stopped one stays stopped.
 /// The shipped country lists are added at the same stop when <see cref="SnowflakeGeoIpUpdate"/> would. Any failure undoes the changes
 /// newest first and restarts the old program.</para>
 /// <para>A run that was cut short is finished by the next one: a missing program with the old one beside it is restored first; a missing
@@ -39,10 +40,14 @@ namespace PuddleJumper.Core;
 /// <param name="delay">Waits (replaceable in tests).</param>
 /// <param name="blocks">The PC's home network blocks, or null to leave them.</param>
 /// <param name="stop">The file that keeps the person's stop, or null to leave it (a paused proxy is then started and paused again).</param>
+/// <param name="limits">The PC's speed limits, where an earlier version's is looked for, or null to leave them.</param>
+/// <param name="home">Whether this is Windows Home, where such a limit never did anything; by default Windows is asked.</param>
 public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProxyConf conf, IProxyProgram program, ISnowflakeExeSource installed, string pinnedSha256,
     IProxyLists lists, IGeoIpSource? geoIp, IProxyRuntime runtime, string root, string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, IHomeNetworkBlocks? blocks = null,
-    IProxyStop? stop = null) : IElevatedOperation
+    IProxyStop? stop = null, ISpeedLimits? limits = null, Func<bool>? home = null) : IElevatedOperation
 {
+    private readonly OldSpeedLimit _oldLimit = new(limits, service, root, home);
+
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = SupportVocabulary.UpdateOperationName;
 
@@ -113,7 +118,8 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         private Work _work = Work.Nothing;
         private bool _lists, _exeMissing, _wasPaused, _stopTried, _startTried, _newWritten, _movedOld, _renaming, _movedNew, _confBad, _recoverStart, _answered, _restore, _blockMade;
         private bool _stopMade, _stopKept, _up;
-        private byte[]? _stopTaken, _stopFound;
+        private byte[]? _stopTaken, _stopFound, _confBeforeLimit;
+        private SpeedLimit? _limitTaken;
         private string _startType = "demand";
         private bool _bare;
 
@@ -131,6 +137,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             new("Telling Puddle Jumper to use it", Flags, UndoFlags),
             .. op.StopFile is not null ? (ElevatedStep[])[new(KeepStep, Keep, UndoKeep)] : [],   // while the service is stopped, and before the new program starts
             new("Starting sharing again, if it was running", Start, UndoStart),
+            .. op._oldLimit.TryFind(out SpeedLimit? limit) && limit is not null ? (ElevatedStep[])[new("Setting how fast it can send", Limit, UndoLimit)] : [],   // once the new program is in use: the old one refuses settings with the line
             .. install is not null ? (ElevatedStep[])[new(SnowflakeSetup.WhoStep, Who, UndoWho)] : [],   // once the new program is in use: nobody new can start the old one
             new("Removing the old sharing program", Remove, Irreversible: true),
         ];
@@ -531,6 +538,51 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         private async Task UndoStart(CancellationToken ct)
         {
             if (_startTried) { await _service.StopAsync(op.Service, ct).ConfigureAwait(false); }   // so the old program can be put back, and the stop's undo starts it again
+        }
+
+        /// <summary>
+        /// Moves an earlier version's speed limit from Windows into the settings: the lower of the two numbers is written, the running program must report it, and
+        /// then the one in Windows goes. Not reported, or not running, both stay and the lower holds; the next run tries again. That is no reason to fail.
+        /// </summary>
+        private async Task Limit(CancellationToken ct)
+        {
+            if (!op._oldLimit.TryFind(out SpeedLimit? old) || old is null || _confBad || !InUseIsPinned()) { return; }
+            byte[] before = op.Conf.Read(op.Root);
+            if (!SnowflakeConf.TryParse(Encoding.ASCII.GetString(before), out SnowflakeSettings? now, out _)) { return; }
+            int counts = op._oldLimit.Counts(old), mbit = OldSpeedLimit.Lower(now!.RateMbit, counts);
+            bool up = await _service.StateAsync(op.Service, ct).ConfigureAwait(false) is "RUNNING" or "PAUSED";
+            if (mbit != now.RateMbit)
+            {
+                _confBeforeLimit = before;   // before the call: a write that fails at its last look may have put the new file in place
+                op.Conf.Write(op.Root, Encoding.ASCII.GetBytes(SnowflakeConf.Write(now with { RateMbit = mbit })));
+                if (up) { await _service.RunAsync(SnowflakeServiceCommands.ParamChange(op.Service), "asking Puddle Jumper to read its settings again", ct).ConfigureAwait(false); }
+            }
+            if (counts > 0 && (!up || !await op.Runtime.ReportsRateAsync(op.Service, now.MetricsPort, mbit, OldSpeedLimit.ReportLimit, ct).ConfigureAwait(false))) { return; }
+            _limitTaken = old;   // before the call: the undo makes it again even if this half fails
+            try { op._oldLimit.Remove(); }
+            catch (Exception e) when (WindowsSpeedLimits.IsLookupFailure(e)) { /* it stays until the next run */ }
+        }
+
+        /// <summary>The limit in Windows and the settings as they were, before the undo of the start and the swap: the old program never meets the new line.</summary>
+        private async Task UndoLimit(CancellationToken ct)
+        {
+            try
+            {
+                if (_confBeforeLimit is { } before)
+                {
+                    op.Conf.Write(op.Root, before);
+                    _confBeforeLimit = null;
+                    if (await _service.StateAsync(op.Service, ct).ConfigureAwait(false) is "RUNNING" or "PAUSED")
+                    {
+                        await _service.RunAsync(SnowflakeServiceCommands.ParamChange(op.Service), "asking Puddle Jumper to read its old settings again", ct).ConfigureAwait(false);
+                    }
+                }
+            }
+            finally
+            {
+                if (_limitTaken is { } old) { op._oldLimit.PutBack(old); }
+                _limitTaken = null;
+            }
         }
 
         /// <summary>

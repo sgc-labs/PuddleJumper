@@ -46,10 +46,11 @@ namespace PuddleJumper.Core;
 /// </param>
 /// <param name="totals">What was shared before, carried over when a folder is made again; null where there is none to keep.</param>
 /// <param name="saved">Where what is kept waits while sharing is made again; null to keep it in memory only.</param>
+/// <param name="home">Whether this is Windows Home, where an earlier version's speed limit never did anything; by default Windows is asked.</param>
 public sealed partial class SnowflakeInstall(
     SnowflakeSetup setup, SnowflakeUpdate update, IServiceManager sc, IEventSources events, IProxyFiles files, IProxyConf conf, IProxyStop stop, IServiceRecords records,
     string root, string service = SnowflakeProxy.ServiceName, ISpeedLimits? limits = null, Func<TimeSpan, CancellationToken, Task>? delay = null,
-    Func<bool>? administratorProtectionOn = null, bool byTheInstaller = false, IProxyTotals? totals = null, IProxyKept? saved = null) : IElevatedOperation
+    Func<bool>? administratorProtectionOn = null, bool byTheInstaller = false, IProxyTotals? totals = null, IProxyKept? saved = null, Func<bool>? home = null) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = "snowflake-install";
@@ -267,15 +268,11 @@ public sealed partial class SnowflakeInstall(
         catch (Exception e) when (SafeFs.IsNotThere(e)) { return null; }
     }
 
-    /// <summary>The speed limit, 0 for none, or null when Windows does not say.</summary>
+    /// <summary>An earlier version's speed limit in Windows, 0 for none that counts, or null when Windows does not say.</summary>
     private int? KeptRate()
     {
-        try
-        {
-            return limits?.Find(SnowflakeProxy.SpeedLimitName(service)) is { } limit && string.Equals(limit.ExePath, Path.Combine(root, SnowflakeLayout.ExeName), StringComparison.OrdinalIgnoreCase)
-                ? (int)Math.Clamp(limit.BitsPerSecond / 1_000_000L, 0, SnowflakeProxy.MaxMbit) : 0;
-        }
-        catch (Exception e) when (WindowsSpeedLimits.IsLookupFailure(e)) { return null; }
+        OldSpeedLimit old = new(limits, service, root, home);
+        return old.TryFind(out SpeedLimit? ours) ? old.Counts(ours) : null;
     }
 
     private string? StartTypeNow() => new SnowflakeService(sc, delay).Config(service)?.StartType;

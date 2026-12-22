@@ -135,6 +135,12 @@ public interface IProxyRuntime
 
     /// <summary>Waits until the service's own process answers on its status page; the empty string when it does, otherwise the last problem in a plain sentence.</summary>
     Task<string> WaitUpAsync(string service, int port, TimeSpan limit, CancellationToken cancel);
+
+    /// <summary>
+    /// Waits until the service's own process reports on its status page that it holds this speed limit, in megabits a second (0 for none).
+    /// False when it does not in time: it is not running, holds another, or says nothing of one, as a program from before the limit was its own.
+    /// </summary>
+    Task<bool> ReportsRateAsync(string service, int port, int mbit, TimeSpan limit, CancellationToken cancel);
 }
 
 /// <summary>Where the proxy's program comes from.</summary>

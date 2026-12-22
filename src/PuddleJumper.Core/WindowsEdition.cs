@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using Microsoft.Win32;
+
 namespace PuddleJumper.Core;
 
 /// <summary>
@@ -12,4 +14,18 @@ public static class WindowsEdition
     /// Home editions all start with "Core". Returns false for other editions and for null.
     /// </summary>
     public static bool IsHome(string? editionId) => editionId is not null && editionId.StartsWith("Core", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>True on Windows Home; false otherwise or when Windows does not say.</summary>
+    public static bool ThisPcIsHome()
+    {
+        try
+        {
+            using RegistryKey? key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+            return IsHome(key?.GetValue("EditionID") as string);
+        }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+        {
+            return false;
+        }
+    }
 }

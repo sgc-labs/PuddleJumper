@@ -541,22 +541,37 @@ public sealed partial class WindowsProxyRuntime(IServiceManager sc, Func<TimeSpa
         while (clock.Elapsed < limit)
         {
             await _delay(TimeSpan.FromSeconds(1), cancel).ConfigureAwait(false);
-            string? state = await control.StateAsync(service, cancel).ConfigureAwait(false);
-            int pid = state is "RUNNING" or "PAUSED" ? await control.ProcessIdAsync(service, cancel).ConfigureAwait(false) : 0;
-            if (pid == 0)
-            {
-                why = $"the service is {(state ?? "gone").ToLowerInvariant().Replace('_', ' ')}";
-                continue;
-            }
-            // Only the service's own process, listening on this PC alone, counts: another program on the port could imitate the status page.
-            string? problem;
-            try { problem = ProxyListeners.Problem(ProxyListeners.Read(), port, pid); }
-            catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidDataException) { problem = "Windows would not say what listens on its port"; }
-            if (problem is not null) { why = problem; continue; }
-            if (await SnowflakeProxy.FetchAsync(port, pid, _statusKeyPath, SnowflakeProxy.FetchLimit, cancel).ConfigureAwait(false) is null) { why = "its status page does not answer"; continue; }
-            return string.Empty;
+            (SnowflakeReading? page, why) = await LookAsync(control, service, port, cancel).ConfigureAwait(false);
+            if (page is not null) { return string.Empty; }
         }
         return why;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> ReportsRateAsync(string service, int port, int mbit, TimeSpan limit, CancellationToken cancel)
+    {
+        SnowflakeService control = new(sc, _delay);
+        Stopwatch clock = Stopwatch.StartNew();
+        while (true)
+        {
+            if ((await LookAsync(control, service, port, cancel).ConfigureAwait(false)).Page is { RateMbit: { } holds } && holds == mbit) { return true; }
+            if (clock.Elapsed >= limit) { return false; }
+            await _delay(TimeSpan.FromSeconds(1), cancel).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>One look at the status page of the service's own process, or null and why there is none.</summary>
+    private async Task<(SnowflakeReading? Page, string Why)> LookAsync(SnowflakeService control, string service, int port, CancellationToken cancel)
+    {
+        string? state = await control.StateAsync(service, cancel).ConfigureAwait(false);
+        int pid = state is "RUNNING" or "PAUSED" ? await control.ProcessIdAsync(service, cancel).ConfigureAwait(false) : 0;
+        if (pid == 0) { return (null, $"the service is {(state ?? "gone").ToLowerInvariant().Replace('_', ' ')}"); }
+        // Only the service's own process, listening on this PC alone, counts: another program on the port could imitate the status page.
+        string? problem;
+        try { problem = ProxyListeners.Problem(ProxyListeners.Read(), port, pid); }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidDataException) { problem = "Windows would not say what listens on its port"; }
+        if (problem is not null) { return (null, problem); }
+        return await SnowflakeProxy.FetchAsync(port, pid, _statusKeyPath, SnowflakeProxy.FetchLimit, cancel).ConfigureAwait(false) is { } page ? (page, string.Empty) : (null, "its status page does not answer");
     }
 
     private static string Netsh(string family)

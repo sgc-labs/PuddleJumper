@@ -21,9 +21,9 @@ public sealed class SnowflakeInstallTests
 
     private static SnowflakeInstall Install(FakePc pc, bool protection = false, bool byTheInstaller = false, FakeHomeNetworkBlocks? blocks = null)
     {
-        SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask, random: _ => 1, inventory: pc, limits: pc, blocks: blocks, records: pc);
-        SnowflakeUpdate update = new(pc, pc, pc, pc, pc, FakePc.ExeSha, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, blocks, stop: pc);
-        return new SnowflakeInstall(setup, update, pc, pc, pc, pc, pc, pc, Root, Service, pc, (_, _) => Task.CompletedTask, () => protection, byTheInstaller, pc, pc);
+        SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask, random: _ => 1, inventory: pc, limits: pc, blocks: blocks, records: pc, home: () => false);
+        SnowflakeUpdate update = new(pc, pc, pc, pc, pc, FakePc.ExeSha, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, blocks, stop: pc, limits: pc, home: () => false);
+        return new SnowflakeInstall(setup, update, pc, pc, pc, pc, pc, pc, Root, Service, pc, (_, _) => Task.CompletedTask, () => protection, byTheInstaller, pc, pc, home: () => false);
     }
 
     private static Dictionary<string, JsonElement> Args(string? account = FakePc.UserSid) =>
@@ -173,7 +173,8 @@ public sealed class SnowflakeInstallTests
         Assert.True((await RunAsync(pc)).Done);
         SnowflakeSettings after = pc.Settings();
         Assert.Equal((before.Capacity, before.CapGB, before.CapDay, before.PauseOnBattery, before.PauseOnMetered), (after.Capacity, after.CapGB, after.CapDay, after.PauseOnBattery, after.PauseOnMetered));
-        Assert.Equal(20_000_000, pc.Limits[SnowflakeProxy.SpeedLimitName(Service)].BitsPerSecond);
+        Assert.Equal(20, after.RateMbit);   // the sharing program holds it now
+        Assert.Empty(pc.Limits);
         Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
         Assert.Equal("PAUSED", pc.ServiceState);
         Assert.Equal(ProxyStop.NoTime, pc.StopContent);
@@ -383,7 +384,7 @@ public sealed class SnowflakeInstallTests
         Assert.Equal("1789000000", Encoding.ASCII.GetString(pc.StopContent!));
         Assert.DoesNotContain("sc delete", pc.Log);
         Assert.DoesNotContain("sc start", pc.Log);
-        HasEverything(pc);
+        HasEverything(pc, inWindows: true);   // nothing runs that could report the number yet
     }
 
     [Fact]
@@ -781,11 +782,12 @@ public sealed class SnowflakeInstallTests
         return pc;
     }
 
-    private static void HasEverything(FakePc pc)
+    private static void HasEverything(FakePc pc, int inSettings = 5, bool inWindows = false)
     {
         Assert.Equal(50, pc.Settings().CapGB);
         Assert.Equal(MonthSoFar, pc.Totals["state.json"]);
-        Assert.Equal(5_000_000, pc.Limits[SnowflakeProxy.SpeedLimitName(Service)].BitsPerSecond);
+        Assert.Equal(inSettings, pc.Settings().RateMbit);
+        Assert.Equal(inWindows ? 5_000_000 : null, pc.Limits.GetValueOrDefault(SnowflakeProxy.SpeedLimitName(Service))?.BitsPerSecond);   // gone once the program reports the number
         Assert.Null(pc.SavedBeside);
     }
 
@@ -846,7 +848,7 @@ public sealed class SnowflakeInstallTests
         IReadOnlyList<ElevatedStep> steps = Install(pc).Plan(new Dictionary<string, JsonElement>());
         pc.FindLimitFault = null;   // Windows answers again before the folder is made: a limit taken for none would be cleared there
         foreach (ElevatedStep step in steps) { await step.Do(CancellationToken.None); }
-        HasEverything(pc);
+        HasEverything(pc, inSettings: 0, inWindows: true);
     }
 
     [Fact]
