@@ -18,8 +18,8 @@ import (
 const summaryVersion = 1
 
 // summaryLate is how long after the hour the value may still be written. The host looks at every
-// tick, so a later look means that the PC was asleep at the hour.
-const summaryLate = time.Minute
+// tick, so a later look, or one this long after the look before, means that the PC was asleep.
+const summaryLate = 3 * tickEvery
 
 // summaryLines is the value's text, one name=value a line, or nil when the totals are not of the
 // day that now is in: they only move forward, so after the clock was set back they are ahead.
@@ -59,7 +59,7 @@ func (h *Host) writeSummary(now time.Time) {
 		return
 	}
 	hour, in := localHour(now)
-	last, slept := h.summaryHour, elapsed(h.summaryLook, now) > networkSlept
+	last, slept := h.summaryHour, elapsed(h.summaryLook, now) > summaryLate
 	h.summaryHour, h.summaryLook = hour, now
 	if last == 0 || slept || hour <= last || in >= summaryLate {
 		return

@@ -78,6 +78,10 @@ func TestSummaryOnlyOnTheHour(t *testing.T) {
 	look("the next hour", 3)
 	now = time.Date(2026, 12, 23, 16, 0, 20, 0, time.UTC)
 	look("the clock set back to just after an hour", 3)
+	now = time.Date(2026, 12, 23, 17, 59, 25, 0, time.UTC)
+	look("before a short sleep", 3)
+	now = now.Add(45 * time.Second)
+	look("a wake 10 seconds after the hour", 3)
 }
 
 func TestSummaryAtMidnightAndWithAWrongClock(t *testing.T) {
@@ -119,4 +123,25 @@ func TestSummaryRefusedIsSaidOnce(t *testing.T) {
 	}
 	h.putSummary = nil // a console run has none
 	h.writeSummary(now)
+
+	// once it has worked, the next refusal is said again; the host's own look does the writing
+	now = time.Date(2026, 12, 23, 16, 59, 55, 0, time.UTC)
+	refuse, written := false, 0
+	h.putSummary = func([]string) error {
+		if refuse {
+			return errors.New("refused")
+		}
+		written++
+		return nil
+	}
+	h.writeSummary(now)
+	ticks(h, &now, tickEvery)
+	if written != 1 {
+		t.Fatalf("written %d times on the hour, want once", written)
+	}
+	refuse = true
+	ticks(h, &now, time.Hour)
+	if n := strings.Count(buf.String(), "could not be written: refused"); n != 2 {
+		t.Fatalf("said %d times after it had worked again, want twice: %s", n, buf.String())
+	}
 }

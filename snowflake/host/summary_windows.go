@@ -9,10 +9,10 @@ import (
 
 // summaryValue is the value's name in the service's Parameters key, which is where Windows has a
 // service keep its own data (Microsoft Learn, "Tutorial: Create a Windows service app" and
-// "HKLM\SYSTEM\CurrentControlSet\Services Registry Tree"). Set-up makes the key and lets this service alone, by its own identity, set
-// values in it; every account may read it, and Windows removes it with the service. Nothing in
-// the key decides anything: the service never reads it, and no other program should trust it
-// for more than numbers to show.
+// "HKLM\SYSTEM\CurrentControlSet\Services Registry Tree"). Set-up makes the key and lets this
+// service alone, by its own identity, set values in it; every account may read it, and Windows
+// removes it with the service. Nothing in the key decides anything: the service never reads it,
+// and no other program should trust it for more than numbers to show.
 const summaryValue = "Summary"
 
 func summaryKey(service string) string {

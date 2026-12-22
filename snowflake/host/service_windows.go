@@ -92,12 +92,7 @@ func (s *service) Execute(args []string, req <-chan svc.ChangeRequest, st chan<-
 	newHost := s.newHost
 	if newHost == nil {
 		newHost = func(path string) (*Host, error) {
-			h, err := startHost(path, nil)
-			if err == nil {
-				h.putSummary = registrySummary(registry.LOCAL_MACHINE, summaryKey(name))
-				h.askName = lookUpBroker
-			}
-			return h, err
+			return startHost(path, nil)
 		}
 	}
 	h, err := newHost(s.path)
@@ -108,6 +103,9 @@ func (s *service) Execute(args []string, req <-chan svc.ChangeRequest, st chan<-
 		}
 		return true, 1
 	}
+	// What only a service does: a run in a console has neither.
+	h.putSummary = registrySummary(registry.LOCAL_MACHINE, summaryKey(name))
+	h.askName = lookUpBroker
 	if s.onHost != nil {
 		s.onHost(h)
 	}

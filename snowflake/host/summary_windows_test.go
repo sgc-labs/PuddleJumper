@@ -48,6 +48,23 @@ func TestRegistrySummary(t *testing.T) {
 	}
 }
 
+// The service gives its host both things that a run in a console does without.
+func TestServiceGivesItsHostTheSummaryAndTheName(t *testing.T) {
+	x := startSvc(t, func(h *Host) {
+		if h.putSummary == nil || h.askName == nil {
+			t.Errorf("the numbers: %v, the name: %v", h.putSummary != nil, h.askName != nil)
+			return
+		}
+		if err := h.putSummary(nil); !errors.Is(err, registry.ErrNotExist) { // no such service
+			t.Errorf("the numbers of a service that is not there: %v", err)
+		}
+	})
+	x.stop()
+	if got := summaryKey("SgcSnowflake"); got != `SYSTEM\CurrentControlSet\Services\SgcSnowflake\Parameters` {
+		t.Errorf("the key is %s", got)
+	}
+}
+
 func lastSlash(p string) int {
 	for i := len(p) - 1; i > 0; i-- {
 		if p[i] == '\\' {
