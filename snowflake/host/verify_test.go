@@ -890,6 +890,57 @@ func TestVerifyFirstCheckThatNeverEnds(t *testing.T) {
 	}
 }
 
+// A program that cannot get out, from the start: the page says so by itself, soon after it says
+// "running", over IPv4 and IPv6. "refused" is a firewall on this PC, or a server that is down;
+// "silent" is a server where the connection opens and nothing answers, where the library's own limits decide (30 s for
+// the NAT probe, 45 s for the bridge).
+func TestVerifyBlockedFromTheStart(t *testing.T) {
+	needVerify(t)
+	for _, host := range []string{"127.0.0.1", "[::1]"} {
+		for _, silent := range []bool{false, true} {
+			name, most := "refused", 30*time.Second
+			if silent {
+				name, most = "silent", 2*time.Minute
+			}
+			t.Run(name+" "+host, func(t *testing.T) {
+				ln, err := net.Listen("tcp", host+":0")
+				if err != nil {
+					t.Skipf("no %s on this PC: %v", host, err)
+				}
+				at := ln.Addr().String()
+				broker, relay := newFakeBroker(t), newFakeRelay(t) // before the port is free again
+				if silent {
+					defer ln.Close() // connections are taken by Windows and never answered
+				} else {
+					ln.Close()
+				}
+				began := time.Now()
+				tr := startTestHost(t, broker, relay, 10, func(h *Host) {
+					h.cfg.Broker, h.cfg.Relay, h.cfg.NatProbe = "http://"+at+"/", "ws://"+at+"/", "http://"+at+"/probe"
+				})
+				var running time.Duration
+				for {
+					time.Sleep(250 * time.Millisecond)
+					page := tr.page(t)
+					if running == 0 && strings.Contains(page, `sgc_snowflake_state{state="running"} 1`) {
+						running = time.Since(began)
+					}
+					if ok, found := seriesValue(page, "sgc_snowflake_bridge_ok"); found && ok == 0 {
+						break
+					}
+					if time.Since(began) > most {
+						t.Fatalf("nothing on the page after %v (running after %v)", most, running)
+					}
+				}
+				if running == 0 {
+					t.Error("the page never said running")
+				}
+				t.Logf("running after %v, bridge_ok 0 after %v", running, time.Since(began))
+			})
+		}
+	}
+}
+
 // Stop sharing and then Start sharing during the first check: the run goes on, with no
 // restart and no gap.
 func TestVerifyPauseAndContinueDuringTheFirstCheck(t *testing.T) {
