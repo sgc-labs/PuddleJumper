@@ -291,9 +291,15 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
 
         private async Task UndoApply(CancellationToken ct)
         {
-            if (_limitTaken) { op._oldLimit.PutBack(_limitNow!); }
-            _limitTaken = false;
-            if (_startedByUs) { await _service.StopAsync(op.Service, ct).ConfigureAwait(false); }
+            try
+            {
+                if (_limitTaken) { op._oldLimit.PutBack(_limitNow!); }
+                _limitTaken = false;
+            }
+            finally   // a limit that could not be made again does not leave on what was off
+            {
+                if (_startedByUs) { await _service.StopAsync(op.Service, ct).ConfigureAwait(false); }
+            }
             if (!_stopTried) { return; }
             // The stop was sent and did not finish in time (or the step failed some other way after it): a proxy that was running is running again,
             // and one that was paused is started and paused again, as it was.

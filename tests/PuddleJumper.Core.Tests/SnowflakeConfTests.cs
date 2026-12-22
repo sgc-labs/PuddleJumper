@@ -244,6 +244,11 @@ public sealed class SnowflakeConfTests
         {
             Assert.False(SnowflakeConf.Salvage(none.Replace("KeepLogs=", between + "KeepLogs=", StringComparison.Ordinal)).LimitKnown, between);
         }
+        // whole lines gone, the speed limit's place among them: what is above the lost part is not the line that comes before that place
+        string[] lines = none.Split('\n');
+        int enabled = Array.FindIndex(lines, l => l.StartsWith("Enabled=", StringComparison.Ordinal)), keep = Array.FindIndex(lines, l => l.StartsWith("GeoIP=", StringComparison.Ordinal));
+        Assert.True(enabled > 0 && keep > enabled);
+        Assert.False(SnowflakeConf.Salvage(string.Join('\n', lines.Where((_, i) => i < enabled || i >= keep))).LimitKnown);
         some = SnowflakeConf.Salvage(SnowflakeConf.Write(Whole).Replace("MetricsPort=", "MetricsPort", StringComparison.Ordinal));
         Assert.Equal((true, Whole.RateMbit), (some.LimitKnown, some.Settings.RateMbit));
     }

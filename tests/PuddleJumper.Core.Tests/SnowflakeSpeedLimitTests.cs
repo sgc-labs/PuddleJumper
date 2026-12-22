@@ -326,6 +326,19 @@ public sealed class SnowflakeSpeedLimitTests
     }
 
     [Fact]
+    public async Task SharingThatWasOffIsOffAgainEvenWhenItsLimitCannotBeMadeAgain()
+    {
+        FakePc pc = await WithOldLimitAsync(5);
+        pc.ServiceState = "STOPPED";
+        pc.LimitIsLost = true;
+        ElevatedResult r = await SaveAsync(pc, null, more: ("enabled", true));
+        Assert.False(r.Done);
+        Assert.False(r.Undone);   // the limit is gone, and that is told
+        Assert.Contains("limit-create", pc.Log);
+        Assert.Equal("STOPPED", pc.ServiceState);
+    }
+
+    [Fact]
     public async Task ALimitForAnotherProgramIsNeverChanged()
     {
         FakePc pc = await WithProxyAsync(null);

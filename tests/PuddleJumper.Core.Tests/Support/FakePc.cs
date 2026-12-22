@@ -324,9 +324,13 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     /// <summary>What taking a limit away throws when <see cref="FailRemoveLimit"/> is set.</summary>
     public Exception RemoveLimitFault { get; set; } = new InvalidOperationException("denied");
 
+    /// <summary>Taking a limit away works but is reported as failed, and making it again fails too.</summary>
+    public bool LimitIsLost { get; set; }
+
     public void Create(string name, string exePath, long bitsPerSecond)
     {
         Log.Add("limit-create");
+        if (LimitIsLost) { throw new InvalidOperationException("cannot create"); }
         if (!Limits.TryAdd(name, new SpeedLimit(exePath, bitsPerSecond))) { throw new InvalidOperationException("exists"); }
     }
 
@@ -341,6 +345,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
         Log.Add("limit-remove");
         if (FailRemoveLimit) { throw RemoveLimitFault; }
         _ = Limits.Remove(name);
+        if (LimitIsLost) { throw new InvalidOperationException("lost"); }
     }
 
     // ---- what else is on the PC

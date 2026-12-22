@@ -146,7 +146,7 @@ public static partial class SnowflakeConf
         string all = text is null || text.Length > MaxBytes ? string.Empty : text;
         string[] lines = all.Split('\n');
         bool whole = lines[^1].Length == 0 && all.Length != 0;   // Write ends every line, so what follows the last line end is a line cut short
-        bool noRate = false;   // the line before the speed limit's place and the one after it are both there with nothing between, so none was lost
+        bool noRate = false;   // the line before the speed limit's place and the one after it are both there with nothing between: none was written, unless the whole line went from a file damaged elsewhere too
         string above = string.Empty;
         Dictionary<string, string?> seen = new(StringComparer.Ordinal);
         foreach (string line in lines[..^1].Select(l => l.TrimEnd('\r')))
@@ -155,7 +155,7 @@ public static partial class SnowflakeConf
             Match m = KeyValue().Match(line);
             if (!m.Success) { whole = false; above = string.Empty; continue; }
             string key = m.Groups[1].Value, value = m.Groups[2].Value;
-            noRate |= (above is "CapSpread" or "PauseOnMetered" || Ranges.Any(r => r.Key == above)) && (key is "GeoIP" or "GeoIPv6" or "KeepLogs" or "TestRun");
+            noRate |= (above is "Enabled" or "CapSpread" or "PauseOnMetered") && (key is "GeoIP" or "GeoIPv6" or "KeepLogs" or "TestRun");
             above = key;
             seen[key] = seen.TryGetValue(key, out string? before) && before != value ? null : value;
         }
