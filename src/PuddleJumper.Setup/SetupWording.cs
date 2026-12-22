@@ -98,11 +98,16 @@ internal static class SetupWording
         // "Was started", not "you started": another account may have started it.
         // The last step of an update puts the new sharing program in, which ends the connections of the moment (SnowflakeInstall).
         Update = Page("Update Puddle Jumper?", "Puddle Jumper closes while it updates.",
-            more: ["If sharing is on, it stops for a moment. Its settings and totals are kept."], primary: "Update"),
+            more:
+            [
+                "If sharing is on, it stops for a moment. Its settings and totals are kept.",
+                "If sharing was removed, it is set up again and left stopped.",
+                "Every account on this PC can start and stop sharing.",
+            ], primary: "Update"),
         // The line says the app is installed (a repair only runs where it is); Learn more says what a repair does.
         Repair = Page("Repair Puddle Jumper?", "Already installed. Repair puts back missing files.", more: ["Puddle Jumper closes while it is repaired."], primary: "Repair"),
         // The removal takes only sharing Puddle Jumper started (SnowflakeOperations.UninstallRemoval); sharing set up by the Chappa'ai app stays.
-        // The app's README and release notes explain it.
+        // The app's README says so.
         Remove = Page("Remove Puddle Jumper?", "Sharing stops for good.",
             [Deleted, AnyoneMoves], primary: "Remove"),
         Working = new Dictionary<SetupJob, SetupPage>
@@ -115,7 +120,7 @@ internal static class SetupWording
         Done = new Dictionary<SetupJob, SetupPage>
         {
             [SetupJob.Install] = Page("Puddle Jumper is installed", "Open it to start sharing.", primary: "Open Puddle Jumper"),
-            [SetupJob.Update] = Page("Puddle Jumper is updated", "Sharing is left as it was.", primary: "Open Puddle Jumper"),
+            [SetupJob.Update] = Page("Puddle Jumper is updated", "Sharing is on only if it was before.", primary: "Open Puddle Jumper"),
             [SetupJob.Repair] = Page("Puddle Jumper is repaired", "Its files are back in place.", primary: "Open Puddle Jumper"),
             [SetupJob.Remove] = Page("Puddle Jumper is removed"),
         },
@@ -211,6 +216,9 @@ internal static class SetupWording
     // what goes for good with sharing, as the app's own question says it (ConfirmWords.RemoveApp)
     private const string Deleted = "Settings, logs and totals are deleted.";
 
+    // the same where the sharing on this PC may be another app's, which stays: only what Puddle Jumper started goes (the line above it names that)
+    private const string DeletedOfIt = "Settings, logs and totals of that sharing are deleted.";
+
     // the same of a removal that did not finish: the setup cannot tell how far it came, and what is deleted is not put back
     private const string MayBeDeleted = "Settings and totals may be deleted.";
 
@@ -280,7 +288,7 @@ internal static class SetupWording
             Remove = words.Remove with { Line = "Its files are removed from this PC.", Facts = [] },
             Working = words.Working.ToDictionary(page => page.Key, page => page.Key == SetupJob.Remove ? page.Value with { Line = "Removing Puddle Jumper's files" } : page.Value),
         },
-        SharingOnThisPc.NotKnownOurs => words with { Remove = words.Remove with { Line = "Any sharing it started stops and is removed.", Facts = [Deleted] } },
-        _ => words with { Remove = words.Remove with { Line = "Any sharing it started stops and is removed.", Facts = [Deleted, AnyoneMovesIfOn] } },
+        SharingOnThisPc.NotKnownOurs => words with { Remove = words.Remove with { Line = "Any sharing it started stops and is removed.", Facts = [DeletedOfIt] } },
+        _ => words with { Remove = words.Remove with { Line = "Any sharing it started stops and is removed.", Facts = [DeletedOfIt, AnyoneMovesIfOn] } },
     };
 }

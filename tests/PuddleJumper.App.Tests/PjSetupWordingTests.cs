@@ -94,12 +94,21 @@ public sealed partial class PjSetupWordingTests
         finally { w.MayClose = true; w.Close(); }
     });
 
-    /// <summary>An update says what it does to sharing: a moment's stop for anyone using it, and then as it was, on or off.</summary>
+    /// <summary>
+    /// An update says what it does to sharing: a moment's stop for anyone using it, set up again where it was removed, and every account may start and stop it.
+    /// The last page never says that nothing about sharing changed.
+    /// </summary>
     [Fact]
-    public void AnUpdateSaysSharingIsLeftAsItWas()
+    public void AnUpdateSaysWhatItDoesToSharing()
     {
-        Assert.Equal("If sharing is on, it stops for a moment. Its settings and totals are kept.", Assert.Single(W.Update.LearnMore));
-        Assert.Equal("Sharing is left as it was.", W.Done[SetupJob.Update].Line);
+        Assert.Equal(
+            [
+                "If sharing is on, it stops for a moment. Its settings and totals are kept.",
+                "If sharing was removed, it is set up again and left stopped.",
+                "Every account on this PC can start and stop sharing.",
+            ], W.Update.LearnMore);
+        Assert.Contains(W.Update.LearnMore[2], W.Install.LearnMore);   // said the same way
+        Assert.Equal("Sharing is on only if it was before.", W.Done[SetupJob.Update].Line);
     }
 
     /// <summary>The mid-job pages say what is true: the app may have been closed, Windows put things back, and Open is the way on; neither says nothing was changed.</summary>
