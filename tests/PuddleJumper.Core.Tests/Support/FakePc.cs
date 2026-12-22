@@ -99,6 +99,9 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
 
     public bool ConfWriteFails { get; set; }
 
+    /// <summary>The settings file cannot be written whole again.</summary>
+    public bool ConfRestoreFails { get; set; }
+
     /// <summary>A source whose making is cut short: it is marked, then the write fails.</summary>
     public bool SourceCreateFails { get; set; }
 
@@ -172,6 +175,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
                 return Task.FromResult(new ScResult(0, "[SC] SetServiceObjectSecurity SUCCESS"));
             case "start":
                 if (ServiceState is not (null or "STOPPED")) { return Task.FromResult(new ScResult(1056, "An instance of the service is already running.")); }   // as Windows: only a stopped service starts, so a start sent while it is still stopping is lost
+                if (StartType == "disabled") { return Task.FromResult(new ScResult(1058, "The service cannot be started, either because it is disabled or because it has no enabled devices associated with it.")); }
                 ServiceState = StateOnStart();
                 TakeConf();
                 if (StartThrowsAfterStarting is { } thrown) { throw thrown; }
@@ -268,7 +272,10 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
 
     public void ProtectFolders(string root, string serviceSid, string? userSid) => (FoldersProtected, FolderReaderSid) = ((root, serviceSid, userSid), userSid);
 
-    public string? ReaderOf(string root) => Folder is not null && FolderRoot == root ? FolderReaderSid : null;
+    /// <summary>Windows gives an error when the folder's permissions are asked for.</summary>
+    public bool FolderRulesNotRead { get; set; }
+
+    public string? ReaderOf(string root) => FolderRulesNotRead ? throw new IOException("read failed") : Folder is not null && FolderRoot == root ? FolderReaderSid : null;
 
     public string? FolderProblem(string root) => FolderUnsafe;
 
@@ -368,6 +375,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     public void Restore(string root, byte[] bytes)
     {
         Log.Add("conf restore");
+        if (ConfRestoreFails) { throw new IOException("locked"); }
         Folder![SnowflakeLayout.ConfName] = bytes;
     }
 

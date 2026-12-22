@@ -174,26 +174,22 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         }
 
         /// <summary>
-        /// Who may read the folders after this run: the one person in the service's rules, as an earlier set-up left it. With none, or more than one, the
-        /// account this run was given (null: nobody). The folder's own rules are not read here: they are written from this.
+        /// Who may read the folders after this run: the one person in the service's rules, as an earlier set-up left it, or, when they name nobody (Windows put the
+        /// service back bare, or a set-up was cut short before it wrote them), in the folder's. With none, or more than one, the account this run was given (null: nobody).
         /// </summary>
         private async Task FindReaderAsync(CancellationToken ct)
         {
             ScResult shown = await op.Sc.RunAsync(SnowflakeServiceCommands.SdShow(op.Service), ct).ConfigureAwait(false);
             if (!shown.Ok) { throw new InvalidOperationException("The service's permissions could not be read."); }
             _rulesBefore = shown.Output.Trim();
-            IReadOnlyList<string> people = ServiceSddl.PeopleGranted(_rulesBefore);   // throws for rules that are not a service's: nothing has been changed
-            if (install!.OnlyIfNobodyElse && (userSid is null || ServiceSddl.PeopleNamed(_rulesBefore).Any(p => !string.Equals(p, userSid, StringComparison.OrdinalIgnoreCase))))
+            IReadOnlyList<string> people = ServiceSddl.PeopleNamed(_rulesBefore);   // throws for rules that are not a service's: nothing has been changed
+            if (people.Count == 0 && op.Files.ReaderOf(op.Root) is { } inFolder) { people = [inFolder]; }
+            if (install!.OnlyIfNobodyElse && (userSid is null || people.Any(p => !string.Equals(p, userSid, StringComparison.OrdinalIgnoreCase))))
             {
                 throw new InvalidOperationException("Another account already sees the numbers and settings.");
             }
-            _nobodyBefore = ServiceSddl.PeopleNamed(_rulesBefore).Count == 0;
-            _reader = userSid;
-            if (people is [var one])
-            {
-                try { _reader = ServiceSddl.SidOf(one); }
-                catch (ArgumentException) { _reader = userSid; }   // a rule for something that is not a person's account: not kept
-            }
+            _nobodyBefore = people.Count == 0;
+            _reader = people is [string one] ? one : userSid;
         }
 
         /// <summary>
@@ -315,10 +311,12 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
 
         private async Task Stop(CancellationToken ct)
         {
+            // Asked again before the first change: the look for newer lists came between.
+            if (install?.Records?.NamesAnother(op.Service) == true) { throw new InvalidOperationException("The service was taken over while this was being checked."); }
             // A proxy set up by an earlier version let every account read its folder and its data folder (see SnowflakeLayoutRights.RootSddl and DataSddl): closed here, in the
             // first step that changes anything, whether or not there is a program to replace. The checks before it change nothing, so a refusal from them changes nothing.
             // There is nothing to undo: a later failure is no reason to open them again.
-            // The folders' rules are only ever written, never read, so what they were is not known. Where the service's rules named nobody, a failed run closes the
+            // What the folders' rules were is not kept. Where neither they nor the service's rules named anybody, a failed run closes the
             // folders to everybody again: an account that could read the settings and not change them would not be asked for permission again. Where they named
             // several, they stay open to this one, and the next run sets both again.
             _openedToSomeone = _nobodyBefore && _reader is not null;   // before the call: it may fail half-way

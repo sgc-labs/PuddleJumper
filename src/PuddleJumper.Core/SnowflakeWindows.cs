@@ -401,12 +401,8 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     /// <inheritdoc />
     public string? ReaderOf(string root)
     {
-        try
-        {
-            using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
-            return SnowflakeLayoutRights.ReaderIn(SafeFs.GetSecurity(folder));
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+        using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
+        return SnowflakeLayoutRights.ReaderIn(SafeFs.GetSecurity(folder));
     }
 
     /// <inheritdoc />

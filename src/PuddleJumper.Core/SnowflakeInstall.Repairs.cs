@@ -30,7 +30,7 @@ public sealed partial class SnowflakeInstall
         return
         [
             new(OursStep, run.Check, Checks: true),
-            .. sound ? (ElevatedStep[])[] : [new(some!.LimitKnown ? RepairStep : ResetStep, run.WriteSettings, run.UndoStop)],
+            .. sound ? (ElevatedStep[])[] : [new(some!.LimitKnown ? RepairStep : ResetStep, run.WriteSettings, run.UndoStop, Irreversible: true)],
             .. off ? (ElevatedStep[])[new(SwitchOnStep, run.SwitchOn, run.UndoSwitchOn)] : [],
         ];
     }
@@ -75,10 +75,20 @@ public sealed partial class SnowflakeInstall
             op.Conf.Restore(op.Root, Encoding.ASCII.GetBytes(SnowflakeConf.Write(settings)));
         }
 
-        /// <summary>A service this stopped is started again; the stop, if there is one, keeps it from sharing.</summary>
+        /// <summary>
+        /// A service this stopped is started again; the stop, if there is one, keeps it from sharing. Windows starts no service that is switched off
+        /// (ERROR_SERVICE_DISABLED), though one may be switched off while it runs: such a one can be started for as long as the start takes.
+        /// </summary>
         internal async Task UndoStop(CancellationToken ct)
         {
-            if (_wasUp && await _service.StateAsync(op.Service, ct).ConfigureAwait(false) == "STOPPED") { _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false); }
+            if (!_wasUp || await _service.StateAsync(op.Service, ct).ConfigureAwait(false) != "STOPPED") { return; }
+            bool off = _service.Config(op.Service, ct)?.StartType == "disabled";
+            if (off) { await _service.RunAsync(SnowflakeServiceCommands.StartType(op.Service, "demand"), "letting it start", ct).ConfigureAwait(false); }
+            try { _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false); }
+            finally
+            {
+                if (off) { await _service.RunAsync(SnowflakeServiceCommands.StartType(op.Service, "disabled"), "switching it off again", ct).ConfigureAwait(false); }
+            }
         }
 
         internal async Task SwitchOn(CancellationToken ct)

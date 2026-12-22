@@ -102,7 +102,7 @@ public static partial class ServiceSddl
             try { people.Add(SidOf(trustee)); }
             catch (ArgumentException) { }   // not a person's account
         }
-        return people;
+        return [.. people.Distinct(StringComparer.OrdinalIgnoreCase)];   // one person may have two rules
     }
 
     /// <summary>

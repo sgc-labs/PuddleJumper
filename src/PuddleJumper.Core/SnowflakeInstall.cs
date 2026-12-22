@@ -207,7 +207,7 @@ public sealed partial class SnowflakeInstall(
     /// The one person named as the reader: in the service's rules, or, when they name nobody (a set-up cut short writes them last) or there is no
     /// service, in the rules of a folder of ours. Null when nobody is named, or several are.
     /// </summary>
-    /// <exception cref="RulesNotReadException">Windows did not give the service's rules.</exception>
+    /// <exception cref="RulesNotReadException">Windows did not give the service's rules, or the folder's.</exception>
     private string? ReaderNow(bool serviceThere)
     {
         if (serviceThere)
@@ -222,10 +222,11 @@ public sealed partial class SnowflakeInstall(
             catch (ArgumentException) { }   // not a service's rules: they name nobody
         }
         try { return FolderIsOurs() ? files.ReaderOf(root) : null; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException && !KeptSharing.IsHeld(e)) { return null; }
+        catch (ArgumentException) { return null; }   // the same, of a folder
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException && !KeptSharing.IsHeld(e)) { throw new RulesNotReadException(); }
     }
 
-    private sealed class RulesNotReadException() : Exception("The service's permissions could not be read.");
+    private sealed class RulesNotReadException() : Exception("The permissions of what is there could not be read.");
 
     private void Save(KeptSharing kept)
     {

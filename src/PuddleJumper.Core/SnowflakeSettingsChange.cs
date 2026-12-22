@@ -239,8 +239,8 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             string wanted = enabled ? "delayed-auto" : "demand";
             string was = _service.Config(op.Service, ct)?.StartType ?? throw new InvalidOperationException("Puddle Jumper's start type could not be read.");
             if (was == wanted) { return; }
+            _typeWas = was;   // before the call: a change Windows made and reported as failed is put back too
             await _service.RunAsync(SnowflakeServiceCommands.StartType(op.Service, wanted), "setting whether it starts with Windows", ct).ConfigureAwait(false);
-            _typeWas = was;
         }
 
         private async Task UndoStartType(CancellationToken ct)

@@ -114,6 +114,19 @@ public sealed class SnowflakeSettingsChangeTests
         Assert.Contains("wait up", pc.Log);
     }
 
+    /// <summary>Windows may change the start type and still report a failure: the undo puts it back all the same.</summary>
+    [Fact]
+    public async Task AStartTypeChangedWithAFailureReportedIsPutBack()
+    {
+        FakePc pc = await WithProxyAsync();
+        Assert.True((await RunAsync(pc, ("enabled", false))).Done);
+        pc.FailsAfterStartingWithWindows = true;
+        ElevatedResult r = await RunAsync(pc, ("enabled", true));
+        Assert.False(r.Done);
+        Assert.True(r.Undone);
+        Assert.Equal("demand", pc.StartType);
+    }
+
     [Fact]
     public async Task AProxyThatWillNotStartIsPutBackOff()
     {

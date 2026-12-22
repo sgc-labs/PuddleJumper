@@ -281,7 +281,7 @@ public sealed class SnowflakeInstallTests
     public async Task WithNoPersonInTheRulesTheAccountGivenBecomesTheOnlyOne()
     {
         FakePc pc = await WithEarlierSetUpAsync();
-        pc.Sddl = FakePc.Original;
+        NameNobody(pc);
         Assert.True((await RunAsync(pc, Other)).Done);
         Assert.Equal((Root, ServiceIdentity.Sid(Service), (string?)Other), pc.FoldersProtected);
         Assert.Equal([Other], ServiceSddl.PeopleGranted(pc.Sddl));
@@ -308,7 +308,7 @@ public sealed class SnowflakeInstallTests
 
         // sharing that is there, with nobody in its rules or with two people: no account is made the reader, whoever the run names
         FakePc nobody = await WithEarlierSetUpAsync();
-        nobody.Sddl = FakePc.Original;
+        NameNobody(nobody);
         Assert.True((await RunAsync(nobody, Other, byTheInstaller: true)).Done);
         Assert.Equal((Root, ServiceIdentity.Sid(Service), (string?)null), nobody.FoldersProtected);
         Assert.Empty(ServiceSddl.PeopleGranted(nobody.Sddl));
@@ -404,7 +404,9 @@ public sealed class SnowflakeInstallTests
     public async Task OpeningTheSettingsOfABareServiceMakesItWholeToo()
     {
         FakePc pc = await PutBackBareAsync();
-        Assert.True((await OpenSettingsAsync(pc)).Done);
+        Assert.False((await OpenSettingsAsync(pc)).Done);   // the folder names somebody else: their place is not taken
+        Assert.Equal((false, FakePc.UserSid), (pc.HasIdentity, pc.FolderReaderSid));
+        Assert.True((await OpenSettingsAsync(pc, FakePc.UserSid)).Done);
         Assert.True(pc.HasIdentity);
     }
 
@@ -438,6 +440,14 @@ public sealed class SnowflakeInstallTests
         Assert.DoesNotContain("sc sidtype", pc.Log);
     }
 
+    /// <summary>Neither the service's rules nor the folder's say whose sharing it is.</summary>
+    private static void NameNobody(FakePc pc)
+    {
+        pc.Sddl = FakePc.Original;
+        pc.ProtectFolders(Root, ServiceIdentity.Sid(Service), null);
+        pc.FoldersProtected = null;
+    }
+
     /// <summary>What a removal leaves that Windows undid after it had deleted the service.</summary>
     private static async Task<FakePc> PutBackBareAsync()
     {
@@ -446,6 +456,33 @@ public sealed class SnowflakeInstallTests
         pc.Limits[SnowflakeProxy.SpeedLimitName(Service)] = new SpeedLimit(Path.Combine(Root, SnowflakeLayout.ExeName), 5_000_000);
         (pc.HasIdentity, pc.ServiceRecord, pc.Sddl) = (false, null, FakePc.Original);
         return pc;
+    }
+
+    /// <summary>With rules that name nobody, the folder still says whose sharing it is: another account's press, or the setup program, does not take it over.</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task ThePersonTheFolderNamesIsKeptWhenTheServicesRulesNameNobody(bool bare, bool byTheInstaller)
+    {
+        FakePc pc = bare ? await PutBackBareAsync() : await WithEarlierSetUpAsync("STOPPED");
+        pc.Sddl = FakePc.Original;   // not bare: a set-up cut short before it wrote them
+        Assert.True((await RunAsync(pc, Other, byTheInstaller: byTheInstaller)).Done);
+        Assert.Equal([FakePc.UserSid], ServiceSddl.PeopleGranted(pc.Sddl));
+        Assert.Equal(FakePc.UserSid, pc.FolderReaderSid);
+    }
+
+    [Fact]
+    public async Task APersonWithTwoRulesIsStillOnePerson()
+    {
+        FakePc pc = await WithEarlierSetUpAsync("STOPPED");
+        string rule = $"(A;;{ServiceSddl.StartStopRights};;;{FakePc.UserSid})";
+        int sacl = pc.Sddl.IndexOf("S:(", StringComparison.Ordinal);
+        pc.Sddl = sacl < 0 ? pc.Sddl + rule : pc.Sddl.Insert(sacl, rule);
+        Assert.Equal([FakePc.UserSid], ServiceSddl.PeopleNamed(pc.Sddl));
+        Assert.True((await RunAsync(pc, Other)).Done);
+        Assert.Equal(FakePc.UserSid, pc.FolderReaderSid);
     }
 
     [Fact]
@@ -556,6 +593,41 @@ public sealed class SnowflakeInstallTests
         Assert.Equal(MonthSoFar, pc.Totals["state.json"]);
         Assert.NotEqual("RUNNING", pc.ServiceState);
         Assert.DoesNotContain("sc delete", pc.Log);
+    }
+
+    /// <summary>
+    /// The settings written again stay when a later step fails, so the person is never told that the changes were undone. Sharing that was on goes on again,
+    /// unless its limit was lost: the stop then keeps it from sharing.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AStepThatFailsAfterTheSettingsWereRepairedNeverSaysTheChangesWereUndone(bool limitKnown)
+    {
+        FakePc pc = await WithDamagedSettingsAsync(text => limitKnown ? text.Replace("Capacity=25", "Capacity=2\u00015", StringComparison.Ordinal) : "not settings", "RUNNING");
+        pc.StartType = "disabled";
+        pc.FailsAfterStartingWithWindows = true;   // the step after the repair
+        pc.Log.Clear();
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.False(r.Undone);
+        Assert.Equal(ElevatedRunner.CouldNotFinish, r.Reason);
+        Assert.Equal(limitKnown ? 50 : 0, pc.Settings().CapGB);
+        Assert.Equal(limitKnown ? null : ProxyStop.SettingsReset, pc.StopContent);
+        Assert.Equal("RUNNING", pc.ServiceState);
+        Assert.Equal("disabled", pc.StartType);
+    }
+
+    [Fact]
+    public async Task ARunningServiceThatIsSwitchedOffIsUpAgainWhenItsSettingsCannotBeWritten()
+    {
+        FakePc pc = await WithDamagedSettingsAsync(text => text.Replace("Capacity=25", "Capacity=2\u00015", StringComparison.Ordinal), "RUNNING");
+        pc.StartType = "disabled";
+        pc.ConfRestoreFails = true;
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.Equal("RUNNING", pc.ServiceState);
+        Assert.Equal("disabled", pc.StartType);
     }
 
     [Fact]
@@ -916,6 +988,20 @@ public sealed class SnowflakeInstallTests
     }
 
     [Fact]
+    public async Task NothingIsClearedWhenTheFoldersRulesCannotBeRead()
+    {
+        FakePc pc = await BrokenAsync("cut short");
+        pc.Sddl = FakePc.Original;   // the service names nobody, so the folder is asked
+        pc.FolderRulesNotRead = true;
+        pc.Log.Clear();
+        ElevatedResult r = await RunAsync(pc, Other);
+        Assert.False(r.Done);
+        Assert.NotEqual(ElevatedRunner.CouldNotFinish, r.Reason);
+        Assert.DoesNotContain("sc delete", pc.Log);
+        Assert.DoesNotContain("folder remove", pc.Log);
+    }
+
+    [Fact]
     public async Task RulesThatAreNotAServicesNameNobody()
     {
         FakePc pc = await BrokenAsync("folder gone");
@@ -1046,7 +1132,7 @@ public sealed class SnowflakeInstallTests
     public async Task WithNoPersonAndNoneGivenTheFoldersAreClosedToEveryAccount()
     {
         FakePc pc = await WithEarlierSetUpAsync();
-        pc.Sddl = FakePc.Original;
+        NameNobody(pc);
         Assert.True((await RunAsync(pc, account: null)).Done);
         Assert.Equal((Root, ServiceIdentity.Sid(Service), (string?)null), pc.FoldersProtected);
         Assert.Empty(ServiceSddl.PeopleGranted(pc.Sddl));
@@ -1158,7 +1244,7 @@ public sealed class SnowflakeInstallTests
     public async Task OpeningSettingsNamesTheAccountAndLeavesSharingAsItWas(string state)
     {
         FakePc pc = await WithEarlierSetUpAsync(state, oldProgram: false);
-        pc.Sddl = FakePc.Original;
+        NameNobody(pc);
         byte[] settings = [.. pc.Folder![SnowflakeLayout.ConfName]];
         Assert.True((await OpenSettingsAsync(pc)).Done);
         Assert.Equal([Other], ServiceSddl.PeopleGranted(pc.Sddl));
@@ -1193,13 +1279,24 @@ public sealed class SnowflakeInstallTests
     public async Task ARunThatFailsAfterOpeningTheFoldersClosesThemAgain(bool openSettings)
     {
         FakePc pc = await WithEarlierSetUpAsync(oldProgram: false);
-        pc.Sddl = FakePc.Original;
+        NameNobody(pc);
         pc.FailCommand = "sdset";
         ElevatedResult r = openSettings ? await OpenSettingsAsync(pc) : await RunAsync(pc, Other);
         Assert.False(r.Done);
         Assert.Equal(FakePc.Original, pc.Sddl);
         Assert.Equal((Root, ServiceIdentity.Sid(Service), (string?)null), pc.FoldersProtected);
         Assert.Equal("RUNNING", pc.ServiceState);
+    }
+
+    /// <summary>A run that fails never takes the folder from the person it named.</summary>
+    [Fact]
+    public async Task ARunThatFailsLeavesTheFolderToThePersonItNamed()
+    {
+        FakePc pc = await WithEarlierSetUpAsync(oldProgram: false);
+        pc.Sddl = FakePc.Original;
+        pc.FailCommand = "sdset";
+        Assert.False((await RunAsync(pc, Other)).Done);
+        Assert.Equal(FakePc.UserSid, pc.FolderReaderSid);
     }
 
     [Fact]
@@ -1216,7 +1313,7 @@ public sealed class SnowflakeInstallTests
 
         // switched off in its settings: Start sharing switches it on, Settings does not
         FakePc off = await WithEarlierSetUpAsync("RUNNING", oldProgram: false);
-        off.Sddl = FakePc.Original;
+        NameNobody(off);
         string text = Encoding.ASCII.GetString(off.Folder![SnowflakeLayout.ConfName]);
         Assert.True(SnowflakeConf.TryParse(text, out SnowflakeSettings? s, out _));
         byte[] switchedOff = Encoding.ASCII.GetBytes(SnowflakeConf.Write(s! with { Enabled = false }));

@@ -72,7 +72,9 @@ public interface IProxyFiles
     /// </summary>
     void ProtectFolders(string root, string serviceSid, string? userSid);
 
-    /// <summary>The one person's account the folder's own permissions name, or null when they name none or several, or cannot be read. Asked only of a folder of ours.</summary>
+    /// <summary>The one person's account the folder's own permissions name, or null when they name none or several. Asked only of a folder of ours.</summary>
+    /// <exception cref="IOException">They could not be read: whom they name is not known.</exception>
+    /// <exception cref="UnauthorizedAccessException">The same.</exception>
     string? ReaderOf(string root);
 
     /// <summary>Why this folder is not one that may be acted on (not admin-only, a link anywhere in it), or null.</summary>
