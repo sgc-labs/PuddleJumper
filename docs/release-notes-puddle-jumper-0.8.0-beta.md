@@ -1,46 +1,26 @@
 # Puddle Jumper 0.8.0 beta (pre-release): release notes
 
-Published on 5 Dec 2026 with the long text kept below. Shortened on 6 Dec 2026 to what a beginner needs before installing: what it is, how to install it, what it shares, its known problems and how to check the download. Everything between the two rules below is the text on the release page now. Its first line says that the beta is out of date. That line was added on 16 Dec 2026 and is not in the long text. Every other sentence in it is taken from the long text. The long text was checked against the code at the tagged commit (ba207c3). The long text and the table naming the source of each of its sentences are kept below the second rule. Two sentences are left out of the short text because they are under review. One is the sign-in start sentence. The other says when the installer runs Puddle Jumper with administrator rights. The word "Stargate" is never used in release text (`docs\decisions.md` line 6).
+Published on 5 Dec 2026 with the long text kept below. The text between the two rules below is the release page now, shortened since. The long text was checked against the code at the tagged commit (ba207c3). The long text and the table naming the source of each of its sentences are kept below the second rule. The word "Stargate" is never used in release text (`docs\decisions.md` line 6).
 
 ---
 
-**Out of date. Use [Puddle Jumper 0.9.0](https://github.com/sgc-labs/PuddleJumper/releases/tag/puddle-jumper-v0.9.0) instead.** Only the newest release is supported.
-
 ## Puddle Jumper 0.8.0 beta
 
-**An early test version.** Please try it and tell us what goes wrong on the [issues page](https://github.com/sgc-labs/PuddleJumper/issues). Report security problems privately, as `SECURITY.md` says. Version 0.9.0 will follow.
+**This version is out of date.** Get the newest one from the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases) and install it over this one. Only the newest release is supported.
 
-Puddle Jumper lets people in countries that block the internet reach the Tor network through your PC. You press **Set up** once and it runs in the background. You don't need a server, router settings or an open browser tab.
+This was the first public test version of Puddle Jumper, which lets people in countries that censor the internet reach the Tor network through your PC.
 
-What changed in each version is in the [changelog](https://github.com/sgc-labs/PuddleJumper/blob/main/CHANGELOG.md).
+### If you still use it
 
-### Install
-
-1. Download `PuddleJumper-win.msi` below and run it.
-2. This beta is not signed, so Windows will warn you. Choose **More info**, then **Run anyway**.
-3. Open Puddle Jumper from the Start menu and press **Set up**. You need an administrator account.
-
-It can't be installed if Smart App Control is switched on. To remove it, use Settings > Apps, or **Remove Puddle Jumper** in its own Settings. Sharing is removed with it.
-
-### Before you set it up
-
-- The people you help, and the Tor Project's servers, can see your PC's internet address. Google's and BlackBerry's servers also help set up each connection.
-- It uses your internet data. Check your provider's terms, and ask first if the connection belongs to work, school or someone else.
+- It has no firewall rule to keep the people you help off your home network. Newer versions do.
+- The people you help can see your internet address. So can the Tor Project's servers, and two servers run by Google and BlackBerry.
+- Share only on your own connection, if your provider's terms allow it. Not on a work, school or public network.
+- Pause sharing while a VPN is connected.
+- Don't use it on a PC that runs a Tor bridge.
 - It doesn't make your own browsing private.
-- If you run a Tor bridge on this PC, don't use Puddle Jumper there.
+- Raising **Limit people at once** disconnects the people you are helping.
 
-### Known problems
-
-- It has the old logo. A new one comes in 0.9.0.
-- It doesn't update itself. To update, install the next version over this one.
-- It has only been tested on Windows 11, on one PC and in a virtual machine.
-- Antivirus programs may wrongly flag it.
-- If you raise **Limit people at once** in Settings while people are connected, sharing restarts and drops them. 0.9.0 waits until nobody is connected.
-- More problems are on the [issues page](https://github.com/sgc-labs/PuddleJumper/issues).
-
-### Check the download (optional)
-
-In PowerShell, run `Get-FileHash "$HOME\Downloads\PuddleJumper-win.msi"`. The result must match `SHA256SUMS.txt` below.
+The installer is not signed. `SHA256SUMS.txt` below has its SHA-256.
 
 Free software (GPL-3.0-or-later). Not made or endorsed by the Tor Project.
 

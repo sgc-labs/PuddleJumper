@@ -1,59 +1,33 @@
 # Puddle Jumper 0.9.0 (pre-release): release notes
 
-**Released 14 Dec 2026** as a pre-release. The published page differs from the text between the rules in a few places: it has no changelog line, it adds issue numbers (#92, #16, #93, #3), it words the line on where it was tested differently, and it has one more paragraph, telling beta users to press **Update Snowflake**. 0.9.0 is downloaded as one setup program, `PuddleJumperSetup-0.9.0.exe`, built with WiX, with a setup window of its own (decided 8 Dec 2026, #109, #52); the install, download-check and antivirus parts were rewritten for it on 9 Dec 2026, before it was first run (#117). It has an upgrade code of its own, and its MSI replaces the 0.8.0 beta in place, keeping sharing and its settings (decided 10 Dec 2026, `docs\decisions.md`, #138). First written 2 Dec 2026; the wording markers were resolved against the code and the virtual-machine records on 11 Dec 2026 (5688f14); the text was last checked against both on 12 Dec 2026. Everything between the two rules below is the text for the release page, cut on 6 Dec 2026 to what a beginner needs before installing, the shape of the 0.8.0 beta's page (#67): what it is, how to install it, what a beta user does, what it shares, its known problems and how to check the download. Every sentence in it is taken from the long text below the second rule, which keeps the detail and the table naming the source of each sentence; nothing in the short text is claimed that the long text does not say. Everything outside the rules is for whoever publishes it. Three lines under Known problems (new versions, the Windows Home notice, standard accounts) were added to the published page on 16 Dec 2026, after release; the last three rows of the table name their sources. A claim that was seen only in a virtual machine, or only with stand-ins, says so in the sentence itself; none is left as a bare marker. The table at the end names the code or source behind each sentence. The word "Stargate" is never used in release text (`docs\decisions.md` line 6). Wording: Puddle Jumper is the thing that shares, so the text never says "the proxy" (that word stays in the table of sources and in developer documents). "Snowflake" is said wherever it helps in the text (decided 4 Dec 2026, `docs\decisions.md`): not in titles or names, no Tor or Snowflake logo, never "official", and the "not made by the Tor Project" sentence stays.
+**Released 14 Dec 2026** as a pre-release. The text between the two rules below is the release page, shortened once 0.9.1 was out. 0.9.0 is downloaded as one setup program, `PuddleJumperSetup-0.9.0.exe`, built with WiX, with a setup window of its own (decided 8 Dec 2026, #109, #52); the install, download-check and antivirus parts were rewritten for it on 9 Dec 2026, before it was first run (#117). It has an upgrade code of its own, and its MSI replaces the 0.8.0 beta in place, keeping sharing and its settings (decided 10 Dec 2026, `docs\decisions.md`, #138). First written 2 Dec 2026; the wording markers were resolved against the code and the virtual-machine records on 11 Dec 2026 (5688f14); the text was last checked against both on 12 Dec 2026. The long text below the second rule keeps the detail, and the table at its end names the source of each sentence. Everything outside the rules is for whoever publishes it. The last three rows of the table are for lines added to the page on 16 Dec 2026, which it no longer has. A claim that was seen only in a virtual machine, or only with stand-ins, says so in the sentence itself; none is left as a bare marker. The table at the end names the code or source behind each sentence. The word "Stargate" is never used in release text (`docs\decisions.md` line 6). Wording: Puddle Jumper is the thing that shares, so the text never says "the proxy" (that word stays in the table of sources and in developer documents). "Snowflake" is said wherever it helps in the text (decided 4 Dec 2026, `docs\decisions.md`): not in titles or names, no Tor or Snowflake logo, never "official", and the "not made by the Tor Project" sentence stays.
 
 ---
 
 ## Puddle Jumper 0.9.0
 
-**A pre-release.** Try it and tell us what goes wrong on the [issues page](https://github.com/sgc-labs/PuddleJumper/issues). Report security problems privately, as `SECURITY.md` says.
+**This version is out of date.** Get the newest one from the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases) and install it over this one. Only the newest release is supported, and 0.9.0 doesn't tell you when there is one.
 
-Puddle Jumper lets people in countries that block the internet reach the Tor network through your PC. You press **Set up** once and it runs in the background. You don't need to run a Tor relay, open ports on your router or keep a browser tab open.
+### What was new
 
-Nobody browses from your internet address: what passes through goes only to the Tor Project's Snowflake server, so the sites people visit see a Tor address. It runs the Tor Project's own Snowflake software in the background on Windows.
+- One setup program, with a window that says what Puddle Jumper does before it installs
+- Updates the 0.8.0 beta in place, keeping sharing and your settings
+- A Windows Firewall rule that keeps the people you help off your home network
+- A new logo
 
-What changed in each version is in the [changelog](https://github.com/sgc-labs/PuddleJumper/blob/main/CHANGELOG.md).
+The [changelog](https://github.com/sgc-labs/PuddleJumper/blob/main/CHANGELOG.md) has the rest.
 
-### Install
+### If you still use it
 
-1. Download `PuddleJumperSetup-0.9.0.exe` below and run it.
-2. This release is not signed, so Windows may warn you. Choose **More info**, then **Run anyway**.
-3. Open Puddle Jumper from the Start menu and press **Set up**. You need an administrator account.
-
-On Windows 10, install the latest Windows updates first. Without them the installer says so and stops.
-
-If Smart App Control blocks it, it can't be installed while Smart App Control is on.
-
-### Remove it
-
-Use **Remove Puddle Jumper…** in its own Settings: it stops sharing, then removes the app. Removing it from Windows' Settings > Apps also stops sharing, but only the sharing Puddle Jumper set up. If sharing can't be stopped in time (about a minute), it is left running: install Puddle Jumper again, press **Remove sharing but keep the app…** in Settings, then remove the app.
-
-### If you have the 0.8.0 beta
-
-Install 0.9.0 over it. It replaces the beta, and sharing and your settings are kept. The next time you open Puddle Jumper, it removes the small copy the beta kept in your own account, if nothing else has been put in it and Puddle Jumper is not running with administrator rights. Puddle Jumper also has a new picture, a small spaceship that has just come out of a ring, in its window, in the tray and as the program's icon.
-
-### Before you set it up
-
-- The people you help, and the Tor Project's servers, can see your PC's internet address. Google's and BlackBerry's servers also help set up each connection.
-- It uses your internet data. Check your provider's terms, and ask first if the connection belongs to work, school or someone else.
+- The people you help can see your internet address. So can the Tor Project's servers, and two servers run by Google and BlackBerry.
+- Share only on your own connection, if your provider's terms allow it. Not on a work, school or public network.
+- Pause sharing while a VPN is connected.
+- Don't use it on a PC that runs a Tor bridge.
 - It doesn't make your own browsing private.
-- If you run a Tor bridge on this PC (a different way of helping, which you would have set up yourself), don't use Puddle Jumper there.
+- If you came from the beta, press **Update Snowflake**. The firewall rule is missing until you do.
 
-### Known problems
-
-- It doesn't update itself, and it doesn't tell you when a newer version is out: look at the Releases page now and then. To update, run the next version's installer.
-- It has been tested on Windows 11, on one PC and in a virtual machine. On Windows 10 22H2 and Windows 11 Home it was tested only in virtual machines, where it was installed, set up and restarted.
-- Microsoft ended support for Windows 10 Home and Pro in October 2025, so the .NET that Puddle Jumper is built on doesn't support them.
-- The speed limit is not available on Windows Home.
-- It can't make changes from a Microsoft Entra work or school account. Sign in to a local or Microsoft account.
-- Antivirus programs may wrongly flag it. Before restoring a file, check its SHA-256 (see Check the download).
-- On Windows Home, the notice you see before setting up lists a speed limit. This edition has none.
-- From a standard account (not an administrator), it still shows **Set up**, which can't work there. Set it up from an administrator account.
-- More problems are on the [issues page](https://github.com/sgc-labs/PuddleJumper/issues).
-
-### Check the download (optional)
-
-If you saved it in Downloads, run `Get-FileHash "$HOME\Downloads\PuddleJumperSetup-0.9.0.exe"` in PowerShell. The result must match `SHA256SUMS.txt` below. For the setup program it is `27C53C4829D746DCB5CA6FAEA61E977C0D668E1BF6933BA7925F2FF7B1FE05DC`.
+The installer is not signed. SHA-256 of `PuddleJumperSetup-0.9.0.exe`:
+`27C53C4829D746DCB5CA6FAEA61E977C0D668E1BF6933BA7925F2FF7B1FE05DC`
 
 Free software (GPL-3.0-or-later). Not made or endorsed by the Tor Project.
 

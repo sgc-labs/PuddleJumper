@@ -1,117 +1,61 @@
 # Puddle Jumper 0.9.1 (pre-release): release notes
 
-**Released 22 Dec 2026** as a pre-release. Everything between the two rules below is the text of the published release page. It follows the shape of 0.9.0's (`docs\release-notes-puddle-jumper-0.9.0.md`). Everything outside the rules is for whoever publishes it. The long text and the table of sources in the 0.9.0 notes still hold for 0.9.1, except where the list after the second rule says otherwise. The table at the end names the source of each new or changed sentence.
+**Released 22 Dec 2026** as a pre-release. Everything between the two rules below is the text of the release page, shortened after the release. Everything outside the rules is for whoever publishes it. The long text and the table of sources in the 0.9.0 notes still hold for 0.9.1, except where the list after the second rule says otherwise. The table at the end names the source of each new or changed sentence.
 
 ---
 
 ## Puddle Jumper 0.9.1
 
-**A pre-release:** a test version before 1.0. Try it, and tell us what goes wrong on our [issues page](https://github.com/sgc-labs/PuddleJumper/issues). Report a security problem privately, as `SECURITY.md` says.
-
-Puddle Jumper lets people in countries that censor the internet reach the Tor network through your PC. You press **Start sharing**, read a short notice, press **Start sharing** again and say yes when Windows asks. Then it runs in the background. You don't need to run a Tor relay, open ports on your router or keep a browser tab open.
-
-Nobody browses from your internet address: what people send goes only to the Tor Project's Snowflake server, so the sites they visit see a Tor address. It runs the Tor Project's own Snowflake software in the background on Windows.
-
-What changed in each version is in the [changelog](https://github.com/sgc-labs/PuddleJumper/blob/main/CHANGELOG.md).
+Puddle Jumper lets people in countries that censor the internet reach the Tor network through your PC. This is a pre-release: [tell us](https://github.com/sgc-labs/PuddleJumper/issues) what goes wrong.
 
 ### What's new
 
-- **It tells you when a new version is out**, and offers the download page. It never downloads or installs anything.
-- **It can pause on a limited-data connection**, such as a phone's hotspot, on Windows 11 and on Windows 10 from version 2004. A new setup starts with this on. If you update, first press **Update Snowflake…**, then switch on **Pause on a limited-data connection** in Settings.
-- **Past months** in the main window shows the connections and data of up to 24 months that have ended.
-- **Its windows open where you left them.**
-- **New choices in setup.** On a first install, **Options** has **Check for new versions**, **Open Puddle Jumper when I sign in to Windows** and **Add a desktop shortcut**, and a link to the **Privacy policy**.
-- **It says when an antivirus has removed or blocked Snowflake.** If one removed it, Puddle Jumper offers **Put back Snowflake…**. If one blocked it, Puddle Jumper names the file to allow and offers **Open Windows Security** and **Check again**.
-- **Is it safe for me?** in About answers the questions people ask before they share.
-- **The log file says more:** what the sharing program is doing, and whether Windows Firewall is on.
-- **Clearer in a standard account.** It says an administrator has to start sharing, instead of offering a button that can't work.
-- **Set up** is now **Start sharing**. The first time, it asks before it starts.
-- Its questions before a removal say anyone using sharing moves to another volunteer's computer only while sharing is on.
-- **One way to start, two ways to close.** **Continue sharing** and **Switch sharing on** are now **Start sharing**. In the minutes after the PC starts, before Windows starts sharing by itself, **Start sharing now** starts it at once. While sharing is on, the icon by the clock (the tray) has **Close Puddle Jumper (sharing stays on)** and **Pause sharing and close Puddle Jumper**. The second pauses sharing until you press **Start sharing** or the PC restarts.
-- **Plainer words.** When a change is done, its window says what happened, such as "Sharing has started" or "Sharing did not start". The button in Settings that removes sharing but keeps the app is now called **Remove sharing…**. The setup window, errors and warnings say more plainly what happened and what to do, and a failed install, update or repair offers to try again. The connection figures say "Connections this month". The file you save for troubleshooting is called the log file everywhere. Under Paused, and in the tray, a line says that a restart of this PC ends the pause.
-- **The warning about Tor on this PC says first what it found**, such as "This PC has a Tor bridge".
-- **Buttons that always ask Windows for permission show the Windows shield.** So do the yes buttons of questions that go straight to it, and those questions say "Windows asks for your permission next."
-- **Remove what is left.** When sharing's program is gone but Windows still has it, the window says "Sharing is still in Windows" and offers **Remove what is left…**, then **Start sharing**.
-- **The new-version note can be put away with Later.** While a Snowflake update is ready, **Update Snowflake…** is the main button.
-- **Settings does not show the list of countries for now.**
-- **Fixes:**
-  - The data figure is now called data used, and a PC that has helped nobody says 0.
-  - The sharing program saves its crash log again.
-  - Changing your PC's time zone no longer restarts the monthly data limit.
-  - A wrong clock no longer loses the date your totals started.
-  - Starting sharing the first time, or removing it, now handles a speed limit left behind when a removal was cut short.
-  - Starting sharing the first time no longer turns on opening at sign-in when you turned it off in Windows' Startup apps.
-  - On Windows Home, the notice before you start sharing no longer speaks of a speed limit. That edition does not have one.
-  - The Remove buttons do not touch sharing that another app started.
-  - Changing settings and removing sharing from Settings now work only on sharing that the same Windows account set up, as updating Snowflake already did. An administrator in another account can still remove sharing for every account from the main window, which says so first.
-  - At the largest text size, the figures stay on one line and past months stay readable.
-  - Stopping sharing no longer drops connections that had ended from the day's and month's counts.
-  - Sharing starts even when another program uses the port of its status page.
-  - When the window cannot read how sharing is going, it no longer says sharing is on, and it still offers **Pause sharing**.
-  - If an update is undone while sharing is paused, sharing stays paused.
-  - If the first start is cut short, Windows does not start sharing by itself until its files are in place.
-  - The first start clears a leftover folder of its own. If another folder is in the way, it names the folder.
-  - Removing the app from Windows' list of apps also removes a sharing service left by a setup that was cut short.
-  - The setup program asks a running Puddle Jumper to close, and ends it only if it is still open after a short wait, so its icon no longer stays by the clock.
+- Tells you when a newer version is out
+- Can pause on a limited-data connection, such as a phone's hotspot
+- Shows the last 24 months of connections and data
+- Helps you put things right when an antivirus removes or blocks Snowflake
+- Answers common safety questions, in About under **Is it safe for me?**
+- **Start sharing** is now the one button for setting up, resuming and switching on
+- Fixes to data limits, counts and removal
 
-### Privacy: what it contacts
+Everything else is in the [changelog](https://github.com/sgc-labs/PuddleJumper/blob/main/CHANGELOG.md).
 
-This is new in 0.9.1, so please read it.
-
-Puddle Jumper asks GitHub for its list of releases a while after it starts, then about once a day while it runs, and when you press **Check for a newer version** in About. The request carries no account, no cookie and nothing that identifies you or your PC. GitHub sees your internet address, as any website does.
-
-**Check for new versions** in Settings turns the automatic checks off. It is on unless you turn it off, also when you update from 0.9.0. A first install has it under **Options** too. The button in About still asks when you press it.
-
-Apart from that check, its window and tray talk only to the sharing on your own PC, and open a web page only when you press a button for one. On your PC, it now also keeps the totals of up to 24 months that have ended, and where you left its windows.
-
-There are no accounts and no analytics. The whole page: [PRIVACY.md](https://github.com/sgc-labs/PuddleJumper/blob/main/PRIVACY.md).
+To look for newer versions, Puddle Jumper asks GitHub about once a day, so GitHub sees your internet address. You can turn this off in Settings, or under **Options** when you first install.
 
 ### Install
 
-1. Download `PuddleJumperSetup-0.9.1.exe` below and run it.
-2. This release is not signed yet. Signing is how Windows checks who made a program, so Windows may warn you. If you downloaded it from this page, choose **More info**, then **Run anyway**.
-3. Open Puddle Jumper from the Start menu and press **Start sharing**. Starting sharing the first time, changing it or removing it needs an administrator account.
+1. Download `PuddleJumperSetup-0.9.1.exe` below and run it. On Windows 10, install the latest Windows updates first.
+2. It is not signed yet, so Windows may warn you: choose **More info**, then **Run anyway**. If Smart App Control blocks it, it can't be installed while that is on.
+3. Open Puddle Jumper and press **Start sharing**. The first time needs an administrator account.
 
-On Windows 10, install the latest Windows updates first. Without them the installer says so and stops.
+### Update from 0.9.0 or the 0.8.0 beta
 
-If Smart App Control blocks it, it can't be installed while Smart App Control is on.
+1. Run the new installer. Sharing and your settings are kept.
+2. Open Puddle Jumper and press **Update Snowflake…**. You need an administrator account.
 
-### If you have 0.9.0 or the 0.8.0 beta
+Until you do step 2, sharing runs on the old program, without these fixes. If you had the beta, that includes the firewall rule that keeps the people you help off your home network.
 
-1. Install 0.9.1 over it. Sharing and your settings are kept.
-2. Open Puddle Jumper and press **Update Snowflake…**, in its window or in Settings. You need an administrator account.
+After step 2, only the Windows account that first started sharing can see how it is going. Pausing on a limited-data connection stays off until you switch it on in Settings.
 
-Please don't skip the second step. Until you do it, sharing goes on with the Snowflake program you have, without the fixes to sharing, the pause on a limited-data connection or past months.
+### Before you share
 
-After the update, only the Windows account that first started sharing can see how sharing is going. Other accounts are told that sharing belongs to another account. An administrator there can press **Remove sharing…** to take it off this PC, for every account, and then start sharing again.
+- The people you help can see your internet address. So can the Tor Project's servers, and two servers run by Google and BlackBerry.
+- Share only on your own connection, if your provider's terms allow it: not on a work, school or public network, and not while a VPN is connected.
+- Sharing starts again when the PC restarts. Before you take the PC to work, school or a country that blocks Tor, press **Remove sharing…** in Settings.
+- Don't use it on a PC that runs a Tor bridge.
 
-### Remove it
+[PRIVACY.md](https://github.com/sgc-labs/PuddleJumper/blob/main/PRIVACY.md) lists everything it shares, keeps and contacts, and what removing it leaves behind.
 
-Use **Remove Puddle Jumper…** in its own Settings: it stops sharing, then removes the app. Removing it from Windows' Settings > Apps (Add or remove programs) also stops sharing. Both remove only sharing Puddle Jumper started. If another app, such as Chappa'ai, started the sharing on this PC, **Remove Puddle Jumper…** changes nothing and says so: remove the app from Settings > Apps. If sharing doesn't stop within about a minute, the app is removed and sharing is left running. To take it off, install Puddle Jumper again, press **Remove sharing…** in Settings, then remove the app.
+### Known limits
 
-### Before you start sharing
+- It doesn't update itself.
+- There is no speed limit on Windows Home.
+- A work or school account can't make changes. Use a local or personal Microsoft account.
+- It has been tested on one Windows 11 PC, and on Windows 10 22H2 and Windows 11 Home only in virtual machines. Microsoft no longer supports Windows 10 Home and Pro.
+- An antivirus may wrongly flag it. Restore a file only if your download matches the SHA-256 below.
 
-- The people you help, and the Tor Project's servers, can see your PC's internet address. So can servers run by Google and BlackBerry that help find this address, and GitHub when Puddle Jumper checks for new versions. When sharing starts and once a day, a network check also sends your PC's network addresses, including the private ones used inside your home network, to the Tor Project's server that matches people with volunteers.
-- It uses your internet data. Check your provider's terms, and ask first if the connection belongs to work, school or someone else.
-- It doesn't make your own browsing private.
-- If you take this PC to work, school or a country that blocks Tor, remove sharing in Settings first. On a PC with a battery, the notice before you start sharing says so too.
-- On a PC with a battery, sharing pauses while it runs on battery. **Pause on battery** in Settings changes this.
-- Pause sharing while a VPN is connected, as the Tor Project asks.
-- If you run a Tor bridge on this PC (a different way of helping, which you would have set up yourself), don't use Puddle Jumper there.
-
-### Known problems
-
-- It doesn't update itself. To update, run the next version's installer.
-- It has been tested on Windows 11, on one PC and in a virtual machine (a test copy of Windows), and on Windows 10 (version 22H2, the last one) and Windows 11 Home only in virtual machines.
-- Microsoft ended support for Windows 10 Home and Pro in October 2025. The Microsoft software it is built with (.NET) doesn't support them either. Puddle Jumper still runs there, tested in a virtual machine.
-- The speed limit is not available on Windows Home.
-- It can't make changes from a work or school account. Use a local account (one made on this PC) or a personal Microsoft account.
-- Antivirus programs may wrongly flag it, as they often do with new programs that are not signed. If one removes or blocks the sharing program, Puddle Jumper says so. Restore a file only if your download matched its SHA-256 (see Check the download).
-- More problems are on the [issues page](https://github.com/sgc-labs/PuddleJumper/issues).
-
-### Check the download (optional)
-
-If you saved it in Downloads, run `Get-FileHash "$HOME\Downloads\PuddleJumperSetup-0.9.1.exe"` in PowerShell. The long code it prints (the file's SHA-256) must match the one in `SHA256SUMS.txt` below. For the setup program it is `7D3754E3F22522225D0621F6E953BBEF2E9D22D5D3881EBAEAEE3043BC50DA40`.
+SHA-256 of `PuddleJumperSetup-0.9.1.exe`, to compare with what `Get-FileHash` prints in PowerShell:
+`7D3754E3F22522225D0621F6E953BBEF2E9D22D5D3881EBAEAEE3043BC50DA40`
 
 Made by SGC Labs. Free software (GPL-3.0-or-later). Not made or endorsed by the Tor Project.
 

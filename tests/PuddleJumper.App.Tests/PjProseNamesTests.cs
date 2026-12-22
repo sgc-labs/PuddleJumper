@@ -65,29 +65,22 @@ public sealed class PjProseNamesTests
     /// </summary>
     private static readonly (string File, string Name, int Line, string Now)[] Retired =
     [
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Start when I sign in to Windows", 87,"Open Puddle Jumper when I sign in to Windows, in Settings (#95)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Update sharing", 86,"Update Snowflake (#102)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Update sharing", 124,"Update Snowflake (#102)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Start sharing, Pause sharing, Continue sharing and Switch sharing on", 84, "Start sharing, Pause sharing (#247)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Continue sharing or the PC restarts", 118, "Start sharing or the PC restarts (#247)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Start sharing, Pause sharing, Continue sharing and Switch sharing on", 84, "Start sharing, Pause sharing (#247)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Continue sharing or the PC restarts", 123, "Start sharing or the PC restarts (#247)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Start when I sign in to Windows", 67,"Open Puddle Jumper when I sign in to Windows, in Settings (#95)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Update sharing", 66,"Update Snowflake (#102)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Update sharing", 104,"Update Snowflake (#102)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Start sharing, Pause sharing, Continue sharing and Switch sharing on", 64, "Start sharing, Pause sharing (#247)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Continue sharing or the PC restarts", 98, "Start sharing or the PC restarts (#247)"),
+        ("docs/release-notes-puddle-jumper-0.9.0.md", "Start sharing, Pause sharing, Continue sharing and Switch sharing on", 58, "Start sharing, Pause sharing (#247)"),
+        ("docs/release-notes-puddle-jumper-0.9.0.md", "Continue sharing or the PC restarts", 97, "Start sharing or the PC restarts (#247)"),
         // one name for each removal, said the same everywhere (#251): the button Settings called "Remove sharing but keep the app" is "Remove sharing"
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Remove sharing but keep the app", 63, "Remove sharing (#251)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Remove sharing but keep the app", 86, "Remove sharing (#251)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Remove sharing but keep the app", 125, "Remove sharing (#251)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Remove sharing but keep the app", 29, "Remove sharing (#251)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Remove sharing but keep the app", 86, "Remove sharing (#251)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Remove sharing but keep the app", 130, "Remove sharing (#251)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Remove sharing but keep the app", 43, "Remove sharing (#251)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Remove sharing but keep the app", 66, "Remove sharing (#251)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Remove sharing but keep the app", 105, "Remove sharing (#251)"),
+        ("docs/release-notes-puddle-jumper-0.9.0.md", "Remove sharing but keep the app", 60, "Remove sharing (#251)"),
+        ("docs/release-notes-puddle-jumper-0.9.0.md", "Remove sharing but keep the app", 104, "Remove sharing (#251)"),
         // one verb for the first step (#277): the button that was Set up is Start sharing; the first time it shows the notice before it starts
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Set up", 13, "Start sharing (#277)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Set up once", 13, "Start sharing (#277)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Set up", 21, "Start sharing (#277)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Set up", 91, "Start sharing (#277)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Set up", 11, "Start sharing (#277)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Set up once", 11, "Start sharing (#277)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Set up", 21, "Start sharing (#277)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Set up", 91, "Start sharing (#277)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Set up", 71, "Start sharing (#277)"),
+        ("docs/release-notes-puddle-jumper-0.9.0.md", "Set up", 65, "Start sharing (#277)"),
     ];
 
     [Fact]
