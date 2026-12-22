@@ -32,11 +32,14 @@ type Status struct {
 	mu            sync.Mutex
 	state         string
 	nat           string
-	brokerOK      int // 1, 0, or -1 before the first poll of this proxy run
+	brokerOK      int       // 1, 0, or -1 before the first poll of this proxy run
+	brokerFails   int       // failed polls since the last good one, or since this proxy run began
+	brokerBad     time.Time // the first of them
 	brokerLastOK  time.Time
 	nameBlocked   bool // the broker's name leads nowhere on this PC (brokername.go)
 	bridgeOK      int  // 1, 0, or -1 before the first check of this proxy run
 	bridgeFails   int
+	bridgeBad     time.Time // the first of the failed checks in a row
 	bridgeRetryAt time.Time
 	connected     int64  // this proxy run: EventOnProxyClientConnected
 	over          int64  // this proxy run: EventOnProxyConnectionOver
@@ -65,6 +68,7 @@ type StatusView struct {
 	BrokerLastOK  time.Time
 	NameBlocked   bool
 	BridgeOK      int
+	ServerDown    time.Time // when a server that has failed twice or more in a row first did; zero for none
 	BridgeRetryAt time.Time
 	Clients       int64
 	Unopened      int64
@@ -82,6 +86,11 @@ func (s *Status) View() StatusView {
 	v := StatusView{State: s.state, NAT: s.nat, BrokerOK: s.brokerOK, BrokerLastOK: s.brokerLastOK, NameBlocked: s.nameBlocked,
 		BridgeOK: s.bridgeOK, BridgeRetryAt: s.bridgeRetryAt, Starts: s.starts, HTTPErrors: s.httpErrors, Settings: s.settings, Cost: s.cost,
 		ChoiceSaved: s.choiceSaved, StoppedSince: s.stoppedSince}
+	if s.bridgeFails > 1 {
+		v.ServerDown = s.bridgeBad
+	} else if s.brokerFails > 1 {
+		v.ServerDown = s.brokerBad
+	}
 	if s.state == StateRunning || s.state == StateStarting {
 		v.Clients = max(0, s.connected-s.over)
 		v.Unopened = s.unopened
@@ -106,7 +115,7 @@ func (s *Status) setState(state string) {
 func (s *Status) newRun() {
 	s.mu.Lock()
 	s.connected, s.over, s.unopened = 0, 0, 0
-	s.brokerOK, s.bridgeOK, s.bridgeFails, s.nameBlocked = -1, -1, 0, false
+	s.brokerOK, s.bridgeOK, s.brokerFails, s.bridgeFails, s.nameBlocked = -1, -1, 0, 0, false
 	s.bridgeRetryAt = time.Time{}
 	s.starts++
 	s.mu.Unlock()
@@ -181,9 +190,13 @@ func (s *Status) brokerResult(ok bool, now time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if ok {
-		s.brokerOK, s.brokerLastOK, s.nameBlocked = 1, now, false
+		s.brokerOK, s.brokerFails, s.brokerLastOK, s.nameBlocked = 1, 0, now, false
 	} else {
+		if s.brokerFails == 0 {
+			s.brokerBad = now
+		}
 		s.brokerOK = 0
+		s.brokerFails++
 	}
 }
 
@@ -201,6 +214,9 @@ func (s *Status) bridgeResult(ok bool, now time.Time) {
 	if ok {
 		s.bridgeOK, s.bridgeFails, s.bridgeRetryAt = 1, 0, time.Time{}
 		return
+	}
+	if s.bridgeFails == 0 {
+		s.bridgeBad = now
 	}
 	s.bridgeOK = 0
 	s.bridgeFails++

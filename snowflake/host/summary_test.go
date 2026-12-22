@@ -6,6 +6,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"io"
 	"log"
 	"reflect"
 	"strings"
@@ -42,6 +43,81 @@ func TestSummaryLines(t *testing.T) {
 	}
 }
 
+// The line on the servers, from the library's own log lines, over IPv4 and IPv6 alike.
+func TestSummaryServers(t *testing.T) {
+	const pollOK, relayOK = "Poll interval set to 5s", "Connected to relay: wss://snowflake.torproject.net/"
+	for _, at := range []string{"192.0.2.7:443", "[2001:db8::7]:443"} {
+		noPoll := "Error polling broker: dial tcp " + at + ": connectex: refused"
+		noRelay := "Connection to bridge at wss://" + at + "/ failed: bridge relay is unreachable"
+		type line struct {
+			ago  time.Duration // before the hour's look
+			text string
+		}
+		const long, just = 5 * time.Minute, 5 * time.Second
+		for _, c := range []struct {
+			what, state, want string
+			people            int
+			log               []line
+		}{
+			{"both answered", StateRunning, "servers=1", 0, []line{{long, relayOK}, {just, pollOK}}},
+			{"both answered, somebody connected", StateRunning, "servers=1", 1, []line{{long, relayOK}, {just, pollOK}}},
+			{"nothing tried", StateRunning, "", 0, nil},
+			{"only the relay tried", StateRunning, "", 0, []line{{just, relayOK}}},
+			{"one poll failed", StateRunning, "", 0, []line{{long, relayOK}, {long, noPoll}}},
+			{"two polls failed just now", StateRunning, "", 0, []line{{long, relayOK}, {long, pollOK}, {59 * time.Second, noPoll}, {just, noPoll}}},
+			{"polls failed for a minute", StateRunning, "servers=0", 0, []line{{long, relayOK}, {long, pollOK}, {time.Minute, noPoll}, {just, noPoll}}},
+			{"polls failed, somebody connected", StateRunning, "", 1, []line{{long, relayOK}, {long, noPoll}, {just, noPoll}}},
+			{"polls failed, not in a row", StateRunning, "", 0, []line{{long, relayOK}, {long, noPoll}, {long, noPoll}, {just, pollOK}, {just, noPoll}, {just, noPoll}}},
+			{"polls answered again", StateRunning, "servers=1", 0, []line{{long, relayOK}, {long, noPoll}, {long, noPoll}, {just, pollOK}}},
+			{"the relay failed once", StateRunning, "", 0, []line{{long, noRelay}}},
+			{"the relay failed twice", StateRunning, "servers=0", 0, []line{{long, noRelay}, {just, noRelay}}},
+			{"each failed once", StateRunning, "", 0, []line{{long, noRelay}, {long, noPoll}}},
+			{"the relay answered again", StateRunning, "servers=1", 0, []line{{long, noRelay}, {long, noRelay}, {just, relayOK}, {just, pollOK}}},
+			{"starting", StateStarting, "", 0, []line{{long, noRelay}, {just, noRelay}}},
+			{"stopped", StatePausedUser, "", 0, []line{{long, noRelay}, {just, noRelay}}},
+			{"stopped after both answered", StatePausedUser, "", 0, []line{{long, relayOK}, {just, pollOK}}},
+			{"stopped at this look", "stop", "", 0, []line{{long, relayOK}, {just, pollOK}}},
+		} {
+			now := time.Date(2026, 12, 23, 9, 59, 55, 0, time.UTC)
+			h, got := summaryHost(t, &now)
+			h.writeSummary(now)
+			now = now.Add(10 * time.Second)
+			if c.state == "stop" {
+				h.status.setState(StateRunning)
+				h.userPaused = true // the loop sets the state after the look
+			} else {
+				h.status.setState(c.state)
+			}
+			h.status.connected = int64(c.people)
+			var when time.Time
+			sink := &logSink{out: io.Discard, st: h.status, now: func() time.Time { return when }}
+			for _, l := range c.log {
+				when = now.Add(-l.ago)
+				sink.Write([]byte("2026/12/23 09:00:00 " + l.text + "\n"))
+			}
+			h.writeSummary(now)
+			if len(*got) != 1 {
+				t.Fatalf("%s, %s: written %d times", at, c.what, len(*got))
+			}
+			if line := strings.Join((*got)[0][8:], " "); line != c.want {
+				t.Errorf("%s, %s: %q, want %q", at, c.what, line, c.want)
+			}
+		}
+	}
+	for _, fail := range []func(*Status, bool, time.Time){(*Status).brokerResult, (*Status).bridgeResult} {
+		now := time.Date(2026, 12, 23, 10, 0, 5, 0, time.UTC)
+		st := newStatus()
+		st.setState(StateRunning)
+		fail(st, false, now.Add(-time.Hour))
+		fail(st, false, now.Add(-time.Hour))
+		st.newRun()
+		fail(st, false, now.Add(-2*time.Minute))
+		if got := serversLine(st.View(), now); got != nil {
+			t.Errorf("a new run counts from its own start: %q", got)
+		}
+	}
+}
+
 // Nothing but the hour decides when it is written: not a start, a connection, a stop or a wake.
 func TestSummaryOnlyOnTheHour(t *testing.T) {
 	now := time.Date(2026, 12, 23, 10, 0, 5, 0, time.UTC)
@@ -57,6 +133,7 @@ func TestSummaryOnlyOnTheHour(t *testing.T) {
 	for now.Before(time.Date(2026, 12, 23, 10, 59, 55, 0, time.UTC)) {
 		h.ledger.Ended(1)
 		now = now.Add(10 * time.Second)
+		h.status.brokerResult(now.Minute()%2 == 0, now) // nor do the servers
 		look("within the hour", 0)
 	}
 	now = now.Add(10 * time.Second)

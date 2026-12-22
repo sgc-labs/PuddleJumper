@@ -35,7 +35,7 @@ Other people's data, encrypted. It goes to the Tor Project's Snowflake server an
 | A log file, only if you press **Save a log file** in About | where you choose |
 | Setup's own logs, with your Windows account name and this PC's name in them | your Temp folder, in files whose names start with `Puddle_Jumper_` |
 
-Only administrators and at most one other Windows account can see the numbers and settings. Other accounts see whether sharing is on.
+Every account on the PC can see whether sharing is on, how many connections there were and how much was passed on, today and this month. They can also see whether the Tor Project's servers answered when last checked, updated once an hour. Only administrators and at most one other Windows account can see the other numbers and the settings.
 
 A day older than that is no longer shown. It is deleted once sharing's Windows service has run for an hour without a break, even if sharing is stopped.
 

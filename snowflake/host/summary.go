@@ -10,16 +10,37 @@ import (
 )
 
 // The numbers every account on this PC may see (issue PuddleJumper#293): how many connections
-// ended and how much was passed on, today and in the running month. The status page and the data
-// folder stay closed to them. They go to one registry value (summary_windows.go) once an hour,
-// on the hour by the PC's clock, whether or not anything changed: at any other moment the
-// writing itself would show when somebody connected, or when the PC woke or sharing started.
+// ended and how much was passed on, today and in the running month, and whether the Tor Project's
+// servers answered. The status page and the data folder stay closed to them. They go to one
+// registry value (summary_windows.go) once an hour, on the hour by the PC's clock, whether or not
+// anything changed: at any other moment the writing itself would show when somebody connected, or
+// when the PC woke or sharing started.
 // An hour that began while the PC slept, or before the program had started, is left out.
 const summaryVersion = 1
 
 // summaryLate is how long after the hour the value may still be written. The host looks at every
 // tick, so a later look, or one this long after the look before, means that the PC was asleep.
 const summaryLate = 3 * tickEvery
+
+// serversDown is how long a server must have failed, with two tries or more, before the value says
+// that it did not answer. The app's own window says so at the first failure, and is right again
+// seconds later; the value stays for an hour.
+const serversDown = time.Minute
+
+// serversLine is the value's last line, or none when there is nothing sure to say: sharing does
+// not run, a server has not been tried yet or has only just failed, or people are connected, when the
+// window does not say "Server not answering" either (SnowflakeSummary.Running in the app).
+func serversLine(v StatusView, now time.Time) []string {
+	switch {
+	case v.State != StateRunning:
+		return nil
+	case v.BrokerOK == 1 && v.BridgeOK == 1:
+		return []string{"servers=1"}
+	case !v.ServerDown.IsZero() && now.Sub(v.ServerDown) >= serversDown && v.Clients == 0:
+		return []string{"servers=0"}
+	}
+	return nil
+}
 
 // summaryLines is the value's text, one name=value a line, or nil when the totals are not of the
 // day that now is in: they only move forward, so after the clock was set back they are ahead.
@@ -72,6 +93,9 @@ func (h *Host) writeSummary(now time.Time) {
 	lines := summaryLines(t, now, now.Unix()-int64(in/time.Second))
 	if lines == nil {
 		return
+	}
+	if h.desired() { // a pause that this look began is not in the state yet
+		lines = append(lines, serversLine(h.status.View(), now)...)
 	}
 	err := h.putSummary(lines)
 	if err != nil && !h.summarySaid {

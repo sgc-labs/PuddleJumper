@@ -28,7 +28,7 @@ The rest can wait until a question sends you there.
 | `status.go` | `Status`: what the host knows now (state, NAT type, clients, errors). |
 | `metrics.go` | The status page: its own HTTP server and Prometheus registry. |
 | `brokername.go`, `brokername_windows.go` | While the broker cannot be reached: whether its name leads nowhere on this PC. |
-| `summary.go`, `summary_windows.go` | The day's and the month's numbers for every account on the PC, written to the registry once an hour. |
+| `summary.go`, `summary_windows.go` | The day's and the month's numbers, and whether the servers answered, for every account on the PC, written to the registry once an hour. |
 | `statuskey.go` | The status page's key: made at each start, saved to `data\status.key`, checked on each request. |
 | `bridgecount.go` | Counts bytes on the connection to the Tor bridge, which the library does not report. |
 | `logcap.go` | The log: scrubbing and two files of at most 1 MB. |
