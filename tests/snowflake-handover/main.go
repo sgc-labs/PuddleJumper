@@ -4,8 +4,8 @@
 // Handover tests what a person connected through Puddle Jumper's sharing program sees when that
 // program is stopped and started again, as Update Snowflake does (sgc-labs/PuddleJumper#125).
 // Everything is on this PC: a stand-in broker (the proxy's side as the soak's, and the client's
-// side of the real protocol), STUN, the real Snowflake bridge code (server/lib, v2.15.4) echoing
-// everything back, the real Snowflake client code (client/lib, v2.15.4) sending a numbered stream,
+// side of the real protocol), STUN, the real Snowflake bridge code (server/lib, v2.15.5) echoing
+// everything back, the real Snowflake client code (client/lib, v2.15.5) sending a numbered stream,
 // and the shipped sgc-snowflake.exe as the proxy, one copy or two.
 package main
 

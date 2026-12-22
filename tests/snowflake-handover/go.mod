@@ -2,7 +2,7 @@ module sgc-snowflake-handover
 
 go 1.27.5
 
-require gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2 v2.15.4
+require gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2 v2.15.5
 
 require (
 	github.com/andybalholm/brotli v1.2.7 // indirect

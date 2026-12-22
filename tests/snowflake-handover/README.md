@@ -6,8 +6,8 @@ Update Snowflake stops the sharing program, swaps it for the new one and starts 
 
 Everything runs on this PC, on 127.0.0.1, as the signed-in user, never elevated:
 
-- **The person:** the real Snowflake client code (`client/lib`, Snowflake v2.15.4, the version the program is built from). It sends a numbered record every 50 ms and reads each one back.
-- **The bridge:** the real Snowflake server code (`server/lib`, v2.15.4), which sends back everything it gets.
+- **The person:** the real Snowflake client code (`client/lib`, Snowflake v2.15.5, the version the program is built from). It sends a numbered record every 50 ms and reads each one back.
+- **The bridge:** the real Snowflake server code (`server/lib`, v2.15.5), which sends back everything it gets.
 - **The volunteer:** the shipped `snowflake\sgc-snowflake.exe`, in its local test mode (`TestRun=1`, as the soak test uses), stopped the way Windows stops the service.
 - **A stand-in broker and STUN:** the broker matches a person to whichever program is asking for people, over the same messages the real broker uses.
 
@@ -20,7 +20,7 @@ Each round has four cases:
 
 For each case it records whether the person's session carried on, the longest time nothing came back, whether any record went missing or out of order, and how long the stop took.
 
-## What it found (9 Dec 2026, five rounds of each case)
+## What it found (9 Dec 2026, five rounds of each case, with v2.15.4)
 
 In every case the person's session carried on. Nothing was lost and nothing arrived out of order. Nothing came back for 12 s when the program was started again at once. The gap was 13 s when it was started again 10 s later. It was 9.3 s when another volunteer took over, after a stop or a pause. Then the stream carried on as before. The five rounds of each case agreed to within 0.2 s. The pause comes from the client's own timers, not from this PC. The person's own Snowflake does this. It keeps one session to the bridge across any number of volunteers. When one goes, it asks the broker for another. This is the client's Turbo Tunnel design, in the `client/lib` code this test runs. So the app now says that anyone being helped "moves to another volunteer's computer after a short pause". Its Learn more says they were moved to another volunteer's computer.
 
