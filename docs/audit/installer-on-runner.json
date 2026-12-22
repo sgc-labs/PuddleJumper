@@ -1,4 +1,4 @@
 {
-  "sharingAfterInstall": "none",
+  "sharingAfterInstall": "ready",
   "watchMinutes": 10
 }
