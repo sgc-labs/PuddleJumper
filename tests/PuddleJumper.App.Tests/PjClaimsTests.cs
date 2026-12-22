@@ -317,7 +317,7 @@ public sealed class PjClaimsTests
         Assert.DoesNotContain("0.5 MB", privacy, StringComparison.Ordinal);
         string readme = Readme;
         Assert.DoesNotContain("never run as an administrator", readme, StringComparison.Ordinal);
-        Assert.Contains("A copy started with administrator rights tries to start itself again without them.", readme, StringComparison.Ordinal);
+        Assert.Contains("A copy started with administrator rights tries to start itself again without them, unless UAC is off", readme, StringComparison.Ordinal);
         string design = Read("docs/design/puddle-jumper-design.md");
         Assert.DoesNotContain("The changes were put back. Try again.", design, StringComparison.Ordinal);
         Assert.Contains("\"" + ElevatedRunner.PutBack.Replace('\u00A0', ' ') + "\"", design, StringComparison.Ordinal);   // the words the progress window shows (the document quotes its no-break space as a plain one)

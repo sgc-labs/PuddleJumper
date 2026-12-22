@@ -40,7 +40,7 @@ It keeps no list of the people you help. It counts connections by country only w
 
 - A log file you saved.
 - Another account's choices, if that account is not signed in at the time.
-- Where other accounts left the windows. Yours stays too if an IT tool or the built-in Administrator account removes Puddle Jumper, or if User Account Control is turned off. It is one small file, `windows.json`, and you can delete it.
+- Where other accounts left the windows. Yours stays too if an IT tool, the built-in Administrator account or an administrator prompt removes Puddle Jumper, or if User Account Control is turned off. It is one small file, `windows.json`, and you can delete it.
 
 Windows' list of apps also leaves sharing that another SGC Labs program set up, and sharing that could not be stopped within about a minute. **That sharing can keep running.** To clear the second, install Puddle Jumper again and press **Remove sharing…** in Settings.
 

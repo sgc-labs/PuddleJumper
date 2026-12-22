@@ -71,7 +71,7 @@ The app runs as the signed-in person. For each change it starts a helper, `Puddl
 - It refuses to run from a folder that others can change.
 - A standard account cannot set up, start, pause or change sharing. The app says an administrator has to.
 - It accepts only local, Microsoft and Active Directory accounts. Microsoft Entra work or school accounts are refused, and so is every change while Windows' Administrator protection is on.
-- An administrator signed in to another account can only remove sharing, for everyone.
+- In the app, an administrator other than the one who set sharing up can only remove it, for everyone.
 
 **A known gap:** another program running as the same person can start the helper itself, with .NET options that load that program's own code once the person approves the prompt. While nothing is signed, that gives it nothing it could not get by asking for a prompt of its own (issue 13).
 
@@ -90,7 +90,7 @@ The app runs as the signed-in person. For each change it starts a helper, `Puddl
 | `stun.l.google.com` | UDP 19302 | finds the PC's public address |
 | `stun.voip.blackberry.com` | UDP 3478 | the same |
 | the people being helped | UDP, any | the connection to each person (WebRTC) |
-| `github.com` | TCP 443 | the app checks `https://github.com/sgc-labs/PuddleJumper/releases.atom` for new versions, 5 minutes to 6 hours after each start and then about once a day |
+| `github.com` | TCP 443 | the app checks `https://github.com/sgc-labs/PuddleJumper/releases.atom` for new versions, 5 minutes to 6 hours after each start and then about once a day, and when a person asks in About |
 
 - **Proxies:** sharing does not read Windows' proxy settings. It follows `HTTPS_PROXY` and `NO_PROXY` from the service's environment for TCP. UDP never goes through a proxy. The app's own check for new versions uses the person's Windows proxy settings. Not tested.
 - **TLS inspection:** Windows checks the certificates and nothing is pinned, so an inspecting proxy that Windows trusts is accepted. Not tested.
@@ -171,7 +171,7 @@ A switch it does not know is ignored.
 | 1260 | Windows refused to ask for permission; nothing changed |
 | 1621 | the setup window could not start |
 | 1603 | the install failed, and nothing more is known |
-| any other | the number of the Windows error |
+| any other | a Windows error number, or an HRESULT |
 
 - **An open app is closed first**, in every session, and ended if it does not answer. Sharing keeps running through an install, update or repair. The app is not started again after a quiet run.
 - **Use `/norestart`.** Without it, Windows Installer may restart the PC if a file was in use.
