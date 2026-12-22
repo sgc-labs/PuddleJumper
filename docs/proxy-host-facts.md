@@ -67,9 +67,10 @@ Source: `snowflake\host\*.go` (host.go, status.go, metrics.go, state.go, logcap.
 
 ## Past days (issue sgc-labs/PuddleJumper#315)
 - Each of the 30 days before today has one entry: its local date, KB in and out in one number, and connections. Nothing finer: no times of day, no countries. A day on which nothing was shared has none (`days.go`).
-- They are in `data\past-days.json`: `{"version": 1, "days": [{"date": "2026-12-22", "kb": 1234, "connections": 5}]}`, oldest first. It is written when a day ends, not every minute, and can hold the running day and days that wait to be deleted. Removing sharing deletes it with the data folder; Delete logs leaves it.
+- They are in `data\past-days.json`: `{"version": 1, "days": [{"date": "2026-12-22", "kb": 1234, "connections": 5}]}`, oldest first. It is written when a day ends, when old days are deleted, or to replace a damaged file, not every minute, and can hold the running day and days that wait to be deleted. It can also have `ownTo`, a date, for example after the clock was ahead: until that day is over the file holds the running day itself and is written at each save. The field stays afterwards and then means nothing. Removing sharing deletes it with the data folder; Delete logs leaves it.
 - The page shows them as `sgc_snowflake_past_day_kb{day}` and `sgc_snowflake_past_day_connections{day}`, with `day` as `YYYY-MM-DD`. Today is never among them: it is `sgc_snowflake_day_*`.
-- A day that is too old leaves the page at once. It leaves the file after the service has run for an hour without a break, so a clock set far ahead by mistake costs nothing when it is put right within the hour.
+- A day that is too old leaves the page at once. It leaves the file once it has been too old for an hour of one run of the service, time asleep included, so a clock set far ahead by mistake deletes nothing when it is put right within the hour. "Today" (`sgc_snowflake_day_*`) stays on the wrong day until the clock passes it.
+- Connections are entered on the day their traffic report comes, up to 10 seconds after they end, so one that ends just before midnight can be in the next day.
 
 ## Numbers
 - `KB` means 1000 bytes (a cap of N GB is N times 1,000,000 KB). `sgc_snowflake_day_*` is today in local time; `month_*` is the **cap period**, which starts at local midnight on `CapDay` whether or not a cap is set. A change of time zone does not start it again: its totals stay, and its start becomes midnight of the same day in the new zone (`state.go`, `roll`).

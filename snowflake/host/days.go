@@ -40,64 +40,114 @@ type PastDay struct {
 
 // daysRecord is what past-days.json holds.
 type daysRecord struct {
-	Version int       `json:"version"`
-	Days    []PastDay `json:"days"` // oldest first, each date once
+	Version int `json:"version"`
+	// OwnTo: while state.json's day is no later than this date, its totals are not that date's
+	// alone, and the entries here are the whole count (Ledger.daysOwn). None on most PCs.
+	OwnTo string    `json:"ownTo,omitempty"`
+	Days  []PastDay `json:"days"` // oldest first, each date once
 }
 
 // DaysPath is the file of days that goes with the state.json at statePath.
 func DaysPath(statePath string) string { return filepath.Join(filepath.Dir(statePath), daysName) }
 
 // readDays reads past-days.json, with the errors readPast has.
-func readDays(path string) ([]PastDay, error) {
+func readDays(path string) (daysRecord, error) {
 	var r daysRecord
 	found, err := readKept(path, "past days", daysVersion, &r)
 	if !found || err != nil {
-		return nil, err
+		return daysRecord{}, err
 	}
-	ok := r.Version == daysVersion && len(r.Days) <= daysMost
+	ok := r.Version == daysVersion && len(r.Days) <= daysMost && (r.OwnTo == "" || isDay(r.OwnTo))
 	for i, d := range r.Days {
 		// a date is a label on the metrics page, where one given twice would fail the whole page
 		ok = ok && isDay(d.Date) && (i == 0 || r.Days[i-1].Date < d.Date) &&
 			min(d.KB, d.Conn) >= 0 && max(d.KB, d.Conn) <= pastMaxCount
 	}
 	if !ok {
-		return nil, errors.New("the file of past days has values out of range")
+		return daysRecord{}, errors.New("the file of past days has values out of range")
 	}
-	return r.Days, nil
+	return r, nil
 }
 
 // setDays takes what readDays gave: at start, and again at a Save once a file that could not be
-// read then can be. Where both have a date, the larger counts are the whole day. The day in
-// state.json is entered too: past-days.json is not written while that day runs. Caller holds mu, or
-// is the only one to have the ledger.
-func (l *Ledger) setDays(days []PastDay, err error) {
+// read then can be. Until then only what is counted since the start is in the days, and is added to
+// the file's. The day state.json had at the start (daysHeld) is entered too, as past-days.json is
+// not written while that day runs, but not when the file has that day itself (daysOwn). Where both
+// have it, the larger counts are the whole day. Caller holds mu, or is the only one to have the
+// ledger.
+func (l *Ledger) setDays(r daysRecord, err error) {
 	l.daysErr = err
 	l.daysDirty = l.daysDirty || err != nil
-	today := PastDay{Date: l.t.Day, KB: min(l.t.DayInKB, pastMaxCount) + min(l.t.DayOutKB, pastMaxCount), Conn: l.t.DayConn}
-	for _, d := range append(slices.Clone(days), today) {
-		if d.KB == 0 && d.Conn == 0 {
-			continue
-		}
-		e := l.day(d.Date)
-		e.KB, e.Conn = min(max(e.KB, d.KB), pastMaxCount), min(max(e.Conn, d.Conn), pastMaxCount)
+	if errors.Is(err, errPastUnread) {
+		return
 	}
+	held, own, since := l.daysHeld, r.OwnTo, l.days
+	l.days = r.Days
+	if isDay(held.Date) && own < held.Date { // YYYY-MM-DD strings compare in date order
+		if e := l.raiseDay(held); e.KB > held.KB || e.Conn > held.Conn {
+			own = held.Date // state.json was lost during the day, and counts from there
+		}
+	}
+	if n := len(l.days); n > 0 && l.days[n-1].Date > held.Date {
+		own = max(own, l.days[n-1].Date) // the host died between the two files: state.json never had it
+	}
+	for _, d := range since {
+		e := l.day(d.Date)
+		e.KB, e.Conn = min(e.KB+d.KB, pastMaxCount), min(e.Conn+d.Conn, pastMaxCount)
+	}
+	l.daysOwn = max(l.daysOwn, own)
 	l.trimDays()
+}
+
+// stateDay is the day state.json has, as an entry.
+func (l *Ledger) stateDay() PastDay {
+	return PastDay{Date: l.t.Day, KB: min(min(l.t.DayInKB, pastMaxCount)+min(l.t.DayOutKB, pastMaxCount), pastMaxCount), Conn: min(l.t.DayConn, pastMaxCount)}
+}
+
+// raiseDay makes the entry for d's date no less than d, and returns what it is then. Caller holds
+// mu, or is the only one to have the ledger.
+func (l *Ledger) raiseDay(d PastDay) PastDay {
+	if d.KB == 0 && d.Conn == 0 {
+		if i, found := l.findDay(d.Date); found {
+			return l.days[i]
+		}
+		return d
+	}
+	e := l.day(d.Date)
+	e.KB, e.Conn = min(max(e.KB, d.KB), pastMaxCount), min(max(e.Conn, d.Conn), pastMaxCount)
+	return *e
+}
+
+// findDay is where a date's entry is, or would be. Caller as for day.
+func (l *Ledger) findDay(date string) (i int, found bool) {
+	return slices.BinarySearchFunc(l.days, date, func(d PastDay, s string) int { return strings.Compare(d.Date, s) })
 }
 
 // day is the entry for a date, made if there is none. Caller holds mu, or is the only one to have
 // the ledger.
 func (l *Ledger) day(date string) *PastDay {
-	i, found := slices.BinarySearchFunc(l.days, date, func(d PastDay, s string) int { return strings.Compare(d.Date, s) })
+	i, found := l.findDay(date)
 	if !found {
 		l.days = slices.Insert(l.days, i, PastDay{Date: date})
 	}
 	return &l.days[i]
 }
 
-// trimDays keeps the file within daysMost. Caller holds mu, or is the only one to have the ledger.
+// trimDays keeps the file within daysMost. The first day after today goes, or else the oldest. Days
+// after today were counted by a clock that was ahead, and would otherwise push out the real ones; or
+// they are the real ones and the clock is behind, and then the first of them is the oldest. Caller
+// holds mu, or is the only one to have the ledger.
 func (l *Ledger) trimDays() {
-	if over := len(l.days) - daysMost; over > 0 {
-		l.days = slices.Delete(l.days, 0, over)
+	today := time.Unix(l.seen, 0).Format(dayLayout)
+	for len(l.days) > daysMost {
+		i, found := l.findDay(today)
+		if found {
+			i++
+		}
+		if i == len(l.days) {
+			i = 0
+		}
+		l.days = slices.Delete(l.days, i, i+1)
 	}
 }
 
@@ -107,10 +157,19 @@ func (l *Ledger) addDay(now time.Time, kb, conns int64) {
 		return
 	}
 	date := now.Format(dayLayout)
+	if !isDay(date) { // the year 10000: the file could not be read again
+		return
+	}
 	e := l.day(date)
 	e.KB, e.Conn = min(e.KB+min(kb, pastMaxCount), pastMaxCount), min(e.Conn+min(conns, pastMaxCount), pastMaxCount)
 	l.trimDays()
-	if date != l.t.Day { // the clock was put back: state.json does not have this day
+	if date != l.t.Day { // the clock was put back: state.json counts this into its own, later day
+		l.daysDirty = true
+		if isDay(l.t.Day) {
+			l.daysOwn = max(l.daysOwn, l.t.Day)
+		}
+	}
+	if l.daysOwn >= l.t.Day {
 		l.daysDirty = true
 	}
 }
@@ -183,7 +242,7 @@ func (l *Ledger) daysData() ([]byte, error) {
 	if !l.daysDirty || errors.Is(l.daysErr, errPastUnread) || errors.Is(l.daysErr, errPastNewer) {
 		return nil, nil
 	}
-	data, err := json.MarshalIndent(daysRecord{Version: daysVersion, Days: append([]PastDay{}, l.days...)}, "", "  ")
+	data, err := json.MarshalIndent(daysRecord{Version: daysVersion, OwnTo: l.daysOwn, Days: append([]PastDay{}, l.days...)}, "", "  ")
 	if err != nil {
 		return nil, err
 	}

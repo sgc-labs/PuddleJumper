@@ -118,8 +118,13 @@ type Ledger struct {
 	pastNoted  bool
 	// days: the last days, the one that runs included, oldest first; daysDirty: past-days.json is
 	// to be written at the next Save; daysErr: what its last reading said; daysOld: when a day was
-	// first found too old, zero when none is (all four: days.go)
+	// first found too old, zero when none is; daysOwn: while state.json's day is no later than this
+	// one, its totals hold other dates' traffic too, or not all of its own, so past-days.json has
+	// that day itself and is written at each Save; daysHeld: state.json's day as the service found
+	// it, for setDays (all six: days.go)
 	days      []PastDay
+	daysOwn   string
+	daysHeld  PastDay
 	daysDirty bool
 	daysErr   error
 	daysOld   time.Time
@@ -409,6 +414,7 @@ func LoadLedger(path string, now time.Time, capGB int64, capDay int) (*Ledger, e
 	past, pastErr := readPast(PastPath(path))
 	l.setPast(past, pastErr, now.Location())
 	days, daysErr := readDays(DaysPath(path))
+	l.daysHeld = l.stateDay()
 	l.setDays(days, daysErr)
 	l.setCapDay(now, capDay)
 	l.roll(now)
