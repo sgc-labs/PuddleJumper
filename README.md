@@ -9,7 +9,7 @@
 
 Puddle Jumper is a Windows app for [Snowflake](https://snowflake.torproject.org/), the Tor Project's volunteer network. While it runs, people in countries that censor the internet can reach the Tor network through your PC. The sites they visit see a Tor address, not yours.
 
-You press one button. There is no relay to run, no router port to open and no browser tab to keep.
+It is free and has no accounts or telemetry. You press one button: no relay to run, no router to set up.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/main-window-dark.png">
@@ -21,19 +21,21 @@ Puddle Jumper is a pre-release. It is not made, endorsed or supported by the Tor
 ## Install
 
 1. Download `PuddleJumperSetup-<version>.exe` from the newest [release](https://github.com/sgc-labs/PuddleJumper/releases) and run it.
-2. The installer is not signed yet, so Windows may say "Windows protected your PC". Choose **More info**, then **Run anyway**. If Smart App Control blocks it, it can't be installed while that is on.
-3. Open Puddle Jumper from the Start menu and press **Start sharing**. Nothing is shared until you do. The first time needs an administrator account.
+2. It is not signed yet, so Windows may say "Windows protected your PC" for each new version. Choose **More info**, then **Run anyway**. If Smart App Control blocks it, it can't be installed while that is on.
+3. Open Puddle Jumper from the Start menu and press **Start sharing**. Nothing is shared until you do. The first time needs an administrator account. Puddle Jumper stays by the clock, perhaps behind the **^** arrow.
 
-It needs 64-bit Windows 11, or Windows 10 version 1607 or later with the latest updates. Windows 11 on Arm is untested; Windows 10 on Arm and Windows in S mode can't run it. So far it has been tested on one Windows 11 PC, and on Windows 10 22H2 and Windows 11 Home in virtual machines. Microsoft no longer supports Windows 10 Home and Pro.
+It needs 64-bit Windows 11, or Windows 10 version 1607 or later with the latest updates, on an Intel or AMD processor. Windows 11 on Arm is untested, and Windows in S mode can't run it. So far it has been tested on one Windows 11 PC, and on Windows 10 22H2 and Windows 11 Home in virtual machines. Microsoft and .NET no longer support Windows 10 Home and Pro.
 
-To update, run the new version's installer, then press **Update Snowflake…** if Puddle Jumper offers it. To remove it, press **Remove Puddle Jumper…** in Settings.
+**To update,** run the new version's installer, then press **Update Snowflake…** if Puddle Jumper offers it. Until you do, sharing runs on the old program, and sharing first set up by the 0.8.0 beta has no firewall rule.
+
+**To remove it,** press **Remove Puddle Jumper…** in its Settings, or use Windows Settings > Apps.
 
 ## Features
 
 - Shares in the background and starts with Windows
 - Shows how many people you are helping and how much data it has used
-- Limits people at once, data each month and speed (no speed limit on Windows Home)
-- Pauses on battery, or on a limited-data connection such as a phone's hotspot
+- Limits people at once, data each month and speed (no speed limit on Windows Home). There is no data limit until you set one
+- Pauses on battery, or on a limited-data connection such as a phone's hotspot (from Windows 10 version 2004)
 - Keeps the people you help off your home network with a Windows Firewall rule
 - Tells you when a new version is out
 
@@ -41,7 +43,7 @@ It runs the Tor Project's own Snowflake library, unchanged. The sharing program 
 
 ## Questions before you share
 
-These answers are also in the app, in About under **Is it safe for me?**.
+Also in the app: About, under **Is it safe for me?**
 
 - **Do I use Tor myself?** No. Other people reach the Tor network through this PC. Your own browsing does not go through Tor.
 - **Can I see what they send?** No. It is encrypted, and neither you nor Puddle Jumper can read it.
@@ -51,7 +53,7 @@ These answers are also in the app, in About under **Is it safe for me?**.
 - **Is it legal where I live?** Puddle Jumper cannot tell you: laws differ by country. The Tor Project has a legal FAQ about United States law, for people who run parts of Tor. It is not legal advice. [The Legal FAQ for Tor Relay Operators](https://community.torproject.org/relay/community-resources/eff-tor-legal-faq/)
 - **What if I take this PC to work, school or abroad?** Pausing does not last past a restart: sharing starts again wherever this PC is. Before using it on a work or school network, or in a country that blocks Tor, open Settings and press **Remove sharing…**.
 
-[PRIVACY.md](PRIVACY.md) lists everything it shares, keeps and contacts. If you manage PCs at work, read [Puddle Jumper for IT departments](docs/for-it-departments.md).
+[PRIVACY.md](PRIVACY.md) lists what it shares, keeps and contacts. For IT departments, there is [a page of its own](docs/for-it-departments.md).
 
 ## Build it
 
@@ -64,7 +66,9 @@ git clone --recurse-submodules https://github.com/sgc-labs/PuddleJumper.git
 dotnet build PuddleJumper.sln -c Release
 ```
 
-[CONTRIBUTING.md](CONTRIBUTING.md) covers the tests, the sharing program (written in Go) and sending a change. Report a security problem in private: [SECURITY.md](SECURITY.md) says how. [How SGC Labs apps are built](https://github.com/sgc-labs/sgc-shared/blob/main/docs/how-apps-are-built.md) says who writes the code and how it is checked.
+- [CONTRIBUTING.md](CONTRIBUTING.md): the tests, the sharing program (written in Go) and sending a change
+- [SECURITY.md](SECURITY.md): reporting a security problem in private
+- [How SGC Labs apps are built](https://github.com/sgc-labs/sgc-shared/blob/main/docs/how-apps-are-built.md): who writes the code and how it is checked
 
 ## Licence
 

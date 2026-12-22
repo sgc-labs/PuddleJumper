@@ -11,16 +11,25 @@ Puddle Jumper lets people in countries that censor the internet reach the Tor ne
 ### What's new
 
 - Tells you when a newer version is out
-- Can pause on a limited-data connection, such as a phone's hotspot
+- Can pause on a limited-data connection, such as a phone's hotspot (from Windows 10 version 2004)
 - Shows the last 24 months of connections and data
 - Helps you put things right when an antivirus removes or blocks Snowflake
 - Answers common safety questions, in About under **Is it safe for me?**
 - **Start sharing** is now the one button for setting up, resuming and switching on
-- Fixes to data limits, counts and removal
+- Fixes to the monthly limit, the counts and removal
 
-Everything else is in the [changelog](https://github.com/sgc-labs/PuddleJumper/blob/main/CHANGELOG.md).
+The [changelog](https://github.com/sgc-labs/PuddleJumper/blob/main/CHANGELOG.md) has the rest.
 
-To look for newer versions, Puddle Jumper asks GitHub about once a day, so GitHub sees your internet address. You can turn this off in Settings, or under **Options** when you first install.
+### Before you share
+
+- The people you help can see your internet address. So can the Tor Project's servers, and two servers run by Google and BlackBerry.
+- GitHub sees it too, about once a day, when Puddle Jumper checks for a newer version. You can turn that off in Settings, or under **Options** when you first install.
+- It uses your internet data. There is no limit until you set one.
+- Share only on your own connection, if your provider's terms allow it: not on a work, school or public network, and not while a VPN is connected.
+- Sharing starts again when the PC restarts. Before you take the PC to work, school or a country that blocks Tor, press **Remove sharing…** in Settings.
+- Don't use it on a PC that runs a Tor bridge. A bridge's address should stay secret.
+
+[PRIVACY.md](https://github.com/sgc-labs/PuddleJumper/blob/main/PRIVACY.md) lists what it shares, keeps and contacts.
 
 ### Install
 
@@ -33,28 +42,19 @@ To look for newer versions, Puddle Jumper asks GitHub about once a day, so GitHu
 1. Run the new installer. Sharing and your settings are kept.
 2. Open Puddle Jumper and press **Update Snowflake…**. You need an administrator account.
 
-Until you do step 2, sharing runs on the old program, without these fixes. If you had the beta, that includes the firewall rule that keeps the people you help off your home network.
+Until you do step 2, sharing runs on the old program, without the fixes to limits and counts. If the beta set up your sharing and you never updated Snowflake, it also has no firewall rule to keep the people you help off your home network.
 
-After step 2, only the Windows account that first started sharing can see how it is going. Pausing on a limited-data connection stays off until you switch it on in Settings.
-
-### Before you share
-
-- The people you help can see your internet address. So can the Tor Project's servers, and two servers run by Google and BlackBerry.
-- Share only on your own connection, if your provider's terms allow it: not on a work, school or public network, and not while a VPN is connected.
-- Sharing starts again when the PC restarts. Before you take the PC to work, school or a country that blocks Tor, press **Remove sharing…** in Settings.
-- Don't use it on a PC that runs a Tor bridge.
-
-[PRIVACY.md](https://github.com/sgc-labs/PuddleJumper/blob/main/PRIVACY.md) lists everything it shares, keeps and contacts, and what removing it leaves behind.
+Afterwards, other Windows accounts can no longer see how sharing is going. Pausing on a limited-data connection stays off until you switch it on in Settings.
 
 ### Known limits
 
 - It doesn't update itself.
 - There is no speed limit on Windows Home.
-- A work or school account can't make changes. Use a local or personal Microsoft account.
-- It has been tested on one Windows 11 PC, and on Windows 10 22H2 and Windows 11 Home only in virtual machines. Microsoft no longer supports Windows 10 Home and Pro.
-- An antivirus may wrongly flag it. Restore a file only if your download matches the SHA-256 below.
+- A Microsoft Entra work or school account can't make changes. Use a local or personal Microsoft account.
+- It has been tested on one Windows 11 PC, and on Windows 10 22H2 and Windows 11 Home only in virtual machines. Microsoft and .NET no longer support Windows 10 Home and Pro.
+- An antivirus may wrongly flag it. Take it out of quarantine only if your download matches the SHA-256 below.
 
-SHA-256 of `PuddleJumperSetup-0.9.1.exe`, to compare with what `Get-FileHash` prints in PowerShell:
+`Get-FileHash "$HOME\Downloads\PuddleJumperSetup-0.9.1.exe"` in PowerShell should print:
 `7D3754E3F22522225D0621F6E953BBEF2E9D22D5D3881EBAEAEE3043BC50DA40`
 
 Made by SGC Labs. Free software (GPL-3.0-or-later). Not made or endorsed by the Tor Project.

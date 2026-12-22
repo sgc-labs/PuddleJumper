@@ -6,25 +6,16 @@
 
 ## Puddle Jumper 0.9.0
 
-**This version is out of date.** Get the newest one from the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases) and install it over this one. Only the newest release is supported, and 0.9.0 doesn't tell you when there is one.
+**This version is out of date.** Get the newest one from the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases), install it over this one, then press **Update Snowflake…**. Only the newest release is supported, and 0.9.0 doesn't tell you when there is one.
 
-### What was new
+What was new:
 
 - One setup program, with a window that says what Puddle Jumper does before it installs
 - Updates the 0.8.0 beta in place, keeping sharing and your settings
-- A Windows Firewall rule that keeps the people you help off your home network
+- A Windows Firewall rule that keeps the people you help off your home network. If the beta set up your sharing, you get it only when you press **Update Snowflake**
 - A new logo
 
-The [changelog](https://github.com/sgc-labs/PuddleJumper/blob/main/CHANGELOG.md) has the rest.
-
-### If you still use it
-
-- The people you help can see your internet address. So can the Tor Project's servers, and two servers run by Google and BlackBerry.
-- Share only on your own connection, if your provider's terms allow it. Not on a work, school or public network.
-- Pause sharing while a VPN is connected.
-- Don't use it on a PC that runs a Tor bridge.
-- It doesn't make your own browsing private.
-- If you came from the beta, press **Update Snowflake**. The firewall rule is missing until you do.
+The people you help can see your internet address, and so can servers run by the Tor Project, Google and BlackBerry. Read [the questions before you share](https://github.com/sgc-labs/PuddleJumper#questions-before-you-share).
 
 The installer is not signed. SHA-256 of `PuddleJumperSetup-0.9.0.exe`:
 `27C53C4829D746DCB5CA6FAEA61E977C0D668E1BF6933BA7925F2FF7B1FE05DC`

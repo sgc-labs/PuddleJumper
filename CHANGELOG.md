@@ -1,13 +1,15 @@
 # Changelog
 
-What changed in each version of Puddle Jumper, newest first, in the style of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Downloads are on the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases).
+Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases).
 
 ## [0.9.1] - 2026-12-22
+
+After updating, press **Update Snowflake…** to get the changes to sharing itself.
 
 ### Added
 
 - A note when a newer version is out, and a switch to stop checking
-- Pausing on a limited-data connection, such as a phone's hotspot
+- Pausing on a limited-data connection, such as a phone's hotspot (from Windows 10 version 2004)
 - Past months: connections and data for the last 24 months
 - **Put back Snowflake…**, for when an antivirus has removed it
 - The name of the file to allow when an antivirus blocks Snowflake
@@ -16,7 +18,6 @@ What changed in each version of Puddle Jumper, newest first, in the style of [Ke
 - **Start sharing now**, for the first minutes after the PC starts
 - **Pause sharing and close Puddle Jumper** in the tray menu
 - **Remove what is left…**, for sharing whose program is gone
-- A way for an administrator to remove sharing another account started
 - A reminder to remove sharing before taking a laptop to work, school or a country that blocks Tor
 - What sharing is doing, and whether Windows Firewall is on, in the log file
 
@@ -25,9 +26,8 @@ What changed in each version of Puddle Jumper, newest first, in the style of [Ke
 - **Set up**, **Continue sharing** and **Switch sharing on** are now all **Start sharing**
 - **Remove sharing but keep the app…** is now **Remove sharing…**
 - Windows open where you left them
-- Only the account that started sharing can see its status or change its settings
+- Only the account that started sharing can see its status or change its settings; an administrator can still remove it
 - Standard accounts are told that an administrator has to start sharing
-- Buttons that need Windows' permission show the Windows shield
 - A failed install, update or repair offers **Try again**
 - Clearer window edges and removal buttons in high contrast
 - Plainer wording in the windows, setup and error messages
@@ -35,22 +35,24 @@ What changed in each version of Puddle Jumper, newest first, in the style of [Ke
 
 ### Fixed
 
-- Changing the time zone restarted the monthly data limit
-- A wrong clock lost the date your totals started
+- Changing the time zone could restart the monthly data limit
+- A wrong clock could lose the date your totals started
 - Stopping sharing dropped finished connections from the counts
 - Sharing did not start if another program used its status page's port
 - Undoing an update could end a pause
-- The window could say sharing was on when it could not tell
+- The window could say "Not running" when it could not tell
 - An interrupted setup or removal could get in the way of the next one
 - Removing the app could leave a half-installed sharing service behind
 - The **Remove** buttons could remove sharing that another app started
-- Starting sharing turned opening at sign-in back on after you had turned it off in Windows
+- Starting sharing the first time turned opening at sign-in back on after you had turned it off in Windows
 - The notice on Windows Home mentioned a speed limit it does not have
-- Figures and past months were hard to read at the largest text size
+- The main window's figures wrapped badly at the largest text size
 - The sharing program could not save its crash log
 - The tray icon stayed after setup closed Puddle Jumper
 
 ## [0.9.0] - 2026-12-14
+
+After updating from the beta, press **Update Snowflake** to get the changes to sharing itself.
 
 ### Added
 
@@ -66,8 +68,7 @@ What changed in each version of Puddle Jumper, newest first, in the style of [Ke
 - **Update sharing** is now **Update Snowflake**
 - Raising the limit on people waits until nobody is connected
 - The second figure counts from when you set sharing up, if that was partway through the period
-- **Learn more** explains the unfamiliar addresses a firewall log may show
-- The copy the 0.8.0 beta kept in your own account is removed when you next open Puddle Jumper
+- The copy the 0.8.0 beta kept in your own account is removed, if nothing else is in its folder
 
 ## [0.8.0 beta] - 2026-12-05
 

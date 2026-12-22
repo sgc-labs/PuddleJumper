@@ -6,19 +6,16 @@ Published on 5 Dec 2026 with the long text kept below. The text between the two 
 
 ## Puddle Jumper 0.8.0 beta
 
-**This version is out of date.** Get the newest one from the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases) and install it over this one. Only the newest release is supported.
+**This version is out of date.** Get the newest one from the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases), install it over this one, then press **Update Snowflake…**. Only the newest release is supported.
 
 This was the first public test version of Puddle Jumper, which lets people in countries that censor the internet reach the Tor network through your PC.
 
-### If you still use it
+Two problems, both fixed once you have pressed **Update Snowflake…** in the newest version:
 
-- It has no firewall rule to keep the people you help off your home network. Newer versions do.
-- The people you help can see your internet address. So can the Tor Project's servers, and two servers run by Google and BlackBerry.
-- Share only on your own connection, if your provider's terms allow it. Not on a work, school or public network.
-- Pause sharing while a VPN is connected.
-- Don't use it on a PC that runs a Tor bridge.
-- It doesn't make your own browsing private.
+- Nothing keeps the people you help off your home network.
 - Raising **Limit people at once** disconnects the people you are helping.
+
+The people you help can see your internet address, and so can servers run by the Tor Project, Google and BlackBerry. Read [the questions before you share](https://github.com/sgc-labs/PuddleJumper#questions-before-you-share).
 
 The installer is not signed. `SHA256SUMS.txt` below has its SHA-256.
 
@@ -28,7 +25,7 @@ Free software (GPL-3.0-or-later). Not made or endorsed by the Tor Project.
 
 ## The long text, as first published on 5 Dec 2026
 
-Kept as it was published. One sentence in it was wrong for the beta: that raising the people limit disconnects nobody. The beta's sharing program was built before the change that sentence describes. So a higher limit drops the people connected at once, as Known problems on the short page now says.
+Kept as it was published. One sentence in it was wrong for the beta: that raising the people limit disconnects nobody. The beta's sharing program was built before the change that sentence describes. So a higher limit drops the people connected at once, as the short page now says.
 
 **This is a beta: an early test version, for people who are willing to try Puddle Jumper and report what goes wrong.** Report problems on the issues page of this project (https://github.com/sgc-labs/PuddleJumper/issues). Give the version About shows: 0.8.0-beta. Windows' list of apps in Settings shows it as 0.8.0. Report anything about security privately, as `SECURITY.md` describes. Puddle Jumper 0.9.0 will follow, and its installer is meant to install over this one. So far that upgrade has been tried only between test builds.
 
