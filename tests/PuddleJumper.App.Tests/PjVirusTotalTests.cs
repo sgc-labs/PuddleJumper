@@ -294,6 +294,22 @@ public sealed class PjVirusTotalTests : IDisposable
         }
     }
 
+    /// <summary>Only a file that is new to VirusTotal may be missing there. The same answer about one it has stops the run, and no comment is said to be posted.</summary>
+    [Theory]
+    [InlineData("page")]
+    [InlineData("comments")]
+    [InlineData("comment")]
+    public void AnAnswerThatIsMissingLaterStopsTheRun(string missing)
+    {
+        string comments = $"/files/{Sha(First)}/comments";
+        (string, object?)[] pages = missing == "page" ? [Page(Earlier, Results()), Page(null, null)] : [Page(Earlier, Results())];
+        (string, object?) list = ("^GET .*" + comments, missing == "comments" ? null : new { data = Array.Empty<object>() });
+        (int code, string said, _) = Run([.. pages, list, ("^POST .*" + comments, missing == "comment" ? null : new { })], "-Comment");
+        Assert.True(code == 1, said);
+        Assert.Contains("Not finished: VirusTotal answered 404", said, StringComparison.Ordinal);
+        Assert.DoesNotContain("comment posted", said, StringComparison.Ordinal);
+    }
+
     /// <summary>Every file of a folder is checked, a hidden one too, or none is.</summary>
     [Fact]
     public void AFolderIsCheckedWholeOrRefused()

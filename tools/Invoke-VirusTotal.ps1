@@ -49,8 +49,9 @@ function Wait-Turn {
     $script:last = [DateTime]::UtcNow
 }
 
-# One request. Returns the parsed answer, or $null for 404 (VirusTotal does not have it). Anything else stops the script, naming the status, never the key.
-function Invoke-Vt([string]$Method, [string]$Uri, [string]$Body) {
+# One request. Returns the parsed answer, or, only where the caller says it may be missing, $null for 404 (VirusTotal does not have it).
+# Anything else stops the script, naming the status, never the key.
+function Invoke-Vt([string]$Method, [string]$Uri, [string]$Body, [switch]$MayBeMissing) {
     Wait-Turn
     try {
         if ($Body) { return Invoke-RestMethod -Method $Method -Uri $Uri -Headers @{ 'x-apikey' = $key } -ContentType 'application/json' -Body $Body -TimeoutSec 120 }
@@ -58,7 +59,7 @@ function Invoke-Vt([string]$Method, [string]$Uri, [string]$Body) {
     } catch {
         $code = 0
         if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode }
-        if ($code -eq 404) { return $null }
+        if ($code -eq 404 -and $MayBeMissing) { return $null }
         throw "VirusTotal answered $code to $Method $(($Uri -split '\?')[0])"
     }
 }
@@ -132,13 +133,13 @@ try {
 
     $work = foreach ($f in $files) {
         $sha = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-        $known = Invoke-Vt GET "$api/files/$sha"
+        $known = Invoke-Vt GET "$api/files/$sha" -MayBeMissing
         $analysis = $null
         $before = $null   # the last finished scan, read before a new one is asked for: during one, the file's own page may hold part of it
         if ($known) { $before = Get-Scan $known.data.attributes.last_analysis_results $known.data.attributes.last_analysis_date }
         if ($before) {
             if ($Rescan) {
-                $analysis = (Invoke-Vt POST "$api/files/$sha/analyse").data.id
+                $analysis = (Invoke-Vt POST "$api/files/$sha/analyse" -MayBeMissing).data.id
                 if (-not $analysis) { throw "VirusTotal did not take $($f.Name) for a new scan." }
                 Write-Host "$($f.Name): VirusTotal has it; scanning again"
             }
@@ -178,7 +179,7 @@ try {
             $answered = @(Get-Answers $scan.Results | ForEach-Object { $_.Name })
         }
         if ($w.Before) { Add-Flags $w @(Get-Flagged $w.Before.Results | Where-Object { $answered -notcontains $_.Name }) ' (its last scan, no answer in this one)' }
-        Add-Flags $w (Get-Flagged (Invoke-Vt GET "$api/files/$($w.Sha)").data.attributes.last_analysis_results) ' (on its page)'   # as it is now: it may have changed while other files were waited for
+        Add-Flags $w (Get-Flagged (Invoke-Vt GET "$api/files/$($w.Sha)" -MayBeMissing:(-not $w.Before)).data.attributes.last_analysis_results) ' (on its page)'   # as it is now: it may have changed while other files were waited for; a new file's page can come later than its scan
         $by = @($w.Flags.Values) -join '; '
         $link = "[report](https://www.virustotal.com/gui/file/$($w.Sha))"
         if ($w.Why) { "| ``$($w.File.Name)`` | not finished | $by | | $link |"; continue }
