@@ -174,6 +174,12 @@ public sealed record SnowflakeReading
     /// </summary>
     public IReadOnlyList<PastMonth> PastMonths { get; init; } = [];
 
+    /// <summary>
+    /// Days the proxy has a count for, oldest first; <see cref="PuddleJumper.Core.PastDays.Chart"/> picks the ones a chart shows (<c>sgc_snowflake_past_day_kb</c> and <c>sgc_snowflake_past_day_connections</c>).
+    /// A day on which nothing was shared is not among them. Empty for older proxies.
+    /// </summary>
+    public IReadOnlyList<PastDay> PastDays { get; init; } = [];
+
     /// <summary>What Windows last said about how this PC's connection is charged, or <see cref="ConnectionCost.NotReported"/> when the page does not say.</summary>
     public ConnectionCost ConnectionCost { get; init; }
 
@@ -207,6 +213,7 @@ public static partial class SnowflakeMetrics
         Dictionary<string, double> plain = new(StringComparer.Ordinal);
         Dictionary<string, long> countries = new(StringComparer.Ordinal);
         Dictionary<(DateOnly From, DateOnly To), (double In, double Out, double Connections)> past = [];
+        Dictionary<DateOnly, (double KB, double Connections)> pastDays = [];
         double dayIn = 0, dayOut = 0, periodIn = 0, periodOut = 0;
         string nat = "unknown", version = string.Empty, settingsSha = string.Empty;
         ConnectionCost cost = ConnectionCost.NotReported;
@@ -261,6 +268,12 @@ public static partial class SnowflakeMetrics
                 case "sgc_snowflake_past_month_connections":
                     if (Days(labels) is { } days) { past[days] = past.GetValueOrDefault(days) with { Connections = value }; }
                     break;
+                case "sgc_snowflake_past_day_kb":
+                    if (Date(labels, "day") is { } kbDay) { pastDays[kbDay] = pastDays.GetValueOrDefault(kbDay) with { KB = value }; }
+                    break;
+                case "sgc_snowflake_past_day_connections":
+                    if (Date(labels, "day") is { } day) { pastDays[day] = pastDays.GetValueOrDefault(day) with { Connections = value }; }
+                    break;
                 default:
                     plain[name] = value;
                     break;
@@ -293,6 +306,7 @@ public static partial class SnowflakeMetrics
             ConnectionCost = cost,
             PastMonths = [.. past.OrderByDescending(m => m.Key.To).ThenByDescending(m => m.Key.From).Take(Core.PastMonths.Most)
                 .Select(m => new PastMonth(m.Key.From, m.Key.To, Whole(m.Value.In + m.Value.Out), Whole(m.Value.Connections)))],
+            PastDays = [.. pastDays.OrderBy(d => d.Key).Select(d => new PastDay(d.Key, Whole(d.Value.KB), Whole(d.Value.Connections)))],
         };
         return true;
     }
@@ -321,10 +335,11 @@ public static partial class SnowflakeMetrics
 
     /// <summary>The days a line about a month that is over is for, or null when they are not two days in order.</summary>
     private static (DateOnly From, DateOnly To)? Days(Dictionary<string, string> labels) =>
-        labels.TryGetValue("from", out string? from) && labels.TryGetValue("to", out string? to)
-        && DateOnly.TryParseExact(from, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly first)
-        && DateOnly.TryParseExact(to, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly last)
-        && first <= last ? (first, last) : null;
+        Date(labels, "from") is { } first && Date(labels, "to") is { } last && first <= last ? (first, last) : null;
+
+    /// <summary>The day in a label, or null when it is missing or is not one.</summary>
+    private static DateOnly? Date(Dictionary<string, string> labels, string name) =>
+        labels.TryGetValue(name, out string? text) && DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly day) ? day : null;
 
     private static void Add(Dictionary<string, string> labels, double value, ref double inKb, ref double outKb)
     {
