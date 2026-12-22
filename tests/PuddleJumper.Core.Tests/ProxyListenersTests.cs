@@ -280,7 +280,7 @@ public sealed class ProxyListenersTests
             [SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes(SnowflakeConf.Write(settings)),
             [SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes(SnowflakeLayout.Marker(SnowflakeProxy.ServiceName, DateTime.UtcNow, FakePc.ExeSha)),
         });
-        SnowflakeSettingsChange change = new(pc, pc, pc, pc, pc, root, delay: (_, _) => Task.CompletedTask);
+        SnowflakeSettingsChange change = new(pc, pc, pc, pc, pc, root, pc, delay: (_, _) => Task.CompletedTask);
         ElevatedResult result = await ElevatedRunner.RunAsync(change, new ElevatedRequest(change.Name, new Dictionary<string, System.Text.Json.JsonElement> { ["userSid"] = System.Text.Json.JsonSerializer.SerializeToElement(FakePc.UserSid), ["capacity"] = System.Text.Json.JsonSerializer.SerializeToElement(20) }, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
         Assert.True(result.Done, result.Reason);
         Assert.NotEmpty(pc.StatusAskedForPids);

@@ -336,7 +336,7 @@ public sealed class ElevatedHelperHardeningTests
         Assert.Equal("RUNNING", pc.ServiceState);
         pc.StopTakesQueries = 130;   // longer than the three tries of a stop, shorter than the wait to put it back
         ElevatedResult r = await ElevatedRunner.RunAsync(
-            new SnowflakeSettingsChange(pc, pc, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask),
+            new SnowflakeSettingsChange(pc, pc, pc, pc, pc, Root, pc, Service, (_, _) => Task.CompletedTask),
             new ElevatedRequest(SnowflakeSettingsChange.OperationName, Args(("userSid", FakePc.UserSid), ("enabled", false)), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
         Assert.False(r.Done);
         Assert.True(r.Undone);
@@ -353,7 +353,7 @@ public sealed class ElevatedHelperHardeningTests
         pc.ServiceState = "PAUSED";
         pc.StopTakesQueries = 130;
         ElevatedResult r = await ElevatedRunner.RunAsync(
-            new SnowflakeSettingsChange(pc, pc, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask),
+            new SnowflakeSettingsChange(pc, pc, pc, pc, pc, Root, pc, Service, (_, _) => Task.CompletedTask),
             new ElevatedRequest(SnowflakeSettingsChange.OperationName, Args(("userSid", FakePc.UserSid), ("enabled", false)), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
         Assert.False(r.Done);
         Assert.True(r.Undone);
@@ -367,7 +367,7 @@ public sealed class ElevatedHelperHardeningTests
         FakePc pc = await WithProxyAsync();
         pc.StopTakesQueries = 3;
         ElevatedResult r = await ElevatedRunner.RunAsync(
-            new SnowflakeSettingsChange(pc, pc, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask),
+            new SnowflakeSettingsChange(pc, pc, pc, pc, pc, Root, pc, Service, (_, _) => Task.CompletedTask),
             new ElevatedRequest(SnowflakeSettingsChange.OperationName, Args(("userSid", FakePc.UserSid), ("enabled", false)), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
         Assert.True(r.Done);
         Assert.Equal("STOPPED", pc.ServiceState);

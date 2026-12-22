@@ -94,10 +94,11 @@ public sealed class ProxyKeptFile : IProxyKept
 /// <param name="RateMbit">Its speed limit, 0 for none, or null when Windows did not say: the limit is then left as it is, and goes on holding.</param>
 /// <param name="LimitLost">It may have had a data limit that could not be read back.</param>
 /// <param name="Totals">What it had shared.</param>
-internal sealed record KeptSharing(SnowflakeSettings? Settings, int? RateMbit, bool LimitLost, IReadOnlyDictionary<string, byte[]> Totals)
+/// <param name="Reader">The account that saw its numbers and settings, or null when none was named.</param>
+internal sealed record KeptSharing(SnowflakeSettings? Settings, int? RateMbit, bool LimitLost, IReadOnlyDictionary<string, byte[]> Totals, string? Reader = null)
 {
     /// <summary>What the file holds. The settings are the settings file's own text, read back by its own strict reader.</summary>
-    private sealed record Saved(string? Settings, int? RateMbit, bool LimitLost, Dictionary<string, byte[]>? Totals);
+    private sealed record Saved(string? Settings, int? RateMbit, bool LimitLost, Dictionary<string, byte[]>? Totals, string? Reader = null);
 
     internal static KeptSharing Nothing(bool limitLost) => new(null, 0, limitLost, new Dictionary<string, byte[]>());
 
@@ -108,10 +109,10 @@ internal sealed record KeptSharing(SnowflakeSettings? Settings, int? RateMbit, b
     private const int SharingViolation = 32, LockViolation = 33, LockBeingReleased = 742;   // Win32 error codes; the last is ERROR_OPLOCK_BREAK_IN_PROGRESS
 
     /// <summary>Whether there is anything a failed run could lose.</summary>
-    internal bool IsWorthSaving => Settings is not null || RateMbit != 0 || LimitLost || Totals.Count != 0;
+    internal bool IsWorthSaving => Settings is not null || RateMbit != 0 || LimitLost || Totals.Count != 0 || Reader is not null;
 
     internal byte[] ToBytes() =>
-        JsonSerializer.SerializeToUtf8Bytes(new Saved(Settings is null ? null : SnowflakeConf.Write(Settings), RateMbit, LimitLost, new(Totals)));
+        JsonSerializer.SerializeToUtf8Bytes(new Saved(Settings is null ? null : SnowflakeConf.Write(Settings), RateMbit, LimitLost, new(Totals), Reader));
 
     /// <summary>What the bytes hold, or null when they are not such a file. Settings that do not read back count as a lost limit.</summary>
     internal static KeptSharing? From(byte[]? bytes)
@@ -123,7 +124,8 @@ internal sealed record KeptSharing(SnowflakeSettings? Settings, int? RateMbit, b
         if (saved is null) { return null; }
         SnowflakeSettings? settings = null;
         bool lost = saved.LimitLost || (saved.Settings is not null && !SnowflakeConf.TryParse(saved.Settings, out settings, out _));
-        return new KeptSharing(settings, saved.RateMbit is { } rate ? Math.Clamp(rate, 0, SnowflakeProxy.MaxMbit) : null, lost, WithContent(saved.Totals));
+        return new KeptSharing(settings, saved.RateMbit is { } rate ? Math.Clamp(rate, 0, SnowflakeProxy.MaxMbit) : null, lost, WithContent(saved.Totals),
+            saved.Reader is { } reader && AppPeerRule.HasUserSidShape(reader) ? reader : null);
 
         // a file with nothing for its content is not one to put back
         static Dictionary<string, byte[]> WithContent(Dictionary<string, byte[]>? totals) => (totals ?? []).Where(t => t.Value is not null).ToDictionary(StringComparer.Ordinal);

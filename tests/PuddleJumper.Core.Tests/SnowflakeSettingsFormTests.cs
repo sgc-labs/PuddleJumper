@@ -266,7 +266,7 @@ public sealed class SnowflakeSettingsFormTests
     private static void FakePcPlan(IReadOnlyDictionary<string, JsonElement> changes)
     {
         FakePc pc = new();
-        SnowflakeSettingsChange op = new(pc, pc, pc, pc, pc, @"C:\ProgramData\SGC Labs\Snowflake");
+        SnowflakeSettingsChange op = new(pc, pc, pc, pc, pc, @"C:\ProgramData\SGC Labs\Snowflake", pc);
         Assert.NotEmpty(op.Plan(new Dictionary<string, JsonElement>(changes) { ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid) }));
     }
 

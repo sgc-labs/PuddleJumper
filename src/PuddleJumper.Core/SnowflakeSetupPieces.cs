@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
+using Sgc.Core;
 
 namespace PuddleJumper.Core;
 
@@ -19,6 +21,15 @@ public static partial class SnowflakeLayoutRights
     {
         RequireServiceSid(serviceSid);
         return $"O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;{ReadRights};;;{serviceSid}){Reader("OICI", userSid)}";
+    }
+
+    /// <summary>The one person's account that a folder's permissions name (<see cref="RootSddl"/>), or null when they name none or several.</summary>
+    public static string? ReaderIn(byte[] descriptor)
+    {
+        RawAcl? rules = new RawSecurityDescriptor(descriptor, 0).DiscretionaryAcl;
+        List<string> people = [.. (rules?.Cast<GenericAce>() ?? []).OfType<CommonAce>().Where(a => a.AceType == AceType.AccessAllowed).Select(a => a.SecurityIdentifier.Value)
+            .Where(AppPeerRule.HasUserSidShape).Distinct(StringComparer.Ordinal)];
+        return people is [string one] ? one : null;
     }
 
     /// <summary>The one person's read rule, or nothing when there is no such person.</summary>

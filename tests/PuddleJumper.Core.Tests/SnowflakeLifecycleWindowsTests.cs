@@ -151,7 +151,7 @@ public sealed class SnowflakeLifecycleWindowsTests
             Assert.Null(AdminOnly.Check(Path.Combine(root, GeoIpLists.V4Name)));
             Assert.True(SnowflakeConf.TryParse(File.ReadAllText(Path.Combine(root, SnowflakeLayout.ConfName)), out SnowflakeSettings? written, out _) && written!.GeoIP && written.GeoIPv6);
 
-            SnowflakeSettingsChange settings = new(sc, files, new ProxyConfFile(), new ProxyStatusReader(statusKey), runtime, root, service, limits: limits);
+            SnowflakeSettingsChange settings = new(sc, files, new ProxyConfFile(), new ProxyStatusReader(statusKey), runtime, root, new RegistryServiceRecords(), service, limits: limits);
             ElevatedResult changed = await RunAsync(settings, said, ("userSid", "S-1-5-21-1-2-3-1001"), ("capacity", 4), ("rateMbit", 2));
             Assert.True(changed.Done, changed.Reason + " | " + string.Join("; ", said));
             Assert.Equal("RUNNING", await control.StateAsync(service, CancellationToken.None));
@@ -161,7 +161,7 @@ public sealed class SnowflakeLifecycleWindowsTests
             // a newer pair is put in and the proxy, which reads its lists only when it starts, is started again
             GeoIpFiles newer = GeoIpTestLists.Pair(new DateTime(2026, 12, 1, 4, 0, 0, DateTimeKind.Utc), country: "NZ");
             int before = await control.ProcessIdAsync(service, CancellationToken.None);
-            SnowflakeGeoIpUpdate update = new(sc, files, new ProxyConfFile(), new ProxyLists(), new Offering(newer), runtime, root, service);
+            SnowflakeGeoIpUpdate update = new(sc, files, new ProxyConfFile(), new ProxyLists(), new Offering(newer), runtime, root, new RegistryServiceRecords(), service);
             ElevatedResult updated = await RunAsync(update, said, ("userSid", "S-1-5-21-1-2-3-1001"));
             Assert.True(updated.Done, updated.Reason + " | " + string.Join("; ", said));
             Assert.Equal("RUNNING", await control.StateAsync(service, CancellationToken.None));

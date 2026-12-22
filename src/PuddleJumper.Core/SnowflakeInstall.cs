@@ -12,8 +12,8 @@ namespace PuddleJumper.Core;
 /// sharing that was stopped.
 /// <list type="table">
 /// <item><term>No service</term><description>Sharing is set up (<see cref="SnowflakeSetup.PlanForInstall"/>) and left stopped. A folder of ours left
-/// from before is cleared first; its settings, when they can be read, its speed limit and its totals are kept. A folder that is not ours refuses it there.</description></item>
-/// <item><term>A service of ours, its folder gone</term><description>The service is taken away, then sharing is set up.</description></item>
+/// from before is cleared first; its settings, when they can be read, its speed limit, its totals and the one person who sees them are kept. A folder that is not ours refuses it there.</description></item>
+/// <item><term>A service of ours, its folder gone</term><description>The service is taken away, then sharing is set up, for the person its rules named.</description></item>
 /// <item><term>A service and folder of ours</term><description>The update's steps (<see cref="SnowflakeUpdate.PlanForInstall"/>): the pinned program put in
 /// place when another is there, sharing left on or stopped as it was found, the rules set as this version sets them, a missing home-network block added.</description></item>
 /// <item><term>The same, with settings that are gone or damaged, or switched off (Start sharing only)</term><description>What can still be read of the settings
@@ -105,16 +105,18 @@ public sealed partial class SnowflakeInstall(
         try { return PlanFor(account); }
         // Nothing is cleared while a file that would be kept is held: read as gone, it would be lost.
         catch (IOException e) when (KeptSharing.IsHeld(e)) { return [new(OursStep, _ => throw new ElevatedRefusal(ElevatedWhy.ProxyBusy), Checks: true)]; }
+        // Nor while it is not known who sees the numbers and settings: another account would take their place.
+        catch (RulesNotReadException e) { return [new(OursStep, _ => throw new InvalidOperationException(e.Message), Checks: true)]; }
     }
 
     private IReadOnlyList<ElevatedStep> PlanFor(string? account)
     {
-        if (sc.Status(service) is null) { return [.. MadeAgain(account, SavedBefore() ?? Kept(serviceThere: false))]; }
+        if (sc.Status(service) is null) { return [.. MadeAgain(account, ToKeep(serviceThere: false))]; }
         bool folder = files.Exists(root) && !files.LeftEmptyByAnother(root);
         // Its own checks refuse a folder or service that is not provably ours. From the setup program no account is offered as the reader.
         if (folder && MustBeMadeAgain())
         {
-            KeptSharing kept = SavedBefore() ?? Kept(serviceThere: true);
+            KeptSharing kept = ToKeep(serviceThere: true);
             return
             [
                 new(OursStep, RemakeCheck, Checks: true),
@@ -124,7 +126,7 @@ public sealed partial class SnowflakeInstall(
         }
         if (folder) { return [.. byTheInstaller ? [] : Repairs(), .. update.PlanForInstall(byTheInstaller ? null : account, EveryoneMayStartAndStop, records)]; }
         if (!records.ProvesPuddleJumper(service)) { return [new(OursStep, NotOurs, Checks: true)]; }
-        KeptSharing left = SavedBefore() ?? Kept(serviceThere: true);
+        KeptSharing left = ToKeep(serviceThere: true);
         return
         [
             new(OursStep, LeftoverCheck, Checks: true),
@@ -132,10 +134,14 @@ public sealed partial class SnowflakeInstall(
         ];
     }
 
-    /// <summary>The set-up, with what was kept of sharing that was there before. The set-up takes <paramref name="clear"/> once nothing it looks at can refuse any more.</summary>
+    /// <summary>
+    /// The set-up, with what was kept of sharing that was there before. The person who saw its numbers and settings stays the one who does;
+    /// <paramref name="account"/> is named only when there was none. The set-up takes <paramref name="clear"/>
+    /// once nothing it looks at can refuse any more.
+    /// </summary>
     private IEnumerable<ElevatedStep> MadeAgain(string? account, KeptSharing kept, ElevatedStep? clear = null)
     {
-        IReadOnlyList<ElevatedStep> steps = setup.PlanForInstall(account, stop, EveryoneMayStartAndStop, StartedWhenMade, kept.Settings, kept.RateMbit,
+        IReadOnlyList<ElevatedStep> steps = setup.PlanForInstall(kept.Reader ?? account, stop, EveryoneMayStartAndStop, StartedWhenMade, kept.Settings, kept.RateMbit,
             kept.LimitLost ? ProxyStop.SettingsReset : null, kept.Totals.Count == 0 ? null : () => totals!.Put(root, kept.Totals),
             saved is null ? null : new SnowflakeSetup.WhileMadeAgain(() => Save(kept), () => saved.Forget(root)), clear);
         // A folder of ours that is cleared does not come back either: what is kept of it waits for the next run.
@@ -190,6 +196,36 @@ public sealed partial class SnowflakeInstall(
 
     /// <summary>What an earlier run kept and did not finish with, or null.</summary>
     private KeptSharing? SavedBefore() => KeptSharing.From(saved?.Read(root));
+
+    private KeptSharing ToKeep(bool serviceThere)
+    {
+        KeptSharing kept = SavedBefore() ?? Kept(serviceThere);
+        return kept.Reader is null ? kept with { Reader = ReaderNow(serviceThere) } : kept;
+    }
+
+    /// <summary>
+    /// The one person named as the reader: in the service's rules, or, when they name nobody (a set-up cut short writes them last) or there is no
+    /// service, in the rules of a folder of ours. Null when nobody is named, or several are.
+    /// </summary>
+    /// <exception cref="RulesNotReadException">Windows did not give the service's rules.</exception>
+    private string? ReaderNow(bool serviceThere)
+    {
+        if (serviceThere)
+        {
+            ScResult shown = sc.RunAsync(SnowflakeServiceCommands.SdShow(service), CancellationToken.None).GetAwaiter().GetResult();
+            if (!shown.Ok) { throw new RulesNotReadException(); }
+            try
+            {
+                IReadOnlyList<string> people = ServiceSddl.PeopleNamed(shown.Output);
+                if (people.Count != 0) { return people is [string one] ? one : null; }
+            }
+            catch (ArgumentException) { }   // not a service's rules: they name nobody
+        }
+        try { return FolderIsOurs() ? files.ReaderOf(root) : null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException && !KeptSharing.IsHeld(e)) { return null; }
+    }
+
+    private sealed class RulesNotReadException() : Exception("The service's permissions could not be read.");
 
     private void Save(KeptSharing kept)
     {

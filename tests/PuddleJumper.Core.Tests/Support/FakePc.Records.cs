@@ -14,6 +14,15 @@ internal sealed partial class FakePc : IServiceRecords
     /// <summary>The service's key cannot be read.</summary>
     public bool RecordUnreadable { get; set; }
 
+    /// <summary>Makes the folder's marker say <paramref name="appLine"/> where it says whose it is (nothing when empty), and the service carry this record.</summary>
+    public void NameApp(string appLine, string? record)
+    {
+        string marker = System.Text.Encoding.ASCII.GetString(Folder![SnowflakeLayout.MarkerName]);
+        string named = marker.Replace(SnowflakeLayout.SetUpByPuddleJumperLine + "\r\n", appLine.Length == 0 ? string.Empty : appLine + "\r\n", StringComparison.Ordinal);
+        Folder[SnowflakeLayout.MarkerName] = System.Text.Encoding.ASCII.GetBytes(named);
+        ServiceRecord = record;
+    }
+
     public void Write(string service)
     {
         Log.Add("record write");

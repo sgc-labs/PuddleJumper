@@ -1,11 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.Security.AccessControl;
+
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>The folder's permissions and the port picker.</summary>
 public sealed class SnowflakeSetupPiecesTests
 {
     private const string Sid = "S-1-5-80-1-2-3-4-5";
+
+    /// <summary>The person whose settings and numbers these are is read back from the folder's own rules: one person, never a group, a service or one of several.</summary>
+    [Theory]
+    [InlineData("", null)]
+    [InlineData("(A;OICI;0x1200a9;;;S-1-5-21-1-2-3-1001)", "S-1-5-21-1-2-3-1001")]
+    [InlineData("(A;OICI;0x1200a9;;;S-1-5-21-1-2-3-1001)(A;;FR;;;S-1-5-21-1-2-3-1001)", "S-1-5-21-1-2-3-1001")]
+    [InlineData("(A;OICI;0x1200a9;;;S-1-5-21-1-2-3-1001)(A;OICI;0x1200a9;;;S-1-5-21-1-2-3-1002)", null)]
+    [InlineData("(A;OICI;0x1200a9;;;BU)(A;OICI;0x1200a9;;;WD)", null)]
+    [InlineData("(D;OICI;0x1200a9;;;S-1-5-21-1-2-3-1001)", null)]
+    public void TheOnePersonAFoldersRulesNameIsReadBack(string added, string? person)
+    {
+        RawSecurityDescriptor rules = new(SnowflakeLayoutRights.RootSddl(Sid, null) + added);
+        byte[] bytes = new byte[rules.BinaryLength];
+        rules.GetBinaryForm(bytes, 0);
+        Assert.Equal(person, SnowflakeLayoutRights.ReaderIn(bytes));
+    }
 
     [Fact]
     public void RootSddlAdminsAndSystemFullServiceAndUserRead()

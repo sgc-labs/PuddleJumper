@@ -510,6 +510,7 @@ public sealed class SnowflakeWindowsTests
 
         Assert.DoesNotContain(Users, Who(root.GetAccessControl()));
         Assert.Contains(Me, Who(root.GetAccessControl()));
+        Assert.Equal(Me, new ProxyFolder().ReaderOf(temp.Path));
         Assert.DoesNotContain(Users, Who(conf.GetAccessControl()));
         Assert.Contains(Me, Who(conf.GetAccessControl()));
         Assert.Contains(ServiceSid, Who(conf.GetAccessControl()));

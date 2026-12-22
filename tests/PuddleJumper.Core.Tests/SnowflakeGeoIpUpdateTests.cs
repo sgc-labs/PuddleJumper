@@ -13,7 +13,7 @@ public sealed class SnowflakeGeoIpUpdateTests
     private static readonly DateTime Old = new(2026, 8, 14, 4, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime New = new(2026, 11, 13, 4, 47, 8, DateTimeKind.Utc);
 
-    private static SnowflakeGeoIpUpdate Update(FakePc pc, Func<TimeSpan, CancellationToken, Task>? delay = null) => new(pc, pc, pc, pc, pc, pc, Root, Service, delay ?? ((_, _) => Task.CompletedTask));
+    private static SnowflakeGeoIpUpdate Update(FakePc pc, Func<TimeSpan, CancellationToken, Task>? delay = null) => new(pc, pc, pc, pc, pc, pc, Root, pc, Service, delay ?? ((_, _) => Task.CompletedTask));
 
     /// <summary>The request the app sends: the account it runs as, and nothing else.</summary>
     private static Dictionary<string, JsonElement> Mine(string userSid = FakePc.UserSid) => new() { ["userSid"] = JsonSerializer.SerializeToElement(userSid) };
@@ -486,6 +486,24 @@ public sealed class SnowflakeGeoIpUpdateTests
             Assert.Empty(Moves(pc));
             Assert.DoesNotContain("lists fetch", pc.Log);   // not even looked for
         }
+    }
+
+    [Theory]
+    [InlineData("app=Chappaai", RegistryServiceRecords.RecordValue, false)]   // the marker is never outvoted
+    [InlineData(SnowflakeLayout.SetUpByPuddleJumperLine, "Chappaai", false)]
+    [InlineData("", null, false)]   // nothing says whose it is
+    [InlineData("", RegistryServiceRecords.RecordValue, true)]
+    [InlineData(SnowflakeLayout.SetUpByPuddleJumperLine, null, true)]
+    public async Task OnlySharingPuddleJumperMadeGetsTheLists(string appLine, string? record, bool ours)
+    {
+        FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
+        pc.NameApp(appLine, record);
+        ElevatedResult r = await RunAsync(pc);
+        Assert.Equal(ours, r.Done);
+        if (ours) { return; }
+        Assert.Equal(ElevatedWhy.NotThisProxy, r.Why);
+        Assert.Empty(Moves(pc));
+        Assert.DoesNotContain("lists fetch", pc.Log);
     }
 
     [Fact]

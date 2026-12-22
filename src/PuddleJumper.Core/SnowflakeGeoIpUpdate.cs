@@ -24,9 +24,10 @@ namespace PuddleJumper.Core;
 /// <param name="source">Where the new lists come from.</param>
 /// <param name="runtime">Waiting for a proxy that was started.</param>
 /// <param name="root">The proxy's folder.</param>
+/// <param name="records">The record on the service that says whose it is; read, never written here.</param>
 /// <param name="service">The service's name.</param>
 /// <param name="delay">Waits (replaceable in tests).</param>
-public sealed class SnowflakeGeoIpUpdate(IServiceManager sc, IProxyFiles files, IProxyConf conf, IProxyLists lists, IGeoIpSource source, IProxyRuntime runtime, string root,
+public sealed class SnowflakeGeoIpUpdate(IServiceManager sc, IProxyFiles files, IProxyConf conf, IProxyLists lists, IGeoIpSource source, IProxyRuntime runtime, string root, IServiceRecords records,
     string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
@@ -71,7 +72,7 @@ public sealed class SnowflakeGeoIpUpdate(IServiceManager sc, IProxyFiles files, 
             string? image = _service.Config(op.Service, ct)?.ImagePath;
             if (!string.Equals(image, SnowflakeLayout.ImagePath(op.Root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (op.Files.FolderProblem(op.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
-            if (!SnowflakeLayout.MarkerIsFor(op.Files.CheckedMarker(op.Root), op.Service)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+            if (!SnowflakeLayout.IsPuddleJumpers(op.Files.CheckedMarker(op.Root), op.Service, op.Records)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             // The person is the one who set it up: the service lets them start, stop and pause it (the helper itself already refused any account but the app's).
             if (!await _service.IsThePersonsAsync(op.Service, userSid, ct).ConfigureAwait(false)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             _oldConf = op.Conf.Read(op.Root);
@@ -195,6 +196,8 @@ public sealed class SnowflakeGeoIpUpdate(IServiceManager sc, IProxyFiles files, 
     private IProxyRuntime Runtime => runtime;
 
     private string Root => root;
+
+    private IServiceRecords Records => records;
 
     private string Service => service;
 

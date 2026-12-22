@@ -193,7 +193,8 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
                 if (ServiceState is null) { return Task.FromResult(new ScResult(1060, OpenFailed)); }
                 if (DeleteExitCode is { } code) { return Task.FromResult(new ScResult(code, DeleteOutput ?? $"[SC] DeleteService FAILED {code}:\r\n\r\n{(code == 1072 ? "The specified service has been marked for deletion." : "Access is denied.")}\r\n\r\n")); }
                 ServiceState = null;
-                ServiceRecord = null;   // Windows deletes the service's key, and the record on it, with the service
+                ServiceRecord = null;   // Windows deletes the service's key, and the record and rules on it, with the service
+                Sddl = Original;
                 return Task.FromResult(new ScResult(0, "[SC] DeleteService SUCCESS"));
             case "config":
                 StartType = args[3];
@@ -265,7 +266,9 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     /// <summary>What <see cref="ProtectFolders"/> was last asked for, or null when it never was.</summary>
     public (string Root, string ServiceSid, string? UserSid)? FoldersProtected { get; set; }
 
-    public void ProtectFolders(string root, string serviceSid, string? userSid) => FoldersProtected = (root, serviceSid, userSid);
+    public void ProtectFolders(string root, string serviceSid, string? userSid) => (FoldersProtected, FolderReaderSid) = ((root, serviceSid, userSid), userSid);
+
+    public string? ReaderOf(string root) => Folder is not null && FolderRoot == root ? FolderReaderSid : null;
 
     public string? FolderProblem(string root) => FolderUnsafe;
 

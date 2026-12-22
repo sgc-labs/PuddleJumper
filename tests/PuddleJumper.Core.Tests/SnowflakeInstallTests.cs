@@ -835,6 +835,95 @@ public sealed class SnowflakeInstallTests
         Assert.True(pc.Log.IndexOf("kept forget") < pc.Log.LastIndexOf("parent remove"));   // the folder above goes only when it is empty
     }
 
+    // ---- made again: the person who sees the numbers and settings stays the same
+
+    private static async Task<FakePc> BrokenAsync(string how)
+    {
+        if (how == "service gone") { return await ToBeMadeAgainAsync(); }
+        FakePc pc = await WithEarlierSetUpAsync("STOPPED");
+        if (how == "folder gone") { (pc.FolderRoot, pc.Folder) = (null, null); }
+        else { pc.Unfinished = true; }
+        if (how == "cut short before the rules") { pc.Sddl = FakePc.Original; }   // the folder is made first: only it names the person yet
+        return pc;
+    }
+
+    private static void OnlyTheFirstPersonSees(FakePc pc)
+    {
+        Assert.Equal(FakePc.UserSid, pc.FolderReaderSid);
+        Assert.Equal([FakePc.UserSid], ServiceSddl.PeopleGranted(pc.Sddl));
+        Assert.DoesNotContain(Other, pc.Sddl, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("service gone", false, false)]
+    [InlineData("service gone", true, false)]
+    [InlineData("service gone", false, true)]
+    [InlineData("cut short", false, false)]
+    [InlineData("cut short", true, false)]
+    [InlineData("cut short", false, true)]
+    [InlineData("cut short before the rules", false, false)]
+    [InlineData("folder gone", false, false)]
+    [InlineData("folder gone", true, false)]
+    [InlineData("folder gone", false, true)]
+    public async Task WhoeverMakesSharingAgainThePersonAlreadyThereStaysTheReader(string how, bool byTheInstaller, bool protection)
+    {
+        FakePc pc = await BrokenAsync(how);
+        Assert.True((await RunAsync(pc, Other, protection, byTheInstaller)).Done);
+        OnlyTheFirstPersonSees(pc);
+        Assert.Null(pc.SavedBeside);
+    }
+
+    [Theory]
+    [InlineData("service gone")]
+    [InlineData("cut short")]
+    [InlineData("folder gone")]
+    public async Task ThePersonIsStillKnownAfterARunThatFailed(string how)
+    {
+        FakePc pc = await BrokenAsync(how);
+        pc.ThrowOnCreateFolder = true;
+        Assert.False((await RunAsync(pc, Other)).Done);
+        Assert.Equal((null, null), (pc.ServiceState, pc.FolderRoot));   // nothing on the PC names the person any more
+        pc.ThrowOnCreateFolder = false;
+        Assert.True((await RunAsync(pc, Other)).Done);
+        OnlyTheFirstPersonSees(pc);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WithNobodyOrSeveralNamedTheAccountGivenIsTheReaderOfSharingMadeAgain(bool several)
+    {
+        FakePc pc = await BrokenAsync("folder gone");
+        pc.Sddl = several ? ServiceSddl.WithUser(pc.Sddl, "S-1-5-21-1000000000-2000000000-3000000000-1003", grant: true, ServiceSddl.StartStopPauseRights) : FakePc.Original;
+        Assert.True((await RunAsync(pc, Other)).Done);
+        Assert.Equal(Other, pc.FolderReaderSid);
+        Assert.Contains(Other, ServiceSddl.PeopleGranted(pc.Sddl));
+    }
+
+    [Theory]
+    [InlineData("cut short")]
+    [InlineData("folder gone")]
+    public async Task NothingIsClearedWhenTheRulesThatNameThePersonCannotBeRead(string how)
+    {
+        FakePc pc = await BrokenAsync(how);
+        pc.FailCommand = "sdshow";
+        pc.Log.Clear();
+        ElevatedResult r = await RunAsync(pc, Other);
+        Assert.False(r.Done);
+        Assert.NotEqual(ElevatedRunner.CouldNotFinish, r.Reason);
+        Assert.DoesNotContain("sc delete", pc.Log);
+        Assert.DoesNotContain("folder remove", pc.Log);
+    }
+
+    [Fact]
+    public async Task RulesThatAreNotAServicesNameNobody()
+    {
+        FakePc pc = await BrokenAsync("folder gone");
+        pc.Sddl = "not rules";
+        Assert.True((await RunAsync(pc, Other)).Done);
+        Assert.Equal(Other, pc.FolderReaderSid);
+    }
+
     [Fact]
     public async Task AFirstSetUpSavesNothing()
     {
@@ -858,6 +947,10 @@ public sealed class SnowflakeInstallTests
         Assert.Null(odd.Settings);
         Assert.Empty(KeptSharing.From(Encoding.ASCII.GetBytes("{\"Totals\":{\"state.json\":null}}"))!.Totals);
         Assert.Null(KeptSharing.From((kept with { RateMbit = null }).ToBytes())!.RateMbit);   // still not known, never "none"
+        Assert.Null(back.Reader);
+        Assert.Equal(FakePc.UserSid, KeptSharing.From((kept with { Reader = FakePc.UserSid }).ToBytes())!.Reader);
+        foreach (string nobody in new[] { "BU", "S-1-5-32-545", "S-1-1-0", "", "someone" }) { Assert.Null(KeptSharing.From((kept with { Reader = nobody }).ToBytes())!.Reader); }
+        Assert.True((KeptSharing.Nothing(limitLost: false) with { Reader = FakePc.UserSid }).IsWorthSaving);
     }
 
     // ---- switched off

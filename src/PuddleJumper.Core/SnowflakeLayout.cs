@@ -70,6 +70,14 @@ public static partial class SnowflakeLayout
     public static bool MarkerNamesNoApp(string? text, string service) =>
         MarkerIsFor(text, service) && !Lines(text!).Any(l => l.StartsWith("app=", StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// True when the sharing is provably Puddle Jumper's: the marker says so, or it names no app and the service carries Puddle Jumper's record.
+    /// Never when that record names another app.
+    /// </summary>
+    public static bool IsPuddleJumpers(string? marker, string service, IServiceRecords? records) =>
+        records?.NamesAnother(service) != true
+        && (MarkerProvesPuddleJumper(marker, service) || (MarkerNamesNoApp(marker, service) && records?.ProvesPuddleJumper(service) == true));
+
     private static string[] Lines(string text) => text.Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
 
     /// <summary>The SHA-256 of bytes, as 64 lowercase hex digits.</summary>

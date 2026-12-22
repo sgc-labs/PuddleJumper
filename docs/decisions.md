@@ -47,7 +47,7 @@ Puddle Jumper's own design and architecture decisions, newest first: what was de
 ## Removing
 
 **A removal takes only sharing proven to be Puddle Jumper's** (19 Dec 2026). Chappa'ai can set up the same Snowflake service and folder.
-- The folder's `sgc-setup.txt` must name this service, say `kind=snowflake` and have exactly one `app=` line, `app=PuddleJumper`. The helper leaves anything else as it is, and so it does when the service's own `SgcApp` record names another app. Only a change of settings or of the lists of countries does not ask that record.
+- The folder's `sgc-setup.txt` must name this service, say `kind=snowflake` and have exactly one `app=` line, `app=PuddleJumper`. The helper leaves anything else as it is, and so it does when the service's own `SgcApp` record names another app.
 - The trade-off: a folder whose proof file a cut-short setup left unfinished is refused too.
 
 **An uninstall does not leave sharing on with no app to stop it** (22 Dec 2026). After the helper, Windows Installer's own `ServiceControl` step stops and deletes the service, and the removal fails if it cannot.

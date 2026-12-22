@@ -32,9 +32,10 @@ public interface IProxyStatus
 /// If any step fails, the earlier steps are undone, newest first.
 /// </summary>
 /// <param name="files">The proxy's folder; checked, never changed here.</param>
+/// <param name="records">The record on the service that says whose it is; read, never written here.</param>
 /// <param name="program">Read only to learn which program is installed. Older programs refuse a settings file with an unknown line, so <c>PauseOnMetered</c> is added only for a program known to read it, and never without both this and <paramref name="pinnedSha256"/>. A line already there is kept unless the request turns it off.</param>
 /// <param name="pinnedSha256">The SHA-256 of the program this app was built with.</param>
-public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles files, IProxyConf conf, IProxyStatus status, IProxyRuntime runtime, string root,
+public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles files, IProxyConf conf, IProxyStatus status, IProxyRuntime runtime, string root, IServiceRecords records,
     string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null, IKeptLogs? logs = null,
     IProxyProgram? program = null, string? pinnedSha256 = null, IReadOnlyCollection<string>? earlierMeteredSha256 = null) : IElevatedOperation
 {
@@ -141,7 +142,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             string? image = _service.Config(op.Service, ct)?.ImagePath;
             if (!string.Equals(image, SnowflakeLayout.ImagePath(op.Root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (op.Files.FolderProblem(op.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
-            if (!SnowflakeLayout.MarkerIsFor(op.Files.CheckedMarker(op.Root), op.Service)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+            if (!SnowflakeLayout.IsPuddleJumpers(op.Files.CheckedMarker(op.Root), op.Service, op.Records)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             // The person is the one who set it up: the service lets them start, stop and pause it (the helper itself already refused any account but the app's).
             if (!await _service.IsThePersonsAsync(op.Service, userSid, ct).ConfigureAwait(false)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (changes.RateMbit is not null && op.Limits!.Find(SnowflakeProxy.SpeedLimitName(op.Service)) is { } limit)
@@ -343,6 +344,8 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
     private IProxyRuntime Runtime => runtime;
 
     private string Root => root;
+
+    private IServiceRecords Records => records;
 
     private string Service => service;
 

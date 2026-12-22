@@ -11,7 +11,7 @@ public sealed class SnowflakeSettingsChangeTests
     private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
     private const string Service = "SgcSnowflake";
 
-    private static SnowflakeSettingsChange Change(FakePc pc) => new(pc, pc, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, logs: pc, program: pc, pinnedSha256: FakePc.ExeSha);
+    private static SnowflakeSettingsChange Change(FakePc pc) => new(pc, pc, pc, pc, pc, Root, pc, Service, (_, _) => Task.CompletedTask, logs: pc, program: pc, pinnedSha256: FakePc.ExeSha);
 
     private static Dictionary<string, JsonElement> Args(params (string Key, object Value)[] values) =>
         values.ToDictionary(v => v.Key, v => JsonSerializer.SerializeToElement(v.Value));
@@ -242,6 +242,34 @@ public sealed class SnowflakeSettingsChangeTests
         Assert.DoesNotContain("sc control", pc.Log);
     }
 
+    [Theory]
+    [InlineData("app=Chappaai", null)]
+    [InlineData("app=Chappaai", RegistryServiceRecords.RecordValue)]   // the marker is never outvoted
+    [InlineData(SnowflakeLayout.SetUpByPuddleJumperLine, "Chappaai")]
+    [InlineData("", "Chappaai")]
+    [InlineData("", null)]   // nothing says whose it is
+    public async Task SharingAnotherAppMayHaveMadeIsNeverChanged(string appLine, string? record)
+    {
+        FakePc pc = await WithProxyAsync();
+        pc.NameApp(appLine, record);
+        ElevatedResult r = await RunAsync(pc, ("capacity", 25));
+        Assert.Equal((false, ElevatedWhy.NotThisProxy), (r.Done, r.Why));
+        Assert.DoesNotContain("conf write", pc.Log);
+        Assert.DoesNotContain("sc control", pc.Log);
+    }
+
+    [Theory]
+    [InlineData(SnowflakeLayout.SetUpByPuddleJumperLine, null)]
+    [InlineData(SnowflakeLayout.SetUpByPuddleJumperLine, RegistryServiceRecords.RecordValue)]
+    [InlineData("", RegistryServiceRecords.RecordValue)]
+    public async Task SharingPuddleJumperMadeIsChanged(string appLine, string? record)
+    {
+        FakePc pc = await WithProxyAsync();
+        pc.NameApp(appLine, record);
+        Assert.True((await RunAsync(pc, ("capacity", 25))).Done);
+        Assert.Contains("conf write", pc.Log);
+    }
+
     [Fact]
     public async Task ASettingsFileChappaaiDidNotWriteIsNeverRewritten()
     {
@@ -425,7 +453,7 @@ public sealed class SnowflakeSettingsChangeTests
     public async Task AnOperationWithNoWayToDeleteLogsDoesNotPretendTo()
     {
         FakePc pc = await WithProxyAsync();
-        SnowflakeSettingsChange bare = new(pc, pc, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask);
+        SnowflakeSettingsChange bare = new(pc, pc, pc, pc, pc, Root, pc, Service, (_, _) => Task.CompletedTask);
         ElevatedResult r = await ElevatedRunner.RunAsync(bare, new ElevatedRequest(SnowflakeSettingsChange.OperationName, Mine(("keepLogs", false), ("deleteLogs", true)), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
         Assert.False(r.Done);
         Assert.Equal(ElevatedRunner.CouldNotGoAhead, r.Reason);
@@ -513,7 +541,7 @@ public sealed class SnowflakeSettingsChangeTests
         FakePc pc = await WithProxyAsync();
         Assert.True((await RunAsync(pc, ("pauseOnMetered", true))).Done);
         pc.Folder![SnowflakeLayout.ExeName] = [1, 2, 3];
-        SnowflakeSettingsChange change = new(pc, pc, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, logs: pc, program: pc, pinnedSha256: FakePc.ExeSha,
+        SnowflakeSettingsChange change = new(pc, pc, pc, pc, pc, Root, pc, Service, (_, _) => Task.CompletedTask, logs: pc, program: pc, pinnedSha256: FakePc.ExeSha,
             earlierMeteredSha256: [SnowflakeLayout.Sha256([1, 2, 3])]);
         ElevatedResult r = await ElevatedRunner.RunAsync(change, new ElevatedRequest(SnowflakeSettingsChange.OperationName, Mine(("capacity", 7)), Guid.NewGuid().ToString("D")),
             _ => Task.CompletedTask, CancellationToken.None);
