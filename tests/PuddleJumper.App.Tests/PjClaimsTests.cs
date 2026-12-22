@@ -73,10 +73,10 @@ public sealed class PjClaimsTests
         {
             w.Apply(new SnowflakeReading { State = ProxyState.Running, BrokerOk = true, BridgeOk = true, NatType = "open", ClientsNow = people }, DateTimeOffset.Now);
             Assert.Contains(SnowflakeSummary.AddressesMore, w.ADetails.Text, StringComparison.Ordinal);   // the screen reader reads ADetails.Text, so it reads the same words
-            Assert.DoesNotContain("Resource Monitor", w.AHero.Headline + w.AHero.Line, StringComparison.Ordinal);   // behind Learn more, not on show (the word budget)
+            Assert.DoesNotContain("firewall", w.AHero.Headline + w.AHero.Line, StringComparison.Ordinal);   // behind Learn more, not on show (the word budget)
         }
         w.Apply(new SnowflakeReading { State = ProxyState.PausedByUser, BrokerOk = true, BridgeOk = true }, DateTimeOffset.Now);
-        Assert.DoesNotContain("Resource Monitor", w.ADetails.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("firewall", w.ADetails.Text, StringComparison.Ordinal);
         w.Close();
     });
 
@@ -84,14 +84,8 @@ public sealed class PjClaimsTests
     public void TheAddressSentenceClaimsNoMoreThanTheCode()
     {
         string s = SnowflakeSummary.AddressesMore;
-        Assert.Contains("Resource Monitor", s, StringComparison.Ordinal);   // only as what the person sees on screen
-        Assert.Contains("firewall's log", s, StringComparison.Ordinal);
-        Assert.Contains("addresses you do not recognise", s, StringComparison.Ordinal);
-        Assert.Contains("Many will be the people being helped and the servers that help people find you or pass their traffic on", s, StringComparison.Ordinal);   // not only people; the companies are named on About and in setup
-        Assert.Contains("normal for sharing like this", s, StringComparison.Ordinal);
-        Assert.Contains("The sharing program does not browse or open your files", s, StringComparison.Ordinal);   // scoped to the program, not to every address on screen
-        Assert.Contains("does not show who they are", s, StringComparison.Ordinal);   // the host exposes no address
-        Assert.Contains("does not save a list of them", s, StringComparison.Ordinal);   // state.json holds counts only
+        Assert.StartsWith("Your firewall may show addresses you do not know.", s, StringComparison.Ordinal);   // only as what the person sees on screen
+        Assert.EndsWith("Many are people you are helping.", s, StringComparison.Ordinal);   // many, not all: the servers sharing uses are among them, and the README names both
         foreach (string word in new[] { "proxy", "Snowflake", "visitor", "relay", "broker", "bridge", "service", "NAT", "Stargate", "gate", "encrypt", "never", "always", "no one", "nobody", "many addresses" })
         {
             Assert.DoesNotContain(word, s, StringComparison.OrdinalIgnoreCase);   // nothing the code does not prove: not "encrypted", not "never kept", not a count of addresses

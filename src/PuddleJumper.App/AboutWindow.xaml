@@ -23,7 +23,7 @@
                 <d:BrandHeader x:Name="ABanner" Style="{DynamicResource Brand.Style.Banner}" Title="Puddle Jumper">
                     <d:BrandHeader.Mark>
                         <shell:MarkView x:Name="AMark" Stretch="Uniform"
-                                        AutomationProperties.Name="Puddle Jumper's logo: a ring seen at an angle, with a small spaceship that has just come out of it" />
+                                        AutomationProperties.Name="Puddle Jumper's logo" />
                     </d:BrandHeader.Mark>
                     <!-- The version, and right under it what there is to do about a newer one: the check, or once a newer version is known the button that gets it.
                          What a check came to is said under the button, where the person is looking. Nothing is downloaded or installed by the app. -->
@@ -31,9 +31,9 @@
                         <StackPanel>
                             <TextBlock x:Name="AVersion" TextAlignment="Center" TextWrapping="Wrap" />
                             <Button x:Name="ACheckNew" Content="Check for a newer version" Style="{DynamicResource Brand.Style.Button.Header.Edged}" HorizontalAlignment="Center" Margin="0,12,0,0" Click="OnCheckNew"
-                                    AutomationProperties.HelpText="Asks GitHub if a newer version is out. Nothing is downloaded." />
+                                    AutomationProperties.HelpText="Asks GitHub, which sees your internet address. Nothing is downloaded." />
                             <Button x:Name="AGetNew" Style="{DynamicResource Brand.Style.Button.Header.Edged}" HorizontalAlignment="Center" Margin="0,12,0,0" Click="OnGetNew"
-                                    AutomationProperties.HelpText="Opens the page Puddle Jumper is downloaded from, in your browser." Visibility="Collapsed" />
+                                    AutomationProperties.HelpText="Opens in your browser." Visibility="Collapsed" />
                             <!-- What the check came to: a shape and the words, so it is never said by colour alone. The row, and with it the words, shows only once a check has answered. -->
                             <Grid x:Name="ANewRow" HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed">
                                 <Grid.ColumnDefinitions>
@@ -57,7 +57,7 @@
                               AutomationProperties.Name="Is it safe for me">
                         <StackPanel x:Name="AAnswers">
                             <Button x:Name="ALegalFaq" Content="Open the legal FAQ" Style="{DynamicResource Brand.Style.Button.Quiet}" HorizontalAlignment="Left" Margin="0,4,0,0" Click="OnLegalFaq"
-                                    AutomationProperties.HelpText="Opens the Tor Project's legal FAQ for Tor relay operators in your browser." />
+                                    AutomationProperties.HelpText="Opens in your browser." />
                         </StackPanel>
                     </d:Disclosure>
 
@@ -74,17 +74,17 @@
                     <!-- a wrapping row: with a long translation or a big font the three buttons go onto a second line, never off the edge -->
                     <WrapPanel HorizontalAlignment="Center" Margin="0,16,0,-8">
                         <Button x:Name="ALicence" Content="Licence" Style="{DynamicResource Brand.Style.Button.Quiet}" Margin="4,0,4,8" Click="OnLicence"
-                                AutomationProperties.HelpText="Opens the licence, GNU GPL version 3 or later." />
+                                AutomationProperties.HelpText="GNU GPL, version 3 or later." />
                         <Button x:Name="ASource" Content="Source code" Style="{DynamicResource Brand.Style.Button.Quiet}" Margin="4,0,4,8" Click="OnSource"
-                                AutomationProperties.HelpText="Opens the source code page in your browser." />
+                                AutomationProperties.HelpText="Opens in your browser." />
                         <Button x:Name="ANotices" Content="Other software" Style="{DynamicResource Brand.Style.Button.Quiet}" Margin="4,0,4,8" Click="OnNotices"
-                                AutomationProperties.HelpText="Opens the list of other software it uses, and their licences." />
+                                AutomationProperties.HelpText="Software it uses, and the licences." />
                     </WrapPanel>
                     <!-- One line under the button says what it is for. The label stays short and the detail is the help text, so a screen reader
                          and voice commands use the same name as the button. -->
                     <Button x:Name="AReport" Content="Save a log file" Style="{DynamicResource Brand.Style.Button.Secondary}" HorizontalAlignment="Center" Margin="0,8,0,0" Click="OnReport"
                             AutomationProperties.Name="Save a log file"
-                            AutomationProperties.HelpText="Saves a text file about sharing on this PC, for someone helping you. Nothing is sent." />
+                            AutomationProperties.HelpText="A text file for someone helping you. Nothing is sent." />
                     <TextBlock x:Name="AReportAbout" Style="{DynamicResource Brand.Style.Text.Secondary}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0" />
                     <TextBlock x:Name="AReportState" Style="{DynamicResource Brand.Style.Text.Body}" TextAlignment="Center" Margin="0,12,0,0"
                                AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
@@ -105,16 +105,15 @@
                                  Visibility="Collapsed" />
                     </Grid>
 
-                    <!-- The small print: the notice GPL-3.0 asks for, who sees the address and where the data goes, what Snowflake is (the one place besides the setup
-                         notice that says so), and that this is not the Tor Project's. Closed until the person opens it. -->
-                    <d:Disclosure x:Name="ASmallPrint" Header="Legal, and what is shared" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,16,0,0" HorizontalContentAlignment="Center"
-                              AutomationProperties.Name="Legal, and what is shared">
+                    <!-- The small print: the notice GPL-3.0 asks for, whose Snowflake is, and that this is not the Tor Project's. Who sees the address and where the data goes
+                         is in the answers above. Closed until the person opens it. -->
+                    <d:Disclosure x:Name="ASmallPrint" Header="Legal" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,16,0,0" HorizontalContentAlignment="Center"
+                              AutomationProperties.Name="Legal">
                         <StackPanel>
                             <TextBlock x:Name="ALegal" Style="{DynamicResource Brand.Style.Text.Caption}" />
-                            <TextBlock x:Name="AShare" Style="{DynamicResource Brand.Style.Text.Caption}" Margin="0,8,0,0" />
                             <TextBlock x:Name="ASnowflake" Style="{DynamicResource Brand.Style.Text.Caption}" Margin="0,8,0,0" />
                             <TextBlock x:Name="ANotAffiliated" Style="{DynamicResource Brand.Style.Text.Caption}" Margin="0,8,0,0"
-                                       Text="Puddle Jumper is not affiliated with the Tor Project. Tor is a trademark of The Tor Project, Inc." />
+                                       Text="Tor is a trademark of The Tor Project, Inc." />
                         </StackPanel>
                     </d:Disclosure>
                 </StackPanel>
@@ -123,8 +122,7 @@
 
         <Border Grid.Row="1" Style="{DynamicResource Brand.Style.FooterBar}">
             <Button x:Name="AClose" Content="Close" Style="{DynamicResource Brand.Style.Button.Primary}" HorizontalAlignment="Right"
-                    IsDefault="True" IsCancel="True"
-                    AutomationProperties.HelpText="Closes this window." />
+                    IsDefault="True" IsCancel="True" />
         </Border>
     </Grid>
 </Window>

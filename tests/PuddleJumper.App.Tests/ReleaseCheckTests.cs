@@ -287,7 +287,7 @@ public sealed class ReleaseCheckTests
     {
         PjAbout w = About(_ => Task.FromResult<ReleaseVersion?>(null));
         Assert.Equal("Check for a newer version", w.ACheckNew.Content);
-        Assert.Equal("Asks GitHub if a newer version is out. Nothing is downloaded.", AutomationProperties.GetHelpText(w.ACheckNew));
+        Assert.Equal("Asks GitHub, which sees your internet address. Nothing is downloaded.", AutomationProperties.GetHelpText(w.ACheckNew));
         Assert.Equal(Visibility.Collapsed, w.ANewState.Visibility);
         Assert.Equal(Visibility.Collapsed, w.AGetNew.Visibility);
         w.Close();
@@ -303,7 +303,7 @@ public sealed class ReleaseCheckTests
         Click(w.ACheckNew);
         Assert.True(Sta.Until(() => w.AGetNew.Visibility == Visibility.Visible));
         Assert.Equal("Get newer version 0.9.2", w.AGetNew.Content);
-        Assert.Equal("Opens the page Puddle Jumper is downloaded from, in your browser.", AutomationProperties.GetHelpText(w.AGetNew));
+        Assert.Equal("Opens in your browser.", AutomationProperties.GetHelpText(w.AGetNew));
         Assert.Equal(Visibility.Collapsed, w.ACheckNew.Visibility);
         Assert.Equal(Visibility.Collapsed, w.ANewState.Visibility);   // the button says it
         Assert.Equal("0.9.2", news.Newer?.Text);   // the main window and the tray hear of it too
@@ -509,7 +509,6 @@ public sealed class ReleaseCheckTests
         try
         {
             Assert.Equal("Later", w.AReleaseLater.Content);
-            Assert.Equal("Puts this note away for now.", AutomationProperties.GetHelpText(w.AReleaseLater));
             Click(w.AReleaseLater);
             Assert.Equal(Visibility.Collapsed, w.ARelease.Visibility);
             Assert.False(news.NoteWanted);

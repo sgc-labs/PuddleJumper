@@ -138,7 +138,7 @@ public sealed class SnowflakeServiceControlTests
         Assert.Equal("Sharing did not start. Try again shortly.", SnowflakeServiceControl.Sentence(ControlResult.Refused, ControlAction.Start));
         Assert.Equal("Sharing is switched off on this PC.", SnowflakeServiceControl.Sentence(ControlResult.SwitchedOff, ControlAction.Start));
         Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Failed), SnowflakeServiceControl.Sentence(ControlResult.Refused));   // nothing pressed: no guess at what did not happen
-        Assert.Equal("Windows did not take that, so try again.", SnowflakeServiceControl.Sentence(ControlResult.Failed));
+        Assert.Equal("Puddle Jumper could not do that. Try again.", SnowflakeServiceControl.Sentence(ControlResult.Failed));
         foreach (ControlResult r in Enum.GetValues<ControlResult>())
         {
             foreach (ControlAction a in Enum.GetValues<ControlAction>())

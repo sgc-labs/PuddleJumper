@@ -29,8 +29,7 @@
             <ContentControl Style="{StaticResource Brand.Style.Card}" Padding="0">
                 <StackPanel>
                     <shell:EdgeRow Style="{StaticResource ARow}">
-                        <CheckBox x:Name="ALimitPeople" Style="{StaticResource Brand.Style.Switch}" Content="Limit people at once" IsChecked="True"
-                                  AutomationProperties.HelpText="When on, you can set the most people at once." />
+                        <CheckBox x:Name="ALimitPeople" Style="{StaticResource Brand.Style.Switch}" Content="Limit people at once" IsChecked="True" />
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Top">
                             <TextBox x:Name="APeople" Style="{StaticResource ANumber}" Text="10" AutomationProperties.Name="Limit people at once, how many"
                                      AutomationProperties.HelpText="A whole number from 1 to 200." />
@@ -38,20 +37,19 @@
                             <d:InfoGlyphButton x:Name="APeopleInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About limiting people at once" />
                         </StackPanel>
                     </shell:EdgeRow>
-                    <TextBlock Text="The most people who can use it at the same time. A change stops sharing for at least 3 minutes: a lower limit at once, moving anyone using it now to another volunteer's computer, and a higher one once nobody is connected." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
+                    <TextBlock Text="A change can stop sharing for at least 3 minutes. A higher limit waits until nobody is connected." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
                                Visibility="{Binding IsChecked, ElementName=APeopleInfo, Converter={StaticResource AShow}}" />
                     <Separator Style="{StaticResource Brand.Style.Divider}" />
 
                     <shell:EdgeRow Style="{StaticResource ARow}">
-                        <CheckBox x:Name="ALimitMonth" Style="{StaticResource Brand.Style.Switch}" Content="Limit data each month" IsChecked="True"
-                                  AutomationProperties.HelpText="When on, you can set the most data it uses each month, and the day the month starts." />
+                        <CheckBox x:Name="ALimitMonth" Style="{StaticResource Brand.Style.Switch}" Content="Limit data each month" IsChecked="True" />
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Top">
-                            <TextBox x:Name="AGB" Style="{StaticResource ANumber}" Text="50" AutomationProperties.Name="Limit data each month, in gigabytes, sent and received together" />
+                            <TextBox x:Name="AGB" Style="{StaticResource ANumber}" Text="50" AutomationProperties.Name="Limit data each month, in gigabytes" />
                             <TextBlock Text="GB" Style="{StaticResource Brand.Style.Text.Secondary}" VerticalAlignment="Center" Margin="10,0,6,0" shell:TextScale.Width="44" />
                             <d:InfoGlyphButton x:Name="AMonthInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About the monthly limit" />
                         </StackPanel>
                     </shell:EdgeRow>
-                    <TextBlock Text="Counts data sent and received while sharing." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
+                    <TextBlock Text="Only data used for sharing, sent and received." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
                                Visibility="{Binding IsChecked, ElementName=AMonthInfo, Converter={StaticResource AShow}}" />
                     <shell:EdgeRow Style="{StaticResource ARow}" Margin="76,0,20,12">
                         <TextBlock Text="Count months from day" Style="{StaticResource Brand.Style.Text.Body}" Padding="0,8" />
@@ -64,16 +62,15 @@
                     </shell:EdgeRow>
                     <shell:EdgeRow Style="{StaticResource ARow}" Margin="76,0,20,12">
                         <CheckBox x:Name="ASpread" Style="{StaticResource Brand.Style.Switch}" Content="Spread it across the month" IsChecked="False"
-                                  AutomationProperties.HelpText="When on, it also stops for the rest of the day once it has used 1/30 of the monthly amount." />
+                                  AutomationProperties.HelpText="Stops each day at 1/30 of the monthly amount." />
                         <d:InfoGlyphButton x:Name="ASpreadInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About spreading it across the month" />
                     </shell:EdgeRow>
-                    <TextBlock Text="Each day gets 1/30 of the monthly amount. Unused data does not carry over." Style="{StaticResource Brand.Style.Text.Secondary}"
+                    <TextBlock Text="Unused data does not carry over." Style="{StaticResource Brand.Style.Text.Secondary}"
                                Margin="76,-4,20,12" Visibility="{Binding IsChecked, ElementName=ASpreadInfo, Converter={StaticResource AShow}}" />
                     <Separator Style="{StaticResource Brand.Style.Divider}" />
 
                     <shell:EdgeRow Style="{StaticResource ARow}">
-                        <CheckBox x:Name="ALimitSpeed" Style="{StaticResource Brand.Style.Switch}" Content="Limit speed" IsChecked="False"
-                                  AutomationProperties.HelpText="When on, you can set the fastest it may send." />
+                        <CheckBox x:Name="ALimitSpeed" Style="{StaticResource Brand.Style.Switch}" Content="Limit speed" IsChecked="False" />
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Top">
                             <TextBox x:Name="ASpeed" Style="{StaticResource ANumber}" Text="20" IsEnabled="False" AutomationProperties.Name="Limit speed, in megabits a second" />
                             <TextBlock Text="Mbps" Style="{StaticResource Brand.Style.Text.Secondary}" VerticalAlignment="Center" Margin="10,0,6,0" shell:TextScale.Width="44" />
@@ -99,19 +96,17 @@
             <ContentControl Style="{StaticResource Brand.Style.Card}" Padding="0">
                 <StackPanel>
                     <shell:EdgeRow Style="{StaticResource ARow}">
-                        <CheckBox x:Name="AKeepLogs" Style="{StaticResource Brand.Style.Switch}" Content="Keep logs" IsChecked="True"
-                                  AutomationProperties.HelpText="When on, logs are kept for working out what went wrong." />
+                        <CheckBox x:Name="AKeepLogs" Style="{StaticResource Brand.Style.Switch}" Content="Keep logs" IsChecked="True" />
                         <d:InfoGlyphButton x:Name="ALogsInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About logs" />
                     </shell:EdgeRow>
                     <TextBlock x:Name="ALogsNote" Text="x" Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
                                Visibility="{Binding IsChecked, ElementName=ALogsInfo, Converter={StaticResource AShow}}" />
                     <Button x:Name="ADeleteLogs" Style="{StaticResource Brand.Style.Button.Quiet}" Content="Delete logs…" IsEnabled="False" HorizontalAlignment="Left" Margin="62,-4,0,10"
-                            AutomationProperties.HelpText="Turn Keep logs off first. Then it asks you to confirm and deletes the logs kept so far." />
+                            AutomationProperties.HelpText="Windows asks for your permission." />
                     <TextBlock Text="Turn Keep logs off to delete them." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12" />
                     <Separator Style="{StaticResource Brand.Style.Divider}" />
                     <shell:EdgeRow Style="{StaticResource ARow}">
-                        <CheckBox x:Name="ACheckReleases" Style="{StaticResource Brand.Style.Switch}" Content="Check for new versions" IsChecked="True"
-                                  AutomationProperties.HelpText="When on, it checks about once a day if a newer version of Puddle Jumper is out." />
+                        <CheckBox x:Name="ACheckReleases" Style="{StaticResource Brand.Style.Switch}" Content="Check for new versions" IsChecked="True" />
                         <d:InfoGlyphButton x:Name="AReleasesInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About checking for new versions" />
                     </shell:EdgeRow>
                     <TextBlock x:Name="AReleasesNote" Text="x" Style="{StaticResource Brand.Style.Text.Secondary}" TextWrapping="Wrap" Margin="76,-4,20,12"
@@ -128,26 +123,23 @@
                                VerticalAlignment="Center" Padding="0,8" AutomationProperties.LiveSetting="Polite" />
                     <d:InfoGlyphButton x:Name="ACountryInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About country counts" />
                 </shell:EdgeRow>
-                    <TextBlock Text="Adds or updates the list used to count the people helped by country. Sharing stops for a moment, and anyone being helped moves to another volunteer's computer. Asks first, and Windows asks for your permission." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
+                    <TextBlock Text="Puddle Jumper's list of countries is from 13 Nov 2026." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
                                Visibility="{Binding IsChecked, ElementName=ACountryInfo, Converter={StaticResource AShow}}" />
                 </StackPanel>
             </ContentControl>
 
             <TextBlock Text="Remove" Style="{StaticResource Brand.Style.Text.Section}" Margin="0,20,0,4" AutomationProperties.HeadingLevel="Level2" />
             <WrapPanel>
-                <Button x:Name="ARemove" Style="{StaticResource Brand.Style.Button.QuietDanger}" Content="Remove sharing…"
-                        AutomationProperties.HelpText="Asks you to confirm, then removes sharing from this PC. Windows asks for your permission first." />
                 <Button x:Name="ARemoveAll" Style="{StaticResource Brand.Style.Button.QuietDanger}" Content="Remove Puddle Jumper…"
-                        AutomationProperties.HelpText="Asks you to confirm, then removes sharing and Puddle Jumper from this PC. Windows asks for your permission for each." />
+                        AutomationProperties.HelpText="Removes sharing too. Asks first." />
             </WrapPanel>
         </StackPanel>
 
         <Border Style="{StaticResource Brand.Style.FooterBar}">
             <WrapPanel HorizontalAlignment="Right">
-                <Button x:Name="AClose" Style="{StaticResource Brand.Style.Button.Secondary}" Content="Close" IsCancel="True" Margin="0,0,10,0"
-                        AutomationProperties.HelpText="Closes this window without saving. Asks first if a change is not saved." />
+                <Button x:Name="AClose" Style="{StaticResource Brand.Style.Button.Secondary}" Content="Close" IsCancel="True" Margin="0,0,10,0" />
                 <Button x:Name="ASave" Style="{StaticResource Brand.Style.Button.Primary}" Content="Save" IsDefault="True"
-                        AutomationProperties.HelpText="Saves your changes. If sharing is changed, Windows asks for your permission first." />
+                        AutomationProperties.HelpText="Windows may ask for your permission." />
             </WrapPanel>
         </Border>
     </StackPanel>

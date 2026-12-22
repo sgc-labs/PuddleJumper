@@ -30,7 +30,7 @@ internal interface IMainWindowHost : IShellWindow
 internal static class PjShell
 {
     /// <summary>What the person is told the first time the window is closed to the tray.</summary>
-    internal const string ClosedToTrayNote = "Still here, by the clock or under the arrow beside it: right-click it to close, and sharing carries on.";
+    internal const string ClosedToTrayNote = "Still here, by the clock or under its arrow: right-click the icon to close.";
 
     /// <summary>The name of the app's one-copy lock (<see cref="SingleInstance"/>); the setup asks the copy holding it to close by the same name (<c>SetupWording.Facts.OneCopyName</c>).</summary>
     internal const string OneCopyName = "SGCLabs.PuddleJumper";

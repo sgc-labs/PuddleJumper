@@ -65,6 +65,7 @@ public sealed class PjQuotedSentencesTests
         },
         ["docs/release-notes-puddle-jumper-0.9.1.md"] = new(StringComparer.Ordinal)
         {
+            ["Windows asks for your permission next."] = "what 0.9.1 says; the shield says it since",
             ["Sharing is still in Windows"] = "what 0.9.1 says; its notes are not edited after",
             ["Update Snowflake first."] = "what 0.9.1 says; its notes are not edited after",
         },
@@ -75,7 +76,6 @@ public sealed class PjQuotedSentencesTests
             ["no GeoIP files set: countries show as ??"] = "a log line of the host",
             ["the GeoIP files could not be read, countries show as ??"] = "a log line of the host",
             ["unknown key"] = "an error of the host",
-            ["Nobody who connects can reach your files through Puddle Jumper."] = "the setup window's words (SetupWording.NoFiles)",
             ["N connections finished, X traffic"] = "wording that must not be used",
             ["works with everyone"] = "wording that must not be used",
             ["continues by itself when a new period starts"] = "the older sentence, named as untrue",
@@ -131,7 +131,7 @@ public sealed class PjQuotedSentencesTests
             ["Start when I sign in"] = "0.9.0's name for the sign-in switch in Settings, since renamed to match setup's tick box",
             ["SGC Labs Snowflake proxy"] = "a name Windows shows",
             ["Tor Snowflake, run by Puddle Jumper"] = "a name Windows shows (the sharing program's file description, snowflake/verinfo/main.go)",
-            ["Puddle Jumper needs the latest Windows updates"] = "the setup window's words, not the app's (SetupWording.WindowsUpdatesMore, checked below)",
+            ["Puddle Jumper needs the latest Windows updates"] = "what 0.9.0's setup window said; it says it in fewer words since",
             ["Updates: absent, on purpose"] = "a section of the packaging page",
             ["The installer"] = "a section of the packaging page",
             ["the proxy"] = "a word the app does not say",
@@ -237,7 +237,7 @@ public sealed class PjQuotedSentencesTests
         foreach (Type t in new[]
         {
             typeof(MainWindow), typeof(SettingsWindow), typeof(AboutWindow), typeof(SupportReportFile), typeof(PjShell), typeof(AppUninstall), typeof(UpdatedWhileOpen),
-            typeof(SharingNotice), typeof(SwitchNotes), typeof(SnowflakeSummary), typeof(ElevatedLauncher), typeof(ElevatedRunner), typeof(ElevatedFlow), typeof(ElevatedProgressModel), typeof(TrayModel),
+            typeof(SafetyAnswers), typeof(TorOnPc), typeof(SwitchNotes), typeof(SnowflakeSummary), typeof(ElevatedLauncher), typeof(ElevatedRunner), typeof(ElevatedFlow), typeof(ElevatedProgressModel), typeof(TrayModel),
         })
         {
             foreach (FieldInfo f in t.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic).Where(f => f.IsLiteral && f.FieldType == typeof(string)))
@@ -322,7 +322,7 @@ public sealed class PjQuotedSentencesTests
         string[] gone = [.. NotTheApps.SelectMany(d => d.Value.Keys.Select(k => (d.Key, k))).Where(e => !quoted.Contains(e)).Select(e => $"{e.Item1}: \"{e.Item2}\"")];
         Assert.True(gone.Length == 0, "Their document does not quote these any more: take them out of NotTheApps:\n" + string.Join("\n", gone));
         Assert.All(NotTheApps.Keys, d => Assert.Contains(d, Documents()));
-        Assert.StartsWith(NotTheApps["docs/release-notes-puddle-jumper-0.9.0.md"].Keys.Single(k => k.StartsWith("Puddle Jumper needs", StringComparison.Ordinal)), setup::PuddleJumper.Setup.SetupWording.WindowsUpdatesMore, StringComparison.Ordinal);   // the setup window still says it
+
     }
 
     [Fact]
@@ -343,7 +343,7 @@ public sealed class PjQuotedSentencesTests
     {
         string tail = SnowflakeSummary.WorkingMore;
         Assert.EndsWith(tail, s.More, StringComparison.Ordinal);
-        return s.More[..^tail.Length];
+        return s.More[..^tail.Length].TrimEnd();
     }
 
     [Fact]
@@ -355,20 +355,18 @@ public sealed class PjQuotedSentencesTests
         Assert.Contains(SnowflakeSummary.StartingUp.Headline, quoted);
         Assert.Contains(SnowflakeSummary.Of(running).Headline, quoted);
         Assert.Contains(AnyNumberAsN(SnowflakeSummary.Of(running with { ClientsNow = AnyNumber }).Headline), quoted);
-        Assert.Contains(Network(SnowflakeSummary.Of(running with { NatType = "open" })), quoted);
         Assert.Contains(SnowflakeSummary.Of(running with { NatType = "strict" }).Line, quoted);
-        Assert.Contains(Network(SnowflakeSummary.Of(running)), quoted);   // what is said while the network is not known
+        Assert.Contains(Network(SnowflakeSummary.Of(running with { NatType = "strict" })), quoted);
     }
 
     [Fact]
-    public void TheFactsPageQuotesTheThreeNetworkSentences()
+    public void TheFactsPageQuotesTheNetworkSentences()
     {
         string[] quoted = [.. All().Where(q => q.File == "docs/proxy-host-facts.md").Select(q => q.Text)];
         SnowflakeReading running = new() { State = ProxyState.Running, BrokerOk = true, BridgeOk = true };
-        Assert.Contains(Network(SnowflakeSummary.Of(running with { NatType = "open" })), quoted);
         Assert.Contains(Network(SnowflakeSummary.Of(running with { NatType = "moderate" })), quoted);
         Assert.Contains(SnowflakeSummary.Of(running with { NatType = "moderate" }).Line, quoted);
-        Assert.Contains(Network(SnowflakeSummary.Of(running)), quoted);
+        Assert.Empty(Network(SnowflakeSummary.Of(running)));   // a network that limits nobody has no sentence
     }
 
     // ---- the check can fail ----
@@ -403,7 +401,7 @@ public sealed class PjQuotedSentencesTests
     [InlineData("Not running")]
     [InlineData("Ready to start")]
     [InlineData("Sharing is switched off on this PC.")]
-    [InlineData("Nothing is wrong, and nothing needs changing.")]
+    [InlineData("Most home routers do this. You can still help some people, and nothing needs changing.")]
     [InlineData("Open Puddle Jumper when I sign in to Windows")]
     [InlineData("Remove Puddle Jumper...")]
     [InlineData("This copy of the app is running from a folder that is not safe for making changes to your PC, such as Downloads.")]

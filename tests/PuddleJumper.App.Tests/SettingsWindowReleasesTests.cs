@@ -29,10 +29,10 @@ public sealed partial class SettingsWindowTests
     public void ReleasesNoteGivesTimingGitHubAddressAndNoDownload()
     {
         string note = SettingsWindow.ReleasesNoteText;
-        Assert.Contains("after it starts, then about once a day while it runs", note, StringComparison.Ordinal);
+        Assert.Contains("after each start, then about once a day", note, StringComparison.Ordinal);
         Assert.Contains("GitHub", note, StringComparison.Ordinal);
         Assert.Contains("internet address", note, StringComparison.Ordinal);
-        Assert.Contains("Nothing is downloaded or installed.", note, StringComparison.Ordinal);
+        Assert.Contains("Nothing is downloaded.", note, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -66,7 +66,7 @@ public sealed class GeoIpCheckTests
         Assert.Equal(GeoIpReport.NotCountingLine, report.Headline);
         Assert.False(report.Fixable);
         Assert.Equal(string.Empty, report.ButtonText);
-        Assert.Contains("works the same without one", report.Sentence, StringComparison.Ordinal);
+        Assert.Contains("works the same without it", report.Sentence, StringComparison.Ordinal);
     }
 
     private sealed class ThrowingReader : IGeoIpFileReader

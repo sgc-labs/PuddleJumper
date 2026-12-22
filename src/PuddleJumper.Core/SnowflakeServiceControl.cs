@@ -304,7 +304,7 @@ public static partial class SnowflakeServiceControl
         ControlResult.ProgramMissing => "Snowflake is missing from this PC.",
         ControlResult.ProgramBlocked => "Your antivirus stopped Snowflake from starting.",
         ControlResult.SwitchedOff => SnowflakeSummary.SwitchedOffLine,
-        _ => "Windows did not take that, so try again.",
+        _ => "Puddle Jumper could not do that. Try again.",
     };
 
     /// <summary>Windows' error number for a start, pause or continue (0 when it was accepted) as a result.</summary>

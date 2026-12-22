@@ -18,7 +18,7 @@ namespace PuddleJumper.App;
 
 /// <summary>
 /// The About window: the mark, name and version, the licence, source and notices, the support report button, and answers to "Is it safe for me?".
-/// The small print (the GPL-3.0 notice, what sharing means, and that it is not the Tor Project's) sits behind a closed disclosure.
+/// The small print (the GPL-3.0 notice, and that it is not the Tor Project's) sits behind a closed disclosure.
 /// </summary>
 public partial class AboutWindow : Window
 {
@@ -29,11 +29,8 @@ public partial class AboutWindow : Window
     /// <summary>The one line About shows on what Puddle Jumper is. The design caps the window at 59 words (section 10), so the fuller account is behind Learn more in the main window before the first start.</summary>
     internal const string Sentence = "Lets people whose internet is censored connect through this PC.";
 
-    /// <summary>What sharing means for the person who installs it (the same as the README and the main window before the first start say).</summary>
-    internal const string ShareText = SharingNotice.Both;
-
-    /// <summary>What Snowflake is and that it is the Tor Project's; shown in the small print beside the line saying Puddle Jumper is not affiliated with them.</summary>
-    internal const string SnowflakeText = "Snowflake is technology from the Tor Project that lets people reach the internet through volunteers' computers. Puddle Jumper uses it, but is not made by or endorsed by the Tor Project.";
+    /// <summary>Whose Snowflake is, and that Puddle Jumper is not the Tor Project's; shown in the small print.</summary>
+    internal const string SnowflakeText = "Puddle Jumper uses Snowflake, from the Tor Project, but is not made or endorsed by the Tor Project.";
 
     /// <summary>The GNU copy of the licence, opened when LICENSE is not beside the program.</summary>
     internal const string LicenceOnline = "https://www.gnu.org/licenses/gpl-3.0.html";
@@ -83,7 +80,6 @@ public partial class AboutWindow : Window
         AVersion.Text = "Version " + VersionOf(typeof(AboutWindow).Assembly);
         AWhat.Text = Sentence;
         AReportAbout.Text = SupportReportFile.WhatItIs;
-        AShare.Text = ShareText;
         ALegal.Text = LegalText;
         ASnowflake.Text = SnowflakeText;
         AddAnswers(SafetyAnswers.All);

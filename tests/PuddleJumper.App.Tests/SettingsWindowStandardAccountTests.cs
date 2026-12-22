@@ -40,8 +40,7 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(CloseAndSave, Looks.Walk(w).OfType<Button>().Where(b => b.IsVisible).Select(b => b.Name).Order(StringComparer.Ordinal));
         Assert.False(w.ARemoveTitle.IsVisible);
         Assert.False(w.ADeleteLogsNote.IsVisible);
-        Assert.Equal(PuddleJumper.App.SettingsWindow.StandardLogsNoteText, w.ALogsNote.Text);
-        Assert.False(w.ACountryHelp.IsVisible);
+        Assert.Equal(PuddleJumper.App.SettingsWindow.LogsNoteText, w.ALogsNote.Text);
         Assert.Equal(PuddleJumper.App.SettingsWindow.StandardSaveHelp, HelpOf(w.ASave));
         Assert.False(w.HasUnsavedChanges);
         w.Close();

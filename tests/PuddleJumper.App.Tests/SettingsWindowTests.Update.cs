@@ -72,12 +72,10 @@ public sealed partial class SettingsWindowTests
         using IDisposable watch = LiveRegion.Watch(said);
         Looks.ShowOutOfSight(w);
         Assert.True(Sta.Until(() => w.AStale.Visibility == Visibility.Visible));
-        Assert.Equal("Puddle Jumper was updated while it was open. Open the new version to make changes.", w.AStaleText.Text);
-        Assert.DoesNotContain("newer", w.AStaleText.Text, StringComparison.Ordinal);
+        Assert.Equal("A newer Puddle Jumper is installed. Open it to make changes.", w.AStaleText.Text);
         Assert.Contains(w.AStaleText, said);   // announced
         Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Assertive, System.Windows.Automation.AutomationProperties.GetLiveSetting(w.AStaleText));
-        Assert.Equal("Open the new version", AccessName(w.AOpenNew));
-        Assert.False(string.IsNullOrWhiteSpace(HelpOf(w.AOpenNew)));
+        Assert.Equal("Open the new version", AccessName(w.AOpenNew));   // the notice above it says why: no hint repeats it
         Assert.False(InsideScroller(w.AStale));   // never out of sight
         Rect banner = InClient(w.AStale, w), choices = InClient(w.AScroll, w);   // the first thing in the window: at the top, above the choices that are all greyed
         Assert.True(banner.Top < choices.Top && banner.Bottom <= choices.Top + 0.5, "the notice is not above the choices: " + banner + " and " + choices);
@@ -306,7 +304,7 @@ public sealed partial class SettingsWindowTests
         Click(b.ADeleteLogs);
         Assert.True(Sta.Until(() => more.Asked.Count == 1));
         Assert.Equal(ConfirmWords.DeleteLogs(ConfirmWords.KeepThem, savesOthers: true), more.Asked.Single());
-        Assert.Contains("Your other changes in this window are saved with it.", more.Asked.Single().Line, StringComparison.Ordinal);   // on the line, not behind Learn more
+        Assert.Contains("Your other changes are saved too.", more.Asked.Single().Line, StringComparison.Ordinal);   // on the line, not behind Learn more
         Assert.True(Sta.Until(() => more.Closed));
         Assert.Equal(["deleteLogs", "keepLogs", "pauseOnBattery"], more.Saved.Single().Keys.Order(StringComparer.Ordinal).ToList());   // and the other change is saved, as the question said
     });
@@ -396,8 +394,7 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(true, w.ALimitSpeed.IsChecked);
         Assert.Equal(Visibility.Visible, w.ASpeedGuide.Visibility);
         Assert.True(w.ASpeedGuide.IsVisible);
-        Assert.Contains("guide", w.ASpeedGuide.Text, StringComparison.Ordinal);
-        Assert.Contains("Treat this limit", w.ASpeedGuide.Text, StringComparison.Ordinal);
+        Assert.Equal("This is only a guide.", w.ASpeedGuide.Text);
         w.ALimitSpeed.IsChecked = false;
         Assert.Equal(Visibility.Collapsed, w.ASpeedGuide.Visibility);
         w.ALimitSpeed.IsChecked = true;
@@ -444,16 +441,16 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void TheCountryButtonSaysSharingStopsForAMoment() => Sta.Run(() =>
+    public void TheCountryButtonSaysWindowsAsksAndItsQuestionThatSharingStops() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
         SettingsWindow w = Make(p);
         Settle(Looked(w));
-        Assert.Contains("stops for a moment", HelpOf(w.ACountryButton), StringComparison.Ordinal);
-        Assert.Contains("moves to another volunteer's computer", HelpOf(w.ACountryButton), StringComparison.Ordinal);
-        Assert.Contains("stops for a moment", w.ACountryHelp.Text, StringComparison.Ordinal);
-        Assert.Contains("moves to another volunteer's computer", w.ACountryHelp.Text, StringComparison.Ordinal);
+        Assert.Equal(ConfirmWindow.AsksForPermissionHelp, HelpOf(w.ACountryButton));
+        string question = ConfirmWords.UpdateCountries(p.Report.ButtonText).Line;   // always asked before anything is done
+        Assert.Contains("stops for a moment", question, StringComparison.Ordinal);
+        Assert.Contains("moves to another volunteer", question, StringComparison.Ordinal);
         w.Close();
     });
 

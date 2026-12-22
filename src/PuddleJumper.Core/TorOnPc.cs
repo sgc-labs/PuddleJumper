@@ -60,14 +60,12 @@ public static partial class TorOnPc
     /// <summary>
     /// The warning to show before setting up beside these tor services, or null when there is no reason to warn.
     /// It is a warning, not a stop: the app shows it under its heading (<see cref="Headline"/>) with the buttons Start sharing anyway and Do not start sharing, and the person may go ahead.
-    /// It says "bridge" only to someone who has one, and explains it in plain words where it is used.
-    /// The warning for Tor whose settings could not be read or fully checked (no readable torrc, or one that includes others)
-    /// avoids the word, since that person may not know it. Neither warning says "relay".
+    /// Every warning says "bridge", and <see cref="LearnMore"/> explains it. No warning says "relay".
     /// </summary>
     public static string? Warning(IEnumerable<TorService> services) => YesNeeded(services) switch
     {
         TorYes.Bridge => BridgeWarning,
-        // "Unknown" is also a torrc that was read but includes others, which are not followed: "or fully checked" keeps the sentence true of that too.
+        // "Unknown" is also a torrc that was read but includes others, which are not followed: "fully checked" keeps the sentence true of that too.
         TorYes.NotChecked => UnreadableWarning,
         _ => null,
     };
@@ -85,17 +83,17 @@ public static partial class TorOnPc
     }
 
     /// <summary>The warning for Tor set up as a bridge, shown when the app or the helper (<c>ElevatedWhy.TorBridgeFound</c>) finds one.</summary>
-    public const string BridgeWarning = "A bridge works best while its address is secret. Puddle Jumper shows this PC's address to everyone it helps. We recommend you do not start sharing here.";
+    public const string BridgeWarning = "A bridge's address should stay secret, and everyone you help can see this PC's address. We recommend you do not share here.";
 
     /// <summary>The warning for Tor whose settings could not be read or fully checked: Tor is known to be here.</summary>
-    public const string UnreadableWarning = "Its settings could not be read or fully checked. If it gives people whose internet is censored a private way into Tor, this PC's address should stay secret. Puddle Jumper shows that address to everyone it helps. We recommend you do not start sharing here unless you know Tor is not used that way.";
+    public const string UnreadableWarning = "Its settings could not be fully checked, so it may be a bridge. A bridge's address should stay secret, and everyone you help can see this PC's address. If you are not sure, do not share here.";
 
     /// <summary>
     /// The warning for when the app cannot read this PC's services at all (the read was refused or failed), so it cannot tell whether Tor is here. It does not say Tor is.
     /// The person is asked and can go ahead. Otherwise the helper's own check, which reads the services with administrator rights,
     /// would refuse until the person had seen a warning and send them round again.
     /// </summary>
-    public const string CouldNotCheckWarning = "If Tor is on this PC and gives people whose internet is censored a private way in, this PC's address should stay secret. Puddle Jumper shows that address to everyone it helps. We recommend you do not start sharing here unless you know Tor is not used that way.";
+    public const string CouldNotCheckWarning = "If this PC has a Tor bridge, its address should stay secret, and everyone you help can see this PC's address. If you are not sure, do not share here.";
 
     /// <summary>
     /// The warning shown after the person said yes to <see cref="CouldNotCheckWarning"/> (or was not warned) and the helper, reading services with administrator rights, then refused before changing anything.
@@ -103,7 +101,7 @@ public static partial class TorOnPc
     /// It says Tor is here and that nothing was changed. A yes to "cannot tell" does not count as a yes to this.
     /// A bridge the helper finds (<c>ElevatedWhy.TorBridgeFound</c>) is asked about with <see cref="BridgeWarning"/> instead.
     /// </summary>
-    public const string FoundAfterAllWarning = "Puddle Jumper looked again, with permission to see more. Nothing was changed. If it gives people whose internet is censored a private way into Tor, this PC's address should stay secret. Puddle Jumper shows that address to everyone it helps. We recommend you do not start sharing here unless you know Tor is not used that way.";
+    public const string FoundAfterAllWarning = "This may be a Tor bridge. A bridge's address should stay secret, and everyone you help can see this PC's address. If you are not sure, do not share here. Nothing was changed.";
 
     /// <summary>What a yes to <paramref name="warning"/> covers (<see cref="TorYes"/>); <see cref="TorYes.None"/> for <see cref="CouldNotCheckWarning"/>, null, or any other text.</summary>
     public static TorYes YesTo(string? warning) => warning switch
@@ -127,8 +125,8 @@ public static partial class TorOnPc
         _ => throw new ArgumentException("not one of the Tor warnings", nameof(warning)),
     };
 
-    /// <summary>What a bridge is, in plain words, behind Learn more under <see cref="BridgeWarning"/>; empty for the others, which do not say the word.</summary>
-    public static string LearnMore(string warning) => warning == BridgeWarning ? "A Tor bridge gives people whose internet is censored a private way into Tor." : string.Empty;
+    /// <summary>What a bridge is, in plain words, behind Learn more under every warning, since each says the word.</summary>
+    public const string LearnMore = "A Tor bridge gives people whose internet is censored a private way into Tor.";
 
     /// <summary>"bridge" if the torrc makes tor a bridge; "unknown" if it cannot be told (no readable torrc, or one that includes others); otherwise empty.</summary>
     public static string BridgeKind(string? text)

@@ -31,12 +31,12 @@ public sealed class SnowflakeSettingsFormTests
         SnowflakeSettingsForm month = new(Now) { LimitMonth = true, MonthGB = 0, MonthStartsOnDay = 1 };
         SnowflakeSettingsForm day = new(Now) { LimitMonth = true, MonthGB = 5, MonthStartsOnDay = 29 };
         SnowflakeSettingsForm speed = new(Now) { LimitSpeed = true, SpeedMbit = 0 };
-        Assert.Equal("Type a number from 1 to 200, or turn the limit off.", people.Problem);
-        Assert.Equal("Type an amount from 1 to 999999 GB, or turn the limit off.", month.Problem);
-        Assert.Equal("Type a day from 1 to 28 for the month to start on.", day.Problem);
-        Assert.Equal("Type a speed from 1 to 10000 megabits a second, or turn the limit off.", speed.Problem);
+        Assert.Equal("Type a number from 1 to 200.", people.Problem);
+        Assert.Equal("Type a number from 1 to 999999.", month.Problem);
+        Assert.Equal("Type a day from 1 to 28.", day.Problem);
+        Assert.Equal("Type a number from 1 to 10000.", speed.Problem);
         // the sentence says the range the check holds, top included: a number over it is told the same, not "1 or more", which it already is
-        Assert.Contains($"to {SnowflakeProxy.MaxMbit} ", speed.Problem, StringComparison.Ordinal);
+        Assert.Contains($"to {SnowflakeProxy.MaxMbit}.", speed.Problem, StringComparison.Ordinal);
         Assert.Equal(speed.Problem, new SnowflakeSettingsForm(Now) { LimitSpeed = true, SpeedMbit = SnowflakeProxy.MaxMbit + 1 }.Problem);
         Assert.Equal(month.Problem, new SnowflakeSettingsForm(Now) { LimitMonth = true, MonthGB = 1000000, MonthStartsOnDay = 1 }.Problem);
         Assert.Null(new SnowflakeSettingsForm(Now) { LimitSpeed = true, SpeedMbit = SnowflakeProxy.MaxMbit }.Problem);
@@ -99,7 +99,7 @@ public sealed class SnowflakeSettingsFormTests
         none.LimitSpeed = true;
         Assert.Equal(10, none.Changes()!["rateMbit"].GetInt32());
         none.SpeedMbit = 0;
-        Assert.Contains("speed", none.Problem, StringComparison.Ordinal);
+        Assert.Contains("to 10000", none.Problem, StringComparison.Ordinal);   // the speed's range, not another box's
         none.SpeedMbit = 10001;
         Assert.NotNull(none.Problem);
         Assert.Null(none.Changes());
@@ -181,7 +181,7 @@ public sealed class SnowflakeSettingsFormTests
     {
         SnowflakeSettingsForm f = new(Now) { People = 5 };   // the saved limit (Now) is 10
         Assert.True(f.LowersPeopleLimit);
-        Assert.Contains("moves anyone using it now to another volunteer's computer", f.Warning, StringComparison.Ordinal);
+        Assert.Contains("Anyone you are helping moves to another volunteer.", f.Warning, StringComparison.Ordinal);
         f = new SnowflakeSettingsForm(Now) { PauseOnBattery = false };
         Assert.Null(f.Warning);   // battery and the monthly limit apply at once, with nobody dropped
     }
@@ -228,9 +228,9 @@ public sealed class SnowflakeSettingsFormTests
         Assert.Null(f.Problem);
         f.LimitMonth = true;      // on: the box can be edited, so it is checked
         f.MonthGB = 5;
-        Assert.Equal("Type a day from 1 to 28 for the month to start on.", f.Problem);
+        Assert.Equal("Type a day from 1 to 28.", f.Problem);
         f.MonthStartsOnDay = 29;
-        Assert.Equal("Type a day from 1 to 28 for the month to start on.", f.Problem);
+        Assert.Equal("Type a day from 1 to 28.", f.Problem);
     }
 
     [Fact]
@@ -251,7 +251,7 @@ public sealed class SnowflakeSettingsFormTests
     [Fact]
     public void TheWarningSaysAtLeastThreeMinutes()
     {
-        Assert.Equal("Lowering how many people can use it at once moves anyone using it now to another volunteer's computer. It starts helping again after at least 3 minutes.",
+        Assert.Equal("Anyone you are helping moves to another volunteer. Sharing can stop for at least 3 minutes.",
             new SnowflakeSettingsForm(Now) { People = 5 }.Warning);
         Assert.DoesNotContain("about 3 minutes", new SnowflakeSettingsForm(Now) { People = 5 }.Warning, StringComparison.Ordinal);
     }

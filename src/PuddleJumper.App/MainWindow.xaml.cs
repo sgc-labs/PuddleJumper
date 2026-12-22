@@ -159,7 +159,7 @@ public partial class MainWindow : Window
             Child = PuddleJumperMark.Create(still: true).Root,
             Stretch = Stretch.Uniform,
         };
-        AutomationProperties.SetName(mark, "Puddle Jumper's logo: a ring seen at an angle, with a small spaceship that has just come out of it");
+        AutomationProperties.SetName(mark, "Puddle Jumper's logo");
         return mark;
     }
 
@@ -198,7 +198,6 @@ public partial class MainWindow : Window
         ShowChanged(room: !summary.IsLooking && summary.Level != SummaryLevel.Problem);   // a problem keeps the footer to itself: its buttons need the row; before the first answer it is not known
         // ... but a footer with nothing in it (no button, no time, no note: there is nothing here for this account) is not drawn at all, rather than as an empty bar
         AFooter.Visibility = _action == ControlAction.None && AUpdated.Text.Length == 0 && AChanged.Visibility != Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
-        AutomationProperties.SetHelpText(ACheckAgain, CheckAgainHelp);
         ACheckAgain.IsEnabled = !_acting;
         string start = summary.Headline == SnowflakeSummary.StartingSoon.Headline ? StartNowLabel : TrayModel.StartSharing;   // Windows starts it shortly anyway: the button says it does not wait
         string label = _action switch
@@ -215,7 +214,7 @@ public partial class MainWindow : Window
             ControlAction.Stop => SwitchNotes.StopHelp,
             ControlAction.PutRight => SwitchNotes.PutRightHelp,
             ControlAction.GetUpdate => DownloadPageHelp,
-            ControlAction.OpenSecurity => OpenSecurityHelp,
+            ControlAction.OpenSecurity => string.Empty,   // its label says it
             _ => SwitchNotes.StartHelp,
         });
         DressButtons();
@@ -226,7 +225,7 @@ public partial class MainWindow : Window
         {
             _settingsAsk = summary.SettingsAskFirst;
             ActionButton.Shield(ASettings, _settingsAsk);
-            AutomationProperties.SetHelpText(ASettings, _settingsAsk ? SettingsNotes.AsksHelp : SettingsNotes.Help);
+            AutomationProperties.SetHelpText(ASettings, _settingsAsk ? SwitchNotes.PutRightHelp : string.Empty);
         }
     }
 
@@ -808,7 +807,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>What a screen reader says the download page button does.</summary>
-    internal const string DownloadPageHelp = "Opens the page Puddle Jumper is downloaded from, in your browser.";
+    internal const string DownloadPageHelp = "Opens in your browser.";
 
     /// <summary>Test override for <see cref="OpenDownloadPage"/> in every window unless a test sets its own; null in the app.</summary>
     internal static Action? TestOpenDownloadPage { get; set; }
@@ -907,12 +906,6 @@ public partial class MainWindow : Window
 
     /// <summary>The second button while an antivirus blocked Snowflake.</summary>
     internal const string CheckAgainLabel = "Check again";
-
-    /// <summary>What a screen reader says that button does.</summary>
-    internal const string CheckAgainHelp = "Looks at sharing again. Then press Start sharing to try once more.";
-
-    /// <summary>What a screen reader says that button does.</summary>
-    internal const string OpenSecurityHelp = "Opens Windows Security. Once Snowflake is allowed, start sharing again.";
 
     /// <summary>Opens Windows Security and says whether it did; a test sets its own. On failure nothing more is said, since the words on show already say where to go.</summary>
     internal Func<bool> OpenWindowsSecurity { get; set; } = () =>
@@ -1038,7 +1031,7 @@ public partial class MainWindow : Window
     internal const string SettingsUnreadable = "Settings could not be read. Try again.";
 
     /// <summary>What Learn more says behind <see cref="SettingsUnreadable"/>.</summary>
-    internal const string SettingsUnreadableWhy = "Puddle Jumper could not read the file that holds the sharing settings, so Settings did not open. Press Settings again; " + ElevatedRunner.TroubleshootingAdvice;
+    internal const string SettingsUnreadableWhy = "If it happens again, save a log file from About.";
 
     /// <summary>What Settings says when something went wrong opening it.</summary>
     internal const string SettingsNotOpened = "Settings did not open. Try again.";

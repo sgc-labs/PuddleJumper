@@ -135,7 +135,7 @@ public sealed class MainWindowStatusTests
         w.Apply(Reading(ProxyState.Error), Taken);
         Assert.Equal(Visibility.Visible, w.AAction.Visibility);
         Assert.Equal("Stop sharing", w.AAction.Content);
-        Assert.Contains("open About and press Save a log file", SnowflakeSummary.Of(Reading(ProxyState.Error)).More, StringComparison.Ordinal);
+        Assert.Contains("save a log file from About", SnowflakeSummary.Of(Reading(ProxyState.Error)).More, StringComparison.Ordinal);
         Click(w.AAction);
         Assert.Equal(ControlAction.Stop, ran);
         w.Close();
@@ -913,7 +913,6 @@ public sealed class MainWindowStatusTests
         Assert.Equal(SnowflakeSummary.ProgramBlocked.Line, w.AHero.Line);   // the headline says it: the note does not say it again
         Assert.Equal(PjWindow.OpenSecurityLabel, w.AAction.Content);
         Assert.Equal(PjWindow.OpenSecurityLabel, System.Windows.Automation.AutomationProperties.GetName(w.AAction));
-        Assert.Equal(PjWindow.OpenSecurityHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
         Assert.Equal(SummaryLevel.Problem, w.AHero.Level);
         Click(w.AAction);
         Assert.Equal(1, opened);
@@ -968,7 +967,6 @@ public sealed class MainWindowStatusTests
         Assert.Equal(PjWindow.OpenSecurityLabel, w.AAction.Content);
         Assert.Equal(Visibility.Visible, w.ACheckAgain.Visibility);
         Assert.Equal(PjWindow.CheckAgainLabel, w.ACheckAgain.Content);
-        Assert.Equal(PjWindow.CheckAgainHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.ACheckAgain));
         Assert.True(w.ACheckAgain.IsVisible);
         w.ApplyView(new ProxyView(null, SnowflakeSummary.Of(null), ControlAction.Start, Taken));   // any other state has no such button
         Looks.Settle(w);

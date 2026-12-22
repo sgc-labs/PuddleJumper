@@ -72,13 +72,13 @@ internal static class UnelevatedStart
     /// or there was no full path to this program. The Start menu belongs to the desktop, so a copy
     /// opened from it gets the person's own rights.
     /// </summary>
-    internal const string RestartFailedNote = "Puddle Jumper is running with administrator rights. Close it from the tray menu, then open it from the Start menu.";
+    internal const string RestartFailedNote = "Puddle Jumper has administrator rights. Close it from the tray, then open it from the Start menu.";
 
     /// <summary>
     /// Told once when a restarted copy is still elevated (the desktop itself is elevated), or the elevation type is not 1 or 2.
     /// It gives no advice: opening from the Start menu would give the same rights again.
     /// </summary>
-    internal const string StillElevatedNote = "Puddle Jumper is running with administrator rights and could not start again without them.";
+    internal const string StillElevatedNote = "Puddle Jumper has administrator rights and could not start again without them.";
 
     private const int TypeDefault = 1, TypeFull = 2;
 

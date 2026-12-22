@@ -21,10 +21,8 @@
             <d:BrandHeader.Actions>
                 <!-- 8 apart across and, once they wrap at a big text size or a narrow window, down, as every other row of buttons (DESIGN_SYSTEM.md section 4); the panel's own -8 takes the last row's 8 back, so on one line the band is as tall as its buttons -->
                 <WrapPanel Orientation="Horizontal" Margin="0,0,0,-8">
-                    <Button x:Name="ASettings" Content="Settings" Style="{DynamicResource Brand.Style.Button.Header}" Margin="0,0,8,8" Visibility="Collapsed" Click="OnSettings"
-                            AutomationProperties.HelpText="Shows Puddle Jumper's settings, and lets you remove it." />
-                    <Button x:Name="AAbout" Content="About" Style="{DynamicResource Brand.Style.Button.Header}" Margin="0,0,0,8" Click="OnAbout"
-                            AutomationProperties.HelpText="Shows the version, the licence and the source." />
+                    <Button x:Name="ASettings" Content="Settings" Style="{DynamicResource Brand.Style.Button.Header}" Margin="0,0,8,8" Visibility="Collapsed" Click="OnSettings" />
+                    <Button x:Name="AAbout" Content="About" Style="{DynamicResource Brand.Style.Button.Header}" Margin="0,0,0,8" Click="OnAbout" />
                 </WrapPanel>
             </d:BrandHeader.Actions>
         </d:BrandHeader>
@@ -46,10 +44,9 @@
                         <TextBlock x:Name="AReleaseText" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center" TextWrapping="Wrap"
                                    AutomationProperties.LiveSetting="Polite" />
                         <StackPanel Orientation="Horizontal">
-                            <Button x:Name="AReleaseLater" Style="{DynamicResource Brand.Style.Button.Quiet}" Content="Later" Margin="0,0,8,0" Click="OnReleaseLater"
-                                    AutomationProperties.HelpText="Puts this note away for now." />
+                            <Button x:Name="AReleaseLater" Style="{DynamicResource Brand.Style.Button.Quiet}" Content="Later" Margin="0,0,8,0" Click="OnReleaseLater" />
                             <Button x:Name="AReleaseGet" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Open the download page" Click="OnGetRelease"
-                                    AutomationProperties.HelpText="Opens the page Puddle Jumper is downloaded from, in your browser." />
+                                    AutomationProperties.HelpText="Opens in your browser." />
                         </StackPanel>
                     </shell:EdgeRow>
                 </ContentControl>
@@ -62,9 +59,9 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <d:StatTile x:Name="AToday" Grid.Column="0" Style="{DynamicResource Brand.Style.Stat}"
-                                AutomationProperties.HelpText="Connections open now and those that finished, and the data this PC sent and received for them." />
+                                AutomationProperties.HelpText="Open and finished connections. Data sent and received." />
                     <d:StatTile x:Name="ASince" Grid.Column="2" Style="{DynamicResource Brand.Style.Stat}"
-                                AutomationProperties.HelpText="Connections open now and those that finished, and the data this PC sent and received for them." />
+                                AutomationProperties.HelpText="Open and finished connections. Data sent and received." />
                 </Grid>
 
                 <!-- Where connections came from: here only while counting by country is on and there is something to say, and not at all otherwise. -->
@@ -75,8 +72,7 @@
                           AutomationProperties.Name="Past months">
                     <StackPanel>
                         <shell:EdgeRowList x:Name="APastRows" />
-                        <Button x:Name="APastCopy" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Copy past months" HorizontalAlignment="Center" Margin="0,8,0,0" Click="OnCopyPast"
-                                AutomationProperties.HelpText="Copies the past months' totals, so you can paste them somewhere else." />
+                        <Button x:Name="APastCopy" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Copy past months" HorizontalAlignment="Center" Margin="0,8,0,0" Click="OnCopyPast" />
                         <TextBlock x:Name="APastState" Style="{DynamicResource Brand.Style.Text.Secondary}" HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
                 </d:Disclosure>

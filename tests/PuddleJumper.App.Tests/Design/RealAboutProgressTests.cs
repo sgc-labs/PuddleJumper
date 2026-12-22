@@ -41,16 +41,16 @@ public sealed class RealAboutProgressTests
         AboutWindow w = About();
         w.ShowChanges(WhatsNewTests.SampleEntry);   // a version that only fixes things has none, and two words fewer
         int shown = Shown(w);
-        Assert.True(shown <= 57, $"{shown} words on show in the real About window, budget 57");   // 55 until #266 added the closed "What's new"
-        Assert.True(shown >= 56, $"{shown} words is more than one under the budget of 57: set the budget to the true number");
+        Assert.True(shown <= 47, $"{shown} words on show in the real About window, budget 47");   // 57 until #301; the closed "What's new" is 2 of them (#266)
+        Assert.True(shown >= 46, $"{shown} words is more than one under the budget of 47: set the budget to the true number");
         Assert.False(w.ANews.IsExpanded || w.ANewsLines.IsVisible);           // there, and closed too
         Assert.False(w.ASmallPrint.IsExpanded);                               // closed until a person opens it
-        Assert.False(w.ALegal.IsVisible || w.AShare.IsVisible || w.ASnowflake.IsVisible || w.ANotAffiliated.IsVisible);
+        Assert.False(w.ALegal.IsVisible || w.ASnowflake.IsVisible || w.ANotAffiliated.IsVisible);
         w.ASmallPrint.IsExpanded = true;
         w.UpdateLayout();
         int all = WordBudgetTests.Words((FrameworkElement)w.Content);
         Assert.InRange(all - shown, 50, 170);                                  // the small print is all still there (with what Snowflake is), and not an essay
-        Assert.True(w.ALegal.IsVisible && w.AShare.IsVisible && w.ASnowflake.IsVisible && w.ANotAffiliated.IsVisible);
+        Assert.True(w.ALegal.IsVisible && w.ASnowflake.IsVisible && w.ANotAffiliated.IsVisible);
         w.Close();
     });
 
@@ -67,13 +67,12 @@ public sealed class RealAboutProgressTests
             Assert.Equal(System.Windows.Automation.AutomationProperties.GetHelpText(drawn), System.Windows.Automation.AutomationProperties.GetHelpText(real));
         }
         Assert.Equal(mock.ASmallPrint.Header, w.ASmallPrint.Header);
-        Assert.Equal("Legal, and what is shared", w.ASmallPrint.Header);
-        // the four paragraphs of the mock-up's small print, word for word, in the real window's
+        Assert.Equal("Legal", w.ASmallPrint.Header);
+        // the three paragraphs of the mock-up's small print, word for word, in the real window's
         string[] drawnPrint = [.. ((StackPanel)mock.ASmallPrint.Content).Children.OfType<TextBlock>().Select(t => t.Text)];
-        string[] realPrint = [w.ALegal.Text, w.AShare.Text, w.ASnowflake.Text, w.ANotAffiliated.Text];
+        string[] realPrint = [w.ALegal.Text, w.ASnowflake.Text, w.ANotAffiliated.Text];
         Assert.Equal(AboutWindow.LegalText, drawnPrint[0]);
-        Assert.Equal(SharingNotice.Both, drawnPrint[1]);
-        Assert.Equal(AboutWindow.SnowflakeText, drawnPrint[2]);
+        Assert.Equal(AboutWindow.SnowflakeText, drawnPrint[1]);
         Assert.Equal(drawnPrint, realPrint);
         // and the answers behind "Is it safe for me?", with the legal FAQ's button in the same place
         Assert.Equal(mock.ASafe.Header, w.ASafe.Header);

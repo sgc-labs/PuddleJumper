@@ -89,10 +89,10 @@ public sealed class SnowflakeSettingsForm
 
     /// <summary>A sentence on what is wrong with the choices, or null when they can be saved.</summary>
     public string? Problem =>
-        LimitPeople && People is < 1 or > 200 ? "Type a number from 1 to 200, or turn the limit off."
-        : LimitMonth && MonthGB is < 1 or > 999999 ? "Type an amount from 1 to 999999 GB, or turn the limit off."
-        : LimitMonth && MonthStartsOnDay is < 1 or > 28 ? "Type a day from 1 to 28 for the month to start on."   // only while its box can be edited
-        : LimitSpeed && SpeedMbit is < 1 or > SnowflakeProxy.MaxMbit ? "Type a speed from 1 to 10000 megabits a second, or turn the limit off."
+        LimitPeople && People is < 1 or > 200 ? "Type a number from 1 to 200."
+        : LimitMonth && MonthGB is < 1 or > 999999 ? "Type a number from 1 to 999999."
+        : LimitMonth && MonthStartsOnDay is < 1 or > 28 ? "Type a day from 1 to 28."   // only while its box can be edited
+        : LimitSpeed && SpeedMbit is < 1 or > SnowflakeProxy.MaxMbit ? "Type a number from 1 to 10000."
         : null;
 
     /// <summary>Only the settings that differ from the ones in use, in the helper's argument names; null when nothing differs or the choices have a problem.</summary>
@@ -129,7 +129,7 @@ public sealed class SnowflakeSettingsForm
     /// "Lower" compares with the saved setting, not the limit in force while a raise waits, so the warning may overstate but never understates.
     /// </summary>
     public string? Warning => LowersPeopleLimit
-        ? "Lowering how many people can use it at once moves anyone using it now to another volunteer's computer. It starts helping again after at least 3 minutes."
+        ? "Anyone you are helping moves to another volunteer. Sharing can stop for at least 3 minutes."
         : null;
 
     /// <summary>True when the change saves a smaller limit on people at once than the saved one (a limit where there was none counts as smaller).</summary>

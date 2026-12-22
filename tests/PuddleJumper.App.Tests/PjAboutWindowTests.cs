@@ -16,22 +16,30 @@ public sealed class PjAboutWindowTests
 {
     private static void Click(System.Windows.Controls.Primitives.ButtonBase b) => b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 
+    private static readonly string[] WhoSeesTheAddress =
+        ["The people you help", "the Tor Project's servers", "servers run by Google and BlackBerry that help find this address", "GitHub when Puddle Jumper checks for new versions", "Sites those people visit cannot."];
+
     [Fact]
     public void ItShowsTheVersionTheNoticeAndWhatSharingMeans() => Sta.Run(() =>
     {
         PjAbout w = new(_ => null, Path.GetTempPath());
         Assert.Equal(PjAbout.Sentence, w.AWhat.Text);                  // the one sentence on show; the setup notice keeps the longer account of what it is
-        Assert.Equal("Puddle Jumper is not affiliated with the Tor Project. Tor is a trademark of The Tor Project, Inc.", w.ANotAffiliated.Text);
+        Assert.Equal("Tor is a trademark of The Tor Project, Inc.", w.ANotAffiliated.Text);
         Assert.StartsWith("Version ", w.AVersion.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("+", w.AVersion.Text, StringComparison.Ordinal);
         Assert.Contains("ABSOLUTELY NO WARRANTY", w.ALegal.Text, StringComparison.Ordinal);
         Assert.Contains("GNU General Public License, version 3 or later", w.ALegal.Text, StringComparison.Ordinal);
-        Assert.Contains("internet address", w.AShare.Text, StringComparison.Ordinal);
-        // #32, item 12: the Tor Project's servers and the two address-finding servers learn the address too, and the data goes to one server
-        Assert.Equal(PuddleJumper.App.SharingNotice.Both, w.AShare.Text);
-        Assert.Contains("the Tor Project's servers Puddle Jumper talks to", w.AShare.Text, StringComparison.Ordinal);
-        Assert.Contains("one run by Google and one by BlackBerry", w.AShare.Text, StringComparison.Ordinal);
-        Assert.Contains("goes only to the Tor Project's server", w.AShare.Text, StringComparison.Ordinal);
+        // #32, item 12: the Tor Project's servers and the two address-finding servers learn the address too, and the data goes to one server.
+        // The answers say it, to every account.
+        foreach (System.Collections.Generic.IReadOnlyList<PuddleJumper.App.SafetyAnswers.Answer> answers in new[] { PuddleJumper.App.SafetyAnswers.All, PuddleJumper.App.SafetyAnswers.ForStandardAccount })
+        {
+            string address = answers.Single(a => a.Question == "Who can see my internet address?").Reply;
+            foreach (string who in WhoSeesTheAddress)
+            {
+                Assert.Contains(who, address, StringComparison.Ordinal);
+            }
+            Assert.Contains("goes only to the Tor Project's server", answers.Single(a => a.Question == "Can I see what they send?").Reply, StringComparison.Ordinal);
+        }
         Assert.NotNull(w.Mark);
         Assert.Same(w.Mark.Root, w.AMark.Child);
         w.Close();
@@ -382,30 +390,25 @@ public sealed class PjAboutWindowTests
         Looks.ShowOutOfSight(w);
         Assert.False(w.ASmallPrint.IsExpanded);
         Assert.False(w.ALegal.IsVisible);
-        Assert.False(w.AShare.IsVisible);
         Assert.False(w.ANotAffiliated.IsVisible);
-        Assert.Equal("Legal, and what is shared", w.ASmallPrint.Header);
+        Assert.Equal("Legal", w.ASmallPrint.Header);
         w.ASmallPrint.IsExpanded = true;
         w.UpdateLayout();
-        Assert.True(w.ALegal.IsVisible && w.AShare.IsVisible && w.ASnowflake.IsVisible && w.ANotAffiliated.IsVisible);
-        // the notice GPL-3.0 asks for, who sees the address, where the data goes and who made it: all of it, in the words it had
+        Assert.True(w.ALegal.IsVisible && w.ASnowflake.IsVisible && w.ANotAffiliated.IsVisible);
+        // the notice GPL-3.0 asks for, whose Snowflake is and who did not make the app
         Assert.Equal(PjAbout.LegalText, w.ALegal.Text);
-        Assert.Equal(PuddleJumper.App.SharingNotice.Both, w.AShare.Text);
-        // what Snowflake is, in our own words, and whose it is: the one paragraph in About that names it, before the line that says it is not affiliated
+        // whose Snowflake is: the one paragraph in About that names it, before the line on the name Tor
         Assert.Equal(PjAbout.SnowflakeText, w.ASnowflake.Text);
-        Assert.Contains("Snowflake is technology from the Tor Project", w.ASnowflake.Text, StringComparison.Ordinal);
-        Assert.Contains("through volunteers' computers", w.ASnowflake.Text, StringComparison.Ordinal);
-        Assert.Contains("not made by or endorsed by the Tor Project", w.ASnowflake.Text, StringComparison.Ordinal);
+        Assert.Contains("Snowflake, from the Tor Project", w.ASnowflake.Text, StringComparison.Ordinal);
+        Assert.Contains("not made or endorsed by the Tor Project", w.ASnowflake.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("official", w.ASnowflake.Text, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("proxy", w.ASnowflake.Text, StringComparison.OrdinalIgnoreCase);
         Assert.True(PuddleJumper.App.AboutWindow.SnowflakeText.Split(' ').Length <= 34, "a short paragraph");
         System.Windows.Controls.StackPanel print = (System.Windows.Controls.StackPanel)w.ASmallPrint.Content;
-        Assert.True(print.Children.IndexOf(w.AShare) < print.Children.IndexOf(w.ASnowflake) && print.Children.IndexOf(w.ASnowflake) < print.Children.IndexOf(w.ANotAffiliated));
+        Assert.True(print.Children.IndexOf(w.ALegal) < print.Children.IndexOf(w.ASnowflake) && print.Children.IndexOf(w.ASnowflake) < print.Children.IndexOf(w.ANotAffiliated));
         Assert.Contains("ABSOLUTELY NO WARRANTY", w.ALegal.Text, StringComparison.Ordinal);
         Assert.Contains("redistribute it", w.ALegal.Text, StringComparison.Ordinal);
-        Assert.Contains("internet address", w.AShare.Text, StringComparison.Ordinal);
-        Assert.Contains("goes only to the Tor Project's server", w.AShare.Text, StringComparison.Ordinal);
-        Assert.Contains("not affiliated with the Tor Project", w.ANotAffiliated.Text, StringComparison.Ordinal);
+        Assert.Contains("Tor is a trademark of The Tor Project, Inc.", w.ANotAffiliated.Text, StringComparison.Ordinal);
         w.Close();
     });
 
@@ -417,8 +420,8 @@ public sealed class PjAboutWindowTests
         Sgc.Shell.Design.DisclosureHeader header = Assert.IsType<Sgc.Shell.Design.DisclosureHeader>(w.ASmallPrint.Template.FindName("AHeader", w.ASmallPrint));
         Assert.True(header.Focusable && header.IsTabStop);             // a stop for Tab
         AutomationPeer peer = UIElementAutomationPeer.CreatePeerForElement(header);
-        Assert.Equal("Legal, and what is shared", peer.GetName());
-        Assert.Equal("Legal, and what is shared", System.Windows.Automation.AutomationProperties.GetName(w.ASmallPrint));
+        Assert.Equal("Legal", peer.GetName());
+        Assert.Equal("Legal", System.Windows.Automation.AutomationProperties.GetName(w.ASmallPrint));
         // a screen reader is told expanded or collapsed (not on or off), and it follows the window
         System.Windows.Automation.Provider.IExpandCollapseProvider state = (System.Windows.Automation.Provider.IExpandCollapseProvider)peer.GetPattern(PatternInterface.ExpandCollapse)!;
         Assert.Null(peer.GetPattern(PatternInterface.Toggle));

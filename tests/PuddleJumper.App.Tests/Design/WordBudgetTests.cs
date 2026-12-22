@@ -64,20 +64,20 @@ public sealed class WordBudgetTests
     // the budget of each window: what is on show when it opens (docs\design\puddle-jumper-design.md, "Word budget")
     [Theory]
     [InlineData("ready to start", 30)]   // who connects and what they see, on show before the first Start
-    [InlineData("needs administrator", 18)]
-    [InlineData("sharing, no numbers", 18)]
-    [InlineData("stopped, no numbers", 18)]
-    [InlineData("needs putting right", 18)]
-    [InlineData("switched off", 20)]
-    [InlineData("settings reset", 21)]
-    [InlineData("ready", 33)]
-    [InlineData("limited", 35)]
-    [InlineData("helping", 33)]   // 30 until it said that sharing is working
-    [InlineData("stopped", 39)]   // 35 until it said since when it is off
-    [InlineData("warning", 37)]
-    [InlineData("problem", 39)]   // 30 until its footer had the record's button; "data used" is a word longer on each tile
-    [InlineData("program missing", 21)]
-    [InlineData("program and copy missing", 24)]   // 20 until the line said which part is gone too (#260)
+    [InlineData("needs administrator", 14)]
+    [InlineData("sharing, no numbers", 16)]
+    [InlineData("stopped, no numbers", 13)]
+    [InlineData("needs putting right", 12)]
+    [InlineData("switched off", 18)]
+    [InlineData("settings reset", 19)]
+    [InlineData("ready", 32)]
+    [InlineData("limited", 34)]
+    [InlineData("helping", 32)]
+    [InlineData("stopped", 36)]
+    [InlineData("warning", 35)]
+    [InlineData("problem", 35)]
+    [InlineData("program missing", 19)]
+    [InlineData("program and copy missing", 20)]
     [InlineData("program blocked", 27)]   // 23 until the line named the file and Check again came beside the button, 25 until it said whose file it is (#279)
     public void TheMainWindowStaysWithinItsBudgetInEveryState(string state, int budget) => Sta.Run(() =>
     {
@@ -165,29 +165,29 @@ public sealed class WordBudgetTests
     // What is on show in the real window, counted with a 12-hour clock (the time says "AM" or "PM": a word the mock-up's "10:42" has not) and a start date
     // for the period ("Connections this month"), which is what a person normally sees.
     [Theory]
-    [InlineData("checking", 10)]
+    [InlineData("checking", 4)]
     [InlineData("not answering yet", 21)]
     [InlineData("ready to start", 30)]   // who connects and what they see, on show before the first Start
-    [InlineData("needs administrator", 18)]
-    [InlineData("sharing, no numbers", 18)]
-    [InlineData("stopped, no numbers", 18)]
-    [InlineData("needs putting right", 18)]
-    [InlineData("switched off", 20)]
-    [InlineData("settings reset", 21)]
-    [InlineData("ready", 33)]
-    [InlineData("limited", 35)]
-    [InlineData("helping", 33)]   // 30 until it said that sharing is working
-    [InlineData("helping, limited", 37)]
-    [InlineData("ready, past months", 35)]
-    [InlineData("stopped", 39)]   // 35 until it said since when it is off
-    [InlineData("warning", 37)]
-    [InlineData("warning, helping", 36)]
-    [InlineData("warning, limited", 37)]
-    [InlineData("warning, tries again", 37)]
-    [InlineData("warning, unreachable", 38)]   // #85
-    [InlineData("problem", 39)]   // 30 until its footer had the record's button; "data used" is a word longer on each tile
-    [InlineData("program missing", 21)]
-    [InlineData("program and copy missing", 24)]
+    [InlineData("needs administrator", 14)]
+    [InlineData("sharing, no numbers", 16)]
+    [InlineData("stopped, no numbers", 13)]
+    [InlineData("needs putting right", 12)]
+    [InlineData("switched off", 18)]
+    [InlineData("settings reset", 19)]
+    [InlineData("ready", 32)]
+    [InlineData("limited", 34)]
+    [InlineData("helping", 32)]
+    [InlineData("helping, limited", 36)]
+    [InlineData("ready, past months", 34)]
+    [InlineData("stopped", 36)]
+    [InlineData("warning", 35)]
+    [InlineData("warning, helping", 35)]
+    [InlineData("warning, limited", 35)]
+    [InlineData("warning, tries again", 35)]
+    [InlineData("warning, unreachable", 36)]
+    [InlineData("problem", 35)]
+    [InlineData("program missing", 19)]
+    [InlineData("program and copy missing", 20)]
     [InlineData("program blocked", 27)]
     public void RealMainWindowFitsBudgetInEveryCulture(string state, int budget) => Sta.Run(() =>
     {
@@ -195,32 +195,32 @@ public sealed class WordBudgetTests
         {
             (int shown, _, _) = RealMain(state, culture);
             Assert.True(shown <= budget, $"{state} ({culture}): {shown} words on show in the real window, budget {budget}");
-            Assert.True(shown >= 8, $"{state} ({culture}): {shown} words is too few to be the window");
+            Assert.True(shown >= (state == "checking" ? 4 : 8), $"{state} ({culture}): {shown} words is too few to be the window");
         }
     });
 
     [Theory]
-    [InlineData("ready to start", 5, 80)]   // every other fact a person might refuse over
-    [InlineData("sharing, no numbers", 5, 40)]
+    [InlineData("ready to start", 5, 50)]   // every other fact a person might refuse over
+    [InlineData("sharing, no numbers", 5, 9)]
     [InlineData("stopped, no numbers", 0, 0)]
     [InlineData("needs putting right", 0, 0)]
     [InlineData("switched off", 0, 0)]
-    [InlineData("needs administrator", 5, 40)]
+    [InlineData("needs administrator", 5, 29)]
     [InlineData("settings reset", 0, 0)]
-    [InlineData("ready", 5, 104)]
-    [InlineData("limited", 5, 127)]
-    [InlineData("helping", 5, 104)]
-    [InlineData("helping, limited", 5, 127)]
+    [InlineData("ready", 5, 26)]
+    [InlineData("limited", 5, 41)]
+    [InlineData("helping", 5, 26)]
+    [InlineData("helping, limited", 5, 41)]
     [InlineData("stopped", 0, 0)]
-    [InlineData("warning", 5, 65)]
-    [InlineData("warning, helping", 5, 65)]
-    [InlineData("warning, limited", 5, 65)]
-    [InlineData("warning, tries again", 5, 71)]   // the retry time and the stricter network, and who to ask
-    [InlineData("warning, unreachable", 5, 65)]
-    [InlineData("problem", 5, 40)]
-    [InlineData("program missing", 5, 40)]
-    [InlineData("program and copy missing", 5, 40)]
-    [InlineData("program blocked", 5, 40)]
+    [InlineData("warning", 5, 28)]
+    [InlineData("warning, helping", 5, 12)]
+    [InlineData("warning, limited", 5, 28)]
+    [InlineData("warning, tries again", 5, 35)]
+    [InlineData("warning, unreachable", 5, 20)]
+    [InlineData("problem", 5, 10)]
+    [InlineData("program missing", 5, 21)]
+    [InlineData("program and copy missing", 5, 18)]
+    [InlineData("program blocked", 5, 25)]
     public void TheExplanationIsBehindLearnMoreAndIsNotAnEssay(string state, int least, int most) => Sta.Run(() =>
     {
         (_, int behind, _) = RealMain(state);
@@ -235,8 +235,8 @@ public sealed class WordBudgetTests
     {
         Dictionary<string, int> budget = new()
         {
-            ["ready to start"] = 30, ["ready"] = 35, ["limited"] = 37, ["helping"] = 33, ["helping, limited"] = 37, ["stopped"] = 39,
-            ["warning"] = 37, ["warning, helping"] = 36, ["warning, limited"] = 37, ["warning, tries again"] = 37, ["warning, unreachable"] = 38, ["problem"] = 37,
+            ["ready to start"] = 30, ["ready"] = 32, ["limited"] = 34, ["helping"] = 32, ["helping, limited"] = 36, ["stopped"] = 36,
+            ["warning"] = 35, ["warning, helping"] = 35, ["warning, limited"] = 35, ["warning, tries again"] = 35, ["warning, unreachable"] = 36, ["problem"] = 35,
         };
         IReadOnlyList<string> notes = [.. MainWindow.AllNotes];
         Assert.True(notes.Count >= 8, "the notes were not found");   // five service answers worth a note, and the window's own three
@@ -269,7 +269,7 @@ public sealed class WordBudgetTests
     public void SettingsShowsNoSentenceUntilAnInfoGlyphIsPressed() => Sta.Run(() =>
     {
         int closed = Shown(BrandMode.Light, new SettingsMock());
-        Assert.InRange(closed, 40, 74);   // the mock keeps the logs, so it has the line under Delete logs on show as well as the sign-in line; 66 since Check for new versions, 71 since Pause on a limited-data connection
+        Assert.InRange(closed, 40, 65);   // the mock keeps the logs, so it has the line under Delete logs on show
         Assert.True(Behind(BrandMode.Light, new SettingsMock(), new SettingsMock(notesOpen: true)) >= 80, "the notes exist, behind their seven glyphs, and the mock opens all seven");
     });
 
@@ -320,18 +320,18 @@ public sealed class WordBudgetTests
     public static TheoryData<string, bool, bool, bool, int, string, bool> SettingsStates => new()
     {
         { "usual", false, false, false, 61, "current", true },
-        { "standard account", false, false, false, 76, "current", true },
-        { "standard account, installed copy", true, false, false, 92, "current", true },
-        { "usual, installed copy", true, false, false, 81, "current", true },
+        { "standard account", false, false, false, 73, "current", true },
+        { "standard account, installed copy", true, false, false, 88, "current", true },
+        { "usual, installed copy", true, false, false, 80, "current", true },
         { "usual, no battery", false, false, false, 58, "current", false },
         { "speed unreadable", false, false, true, 71, "current", true },
-        { "spread ticked", false, true, false, 77, "current", true },
-        { "speed limit on", false, false, false, 67, "current", true },
+        { "spread ticked", false, true, false, 73, "current", true },
+        { "speed limit on", false, false, false, 66, "current", true },
         { "country button", false, false, false, 67, "missing", true },
         { "countries could not be checked", false, false, false, 64, "none", true },
         { "list of countries old", false, false, false, 70, "old", true },
-        { "everything at once", true, true, false, 112, "old", true },
-        { "everything at once, speed unreadable", true, true, true, 110, "none", true },
+        { "everything at once", true, true, false, 106, "old", true },
+        { "everything at once, speed unreadable", true, true, true, 105, "none", true },
     };
 
     [Theory]
@@ -344,8 +344,8 @@ public sealed class WordBudgetTests
         Assert.True(shown <= budget, $"{state}: {shown} words on show in the real Settings window, budget {budget}");
         Assert.True(shown >= budget - 1, $"{state}: {shown} words on show, which is more than one under its budget {budget}: the budget is the true number, so change it on purpose (and the design's table)");
         Assert.True(shown >= 40, $"{state}: {shown} words is too few to be the window");
-        Assert.True(behind >= 100, $"{state}: the explanations are not behind the glyphs ({behind} words)");   // the speed and logs notes alone are about 120
-        Assert.True(behind <= 260, $"{state}: {behind} words behind the glyphs is an essay");
+        Assert.True(behind >= 90, $"{state}: the explanations are not behind the glyphs ({behind} words)");
+        Assert.True(behind <= 100, $"{state}: {behind} words behind the glyphs is an essay");
     });
 
     /// <summary>
@@ -419,21 +419,21 @@ public sealed class WordBudgetTests
     /// </summary>
     private static readonly Dictionary<string, (int Shown, int Behind)> QuestionBudgets = new()
     {
-        ["Remove Puddle Jumper"] = (34, 16),
-        ["Remove Puddle Jumper (helping nobody)"] = (25, 16),   // stopped or not started: nobody moves, so the line says only what is deleted
-        ["Delete the logs (button)"] = (29, 13),
-        ["Delete the logs (turning logs off)"] = (38, 13),
-        ["Delete the logs (button, other changes saved with it)"] = (39, 13),
-        ["Open the new version"] = (26, 0),
-        ["Close Settings without saving"] = (16, 0),
-        ["Update the list of countries"] = (30, 23),   // 22 behind until it said what the list is for (#260)
-        ["Add the list of countries"] = (30, 23),
-        ["Changed number of people"] = (41, 6),   // the save goes straight to the helper: Learn more says Windows asks for permission next (39 and none behind until then, #284)
-        ["Tor bridge warning"] = (42, 14),   // the heading says what was found and the line what it means; what a bridge is went behind Learn more (67 on show and none behind until #277)
-        ["Tor unreadable warning"] = (68, 0),   // 85 until the heading said what was found (#277)
-        ["Tor could not be checked warning"] = (63, 0),   // 92 until the heading said what was found (#277)
-        ["Tor could not be checked warning, before Windows asks"] = (65, 6),   // its yes goes straight to Windows' prompt, and Learn more says so
-        ["Tor bridge warning, before Windows asks"] = (42, 20),   // as Tor bridge warning, and Learn more also says Windows asks for permission next (#284)
+        ["Remove Puddle Jumper"] = (34, 10),
+        ["Remove Puddle Jumper (helping nobody)"] = (25, 10),   // stopped or not started: nobody moves, so the line says only what is deleted
+        ["Delete the logs (button)"] = (17, 0),
+        ["Delete the logs (turning logs off)"] = (25, 0),
+        ["Delete the logs (button, other changes saved with it)"] = (23, 0),
+        ["Open the new version"] = (22, 0),
+        ["Close Settings without saving"] = (13, 0),
+        ["Update the list of countries"] = (25, 0),
+        ["Add the list of countries"] = (25, 0),
+        ["Changed number of people"] = (28, 0),
+        ["Tor bridge warning"] = (37, 14),
+        ["Tor unreadable warning"] = (53, 14),
+        ["Tor could not be checked warning"] = (46, 14),
+        ["Tor could not be checked warning, before Windows asks"] = (46, 14),
+        ["Tor bridge warning, before Windows asks"] = (37, 14),
     };
 
     [Fact]
@@ -456,7 +456,7 @@ public sealed class WordBudgetTests
     [Fact]
     public void AboutShowsOneSentenceAndItsButtons() => Sta.Run(() =>
     {
-        Assert.InRange(Shown(BrandMode.Light, new AboutMock()), 54, 55);   // exact: 55, as the drawing has no What's new (the window has it, and 57 words: RealAboutProgressTests); 58 until the saved file was called a log file (#260). Of these the line under Save a log file is 18 and Check for a newer version 5
+        Assert.InRange(Shown(BrandMode.Light, new AboutMock()), 44, 45);   // 55 until #301; the drawing has no What's new (the window has it, and 47 words: RealAboutProgressTests)
         Assert.True(Behind(BrandMode.Light, new AboutMock(), new AboutMock()) >= 50, "the small print is behind its disclosure");
     });
 
@@ -464,9 +464,9 @@ public sealed class WordBudgetTests
     public void TheRemovalQuestionIsOneSentence() => Sta.Run(() => Assert.InRange(Shown(BrandMode.Light, new ConfirmMock()), 12, 34));   // who is moved to another volunteer's computer is on the line
 
     [Theory]
-    [InlineData(ProgressStage.Working, 8)]
+    [InlineData(ProgressStage.Working, 4)]
     [InlineData(ProgressStage.Done, 4)]
-    [InlineData(ProgressStage.Failed, 24)]
+    [InlineData(ProgressStage.Failed, 16)]
     public void TheProgressWindowSaysLittle(ProgressStage stage, int budget) => Sta.Run(() =>
     {
         int words = Shown(BrandMode.Light, new ProgressMock(stage));
@@ -475,5 +475,5 @@ public sealed class WordBudgetTests
     });
 
     [Fact]
-    public void TheTrayMenuIsSixChoicesAndTheNoteIsOneLine() => Sta.Run(() => Assert.InRange(Shown(BrandMode.Light, new TrayMock()), 20, 48));
+    public void TheTrayMenuIsSixChoicesAndTheNoteIsOneLine() => Sta.Run(() => Assert.InRange(Shown(BrandMode.Light, new TrayMock()), 20, 46));
 }

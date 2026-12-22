@@ -426,13 +426,14 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void StartingSoonWordsAreShortAndNameTheButton()
+    public void StartingSoonSaysWindowsStartsItInItsShortLine()
     {
         SnowflakeSummary s = SnowflakeSummary.StartingSoon;
         Assert.Equal("Starting soon", s.Headline);
         Assert.True(s.Headline.Split(' ').Length <= 5);
         Assert.True(s.Line.Split(' ').Length <= 8);
-        Assert.Contains("Start sharing now does not wait.", s.More, StringComparison.Ordinal);   // the main window's button says "Start sharing now" in this state
+        Assert.Equal("Windows will start sharing soon.", s.Line);
+        Assert.Empty(s.More);   // the button says the rest: "Start sharing now" (PuddleJumperWindowTests)
     }
 
     [Fact]
@@ -734,7 +735,7 @@ public sealed class ProxyStatusTests
         SnowflakeSummary a = early.Observe(null, T.AddSeconds(1))!.Summary;
         Assert.Equal("Not running", a.Headline);
         Assert.Contains("may start by itself", a.More, StringComparison.Ordinal);   // a delayed-start service reads as stopped until its delay is over
-        Assert.Contains("Start sharing starts it now", a.More, StringComparison.Ordinal);
+        Assert.Equal("Press Start sharing.", a.Line);   // and what starts it now
         ProxyStatus late = new();
         late.NoteStopped(true);
         _ = late.Observe(null, T.AddSeconds(-1));                          // the clock starts here
@@ -785,12 +786,11 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void AStandardAccountOnMeteredIsToldToAskAnAdmin()
+    public void AStandardAccountOnMeteredIsToldAnAdminHasToChangeIt()
     {
         ProxyStatus s = new() { AccountCanApprove = false };
         ProxyView v = s.Show(Running() with { State = ProxyState.PausedOnMetered }, T);
         Assert.Contains("an administrator has to switch off Pause on a limited-data connection", v.Summary.More, StringComparison.Ordinal);
-        Assert.Contains(SnowflakeSummary.AskAnAdministrator, v.Summary.More, StringComparison.Ordinal);
         Assert.DoesNotContain("in Settings", v.Summary.More, StringComparison.Ordinal);
     }
 
@@ -834,10 +834,10 @@ public sealed class ProxyStatusTests
     public void WordsWithoutButtonsNameNoButton()
     {
         Assert.Equal("Wait a minute.", SnowflakeSummary.NotAnsweringYet.WithoutTheButtons().Line);
-        Assert.Equal("Windows starts sharing a minute or two after this PC starts.", SnowflakeSummary.StartingSoon.WithoutTheButtons().More);
+        Assert.Equal(SnowflakeSummary.StartingSoon, SnowflakeSummary.StartingSoon.WithoutTheButtons());   // its line names no button
         SnowflakeSummary notYet = SnowflakeSummary.NotRunningYet.WithoutTheButtons();
         Assert.Equal(SnowflakeSummary.NoRightLine, notYet.Line);
-        Assert.Equal("If Windows has only just started, sharing may start by itself in a few minutes.", notYet.More);
+        Assert.Equal("If Windows has just started, sharing may start by itself soon.", notYet.More);
         Assert.Equal(SnowflakeSummary.NoRightLine, SnowflakeSummary.NotStaying.WithoutTheButtons().Line);
     }
 

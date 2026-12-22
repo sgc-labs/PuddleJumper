@@ -120,19 +120,32 @@ public sealed class WindowAccessTests
     });
 
     [Fact]
-    public void EveryButtonSaysInOneSentenceWhatItDoes() => Sta.Run(() =>
+    public void AButtonThatAsksWindowsSaysSoAndNoTwoButtonsInAWindowHaveOneName() => Sta.Run(() =>
     {
         PjMain main = new();
         main.Apply(Running, DateTimeOffset.Now);
-        foreach (Window w in new Window[] { About(), Settings(), main, new ProgressWindow() })
+        PjSettings settings = Settings();
+        settings.ReadCountries = (_, _) => Task.FromResult<GeoIpReport?>(new(GeoIpState.NotThere, null, true));   // so its button adds the list, which needs permission
+        // a label says what its button does; a hint is there only for what the label leaves out, and it is a sentence
+        foreach (Window w in new Window[] { About(), settings, main, new ProgressWindow() })
         {
+            Looks.ShowOutOfSight(w);
+            List<string> names = [];
             foreach (Button b in Looks.Walk(w).OfType<Button>())
             {
                 string help = AutomationProperties.GetHelpText(b);
-                Assert.True(help.Length > 8 && help.EndsWith('.'), w.GetType().Name + "." + b.Name + " help: '" + help + "'");
+                Assert.True(help.Length == 0 || help.EndsWith('.'), w.GetType().Name + "." + b.Name + " help: '" + help + "'");
+                if (b.IsVisible) { names.Add(Peer(b).GetName()); }
             }
-            w.Close();
+            Assert.All(names, name => Assert.False(string.IsNullOrWhiteSpace(name), w.GetType().Name + ": a button with no name"));
+            Assert.Equal(names.Count, names.Distinct(StringComparer.Ordinal).Count());
         }
+        // the shield is drawn and never spoken, so a button whose press ends in Windows' question says it
+        Assert.Contains("Windows asks for your permission.", AutomationProperties.GetHelpText(settings.ADeleteLogs), StringComparison.Ordinal);
+        Assert.Contains("Windows asks for your permission.", AutomationProperties.GetHelpText(settings.ACountryButton), StringComparison.Ordinal);
+        Assert.Contains("Windows may ask for your permission.", AutomationProperties.GetHelpText(settings.ASave), StringComparison.Ordinal);
+        Assert.Contains("Windows asks for your permission.", SwitchNotes.PutRightHelp, StringComparison.Ordinal);
+        foreach (Window w in new Window[] { settings, main }) { w.Close(); }
     });
 
     [Fact]
@@ -141,7 +154,7 @@ public sealed class WindowAccessTests
         PjSettings w = Settings();
         foreach (TextBox box in new[] { w.APeople, w.AGB, w.ADay, w.ASpeed })
         {
-            Assert.Contains("from 1", AutomationProperties.GetHelpText(box), StringComparison.Ordinal);
+            Assert.Contains("from 1", AutomationProperties.GetHelpText(box), StringComparison.OrdinalIgnoreCase);
             Assert.Equal(AutomationControlType.Edit, Peer(box).GetAutomationControlType());
         }
         Assert.Contains("200", AutomationProperties.GetHelpText(w.APeople), StringComparison.Ordinal);   // the limits the form enforces
@@ -188,7 +201,7 @@ public sealed class WindowAccessTests
         w.Apply(Running, DateTimeOffset.Now);
         w.Apply(Running with { DayConnections = 5, DayKB = 350, PeriodConnections = 41, PeriodKB = 4600 }, DateTimeOffset.Now);
         MarkView mark = Assert.IsType<MarkView>(w.AHeader.Mark);
-        Assert.Equal("Puddle Jumper's logo: a ring seen at an angle, with a small spaceship that has just come out of it", Peer(mark).GetName());
+        Assert.Equal("Puddle Jumper's logo", Peer(mark).GetName());
         Assert.Equal("8 connections today, 350 KB data used", Peer(w.AToday).GetName());   // 5 ended and the 3 connected now
         Assert.Equal("44 connections this month, 4.6 MB data used", Peer(w.ASince).GetName());
         w.Close();
@@ -224,7 +237,7 @@ public sealed class WindowAccessTests
         Assert.False(ScrollAccess.NeedsScrolling(w.AScroll.ScrollableHeight), $"{w.AScroll.ScrollableHeight} out of view on a screen 4000 tall");
         Assert.False(w.AScroll.IsTabStop);
         Assert.False(w.AScroll.Focusable);
-        Assert.Equal(["Check for a newer version", "Is it safe for me", "What's new", "Licence", "Source code", "Other software", "Save a log file", "Legal, and what is shared"], TabOrder(w));
+        Assert.Equal(["Check for a newer version", "Is it safe for me", "What's new", "Licence", "Source code", "Other software", "Save a log file", "Legal"], TabOrder(w));
         Assert.Same(w.AClose, Looks.Focused(w));   // and it ends back on Close
         w.Close();
     });
@@ -239,7 +252,7 @@ public sealed class WindowAccessTests
         Assert.True(w.AScroll.IsTabStop && w.AScroll.Focusable);
         string[] order = TabOrder(w);
         Assert.Equal("About Puddle Jumper, scrolling text", order[0]);
-        Assert.Equal("Legal, and what is shared", order[^1]);
+        Assert.Equal("Legal", order[^1]);
         Assert.Equal(9, order.Length);   // and "Is it safe for me" and "What's new"
         Assert.Same(w.AClose, Looks.Focused(w));
         Assert.True(w.AClose.TransformToAncestor(w).TransformBounds(new Rect(w.AClose.RenderSize)).Bottom <= w.RenderSize.Height + 0.5);   // Close is in the window, below the scrolling area
@@ -330,7 +343,7 @@ public sealed class WindowAccessTests
         _ = Looks.Focused(w);
         w.ALimitPeople.Focus();
         Assert.Equal(
-            ["Limit people at once, how many", "About limiting people at once", "Limit data each month", "Limit data each month, in gigabytes, sent and received together", "About the monthly limit",
+            ["Limit people at once, how many", "About limiting people at once", "Limit data each month", "Limit data each month, in gigabytes", "About the monthly limit",
              "Count months from day", "Spread it across the month"],
             TabOrder(w).Where(NotTheScrollArea).Take(7));
         w.Close();
@@ -499,7 +512,7 @@ public sealed class WindowAccessTests
         w.AGB.Text = "0";
         Click(w.ASave);
         Assert.Same(w.AGB, Looks.Focused(w));
-        Assert.Contains("amount from 1 to", w.AGBErrorText.Text, StringComparison.Ordinal);
+        Assert.Contains("from 1 to 999999", w.AGBErrorText.Text, StringComparison.Ordinal);
         w.AGB.Text = "50";
         w.ADay.Text = "40";
         Click(w.ASave);
@@ -652,7 +665,7 @@ public sealed class WindowAccessTests
     {
         PjMain w = new();
         AutomationPeer peer = Peer(w.AHero);
-        Assert.Equal("Checking… It will be a moment.", peer.GetName());
+        Assert.Equal("Checking…", peer.GetName());
         Assert.Equal("Checking", peer.GetItemStatus());   // nothing is known yet: not "Not helping right now", which says something about sharing
         Assert.NotEqual(StatusHero.LevelName(SummaryLevel.Paused), peer.GetItemStatus());
         w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);

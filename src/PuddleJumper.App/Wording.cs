@@ -3,25 +3,6 @@
 namespace PuddleJumper.App;
 
 /// <summary>
-/// What Puddle Jumper is and what sharing means, worded the same everywhere the app says it.
-/// Window controls say "sharing", never "proxy". <c>docs\release-notes-puddle-jumper-0.9.0.md</c> lists the source of each fact.
-/// More: docs/csharp-design-notes.md, "Sources of sharing facts".
-/// </summary>
-internal static class SharingNotice
-{
-    /// <summary>What Puddle Jumper is for, in the words the About window and the README's first paragraph use.</summary>
-    internal const string What = "Puddle Jumper lets you help people in countries that censor the internet. They can connect to the Tor network through your PC. It uses Snowflake, the program from Tor that does the sharing, and is not made by the Tor Project. Tor is a network, run by volunteers, that keeps the sites people visit from learning where they are.";
-
-    internal const string Address = "People you help can see this PC's internet address. So can the Tor Project's servers Puddle Jumper talks to, and two servers, one run by Google and one by BlackBerry, that help it find that address. GitHub sees it when Puddle Jumper checks for new versions.";
-
-    /// <summary>Whose data passes through the PC, and where it goes.</summary>
-    internal const string Data = "What the people send passes through this PC, encrypted, and goes only to the Tor Project's server. It is other people's data, and Puddle Jumper cannot read it. Sites they visit do not see your address.";
-
-    /// <summary>What the About window says: both facts.</summary>
-    internal const string Both = Address + " " + Data;
-}
-
-/// <summary>
 /// A beginner's questions before sharing, answered in About under "Is it safe for me?" and word for word in the README
 /// (<c>PjSafetyAnswersTests</c> keeps them the same). About can be opened before the first start and at any time after.
 /// More: docs/csharp-design-notes.md, "Sources of the safety answers".
@@ -42,15 +23,15 @@ internal static class SafetyAnswers
     }
 
     /// <summary>The question about the law, after which About offers <see cref="LegalFaqButton"/>.</summary>
-    internal static Answer Legal { get; } = new("Is it legal where I live?", "Puddle Jumper cannot tell you: laws differ by country. The Tor Project has a legal FAQ about United States law, for people who run parts of Tor. It is not legal advice.");
+    internal static Answer Legal { get; } = new("Is it legal where I live?", "Puddle Jumper cannot tell you: laws differ by country. The Tor Project's legal FAQ covers United States law only. It is not legal advice.");
 
     /// <summary>The answers, top to bottom, as an account that can approve gets them; the README gives the same.</summary>
     internal static IReadOnlyList<Answer> All { get; } =
     [
-        new("Do I use Tor myself?", "No. Other people reach the Tor network through this PC. Your own browsing does not go through Tor."),
-        new("Can I see what they send?", "No. It is encrypted, and neither you nor Puddle Jumper can read it."),
-        new("How much data does it use?", "As much as the people you help need, unless you set a limit. In Settings you can limit data each month, people at once and, except on Windows Home, speed."),
-        new("Who can see my internet address?", "The people you help, the Tor Project's servers, servers run by Google and BlackBerry that help find this address, and GitHub when Puddle Jumper checks for new versions. Your internet provider sees these connections, but not what passes through."),
+        new("Do I use Tor myself?", "No. Other people use Tor through this PC. Your own browsing does not go through Tor."),
+        new("Can I see what they send?", "No. It is encrypted, and goes only to the Tor Project's server. Puddle Jumper cannot read it."),
+        new("How much data does it use?", "As much as the people you help need, unless you set a limit in Settings."),
+        new("Who can see my internet address?", "The people you help, the Tor Project's servers, servers run by Google and BlackBerry that help find this address, and GitHub when Puddle Jumper checks for new versions. Sites those people visit cannot. Your internet provider sees these connections, but not what passes through."),
         new("Which networks can I share on?", "Only your own connection, if your internet provider's terms allow it. Not a work, school or public network. Stop sharing while a VPN is connected."),
         Legal,
         new("What if I take this PC to work, school or abroad?", StopBeforeYouGo),
@@ -66,7 +47,7 @@ internal static class SafetyAnswers
     [
         All[0],
         All[1],
-        All[2] with { Reply = "As much as the people you help need, unless a limit is set. An administrator can limit data each month, people at once and, except on Windows Home, speed." },
+        All[2] with { Reply = "As much as the people you help need, unless an administrator sets a limit." },
         All[3],
         All[4],
         All[5],
@@ -80,17 +61,7 @@ internal static class SafetyAnswers
     internal const string LegalFaqButton = "Open the legal FAQ";
 
     /// <summary>What a screen reader says the button does.</summary>
-    internal const string LegalFaqHelp = "Opens the Tor Project's legal FAQ for Tor relay operators in your browser.";
-}
-
-/// <summary>What the main window's Settings button does, for a screen reader.</summary>
-internal static class SettingsNotes
-{
-    /// <summary>Where this account sees the settings.</summary>
-    internal const string Help = "Shows Puddle Jumper's settings, and lets you remove it.";
-
-    /// <summary>Where no account does yet: what every button that ends in Windows' prompt says.</summary>
-    internal const string AsksHelp = SwitchNotes.PutRightHelp;
+    internal const string LegalFaqHelp = "Opens in your browser.";
 }
 
 /// <summary>What Start sharing and Stop sharing do, in the words the button and the tray give a screen reader (the facts: <c>docs\proxy-host-facts.md</c>).</summary>

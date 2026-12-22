@@ -69,7 +69,7 @@ public static class CountryNames
         bool unknown = counts.Any(c => c.Code == Unknown && c.Connections > 0);
         if (known.Count == 0 && !unknown) { return string.Empty; }
         const string Since = "Since sharing last started, connections have come from ";
-        if (known.Count == 0) { return "Since sharing last started, connections have come in, but where they came from is not known."; }
+        if (known.Count == 0) { return "The countries people connected from are not known."; }
         List<string> top = [.. known.OrderByDescending(c => c.Connections).ThenBy(c => Name(c.Code), StringComparer.Ordinal).Take(MaxNamed).Select(c => Name(c.Code))];
         string where = known.Count switch
         {

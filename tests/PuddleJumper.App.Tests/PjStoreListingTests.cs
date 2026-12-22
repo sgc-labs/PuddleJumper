@@ -68,7 +68,7 @@ public sealed class PjStoreListingTests
     public void AboutsSmallPrintSaysSnowflakeAndTheFirstStartKeepsPlainWords()
     {
         Assert.Contains("Snowflake", AboutWindow.SnowflakeText, StringComparison.Ordinal);
-        Assert.Contains("not made by or endorsed by the Tor Project", AboutWindow.SnowflakeText, StringComparison.Ordinal);
+        Assert.Contains("not made or endorsed by the Tor Project", AboutWindow.SnowflakeText, StringComparison.Ordinal);
         Assert.DoesNotContain("Snowflake", SnowflakeSummary.ReadyToStart.Line + SnowflakeSummary.ReadyToStart.More, StringComparison.Ordinal);
         Assert.DoesNotMatch(new Regex(@"\bofficial", RegexOptions.IgnoreCase), AboutWindow.SnowflakeText + SnowflakeSummary.ReadyToStart.More);
     }

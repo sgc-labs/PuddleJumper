@@ -72,12 +72,12 @@ public sealed class SettingsCloseTests
     private static void PressTitleBarX(PjSettings w) => _ = SendMessage(new WindowInteropHelper(w).Handle, 0x0112, new IntPtr(0xF060), IntPtr.Zero);   // WM_SYSCOMMAND, SC_CLOSE: what the X and Alt+F4 send
 
     [Fact]
-    public void TheButtonSaysCloseAndWhatItDoes() => Sta.Run(() =>
+    public void TheButtonSaysClose() => Sta.Run(() =>
     {
         (PjSettings w, _) = Settings(answer: true);
         Assert.Equal("Close", w.AClose.Content);
         Assert.True(w.AClose.IsCancel && !w.AClose.IsDefault);   // Esc still closes; Enter still saves
-        Assert.Equal("Closes this window without saving. Asks first if a change is not saved.", AutomationProperties.GetHelpText(w.AClose));
+        Assert.Empty(AutomationProperties.GetHelpText(w.AClose));   // its label says it, and an unsaved change is asked about
         w.Close();
     });
 
@@ -268,9 +268,9 @@ public sealed class SettingsCloseTests
     {
         ConfirmCopy copy = ConfirmWords.CloseUnsaved;
         Assert.Equal("Close without saving?", copy.Question);
-        Assert.Equal("What you changed in Settings is not saved.", copy.Line);
+        Assert.Equal("Your changes will be lost.", copy.Line);
         Assert.Equal("Close without saving", copy.Yes);
         Assert.Equal("Go back", copy.No);
-        Assert.Equal("Goes back to Settings. Your changes are still there.", copy.NoHelp);
+        Assert.Null(copy.NoHelp);   // the family's own hint: "Changes nothing."
     });
 }

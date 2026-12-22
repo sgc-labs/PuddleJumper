@@ -30,7 +30,7 @@ public sealed class ScreenReaderTreeTests
 {
     private static readonly SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);
 
-    private static readonly string[] BoxNames = ["Limit people at once, how many", "Limit data each month, in gigabytes, sent and received together", "Limit speed, in megabits a second", "Count months from day"];
+    private static readonly string[] BoxNames = ["Limit people at once, how many", "Limit data each month, in gigabytes", "Limit speed, in megabits a second", "Count months from day"];
 
     private sealed record Node(int Depth, string Type, string Name, string Help, string Live, string Status, string Heading, bool Focusable, bool Control, Rect Box)
     {

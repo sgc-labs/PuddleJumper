@@ -261,9 +261,17 @@ public sealed partial class PjSetupWordingTests
         // whether the people who connect can reach this PC's files: the setup's first page and the app before the first start both say they cannot
         Assert.Contains(PjSetup.SetupWording.NoFiles, W.Install.Facts);
         Assert.Contains("cannot reach your files", PuddleJumper.Core.SnowflakeSummary.ReadyToStart.More, StringComparison.Ordinal);
-        // that it is not made by the Tor Project (DESIGN_SYSTEM.md section 11), as the app's own sentence says it
+        // who connects, and that they see this PC's address: the sentence before the first start, on the setup's first page too
+        Assert.Contains(PjSetup.SetupWording.What, W.Install.Facts);
+        Assert.StartsWith(PjSetup.SetupWording.What, PuddleJumper.Core.SnowflakeSummary.FirstStartLine, StringComparison.Ordinal);
+        Assert.StartsWith("They can see this PC's internet address.", PjSetup.SetupWording.NoFiles, StringComparison.Ordinal);
+        // whose Snowflake is and that the Tor Project did not make the app (DESIGN_SYSTEM.md section 11), as About's small print says it
         string tor = W.Install.LearnMore.Single(s => s.Contains("Tor Project", StringComparison.Ordinal));
-        Assert.Contains(tor, SharingNotice.What, StringComparison.Ordinal);
+        foreach (string said in new[] { tor, AboutWindow.SnowflakeText })
+        {
+            Assert.Contains("uses Snowflake, from the Tor Project, but is not made ", said, StringComparison.Ordinal);
+            Assert.EndsWith(" by the Tor Project.", said, StringComparison.Ordinal);
+        }
         // the 0.8.0 beta is no earlier install the setup refuses: its MSI replaces it, so the run is an update (docs\decisions.md; PjPackTests checks the row)
         Assert.Empty(PjSetup.SetupWording.Facts.EarlierUpgradeCodes);
         Assert.Null(W.RemoveEarlier);
@@ -356,8 +364,7 @@ public sealed partial class PjSetupWordingTests
         SetupPage p = W.WindowsTooOld;
         Assert.Equal("It needs Windows 10 version 1607 or later.", p.Line);
         Assert.Equal(["Nothing was changed."], p.Facts);
-        Assert.Contains(p.LearnMore, line => line.Contains("not up to date", StringComparison.Ordinal));
-        Assert.Contains(p.LearnMore, line => line.Contains("use a PC with Windows 10 or later", StringComparison.Ordinal));
+        Assert.Equal(["If this is Windows 10, install all its updates first."], p.LearnMore);
         Assert.DoesNotContain("14393", p.Headline + p.Line + string.Join(" ", p.Facts) + string.Join(" ", p.LearnMore), StringComparison.Ordinal);   // the build number is not what people see
     }
 
@@ -367,17 +374,17 @@ public sealed partial class PjSetupWordingTests
     /// same permission, so it could not have removed sharing first.
     /// </summary>
     [Theory]
-    [InlineData(SetupJob.Install, "installed", "installation", "install")]
-    [InlineData(SetupJob.Update, "updated", "update", "update")]
-    [InlineData(SetupJob.Repair, "repaired", "repair", "repair")]
-    [InlineData(SetupJob.Remove, "removed", "removal", "remove")]
-    public void ARefusedPermissionSaysNothingWasChanged(SetupJob job, string done, string noun, string verb)
+    [InlineData(SetupJob.Install, "installed", "install")]
+    [InlineData(SetupJob.Update, "updated", "update")]
+    [InlineData(SetupJob.Repair, "repaired", "repair")]
+    [InlineData(SetupJob.Remove, "removed", "remove")]
+    public void ARefusedPermissionSaysNothingWasChanged(SetupJob job, string done, string verb)
     {
         SetupPage p = SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, SetupFlow.PermissionBlocked).Page;
         Assert.Equal($"Puddle Jumper was not {done}", p.Headline);
         Assert.Equal("Nothing on this PC was changed.", p.Line);
         Assert.Equal(["Windows did not let it start (error 1260)."], p.Facts);
-        Assert.Equal([$"This PC's settings refused the permission the {noun} needs. Ask an administrator of this PC to {verb} Puddle Jumper."], p.LearnMore);
+        Assert.Equal([$"This PC's settings refused permission. Ask an administrator of this PC to {verb} Puddle Jumper."], p.LearnMore);
         Assert.DoesNotContain("Restart", string.Join(" ", p.LearnMore), StringComparison.OrdinalIgnoreCase);
         Assert.Equal(string.Empty, p.Primary);
         // any other failure keeps its page, and so does a removal that began, which never says nothing was changed
@@ -490,7 +497,7 @@ public sealed partial class PjSetupWordingTests
 
         Assert.Equal("Sharing it started stops and is removed.", W.Remove.Line);
         Assert.Equal(["Anyone using it moves to another volunteer's computer."], W.Remove.Facts);   // the effect is on show, not behind Learn more
-        Assert.Equal(["You can install Puddle Jumper again later."], W.Remove.LearnMore);
+        Assert.Empty(W.Remove.LearnMore);
 
         Assert.Equal("Already installed. Repair puts back missing files.", W.Repair.Line);
 

@@ -280,11 +280,13 @@ public enum GeoIpState
 /// <param name="Fixable">True when there is a button to press: lists can be had and these are missing, unreadable or older than them.</param>
 public sealed record GeoIpReport(GeoIpState State, DateTime? Generated, bool Fixable)
 {
+    /// <summary>What the list is for, said while there is none to read; the line under the row says what is wrong with it.</summary>
+    public const string WhatItIsFor = "Counts the people you help by country. Sharing works the same without it.";
+
     /// <summary>The plain sentence for the person (no path, no file name, no jargon).</summary>
     public string Sentence => State switch
     {
-        GeoIpState.NotThere => "Puddle Jumper has no list of countries, so it cannot tell which countries the people it helps are in. It works the same without one.",
-        GeoIpState.Unreadable => "Puddle Jumper's list of countries could not be read, so it cannot tell which countries the people it helps are in. It works the same without one.",
+        GeoIpState.NotThere or GeoIpState.Unreadable => WhatItIsFor,
         GeoIpState.UpdateAvailable => $"A newer list of countries is ready{(Generated is { } g ? $" (yours is from {Date(g)})" : string.Empty)}.",
         GeoIpState.Old => $"Puddle Jumper's list of countries is from {Date(Generated!.Value)}, so it may be out of date.",
         _ => Generated is { } made ? $"Puddle Jumper's list of countries is from {Date(made)}." : "Puddle Jumper has a list of countries.",

@@ -89,7 +89,7 @@ public sealed class DisclosureOneNameTests
     public void LegalAndWhatIsSharedInAboutIsOneButton() => Sta.Run(() =>
     {
         PjAbout w = new(_ => null, Path.GetTempPath(), () => true);
-        ShowAndOpenAndClose(w, w.ASmallPrint, "Legal, and what is shared");
+        ShowAndOpenAndClose(w, w.ASmallPrint, "Legal");
     });
 
     [Fact]

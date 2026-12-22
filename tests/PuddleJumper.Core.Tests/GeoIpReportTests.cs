@@ -101,7 +101,7 @@ public sealed class GeoIpReportTests
     {
         GeoIpReport none = Of(Unnamed, null, null, null, missing: true);
         Assert.Equal(GeoIpState.NotThere, none.State);
-        Assert.Equal("Puddle Jumper has no list of countries, so it cannot tell which countries the people it helps are in. It works the same without one.", none.Sentence);
+        Assert.Equal(GeoIpReport.WhatItIsFor, none.Sentence);
         Assert.False(none.Fixable);
         GeoIpReport fixable = Of(Unnamed, null, null, GeoIpTestLists.Pair(Made), missing: true);
         Assert.True(fixable.Fixable);
@@ -123,7 +123,7 @@ public sealed class GeoIpReportTests
     {
         GeoIpReport r = GeoIpReport.Of(Named, Encoding.ASCII.GetBytes("<html>not a list</html>\n"), Head(true, Made), GeoIpTestLists.Pair(Made), Now);
         Assert.Equal(GeoIpState.Unreadable, r.State);
-        Assert.Equal("Puddle Jumper's list of countries could not be read, so it cannot tell which countries the people it helps are in. It works the same without one.", r.Sentence);
+        Assert.Equal(GeoIpReport.WhatItIsFor, r.Sentence);
         Assert.True(r.Fixable);
         Assert.Equal("Add the list of countries", r.ButtonText);
         Assert.False(GeoIpReport.Of(Named, Head(false, Made), [], null, Now).Fixable);

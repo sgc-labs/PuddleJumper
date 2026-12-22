@@ -38,7 +38,7 @@ internal static class ConfirmWords
     internal static ConfirmCopy RemoveApp(bool helping = true) => new(
         "Remove Puddle Jumper from this PC?",
         "Sharing stops for good, and its settings, logs and totals are deleted." + (helping ? " Anyone using it is moved to another volunteer's computer." : string.Empty),
-        "Sharing that another app started is left as it is. " + AsksNext,
+        "Sharing that another app started is left as it is.",
         AppUninstall.YesLabel,
         AppUninstall.NoLabel,
         Removes: true, AsksForPermission: true);
@@ -52,26 +52,25 @@ internal static class ConfirmWords
     /// <param name="turnsOff">True when Save was pressed with logs turned off. That change is saved whichever button is pressed, and the line says so.</param>
     internal static ConfirmCopy DeleteLogs(string keep, bool savesOthers = false, bool turnsOff = false) => new(
         "Delete the logs?",
-        "The sharing log, its crash log and the log of changes are deleted for good. The totals are not." + (savesOthers ? " Your other changes in this window are saved with it." : "") + (turnsOff ? " Turning logs off is saved either way." : ""),
-        "Logs help work out what went wrong. Windows asks for your permission first.",
+        "They are deleted for good. Your totals are kept." + (savesOthers ? " Your other changes are saved too." : "") + (turnsOff ? " Turning logs off is saved either way." : ""),
+        string.Empty,
         "Delete logs",
         keep,
-        keep == KeepWhatIsThere ? "Keeps the logs. Your other changes are still saved." : "Keeps the logs. Nothing is saved.",
+        keep == KeepWhatIsThere ? "Keeps the logs. The rest is saved. " + ConfirmWindow.AsksForPermissionHelp : "Keeps the logs. Nothing is saved.",
         Removes: true, AsksForPermission: true);
 
     /// <summary>Close Settings with unsaved changes. "No" goes back to the window with the changes kept.</summary>
     internal static ConfirmCopy CloseUnsaved { get; } = new(
         "Close without saving?",
-        "What you changed in Settings is not saved.",
+        "Your changes will be lost.",
         string.Empty,
         CloseUnsavedYes,
-        CloseUnsavedNo,
-        "Goes back to Settings. Your changes are still there.");
+        CloseUnsavedNo);
 
     /// <summary>The app was replaced by an upgrade while it was open: the one thing to do is open the new version.</summary>
     internal static ConfirmCopy OpenNewVersion { get; } = new(
         "Open the new version?",
-        "Puddle Jumper was updated while it was open, so this copy cannot make changes any more.",
+        "A newer Puddle Jumper is installed, so this one cannot make changes.",
         string.Empty,
         UpdatedWhileOpen.Button,
         "Not now",
@@ -86,8 +85,8 @@ internal static class ConfirmWords
         bool add = action.StartsWith("Add", StringComparison.Ordinal);
         return new(
             action + "?",
-            "Sharing stops for a moment, and anyone being helped moves to another volunteer's computer. Sharing that is stopped stays stopped.",
-            "It adds or updates the list Puddle Jumper uses to count the people it helps by country. Windows asks for your permission next.",
+            "If sharing is on, it stops for a moment. Anyone you are helping moves to another volunteer.",
+            string.Empty,
             add ? "Add" : "Update",
             "Not now",
             GoesAheadIsMain: true, AsksForPermission: true);
@@ -98,10 +97,7 @@ internal static class ConfirmWords
     /// and is shown whole as the line (it is <c>SnowflakeSettingsForm.Warning</c>).
     /// <paramref name="no"/> is the text of the button that does not save.
     /// </summary>
-    internal static ConfirmCopy SaveDisconnects(string warning, string no) => new("Lower how many people at once?", warning, AsksNext, "Save the change", no, GoesAheadIsMain: true, AsksForPermission: true);
-
-    /// <summary>Said by a question whose yes goes straight to Windows' permission prompt, when nothing else is to be said behind Learn more.</summary>
-    internal const string AsksNext = "Windows asks for your permission next.";
+    internal static ConfirmCopy SaveDisconnects(string warning, string no) => new("Lower how many people at once?", warning, string.Empty, "Save the change", no, GoesAheadIsMain: true, AsksForPermission: true);
 
     /// <summary>
     /// Confirm starting sharing while Tor is on this PC. The heading says what was found (<see cref="TorOnPc.Headline"/>), not a question:
@@ -111,8 +107,6 @@ internal static class ConfirmWords
     internal static ConfirmCopy TorOnThisPc(string warning, bool asksForPermission = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(warning);
-        string more = TorOnPc.LearnMore(warning);
-        if (asksForPermission) { more = more.Length == 0 ? AsksNext : more + " " + AsksNext; }
-        return new(TorOnPc.Headline(warning), warning, more, TorYes, TorNo, AsksForPermission: asksForPermission);
+        return new(TorOnPc.Headline(warning), warning, TorOnPc.LearnMore, TorYes, TorNo, AsksForPermission: asksForPermission);
     }
 }

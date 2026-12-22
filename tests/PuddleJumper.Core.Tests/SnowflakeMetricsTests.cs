@@ -156,7 +156,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         SnowflakeSummary s = SnowflakeSummary.Of(null);
         Assert.Equal(SummaryLevel.Problem, s.Level);
         Assert.Equal("Not running", s.Headline);
-        Assert.Equal("Start it to share again.", s.Line);
+        Assert.Equal("Press Start sharing.", s.Line);
         Assert.DoesNotContain("service", s.Line + s.More, StringComparison.OrdinalIgnoreCase);   // a beginner is never told to start a Windows service
     }
 
@@ -164,7 +164,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     public void NotStayingAndReadyToStartHaveTheirOwnWords()
     {
         Assert.Equal("Did not stay on", SnowflakeSummary.NotStaying.Headline);
-        Assert.Equal("Start it again.", SnowflakeSummary.NotStaying.Line);
+        Assert.Equal("Press Start sharing to try again.", SnowflakeSummary.NotStaying.Line);
         Assert.Equal("Ready to start", SnowflakeSummary.ReadyToStart.Headline);
         Assert.Equal("People whose internet is censored will connect through this PC. They can see its internet address.", SnowflakeSummary.ReadyToStart.Line);
         Assert.Contains("Sharing carries on after a restart.", SnowflakeSummary.ReadyToStart.More, StringComparison.Ordinal);   // it carries on after a restart: said before the first start
@@ -197,7 +197,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal((SummaryLevel.Good, "Sharing", "Waiting for someone to connect."), (s.Level, s.Headline, s.Line));
     }
 
-    private const string StricterRouter = "Your router only lets in connections it is expecting, as most home routers do. So Puddle Jumper can help some people but not others. Nothing is wrong, and nothing needs changing.";
+    private const string StricterRouter = "Most home routers do this. You can still help some people, and nothing needs changing.";
 
     // A stricter router is a limit, not a fault: a calm note in the good state, never amber, and there whether or not someone is connected
     // (it used to be said only while nobody was, so it vanished when the first person connected).
@@ -214,10 +214,10 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal(SummaryLevel.Good, s.Level);
         Assert.Equal(people == 0 ? "Sharing" : "Helping 3 people", s.Headline);
         Assert.Equal("Your network limits who you can help.", s.Line);
-        Assert.Equal(StricterRouter + SnowflakeSummary.WorkingMore, s.More);
+        Assert.Equal(StricterRouter + "\r\n\r\n" + SnowflakeSummary.WorkingMore, s.More);
         Assert.InRange(s.Line.Split(' ').Length, 1, 8);
         foreach (string word in new[] { "visitor", "kinds", "warning", "fault.", "NAT" }) { Assert.DoesNotContain(word, s.Headline + " " + s.Line, StringComparison.OrdinalIgnoreCase); }
-        Assert.Contains("Nothing is wrong, and nothing needs changing.", s.More, StringComparison.Ordinal);   // what is limited, and that there is nothing to do
+        Assert.Contains("nothing needs changing.", s.More, StringComparison.Ordinal);   // what is limited, and that there is nothing to do
     }
 
     // the VPN advice of the README must reach a person who never reads it: under Learn more while sharing works (ready, helping, whatever the network says).
@@ -289,10 +289,10 @@ public sealed class SnowflakeMetricsTests : IDisposable
     }
 
     [Fact]
-    public void OpenAndUntestedNetworksSayTheirOwnThing()
+    public void OpenAndUntestedNetworksHaveNothingToSay()
     {
-        Assert.Equal("Your network does not limit who can connect." + SnowflakeSummary.WorkingMore, Summary("running", "type=\"open\"", "type=\"open\"").More);
-        Assert.Equal("Puddle Jumper does not know yet what your network allows." + SnowflakeSummary.WorkingMore, Summary("running", "type=\"open\"", "type=\"unknown\"").More);   // true before the first test and after one that failed
+        Assert.Equal(SnowflakeSummary.WorkingMore, Summary("running", "type=\"open\"", "type=\"open\"").More);
+        Assert.Equal(SnowflakeSummary.WorkingMore, Summary("running", "type=\"open\"", "type=\"unknown\"").More);   // true before the first test and after one that failed
         foreach (string type in new[] { "open", "moderate", "strict", "unknown" })
         {
             string all = Summary("running", "type=\"open\"", $"type=\"{type}\"").More;
@@ -302,20 +302,20 @@ public sealed class SnowflakeMetricsTests : IDisposable
     }
 
     [Fact]
-    public void ALimitedNetworkIsNotLostWhenAServerDidNotAnswerEither()
+    public void NothingNeedsChangingIsNotSaidWhileAServerDoesNotAnswer()
     {
         SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients 0", "type=\"open\"", "type=\"strict\"", "sgc_snowflake_broker_ok 1", "sgc_snowflake_broker_ok 0");
-        Assert.Equal(SummaryLevel.Warning, s.Level);   // the server is the warning; the router stays a note
-        Assert.EndsWith(StricterRouter, s.More, StringComparison.Ordinal);
+        Assert.Equal((SummaryLevel.Warning, "Server not answering"), (s.Level, s.Headline));   // the server is the warning
+        Assert.DoesNotContain("nothing needs changing", s.More, StringComparison.Ordinal);      // the router's calm note would contradict it
     }
 
     [Fact]
-    public void TheRouterNoteStaysWhenTheBrokerFailsWhileHelping()
+    public void NorWhileHelpingWithTheBrokerFailing()
     {
-        // The warning with people connected builds its Learn more on its own (no advice to check the connection): the router's note must be in it too.
+        // the warning with people connected builds its Learn more on its own (no advice to check the connection)
         SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients 2", "type=\"open\"", "type=\"moderate\"", "sgc_snowflake_broker_ok 1", "sgc_snowflake_broker_ok 0");
         Assert.Equal((SummaryLevel.Warning, "Helping 2 people"), (s.Level, s.Headline));
-        Assert.EndsWith(StricterRouter, s.More, StringComparison.Ordinal);
+        Assert.DoesNotContain("nothing needs changing", s.More, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -369,10 +369,9 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal((SummaryLevel.Good, "Sharing"), (Unopened(5).Level, Unopened(5).Headline));   // a stricter router alone sees a few fail
         SnowflakeSummary s = Unopened(6);
         Assert.Equal((SummaryLevel.Warning, "Connections are failing", "People cannot reach this PC just now."), (s.Level, s.Headline, s.Line));
-        Assert.StartsWith("The last 6 people the Tor Project sent to this PC could not connect to it. A firewall, an antivirus or a VPN on this PC,", s.More, StringComparison.Ordinal);
-        Assert.Contains("the warning goes once someone connects.", s.More, StringComparison.Ordinal);
-        Assert.DoesNotContain("Nothing is wrong", s.More, StringComparison.Ordinal);   // the stricter-router sentence would contradict the warning, even when the network tested strict
-        Assert.EndsWith("Puddle Jumper keeps trying, and the warning goes once someone connects.", s.More, StringComparison.Ordinal);
+        Assert.StartsWith("The last 6 people could not connect.", s.More, StringComparison.Ordinal);
+        Assert.DoesNotContain("nothing needs changing", s.More, StringComparison.Ordinal);   // the stricter-router sentence would contradict the warning, even when the network tested strict
+        Assert.EndsWith("A firewall, an antivirus, a VPN or the network may be blocking them.", s.More, StringComparison.Ordinal);
         Assert.Equal("Helping 1 person", Unopened(6, people: 1).Headline);   // someone did reach it
         Assert.Equal("New people cannot connect just now.", Unopened(9, broker: "0").Line);   // a server that did not answer is said first
         Assert.InRange(SnowflakeSummary.UnreachableLine.Split(' ').Length, 1, 8);
@@ -387,7 +386,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal("New people cannot connect just now.", s.Line);
         Assert.Contains("usually clears by itself", s.More, StringComparison.Ordinal);
         // a filtering name server gives this state with the internet working: what may be blocking the servers is named too
-        Assert.EndsWith("If this lasts an hour, your network, your internet provider, a firewall or an antivirus may be blocking it.", s.More, StringComparison.Ordinal);
+        Assert.EndsWith("If it lasts an hour, your network, internet provider, firewall or antivirus may be blocking it.", s.More, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -395,7 +394,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients 0", "sgc_snowflake_bridge_ok 1", "sgc_snowflake_bridge_ok 0");
         Assert.Contains("This usually clears by itself.", s.More, StringComparison.Ordinal);
-        Assert.EndsWith("your network, your internet provider, a firewall or an antivirus may be blocking it.", s.More, StringComparison.Ordinal);
+        Assert.EndsWith("your network, internet provider, firewall or antivirus may be blocking it.", s.More, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -404,7 +403,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         long at = DateTimeOffset.Now.ToUnixTimeSeconds() + 600;
         SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients 0", "sgc_snowflake_bridge_ok 1", "sgc_snowflake_bridge_ok 0", "sgc_snowflake_bridge_retry_at_seconds 0", "sgc_snowflake_bridge_retry_at_seconds " + at.ToString(CultureInfo.InvariantCulture));
         Assert.Equal(SummaryLevel.Warning, s.Level);
-        Assert.Contains("did not answer", s.More, StringComparison.Ordinal);
+        Assert.StartsWith("A request to the Tor Project failed.", s.More, StringComparison.Ordinal);
         Assert.Contains("It tries again at about " + DateTimeOffset.FromUnixTimeSeconds(at).ToLocalTime().ToString("t", CultureInfo.CurrentCulture), s.More, StringComparison.Ordinal);
     }
 
@@ -447,7 +446,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         }
     }
 
-    private const string MeteredLine = "This is a limited-data connection. Sharing will continue when it is not.";
+    private const string MeteredLine = "This is a limited-data connection.";
 
     [Fact]
     public void TheMeteredPauseGivesItsReasonUnderPaused()
@@ -455,6 +454,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         SnowflakeSummary s = Summary("paused_metered");
         Assert.Equal("Paused", s.Headline);
         Assert.Equal(MeteredLine, s.Line);
+        Assert.StartsWith("It continues on a connection that is not limited.", s.More, StringComparison.Ordinal);   // it goes on by itself: behind Learn more
     }
 
     [Fact]
@@ -664,7 +664,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         SnowflakeSummary s = Summary("error");
         Assert.Equal("It tries again every 5 minutes.", s.Line);
-        Assert.Equal("If this keeps happening, open About and press Save a log file.", s.More);
+        Assert.Equal("If this keeps happening, save a log file from About.", s.More);
         Assert.DoesNotContain("please report", s.More, StringComparison.OrdinalIgnoreCase);
     }
 

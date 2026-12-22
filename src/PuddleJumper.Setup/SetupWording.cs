@@ -29,14 +29,11 @@ internal static class SetupWording
     /// <summary>The app's program, from the 64-bit Program Files folder: where the MSI puts it (installer\Package.wxs) and what "Open Puddle Jumper" starts.</summary>
     internal const string ProgramPath = @"PuddleJumper\current\PuddleJumper.App.exe";
 
-    /// <summary>
-    /// What Puddle Jumper does, said on the first page. It says "this PC" where the app says "you".
-    /// "Some of" because the app never shares all of the connection.
-    /// </summary>
-    internal const string What = "Puddle Jumper shares some of this PC's internet connection with people whose internet is censored.";
+    /// <summary>Who connects, said on the first page in the words the main window uses before the first start.</summary>
+    internal const string What = "People whose internet is censored will connect through this PC.";
 
-    /// <summary>Answers "can they reach my files?". Only as strong as the code: the sharing program just passes data to the Tor Project's Snowflake server and opens no files.</summary>
-    internal const string NoFiles = "Nobody who connects can reach your files through Puddle\u00A0Jumper.";
+    /// <summary>What those people see, and the answer to "can they reach my files?". Only as strong as the code: the sharing program just passes data to the Tor Project's Snowflake server and opens no files.</summary>
+    internal const string NoFiles = "They can see this PC's internet address. They cannot reach your files through Puddle\u00A0Jumper.";
 
     /// <summary>Installing shares nothing: the last step gets sharing ready and leaves it stopped (SnowflakeInstall), and the app's Start sharing button starts it.</summary>
     internal const string NothingYet = "Nothing is shared until you press Start sharing.";
@@ -91,9 +88,9 @@ internal static class SetupWording
             [What, NoFiles, NothingYet],
             [
                 "Every account on this PC can start and stop sharing.",
-                "It uses Snowflake, the program from Tor that does the sharing, and is not made by the Tor Project.",
-                "Removing Puddle Jumper later, from the app or from Windows' list of installed apps, also removes the sharing it started.",
-                "It is free, open-source software. About shows its licence once Puddle Jumper is installed.",
+                "It uses Snowflake, from the Tor Project, but is not made by the Tor Project.",
+                "Removing Puddle Jumper also removes the sharing it started.",
+                "It is free, open-source software.",
             ],
             "Install"),
         // The setup closes open copies of the app just before the package runs, and the MSI closes any left before replacing files (installer\Package.wxs).
@@ -107,7 +104,7 @@ internal static class SetupWording
         // The removal takes only sharing Puddle Jumper started (SnowflakeOperations.UninstallRemoval); sharing set up by the Chappa'ai app stays.
         // The app's README and release notes explain it.
         Remove = Page("Remove Puddle Jumper?", "Sharing it started stops and is removed.",
-            [AnyoneMoves], ["You can install Puddle Jumper again later."], "Remove"),
+            [AnyoneMoves], primary: "Remove"),
         Working = new Dictionary<SetupJob, SetupPage>
         {
             [SetupJob.Install] = Page("Installing Puddle Jumper", "Copying files and getting sharing ready"),
@@ -158,10 +155,10 @@ internal static class SetupWording
         // and a restart would not change this PC's settings.
         Blocked = new Dictionary<SetupJob, SetupPage>
         {
-            [SetupJob.Install] = Page("Puddle Jumper was not installed", "Nothing on this PC was changed.", facts: [BlockedReason], more: [Refused("installation", "install")]),
-            [SetupJob.Update] = Page("Puddle Jumper was not updated", "Nothing on this PC was changed.", facts: [BlockedReason], more: [Refused("update", "update")]),
-            [SetupJob.Repair] = Page("Puddle Jumper was not repaired", "Nothing on this PC was changed.", facts: [BlockedReason], more: [Refused("repair", "repair")]),
-            [SetupJob.Remove] = Page("Puddle Jumper was not removed", "Nothing on this PC was changed.", facts: [BlockedReason], more: [Refused("removal", "remove")]),
+            [SetupJob.Install] = Page("Puddle Jumper was not installed", "Nothing on this PC was changed.", facts: [BlockedReason], more: [Refused("install")]),
+            [SetupJob.Update] = Page("Puddle Jumper was not updated", "Nothing on this PC was changed.", facts: [BlockedReason], more: [Refused("update")]),
+            [SetupJob.Repair] = Page("Puddle Jumper was not repaired", "Nothing on this PC was changed.", facts: [BlockedReason], more: [Refused("repair")]),
+            [SetupJob.Remove] = Page("Puddle Jumper was not removed", "Nothing on this PC was changed.", facts: [BlockedReason], more: [Refused("remove")]),
         },
         Busy = new Dictionary<SetupJob, SetupPage>
         {
@@ -183,14 +180,14 @@ internal static class SetupWording
         // A Windows 10 older than that is below what the app needs too, so Learn more says it needs its updates.
         WindowsTooOld = Page("Puddle Jumper needs a newer Windows", "It needs Windows 10 version 1607 or later.",
             [NothingChanged],
-            ["A Windows 10 PC that is not up to date needs all its Windows updates first.", "On an older Windows, use a PC with Windows 10 or later."]),
+            ["If this is Windows 10, install all its updates first."]),
         Preparing = "Getting ready",
         CancelButton = "Cancel",
         CloseButton = "Close",
         RemoveButton = "Remove Puddle Jumper…",
         LearnMoreButton = "Learn more",
         // Every job is for the whole PC (perMachine in installer\Package.wxs), so Windows asks for permission when the button is pressed, unless the setup already has it.
-        GoHelp = "Windows may ask for your permission next.",
+        GoHelp = "Windows may ask for your permission.",
         CheckingStatus = "Checking…",
         // Under a finished install, update or repair: the Program Files folder the MSI used. The shared window fills in {folder}.
         InstalledIn = "Installed in {folder}",
@@ -202,7 +199,7 @@ internal static class SetupWording
     };
 
     /// <summary>What to do about Windows updates; the shared setup window refuses a Windows 10 the app cannot start on.</summary>
-    internal const string WindowsUpdatesMore = "Puddle Jumper needs the latest Windows updates. Install all of them, restart this PC, then run this again.";
+    internal const string WindowsUpdatesMore = "Install all of them, then restart this PC.";
 
     // The removal's own sharing step has no rollback: a stopped or failed
     // removal never says that nothing was changed, but one Windows refused its permission outright (Blocked).
@@ -231,9 +228,8 @@ internal static class SetupWording
 
     private const string Retry = "Restart this PC, then try again.";
 
-    // "{code}" stays for the shared setup window to fill in
-    private static string Refused(string job, string verb) =>
-        "This PC's settings refused the permission the " + job + " needs. Ask an administrator of this PC to " + verb + " Puddle Jumper.";
+    private static string Refused(string verb) =>
+        "This PC's settings refused permission. Ask an administrator of this PC to " + verb + " Puddle Jumper.";
 
     /// <summary>The band's mark, for the eye only; the name beside it says "Puddle Jumper". It fills the square the setup band gives it.</summary>
     private static Viewbox BandMark() => new()

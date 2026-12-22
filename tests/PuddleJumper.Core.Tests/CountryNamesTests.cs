@@ -103,7 +103,7 @@ public sealed class CountryNamesTests
     public void UnknownPlacesAreSaidButNotCounted()
     {
         Assert.Equal("Since sharing last started, connections have come from 1 country: Iran. Some came from places that are not known.", CountryNames.Sentence([C("IR", 3), C("??", 90)]));
-        Assert.Equal("Since sharing last started, connections have come in, but where they came from is not known.", CountryNames.Sentence([C("??", 90)]));
+        Assert.Equal("The countries people connected from are not known.", CountryNames.Sentence([C("??", 90)]));
     }
 
     [Fact]

@@ -71,13 +71,10 @@ internal static class ThisProgram
 internal static class UpdatedWhileOpen
 {
     /// <summary>Said where a change would have been made: what happened, and what to do.</summary>
-    internal const string Sentence = "Puddle Jumper was updated while it was open. Open the new version to make changes.";
+    internal const string Sentence = "A newer Puddle Jumper is installed. Open it to make changes.";
 
     /// <summary>The button that goes with it.</summary>
     internal const string Button = "Open the new version";
-
-    /// <summary>What the button does, to a screen reader.</summary>
-    internal const string ButtonHelp = "Opens the new version of Puddle Jumper that was installed, and closes this one.";
 
     /// <summary>Default stand-in for starting the installed copy, used by every window a test builds unless the test sets its own. Null in the app.</summary>
     internal static Action? TestOpenNew { get; set; }

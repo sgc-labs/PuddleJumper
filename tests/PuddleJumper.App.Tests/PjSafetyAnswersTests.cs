@@ -31,7 +31,7 @@ public sealed class PjSafetyAnswersTests
             ["Do I use Tor myself?", "Can I see what they send?", "How much data does it use?", "Who can see my internet address?", "Which networks can I share on?", "Is it legal where I live?", "What if I take this PC to work, school or abroad?"],
             SafetyAnswers.All.Select(a => a.Question));
         Assert.All(SafetyAnswers.All, a => Assert.EndsWith("?", a.Question, StringComparison.Ordinal));
-        Assert.All(SafetyAnswers.All, a => Assert.InRange(a.Reply.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 10, 40));   // short: no answer is an essay
+        Assert.All(SafetyAnswers.All, a => Assert.InRange(a.Reply.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 10, 44));   // short: no answer is an essay
         Assert.Contains(SafetyAnswers.Legal, SafetyAnswers.All);
     }
 
@@ -43,15 +43,13 @@ public sealed class PjSafetyAnswersTests
         Assert.DoesNotContain("proxy", all, StringComparison.OrdinalIgnoreCase);
         // the law: no answer of our own, and the page it points to described as what it is
         Assert.StartsWith("Puddle Jumper cannot tell you", SafetyAnswers.Legal.Reply, StringComparison.Ordinal);
-        Assert.Contains("about United States law, for people who run parts of Tor", SafetyAnswers.Legal.Reply, StringComparison.Ordinal);
+        Assert.Contains("covers United States law only", SafetyAnswers.Legal.Reply, StringComparison.Ordinal);
         Assert.EndsWith("It is not legal advice.", SafetyAnswers.Legal.Reply, StringComparison.Ordinal);
         Assert.StartsWith("https://community.torproject.org/", SafetyAnswers.LegalFaq, StringComparison.Ordinal);
-        // the address: the same three as the small print, and the VPN request as the main window says it
-        Assert.Contains("the Tor Project's servers", SharingNotice.Address, StringComparison.Ordinal);
-        Assert.Contains("one run by Google and one by BlackBerry", SharingNotice.Address, StringComparison.Ordinal);
+        // the VPN request as the main window says it
         Assert.StartsWith("Stop sharing while a VPN is connected", PuddleJumper.Core.SnowflakeSummary.VpnMore, StringComparison.Ordinal);
         Assert.EndsWith("Stop sharing while a VPN is connected.", SafetyAnswers.All[4].Reply, StringComparison.Ordinal);
-        // data: the switches it names are the ones Settings has
+        // data: Settings has the limits it sends a person to
         string settings = File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml"));
         foreach (string name in new[] { "Limit data each month", "Limit people at once", "Limit speed" }) { Assert.Contains($"Content=\"{name}\"", settings, StringComparison.Ordinal); }
         // travel: a stop lasts through a restart, so the button in the window and the tray is all it takes
@@ -63,10 +61,10 @@ public sealed class PjSafetyAnswersTests
     {
         IReadOnlyList<SafetyAnswers.Answer> answers = SafetyAnswers.ForStandardAccount;
         Assert.Equal(SafetyAnswers.All.Select(a => a.Question), answers.Select(a => a.Question));
-        Assert.All(answers, a => Assert.InRange(a.Reply.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 10, 40));
+        Assert.All(answers, a => Assert.InRange(a.Reply.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 10, 44));
         string all = string.Join(" ", answers.Select(a => a.Text));
         Assert.DoesNotContain("Settings", all, StringComparison.Ordinal);   // it can change no limit there
-        Assert.Contains("An administrator can limit data each month, people at once", answers[2].Reply, StringComparison.Ordinal);
+        Assert.Contains("unless an administrator sets a limit", answers[2].Reply, StringComparison.Ordinal);
         Assert.Equal([2], Enumerable.Range(0, answers.Count).Where(i => answers[i] != SafetyAnswers.All[i]));   // only the limits are an administrator's
         PjAbout w = new(_ => null, Path.GetTempPath(), () => true);
         w.ForStandardAccount();

@@ -85,11 +85,11 @@ public partial class SettingsWindow : Window
         AutomationProperties.SetHelpText(AGB, "A whole number of gigabytes, from 1 up.");
         AutomationProperties.SetHelpText(ADay, "A day of the month from 1 to 28.");
         // Facts needed to use a control are in its help text too, so a screen reader that tabs to it hears them.
-        AutomationProperties.SetHelpText(ASpeed, "A whole number of megabits a second, from 1 to " + SnowflakeProxy.MaxMbit.ToString(CultureInfo.CurrentCulture) + ". " + SpeedGuideText);
-        AutomationProperties.SetHelpText(ALimitSpeed, _home ? SpeedHomeText : "When on, you can set the fastest it may send. " + SpeedGuideText + (_speedKnown ? string.Empty : " " + SpeedUnknownText));
+        AutomationProperties.SetHelpText(ASpeed, "From 1 to " + SnowflakeProxy.MaxMbit.ToString(CultureInfo.CurrentCulture) + ". " + SpeedGuideText);
+        AutomationProperties.SetHelpText(ALimitSpeed, _home ? SpeedHomeText : SpeedGuideText + (_speedKnown ? string.Empty : " " + SpeedUnknownText));
         ASpeedUnknown.Text = _home ? SpeedHomeText : SpeedUnknownText;
         // Tab skips a greyed-out switch, so its "i" says why too.
-        if (!SpeedUsable) { AutomationProperties.SetHelpText(ASpeedInfo, AutomationProperties.GetHelpText(ASpeedInfo) + " " + ASpeedUnknown.Text); }
+        if (!SpeedUsable) { AutomationProperties.SetHelpText(ASpeedInfo, ASpeedUnknown.Text); }
         // The battery choice shows only on a PC with a battery; hiding it leaves the saved value alone.
         BatteryShown = BatteryPresence.Reported();
         CancellationTokenSource cancel = new();
@@ -187,10 +187,9 @@ public partial class SettingsWindow : Window
         _standard = true;
         AStandardNote.Text = StandardText + Environment.NewLine + SnowflakeSummary.AskAnAdministrator;
         AStandardNote.Visibility = Visibility.Visible;
-        ADeleteLogsRow.Visibility = ACountryButton.Visibility = ACountryHelp.Visibility = Visibility.Collapsed;
+        ADeleteLogsRow.Visibility = ACountryButton.Visibility = Visibility.Collapsed;
         ARemoveTitle.Visibility = ARemoveAll.Visibility = Visibility.Collapsed;
         AutomationProperties.SetHelpText(ASave, StandardSaveHelp);
-        ALogsNote.Text = StandardLogsNoteText;
         Sync();
         ShowMetered();
         FocusManager.SetFocusedElement(this, _signIn is null ? ACheckReleases : ASignIn);   // the first thing that can be changed
@@ -422,30 +421,27 @@ public partial class SettingsWindow : Window
     {
         bool on = ASpread.IsChecked == true && ALimitMonth.IsChecked == true;
         string share = on && TryNumber(AGB.Text, out int gb) && gb is >= 1 and <= 999999 ? SnowflakeSettingsForm.DailyShareText(gb) : string.Empty;
-        ASpreadNote.Text = !on ? string.Empty : share.Length == 0 ? SpreadWithoutAmount : $"That is {share}. When that much is used, it stops until midnight.";
+        ASpreadNote.Text = !on ? string.Empty : share.Length == 0 ? SpreadWithoutAmount : $"That is {share}, then it stops until midnight.";
         ASpreadNote.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Said while spreading is ticked and no amount is typed yet: what happens at a day's share, which does not need the figure.</summary>
-    internal const string SpreadWithoutAmount = "After 1/30 of the monthly amount is used, it stops until midnight.";
+    internal const string SpreadWithoutAmount = "Each day gets 1/30, then it stops until midnight.";
 
     /// <summary>Note behind the "i" of "Check for new versions": what is asked of GitHub and how often, what GitHub sees, and that nothing is downloaded.</summary>
-    internal const string ReleasesNoteText = "A while after it starts, then about once a day while it runs, Puddle Jumper asks GitHub for its list of releases. GitHub sees your internet address, as any website does. Nothing is downloaded or installed.";
+    internal const string ReleasesNoteText = "Asks GitHub after each start, then about once a day. GitHub sees your internet address. Nothing is downloaded.";
 
     /// <summary>Said under Delete logs while it is greyed out because the logs are being kept.</summary>
     internal const string DeleteLogsNoteText = "Turn Keep logs off to delete them.";
 
     /// <summary>Said under the speed limit while it is on: it was not measured whether it holds everything that is sent (the whole note is behind the "i").</summary>
-    internal const string SpeedGuideText = "Treat this limit as a guide.";
-
-    /// <summary>What an "i" button does, for a screen reader, as the XAML says it of the others.</summary>
-    private const string NoteGlyphHelp = "Shows or hides a note about this setting.";
+    internal const string SpeedGuideText = "This is only a guide.";
 
     /// <summary>What the metered switch does, for a screen reader and behind its "i": Windows' own word, with the case most people meet.</summary>
-    internal const string MeteredHelp = "When on, it pauses on a connection Windows calls metered, such as a phone's hotspot.";
+    internal const string MeteredHelp = "A connection Windows calls metered, such as some phone hotspots.";
 
     /// <summary>Said under the metered switch when Windows gave the proxy no answer, as on Windows 10 before version 2004.</summary>
-    internal const string MeteredUnknownText = "Windows cannot say if this connection has limited data, so this does not pause sharing.";
+    internal const string MeteredUnknownText = "Windows cannot tell if this connection has limited data, so this does nothing.";
 
     /// <summary>Said under the greyed-out metered switch when the sharing program is not known to support it and no button here would fix that.</summary>
     internal const string MeteredUnavailableText = "Not available right now.";
@@ -482,7 +478,7 @@ public partial class SettingsWindow : Window
         AMeteredNote.Text = note;
         AMeteredNote.Visibility = note.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         AutomationProperties.SetHelpText(AMetered, note.Length > 0 ? MeteredHelp + " " + note : MeteredHelp);
-        AutomationProperties.SetHelpText(AMeteredInfo, !usable && note.Length > 0 ? NoteGlyphHelp + " " + note : NoteGlyphHelp);   // Tab skips the greyed switch and lands on its "i"
+        AutomationProperties.SetHelpText(AMeteredInfo, !usable ? note : string.Empty);   // Tab skips the greyed switch and lands on its "i"
     }
 
     /// <summary>Said under the speed limit, which is greyed out, when Windows' speed rule could not be read: why the switch cannot be used, and what to do.</summary>
@@ -925,11 +921,10 @@ public partial class SettingsWindow : Window
     {
         GeoIpReport? report;
         SayCountryState(CheckingCountries);
-        AutomationProperties.SetHelpText(ACountryInfo, CountryInfoHelp);
+        AutomationProperties.SetHelpText(ACountryInfo, string.Empty);
         ACountryReason.Visibility = Visibility.Collapsed;
         ACountryText.Visibility = Visibility.Collapsed;
         ACountryButton.Visibility = Visibility.Collapsed;
-        ACountryHelp.Visibility = Visibility.Collapsed;
         try
         {
             report = await ReadCountries(_settings, _closed);
@@ -955,7 +950,7 @@ public partial class SettingsWindow : Window
             ACountryText.Text = CountriesNotCheckedNote;   // what the list is for: what to do is the button under the row
             ACountryButton.Content = CheckAgain;
             AutomationProperties.SetName(ACountryButton, CheckAgain);
-            AutomationProperties.SetHelpText(ACountryButton, CheckAgainHelp);
+            AutomationProperties.SetHelpText(ACountryButton, string.Empty);   // its label says it, and it asks for no permission
             ACountryButton.Visibility = Visibility.Visible;   // it only reads, so an account that cannot change sharing has it too
         }
         else
@@ -964,25 +959,22 @@ public partial class SettingsWindow : Window
             ACountryText.Text = report.Sentence;
             ACountryButton.Content = MainWindow.AsksFirst(report.ButtonText);
             AutomationProperties.SetName(ACountryButton, report.ButtonText);
-            AutomationProperties.SetHelpText(ACountryButton, CountryButtonHelp);
+            AutomationProperties.SetHelpText(ACountryButton, ConfirmWindow.AsksForPermissionHelp);
             ACountryButton.Visibility = report.Fixable && !_standard ? Visibility.Visible : Visibility.Collapsed;
         }
-        ACountryHelp.Visibility = report is { Fixable: true } && !_standard ? Visibility.Visible : Visibility.Collapsed;   // the note says what its button does, while there is one
         ACountryText.Visibility = Visibility.Visible;
         string reason = CountryReason(report);
         ACountryReason.Visibility = reason.Length == 0 ? Visibility.Collapsed : Visibility.Visible;   // why counts are off or may be old, while that is so: not only behind the "i"
         if (reason.Length == 0 || !_countriesShown) { ACountryReason.Text = reason; }   // the first reading is read with the window, not announced over it
         else { LiveRegion.Say(ACountryReason, reason); }   // shown before it is said, and said to a screen reader as it appears after a later look
         // the one control in the row that the keyboard reaches says why too, so tabbing to it is enough to hear it
-        AutomationProperties.SetHelpText(ACountryInfo, reason.Length == 0 ? CountryInfoHelp : CountryInfoHelp + " " + reason);
-        ACountryNote.Text = CountsNotShown;
-        ACountryNote.Visibility = report is { CountsOn: true } ? Visibility.Visible : Visibility.Collapsed;   // nothing to say about counts that are off
+        AutomationProperties.SetHelpText(ACountryInfo, reason);
         ACountryButton.IsEnabled = !_busy && !_replaced;
         _countriesShown = true;
     }
 
     /// <summary>
-    /// A few words under the row on why counts are off or may be old; the whole sentence and the date are behind the "i".
+    /// A few words under the row on why counts are off or may be old; what the list is for, or its date, is behind the "i".
     /// Nothing while counts are on and current, or while counts are off only because the list is missing and a button adds it (the button says so).
     /// </summary>
     internal static string CountryReason(GeoIpReport? report) => report switch
@@ -1006,17 +998,11 @@ public partial class SettingsWindow : Window
     /// <summary>The button that looks at the lists again after a look failed.</summary>
     internal const string CheckAgain = "Check again";
 
-    /// <summary>What that button does, for a screen reader.</summary>
-    internal const string CheckAgainHelp = "Checks the list of countries again.";
-
-    /// <summary>What the button that adds or updates the list does, for a screen reader.</summary>
-    internal const string CountryButtonHelp = "Adds or updates the list used to count the people helped by country. Sharing stops for a moment, and anyone being helped moves to another volunteer's computer. Asks first, and Windows asks for your permission.";
-
     /// <summary>The row when it could not look at them (the button under it looks again).</summary>
     internal const string CountriesNotChecked = "Could not check the list of countries.";
 
     /// <summary>The note behind the "i" when the check failed: what the list is for. The line under the row says what to do.</summary>
-    internal const string CountriesNotCheckedNote = "With a list of countries, Puddle Jumper can tell which countries the people it helps are in. It works the same without one.";
+    internal const string CountriesNotCheckedNote = GeoIpReport.WhatItIsFor;
 
     private void SayCountryState(string line)
     {
@@ -1025,24 +1011,15 @@ public partial class SettingsWindow : Window
         else { ACountryState.Text = line; }
     }
 
-    /// <summary>Help text for the country counts' "i"; any reason counts are off or old is added to it. Not "this setting", since it is not one.</summary>
-    internal const string CountryInfoHelp = "Shows or hides a note about country counts.";
-
-    /// <summary>Said while counts are on: the main window shows them once there are some.</summary>
-    internal const string CountsNotShown = "The main window shows which countries people connected from, once there are some.";
-
     /// <summary>What the speed limit covers: the policy names only the proxy's program.</summary>
-    internal const string SpeedNoteText = "Only Puddle Jumper is limited, not the rest of your internet.";
+    internal const string SpeedNoteText = "Limits what Puddle Jumper sends, not the rest of your internet.";
 
     /// <summary>
-    /// What the logs are and what turning them off changes; keep it as true as the code. The proxy's log and crash record stop
+    /// What the logs are for and where they are; keep it as true as the code. With them off, the proxy's log and crash record stop
     /// being written (the proxy's settings file says so), the helper writes no support log for the runs that follow,
-    /// and the proxy's totals, which the monthly limit counts from, are kept either way.
+    /// and the proxy's totals, which the monthly limit counts from, are kept either way: the README says so.
     /// </summary>
-    internal const string LogsNoteText = StandardLogsNoteText + " Delete logs works once this is off.";
-
-    /// <summary>The logs note for a standard account, which has no Delete logs.</summary>
-    internal const string StandardLogsNoteText = "Logs help work out what went wrong. There are three: the sharing program's log, its crash log and a log of each change made with your permission. With this off, none are written: Puddle Jumper still helps people, its totals still add up and your limits still work, but the log file in About gets nothing new.";
+    internal const string LogsNoteText = "Logs help find out what went wrong. They stay on this PC.";
 
     private async Task UpdateCountriesAsync()
     {

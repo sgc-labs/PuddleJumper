@@ -16,21 +16,21 @@ internal static class SupportReportFile
     internal const string ButtonLabel = "Save a log file";
 
     /// <summary>The one line under the button in About: what the file is and that nothing is sent (it is true: the file is only written where the person chooses).</summary>
-    internal const string WhatItIs = "Saves a text file about sharing on this PC, for someone helping you. Nothing is sent.";
+    internal const string WhatItIs = "A text file for someone helping you. Nothing is sent.";
 
     /// <summary>Said when there is no log, it could not be read safely, or it holds no run.</summary>
-    internal const string NothingYet = "Puddle Jumper has not recorded anything yet.";
+    internal const string NothingYet = "There is nothing it can save yet.";
 
     /// <summary>Said when nothing was recorded because logs are turned off in Settings.</summary>
-    internal const string NothingBecauseOff = "Logs are turned off in Settings, so Puddle Jumper has recorded nothing. Turn them on there to have a record next time.";
+    internal const string NothingBecauseOff = "Nothing to save. Logs are turned off in Settings.";
 
     /// <summary>Said when the file was written. Keep this text true to the file: it holds only what
     /// <see cref="SupportReport"/> and <see cref="PuddleJumper.Core.SharingRecord"/> write, and nothing else of the PC
     /// (no folders, account or computer names, or addresses). Nothing was sent.</summary>
-    internal const string Saved = "Saved. Nothing was sent. You can give that file to whoever is helping you. It says what was done and when and how sharing has run, and has no folders, account or computer names or addresses in it.";
+    internal const string Saved = "Saved. It says what was done and when, and how sharing has run. It has no folders, account or computer names, or addresses.";
 
     /// <summary>Said when the file could not be written where the person chose.</summary>
-    internal const string NotSaved = "The record could not be saved there. Try another folder.";
+    internal const string NotSaved = "The log file could not be saved there. Try another folder.";
 
     /// <summary>The name offered in the save box.</summary>
     internal const string SuggestedName = "Puddle Jumper log file.txt";

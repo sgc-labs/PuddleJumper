@@ -53,7 +53,7 @@ public sealed class ConfirmWindowTests
             Assert.Equal([(UIElement)w.AQuestion], said);
             Assert.Equal(spoken, System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(w.AQuestion).GetName());
             Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(w.AQuestion));
-            // and each button says only what it does: the Tor warnings are 60 to 80 words, which were read again at every Tab between the two buttons
+            // and each button says only what it does: the Tor warnings are the longest, and were read again at every Tab between the two buttons
             Assert.Equal(q.Copy.AsksForPermission ? PjConfirm.AsksForPermissionHelp : PjConfirm.GoesAheadHelp, HelpOf(w.AYes));
             Assert.True(HelpOf(w.ANo).Split(' ').Length <= 12, q.Name + ": " + HelpOf(w.ANo));
             Assert.Same(q.Copy.GoesAheadIsMain ? w.AYes : w.ANo, Looks.Focused(w));   // the keyboard starts on the main button, which is the safe choice either way
@@ -61,7 +61,7 @@ public sealed class ConfirmWindowTests
         }
         // "Keep what is there" still saves, and its help says so; the other "keep" saves nothing
         PjConfirm keep = new(MainWindow.AppName, ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere));
-        Assert.EndsWith("Your other changes are still saved.", HelpOf(keep.ANo), StringComparison.Ordinal);
+        Assert.Contains("The rest is saved.", HelpOf(keep.ANo), StringComparison.Ordinal);
         keep.Close();
         PjConfirm keepNothing = new(MainWindow.AppName, ConfirmWords.DeleteLogs("Keep the logs"));
         Assert.EndsWith("Nothing is saved.", HelpOf(keepNothing.ANo), StringComparison.Ordinal);
@@ -110,7 +110,7 @@ public sealed class ConfirmWindowTests
         PjConfirm w = new(MainWindow.AppName, ConfirmWords.TorOnThisPc(warning));
         Assert.Equal("Tor is set up on this PC", w.AQuestion.Text);
         Assert.Equal(warning, w.ALine.Text);                       // a warning is never shortened or hidden
-        Assert.Equal(Visibility.Collapsed, w.AMore.Visibility);
+        Assert.Equal(Visibility.Visible, w.AMore.Visibility);      // what a bridge is, behind Learn more
         Assert.Equal("Start sharing anyway", w.AYes.Content);
         Assert.Equal("Do not start sharing", w.ANo.Content);
         w.Close();
@@ -133,18 +133,20 @@ public sealed class ConfirmWindowTests
         Assert.Contains("moved to another volunteer's computer", app.Line, StringComparison.Ordinal);                                    // and who is affected
         Assert.DoesNotContain("Chappa'ai", app.More, StringComparison.Ordinal);
         Assert.Contains("Sharing that another app started is left as it is.", app.More, StringComparison.Ordinal);
-        Assert.Contains("Windows asks for your permission", app.More, StringComparison.Ordinal);
+        Assert.True(app.AsksForPermission);
 
         ConfirmCopy logs = ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere);
         Assert.Equal("Delete the logs?", logs.Question);
         Assert.Equal("Delete logs", logs.Yes);
         Assert.Equal("Keep what is there", logs.No);                // saying no while turning logs off still saves, and the button says so
         Assert.Contains("deleted for good", logs.Line, StringComparison.Ordinal);       // what the question does, on show
-        Assert.Contains("The totals are not", logs.Line, StringComparison.Ordinal);
+        Assert.Contains("Your totals are kept.", logs.Line, StringComparison.Ordinal);
         Assert.DoesNotContain("other changes", logs.Line, StringComparison.Ordinal);       // nothing else is waiting to be saved: nothing to say
         ConfirmCopy logsAndSave = ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, savesOthers: true);
-        Assert.Contains("Your other changes in this window are saved with it", logsAndSave.Line, StringComparison.Ordinal);   // Delete logs saves the rest of what was edited: said before agreeing
-        Assert.Contains("Windows asks for your permission first", logs.More, StringComparison.Ordinal);
+        Assert.Contains("Your other changes are saved too.", logsAndSave.Line, StringComparison.Ordinal);   // Delete logs saves the rest of what was edited: said before agreeing
+        Assert.True(logs.AsksForPermission);
+        Assert.EndsWith(ConfirmWindow.AsksForPermissionHelp, logs.NoHelp, StringComparison.Ordinal);   // the save that goes ahead without the delete asks Windows too
+        Assert.DoesNotContain("permission", ConfirmWords.DeleteLogs(ConfirmWords.KeepThem).NoHelp, StringComparison.Ordinal);
         Assert.DoesNotContain("either way", logs.Line, StringComparison.Ordinal);       // the button does not save when it is answered no: it must not say that logs are turned off either way
         // Save with logs turned off goes on to save whichever button is pressed, and the line says so, on show and not behind Learn more
         ConfirmCopy turnsOff = ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true);
@@ -153,7 +155,7 @@ public sealed class ConfirmWindowTests
         Assert.Contains("Turning logs off is saved either way.", turnsOff.Line, StringComparison.Ordinal);
         Assert.DoesNotContain("either way", turnsOff.More, StringComparison.Ordinal);
         Assert.Contains("deleted for good", turnsOff.Line, StringComparison.Ordinal);
-        Assert.Contains("The totals are not", turnsOff.Line, StringComparison.Ordinal);
+        Assert.Contains("Your totals are kept.", turnsOff.Line, StringComparison.Ordinal);
 
         Assert.Equal((ConfirmWords.CloseUnsavedYes, ConfirmWords.CloseUnsavedNo), (ConfirmWords.CloseUnsaved.Yes, ConfirmWords.CloseUnsaved.No));
         Assert.Equal((UpdatedWhileOpen.Button, "Not now"), (ConfirmWords.OpenNewVersion.Yes, ConfirmWords.OpenNewVersion.No));
@@ -163,9 +165,9 @@ public sealed class ConfirmWindowTests
         Assert.Equal("Update", update.Yes);
         Assert.Equal("Not now", update.No);
         Assert.Contains("stops for a moment", update.Line, StringComparison.Ordinal);   // the consequence is on show
-        Assert.Contains("moves to another volunteer's computer", update.Line, StringComparison.Ordinal);
-        Assert.Contains("Sharing that is stopped stays stopped.", update.Line, StringComparison.Ordinal);   // a person's Stop is kept through it
-        Assert.Contains("Windows asks for your permission", update.More, StringComparison.Ordinal);
+        Assert.StartsWith("If sharing is on, ", update.Line, StringComparison.Ordinal);   // sharing a person stopped is left stopped
+        Assert.Contains("moves to another volunteer", update.Line, StringComparison.Ordinal);
+        Assert.True(update.AsksForPermission);
         Assert.Equal("Add", ConfirmWords.UpdateCountries("Add the list of countries").Yes);
     }
 
@@ -180,7 +182,7 @@ public sealed class ConfirmWindowTests
         Assert.Equal("Do not save", copy.No);
         Assert.Equal("Save the change", copy.Yes);
         Assert.True(copy.AsksForPermission);                       // the save goes straight to the helper: its yes wears the shield
-        Assert.Equal("Windows asks for your permission next.", copy.More);
+        Assert.Equal(string.Empty, copy.More);
     }
 
     /// <summary>The yes to the Tor question wears the shield where something has to be put right first (it goes straight to Windows' prompt), and not where a plain start follows.</summary>
@@ -189,12 +191,12 @@ public sealed class ConfirmWindowTests
     {
         ConfirmCopy first = ConfirmWords.TorOnThisPc(TorOnPc.CouldNotCheckWarning);
         Assert.False(first.AsksForPermission);
-        Assert.Equal(string.Empty, first.More);
+        Assert.Equal(TorOnPc.LearnMore, first.More);
         ConfirmCopy again = ConfirmWords.TorOnThisPc(TorOnPc.CouldNotCheckWarning, asksForPermission: true);
         Assert.True(again.AsksForPermission);
-        Assert.Equal("Windows asks for your permission next.", again.More);
+        Assert.Equal(TorOnPc.LearnMore, again.More);
         ConfirmCopy bridge = ConfirmWords.TorOnThisPc(TorOnPc.BridgeWarning, asksForPermission: true);
-        Assert.Equal(TorOnPc.LearnMore(TorOnPc.BridgeWarning) + " Windows asks for your permission next.", bridge.More);   // what a bridge is, then what comes next
+        Assert.Equal(TorOnPc.LearnMore, bridge.More);   // what a bridge is
     }
 
     [Fact]

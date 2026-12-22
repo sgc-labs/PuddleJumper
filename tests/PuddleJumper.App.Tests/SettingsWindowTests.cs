@@ -224,10 +224,10 @@ public sealed partial class SettingsWindowTests
             w.ASpread.IsChecked = true;
             Assert.Contains(w.ASpreadNote, said);   // a screen reader is told what ticking it does
         }
-        Assert.Equal("That is about 1 GB a day. When that much is used, it stops until midnight.", w.ASpreadNote.Text);   // what it does at that point is said on show, not behind the "i"
+        Assert.Equal("That is about 1 GB a day, then it stops until midnight.", w.ASpreadNote.Text);   // what it does at that point is said on show, not behind the "i"
         Assert.Contains("Unused data does not carry over", w.ASpreadInfoNote.Text, StringComparison.Ordinal);   // what happens to a day not used (the host keeps no carry-over: the day's share is counted from midnight)
         w.AGB.Text = "100";   // the figure follows what is typed
-        Assert.Equal("That is about 3.3 GB a day. When that much is used, it stops until midnight.", w.ASpreadNote.Text);
+        Assert.Equal("That is about 3.3 GB a day, then it stops until midnight.", w.ASpreadNote.Text);
         w.AGB.Text = "1x";    // half-way through typing: no figure, but what happens is still said
         Assert.Equal(System.Windows.Visibility.Visible, w.ASpreadNote.Visibility);
         Assert.Equal(SettingsWindow.SpreadWithoutAmount, w.ASpreadNote.Text);
@@ -256,7 +256,7 @@ public sealed partial class SettingsWindowTests
         Probe p = new();
         SettingsWindow w = Make(p, Now with { CapGB = 100, CapSpread = true });
         Assert.Equal(true, w.ASpread.IsChecked);
-        Assert.Equal("That is about 3.3 GB a day. When that much is used, it stops until midnight.", w.ASpreadNote.Text);
+        Assert.Equal("That is about 3.3 GB a day, then it stops until midnight.", w.ASpreadNote.Text);
         Click(w.ASave);
         Assert.True(Sta.Until(() => p.Closed));
         Assert.Empty(p.Saved);
@@ -289,7 +289,7 @@ public sealed partial class SettingsWindowTests
     // ---- logs
 
     [Fact]
-    public void KeptLogsMeanSwitchOnDeleteOffAndWhatStillWorks() => Sta.Run(() =>
+    public void KeptLogsMeanSwitchOnDeleteOffAndWhatLogsAreFor() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe());
         Assert.True(w.AKeepLogs.IsChecked);
@@ -298,13 +298,10 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(SettingsWindow.DeleteLogsNoteText, w.ADeleteLogsNote.Text);
         Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, System.Windows.Automation.AutomationProperties.GetLiveSetting(w.ADeleteLogsNote));
         Assert.Equal(SettingsWindow.LogsNoteText, w.ALogsNote.Text);
-        Assert.Contains("still helps people", w.ALogsNote.Text, StringComparison.Ordinal);
-        Assert.Contains("totals still add up", w.ALogsNote.Text, StringComparison.Ordinal);
-        Assert.Contains("limits still work", w.ALogsNote.Text, StringComparison.Ordinal);
-        Assert.Contains("log file", w.ALogsNote.Text, StringComparison.Ordinal);
+        Assert.Contains("what went wrong", w.ALogsNote.Text, StringComparison.Ordinal);
+        Assert.Contains("stay on this PC", w.ALogsNote.Text, StringComparison.Ordinal);
         Assert.Equal("Keep logs", Name(w.AKeepLogs));   // the name is the words on the switch
-        Assert.False(string.IsNullOrWhiteSpace(System.Windows.Automation.AutomationProperties.GetHelpText(w.AKeepLogs)));
-        Assert.False(string.IsNullOrWhiteSpace(System.Windows.Automation.AutomationProperties.GetHelpText(w.ADeleteLogs)));
+        Assert.Equal("Windows asks for your permission.", System.Windows.Automation.AutomationProperties.GetHelpText(w.ADeleteLogs));
         Assert.Equal(System.Windows.Automation.AutomationHeadingLevel.Level2, System.Windows.Automation.AutomationProperties.GetHeadingLevel(w.ALogsTitle));
         w.Close();
     });
@@ -451,7 +448,7 @@ public sealed partial class SettingsWindowTests
         w.ALimitPeople.IsChecked = true;
         Click(w.ASave);
         Assert.True(Sta.Until(() => p.Asked.Count == 1));
-        Assert.StartsWith("Lowering how many people can use it at once moves anyone using it now to another volunteer's computer.", p.Asked[0].Line, StringComparison.Ordinal);
+        Assert.StartsWith("Anyone you are helping moves to another volunteer.", p.Asked[0].Line, StringComparison.Ordinal);
         Assert.Empty(p.Saved);
         w.Close();
         // a raise with another change in the same save: still nothing to ask, both are saved
@@ -507,7 +504,7 @@ public sealed partial class SettingsWindowTests
         w.APeople.Text = "5";
         Click(w.ASave);
         Assert.True(Sta.Until(() => p.Asked.Count == 1));
-        Assert.Contains("moves anyone using it now to another volunteer's computer", p.Asked[0].Line, StringComparison.Ordinal);
+        Assert.Contains("Anyone you are helping moves to another volunteer.", p.Asked[0].Line, StringComparison.Ordinal);
         Assert.Equal(ConfirmWords.SaveDisconnects(p.Asked[0].Line, ConfirmWords.DoNotSave), p.Asked[0]);   // the warning is the line, whole, with the design's words around it
         Assert.Empty(p.Saved);
         Assert.False(p.Closed);
@@ -811,7 +808,7 @@ public sealed partial class SettingsWindowTests
     {
         SettingsWindow w = Make(new Probe());
         Assert.Equal(SettingsWindow.SpeedNoteText, w.ASpeedNote.Text);
-        Assert.Equal("Only Puddle Jumper is limited, not the rest of your internet.", w.ASpeedNote.Text);   // no unit and no reason
+        Assert.Equal("Limits what Puddle Jumper sends, not the rest of your internet.", w.ASpeedNote.Text);   // no unit and no reason
         w.Close();
     });
 
@@ -820,9 +817,9 @@ public sealed partial class SettingsWindowTests
     {
         SettingsWindow w = Make(new Probe());
         Assert.DoesNotContain("bytes", w.AMonthNote.Text, StringComparison.Ordinal);   // what 1 GB is stays in the README
-        Assert.Contains("Counts data sent and received while sharing.", w.AMonthNote.Text, StringComparison.Ordinal);   // both sides of the relay count
-        Assert.Contains("sent and received together", System.Windows.Automation.AutomationProperties.GetName(w.AGB), StringComparison.Ordinal);
-        Assert.Equal("A whole number of gigabytes, from 1 up.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AGB));   // what it counts is in its name; the bytes are behind the "i" (what, not why)
+        Assert.Contains("Only data used for sharing, sent and received.", w.AMonthNote.Text, StringComparison.Ordinal);   // both sides of the relay count
+        Assert.Equal("Limit data each month, in gigabytes", System.Windows.Automation.AutomationProperties.GetName(w.AGB));
+        Assert.Equal("A whole number of gigabytes, from 1 up.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AGB));   // what it counts and the bytes are behind the "i" (what, not why)
         w.Close();
     });
 
@@ -842,20 +839,16 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void WhileCountingTheNoteDoesNotSayCountsAreHidden() => Sta.Run(() =>
+    public void TheRowSaysWhetherItCounts() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Report = new GeoIpReport(GeoIpState.Current, Made, Fixable: false) };
         SettingsWindow w = Make(p);
         Settle(w.LoadCountriesAsync());
         Assert.Equal(GeoIpReport.CountingLine, CountryHeadline(w));
-        Assert.Equal(Visibility.Visible, w.ACountryNote.Visibility);
-        Assert.Equal(SettingsWindow.CountsNotShown, w.ACountryNote.Text);
-        Assert.DoesNotContain("does not show", w.ACountryNote.Text, StringComparison.Ordinal);   // the main window does show them: the two windows agree
         p.Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: false);
         Settle(w.LoadCountriesAsync());
         Assert.Equal(GeoIpReport.NotCountingLine, CountryHeadline(w));
-        Assert.Equal(Visibility.Collapsed, w.ACountryNote.Visibility);   // nothing to say about counts that are off
         w.Close();
     });
 
@@ -892,7 +885,7 @@ public sealed partial class SettingsWindowTests
         Settle(Looked(w));
         Assert.Equal(GeoIpReport.NotCountingLine, CountryHeadline(w));
         Assert.Equal(Visibility.Visible, w.ACountryText.Visibility);
-        Assert.Contains("works the same without one", w.ACountryText.Text, StringComparison.Ordinal);
+        Assert.Contains("works the same without it", w.ACountryText.Text, StringComparison.Ordinal);
         Assert.Equal(Visibility.Visible, w.ACountryReason.Visibility);   // why it is off is on show, not only behind the "i"
         Assert.Equal("There is no list of countries on this PC.", w.ACountryReason.Text);
         Assert.Equal(Visibility.Collapsed, w.ACountryButton.Visibility);
@@ -944,7 +937,7 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(ConfirmWords.UpdateCountries("Update the list of countries"), p.Asked[0]);   // the design's words, buttons included
         Assert.Equal("Update the list of countries?", p.Asked[0].Question);
         Assert.Contains("stops for a moment", p.Asked[0].Line, StringComparison.Ordinal);
-        Assert.Contains("moves to another volunteer's computer", p.Asked[0].Line, StringComparison.Ordinal);
+        Assert.Contains("moves to another volunteer", p.Asked[0].Line, StringComparison.Ordinal);
         Assert.DoesNotContain("paused", p.Asked[0].Line, StringComparison.Ordinal);
         Assert.Equal(0, p.CountryRuns);
         Assert.Single(p.Looked);   // nothing was looked at again
@@ -1004,13 +997,13 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(Visibility.Collapsed, w.ACountryReason.Visibility);   // what to do is the button
         Assert.Equal(Visibility.Visible, w.ACountryButton.Visibility);
         Assert.Equal(SettingsWindow.CheckAgain, w.ACountryButton.Content);
-        Assert.Equal(SettingsWindow.CheckAgainHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.ACountryButton));
+        Assert.Empty(System.Windows.Automation.AutomationProperties.GetHelpText(w.ACountryButton));   // it only looks: nothing is asked
         nothing.Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true);
         w.ACountryButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Assert.True(Sta.Until(() => CountryHeadline(w) == GeoIpReport.NotCountingLine));   // it looked again
         Assert.Empty(nothing.Asked);   // and asked nothing, and changed nothing
         Assert.Equal(0, nothing.CountryRuns);
-        Assert.Equal(SettingsWindow.CountryButtonHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.ACountryButton));
+        Assert.Equal(Sgc.Shell.ConfirmWindow.AsksForPermissionHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.ACountryButton));
         w.Close();
         Probe broken = new() { ReadThrows = new InvalidOperationException("boom") };
         SettingsWindow b = Make(broken);
@@ -1092,15 +1085,12 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(GeoIpReport.CountingLine, CountryHeadline(w));        // what a screen reader is told
         Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, System.Windows.Automation.AutomationProperties.GetLiveSetting(w.ACountryState));
         Assert.Equal(Visibility.Collapsed, w.ACountryNotes.Visibility);   // the sentence and the note are behind the "i"
-        Assert.Equal(Visibility.Visible, w.ACountryHelp.Visibility);      // said once the "i" is pressed: what the button does and that Windows asks first
         Assert.Equal(Visibility.Visible, w.ACountryButton.Visibility);    // the fix itself is a button on the row
         w.ACountryInfo.IsChecked = true;
         Assert.Equal(Visibility.Visible, w.ACountryNotes.Visibility);
-        Assert.Contains("Asks first, and Windows asks for your permission.", w.ACountryHelp.Text, StringComparison.Ordinal);
         p.Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: false);
         Settle(Looked(w));
         Assert.Equal(GeoIpReport.NotCountingLine, w.ACountryState.Text);
-        Assert.Equal(Visibility.Collapsed, w.ACountryHelp.Visibility);    // nothing to add or update: nothing about a button
         p.Report = null;
         Settle(Looked(w));
         Assert.Equal(SettingsWindow.CountriesNotChecked, w.ACountryState.Text);
@@ -1217,7 +1207,6 @@ public sealed partial class SettingsWindowTests
         {
             Assert.Equal(Visibility.Collapsed, note.Visibility);   // nothing on show until it is asked for
             Assert.False(string.IsNullOrWhiteSpace(Name(glyph)));
-            Assert.False(string.IsNullOrWhiteSpace(System.Windows.Automation.AutomationProperties.GetHelpText(glyph)));
             Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, System.Windows.Automation.AutomationProperties.GetLiveSetting(note));
             System.Windows.Automation.Peers.AutomationPeer peer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(glyph)!;
             Assert.Null(peer.GetPattern(System.Windows.Automation.Peers.PatternInterface.Toggle));   // it expands and collapses: it is not an "on" and "off" switch

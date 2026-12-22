@@ -137,7 +137,7 @@ public sealed class RealMainPastAndMeteredPicturesTests
                 MainWindow w = Shown(Reading(ProxyState.PausedOnMetered), mode, text, w => w.ALearn.IsExpanded = open);
                 Assert.Equal(SummaryLevel.Paused, w.AHero.Level);
                 Assert.Equal("Paused", w.AHero.Headline);
-                Assert.Equal("This is a limited-data connection. Sharing will continue when it is not.", w.AHero.Line);
+                Assert.Equal("This is a limited-data connection.", w.AHero.Line);
                 Assert.Contains("switch off Pause on a limited-data connection in Settings", w.ADetails.Text, StringComparison.Ordinal);
                 Assert.Equal(open, w.ALearn.IsExpanded);
                 Draw(w, open ? "paused-metered-open" : "paused-metered", mode, text);

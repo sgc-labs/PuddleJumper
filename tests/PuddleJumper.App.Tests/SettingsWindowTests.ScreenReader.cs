@@ -22,7 +22,7 @@ public sealed partial class SettingsWindowTests
             Assert.Contains(SettingsWindow.SpeedGuideText, HelpOf(control), StringComparison.Ordinal);
         }
         Assert.Contains("1 to", HelpOf(w.ASpeed), StringComparison.Ordinal);                  // the range is still there
-        Assert.Contains("the fastest it may send", HelpOf(w.ALimitSpeed), StringComparison.Ordinal);
+        Assert.Contains("what Puddle Jumper sends", w.ASpeedNote.Text, StringComparison.Ordinal);   // what the limit is on, behind the "i"
         Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, System.Windows.Automation.AutomationProperties.GetLiveSetting(w.ASpeedGuide));
         List<UIElement> said = [];
         using (LiveRegion.Watch(said))
@@ -70,18 +70,17 @@ public sealed partial class SettingsWindowTests
         string reason = SettingsWindow.CountryReason(p.Report);
         Assert.NotEmpty(reason);
         Assert.Equal(reason, w.ACountryReason.Text);
-        Assert.Contains(reason, HelpOf(w.ACountryInfo), StringComparison.Ordinal);   // tabbing to the glyph is enough to hear why
-        Assert.StartsWith(SettingsWindow.CountryInfoHelp, HelpOf(w.ACountryInfo), StringComparison.Ordinal);
+        Assert.Equal(reason, HelpOf(w.ACountryInfo));   // tabbing to the glyph is enough to hear why
         Assert.Contains(w.ACountryReason, said);
         Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, System.Windows.Automation.AutomationProperties.GetLiveSetting(w.ACountryReason));
-        // and when counts are on and current there is nothing to explain, so the glyph says only what it does
+        // and when counts are on and current there is nothing to explain, so the glyph says only its name
         p.Report = new GeoIpReport(GeoIpState.Current, Made, Fixable: false);
         Settle(Looked(w));
-        Assert.Equal(SettingsWindow.CountryInfoHelp, HelpOf(w.ACountryInfo));
+        Assert.Empty(HelpOf(w.ACountryInfo));
         w.Close();
     });
 
-    private static readonly string[] SpreadFacts = ["stops for the rest of the day", "1/30 of the monthly amount", "starts again at midnight"];
+    private static readonly string[] SpreadFacts = ["Stops each day", "1/30 of the monthly amount"];
 
     [Fact]
     public void WhatSpreadDoesAtItsLimitIsInTheHelpTextOfItsSwitch() => Sta.Run(() =>

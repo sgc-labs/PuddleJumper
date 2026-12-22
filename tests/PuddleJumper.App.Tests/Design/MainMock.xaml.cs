@@ -51,15 +51,15 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
 
     /// <summary>Sharing, and waiting for someone.</summary>
     public static MainMockState Ready { get; } = new("ready", SummaryLevel.Good, "Sharing", "Waiting for someone to connect.", "Stop sharing", true,
-        "Your network does not limit who can connect." + SnowflakeSummary.WorkingMore);
+        SnowflakeSummary.WorkingMore);
 
     /// <summary>Sharing, and waiting, on a network that limits who can connect: a calm note, never a warning.</summary>
     public static MainMockState Limited { get; } = new("limited", SummaryLevel.Good, "Sharing", "Your network limits who you can help.", "Stop sharing", true,
-        "Your router only lets in connections it is expecting, as most home routers do. So Puddle Jumper can help some people but not others. Nothing is wrong, and nothing needs changing." + SnowflakeSummary.WorkingMore);
+        "Most home routers do this. You can still help some people, and nothing needs changing.\r\n\r\n" + SnowflakeSummary.WorkingMore);
 
     /// <summary>People connected now.</summary>
     public static MainMockState Helping { get; } = new("helping", SummaryLevel.Good, "Helping 3 people", SnowflakeSummary.HelpingLine, "Stop sharing", true,
-        "Your network does not limit who can connect." + SnowflakeSummary.WorkingMore);
+        SnowflakeSummary.WorkingMore);
 
     /// <summary>Stopped by the person, two days ago.</summary>
     public static MainMockState Stopped { get; } = new("stopped", SummaryLevel.Paused, "Stopped", "Stopped since 30\u00A0Nov. It stays off until you start it.", "Start sharing", true,
@@ -67,19 +67,19 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
 
     /// <summary>Sharing, but a Tor Project server did not answer.</summary>
     public static MainMockState Warning { get; } = new("warning", SummaryLevel.Warning, "Server not answering", "New people cannot connect just now.", "Stop sharing", true,
-        "A Tor Project server did not answer as expected. This usually clears by itself. If this lasts an hour, your network, your internet provider, a firewall or an antivirus may be blocking it.");
+        "A request to the Tor Project failed. This usually clears by itself. If it lasts an hour, your network, internet provider, firewall or antivirus may be blocking it.");
 
     /// <summary>It ran into an error and tries again by itself.</summary>
     public static MainMockState Problem { get; } = new("problem", SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.", "Stop sharing", true,
-        "If this keeps happening, open About and press Save a log file.");
+        "If this keeps happening, save a log file from About.");
 
     /// <summary>Windows says sharing is stopped, and starts it by itself shortly: the PC started only minutes ago.</summary>
     public static MainMockState StartingSoon { get; } = new("starting soon", SummaryLevel.Paused, "Starting soon", "Windows will start sharing soon.", "Start sharing now", false,
-        "Windows starts sharing a minute or two after this PC starts. Start sharing now does not wait.");
+        string.Empty);
 
     /// <summary>The sharing program reports a state this version does not know: a newer version is what fixes it.</summary>
     public static MainMockState Update { get; } = new("update", SummaryLevel.Problem, "Needs an update", "Update Puddle Jumper to check on sharing.", "Open the download page", true,
-        "This version does not know what Puddle Jumper reported.");
+        string.Empty);
 
     /// <summary>The sharing program is gone, and the app's own copy can be put back.</summary>
     public static MainMockState ProgramMissing { get; } = new("program missing", SummaryLevel.Problem, "Snowflake is missing", "Start sharing puts it back.", "Start sharing", false,
@@ -91,7 +91,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
 
     /// <summary>An antivirus would not let the sharing program start.</summary>
     public static MainMockState ProgramBlocked { get; } = new("program blocked", SummaryLevel.Problem, "Blocked by your antivirus", SnowflakeSummary.ProgramBlocked.Line, "Open Windows Security", false,
-        "This is most likely a false alarm. Allow it in Windows Security: Virus & threat protection, Protection history. If you use another antivirus, allow it there. Then start sharing again.");
+        "This is most likely a false alarm. In Windows Security, open Virus & threat protection, then Protection history, and allow it there. Then start sharing again.");
 
     /// <summary>What the app has been told, in each state that is known without a reading; null for every other state.</summary>
     internal static ProxyStatus? WithoutReading(string name)
@@ -146,6 +146,7 @@ public partial class MainMock : UserControl
         AHero.Line = state.Line;
         AutomationProperties.SetName(ALearn, "Learn more");
         ALearnText.Text = state.Learn;
+        ALearn.Visibility = state.Learn.Length == 0 ? Visibility.Collapsed : Visibility.Visible;   // as in the real window: nothing more to say, nothing to open
         ASettings.Visibility = state.NoNumbers ? Visibility.Collapsed : Visibility.Visible;
         AFigures.Visibility = state.Figures ? Visibility.Visible : Visibility.Collapsed;
         AToday.Header = "Connections today";
@@ -158,7 +159,6 @@ public partial class MainMock : UserControl
         AAction.Visibility = state.Action is null ? Visibility.Hidden : Visibility.Visible;   // hidden as in the real window: the footer keeps its height
         AFooter.Visibility = state.Action is null && AUpdated.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;   // and no bar at all when it has nothing in it
         ACheckAgain.Visibility = state.Action == PuddleJumper.App.MainWindow.OpenSecurityLabel ? Visibility.Visible : Visibility.Collapsed;
-        AutomationProperties.SetHelpText(ACheckAgain, PuddleJumper.App.MainWindow.CheckAgainHelp);
         AAction.Content = state.Action;
         if (state.Action is { } action) { AutomationProperties.SetHelpText(AAction, HelpFor(state, action)); }
     }
@@ -170,7 +170,7 @@ public partial class MainMock : UserControl
     {
         "Stop sharing" => PuddleJumper.App.SwitchNotes.StopHelp,
         "Open the download page" => PuddleJumper.App.MainWindow.DownloadPageHelp,
-        PuddleJumper.App.MainWindow.OpenSecurityLabel => PuddleJumper.App.MainWindow.OpenSecurityHelp,
+        PuddleJumper.App.MainWindow.OpenSecurityLabel => string.Empty,
         _ => state == MainMockState.NeedsPuttingRight || state == MainMockState.SwitchedOff || state == MainMockState.ProgramMissing ? PuddleJumper.App.SwitchNotes.PutRightHelp : PuddleJumper.App.SwitchNotes.StartHelp,
     };
 }

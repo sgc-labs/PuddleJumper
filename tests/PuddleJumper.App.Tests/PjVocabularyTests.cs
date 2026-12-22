@@ -30,10 +30,9 @@ public sealed class PjVocabularyTests
     /// <summary>The sentences the code gives a person, from every place that holds one for the windows, the tray and the progress window.</summary>
     private static IEnumerable<string> Sentences()
     {
-        yield return SharingNotice.What;
         yield return AboutWindow.SnowflakeText;
-        yield return SharingNotice.Address;
-        yield return SharingNotice.Data;
+        yield return AboutWindow.Sentence;
+        foreach (SafetyAnswers.Answer answer in SafetyAnswers.All.Concat(SafetyAnswers.ForStandardAccount)) { yield return answer.Text; }
         yield return SwitchNotes.StartHelp;
         yield return SwitchNotes.StopHelp;
         yield return SwitchNotes.PutRightHelp;
@@ -56,10 +55,8 @@ public sealed class PjVocabularyTests
         yield return AppUninstall.NoLabel;
         yield return PjShell.ClosedToTrayNote;
         yield return SettingsWindow.LogsNoteText;
-        yield return SettingsWindow.StandardLogsNoteText;
         yield return SettingsWindow.DeleteLogsNoteText;
         yield return SettingsWindow.SpeedNoteText;
-        yield return SettingsWindow.CountsNotShown;
         yield return SettingsWindow.PermissionNotGiven;
         yield return SettingsWindow.SpreadWithoutAmount;
         yield return SettingsWindow.SpeedGuideText;
@@ -74,7 +71,6 @@ public sealed class PjVocabularyTests
         }
         yield return UpdatedWhileOpen.Sentence;
         yield return UpdatedWhileOpen.Button;
-        yield return UpdatedWhileOpen.ButtonHelp;
         foreach (ConfirmCopy copy in new[] { ConfirmWords.OpenNewVersion, ConfirmWords.CloseUnsaved, ConfirmWords.DeleteLogs("Keep the logs", savesOthers: true), ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true) })
         {
             yield return copy.Question;
@@ -164,27 +160,26 @@ public sealed class PjVocabularyTests
     private static readonly string[] OfTheProgram =
     [
         SnowflakeSummary.ProgramMissing.Headline, SnowflakeSummary.ProgramMissing.More, SnowflakeSummary.ProgramAndCopyMissing.More, SnowflakeServiceControl.Sentence(ControlResult.ProgramMissing),
-        SnowflakeSummary.ProgramBlocked.Line, SnowflakeSummary.ProgramBlocked.More, SnowflakeServiceControl.Sentence(ControlResult.ProgramBlocked), MainWindow.OpenSecurityHelp, MainWindow.CheckAgainHelp,
+        SnowflakeSummary.ProgramBlocked.Line, SnowflakeSummary.ProgramBlocked.More, SnowflakeServiceControl.Sentence(ControlResult.ProgramBlocked),
         .. StandardAccountSummaries().Where(s => s.More.Contains("Snowflake", StringComparison.Ordinal)).Select(s => s.More),   // the same things said to a standard account
     ];
 
     [Fact]
     public void SnowflakeIsNamedOnlyInAllowedSentences()
     {
-        // allowed: About (its small print: what Snowflake is, and the data sentence that names the Tor Project's server; the changelog's lines behind What's new), and what is said of the program itself
+        // allowed: About (its small print: whose Snowflake is; the changelog's lines behind What's new), and what is said of the program itself
         foreach ((string file, string value) in XamlTexts())
         {
             if (file is "AboutWindow.xaml" || OfTheProgram.Contains(value)) { continue; }
             Assert.False(value.Contains("Snowflake", StringComparison.OrdinalIgnoreCase), $"{file}: \"{value}\"");
         }
-        string[] allowed = [SharingNotice.What, SharingNotice.Data, SharingNotice.Both, AboutWindow.SnowflakeText, .. OfTheProgram];
+        string[] allowed = [AboutWindow.SnowflakeText, .. OfTheProgram];
         foreach (string sentence in Sentences())
         {
             // the speed limit's own name, as Windows shows it, is a name to look for, not the word in a sentence
             string words = sentence.Replace(SnowflakeProxy.SpeedLimitName(SnowflakeProxy.ServiceName), string.Empty, StringComparison.Ordinal);
             if (words.Contains("Snowflake", StringComparison.OrdinalIgnoreCase)) { Assert.Contains(sentence, allowed); }
         }
-        Assert.Contains("Snowflake", SharingNotice.What, StringComparison.Ordinal);
         Assert.Contains("Snowflake", AboutWindow.SnowflakeText, StringComparison.Ordinal);
     }
 
@@ -227,8 +222,7 @@ public sealed class PjVocabularyTests
         AboutWindow about = new(_ => null, Path.GetTempPath(), () => true);
         string[] mentions = [.. WindowTexts(about).Where(t => t.Contains("Snowflake", StringComparison.OrdinalIgnoreCase))];
         Assert.Contains(AboutWindow.SnowflakeText, mentions);
-        // and the data sentence, which names the Tor Project's server, and the changelog's own lines behind "What's new", when this version added any
-        foreach (string text in mentions) { Assert.Contains(text, (string[])[AboutWindow.SnowflakeText, SharingNotice.Both, .. about.Changes]); }
+        Assert.All(mentions, text => Assert.Contains(text, (string[])[AboutWindow.SnowflakeText, .. about.Changes]));   // and the changelog's own lines behind "What's new"
         Assert.DoesNotContain("Snowflake", about.AWhat.Text, StringComparison.Ordinal);   // the one sentence on show says "sharing"
         Assert.False(about.ASmallPrint.IsExpanded || about.ASnowflake.IsVisible);          // closed until the person opens the small print
         Assert.False(about.ANews.IsExpanded || about.ANewsLines.IsVisible);                // and so is what changed
@@ -239,7 +233,8 @@ public sealed class PjVocabularyTests
     [Fact]
     public void AboutSaysWhatTheAppIs()
     {
-        Assert.Equal("Puddle Jumper lets you help people in countries that censor the internet. They can connect to the Tor network through your PC. It uses Snowflake, the program from Tor that does the sharing, and is not made by the Tor Project. Tor is a network, run by volunteers, that keeps the sites people visit from learning where they are.", SharingNotice.What);
+        Assert.Equal("Lets people whose internet is censored connect through this PC.", AboutWindow.Sentence);
+        Assert.Equal("Puddle Jumper uses Snowflake, from the Tor Project, but is not made or endorsed by the Tor Project.", AboutWindow.SnowflakeText);
     }
 
     [Fact]

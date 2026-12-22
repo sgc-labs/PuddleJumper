@@ -30,11 +30,9 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>True where the state's words have to be read before sharing is started: Start is then offered in the window only, beside them, and not in the tray's menu.</summary>
     public bool StartsInWindow { get; init; }
 
-    private const string StartingMore = "It can take a few minutes to find out whether it can help anyone.";
+    private const string SupportMore = "If this keeps happening, save a log file from About.";
 
-    private const string SupportMore = "If this keeps happening, open About and press Save a log file.";
-
-    private const string ServerDidNotAnswer = "A Tor Project server did not answer as expected. This usually clears by itself.";
+    private const string ServerDidNotAnswer = "A request to the Tor Project failed. This usually clears by itself.";
 
     private const string NoNewPeople = "New people cannot connect just now.";
 
@@ -56,11 +54,11 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     internal const string PausedByCapMore = "It continues at midnight, or when the next month starts.";
 
     /// <summary>
-    /// Learn more for a pause on a metered connection: what Windows means by metered, in Windows' own word, and where the choice is
+    /// Learn more for a pause on a metered connection: when sharing continues, and where the choice is
     /// (the Pause on a limited-data connection setting). Windows marks phone hotspots and mobile data as metered, and a person can mark any network
     /// (Microsoft Support, "Metered connections in Windows").
     /// </summary>
-    internal const string PausedOnMeteredMore = "Windows says the connection in use has limited data, such as a phone's hotspot. To share on it anyway, switch off Pause on a limited-data connection in Settings.";
+    internal const string PausedOnMeteredMore = "It continues on a connection that is not limited. To share anyway, switch off Pause on a limited-data connection in Settings.";
 
     /// <summary>
     /// The advice for a PC that uses a VPN, said under Learn more while sharing works: the Tor Project asks people not to share while connected to one. Puddle Jumper
@@ -69,13 +67,13 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     public const string VpnMore = "Stop sharing while a VPN is connected. Press Start sharing afterwards.";
 
     /// <summary>
-    /// What a person may see in Resource Monitor or a firewall log: visitors connect over UDP, the program also talks to Tor Project, Google and BlackBerry servers,
-    /// and Puddle Jumper shows and keeps only counts, never addresses. The README says the same at more length.
+    /// What a person may see in a firewall log: visitors connect over UDP. "Many" and not "all": the program also talks to Tor Project, Google and BlackBerry servers.
+    /// Puddle Jumper shows and keeps only counts, never addresses.
     /// </summary>
-    public const string AddressesMore = "Resource Monitor or your firewall's log may show addresses you do not recognise. Many will be the people being helped and the servers that help people find you or pass their traffic on, which is normal for sharing like this. The sharing program does not browse or open your files. Puddle Jumper does not show who they are and does not save a list of them.";
+    public const string AddressesMore = "Your firewall may show addresses you do not know. Many are people you are helping.";
 
-    /// <summary>Text added after the network sentence while sharing works, one paragraph per subject.</summary>
-    public const string WorkingMore = "\r\n\r\n" + VpnMore + "\r\n\r\n" + AddressesMore;
+    /// <summary>Learn more while sharing works, one paragraph per subject.</summary>
+    public const string WorkingMore = VpnMore + "\r\n\r\n" + AddressesMore;
 
     /// <summary>
     /// What to add when a Tor Project server did not answer and nobody is connected: it keeps trying by itself, and the person can check their connection and what may be blocking the servers.
@@ -83,10 +81,10 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// filtering name server on the network (a web filter) gives this state with the internet working (seen in a VM), as does a firewall that blocks the sharing program. An internet provider
     /// can block or filter those servers too, so it is named. With the time it tries again, the warning's Learn more is at its word budget: another word is a change to that budget.
     /// </summary>
-    internal const string CheckConnection = "If this lasts an hour, your network, your internet provider, a firewall or an antivirus may be blocking it.";
+    internal const string CheckConnection = "If it lasts an hour, your network, internet provider, firewall or antivirus may be blocking it.";
 
     /// <summary>What to show before the first reading is in (the window just opened, the tray just started): it is looking, so it does not say it is not running.</summary>
-    public static SnowflakeSummary Looking { get; } = new(SummaryLevel.Paused, "Checking…", "It will be a moment.");
+    public static SnowflakeSummary Looking { get; } = new(SummaryLevel.Paused, "Checking…", string.Empty);
 
     /// <summary>True for <see cref="Looking"/>: nothing is known yet, so nothing is offered (no Settings, no button) until it is.</summary>
     public bool IsLooking => Equals(Looking);
@@ -101,22 +99,19 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// "Not running" soon after Puddle Jumper started. A service set to start after Windows reads as stopped until its delay is over,
     /// so Learn more says sharing may still start by itself.
     /// </summary>
-    public static SnowflakeSummary NotRunningYet { get; } = new(SummaryLevel.Problem, "Not running", "Start it to share again.")
+    public static SnowflakeSummary NotRunningYet { get; } = new(SummaryLevel.Problem, "Not running", "Press Start sharing.")
     {
-        More = "If Windows has only just started, sharing may start by itself in a few minutes. Start sharing starts it now.",
+        More = "If Windows has just started, sharing may start by itself soon.",
     };
 
     /// <summary>
     /// Windows says sharing is stopped but will start it shortly (<see cref="ProxyStatus.NoteStopped"/>). Nothing is wrong,
     /// so it is not "Not running"; Start sharing is still offered for anyone who does not want to wait.
     /// </summary>
-    public static SnowflakeSummary StartingSoon { get; } = new(SummaryLevel.Paused, "Starting soon", "Windows will start sharing soon.")
-    {
-        More = "Windows starts sharing a minute or two after this PC starts. Start sharing now does not wait.",
-    };
+    public static SnowflakeSummary StartingSoon { get; } = new(SummaryLevel.Paused, "Starting soon", "Windows will start sharing soon.");
 
     /// <summary>What to show for the first moments after the person pressed Start, before it answers.</summary>
-    public static SnowflakeSummary StartingUp { get; } = new(SummaryLevel.Paused, "Starting up", "This can take a few minutes.") { More = StartingMore };
+    public static SnowflakeSummary StartingUp { get; } = new(SummaryLevel.Paused, "Starting up", "This can take a few minutes.");
 
     /// <summary>
     /// The service is up but its status page does not answer, for example because another program holds the port.
@@ -176,7 +171,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     };
 
     /// <summary>What to show when the person pressed Start, it was accepted, and it still does not answer.</summary>
-    public static SnowflakeSummary NotStaying { get; } = new(SummaryLevel.Problem, "Did not stay on", "Start it again.") { More = SupportMore };
+    public static SnowflakeSummary NotStaying { get; } = new(SummaryLevel.Problem, "Did not stay on", "Press Start sharing to try again.") { More = SupportMore };
 
     /// <summary>
     /// The sharing program is gone, for example removed by an antivirus. Start sharing puts it back (<see cref="ControlAction.PutRight"/>).
@@ -214,19 +209,19 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// </summary>
     public static SnowflakeSummary ProgramBlocked { get; } = new(SummaryLevel.Problem, "Blocked by your antivirus", "Allow " + SnowflakeLayout.ExeName + ", Puddle Jumper's sharing program, in your\u00A0antivirus.")
     {
-        More = "This is most likely a false alarm. Allow it in Windows Security: Virus & threat protection, Protection history. If you use another antivirus, allow it there. Then start sharing again.",
+        More = "This is most likely a false alarm. In Windows Security, open Virus & threat protection, then Protection history, and allow it there. Then start sharing again.",
     };
 
     /// <summary>
     /// How a standard account gets what needs an administrator. It gives no Windows steps because they differ and the app cannot tell which account is a standard one.
     /// </summary>
-    public const string AskAnAdministrator = "Ask the person who looks after this PC, or sign in with an administrator account.";
+    public const string AskAnAdministrator = "Ask whoever looks after this PC, or sign in with an administrator account.";
 
     /// <summary>What a standard account is told where only an administrator can start sharing.</summary>
     internal const string AdministratorLine = "An administrator has to start sharing.";
 
     /// <summary>The metered pause for a standard account, whose switch is greyed: who can change it, not an order it cannot follow.</summary>
-    internal const string PausedOnMeteredStandardMore = "Windows says the connection in use has limited data, such as a phone's hotspot. To share on it anyway, an administrator has to switch off Pause on a limited-data connection. " + AskAnAdministrator;
+    internal const string PausedOnMeteredStandardMore = "It continues on a connection that is not limited. To share anyway, an administrator has to switch off Pause on a limited-data connection.";
 
     /// <summary>The line where Windows gives this account no right to start sharing: the words Windows' refusal comes to (<see cref="SnowflakeServiceControl.Sentence"/>).</summary>
     internal const string NoRightLine = "Windows does not let this account start it.";
@@ -250,32 +245,31 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     internal SnowflakeSummary WithoutTheButtons()
     {
         if (Equals(NotAnsweringYet)) { return this with { Line = "Wait a minute." }; }
-        if (Equals(StartingSoon)) { return this with { More = "Windows starts sharing a minute or two after this PC starts." }; }
-        if (Equals(NotRunningYet)) { return this with { Line = NoRightLine, More = "If Windows has only just started, sharing may start by itself in a few minutes." }; }
+        if (Equals(NotRunningYet)) { return this with { Line = NoRightLine }; }
         if (Headline is "Not running" or "Did not stay on" or "Stopped") { return this with { Line = NoRightLine, More = string.Empty }; }
         if (Headline == ReadyToStart.Headline) { return this with { Headline = "Not sharing yet", Line = NoRightLine }; }
-        return this with { More = More.Replace("\r\n\r\n" + VpnMore, string.Empty, StringComparison.Ordinal) };
+        return this with { More = More.Replace(VpnMore + "\r\n\r\n", string.Empty, StringComparison.Ordinal) };
     }
 
     /// <summary>The summary for a reading, or for no reading when the status page did not answer.</summary>
     /// <param name="now">When the reading was taken, used for how far off a retry is; defaults to the clock.</param>
     public static SnowflakeSummary Of(SnowflakeReading? reading, DateTimeOffset? now = null)
     {
-        if (reading is null) { return new(SummaryLevel.Problem, "Not running", "Start it to share again.") { More = SupportMore }; }
+        if (reading is null) { return new(SummaryLevel.Problem, "Not running", "Press Start sharing.") { More = SupportMore }; }
         return reading.State switch
         {
             ProxyState.Starting => StartingUp,
             ProxyState.Running => Running(reading, now ?? DateTimeOffset.Now),
             ProxyState.PausedByUser => Stopped(reading.Stop),
             ProxyState.PausedOnBattery => new(SummaryLevel.Paused, "Paused on battery", "It continues when this PC is plugged in."),
-            ProxyState.PausedOnMetered => new(SummaryLevel.Paused, "Paused", "This is a limited-data connection. Sharing will continue when it is not.") { More = PausedOnMeteredMore },
+            ProxyState.PausedOnMetered => new(SummaryLevel.Paused, "Paused", "This is a limited-data connection.") { More = PausedOnMeteredMore },
             ProxyState.PausedByCap => new(SummaryLevel.Paused, "Paused for now", "The data limit is used up.") { More = PausedByCapMore },
             ProxyState.Off => SwitchedOff,
             ProxyState.Error => new(SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.")
             {
                 More = SupportMore,
             },
-            _ => new(SummaryLevel.Problem, "Needs an update", "Update Puddle Jumper to check on sharing.") { More = "This version does not know what Puddle Jumper reported." },
+            _ => new(SummaryLevel.Problem, "Needs an update", "Update Puddle Jumper to check on sharing."),
         };
     }
 
@@ -346,31 +340,30 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
             again = " It tries again at about " + at.ToLocalTime().ToString("t", CultureInfo.CurrentCulture) + ".";
         }
         bool problem = broker || bridge;
-        // A stricter router is a limit, not a fault. Show a calm note in the good state, whether or not someone is connected, and never as a warning.
+        // A stricter router is a limit, not a fault. Show a calm note in the good state, whether or not someone is connected, and never as a warning:
+        // with a server problem it is left out, since it says nothing needs changing.
         bool limited = r.Reach == NetworkReach.FewerKinds;
-        string limit = limited ? " " + Network(r.Reach) : string.Empty;
+        string working = limited ? LimitMore + "\r\n\r\n" + WorkingMore : WorkingMore;
         if (r.ClientsNow > 0)
         {
             string helping = "Helping " + Formats.FormatCount((int)Math.Min(r.ClientsNow, int.MaxValue), "person", "people");
             return problem
-                ? new(SummaryLevel.Warning, helping, NoNewPeople) { More = ServerDidNotAnswer + again + limit }   // people are connected, so this PC is online: no advice to check it
-                : new(SummaryLevel.Good, helping, limited ? LimitLine : HelpingLine) { More = Network(r.Reach) + WorkingMore };   // always a line, so the cards below stay where the other states put them
+                ? new(SummaryLevel.Warning, helping, NoNewPeople) { More = ServerDidNotAnswer + again }   // people are connected, so this PC is online: no advice to check it
+                : new(SummaryLevel.Good, helping, limited ? LimitLine : HelpingLine) { More = working };   // always a line, so the cards below stay where the other states put them
         }
-        if (problem) { return new(SummaryLevel.Warning, "Server not answering", NoNewPeople) { More = ServerDidNotAnswer + again + " " + CheckConnection + limit }; }
+        if (problem) { return new(SummaryLevel.Warning, "Server not answering", NoNewPeople) { More = ServerDidNotAnswer + again + " " + CheckConnection }; }
         // The servers answer but nobody sent here could connect. Not "Sharing", which would claim this PC can help.
         // The stricter-router sentence is left out: it says nothing needs changing, and a network that blocks these connections tests as strict anyway.
         if (r.UnopenedInARow >= UnreachableAfter) { return new(SummaryLevel.Warning, "Connections are failing", UnreachableLine) { More = Unreachable(r.UnopenedInARow) }; }
-        return new(SummaryLevel.Good, "Sharing", limited ? LimitLine : "Waiting for someone to connect.") { More = Network(r.Reach) + WorkingMore };
+        return new(SummaryLevel.Good, "Sharing", limited ? LimitLine : "Waiting for someone to connect.") { More = working };
     }
 
     /// <summary>
-    /// Learn more for <see cref="UnreachableLine"/>. Visitors reach this PC over UDP (<see cref="AddressesMore"/>); a firewall, antivirus, VPN or the network can block that.
+    /// Learn more for <see cref="UnreachableLine"/>. Visitors reach this PC over UDP; a firewall, antivirus, VPN or the network can block that.
     /// The app cannot tell which, so it names them all as possible causes.
     /// </summary>
     private static string Unreachable(long people) =>
-        "The last " + Formats.FormatCount((int)Math.Min(people, int.MaxValue), "person", "people") + " the Tor Project sent to this PC could not connect to it. "
-        + "A firewall, an antivirus or a VPN on this PC, or the network itself, may be blocking the connections sharing needs. Work, school and public networks often do. "
-        + "Puddle Jumper keeps trying, and the warning goes once someone connects.";
+        "The last " + Formats.FormatCount((int)Math.Min(people, int.MaxValue), "person", "people") + " could not connect. A firewall, an antivirus, a VPN or the network may be blocking them.";
 
     /// <summary>The one line a stricter network gets (aiming for eight words): what is limited, in plain words, with nothing to fix.</summary>
     internal const string LimitLine = "Your network limits who you can help.";
@@ -379,13 +372,8 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     public const string HelpingLine = "Sharing is working.";
 
     /// <summary>
-    /// The network test result in plain words. A moderate or strict result means the router is stricter about outside connections, so the Tor Project
-    /// sends it fewer kinds of people. It is not a fault (docs\proxy-host-facts.md).
+    /// Learn more under <see cref="LimitLine"/>. A moderate or strict result of the network test means the router is stricter about outside connections, so the Tor Project
+    /// sends it fewer kinds of people. It is not a fault (docs\proxy-host-facts.md). A network that limits nothing, or is not tested yet, gets no sentence.
     /// </summary>
-    private static string Network(NetworkReach reach) => reach switch
-    {
-        NetworkReach.EveryKind => "Your network does not limit who can connect.",
-        NetworkReach.FewerKinds => "Your router only lets in connections it is expecting, as most home routers do. So Puddle Jumper can help some people but not others. Nothing is wrong, and nothing needs changing.",
-        _ => "Puddle Jumper does not know yet what your network allows.",   // the type is unknown before the first test and again after one that failed: both are "not known yet"
-    };
+    internal const string LimitMore = "Most home routers do this. You can still help some people, and nothing needs changing.";
 }

@@ -51,8 +51,8 @@ public sealed class ShieldButtonTests
     public void AQuestionsYesWearsTheShieldExactlyWhenGoingAheadAlwaysAsksWindows(string name, ConfirmCopy copy, bool asks)
     {
         Assert.True(asks == copy.AsksForPermission, $"{name}: shield expected {asks}");
-        // The question and the shield agree: a question says "Windows asks for your permission" exactly where its yes wears the shield.
-        Assert.True(asks == (copy.Line + " " + copy.More).Contains(Asks, StringComparison.Ordinal), $"{name}: what it says about permission and its shield differ");
+        // the shield says it to the eye, and the button's own hint to a screen reader (the test below): the question does not say it again
+        Assert.DoesNotContain(Asks, copy.Line + " " + copy.More, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -66,6 +66,7 @@ public sealed class ShieldButtonTests
             {
                 Assert.True((asks && ShieldAvailable) == (w.AYes.ContentTemplate is not null), name);
                 Assert.Null(w.ANo.ContentTemplate);
+                Assert.True(asks == System.Windows.Automation.AutomationProperties.GetHelpText(w.AYes).Contains(Asks, StringComparison.Ordinal), $"{name}: what the button says of permission and its shield differ");
                 Assert.Equal(copy.Yes, UIElementAutomationPeer.CreatePeerForElement(w.AYes).GetName());   // the label is still the name a screen reader says
             }
             finally { w.Close(); }

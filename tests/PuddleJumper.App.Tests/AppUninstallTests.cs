@@ -185,7 +185,7 @@ public sealed class AppUninstallTests
         Assert.Contains("settings, logs and totals are deleted", copy.Line, StringComparison.Ordinal);
         Assert.Contains("Anyone using it is moved to another volunteer's computer", copy.Line, StringComparison.Ordinal);
         Assert.DoesNotContain("Chappa'ai", said, StringComparison.Ordinal);
-        Assert.Contains("Windows asks for your permission next", said, StringComparison.Ordinal);   // once: sharing goes with the app
+        Assert.True(copy.AsksForPermission);   // once, for sharing and the app: the yes button wears the shield, and says it to a screen reader (ConfirmWindowTests)
         Assert.Equal((AppUninstall.YesLabel, AppUninstall.NoLabel), (copy.Yes, copy.No));
         foreach (string jargon in new[] { "service", "msiexec", "MSI", "product code", "helper", "elevat", "uninstall hook" })
         {

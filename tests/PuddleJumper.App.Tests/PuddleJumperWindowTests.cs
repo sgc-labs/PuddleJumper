@@ -35,7 +35,7 @@ public sealed class PuddleJumperWindowTests
     {
         var w = new PjWindow();
         Assert.Equal("Checking…", w.AHero.Headline);   // not "not running": nothing has been asked yet
-        Assert.Equal("It will be a moment.", w.AHero.Line);
+        Assert.Empty(w.AHero.Line);
         Assert.Equal(Visibility.Collapsed, w.AFigures.Visibility);
         Assert.True(w.AHero.Checking);   // the shape-less ring (DESIGN_SYSTEM section 12), not the shape of a pause
         w.Apply(new SnowflakeReading { State = ProxyState.Running, NatType = "open", BrokerOk = true, BridgeOk = true }, Taken);
@@ -374,7 +374,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal("44", w.ASince.Content);
         Assert.Equal(Visibility.Visible, w.ALearn.Visibility);
         Assert.False(w.ALearn.IsExpanded);   // closed until the person opens it
-        Assert.Contains("Your network does not limit who can connect", w.ADetails.Text, StringComparison.Ordinal);
+        Assert.Equal(SnowflakeSummary.WorkingMore, w.ADetails.Text);
         Assert.StartsWith("Checked ", w.AUpdated.Text, StringComparison.Ordinal);
         w.Close();
     });
@@ -386,7 +386,7 @@ public sealed class PuddleJumperWindowTests
         w.Apply(Reading(), Taken);
         w.Apply(null, Taken);
         Assert.Equal("Not running", w.AHero.Headline);
-        Assert.Equal("Start it to share again.", w.AHero.Line);
+        Assert.Equal("Press Start sharing.", w.AHero.Line);
         Assert.Equal("Start sharing", w.AAction.Content);
         Assert.Equal(Visibility.Collapsed, w.AFigures.Visibility);
         Assert.Equal(SummaryLevel.Problem, w.AHero.Level);
@@ -823,17 +823,17 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Theory]
-    [InlineData("open", "Your network does not limit who can connect.")]
-    [InlineData("unrestricted", "Your network does not limit who can connect.")]
-    [InlineData("moderate", "Your router only lets in connections it is expecting, as most home routers do. So Puddle Jumper can help some people but not others. Nothing is wrong, and nothing needs changing.")]
-    [InlineData("strict", "Your router only lets in connections it is expecting, as most home routers do. So Puddle Jumper can help some people but not others. Nothing is wrong, and nothing needs changing.")]
-    [InlineData("restricted", "Your router only lets in connections it is expecting, as most home routers do. So Puddle Jumper can help some people but not others. Nothing is wrong, and nothing needs changing.")]
-    [InlineData("unknown", "Puddle Jumper does not know yet what your network allows.")]
-    public void TheNetworkLineSaysWhatTheLibrarysWordMeans(string nat, string sentence) => Sta.Run(() =>
+    [InlineData("open", "")]
+    [InlineData("unrestricted", "")]
+    [InlineData("moderate", "Most home routers do this. You can still help some people, and nothing needs changing.")]
+    [InlineData("strict", "Most home routers do this. You can still help some people, and nothing needs changing.")]
+    [InlineData("restricted", "Most home routers do this. You can still help some people, and nothing needs changing.")]
+    [InlineData("unknown", "")]
+    public void OnlyANetworkThatLimitsHasASentenceOfItsOwn(string nat, string sentence) => Sta.Run(() =>
     {
         var w = new PjWindow();
         w.Apply(Reading() with { NatType = nat, Version = string.Empty }, Taken);
-        Assert.Equal(sentence + SnowflakeSummary.WorkingMore, w.ADetails.Text);
+        Assert.Equal((sentence.Length == 0 ? string.Empty : sentence + "\r\n\r\n") + SnowflakeSummary.WorkingMore, w.ADetails.Text);
         Assert.DoesNotContain("works with everyone", w.ADetails.Text, StringComparison.Ordinal);   // an open network can serve any visitor; it does not mean everyone is sent
         w.Close();
     });
@@ -930,8 +930,7 @@ public sealed class PuddleJumperWindowTests
         w.ASettings.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Assert.False(opened);
         Assert.Equal("Settings could not be read. Try again.", w.AHero.Line);
-        Assert.StartsWith("Puddle Jumper could not read the file that holds the sharing settings, so Settings did not open. Press Settings again;", w.ADetails.Text, StringComparison.Ordinal);   // Learn more says why and names the button
-        Assert.Contains(ElevatedRunner.TroubleshootingAdvice, w.ADetails.Text, StringComparison.Ordinal);
+        Assert.StartsWith("If it happens again, save a log file from About.", w.ADetails.Text, StringComparison.Ordinal);   // Learn more says what to do next
         Assert.Equal(Visibility.Visible, w.ALearn.Visibility);
         w.Close();
     });
@@ -1108,14 +1107,6 @@ public sealed class PuddleJumperWindowTests
         w.Close();
     });
 
-    [Fact]
-    public void ANetworkNotTestedYetIsSaidSo() => Sta.Run(() =>
-    {
-        var w = new PjWindow();
-        w.Apply(Reading() with { NatType = "unknown", Version = string.Empty }, Taken);
-        Assert.Equal("Puddle Jumper does not know yet what your network allows." + SnowflakeSummary.WorkingMore, w.ADetails.Text);
-        w.Close();
-    });
     [Theory]
     [InlineData(0)]
     [InlineData(3)]
@@ -1126,7 +1117,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal(SummaryLevel.Good, w.AHero.Level);   // never the amber triangle: it is a limit, not a fault
         Assert.Equal("Your network limits who you can help.", w.AHero.Line);
         Assert.Equal(people == 0 ? "Sharing" : "Helping 3 people", w.AHero.Headline);
-        Assert.Contains("Nothing is wrong, and nothing needs changing.", w.ADetails.Text, StringComparison.Ordinal);
+        Assert.Contains("nothing needs changing.", w.ADetails.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("ersion", w.ADetails.Text, StringComparison.Ordinal);   // "Proxy version 1" meant nothing to a person; the app's own version is in About
         Assert.DoesNotContain("ersion", w.AHero.Line, StringComparison.Ordinal);
         w.Close();
