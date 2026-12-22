@@ -139,7 +139,7 @@ public sealed class PjClaimsTests
         foreach (string row in new[]
         {
             "| People at once, 1 to 200 or no limit | 10 |", "| Data each month, and spreading it across the month | no limit |", "| Speed (not on Windows Home) | no limit |",
-            "| Pause on battery | on |", "| Pause on a connection Windows calls metered | on, or off on a PC updated from an earlier version |", "| Keep logs | on |",
+            "| Pause on battery | on |", "| Pause on a connection Windows calls metered (from Windows 10 version 2004) | on, or off on a PC updated from an earlier version |", "| Keep logs | on |",
         })
         {
             Assert.Contains(row, ItPage, StringComparison.Ordinal);
@@ -312,12 +312,12 @@ public sealed class PjClaimsTests
     public void DocumentsSayWhatTheCodeDoes()
     {
         string privacy = Flat(Read("PRIVACY.md"));
-        Assert.Contains("The network check runs when sharing starts and once a day. It sends your PC's network addresses to the Tor Project's server that matches people with volunteers, the private ones included.", privacy, StringComparison.Ordinal);
+        Assert.Contains("The network check runs when sharing starts and once a day. It sends your PC's network addresses to the Tor Project's server that matches people with volunteers, including the ones used only inside your home.", privacy, StringComparison.Ordinal);
         Assert.Contains("two files that are about 1.3 MB at most together", privacy, StringComparison.Ordinal);   // crashlog.go: 256 KB moved aside, the last 1 MB of each kept when scrubbed
         Assert.DoesNotContain("0.5 MB", privacy, StringComparison.Ordinal);
         string readme = Readme;
         Assert.DoesNotContain("never run as an administrator", readme, StringComparison.Ordinal);
-        Assert.Contains("does not keep running with administrator rights", readme, StringComparison.Ordinal);
+        Assert.Contains("A copy started with administrator rights tries to start itself again without them.", readme, StringComparison.Ordinal);
         string design = Read("docs/design/puddle-jumper-design.md");
         Assert.DoesNotContain("The changes were put back. Try again.", design, StringComparison.Ordinal);
         Assert.Contains("\"" + ElevatedRunner.PutBack.Replace('\u00A0', ' ') + "\"", design, StringComparison.Ordinal);   // the words the progress window shows (the document quotes its no-break space as a plain one)

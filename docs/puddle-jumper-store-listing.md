@@ -31,7 +31,7 @@ Puddle Jumper lets people in countries that censor the internet connect to the T
 - One button, **Start sharing**. Windows asks for your permission first
 - Keeps sharing after you close the window, with an icon by the clock
 - Limits for people at once, data each month and speed (no speed limit on Windows Home)
-- Can pause on battery, or on a limited-data connection such as a phone's hotspot
+- Can pause on battery, or on a limited-data connection such as a phone's hotspot (from Windows 10 version 2004)
 - **Remove Puddle Jumper…** stops sharing and removes the app with what it set up
 - Light, dark and high contrast
 - No accounts and no analytics
@@ -43,7 +43,7 @@ Puddle Jumper lets people in countries that censor the internet connect to the T
 
 **This version**
 
-A pre-release for 64-bit Windows. It is not signed yet, so Windows may warn you: choose **More info**, then **Run anyway**. If Smart App Control blocks it, it can't be installed while that is on. Starting to share the first time needs an administrator account. Tested on one Windows 11 PC, and on Windows 10 22H2 and Windows 11 Home in virtual machines.
+A pre-release for 64-bit Windows 10 and 11, on an Intel or AMD processor. It is not signed yet, so Windows may warn you: choose **More info**, then **Run anyway**. If Smart App Control blocks it, it can't be installed while that is on. Starting to share the first time needs an administrator account. Tested on one Windows 11 PC, and on Windows 10 22H2 and Windows 11 Home in virtual machines.
 
 **Free software**
 

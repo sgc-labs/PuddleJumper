@@ -19,7 +19,7 @@ The window, the tray icon, Settings and About. What the app does is in the [fron
 - The app reads the service's status page, which listens on `127.0.0.1` (this PC only). It sees counts, never who the people are.
 - **Start sharing** and **Pause sharing** talk to the service directly. Sharing starts again when Windows does, paused or not.
 - For anything that needs administrator rights the app starts the helper. It does one of five jobs and ends: the first start, settings, removal, country lists and updating the sharing program.
-- The app does not keep running with administrator rights. A copy started with them starts itself again without them.
+- A copy started with administrator rights tries to start itself again without them.
 - Sharing starts only from the installed copy in `Program Files`, not from a folder you can change.
 - Installing a newer version does not change the sharing program in use. **Update Snowflake…** does, and shows only when there is something to update.
 - Removing works only on sharing that Puddle Jumper started.

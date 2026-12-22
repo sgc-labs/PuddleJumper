@@ -11,7 +11,7 @@ What Puddle Jumper shares, keeps and contacts, from version 0.9.1. It is made by
 
 The sites those people visit do not see it.
 
-The network check runs when sharing starts and once a day. It sends your PC's network addresses to the Tor Project's server that matches people with volunteers, the private ones included.
+The network check runs when sharing starts and once a day. It sends your PC's network addresses to the Tor Project's server that matches people with volunteers, including the ones used only inside your home.
 
 ## What passes through your PC
 
@@ -23,7 +23,7 @@ Other people's data, encrypted. It goes to the Tor Project's Snowflake server an
 |---|---|
 | Your settings, and the totals of connections and data, with each month's for the last 24 months | `ProgramData\SGC Labs\Snowflake` |
 | A log, about 2 MB at most, with addresses removed | the same folder |
-| A log of crashes, in two files that are about 1.3 MB at most together. The newest crash can hold one internet address until sharing next starts | the same folder |
+| A log of crashes, in two files that are about 1.3 MB at most together. The newest crash can hold one internet address, yours or someone else's, until sharing next starts | the same folder |
 | A random key for sharing's status page, made new each time sharing starts | the same folder |
 | A note of each change made with your permission, 32 KB at most, with no names, paths or addresses | `Program Files\PuddleJumper\current\support` |
 | Whether it opens when you sign in, and whether it checks for new versions | your own part of the Windows registry |
@@ -40,17 +40,17 @@ It keeps no list of the people you help. It counts connections by country only w
 
 - A log file you saved.
 - Another account's choices, if that account is not signed in at the time.
-- Where other accounts left the windows. If an IT tool or anything else with full administrator rights removes Puddle Jumper, yours stays too. It is one small file, `windows.json`, and you can delete it.
+- Where other accounts left the windows. Yours stays too if an IT tool or the built-in Administrator account removes Puddle Jumper, or if User Account Control is turned off. It is one small file, `windows.json`, and you can delete it.
 
-Windows' list of apps also leaves sharing that another SGC Labs program set up, and sharing that could not be stopped within about a minute. To clear the second, install Puddle Jumper again and press **Remove sharing…** in Settings.
+Windows' list of apps also leaves sharing that another SGC Labs program set up, and sharing that could not be stopped within about a minute. **That sharing can keep running.** To clear the second, install Puddle Jumper again and press **Remove sharing…** in Settings.
 
 ## Checking for new versions
 
-Puddle Jumper asks GitHub for its [list of releases](https://github.com/sgc-labs/PuddleJumper/releases.atom) about once a day, and when you press **Check for a newer version** in About.
+Puddle Jumper asks GitHub for its [list of releases](https://github.com/sgc-labs/PuddleJumper/releases.atom) a while after each start, then about once a day, and when you press **Check for a newer version** in About.
 
 - The request has no account, no cookie and nothing that identifies you or your PC. GitHub sees your internet address, as any website does.
 - It never downloads or installs anything.
-- To turn it off, use **Check for new versions** in Settings, or under **Options** when you first install.
+- To turn off the automatic check, use **Check for new versions** in Settings, or under **Options** when you first install.
 
 Any other web page opens only when you press a button or a link for it.
 

@@ -14,7 +14,7 @@ For the people who decide whether Puddle Jumper may be used at work, and who ins
 
 ## Which Windows
 
-- 64-bit Windows 11, or Windows 10 version 1607 or later. Windows 10 2004 to 22H2 need an update number of 5007 or higher. Setup refuses anything older and changes nothing.
+- 64-bit Windows 11, or Windows 10 version 1607 or later, on an Intel or AMD processor. Windows 11 on Arm is untested, and Windows 10 on Arm can't run it. Windows 10 2004 to 22H2 need an update number of 5007 or higher. Setup refuses anything older and changes nothing.
 - Setup needs .NET Framework 4.8. Windows 11, and Windows 10 from version 1903, have it. Windows 10 LTSC 1607 and 1809 may not: install it first. The .NET the app runs on comes with it.
 - Tested on one Windows 11 PC, and in virtual machines on Windows 10 22H2, Windows 11 Home and Windows 11 Enterprise. Windows 10 LTSC 1809 and 21H2 are not tested.
 - Microsoft's support for Windows 10 22H2 ended on 14 October 2025. On Windows 10, .NET supports only the LTSC versions.
@@ -59,16 +59,19 @@ These are made when a person first presses **Start sharing** and says yes to Win
 | Speed limit | only if one is chosen: a Windows QoS policy, `SgcLabs-SgcSnowflake` |
 | Event log source | `SgcSnowflake`, in the Application log |
 
+Until **Update Snowflake…** is pressed, sharing set up by 0.9.0 or earlier has no key on its status page (see [Network](#network)), and sharing set up by the 0.8.0 beta has no firewall rule.
+
 There is no unattended way to start sharing. After a quiet install, nothing is shared until a person sets it up.
 
 ## Administrator rights
 
-The app runs as the signed-in person. For each change it starts a helper, `PuddleJumper.Elevated.exe`, and Windows asks for permission. The helper does one of five jobs and ends: set sharing up, change its settings, remove it, update its country lists or update its program.
+The app runs as the signed-in person. For each change it starts a helper, `PuddleJumper.Elevated.exe`, and Windows asks for permission unless UAC is set not to ask. The helper does one of five jobs and ends: set sharing up, change its settings, remove it, update its country lists or update its program.
 
 - It takes only a job and its settings from the app, never a file name or a command line, over a pipe closed to the network.
 - It refuses to run from a folder that others can change.
 - A standard account cannot set up, start, pause or change sharing. The app says an administrator has to.
-- It accepts local and Active Directory accounts. Microsoft Entra accounts have not been tried.
+- It accepts only local, Microsoft and Active Directory accounts. Microsoft Entra work or school accounts are refused, and so is every change while Windows' Administrator protection is on.
+- An administrator signed in to another account can only remove sharing, for everyone.
 
 **A known gap:** another program running as the same person can start the helper itself, with .NET options that load that program's own code once the person approves the prompt. While nothing is signed, that gives it nothing it could not get by asking for a prompt of its own. It will be decided before anything is signed (issue 13).
 
@@ -80,16 +83,16 @@ The app runs as the signed-in person. For each change it starts a helper, `Puddl
 
 | Host | Port | Why |
 |---|---|---|
-| `snowflake-broker.torproject.net` | TCP 443 | asks for people to help, about every 5 seconds |
+| `snowflake-broker.torproject.net` | TCP 443 | asks for people to help, about every 5 seconds. It sends the kind of network and a rounded number of people connected |
 | `snowflake-broker.torproject.net` | TCP 8443 | checks the kind of network at start and once a day. It sends the PC's network addresses, private ones included |
 | the Tor Project's probe server | UDP, any | the test connection of that check |
 | `snowflake.torproject.net`, and names that end with it | TCP 443, or the port the Tor Project's server names | carries people's traffic, with TLS, and tells the server each person's address |
 | `stun.l.google.com` | UDP 19302 | finds the PC's public address |
 | `stun.voip.blackberry.com` | UDP 3478 | the same |
 | the people being helped | UDP, any | the connection to each person (WebRTC) |
-| `github.com` | TCP 443 | the app checks `https://github.com/sgc-labs/PuddleJumper/releases.atom` for new versions, about once a day |
+| `github.com` | TCP 443 | the app checks `https://github.com/sgc-labs/PuddleJumper/releases.atom` for new versions, 5 minutes to 6 hours after each start and then about once a day |
 
-- **Proxies:** sharing does not read Windows' proxy settings. It follows `HTTPS_PROXY` and `NO_PROXY` from the service's environment for TCP. UDP never goes through a proxy. Not tested.
+- **Proxies:** sharing does not read Windows' proxy settings. It follows `HTTPS_PROXY` and `NO_PROXY` from the service's environment for TCP. UDP never goes through a proxy. The app's own check for new versions uses the person's Windows proxy settings. Not tested.
 - **TLS inspection:** Windows checks the certificates and nothing is pinned, so an inspecting proxy that Windows trusts is accepted. Not tested.
 - **VPNs:** the Tor Project asks volunteers not to share while connected to a VPN. Puddle Jumper says so in short under Learn more, but does not check for one.
 
@@ -129,9 +132,9 @@ A separate network segment is the cautious place for such a PC.
 | `C:\Program Files\PuddleJumper\current\support\support.log` | what the helper did, 32 KB at most, with no names, paths or addresses |
 | `%LOCALAPPDATA%\SGC Labs\Puddle Jumper\windows.json` | where that person left the app's windows |
 
-- Administrators, the service and the account that set sharing up can read the files in `ProgramData`. The crash logs are for administrators and the service only.
-- On a PC set up by 0.9.0 or earlier, every signed-in user can read them until **Update Snowflake…** is pressed.
-- There is no list of the people helped. Their addresses, and the counts by country, are only in memory.
+- Administrators, the service and the account that set sharing up can read the files in `ProgramData`. The crash logs are for administrators and the service only. Only administrators, and the service in `data`, can change any of them.
+- On a PC set up by 0.9.0 or earlier, every signed-in user can read these files until **Update Snowflake…** is pressed. In 0.9.0 the crash logs were already private.
+- There is no list of the people helped. Their addresses, and the counts by country, are only in memory, apart from the crash log above.
 - **Keep logs** in Settings turns the logs off. They are limited by size, not age, and nothing is sent anywhere.
 - Whether any of this is personal data for your company is for your own privacy team to decide.
 
@@ -147,7 +150,7 @@ The second line, without `/norestart`, is the `QuietUninstallString` in the list
 | Switch | Does |
 |---|---|
 | `/quiet` | no window and no question |
-| `/passive` | shows progress. It stays open on a failure, so use `/quiet` for unattended installs |
+| `/passive` | shows progress. It stays open on a failure or when a restart is needed, so use `/quiet` for unattended installs |
 | `/norestart` | never restarts the PC |
 | `/log <file>` | writes setup's log to that file |
 | `/repair` | puts the installed version back as it should be |
@@ -168,6 +171,7 @@ A switch it does not know is ignored.
 | 1260 | Windows refused to ask for permission; nothing changed |
 | 1621 | the setup window could not start |
 | 1603 | the install failed, and nothing more is known |
+| any other | the number of the Windows error |
 
 - **An open app is closed first**, in every session, and ended if it does not answer. Sharing keeps running through an install, update or repair. The app is not started again after a quiet run.
 - **Use `/norestart`.** Without it, Windows Installer may restart the PC if a file was in use.
@@ -189,7 +193,7 @@ To update, run the newer setup program. The sharing program already in use does 
 | Data each month, and spreading it across the month | no limit |
 | Speed (not on Windows Home) | no limit |
 | Pause on battery | on |
-| Pause on a connection Windows calls metered | on, or off on a PC updated from an earlier version |
+| Pause on a connection Windows calls metered (from Windows 10 version 2004) | on, or off on a PC updated from an earlier version |
 | Keep logs | on |
 
 Each change needs an administrator. Whether the speed limit holds everything the program sends has not been measured. You cannot set or lock these from outside the PC.
@@ -200,7 +204,7 @@ Each change needs an administrator. Whether the speed limit holds everything the
 - **Programs:** `PuddleJumper.App.exe`, `PuddleJumper.Elevated.exe`, `sgc-snowflake.exe` (in two folders) and the setup program. With nothing signed, a rule by file hash holds for one version only.
 - **Service:** stop and disable `SgcSnowflake`. An administrator of the PC can turn it on again. `sc query SgcSnowflake` finds PCs that have it.
 
-**To allow it instead,** an allow list also needs `PuddleJumper.Elevated.Helper.exe`. If it covers libraries, it needs every `.dll` in `current` and WiX's custom-action DLL (signed by FireGiant), or setup fails. AppLocker's default rules do not allow the sharing program's folder in `ProgramData`. None of these rules has been tested.
+**To allow it instead,** an allow list also needs `PuddleJumper.Elevated.Helper.exe`, and `PuddleJumper.Setup.exe`, which setup runs from a temporary folder. If it covers libraries, it needs every `.dll` in `current` and WiX's custom-action DLL (signed by FireGiant), or setup fails. AppLocker's default rules do not allow the sharing program's folder in `ProgramData`. None of these rules has been tested.
 
 SmartScreen warns about the download ("Windows protected your PC"). Smart App Control has no exception for one program.
 
