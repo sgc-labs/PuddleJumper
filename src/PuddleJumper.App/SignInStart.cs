@@ -107,16 +107,34 @@ internal static class SignInStart
     {
         if (TestWrite is { } fake) { fake(on); return; }
         RealPc.Counts.Reached(RealPcSeam.SignInStart);
-        Write(Registry.CurrentUser, on, () => Entry.Set(on, Environment.ProcessPath ?? string.Empty));
+        bool was = Entry.IsOn();
+        Write(Registry.CurrentUser, on, Set, was);
+
+        static void Set(bool on) => Entry.Set(on, Environment.ProcessPath ?? string.Empty);
     }
 
     /// <summary>The rule of <see cref="Write(bool)"/>, on the key given and with what writes the Run entry (for the tests).</summary>
-    internal static void Write(RegistryKey user, bool on, Action entry)
+    /// <param name="user">The person's own part of the registry.</param>
+    /// <param name="on">The choice.</param>
+    /// <param name="entry">Turns the Run entry on or off.</param>
+    /// <param name="was">Whether it was on: it is turned back on or off when the choice cannot be kept. An off chosen in Windows' Startup apps comes back as no entry.</param>
+    internal static void Write(RegistryKey user, bool on, Action<bool> entry, bool was)
     {
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(entry);
-        entry();   // first: setup takes the kept choice as the sign that the save is done
-        using RegistryKey key = user.CreateSubKey(ReleaseChoice.KeyPath, writable: true);
-        key.SetValue(ValueName, on ? 1 : 0, RegistryValueKind.DWord);
+        entry(on);   // first: setup takes the kept choice as the sign that the save is done
+        try
+        {
+            using RegistryKey key = user.CreateSubKey(ReleaseChoice.KeyPath, writable: true);
+            key.SetValue(ValueName, on ? 1 : 0, RegistryValueKind.DWord);
+        }
+        catch (Exception e) when (IsRefusal(e))
+        {
+            try { if (was != on) { entry(was); } }
+            catch (Exception undo) when (IsRefusal(undo)) { }   // the first refusal is the one to tell
+            throw;
+        }
     }
+
+    private static bool IsRefusal(Exception e) => e is System.Security.SecurityException or UnauthorizedAccessException or IOException;
 }

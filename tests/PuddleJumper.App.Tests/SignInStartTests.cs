@@ -46,9 +46,9 @@ public sealed class SignInStartTests
             Assert.False(SignInStart.Refused(user));   // never chosen: Set up may turn it on
 
             List<bool> entry = [];
-            SignInStart.Write(user, on: false, () => entry.Add(false));
+            SignInStart.Write(user, on: false, entry.Add, was: true);
             Assert.True(SignInStart.Refused(user));
-            SignInStart.Write(user, on: true, () => entry.Add(true));
+            SignInStart.Write(user, on: true, entry.Add, was: false);
             Assert.False(SignInStart.Refused(user));
             Assert.Equal([false, true], entry);
             using RegistryKey? key = user.OpenSubKey(ReleaseChoice.KeyPath);
@@ -89,9 +89,34 @@ public sealed class SignInStartTests
         try
         {
             using RegistryKey user = Registry.CurrentUser.CreateSubKey(root, writable: true);
-            Assert.Throws<UnauthorizedAccessException>(() => SignInStart.Write(user, on: false, () => throw new UnauthorizedAccessException()));
+            Assert.Throws<UnauthorizedAccessException>(() => SignInStart.Write(user, on: false, _ => throw new UnauthorizedAccessException(), was: true));
             using RegistryKey? key = user.OpenSubKey(ReleaseChoice.KeyPath);
             Assert.Null(key);
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(root, throwOnMissingSubKey: false);
+        }
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]   // it was so already: nothing to put back
+    public void WhenTheChoiceCannotBeKeptTheEntryIsPutBack(bool on, bool was)
+    {
+        string root = @"Software\PuddleJumperTest-" + Guid.NewGuid().ToString("N")[..8];
+        try
+        {
+            using (Registry.CurrentUser.CreateSubKey(root, writable: true)) { }
+            using RegistryKey user = Registry.CurrentUser.OpenSubKey(root)!;   // opened to read only: the choice cannot be written
+            List<bool> entry = [];
+            Assert.Throws<UnauthorizedAccessException>(() => SignInStart.Write(user, on, entry.Add, was));
+            Assert.Equal(was == on ? [on] : [on, was], entry);
+
+            // an entry that cannot be put back either: the first refusal is still the one told
+            int calls = 0;
+            Assert.Throws<UnauthorizedAccessException>(() => SignInStart.Write(user, on, _ => { if (++calls == 2) { throw new IOException(); } }, was));
         }
         finally
         {

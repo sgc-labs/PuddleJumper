@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.IO;
+using System.Security.AccessControl;
+using System.Security.Principal;
 
 namespace PuddleJumper.Core.Tests;
 
@@ -165,6 +167,53 @@ public sealed class RunningProgramTests : IDisposable
         Assert.False(program.HasBeenReplaced());
         fail = false;
         Assert.Equal(ProgramFileState.Unchanged, program.Check());   // a later look that works says so: nothing was remembered from the failure
+    }
+
+    [Fact]
+    public void ARealFileWindowsWillNotShowIsUnknownNotReplaced()
+    {
+        string folder = Directory.CreateDirectory(_folder.Combine("current")).FullName;
+        string path = Path.Combine(folder, "app.exe");
+        File.Copy(typeof(RunningProgram).Assembly.Location, path);
+        RunningProgram program = RunningProgram.Remember(path);
+        Assert.Equal(ProgramFileState.Unchanged, program.Check());
+        // no look at the file or at its folder's list, for this account: the right to change the rules back is kept
+        FileSystemAccessRule noLook = new(WindowsIdentity.GetCurrent().User!, FileSystemRights.Read | FileSystemRights.ExecuteFile,
+            InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Deny);
+        DirectoryInfo info = new(folder);
+        DirectorySecurity rules = info.GetAccessControl();
+        rules.AddAccessRule(noLook);
+        info.SetAccessControl(rules);
+        try
+        {
+            // without this process's privileges: another test may have turned on the one to back up files, which no rule holds back
+            (bool there, ProgramFileState found) = WithoutPrivileges.Run(() => (File.Exists(path), program.Check()));
+            Assert.False(there);   // what the check used to go by
+            Assert.Equal(ProgramFileState.Unknown, found);
+        }
+        finally
+        {
+            rules.RemoveAccessRule(noLook);
+            info.SetAccessControl(rules);
+        }
+        Assert.Equal(ProgramFileState.Unchanged, program.Check());
+        File.Delete(path);
+        Assert.Equal(ProgramFileState.Replaced, program.Check());
+        Directory.Delete(folder);
+        Assert.Equal(ProgramFileState.Replaced, program.Check());   // the whole folder gone, as an upgrade leaves it for a moment
+    }
+
+    [Fact]
+    public void ARealFileAnotherProgramKeepsClosedIsUnknownNotReplaced()
+    {
+        string path = MakeProgram("held.exe", typeof(RunningProgram));
+        RunningProgram program = RunningProgram.Remember(path);
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.Equal(new FileInfo(path).Length, program.AtStart!.Length);   // it can be looked at, and its version cannot be read
+            Assert.Equal(ProgramFileState.Unknown, program.Check());
+        }
+        Assert.Equal(ProgramFileState.Unchanged, program.Check());
     }
 
     [Fact]

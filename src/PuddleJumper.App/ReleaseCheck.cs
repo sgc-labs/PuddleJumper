@@ -102,7 +102,7 @@ internal static class ReleaseChoice
         Write(Registry.CurrentUser, on);
     }
 
-    /// <summary>The rule of <see cref="Write(bool)"/>, on the key given (for the tests). On leaves nothing behind: the value goes, and the two keys when they are empty.</summary>
+    /// <summary>The rule of <see cref="Write(bool)"/>, on the key given (for the tests). On leaves nothing behind: the value goes, and the two keys when they are empty and Windows lets them go.</summary>
     internal static void Write(RegistryKey user, bool on)
     {
         ArgumentNullException.ThrowIfNull(user);
@@ -117,8 +117,13 @@ internal static class ReleaseChoice
             if (key is null) { return; }
             key.DeleteValue(ValueName, throwOnMissingValue: false);
         }
-        DeleteIfEmpty(user, KeyPath);
-        DeleteIfEmpty(user, FamilyPath);   // shared with the family's other apps: taken away only when none of them keeps anything there
+        // the choice is saved: an empty key that cannot be taken away does not make it a refusal
+        try
+        {
+            DeleteIfEmpty(user, KeyPath);
+            DeleteIfEmpty(user, FamilyPath);   // shared with the family's other apps: taken away only when none of them keeps anything there
+        }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException or InvalidOperationException) { }   // InvalidOperation: another app put something in it just now
     }
 
     private static void DeleteIfEmpty(RegistryKey user, string path)

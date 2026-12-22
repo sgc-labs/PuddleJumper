@@ -67,6 +67,39 @@ public sealed class ReleaseCheckTests
     }
 
     [Fact]
+    public void TurningOnIsSavedEvenWhenTheEmptyKeyCannotBeTakenAway()
+    {
+        string root = @"Software\PuddleJumperTest-" + Guid.NewGuid().ToString("N")[..8];
+        try
+        {
+            using RegistryKey user = Registry.CurrentUser.CreateSubKey(root, writable: true);
+            ReleaseChoice.Write(user, on: false);
+            System.Security.AccessControl.RegistryAccessRule noDelete = new(System.Security.Principal.WindowsIdentity.GetCurrent().User!,
+                System.Security.AccessControl.RegistryRights.Delete, System.Security.AccessControl.AccessControlType.Deny);
+            using RegistryKey key = user.OpenSubKey(ReleaseChoice.KeyPath, writable: true)!;
+            System.Security.AccessControl.RegistrySecurity rules = key.GetAccessControl();
+            rules.AddAccessRule(noDelete);
+            key.SetAccessControl(rules);
+            try
+            {
+                Assert.Throws<UnauthorizedAccessException>(() => user.DeleteSubKey(ReleaseChoice.KeyPath));   // Windows does refuse it
+                ReleaseChoice.Write(user, on: true);
+                Assert.True(ReleaseChoice.Read(user));
+                Assert.Null(key.GetValue(ReleaseChoice.ValueName));
+            }
+            finally
+            {
+                rules.RemoveAccessRule(noDelete);
+                key.SetAccessControl(rules);
+            }
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(root, throwOnMissingSubKey: false);
+        }
+    }
+
+    [Fact]
     public void TurningOnKeepsAnotherAppsSGCLabsKey()
     {
         string root = @"Software\PuddleJumperTest-" + Guid.NewGuid().ToString("N")[..8];

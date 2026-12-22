@@ -21,13 +21,21 @@ public sealed class DiskProgramFileReader : IProgramFileReader
     /// <inheritdoc />
     public ProgramFileFacts? Read(string path)
     {
-        FileInfo file = new(path);
-        if (!file.Exists) { return null; }
-        long length = file.Length;
-        DateTime written = file.LastWriteTimeUtc;
-        FileVersionInfo version = FileVersionInfo.GetVersionInfo(path);
-        string text = !string.IsNullOrEmpty(version.FileVersion) ? version.FileVersion : version.ProductVersion ?? string.Empty;
-        return new ProgramFileFacts(length, written, text);
+        try
+        {
+            // FileInfo.Exists is also false for a file that cannot be looked at: this throws for one, and says which it is
+            if (File.GetAttributes(path).HasFlag(FileAttributes.Directory)) { return null; }
+            // and the version of a file that cannot be opened is given as empty, not as an error: opening it throws. The program itself is running, so
+            // nothing is asked of the others that have it open
+            using FileStream opened = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            FileInfo file = new(path);
+            long length = file.Length;
+            DateTime written = file.LastWriteTimeUtc;
+            FileVersionInfo version = FileVersionInfo.GetVersionInfo(path);
+            string text = !string.IsNullOrEmpty(version.FileVersion) ? version.FileVersion : version.ProductVersion ?? string.Empty;
+            return new ProgramFileFacts(length, written, text);
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return null; }
     }
 }
 
