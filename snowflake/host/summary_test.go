@@ -64,14 +64,20 @@ func TestSummaryOnlyOnTheHour(t *testing.T) {
 	now = now.Add(10 * time.Second)
 	look("again in the same minute", 1)
 	h.userPaused = true
-	now = now.Add(time.Hour)
+	now = time.Date(2026, 12, 23, 11, 59, 55, 0, time.UTC)
+	look("before the hour, with sharing stopped", 1)
+	now = now.Add(10 * time.Second)
 	look("the hour, with sharing stopped", 2)
 	now = now.Add(3*time.Hour + 20*time.Minute)
 	look("a wake between two hours", 2)
-	now = time.Date(2026, 12, 23, 16, 0, 3, 0, time.UTC)
+	now = time.Date(2026, 12, 23, 17, 0, 41, 0, time.UTC)
+	look("a wake just after the hour", 2)
+	now = time.Date(2026, 12, 23, 17, 59, 55, 0, time.UTC)
+	look("before the next hour", 2)
+	now = now.Add(10 * time.Second)
 	look("the next hour", 3)
-	now = now.Add(-90 * time.Minute)
-	look("the clock set back", 3)
+	now = time.Date(2026, 12, 23, 16, 0, 20, 0, time.UTC)
+	look("the clock set back to just after an hour", 3)
 }
 
 func TestSummaryAtMidnightAndWithAWrongClock(t *testing.T) {
@@ -105,6 +111,7 @@ func TestSummaryRefusedIsSaidOnce(t *testing.T) {
 	h.putSummary = func([]string) error { return errors.New("refused") }
 	h.writeSummary(now)
 	for now = time.Date(2026, 12, 23, 11, 0, 5, 0, time.UTC); now.Hour() < 15; now = now.Add(time.Hour) {
+		h.writeSummary(now.Add(-10 * time.Second))
 		h.writeSummary(now)
 	}
 	if n := strings.Count(buf.String(), "could not be written: refused"); n != 1 {

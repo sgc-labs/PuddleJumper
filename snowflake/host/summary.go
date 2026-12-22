@@ -51,15 +51,17 @@ func localHour(now time.Time) (hour int64, in time.Duration) {
 }
 
 // writeSummary writes the value if a new hour has just begun. The first look only notes the
-// hour, so that a start never writes.
+// hour, and so does one after a sleep or with the clock set back: the registry keeps the time of
+// a key's last change, and a write at a start or a wake would tell everybody when that was.
+// When summer time ends, the hour that comes twice is written once.
 func (h *Host) writeSummary(now time.Time) {
 	if h.putSummary == nil {
 		return
 	}
 	hour, in := localHour(now)
-	last := h.summaryHour
-	h.summaryHour = hour
-	if last == 0 || hour == last || in >= summaryLate {
+	last, slept := h.summaryHour, elapsed(h.summaryLook, now) > networkSlept
+	h.summaryHour, h.summaryLook = hour, now
+	if last == 0 || slept || hour <= last || in >= summaryLate {
 		return
 	}
 	t, _ := h.ledger.Shown(now)

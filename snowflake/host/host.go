@@ -135,8 +135,9 @@ type Host struct {
 	lastTick      time.Time
 	// the numbers every account on this PC may see (summary.go): nil without a service
 	putSummary  func(lines []string) error
-	summaryHour int64 // the hour last looked at, 0 before the first look
-	summarySaid bool  // the log has said that they cannot be written
+	summaryHour int64     // the hour last looked at, 0 before the first look
+	summaryLook time.Time // when that was
+	summarySaid bool      // the log has said that they cannot be written
 	// what the log last said about saving the totals ("" for a save that worked): said once,
 	// until it changes (saveTotals, PuddleJumper#273)
 	saveSaid  string
