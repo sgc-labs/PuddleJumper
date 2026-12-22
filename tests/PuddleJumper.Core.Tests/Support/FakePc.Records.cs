@@ -26,4 +26,6 @@ internal sealed partial class FakePc : IServiceRecords
         Log.Add("record read");
         return !RecordUnreadable && ServiceState is not null && string.Equals(ServiceRecord, RegistryServiceRecords.RecordValue, StringComparison.Ordinal);
     }
+
+    public bool NamesAnother(string service) => !RecordUnreadable && ServiceState is not null && ServiceRecord is not (null or "" or RegistryServiceRecords.RecordValue);
 }

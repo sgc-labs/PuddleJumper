@@ -187,7 +187,7 @@ What a person does to go back, for the release page:
 > Your settings and numbers are not kept.
 
 - The bad version has to be uninstalled first: setup never installs an older version over a newer one.
-- Tested in the Windows 10 test machine, from a build of 0.9.2 back to the published 0.9.1, with limits set: the removal left nothing behind, and 0.9.1 then set sharing up with its own standard limits.
+- Tested in the Windows 10 test machine, from a build of 0.9.2 back to the published 0.9.1, with limits set, once while sharing and once stopped: the removal left nothing behind, and 0.9.1 then shared, with its own standard limits.
 - The older version goes on saying that the bad one is out, until the fix is.
 
 **Taking a release down is the Product Owner's decision.** GitHub lets a published release be deleted, but its version number can then never be used again, and it stays on every PC that has it.

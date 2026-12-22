@@ -127,6 +127,21 @@ public sealed partial class RegistryServiceRecords : IServiceRecords
         }
     }
 
+    /// <inheritdoc />
+    public bool NamesAnother(string service)
+    {
+        string path = KeyFor(service);
+        try
+        {
+            using RegistryKey? key = Registry.LocalMachine.OpenSubKey(path);
+            return key?.GetValue(RecordName, null, RegistryValueOptions.DoNotExpandEnvironmentNames) is { } found && found is not ("" or RecordValue);
+        }
+        catch (Exception e) when (e is SecurityException or UnauthorizedAccessException or IOException)
+        {
+            return false;   // nothing was read, so nothing is claimed: the folder's marker, which only administrators can write, decides
+        }
+    }
+
     private static string KeyFor(string service)
     {
         ArgumentNullException.ThrowIfNull(service);

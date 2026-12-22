@@ -157,6 +157,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
                 // Nobody's own: it must be provably Puddle Jumper's. The marker's own line, or, where the marker names no app, the record on the service.
                 if (!SnowflakeLayout.MarkerProvesPuddleJumper(marker, op.Service)
                     && !(SnowflakeLayout.MarkerNamesNoApp(marker, op.Service) && install.Records?.ProvesPuddleJumper(op.Service) == true)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+                if (install.Records?.NamesAnother(op.Service) == true) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
                 await FindReaderAsync(ct).ConfigureAwait(false);
             }
             _startType = config?.StartType ?? "demand";
@@ -217,7 +218,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             // Not undone either, and before the rules: an account that may start it finds a service that can share.
             if (_bare)
             {
-                if (_startType == "auto") { await _service.RunAsync(SnowflakeServiceCommands.DelayedStart(op.Service), "starting it with Windows", ct).ConfigureAwait(false); }   // its delay was lost too
+                if (_service.Config(op.Service, ct)?.StartType == "auto") { await _service.RunAsync(SnowflakeServiceCommands.DelayedStart(op.Service), "starting it with Windows", ct).ConfigureAwait(false); }   // its delay was lost too
                 await _service.MakeOursAsync(op.Service, ct).ConfigureAwait(false);
             }
             if (install!.Records is { } records && !records.ProvesPuddleJumper(op.Service)) { records.Write(op.Service); }   // not undone: it says only what the checks already showed

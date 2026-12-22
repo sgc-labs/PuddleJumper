@@ -76,7 +76,7 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
             if (_hasService)
             {
                 string? image = _service.Config(remove.Service, ct)?.ImagePath;
-                if (!string.Equals(image, SnowflakeLayout.ImagePath(remove.Root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+                if (!string.Equals(image, SnowflakeLayout.ImagePath(remove.Root), StringComparison.Ordinal) || remove.Records?.NamesAnother(remove.Service) == true) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             }
             // With no folder and no service there is no proxy to protect, so leftovers (an event log source, a speed limit) are still removed.
             bool serviceProvenOurs = _hasService && remove.Records?.ProvesPuddleJumper(remove.Service) == true;

@@ -171,6 +171,26 @@ public sealed class SnowflakeServiceRecordTests
     }
 
     [Theory]
+    [InlineData("Chappaai", false)]
+    [InlineData("puddlejumper", false)]
+    [InlineData("", true)]
+    [InlineData(null, true)]   // 0.9.0's
+    public async Task AWholeSetUpAnotherAppsRecordClaimsIsLeftWhole(string? record, bool taken)
+    {
+        FakePc pc = new();
+        Assert.True((await SetUpAsync(pc)).Done);
+        pc.ServiceRecord = record;
+        ElevatedResult r = await RemoveAsync(pc);
+        Assert.Equal(taken, r.Done);
+        if (taken) { Assert.Null(pc.ServiceState); }
+        else
+        {
+            Assert.Equal((ElevatedWhy.NotThisProxy, record, Root), (r.Why, pc.ServiceRecord, pc.FolderRoot));
+            Assert.NotNull(pc.ServiceState);
+        }
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("Sgc Snowflake")]
     [InlineData(@"..\Tcpip")]
@@ -181,9 +201,10 @@ public sealed class SnowflakeServiceRecordTests
         RegistryServiceRecords records = new();
         _ = Assert.Throws<ArgumentException>(() => records.Write(name));
         _ = Assert.Throws<ArgumentException>(() => records.ProvesPuddleJumper(name));
+        _ = Assert.Throws<ArgumentException>(() => records.NamesAnother(name));
     }
 
     [Fact]
     public void TheRealRecordOfAServiceThatIsNotThereProvesNothing() =>
-        Assert.False(new RegistryServiceRecords().ProvesPuddleJumper("SgcNoSuchServiceForTests"));   // only reads
+        Assert.False(new RegistryServiceRecords().ProvesPuddleJumper("SgcNoSuchServiceForTests") || new RegistryServiceRecords().NamesAnother("SgcNoSuchServiceForTests"));   // only reads
 }

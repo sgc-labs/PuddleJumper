@@ -421,6 +421,16 @@ public sealed class SnowflakeInstallTests
     }
 
     [Fact]
+    public async Task ABareServiceSwitchedOffMeanwhileStaysSwitchedOff()
+    {
+        FakePc pc = await WithEarlierSetUpAsync("STOPPED");
+        (pc.HasIdentity, pc.ServiceRecord, pc.Sddl, pc.StartType) = (false, null, FakePc.Original, "auto");
+        pc.AfterProgramWrite = () => pc.StartType = "disabled";
+        Assert.True((await RunAsync(pc, byTheInstaller: true)).Done);
+        Assert.Equal((true, "disabled"), (pc.HasIdentity, pc.StartType));
+    }
+
+    [Fact]
     public async Task AWholeServiceIsNotGivenItsIdentityAgain()
     {
         FakePc pc = await WithEarlierSetUpAsync();
@@ -445,6 +455,26 @@ public sealed class SnowflakeInstallTests
         (pc.HasIdentity, pc.ImagePath) = (false, "another program");
         Assert.Equal(ElevatedWhy.NotThisProxy, (await RunAsync(pc)).Why);
         Assert.False(pc.HasIdentity);
+    }
+
+    [Theory]
+    [InlineData("whole", false)]
+    [InlineData("whole", true)]
+    [InlineData("bare", false)]
+    [InlineData("bare", true)]
+    [InlineData("cut short", false)]
+    [InlineData("damaged settings", false)]
+    public async Task SharingAnotherAppsRecordClaimsIsLeftWhole(string found, bool byTheInstaller)
+    {
+        FakePc pc = found == "bare" ? await PutBackBareAsync() : await WithEarlierSetUpAsync("STOPPED");
+        pc.ServiceRecord = "Chappaai";
+        if (found == "cut short") { pc.Unfinished = true; }
+        if (found == "damaged settings") { pc.Folder![SnowflakeLayout.ConfName] = [0]; }
+        (bool identity, string rules) = (pc.HasIdentity, pc.Sddl);
+        pc.Log.Clear();
+        Assert.Equal(ElevatedWhy.NotThisProxy, (await RunAsync(pc, byTheInstaller: byTheInstaller)).Why);
+        Assert.Equal(("STOPPED", "Chappaai", identity, rules), (pc.ServiceState, pc.ServiceRecord, pc.HasIdentity, pc.Sddl));
+        Assert.DoesNotContain(pc.Log, l => l is "sc delete" or "sc config" or "sc sidtype" or "sc sdset" or "record write");
     }
 
     [Theory]

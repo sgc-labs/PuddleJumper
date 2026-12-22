@@ -157,9 +157,12 @@ public sealed partial class SnowflakeInstall(
     private bool FolderIsOurs() =>
         files.Exists(root) && !files.LeftEmptyByAnother(root) && files.FolderProblem(root) is null && SnowflakeLayout.MarkerProvesPuddleJumper(files.ReadMarker(root), service);
 
-    /// <summary>Whether the service's command line is exactly the sharing program's. One of this name that runs anything else is never changed or cleared.</summary>
+    /// <summary>
+    /// Whether the service's command line is exactly the sharing program's and no other app's record is on it. One of this name that is not so is never
+    /// changed or cleared.
+    /// </summary>
     private bool RunsOurProgram(CancellationToken ct) =>
-        string.Equals(new SnowflakeService(sc, delay).Config(service, ct)?.ImagePath, SnowflakeLayout.ImagePath(root), StringComparison.Ordinal);
+        !records.NamesAnother(service) && string.Equals(new SnowflakeService(sc, delay).Config(service, ct)?.ImagePath, SnowflakeLayout.ImagePath(root), StringComparison.Ordinal);
 
     private Task RemakeCheck(CancellationToken ct)
     {

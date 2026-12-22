@@ -44,6 +44,9 @@ public interface IServiceRecords
 
     /// <summary>True only when the service's key carries the record; false when it does not, or cannot be read.</summary>
     bool ProvesPuddleJumper(string service);
+
+    /// <summary>True when the service's key carries a record that says something else: another app claims the service, whatever its folder says.</summary>
+    bool NamesAnother(string service);
 }
 
 /// <summary>The proxy's folder on disk, so the setup can be tested without touching ProgramData.</summary>
