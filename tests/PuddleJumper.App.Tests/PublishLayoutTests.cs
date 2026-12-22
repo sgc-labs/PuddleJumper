@@ -701,6 +701,8 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         {
             Assert.Contains("PJ0014", fixture.PublishExpectingFailure("lists-none", [.. fixture.Inputs.Args, "-p:PjGeoIpFolder=" + none]).Result.Output, StringComparison.Ordinal);
         }
+        // nor does a publish that builds nothing pass them by
+        Assert.Contains("PJ0015", fixture.PublishExpectingFailure("lists-no-build", [.. withProgram, "--no-build"]).Result.Output, StringComparison.Ordinal);
         // the app's own pair goes beside the program, unchanged, also from a folder given with no separator at its end
         foreach (string file in new[] { "geoip", "geoip6", "SHA256SUMS", "NOTICE.txt" }) { File.Copy(Repo.File("assets/geoip/" + file), Path.Combine(lists, file), overwrite: true); }
         File.AppendAllText(Path.Combine(lists, "NOTICE.txt"), "one line more");
@@ -722,10 +724,12 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     {
         const string Again = "published-twice", HelperOwn = "PuddleJumper.Elevated.dll", Shared = "coreclr.dll";
         string folder = fixture.Publish(Again), own = Path.Combine(folder, HelperOwn);
-        string first = PublishFixture.Sha256(own);
-        File.AppendAllText(own, "from an earlier build");
+        // the helper's own, the app's own, one that both ship and the data beside them: each changed since, and newer than what the second publish puts there
+        string[] files = [own, Path.Combine(folder, "PuddleJumper.App.dll"), Path.Combine(folder, Shared), Path.Combine(folder, "snowflake", "geoip"), Path.Combine(folder, "snowflake", "sgc-snowflake.exe")];
+        string[] first = [.. files.Select(PublishFixture.Sha256)];
+        foreach (string file in files) { File.AppendAllText(file, "from an earlier build"); }
         Assert.Equal(folder, fixture.Publish(Again));
-        Assert.Equal(first, PublishFixture.Sha256(own));
+        Assert.Equal(first, files.Select(PublishFixture.Sha256));
 
         // the helper's copy of a file both ship is changed between its publish and the comparison
         string spoil = Path.Combine(fixture.Scratch, "spoil.targets");

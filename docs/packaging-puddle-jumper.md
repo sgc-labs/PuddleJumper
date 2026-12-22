@@ -68,7 +68,7 @@ Each has a plain message, and `PublishLayoutTests` tries each on the real publis
 | PJ0012 | the app and the helper ship different files with the same name |
 | PJ0013 | .NET's own notices file was not found |
 | PJ0014 | a country-list folder given by hand holds no lists, or lists have no `NOTICE.txt` beside them |
-| PJ0015 | a country-list folder given by hand holds another pair than `assets\geoip` |
+| PJ0015 | a country-list folder given by hand holds another pair, or another notice, than `assets\geoip` |
 | PJ0016 | what the app publishes could not be told from the helper's files |
 
 **Microsoft Defender scans what is packed** (#276). `PjPack` runs the release's own check, `tools\Test-Defender.ps1`, on the publish folder, then on the setup program it built, then on everything taken out of that. Only a clean scan lets the pack go on (`DefenderScan`, `PjPackDefenderTests`).

@@ -24,7 +24,8 @@
        Nothing is downloaded: the proxy program is the one snowflake\build.ps1 built and the hash check below proves it is that one.
        Every check below stops the publish with the reason; none is skipped quietly. Properties a test (or a release script) may set:
          PjRequireSnowflake=false   publish a layout without the proxy program (a build machine that has not built it), with a warning
-         PjSnowflakeExe, PjSnowflakeSums, PjSnowflakeNotices, PjSnowflakeLicence, PjGeoIpFolder   where those files are (defaults below)
+         PjSnowflakeExe, PjSnowflakeSums, PjSnowflakeNotices, PjSnowflakeLicence   where those files are (defaults below)
+         PjGeoIpFolder   a copy of assets\geoip to take the country lists from
          SgcLauncherForTests, with SgcLauncherExe and SgcLauncherSums   a test's own elevated launcher, from the command line only (Launcher.targets) -->
   <PropertyGroup>
     <PjSnowflakeFolder>$(MSBuildThisFileDirectory)..\snowflake\</PjSnowflakeFolder>
@@ -64,8 +65,8 @@
     <ProjectReference Include="$(PjHelperProject)" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
-  <!-- Before anything is built: is everything that goes in the layout there, and is it the exact files that were approved? -->
-  <Target Name="PjCheckLayoutInputs" BeforeTargets="BeforeBuild" DependsOnTargets="SgcCheckLauncher" Condition="'$(ReleasePublish)' == 'true'">
+  <!-- Before anything is built (or, with "no build", before anything is published): is everything that goes in the layout there, and is it the exact files that were approved? -->
+  <Target Name="PjCheckLayoutInputs" BeforeTargets="BeforeBuild;PrepareForPublish" DependsOnTargets="SgcCheckLauncher" Condition="'$(ReleasePublish)' == 'true'">
     <PropertyGroup>
       <_PjHaveExe>false</_PjHaveExe>
       <_PjHaveExe Condition="Exists('$(PjSnowflakeExe)')">true</_PjHaveExe>
@@ -170,6 +171,8 @@
     <PropertyGroup>
       <_PjPublishDir>$([MSBuild]::EnsureTrailingSlash('$(PublishDir)'))</_PjPublishDir>
     </PropertyGroup>
+    <!-- the app's own files again, whatever is there: .NET's publish keeps a file in the folder that is newer than the one it would put there -->
+    <Copy SourceFiles="@(ResolvedFileToPublish)" DestinationFiles="@(ResolvedFileToPublish->'$(_PjPublishDir)%(RelativePath)')" />
     <ItemGroup>
       <_PjHelperFile Include="$(_PjHelperStage)**" />
       <_PjHelperFile><From>%(FullPath)</From></_PjHelperFile>
