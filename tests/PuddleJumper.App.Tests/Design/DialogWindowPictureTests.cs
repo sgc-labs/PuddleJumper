@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -76,21 +77,51 @@ public sealed class DialogWindowPictureTests
     public void TheRealConfirmationsDrawInEverySet(BrandMode mode) => Sta.Run(() =>
     {
         using IDisposable forced = BrandTheme.Force(mode);
-        Draw(new ConfirmWindow(PuddleJumper.App.MainWindow.AppName, ConfirmWords.RemoveSharing), mode, "real-confirm");
-        ConfirmWindow open = new(PuddleJumper.App.MainWindow.AppName, ConfirmWords.RemoveApp(UninstallKind.Package));
-        open.AMore.IsExpanded = true;
-        Draw(open, mode, "real-confirm-remove-app-open");
+        foreach ((string name, ConfirmCopy copy, bool open) in Confirmations())
+        {
+            ConfirmWindow w = new(PuddleJumper.App.MainWindow.AppName, copy);
+            w.AMore.IsExpanded = open;
+            Draw(w, mode, name);
+        }
         Draw(ConfirmWindow.Notice(PuddleJumper.App.MainWindow.AppName, AppUninstall.PressUninstall.Statement, AppUninstall.PressUninstall.Text, AppUninstall.PressUninstall.Fix), mode, "real-confirm-notice");
         Draw(ConfirmWindow.Notice(PuddleJumper.App.MainWindow.AppName, AppUninstall.CouldNotStart.Statement, AppUninstall.CouldNotStart.Text, AppUninstall.CouldNotStart.Fix), mode, "real-confirm-notice-fix");
-        Draw(new ConfirmWindow(PuddleJumper.App.MainWindow.AppName, ConfirmWords.UpdateCountries("Update the list of countries")), mode, "real-confirm-countries");
-        foreach (ConfirmCopies.Real q in ConfirmCopies.Questions)   // and every question the app really asks, with its Learn more closed and then open
-        {
-            Draw(new ConfirmWindow(PuddleJumper.App.MainWindow.AppName, q.Copy), mode, "real-confirm-" + FileName(q.Name));
-            ConfirmWindow all = new(PuddleJumper.App.MainWindow.AppName, q.Copy);
-            all.AMore.IsExpanded = true;
-            Draw(all, mode, "real-confirm-" + FileName(q.Name) + "-open");
-        }
     });
+
+    /// <summary>The confirmations drawn, each by its picture's name, with its Learn more closed or open: two on their own, then every question the app really asks both ways.</summary>
+    private static IEnumerable<(string Name, ConfirmCopy Copy, bool Open)> Confirmations()
+    {
+        yield return ("real-confirm", ConfirmWords.RemoveSharing, false);
+        yield return ("real-confirm-remove-app-open", ConfirmWords.RemoveApp(UninstallKind.Package), true);
+        yield return ("real-confirm-countries", ConfirmWords.UpdateCountries("Update the list of countries"), false);
+        foreach (ConfirmCopies.Real q in ConfirmCopies.Questions)
+        {
+            yield return ("real-confirm-" + FileName(q.Name), q.Copy, false);
+            yield return ("real-confirm-" + FileName(q.Name) + "-open", q.Copy, true);
+        }
+    }
+
+    /// <summary>
+    /// The words of the confirmations drawn here, for the audit (sgc-shared#214): with <c>PJ_DESIGN_OUT</c> set, <c>confirm.md</c> holds each one's window title,
+    /// question, line, buttons and Learn more under its picture's name, from the same <see cref="ConfirmCopy"/> the window is given. The audit is then shown a few
+    /// confirmations as pictures and the rest as their words.
+    /// </summary>
+    [Fact]
+    public void TheConfirmationWordingIsWrittenForTheAudit()
+    {
+        List<(string Name, ConfirmCopy Copy, bool Open)> drawn = [.. Confirmations()];
+        Assert.Equal(drawn.Count, drawn.Select(d => d.Name).Distinct(StringComparer.Ordinal).Count());
+        StringBuilder text = new("# Confirmation wording\n");
+        foreach ((string name, ConfirmCopy copy, bool open) in drawn)
+        {
+            text.Append('\n').Append("## ").Append(name).Append("\n\n");
+            text.Append("- Window title: ").Append(PuddleJumper.App.MainWindow.AppName).Append('\n');
+            text.Append("- Question: ").Append(copy.Question).Append('\n');
+            if (!string.IsNullOrWhiteSpace(copy.Line)) { text.Append("- Line: ").Append(copy.Line).Append('\n'); }
+            text.Append("- Buttons: ").Append(copy.Yes).Append(", ").Append(copy.No).Append('\n');
+            if (!string.IsNullOrWhiteSpace(copy.More)) { text.Append("- Learn more: ").Append(open ? copy.More : "closed").Append('\n'); }
+        }
+        if (Scenes.OutFolder is { } folder) { System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "confirm.md"), text.ToString()); }
+    }
 
     /// <summary>A small work area (as on CI's screen): the text scrolls, the buttons stay whole below it, and what is in view is drawn with its contrast.</summary>
     [Fact]

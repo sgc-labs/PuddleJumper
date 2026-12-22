@@ -12,7 +12,7 @@ high contrast, each at 100% and again at 150% scaling (-150), some at 225% text 
 Then draws every screen of the setup window (setup-*) the same way, from its .NET Framework 4.8 build with Puddle Jumper's words, by the shared
 library's Sgc.Setup.Net48Run.
 A window is drawn no taller than the usable height of a 1366x768 laptop screen (720 pixels at 100%; the -150 picture is the same window drawn larger), as Windows would hold it there, with every scroll area at its top;
-a window that scrolls there is drawn again scrolled to its end (-bottom). No picture is drawn from a stand-in copy of a window. Then writes rendered/INDEX.md, saying which is which, and nothing more. lib/sgc-shared/tools/Invoke-AgyAudit.ps1
+a window that scrolls there is drawn again scrolled to its end (-bottom). No picture is drawn from a stand-in copy of a window. Then writes rendered/INDEX.md, saying which is which, and nothing more, and moves the confirmations' wording the design tests wrote (confirm.md) beside the pictures, in docs/audit/screenshots/, where the audit's chosen set (docs/audit/layouts.json) takes it. lib/sgc-shared/tools/Invoke-AgyAudit.ps1
 -Release runs this first, so a release audit never sees old pictures. Pictures made by hand or in a virtual machine (the
 installer) stay in docs/audit/screenshots/ itself and are not touched. Exit code: 0 done, 1 the tests failed or drew nothing.
 #>
@@ -54,5 +54,7 @@ $index = @(
     ($controls | ForEach-Object { "- $($_.Name)" })
 )
 Set-Content -LiteralPath (Join-Path $out 'INDEX.md') -Value $index -Encoding utf8NoBOM
+# the confirmations' wording, beside the pictures: the audit's chosen set shows most confirmations by their words (sgc-shared#214)
+Move-Item -LiteralPath (Join-Path $out 'confirm.md') -Destination (Join-Path $repo 'docs/audit/screenshots/confirm.md') -Force
 Write-Host "Drew $($pictures.Count) pictures ($($controls.Count) of the controls, the rest of the real windows) into $out"
 exit 0

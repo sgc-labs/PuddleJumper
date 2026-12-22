@@ -1,0 +1,144 @@
+{
+  "notes": "Drawn from the real windows and the real tray menu, and (setup-*) the setup window from its .NET Framework 4.8 build, the one the setup program ships. A name with -225 is at 225% text size. Every window is drawn no taller than the usable height of a 1366x768 laptop screen (720 pixels at 100%). A name with -bottom is a window that scrolls there, drawn scrolled to its end. A name with -open has Learn more open. A name with -past-months has Past months open. High contrast is drawn with a stand-in for Windows' \"High contrast black\" theme.",
+  "layouts": [
+    {
+      "name": "Confirm dialog",
+      "show": [
+        "real-confirm-remove-sharing",
+        "real-confirm-remove-sharing-open",
+        "real-confirm-225",
+        "real-confirm-small",
+        "real-confirm-small-bottom",
+        "real-confirm-notice"
+      ],
+      "states": [
+        "real-confirm*"
+      ],
+      "text": "confirm.md"
+    },
+    {
+      "name": "Main window",
+      "show": [
+        "real-main-ready",
+        "real-main-paused-metered-open",
+        "real-main-past-months",
+        "real-main-paused-225",
+        "real-main-paused-225-bottom",
+        "real-main-warning"
+      ],
+      "states": [
+        "real-main-*",
+        "main-new-version",
+        "main-states"
+      ]
+    },
+    {
+      "name": "Main window at its smallest",
+      "show": [
+        "main-smallest-100",
+        "main-smallest-100-card",
+        "main-smallest-225",
+        "main-smallest-225-bottom"
+      ],
+      "states": [
+        "main-smallest-*"
+      ]
+    },
+    {
+      "name": "Settings",
+      "show": [
+        "real-settings-open",
+        "real-settings-closed",
+        "real-settings-225",
+        "real-settings-225-bottom",
+        "real-settings-updated"
+      ],
+      "states": [
+        "real-settings-*"
+      ]
+    },
+    {
+      "name": "Settings at its smallest",
+      "show": [
+        "settings",
+        "settings-bottom",
+        "settings-smallest-225",
+        "settings-smallest-225-bottom"
+      ],
+      "states": [
+        "settings",
+        "settings-*"
+      ]
+    },
+    {
+      "name": "About",
+      "show": [
+        "real-about",
+        "real-about-bottom",
+        "real-about-225",
+        "real-about-225-bottom",
+        "about-check-newest"
+      ],
+      "states": [
+        "real-about*",
+        "about-*"
+      ]
+    },
+    {
+      "name": "Setup notice",
+      "show": [
+        "real-setup-notice",
+        "real-setup-notice-open",
+        "real-setup-notice-225",
+        "real-setup-notice-225-bottom"
+      ],
+      "states": [
+        "real-setup-notice*"
+      ]
+    },
+    {
+      "name": "Setup window",
+      "show": [
+        "setup-ready-install",
+        "setup-ready-install-225",
+        "setup-ready-install-open",
+        "setup-options-open",
+        "setup-options-open-225",
+        "setup-checking-install",
+        "setup-working-install",
+        "setup-done-install",
+        "setup-failed-install",
+        "setup-failed-repair-begun-open",
+        "setup-cancelled-install",
+        "setup-refused-newerinstalled"
+      ],
+      "states": [
+        "setup-*"
+      ]
+    },
+    {
+      "name": "Progress",
+      "show": [
+        "real-progress"
+      ]
+    },
+    {
+      "name": "Tray menu",
+      "show": [
+        "tray"
+      ]
+    },
+    {
+      "name": "Dialog sheet",
+      "show": [
+        "dialogs"
+      ]
+    },
+    {
+      "name": "Controls",
+      "show": [
+        "components"
+      ]
+    }
+  ]
+}
