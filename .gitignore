@@ -55,6 +55,8 @@
 !/tests/
 /tests/*
 !/tests/check.ps1
+!/tests/Sgc-CheckSteps.ps1
+!/tests/fast.ps1
 !/tests/Run-Hidden.ps1
 !/tests/Sgc-CheckGate.ps1
 !/tests/Test-PushGate.ps1

@@ -25,6 +25,8 @@ $files = @(
     '.claude/commands/quality-loop.md',
     '.claude/commands/release-gate.md',
     'tests/check.ps1',
+    'tests/Sgc-CheckSteps.ps1',
+    'tests/fast.ps1',
     'tests/Run-Hidden.ps1',
     'tests/Run-InContainer.ps1',
     'tests/Run-ElevatedTests.ps1',
