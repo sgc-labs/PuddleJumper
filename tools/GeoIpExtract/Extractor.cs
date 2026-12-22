@@ -49,6 +49,7 @@ public static partial class Extractor
         if (!Path.IsPathFullyQualified(bundlePath) || !Path.IsPathFullyQualified(outFolder)) { return Refused("Both paths must be full paths."); }
         if (expectedSha256 is null || !Hex().IsMatch(expectedSha256)) { return Refused("The SHA-256 to check the bundle against must be 64 hex digits."); }
         string expected = expectedSha256.ToLowerInvariant();
+        outFolder = Path.TrimEndingDirectorySeparator(outFolder);   // or the folder above "assets\geoip\" would be itself
 
         byte[] bundle;
         try

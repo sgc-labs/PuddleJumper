@@ -53,6 +53,22 @@ public sealed class GeoIpExtractTests
         return Extractor.Run(path, sha ?? Sha(bundle), folder.Combine("out"), allowOlder, mostUnpacked);
     }
 
+    /// <summary>A folder that is not there yet is made, however its path is written.</summary>
+    [Theory]
+    [InlineData("out")]
+    [InlineData("out\\")]
+    [InlineData("out/")]
+    public void TheFolderMayBeGivenWithASeparatorAtItsEnd(string given)
+    {
+        using TestFolder folder = new();
+        byte[] bundle = Real();
+        string path = folder.Combine(BundleName);
+        File.WriteAllBytes(path, bundle);
+        ExtractOutcome outcome = Extractor.Run(path, Sha(bundle), Path.GetDirectoryName(path) + Path.DirectorySeparatorChar + given);
+        Assert.True(outcome.Done, outcome.Message);
+        Assert.Equal(4, Written(folder).Length);
+    }
+
     private static string[] Written(TestFolder folder) => Directory.Exists(folder.Combine("out")) ? [.. Directory.GetFiles(folder.Combine("out")).Select(f => Path.GetFileName(f)!).Order(StringComparer.Ordinal)] : [];
 
     private static void AssertRefused(TestFolder folder, ExtractOutcome outcome, string expected)
