@@ -454,11 +454,7 @@ public static partial class PackPlan
 
     private static PackRequest Need(PackRequest request) => request ?? throw new ArgumentNullException(nameof(request));
 
-    private static bool IsInside(string folder, string other)
-    {
-        string a = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar, b = Path.TrimEndingDirectorySeparator(Path.GetFullPath(other)) + Path.DirectorySeparatorChar;
-        return a.StartsWith(b, StringComparison.OrdinalIgnoreCase);
-    }
+    private static bool IsInside(string folder, string other) => FinalPath.IsInside(folder, other);
 
     private static bool HasForbiddenName(string name) =>
         name.EndsWith(".pdb", StringComparison.OrdinalIgnoreCase)

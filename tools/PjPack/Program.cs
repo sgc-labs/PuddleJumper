@@ -167,7 +167,10 @@ public static class Program
     private static int Inspect(PackRequest request, bool compare)
     {
         // the read-back folder inside the work folder is emptied: only in a work folder this program made, and never with the release in it
-        if (PackPlan.InspectProblem(request) is { } work)
+        string? work;
+        try { work = PackPlan.InspectProblem(request); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { work = e.Message; }
+        if (work is not null)
         {
             Console.Error.WriteLine("Not looked at: " + work);
             return 2;

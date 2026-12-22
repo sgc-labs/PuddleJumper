@@ -57,6 +57,10 @@ public static class ReleaseInspector
         {
             return new Inspection(report, [$"The release folder is not there: {outputDir}."]);
         }
+        if (FinalPath.IsInside(outputDir, readBackDir) || FinalPath.IsInside(readBackDir, outputDir))
+        {
+            return new Inspection(report, [$"The folder to take the setup program apart in, {readBackDir}, and the release folder, {outputDir}, hold one another: it is emptied, so nothing was looked at."]);
+        }
         report.Add("Files:");
         foreach (FileInfo file in new DirectoryInfo(outputDir).EnumerateFiles().OrderBy(f => f.Name, StringComparer.Ordinal))
         {
@@ -77,7 +81,7 @@ public static class ReleaseInspector
         Expect(PackPlan.HasOurVersionInfo(setup), $"{setupName} has no version information of ours ({PackFacts.Authors}, {PackFacts.Title}, a description and a version).", problems);
         Expect(PackPlan.FileVersionOf(setup) is { } built && PackPlan.BuiltAs(built, version), $"{setupName} says it is version '{PackPlan.FileVersionOf(setup)}', not {version}.", problems);
 
-        // Held open while the folder is emptied, so that Windows refuses to delete it: a link can make the two folders one under other names.
+        // Held open while the folder is emptied, so that Windows refuses to delete it whatever the two folders are called.
         using (new FileStream(setup, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
             if (Directory.Exists(readBackDir)) { Directory.Delete(readBackDir, recursive: true); }

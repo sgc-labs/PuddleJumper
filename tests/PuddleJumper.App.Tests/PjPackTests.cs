@@ -1320,20 +1320,58 @@ public sealed class PjReleaseInspectorTests : IDisposable
         Directory.CreateDirectory(folder);
         Directory.CreateDirectory(work);
         File.WriteAllText(Path.Combine(work, PackPlan.WorkMarker), "a work folder this program made");
-        string setup = Path.Combine(folder, PackFacts.SetupName(CurrentVersion.Number));
-        File.WriteAllText(setup, "the release");
-        Assert.Equal(2, global::PjPack.Program.Main(["inspect", "--version", CurrentVersion.Number, "--out", folder, "--work", work]));
-        Assert.Equal("the release", File.ReadAllText(setup));
+        AssertInspectLeavesAlone(folder, work, folder);
     }
 
-    /// <summary>The same where a link gives the read-back folder another name: Windows refuses to delete the file while it is held.</summary>
+    /// <summary>Asks for the release in <paramref name="folder"/>, by the name <paramref name="asked"/>, to be inspected: refused, with nothing in it deleted or added.</summary>
+    private static void AssertInspectLeavesAlone(string folder, string work, string asked)
+    {
+        string setup = Path.Combine(folder, PackFacts.SetupName(CurrentVersion.Number)), beside = Path.Combine(folder, "SHA256SUMS.txt");
+        File.WriteAllText(setup, "the release");
+        File.WriteAllText(beside, "its list");
+        string[] before = [.. Directory.EnumerateFileSystemEntries(folder, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)];
+        Assert.Contains("must be apart from the release folder", PackPlan.InspectProblem(new PackRequest(CurrentVersion.Number, folder, asked, work, Repo.Root)), StringComparison.Ordinal);
+        Assert.Equal(2, global::PjPack.Program.Main(["inspect", "--version", CurrentVersion.Number, "--out", asked, "--work", work]));
+        Assert.Equal(before, Directory.EnumerateFileSystemEntries(folder, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal));
+        Assert.Equal(("the release", "its list"), (File.ReadAllText(setup), File.ReadAllText(beside)));
+    }
+
+    /// <summary>One folder under two names is one folder: a junction, a drive letter's own root, and the longest form of a path.</summary>
     [Fact]
-    public void AReleaseReachedThroughALinkIsNotDeletedEither()
+    public void InspectTellsOneFolderUnderTwoNames()
+    {
+        string root = Path.Combine(_scratch, "two-names"), work = Path.Combine(root, "work"), readBack = Path.Combine(work, "read-back"), release = Path.Combine(root, "release"), toReadBack = Path.Combine(root, "to-read-back"), toRelease = Path.Combine(root, "to-release");
+        Directory.CreateDirectory(readBack);
+        Directory.CreateDirectory(release);
+        File.WriteAllText(Path.Combine(work, PackPlan.WorkMarker), "a work folder this program made");
+        Junction(toReadBack, readBack);
+        Junction(toRelease, release);
+        AssertInspectLeavesAlone(readBack, work, toReadBack);
+        AssertInspectLeavesAlone(readBack, work, @"\\?\" + readBack);
+        AssertInspectLeavesAlone(release, Path.Combine(toRelease, "work"), release);      // a work folder not there yet, inside the release
+        AssertInspectLeavesAlone(release, @"\\?\" + Path.Combine(release, "work"), release);
+        string drive = Path.GetPathRoot(root)!;
+        Assert.True(FinalPath.IsInside(root, drive) && !FinalPath.IsInside(drive, root) && FinalPath.IsInside(drive, drive));
+        Assert.False(FinalPath.IsInside(release + "-2", release));
+
+        static void Junction(string link, string target)
+        {
+            using System.Diagnostics.Process made = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), $"/c mklink /J \"{link}\" \"{target}\"") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!;
+            _ = made.StandardOutput.ReadToEnd();
+            made.WaitForExit();
+            Assert.Equal(0, made.ExitCode);
+        }
+    }
+
+    /// <summary>The inspector itself refuses too, whoever calls it.</summary>
+    [Fact]
+    public void TheInspectorNeverEmptiesTheReleaseFolder()
     {
         string root = Path.Combine(_scratch, "linked"), readBack = Path.Combine(root, "read-back"), setup = Path.Combine(readBack, PackFacts.SetupName(CurrentVersion.Number));
         Directory.CreateDirectory(readBack);
         File.WriteAllText(setup, "the release");
-        _ = Assert.ThrowsAny<IOException>(() => ReleaseInspector.Inspect(readBack, CurrentVersion.Number, readBack, (_, _) => "not reached", _ => FakeMsi.Real()));
+        Inspection found = ReleaseInspector.Inspect(readBack, CurrentVersion.Number, readBack, (_, _) => throw new InvalidOperationException("not reached"), _ => FakeMsi.Real());
+        Assert.Contains("hold one another", Assert.Single(found.Problems), StringComparison.Ordinal);
         Assert.Equal("the release", File.ReadAllText(setup));
     }
 
