@@ -15,45 +15,41 @@ public sealed class PjClaimsTests
 
     private static string Readme => Read("src/PuddleJumper.App/README.md");
 
+    private static string ItPage => Flat(Read("docs/for-it-departments.md"));
+
     /// <summary>Text with every run of white space (line ends, the indent of a wrapped bullet) as one space, so a sentence is found wherever the file wraps it.</summary>
     private static string Flat(string text) => System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ");
 
     [Fact]
-    public void ReadmeHasNoOldNameNotesAndDescribesTheMark()
+    public void ReadmeHasNoOldNameNotesAndTheMarkKeepsItsPace()
     {
         string readme = Readme;
         Assert.DoesNotContain("working name", readme, StringComparison.OrdinalIgnoreCase);   // the name was decided
         Assert.DoesNotContain("#173", readme, StringComparison.Ordinal);
         Assert.DoesNotContain("stars drifting", readme, StringComparison.OrdinalIgnoreCase);   // the moving mark has snow falling behind the ring; stars are only in the still one
-        Assert.Contains("snow falls behind the ring", readme, StringComparison.Ordinal);
-        Assert.Contains("every 12 seconds the craft glides off", readme, StringComparison.Ordinal);   // PuddleJumperMark.CycleLength
         Assert.Equal(TimeSpan.FromSeconds(12), PuddleJumper.App.PuddleJumperMark.CycleLength);
-        Assert.Contains("Pre-release versions for testing are on the Releases page.", readme, StringComparison.Ordinal);   // the status line names no version, so it holds before and after a release
+        Assert.Contains("Puddle Jumper is a pre-release.", Read("README.md"), StringComparison.Ordinal);   // the status line names no version, so it holds before and after a release
     }
 
     [Fact]
     public void ReadmeSaysPauseSharingOnAVpnAsTorAsksAndAppWontCheck()
     {
         // the Tor Project's page for Snowflake volunteers asks them not to run a proxy while connected to a VPN (some countries censor VPN servers)
-        string readme = Flat(Readme);
-        Assert.Contains("The Tor Project asks people not to run Snowflake sharing while connected to a VPN, because some countries block the addresses of VPN services", readme, StringComparison.Ordinal);
-        Assert.Contains("pause sharing while the VPN is connected", readme, StringComparison.Ordinal);   // a button the app has (Pause sharing)
+        string readme = Flat(Read("README.md"));
+        Assert.Contains("Pause sharing while a VPN is connected, as the Tor Project asks.", readme, StringComparison.Ordinal);   // a button the app has (Pause sharing)
+        // a pause ends when Windows restarts: the advice says so
+        Assert.Contains("Pausing does not last past a restart: sharing starts again", readme, StringComparison.Ordinal);
+        Assert.Contains("Sharing starts again when Windows does, paused or not.", Flat(Readme), StringComparison.Ordinal);
         // not a block and no detection: what a VPN does differs, and the app cannot tell reliably
-        Assert.Contains("Puddle Jumper does not check for a VPN and does not stop you", readme, StringComparison.Ordinal);
-        // a pause ends when Windows restarts, so a VPN that connects at sign-in would have sharing back on: the advice says so
-        Assert.Contains("A pause does not last through a restart of Windows (below), so if the VPN connects again when you sign in, pause sharing again.", readme, StringComparison.Ordinal);
-        Assert.Contains("A pause does not last through a restart of Windows: sharing starts again.", readme, StringComparison.Ordinal);   // the "below" it points at
-        // why the people helped may not reach it is our reading, not the Tor Project's words, and is marked as ours
-        Assert.Contains("Our reading of why:", readme, StringComparison.Ordinal);
-        // the window says it too, and the README says that it does: the same advice, in the same order of ideas, for a person who never reads the README
-        Assert.Contains("The main window says the same in short under Learn more while sharing is working.", readme, StringComparison.Ordinal);
+        Assert.Contains("It does not look for a VPN", Flat(Readme), StringComparison.Ordinal);
+        Assert.Contains("the Tor Project asks volunteers not to share while connected to a VPN. Puddle Jumper says so in short under Learn more, but does not check for one.", ItPage, StringComparison.Ordinal);
+        // the window says it too, for a person who never reads a page
         Assert.Contains("pause sharing while the VPN is connected", SnowflakeSummary.VpnMore, StringComparison.Ordinal);
         Assert.Contains("Tor Project asks", SnowflakeSummary.VpnMore, StringComparison.Ordinal);
         Assert.Contains("the VPN is connected", SnowflakeSummary.VpnMore, StringComparison.Ordinal);
-        Assert.Contains("in short under Learn more while sharing works", Flat(Read("docs/for-it-departments.md")), StringComparison.Ordinal);   // the IT page says the window says it too
         Assert.Contains("the sentence about a VPN follows under Learn more", Flat(Read("docs/release-puddle-jumper.md")), StringComparison.Ordinal);   // the live run tells the tester to read it in the real window
         Assert.Contains("`SnowflakeSummary.VpnMore`", Read("docs/proxy-host-facts.md"), StringComparison.Ordinal);
-        // no reason of our own in the window: the README gives it, marked as our reading; the window gives only what the Tor Project asks and what a pause lasts for
+        // no reason of our own in the window: only what the Tor Project asks and what a pause lasts for
         Assert.DoesNotContain("guess", SnowflakeSummary.VpnMore, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("A pause lasts until you press Start sharing or this PC restarts.", SnowflakeSummary.VpnMore, StringComparison.Ordinal);
     }
@@ -107,17 +103,14 @@ public sealed class PjClaimsTests
     }
 
     [Fact]
-    public void ReadmeAndDesignPageAgreeOnTheAddresses()
+    public void ThePagesAgreeOnTheAddresses()
     {
-        string readme = Flat(Readme);
-        Assert.Contains("If you look at Resource Monitor or your firewall's log", readme, StringComparison.Ordinal);
-        Assert.Contains("`sgc-snowflake.exe`", readme, StringComparison.Ordinal);   // the program's real name, as the host's file is called (docs\for-it-departments.md)
-        Assert.Contains("Many will be the people being helped and the servers sharing uses", readme, StringComparison.Ordinal);
-        Assert.Contains("That is normal for sharing like this.", readme, StringComparison.Ordinal);
-        Assert.Contains("The sharing program does not browse or open your files", readme, StringComparison.Ordinal);
-        Assert.Contains("does not show who the people are and does not save a list of them", readme, StringComparison.Ordinal);
+        Assert.Contains("`...\\sgc-setup.txt`, `sgc-snowflake.exe`", ItPage, StringComparison.Ordinal);   // the program's real name, as the host's file is called
+        Assert.Contains("It keeps no list of the people you help.", Flat(Read("PRIVACY.md")), StringComparison.Ordinal);
+        Assert.Contains("There is no list of the people helped.", ItPage, StringComparison.Ordinal);
+        Assert.Contains("It sees counts, never who the people are.", Flat(Readme), StringComparison.Ordinal);
         Assert.Contains("has not been seen in a live Resource Monitor or firewall log", Flat(Read("docs/proxy-host-facts.md")), StringComparison.Ordinal);   // what was and was not checked
-        Assert.DoesNotContain("**Resource Monitor**", readme, StringComparison.Ordinal);   // bold names in the README must be real buttons
+        Assert.DoesNotContain("**Resource Monitor**", Readme, StringComparison.Ordinal);   // bold names in the README must be real buttons
         Assert.Contains(SnowflakeSummary.AddressesMore, Flat(Read("docs/design/puddle-jumper-design.md")), StringComparison.Ordinal);
         Assert.Contains("Resource Monitor", Read("docs/release-notes-puddle-jumper-0.9.0.md"), StringComparison.Ordinal);
         Assert.Contains("SnowflakeSummary.AddressesMore", Read("docs/release-notes-puddle-jumper-0.9.0.md"), StringComparison.Ordinal);   // the evidence row names the source
@@ -129,24 +122,31 @@ public sealed class PjClaimsTests
     {
         Assert.DoesNotContain("only those three things", Flat(Readme), StringComparison.Ordinal);
         Assert.DoesNotContain("It does only those", Flat(Readme), StringComparison.Ordinal);
-        Assert.Contains("only five jobs, one at a time: the first start, settings (switching sharing on is one), removal, country lists and updating the sharing program", Flat(Readme), StringComparison.Ordinal);
+        Assert.Contains("It does one of five jobs and ends: the first start, settings, removal, country lists and updating the sharing program.", Flat(Readme), StringComparison.Ordinal);
+        Assert.Contains("The helper does one of five jobs and ends: set sharing up, change its settings, remove it, update its country lists or update its program.", ItPage, StringComparison.Ordinal);
         Assert.Equal(5, SnowflakeOperations.Allowlist(AppContext.BaseDirectory).Count);   // the first start, settings, remove, country lists, update
     }
 
     [Fact]
-    public void TheReadmeSaysWhatSharingMeansAsTheWindowsDo()
+    public void ThePagesSayWhatSharingMeansAsTheWindowsDo()
     {
         string readme = Flat(Readme);
-        Assert.Contains("So can the Tor Project's servers that Puddle Jumper talks to", readme, StringComparison.Ordinal);
-        Assert.Contains("one run by Google and one by BlackBerry", readme, StringComparison.Ordinal);
-        Assert.Contains("passes through this PC to the Tor Project's Snowflake server and nowhere else", readme, StringComparison.Ordinal);
-        Assert.Contains("10 people at once, no monthly limit, no speed limit, and paused while on battery or a limited-data connection", readme, StringComparison.Ordinal);   // the numbers SetupNotice tells and MainWindow sends
-        Assert.Contains("a bridge added later is not noticed", readme, StringComparison.Ordinal);
-        Assert.Contains("or when its settings say it is off", readme, StringComparison.Ordinal);
-        Assert.Contains("A pause does not last through a restart of Windows", readme, StringComparison.Ordinal);
-        Assert.Contains("it waits at least 3 minutes after it stopped", readme, StringComparison.Ordinal);
-        Assert.Contains("it cannot tell one person from another", readme, StringComparison.Ordinal);
-        Assert.Contains("is not the traffic of the finished ones", readme, StringComparison.Ordinal);
+        string privacy = Flat(Read("PRIVACY.md"));
+        Assert.Contains("- The Tor Project's servers:", privacy, StringComparison.Ordinal);
+        Assert.Contains("one run by Google and one by BlackBerry", privacy, StringComparison.Ordinal);
+        Assert.Contains("It goes to the Tor Project's Snowflake server and nowhere else.", privacy, StringComparison.Ordinal);
+        // the numbers SetupNotice tells and MainWindow sends
+        foreach (string row in new[]
+        {
+            "| People at once, 1 to 200 or no limit | 10 |", "| Data each month, and spreading it across the month | no limit |", "| Speed (not on Windows Home) | no limit |",
+            "| Pause on battery | on |", "| Pause on a connection Windows calls metered | on, or off on a PC updated from an earlier version |", "| Keep logs | on |",
+        })
+        {
+            Assert.Contains(row, ItPage, StringComparison.Ordinal);
+        }
+        Assert.Contains("A bridge added later is not noticed.", readme, StringComparison.Ordinal);
+        Assert.Contains("it waits at least 3 minutes from when it stopped", readme, StringComparison.Ordinal);
+        Assert.Contains("The app cannot tell one person from another.", readme, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -289,17 +289,16 @@ public sealed class PjClaimsTests
     }
 
     [Fact]
-    public void TheReadmeSaysWhatTheLogsSwitchIsAndWhatItTurnsOff()
+    public void ThePagesSayWhatTheLogsSwitchIsAndWhatItTurnsOff()
     {
         // this check lived in the shared library's PrivacySwitchTests until the split (sgc-labs/sgc-shared 3754a95) and was
         // removed there with nothing in its place; it now names the switch as Settings shows it ("Keep logs"), not its earlier name
         string readme = Flat(Readme);
-        Assert.Contains("One switch, **Keep logs** in **Settings**, is on by default", readme, StringComparison.Ordinal);
         Assert.Contains("Content=\"Keep logs\"", Read("src/PuddleJumper.App/SettingsWindow.xaml"), StringComparison.Ordinal);
         Assert.True(new SnowflakeSettings(10, 2000, 0, 1, false, true).KeepLogs);   // on by default
-        Assert.Contains("It turns off three things together: the sharing program's log, its crash log and the helper's support log.", readme, StringComparison.Ordinal);
-        foreach (string file in new[] { "`snowflake.log`", "`snowflake.log.1`", "`crash.log`", "`crash.log.1`", "`support.log`" }) { Assert.Contains(file, readme, StringComparison.Ordinal); }
-        Assert.Contains("the app writes `KeepLogs=0` in the settings file (`snowflake.conf`", readme, StringComparison.Ordinal);
+        Assert.Contains("**Keep logs** in Settings turns the logs off.", ItPage, StringComparison.Ordinal);
+        foreach (string file in new[] { @"data\snowflake.log`", "`snowflake.log.1`", @"data\crash.log`", "`crash.log.1`", @"support\support.log`" }) { Assert.Contains(file, ItPage, StringComparison.Ordinal); }
+        Assert.Contains("writes `KeepLogs=0` to `snowflake.conf` when it is off", readme, StringComparison.Ordinal);
         Assert.Contains("KeepLogs=0", SnowflakeConf.Write(new SnowflakeSettings(10, 2000, 0, 1, false, true, KeepLogs: false)), StringComparison.Ordinal);
         Assert.DoesNotContain("KeepLogs", SnowflakeConf.Write(new SnowflakeSettings(10, 2000, 0, 1, false, true)), StringComparison.Ordinal);
         Assert.Contains("`" + SupportLogOption.Name + " " + SupportLogOption.Off + "`", readme, StringComparison.Ordinal);

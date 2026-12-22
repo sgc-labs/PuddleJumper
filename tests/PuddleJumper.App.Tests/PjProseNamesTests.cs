@@ -28,6 +28,7 @@ public sealed class PjProseNamesTests
     {
         yield return new("README.md", true, false, ChappaaiOwn: true);   // the repository's front page is Chappa'ai's: only its sentences about Puddle Jumper
         yield return new("README.txt", true, false, ChappaaiOwn: true);   // Chappa'ai's manual, which has a part on Puddle Jumper
+        yield return new("PRIVACY.md", false, false);
         yield return new("src/PuddleJumper.App/README.md", false, false);
         yield return new("docs/design/puddle-jumper-design.md", false, false);
         yield return new("docs/puddle-jumper-store-listing.md", false, false);
@@ -158,9 +159,10 @@ public sealed class PjProseNamesTests
         {
             ["README.md"] = 1,
             ["README.txt"] = 1,
-            ["src/PuddleJumper.App/README.md"] = 25,
+            ["PRIVACY.md"] = 5,
+            ["src/PuddleJumper.App/README.md"] = 1,   // 25 until the page's account of every window went
             ["docs/design/puddle-jumper-design.md"] = 38,
-            ["docs/puddle-jumper-store-listing.md"] = 7,
+            ["docs/puddle-jumper-store-listing.md"] = 5,   // 7 until the listing was shortened
             ["docs/elevated-helper.md"] = 3,
             ["docs/packaging-puddle-jumper.md"] = 5,   // 6 until the Velopack installer's text went
             ["docs/geoip-lists.md"] = 3,

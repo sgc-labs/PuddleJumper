@@ -1,18 +1,18 @@
 # Contributing
 
-Puddle Jumper is free software under the GNU General Public License, version 3 or later.
+- **Start with an issue**, so we can agree on the change before you spend time on it.
+- **Write for people who are not technical:** plain words, and a button for every fix.
+- **Every window works** with a keyboard, a screen reader, high contrast and large text. [docs/review-checklist.md](docs/review-checklist.md) has the full list.
+- **Add a test** that fails without your change. `tests\check.ps1` runs the checks, and the build treats warnings as errors.
+- **Keep personal details out** of code, tests and issues: names, addresses, IP addresses, keys and paths. The check catches some of them, not all.
+- **Shared code** in `lib/sgc-shared` is changed in [its own repository](https://github.com/sgc-labs/sgc-shared).
+- **Security problems** go through [SECURITY.md](SECURITY.md), not a public issue.
 
-- **Licence:** by sending a change you agree it comes in under GPL-3.0-or-later, as the rest of the code does. There is no agreement to sign. Every code file (`.cs`, `.ps1`) starts with the SPDX line and the copyright line the other files use.
-- **Start with an issue.** Say what is wrong or missing in plain words. Then we can agree on it before you spend time on code.
-- **Who the app is for:** people who are not technical. A button for every fix, plain words, no jargon. Every window usable with a keyboard, a screen reader, high contrast and a larger Text size. `docs/review-checklist.md` lists what a change is checked against.
-- **Shared code** is in the submodule `lib/sgc-shared`. It is changed in its own repository, not here.
-- **Tests:** a change comes with a test that fails without it. `tests\check.ps1` runs the checks (with the .NET SDK installed for your account only, in `%LOCALAPPDATA%\Microsoft\dotnet`). The build treats warnings as errors.
-- **Privacy:** never put a real name, address, IP address, key or path of yours in code, tests or issues. `tests\check.ps1` and the build on GitHub fail a change that holds an e-mail address, a `C:\Users\<you>` path or a public IP address (`tools\Test-PersonalData.ps1`). The rest is up to you.
-- **Security problems** go through the private route in `SECURITY.md`, not a public issue.
+Your change comes in under GPL-3.0-or-later, like the rest. There is nothing to sign. Start each new code file with the two licence lines the others have.
 
 ## Building
 
-You need Windows and the .NET SDK named in `global.json`. The shared library is a git submodule: clone with `--recurse-submodules`, or run `git submodule update --init` in a clone you already have.
+You need Windows and the .NET SDK named in `global.json`. `tests\check.ps1` looks for the SDK in `%LOCALAPPDATA%\Microsoft\dotnet`, where an install for your account only puts it. The shared library is a git submodule: clone with `--recurse-submodules`, or run `git submodule update --init` in a clone you already have.
 
 ```powershell
 dotnet build PuddleJumper.sln -c Release -warnaserror
@@ -46,7 +46,7 @@ dotnet restore PuddleJumper.sln --force-evaluate
 
 ## Commit messages
 
-- Start with a prefix: `fix:`, `feat:`, `docs:`, `test:`, `refactor:`, `chore:`, `ci:` or `build:`.
-- Keep the subject to 72 characters, in the imperative ("add", not "added").
-- Leave issue numbers out of the subject.
-- Add a body only to say why the change was needed.
+- Start with `fix:`, `feat:`, `docs:`, `test:`, `refactor:`, `chore:`, `ci:` or `build:`.
+- Then say what the commit does: "add", not "added".
+- Keep to 72 characters, with no issue number.
+- Add a body only to say why.

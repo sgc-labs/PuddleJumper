@@ -93,8 +93,9 @@ public sealed class PjUpgradeSharingTests
         Assert.Contains("Only a person who presses that button and says yes to its question.", helper, StringComparison.Ordinal);
         Assert.DoesNotContain("#233's open question", helper, StringComparison.Ordinal);
         Assert.Contains("the helper's only way in without the app at the other end, `" + ElevatedUninstallJob.Argument + "`", helper, StringComparison.Ordinal);
-        // what a person is told: the app's page and the release notes
-        Assert.Contains("Installing a newer version of Puddle Jumper does not change the program that shares: the one you had stays in use until you press this button.", File.ReadAllText(Repo.File("src/PuddleJumper.App/README.md")), StringComparison.Ordinal);
+        // what a person is told: the app's page, the IT page and the release notes
+        Assert.Contains("Installing a newer version does not change the sharing program in use. **Update Snowflake…** does", File.ReadAllText(Repo.File("src/PuddleJumper.App/README.md")), StringComparison.Ordinal);
+        Assert.Contains("The sharing program already in use does not change until the account that set it up presses **Update Snowflake…**.", File.ReadAllText(Repo.File("docs/for-it-departments.md")), StringComparison.Ordinal);
         // the rule the decision sets for later releases, and the release step that checks it
         Assert.Contains("**The rule it sets for every later release.**", packaging, StringComparison.Ordinal);
         string release = File.ReadAllText(Repo.File("docs/release-puddle-jumper.md"));

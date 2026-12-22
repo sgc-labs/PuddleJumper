@@ -1,23 +1,13 @@
 # Security
 
-Puddle Jumper runs on people's own PCs and asks Windows for administrator permission to set things up. A mistake in it matters, so tell us about one.
+**Please do not report a security problem in a public issue.** Open the **Security** tab of this repository and choose **Report a vulnerability**. Only the maintainers can read it.
 
-## How to report a problem
+Say which version you have, what you did and what happened. You do not need to write an exploit. Leave out anything personal.
 
-Use GitHub's private reporting: open the **Security** tab of this repository and choose **Report a vulnerability**. Only the maintainers can read it. Do not open a public issue for a security problem.
+- We aim to answer within a week, and say so if it will take longer.
+- We tell you when the fix is out, and credit you if you want that.
+- Please keep the details private until then.
 
-A good report says which version, what you did, what you expected and what happened instead. You do not need to write an exploit. Leave out anything personal.
+**Supported:** only the newest release, until version 1.0.
 
-## What to expect
-
-- We read every report. We aim to answer within a week, and say so if it will take longer.
-- If it is a real problem we fix it, tell you when the fix is out, and credit you if you want that.
-- We ask you to keep the details private until a fixed version is out.
-
-## What is supported
-
-Until version 1.0, only the newest release is supported. Older ones are not patched; update instead.
-
-## What is in scope
-
-Anything in this repository: the app, its elevated helper, the installer, the sharing program and the scripts they run. Problems in Tor itself, in Windows, or in the Snowflake library's own code belong with those projects; tell us too if our use of them makes it worse.
+**In scope:** everything in this repository: the app, its elevated helper, the installer, the sharing program and the scripts. Problems in Tor, Windows or the Snowflake library belong with those projects. Tell us too if the way we use them makes one worse.

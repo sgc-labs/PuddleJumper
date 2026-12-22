@@ -75,16 +75,11 @@ public sealed class PjQuotedSentencesTests
         },
         ["docs/puddle-jumper-store-listing.md"] = new(StringComparer.Ordinal)
         {
-            ["Fixed jobs ... add or update the list of countries ... update the sharing program"] = "a sentence of the listing, in its own table",
-            ["the proxy"] = "a word the app does not say",
             ["proxy"] = "a word the listing does not say",
             ["Snowflake proxy"] = "a tag of the listing",
             ["Snowflake"] = "a name",
             ["Tor"] = "a name",
             ["official"] = "a word that is never used",
-            ["Not made by the Tor Project"] = "the listing's own sentence",
-            ["is not made by the Tor Project"] = "the listing's own sentence",
-            ["is not made, endorsed or supported by the Tor Project"] = "the listing's own sentence",
         },
         ["docs/elevated-helper.md"] = new(StringComparer.Ordinal)
         {
@@ -434,7 +429,6 @@ public sealed class PjQuotedSentencesTests
         Assert.Equal([ProxyState.PausedOnBattery, ProxyState.PausedOnMetered, ProxyState.PausedByCap], none);
         string listing = File.ReadAllText(Repo.File("docs/puddle-jumper-store-listing.md"));
         string notes = File.ReadAllText(Repo.File("docs/release-notes-puddle-jumper-0.9.0.md"));
-        Assert.Contains("a button when there is one thing to press", listing, StringComparison.Ordinal);
         Assert.DoesNotContain("offers the button for it", listing, StringComparison.Ordinal);
         Assert.Contains("a button when one fits", notes, StringComparison.Ordinal);
         Assert.DoesNotContain("one button that fits", notes, StringComparison.Ordinal);
@@ -515,6 +509,6 @@ public sealed class PjQuotedSentencesTests
         Assert.Contains("does one of five jobs", notes, StringComparison.Ordinal);
         Assert.Contains("| Five jobs, one at a time", notes, StringComparison.Ordinal);
         Assert.DoesNotContain("Four jobs", notes, StringComparison.Ordinal);
-        Assert.Contains("does five fixed jobs and nothing else. They are: start sharing the first time, change settings, remove, add or update the list of countries, and update the sharing program.", File.ReadAllText(Repo.File("docs/puddle-jumper-store-listing.md")), StringComparison.Ordinal);
+        Assert.Contains("The helper does one of five jobs and ends", File.ReadAllText(Repo.File("docs/for-it-departments.md")), StringComparison.Ordinal);
     }
 }
