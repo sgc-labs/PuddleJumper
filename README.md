@@ -26,16 +26,16 @@ Puddle Jumper is a pre-release. It is not made, endorsed or supported by the Tor
 
 Installing it, changing its settings and removing it need an administrator account. Starting and stopping does not.
 
-It needs 64-bit Windows 11, or Windows 10 version 1607 or later with the latest updates, on an Intel or AMD processor. Windows 11 on Arm is untested. Windows in S mode or Windows 10 on Arm can't run it. So far it has been tested on one Windows 11 PC, and on Windows 10 22H2 and Windows 11 Home in virtual machines.
+It needs 64-bit Windows 11, or Windows 10 version 1607 or later with the latest updates, on an Intel or AMD processor. Windows 11 on Arm is untested. Windows in S mode or Windows 10 on Arm can't run it. So far it has been tested on one Windows 11 PC, and in virtual machines on Windows 10 22H2, Windows 11 Home and Windows 11 Enterprise.
 
-**To update,** run the new version's installer. Sharing is updated too, and stays on or stopped as it was.
+**To update,** run the new version's installer. Sharing is updated too, and stays on or stopped as it was. If sharing was removed, it is set up again and left stopped.
 
-**To remove it,** press **Remove Puddle Jumper…** in its Settings, or use Windows Settings > Apps.
+**To remove it,** press **Remove Puddle Jumper…** in its Settings, or use Windows Settings > Apps. Sharing that another SGC Labs app set up stays.
 
 ## Features
 
 - Shares in the background and carries on after a restart. **Stop sharing** keeps it off until you start it again
-- Lets every account on the PC start and stop sharing. One account sees the numbers and settings
+- Lets every account on the PC start and stop sharing. At most one account sees the numbers and settings in the app
 - Shows how many people you are helping and how much data it has used
 - Limits people at once, data each month and speed (no speed limit on Windows Home). There is no data limit until you set one
 - Pauses on battery or a metered connection

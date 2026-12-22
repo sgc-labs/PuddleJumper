@@ -56,11 +56,11 @@ Once the install has succeeded, Windows Installer runs the app's helper as the s
 | Service | `SgcSnowflake`, shown as "SGC Labs Snowflake proxy". It starts with Windows, delayed, and Windows restarts it if it fails. While sharing is stopped it connects to nothing outside the PC. Chappa'ai, another SGC Labs app, uses the same service |
 | Account | `NT AUTHORITY\LocalService`, with its own service SID and one privilege, `SeChangeNotifyPrivilege` |
 | Program | `C:\ProgramData\SGC Labs\Snowflake\sgc-snowflake.exe`, whose SHA-256 must be the one this version was built with |
-| Who can start and stop sharing | everyone signed in at the PC, standard accounts included. Only administrators can stop, change or delete the service itself |
+| Who can start and stop sharing | everyone signed in at the PC, standard accounts included. The service itself can be stopped by administrators and the one account below, and changed or deleted only by administrators |
 | Who sees the numbers and settings | administrators, and one account: the one that had them before an update, or the one that approved a first install while signed in. After a first install as the system, or with the password of an account that is not signed in, there is none, until an administrator presses **Settings** and approves |
 | Firewall rule | `SgcLabs-SgcSnowflake-HomeNetwork`, which only blocks: see [The local network](#the-local-network) |
 | Speed limit | only if one is chosen: a Windows QoS policy, `SgcLabs-SgcSnowflake` |
-| Event log source | `SgcSnowflake`, in the Application log |
+| Event log source | `SgcSnowflake`, in the Application log. A failed start, or a stop or pause that could not be kept, goes there even with **Keep logs** off |
 
 If the helper cannot do this, the install still succeeds, and an administrator's first **Start sharing** does it. The same goes where a policy turns Windows Installer's rollback off, since Windows then skips this step.
 
@@ -79,7 +79,7 @@ The app runs as the signed-in person. For each change it starts a helper, `Puddl
 
 ## Network
 
-**In:** one TCP port, on `127.0.0.1` only, for a status page with counts and no addresses. It answers only a request with a key that is made new each time sharing starts. The port is from 10000 to 40000 and is written in `snowflake.conf`. Sharing also uses UDP ports that Windows picks. No port forwarding is needed.
+**In:** one TCP port, on `127.0.0.1` only, for a status page with counts and no addresses. It answers only a request with a key that is made new each time the sharing program starts. The port is from 10000 to 40000 and is written in `snowflake.conf`. Sharing also uses UDP ports that Windows picks. No port forwarding is needed.
 
 **Out:**
 
@@ -131,30 +131,29 @@ A separate network segment is the cautious place for such a PC.
 | `...\data\status.key` | the status page's key |
 | `...\data\stopped` | there while sharing is stopped: it keeps sharing off after a restart |
 | `...\data\snowflake.log`, `snowflake.log.1` | starts, stops, connections and errors, 1 MB each at most. Addresses are replaced with `[scrubbed]` |
-| `...\data\crash.log`, `crash.log.1` | crashes, about 1.3 MB at most together. The newest can hold one address until sharing next starts |
-| `C:\Program Files\PuddleJumper\current\support\support.log` | what the helper did, 32 KB at most, with no names, paths or addresses |
+| `...\data\crash.log`, `crash.log.1` | crashes, about 1.3 MB at most together. The newest can hold addresses until the sharing program next starts |
+| `C:\Program Files\PuddleJumper\current\support\support.log` | what the helper did, 32 KB at most, with no names, paths or addresses. Every account can read it |
 | `%LOCALAPPDATA%\SGC Labs\Puddle Jumper\windows.json` | where that person left the app's windows |
 
-- Administrators, the service and the one account that sees the numbers can read the files in `ProgramData`. Other accounts see only "Sharing" or "Stopped". The crash logs are for administrators and the service only. Only administrators, and the service in `data`, can change any of them.
+- Administrators, the service and the one account that sees the numbers can read the files in `ProgramData`. Other accounts see only "Sharing is on" or "Stopped". The crash logs are for administrators and the service only. Only administrators, and the service in `data`, can change any of them.
 - On a PC set up by 0.9.0 or earlier, every signed-in user can read these files until Puddle Jumper is updated.
 - There is no list of the people helped. Their addresses, and the counts by country, are only in memory, apart from the crash log above.
-- **Keep logs** in Settings turns the logs off. They are limited by size, not age, and nothing is sent anywhere.
+- **Keep logs** in Settings turns the logs off. The event log stays on. The logs are limited by size, not age, and nothing is sent anywhere.
 - Whether any of this is personal data for your company is for your own privacy team to decide.
 
 ## Installing and removing without questions
 
 ```
-PuddleJumperSetup-0.9.2.exe /quiet /norestart
-"C:\ProgramData\Package Cache\{bundle code}\PuddleJumperSetup-0.9.2.exe" /uninstall /quiet /norestart
+PuddleJumperSetup-0.9.2.exe /quiet
+"C:\ProgramData\Package Cache\{bundle code}\PuddleJumperSetup-0.9.2.exe" /uninstall /quiet
 ```
 
-The second line, without `/norestart`, is the `QuietUninstallString` in the list of apps.
+The second line is the `QuietUninstallString` in the list of apps.
 
 | Switch | Does |
 |---|---|
 | `/quiet` | no window and no question |
 | `/passive` | shows progress. It stays open on a failure or when a restart is needed, so use `/quiet` for unattended installs |
-| `/norestart` | never restarts the PC |
 | `/log <file>` | writes setup's log to that file |
 | `/repair` | puts the installed version back as it should be |
 | `/uninstall` | removes Puddle Jumper |
@@ -176,11 +175,11 @@ A switch it does not know is ignored.
 | 1603 | the install or the removal failed, and nothing more is known |
 | any other | a Windows error number, or an HRESULT |
 
-- **An open app is closed first**, in every session, and ended if it does not answer. An update stops sharing for a moment and leaves it on or stopped as it was. A repair does not touch it. The app is not started again after a quiet run.
-- **Use `/norestart`.** Without it, Windows Installer may restart the PC if a file was in use.
-- **Removing** also stops and removes sharing, but only sharing that Puddle Jumper set up. If Windows cannot stop or remove it, the removal fails and Puddle Jumper stays: run it again. If the rest of sharing could not all be removed, the removal still succeeds, and `C:\ProgramData\SGC Labs\Snowflake`, with settings, totals and logs, the speed limit and the home network rule can stay: install again, then remove again. A removal can take three minutes or more when another change to sharing is still running.
+- **An open app is closed first**, in every session, and ended if it does not answer. An update stops sharing for a moment and leaves it on or stopped as it was. If sharing was removed, an update sets it up again and leaves it stopped. A repair does not touch it. The app is not started again after a quiet run.
+- **Setup never restarts the PC.** It ends with 3010 when Windows needs a restart to finish.
+- **Removing** also stops and removes sharing, but only sharing that Puddle Jumper set up. If Windows cannot stop or remove it, the removal fails and Puddle Jumper stays: run it again. Only sharing from 0.9.0 or older that was never updated can stay without a failure. If the rest of sharing could not all be removed, the removal still succeeds, and these can stay: `C:\ProgramData\SGC Labs\Snowflake`, with settings, totals and logs, `Snowflake.kept` beside it, the speed limit, the home network rule and the event log source. Install again, then remove again, and delete the folder if it is still there. A removal can take three minutes or more when another change to sharing is still running.
 - **A quiet removal leaves** each person's `windows.json`, and the registry values of accounts that are not signed in.
-- **Tested** in virtual machines on Windows 10 22H2 and Windows 11, as the system account: install, repair, update and removal of 0.9.1, and of 0.9.2 before its release. Not tested: Intune, Configuration Manager, Group Policy and winget.
+- **Tested** in virtual machines on Windows 10 22H2 and Windows 11, as the system account: install, repair, update and removal. Not tested: Intune, Configuration Manager, Group Policy and winget.
 
 ## Updates
 
@@ -196,7 +195,7 @@ To update, run the newer setup program. It replaces the sharing program too, and
 | Data each month, and spreading it across the month | no limit |
 | Speed (not on Windows Home) | no limit |
 | Pause on battery | on |
-| Pause on a connection Windows calls metered (from Windows 10 version 2004) | on, or off on a PC updated from an earlier version |
+| Pause on a connection Windows calls metered (from Windows 10 version 2004) | on, or off on a PC updated from 0.9.0 or 0.8.0 |
 | Keep logs | on |
 
 Each change needs an administrator; starting and stopping does not. Whether the speed limit holds everything the program sends has not been measured. You cannot set or lock these from outside the PC.

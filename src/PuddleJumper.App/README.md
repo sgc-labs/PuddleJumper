@@ -18,7 +18,7 @@ The window, the tray icon, Settings and About. What the app does is in the [fron
 - Sharing is its own service, so it carries on when the app is closed. It stops while the PC sleeps.
 - The app reads the service's status page, which listens on `127.0.0.1` (this PC only). It sees counts, never who the people are.
 - **Start sharing** and **Stop sharing** talk to the service directly, for everyone signed in at the PC. The sharing program keeps a stop on file, so it stays off through a restart.
-- One account sees the numbers and settings. The others see "Sharing" or "Stopped", and the button.
+- At most one account sees the numbers and settings in the app. The others see "Sharing is on" or "Stopped", and the button.
 - For anything that needs administrator rights the app starts the helper. It does one of three jobs and ends: putting sharing in place or right, settings and country lists. Windows Installer starts the same helper to get sharing ready at an install or update, and to remove it.
 - A copy started with administrator rights tries to start itself again without them, unless UAC is off or it is the built-in Administrator.
 - Sharing starts only from the installed copy in `Program Files`, not from a folder you can change.

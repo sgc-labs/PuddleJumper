@@ -26,6 +26,8 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 - Advice for work, school or abroad: press **Stop sharing** before you go
 - Fewer words in every window
 - The setup program says what is deleted when you remove Puddle Jumper
+- Accounts that see no numbers are told that sharing may be paused
+- An update sets up sharing that was removed, and leaves it stopped
 
 ### Fixed
 
@@ -33,6 +35,7 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 - A start or a change that failed could leave sharing in the wrong state
 - The window could say sharing continues at midnight when it waits for next month
 - Settings could say that logs were turned off when nothing was saved
+- A failed repair could say everything was put back when it was not
 - A removal that failed or was stopped did not say that settings and totals may be deleted
 - Small faults in saving choices and in noticing an update
 - The main window had no room to spare in high contrast

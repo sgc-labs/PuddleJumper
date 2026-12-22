@@ -205,12 +205,12 @@ The [release guide](release-puddle-jumper.md) has the whole job. This is the ins
 1. Run `tests\Run-ElevatedTests.ps1` in a throwaway virtual machine or on a spare PC.
 2. Refresh the country lists when they are old ([`geoip-lists.md`](geoip-lists.md)).
 3. Build the sharing program from its pinned source: `powershell -File snowflake\build.ps1 -Check`. It builds twice and fails unless both match `SHA256SUMS`.
-4. Publish and pack, on the PC that runs the virtual machines: the file published must be the file tested. A signed release would be built on GitHub instead, by a workflow that is not written.
-5. Sign, once #13 is decided, in the order above. Then start the signed launcher, and the helper alone, with a made-up `DOTNET_ROOT`. Both must exit with 2, the helper's own refusal. A 3 means the launcher did not start the helper, so nothing was checked.
-6. Check every sentence in the app, the README and the listings against the code, and the notices against what the build contains.
+4. Check every sentence in the app, the README and the listings against the code, and the notices against what a trial build contains.
+5. Once the release audit has passed and the version is changed, publish and pack, on the PC that runs the virtual machines: the file published must be the file tested. A signed release would be built on GitHub instead, by a workflow that is not written.
+6. Sign, once #13 is decided, in the order above. Then start the signed launcher, and the helper alone, with a made-up `DOTNET_ROOT`. Both must exit with 2, the helper's own refusal. A 3 means the launcher did not start the helper, so nothing was checked.
 7. Run the list below in the test machines, on the exact setup program to publish.
 8. Make `SHA256SUMS.txt` with `tools\Get-ReleaseSums.ps1`, after the last signature. It runs Microsoft Defender's check first.
-9. Tag, attest and publish, with the setup program and nothing else of the installer. A file that is out is never replaced: a fix is a new version.
+9. Attest, then tag and publish, with the setup program and nothing else of the installer. A file that is out is never replaced: a fix is a new version.
 10. Then winget (`InstallerType: burn`, `Scope: machine`), after a full Defender scan of the installed app.
 
 ## Still to run in the virtual machines

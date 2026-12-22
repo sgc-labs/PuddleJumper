@@ -167,7 +167,7 @@ All are in sgc-shared's `src/Sgc.Shell/Design`, and drawn in the `components-*.p
 4. A hint for a screen reader is there only for what the label leaves out. It never repeats the label.
 5. The exception to rule 3 is a fact a person needs to use a control well. It is on show in a short line while it applies, and in the control's hint.
 6. What a press comes to takes the place of the state's line for ten seconds, in eight words or fewer.
-7. While nobody has shared yet (Ready to start), the main window says who will connect and that they can see this PC's internet address. Every other fact a person might refuse over is behind Learn more: who else sees the address, that what people send is encrypted, that they cannot reach the person's files, that sharing carries on after a restart, and that there is no data limit unless one is set. Until the account has started sharing, Start sharing is only in the window and not in the tray menu, as it may ask about Tor first (`StartsInWindow`).
+7. While nobody has shared yet (Ready to start), the main window says who will connect and that they can see this PC's internet address. Every other fact a person might refuse over is behind Learn more: who else sees the address, that what people send is encrypted, that they cannot reach the person's files, that sharing carries on after a restart, that there is no data limit unless one is set, and that Puddle Jumper opens at sign-in unless that is off in Settings. Until the account has started sharing, Start sharing is only in the window and not in the tray menu, as it may ask about Tor first (`StartsInWindow`).
 
 ## 11. The windows
 
@@ -183,7 +183,7 @@ The words of each state are in `SnowflakeSummary`. This is when each is said, wh
 |---|---|---|
 | Ready to start | this account has never started or stopped sharing | Start sharing |
 | Not sharing yet | the same, on a standard account where something must be put in place first | none |
-| Sharing, or Stopped, without numbers | sharing's folder is closed to this account, so only what Windows says of the service is known. Settings is there, with the shield, only for an administrator while no account sees them; the line then says "Open Settings to see the numbers." | Stop sharing, or Start sharing |
+| Sharing is on, or Stopped, without numbers | sharing's folder is closed to this account, so only what Windows says of the service is known. Sharing may have paused itself, so it is drawn as paused, never green, and the line, also in the tray, says "It may be paused." Settings is there, with the shield, only for an administrator while no account sees them; the line then says "It may be paused. Settings shows the numbers." | Stop sharing, or Start sharing |
 | Checking… | nothing has answered, for the first three minutes after Puddle Jumper started. It is counted on the clock, not in misses: the tray asks every 30 seconds and the window every 5 | none |
 | Sharing is not ready yet | an open window has had no answer for 15 seconds. The tray stays at Checking | Start sharing |
 | Starting up | from the press itself, for 30 seconds, and up to three minutes while Windows says it is starting. Stop sharing is there once sharing itself says it is starting | none |

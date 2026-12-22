@@ -6,7 +6,7 @@ Builds the setup program the installer test on GitHub's Windows machine tests (.
 Defender, which is off there, and never a release (PjPack trial).
 
 .DESCRIPTION
-As a release is built (docs\release-puddle-jumper.md, step 2): the two Go programs from their pinned sources, checked against their pinned SHA-256; the app
+As a release is built (docs\release-puddle-jumper.md): the two Go programs from their pinned sources, checked against their pinned SHA-256; the app
 and the helper, published into an empty folder; then PjPack.
 
 The test updates the last published release (previous in docs\audit\lifecycle.json) to this build, so this build must be newer. While Directory.Build.props

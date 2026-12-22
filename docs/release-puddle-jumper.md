@@ -41,26 +41,49 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\Run-ElevatedTests.ps1
 - The lifecycle test makes a throwaway service with the real proxy program for a minute or two, which contacts the Tor Project's servers. It never touches Tor or real sharing, and puts everything back.
 - Results are in `tests\elevated-results.txt` (not committed). Any failure stops the release and goes in an issue.
 
-## 3. Build the setup program
+## 3. Freeze the words
+
+- **The notes** (`docs\release-notes-puddle-jumper-<version>.md`) and the listing (`docs\puddle-jumper-store-listing.md`): read every line again against the commit to be tagged. Take a `[to check]` mark out only when its check was done. A second reader checks each claim.
+- **`CHANGELOG.md`**: one line of about twelve words for each change a person can see, with no second sentence and no reason why, under **Added**, **Changed** and **Fixed**, newest version first. **Highlights** only for a big change. The entry goes in before the audit, and the date once it is published (`ChangelogTests`). The app shows a version's **Added** lines in About, and offers them after an update.
+- **`PRIVACY.md`** must name everything the app and the proxy program contact. The app itself makes one request, to GitHub's list of releases; `AppFetchesOnlyTheReleaseListAndNoDownloads` fails if another is added.
+- **The country lists**: `geoip-freshness.yml` checks their age every month. `docs\geoip-lists.md` says how to take a newer pair.
+
+Only the version lines may change after the release audit. Anything else a page needs goes in before it.
+
+## 4. The release audit, then the version
+
+The audit, as `lib\sgc-shared\AGENTS.md`, section 7, says. No version change or final build before it passes.
+
+Then change the version in `Directory.Build.props`, and nothing else. Run the checks of step 2 again on that commit, and push it.
+
+## 5. Build the setup program
+
+Before:
+
+1. `git status --porcelain --ignore-submodules=none` prints nothing, `git rev-parse HEAD` is the commit to be released, and `git submodule status` shows no `+` or `-`.
+2. Open a new PowerShell window for the build. It has no variable whose name starts with `Pj`, `NuGet`, `Restore` or `MSBuild`, and no `GITHUB_ACTIONS`: `Get-ChildItem env:Pj*, env:NuGet*, env:Restore*, env:MSBuild*, env:GITHUB_ACTIONS -ErrorAction SilentlyContinue` prints nothing.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File lib\sgc-shared\src\Sgc.Launcher\build.ps1 -Check
 if (Test-Path dist\PuddleJumper\publish) { Remove-Item -Recurse -Force dist\PuddleJumper\publish }
-dotnet publish src\PuddleJumper.App -c Release -p:ReleasePublish=true -p:UseArtifactsOutput=true "-p:ArtifactsPath=$PWD\dist\PuddleJumper\artifacts" -o dist\PuddleJumper\publish
+if (Test-Path dist\PuddleJumper\artifacts) { Remove-Item -Recurse -Force dist\PuddleJumper\artifacts }
+dotnet publish src\PuddleJumper.App -c Release -p:ReleasePublish=true -p:RestoreLockedMode=true -p:UseArtifactsOutput=true "-p:ArtifactsPath=$PWD\dist\PuddleJumper\artifacts" -o dist\PuddleJumper\publish
 dotnet run -c Release --project tools\PjPack -- pack
 ```
 
-The first line builds the elevated launcher twice with the pinned Go, and the publish refuses any other. The publish folder must start empty. `PjPack` builds the MSI and the setup program, reads both back and refuses anything that is not as the packaging page says. The result is `dist\PuddleJumper\releases\PuddleJumperSetup-<version>.exe`.
+The first line builds the elevated launcher twice with the pinned Go, and the publish refuses any other. The two folders must start empty. `PjPack` builds the MSI and the setup program, reads both back and refuses anything that is not as the packaging page says. The result is `dist\PuddleJumper\releases\PuddleJumperSetup-<version>.exe`.
+
+After: do step 1 of this list again. Write down the commit and the setup program's SHA-256, and give the installer test that commit (`-Commit`).
 
 The setup program has not been shown to be reproducible. So the file that is tested is the file that is published: build it once.
 
-## 4. Test the installer
+## 6. Test the installer
 
 **On GitHub's machine first** (#310). Run the Installer workflow by hand on the commit to be released. It takes minutes, and shows a silent install, repair, update or removal that is broken.
 
 The installer test in the virtual machines, on that exact file: install, repair, upgrade and removal (`lib\sgc-shared\docs\installer-lifecycle.md`). It writes the record the release gate asks for. What it does not cover is in the packaging page.
 
-## 5. Look at the app on a real PC
+## 7. Look at the app on a real PC
 
 With that setup program installed. `docs\dev\manual-checks.md` has the full list; these are the ones a release waits for.
 
@@ -70,7 +93,7 @@ With that setup program installed. `docs\dev\manual-checks.md` has the full list
 - **Screen reader**: the main window's headline and line are heard when they change, and that switch is heard as on or off.
 - **A standard Windows account**: Start sharing and Stop sharing work, and Windows asks nothing. Where part of sharing is missing, there is no button, and the window says "An administrator has to start sharing."
 
-## 6. Share for real
+## 8. Share for real
 
 From the installed copy. The words are the main window's (`SnowflakeSummary`).
 
@@ -84,23 +107,14 @@ From the installed copy. The words are the main window's (`SnowflakeSummary`).
 
 Never restart a real Tor bridge or relay for these checks.
 
-## 7. Freeze the words
+## 9. The release gate
 
-- **The notes** (`docs\release-notes-puddle-jumper-<version>.md`) and the listing (`docs\puddle-jumper-store-listing.md`): read every line again against the commit to be tagged. Take a `[to check]` mark out only when its check was done. A second reader checks each claim.
-- **`CHANGELOG.md`**: one line of about twelve words for each change a person can see, with no second sentence and no reason why, under **Added**, **Changed** and **Fixed**, newest version first. **Highlights** only for a big change. The entry goes in with the version change, and the date once it is published (`ChangelogTests`). The app shows a version's **Added** lines in About, and offers them after an update.
-- **`PRIVACY.md`** must name everything the app and the proxy program contact. The app itself makes one request, to GitHub's list of releases; `AppFetchesOnlyTheReleaseListAndNoDownloads` fails if another is added.
-- **The country lists**: `geoip-freshness.yml` checks their age every month. `docs\geoip-lists.md` says how to take a newer pair.
+`lib\sgc-shared\tools\Test-ReleaseGate.ps1` asks for both: the release audit, and the installer test's record for this very setup program. No tag or release before it passes.
 
-Only the version lines may change after the release audit. Anything else a page needs goes in before it.
-
-## 8. The release gate
-
-The audit and the installer record, as `lib\sgc-shared\AGENTS.md`, section 7, says. No version change, tag or release before it passes.
-
-## 9. The checksums and Defender
+## 10. The checksums and Defender
 
 ```powershell
-.\tools\Get-ReleaseSums.ps1 -Setup dist\PuddleJumper\releases\PuddleJumperSetup-0.9.2.exe -Also LICENSE,THIRD-PARTY-NOTICES.md -Out SHA256SUMS.txt
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& .\tools\Get-ReleaseSums.ps1 -Setup dist\PuddleJumper\releases\PuddleJumperSetup-0.9.2.exe -Also LICENSE,THIRD-PARTY-NOTICES.md -Out SHA256SUMS.txt"
 ```
 
 The script takes each file out of the setup program itself, without installing it, so the list is of what the setup program puts on a PC:
@@ -115,9 +129,9 @@ The tray icon library's three .dll files are not ours and are not listed.
 
 **Microsoft Defender checks everything first** (`tools\Test-Defender.ps1`). The script refuses unless Defender is the PC's antivirus and set as on a home PC, updates it, then runs `MpCmdRun -Scan -ScanType 3 -File <path> -DisableRemediation` on the setup program and all that came out of it. A detection, or a check that could not be made, writes no list and stops the release. The record is `PuddleJumperSetup-<version>-defender.txt` in the releases folder; it is kept, not published. A detection goes in #3.
 
-The setup program's value goes into the copy of the text that is published (step 10), never into the notes: they may not change after the audit.
+The setup program's value goes into the copy of the text that is published (step 11), never into the notes: they may not change after the audit.
 
-## 10. Tag and publish
+## 11. Tag and publish
 
 Before the tag, make and check every file. From the moment the tag is pushed, GitHub's feed lists it, and every copy since 0.9.1 can say that version is out. Nobody can move or delete the tag. So go from the tag to the published release in one sitting; if that fails, the way out is the next version.
 
@@ -144,19 +158,19 @@ gh release verify puddle-jumper-v0.9.2
 ```
 
 - The first line runs the whole local gate, then starts the `audit` check on GitHub that the tag rule asks for. Never start that workflow by hand: such a run is not accepted.
-- Between the download and the publish, compare every file with `SHA256SUMS.txt`, and do step 11.
+- Between the download and the publish, compare every file with `SHA256SUMS.txt`, and do step 12.
 
-## 11. Check the draft's files
+## 12. Check the draft's files
 
-In the Windows 11 virtual machine, with the draft's downloaded files:
+With the draft's downloaded files, the first two in the Windows 11 virtual machine:
 
-1. `.\tools\Test-Defender.ps1 -Path <folder> -Out <record>`.
+1. `powershell -NoProfile -ExecutionPolicy Bypass -Command "& .\tools\Test-Defender.ps1 -Path <folder> -Out <record>"`.
 2. Install, share, change a setting and remove, with real-time protection on and Windows' mark of the web on the file.
-3. `.\tools\Invoke-VirusTotal.ps1 -Path <the setup program, its programs and our .dll files> -Version <version> -Comment -Rescan -Out vt.md` (needs `VT_API_KEY`). Only release files go there: VirusTotal shares every upload with the security companies.
+3. On the PC that has `VT_API_KEY`, never in the virtual machine: `powershell -NoProfile -ExecutionPolicy Bypass -Command "& .\tools\Invoke-VirusTotal.ps1 -Path <the setup program, its programs and our .dll files> -Version <version> -Comment -Rescan -Out vt.md"`. Only release files go there: VirusTotal shares every upload with the security companies.
 
-The table goes in #3. Each company that flags a file gets a false-positive report with the release link, and the files go to Microsoft's file submission as a software developer. Detections go by file hash, so every release needs this again.
+The table goes in #3. For each company that flags a file, a false-positive report with the release link is drafted the same day, and so is Microsoft's file submission as a software developer. Nothing is sent without the Product Owner's yes. Detections go by file hash, so every release needs this again.
 
-## 12. After the release
+## 13. After the release
 
 **Every public page, in the same piece of work.** A public page describes what is on the Releases page, not unreleased work. Read each again: `README.md` (version, file name, tested Windows, how to update), `src\PuddleJumper.App\README.md`, `SECURITY.md`, `CONTRIBUTING.md`, `THIRD-PARTY-NOTICES.md`, `docs\for-it-departments.md`, the shared library's `README.md` and notices, and the organisation's profile page. The 0.8.0 beta's page stays as published: its line "To update, install the next version over this one." is still true.
 

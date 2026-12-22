@@ -27,32 +27,39 @@ Other people's data, encrypted. It goes to the Tor Project's Snowflake server an
 | Your settings, and the totals of connections and data, with each month's for the last 24 months | `ProgramData\SGC Labs\Snowflake` |
 | When you last stopped sharing, until you start it again | the same folder |
 | A log, about 2 MB at most, with addresses removed | the same folder |
-| A log of crashes, in two files that are about 1.3 MB at most together. The newest crash can hold one internet address, yours or someone else's, until sharing next starts | the same folder |
-| A random key for sharing's status page, made new each time sharing starts | the same folder |
-| A note of each change made with your permission, 32 KB at most, with no names, paths or addresses | `Program Files\PuddleJumper\current\support` |
+| A log of crashes, in two files that are about 1.3 MB at most together. The newest crash can hold internet addresses, yours or other people's, until the sharing program next starts | the same folder |
+| A random key for sharing's status page, made new each time the sharing program starts | the same folder |
+| A note of each change made with your permission, 32 KB at most, with no names, paths or addresses. Every account on the PC can read it | `Program Files\PuddleJumper\current\support` |
 | Whether it opens when you sign in, whether it checks for new versions, whether you have started or stopped sharing before, and the last version you opened | your own part of the Windows registry |
 | Where you last left its windows, and their size | `AppData\Local\SGC Labs\Puddle Jumper` |
 | A log file, only if you press **Save a log file** in About | where you choose |
 
-Only administrators and one Windows account can see the numbers and settings. Other accounts see whether sharing is on.
+Only administrators and at most one other Windows account can see the numbers and settings. Other accounts see whether sharing is on.
 
 It keeps no list of the people you help. It counts connections by country only while sharing runs, and never writes that count to disk.
 
-**Keep logs** in Settings turns the logs and the note off. Once it is off, **Delete logs…** deletes what was kept. The totals stay.
+**Keep logs** in Settings turns the logs and the note off. Once it is off, **Delete logs…** deletes what was kept. The totals stay. A few errors, such as sharing that can't start, still go to Windows' own event log.
 
 ## What removing it leaves behind
 
 **Remove Puddle Jumper…** in Settings, or Windows' list of apps, removes all of this except:
 
 - A log file you saved.
+- What went to Windows' own event log.
 - Another account's choices, if that account is not signed in at the time.
 - Where other accounts left the windows. Yours stays too if an IT tool, the built-in Administrator account or an administrator prompt removes Puddle Jumper, or if User Account Control is turned off. It is one small file, `windows.json`, and you can delete it.
 
 Both also leave sharing that another SGC Labs program set up. **That sharing can keep running.**
 
-If Windows cannot stop or remove Puddle Jumper's own sharing, the removal fails and Puddle Jumper stays: run it again.
+If Windows cannot stop or remove Puddle Jumper's own sharing, the removal fails and Puddle Jumper stays: run it again. Only sharing from 0.9.0 or older that was never updated can stay, and nothing says so.
 
-If the rest of sharing could not all be removed, its folder can stay, with settings, totals and logs: `C:\ProgramData\SGC Labs\Snowflake`. Nothing says so. To clear it, install Puddle Jumper again, then remove it again.
+If the rest of sharing could not all be removed, some of this can stay, and nothing says so:
+
+- The folder `C:\ProgramData\SGC Labs\Snowflake`, with settings, totals and logs.
+- The file `Snowflake.kept` beside it, with settings and totals.
+- The speed limit, the firewall rule and the event log's entry for sharing.
+
+To clear it, install Puddle Jumper again, then remove it again. If the folder is still there, an administrator can delete it.
 
 ## Checking for new versions
 

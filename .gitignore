@@ -48,7 +48,7 @@
 # the tool that packs Puddle Jumper's per-machine installer (docs/packaging-puddle-jumper.md): its source and the text the installer shows
 !/tools/PjPack/
 !/tools/PjPack/**
-# measures the About window's CPU (docs/release-puddle-jumper.md, step 7)
+# measures the About window's CPU
 !/tools/PjAboutCpu/
 !/tools/PjAboutCpu/**
 

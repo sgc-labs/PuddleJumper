@@ -65,7 +65,7 @@ public sealed class RemovalTruthTests
         finally { w.Close(); }
     });
 
-    private const string Goes = "Settings, logs and totals are deleted.";
+    private const string Goes = "Settings, logs and totals are deleted.", GoesOfIt = "Settings, logs and totals of that sharing are deleted.";
 
     /// <summary>What is deleted for good is said wherever the removal is asked for, in the same words: by the app and by the setup.</summary>
     [Fact]
@@ -75,7 +75,8 @@ public sealed class RemovalTruthTests
         foreach (PjSetup.SharingOnThisPc sharing in Enum.GetValues<PjSetup.SharingOnThisPc>())
         {
             SetupPage page = PjSetup.SetupWording.FactsFor(sharing).Words.Remove;
-            Assert.Equal(sharing != PjSetup.SharingOnThisPc.None, page.Facts.Contains(Goes));   // with no sharing on the PC there is nothing of it to delete
+            Assert.Equal(sharing is PjSetup.SharingOnThisPc.Running or PjSetup.SharingOnThisPc.Stopped, page.Facts.Contains(Goes));   // with no sharing on the PC there is nothing of it to delete
+            Assert.Equal(sharing is PjSetup.SharingOnThisPc.Unknown or PjSetup.SharingOnThisPc.NotKnownOurs, page.Facts.Contains(GoesOfIt));   // sharing that may be another app's keeps its own
         }
     }
 
@@ -105,11 +106,12 @@ public sealed class RemovalTruthTests
         SetupWords unknown = PjSetup.SetupWording.FactsFor(PjSetup.SharingOnThisPc.Unknown).Words;
         Assert.Equal("Any sharing it started stops and is removed.", unknown.Remove.Line);
         Assert.Equal(2, unknown.Remove.Facts.Count);
+        Assert.Equal(GoesOfIt, unknown.Remove.Facts[0]);
         Assert.StartsWith("If sharing is on, ", unknown.Remove.Facts[1], StringComparison.Ordinal);
 
         SetupWords notKnown = PjSetup.SetupWording.FactsFor(PjSetup.SharingOnThisPc.NotKnownOurs).Words;
         Assert.Equal("Any sharing it started stops and is removed.", notKnown.Remove.Line);
-        Assert.Equal([Goes], notKnown.Remove.Facts);   // another app's sharing stays, and nobody moves
+        Assert.Equal([GoesOfIt], notKnown.Remove.Facts);   // another app's sharing stays with its settings, and nobody moves
 
         foreach (SetupWords words in new[] { stopped, none, unknown, notKnown })
         {

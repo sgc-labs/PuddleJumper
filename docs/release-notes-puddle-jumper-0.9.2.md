@@ -39,17 +39,17 @@ The [changelog](https://github.com/sgc-labs/PuddleJumper/blob/main/CHANGELOG.md)
 
 ### Update from an older version
 
-Run the new installer. Sharing stops for a moment, then stays on or stopped as it was. Your settings and totals are kept.
+Run the new installer. Sharing stops for a moment, then stays on or stopped as it was. Your settings and totals are kept. If sharing was removed, it is set up again and left stopped.
 
 From 0.9.0 or the 0.8.0 beta, pausing on a metered connection stays off until you switch it on in Settings.
 
 ### Known limits
 
 - It doesn't update itself.
-- One account sees the numbers and settings. The others can start and stop sharing.
+- At most one account sees the numbers and settings in the app. Every account can start and stop sharing.
 - There is no speed limit on Windows Home.
 - A Microsoft Entra work or school account can't change the settings.
-- It has been tested on one Windows 11 PC, and on Windows 10 22H2 and Windows 11 Home only in virtual machines. Microsoft and .NET no longer support Windows 10 Home and Pro.
+- It has been tested on one Windows 11 PC, and in virtual machines on Windows 10 22H2, Windows 11 Home and Windows 11 Enterprise. Microsoft and .NET no longer support Windows 10 Home and Pro.
 - An antivirus may wrongly flag it. Take it out of quarantine only if your download matches the SHA-256 below.
 
 `Get-FileHash "$HOME\Downloads\PuddleJumperSetup-0.9.2.exe"` in PowerShell should print:
@@ -64,7 +64,7 @@ Made by SGC Labs. Free software (GPL-3.0-or-later). Not made or endorsed by the 
 It is the same Snowflake library as in 0.9.1, 2.15.4, unchanged. What is ours around it changed, so its own version is build 6 (it was 5):
 
 - A stop is kept in a file in its data folder, so sharing that was stopped starts stopped after a restart.
-- A save that keeps failing is written in its log once, not every minute.
+- A save that keeps failing is written in its log once an hour at most, not every minute.
 
 An update puts it in place of the old one, so sharing that is on stops for a moment and anyone connected moves to another volunteer's computer.
 
@@ -74,8 +74,8 @@ An update puts it in place of the old one, so sharing that is on stops for a mom
 |---|---|
 | Installing gets sharing ready, and nothing is shared before Start sharing | `installer\Package.wxs`; `SnowflakeInstall`; `SnowflakeSetup.LeaveStopped` (#278) |
 | A stop lasts through a restart | `snowflake\host\choice.go` |
-| Every account can start and stop; one sees the numbers and settings | `ServiceSddl.EveryoneRule`; `SnowflakeLayoutRights` |
-| An update takes sharing along, and leaves it on or stopped | `SnowflakeUpdate.PlanForInstall`; `docs\packaging-puddle-jumper.md`, on an upgrade and the sharing program |
+| Every account can start and stop; at most one sees the numbers and settings | `ServiceSddl.EveryoneRule`; `SnowflakeLayoutRights` |
+| An update takes sharing along, and leaves it on or stopped, or stopped when it was removed | `SnowflakeUpdate.PlanForInstall`; `docs\packaging-puddle-jumper.md`, on an upgrade and the sharing program |
 | Removing asks once | `AppUninstall`; `installer\Package.wxs` |
 | What's new; Report a problem | `WhatsNew.cs`; `AboutWindow.xaml` (#308) |
 | Pausing on a metered connection stays off after an update from 0.9.0 | A settings file without the key never pauses (`docs\proxy-host-facts.md`, on metered connections) |
