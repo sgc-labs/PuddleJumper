@@ -215,6 +215,17 @@ public sealed class SnowflakeSharingSwitchTests
         Assert.Equal(switchedOff, await SnowflakeServiceControl.IsSwitchedOffAsync(pc, Service, CancellationToken.None));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AServiceWithoutItsIdentityIsRecognisedBeforeAPress(bool whole)
+    {
+        Standin pc = new(Stopped) { Configured = new ServiceConfig(@"C:\x.exe", 2, true) { HasIdentity = whole } };
+        Assert.Equal(!whole, await SnowflakeServiceControl.HasNoIdentityAsync(pc, Service, CancellationToken.None));
+        Assert.False(await SnowflakeServiceControl.HasNoIdentityAsync(new Standin(null), Service, CancellationToken.None));
+        Assert.False(await SnowflakeServiceControl.HasNoIdentityAsync(new Standin(Stopped) { StatusError = 5 }, Service, CancellationToken.None));
+    }
+
     [Fact]
     public async Task NotBeingAbleToTellIsNotSwitchedOff()
     {

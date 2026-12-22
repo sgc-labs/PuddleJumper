@@ -252,11 +252,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             await _service.RunAsync(SnowflakeServiceCommands.Create(setup.Service, DisplayName, SnowflakeLayout.ImagePath(setup.Root)), "creating the service", ct).ConfigureAwait(false);
             _serviceMade = true;
             setup.Records?.Write(setup.Service);   // next, so a set-up cut short from here on leaves a service the removal from Windows' list knows as ours
-            await _service.RunAsync(SnowflakeServiceCommands.Describe(setup.Service), "describing the service", ct).ConfigureAwait(false);
-            await _service.RunAsync(SnowflakeServiceCommands.SidType(setup.Service), "giving the service its own identity", ct).ConfigureAwait(false);
-            await _service.RunAsync(SnowflakeServiceCommands.Privs(setup.Service), "limiting the service's privileges", ct).ConfigureAwait(false);
-            await _service.RunAsync(SnowflakeServiceCommands.FailureActions(setup.Service), "setting a restart for when sharing stops", ct).ConfigureAwait(false);
-            await _service.RunAsync(SnowflakeServiceCommands.FailureFlag(setup.Service), "restarting it after sharing ends by itself", ct).ConfigureAwait(false);
+            await _service.MakeOursAsync(setup.Service, ct).ConfigureAwait(false);
             _serviceSid = ServiceIdentity.Sid(setup.Service);   // worked out as Windows does, not read from sc showsid, whose label Windows translates
         }
 

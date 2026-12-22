@@ -412,6 +412,17 @@ public sealed class TrayHostTests
         Assert.Equal([ControlAction.Start], rig.Controls);
     }
 
+    /// <summary>A service Windows put back without its identity cannot start, and will not by itself: the tray says so in the first minutes too, and its Start puts that right.</summary>
+    [Fact]
+    public async Task AServiceThatCannotShareAsItIsIsPutRightFromTheTray()
+    {
+        Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.NotRunning), Details = (_, _) => Task.FromResult(new ServiceDetails(NoIdentity: true)) };
+        using Rig built = rig.Build(_ => Task.FromResult<SnowflakeReading?>(null));
+        Assert.Equal("Puddle Jumper - Not running", rig.Icon.ToolTips[^1]);
+        await rig.Host.RunAsync(TrayCommand.Start);
+        Assert.DoesNotContain(ControlAction.Start, rig.Controls);   // Windows would refuse a plain one
+    }
+
     /// <summary>Before the first Start the tray offers no Start of its own: what sharing means is said in the window, beside its button.</summary>
     [Fact]
     public void BeforeTheFirstStartTheTrayLeavesStartToTheWindow()

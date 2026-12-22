@@ -172,8 +172,8 @@ public sealed class ProxyStatus
             _trayShowsWhatWindowsSaid = false;
         }
         bool notSetUp = reading is null && _notInstalled;
-        // The service is there with no folder or no settings it can read, or its program's replacement was cut short: it cannot run as it is.
-        bool damaged = reading is null && (IsLeftBehind || (_stopped && (_details.SettingsDamaged || _program == SharingProgramState.NeedsRepair))) && !notSetUp && !starting;
+        // The service is there with no folder or no settings it can read, Windows put it back without its identity, or its program's replacement was cut short: it cannot run as it is.
+        bool damaged = reading is null && (IsLeftBehind || (_stopped && (_details.SettingsDamaged || _details.NoIdentity || _program == SharingProgramState.NeedsRepair))) && !notSetUp && !starting;
         // The service's program is gone: nothing can start until it is put back, so say and offer that before a press outcome.
         bool missing = reading is null && IsProgramMissing && !notSetUp && !starting && !damaged;
         bool off = reading is null && _stopped && _details.SwitchedOff && !notSetUp && !starting && !damaged && !missing;
@@ -186,8 +186,10 @@ public sealed class ProxyStatus
         bool silent = reading is null && _serviceUp && !_changing && !paused && !starting && !notSetUp && !damaged && !missing && !blocked;
         // Windows starts it shortly, and whether it then shares cannot be seen from this account: nothing is claimed.
         bool unseen = reading is null && startsSoon && _details.Closed && !paused && !starting && !notSetUp && !damaged && !missing && !off && !blocked;
+        bool resetFirst = damaged && AccountCanApprove && _details is { NoIdentity: true, Stop.SettingsReset: true };   // a limit that was lost is still said first
         SnowflakeSummary summary = notSetUp ? SnowflakeSummary.ReadyToStart
             : starting ? SnowflakeSummary.StartingUp
+            : resetFirst ? StoppedOrNew(_details.Stop)
             : damaged ? SnowflakeSummary.NeedsPuttingRight
             : missing ? (_program == SharingProgramState.NoCopy ? SnowflakeSummary.ProgramAndCopyMissing : SnowflakeSummary.ProgramMissing)
             : off ? SnowflakeSummary.SwitchedOff
@@ -210,7 +212,7 @@ public sealed class ProxyStatus
             : SnowflakeServiceControl.ActionFor(reading);
         ProxyView view = Offered(reading, summary, action, now);
         bool settingsAsk = AccountCanBeNamed && _details is { Closed: true, NobodyNamed: true } && !notSetUp && !damaged && !missing && !off;   // where something has to be put right, Start sharing comes first
-        if (reading is null && (notSetUp || damaged || _details.Closed) && !unseen) { view = view with { Summary = view.Summary with { HasNoSharingHere = true, SettingsAskFirst = settingsAsk } }; }   // last: the words for this account are found by the state's own summary
+        if (reading is null && (notSetUp || (damaged && !resetFirst) || _details.Closed) && !unseen) { view = view with { Summary = view.Summary with { HasNoSharingHere = true, SettingsAskFirst = settingsAsk } }; }   // last: the words for this account are found by the state's own summary
         if (view.Summary is { SettingsAskFirst: true, Line: SnowflakeSummary.NoNumbersLine }) { view = view with { Summary = view.Summary with { Line = SnowflakeSummary.OpenSettingsLine } }; }
         if (view.Action is ControlAction.Start or ControlAction.PutRight && !HasStarted()) { view = view with { StartsInWindow = true }; }
         Current = view;

@@ -133,11 +133,14 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
         return ServiceState is null ? null : new ServiceStatus(Code(ServiceState), ServiceState is "RUNNING" or "PAUSED" ? Pid : 0);
     }
 
+    /// <summary>The service has an identity of its own. Set-up gives it one after making it; a service Windows puts back has none.</summary>
+    public bool HasIdentity { get; set; } = true;
+
     public ServiceConfig? Config(string name)
     {
         Log.Add("service config");
         if (QueryRefused is { } refused) { throw new Win32Exception(refused); }
-        return ServiceState is null ? null : new ServiceConfig(ImagePath ?? string.Empty, StartCode(), StartType == "delayed-auto");
+        return ServiceState is null ? null : new ServiceConfig(ImagePath ?? string.Empty, StartCode(), StartType == "delayed-auto") { HasIdentity = HasIdentity };
     }
 
     public Task<ScResult> RunAsync(IReadOnlyList<string> args, CancellationToken cancel)
@@ -151,7 +154,11 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
                 if (ServiceState is not null) { return Task.FromResult(new ScResult(1073, "exists")); }
                 ServiceState = "STOPPED";
                 ImagePath = args[3];
+                HasIdentity = false;
                 return Task.FromResult(new ScResult(0, "[SC] CreateService SUCCESS"));
+            case "sidtype":
+                HasIdentity = args[2] == "unrestricted";
+                return Task.FromResult(new ScResult(0, "[SC] ChangeServiceConfig2 SUCCESS"));
             case "sdshow":
                 string shown = Sddl;
                 if (SddlAfterShows is { } swap)

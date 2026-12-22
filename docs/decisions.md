@@ -52,7 +52,7 @@ Puddle Jumper's own design and architecture decisions, newest first: what was de
 
 **An uninstall does not leave sharing on with no app to stop it** (22 Dec 2026). After the helper, Windows Installer's own `ServiceControl` step stops and deletes the service, and the removal fails if it cannot.
 - That step cannot read `sgc-setup.txt`. It goes by the service's own key, which only administrators can write: `SgcApp` is `PuddleJumper` and the command line runs our program.
-- **Known gaps.** The step reads whose the service is when the removal starts, so it misses a service that another helper is making just then. Sharing that 0.9.0 set up has no `SgcApp` until an update adds it, so only the helper removes it. A removal that fails or is cancelled right after Windows deleted the service puts it back without `SgcApp`: the next one then needs the helper, which a repair puts back.
+- **Known gaps.** The step reads whose the service is when the removal starts, so it misses a service that another helper is making just then. Sharing that 0.9.0 set up has no `SgcApp` until an update adds it, so only the helper removes it. A removal that fails or is cancelled right after Windows deleted the service puts it back bare, without `SgcApp` and its own identity. It cannot share until Start sharing or an update puts that right; the next removal then needs the helper, which a repair puts back.
 - **Rejected:** a removal that asks for a repair first when the helper's file is gone; a second program carried in the MSI.
 
 **A complete removal takes the app's own registry values with it** (15 Dec 2026). A value nobody can see is not something a person agreed to keep.

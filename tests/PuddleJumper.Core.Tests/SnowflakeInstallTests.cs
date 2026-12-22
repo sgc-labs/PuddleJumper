@@ -367,6 +367,101 @@ public sealed class SnowflakeInstallTests
         Assert.Equal(FakePc.UserSid, pc.FolderReaderSid);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AServiceWindowsPutBackBareGetsAllItHadAndNothingElseChanges(bool byTheInstaller)
+    {
+        FakePc pc = await PutBackBareAsync();
+        pc.StopContent = Encoding.ASCII.GetBytes("1789000000");
+        (pc.StartType, string type) = byTheInstaller ? ("disabled", "disabled") : ("auto", "delayed-auto");   // Windows puts it back without its delay
+        Assert.True((await RunAsync(pc, byTheInstaller: byTheInstaller)).Done);
+        Assert.Equal(("STOPPED", type, true, RegistryServiceRecords.RecordValue), (pc.ServiceState, pc.StartType, pc.HasIdentity, pc.ServiceRecord));
+        Assert.Contains(ServiceSddl.EveryoneRule, pc.Sddl, StringComparison.Ordinal);
+        Assert.Equal(["sc description", "sc privs", "sc failure", "sc failureflag", "sc sidtype", "sc sdset"],
+            pc.Log.Where(l => l is "sc description" or "sc privs" or "sc failure" or "sc failureflag" or "sc sidtype" or "sc sdset"));   // whoever may start it finds it whole
+        Assert.Equal("1789000000", Encoding.ASCII.GetString(pc.StopContent!));
+        Assert.DoesNotContain("sc delete", pc.Log);
+        Assert.DoesNotContain("sc start", pc.Log);
+        HasEverything(pc);
+    }
+
+    [Fact]
+    public async Task ABareServiceThatCameBackWithItsRulesKeepsThem()
+    {
+        FakePc pc = await PutBackBareAsync();
+        pc.HasIdentity = true;
+        Assert.True((await RunAsync(pc)).Done);
+        (string rules, pc.HasIdentity) = (pc.Sddl, false);
+        pc.Log.Clear();
+        Assert.True((await RunAsync(pc, account: null, byTheInstaller: true)).Done);
+        Assert.Equal((rules, true), (pc.Sddl, pc.HasIdentity));
+        Assert.DoesNotContain("sc sdset", pc.Log);
+        Assert.Contains(ReaderRule, rules, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task OpeningTheSettingsOfABareServiceMakesItWholeToo()
+    {
+        FakePc pc = await PutBackBareAsync();
+        Assert.True((await OpenSettingsAsync(pc)).Done);
+        Assert.True(pc.HasIdentity);
+    }
+
+    [Fact]
+    public async Task AServiceThatCouldNotBeMadeWholeIsStillSeenAsBare()
+    {
+        FakePc pc = await PutBackBareAsync();
+        pc.FailCommand = "failureflag";
+        Assert.False((await RunAsync(pc)).Done);
+        Assert.Equal((false, FakePc.Original), (pc.HasIdentity, pc.Sddl));
+        pc.FailCommand = null;
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.True(pc.HasIdentity);
+    }
+
+    [Fact]
+    public async Task AWholeServiceIsNotGivenItsIdentityAgain()
+    {
+        FakePc pc = await WithEarlierSetUpAsync();
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.DoesNotContain("sc sidtype", pc.Log);
+    }
+
+    /// <summary>What a removal leaves that Windows undid after it had deleted the service.</summary>
+    private static async Task<FakePc> PutBackBareAsync()
+    {
+        FakePc pc = await WithEarlierSetUpAsync("STOPPED", oldProgram: false);
+        pc.Totals["state.json"] = MonthSoFar;
+        pc.Limits[SnowflakeProxy.SpeedLimitName(Service)] = new SpeedLimit(Path.Combine(Root, SnowflakeLayout.ExeName), 5_000_000);
+        (pc.HasIdentity, pc.ServiceRecord, pc.Sddl) = (false, null, FakePc.Original);
+        return pc;
+    }
+
+    [Fact]
+    public async Task ABareServiceThatRunsAnotherProgramIsLeftAsItIs()
+    {
+        FakePc pc = await WithEarlierSetUpAsync("STOPPED");
+        (pc.HasIdentity, pc.ImagePath) = (false, "another program");
+        Assert.Equal(ElevatedWhy.NotThisProxy, (await RunAsync(pc)).Why);
+        Assert.False(pc.HasIdentity);
+    }
+
+    [Theory]
+    [InlineData("a set-up with no service")]
+    [InlineData("a set-up cut short")]
+    [InlineData("damaged settings")]
+    public async Task AMarkerHeldAfterThePlanIsWorthAnotherTry(string found)
+    {
+        FakePc pc = await WithDamagedSettingsAsync(text => found == "damaged settings" ? null : text);
+        pc.Unfinished = found == "a set-up cut short";
+        if (found == "a set-up with no service") { (pc.ServiceState, pc.ServiceRecord) = (null, null); }
+        IReadOnlyList<ElevatedStep> planned = Install(pc).Plan(Args());
+        pc.HeldFile = "marker";
+        Assert.Equal(ElevatedWhy.ProxyBusy, (await Assert.ThrowsAsync<ElevatedRefusal>(() => planned[0].Do(CancellationToken.None))).Why);
+        Assert.NotNull(pc.Folder);
+    }
+
     /// <summary>Sharing set up with a 50 GB limit from day 7, whose settings file is then changed by <paramref name="damage"/> (null: deleted).</summary>
     private static async Task<FakePc> WithDamagedSettingsAsync(Func<string, string?> damage, string state = "STOPPED")
     {

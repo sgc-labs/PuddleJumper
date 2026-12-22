@@ -100,6 +100,15 @@ public sealed class ServiceQueryTests
         Assert.Null(query.Config(name));
     }
 
+    [Theory]
+    [InlineData("EventLog")]
+    [InlineData("SamSs")]
+    public void WhetherAServiceHasItsOwnIdentityIsAsWindowsKeepsIt(string service)
+    {
+        using Microsoft.Win32.RegistryKey? key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\" + service);
+        Assert.Equal(key?.GetValue("ServiceSidType") is int and not 0, new WindowsServiceQuery().Config(service)!.HasIdentity);
+    }
+
     [Fact]
     public void TheEventLogServiceIsRunningInItsOwnProcess()
     {

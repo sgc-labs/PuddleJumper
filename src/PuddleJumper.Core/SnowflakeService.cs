@@ -96,6 +96,20 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     }
 
     /// <summary>
+    /// Gives the service all that belongs to it beside its program, its start and its rules: the description, its own identity, the one privilege it needs and
+    /// the restarts. For one just made, and for one Windows put back without them (<see cref="ServiceConfig.HasIdentity"/>).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Windows refused one of them.</exception>
+    internal async Task MakeOursAsync(string name, CancellationToken cancel)
+    {
+        await RunAsync(SnowflakeServiceCommands.Describe(name), "describing the service", cancel).ConfigureAwait(false);
+        await RunAsync(SnowflakeServiceCommands.Privs(name), "limiting the service's privileges", cancel).ConfigureAwait(false);
+        await RunAsync(SnowflakeServiceCommands.FailureActions(name), "setting a restart for when sharing stops", cancel).ConfigureAwait(false);
+        await RunAsync(SnowflakeServiceCommands.FailureFlag(name), "restarting it after sharing ends by itself", cancel).ConfigureAwait(false);
+        await RunAsync(SnowflakeServiceCommands.SidType(name), "giving the service its own identity", cancel).ConfigureAwait(false);   // last: a run cut short here is seen by the next one
+    }
+
+    /// <summary>
     /// Stops the service and waits until it has stopped. Windows may refuse a stop while the service is starting, so this asks up to three times.
     /// The proxy waits up to 10 s for its connections to close. A missing service counts as stopped.
     /// </summary>

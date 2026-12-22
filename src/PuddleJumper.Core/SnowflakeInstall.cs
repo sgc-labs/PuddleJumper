@@ -165,8 +165,15 @@ public sealed partial class SnowflakeInstall(
     {
         if (sc.Status(service) is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
         if (!RunsOurProgram(ct)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
-        if (!files.Exists(root) || !MustBeMadeAgain()) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+        if (!files.Exists(root) || !BusyIfHeld(MustBeMadeAgain)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
         return Task.CompletedTask;
+    }
+
+    /// <summary>A look at sharing in a step's own check: a file another program holds just then is worth another try, as it is for the plan.</summary>
+    private static bool BusyIfHeld(Func<bool> look)
+    {
+        try { return look(); }
+        catch (IOException e) when (KeptSharing.IsHeld(e)) { throw new ElevatedRefusal(ElevatedWhy.ProxyBusy); }
     }
 
     private async Task ClearForRemake(KeptSharing kept, CancellationToken ct)

@@ -51,8 +51,8 @@ public sealed partial class SnowflakeInstall
         /// <summary>Looked at again as the plan saw it.</summary>
         internal Task Check(CancellationToken ct)
         {
-            if (!op.ProvablyOurs()) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
-            if (op.ReadConf() != found) { throw new InvalidOperationException("The settings changed while they were being checked."); }
+            if (!BusyIfHeld(op.ProvablyOurs)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+            if (!BusyIfHeld(() => op.ReadConf() == found)) { throw new InvalidOperationException("The settings changed while they were being checked."); }
             return Task.CompletedTask;
         }
 

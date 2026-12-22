@@ -73,7 +73,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
     /// <paramref name="candidateSid"/> becomes that person (null: nobody), and is then the only person in the rules.
     /// With <paramref name="onlyIfNobodyElse"/>, any other person there, or no <paramref name="candidateSid"/>, ends the run before anything is changed.</item>
     /// <item>With <paramref name="everyone"/>, everyone signed in at the PC may start, pause and continue the service; without it that rule is taken away.</item>
-    /// <item>A service from before the record existed gets its record.</item>
+    /// <item>A service from before the record existed gets its record, and one Windows put back without its identity gets that and all that goes with it.</item>
     /// <item>A service that is not running is never started, even one a cut-short run left with its program missing: the program is put back and
     /// Start sharing starts it.</item>
     /// </list>
@@ -116,6 +116,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         private bool _stopMade, _stopKept, _up;
         private byte[]? _stopTaken, _stopFound;
         private string _startType = "demand";
+        private bool _bare;
 
         private bool Stopping => _work == Work.Swap && _stopTried;
 
@@ -159,6 +160,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
                 await FindReaderAsync(ct).ConfigureAwait(false);
             }
             _startType = config?.StartType ?? "demand";
+            _bare = config is { HasIdentity: false };
             // The settings are kept as they are, so a swap needs settings the new program reads.
             // Look refuses otherwise. With nothing to swap, the settings are not this run's concern.
             try
@@ -211,6 +213,12 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             {
                 _rulesBefore = null;   // nothing of this step's to put back
                 throw new InvalidOperationException("The service's permissions changed while this was being checked.");
+            }
+            // Not undone either, and before the rules: an account that may start it finds a service that can share.
+            if (_bare)
+            {
+                if (_startType == "auto") { await _service.RunAsync(SnowflakeServiceCommands.DelayedStart(op.Service), "starting it with Windows", ct).ConfigureAwait(false); }   // its delay was lost too
+                await _service.MakeOursAsync(op.Service, ct).ConfigureAwait(false);
             }
             if (install!.Records is { } records && !records.ProvesPuddleJumper(op.Service)) { records.Write(op.Service); }   // not undone: it says only what the checks already showed
             string updated = _rulesBefore!;

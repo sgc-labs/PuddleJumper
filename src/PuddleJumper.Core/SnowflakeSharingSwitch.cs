@@ -42,12 +42,19 @@ public static partial class SnowflakeServiceControl
     public static Task<bool> IsSwitchedOffAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) =>
         IsSwitchedOffAsync(ThisPc, service, cancel);
 
-    internal static async Task<bool> IsSwitchedOffAsync(IServiceQuery query, string service, CancellationToken cancel, TimeSpan? wait = null)
+    internal static Task<bool> IsSwitchedOffAsync(IServiceQuery query, string service, CancellationToken cancel, TimeSpan? wait = null) =>
+        IsKeptAsync(query, service, c => c.StartCode == Disabled, wait, cancel);
+
+    /// <summary>Whether Windows says the service has no identity of its own (<see cref="ServiceConfig.HasIdentity"/>). False when it does not say.</summary>
+    internal static Task<bool> HasNoIdentityAsync(IServiceQuery query, string service, CancellationToken cancel, TimeSpan? wait = null) =>
+        IsKeptAsync(query, service, c => !c.HasIdentity, wait, cancel);
+
+    private static async Task<bool> IsKeptAsync(IServiceQuery query, string service, Func<ServiceConfig, bool> so, TimeSpan? wait, CancellationToken cancel)
     {
         CheckName(service);
         try
         {
-            return await Task.Run(() => query.Config(service) is { StartCode: Disabled }, cancel).WaitAsync(wait ?? Wait, cancel).ConfigureAwait(false);
+            return await Task.Run(() => query.Config(service) is { } config && so(config), cancel).WaitAsync(wait ?? Wait, cancel).ConfigureAwait(false);
         }
         catch (Exception e) when (e is Win32Exception or TimeoutException)
         {

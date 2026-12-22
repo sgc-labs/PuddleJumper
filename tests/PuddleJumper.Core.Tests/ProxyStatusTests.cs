@@ -231,6 +231,34 @@ public sealed class ProxyStatusTests
         Assert.Equal(ControlAction.Stop, up.Show(Running(), T).Action);   // it runs on settings it read before
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AServiceWindowsPutBackWithoutItsIdentityIsPutRightBeforeAnythingElse(bool mayControl)
+    {
+        ProxyStatus s = new() { MayControl = () => mayControl };
+        s.NoteDetails(new ServiceDetails(Closed: true, NobodyNamed: true, NoIdentity: true));
+        s.NoteStopped(true);
+        ProxyView v = s.Observe(null, T.AddSeconds(1), forWindow: true)!;
+        Assert.Equal((SnowflakeSummary.NeedsPuttingRight.Line, ControlAction.PutRight, false), (v.Summary.Line, v.Action, v.Summary.SettingsAskFirst));
+
+        ProxyStatus standard = new() { AccountCanApprove = false, MayControl = () => mayControl };
+        standard.NoteDetails(new ServiceDetails(NoIdentity: true));
+        standard.NoteStopped(true);
+        ProxyView asks = standard.Observe(null, T.AddSeconds(1), forWindow: true)!;
+        Assert.Equal((SnowflakeSummary.NeedsPuttingRight.NeedingAnAdministrator().Line, ControlAction.None), (asks.Summary.Line, asks.Action));
+    }
+
+    [Fact]
+    public void SettingsThatWereResetAreSaidBeforeAServiceIsPutRight()
+    {
+        ProxyStatus s = new() { HasShared = () => true };
+        s.NoteDetails(new ServiceDetails(Stop: new StopFound(true, null, SettingsReset: true), NoIdentity: true));
+        s.NoteStopped(true);
+        ProxyView v = s.Observe(null, T.AddSeconds(1), forWindow: true)!;
+        Assert.Equal((SnowflakeSummary.SettingsWereReset.Line, ControlAction.PutRight, false), (v.Summary.Line, v.Action, v.Summary.HasNoSharingHere));   // so Settings is there to check them in
+    }
+
     [Fact]
     public void SettingsThatWereResetAreSaidAndSharingWaitsForThePerson()
     {

@@ -176,7 +176,7 @@ internal sealed class TrayHost : ITrayHost
                 else if (probed == ControlResult.NotRunning)
                 {
                     _stoppedInGrace = _status.InSignInGrace(_now());
-                    if (_status.IsServiceUp || details.SwitchedOff || details.Stop is { There: true }) { _status.NoteStopped(true, details.StartsSoon); }   // it was said to be up and is not: that must not stay said
+                    if (_status.IsServiceUp || details.SwitchedOff || details.NoIdentity || details.Stop is { There: true }) { _status.NoteStopped(true, details.StartsSoon); }   // it was said to be up and is not: that must not stay said
                     await LookAtProgramAsync(_stop.Token);   // stopped may be a program that is gone; asked as seldom as the probe itself
                 }
                 if (_disposed) { return; }

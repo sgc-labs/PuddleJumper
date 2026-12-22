@@ -36,6 +36,12 @@ public sealed record ServiceStatus(int State, int ProcessId)
 /// <param name="Delayed">True when an automatic start is delayed until after boot.</param>
 public sealed record ServiceConfig(string ImagePath, int StartCode, bool Delayed)
 {
+    /// <summary>
+    /// False only when Windows says the service has no identity of its own (service SID type none). Set-up always gives it one, and sharing's folder opens to nothing else,
+    /// so a service without it cannot share: Windows Installer puts a service back that way when a removal is undone.
+    /// </summary>
+    public bool HasIdentity { get; init; } = true;
+
     /// <summary>The start type as <c>sc config start=</c> takes it (auto, delayed-auto, demand, disabled), or null for a type this does not know.</summary>
     public string? StartType => StartCode switch
     {
@@ -95,6 +101,7 @@ public sealed class WindowsServiceQuery : IServiceQuery
     private const int DaclSecurityInformation = 4;
     private const int ScStatusProcessInfo = 0;
     private const int ServiceConfigDelayedAutoStartInfo = 3;
+    private const int ServiceConfigServiceSidInfo = 5;
     private const int ErrorServiceDoesNotExist = 1060;
     private const int ErrorInsufficientBuffer = 122;
     private const int StatusProcessBytes = 36;   // SERVICE_STATUS_PROCESS: nine 32-bit numbers
@@ -132,7 +139,7 @@ public sealed class WindowsServiceQuery : IServiceQuery
                 {
                     QueryServiceConfig config = Marshal.PtrToStructure<QueryServiceConfig>(buffer);
                     string image = config.BinaryPathName == IntPtr.Zero ? string.Empty : Marshal.PtrToStringUni(config.BinaryPathName) ?? string.Empty;
-                    return new ServiceConfig(image, (int)config.StartType, Delayed(service));
+                    return new ServiceConfig(image, (int)config.StartType, Delayed(service)) { HasIdentity = HasIdentity(service) };
                 }
 
                 error = Marshal.GetLastPInvokeError();
@@ -170,6 +177,12 @@ public sealed class WindowsServiceQuery : IServiceQuery
         byte[] info = new byte[4];   // SERVICE_DELAYED_AUTO_START_INFO: one BOOL
         if (!NativeMethods.QueryServiceConfig2W(service, ServiceConfigDelayedAutoStartInfo, info, info.Length, out _)) { throw new Win32Exception(Marshal.GetLastPInvokeError()); }
         return BitConverter.ToInt32(info, 0) != 0;
+    }
+
+    private static bool HasIdentity(SafeServiceHandle service)
+    {
+        byte[] info = new byte[4];   // SERVICE_SID_INFO: one DWORD, 0 for none
+        return !NativeMethods.QueryServiceConfig2W(service, ServiceConfigServiceSidInfo, info, info.Length, out _) || BitConverter.ToInt32(info, 0) != 0;
     }
 
     /// <summary>Opens the service with these rights only, or null when there is no such service.</summary>

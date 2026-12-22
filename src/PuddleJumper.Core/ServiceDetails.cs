@@ -48,7 +48,8 @@ public sealed record StopFound(bool There, DateTimeOffset? Since = null, bool Se
 /// <param name="Stop">The person's stop, or null when this account cannot tell.</param>
 /// <param name="SettingsDamaged">The service is stopped and its settings file is gone or is no settings file, so it cannot start.</param>
 /// <param name="NobodyNamed">No account sees the numbers and settings. Looked at only where they are closed to this one; false when Windows does not say.</param>
-public sealed record ServiceDetails(bool Closed = false, bool SwitchedOff = false, bool StartsSoon = false, StopFound? Stop = null, bool SettingsDamaged = false, bool NobodyNamed = false)
+/// <param name="NoIdentity">The service is stopped and has no identity of its own, so it cannot share (<see cref="ServiceConfig.HasIdentity"/>).</param>
+public sealed record ServiceDetails(bool Closed = false, bool SwitchedOff = false, bool StartsSoon = false, StopFound? Stop = null, bool SettingsDamaged = false, bool NobodyNamed = false, bool NoIdentity = false)
 {
     /// <summary>Nothing more is known.</summary>
     public static ServiceDetails None { get; } = new();
@@ -63,10 +64,12 @@ public static partial class SnowflakeServiceControl
         bool stopped = probed == ControlResult.NotRunning;
         bool off = stopped && await IsSwitchedOffAsync(cancel: cancel).ConfigureAwait(false);
         bool soon = stopped && !off && await StartsByItselfSoonAsync(cancel: cancel).ConfigureAwait(false);
+        bool bare = stopped && await HasNoIdentityAsync(ThisPc, SnowflakeProxy.ServiceName, cancel).ConfigureAwait(false);
         return await Task.Run(() =>
         {
             bool closed = SnowflakeProxy.SettingsRefused();
-            return new ServiceDetails(closed, off, soon, closed ? null : StopFound.Read(), stopped && !closed && SnowflakeProxy.SettingsDamaged(), closed && NobodyNamed(() => WindowsServiceQuery.Rules(SnowflakeProxy.ServiceName)));
+            return new ServiceDetails(closed, off, soon, closed ? null : StopFound.Read(), stopped && !closed && SnowflakeProxy.SettingsDamaged(), closed && NobodyNamed(() => WindowsServiceQuery.Rules(SnowflakeProxy.ServiceName)),
+                bare);
         }, cancel).ConfigureAwait(false);
     }
 
