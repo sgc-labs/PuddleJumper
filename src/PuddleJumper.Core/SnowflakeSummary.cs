@@ -39,9 +39,9 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>
     /// Learn more for a pause at the data limit. The host reports the same state when the month's limit is used and when, with
     /// "Spread it across the month" on, only the day's share is, so the app cannot tell which (<c>docs\proxy-host-facts.md</c>).
-    /// The text says both: it restarts at midnight for a day's share, and when the next month starts for the month's limit.
+    /// The text names both and ties neither to that setting: with it on, the month's limit can still be the one that is used up.
     /// </summary>
-    internal const string PausedByCapMore = "It continues by itself: at midnight if the limit is spread across the month, or when the next month starts.";
+    internal const string PausedByCapMore = "It continues at midnight, or when the next month starts.";
 
     /// <summary>
     /// Learn more for a pause on a metered connection: what Windows means by metered, in Windows' own word, and where the choice is

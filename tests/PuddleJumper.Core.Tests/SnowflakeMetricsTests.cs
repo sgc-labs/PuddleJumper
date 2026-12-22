@@ -675,8 +675,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         // the host reports paused_cap for the month's limit and for a day's share of it ("Spread it across the month"), so the sentence is true of both
         SnowflakeSummary s = Summary("paused_cap");
         Assert.Equal("The data limit is used up.", s.Line);
-        Assert.Contains("at midnight", s.More, StringComparison.Ordinal);
-        Assert.Contains("next month", s.More, StringComparison.Ordinal);
+        Assert.Equal("It continues at midnight, or when the next month starts.", s.More);   // not tied to the spread: the month's limit can be the one used up with it on
     }
 
     // ---- pause on a metered connection
