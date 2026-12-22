@@ -647,6 +647,56 @@ public sealed class SnowflakeInstallTests
         Assert.Equal(said ? ProxyStop.SettingsReset : ProxyStop.NoTime, pc.StopContent);
     }
 
+    // ---- made again: what can refuse does so before anything is cleared
+
+    [Theory]
+    [InlineData("cut short", ElevatedWhy.OtherProxy, false)]
+    [InlineData("cut short", ElevatedWhy.OtherProxy, true)]
+    [InlineData("cut short", ElevatedWhy.NameInUse, false)]
+    [InlineData("cut short", ElevatedWhy.CouldNotCheckPc, false)]
+    [InlineData("cut short", ElevatedWhy.ProgramNotAsBuilt, false)]
+    [InlineData("folder gone", ElevatedWhy.OtherProxy, false)]
+    [InlineData("folder gone", ElevatedWhy.OtherProxy, true)]
+    [InlineData("folder gone", ElevatedWhy.ProgramNotAsBuilt, false)]
+    public async Task ARefusalLeavesWhatWasThereAndSaysWhy(string found, ElevatedWhy why, bool byTheInstaller)
+    {
+        FakePc pc = await WithDamagedSettingsAsync(text => text);
+        if (found == "cut short") { pc.Unfinished = true; }
+        else { (pc.FolderRoot, pc.Folder) = (null, null); }
+        if (why == ElevatedWhy.OtherProxy) { pc.OtherProxies.Add("SomeoneElsesSnowflake"); }
+        if (why == ElevatedWhy.NameInUse) { pc.Source = EventSourceKind.Other; }
+        if (why == ElevatedWhy.CouldNotCheckPc) { pc.InventoryThrows = new UnauthorizedAccessException(); }
+        if (why == ElevatedWhy.ProgramNotAsBuilt) { pc.ExeUnreadable = true; }
+        Dictionary<string, byte[]>? before = pc.Folder is null ? null : new(pc.Folder);
+        (string? record, string rules, string? type) = (pc.ServiceRecord, pc.Sddl, pc.StartType);
+        pc.Log.Clear();
+        ElevatedResult r = await RunAsync(pc, byTheInstaller: byTheInstaller);
+        Assert.Equal((false, why, true), (r.Done, r.Why, r.Undone));   // with the reason, whose sentence says nothing was changed
+        Assert.Equal(("STOPPED", record, rules, type), (pc.ServiceState, pc.ServiceRecord, pc.Sddl, pc.StartType));
+        Assert.Equal(before, pc.Folder);
+        Assert.Null(pc.SavedBeside);
+        Assert.DoesNotContain("sc delete", pc.Log);
+        Assert.DoesNotContain("folder remove", pc.Log);
+    }
+
+    [Theory]
+    [InlineData("cut short")]
+    [InlineData("folder gone")]
+    public async Task AFailureOnceTheOldServiceIsGoneNeverSaysTheChangesWereUndone(string found)
+    {
+        FakePc pc = await WithDamagedSettingsAsync(text => text);
+        if (found == "cut short") { pc.Unfinished = true; }
+        else { (pc.FolderRoot, pc.Folder) = (null, null); }
+        pc.ThrowOnCreateFolder = true;
+        ElevatedResult r = await RunAsync(pc);
+        Assert.Equal((false, ElevatedRunner.CouldNotFinish, false), (r.Done, r.Reason, r.Undone));
+        Assert.Null(pc.ServiceState);
+        pc.ThrowOnCreateFolder = false;
+        Assert.True((await RunAsync(pc)).Done);   // the same button finishes it
+        Assert.Equal("PAUSED", pc.ServiceState);
+        if (found == "cut short") { Assert.Equal(50, pc.Settings().CapGB); Assert.Equal(MonthSoFar, pc.Totals["state.json"]); }
+    }
+
     // ---- made again: a run that fails or is cut short loses nothing
 
     /// <summary>Sharing with a 50 GB limit, a speed limit and totals, whose service is gone, so that it is made again.</summary>
@@ -678,7 +728,7 @@ public sealed class SnowflakeInstallTests
         FakePc pc = await ToBeMadeAgainAsync();
         (pc.ThrowOnCreateFolder, pc.FailTotalsPut, pc.FailForget, pc.SdSetNotKept) = (fails == "folder", fails == "totals", fails == "forget", fails == "rules");
         pc.FailCommand = fails == "start" ? "config" : null;
-        Assert.False((await RunAsync(pc)).Done);
+        Assert.Equal(ElevatedRunner.CouldNotFinish, (await RunAsync(pc)).Reason);   // the old folder is gone: not "the changes were undone"
         Assert.Null(pc.FolderRoot);
         Assert.NotNull(pc.SavedBeside);
         (pc.ThrowOnCreateFolder, pc.FailTotalsPut, pc.FailForget, pc.SdSetNotKept, pc.FailCommand) = (false, false, false, false, null);

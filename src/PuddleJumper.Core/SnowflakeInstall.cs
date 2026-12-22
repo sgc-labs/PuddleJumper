@@ -118,8 +118,8 @@ public sealed partial class SnowflakeInstall(
             return
             [
                 new(OursStep, RemakeCheck, Checks: true),
-                new(LeftoverStep, ct => ClearForRemake(kept, ct)),   // the set-up clears the folder; a run cut short between the two leaves a folder of ours with no service, which the next run sets up again
-                .. MadeAgain(account, kept),
+                // The set-up clears the folder; a run cut short between the two leaves a folder of ours with no service, which the next run sets up again.
+                .. MadeAgain(account, kept, new(LeftoverStep, ct => ClearForRemake(kept, ct), Irreversible: true)),
             ];
         }
         if (folder) { return [.. byTheInstaller ? [] : Repairs(), .. update.PlanForInstall(byTheInstaller ? null : account, EveryoneMayStartAndStop, records)]; }
@@ -128,19 +128,21 @@ public sealed partial class SnowflakeInstall(
         return
         [
             new(OursStep, LeftoverCheck, Checks: true),
-            new(LeftoverStep, ct => ClearLeftover(left, ct)),   // no undo: a service with no folder could not run, and the set-up after it makes a whole one
-            .. MadeAgain(account, left),
+            .. MadeAgain(account, left, new(LeftoverStep, ct => ClearLeftover(left, ct), Irreversible: true)),   // a service with no folder could not run, and the set-up after it makes a whole one
         ];
     }
 
-    /// <summary>The set-up, with what was kept of sharing that was there before.</summary>
-    private IEnumerable<ElevatedStep> MadeAgain(string? account, KeptSharing kept)
+    /// <summary>The set-up, with what was kept of sharing that was there before. The set-up takes <paramref name="clear"/> once nothing it looks at can refuse any more.</summary>
+    private IEnumerable<ElevatedStep> MadeAgain(string? account, KeptSharing kept, ElevatedStep? clear = null)
     {
         IReadOnlyList<ElevatedStep> steps = setup.PlanForInstall(account, stop, EveryoneMayStartAndStop, StartedWhenMade, kept.Settings, kept.RateMbit,
             kept.LimitLost ? ProxyStop.SettingsReset : null, kept.Totals.Count == 0 ? null : () => totals!.Put(root, kept.Totals),
-            saved is null ? null : new SnowflakeSetup.WhileMadeAgain(() => Save(kept), () => saved.Forget(root)));
+            saved is null ? null : new SnowflakeSetup.WhileMadeAgain(() => Save(kept), () => saved.Forget(root)), clear);
+        // A folder of ours that is cleared does not come back either: what is kept of it waits for the next run.
+        bool folder = files.Exists(root) && !files.LeftEmptyByAnother(root);
         // The step that leaves it stopped is the one that writes the word, so it is the one that says it.
-        return kept.LimitLost ? steps.Select(s => s.Say == SnowflakeSetup.StoppedStep ? s with { Say = ResetStep } : s) : steps;
+        return steps.Select(s => folder && s.Say == SnowflakeSetup.ClearStep ? s with { Irreversible = true }
+            : kept.LimitLost && s.Say == SnowflakeSetup.StoppedStep ? s with { Say = ResetStep } : s);
     }
 
     /// <summary>

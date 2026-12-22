@@ -70,10 +70,11 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
     /// <item><paramref name="stopContent"/> is what the stop says (<see cref="ProxyStop.NoTime"/> when null).</item>
     /// <item><paramref name="putTotals"/> puts what was shared before in the new data folder, before the program first runs.</item>
     /// <item><paramref name="again"/> saves what was kept before anything is cleared, and takes that away once the new sharing holds it.</item>
+    /// <item><paramref name="clearService"/> takes away a service of ours that is made again, once every check that can refuse has passed.</item>
     /// </list>
     /// </summary>
     internal IReadOnlyList<ElevatedStep> PlanForInstall(string? readerSid, IProxyStop stop, bool everyone, bool startNow = true, SnowflakeSettings? keep = null, int? keepRateMbit = 0,
-        byte[]? stopContent = null, Action? putTotals = null, WhileMadeAgain? again = null)
+        byte[]? stopContent = null, Action? putTotals = null, WhileMadeAgain? again = null, ElevatedStep? clearService = null)
     {
         ArgumentNullException.ThrowIfNull(stop);
         if (readerSid is not null) { _ = ServiceSddl.Trustee(readerSid); }   // throws for anything but a local or domain account
@@ -81,11 +82,11 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         _ = SnowflakeConf.Write(settings);
         _ = SnowflakeServiceCommands.Create(service, DisplayName, SnowflakeLayout.ImagePath(root));
         int rate = keepRateMbit is int kept and > 0 and <= SnowflakeProxy.MaxMbit && limits is not null ? kept : 0;
-        return new Run(this, readerSid, settings, rate, bridgeAccepted: false, notCheckedAccepted: false, new ForInstall(stop, everyone, startNow, stopContent ?? ProxyStop.NoTime, putTotals, again, LeavesLimit: keepRateMbit is null)).Steps();
+        return new Run(this, readerSid, settings, rate, bridgeAccepted: false, notCheckedAccepted: false, new ForInstall(stop, everyone, startNow, stopContent ?? ProxyStop.NoTime, putTotals, again, LeavesLimit: keepRateMbit is null, clearService)).Steps();
     }
 
     /// <summary>What a set-up by the setup program does differently (<see cref="PlanForInstall"/>).</summary>
-    private sealed record ForInstall(IProxyStop Stop, bool Everyone, bool StartNow, byte[] StopContent, Action? PutTotals, WhileMadeAgain? Again, bool LeavesLimit);
+    private sealed record ForInstall(IProxyStop Stop, bool Everyone, bool StartNow, byte[] StopContent, Action? PutTotals, WhileMadeAgain? Again, bool LeavesLimit, ElevatedStep? ClearService);
 
     /// <summary>What was kept of sharing that is made again, outside its folder while that is cleared.</summary>
     /// <param name="Save">Writes it; done again it writes the same.</param>
@@ -124,7 +125,8 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         [
             new("Checking your computer", Check, Checks: true),
             .. setup.GeoIp is not null ? (ElevatedStep[])[new("Looking for the list of countries", FindLists, Checks: true)] : [],
-            new(ClearStep, ClearLeft),   // first change: a failure here has nothing before it to undo
+            .. install?.ClearService is { } service ? (ElevatedStep[])[service] : [],
+            new(ClearStep, ClearLeft),   // without a service of ours to clear, the first change: a failure here has nothing before it to undo
             new("Adding sharing to Windows", MakeService, UndoService),
             new("Adding its record of what happens", MakeSource, UndoSource),
             new("Putting its files in their own folder", MakeFolder, UndoFolder),
@@ -145,7 +147,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
 
         private async Task Check(CancellationToken ct)
         {
-            if (await _service.StateAsync(setup.Service, ct).ConfigureAwait(false) is not null) { throw new ElevatedRefusal(ElevatedWhy.ProxyExists); }
+            if (install?.ClearService is null && await _service.StateAsync(setup.Service, ct).ConfigureAwait(false) is not null) { throw new ElevatedRefusal(ElevatedWhy.ProxyExists); }
             if (setup.Files.Exists(setup.Root) && !setup.Files.LeftEmptyByAnother(setup.Root))
             {
                 // One that other accounts can change is never cleared: the person is told which folder to fix.
