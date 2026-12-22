@@ -110,7 +110,7 @@ public static class SnowflakeOperations
         InstalledExeSource program = new(InstalledExePath(appFolder));
         SnowflakeSetup setup = new(sc, events, files, new WindowsProxyRuntime(sc), program, PinnedExeSha256, root, inventory: inventory, limits: limits, geoIp: geoIp, blocks: blocks, records: new RegistryServiceRecords());
         SnowflakeUpdate update = new(sc, files, new ProxyConfFile(), new ProxyProgramFiles(), program, PinnedExeSha256, new ProxyLists(), geoIp, new WindowsProxyRuntime(sc), root, blocks: blocks, stop: new ProxyStopFile());
-        return new SnowflakeInstall(setup, update, sc, events, files, new ProxyConfFile(), new ProxyStopFile(), new RegistryServiceRecords(), root, limits: limits, byTheInstaller: byTheInstaller);
+        return new SnowflakeInstall(setup, update, sc, events, files, new ProxyConfFile(), new ProxyStopFile(), new RegistryServiceRecords(), root, limits: limits, byTheInstaller: byTheInstaller, totals: new ProxyTotalsFiles());
     }
 
     /// <summary>

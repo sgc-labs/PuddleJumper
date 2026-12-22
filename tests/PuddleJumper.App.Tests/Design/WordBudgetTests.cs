@@ -69,8 +69,9 @@ public sealed class WordBudgetTests
     [InlineData("stopped, no numbers", 18)]
     [InlineData("needs putting right", 18)]
     [InlineData("switched off", 20)]
-    [InlineData("ready", 35)]
-    [InlineData("limited", 37)]
+    [InlineData("settings reset", 21)]
+    [InlineData("ready", 33)]
+    [InlineData("limited", 35)]
     [InlineData("helping", 33)]   // 30 until it said that sharing is working
     [InlineData("stopped", 39)]   // 35 until it said since when it is off
     [InlineData("warning", 37)]
@@ -172,11 +173,12 @@ public sealed class WordBudgetTests
     [InlineData("stopped, no numbers", 18)]
     [InlineData("needs putting right", 18)]
     [InlineData("switched off", 20)]
-    [InlineData("ready", 35)]
-    [InlineData("limited", 37)]
+    [InlineData("settings reset", 21)]
+    [InlineData("ready", 33)]
+    [InlineData("limited", 35)]
     [InlineData("helping", 33)]   // 30 until it said that sharing is working
     [InlineData("helping, limited", 37)]
-    [InlineData("ready, past months", 37)]
+    [InlineData("ready, past months", 35)]
     [InlineData("stopped", 39)]   // 35 until it said since when it is off
     [InlineData("warning", 37)]
     [InlineData("warning, helping", 36)]
@@ -200,15 +202,16 @@ public sealed class WordBudgetTests
     [Theory]
     [InlineData("ready to start", 5, 80)]   // every other fact a person might refuse over
     [InlineData("sharing, no numbers", 5, 40)]
-    [InlineData("stopped, no numbers", 5, 40)]
-    [InlineData("needs putting right", 5, 40)]
-    [InlineData("switched off", 5, 40)]
+    [InlineData("stopped, no numbers", 0, 0)]
+    [InlineData("needs putting right", 0, 0)]
+    [InlineData("switched off", 0, 0)]
     [InlineData("needs administrator", 5, 40)]
+    [InlineData("settings reset", 0, 0)]
     [InlineData("ready", 5, 104)]
     [InlineData("limited", 5, 127)]
     [InlineData("helping", 5, 104)]
     [InlineData("helping, limited", 5, 127)]
-    [InlineData("stopped", 5, 40)]
+    [InlineData("stopped", 0, 0)]
     [InlineData("warning", 5, 65)]
     [InlineData("warning, helping", 5, 65)]
     [InlineData("warning, limited", 5, 65)]
@@ -416,8 +419,8 @@ public sealed class WordBudgetTests
     /// </summary>
     private static readonly Dictionary<string, (int Shown, int Behind)> QuestionBudgets = new()
     {
-        ["Remove Puddle Jumper"] = (34, 30),
-        ["Remove Puddle Jumper (helping nobody)"] = (25, 30),   // stopped or not started: nobody moves, so the line says only what is deleted
+        ["Remove Puddle Jumper"] = (34, 16),
+        ["Remove Puddle Jumper (helping nobody)"] = (25, 16),   // stopped or not started: nobody moves, so the line says only what is deleted
         ["Delete the logs (button)"] = (29, 13),
         ["Delete the logs (turning logs off)"] = (38, 13),
         ["Delete the logs (button, other changes saved with it)"] = (39, 13),

@@ -14,6 +14,9 @@ public interface IProxyConf
 
     /// <summary>Replaces the file's whole content: a cut at any moment leaves the old content or the new, never part of each.</summary>
     void Write(string root, byte[] bytes);
+
+    /// <summary>As <see cref="Write"/>, and makes the file where there is none: only for settings that were lost.</summary>
+    void Restore(string root, byte[] bytes);
 }
 
 /// <summary>The proxy's own status page.</summary>
@@ -178,14 +181,15 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
         private Task Save(CancellationToken ct)
         {
             if (!_changed) { return Task.CompletedTask; }
+            _wroteConf = true;   // before the call: a write that fails at its last look may have put the new file in place
             op.Conf.Write(op.Root, _newBytes);
-            _wroteConf = true;
             return Task.CompletedTask;
         }
 
         private async Task Restore(CancellationToken ct)
         {
             if (!_wroteConf) { return; }
+            if (op.Conf.Read(op.Root).AsSpan().SequenceEqual(_oldBytes)) { _wroteConf = false; return; }
             op.Conf.Write(op.Root, _oldBytes);
             _wroteConf = false;
             if (await IsRunningOrPausedAsync(ct).ConfigureAwait(false)) { await _service.RunAsync(SnowflakeServiceCommands.ParamChange(op.Service), "asking Puddle Jumper to read its old settings again", ct).ConfigureAwait(false); }
@@ -374,12 +378,21 @@ public sealed class ProxyConfFile : IProxyConf
     }
 
     /// <inheritdoc />
-    public void Write(string root, byte[] bytes)
+    public void Write(string root, byte[] bytes) => Replace(root, bytes, mustBeThere: true);
+
+    /// <inheritdoc />
+    public void Restore(string root, byte[] bytes) => Replace(root, bytes, mustBeThere: false);
+
+    private static void Replace(string root, byte[] bytes, bool mustBeThere)
     {
         ArgumentNullException.ThrowIfNull(bytes);
         if (bytes.Length > MaxBytes) { throw new ArgumentException("Not a settings file.", nameof(bytes)); }
         using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
-        using (SafeFs.OpenChild(folder, SnowflakeLayout.ConfName, directory: false)) { }   // there, and no link: a file that is missing is not made here
+        try
+        {
+            using (SafeFs.OpenChild(folder, SnowflakeLayout.ConfName, directory: false)) { }   // no link
+        }
+        catch (Exception e) when (!mustBeThere && SafeFs.IsNotThere(e)) { }
         SafeFs.EnablePrivileges();   // setting the owner of the new file needs them
         WriteThenRename.Replace(folder, SnowflakeLayout.ConfName, bytes, SafeFs.FromSddl(FileSddl));
     }

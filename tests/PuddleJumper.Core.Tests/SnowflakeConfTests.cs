@@ -171,4 +171,62 @@ public sealed class SnowflakeConfTests
     [InlineData("MetricsPort=2000\npauseonmetered=1\n")]
     public void MalformedPauseOnMeteredIsRefused(string text) =>
         Assert.False(SnowflakeConf.TryParse(text, out _, out _));
+
+    // ---- what a damaged file still says
+
+    private static readonly SnowflakeSettings Whole = SnowflakeSetup.StartingSettings with { Capacity = 25, MetricsPort = 23456, CapGB = 50, CapDay = 7, CapSpread = true, PauseOnBattery = false, PauseOnMetered = true, Enabled = true, KeepLogs = false };
+
+    [Fact]
+    public void AWholeFileIsSalvagedAsItIs()
+    {
+        foreach (SnowflakeSettings s in new[] { Whole, Whole with { CapSpread = false, PauseOnMetered = false, KeepLogs = true }, Whole with { TestRun = true } })
+        {
+            Assert.Equal(new SnowflakeConf.Salvaged(s, LimitKnown: true, PortKnown: true), SnowflakeConf.Salvage(SnowflakeConf.Write(s)));
+        }
+    }
+
+    /// <summary>Wherever the file is cut, a limit is called known only when it is the person's own.</summary>
+    [Fact]
+    public void AFileCutShortAnywhereNeverGivesAWrongLimit()
+    {
+        string text = SnowflakeConf.Write(Whole);
+        for (int length = 0; length < text.Length; length++)
+        {
+            if (SnowflakeConf.TryParse(text[..length], out _, out _)) { continue; }   // settings to both readers, the sharing program's too: nothing to salvage
+            SnowflakeConf.Salvaged some = SnowflakeConf.Salvage(text[..length]);
+            if (some.LimitKnown) { Assert.Equal((Whole.CapGB, Whole.CapDay, Whole.CapSpread), (some.Settings.CapGB, some.Settings.CapDay, some.Settings.CapSpread)); }
+            if (some.PortKnown) { Assert.Equal(Whole.MetricsPort, some.Settings.MetricsPort); }
+        }
+    }
+
+    /// <summary>The same for a file with one line of it lost or turned to nothing readable.</summary>
+    [Fact]
+    public void AFileWithOneLineLostNeverGivesAWrongLimit()
+    {
+        string[] lines = SnowflakeConf.Write(Whole).Split('\n');
+        for (int i = 0; i < lines.Length - 1; i++)
+        {
+            foreach (string put in new[] { "\0\0\0\0\r", "\u00FF=\r", "CapGB=9999999999\r", "CapGB=51\r" })
+            {
+                string[] damaged = [.. lines];
+                damaged[i] = put;
+                SnowflakeConf.Salvaged some = SnowflakeConf.Salvage(string.Join('\n', damaged));
+                if (put == "CapGB=51\r" && lines[i].StartsWith("CapGB=", StringComparison.Ordinal)) { continue; }   // a whole file with another limit
+                if (some.LimitKnown) { Assert.Equal((Whole.CapGB, Whole.CapDay, Whole.CapSpread), (some.Settings.CapGB, some.Settings.CapDay, some.Settings.CapSpread)); }
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("nothing here")]
+    public void NothingReadableGivesTheStartingSettingsAndNoKnownLimit(string? text)
+    {
+        SnowflakeConf.Salvaged some = SnowflakeConf.Salvage(text);
+        Assert.False(some.LimitKnown);
+        Assert.False(some.PortKnown);
+        Assert.Equal(SnowflakeSetup.StartingSettings.Capacity, some.Settings.Capacity);
+        Assert.True(SnowflakeConf.TryParse(SnowflakeConf.Write(some.Settings with { MetricsPort = 23456 }), out _, out _));
+    }
 }

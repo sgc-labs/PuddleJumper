@@ -12,10 +12,14 @@ namespace PuddleJumper.Core;
 /// sharing that was stopped.
 /// <list type="table">
 /// <item><term>No service</term><description>Sharing is set up (<see cref="SnowflakeSetup.PlanForInstall"/>) and left stopped. A folder of ours left
-/// from before is cleared first; its settings and speed limit, when they can be read, are kept. A folder that is not ours refuses it there.</description></item>
+/// from before is cleared first; its settings, when they can be read, its speed limit and its totals are kept. A folder that is not ours refuses it there.</description></item>
 /// <item><term>A service of ours, its folder gone</term><description>The service is taken away, then sharing is set up.</description></item>
 /// <item><term>A service and folder of ours</term><description>The update's steps (<see cref="SnowflakeUpdate.PlanForInstall"/>): the pinned program put in
 /// place when another is there, sharing left on or stopped as it was found, the rules set as this version sets them, a missing home-network block added.</description></item>
+/// <item><term>The same, with settings that are gone or damaged, or switched off (Start sharing only)</term><description>What can still be read of the settings
+/// is kept and the file written again (<see cref="SnowflakeConf.Salvage"/>), or sharing is switched on; then the update's steps. The totals are not touched.</description></item>
+/// <item><term>A data limit that may have been lost, in any of these</term><description>The stop says so (<see cref="ProxyStop.SettingsReset"/>) and the step is
+/// <see cref="ResetStep"/>: the app then starts nothing until the person has been told.</description></item>
 /// <item><term>A service that is not provably Puddle Jumper's</term><description>Refused; nothing is changed.</description></item>
 /// </list>
 /// The look is made when the plan is: it only reads, and the steps of the plan it chooses check again before they change anything.
@@ -38,10 +42,11 @@ namespace PuddleJumper.Core;
 /// the account the setup program ran as becomes the reader only of sharing this run sets up. Any run of Windows Installer that reached the helper
 /// could name an account, so it is never let change who reads what is there. The app's Start sharing, behind Windows' prompt, names its own account.
 /// </param>
-public sealed class SnowflakeInstall(
+/// <param name="totals">What was shared before, carried over when a folder is made again; null where there is none to keep.</param>
+public sealed partial class SnowflakeInstall(
     SnowflakeSetup setup, SnowflakeUpdate update, IServiceManager sc, IEventSources events, IProxyFiles files, IProxyConf conf, IProxyStop stop, IServiceRecords records,
     string root, string service = SnowflakeProxy.ServiceName, ISpeedLimits? limits = null, Func<TimeSpan, CancellationToken, Task>? delay = null,
-    Func<bool>? administratorProtectionOn = null, bool byTheInstaller = false) : IElevatedOperation
+    Func<bool>? administratorProtectionOn = null, bool byTheInstaller = false, IProxyTotals? totals = null) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = "snowflake-install";
@@ -61,6 +66,17 @@ public sealed class SnowflakeInstall(
     /// <summary>The step that takes away a service of ours whose folder is gone.</summary>
     internal const string LeftoverStep = "Clearing the sharing left in Windows";
 
+    /// <summary>The step that writes damaged settings again with everything that could be read, the data limit among it.</summary>
+    public const string RepairStep = "Repairing the settings";
+
+    /// <summary>The step of a run that could not read the data limit back. The app looks for it: sharing is then not started by the same press.</summary>
+    public const string ResetStep = "Resetting the settings";
+
+    /// <summary>The step that switches on sharing that was switched off in Windows or in its settings.</summary>
+    public const string SwitchOnStep = "Switching sharing on";
+
+    private const string OursStep = "Checking that this sharing is yours";
+
     /// <inheritdoc />
     public string Name => OperationName;
 
@@ -77,50 +93,49 @@ public sealed class SnowflakeInstall(
         if ((administratorProtectionOn ?? WindowsElevation.AdministratorProtectionOn)()) { account = null; }
         _ = SnowflakeServiceCommands.Create(service, "x", SnowflakeLayout.ImagePath(root));   // throws for a name that is not plain
 
-        if (sc.Status(service) is null)
-        {
-            (SnowflakeSettings? keep, int rate) = Kept();
-            return setup.PlanForInstall(account, stop, EveryoneMayStartAndStop, StartedWhenMade, keep, rate);
-        }
+        if (sc.Status(service) is null) { return [.. MadeAgain(account, Kept(serviceThere: false))]; }
         bool folder = files.Exists(root) && !files.LeftEmptyByAnother(root);
         // Its own checks refuse a folder or service that is not provably ours. From the setup program no account is offered as the reader.
         if (folder && MustBeMadeAgain())
         {
-            (SnowflakeSettings? keep, int rate) = Kept();
             return
             [
-                new("Checking that this sharing is yours", RemakeCheck, Checks: true),
+                new(OursStep, RemakeCheck, Checks: true),
                 new(LeftoverStep, ClearForRemake),   // the set-up clears the folder; a run cut short between the two leaves a folder of ours with no service, which the next run sets up again
-                .. setup.PlanForInstall(account, stop, EveryoneMayStartAndStop, StartedWhenMade, keep, rate),
+                .. MadeAgain(account, Kept(serviceThere: true)),
             ];
         }
-        if (folder) { return update.PlanForInstall(byTheInstaller ? null : account, EveryoneMayStartAndStop, records); }
-        if (!records.ProvesPuddleJumper(service)) { return [new("Checking that this sharing is yours", NotOurs, Checks: true)]; }
+        if (folder) { return [.. byTheInstaller ? [] : Repairs(), .. update.PlanForInstall(byTheInstaller ? null : account, EveryoneMayStartAndStop, records)]; }
+        if (!records.ProvesPuddleJumper(service)) { return [new(OursStep, NotOurs, Checks: true)]; }
         return
         [
-            new("Checking that this sharing is yours", LeftoverCheck, Checks: true),
+            new(OursStep, LeftoverCheck, Checks: true),
             new(LeftoverStep, ClearLeftover),   // no undo: a service with no folder could not run, and the set-up after it makes a whole one
-            .. setup.PlanForInstall(account, stop, EveryoneMayStartAndStop, StartedWhenMade),
+            .. MadeAgain(account, Kept(serviceThere: true)),
         ];
     }
 
+    /// <summary>The set-up, with what was kept of sharing that was there before.</summary>
+    private IEnumerable<ElevatedStep> MadeAgain(string? account, KeptSharing kept)
+    {
+        IReadOnlyList<ElevatedStep> steps = setup.PlanForInstall(account, stop, EveryoneMayStartAndStop, StartedWhenMade, kept.Settings, kept.RateMbit,
+            kept.LimitLost ? ProxyStop.SettingsReset : null, kept.Totals.Count == 0 ? null : () => totals!.Put(root, kept.Totals));
+        // The step that leaves it stopped is the one that writes the word, so it is the one that says it.
+        return kept.LimitLost ? steps.Select(s => s.Say == SnowflakeSetup.StoppedStep ? s with { Say = ResetStep } : s) : steps;
+    }
+
     /// <summary>
-    /// Whether sharing of ours is there but cannot be used as it is, so it is cleared and set up again: its making was cut short
-    /// (<see cref="IProxyFiles.IsUnfinished"/>), or its settings are gone or are no settings. The second only behind Start sharing's prompt: clearing it
-    /// takes the totals with it, and the setup program changes nothing it was not asked to. Only a safe folder whose own marker proves it is Puddle
-    /// Jumper's; a file that is there and cannot be read just now is not one that is gone.
+    /// Whether sharing of ours is there but its making was cut short (<see cref="IProxyFiles.IsUnfinished"/>), so it is cleared and set up again.
+    /// Only a safe folder whose own marker proves it is Puddle Jumper's.
     /// </summary>
     private bool MustBeMadeAgain()
     {
-        try
-        {
-            if (files.FolderProblem(root) is not null || !SnowflakeLayout.MarkerProvesPuddleJumper(files.ReadMarker(root), service)) { return false; }
-            if (files.IsUnfinished(root)) { return true; }
-            return !byTheInstaller && !SnowflakeConf.TryParse(Encoding.ASCII.GetString(conf.Read(root)), out _, out _);
-        }
-        catch (Exception e) when (e is FileNotFoundException) { return !byTheInstaller; }
+        try { return FolderIsOurs() && files.IsUnfinished(root); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return false; }
     }
+
+    private bool FolderIsOurs() =>
+        files.Exists(root) && !files.LeftEmptyByAnother(root) && files.FolderProblem(root) is null && SnowflakeLayout.MarkerProvesPuddleJumper(files.ReadMarker(root), service);
 
     private Task RemakeCheck(CancellationToken ct)
     {
@@ -137,34 +152,59 @@ public sealed class SnowflakeInstall(
         await ClearService(ct).ConfigureAwait(false);
     }
 
+    /// <summary>What is kept of sharing that is made again.</summary>
+    /// <param name="Settings">Its settings, or null for the starting ones.</param>
+    /// <param name="RateMbit">Its speed limit, or 0.</param>
+    /// <param name="LimitLost">It may have had a data limit that could not be read back.</param>
+    /// <param name="Totals">What it had shared.</param>
+    private sealed record KeptSharing(SnowflakeSettings? Settings, int RateMbit, bool LimitLost, IReadOnlyDictionary<string, byte[]> Totals)
+    {
+        internal static KeptSharing Nothing(bool limitLost) => new(null, 0, limitLost, new Dictionary<string, byte[]>());
+    }
+
     /// <summary>
-    /// The settings and the speed limit of a folder of ours whose service is gone, for the set-up that replaces it. Only a folder that is safe and whose
-    /// marker proves it is Puddle Jumper's is read; anything that cannot be read gives the starting settings.
+    /// What can be kept of sharing that is made again. Only a folder that is safe and whose marker proves it is Puddle Jumper's is read.
+    /// With no folder, a service that was ever started by itself had settings, and they are lost; one whose making was cut short had none yet.
     /// </summary>
-    private (SnowflakeSettings? Settings, int RateMbit) Kept()
+    private KeptSharing Kept(bool serviceThere)
     {
         try
         {
-            if (!files.Exists(root) || files.LeftEmptyByAnother(root) || files.FolderProblem(root) is not null) { return (null, 0); }
-            if (!SnowflakeLayout.MarkerProvesPuddleJumper(files.ReadMarker(root), service)) { return (null, 0); }
-            if (!SnowflakeConf.TryParse(Encoding.ASCII.GetString(conf.Read(root)), out SnowflakeSettings? settings, out _)) { return (null, 0); }
-            int rate = 0;
-            try
-            {
-                if (limits?.Find(SnowflakeProxy.SpeedLimitName(service)) is { } limit
-                    && string.Equals(limit.ExePath, Path.Combine(root, SnowflakeLayout.ExeName), StringComparison.OrdinalIgnoreCase))
-                {
-                    rate = (int)Math.Clamp(limit.BitsPerSecond / 1_000_000L, 0, SnowflakeProxy.MaxMbit);
-                }
-            }
-            catch (Exception e) when (WindowsSpeedLimits.IsLookupFailure(e)) { rate = 0; }
-            return (settings! with { GeoIP = false, GeoIPv6 = false }, rate);   // the lists are found again by the set-up
+            if (!FolderIsOurs()) { return KeptSharing.Nothing(limitLost: serviceThere && !files.Exists(root) && StartTypeNow() is not "demand"); }
+            bool unfinished = files.IsUnfinished(root);
+            if (ReadConf() is not { } text) { return unfinished ? KeptSharing.Nothing(limitLost: false) : new KeptSharing(null, KeptRate(), LimitLost: true, KeptTotals()); }
+            if (SnowflakeConf.TryParse(text, out SnowflakeSettings? sound, out _)) { return new KeptSharing(Listless(sound!), KeptRate(), LimitLost: false, KeptTotals()); }
+            SnowflakeConf.Salvaged some = SnowflakeConf.Salvage(text);
+            return new KeptSharing(Listless(some.Settings), KeptRate(), !some.LimitKnown, KeptTotals());
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            return (null, 0);
+            return KeptSharing.Nothing(limitLost: true);   // there, and it could not be read
         }
+
+        static SnowflakeSettings Listless(SnowflakeSettings s) => s with { GeoIP = false, GeoIPv6 = false };   // the lists are found again by the set-up
     }
+
+    private IReadOnlyDictionary<string, byte[]> KeptTotals() => totals?.Read(root) ?? new Dictionary<string, byte[]>();
+
+    /// <summary>The settings file's text, or null when there is none.</summary>
+    private string? ReadConf()
+    {
+        try { return Encoding.ASCII.GetString(conf.Read(root)); }
+        catch (Exception e) when (SafeFs.IsNotThere(e)) { return null; }
+    }
+
+    private int KeptRate()
+    {
+        try
+        {
+            return limits?.Find(SnowflakeProxy.SpeedLimitName(service)) is { } limit && string.Equals(limit.ExePath, Path.Combine(root, SnowflakeLayout.ExeName), StringComparison.OrdinalIgnoreCase)
+                ? (int)Math.Clamp(limit.BitsPerSecond / 1_000_000L, 0, SnowflakeProxy.MaxMbit) : 0;
+        }
+        catch (Exception e) when (WindowsSpeedLimits.IsLookupFailure(e)) { return 0; }
+    }
+
+    private string? StartTypeNow() => new SnowflakeService(sc, delay).Config(service)?.StartType;
 
     private static Task NotOurs(CancellationToken ct) => throw new ElevatedRefusal(ElevatedWhy.NotThisProxy);
 

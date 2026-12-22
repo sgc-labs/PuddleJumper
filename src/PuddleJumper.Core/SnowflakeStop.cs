@@ -39,6 +39,12 @@ public static class ProxyStop
     /// <summary>A stop with no time: the name alone is the state.</summary>
     public static byte[] NoTime => [];
 
+    /// <summary>
+    /// A stop made because the settings, a data limit among them, could not be read back: sharing waits for the person to look at them. The sharing
+    /// program reads it as a stop with no time, and deletes it when the person starts sharing.
+    /// </summary>
+    public static byte[] SettingsReset => Encoding.ASCII.GetBytes("settings-reset\n");
+
     /// <summary>A stop made at this time, as the sharing program writes it: unix seconds in digits and a line end.</summary>
     public static byte[] Since(DateTimeOffset when) => Encoding.ASCII.GetBytes(when.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture) + "\n");
 }

@@ -79,12 +79,6 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// </summary>
     internal const string CheckConnection = "If this lasts an hour, your network, your internet provider, a firewall or an antivirus may be blocking it.";
 
-    /// <summary>
-    /// Learn more for a stop. It ends the proxy's run, so anyone using it moves to another volunteer's computer. After a Start it waits at least 3 minutes
-    /// before it helps again (<c>docs\proxy-host-facts.md</c>).
-    /// </summary>
-    internal const string StoppedMore = "Anyone who was being helped was moved to another volunteer's computer. After you press Start sharing, it can take a few minutes to start again.";
-
     /// <summary>What to show before the first reading is in (the window just opened, the tray just started): it is looking, so it does not say it is not running.</summary>
     public static SnowflakeSummary Looking { get; } = new(SummaryLevel.Paused, "Checking…", "It will be a moment.");
 
@@ -125,7 +119,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     public static SnowflakeSummary OnButSilent { get; } = new(SummaryLevel.Warning, "Cannot check sharing", "It may still be on.") { More = SupportMore };
 
     /// <summary>What a stop that is on file says of itself: the sharing program keeps it through a restart (<c>snowflake\host\choice.go</c>).</summary>
-    internal const string StaysOff = "It stays off until you start it.";
+    public const string StaysOff = "It stays off until you start it.";
 
     /// <summary>What a stop says that is not on file: an earlier sharing program keeps it only while it runs.</summary>
     internal const string StopEnds = "Stopped until this PC restarts.";
@@ -134,21 +128,31 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <param name="stop">What the stop's file says, or null when this account cannot tell.</param>
     public static SnowflakeSummary Stopped(StopFound? stop) => stop switch
     {
-        { There: false } => new(SummaryLevel.Paused, "Stopped", StopEnds) { More = StoppedMore, LineInTooltip = true },
-        { Since: { } since } => new(SummaryLevel.Paused, "Stopped", "Stopped since " + since.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture).Replace(' ', (char)0xA0) + ". " + StaysOff) { More = StoppedMore },
-        _ => new(SummaryLevel.Paused, "Stopped", StaysOff) { More = StoppedMore },
+        { SettingsReset: true } => SettingsWereReset,
+        { There: false } => new(SummaryLevel.Paused, "Stopped", StopEnds) { LineInTooltip = true },
+        { Since: { } since } => new(SummaryLevel.Paused, "Stopped", "Stopped since " + since.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture).Replace(' ', (char)0xA0) + ". " + StaysOff),
+        _ => new(SummaryLevel.Paused, "Stopped", StaysOff),
     };
 
     /// <summary>What a person is told before they start sharing for the first time: who connects, and what those people see.</summary>
     public const string FirstStartLine = "People whose internet is censored will connect through this PC. They can see its internet address.";
 
     /// <summary>The rest of what a person might refuse over, behind Learn more. About answers more questions, under "Is it safe for me?".</summary>
-    internal const string FirstStartMore = "The Tor Project's servers see the address too, and so do two servers, run by Google and BlackBerry, that help find it.\r\n\r\n"
-        + "What people send through this PC is encrypted, and Puddle Jumper cannot read it. Sites they visit do not see your address. They cannot reach your files.\r\n\r\n"
-        + "Sharing carries on after a restart, until you press Stop sharing. There is no data limit unless you set one in Settings.";
+    public const string FirstStartMore = "The Tor Project's servers see the address too, and so do two run by Google and BlackBerry.\r\n\r\n"
+        + "What people send is encrypted, and Puddle Jumper cannot read it. They cannot reach your files.\r\n\r\n"
+        + "Sharing carries on after a restart. There is no data limit unless you set one in Settings.";
 
     /// <summary>Nobody has started sharing from this Windows account yet: the button starts it, and what that means is said beside it.</summary>
     public static SnowflakeSummary ReadyToStart { get; } = new(SummaryLevel.Paused, "Ready to start", FirstStartLine) { More = FirstStartMore, StartsInWindow = true };
+
+    /// <summary>
+    /// The settings could not be read back and were set again, so a data limit may be gone: sharing waits (<see cref="ProxyStop.SettingsReset"/>).
+    /// The tray opens the window for it, where the line is, and does not start sharing.
+    /// </summary>
+    public static SnowflakeSummary SettingsWereReset { get; } = new(SummaryLevel.Warning, "Settings were reset", "Check them in Settings, then start sharing.") { StartsInWindow = true };
+
+    /// <summary>The same, said where a press of Start sharing ends without starting it.</summary>
+    public const string SettingsWereResetSentence = "Settings were reset. Check them in Settings first.";
 
     /// <summary>What a Windows account that may not read the numbers is told while sharing is on.</summary>
     internal const string NoNumbersLine = "Numbers are not shown on this Windows account.";
@@ -158,7 +162,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// </summary>
     public static SnowflakeSummary SharingWithoutNumbers { get; } = new(SummaryLevel.Good, "Sharing", NoNumbersLine)
     {
-        More = "Sharing is switched on. It can pause by itself, for example on battery or a limited-data connection.",
+        More = "It can pause by itself, for example on battery.",
         HasNoSharingHere = true,
     };
 
@@ -171,31 +175,28 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// </summary>
     public static SnowflakeSummary ProgramMissing { get; } = new(SummaryLevel.Problem, "Snowflake is missing", "Start sharing puts it back.")
     {
-        More = "An antivirus may have removed it. " + AsksFirst + " If it is removed again, allow it in your antivirus (Windows Security: Virus & threat protection, Protection history).",
+        More = "An antivirus may have removed it. If it goes again, " + AllowIt,
     };
 
-    private const string AsksFirst = "Windows asks for your permission first.";
+    private const string AllowIt = "allow it in Windows Security: Virus & threat protection, then Protection history.";
 
     /// <summary>
     /// The sharing program and the app's own copy are both gone. Installing again restores the copy, so the download page is offered
     /// (<see cref="ControlAction.GetUpdate"/>) and never Start.
     /// </summary>
-    public static SnowflakeSummary ProgramAndCopyMissing { get; } = new(SummaryLevel.Problem, "Snowflake is missing", "Its spare copy is gone too. Install again.")
+    public static SnowflakeSummary ProgramAndCopyMissing { get; } = new(SummaryLevel.Problem, "Snowflake is missing", "Install Puddle Jumper again.")
     {
-        More = "An antivirus may have removed Snowflake and Puddle Jumper's spare copy of it. Allow it in your antivirus first (Windows Security: Virus & threat protection, Protection history). Then install again and press Start sharing.",
+        More = "An antivirus may have removed it. First " + AllowIt,
     };
 
     /// <summary>Part of sharing is missing or half replaced, so it cannot run as it is. Start sharing puts it right.</summary>
-    public static SnowflakeSummary NeedsPuttingRight { get; } = new(SummaryLevel.Problem, "Not running", "Start sharing puts this right.")
-    {
-        More = "Part of sharing is missing from this PC. " + AsksFirst,
-    };
+    public static SnowflakeSummary NeedsPuttingRight { get; } = new(SummaryLevel.Problem, "Not running", "Start sharing puts this right.");
 
     /// <summary>What sharing says that is switched off, in Windows or in its settings.</summary>
     public const string SwitchedOffLine = "Sharing is switched off on this PC.";
 
     /// <summary>Sharing is switched off, in Windows or in its settings. Start sharing switches it on.</summary>
-    public static SnowflakeSummary SwitchedOff { get; } = new(SummaryLevel.Paused, "Switched off", SwitchedOffLine) { More = AsksFirst };
+    public static SnowflakeSummary SwitchedOff { get; } = new(SummaryLevel.Paused, "Switched off", SwitchedOffLine);
 
     /// <summary>
     /// An antivirus blocked the sharing program (<see cref="ControlResult.ProgramBlocked"/>). Only the person can allow it,
@@ -231,7 +232,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         if (Headline == ReadyToStart.Headline) { return this with { Headline = "Not sharing yet", Line = AdministratorLine, More = FirstStartLine + " " + AskAnAdministrator }; }
         if (Headline == ProgramMissing.Headline)
         {
-            return this with { Line = AdministratorLine, More = "An antivirus may have removed Snowflake. If it is removed again, allow it in your antivirus (Windows Security: Virus & threat protection, Protection history)." + Environment.NewLine + Environment.NewLine + AskAnAdministrator };
+            return this with { Line = AdministratorLine, More = "An antivirus may have removed it. If it goes again, " + AllowIt + Environment.NewLine + Environment.NewLine + AskAnAdministrator };
         }
         return Equals(NeedsPuttingRight) || Equals(SwitchedOff) ? this with { Line = AdministratorLine, More = AskAnAdministrator } : this;
     }
@@ -347,10 +348,10 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
                 : new(SummaryLevel.Good, helping, limited ? LimitLine : HelpingLine) { More = Network(r.Reach) + WorkingMore };   // always a line, so the cards below stay where the other states put them
         }
         if (problem) { return new(SummaryLevel.Warning, "Server not answering", NoNewPeople) { More = ServerDidNotAnswer + again + " " + CheckConnection + limit }; }
-        // The servers answer but nobody sent here could connect. Not "Ready to share", which would claim this PC can help.
+        // The servers answer but nobody sent here could connect. Not "Sharing", which would claim this PC can help.
         // The stricter-router sentence is left out: it says nothing needs changing, and a network that blocks these connections tests as strict anyway.
         if (r.UnopenedInARow >= UnreachableAfter) { return new(SummaryLevel.Warning, "Connections are failing", UnreachableLine) { More = Unreachable(r.UnopenedInARow) }; }
-        return new(SummaryLevel.Good, "Ready to share", limited ? LimitLine : "Waiting for someone to connect.") { More = Network(r.Reach) + WorkingMore };
+        return new(SummaryLevel.Good, "Sharing", limited ? LimitLine : "Waiting for someone to connect.") { More = Network(r.Reach) + WorkingMore };
     }
 
     /// <summary>

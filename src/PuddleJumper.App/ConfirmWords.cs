@@ -38,7 +38,7 @@ internal static class ConfirmWords
     internal static ConfirmCopy RemoveApp(bool helping = true) => new(
         "Remove Puddle Jumper from this PC?",
         "Sharing stops for good, and its settings, logs and totals are deleted." + (helping ? " Anyone using it is moved to another volunteer's computer." : string.Empty),
-        "Puddle Jumper closes and Windows removes it. Sharing that another app started is left as it is. You can install Puddle Jumper again later. " + AsksNext,
+        "Sharing that another app started is left as it is. " + AsksNext,
         AppUninstall.YesLabel,
         AppUninstall.NoLabel,
         Removes: true, AsksForPermission: true);

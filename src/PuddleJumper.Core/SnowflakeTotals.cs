@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using Sgc.Core;
+
+namespace PuddleJumper.Core;
+
+/// <summary>
+/// The files in the proxy's data folder that hold what was shared: this month's totals, which the data limit counts with, when counting began, and
+/// the months before. They are carried over, never read for meaning: the sharing program checks each as it starts and begins again at zero for one that is damaged.
+/// </summary>
+public interface IProxyTotals
+{
+    /// <summary>File name to content, for each that is there and can be read. Empty when there are none.</summary>
+    IReadOnlyDictionary<string, byte[]> Read(string root);
+
+    /// <summary>Puts them in the data folder of a proxy that has not run yet. One whose name is taken is left as it is.</summary>
+    void Put(string root, IReadOnlyDictionary<string, byte[]> files);
+}
+
+/// <summary>The totals in the proxy's real data folder, by handles that follow no link, as <see cref="ProxyStopFile"/> does.</summary>
+public sealed class ProxyTotalsFiles : IProxyTotals
+{
+    /// <summary>The files and the most bytes the sharing program reads of each (statePath, sinceName and pastName in snowflake\host).</summary>
+    internal static readonly IReadOnlyList<(string Name, int Most)> Names = [("state.json", 64 * 1024), ("totals-since.json", 4 * 1024), ("past-months.json", 64 * 1024)];
+
+    private const string FileSddl = "O:BAG:SY";
+
+    /// <inheritdoc />
+    public IReadOnlyDictionary<string, byte[]> Read(string root)
+    {
+        Dictionary<string, byte[]> found = new(StringComparer.Ordinal);
+        try
+        {
+            using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
+            using SafeNode data = SafeFs.OpenChild(folder, ProxyStop.DataFolder, directory: true);
+            foreach ((string name, int most) in Names)
+            {
+                try
+                {
+                    using SafeNode file = SafeFs.OpenChild(data, name, directory: false, SafeAccess.Read);
+                    found[name] = SafeFs.ReadAll(file, most);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // not there, or not one to carry over
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return found;
+    }
+
+    /// <inheritdoc />
+    public void Put(string root, IReadOnlyDictionary<string, byte[]> files)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        if (files.Count == 0) { return; }
+        using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
+        using SafeNode data = SafeFs.OpenChild(folder, ProxyStop.DataFolder, directory: true);
+        SafeFs.EnablePrivileges();   // setting the owner of a new file needs them
+        foreach ((string name, int most) in Names)
+        {
+            if (!files.TryGetValue(name, out byte[]? content) || content.Length > most) { continue; }
+            using SafeNode file = SafeFs.CreateChild(data, name, directory: false, SafeFs.FromSddl(FileSddl));
+            SafeFs.ReplaceAll(file, content);
+        }
+    }
+}

@@ -307,7 +307,7 @@
                 <!-- a quiet danger button: an outline and no fill, so it cannot be mistaken for the way to leave; its edge is on the column of the heading and the cards -->
                 <Button x:Name="ARemoveAll" Style="{DynamicResource Brand.Style.Button.QuietDanger}" Content="Remove Puddle Jumper…" HorizontalAlignment="Left" Margin="0,0,0,12" Visibility="Collapsed"
                         AutomationProperties.Name="Remove Puddle Jumper"
-                        AutomationProperties.HelpText="Removes Puddle Jumper from this PC, with sharing, its files and settings. Asks first." />
+                        AutomationProperties.HelpText="Removes sharing too. Asks first." />
             </StackPanel>
         </ScrollViewer>
 

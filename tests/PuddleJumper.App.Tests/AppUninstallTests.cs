@@ -185,9 +185,7 @@ public sealed class AppUninstallTests
         Assert.Contains("settings, logs and totals are deleted", copy.Line, StringComparison.Ordinal);
         Assert.Contains("Anyone using it is moved to another volunteer's computer", copy.Line, StringComparison.Ordinal);
         Assert.DoesNotContain("Chappa'ai", said, StringComparison.Ordinal);
-        Assert.Contains("Puddle Jumper closes and Windows removes it", copy.More, StringComparison.Ordinal);
         Assert.Contains("Windows asks for your permission next", said, StringComparison.Ordinal);   // once: sharing goes with the app
-        Assert.Contains("You can install Puddle Jumper again later", said, StringComparison.Ordinal);
         Assert.Equal((AppUninstall.YesLabel, AppUninstall.NoLabel), (copy.Yes, copy.No));
         foreach (string jargon in new[] { "service", "msiexec", "MSI", "product code", "helper", "elevat", "uninstall hook" })
         {
@@ -198,14 +196,12 @@ public sealed class AppUninstallTests
     [Fact]
     public void TheNoticesAfterwardsAreInPlainWords()
     {
-        Assert.Contains("find Puddle Jumper", AppUninstall.PressUninstall.Text, StringComparison.Ordinal);
-        Assert.Contains("press Uninstall", AppUninstall.PressUninstall.Text, StringComparison.Ordinal);
+        Assert.Equal("Find Puddle Jumper in Windows' list of installed apps, then uninstall it there.", AppUninstall.PressUninstall.Text);
         Assert.Null(AppUninstall.PressUninstall.Fix);   // the list is already open: Close only
         Assert.Equal("Open installed apps", AppUninstall.CouldNotStart.Fix);   // every fix is a button (DESIGN_SYSTEM.md section 11)
-        Assert.Contains("Press Open installed apps", AppUninstall.CouldNotStart.Text, StringComparison.Ordinal);   // the line names the button beside it
+        Assert.Equal("Nothing was changed. Uninstall it from Windows' list of installed apps.", AppUninstall.CouldNotStart.Text);
         Assert.Null(AppUninstall.ListDidNotOpen.Fix);   // the list itself did not open: a button that opens it would fail the same way
-        Assert.Contains("find Puddle Jumper and press Uninstall", AppUninstall.ListDidNotOpen.Text, StringComparison.Ordinal);
-        Assert.Contains("Open Start, type Add or remove programs", AppUninstall.ListDidNotOpen.Text, StringComparison.Ordinal);   // with no button, the way there is named (Start's search opens the list on Windows 10 and 11)
+        Assert.Contains("Search Start for Add or remove programs", AppUninstall.ListDidNotOpen.Text, StringComparison.Ordinal);   // with no button, the way there is named (Start's search opens the list on Windows 10 and 11)
         foreach (UninstallNotice notice in AppUninstall.AllNotices)
         {
             Assert.DoesNotContain("sharing", notice.Statement + notice.Text, StringComparison.OrdinalIgnoreCase);   // Windows takes it away with the app, so nothing has happened to it yet

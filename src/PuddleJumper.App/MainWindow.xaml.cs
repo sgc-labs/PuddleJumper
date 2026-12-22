@@ -1044,7 +1044,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void NoteHowItEnded(ElevatedOutcome outcome)
     {
-        if (outcome.Result.Done) { Note(string.Empty); }
+        if (outcome.Result.Done || outcome.Result.Reason == SnowflakeSummary.SettingsWereResetSentence) { Note(string.Empty); }   // the hero itself says that the settings were reset
         else if (outcome.Declined) { Note(NothingChanged); }
         else
         {

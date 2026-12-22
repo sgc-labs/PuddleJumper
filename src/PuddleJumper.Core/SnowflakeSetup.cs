@@ -67,9 +67,12 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
     /// <item>With <paramref name="startNow"/> false the service is left not running; Windows starts it, stopped, when the PC next starts.</item>
     /// <item><paramref name="keep"/> and <paramref name="keepRateMbit"/> are the settings and the speed limit of a folder of ours whose service is gone:
     /// they are used in place of the starting ones (the port is chosen again).</item>
+    /// <item><paramref name="stopContent"/> is what the stop says (<see cref="ProxyStop.NoTime"/> when null).</item>
+    /// <item><paramref name="putTotals"/> puts what was shared before in the new data folder, before the program first runs.</item>
     /// </list>
     /// </summary>
-    internal IReadOnlyList<ElevatedStep> PlanForInstall(string? readerSid, IProxyStop stop, bool everyone, bool startNow = true, SnowflakeSettings? keep = null, int keepRateMbit = 0)
+    internal IReadOnlyList<ElevatedStep> PlanForInstall(string? readerSid, IProxyStop stop, bool everyone, bool startNow = true, SnowflakeSettings? keep = null, int keepRateMbit = 0,
+        byte[]? stopContent = null, Action? putTotals = null)
     {
         ArgumentNullException.ThrowIfNull(stop);
         if (readerSid is not null) { _ = ServiceSddl.Trustee(readerSid); }   // throws for anything but a local or domain account
@@ -77,11 +80,11 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         _ = SnowflakeConf.Write(settings);
         _ = SnowflakeServiceCommands.Create(service, DisplayName, SnowflakeLayout.ImagePath(root));
         int rate = keepRateMbit is > 0 and <= SnowflakeProxy.MaxMbit && limits is not null ? keepRateMbit : 0;
-        return new Run(this, readerSid, settings, rate, bridgeAccepted: false, notCheckedAccepted: false, new ForInstall(stop, everyone, startNow)).Steps();
+        return new Run(this, readerSid, settings, rate, bridgeAccepted: false, notCheckedAccepted: false, new ForInstall(stop, everyone, startNow, stopContent ?? ProxyStop.NoTime, putTotals)).Steps();
     }
 
     /// <summary>What a set-up by the setup program does differently (<see cref="PlanForInstall"/>).</summary>
-    private sealed record ForInstall(IProxyStop Stop, bool Everyone, bool StartNow);
+    private sealed record ForInstall(IProxyStop Stop, bool Everyone, bool StartNow, byte[] StopContent, Action? PutTotals);
 
     /// <inheritdoc />
     public IReadOnlyList<ElevatedStep> Plan(IReadOnlyDictionary<string, JsonElement> args)
@@ -373,12 +376,14 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         }
 
         /// <summary>
-        /// Puts the person's stop in the new data folder, with no time: nobody has stopped sharing, it has not been started. It is there before
+        /// Puts the person's stop in the new data folder, and the totals that were kept. The stop has no time: nobody has stopped sharing, it has not been started. It is there before
         /// <see cref="Start"/> tells Windows to start the service by itself, so no start, by Windows or by anyone, shares before Start sharing is pressed.
         /// </summary>
         private Task LeaveStopped(CancellationToken ct)
         {
-            install!.Stop.Make(setup.Root, ProxyStop.NoTime);
+            install!.Stop.Make(setup.Root, install.StopContent);
+            try { install.PutTotals?.Invoke(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // counting begins again: no reason to have no sharing
             return Task.CompletedTask;
         }
 
@@ -408,6 +413,9 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             finally { await _service.StopAsync(setup.Service, ct).ConfigureAwait(false); }
         }
     }
+
+    /// <summary>A free port for the status page, for settings whose own was lost.</summary>
+    internal int FreePort() => SnowflakePorts.Pick(runtime.ListeningPorts(), runtime.ReservedPorts(), random);
 
     private IServiceManager Sc => sc;
 

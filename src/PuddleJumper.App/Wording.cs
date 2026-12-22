@@ -89,11 +89,11 @@ internal static class SafetyAnswers
 internal static class SwitchNotes
 {
     /// <summary>What Start does: a new run waits at least 3 minutes after the last one stopped, so it may not start at once.</summary>
-    internal const string StartHelp = "Starts sharing. It can take a few minutes to start.";
+    internal const string StartHelp = "It can take a few minutes to start.";
 
     /// <summary>What Start does where something has to be put right first.</summary>
-    internal const string PutRightHelp = "Starts sharing. Windows asks for your permission first.";
+    internal const string PutRightHelp = "Windows asks for your permission.";
 
     /// <summary>What Stop does: the run is ended, so anyone connected is dropped, and the stop is kept through a restart.</summary>
-    internal const string StopHelp = "Stops sharing, and it stays off until you start it. Anyone being helped is moved to another volunteer's computer.";
+    internal const string StopHelp = PuddleJumper.Core.SnowflakeSummary.StaysOff;
 }

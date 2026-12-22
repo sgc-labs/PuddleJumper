@@ -51,10 +51,10 @@ public sealed class FirstStartWordsTests
         Assert.Contains("Tor Project's servers see the address too", more, StringComparison.Ordinal);   // who else learns the address
         Assert.Contains("Google", more, StringComparison.Ordinal);
         Assert.Contains("BlackBerry", more, StringComparison.Ordinal);
-        Assert.Contains("What people send through this PC is encrypted", more, StringComparison.Ordinal);   // that it passes through
+        Assert.Contains("What people send is encrypted", more, StringComparison.Ordinal);   // that it passes through
         Assert.Contains("Puddle Jumper cannot read it", more, StringComparison.Ordinal);
         Assert.Contains("They cannot reach your files.", more, StringComparison.Ordinal);
-        Assert.Contains("Sharing carries on after a restart, until you press Stop sharing.", more, StringComparison.Ordinal);   // that it starts with Windows, and how it ends
+        Assert.Contains("Sharing carries on after a restart.", more, StringComparison.Ordinal);   // that it starts with Windows
         Assert.Contains("There is no data limit unless you set one in Settings.", more, StringComparison.Ordinal);
         Assert.Equal(0, SnowflakeSettings.Default(SnowflakePorts.Lowest).CapGB);   // and that is what sharing starts with
         foreach (string word in Jargon)

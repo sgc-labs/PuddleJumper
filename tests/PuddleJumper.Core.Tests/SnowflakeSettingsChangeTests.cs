@@ -195,6 +195,18 @@ public sealed class SnowflakeSettingsChangeTests
     }
 
     [Fact]
+    public async Task AWriteThatFailsWithTheNewFileInPlaceIsPutBack()
+    {
+        FakePc pc = await WithProxyAsync();
+        byte[] old = pc.Folder![SnowflakeLayout.ConfName];
+        pc.ConfWriteFailsAfter = true;
+        ElevatedResult r = await RunAsync(pc, ("capacity", 25));
+        Assert.False(r.Done);
+        Assert.True(r.Undone);
+        Assert.Equal(old, pc.Folder[SnowflakeLayout.ConfName]);
+    }
+
+    [Fact]
     public async Task AServiceThatDoesNotSettleChangesNothing()
     {
         FakePc pc = await WithProxyAsync();

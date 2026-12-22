@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Text;
+using Sgc.Core;
+
+namespace PuddleJumper.Core;
+
+/// <summary>
+/// What Start sharing puts right in sharing that is there and whole but for its settings, or switched off. Never done by the setup program: an administrator who
+/// switched sharing off keeps it off through an update, and only the person at the PC can be told that settings were lost.
+/// </summary>
+public sealed partial class SnowflakeInstall
+{
+    /// <summary>The steps before the update's own, or none when there is nothing to put right.</summary>
+    private IReadOnlyList<ElevatedStep> Repairs()
+    {
+        string? found;
+        try
+        {
+            if (!ProvablyOurs()) { return []; }   // the update's own check says why
+            found = ReadConf();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return []; }   // there, and held just now: not settings that are gone
+        bool sound = SnowflakeConf.TryParse(found, out SnowflakeSettings? settings, out _);
+        SnowflakeConf.Salvaged? some = sound ? null : SnowflakeConf.Salvage(found);
+        settings ??= some!.Settings;
+        bool off = !settings.Enabled || StartTypeNow() == "disabled";
+        if (sound && !off) { return []; }
+        Repair run = new(this, found, some);
+        return
+        [
+            new(OursStep, run.Check, Checks: true),
+            .. sound ? (ElevatedStep[])[] : [new(some!.LimitKnown ? RepairStep : ResetStep, run.WriteSettings, run.UndoStop)],
+            .. off ? (ElevatedStep[])[new(SwitchOnStep, run.SwitchOn, run.UndoSwitchOn)] : [],
+        ];
+    }
+
+    private bool ProvablyOurs() =>
+        files.Exists(root) && !files.LeftEmptyByAnother(root) && files.FolderProblem(root) is null
+        && files.ReadMarker(root) is { } marker && SnowflakeLayout.MarkerIsFor(marker, service)
+        && (SnowflakeLayout.MarkerProvesPuddleJumper(marker, service) || records.ProvesPuddleJumper(service))
+        && string.Equals(new SnowflakeService(sc, delay).Config(service)?.ImagePath, SnowflakeLayout.ImagePath(root), StringComparison.Ordinal);
+
+    private sealed class Repair(SnowflakeInstall op, string? found, SnowflakeConf.Salvaged? some)
+    {
+        private readonly SnowflakeService _service = op.Control();
+        private byte[]? _confWas;
+        private string? _typeWas;
+        private bool _wasUp;
+
+        /// <summary>Looked at again as the plan saw it.</summary>
+        internal Task Check(CancellationToken ct)
+        {
+            if (!op.ProvablyOurs()) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+            if (op.ReadConf() != found) { throw new InvalidOperationException("The settings changed while they were being checked."); }
+            return Task.CompletedTask;
+        }
+
+        /// <summary>
+        /// Writes the settings again with what could be read. The word that a limit was lost goes first, so no run cut short after the file is written
+        /// leaves sharing that starts by itself with no limit. The new file is not taken away if a later step fails: it holds all the old one did.
+        /// </summary>
+        internal async Task WriteSettings(CancellationToken ct)
+        {
+            if (await _service.StateAsync(op.Service, ct).ConfigureAwait(false) is not (null or "STOPPED"))
+            {
+                _wasUp = true;   // on settings it read before they were damaged
+                await _service.StopAsync(op.Service, ct).ConfigureAwait(false);
+            }
+            if (!some!.LimitKnown)
+            {
+                op.StopFile.Delete(op.Root);
+                op.StopFile.Make(op.Root, ProxyStop.SettingsReset);
+            }
+            SnowflakeSettings settings = some.PortKnown ? some.Settings : some.Settings with { MetricsPort = op.FreePort() };
+            op.Conf.Restore(op.Root, Encoding.ASCII.GetBytes(SnowflakeConf.Write(settings)));
+        }
+
+        /// <summary>A service this stopped is started again; the stop, if there is one, keeps it from sharing.</summary>
+        internal async Task UndoStop(CancellationToken ct)
+        {
+            if (_wasUp && await _service.StateAsync(op.Service, ct).ConfigureAwait(false) == "STOPPED") { _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false); }
+        }
+
+        internal async Task SwitchOn(CancellationToken ct)
+        {
+            byte[] now = op.Conf.Read(op.Root);
+            if (!SnowflakeConf.TryParse(Encoding.ASCII.GetString(now), out SnowflakeSettings? settings, out _)) { throw new InvalidOperationException("The settings are not whole."); }
+            string? type = _service.Config(op.Service, ct)?.StartType;
+            if (type == "disabled")
+            {
+                _typeWas = type;   // before the call: a change Windows made and reported as failed is put back too
+                await _service.RunAsync(SnowflakeServiceCommands.DelayedStart(op.Service), "starting it with Windows", ct).ConfigureAwait(false);
+            }
+            if (settings!.Enabled) { return; }
+            _confWas = now;
+            op.Conf.Write(op.Root, Encoding.ASCII.GetBytes(SnowflakeConf.Write(settings with { Enabled = true })));
+            await ReadAgain(ct).ConfigureAwait(false);
+        }
+
+        internal async Task UndoSwitchOn(CancellationToken ct)
+        {
+            if (_confWas is { } was && !op.Conf.Read(op.Root).AsSpan().SequenceEqual(was))
+            {
+                op.Conf.Write(op.Root, was);
+                await ReadAgain(ct).ConfigureAwait(false);
+            }
+            if (_typeWas is { } type) { await _service.RunAsync(SnowflakeServiceCommands.StartType(op.Service, type), "putting the start type back", ct).ConfigureAwait(false); }
+        }
+
+        /// <summary>A program that is up reads its settings when told; one that is not, when it starts.</summary>
+        private async Task ReadAgain(CancellationToken ct)
+        {
+            if (await _service.StateAsync(op.Service, ct).ConfigureAwait(false) is "RUNNING" or "PAUSED")
+            {
+                await _service.RunAsync(SnowflakeServiceCommands.ParamChange(op.Service), "asking it to read its settings again", ct).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private SnowflakeService Control() => new(sc, delay);
+
+    private int FreePort() => setup.FreePort();
+
+    private IServiceManager Sc => sc;
+
+    private IProxyConf Conf => conf;
+
+    private IProxyStop StopFile => stop;
+
+    private string Root => root;
+
+    private string Service => service;
+}

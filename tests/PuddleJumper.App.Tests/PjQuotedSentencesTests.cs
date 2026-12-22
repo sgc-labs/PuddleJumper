@@ -127,6 +127,7 @@ public sealed class PjQuotedSentencesTests
         },
         ["docs/release-notes-puddle-jumper-0.9.0.md"] = new(StringComparer.Ordinal)
         {
+            ["Ready to share"] = "0.9.0's headline while nobody was connected, since changed to Sharing",
             ["Start when I sign in"] = "0.9.0's name for the sign-in switch in Settings, since renamed to match setup's tick box",
             ["SGC Labs Snowflake proxy"] = "a name Windows shows",
             ["Tor Snowflake, run by Puddle Jumper"] = "a name Windows shows (the sharing program's file description, snowflake/verinfo/main.go)",
@@ -145,6 +146,7 @@ public sealed class PjQuotedSentencesTests
         },
         ["docs/release-notes-puddle-jumper-0.8.0-beta.md"] = new(StringComparer.Ordinal)
         {
+            ["Ready to share"] = "0.8.0's headline while nobody was connected, since changed to Sharing",
             ["SGC Labs Snowflake proxy"] = "a name Windows shows",
             ["Updates: absent, on purpose"] = "a section of the packaging page",
             ["What the MSI does"] = "a section of the packaging page",
@@ -394,7 +396,7 @@ public sealed class PjQuotedSentencesTests
 
     [Theory]
     [InlineData("Starting up")]
-    [InlineData("Ready to share")]
+    [InlineData("Waiting for someone to connect.")]
     [InlineData("Helping N people")]
     [InlineData("Helping 3 people")]
     [InlineData("Helping 1 person")]

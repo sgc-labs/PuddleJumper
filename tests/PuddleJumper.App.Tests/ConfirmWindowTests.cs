@@ -133,7 +133,6 @@ public sealed class ConfirmWindowTests
         Assert.Contains("moved to another volunteer's computer", app.Line, StringComparison.Ordinal);                                    // and who is affected
         Assert.DoesNotContain("Chappa'ai", app.More, StringComparison.Ordinal);
         Assert.Contains("Sharing that another app started is left as it is.", app.More, StringComparison.Ordinal);
-        Assert.Contains("You can install Puddle Jumper again later.", app.More, StringComparison.Ordinal);
         Assert.Contains("Windows asks for your permission", app.More, StringComparison.Ordinal);
 
         ConfirmCopy logs = ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere);

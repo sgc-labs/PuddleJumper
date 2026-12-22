@@ -153,6 +153,27 @@ public static class SnowflakeProxy
         }
     }
 
+    /// <summary>Whether the installed settings file is gone from a folder that is there, or is read and is no settings file. False when it cannot be told.</summary>
+    public static bool SettingsDamaged() => SettingsDamaged(RootPath);
+
+    internal static bool SettingsDamaged(string root)
+    {
+        try
+        {
+            using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
+            try
+            {
+                using SafeNode file = SafeFs.OpenChild(folder, SnowflakeLayout.ConfName, directory: false, SafeAccess.Read);
+                return !SnowflakeConf.TryParse(System.Text.Encoding.ASCII.GetString(SafeFs.ReadAll(file, MaxConfBytes)), out _, out _);
+            }
+            catch (Exception e) when (SafeFs.IsNotThere(e)) { return true; }
+        }
+        catch (Exception)
+        {
+            return false;   // the folder is not there or closed, or the file is held just now: read every few seconds, so the next look tells
+        }
+    }
+
     /// <summary>
     /// Fetches the proxy's reading from 127.0.0.1:<paramref name="port"/>. Returns null if nothing answers, the page is not the proxy's,
     /// or a process other than <paramref name="processId"/> (the service) took the connection: the page is trusted only from that process.

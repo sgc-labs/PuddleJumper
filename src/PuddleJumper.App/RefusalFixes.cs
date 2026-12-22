@@ -40,15 +40,36 @@ internal static class RefusalFixes
     {
         if (TestRun is { } fake) { return await ThenStart(await fake(operation, args), start, cancel); }
         RealPc.Counts.Reached(RealPcSeam.ElevatedHelper);   // the real one asks Windows for permission and starts the helper: a test never gets here
-        return await ElevatedFlow.RunAsync(owner, async (progress, c) => await ThenStart(await ElevatedLauncher.RunAsync(helper, operation, args, new RunAsHelperStarter(KeepsSupportLog(args)), progress, c, findFix: Find, installAgain: InstallAgain), start, c),
+        return await ElevatedFlow.RunAsync(owner, async (progress, c) =>
+        {
+            SettingsResetWatch watch = new(progress);
+            return await ThenStart(await ElevatedLauncher.RunAsync(helper, operation, args, new RunAsHelperStarter(KeepsSupportLog(args)), watch.Report, c, findFix: Find, installAgain: InstallAgain), start, c, () => watch.Seen);
+        },
             cancel, MainWindow.AppName, Apply, headlines ?? HeadlinesFor(operation));
     }
 
-    /// <summary>The outcome of a helper run that is followed by a start of sharing: what the start came to, when the helper is done and Windows did not take the start.</summary>
-    internal static async Task<ElevatedOutcome> ThenStart(ElevatedOutcome outcome, Func<CancellationToken, Task<ControlResult>>? start, CancellationToken cancel)
+    /// <summary>Passes the helper's progress on, and remembers whether it had to reset the settings (<see cref="SnowflakeInstall.ResetStep"/>). Heard from the helper itself, so it is known on an account that cannot read sharing's folder.</summary>
+    internal sealed class SettingsResetWatch(Action<ElevatedProgress> next)
+    {
+        /// <summary>True once the step was announced.</summary>
+        internal bool Seen { get; private set; }
+
+        internal void Report(ElevatedProgress progress)
+        {
+            Seen |= progress.Say == SnowflakeInstall.ResetStep;
+            next(progress);
+        }
+    }
+
+    /// <summary>
+    /// The outcome of a helper run that is followed by a start of sharing: what the start came to, when the helper is done and Windows did not take the start.
+    /// Settings that had to be reset may have held a data limit, so nothing is started then: the person is told instead.
+    /// </summary>
+    internal static async Task<ElevatedOutcome> ThenStart(ElevatedOutcome outcome, Func<CancellationToken, Task<ControlResult>>? start, CancellationToken cancel, Func<bool>? settingsWereReset = null)
     {
         ArgumentNullException.ThrowIfNull(outcome);
         if (start is null || !outcome.Result.Done) { return outcome; }
+        if (settingsWereReset?.Invoke() == true) { return outcome with { Result = new ElevatedResult(false, SnowflakeSummary.SettingsWereResetSentence, Undone: false) }; }
         ControlResult result = await start(cancel);
         return result == ControlResult.Done ? outcome : outcome with { Result = new ElevatedResult(false, SnowflakeServiceControl.Sentence(result, ControlAction.Start), Undone: false) };
     }

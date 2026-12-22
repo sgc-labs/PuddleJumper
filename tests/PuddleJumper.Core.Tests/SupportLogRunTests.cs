@@ -152,7 +152,14 @@ public sealed class SupportLogRunTests
             PutRight(new FakePc()),                                                                                        // no sharing
             PutRight(new FakePc { ServiceState = "STOPPED", ServiceRecord = RegistryServiceRecords.RecordValue }),         // a service whose folder is gone
             PutRight(new FakePc { ServiceState = "STOPPED", Folder = [], FolderRoot = root }),                             // sharing that is there
+            PutRight(Ours(string.Empty)),                                                                                  // its settings gone, and the limit with them
+            PutRight(Ours(SnowflakeConf.Write(SnowflakeSetup.StartingSettings with { MetricsPort = 23456, Enabled = false }).Replace("Capacity=10", "Capacity=ten", StringComparison.Ordinal))),   // damaged but for the limit, and switched off
         ];
+        FakePc Ours(string settings) => new()
+        {
+            ServiceState = "STOPPED", ServiceRecord = RegistryServiceRecords.RecordValue, ImagePath = SnowflakeLayout.ImagePath(root), FolderRoot = root,
+            Folder = new() { [SnowflakeLayout.MarkerName] = System.Text.Encoding.ASCII.GetBytes("service=SgcSnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\n"), [SnowflakeLayout.ConfName] = System.Text.Encoding.ASCII.GetBytes(settings) },
+        };
         SnowflakeInstall PutRight(FakePc on) => new(
             new SnowflakeSetup(on, on, on, on, on, FakePc.ExeSha, root, "SgcSnowflake", delay: (_, _) => Task.CompletedTask, random: _ => 1, inventory: on, limits: on, geoIp: on, blocks: blocks, records: on),
             new SnowflakeUpdate(on, on, on, on, on, FakePc.ExeSha, on, on, on, root, "SgcSnowflake", (_, _) => Task.CompletedTask, blocks, stop: on),

@@ -274,7 +274,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     {
         Log.Add("folder remove");
         if (FailRemoveFolder) { throw new IOException("in use"); }
-        if (FolderRoot == root) { FolderRoot = null; Folder = null; StopContent = null; }   // the stop file is in its data folder and goes with it
+        if (FolderRoot == root) { FolderRoot = null; Folder = null; StopContent = null; Totals = []; }   // the stop file is in its data folder and goes with it
         return Task.CompletedTask;
     }
 
@@ -348,6 +348,16 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     {
         Log.Add("conf write");
         if (ConfWriteFails) { throw new IOException("locked"); }
+        Folder![SnowflakeLayout.ConfName] = bytes;
+        if (ConfWriteFailsAfter) { ConfWriteFailsAfter = false; throw new IOException("not the file that was written"); }
+    }
+
+    /// <summary>The next settings write puts the file in place and then fails at its last look.</summary>
+    public bool ConfWriteFailsAfter { get; set; }
+
+    public void Restore(string root, byte[] bytes)
+    {
+        Log.Add("conf restore");
         Folder![SnowflakeLayout.ConfName] = bytes;
     }
 

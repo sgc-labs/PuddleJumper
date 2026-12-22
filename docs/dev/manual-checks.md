@@ -26,7 +26,7 @@ On a Windows account that has never started or stopped sharing (main window says
 |---|---|---|---|
 | Open the main window | "Ready to start" and "People whose internet is censored will connect through this PC. They can see its internet address." are said; what is heard and in what order: not known, record | design 11.1; `SnowflakeSummary.ReadyToStart` | |
 | Tab to Learn more and open it | Its state is said; the rest is read: who else sees the address, that what people send is encrypted, that sharing carries on after a restart until Stop sharing, and that there is no data limit unless you set one | same | |
-| Press Start sharing | Name "Start sharing", help "Starts sharing. It can take a few minutes to start."; with the shield on it, "Starts sharing. Windows asks for your permission first." No other window asks first, unless Tor is found on this PC | `SwitchNotes` | |
+| Press Start sharing | Name "Start sharing", help "It can take a few minutes to start."; with the shield on it, "Windows asks for your permission." No other window asks first, unless Tor is found on this PC | `SwitchNotes` | |
 | Press Stop sharing | "Stopped" and its line are said once; Start sharing is offered | design 11.1 | |
 
 ## 3. Narrator: About
@@ -92,7 +92,7 @@ Do it during the boot of check 6: when the window offers Start sharing and `Get-
 | Service still starting after 30 s | Still "Starting up" for up to 3 minutes while Windows says it is starting or running; never "Did not stay on" | `ProxyStatus.StartPatience` | |
 | Service stopped after the press | "Did not stay on", "Start it again.", Start sharing, once Windows is asked again (every 30 s) | same | |
 | In a test VM only: stop sharing, rename `sgc-snowflake.exe` away, open the window | "Snowflake is missing", "Start sharing puts it back.", Start sharing with the shield; Windows asks permission, and sharing starts (#81) | design 11.1 (Snowflake is missing row) | |
-| In a test VM only: as above, and rename the copy of `sgc-snowflake.exe` in Puddle Jumper's own folder away too | "Snowflake is missing", "Its spare copy is gone too. Install again.", Open the download page and no Start; after installing again, press Start sharing | |
+| In a test VM only: as above, and rename the copy of `sgc-snowflake.exe` in Puddle Jumper's own folder away too | "Snowflake is missing", "Install Puddle Jumper again.", Open the download page and no Start; after installing again, press Start sharing | |
 | In a test VM only: have the antivirus block the program (the EICAR test file is not the program, so record how it was blocked), press Start sharing | "Blocked by your antivirus", "Allow sgc-snowflake.exe, Puddle Jumper's sharing program, in your antivirus.", Open Windows Security, which opens it, and Check again beside it: after allowing the file, Check again brings back Start sharing (#82, #243); if this cannot be made to happen, record not known | design 11.1 (Blocked row) | |
 | What the window says if you then end the service yourself (`sc stop`, administrator prompt) and Windows restarts it by its own recovery setting | Not known: record | none | |
 

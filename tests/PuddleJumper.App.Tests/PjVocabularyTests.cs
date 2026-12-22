@@ -134,7 +134,7 @@ public sealed class PjVocabularyTests
         absent.NoteNotInstalled();
         yield return absent.Show(null, now).Summary;
         ProxyStatus ready = new() { AccountCanApprove = false, HasShared = () => false };
-        ready.NoteDetails(new ServiceDetails(false, false, false, false, new StopFound(true)));
+        ready.NoteDetails(new ServiceDetails(Stop: new StopFound(true)));
         ready.NoteStopped(true);
         yield return ready.Show(null, now).Summary;
     }

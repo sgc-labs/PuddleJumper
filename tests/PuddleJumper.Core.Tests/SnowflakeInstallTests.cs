@@ -23,14 +23,16 @@ public sealed class SnowflakeInstallTests
     {
         SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask, random: _ => 1, inventory: pc, limits: pc, records: pc);
         SnowflakeUpdate update = new(pc, pc, pc, pc, pc, FakePc.ExeSha, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, stop: pc);
-        return new SnowflakeInstall(setup, update, pc, pc, pc, pc, pc, pc, Root, Service, pc, (_, _) => Task.CompletedTask, () => protection, byTheInstaller);
+        return new SnowflakeInstall(setup, update, pc, pc, pc, pc, pc, pc, Root, Service, pc, (_, _) => Task.CompletedTask, () => protection, byTheInstaller, pc);
     }
 
     private static Dictionary<string, JsonElement> Args(string? account = FakePc.UserSid) =>
         account is null ? [] : new() { ["userSid"] = JsonSerializer.SerializeToElement(account) };
 
-    private static Task<ElevatedResult> RunAsync(FakePc pc, string? account = FakePc.UserSid, bool protection = false, bool byTheInstaller = false) =>
-        ElevatedRunner.RunAsync(Install(pc, protection, byTheInstaller), new ElevatedRequest(SnowflakeInstall.OperationName, Args(account), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+    private static Task<ElevatedResult> RunAsync(FakePc pc, string? account = FakePc.UserSid, bool protection = false, bool byTheInstaller = false, List<string>? said = null) =>
+        ElevatedRunner.RunAsync(Install(pc, protection, byTheInstaller), new ElevatedRequest(SnowflakeInstall.OperationName, Args(account), Guid.NewGuid().ToString("D")), p => { said?.Add(p.Say); return Task.CompletedTask; }, CancellationToken.None);
+
+    private static readonly byte[] MonthSoFar = Encoding.ASCII.GetBytes("{\"month\":41}");
 
     /// <summary>A PC with sharing as an earlier version's set-up left it: running, this account its one person, the program before the upgrade.</summary>
     private static async Task<FakePc> WithEarlierSetUpAsync(string state = "RUNNING", bool oldProgram = true)
@@ -348,28 +350,175 @@ public sealed class SnowflakeInstallTests
         Assert.Equal(FakePc.UserSid, pc.FolderReaderSid);
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("not settings")]
-    public async Task DamagedSettingsArePutRightByStartSharingAndLeftAloneByTheSetupProgram(string? content)
+    /// <summary>Sharing set up with a 50 GB limit from day 7, whose settings file is then changed by <paramref name="damage"/> (null: deleted).</summary>
+    private static async Task<FakePc> WithDamagedSettingsAsync(Func<string, string?> damage, string state = "STOPPED")
     {
-        async Task<FakePc> Damaged()
+        FakePc pc = await WithEarlierSetUpAsync(state);
+        pc.Totals["state.json"] = MonthSoFar;
+        string text = Encoding.ASCII.GetString(pc.Folder![SnowflakeLayout.ConfName]);
+        if (damage(text) is { } left) { pc.Folder[SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes(left); }
+        else { pc.Folder.Remove(SnowflakeLayout.ConfName); }
+        return pc;
+    }
+
+    [Fact]
+    public async Task DamagedSettingsKeepWhatCanBeReadAndTheTotals()
+    {
+        FakePc pc = await WithDamagedSettingsAsync(text => text.Replace("Capacity=25", "Capacity=2\u00015", StringComparison.Ordinal));
+        List<string> said = [];
+        Assert.True((await RunAsync(pc, said: said)).Done);
+        SnowflakeSettings s = pc.Settings();
+        Assert.Equal((SnowflakeSetup.StartingSettings.Capacity, 50, 7, false, false), (s.Capacity, s.CapGB, s.CapDay, s.PauseOnBattery, s.PauseOnMetered));
+        Assert.Equal(MonthSoFar, pc.Totals["state.json"]);
+        Assert.Null(pc.StopContent);                                    // the limit is known: Start sharing goes on to start it
+        Assert.Contains(SnowflakeInstall.RepairStep, said);
+        Assert.DoesNotContain(SnowflakeInstall.ResetStep, said);
+        Assert.DoesNotContain("sc delete", pc.Log);
+        Assert.DoesNotContain("folder remove", pc.Log);
+        Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
+    }
+
+    [Theory]
+    [InlineData(null)]                 // no file
+    [InlineData("")]                   // cut to nothing
+    [InlineData("not settings")]
+    [InlineData("limit")]              // everything but the limit
+    [InlineData("cut")]                // cut short at the limit
+    public async Task ALimitThatCannotBeReadBackLeavesSharingStoppedAndSaysSo(string? left)
+    {
+        FakePc pc = await WithDamagedSettingsAsync(text => left switch
         {
-            FakePc made = await WithEarlierSetUpAsync("STOPPED");
-            if (content is null) { made.Folder!.Remove(SnowflakeLayout.ConfName); } else { made.Folder![SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes(content); }
-            return made;
-        }
+            "limit" => text.Replace("CapGB=50", "CapGB=", StringComparison.Ordinal),
+            "cut" => text[..(text.IndexOf("CapGB=50", StringComparison.Ordinal) + 4)],
+            _ => left,
+        });
+        List<string> said = [];
+        Assert.True((await RunAsync(pc, said: said)).Done);
+        Assert.Equal(ProxyStop.SettingsReset, pc.StopContent);
+        Assert.Equal(0, pc.Settings().CapGB);
+        Assert.Contains(SnowflakeInstall.ResetStep, said);
+        Assert.True(pc.Log.IndexOf("stop make") < pc.Log.IndexOf("conf restore"));   // a run cut short in between has no settings to share with
+        Assert.Equal(MonthSoFar, pc.Totals["state.json"]);
+        Assert.NotEqual("RUNNING", pc.ServiceState);
+        Assert.DoesNotContain("sc delete", pc.Log);
+    }
 
-        FakePc pc = await Damaged();
+    [Fact]
+    public async Task DamagedTotalsWithSoundSettingsNeedNothingPutRight()
+    {
+        FakePc pc = await WithEarlierSetUpAsync("STOPPED");
+        byte[] damaged = Encoding.ASCII.GetBytes("{\"month\":");
+        pc.Totals["state.json"] = damaged;                               // the sharing program itself begins again at zero for it
+        byte[] settings = pc.Folder![SnowflakeLayout.ConfName];
         Assert.True((await RunAsync(pc)).Done);
-        Assert.Equal(SnowflakeSetup.StartingSettings.CapGB, pc.Settings().CapGB);
-        Assert.Equal("PAUSED", pc.ServiceState);
+        Assert.Equal(settings, pc.Folder[SnowflakeLayout.ConfName]);
+        Assert.Equal(damaged, pc.Totals["state.json"]);
+        Assert.Null(pc.StopContent);
+        Assert.DoesNotContain("conf restore", pc.Log);
+    }
 
-        FakePc installing = await Damaged();
-        ElevatedResult refused = await RunAsync(installing, byTheInstaller: true);
+    [Fact]
+    public async Task DamagedSettingsAndDamagedTotalsTogetherStillWaitForThePerson()
+    {
+        FakePc pc = await WithDamagedSettingsAsync(_ => "\0\0\0\0");
+        pc.Totals["state.json"] = [0, 0, 0];
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal(ProxyStop.SettingsReset, pc.StopContent);
+        Assert.Equal([0, 0, 0], pc.Totals["state.json"]);
+        Assert.Equal(SnowflakeSetup.StartingSettings.Capacity, pc.Settings().Capacity);
+    }
+
+    [Fact]
+    public async Task ThePersonsOwnStopBecomesTheOneThatSaysTheSettingsWereReset()
+    {
+        FakePc pc = await WithDamagedSettingsAsync(_ => null, "PAUSED");
+        pc.StopContent = ProxyStop.NoTime;
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal(ProxyStop.SettingsReset, pc.StopContent);
+        Assert.NotEqual("RUNNING", pc.ServiceState);
+    }
+
+    [Fact]
+    public async Task TheSetupProgramLeavesDamagedSettingsAlone()
+    {
+        FakePc pc = await WithDamagedSettingsAsync(_ => "not settings");
+        ElevatedResult refused = await RunAsync(pc, byTheInstaller: true);
         Assert.False(refused.Done);
         Assert.Equal(ElevatedWhy.SettingsNotUsable, refused.Why);
-        Assert.DoesNotContain("sc delete", installing.Log);
+        Assert.DoesNotContain("conf restore", pc.Log);
+    }
+
+    [Fact]
+    public async Task SettingsThatChangedAfterThePlanAreNotWrittenOver()
+    {
+        FakePc pc = await WithDamagedSettingsAsync(_ => "not settings");
+        SnowflakeInstall op = Install(pc);
+        IReadOnlyList<ElevatedStep> steps = op.Plan(Args());
+        byte[] put = Encoding.ASCII.GetBytes("someone put this back");
+        pc.Folder![SnowflakeLayout.ConfName] = put;
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => steps[0].Do(CancellationToken.None));
+        Assert.Equal(put, pc.Folder[SnowflakeLayout.ConfName]);
+    }
+
+    // ---- made again: what is kept
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WithTheServiceGoneTheTotalsAreCarriedOverAndALostLimitIsSaid(bool damaged)
+    {
+        FakePc pc = await WithDamagedSettingsAsync(text => damaged ? "not settings" : text);
+        pc.ServiceState = null;
+        pc.ServiceRecord = null;
+        pc.Sddl = FakePc.Original;
+        List<string> said = [];
+        Assert.True((await RunAsync(pc, said: said)).Done);
+        Assert.Equal(MonthSoFar, pc.Totals["state.json"]);
+        Assert.True(pc.Log.IndexOf("folder create") < pc.Log.IndexOf("totals put"));
+        Assert.True(pc.Log.IndexOf("totals put") < pc.Log.IndexOf("sc start"));
+        Assert.Equal(damaged ? 0 : 50, pc.Settings().CapGB);
+        Assert.Equal(damaged ? ProxyStop.SettingsReset : ProxyStop.NoTime, pc.StopContent);
+        Assert.Equal(damaged, said.Contains(SnowflakeInstall.ResetStep));
+    }
+
+    [Theory]
+    [InlineData("delayed-auto", true)]   // it had been started, so it had settings
+    [InlineData("demand", false)]        // a making cut short before Windows was told to start it
+    public async Task WithItsFolderGoneSharingSaysTheSettingsWereResetOnlyWhereItHadSome(string startType, bool said)
+    {
+        FakePc pc = await WithEarlierSetUpAsync("STOPPED");
+        (pc.StartType, pc.FolderRoot, pc.Folder) = (startType, null, null);
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal(said ? ProxyStop.SettingsReset : ProxyStop.NoTime, pc.StopContent);
+    }
+
+    // ---- switched off
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StartSharingSwitchesItOnAndTheSetupProgramDoesNot(bool byTheInstaller)
+    {
+        FakePc pc = await WithEarlierSetUpAsync("STOPPED");
+        pc.StartType = "disabled";
+        pc.Folder![SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes(SnowflakeConf.Write(pc.Settings() with { Enabled = false }));
+        Assert.True((await RunAsync(pc, byTheInstaller: byTheInstaller)).Done);
+        Assert.Equal((byTheInstaller ? "disabled" : "delayed-auto", !byTheInstaller), (pc.StartType, pc.Settings().Enabled));
+        Assert.Equal(50, pc.Settings().CapGB);
+        Assert.DoesNotContain("sc start", pc.Log);
+    }
+
+    [Fact]
+    public async Task SwitchingOnIsUndoneWhenALaterStepFails()
+    {
+        FakePc pc = await WithEarlierSetUpAsync("STOPPED");
+        pc.StartType = "disabled";
+        byte[] off = Encoding.ASCII.GetBytes(SnowflakeConf.Write(pc.Settings() with { Enabled = false }));
+        pc.Folder![SnowflakeLayout.ConfName] = off;
+        pc.SdSetNotKept = true;
+        Assert.False((await RunAsync(pc)).Done);
+        Assert.Equal("disabled", pc.StartType);
+        Assert.Equal(off, pc.Folder[SnowflakeLayout.ConfName]);
     }
 
     [Fact]
@@ -460,17 +609,6 @@ public sealed class SnowflakeInstallTests
         pc.ServiceRecord = null;   // the marker's own line proves it
         Assert.True((await RunAsync(pc)).Done);
         Assert.Equal(RegistryServiceRecords.RecordValue, pc.ServiceRecord);
-    }
-
-    [Fact]
-    public async Task AServiceSwitchedOffInWindowsIsLeftSwitchedOff()
-    {
-        FakePc pc = await WithEarlierSetUpAsync("STOPPED");
-        pc.StartType = "disabled";
-        Assert.True((await RunAsync(pc)).Done);
-        Assert.Equal("disabled", pc.StartType);
-        Assert.Equal("STOPPED", pc.ServiceState);
-        Assert.DoesNotContain("sc start", pc.Log);
     }
 
     [Theory]

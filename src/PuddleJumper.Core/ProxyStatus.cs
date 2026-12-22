@@ -152,8 +152,8 @@ public sealed class ProxyStatus
             _trayShowsWhatWindowsSaid = false;
         }
         bool notSetUp = reading is null && _notInstalled;
-        // The service is there with no folder, or its program's replacement was cut short: it cannot run as it is.
-        bool damaged = reading is null && (IsLeftBehind || (_program == SharingProgramState.NeedsRepair && _stopped)) && !notSetUp && !starting;
+        // The service is there with no folder or no settings it can read, or its program's replacement was cut short: it cannot run as it is.
+        bool damaged = reading is null && (IsLeftBehind || (_stopped && (_details.SettingsDamaged || _program == SharingProgramState.NeedsRepair))) && !notSetUp && !starting;
         // The service's program is gone: nothing can start until it is put back, so say and offer that before a press outcome.
         bool missing = reading is null && IsProgramMissing && !notSetUp && !starting && !damaged;
         bool off = reading is null && _stopped && _details.SwitchedOff && !notSetUp && !starting && !damaged && !missing;
@@ -197,19 +197,20 @@ public sealed class ProxyStatus
 
     /// <summary>A stop as this account gets it: one that says no time, on an account that never shared, is the setup program's own, before the first Start.</summary>
     private SnowflakeSummary StoppedOrNew(StopFound? stop) =>
+        stop is { SettingsReset: true } && !HasShared() ? SnowflakeSummary.SettingsWereReset with { More = SnowflakeSummary.FirstStartLine + "\r\n\r\n" + SnowflakeSummary.FirstStartMore } :   // nor is what sharing means left out
         stop is not { There: false } and not { Since: not null } && !HasShared() ? SnowflakeSummary.ReadyToStart : SnowflakeSummary.Stopped(stop);
 
     /// <summary>
     /// The view as this account gets it. A standard account is not offered what needs an administrator, nor any account Start or Stop without Windows' right to them; the text says
     /// what happens instead. For an administrator Start becomes <see cref="ControlAction.PutRight"/> where a plain start would leave something as it should not stay: an earlier
-    /// sharing program in place, no account that may read the numbers, or no right for this account.
+    /// sharing program in place, or no right for this account. That no account may read the numbers is no reason to ask: sharing works without them.
     /// </summary>
     private ProxyView Offered(SnowflakeReading? reading, SnowflakeSummary summary, ControlAction action, DateTimeOffset now)
     {
         if (AccountCanApprove)
         {
             bool old = _program is SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair or SharingProgramState.Different;
-            if (action == ControlAction.Start && (old || _details.NoReader || !MayControl())) { action = ControlAction.PutRight; }
+            if (action == ControlAction.Start && (old || !MayControl())) { action = ControlAction.PutRight; }
             else if (action == ControlAction.Stop && !MayControl()) { return new(reading, summary.WithoutTheButtons(), ControlAction.None, now); }
             return new(reading, summary, action, now);
         }

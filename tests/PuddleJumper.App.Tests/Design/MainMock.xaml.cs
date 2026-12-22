@@ -24,7 +24,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
 
     /// <summary>Installed, and nobody has pressed Start sharing on this Windows account yet: what a person agrees to is on show beside the button.</summary>
     public static MainMockState ReadyToStart { get; } = new("ready to start", SummaryLevel.Paused, "Ready to start", FirstLine, "Start sharing", false,
-        "The Tor Project's servers see the address too, and so do two servers, run by Google and BlackBerry, that help find it.\r\n\r\nWhat people send through this PC is encrypted, and Puddle Jumper cannot read it. Sites they visit do not see your address. They cannot reach your files.\r\n\r\nSharing carries on after a restart, until you press Stop sharing. There is no data limit unless you set one in Settings.");
+        SnowflakeSummary.FirstStartMore);
 
     /// <summary>Sharing is not there and only an administrator can put it there: no button for a standard account.</summary>
     public static MainMockState NeedsAdministrator { get; } = new("needs administrator", SummaryLevel.Paused, "Not sharing yet", "An administrator has to start sharing.", null, false,
@@ -32,7 +32,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
 
     /// <summary>Another Windows account's view while sharing is on: whether it shares, and the button, and no numbers or settings.</summary>
     public static MainMockState SharingNoNumbers { get; } = new("sharing, no numbers", SummaryLevel.Good, "Sharing", "Numbers are not shown on this Windows account.", "Stop sharing", false,
-        "Sharing is switched on. It can pause by itself, for example on battery or a limited-data connection.", NoNumbers: true);
+        "It can pause by itself, for example on battery.", NoNumbers: true);
 
     /// <summary>The same while a person has stopped it.</summary>
     public static MainMockState StoppedNoNumbers { get; } = new("stopped, no numbers", SummaryLevel.Paused, "Stopped", "It stays off until you start it.", "Start sharing", false,
@@ -40,18 +40,21 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
 
     /// <summary>Part of sharing is missing or half replaced: the one button puts it right.</summary>
     public static MainMockState NeedsPuttingRight { get; } = new("needs putting right", SummaryLevel.Problem, "Not running", "Start sharing puts this right.", "Start sharing", false,
-        "Part of sharing is missing from this PC. Windows asks for your permission first.", NoNumbers: true);
+        string.Empty, NoNumbers: true);
+
+    /// <summary>The settings could not be read back, so a data limit may be gone: sharing waits.</summary>
+    public static MainMockState SettingsReset { get; } = new("settings reset", SummaryLevel.Warning, "Settings were reset", "Check them in Settings, then start sharing.", "Start sharing", false, string.Empty);
 
     /// <summary>Sharing is switched off in Windows.</summary>
     public static MainMockState SwitchedOff { get; } = new("switched off", SummaryLevel.Paused, "Switched off", "Sharing is switched off on this PC.", "Start sharing", false,
-        "Windows asks for your permission first.");
+        string.Empty);
 
     /// <summary>Sharing, and waiting for someone.</summary>
-    public static MainMockState Ready { get; } = new("ready", SummaryLevel.Good, "Ready to share", "Waiting for someone to connect.", "Stop sharing", true,
+    public static MainMockState Ready { get; } = new("ready", SummaryLevel.Good, "Sharing", "Waiting for someone to connect.", "Stop sharing", true,
         "Your network does not limit who can connect." + SnowflakeSummary.WorkingMore);
 
     /// <summary>Sharing, and waiting, on a network that limits who can connect: a calm note, never a warning.</summary>
-    public static MainMockState Limited { get; } = new("limited", SummaryLevel.Good, "Ready to share", "Your network limits who you can help.", "Stop sharing", true,
+    public static MainMockState Limited { get; } = new("limited", SummaryLevel.Good, "Sharing", "Your network limits who you can help.", "Stop sharing", true,
         "Your router only lets in connections it is expecting, as most home routers do. So Puddle Jumper can help some people but not others. Nothing is wrong, and nothing needs changing." + SnowflakeSummary.WorkingMore);
 
     /// <summary>People connected now.</summary>
@@ -80,11 +83,11 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
 
     /// <summary>The sharing program is gone, and the app's own copy can be put back.</summary>
     public static MainMockState ProgramMissing { get; } = new("program missing", SummaryLevel.Problem, "Snowflake is missing", "Start sharing puts it back.", "Start sharing", false,
-        "An antivirus may have removed it. Windows asks for your permission first. If it is removed again, allow it in your antivirus (Windows Security: Virus & threat protection, Protection history).");
+        "An antivirus may have removed it. If it goes again, allow it in Windows Security: Virus & threat protection, then Protection history.");
 
     /// <summary>The sharing program is gone and so is the app's own copy.</summary>
-    public static MainMockState ProgramAndCopyMissing { get; } = new("program and copy missing", SummaryLevel.Problem, "Snowflake is missing", "Its spare copy is gone too. Install again.", "Open the download page", false,
-        "An antivirus may have removed Snowflake and Puddle Jumper's spare copy of it. Allow it in your antivirus first (Windows Security: Virus & threat protection, Protection history). Then install again and press Start sharing.");
+    public static MainMockState ProgramAndCopyMissing { get; } = new("program and copy missing", SummaryLevel.Problem, "Snowflake is missing", "Install Puddle Jumper again.", "Open the download page", false,
+        "An antivirus may have removed it. First allow it in Windows Security: Virus & threat protection, then Protection history.");
 
     /// <summary>An antivirus would not let the sharing program start.</summary>
     public static MainMockState ProgramBlocked { get; } = new("program blocked", SummaryLevel.Problem, "Blocked by your antivirus", SnowflakeSummary.ProgramBlocked.Line, "Open Windows Security", false,
@@ -97,6 +100,11 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
         if (name == ReadyToStart.Name)
         {
             status.NoteDetails(new ServiceDetails(Stop: new StopFound(true)));   // the installer's own stop, which says no time
+            status.NotePaused();
+        }
+        else if (name == SettingsReset.Name)
+        {
+            status.NoteDetails(new ServiceDetails(Stop: new StopFound(true, null, SettingsReset: true)));
             status.NotePaused();
         }
         else if (name == NeedsAdministrator.Name) { status.NoteNotInstalled(); }
@@ -119,7 +127,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
     }
 
     /// <summary>The states the pictures show.</summary>
-    public static IReadOnlyList<MainMockState> All { get; } = [ReadyToStart, NeedsAdministrator, SharingNoNumbers, StoppedNoNumbers, StartingSoon, Ready, Limited, Helping, Stopped, Warning, Problem, Update, NeedsPuttingRight, SwitchedOff, ProgramMissing, ProgramAndCopyMissing, ProgramBlocked];
+    public static IReadOnlyList<MainMockState> All { get; } = [ReadyToStart, NeedsAdministrator, SharingNoNumbers, StoppedNoNumbers, StartingSoon, Ready, Limited, Helping, Stopped, Warning, Problem, Update, NeedsPuttingRight, SettingsReset, SwitchedOff, ProgramMissing, ProgramAndCopyMissing, ProgramBlocked];
 }
 
 /// <summary>The new main window as a mock-up (gallery only), assembled from the design system's components.</summary>

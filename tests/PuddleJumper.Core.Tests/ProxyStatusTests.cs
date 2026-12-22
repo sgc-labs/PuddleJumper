@@ -202,14 +202,45 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void AnAdministratorWithNoRightOrWithNoReaderIsPutRight()
+    public void AnAdministratorWithNoRightIsPutRight()
     {
         ProxyStatus noRight = new() { MayControl = () => false };
         Assert.Equal(ControlAction.PutRight, noRight.Show(StoppedReading(new StopFound(true)), T).Action);   // sharing an earlier version set up from another account
-        ProxyStatus noReader = new();
-        noReader.NoteDetails(new ServiceDetails(Closed: true, NoReader: true));
-        noReader.NotePaused();
-        Assert.Equal(ControlAction.PutRight, noReader.Show(null, T).Action);   // this start makes it the account that sees the numbers
+    }
+
+    [Fact]
+    public void SharingThatIsReadyIsStartedPlainlyWhoeverMayReadTheNumbers()
+    {
+        ProxyStatus s = new();
+        s.NoteDetails(new ServiceDetails(Closed: true));   // the numbers and the settings are not this account's to read, or nobody's
+        s.NotePaused();
+        Assert.Equal(ControlAction.Start, s.Show(null, T).Action);
+    }
+
+    [Fact]
+    public void SettingsTheProgramCannotReadArePutRightAndNoOtherAccountsAreCalledDamaged()
+    {
+        ProxyStatus s = new();
+        s.NoteDetails(new ServiceDetails(SettingsDamaged: true));
+        s.NoteStopped(true);
+        ProxyView v = s.Observe(null, T.AddSeconds(1), forWindow: true)!;
+        Assert.Equal((SnowflakeSummary.NeedsPuttingRight.Line, ControlAction.PutRight), (v.Summary.Line, v.Action));
+
+        ProxyStatus up = new();
+        up.NoteDetails(new ServiceDetails(SettingsDamaged: true));
+        Assert.Equal(ControlAction.Stop, up.Show(Running(), T).Action);   // it runs on settings it read before
+    }
+
+    [Fact]
+    public void SettingsThatWereResetAreSaidAndSharingWaitsForThePerson()
+    {
+        StopFound reset = new(true, null, SettingsReset: true);
+        ProxyView v = new ProxyStatus { HasShared = () => true }.Show(StoppedReading(reset), T);
+        Assert.Equal((SnowflakeSummary.SettingsWereReset, ControlAction.Start), (v.Summary, v.Action));
+        Assert.True(v.Summary.StartsInWindow);   // the tray opens the window, where the line is
+        SnowflakeSummary first = new ProxyStatus { HasShared = () => false }.Show(StoppedReading(reset), T).Summary;
+        Assert.Equal(SnowflakeSummary.SettingsWereReset.Line, first.Line);
+        Assert.Contains(SnowflakeSummary.FirstStartLine, first.More, StringComparison.Ordinal);
     }
 
     [Fact]

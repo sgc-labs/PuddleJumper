@@ -380,6 +380,47 @@ public sealed class MainWindowStatusTests
         w.Close();
     });
 
+    /// <summary>Settings that had to be reset may have held a data limit: the same press does not go on to share, and the window says so where Settings is.</summary>
+    [Fact]
+    public void SettingsThatHadToBeResetAreSaidAndNothingIsStarted() => Sta.Run(() =>
+    {
+        SharingProgramState state = SharingProgramState.NeedsRepair;
+        StopFound? stop = null;
+        PjWindow w = ToPutRight(() => state, async (start, cancel) =>
+        {
+            RefusalFixes.SettingsResetWatch watch = new(_ => { });
+            watch.Report(new ElevatedProgress(0, 0, SnowflakeInstall.ResetStep));
+            (state, stop) = (SharingProgramState.UpToDate, new StopFound(true, null, SettingsReset: true));
+            return await RefusalFixes.ThenStart(PutRightDone, start, cancel, () => watch.Seen);
+        });
+        w.RunAction = (_, _) => throw new InvalidOperationException("nothing is started");
+        w.ProgressClosed = () => Task.CompletedTask;
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.NotNull(stop);
+        w.ApplyView(new ProxyStatus { HasShared = () => true }.Show(new SnowflakeReading { State = ProxyState.PausedByUser, Stop = stop }, Taken));
+        Assert.Equal(("Settings were reset", "Check them in Settings, then start sharing."), (w.AHero.Headline, w.AHero.Line));
+        Assert.Equal("Start sharing", w.AAction.Content);
+        Assert.Equal(Visibility.Visible, w.ASettings.Visibility);
+        w.Close();
+    });
+
+    [Fact]
+    public async Task TheRunsProgressSaysWhetherTheSettingsWereReset()
+    {
+        List<string> passed = [];
+        RefusalFixes.SettingsResetWatch watch = new(p => passed.Add(p.Say));
+        watch.Report(new ElevatedProgress(1, 3, SnowflakeInstall.RepairStep));
+        Assert.False(watch.Seen);
+        ElevatedOutcome started = await RefusalFixes.ThenStart(PutRightDone, _ => Task.FromResult(ControlResult.Done), CancellationToken.None, () => watch.Seen);
+        Assert.True(started.Result.Done);
+        watch.Report(new ElevatedProgress(2, 3, SnowflakeInstall.ResetStep));
+        Assert.True(watch.Seen);
+        ElevatedOutcome waits = await RefusalFixes.ThenStart(PutRightDone, _ => throw new InvalidOperationException("nothing is started"), CancellationToken.None, () => watch.Seen);
+        Assert.Equal((false, SnowflakeSummary.SettingsWereResetSentence), (waits.Result.Done, waits.Result.Reason));
+        Assert.Equal([SnowflakeInstall.RepairStep, SnowflakeInstall.ResetStep], passed);
+    }
+
     [Fact]
     public void AStandardAccountIsToldWhoStartsItAndGetsNoButton() => Sta.Run(() =>
     {
@@ -626,7 +667,7 @@ public sealed class MainWindowStatusTests
     {
         TrayCommand[] all = Enum.GetValues<TrayCommand>();
         Assert.Equal(all.Length, all.Select(ShellTrayIcon.HelpFor).Distinct().Count());   // none falls through to another's (Close's) words
-        Assert.Equal("Starts sharing. Windows asks for your permission first.", ShellTrayIcon.HelpFor(TrayCommand.PutRight));
+        Assert.Equal("Windows asks for your permission.", ShellTrayIcon.HelpFor(TrayCommand.PutRight));
     }
 
     // ---- the sharing program is gone, or an antivirus stops it ----

@@ -404,7 +404,7 @@ public sealed class TrayHostTests
     [Fact]
     public async Task AStopThatIsWrittenDownIsSaidAtOnceWithStart()
     {
-        Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.NotRunning), Details = (_, _) => Task.FromResult(new ServiceDetails(false, false, false, false, new StopFound(true, new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero)))) };
+        Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.NotRunning), Details = (_, _) => Task.FromResult(new ServiceDetails(Stop: new StopFound(true, new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero)))) };
         using Rig built = rig.Build(_ => Task.FromResult<SnowflakeReading?>(null));
         Assert.Equal("Puddle Jumper - Stopped", rig.Icon.ToolTips[^1]);
         Assert.Equal(["Open Puddle Jumper", "Start sharing", "Settings", "About Puddle Jumper", "Close Puddle Jumper"], rig.Icon.MenuText);
@@ -416,7 +416,7 @@ public sealed class TrayHostTests
     [Fact]
     public void BeforeTheFirstStartTheTrayLeavesStartToTheWindow()
     {
-        Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.NotRunning), Details = (_, _) => Task.FromResult(new ServiceDetails(false, false, false, false, new StopFound(true))), HasShared = false };
+        Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.NotRunning), Details = (_, _) => Task.FromResult(new ServiceDetails(Stop: new StopFound(true))), HasShared = false };
         using Rig built = rig.Build(_ => Task.FromResult<SnowflakeReading?>(null));
         Assert.Equal("Puddle Jumper - Ready to start", rig.Icon.ToolTips[^1]);
         Assert.Equal(["Open Puddle Jumper", "Settings", "About Puddle Jumper", "Close Puddle Jumper"], rig.Icon.MenuText);

@@ -121,6 +121,62 @@ public static partial class SnowflakeConf
         return true;
     }
 
+    /// <summary>What can still be read of a settings file that is not one, for <see cref="Salvage"/>.</summary>
+    /// <param name="Settings">Every setting whose line is whole and in range; the starting one for any other. Its port is the lowest one when <paramref name="PortKnown"/> is false.</param>
+    /// <param name="LimitKnown">Whether the monthly data limit, its day and its spreading are what the person set. False when any of them may be lost.</param>
+    /// <param name="PortKnown">Whether the status page's port could be read.</param>
+    public sealed record Salvaged(SnowflakeSettings Settings, bool LimitKnown, bool PortKnown);
+
+    /// <summary>
+    /// Reads each line of a damaged settings file by itself. A line that was cut short (the last one, with no line end), is out of range or is given
+    /// twice with two values is not read. A line that is only written when its setting is on counts as "off" only where nothing else is damaged.
+    /// A test proxy stays one: it must never contact the real servers.
+    /// </summary>
+    /// <param name="text">The file's text, or null when there is no file.</param>
+    public static Salvaged Salvage(string? text)
+    {
+        SnowflakeSettings start = SnowflakeSetup.StartingSettings;
+        string all = text is null || text.Length > MaxBytes ? string.Empty : text;
+        string[] lines = all.Split('\n');
+        bool whole = lines[^1].Length == 0 && all.Length != 0;   // Write ends every line, so what follows the last line end is a line cut short
+        Dictionary<string, string?> seen = new(StringComparer.Ordinal);
+        foreach (string line in lines[..^1].Select(l => l.TrimEnd('\r')))
+        {
+            if (line.Length == 0 || line[0] == '#') { continue; }
+            Match m = KeyValue().Match(line);
+            if (!m.Success) { whole = false; continue; }
+            string key = m.Groups[1].Value, value = m.Groups[2].Value;
+            seen[key] = seen.TryGetValue(key, out string? before) && before != value ? null : value;
+        }
+        whole &= Ranges.All(r => seen.ContainsKey(r.Key));
+        int? Number(string key)
+        {
+            (_, int low, int high) = Ranges.First(r => r.Key == key);
+            return seen.GetValueOrDefault(key) is { } v && SnowflakeConf.Number().IsMatch(v) && int.TryParse(v, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int n) && n >= low && n <= high ? n : null;
+        }
+        bool? Flag(string key) => seen.GetValueOrDefault(key) switch { "1" => true, "0" => false, _ => seen.ContainsKey(key) || !whole ? null : false };
+        int? cap = Number("CapGB"), day = Number("CapDay"), port = Number("MetricsPort");
+        bool? spread = Flag("CapSpread");
+        return new Salvaged(
+            start with
+            {
+                Capacity = Number("Capacity") ?? start.Capacity,
+                MetricsPort = port ?? start.MetricsPort,
+                CapGB = cap ?? start.CapGB,
+                CapDay = day ?? start.CapDay,
+                CapSpread = spread ?? false,
+                PauseOnBattery = Number("PauseOnBattery") is { } battery ? battery == 1 : start.PauseOnBattery,
+                PauseOnMetered = Flag("PauseOnMetered") ?? start.PauseOnMetered,
+                Enabled = Number("Enabled") is not 0,
+                GeoIP = seen.GetValueOrDefault("GeoIP") == "geoip",
+                GeoIPv6 = seen.GetValueOrDefault("GeoIPv6") == "geoip6",
+                KeepLogs = seen.GetValueOrDefault("KeepLogs") != "0",
+                TestRun = seen.GetValueOrDefault("TestRun") == "1",
+            },
+            LimitKnown: cap == 0 || (cap is not null && day is not null && spread is not null),
+            PortKnown: port is not null);
+    }
+
     [GeneratedRegex("^([A-Za-z0-9]{1,32})=(.*)\\z", RegexOptions.CultureInvariant)]
     private static partial Regex KeyValue();
 

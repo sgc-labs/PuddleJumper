@@ -843,9 +843,9 @@ public sealed class PuddleJumperWindowTests
     {
         var w = new PjWindow();
         w.Apply(Reading(), Taken);
-        Assert.Equal("Stops sharing, and it stays off until you start it. Anyone being helped is moved to another volunteer's computer.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
+        Assert.Equal("It stays off until you start it.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
         w.Apply(Reading(ProxyState.PausedByUser), Taken);
-        Assert.Equal("Starts sharing. It can take a few minutes to start.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
+        Assert.Equal("It can take a few minutes to start.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
         Assert.Equal(SnowflakeSummary.Of(Reading(ProxyState.PausedByUser)).Line, w.AHero.Line);
         w.Close();
     });
@@ -1125,7 +1125,7 @@ public sealed class PuddleJumperWindowTests
         w.Apply(Reading() with { NatType = "strict", ClientsNow = people, Version = "1" }, Taken);
         Assert.Equal(SummaryLevel.Good, w.AHero.Level);   // never the amber triangle: it is a limit, not a fault
         Assert.Equal("Your network limits who you can help.", w.AHero.Line);
-        Assert.Equal(people == 0 ? "Ready to share" : "Helping 3 people", w.AHero.Headline);
+        Assert.Equal(people == 0 ? "Sharing" : "Helping 3 people", w.AHero.Headline);
         Assert.Contains("Nothing is wrong, and nothing needs changing.", w.ADetails.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("ersion", w.ADetails.Text, StringComparison.Ordinal);   // "Proxy version 1" meant nothing to a person; the app's own version is in About
         Assert.DoesNotContain("ersion", w.AHero.Line, StringComparison.Ordinal);

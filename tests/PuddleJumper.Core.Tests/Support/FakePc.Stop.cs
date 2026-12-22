@@ -6,8 +6,19 @@ namespace PuddleJumper.Core.Tests;
 /// The file that keeps the person's stop, in the fake proxy's data folder. The pinned program (<see cref="ExeBytes"/>) reads it as the real one does:
 /// started with the file there, it shows as paused. Any other program shares with the file there, as the programs before it did.
 /// </summary>
-internal sealed partial class FakePc : IProxyStop
+internal sealed partial class FakePc : IProxyStop, IProxyTotals
 {
+    /// <summary>The totals in the data folder, by file name; they go with the folder.</summary>
+    public Dictionary<string, byte[]> Totals { get; set; } = [];
+
+    IReadOnlyDictionary<string, byte[]> IProxyTotals.Read(string root) => FolderRoot == root ? new Dictionary<string, byte[]>(Totals) : [];
+
+    void IProxyTotals.Put(string root, IReadOnlyDictionary<string, byte[]> files)
+    {
+        Log.Add("totals put");
+        Totals = new(files);
+    }
+
     /// <summary>The stop file's content; null when there is none.</summary>
     public byte[]? StopContent { get; set; }
 

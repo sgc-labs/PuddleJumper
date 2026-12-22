@@ -9,7 +9,8 @@ namespace PuddleJumper.Core;
 /// <summary>What the file that keeps a stop says (<see cref="ProxyStop.FileName"/>).</summary>
 /// <param name="There">Whether there is one: the stop then lasts, whatever restarts.</param>
 /// <param name="Since">When the person stopped sharing, or null when it does not say (the setup program's own stop, before the first Start).</param>
-public sealed record StopFound(bool There, DateTimeOffset? Since = null)
+/// <param name="SettingsReset">The settings could not be read back and were set again (<see cref="ProxyStop.SettingsReset"/>).</param>
+public sealed record StopFound(bool There, DateTimeOffset? Since = null, bool SettingsReset = false)
 {
     /// <summary>Reads it as the person; null when it cannot be told (another Windows account's sharing, for one).</summary>
     public static StopFound? Read() => Read(SnowflakeProxy.RootPath);
@@ -20,7 +21,8 @@ public sealed record StopFound(bool There, DateTimeOffset? Since = null)
         {
             // Opened so that the sharing program can still delete it while it is read.
             using SafeNode file = SafeFs.OpenRoot(Path.Combine(root, ProxyStop.DataFolder, ProxyStop.FileName), directory: false, SafeAccess.Read);
-            return new StopFound(true, TimeIn(SafeFs.ReadHead(file, ProxyStop.MaxBytes)));
+            byte[] content = SafeFs.ReadHead(file, ProxyStop.MaxBytes);
+            return new StopFound(true, TimeIn(content), content.AsSpan().SequenceEqual(ProxyStop.SettingsReset));
         }
         catch (Exception e) when (SafeFs.IsNotThere(e)) { return new StopFound(false); }
 #pragma warning disable CA1031 // read every few seconds: whatever goes wrong, the answer is "not known"
@@ -40,11 +42,11 @@ public sealed record StopFound(bool There, DateTimeOffset? Since = null)
 
 /// <summary>What Windows and sharing's folder say about a service that is there, beside its state, when the status page gives no reading.</summary>
 /// <param name="Closed">The settings are closed to this Windows account: it sees whether sharing is on, and no numbers.</param>
-/// <param name="NoReader">No account may read them: the next Start behind Windows' prompt makes this one the reader.</param>
 /// <param name="SwitchedOff">The service is switched off in Windows (start type Disabled).</param>
 /// <param name="StartsSoon">Windows starts it by itself shortly.</param>
 /// <param name="Stop">The person's stop, or null when this account cannot tell.</param>
-public sealed record ServiceDetails(bool Closed = false, bool NoReader = false, bool SwitchedOff = false, bool StartsSoon = false, StopFound? Stop = null)
+/// <param name="SettingsDamaged">The service is stopped and its settings file is gone or is no settings file, so it cannot start.</param>
+public sealed record ServiceDetails(bool Closed = false, bool SwitchedOff = false, bool StartsSoon = false, StopFound? Stop = null, bool SettingsDamaged = false)
 {
     /// <summary>Nothing more is known.</summary>
     public static ServiceDetails None { get; } = new();
@@ -62,19 +64,7 @@ public static partial class SnowflakeServiceControl
         return await Task.Run(() =>
         {
             bool closed = SnowflakeProxy.SettingsRefused();
-            return new ServiceDetails(closed, closed && NobodyReads(ServiceControlCalls.Rules, WindowsElevation.AdministratorProtectionOn), off, soon, closed ? null : StopFound.Read());
+            return new ServiceDetails(closed, off, soon, closed ? null : StopFound.Read(), stopped && !closed && SnowflakeProxy.SettingsDamaged());
         }, cancel).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Whether the service's rules name no account as the one that sees the numbers. False when they cannot be read, and under Windows' administrator
-    /// protection, where the account that approves is never made the reader, so asking again would change nothing.
-    /// </summary>
-    internal static bool NobodyReads(Func<string, string?> rules, Func<bool> administratorProtectionOn)
-    {
-        ArgumentNullException.ThrowIfNull(rules);
-        ArgumentNullException.ThrowIfNull(administratorProtectionOn);
-        try { return !administratorProtectionOn() && rules(SnowflakeProxy.ServiceName) is { } sddl && ServiceSddl.PeopleGranted(sddl).Count == 0; }
-        catch (ArgumentException) { return false; }   // not rules this app knows: nothing is claimed about them
     }
 }
