@@ -351,7 +351,7 @@ public sealed class WhatsNewTests
             Assert.Equal(Visibility.Collapsed, w.AChanged.Visibility);
             Assert.True(w.AUpdated.IsVisible);   // the time is back
             Assert.True(w.AAction.IsVisible);
-            Assert.Same(w.AAction, Looks.Focused(w));   // the keyboard is kept somewhere
+            Assert.Same(w.AAbout, Looks.Focused(w));   // not Stop: Enter held down on Hide would press it
             Assert.False(w.News.UpdatedNoteWanted);
             Assert.Equal([V("0.9.2")], written);
             PjWindow again = new(new ProxyStatus(), w.News);   // a window made again while the app runs: the note stays away
@@ -436,7 +436,7 @@ public sealed class WhatsNewTests
             Assert.True(w.AChangedOpen.Focus());
             w.ApplyView(Design.MainMockState.WithoutReading(Design.MainMockState.ProgramBlocked.Name)!.Show(null, Now));
             Assert.False(w.AChanged.IsVisible);
-            Assert.Same(w.AAction, Looks.Focused(w));
+            Assert.Same(w.AAbout, Looks.Focused(w));
 
             w.Apply(Sharing, Now);   // the problem has gone: the note is back
             Assert.True(w.AChangedHide.Focus());

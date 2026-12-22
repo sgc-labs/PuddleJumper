@@ -509,7 +509,10 @@ public sealed class ReleaseCheckTests
         try
         {
             Assert.Equal("Later", w.AReleaseLater.Content);
+            Looks.ShowOutOfSight(w);
+            Assert.True(w.AReleaseLater.Focus());
             Click(w.AReleaseLater);
+            Assert.Same(w.AAbout, Looks.Focused(w));   // not Start or Stop: Enter held down on Later would press it
             Assert.Equal(Visibility.Collapsed, w.ARelease.Visibility);
             Assert.False(news.NoteWanted);
             Assert.Equal(V("0.9.1"), news.Newer);   // About and the tray still know it

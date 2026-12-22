@@ -839,14 +839,20 @@ public partial class MainWindow : Window
     /// <summary>The card's button: the fixed download page, in the browser.</summary>
     private void OnGetRelease(object sender, RoutedEventArgs e) => OpenDownloadPage();
 
-    /// <summary>Later: the card goes away while the app runs, in this window and any opened after it, until a newer version is found. The keyboard moves to the footer's button.</summary>
+    /// <summary>Later: the card goes away while the app runs, in this window and any opened after it, until a newer version is found.</summary>
     private void OnReleaseLater(object sender, RoutedEventArgs e)
     {
         News.PutAwayNote();
         ARelease.Visibility = Visibility.Collapsed;
         DressButtons();   // the footer action is the main button again
-        _ = AAction.IsVisible ? AAction.Focus() : Focus();   // the button went with the keyboard on it: keep it somewhere
+        FocusAfterItsButton();
     }
+
+    /// <summary>
+    /// Where the keyboard goes when the button it was on goes: About. Never Start or Stop, since Enter held down presses again and again, and the person pressed
+    /// something else.
+    /// </summary>
+    private void FocusAfterItsButton() => _ = AAbout.Focus();
 
     /// <summary>Shows the note that Puddle Jumper was updated in the footer, in the time's place, from the first start after an update until it is put away.</summary>
     /// <param name="show">Whether it is the one to show now (<see cref="NoticeStrip.Pick"/>).</param>
@@ -860,7 +866,7 @@ public partial class MainWindow : Window
             AChangedText.Text = NoticeStrip.Updated(News.Updated!.Version).Text;
             ChangedSeen();
         }
-        else if (hadFocus) { _ = AAction is { IsVisible: true, IsEnabled: true } ? AAction.Focus() : AAbout.Focus(); }   // the link went with the keyboard on it: keep it somewhere
+        else if (hadFocus) { FocusAfterItsButton(); }
     }
 
     /// <summary>
@@ -874,7 +880,7 @@ public partial class MainWindow : Window
         _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { if (IsVisible && AChanged.Visibility == Visibility.Visible) { LiveRegion.Announce(AChangedText); } });
     }
 
-    /// <summary>Hide: the note goes away for good. The keyboard moves to the footer's button.</summary>
+    /// <summary>Hide: the note goes away for good.</summary>
     private void OnChangedHide(object sender, RoutedEventArgs e) => PutAwayChanged();
 
     /// <summary>What's new: the note goes away for good, and About opens with what this version added open and in view.</summary>
@@ -912,7 +918,7 @@ public partial class MainWindow : Window
         if (button is not null) { APcOpen.Content = button.Label; }
         APcOpen.Visibility = button is null ? Visibility.Collapsed : Visibility.Visible;
         AutomationProperties.SetHelpText(APcOpen, button?.Help ?? string.Empty);
-        if (hadFocus && !APcOpen.IsVisible) { _ = AAction is { IsVisible: true, IsEnabled: true } ? AAction.Focus() : AAbout.Focus(); }   // the link went with the keyboard on it: keep it somewhere
+        if (hadFocus && !APcOpen.IsVisible) { FocusAfterItsButton(); }
         if (APcText.Text.Length == 0) { _pcSaid = string.Empty; }
         SayPc();
     }
@@ -1021,7 +1027,7 @@ public partial class MainWindow : Window
             if (!_closed.IsCancellationRequested)
             {
                 if (_shown is { } view) { ApplyView(view); }   // the buttons as the state now has them, enabled again
-                if (!ACheckAgain.IsVisible || !ACheckAgain.IsEnabled) { _ = AAction.IsVisible ? AAction.Focus() : Focus(); }   // the button went with the keyboard on it: keep it somewhere
+                if (!ACheckAgain.IsVisible || !ACheckAgain.IsEnabled) { FocusAfterItsButton(); }
             }
         }
     }

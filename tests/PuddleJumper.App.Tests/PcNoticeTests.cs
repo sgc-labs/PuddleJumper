@@ -117,7 +117,7 @@ public sealed class PcNoticeTests
         }
     });
 
-    /// <summary>Once it is no longer true the time is back, and the keyboard goes from the link to the footer's button.</summary>
+    /// <summary>Once it is no longer true the time is back, and the keyboard goes from the link to About, never to Start or Stop.</summary>
     [Fact]
     public void ItGoesWhenItIsNoLongerTrue() => Sta.Run(() =>
     {
@@ -139,7 +139,7 @@ public sealed class PcNoticeTests
             w.Apply(Helping, now = now.AddSeconds(5));
             Assert.False(w.APc.IsVisible);
             Assert.True(w.AUpdated.IsVisible);
-            Assert.Same(w.AAction, Looks.Focused(w));
+            Assert.Same(w.AAbout, Looks.Focused(w));
             Assert.DoesNotContain("firewall", w.ADetails.Text.Replace("Your firewall may show", string.Empty, StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase);
         }
         finally { w.Close(); }

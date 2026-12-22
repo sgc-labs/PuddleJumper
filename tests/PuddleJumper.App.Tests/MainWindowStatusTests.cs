@@ -1063,12 +1063,15 @@ public sealed class MainWindowStatusTests
         Assert.True(Sta.Until(() => !w.IsActing && w.AHero.Headline == SnowflakeSummary.ProgramBlocked.Headline));
         Assert.Equal(Visibility.Visible, w.ACheckAgain.Visibility);
         int readsBefore = reads, looksBefore = looks;
+        Looks.ShowOutOfSight(w);
+        Assert.True(w.ACheckAgain.Focus());
         Click(w.ACheckAgain);
         Assert.True(Sta.Until(() => !w.IsActing && w.AHero.Headline != SnowflakeSummary.ProgramBlocked.Headline));
         Assert.True(looks > looksBefore);   // it looked at the program again
         Assert.True(reads > readsBefore);   // and at what sharing says
         Assert.Equal("Start sharing", w.AAction.Content);   // for the person to try once more
         Assert.Equal(Visibility.Collapsed, w.ACheckAgain.Visibility);
+        Assert.Same(w.AAbout, Looks.Focused(w));   // not Start: Enter held down on Check again would press it
         Assert.True(w.AAction.IsEnabled);
         w.Close();
     });
