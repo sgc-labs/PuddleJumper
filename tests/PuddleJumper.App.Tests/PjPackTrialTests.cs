@@ -156,7 +156,7 @@ public sealed class PjPackTrialTests : IDisposable
     public async Task TheReleaseSumsRefuseATrial(string name, string copyright)
     {
         string setup = Program(name, copyright), sums = Path.Combine(_scratch, "SHA256SUMS.txt");
-        File.WriteAllText(sums, "from an earlier run");
+        File.WriteAllText(sums, new string('A', 64) + "  from an earlier run");
         ProcessStartInfo start = new(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe")) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true };
         foreach (string a in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", Repo.File("tools/Get-ReleaseSums.ps1"), "-Setup", setup, "-Out", sums }) { start.ArgumentList.Add(a); }
         _ = start.Environment.Remove("PSModulePath");

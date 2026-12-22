@@ -1355,6 +1355,14 @@ public sealed class PjReleaseInspectorTests : IDisposable
         Junction(inside, release);
         AssertInspectLeavesAlone(release, work, inside);
         Assert.True(Directory.Exists(inside));
+        // by whatever names the two are given
+        Junction(inside + "-2", release);
+        string toWork = Path.Combine(root, "to-work");
+        Junction(toWork, work);
+        AssertInspectLeavesAlone(release, work, @"\\?\" + inside);
+        AssertInspectLeavesAlone(release, toWork, inside);
+        AssertInspectLeavesAlone(release, work, Path.Combine(toWork, "out-2"));
+        Assert.True(Directory.Exists(inside) && Directory.Exists(inside + "-2"));
         // a network name for a folder of this PC cannot be told to be that folder
         Assert.Contains("network path", Assert.Throws<IOException>(() => FinalPath.Of(@"\\localhost\" + root.Replace(':', '$'))).Message, StringComparison.Ordinal);
         string drive = Path.GetPathRoot(root)!;

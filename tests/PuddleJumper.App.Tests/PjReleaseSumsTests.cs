@@ -53,14 +53,20 @@ public sealed class PjReleaseSumsTests
         {
             string setup = Path.Combine(folder, "PuddleJumperSetup-9.9.9.exe"), list = Path.Combine(folder, "SHA256SUMS.txt"), record = Path.Combine(folder, "PuddleJumperSetup-9.9.9-defender.txt");
             File.WriteAllText(setup, "not a setup program");
+            void Earlier(string its)
+            {
+                File.WriteAllText(list, new string('A', 64) + "  PuddleJumperSetup-9.9.8.exe\n");
+                File.WriteAllText(its, "Microsoft Defender check of the release files (sgc-labs/PuddleJumper#3, tools\\Test-Defender.ps1)\r\nResult: PASS\r\n");
+            }
             foreach (FileAttributes as_ in new[] { FileAttributes.Normal, FileAttributes.ReadOnly, FileAttributes.ReadOnly | FileAttributes.Hidden })
             {
-                foreach (string old in new[] { list, record }) { File.WriteAllText(old, "from an earlier run"); File.SetAttributes(old, as_); }
+                Earlier(record);
+                foreach (string old in new[] { list, record }) { File.SetAttributes(old, as_); }
                 _ = RunOnNoSetupProgram(setup);
                 Assert.False(File.Exists(list), as_.ToString());
                 Assert.False(File.Exists(record), as_.ToString());
             }
-            foreach (string old in new[] { list, record }) { File.WriteAllText(old, "from an earlier run"); }
+            Earlier(record);
             using (new FileStream(list, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
                 Assert.Contains("SHA256SUMS.txt", RunOnNoSetupProgram(setup), StringComparison.Ordinal);   // held by another program: said, and nothing goes on
@@ -71,7 +77,7 @@ public sealed class PjReleaseSumsTests
             {
                 if (none.Contains("trial", StringComparison.Ordinal)) { File.WriteAllText(none, "not a setup program"); }
                 string its = Path.ChangeExtension(none, null) + "-defender.txt";
-                foreach (string old in new[] { list, its }) { File.WriteAllText(old, "from an earlier run"); }
+                Earlier(its);
                 _ = RunOnNoSetupProgram(none);
                 Assert.False(File.Exists(list) || File.Exists(its), none);
             }
@@ -81,6 +87,23 @@ public sealed class PjReleaseSumsTests
                 Assert.Contains("isoneofthefilestolist", RunOnNoSetupProgram(setup, wrong), StringComparison.Ordinal);
                 Assert.True(File.Exists(setup) && (wrong[0] != "-Also" || File.Exists(list)), string.Join(' ', wrong));
             }
+            // whatever else is at the place to write stays, under any name: the setup program through a link is one
+            string link = Path.Combine(folder, "link");
+            using (Process mk = Process.Start(new ProcessStartInfo("cmd.exe") { UseShellExecute = false, CreateNoWindow = true, ArgumentList = { "/c", "mklink", "/J", link, folder }, RedirectStandardOutput = true })!)
+            {
+                mk.WaitForExit();
+                Assert.Equal(0, mk.ExitCode);
+            }
+            try
+            {
+                foreach (string[] wrong in new string[][] { ["-Out", Path.Combine(link, Path.GetFileName(setup))], ["-ScanOut", Path.Combine(link, Path.GetFileName(setup))], ["-Out", list] })
+                {
+                    File.WriteAllText(list, "a file of the person's");
+                    Assert.Contains("isnotoneofthisscript'sown", RunOnNoSetupProgram(setup, wrong), StringComparison.Ordinal);
+                    Assert.Equal(("not a setup program", "a file of the person's"), (File.ReadAllText(setup), File.ReadAllText(list)));
+                }
+            }
+            finally { Directory.Delete(link); }
         }
         finally
         {

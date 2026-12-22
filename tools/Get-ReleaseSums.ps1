@@ -44,19 +44,24 @@ function Get-Line([string]$path, [string]$name) {
 # A path from where this is run, as one plain full path: without the \\?\ and \\.\ forms, which name the same file
 function Get-Full([string]$path) {
     $full = [IO.Path]::GetFullPath([IO.Path]::Combine((Get-Location).ProviderPath, $path))
-    if (($full.StartsWith('\\?\') -and -not $full.StartsWith('\\?\UNC\')) -or $full.StartsWith('\\.\')) { $full = [IO.Path]::GetFullPath($full.Substring(4)) }
+    if ($full -match '^\\\\[?.]\\' -and $full -notmatch '^\\\\[?.]\\UNC\\') { $full = [IO.Path]::GetFullPath($full.Substring(4)) }
     return $full
 }
 
 # A file from an earlier run must not survive a failure, a read-only one either: gives what is wrong when one cannot be deleted.
+# Only what begins as this script's own file does is ever deleted: a file to list can be named in more ways than can be compared.
 # Under "powershell -File", "-Also a,b" comes as one word: its parts are kept safe too
-function Remove-Earlier([string]$path) {
+function Remove-Earlier([string]$path, [string]$begins) {
     foreach ($kept in @($Setup) + @($Also | ForEach-Object { $_; $_ -split ',' } | Where-Object { $_ })) {
         try { $full = Get-Full $kept } catch { continue }   # not a path at all, as "a,C:\b" is: its parts are looked at by themselves
         if ($full -eq $path) { return "$path is one of the files to list: give another place to write." }
     }
     if (Test-Path -LiteralPath $path -PathType Container) { return "$path is a folder, not a file to write." }
-    if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue }
+    if (Test-Path -LiteralPath $path) {
+        try { $first = Get-Content -LiteralPath $path -TotalCount 1 -ErrorAction Stop } catch { return "$path is there and could not be read." }
+        if ("$first" -cnotmatch $begins) { return "$path is there and is not one of this script's own: give another place to write." }
+        Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+    }
     if (Test-Path -LiteralPath $path) { return "$path is from an earlier run and could not be deleted." }
 }
 
@@ -64,7 +69,7 @@ $setupFull = Get-Full $Setup
 if (-not $ScanOut) { $ScanOut = Join-Path (Split-Path -Parent $setupFull) ([IO.Path]::GetFileNameWithoutExtension($setupFull) + '-defender.txt') }
 $target = Get-Full $Out
 $scanRecord = Get-Full $ScanOut
-$problems = @((Remove-Earlier $target), (Remove-Earlier $scanRecord) | Where-Object { $_ })   # both are tried, before anything can stop the run
+$problems = @((Remove-Earlier $target '^[0-9A-F]{64}  \S'), (Remove-Earlier $scanRecord '^Microsoft Defender check of the release files ') | Where-Object { $_ })   # both are tried, before anything can stop the run
 if ($problems.Count -gt 0) { throw ($problems -join ' ') }
 $setupPath = (Resolve-Path -LiteralPath $Setup).ProviderPath
 # a trial (PjPack trial) was never scanned and is never released: known by its name and, under another name, by the mark in its copyright line

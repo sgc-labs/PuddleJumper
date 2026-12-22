@@ -88,11 +88,13 @@ public sealed class PjVirusTotalTests : IDisposable
         return RunPaths([.. files.Select(f => Path.Combine(_temp, f))], answers, arguments);
     }
 
-    private (int Code, string Out, string[] Calls) RunPaths(string[] paths, IEnumerable<(string Call, object? Body)> answers, params string[] arguments)
+    private (int Code, string Out, string[] Calls) RunPaths(string[] paths, IEnumerable<(string Call, object? Body)> answers, params string[] arguments) => RunWith(Key, paths, answers, arguments);
+
+    private (int Code, string Out, string[] Calls) RunWith(string key, string[] paths, IEnumerable<(string Call, object? Body)> answers, params string[] arguments)
     {
         string script = File.ReadAllText(Repo.File("tools/Invoke-VirusTotal.ps1"));
         Assert.Single(Regex.Matches(script, Regex.Escape(KeyLine)));
-        File.WriteAllText(Path.Combine(_temp, "script.ps1"), script.Replace(KeyLine, $"$key = '{Key}'", StringComparison.Ordinal));
+        File.WriteAllText(Path.Combine(_temp, "script.ps1"), script.Replace(KeyLine, $"$key = '{key}'", StringComparison.Ordinal));
         File.WriteAllText(Path.Combine(_temp, "run.ps1"), StandIns);
         File.WriteAllLines(Path.Combine(_temp, "paths.txt"), paths);
         File.WriteAllText(Path.Combine(_temp, "answers.json"), JsonSerializer.Serialize(answers.Select(a => new { a.Call, a.Body })));
@@ -277,6 +279,9 @@ public sealed class PjVirusTotalTests : IDisposable
         File.WriteAllText(Path.Combine(folder, Second), Second);
         (int code, _, string[] calls) = RunPaths([folder], [Page(Earlier, Results(), Second)], "-Out", Path.Combine(folder, "vt.md"));
         Assert.Equal((1, 0), (code, calls.Length));
+        File.WriteAllText(Path.Combine(folder, "vt.md"), Before);   // a file the person gave is theirs, an earlier report too
+        Assert.Equal(1, RunPaths([folder], [], "-Out", Path.Combine(folder, "vt.md")).Code);
+        Assert.Equal(Before, File.ReadAllText(Path.Combine(folder, "vt.md")));
         // and none is left by a run refused at the start
         Assert.Equal(1, RunPaths([_temp], [], "-Out", Path.Combine(Path.GetDirectoryName(_temp)!, "not-written.md")).Code);
         foreach ((string path, string[] more) in new (string, string[])[]
@@ -288,6 +293,11 @@ public sealed class PjVirusTotalTests : IDisposable
             Assert.Equal(1, RunPaths([path], [], ["-Out", report, .. more]).Code);
             Assert.False(File.Exists(report));
         }
+        File.WriteAllText(report, Before);
+        (code, string said, _) = RunWith(string.Empty, [Path.Combine(_temp, First)], [], "-Out", report);
+        Assert.Equal(1, code);
+        Assert.Contains("VT_API_KEY", said, StringComparison.Ordinal);
+        Assert.False(File.Exists(report));
     }
 
     /// <summary>The place to write is emptied first, so nothing there but this script's own report may go, whatever name it is given by.</summary>

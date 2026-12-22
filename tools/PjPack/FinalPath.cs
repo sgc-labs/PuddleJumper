@@ -33,9 +33,18 @@ public static class FinalPath
         return below.Aggregate(real, Path.Combine);
     }
 
-    /// <summary>Whether a folder is another, or anywhere inside it, by where the two really lead or as they are written: a link inside the other goes with it when that is emptied.</summary>
-    public static bool IsInside(string folder, string other) =>
-        IsUnder(Of(folder), Of(other)) || IsUnder(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(other)));
+    /// <summary>
+    /// Whether a folder is another, or anywhere inside it, by where it really leads or where any folder on the way to it does: a link inside the other goes with it when that is emptied.
+    /// </summary>
+    public static bool IsInside(string folder, string other)
+    {
+        string real = Of(other);
+        for (string? on = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)); on is not null; on = Path.GetDirectoryName(on))
+        {
+            if (IsUnder(Of(on), real)) { return true; }
+        }
+        return false;
+    }
 
     private static bool IsUnder(string a, string b)
     {

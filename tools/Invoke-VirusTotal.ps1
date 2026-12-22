@@ -112,13 +112,15 @@ try {
         # in more than one way.
         $Out = [IO.Path]::GetFullPath([IO.Path]::Combine((Get-Location).ProviderPath, $Out))
         if (Test-Path -LiteralPath $Out -PathType Container) { throw "$Out is a folder, not a file to write." }
+        foreach ($p in $Path) {
+            $item = Get-Item -LiteralPath $p -ErrorAction SilentlyContinue   # one that is not there is refused below, once no earlier report is left
+            if (-not $item) { continue }
+            $toCheck = $item.FullName.TrimEnd('\')
+            if ($Out -eq $toCheck -or $Out.StartsWith("$toCheck\", [StringComparison]::OrdinalIgnoreCase)) { throw "$Out is among the files to check: give another place to write." }
+        }
         if (Test-Path -LiteralPath $Out) {
             if ("$(Get-Content -LiteralPath $Out -TotalCount 1)" -notmatch '^VirusTotal, [0-9]') { throw "$Out is there and is not a report of this script: give another place to write." }
             Remove-Item -LiteralPath $Out -Force
-        }
-        foreach ($p in $Path) {
-            $toCheck = (Get-Item -LiteralPath $p).FullName.TrimEnd('\')
-            if ($Out -eq $toCheck -or $Out.StartsWith("$toCheck\", [StringComparison]::OrdinalIgnoreCase)) { throw "$Out is among the files to check: give another place to write." }
         }
     }
     if (-not $key) { throw 'VT_API_KEY is not set for this Windows user: see the top of this script.' }
