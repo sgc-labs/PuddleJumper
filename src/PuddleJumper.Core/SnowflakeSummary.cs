@@ -183,14 +183,14 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
 
     /// <summary>
     /// The sharing program is gone, for example removed by an antivirus. Start sharing puts it back (<see cref="ControlAction.PutRight"/>).
-    /// Allowing it again is done in Windows Security, Protection history (Microsoft Support, "Protection history in the Windows Security app").
+    /// Allowing it again is done in the antivirus; in Windows Security it is Protection history (Microsoft Support, "Protection history in the Windows Security app").
     /// </summary>
     public static SnowflakeSummary ProgramMissing { get; } = new(SummaryLevel.Problem, "Snowflake is missing", "Start sharing puts it back.")
     {
         More = "An antivirus may have removed it. If it goes again, " + AllowIt,
     };
 
-    private const string AllowIt = "allow it in Windows Security: Virus & threat protection, then Protection history.";
+    private const string AllowIt = "allow it there (Windows Security: Virus & threat protection, then Protection history).";
 
     /// <summary>
     /// The sharing program and the app's own copy are both gone. Installing again restores the copy, so the download page is offered

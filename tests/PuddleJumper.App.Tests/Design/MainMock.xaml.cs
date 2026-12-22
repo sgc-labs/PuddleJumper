@@ -83,11 +83,11 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
 
     /// <summary>The sharing program is gone, and the app's own copy can be put back.</summary>
     public static MainMockState ProgramMissing { get; } = new("program missing", SummaryLevel.Problem, "Snowflake is missing", "Start sharing puts it back.", "Start sharing", false,
-        "An antivirus may have removed it. If it goes again, allow it in Windows Security: Virus & threat protection, then Protection history.");
+        "An antivirus may have removed it. If it goes again, allow it there (Windows Security: Virus & threat protection, then Protection history).");
 
     /// <summary>The sharing program is gone and so is the app's own copy.</summary>
     public static MainMockState ProgramAndCopyMissing { get; } = new("program and copy missing", SummaryLevel.Problem, "Snowflake is missing", "Install Puddle Jumper again.", "Open the download page", false,
-        "An antivirus may have removed it. First allow it in Windows Security: Virus & threat protection, then Protection history.");
+        "An antivirus may have removed it. First allow it there (Windows Security: Virus & threat protection, then Protection history).");
 
     /// <summary>An antivirus would not let the sharing program start.</summary>
     public static MainMockState ProgramBlocked { get; } = new("program blocked", SummaryLevel.Problem, "Blocked by your antivirus", SnowflakeSummary.ProgramBlocked.Line, "Open Windows Security", false,
