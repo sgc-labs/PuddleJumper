@@ -56,20 +56,21 @@ public sealed class PcStateTests
 
     private static FirewallRule Rule(string? program = Program, int protocol = 256) => new("Blocked by a person", true, 2, 0, 0x7FFFFFFF, protocol, program, null, "*", "*", null, null, "All");
 
-    private static BlockedTraffic Blocked(FirewallRule rule, FirewallState? wall = null, Func<FirewallProfiles, ActiveProfile>? inForce = null) =>
-        WindowsPcState.BlockedOf(wall ?? Wall(), inForce ?? InForce(true), () => [rule], Program, Service).Blocked;
+    /// <summary>The kinds of traffic a rule is found to stop: "tcp", "udp", both or neither.</summary>
+    private static string Blocked(FirewallRule rule, FirewallState? wall = null, Func<FirewallProfiles, ActiveProfile>? inForce = null) =>
+        WindowsPcState.BlockedOf(wall ?? Wall(), inForce ?? InForce(true), () => [rule], Program, Service) is var found ? (found.Tcp is null ? string.Empty : "tcp") + (found.Udp is null ? string.Empty : "udp") : string.Empty;
 
     [Fact]
     public void ARuleIsNamedOnlyWhenItStopsAllTheProgramSends()
     {
-        const BlockedTraffic Both = BlockedTraffic.Tcp | BlockedTraffic.Udp;
+        const string Both = "tcpudp";
         Assert.Equal(Both, Blocked(Rule()));
         Assert.Equal(Both, Blocked(Rule(Program.ToUpperInvariant())));
         Assert.Equal(Both, Blocked(Rule(null)));                                     // for every program
         Assert.Equal(Both, Blocked(Rule() with { Service = Service }));
         Assert.Equal(Both, Blocked(Rule() with { RemotePorts = "*", LocalPorts = "*" }));
-        Assert.Equal(BlockedTraffic.Tcp, Blocked(Rule(protocol: 6)));
-        Assert.Equal(BlockedTraffic.Udp, Blocked(Rule(protocol: 17)));
+        Assert.Equal("tcp", Blocked(Rule(protocol: 6)));
+        Assert.Equal("udp", Blocked(Rule(protocol: 17)));
         foreach (FirewallRule narrower in new[]
         {
             Rule(@"C:\Other\other.exe"), Rule(protocol: 1), Rule() with { Enabled = false }, Rule() with { Direction = 1 }, Rule() with { Action = 1 },
@@ -78,7 +79,7 @@ public sealed class PcStateTests
             Rule() with { OnlySome = true }, Rule(null) with { OnlySome = true }, Rule() with { Profiles = (int)FirewallProfiles.Public },
         })
         {
-            Assert.Equal(BlockedTraffic.None, Blocked(narrower));
+            Assert.Equal(string.Empty, Blocked(narrower));
         }
     }
 
@@ -88,16 +89,16 @@ public sealed class PcStateTests
         FirewallProfiles two = FirewallProfiles.Private | FirewallProfiles.Public;
         foreach (FirewallState wall in new[] { Wall(off: FirewallProfiles.Private), Wall(two, off: FirewallProfiles.Public), new FirewallState() })
         {
-            Assert.Equal(BlockedTraffic.None, Blocked(Rule(), wall));
+            Assert.Equal(string.Empty, Blocked(Rule(), wall));
         }
         foreach (Func<FirewallProfiles, ActiveProfile> inForce in new[] { InForce(false), InForce(null), InForce(true, false), InForce(true, null) })
         {
-            Assert.Equal(BlockedTraffic.None, Blocked(Rule(), inForce: inForce));   // a policy turns it off, or has it ignore rules made on this PC
+            Assert.Equal(string.Empty, Blocked(Rule(), inForce: inForce));   // a policy turns it off, or has it ignore rules made on this PC
         }
-        Assert.Equal((BlockedTraffic.None, string.Empty), WindowsPcState.BlockedOf(null, InForce(true), () => [Rule()], Program, Service));
-        Assert.NotEqual(BlockedTraffic.None, Blocked(Rule(), Wall(two)));
-        Assert.Equal(BlockedTraffic.None, Blocked(Rule() with { Profiles = (int)FirewallProfiles.Private }, Wall(two)));   // for one of the two networks
-        Assert.Equal((BlockedTraffic.Tcp | BlockedTraffic.Udp, "First"), WindowsPcState.BlockedOf(Wall(), InForce(true), () => [Rule(@"C:\Other\other.exe") with { Name = "Not it" }, Rule(protocol: 6) with { Name = "First" }, Rule(protocol: 17) with { Name = "Second" }], Program, Service));
+        Assert.Equal(default, WindowsPcState.BlockedOf(null, InForce(true), () => [Rule()], Program, Service));
+        Assert.Equal("tcpudp", Blocked(Rule(), Wall(two)));
+        Assert.Equal(string.Empty, Blocked(Rule() with { Profiles = (int)FirewallProfiles.Private }, Wall(two)));   // for one of the two networks
+        Assert.Equal(new FirewallBlock("First", "Second"), WindowsPcState.BlockedOf(Wall(), InForce(true), () => [Rule(@"C:\Other\other.exe") with { Name = "Not it" }, Rule(protocol: 6) with { Name = "First" }, Rule(protocol: 17) with { Name = "Second" }], Program, Service));
         _ = WindowsPcState.BlockedOf(Wall(), _ => throw new InvalidOperationException("asked for nothing"), () => [], Program, Service);   // no rule: nothing more is asked
     }
 
@@ -118,7 +119,7 @@ public sealed class PcStateTests
         Assert.Equal(("A test's own", true, 2, 0, 2, 6, Program, "443", "All", false), (read.Name, read.Enabled, read.Direction, read.Action, read.Profiles, read.Protocol, read.Program, read.RemotePorts, read.InterfaceTypes, read.OnlySome));
         Assert.Equal("*", read.RemoteAddresses);
         made.RemotePorts = "*";
-        Assert.Equal(BlockedTraffic.Tcp, Blocked(WindowsPcState.RuleOf(made)));
+        Assert.Equal("tcp", Blocked(WindowsPcState.RuleOf(made)));
         made.LocalAppPackageId = "S-1-15-2-1-2-3-4-5-6-7";   // a rule for one Store app names no program
         Assert.True(WindowsPcState.RuleOf(made).OnlySome);
         made.LocalAppPackageId = string.Empty;
@@ -141,8 +142,9 @@ public sealed class PcStateTests
     [InlineData(WindowsPcState.Way.None, WindowsPcState.Way.NotKnown, 1, false)]
     internal void OfflineMeansNoWayOutOverEitherFamily(WindowsPcState.Way v4, WindowsPcState.Way v6, int connectivity, bool offline)
     {
-        Assert.Equal(offline, WindowsPcState.IsOffline(v4, v6, connectivity, proxy: false));
-        Assert.False(WindowsPcState.IsOffline(v4, v6, connectivity, proxy: true));   // it may be online through the proxy
+        Assert.Equal(offline, WindowsPcState.IsOffline(v4, v6, connectivity, WindowsPcState.ProxyUse.None));
+        Assert.Equal(offline && connectivity == 1, WindowsPcState.IsOffline(v4, v6, connectivity, WindowsPcState.ProxyUse.LookedFor));   // it may be online through one it finds, unless there is no connection at all
+        Assert.False(WindowsPcState.IsOffline(v4, v6, connectivity, WindowsPcState.ProxyUse.SetOrNotKnown));   // it may be online through the proxy
     }
 
     /// <summary>The reads of Windows work, with no administrator; they change nothing. What they find is this PC's and is checked only for being an answer.</summary>
@@ -155,7 +157,8 @@ public sealed class PcStateTests
         if (new WindowsServiceQuery().Status("wscsvc") is { State: 4 }) { Assert.NotNull(WindowsPcState.AnotherFirewallIsOn()); }   // Windows Server has no Security Center
         PcState calm = WindowsPcState.Read(failing: false);
         Assert.False(calm.Offline);                               // looked for only while sharing is failing
-        Assert.Equal(BlockedTraffic.None, calm.Blocked);
+        Assert.Equal(default, calm.Blocked);
+        Assert.True(Enum.IsDefined(WindowsPcState.Proxy()));
         Assert.NotNull(WindowsPcState.Read(failing: true));
     }
 
@@ -170,7 +173,7 @@ public sealed class PcStateTests
         {
             SnowflakeSummary plain = SnowflakeSummary.Of(r, T0);
             Assert.Equal(plain, Say(r, PcState.None));
-            Assert.Same(plain, PcNotices.Apply(plain, r, sharing: false, new PcState { Offline = true, Firewall = FirewallOff.Off, Blocked = BlockedTraffic.Tcp }, true));
+            Assert.Same(plain, PcNotices.Apply(plain, r, sharing: false, new PcState { Offline = true, Firewall = FirewallOff.Off, Blocked = new("A rule", "A rule") }, true));
         }
     }
 
@@ -183,7 +186,7 @@ public sealed class PcStateTests
             SnowflakeSummary plain = SnowflakeSummary.Of(r, T0), said = Say(r, off);
             Assert.Equal((plain.Level, plain.Headline, plain.Line), (said.Level, said.Headline, said.Line));   // sharing itself is as well as it was
             Assert.Equal(new PcNotice("Windows Firewall is off.", PcNoticeAction.FirewallSettings), said.Notice);
-            bool failing = PcNotices.Failing(r) != BlockedTraffic.None;
+            bool failing = PcNotices.Failing(r) != FailingTraffic.None;
             Assert.Equal(failing ? plain.More + "\r\n\r\n" + PcNotices.FirewallOffMore : PcNotices.FirewallOffMore + "\r\n\r\n" + plain.More, said.More);   // what is wrong comes first
             Assert.Equal(new PcNotice("Windows Firewall is off.", PcNoticeAction.None), Say(r, off, canApprove: false).Notice);   // turning it on needs an administrator
             Assert.Equal(new PcNotice("Windows Firewall is off.", PcNoticeAction.None), Say(r, new() { Firewall = FirewallOff.OffAndNoMoreKnown }).Notice);   // it may be another firewall that is meant to be on
@@ -212,7 +215,7 @@ public sealed class PcStateTests
     [Fact]
     public void ABlockIsSaidOnlyForTheTrafficThatIsFailing()
     {
-        PcState tcp = new() { Blocked = BlockedTraffic.Tcp, BlockedBy = "Keep it in" }, udp = new() { Blocked = BlockedTraffic.Udp, BlockedBy = "Keep it in" };
+        PcState tcp = new() { Blocked = new("Keep it in", null) }, udp = new() { Blocked = new(null, "Keep it in") };
         foreach ((SnowflakeReading r, PcState pc) in new[] { (Reading(broker: false), tcp), (Reading(unopened: 6), udp) })
         {
             SnowflakeSummary said = Say(r, pc);

@@ -33,9 +33,13 @@ public static class WindowsPcState
         FirewallOff off = OffOf(wall, Active, AnotherFirewallIsOn);
         if (!failing) { return new PcState { Firewall = off }; }
         // addresses kept for documentation (RFC 5737, RFC 3849): only the way there is looked up
-        if (IsOffline(Route(IPAddress.Parse("203.0.113.1")), Route(IPAddress.Parse("2001:db8::1")), Connectivity(), HasProxy())) { return new PcState { Offline = true, Firewall = off }; }
-        (BlockedTraffic blocked, string by) = BlockedOf(wall, Active, RulesForNow, Path.Combine(SnowflakeProxy.RootPath, SnowflakeLayout.ExeName), SnowflakeProxy.ServiceName);
-        return new PcState { Firewall = off, Blocked = blocked, BlockedBy = by };
+        if (IsOffline(Route(IPAddress.Parse("203.0.113.1")), Route(IPAddress.Parse("2001:db8::1")), Connectivity(), Proxy())) { return new PcState { Offline = true, Firewall = off }; }
+        bool kept = false;
+        FirewallBlock blocked = Blocked(() => RulesForNow(again: false, out kept));
+        if (kept && blocked != default) { blocked = Blocked(() => RulesForNow(again: true, out _)); }   // a rule is named only while it is there: the person may have just taken it away
+        return new PcState { Firewall = off, Blocked = blocked };
+
+        FirewallBlock Blocked(Func<IEnumerable<FirewallRule>> rules) => BlockedOf(wall, Active, rules, Path.Combine(SnowflakeProxy.RootPath, SnowflakeLayout.ExeName), SnowflakeProxy.ServiceName);
     }
 
     /// <summary>
@@ -55,11 +59,10 @@ public static class WindowsPcState
     /// What Windows Firewall stops the sharing program sending, by a rule made on this PC: an enabled outbound block for that program, or for every program, on every network this PC is on, to any address
     /// and port. A narrower rule is not named, as sharing may still work beside it. The home network rule is narrower: it is for home addresses only.
     /// </summary>
-    internal static (BlockedTraffic Blocked, string By) BlockedOf(FirewallState? wall, Func<FirewallProfiles, ActiveProfile> active, Func<IEnumerable<FirewallRule>> rules, string program, string service)
+    internal static FirewallBlock BlockedOf(FirewallState? wall, Func<FirewallProfiles, ActiveProfile> active, Func<IEnumerable<FirewallRule>> rules, string program, string service)
     {
-        if (wall is not { Current: { } current } || current == FirewallProfiles.None || wall.On != current) { return (BlockedTraffic.None, string.Empty); }
-        BlockedTraffic blocked = BlockedTraffic.None;
-        string by = string.Empty;
+        if (wall is not { Current: { } current } || current == FirewallProfiles.None || wall.On != current) { return default; }
+        string? tcp = null, udp = null;
         foreach (FirewallRule r in rules())
         {
             if (!r.Enabled || r.OnlySome || r.Direction != Outbound || r.Action != Block || (r.Profiles & (int)current) != (int)current) { continue; }
@@ -67,17 +70,10 @@ public static class WindowsPcState
             if (!string.IsNullOrEmpty(r.Service) && !string.Equals(r.Service, service, StringComparison.OrdinalIgnoreCase)) { continue; }
             if (!Any(r.RemoteAddresses) || !Any(r.LocalAddresses) || !Any(r.RemotePorts) || !Any(r.LocalPorts)
                 || !(Any(r.InterfaceTypes) || string.Equals(r.InterfaceTypes, "All", StringComparison.OrdinalIgnoreCase))) { continue; }
-            BlockedTraffic it = r.Protocol switch
-            {
-                AnyProtocol => BlockedTraffic.Tcp | BlockedTraffic.Udp,
-                TcpProtocol => BlockedTraffic.Tcp,
-                UdpProtocol => BlockedTraffic.Udp,
-                _ => BlockedTraffic.None,
-            };
-            if (it != BlockedTraffic.None && by.Length == 0) { by = r.Name; }
-            blocked |= it;
+            if (r.Protocol is AnyProtocol or TcpProtocol) { tcp ??= r.Name; }
+            if (r.Protocol is AnyProtocol or UdpProtocol) { udp ??= r.Name; }
         }
-        return blocked != BlockedTraffic.None && Each(current).All(p => active(p) is { On: true, UsesLocalRules: true }) ? (blocked, by) : (BlockedTraffic.None, string.Empty);
+        return (tcp ?? udp) is not null && Each(current).All(p => active(p) is { On: true, UsesLocalRules: true }) ? new(tcp, udp) : default;
 
         static bool Any(string? value) => string.IsNullOrEmpty(value) || value == "*";
     }
@@ -116,12 +112,15 @@ public static class WindowsPcState
     private static IReadOnlyList<FirewallRule> _rules = [];
     private static long _rulesUntil = long.MinValue;
 
-    /// <summary>The rules that block something going out, read at most every five minutes: there can be a thousand rules, and reading them takes half a second. A block taken away shows by sharing working again.</summary>
-    private static IReadOnlyList<FirewallRule> RulesForNow()
+    /// <summary>The rules that block something going out, kept for five minutes: there can be a thousand rules, and reading them takes half a second.</summary>
+    /// <param name="again">Reads them now, whatever is kept.</param>
+    /// <param name="kept">Whether they are ones read before.</param>
+    private static IReadOnlyList<FirewallRule> RulesForNow(bool again, out bool kept)
     {
         lock (RulesGate)
         {
-            if (Environment.TickCount64 < _rulesUntil) { return _rules; }
+            kept = !again && Environment.TickCount64 < _rulesUntil;
+            if (kept) { return _rules; }
             try { _rules = [.. Rules()]; }
             catch (Exception e) when (WindowsHomeNetworkBlocks.IsFirewallFailure(e) || e is InvalidCastException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { _rules = []; }
             _rulesUntil = Environment.TickCount64 + 5 * 60 * 1000;
@@ -210,21 +209,45 @@ public static class WindowsPcState
     /// <summary>
     /// Offline is said only when there is no way out over IPv4 and none over IPv6, and Windows says there is no connection, or a local one only. "No internet" from Windows alone is not
     /// enough: that is told by reaching a Microsoft server, which a web filter can stop. A virtual adapter leads nowhere by itself, so it does not hide that the PC is offline; a VPN that keeps its
-    /// way out while the network under it is gone does. A PC that is set to go through a proxy may have no way out of its own and be online, so nothing is said of it.
+    /// way out while the network under it is gone does. A PC that goes through a proxy may have no way out of its own and be online: nothing is said where one is set, and where Windows looks
+    /// for one by itself (its usual setting) only when there is no connection at all.
     /// </summary>
-    internal static bool IsOffline(Way v4, Way v6, int connectivity, bool proxy) => v4 == Way.None && v6 == Way.None && (connectivity is NoConnection or LocalOnly) && !proxy;
+    internal static bool IsOffline(Way v4, Way v6, int connectivity, ProxyUse proxy) =>
+        v4 == Way.None && v6 == Way.None && (connectivity == NoConnection || (connectivity == LocalOnly && proxy == ProxyUse.None)) && proxy != ProxyUse.SetOrNotKnown;
 
     private const int NotTold = 0, NoConnection = 1, LocalOnly = 2;   // NL_NETWORK_CONNECTIVITY_LEVEL_HINT (nldef.h); 0 also for a moment as Windows starts
 
-    /// <summary>Whether this person's Windows is set to use a proxy. Only the setting is read: nothing is looked for on the network.</summary>
-    private static bool HasProxy()
+    /// <summary>How Windows is set to use a proxy.</summary>
+    internal enum ProxyUse
     {
+        /// <summary>One is set, for this person or for the PC, or Windows does not say.</summary>
+        SetOrNotKnown,
+
+        /// <summary>None is set, and Windows looks for one on the network by itself.</summary>
+        LookedFor,
+
+        None,
+    }
+
+    /// <summary>Reads the settings for this person (WinINet's) and for the PC (WinHTTP's). Only the settings: nothing is looked for on the network.</summary>
+    internal static ProxyUse Proxy()
+    {
+        NativeMethods.PersonsProxy person = default;
+        NativeMethods.PcsProxy pc = default;
         try
         {
-            using Microsoft.Win32.RegistryKey? key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Internet Settings");
-            return key?.GetValue("ProxyEnable") is int and not 0 || key?.GetValue("AutoConfigURL") is string { Length: > 0 };
+            if (!NativeMethods.WinHttpGetDefaultProxyConfiguration(out pc) || pc.Access == 3) { return ProxyUse.SetOrNotKnown; }   // WINHTTP_ACCESS_TYPE_NAMED_PROXY
+            if (!NativeMethods.WinHttpGetIEProxyConfigForCurrentUser(out person)) { return Marshal.GetLastPInvokeError() == 2 ? ProxyUse.None : ProxyUse.SetOrNotKnown; }   // ERROR_FILE_NOT_FOUND: this person has no such settings
+            if (Any(person.Script) || Any(person.Proxy)) { return ProxyUse.SetOrNotKnown; }
+            return person.LooksForOne != 0 ? ProxyUse.LookedFor : ProxyUse.None;
         }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return true; }   // not known, so nothing is said
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { return ProxyUse.SetOrNotKnown; }
+        finally
+        {
+            foreach (IntPtr text in new[] { person.Script, person.Proxy, person.Bypass, pc.Proxy, pc.Bypass }) { Marshal.FreeHGlobal(text); }   // GlobalAlloc's, and freeing none is nothing
+        }
+
+        static bool Any(IntPtr text) => !string.IsNullOrWhiteSpace(Marshal.PtrToStringUni(text));
     }
 
     internal static Way Route(IPAddress to)
@@ -265,6 +288,32 @@ public static class WindowsPcState
         [DllImport("iphlpapi.dll", ExactSpelling = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         internal static extern int GetNetworkConnectivityHint(byte[] hint);
+
+        [DllImport("winhttp.dll", ExactSpelling = true, SetLastError = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool WinHttpGetIEProxyConfigForCurrentUser(out PersonsProxy config);
+
+        [DllImport("winhttp.dll", ExactSpelling = true, SetLastError = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool WinHttpGetDefaultProxyConfiguration(out PcsProxy config);
+
+        /// <summary>WINHTTP_CURRENT_USER_IE_PROXY_CONFIG.</summary>
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct PersonsProxy
+        {
+            public int LooksForOne;
+            public IntPtr Script, Proxy, Bypass;
+        }
+
+        /// <summary>WINHTTP_PROXY_INFO.</summary>
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct PcsProxy
+        {
+            public int Access;
+            public IntPtr Proxy, Bypass;
+        }
     }
 
     // iwscapi.h, in vtable order after IDispatch; only what is called here

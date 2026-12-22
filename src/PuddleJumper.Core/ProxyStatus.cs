@@ -219,7 +219,7 @@ public sealed class ProxyStatus
         if (view.Summary is { SettingsAskFirst: true, Line: SnowflakeSummary.NoNumbersLine }) { view = view with { Summary = view.Summary with { Line = SnowflakeSummary.OpenSettingsLine } }; }
         if (view.Action is ControlAction.Start or ControlAction.PutRight && !HasStarted()) { view = view with { StartsInWindow = true }; }
         bool sharing = !before && (reading is { State: ProxyState.Running } || (silent && _details.Closed));
-        if (Pc is not null && sharing) { view = view with { Summary = PcNotices.Apply(view.Summary, reading, sharing, Pc.Look(PcNotices.Failing(reading) != BlockedTraffic.None, now), AccountCanApprove) }; }
+        if (Pc is not null && sharing) { view = view with { Summary = PcNotices.Apply(view.Summary, reading, sharing, Pc.Look(PcNotices.Failing(reading) != FailingTraffic.None, now), AccountCanApprove) }; }
         Current = view;
         Changed?.Invoke(view);
         return view;

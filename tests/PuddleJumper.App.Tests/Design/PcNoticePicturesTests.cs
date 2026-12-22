@@ -43,7 +43,7 @@ public sealed class PcNoticePicturesTests
             "firewall-off" => new() { Firewall = FirewallOff.Off },
             "another-firewall" => new() { Firewall = FirewallOff.AnotherIsOn },
             "offline" => new() { Offline = true },
-            _ => new() { Blocked = BlockedTraffic.Tcp, BlockedBy = "Block unknown programs" },
+            _ => new() { Blocked = new("Block unknown programs", null) },
         };
         bool well = pc.Firewall != FirewallOff.No;
         PcWatch watch = new(_ => pc);

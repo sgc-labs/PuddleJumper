@@ -18,14 +18,20 @@ public enum FirewallOff
     OffAndNoMoreKnown,
 }
 
-/// <summary>Kinds of traffic an enabled Windows Firewall rule stops the sharing program sending, wherever it goes.</summary>
-[Flags]
-public enum BlockedTraffic
+/// <summary>The kind of traffic that is failing.</summary>
+public enum FailingTraffic
 {
-    None = 0,
-    Tcp = 1,
-    Udp = 2,
+    None,
+
+    /// <summary>A Tor Project server does not answer.</summary>
+    Tcp,
+
+    /// <summary>Nobody sent here can connect.</summary>
+    Udp,
 }
+
+/// <summary>The Windows Firewall rules that stop the sharing program sending, wherever it goes: the name of the first for each kind of traffic, or null where none does.</summary>
+public readonly record struct FirewallBlock(string? Tcp, string? Udp);
 
 /// <summary>
 /// What Windows says about this PC that bears on sharing. Each is set only when it is certain; anything not told, or not told for sure, is left out.
@@ -41,11 +47,8 @@ public sealed record PcState
     /// <summary>Whether Windows Firewall is off.</summary>
     public FirewallOff Firewall { get; init; }
 
-    /// <summary>What Windows Firewall stops the sharing program sending. Looked for only while sharing is failing.</summary>
-    public BlockedTraffic Blocked { get; init; }
-
-    /// <summary>The name of the rule that does it, as Windows shows it; empty when it has none.</summary>
-    public string BlockedBy { get; init; } = string.Empty;
+    /// <summary>The rules that stop the sharing program. Looked for only while sharing is failing.</summary>
+    public FirewallBlock Blocked { get; init; }
 }
 
 /// <summary>What the one button of a <see cref="PcNotice"/> opens.</summary>
@@ -111,14 +114,14 @@ public static class PcNotices
         ArgumentNullException.ThrowIfNull(summary);
         ArgumentNullException.ThrowIfNull(pc);
         if (!sharing) { return summary; }
-        BlockedTraffic failing = Failing(reading);
-        if (pc.Offline && (failing & BlockedTraffic.Tcp) != 0)
+        FailingTraffic failing = Failing(reading);
+        if (pc.Offline && failing == FailingTraffic.Tcp)
         {
             return summary with { Headline = OfflineHeadline, Line = OfflineLine, More = string.Empty, Notice = new(string.Empty, PcNoticeAction.NetworkSettings) };
         }
-        if ((pc.Blocked & failing) != 0)
+        if (failing switch { FailingTraffic.Tcp => pc.Blocked.Tcp, FailingTraffic.Udp => pc.Blocked.Udp, _ => null } is { } rule)
         {
-            return summary with { Headline = BlockedHeadline, Line = SnowflakeSummary.NoNewPeople, More = BlockedMore(pc.BlockedBy), Notice = canApprove ? new(string.Empty, PcNoticeAction.FirewallRules) : null };
+            return summary with { Headline = BlockedHeadline, Line = SnowflakeSummary.NoNewPeople, More = BlockedMore(rule), Notice = canApprove ? new(string.Empty, PcNoticeAction.FirewallRules) : null };
         }
         return pc.Firewall switch
         {
@@ -130,7 +133,7 @@ public static class PcNotices
 
         SnowflakeSummary Off(string more, PcNoticeAction action) => summary with
         {
-            More = summary.More.Length == 0 ? more : failing == BlockedTraffic.None ? more + "\r\n\r\n" + summary.More : summary.More + "\r\n\r\n" + more,   // what is wrong comes first
+            More = summary.More.Length == 0 ? more : failing == FailingTraffic.None ? more + "\r\n\r\n" + summary.More : summary.More + "\r\n\r\n" + more,   // what is wrong comes first
             Notice = new(FirewallOffText, action),
         };
     }
@@ -139,11 +142,11 @@ public static class PcNotices
     /// The kind of traffic that is failing while nobody is connected: TCP when a Tor Project server does not answer, UDP when nobody sent here can connect.
     /// None while anyone is connected, whatever else fails: the PC is online and the program is not stopped.
     /// </summary>
-    public static BlockedTraffic Failing(SnowflakeReading? reading) =>
-        reading is not { State: ProxyState.Running, ClientsNow: <= 0 } ? BlockedTraffic.None
-        : reading.BrokerOk == false || reading.BridgeOk == false ? BlockedTraffic.Tcp
-        : reading.UnopenedInARow >= SnowflakeSummary.UnreachableAfter ? BlockedTraffic.Udp
-        : BlockedTraffic.None;
+    public static FailingTraffic Failing(SnowflakeReading? reading) =>
+        reading is not { State: ProxyState.Running, ClientsNow: <= 0 } ? FailingTraffic.None
+        : reading.BrokerOk == false || reading.BridgeOk == false ? FailingTraffic.Tcp
+        : reading.UnopenedInARow >= SnowflakeSummary.UnreachableAfter ? FailingTraffic.Udp
+        : FailingTraffic.None;
 }
 
 /// <summary>

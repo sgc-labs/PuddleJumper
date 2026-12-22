@@ -26,7 +26,7 @@ public sealed class PcNoticeTests
 
     private static readonly SnowflakeReading NoServer = Helping with { ClientsNow = 0, BrokerOk = false }, NoneReachUs = Helping with { ClientsNow = 0, UnopenedInARow = 8 };
 
-    private static readonly PcState Off = new() { Firewall = FirewallOff.Off }, Another = new() { Firewall = FirewallOff.AnotherIsOn }, Offline = new() { Offline = true }, Blocked = new() { Blocked = BlockedTraffic.Tcp | BlockedTraffic.Udp };
+    private static readonly PcState Off = new() { Firewall = FirewallOff.Off }, Another = new() { Firewall = FirewallOff.AnotherIsOn }, Offline = new() { Offline = true }, Blocked = new() { Blocked = new("A rule", "A rule") };
 
     /// <summary>A window on a PC in this state, as it shows the reading once it has looked at the PC.</summary>
     private static MainWindow On(PcState pc, SnowflakeReading reading, bool admin = true, ReleaseNews? news = null)
