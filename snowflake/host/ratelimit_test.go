@@ -113,6 +113,7 @@ func (sink) Read(p []byte) (int, error)       { return len(p), nil }
 func (sink) Write(p []byte) (int, error)      { return len(p), nil }
 func (sink) Close() error                     { return nil }
 func (sink) SetWriteDeadline(time.Time) error { return nil }
+func (sink) SetReadDeadline(time.Time) error  { return nil }
 
 func heldSink(l *rateLimiter) *countingConn {
 	c := &countingConn{heldConn: hold(sink{}, l), c: &bridgeCounter{}}
@@ -126,11 +127,15 @@ func TestSettingUpDoesNotWait(t *testing.T) {
 	l.take(10_000_000)
 	c := &countingConn{heldConn: hold(sink{}, l), c: &bridgeCounter{}}
 	before := l.taken
+	c.SetReadDeadline(time.Now().Add(10 * time.Second)) // so a wait fails the test, not hangs it
+	c.SetWriteDeadline(time.Now().Add(10 * time.Second))
 	pieces := int(rateSetup / rateCost(1000) / 2)
 	for range pieces {
-		c.Read(make([]byte, 1000))
+		if _, err := c.Read(make([]byte, 1000)); errors.Is(err, os.ErrDeadlineExceeded) {
+			t.Fatal("a greeting that came in waited")
+		}
 		if _, err := c.Write(make([]byte, 1000)); err != nil {
-			t.Fatal(err)
+			t.Fatalf("a greeting that went out waited: %v", err)
 		}
 	}
 	if got, want := l.taken-before, float64(2*pieces)*rateCost(1000); got != want {

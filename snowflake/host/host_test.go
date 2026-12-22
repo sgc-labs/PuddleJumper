@@ -730,6 +730,20 @@ func TestHostRecyclesARunWhoseFirstCheckNeverEnds(t *testing.T) {
 			t.Fatal("a check that never ended after the sleep was left alone")
 		}
 	})
+	t.Run("a sleep while the run stops does not count", func(t *testing.T) {
+		h, now := setUp(t)
+		h.cur.stoppable, h.cur.stopped, h.cur.stoppedAt = true, true, start
+		h.tick()
+		*now = start.Add(8 * time.Hour)
+		h.tick()
+		if h.quit {
+			t.Fatal("the host ended for the time the PC slept")
+		}
+		ticks(h, now, stuckStop+tickEvery)
+		if !recycled(h) {
+			t.Fatal("a stop that never ended after the sleep was left alone")
+		}
+	})
 	t.Run("a check that ended", func(t *testing.T) {
 		h, now := setUp(t)
 		h.runEvent(runEvent{gen: 1, kind: evStoppable})
