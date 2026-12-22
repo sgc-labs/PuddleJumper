@@ -133,7 +133,7 @@ internal static class SetupWording
             [SetupJob.Install] = Page("Puddle Jumper was not installed", "Nothing on this PC was changed.", facts: [Reason], more: [Retry]),
             [SetupJob.Update] = Page("Puddle Jumper was not updated", "The version you had is still installed.", facts: [Reason], more: [Retry]),
             [SetupJob.Repair] = Page("Puddle Jumper was not repaired", "It is still installed.", facts: [Reason], more: [Retry]),
-            [SetupJob.Remove] = Page("Puddle Jumper was not removed", SharingMayBeOff, facts: [Reason], more: [Retry], primary: "Open Puddle Jumper"),
+            [SetupJob.Remove] = Page("Puddle Jumper was not removed", MayBeOn, facts: [Reason], more: [Retry], primary: "Open Puddle Jumper"),
         },
         // Once Windows has begun changing the PC, the MSI may have closed the app, and the setup cannot tell whether it was open.
         // So these pages never say nothing was changed, and offer "Open Puddle Jumper" when the program is there.
@@ -149,8 +149,8 @@ internal static class SetupWording
         },
         Cancelled = Page("Nothing was changed"),
         // Not "was not removed": a stopped removal may have removed sharing already, so the page says it was stopped, as the update's and the repair's do.
-        RemoveCancelled = Page("The removal was stopped", SharingMayBeOff, primary: "Open Puddle Jumper"),
-        RemoveStoppedWithoutApp = SharingMayBeOff,
+        RemoveCancelled = Page("The removal was stopped", MayBeOff, primary: "Open Puddle Jumper"),
+        RemoveStoppedWithoutApp = MayBeOn,
         // Windows refused the job its permission (error 1260) before anything ran: the setup ran nothing,
         // and a restart would not change this PC's settings.
         Blocked = new Dictionary<SetupJob, SetupPage>
@@ -204,7 +204,7 @@ internal static class SetupWording
     // The removal's own sharing step has no rollback: a stopped or failed
     // removal never says that nothing was changed, but one Windows refused its permission outright (Blocked).
     // with the program gone there is nothing to open and no button for it, so the page does not ask
-    private const string SharingMayBeOff = "Sharing may be off.";
+    private const string MayBeOff = "Sharing may be off.", MayBeOn = "Sharing may be on.";
 
     private const string NothingChanged = "Nothing was changed.";
 
@@ -218,7 +218,7 @@ internal static class SetupWording
     private const string PutBack = "Windows put back what was there before.";
 
     // what is known of why: Windows' own error number, filled in by the shared setup window. Windows Installer or Burn ended a job it had begun.
-    private const string Reason = "Windows stopped it before it finished (error {code}).";
+    private const string Reason = "Windows stopped it (error {code}).";
 
     // another installation is running (error 1618): Windows Installer does one at a time
     private const string BusyLine = "Let the other installation finish, then try again.", BusyReason = "Windows is busy with another installation (error {code}).";

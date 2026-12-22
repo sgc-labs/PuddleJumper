@@ -30,6 +30,9 @@ public static class InstallReady
     /// <summary>The property that names the account. Windows Installer alone may set it.</summary>
     public const string AccountProperty = "UserSID";
 
+    /// <summary>The property the condition reads. Windows Installer alone may set it.</summary>
+    public const string InstalledProperty = "Installed";
+
     /// <summary>What is wrong with the action in these tables, each as a sentence; empty when it is there exactly as designed. Fail closed, as <see cref="UninstallRemoval.Problems"/>.</summary>
     public static IReadOnlyList<string> Problems(IMsiTables msi)
     {
@@ -60,14 +63,16 @@ public static class InstallReady
         {
             problems.Add($"{ActionName} is in another sequence than InstallExecuteSequence.");
         }
-        // The account's property is Windows Installer's: no row gives it a value, and no action (51 sets a property, 35 a folder's) or search writes it.
-        if (msi.Rows("Property", "Property").Any(r => r[0] == AccountProperty) || msi.Rows("AppSearch", "Property").Any(r => r[0] == AccountProperty)
-            || actions.Any(a => Number(a[1]) is { } t && (t & 63) is 51 or 35 && a[2] == AccountProperty))
-        {
-            problems.Add($"The MSI sets {AccountProperty}: only Windows Installer may say who runs the install.");
-        }
+        if (Sets(msi, actions, AccountProperty)) { problems.Add($"The MSI sets {AccountProperty}: only Windows Installer may say who runs the install."); }
+        if (Sets(msi, actions, InstalledProperty)) { problems.Add($"The MSI sets {InstalledProperty}: only Windows Installer may say whether this is a repair, and {ActionName} runs on it."); }
         return problems;
     }
+
+    // whether anything in the MSI writes a property that is Windows Installer's: a value of its own, a folder of that name, a search, the search for older
+    // versions, or an action (51 sets a property, 35 a folder's)
+    private static bool Sets(IMsiTables msi, string[][] actions, string property) =>
+        msi.Rows("Property", "Property").Concat(msi.Rows("Directory", "Directory")).Concat(msi.Rows("AppSearch", "Property")).Concat(msi.Rows("Upgrade", "ActionProperty")).Any(r => r[0] == property)
+        || actions.Any(a => Number(a[1]) is { } type && (type & 63) is 51 or 35 && a[2] == property);
 
     private static int? Number(string text) => int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : null;
 

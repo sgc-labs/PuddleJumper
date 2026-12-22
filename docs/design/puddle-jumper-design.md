@@ -300,7 +300,7 @@ The family's setup window, sgc-shared's `Sgc.Setup`, with Puddle Jumper's name, 
 
 - **Install** shows what a person needs before installing: what it is for, that the people who connect see this PC's address and cannot reach its files, and that nothing is shared until Start sharing is pressed.
 - **There is no licence page.** The GPL need not be accepted to use the app (section 9), and it is in About.
-- **Remove, and a removal that stopped,** never say that nothing changed once sharing may be off.
+- **Remove, and a removal that stopped,** never say that nothing changed.
 - **Options** is a small closed link on a first install: Check for new versions and Open Puddle Jumper when I sign in to Windows, both ticked, and Add a desktop shortcut, not ticked. An update or a repair keeps every choice.
 - **A choice is saved** only after the install worked, and only for the person signed in. A setup that runs as another account starts the installed app as that person to save it. Where it cannot tell who is signed in, Options is not shown. A silent install reads and saves nothing.
 

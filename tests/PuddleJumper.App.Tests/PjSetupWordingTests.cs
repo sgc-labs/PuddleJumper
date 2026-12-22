@@ -298,7 +298,7 @@ public sealed partial class PjSetupWordingTests
         Assert.Equal("Puddle Jumper was not removed", W.Failed[SetupJob.Remove].Headline);
         foreach (SetupPage p in new[] { W.RemoveCancelled, W.Failed[SetupJob.Remove] })
         {
-            Assert.Equal("Sharing may be off.", p.Line);
+            Assert.Equal(p == W.RemoveCancelled ? "Sharing may be off." : "Sharing may be on.", p.Line);   // what the person did not ask for
             Assert.Equal("Open Puddle Jumper", p.Primary);   // the button is the step, so the line only says what may be so
             Assert.DoesNotContain("Nothing", p.Headline + p.Line, StringComparison.Ordinal);
             Assert.DoesNotContain("still", p.Headline + p.Line, StringComparison.Ordinal);
@@ -317,7 +317,7 @@ public sealed partial class PjSetupWordingTests
     {
         SetupScreen s = SetupScreens.For(step, SetupJob.Remove, SetupRefusal.None, W, 1603, begun: true);
         Assert.Equal(step == SetupStep.Cancelled ? "The removal was stopped" : "Puddle Jumper was not removed", s.Page.Headline);
-        Assert.Equal("Sharing may be off.", s.Page.Line);
+        Assert.Equal("Sharing may be on.", s.Page.Line);
         Assert.Equal(SetupButton.Close, s.Primary);
         Assert.Equal(SetupButton.None, s.Secondary);
         Assert.DoesNotContain("Open", s.Page.Line + string.Join(" ", s.Page.LearnMore), StringComparison.Ordinal);
@@ -348,7 +348,7 @@ public sealed partial class PjSetupWordingTests
     public void AFailedJobSaysWhyOnThePage(SetupJob job)
     {
         SetupScreen s = SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, 1603, programThere: true);
-        Assert.Equal(["Windows stopped it before it finished (error 1603)."], s.Page.Facts);
+        Assert.Equal(["Windows stopped it (error 1603)."], s.Page.Facts);
         Assert.Equal(["Restart this PC, then try again."], s.Page.LearnMore);
         if (job != SetupJob.Remove) { Assert.Equal(SetupButton.TryAgain, s.Primary); }
     }
@@ -401,16 +401,16 @@ public sealed partial class PjSetupWordingTests
     {
         foreach (SetupJob job in new[] { SetupJob.Install, SetupJob.Update, SetupJob.Repair, SetupJob.Remove })
         {
-            Assert.Equal(["Windows stopped it before it finished (error {code})."], W.Failed[job].Facts);
+            Assert.Equal(["Windows stopped it (error {code})."], W.Failed[job].Facts);
             Assert.Equal(["Windows did not let it start (error {code})."], W.Blocked[job].Facts);
             Assert.Equal(["Windows did not let it start (error 1260)."], SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, SetupFlow.PermissionBlocked).Page.Facts);
         }
         foreach (SetupJob job in new[] { SetupJob.Update, SetupJob.Repair })
         {
-            Assert.Equal(["Windows stopped it before it finished (error {code})."], W.FailedMidJob[job].Facts);
+            Assert.Equal(["Windows stopped it (error {code})."], W.FailedMidJob[job].Facts);
             SetupPage midJob = SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, 1603, begun: true, programThere: true).Page;
             Assert.Same(W.FailedMidJob[job].Headline, midJob.Headline);
-            Assert.Equal(["Windows stopped it before it finished (error 1603)."], midJob.Facts);
+            Assert.Equal(["Windows stopped it (error 1603)."], midJob.Facts);
         }
     }
 

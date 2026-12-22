@@ -947,10 +947,17 @@ public sealed class PjReleaseInspectorTests : IDisposable
         // a second row of the same name, or the action in another sequence
         Fails(FakeMsi.Real().Add("CustomAction", ("Action", name), ("Type", "3666"), ("Source", "HelperExe"), ("Target", InstallReady.ActionTarget)));
         Fails(FakeMsi.Real().Add("InstallUISequence", ("Action", name), ("Condition", "NOT Installed"), ("Sequence", "1300")));
-        // the account's property is Windows Installer's alone
-        Fails(FakeMsi.Real().Add("Property", ("Property", "UserSID"), ("Value", "S-1-5-21-1-2-3-1001")));
-        Fails(FakeMsi.Real().Add("CustomAction", ("Action", "SetWho"), ("Type", "51"), ("Source", "UserSID"), ("Target", "[WHO]")));
-        Fails(FakeMsi.Real().Add("AppSearch", ("Property", "UserSID"), ("Signature_", "Any")));
+        // the account's property, and the one that tells a repair from an install, are Windows Installer's alone
+        foreach (string property in new[] { "UserSID", "Installed" })
+        {
+            void Refused(FakeMsi msi) => Assert.Contains(InstallReady.Problems(msi), p => p.StartsWith($"The MSI sets {property}:", StringComparison.Ordinal));
+            Refused(FakeMsi.Real().Add("Property", ("Property", property), ("Value", "S-1-5-21-1-2-3-1001")));
+            Refused(FakeMsi.Real().Add("CustomAction", ("Action", "SetIt"), ("Type", "51"), ("Source", property), ("Target", "[WHO]")));
+            Refused(FakeMsi.Real().Add("CustomAction", ("Action", "SetIt"), ("Type", "35"), ("Source", property), ("Target", "[WHO]")));
+            Refused(FakeMsi.Real().Add("AppSearch", ("Property", property), ("Signature_", "Any")));
+            Refused(FakeMsi.Real().Add("Directory", ("Directory", property), ("Directory_Parent", "ProgramFiles64Folder"), ("DefaultDir", "x")));
+            Refused(FakeMsi.Real().Add("Upgrade", ("UpgradeCode", PackFacts.BetaUpgradeCode), ("VersionMax", ""), ("ActionProperty", property)));
+        }
     }
 
     [Fact]

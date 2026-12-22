@@ -83,7 +83,7 @@ public sealed class RemovalTruthTests
         Assert.Equal("Its files are removed from this PC.", none.Remove.Line);
         Assert.Empty(none.Remove.Facts);
         Assert.Equal("Removing Puddle Jumper's files", none.Working[SetupJob.Remove].Line);
-        Assert.Equal(running.Failed, none.Failed);   // the app can have put sharing in after the setup looked, so a removal that did not finish still says it may be off
+        Assert.Equal(running.Failed, none.Failed);   // the app can have put sharing in after the setup looked, so a removal that did not finish still says it may be on
         Assert.Equal(running.RemoveCancelled, none.RemoveCancelled);
         Assert.Equal(running.RemoveStoppedWithoutApp, none.RemoveStoppedWithoutApp);
 
