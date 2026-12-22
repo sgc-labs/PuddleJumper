@@ -155,6 +155,22 @@ Six blocks are needed. With the shipped settings a verdict therefore takes seven
 
 A process started again during the run is judged from the first whole cycle that begins an hour or more after its first reading.
 
+## Speed limit
+
+Windows' own limit (a QoS policy) is not there on every edition, needs an administrator, and holds only what a program sends. The host can hold back what it relays by itself, the same everywhere (ratelimit.go).
+
+**Where.** On the connections the library dials to the bridge, where the host already counts the traffic. Everything relayed passes there once, in both directions, and leaves the PC once: to the bridge, or on to the person. So one budget for both directions limits what the PC sends, which is the scarce side of most home connections. What it receives is the same data on its other side, so it is limited too. The library itself is unchanged.
+
+**How.** Each piece takes the next place in one line, measured in bytes, and passes once the line has moved that far. First come, first served, with at most one piece of each person's waiting in each direction. A person who asks for much therefore waits like everybody else. Unused budget is kept for 50 ms, or 16 KB where that is more, so a quiet hour is not followed by a burst. Reading more slowly from the bridge makes TCP slow the bridge down. Writing more slowly to it holds back the person's data channel in the same way.
+
+**What counts.** The bytes to and from the bridge, and an allowance for the headers the network adds: 150 bytes for each started 1200. That covers a full packet to a person over IPv6, and a little more over IPv4, whose headers are 20 bytes shorter. Data alone therefore stays below the limit. Tests with real connections on this PC, over IPv4 and IPv6, plain and TLS, moved between 86 % and 91 % of the limit as data at 1, 10 and 100 Mbit/s.
+
+**What is not held.** The library's polls of the broker, the NAT check, the check of the relay, and setting up a person's connection. They are small, and a slow answer there would look like a fault. Data sent again after a loss is not seen either.
+
+**A small limit with many people.** A person's Snowflake leaves a proxy it has heard nothing from for 20 seconds, and the library here closes a connection with nothing to pass on for 30 (client/lib and proxy/lib, v2.15.5). At 1 Mbit/s with 200 people busy both ways at once, a turn for everybody takes up to about 11 seconds: 4 KB from the bridge and 2 KB to it for each. So waiting alone drops nobody, but it is slow for all of them.
+
+**A change** holds at once, also for the pieces that wait already. No run is restarted and nobody is dropped. Closing a connection ends its wait.
+
 ## Data cap and totals
 
 The library reports traffic only as EventOnProxyStats, once every SummaryInterval. Each report gives the KB to and from the people helped, rounded down, and the connections that ended in that window. The host adds the bridge's side to each report (bridgecount.go). So in and out are what this PC received and sent, both sides together.

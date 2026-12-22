@@ -36,18 +36,20 @@ var bridgeBytes bridgeCounter
 
 var countBridgeOnce sync.Once
 
-// countBridgeTraffic makes the library's WebSocket dialer count what it moves. It is called
+// countBridgeTraffic makes the library's WebSocket dialer count what it moves, and
+// hold it to the speed limit (ratelimit.go). It is called
 // once, before any run starts (NewHost).
 func countBridgeTraffic() {
 	countBridgeOnce.Do(func() {
-		countDialer(websocket.DefaultDialer, &bridgeBytes)
+		countDialer(websocket.DefaultDialer, &bridgeBytes, bridgeLimit)
 	})
 }
 
-// countDialer makes d count what its connections move into c, the library's checks left out.
-func countDialer(d *websocket.Dialer, c *bridgeCounter) {
+// countDialer makes d count what its connections move into c and hold it to l, the library's
+// checks left out.
+func countDialer(d *websocket.Dialer, c *bridgeCounter, l *rateLimiter) {
 	d.Proxy = noteCheck(d.Proxy)
-	d.NetDialContext = countingDial(c, (&net.Dialer{}).DialContext)
+	d.NetDialContext = countingDial(c, l, (&net.Dialer{}).DialContext)
 }
 
 // checkMost is the most a connection taken for the library's check may carry, both ways
@@ -104,35 +106,39 @@ func noteCheck(next func(*http.Request) (*url.URL, error)) func(*http.Request) (
 	}
 }
 
-// countingDial wraps dial so that every connection it makes counts its bytes into c, those
-// of the library's check only once they are more than a check's.
-func countingDial(c *bridgeCounter, dial func(ctx context.Context, network, addr string) (net.Conn, error)) func(ctx context.Context, network, addr string) (net.Conn, error) {
+// countingDial wraps dial so that every connection it makes counts its bytes into c and
+// waits for l, those of the library's check only once they are more than a check's.
+func countingDial(c *bridgeCounter, l *rateLimiter, dial func(ctx context.Context, network, addr string) (net.Conn, error)) func(ctx context.Context, network, addr string) (net.Conn, error) {
 	return func(ctx context.Context, network, addr string) (net.Conn, error) {
 		conn, err := dial(ctx, network, addr)
 		if err != nil {
 			return nil, err
 		}
 		if ctx.Value(checkKey{}) != nil {
-			return &checkConn{Conn: conn, c: c}, nil
+			return &checkConn{heldConn: hold(conn, l), c: c}, nil
 		}
-		return &countingConn{Conn: conn, c: c}, nil
+		return &countingConn{heldConn: hold(conn, l), c: c}, nil
 	}
 }
 
 type countingConn struct {
-	net.Conn
+	*heldConn
 	c *bridgeCounter
 }
 
 func (cc *countingConn) Read(p []byte) (int, error) {
-	n, err := cc.Conn.Read(p)
+	n, err := cc.Conn.Read(cc.piece(p))
 	if n > 0 {
 		cc.c.in.Add(int64(n))
+		cc.afterRead(n)
 	}
 	return n, err
 }
 
 func (cc *countingConn) Write(p []byte) (int, error) {
+	if err := cc.beforeWrite(len(p)); err != nil {
+		return 0, err
+	}
 	n, err := cc.Conn.Write(p)
 	if n > 0 {
 		cc.c.out.Add(int64(n))
@@ -141,9 +147,10 @@ func (cc *countingConn) Write(p []byte) (int, error) {
 }
 
 // checkConn is a connection taken for the library's check. It keeps its bytes to itself until
-// they are more than checkMost; then it was no check, and all of them count, as does the rest.
+// they are more than checkMost; then it was no check, and all of them count, as does the rest,
+// which the speed limit holds too.
 type checkConn struct {
-	net.Conn
+	*heldConn
 	c *bridgeCounter
 
 	mu      sync.Mutex
@@ -152,18 +159,32 @@ type checkConn struct {
 }
 
 func (cc *checkConn) Read(p []byte) (int, error) {
-	n, err := cc.Conn.Read(p)
-	cc.add(int64(n), 0)
+	n, err := cc.Conn.Read(cc.piece(p))
+	if cc.add(int64(n), 0) {
+		cc.afterRead(n)
+	}
 	return n, err
 }
 
 func (cc *checkConn) Write(p []byte) (int, error) {
+	if cc.isCounted() {
+		if err := cc.beforeWrite(len(p)); err != nil {
+			return 0, err
+		}
+	}
 	n, err := cc.Conn.Write(p)
 	cc.add(0, int64(n))
 	return n, err
 }
 
-func (cc *checkConn) add(in, out int64) {
+func (cc *checkConn) isCounted() bool {
+	cc.mu.Lock()
+	defer cc.mu.Unlock()
+	return cc.counts
+}
+
+// add counts what was moved, and says whether the connection counts by now.
+func (cc *checkConn) add(in, out int64) bool {
 	cc.mu.Lock()
 	defer cc.mu.Unlock()
 	cc.in += max(in, 0)
@@ -174,6 +195,7 @@ func (cc *checkConn) add(in, out int64) {
 		cc.c.out.Add(cc.out)
 		cc.in, cc.out = 0, 0
 	}
+	return cc.counts
 }
 
 // relayTraffic turns one traffic report into the bytes this PC received and sent.

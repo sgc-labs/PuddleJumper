@@ -136,7 +136,7 @@ func TestCountingDialCountsAWebSocket(t *testing.T) {
 	defer srv.Close()
 
 	var counted bridgeCounter
-	d := websocket.Dialer{NetDialContext: countingDial(&counted, (&net.Dialer{}).DialContext)}
+	d := websocket.Dialer{NetDialContext: countingDial(&counted, newRateLimiter(), (&net.Dialer{}).DialContext)}
 	ws, _, err := d.DialContext(context.Background(), "ws://"+ln.Addr().String()+"/", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -195,7 +195,7 @@ func TestTheBridgeCheckIsNotCounted(t *testing.T) {
 	relay := echoRelay(t)
 	var c bridgeCounter
 	d := &websocket.Dialer{HandshakeTimeout: 45 * time.Second} // as DefaultDialer
-	countDialer(d, &c)
+	countDialer(d, &c, newRateLimiter())
 	dial := func(d *websocket.Dialer, url string) *websocket.Conn {
 		t.Helper()
 		ws, _, err := d.Dial(url, nil) // as the library dials
@@ -268,5 +268,5 @@ func (l *countingListener) Accept() (net.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &countingConn{Conn: conn, c: l.c}, nil
+	return &countingConn{heldConn: hold(conn, newRateLimiter()), c: l.c}, nil
 }
