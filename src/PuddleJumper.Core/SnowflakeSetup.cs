@@ -169,7 +169,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             if (rateMbit > 0 && setup.Limits!.Find(SnowflakeProxy.SpeedLimitName(setup.Service)) is { } limit && !setup.IsOurExe(limit.ExePath)) { throw new ElevatedRefusal(ElevatedWhy.SpeedLimitInTheWay); }
             // A home network block for this program may be left over from an interrupted removal; it is made again.
             // A block with that name for another program is not ours to replace.
-            if (setup.Blocks is { } blocks && FirewallService.FindBlock(blocks, setup.Service, setup.Sc) is { } blocked && !setup.IsOurExe(blocked)) { throw new ElevatedRefusal(ElevatedWhy.NameInUse); }
+            if (setup.LookForBlock() is { } blocked && !setup.IsOurExe(blocked)) { throw new ElevatedRefusal(ElevatedWhy.NameInUse); }
             try { _exe = setup.Exe.Read(); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new ElevatedRefusal(ElevatedWhy.ProgramNotAsBuilt); }   // missing, unreadable, or in a place others can change (UnsafePathException is an IOException)
             if (!SnowflakeLayout.IsPinned(_exe, setup.PinnedSha256)) { throw new ElevatedRefusal(ElevatedWhy.ProgramNotAsBuilt); }
@@ -458,6 +458,12 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
     private IGeoIpSource? GeoIp => geoIp;
 
     private IHomeNetworkBlocks? Blocks => blocks;
+
+    /// <summary>
+    /// The program the home network block is for, or null for none. Windows Firewall has to answer before anything is changed, so <see cref="SnowflakeInstall"/>
+    /// asks too, in the first check of each run that changes something before the set-up's or the update's own checks.
+    /// </summary>
+    internal string? LookForBlock() => blocks is null ? null : FirewallService.FindBlock(blocks, service, sc);
 
     private IServiceRecords? Records => records;
 

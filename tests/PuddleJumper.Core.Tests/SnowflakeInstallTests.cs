@@ -19,18 +19,18 @@ public sealed class SnowflakeInstallTests
     private static readonly byte[] OldProgram = Encoding.ASCII.GetBytes("the program before the upgrade");
     private static readonly string ReaderRule = $"(A;;{ServiceSddl.StartStopPauseRights};;;{FakePc.UserSid})";
 
-    private static SnowflakeInstall Install(FakePc pc, bool protection = false, bool byTheInstaller = false)
+    private static SnowflakeInstall Install(FakePc pc, bool protection = false, bool byTheInstaller = false, FakeHomeNetworkBlocks? blocks = null)
     {
-        SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask, random: _ => 1, inventory: pc, limits: pc, records: pc);
-        SnowflakeUpdate update = new(pc, pc, pc, pc, pc, FakePc.ExeSha, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, stop: pc);
+        SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask, random: _ => 1, inventory: pc, limits: pc, blocks: blocks, records: pc);
+        SnowflakeUpdate update = new(pc, pc, pc, pc, pc, FakePc.ExeSha, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, blocks, stop: pc);
         return new SnowflakeInstall(setup, update, pc, pc, pc, pc, pc, pc, Root, Service, pc, (_, _) => Task.CompletedTask, () => protection, byTheInstaller, pc, pc);
     }
 
     private static Dictionary<string, JsonElement> Args(string? account = FakePc.UserSid) =>
         account is null ? [] : new() { ["userSid"] = JsonSerializer.SerializeToElement(account) };
 
-    private static Task<ElevatedResult> RunAsync(FakePc pc, string? account = FakePc.UserSid, bool protection = false, bool byTheInstaller = false, List<string>? said = null) =>
-        ElevatedRunner.RunAsync(Install(pc, protection, byTheInstaller), new ElevatedRequest(SnowflakeInstall.OperationName, Args(account), Guid.NewGuid().ToString("D")), p => { said?.Add(p.Say); return Task.CompletedTask; }, CancellationToken.None);
+    private static Task<ElevatedResult> RunAsync(FakePc pc, string? account = FakePc.UserSid, bool protection = false, bool byTheInstaller = false, List<string>? said = null, FakeHomeNetworkBlocks? blocks = null) =>
+        ElevatedRunner.RunAsync(Install(pc, protection, byTheInstaller, blocks), new ElevatedRequest(SnowflakeInstall.OperationName, Args(account), Guid.NewGuid().ToString("D")), p => { said?.Add(p.Say); return Task.CompletedTask; }, CancellationToken.None);
 
     private static readonly byte[] MonthSoFar = Encoding.ASCII.GetBytes("{\"month\":41}");
 
@@ -1037,6 +1037,47 @@ public sealed class SnowflakeInstallTests
         Assert.Equal(FakePc.UserSid, KeptSharing.From((kept with { Reader = FakePc.UserSid }).ToBytes())!.Reader);
         foreach (string nobody in new[] { "BU", "S-1-5-32-545", "S-1-1-0", "", "someone" }) { Assert.Null(KeptSharing.From((kept with { Reader = nobody }).ToBytes())!.Reader); }
         Assert.True((KeptSharing.Nothing(limitLost: false) with { Reader = FakePc.UserSid }).IsWorthSaving);
+    }
+
+    // ---- Windows Firewall not running
+
+    /// <summary>Whatever is found, a firewall that is not running is seen before anything is changed, so the refusal names it and holds however often it is pressed.</summary>
+    [Theory]
+    [InlineData("nothing", false)]
+    [InlineData("nothing", true)]
+    [InlineData("earlier program", false)]
+    [InlineData("earlier program", true)]
+    [InlineData("switched off", false)]
+    [InlineData("damaged settings", false)]
+    [InlineData("no folder", false)]
+    [InlineData("no folder", true)]
+    [InlineData("unfinished", false)]
+    [InlineData("unfinished", true)]
+    public async Task AFirewallThatIsNotRunningIsNamedBeforeAnythingIsChanged(string found, bool byTheInstaller)
+    {
+        FakePc pc = found == "nothing" ? new FakePc() : await WithEarlierSetUpAsync(found == "damaged settings" ? "RUNNING" : "STOPPED");
+        switch (found)
+        {
+            case "switched off":
+                pc.StartType = "disabled";
+                pc.Folder![SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes(SnowflakeConf.Write(pc.Settings() with { Enabled = false }));
+                break;
+            case "damaged settings": pc.Folder![SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes("not settings"); break;
+            case "no folder": (pc.FolderRoot, pc.Folder, pc.StopContent) = (null, null, null); break;
+            case "unfinished": pc.Unfinished = true; break;
+            default: break;
+        }
+        pc.FirewallService = new ServiceStatus(1, 0);
+        var before = (pc.ServiceState, pc.StartType, pc.FolderRoot, Stop: pc.StopContent, Files: pc.Folder?.ToDictionary(f => f.Key, f => f.Value));
+        for (int press = 1; press <= 2; press++)
+        {
+            pc.Log.Clear();
+            ElevatedResult r = await RunAsync(pc, byTheInstaller: byTheInstaller, blocks: new FakeHomeNetworkBlocks { NotAnswering = true });
+            Assert.Equal((false, true, ElevatedWhy.FirewallServiceStopped), (r.Done, r.Undone, r.Why));
+            Assert.Equal((before.ServiceState, before.StartType, before.FolderRoot, before.Stop), (pc.ServiceState, pc.StartType, pc.FolderRoot, pc.StopContent));
+            Assert.Equal(before.Files, pc.Folder);
+            Assert.DoesNotContain(pc.Log, l => l is "sc delete" or "sc create" or "sc stop" or "sc start" or "sc config" or "kept save" or "folder remove");
+        }
     }
 
     // ---- switched off

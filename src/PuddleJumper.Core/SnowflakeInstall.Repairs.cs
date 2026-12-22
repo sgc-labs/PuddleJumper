@@ -52,6 +52,7 @@ public sealed partial class SnowflakeInstall
         {
             if (!BusyIfHeld(op.ProvablyOurs)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (!BusyIfHeld(() => op.ReadConf() == found)) { throw new InvalidOperationException("The settings changed while they were being checked."); }
+            _ = op.LookForBlock();   // or the settings would be changed for an update that then refuses
             return Task.CompletedTask;
         }
 
@@ -130,6 +131,8 @@ public sealed partial class SnowflakeInstall
     private SnowflakeService Control() => new(sc, delay);
 
     private int FreePort() => setup.FreePort();
+
+    private string? LookForBlock() => setup.LookForBlock();
 
     private IServiceManager Sc => sc;
 

@@ -177,6 +177,7 @@ public sealed partial class SnowflakeInstall(
         if (sc.Status(service) is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
         if (!RunsOurProgram(ct)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
         if (!files.Exists(root) || !BusyIfHeld(MustBeMadeAgain)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+        _ = setup.LookForBlock();   // or the service would be cleared for a set-up that then refuses
         return Task.CompletedTask;
     }
 
@@ -286,6 +287,7 @@ public sealed partial class SnowflakeInstall(
     {
         if (sc.Status(service) is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
         if (!records.ProvesPuddleJumper(service) || !RunsOurProgram(ct) || (files.Exists(root) && !files.LeftEmptyByAnother(root))) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+        _ = setup.LookForBlock();   // as RemakeCheck
         return Task.CompletedTask;
     }
 
