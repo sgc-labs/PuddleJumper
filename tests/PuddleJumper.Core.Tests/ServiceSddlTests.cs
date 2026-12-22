@@ -29,6 +29,27 @@ public sealed class ServiceSddlTests
         _ = Assert.Throws<ArgumentException>(() => ServiceSddl.PeopleGranted("not a service's rules"));
     }
 
+    /// <summary>Every standard account gets this rule. One right more, such as DC (change the configuration), would let each of them run a program as the system.</summary>
+    [Fact]
+    public void EveryoneSignedInGetsExactlyTheseSevenRights()
+    {
+        string s = ServiceSddl.WithEveryone(Typical, grant: true);
+        Assert.Equal(Typical + "(A;;CCLCSWRPDTLORC;;;IU)", s);
+        string[] rights = [.. "CCLCSWRPDTLORC".Chunk(2).Select(c => new string(c))];
+        Assert.Equal(["CC", "LC", "SW", "RP", "DT", "LO", "RC"], rights);   // query the configuration, the state and what depends on it, start, pause and continue, ask it to report, read its rules
+        Assert.Empty(rights.Intersect(["DC", "WP", "CR", "SD", "WD", "WO", "GA", "GW", "GX", "GR"]));
+    }
+
+    [Fact]
+    public void EveryonesRuleIsAddedOnceAndTakenAwayAloneAndLeavesTheRest()
+    {
+        string withPerson = ServiceSddl.WithUser(Typical, User, true, ServiceSddl.StartStopPauseRights);
+        string once = ServiceSddl.WithEveryone(withPerson, grant: true);
+        Assert.Equal(once, ServiceSddl.WithEveryone(once, grant: true));
+        Assert.Equal(withPerson, ServiceSddl.WithEveryone(once, grant: false));   // Windows' own rule for the same group is still there
+        Assert.Equal([User], ServiceSddl.PeopleGranted(once));                    // a group is never one of the people
+    }
+
     [Fact]
     public void ARelaysRightsHaveNoPauseAndContinue()
     {

@@ -150,11 +150,14 @@ public sealed partial class SnowflakeInstall(
     private bool FolderIsOurs() =>
         files.Exists(root) && !files.LeftEmptyByAnother(root) && files.FolderProblem(root) is null && SnowflakeLayout.MarkerProvesPuddleJumper(files.ReadMarker(root), service);
 
+    /// <summary>Whether the service's command line is exactly the sharing program's. One of this name that runs anything else is never changed or cleared.</summary>
+    private bool RunsOurProgram(CancellationToken ct) =>
+        string.Equals(new SnowflakeService(sc, delay).Config(service, ct)?.ImagePath, SnowflakeLayout.ImagePath(root), StringComparison.Ordinal);
+
     private Task RemakeCheck(CancellationToken ct)
     {
         if (sc.Status(service) is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
-        string? image = new SnowflakeService(sc, delay).Config(service, ct)?.ImagePath;
-        if (!string.Equals(image, SnowflakeLayout.ImagePath(root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }   // a service of this name that runs another program is not cleared
+        if (!RunsOurProgram(ct)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
         if (!files.Exists(root) || !MustBeMadeAgain()) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
         return Task.CompletedTask;
     }
@@ -220,11 +223,11 @@ public sealed partial class SnowflakeInstall(
 
     private static Task NotOurs(CancellationToken ct) => throw new ElevatedRefusal(ElevatedWhy.NotThisProxy);
 
-    /// <summary>Looked at again as the plan saw it: a service that carries the record, with no folder.</summary>
+    /// <summary>Looked at again as the plan saw it: a service that carries the record and runs the sharing program, with no folder.</summary>
     private Task LeftoverCheck(CancellationToken ct)
     {
         if (sc.Status(service) is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
-        if (!records.ProvesPuddleJumper(service) || (files.Exists(root) && !files.LeftEmptyByAnother(root))) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+        if (!records.ProvesPuddleJumper(service) || !RunsOurProgram(ct) || (files.Exists(root) && !files.LeftEmptyByAnother(root))) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
         return Task.CompletedTask;
     }
 

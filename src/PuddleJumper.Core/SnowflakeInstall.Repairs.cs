@@ -37,9 +37,9 @@ public sealed partial class SnowflakeInstall
 
     private bool ProvablyOurs() =>
         files.Exists(root) && !files.LeftEmptyByAnother(root) && files.FolderProblem(root) is null
-        && files.ReadMarker(root) is { } marker && SnowflakeLayout.MarkerIsFor(marker, service)
-        && (SnowflakeLayout.MarkerProvesPuddleJumper(marker, service) || records.ProvesPuddleJumper(service))
-        && string.Equals(new SnowflakeService(sc, delay).Config(service)?.ImagePath, SnowflakeLayout.ImagePath(root), StringComparison.Ordinal);
+        && files.ReadMarker(root) is { } marker
+        && (SnowflakeLayout.MarkerProvesPuddleJumper(marker, service) || (SnowflakeLayout.MarkerNamesNoApp(marker, service) && records.ProvesPuddleJumper(service)))
+        && RunsOurProgram(CancellationToken.None);
 
     private sealed class Repair(SnowflakeInstall op, string? found, SnowflakeConf.Salvaged? some)
     {

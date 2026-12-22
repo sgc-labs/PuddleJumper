@@ -63,6 +63,13 @@ public static partial class SnowflakeLayout
     public static bool MarkerProvesPuddleJumper(string? text, string service) =>
         MarkerIsFor(text, service) && Lines(text!).Where(l => l.StartsWith("app=", StringComparison.OrdinalIgnoreCase)).ToArray() is [SetUpByPuddleJumperLine];
 
+    /// <summary>
+    /// True when the marker is this service's and names no app at all, as both apps' older ones do. Only then may the service's own record say whose it is;
+    /// a marker that names another app is never outvoted by it.
+    /// </summary>
+    public static bool MarkerNamesNoApp(string? text, string service) =>
+        MarkerIsFor(text, service) && !Lines(text!).Any(l => l.StartsWith("app=", StringComparison.OrdinalIgnoreCase));
+
     private static string[] Lines(string text) => text.Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
 
     /// <summary>The SHA-256 of bytes, as 64 lowercase hex digits.</summary>

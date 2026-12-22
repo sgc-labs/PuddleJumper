@@ -67,8 +67,8 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
     /// The steps for the setup program, and for the app's Start sharing when sharing needs putting right: the same steps as <see cref="Plan"/>, with these differences:
     /// <list type="bullet">
     /// <item>No account has to be the one that set sharing up. The sharing must be provably Puddle Jumper's instead: the folder's marker says so
-    /// (<see cref="SnowflakeLayout.MarkerProvesPuddleJumper"/>) or the service carries its record (<paramref name="records"/>). The marker naming the
-    /// service is not enough.</item>
+    /// (<see cref="SnowflakeLayout.MarkerProvesPuddleJumper"/>) or it names no app and the service carries Puddle Jumper's record (<paramref name="records"/>). The marker
+    /// naming the service is not enough, and one that names another app is refused whatever the record says.</item>
     /// <item>The one person in the service's rules stays the one account that may read the folders. With none there, or more than one,
     /// <paramref name="candidateSid"/> becomes that person (null: nobody), and is then the only person in the rules.
     /// With <paramref name="onlyIfNobodyElse"/>, any other person there, or no <paramref name="candidateSid"/>, ends the run before anything is changed.</item>
@@ -153,8 +153,9 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             }
             else
             {
-                // Nobody's own: it must be provably Puddle Jumper's. The marker's own line, or the record on the service; a marker that only names the service is another app's too.
-                if (!SnowflakeLayout.MarkerProvesPuddleJumper(marker, op.Service) && install.Records?.ProvesPuddleJumper(op.Service) != true) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+                // Nobody's own: it must be provably Puddle Jumper's. The marker's own line, or, where the marker names no app, the record on the service.
+                if (!SnowflakeLayout.MarkerProvesPuddleJumper(marker, op.Service)
+                    && !(SnowflakeLayout.MarkerNamesNoApp(marker, op.Service) && install.Records?.ProvesPuddleJumper(op.Service) == true)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
                 await FindReaderAsync(ct).ConfigureAwait(false);
             }
             _startType = config?.StartType ?? "demand";

@@ -225,6 +225,23 @@ public sealed class SnowflakeInstallTests
         Assert.Equal("STOPPED", pc.ServiceState);
     }
 
+    [Fact]
+    public async Task ARecordedServiceWithNoFolderThatRunsAnotherProgramIsNotCleared()
+    {
+        FakePc pc = await WithEarlierSetUpAsync();
+        pc.ServiceState = "RUNNING";
+        pc.FolderRoot = null;
+        pc.Folder = null;
+        pc.ImagePath = "\"C:\\Windows\\System32\\other.exe\"";
+        Assert.Equal(RegistryServiceRecords.RecordValue, pc.ServiceRecord);   // so only the program tells it is not ours
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.Equal(ElevatedWhy.NotThisProxy, r.Why);
+        Assert.DoesNotContain("sc stop", pc.Log);
+        Assert.DoesNotContain("sc delete", pc.Log);
+        Assert.Equal("RUNNING", pc.ServiceState);
+    }
+
     // ---- a service and folder of ours
 
     [Fact]
@@ -732,14 +749,17 @@ public sealed class SnowflakeInstallTests
     }
 
     [Theory]
-    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\n")]                              // names the service, says no app: another app writes that too
-    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=Chappaai\r\n")]
-    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\napp=Chappaai\r\n")]
-    public async Task SharingThatIsNotProvablyOursIsNotChanged(string marker)
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\n", false)]                              // names the service, says no app: another app writes that too
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=Chappaai\r\n", false)]
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\napp=Chappaai\r\n", false)]
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=Chappaai\r\n", true)]                 // the record never outvotes a marker that names another app
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\nAPP=Chappaai\r\n", true)]
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\napp=Chappaai\r\n", true)]
+    public async Task SharingThatIsNotProvablyOursIsNotChanged(string marker, bool recorded)
     {
         FakePc pc = await WithEarlierSetUpAsync();
         pc.Folder![SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes(marker);
-        pc.ServiceRecord = null;
+        if (!recorded) { pc.ServiceRecord = null; }
         string rules = pc.Sddl;
         ElevatedResult r = await RunAsync(pc);
         Assert.False(r.Done);

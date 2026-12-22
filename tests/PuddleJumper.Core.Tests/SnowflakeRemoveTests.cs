@@ -320,6 +320,7 @@ public sealed class SnowflakeRemoveTests
         FakePc pc = await WithProxyAsync();
         pc.FolderRoot = null;
         pc.Folder = null;
+        pc.ServiceRecord = RegistryServiceRecords.RecordValue;   // so only the program tells it is not ours
         pc.ImagePath = "\"C:\\Windows\\System32\\other.exe\"";
         ElevatedResult r = await RunAsync(pc);
         Assert.Equal(ElevatedWhy.NotThisProxy, r.Why);

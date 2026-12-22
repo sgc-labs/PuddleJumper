@@ -55,6 +55,18 @@ public sealed class SnowflakeLayoutTests
     }
 
     [Theory]
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\n", true)]
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\nset up=2026-12-03 09:05 UTC by Chappa'ai\r\n", true)]
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=Chappaai\r\n", false)]
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\nAPP=Chappaai\r\n", false)]
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=\r\n", false)]
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\n", false)]
+    [InlineData("service=Other\r\nkind=snowflake\r\n", false)]
+    [InlineData(null, false)]
+    public void AMarkerNamesNoAppOnlyWithNoAppLineAtAll(string? text, bool none) =>
+        Assert.Equal(none, SnowflakeLayout.MarkerNamesNoApp(text, "SgcSnowflake"));
+
+    [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("app=PuddleJumper\r\n")]
