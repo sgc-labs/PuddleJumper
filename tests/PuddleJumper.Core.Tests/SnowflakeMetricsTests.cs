@@ -330,7 +330,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         }
     }
 
-    // The proxy library (v2.15.4) says open, moderate or strict (proxy/lib/snowflake.go:1001, 1017, 1021); its older words are read too.
+    // The proxy library (v2.15.5) says open, moderate or strict (proxy/lib/snowflake.go:1001, 1017, 1021); its older words are read too.
     [Theory]
     [InlineData("open", NetworkReach.EveryKind)]
     [InlineData("unrestricted", NetworkReach.EveryKind)]

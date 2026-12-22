@@ -66,7 +66,7 @@ public sealed class HostGoldenPageTests
     }
 
     // The three pages are what the host's own listener and metrics page write when the proxy library reports each NAT type it can
-    // (proxy/lib/snowflake.go v2.15.4 lines 1001, 1017, 1021): the host passes the library's word through, and the C# must understand it.
+    // (proxy/lib/snowflake.go v2.15.5 lines 1001, 1017, 1021): the host passes the library's word through, and the C# must understand it.
     // The old tests used made-up "restricted" and "unrestricted", which the library no longer says, so the warning never showed.
     [Theory]
     [InlineData("nat-open", "open", NetworkReach.EveryKind)]

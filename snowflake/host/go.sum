@@ -92,8 +92,8 @@ gitlab.torproject.org/tpo/anti-censorship/geoip v0.0.0-20210928150955-7ce4b3d98d
 gitlab.torproject.org/tpo/anti-censorship/geoip v0.0.0-20210928150955-7ce4b3d98d01/go.mod h1:K3LOI4H8fa6j+7E10ViHeGEQV10304FG4j94ypmKLjY=
 gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/ptutil v0.0.0-20250815012447-418f76dcf315 h1:9lmXguW9aH5sdZR5h5jOrdInCt0tQ9NRa7+wFD4MQBk=
 gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/ptutil v0.0.0-20250815012447-418f76dcf315/go.mod h1:PK7EvweKeypdelDyh1m7N922aldSeCAG8n0lJ7RAXWQ=
-gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2 v2.15.4 h1:PA8OCA1yiko1DU9EVCYdrm89sJba4ZEWBI/i8Q7M3Hg=
-gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2 v2.15.4/go.mod h1:OYTSCvNtj7WA/xsq85NlMKY+OmQBBocXTnZ43c2reL4=
+gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2 v2.15.5 h1:wBWsQGlmG++X7RnC+itWBtwf9XZwMSEGe3inWMZj86E=
+gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2 v2.15.5/go.mod h1:MaGSUTyBRwP2el4n/RwwnFX3a3jVETO7LpE/rbOUj1k=
 go.uber.org/goleak v1.3.0 h1:2K3zAYmnTNqV73imy9J1T3WC+gmCePx2hEGkimedGto=
 go.uber.org/goleak v1.3.0/go.mod h1:CoHD4mav9JJNrW/WLlf7HGZPjdw8EucARQHekz1X6bE=
 go.yaml.in/yaml/v2 v2.4.4 h1:tuyd0P+2Ont/d6e2rl3be67goVK4R6deVxCUX5vyPaQ=

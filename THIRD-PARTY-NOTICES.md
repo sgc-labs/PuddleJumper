@@ -11,7 +11,7 @@ The parts below are the ones this release puts in: its programs, its setup progr
 proxy it runs (`snowflake\sgc-snowflake.exe`, with its own notices beside it in
 `snowflake\THIRD-PARTY-NOTICES.txt`). The versions given are the ones shipped: .NET 11,
 System.Management and System.CodeDom 11.0.1, H.NotifyIcon.Wpf 2.4.1, the WiX Toolset 7.0.1, Go 1.27.5
-and the Tor Project's proxy library v2.15.4. Before each release, this file is checked again against
+and the Tor Project's proxy library v2.15.5. Before each release, this file is checked again against
 what the build actually contains.
 
 ## What Puddle Jumper ships
@@ -200,7 +200,7 @@ below, with the Go patent grant, as for the Snowflake proxy.
 
 Puddle Jumper runs the Tor Project's Snowflake proxy as `sgc-snowflake.exe`
 (issue #38): a small Go program of SGC Labs' own that uses the Tor Project's proxy library
-(`proxy/lib`, version v2.15.4) unchanged, in place of the Tor Project's own `proxy/main.go`.
+(`proxy/lib`, version v2.15.5) unchanged, in place of the Tor Project's own `proxy/main.go`.
 Puddle Jumper is not made by, endorsed by or affiliated with the Tor Project.
 
 The list below comes from `sgc-snowflake.exe` itself, as `snowflake\build.ps1` builds it with
@@ -276,7 +276,7 @@ Read from the build information inside `sgc-snowflake.exe` (go1.27.5): 40 Go mod
 | `github.com/txthinking/socks5` | v0.0.0-20260601051520-339b044ab0eb | MIT | Copyright (c) 2015-present Cloud &lt;cloud&#64;txthinking.com&gt; https://www.txthinking.com | [G19](#g19) |
 | `github.com/wlynxg/anet` | v0.0.5 | BSD-3-Clause | Copyright (c) 2023, wlynxg | [G20](#g20) |
 | `gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/ptutil` | v0.0.0-20250815012447-418f76dcf315 | BSD-3-Clause | Copyright (c) 2016, Serene Han, Arlo Breault<br>Copyright (c) 2019-2024, The Tor Project, Inc | [G21](#g21) |
-| `gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2` | v2.15.4 | BSD-3-Clause | Copyright (c) 2016, Serene Han, Arlo Breault<br>Copyright (c) 2019-2020, The Tor Project, Inc | [G22](#g22) |
+| `gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2` | v2.15.5 | BSD-3-Clause | Copyright (c) 2016, Serene Han, Arlo Breault<br>Copyright (c) 2019-2020, The Tor Project, Inc | [G22](#g22) |
 | `golang.org/x/crypto` | v0.60.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [G1](#g1) |
 | `golang.org/x/net` | v0.64.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [G1](#g1) |
 | `golang.org/x/sys` | v0.51.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [G1](#g1) |

@@ -3,9 +3,9 @@ SGC Labs' Snowflake host (sgc-snowflake.exe)
 Upstream: the Tor Project's Snowflake
   https://gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake
   module  gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2
-  tag     v2.15.4
-  commit  1c644981fb5628880eb7d66baa8099a02aad4052
-  date    2026-11-18 16:49:08 UTC
+  tag     v2.15.5
+  commit  2a60d8d28fc4c98a76e6297332208e5ae68f46d9
+  date    2026-12-17 16:26:09 UTC
   licence BSD-3-Clause (its LICENSE file is in the module)
 
 What is used: the package proxy/lib (and the packages it uses), unchanged, as a Go module
@@ -45,7 +45,8 @@ Country lists: the library only asks (GeoIP interface, GetCountryByAddr, once pe
 ends); the host loads the two files itself, with geolist.go (sorted arrays), not the
 Tor Project's geoip package, whose answers it keeps one for one (geolist_test.go compares them).
 
-Library behaviour the host depends on (checked against v2.15.4; check again on every update):
+Library behaviour the host depends on (checked against v2.15.4; v2.15.5 changed no
+file under proxy/; check again on every update):
   - Stop() closes a channel that Start() makes, so Stop before Start has made it panics. The
     host stops a run only after EventOnCurrentNATTypeDetermined, which Start sends after
     making the channel.

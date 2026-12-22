@@ -6,7 +6,7 @@ Longer explanations for rules in `snowflake/host`. Each section is named in a sh
 
 The PC moves each person's data twice. What they send comes in over WebRTC and goes out again to the Tor bridge over a WebSocket. What the bridge sends back comes in over the WebSocket and goes out again over WebRTC.
 
-The library's traffic report counts only the WebRTC side. It counts only the data inside it, in whole KB rounded down (proxy/lib, v2.15.4: bytesSyncLogger, formatTraffic). So the data cap counts both sides:
+The library's traffic report counts only the WebRTC side. It counts only the data inside it, in whole KB rounded down (proxy/lib, v2.15.5: bytesSyncLogger, formatTraffic). So the data cap counts both sides:
 
 - The bridge side is counted exactly. It is the bytes that pass through the TCP connection the library opens to the bridge, TLS and WebSocket framing included. The library dials it with websocket.DefaultDialer (snowflake.go, connectToRelay). The host sets that dialer's NetDialContext once, before any run, to a dialer that counts what each connection reads and writes. A proxy from the environment still applies, because gorilla dials the proxy through the same function.
 - The people's side is the larger of the library's report and the bridge's bytes in the other direction. It is the same data: the library's copy loop copies it one to one.
@@ -84,7 +84,7 @@ So a new run starts no sooner than `restartGap` after the last run's Start retur
 
 ## The first NAT check
 
-A run begins with the library's NAT check. Until it ends, the run shares nothing and cannot be stopped: the library's Stop closes a channel that Start makes only after the check (proxy/lib, v2.15.4: Start, checkNATType).
+A run begins with the library's NAT check. Until it ends, the run shares nothing and cannot be stopped: the library's Stop closes a channel that Start makes only after the check (proxy/lib, v2.15.5: Start, checkNATType).
 
 **A check that never ends.** The check asks for its addresses, sends one request to the NAT probe and tries one connection. Two of its steps have no time limit: gathering the addresses and reading the probe's answer. One that ends by itself takes at most about 200 s. After ten minutes (stuckStart) the host exits with code 3, because only a new process gets rid of a run that cannot be stopped. A cap, battery or metered pause does not hold that back: the new process pauses again by itself. The person's own stop does, like any other recycle, and the host exits at the first tick after they start sharing again.
 

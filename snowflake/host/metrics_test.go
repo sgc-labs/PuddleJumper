@@ -21,7 +21,7 @@ import (
 func testCollector(now time.Time) (*hostCollector, *sf.Metrics) {
 	st := newStatus()
 	l := NewLedger(now, 100, 1)
-	return &hostCollector{status: st, ledger: l, now: func() time.Time { return now }, version: hostVersion, commit: upstreamCommit, up: "2.15.4"}, sf.NewMetrics()
+	return &hostCollector{status: st, ledger: l, now: func() time.Time { return now }, version: hostVersion, commit: upstreamCommit, up: "2.15.5"}, sf.NewMetrics()
 }
 
 // seriesValue reads one unlabelled series from a metrics page.
@@ -89,7 +89,7 @@ func TestMetricsPage(t *testing.T) {
 		t.Fatalf("status %d", code)
 	}
 	want := []string{
-		fmt.Sprintf(`sgc_snowflake_info{commit="%s",upstream="2.15.4",version="%s"} 1`, upstreamCommit, hostVersion),
+		fmt.Sprintf(`sgc_snowflake_info{commit="%s",upstream="2.15.5",version="%s"} 1`, upstreamCommit, hostVersion),
 		"sgc_snowflake_clients 2",
 		"sgc_snowflake_unopened_in_a_row 2",
 		`sgc_snowflake_nat_type{type="restricted"} 1`,

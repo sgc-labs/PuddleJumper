@@ -204,7 +204,7 @@ func dropLine(msg string) bool {
 	return strings.Contains(msg, "Removed candidate") || strings.Contains(msg, "a=candidate")
 }
 
-// The whole lines upstream's proxy/lib (v2.15.4) prints when the broker or the NAT probe
+// The whole lines upstream's proxy/lib (v2.15.5) prints when the broker or the NAT probe
 // answers with an HTTP status other than 200 (SignalingServer.Post's error, wrapped by
 // runSession, the answer path, Start's NAT check and the periodic NAT retest). Each can
 // leave a connection open in the library (host.go). They are matched whole, from start to end, so a
@@ -225,7 +225,7 @@ func isHTTPErrorLine(msg string) bool {
 	return false
 }
 
-// sniff reads the fixed message prefixes upstream's proxy/lib prints (v2.15.4).
+// sniff reads the fixed message prefixes upstream's proxy/lib prints (v2.15.5).
 func (s *logSink) sniff(msg string) {
 	now := time.Now
 	if s.now != nil {
