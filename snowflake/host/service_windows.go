@@ -164,8 +164,11 @@ func (s *service) Execute(args []string, req <-chan svc.ChangeRequest, st chan<-
 			case svc.Stop, svc.Shutdown:
 				// the host waits up to 10 s for the proxy's connections to close
 				st <- svc.Status{State: svc.StopPending, WaitHint: 20000}
-				h.Control("stop")
-				<-done
+				select {
+				case h.ctl <- "stop":
+					<-done
+				case <-done: // it was ending by itself, and no longer takes commands
+				}
 				// A stop that was asked for is a clean stop, even if the host was about to
 				// recycle (code 3) at the same moment: reporting it as a failure would make
 				// the service manager start the service again (failureflag 1).
@@ -190,8 +193,15 @@ func (s *service) Execute(args []string, req <-chan svc.ChangeRequest, st chan<-
 					return ended(code)
 				}
 			case svc.ParamChange:
-				h.Control("reload")
-				st <- c.CurrentStatus
+				// A host that is ending by itself takes no more commands: once their queue is
+				// full, waiting for a place in it would last for ever. Every signed-in account
+				// may send this control.
+				select {
+				case h.ctl <- "reload":
+					st <- c.CurrentStatus
+				case code := <-done:
+					return ended(code)
+				}
 			}
 		case <-h.Changed():
 			// The host found that sharing was not stopped after all (a start that could not

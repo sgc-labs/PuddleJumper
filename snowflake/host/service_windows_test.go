@@ -472,6 +472,29 @@ func TestServiceTakesAControlOnItsWayAsItEnds(t *testing.T) {
 	}
 }
 
+// Reloads sent while the host ends by itself fill the queue nobody reads any more: the service
+// still ends, and a stop after them is still a clean one.
+func TestServiceEndsHoweverManyReloadsCome(t *testing.T) {
+	for _, stop := range []bool{false, true} {
+		x, end := endingSvc(t, t.TempDir())
+		reload := svc.ChangeRequest{Cmd: svc.ParamChange, CurrentStatus: svc.Status{State: svc.Running, Accepts: accepted}}
+		for range cap(x.host.ctl) {
+			x.req <- reload
+			x.expect(svc.Running)
+		}
+		last, want := reload, uint32(exitRecycle)
+		if stop {
+			last, want = svc.ChangeRequest{Cmd: svc.Stop}, 0
+		}
+		x.req <- last // finds no place in the queue
+		end()
+		x.expect(svc.StopPending)
+		if _, code := x.result(); code != want {
+			t.Fatalf("stop %v: the service returned %d, want %d", stop, code, want)
+		}
+	}
+}
+
 // noStopFile has every try to make the file of the stop refused, as a full or a locked disk may.
 func noStopFile(t *testing.T) {
 	openStopped = func(p string, _ int, _ fs.FileMode) (*os.File, error) {

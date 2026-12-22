@@ -132,6 +132,7 @@ type Host struct {
 	lastPower     time.Time
 	lastSave      time.Time
 	lastSummary   time.Time
+	lastTick      time.Time
 	// the numbers every account on this PC may see (summary.go): nil without a service
 	putSummary  func(lines []string) error
 	summaryHour int64 // the hour last looked at, 0 before the first look
@@ -730,6 +731,10 @@ func (h *Host) runEvent(ev runEvent) {
 
 func (h *Host) tick() {
 	now := h.now()
+	if r := h.cur; r != nil && !h.lastTick.IsZero() && elapsed(h.lastTick, now) > networkSlept {
+		r.startedAt, r.stoppedAt = now, now // the PC slept: recycleIfDue counts from here again
+	}
+	h.lastTick = now
 	if now.Sub(h.lastPower) >= powerPoll {
 		h.checkPower(now, false)
 	}
