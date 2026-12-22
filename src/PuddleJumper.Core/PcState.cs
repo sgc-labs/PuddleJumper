@@ -51,26 +51,10 @@ public sealed record PcState
     public FirewallBlock Blocked { get; init; }
 }
 
-/// <summary>What the one button of a <see cref="PcNotice"/> opens.</summary>
-public enum PcNoticeAction
-{
-    /// <summary>No button: there is nothing this account can do there.</summary>
-    None,
-
-    /// <summary>Windows Security's firewall page, to turn the firewall on.</summary>
-    FirewallSettings,
-
-    /// <summary>The same page, to change a rule.</summary>
-    FirewallRules,
-
-    /// <summary>The network page of Windows' Settings.</summary>
-    NetworkSettings,
-}
-
-/// <summary>A notice about this PC, shown in the window's footer in the place of the time.</summary>
-/// <param name="Text">The words, or empty where the headline says it.</param>
+/// <summary>A notice about this PC (<see cref="NoticeStrip"/>).</summary>
+/// <param name="Text">The words.</param>
 /// <param name="Action">What its one button opens.</param>
-public sealed record PcNotice(string Text, PcNoticeAction Action);
+public sealed record PcNotice(string Text, NoticeAction Action);
 
 /// <summary>Puts what is known of the PC (<see cref="PcState"/>) into what the window and the tray say.</summary>
 public static class PcNotices
@@ -117,21 +101,21 @@ public static class PcNotices
         FailingTraffic failing = Failing(reading);
         if (pc.Offline && failing == FailingTraffic.Tcp)
         {
-            return summary with { Headline = OfflineHeadline, Line = OfflineLine, More = string.Empty, Notice = new(string.Empty, PcNoticeAction.NetworkSettings) };
+            return summary with { Headline = OfflineHeadline, Line = OfflineLine, More = string.Empty, Fix = NoticeAction.NetworkSettings };
         }
         if (failing switch { FailingTraffic.Tcp => pc.Blocked.Tcp, FailingTraffic.Udp => pc.Blocked.Udp, _ => null } is { } rule)
         {
-            return summary with { Headline = BlockedHeadline, Line = SnowflakeSummary.NoNewPeople, More = BlockedMore(rule), Notice = canApprove ? new(string.Empty, PcNoticeAction.FirewallRules) : null };
+            return summary with { Headline = BlockedHeadline, Line = SnowflakeSummary.NoNewPeople, More = BlockedMore(rule), Fix = canApprove ? NoticeAction.FirewallRules : NoticeAction.None };
         }
         return pc.Firewall switch
         {
-            FirewallOff.Off => Off(FirewallOffMore, canApprove ? PcNoticeAction.FirewallSettings : PcNoticeAction.None),
-            FirewallOff.OffAndNoMoreKnown => Off(FirewallOffMore, PcNoticeAction.None),
-            FirewallOff.AnotherIsOn => Off(AnotherFirewallMore, PcNoticeAction.None),
+            FirewallOff.Off => Off(FirewallOffMore, canApprove ? NoticeAction.FirewallSettings : NoticeAction.None),
+            FirewallOff.OffAndNoMoreKnown => Off(FirewallOffMore, NoticeAction.None),
+            FirewallOff.AnotherIsOn => Off(AnotherFirewallMore, NoticeAction.None),
             _ => summary,
         };
 
-        SnowflakeSummary Off(string more, PcNoticeAction action) => summary with
+        SnowflakeSummary Off(string more, NoticeAction action) => summary with
         {
             More = summary.More.Length == 0 ? more : failing == FailingTraffic.None ? more + "\r\n\r\n" + summary.More : summary.More + "\r\n\r\n" + more,   // what is wrong comes first
             Notice = new(FirewallOffText, action),

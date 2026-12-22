@@ -203,13 +203,13 @@ public sealed class PcStateTests
         {
             SnowflakeSummary plain = SnowflakeSummary.Of(r, T0), said = Say(r, off);
             Assert.Equal((plain.Level, plain.Headline, plain.Line), (said.Level, said.Headline, said.Line));   // sharing itself is as well as it was
-            Assert.Equal(new PcNotice("Windows Firewall is off.", PcNoticeAction.FirewallSettings), said.Notice);
+            Assert.Equal(new PcNotice("Windows Firewall is off.", NoticeAction.FirewallSettings), said.Notice);
             bool failing = PcNotices.Failing(r) != FailingTraffic.None;
             Assert.Equal(failing ? plain.More + "\r\n\r\n" + PcNotices.FirewallOffMore : PcNotices.FirewallOffMore + "\r\n\r\n" + plain.More, said.More);   // what is wrong comes first
-            Assert.Equal(new PcNotice("Windows Firewall is off.", PcNoticeAction.None), Say(r, off, canApprove: false).Notice);   // turning it on needs an administrator
-            Assert.Equal(new PcNotice("Windows Firewall is off.", PcNoticeAction.None), Say(r, new() { Firewall = FirewallOff.OffAndNoMoreKnown }).Notice);   // it may be another firewall that is meant to be on
+            Assert.Equal(new PcNotice("Windows Firewall is off.", NoticeAction.None), Say(r, off, canApprove: false).Notice);   // turning it on needs an administrator
+            Assert.Equal(new PcNotice("Windows Firewall is off.", NoticeAction.None), Say(r, new() { Firewall = FirewallOff.OffAndNoMoreKnown }).Notice);   // it may be another firewall that is meant to be on
             SnowflakeSummary calm = Say(r, another);
-            Assert.Equal(new PcNotice("Windows Firewall is off.", PcNoticeAction.None), calm.Notice);   // on purpose, and Windows' page has nothing to turn on
+            Assert.Equal(new PcNotice("Windows Firewall is off.", NoticeAction.None), calm.Notice);   // on purpose, and Windows' page has nothing to turn on
             Assert.Contains("Another firewall is on. Puddle Jumper's home network rule needs Windows Firewall.", calm.More, StringComparison.Ordinal);
         }
     }
@@ -224,7 +224,7 @@ public sealed class PcStateTests
             {
                 SnowflakeSummary said = Say(r, offline, admin);
                 Assert.Equal((SummaryLevel.Warning, "This PC is offline", "Sharing continues when the internet is back.", string.Empty), (said.Level, said.Headline, said.Line, said.More));
-                Assert.Equal(new PcNotice(string.Empty, PcNoticeAction.NetworkSettings), said.Notice);
+                Assert.Equal((NoticeAction.NetworkSettings, null), (said.Fix, said.Notice));
             }
         }
         foreach (SnowflakeReading r in new[] { Reading(), Reading(people: 1, broker: false), Reading(unopened: 9) }) { Assert.Equal(SnowflakeSummary.Of(r, T0), Say(r, offline)); }
@@ -239,8 +239,9 @@ public sealed class PcStateTests
             SnowflakeSummary said = Say(r, pc);
             Assert.Equal(("Blocked by Windows Firewall", "New people cannot connect just now."), (said.Headline, said.Line));
             Assert.Equal("The rule \u201CKeep it in\u201D stops sgc-snowflake.exe, Puddle Jumper's sharing program. It is in Advanced settings, under Outbound Rules.", said.More);
-            Assert.Equal(new PcNotice(string.Empty, PcNoticeAction.FirewallRules), said.Notice);
-            Assert.Null(Say(r, pc, canApprove: false).Notice);
+            Assert.Equal((NoticeAction.FirewallRules, null), (said.Fix, said.Notice));
+            SnowflakeSummary other = Say(r, pc, canApprove: false);
+            Assert.Equal((said.Headline, NoticeAction.None, null), (other.Headline, other.Fix, other.Notice));   // still something to put right, by somebody else
         }
         foreach ((SnowflakeReading r, PcState pc) in new[] { (Reading(broker: false), udp), (Reading(unopened: 6), tcp), (Reading(unopened: 5), udp), (Reading(), tcp), (Reading(people: 1, broker: false), tcp) })
         {

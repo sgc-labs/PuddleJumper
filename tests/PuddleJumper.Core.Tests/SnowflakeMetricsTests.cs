@@ -410,9 +410,10 @@ public sealed class SnowflakeMetricsTests : IDisposable
             SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", Nobody, Broker, line + "1");
             Assert.Equal((SummaryLevel.Warning, "Sharing is blocked here", "New people cannot connect just now."), (s.Level, s.Headline, s.Line));
             Assert.Equal("The Tor Project's server is blocked for this PC. A web filter, an antivirus or your internet provider can do this.", s.More);
-            Assert.Null(s.Notice);   // what blocks it is not known, so no button is offered
+            Assert.Equal(NoticeAction.None, s.Fix);   // what blocks it is not known, so no button is offered
             SnowflakeSummary helping = Summary("running", Broker, line + "1");
             Assert.Equal((SummaryLevel.Warning, "Helping 3 people", s.Line, s.More), (helping.Level, helping.Headline, helping.Line, helping.More));
+            Assert.Null(helping.Fix);   // people are connected
             // 0 is not an all-clear, and an older program has no such line: both say what was said before
             foreach (string none in new[] { line + "0", line + "-1", Broker[..^1] + ok }) { Assert.Equal(Summary("running", "sgc_snowflake_clients 3", Nobody, Broker, Broker[..^1] + ok), Summary("running", "sgc_snowflake_clients 3", Nobody, Broker, none)); }
         }

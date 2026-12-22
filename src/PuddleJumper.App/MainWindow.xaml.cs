@@ -195,12 +195,12 @@ public partial class MainWindow : Window
         bool actionHadFocus = AAction.IsKeyboardFocused;
         AAction.Visibility = _action == ControlAction.None ? Visibility.Hidden : Visibility.Visible;   // hidden, not collapsed: the footer keeps its height in every state, so nothing in it moves
         ACheckAgain.Visibility = _action == ControlAction.OpenSecurity ? Visibility.Visible : Visibility.Collapsed;
-        // a notice with nothing to press waits for the note after an update, which is put away for good; one with a button comes first
-        bool changedFirst = summary.Notice is { Action: PcNoticeAction.None } && summary.Level != SummaryLevel.Problem && News.UpdatedNoteWanted && News.Updated is not null;
-        ShowPc(changedFirst ? null : summary.Notice);
-        ShowChanged(room: (summary.Notice is null || changedFirst) && !summary.IsLooking && summary.Level != SummaryLevel.Problem);   // a problem keeps the footer to itself: its buttons need the row; before the first answer it is not known
+        // which of the two the footer has room for; a newer version has a card of its own in this window
+        bool changed = NoticeStrip.Pick(summary, update: null, News.UpdatedNoteWanted ? News.Updated?.Version : null).Notice is { First.Does: NoticeAction.WhatsNew };
+        ShowPc(changed ? null : PcLine(summary));
+        ShowChanged(changed);
         // ... but a footer with nothing in it (no button, no time, no note: there is nothing here for this account) is not drawn at all, rather than as an empty bar
-        AFooter.Visibility = _action == ControlAction.None && AUpdated.Text.Length == 0 && AChanged.Visibility != Visibility.Visible && summary.Notice is null ? Visibility.Collapsed : Visibility.Visible;
+        AFooter.Visibility = _action == ControlAction.None && AUpdated.Text.Length == 0 && AChanged.Visibility != Visibility.Visible && PcLine(summary) is null ? Visibility.Collapsed : Visibility.Visible;
         ACheckAgain.IsEnabled = !_acting;
         string start = summary.Headline == SnowflakeSummary.StartingSoon.Headline ? StartNowLabel : TrayModel.StartSharing;   // Windows starts it shortly anyway: the button says it does not wait
         string label = _action switch
@@ -822,20 +822,13 @@ public partial class MainWindow : Window
     /// <summary>The newer version found while the app runs, shared with the timed check, the tray and About.</summary>
     internal ReleaseNews News { get; }
 
-    /// <summary>The card's line saying a newer version is out.</summary>
-    internal static string ReleaseLine(ReleaseVersion newer)
-    {
-        ArgumentNullException.ThrowIfNull(newer);
-        return "Puddle Jumper " + newer.Text + " is out.";
-    }
-
     /// <summary>Shows the card for a newer version once one is found and its note was not put away; said to a screen reader as it appears or changes, without moving the keyboard.</summary>
     private void ShowRelease()
     {
         if (!News.NoteWanted || News.Newer is not { } newer) { return; }
         ARelease.Visibility = Visibility.Visible;   // shown before it is said, so a screen reader can find what it was told about
         DressButtons();   // its button is the main one, unless a problem with a button of its own is on show
-        LiveRegion.Say(AReleaseText, ReleaseLine(newer));
+        LiveRegion.Say(AReleaseText, NoticeStrip.NewVersion(newer).Text);
     }
 
     /// <summary>The card's button: the fixed download page, in the browser.</summary>
@@ -850,24 +843,16 @@ public partial class MainWindow : Window
         _ = AAction.IsVisible ? AAction.Focus() : Focus();   // the button went with the keyboard on it: keep it somewhere
     }
 
-    /// <summary>The note's line after an update: "Updated to 0.9.2."</summary>
-    internal static string ChangedLine(ReleaseVersion version)
-    {
-        ArgumentNullException.ThrowIfNull(version);
-        return "Updated to " + version.Text + ".";
-    }
-
     /// <summary>Shows the note that Puddle Jumper was updated in the footer, in the time's place, from the first start after an update until it is put away.</summary>
-    /// <param name="room">False while the state needs the whole footer, or is not known yet: the note waits.</param>
-    private void ShowChanged(bool room)
+    /// <param name="show">Whether it is the one to show now (<see cref="NoticeStrip.Pick"/>).</param>
+    private void ShowChanged(bool show)
     {
-        bool show = room && News.UpdatedNoteWanted && News.Updated is not null;
         bool hadFocus = AChanged.IsKeyboardFocusWithin;
         AUpdated.Visibility = show || APc.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
         AChanged.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         if (show)
         {
-            AChangedText.Text = ChangedLine(News.Updated!.Version);
+            AChangedText.Text = NoticeStrip.Updated(News.Updated!.Version).Text;
             ChangedSeen();
         }
         else if (hadFocus) { _ = AAction is { IsVisible: true, IsEnabled: true } ? AAction.Focus() : AAbout.Focus(); }   // the link went with the keyboard on it: keep it somewhere
@@ -898,8 +883,8 @@ public partial class MainWindow : Window
     {
         _ = News.UpdatedNoteSeen();
         News.PutAwayUpdatedNote();
-        ShowPc(_shown?.Summary.Notice);   // one that waited for the note
-        ShowChanged(room: false);
+        ShowPc(_shown is null ? null : PcLine(_shown.Summary));   // one that waited for the note
+        ShowChanged(show: false);
         AFooter.Visibility = _pcNotice is null && _action == ControlAction.None && AUpdated.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -910,18 +895,18 @@ public partial class MainWindow : Window
     {
         if (Equals(notice, _pcNotice)) { return; }
         bool hadFocus = APcOpen.IsKeyboardFocused;
+    /// <summary>What the footer has room for: the button alone where the headline says what is wrong, or else the notice about this PC.</summary>
+    private static PcNotice? PcLine(SnowflakeSummary summary) =>
+        summary.Fix is NoticeAction.NetworkSettings or NoticeAction.FirewallRules ? new(string.Empty, summary.Fix.Value) : summary.Notice;
+
         _pcNotice = notice;
         APc.Visibility = notice is null ? Visibility.Collapsed : Visibility.Visible;
         APcText.Text = notice?.Text ?? string.Empty;
         APcText.Visibility = APcText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        if (notice is { Action: not PcNoticeAction.None }) { APcOpen.Content = PcButton(notice.Action); }
-        APcOpen.Visibility = notice is null or { Action: PcNoticeAction.None } ? Visibility.Collapsed : Visibility.Visible;
-        AutomationProperties.SetHelpText(APcOpen, notice?.Action switch
-        {
-            PcNoticeAction.FirewallSettings => ElevatedFix.FirewallSettings.HelpText,
-            PcNoticeAction.FirewallRules => RulesHelp,
-            _ => string.Empty,
-        });
+        NoticeButton? button = notice is null ? null : NoticeStrip.PcButton(notice.Action);
+        if (button is not null) { APcOpen.Content = button.Label; }
+        APcOpen.Visibility = button is null ? Visibility.Collapsed : Visibility.Visible;
+        AutomationProperties.SetHelpText(APcOpen, button?.Help ?? string.Empty);
         if (hadFocus && !APcOpen.IsVisible) { _ = AAction is { IsVisible: true, IsEnabled: true } ? AAction.Focus() : AAbout.Focus(); }   // the link went with the keyboard on it: keep it somewhere
         if (APcText.Text.Length == 0) { _pcSaid = string.Empty; }
         SayPc();
@@ -937,43 +922,29 @@ public partial class MainWindow : Window
         LiveRegion.Announce(APcText);
     });
 
-    /// <summary>The words on the notice's one button.</summary>
-    internal static string PcButton(PcNoticeAction action) => action switch
-    {
-        PcNoticeAction.FirewallSettings or PcNoticeAction.FirewallRules => ElevatedFix.FirewallSettings.ButtonText,
-        PcNoticeAction.NetworkSettings => OpenNetworkLabel,
-        _ => string.Empty,
-    };
-
-    /// <summary>What a screen reader says after the button while a rule blocks sharing.</summary>
-    internal const string RulesHelp = "Opens Windows Security. The rule is in Advanced settings.";
-
-    /// <summary>The button while this PC is offline.</summary>
-    internal const string OpenNetworkLabel = "Open network settings";
-
     /// <summary>The network page of Windows' Settings (Microsoft Learn, "Launch Windows Settings").</summary>
     internal const string NetworkSettingsAddress = "ms-settings:network-status";
 
     /// <summary>Opens the page, and looks at the PC more often for a while, so the notice goes soon after the setting is changed.</summary>
     private void OnPcOpen(object sender, RoutedEventArgs e)
     {
-        if (_pcNotice is not { Action: not PcNoticeAction.None } notice) { return; }
+        if (_pcNotice is not { Action: not NoticeAction.None } notice) { return; }
         _status.Pc?.Soon(Clock());
         OpenPcSettings(notice.Action);
     }
 
     /// <summary>Opens Windows' own page for a notice; a test sets its own. When nothing opens, nothing more is said: the words on show say what to change.</summary>
-    internal Action<PcNoticeAction> OpenPcSettings { get; set; } = action =>
+    internal Action<NoticeAction> OpenPcSettings { get; set; } = action =>
     {
         if (TestOpenPcSettings is { } fake) { fake(action); return; }
         RealPc.Counts.Reached(RealPcSeam.PcSettings);
-        if (action != PcNoticeAction.NetworkSettings) { _ = Task.Run(ElevatedFix.FirewallSettings.OpenAsThePerson); return; }   // off the window's thread, as it asks
+        if (action != NoticeAction.NetworkSettings) { _ = Task.Run(ElevatedFix.FirewallSettings.OpenAsThePerson); return; }   // off the window's thread, as it asks
         try { _ = AsThePerson.Start(new ProcessStartInfo(NetworkSettingsAddress) { UseShellExecute = true }); }
         catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { }
     };
 
     /// <summary>Test override for <see cref="OpenPcSettings"/> in every window unless a test sets its own; null in the app.</summary>
-    internal static Action<PcNoticeAction>? TestOpenPcSettings { get; set; }
+    internal static Action<NoticeAction>? TestOpenPcSettings { get; set; }
 
     /// <summary>
     /// Windows Security's address, where a file an antivirus stopped can be allowed (Microsoft Learn, "Launch the Windows Settings app").
@@ -982,7 +953,7 @@ public partial class MainWindow : Window
     internal const string WindowsSecurityAddress = "ms-settings:windowsdefender";
 
     /// <summary>The button offered when an antivirus blocked Snowflake.</summary>
-    internal const string OpenSecurityLabel = "Open Windows Security";
+    internal const string OpenSecurityLabel = NoticeStrip.OpenSecurityLabel;
 
     /// <summary>The second button while an antivirus blocked Snowflake.</summary>
     internal const string CheckAgainLabel = "Check again";

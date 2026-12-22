@@ -580,7 +580,7 @@ public sealed class MainWindowStatusTests
         hourly = new SharedNumbers(Taken, 5, 350, DateOnly.FromDateTime(Taken.LocalDateTime), 41, 4600);
         clock += TimeSpan.FromSeconds(31);   // Windows is asked again every half minute
         Poll(w);
-        Assert.Equal("Sharing", w.AHero.Headline);
+        Assert.Equal("Sharing is on", w.AHero.Headline);
         Assert.StartsWith("It may be paused. Numbers up to ", w.AHero.Line, StringComparison.Ordinal);
         Assert.Equal(Visibility.Visible, w.AFigures.Visibility);
         Assert.Equal(Visibility.Collapsed, w.ASettings.Visibility);

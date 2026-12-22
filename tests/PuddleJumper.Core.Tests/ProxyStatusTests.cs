@@ -1172,14 +1172,14 @@ public sealed class ProxyStatusTests
             s.NoteDetails(new ServiceDetails(Closed: true, NobodyNamed: offered, Numbers: numbers));
             s.NoteStopped(false);
             ProxyView on = s.Show(null, hour);
-            Assert.Equal("Sharing", on.Summary.Headline);
+            Assert.Equal("Sharing is on", on.Summary.Headline);
             Assert.Equal("It may be paused. Numbers up to 14:00.", on.Summary.Line);
             Assert.Equal(offered, on.Summary.SettingsAskFirst);
             Assert.True(on.Summary.HasNoSharingHere);
             Assert.Equal(["Connections today", "Connections this month"], on.Figures!.Select(f => f.Label));
             Assert.Equal(["8", "44"], on.Figures!.Select(f => f.Number));
             Assert.Equal(SnowflakeSummary.Figures(numbers), on.Figures);
-            Assert.DoesNotContain("14:00", TrayModel.Of(on).Tooltip, StringComparison.Ordinal);
+            Assert.Contains("It may be paused. Numbers up to 14:00", TrayModel.Of(on).Tooltip, StringComparison.Ordinal);
 
             s.NotePaused();   // stopped: they would stand still, then go
             ProxyView off = s.Show(null, hour);

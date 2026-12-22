@@ -48,7 +48,7 @@ public sealed class PcNoticeTests
         List<UIElement> said = [];
         using IDisposable listening = LiveRegion.Watch(said);
         MainWindow w = On(Off, Helping);
-        List<PcNoticeAction> opened = [];
+        List<NoticeAction> opened = [];
         w.OpenPcSettings = opened.Add;
         try
         {
@@ -67,7 +67,7 @@ public sealed class PcNoticeTests
             Looks.Settle(w);
             Assert.Single(said, e => ReferenceEquals(e, w.APcText));   // once
             Click(w.APcOpen);
-            Assert.Equal([PcNoticeAction.FirewallSettings], opened);
+            Assert.Equal([NoticeAction.FirewallSettings], opened);
         }
         finally { w.Close(); }
     });
@@ -92,15 +92,15 @@ public sealed class PcNoticeTests
     [Fact]
     public void OfflineAndBlockedAreTheHeadlineWithTheLinkAlone() => Sta.Run(() =>
     {
-        foreach ((PcState pc, SnowflakeReading r, string headline, string link, PcNoticeAction opens) in new[]
+        foreach ((PcState pc, SnowflakeReading r, string headline, string link, NoticeAction opens) in new[]
         {
-            (Offline, NoServer, "This PC is offline", "Open network settings", PcNoticeAction.NetworkSettings),
-            (Blocked, NoServer, "Blocked by Windows Firewall", "Open firewall settings", PcNoticeAction.FirewallRules),
-            (Blocked, NoneReachUs, "Blocked by Windows Firewall", "Open firewall settings", PcNoticeAction.FirewallRules),
+            (Offline, NoServer, "This PC is offline", "Open network settings", NoticeAction.NetworkSettings),
+            (Blocked, NoServer, "Blocked by Windows Firewall", "Open firewall settings", NoticeAction.FirewallRules),
+            (Blocked, NoneReachUs, "Blocked by Windows Firewall", "Open firewall settings", NoticeAction.FirewallRules),
         })
         {
             MainWindow w = On(pc, r);
-            List<PcNoticeAction> opened = [];
+            List<NoticeAction> opened = [];
             w.OpenPcSettings = opened.Add;
             try
             {
@@ -109,7 +109,7 @@ public sealed class PcNoticeTests
                 Assert.False(w.APcText.IsVisible || w.AUpdated.IsVisible);
                 Assert.Equal(link, w.APcOpen.Content);
                 Assert.Equal(pc != Offline, w.ALearn.IsVisible);
-                Assert.Equal(pc == Offline ? string.Empty : MainWindow.RulesHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.APcOpen));   // never "turn it on": it is on
+                Assert.Equal(pc == Offline ? string.Empty : NoticeStrip.RulesHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.APcOpen));   // never "turn it on": it is on
                 Click(w.APcOpen);
                 Assert.Equal([opens], opened);
             }
