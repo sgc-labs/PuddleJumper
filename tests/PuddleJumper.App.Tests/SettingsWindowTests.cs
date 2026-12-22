@@ -1395,6 +1395,7 @@ public sealed partial class SettingsWindowTests
         Looks.ShowOutOfSight(w);
         Style danger = (Style)w.FindResource("Brand.Style.Button.QuietDanger");
         Assert.Same(danger, w.ARemoveAll.Style);
+        Assert.Same(danger, w.ADeleteLogs.Style);
         Assert.Same(w.FindResource("Brand.Style.Button.Primary"), w.ASave.Style);
         Assert.Same(w.FindResource("Brand.Style.Button.Secondary"), w.AClose.Style);
         Assert.True(InsideScroller(w.ARemoveAll));     // reached by scrolling or Tab

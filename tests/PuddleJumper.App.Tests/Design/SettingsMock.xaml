@@ -104,7 +104,7 @@
                     </shell:EdgeRow>
                     <TextBlock x:Name="ALogsNote" Text="x" Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
                                Visibility="{Binding IsChecked, ElementName=ALogsInfo, Converter={StaticResource AShow}}" />
-                    <Button x:Name="ADeleteLogs" Style="{StaticResource Brand.Style.Button.Quiet}" Content="Delete logs…" IsEnabled="False" HorizontalAlignment="Left" Margin="62,-4,0,10"
+                    <Button x:Name="ADeleteLogs" Style="{StaticResource Brand.Style.Button.QuietDanger}" Content="Delete logs…" IsEnabled="False" HorizontalAlignment="Left" Margin="62,-4,0,10"
                             AutomationProperties.HelpText="Windows asks for your permission." />
                     <TextBlock Text="Turn Keep logs off to delete them." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12" />
                     <Separator Style="{StaticResource Brand.Style.Divider}" />

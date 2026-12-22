@@ -44,8 +44,8 @@
                         <TextBlock x:Name="AReleaseText" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center" TextWrapping="Wrap"
                                    AutomationProperties.LiveSetting="Polite" />
                         <StackPanel Orientation="Horizontal">
-                            <Button x:Name="AReleaseLater" Style="{DynamicResource Brand.Style.Button.Quiet}" Content="Later" Margin="0,0,8,0" Click="OnReleaseLater" />
-                            <Button x:Name="AReleaseGet" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Open the download page" Click="OnGetRelease"
+                            <Button x:Name="AReleaseLater" Style="{DynamicResource Brand.Style.Button.Quiet}" Content="Later" Click="OnReleaseLater" />
+                            <Button x:Name="AReleaseGet" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Open the download page" Margin="8,0,0,0" Click="OnGetRelease"
                                     AutomationProperties.HelpText="Opens in your browser." />
                         </StackPanel>
                     </shell:EdgeRow>

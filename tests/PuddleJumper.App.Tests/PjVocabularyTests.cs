@@ -245,5 +245,8 @@ public sealed class PjVocabularyTests
         Assert.True(all > 0);
         Assert.DoesNotContain("Remove sharing", settings, StringComparison.Ordinal);   // sharing is removed with the app, never on its own
         Assert.EndsWith("Style=\"{DynamicResource Brand.Style.Button.QuietDanger}\" ", settings[..all], StringComparison.Ordinal);
+        int logs = settings.IndexOf("Content=\"Delete logs…\"", StringComparison.Ordinal);
+        Assert.True(logs > 0);
+        Assert.EndsWith("Style=\"{DynamicResource Brand.Style.Button.QuietDanger}\" ", settings[..logs], StringComparison.Ordinal);
     }
 }

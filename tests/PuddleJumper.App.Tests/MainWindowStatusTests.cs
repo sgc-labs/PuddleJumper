@@ -2,6 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using PuddleJumper.Core;
 using Sgc.Core;
@@ -1094,6 +1095,67 @@ public sealed class MainWindowStatusTests
             Assert.False(w.ReleaseLeads);
             Assert.Same(main, w.AAction.Style);
             Assert.Same(second, w.AReleaseGet.Style);
+        }
+        finally
+        {
+            w.Close();
+        }
+    });
+
+    public static TheoryData<string> EveryState() => Design.RealMainPicturesTests.States();
+
+    [Theory]
+    [MemberData(nameof(EveryState))]
+    public void WithTheNewVersionCardOneButtonIsTheMainOneAndNoTwoSayTheSame(string name) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Design.MainMockState state = Design.MainMockState.All.Single(s => s.Name == name);
+        for (int turn = 0; turn < 2; turn++)
+        {
+            bool before = turn == 0;   // the news can be there before the state, or come while it is on show
+            ReleaseNews news = new(Version("0.9.0"));
+            if (before) { Assert.True(news.Offer(Version("0.9.1"))); }
+            PjWindow w = Design.RealMainPicturesTests.Built(state, news);
+            Looks.ShowOutOfSight(w);
+            if (!before) { Assert.True(news.Offer(Version("0.9.1"))); }
+            w.UpdateLayout();
+            Assert.True(w.ARelease.IsVisible);
+            object main = w.FindResource(ActionButton.MainStyleKey);
+            Button[] shown = [.. Looks.Walk(w).OfType<Button>().Where(b => b.IsVisible && b.Content is string)];
+            Button lead = Assert.Single(shown, b => ReferenceEquals(b.Style, main));
+            // with a problem on show the footer's button stays the main one; otherwise the card asks for more than the footer does
+            Assert.Same(state.Level == SummaryLevel.Problem ? w.AAction : w.AReleaseGet, lead);
+            Assert.Equal(shown.Length, shown.Select(b => (string)b.Content).Distinct().Count());
+            w.Close();
+        }
+    });
+
+    [Fact]
+    public void TheCardsButtonFollowsTheStateAndTheKeyboardIsKept() => Sta.Run(() =>
+    {
+        PjWindow w = WithNews(() => Reading());
+        try
+        {
+            w.Apply(Reading(), Taken);
+            Looks.ShowOutOfSight(w);
+            Assert.True(w.ReleaseLeads);
+            FocusManager.SetFocusedElement(w, w.AReleaseGet);
+            Assert.True(w.AReleaseGet.IsFocused);   // the window's own focus: one out of sight may not be given the keyboard itself
+            w.Apply(Reading(ProxyState.Unknown), Taken.AddSeconds(10));
+            Assert.False(w.ReleaseLeads);
+            Assert.Equal(Visibility.Collapsed, w.AReleaseGet.Visibility);
+            Assert.Equal(w.AReleaseGet.Content, w.AAction.Content);
+            Assert.True(w.AAction.IsFocused, "the focus is not on the footer's button");
+            w.Apply(Reading(ProxyState.Error), Taken.AddSeconds(20));
+            Assert.False(w.ReleaseLeads);
+            Assert.Equal(Visibility.Visible, w.AReleaseGet.Visibility);
+            w.Apply(Reading(), Taken.AddSeconds(30));
+            Assert.True(w.ReleaseLeads);
+            FocusManager.SetFocusedElement(w, w.AReleaseGet);
+            w.AAction.IsEnabled = false;   // as while an action runs
+            w.Apply(Reading(ProxyState.Unknown), Taken.AddSeconds(40));
+            Assert.Equal(Visibility.Collapsed, w.AReleaseGet.Visibility);
+            Assert.True(w.AReleaseLater.IsFocused, "the focus is not on Later");
         }
         finally
         {

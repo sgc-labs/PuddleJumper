@@ -829,7 +829,7 @@ public partial class MainWindow : Window
     {
         if (!News.NoteWanted || News.Newer is not { } newer) { return; }
         ARelease.Visibility = Visibility.Visible;   // shown before it is said, so a screen reader can find what it was told about
-        DressButtons();   // its button is the main one
+        DressButtons();   // its button is the main one, unless a problem with a button of its own is on show
         LiveRegion.Say(AReleaseText, ReleaseLine(newer));
     }
 
@@ -1282,17 +1282,24 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// One main button in the window (<c>DESIGN_SYSTEM.md</c> section 5): while the card for a newer Puddle Jumper is there, its Open the download page is the filled one and the
-    /// footer action gives way to the secondary look; otherwise the footer action is. Later on the card stays quiet.
+    /// One main button in the window (<c>DESIGN_SYSTEM.md</c> section 5): while the card for a newer Puddle Jumper leads (<see cref="ReleaseLeads"/>), its Open the download page is the
+    /// filled one and the footer action gives way to the secondary look; otherwise the footer action is. Later on the card stays quiet. Where the footer action is itself Open the
+    /// download page, the card has no button of its own for it.
     /// </summary>
     private void DressButtons()
     {
+        bool hadFocus = AReleaseGet.IsFocused;
+        AReleaseGet.Visibility = _action == ControlAction.GetUpdate ? Visibility.Collapsed : Visibility.Visible;
+        if (hadFocus && _action == ControlAction.GetUpdate) { FocusManager.SetFocusedElement(this, AAction is { IsVisible: true, IsEnabled: true } ? AAction : AReleaseLater); }   // the same button, in the footer; Later while that one cannot be pressed
         ActionButton.Dress(AAction, removes: false, givesWay: ReleaseLeads, asksForPermission: _action == ControlAction.PutRight);
         ActionButton.Lead(AReleaseGet, ReleaseLeads);
     }
 
-    /// <summary>True while the card for a newer Puddle Jumper is there: its Open the download page is then the window's main button.</summary>
-    internal bool ReleaseLeads => ARelease.Visibility == Visibility.Visible;
+    /// <summary>
+    /// True while the card for a newer Puddle Jumper has the window's main button. With a problem on show a button in the footer stays the main one.
+    /// </summary>
+    internal bool ReleaseLeads => ARelease.Visibility == Visibility.Visible && AReleaseGet.Visibility == Visibility.Visible
+        && !(_shown?.Summary.Level == SummaryLevel.Problem && AAction.Visibility == Visibility.Visible);
 
     /// <summary>
     /// Notes what Windows says about the service when the proxy gave no reading. Not installed: Start sharing puts it there.

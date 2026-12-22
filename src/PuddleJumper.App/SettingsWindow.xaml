@@ -233,7 +233,7 @@
                         <!-- the button's own padding is fixed (16), so its box starts that much before the switch's words, at any text size -->
                         <DockPanel x:Name="ADeleteLogsRow" Margin="4,0,20,8" HorizontalAlignment="Left">
                             <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,12,0" shell:TextScale.Zoom="True" />
-                            <Button x:Name="ADeleteLogs" Style="{DynamicResource Brand.Style.Button.Quiet}" Content="Delete logs…" AutomationProperties.Name="Delete logs"
+                            <Button x:Name="ADeleteLogs" Style="{DynamicResource Brand.Style.Button.QuietDanger}" Content="Delete logs…" AutomationProperties.Name="Delete logs"
                                     AutomationProperties.HelpText="Windows asks for your permission." />
                         </DockPanel>
                         <!-- said whenever it applies, not behind the "i": the button is greyed out and a person needs to know why -->
