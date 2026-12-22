@@ -77,6 +77,24 @@ public sealed class SharingProgramUpdateTests
     }
 
     [Fact]
+    public void AFolderThisAccountMayNotLookIntoIsUnknownNotNotSetUp()
+    {
+        using TestFolder root = new();
+        string parent = root.MakeDirectory("closed");
+        string proxy = root.MakeDirectory(@"closed\Snowflake");
+        DirectoryInfo info = new(parent);
+        System.Security.AccessControl.DirectorySecurity closed = info.GetAccessControl();
+        System.Security.AccessControl.FileSystemAccessRule deny = new(System.Security.Principal.WindowsIdentity.GetCurrent().User!, System.Security.AccessControl.FileSystemRights.ReadAndExecute,
+            System.Security.AccessControl.InheritanceFlags.ContainerInherit | System.Security.AccessControl.InheritanceFlags.ObjectInherit, System.Security.AccessControl.PropagationFlags.None, System.Security.AccessControl.AccessControlType.Deny);
+        closed.AddAccessRule(deny);
+        info.SetAccessControl(closed);
+        try { Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(proxy, Pin)); }
+        finally { _ = closed.RemoveAccessRule(deny); info.SetAccessControl(closed); }
+        Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(proxy, Pin));
+        Assert.Equal(SharingProgramState.NotSetUp, SharingProgramUpdate.Check(Path.Combine(proxy, "none", "here"), Pin));
+    }
+
+    [Fact]
     public void ARunningProgramCanStillBeRead()
     {
         using TestFolder root = new();
@@ -182,7 +200,7 @@ public sealed class SharingProgramUpdateTests
     public void NullsAndOddPathsNeverThrow()
     {
         Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(null!, Pin));
-        Assert.Equal(SharingProgramState.NotSetUp, SharingProgramUpdate.Check(@"C:\a<b>|c", Pin));   // not a folder that exists, so not set up; and not an exception
+        Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(@"C:\a<b>|c", Pin));   // Windows does not say "not there" of a name no file can have; and not an exception
         using TestFolder root = new();
         _ = Program(root, SnowflakeLayout.ExeName, Older);
         Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(root.Path, null!));

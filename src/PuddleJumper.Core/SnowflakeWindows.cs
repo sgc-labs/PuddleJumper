@@ -19,12 +19,27 @@ public sealed partial class RegistryEventSources : IEventSources
     public const string MarkName = "SgcKind", MarkValue = "snowflake";
 
     private const string KeyBase = @"SYSTEM\CurrentControlSet\Services\EventLog\Application\";
+    private readonly RegistryKey _hive = Registry.LocalMachine;
+    private readonly Action? _made;
+
+    /// <summary>The real registry.</summary>
+    public RegistryEventSources()
+    {
+    }
+
+    /// <summary>For tests: a key of the test's own in place of the machine's, and a call between making a source's key and writing in it.</summary>
+    internal RegistryEventSources(RegistryKey hive, Action? made = null)
+    {
+        _hive = hive;
+        _made = made;
+    }
 
     /// <inheritdoc />
     public EventSourceKind KindOf(string name)
     {
-        using RegistryKey? key = Registry.LocalMachine.OpenSubKey(KeyFor(name));
+        using RegistryKey? key = _hive.OpenSubKey(KeyFor(name));
         if (key is null) { return EventSourceKind.None; }
+        if (key.ValueCount == 0 && key.SubKeyCount == 0) { return EventSourceKind.Own; }   // no source: what a making cut short before its first write left
         string file = key.GetValue("EventMessageFile", string.Empty, RegistryValueOptions.DoNotExpandEnvironmentNames) as string ?? string.Empty;
         string mark = key.GetValue(MarkName, string.Empty) as string ?? string.Empty;
         // The mark decides; the message file may be missing only on a source whose making was cut short (the mark is written first).
@@ -35,9 +50,10 @@ public sealed partial class RegistryEventSources : IEventSources
     public void Create(string name)
     {
         if (KindOf(name) != EventSourceKind.None) { throw new IOException("An event log source of this name exists already."); }   // never adopt one that is there
-        using RegistryKey key = Registry.LocalMachine.CreateSubKey(KeyFor(name), writable: true);
+        using RegistryKey key = _hive.CreateSubKey(KeyFor(name), writable: true);
         try
         {
+            _made?.Invoke();
             key.SetValue(MarkName, MarkValue, RegistryValueKind.String);   // first, so a half-made source is still known as this tool's
             key.SetValue("EventMessageFile", @"%SystemRoot%\System32\EventCreate.exe", RegistryValueKind.ExpandString);
             key.SetValue("TypesSupported", 7, RegistryValueKind.DWord);
@@ -45,7 +61,7 @@ public sealed partial class RegistryEventSources : IEventSources
         }
         catch (Exception e) when (e is UnauthorizedAccessException or IOException)
         {
-            // Left as it is: the undo of this step removes it, as it carries the mark.
+            // Left as it is: the undo of this step removes it, as it carries the mark or is empty.
             throw new InvalidOperationException("The event log source could not be written.", e);
         }
     }
@@ -54,7 +70,7 @@ public sealed partial class RegistryEventSources : IEventSources
     public bool RemoveOwn(string name)
     {
         if (KindOf(name) != EventSourceKind.Own) { return false; }
-        Registry.LocalMachine.DeleteSubKeyTree(KeyFor(name));
+        _hive.DeleteSubKeyTree(KeyFor(name));
         return true;
     }
 

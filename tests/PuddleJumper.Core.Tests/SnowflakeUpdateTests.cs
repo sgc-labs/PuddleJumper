@@ -287,6 +287,35 @@ public sealed class SnowflakeUpdateTests
         Assert.DoesNotContain(pc.Log, l => l.StartsWith("program ", StringComparison.Ordinal));
     }
 
+    /// <summary>A stop the run gave up on may still end: sharing that was on is then started again, and one that never ends is not called put back.</summary>
+    [Theory]
+    [InlineData(130, "RUNNING", true)]
+    [InlineData(100_000, "STOP_PENDING", false)]
+    public async Task AStopThatEndsLateIsWaitedForBeforeSharingIsPutBack(int questions, string state, bool undone)
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.StopTakesQueries = questions;
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.Equal((state, undone), (pc.ServiceState, r.Undone));
+        Assert.Equal(OldProgram, pc.ProgramInUse);
+    }
+
+    /// <summary>Switched off in Windows while it is up: once stopped it could not be started again, so its program is not replaced.</summary>
+    [Fact]
+    public async Task ARunningServiceThatIsDisabledIsNotStopped()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.StartType = "disabled";
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.Equal(("RUNNING", OldProgram), (pc.ServiceState, pc.ProgramInUse!));
+        Assert.DoesNotContain("sc stop", pc.Log);
+        pc.ServiceState = "STOPPED";
+        Assert.True((await RunAsync(pc)).Done);   // not running: replaced, and left off
+        Assert.Equal((FakePc.ExeBytes, "STOPPED"), (pc.ProgramInUse!, pc.ServiceState));
+    }
+
     [Fact]
     public async Task AFailedWriteLeavesTheOldProgramRunning()
     {
@@ -497,6 +526,22 @@ public sealed class SnowflakeUpdateTests
         Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
     }
 
+    /// <summary>A start, a stop or a pause the person or Windows began is waited for, and what it ends as is what the update leaves.</summary>
+    [Theory]
+    [InlineData("STOP_PENDING", "STOPPED", 3)]
+    [InlineData("START_PENDING", "RUNNING", 3)]
+    [InlineData("PAUSE_PENDING", "PAUSED", 30)]
+    [InlineData("CONTINUE_PENDING", "RUNNING", 1)]
+    public async Task AServiceStillChangingIsWaitedFor(string pending, string end, int questions)
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.Settling(pending, questions, end);
+        ElevatedResult result = await RunAsync(pc);
+        Assert.True(result.Done, result.Reason);
+        Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
+        Assert.Equal(end, pc.ServiceState);
+    }
+
     [Fact]
     public async Task NothingIsChangedForAProxyThatIsNotThisAppsOwn()
     {
@@ -505,8 +550,9 @@ public sealed class SnowflakeUpdateTests
         Assert.Equal(ElevatedWhy.NoProxy, (await RunAsync(noProxy)).Why);
 
         FakePc busy = await WithOldProgramAsync();
-        busy.ServiceState = "START_PENDING";
+        busy.Settling("START_PENDING", 0, "RUNNING");   // for longer than an update waits
         Assert.Equal(ElevatedWhy.ProxyBusy, (await RunAsync(busy)).Why);
+        Assert.NotEqual(FakePc.ExeBytes, busy.ProgramInUse);
 
         FakePc otherImage = await WithOldProgramAsync();
         otherImage.ImagePath = "\"C:\\Tools\\other.exe\"";

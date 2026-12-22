@@ -90,7 +90,7 @@ internal static class SetupWording
         Install = Page("Install Puddle Jumper?", "",
             [What, NoFiles, NothingYet],
             [
-                "It is installed for every account on this PC. Each of them can start and stop sharing.",
+                "Every account on this PC can start and stop sharing.",
                 "It uses Snowflake, the program from Tor that does the sharing, and is not made by the Tor Project.",
                 "Removing Puddle Jumper later, from the app or from Windows' list of installed apps, also removes the sharing it started.",
                 "It is free, open-source software. About shows its licence once Puddle Jumper is installed.",
@@ -101,7 +101,7 @@ internal static class SetupWording
         // "Was started", not "you started": another account may have started it.
         // The last step of an update puts the new sharing program in, which ends the connections of the moment (SnowflakeInstall).
         Update = Page("Update Puddle Jumper?", "Puddle Jumper closes while it updates.",
-            more: ["If sharing is on, it stops for a moment and anyone using it moves to another volunteer's computer. Its settings and totals are kept."], primary: "Update"),
+            more: ["If sharing is on, it stops for a moment. Its settings and totals are kept."], primary: "Update"),
         // The line says the app is installed (a repair only runs where it is); Learn more says what a repair does.
         Repair = Page("Repair Puddle Jumper?", "Already installed. Repair puts back missing files.", more: ["Puddle Jumper closes while it is repaired."], primary: "Repair"),
         // The removal takes only sharing Puddle Jumper started (SnowflakeOperations.UninstallRemoval); sharing set up by the Chappa'ai app stays.
@@ -266,8 +266,8 @@ internal static class SetupWording
 
     /// <summary>
     /// The removal's words for what is on this PC. <see cref="Words"/> holds those for running sharing. Stopped sharing has nobody to move;
-    /// with no sharing at all nothing about sharing is said: a stopped or failed removal had none to switch off, so its headline stands alone.
-    /// Where Windows would not say, the line holds either way and the point says who moves "if sharing is on".
+    /// with no sharing at all the page and the work say nothing about it. A stopped or failed removal still says sharing may be off: the app can have put sharing in after this looked.
+    /// Sharing not known to be Puddle Jumper's may be another app's and stay, so nobody is said to move. Where Windows would not say, the line holds either way and the point says who moves "if sharing is on".
     /// </summary>
     internal static SetupWords RemovalWords(SetupWords words, SharingOnThisPc sharing) => sharing switch
     {
@@ -277,10 +277,8 @@ internal static class SetupWording
         {
             Remove = words.Remove with { Line = "Its files are removed from this PC.", Facts = [] },
             Working = words.Working.ToDictionary(page => page.Key, page => page.Key == SetupJob.Remove ? page.Value with { Line = "Removing Puddle Jumper's files" } : page.Value),
-            Failed = words.Failed.ToDictionary(page => page.Key, page => page.Key == SetupJob.Remove ? page.Value with { Line = "" } : page.Value),
-            RemoveCancelled = words.RemoveCancelled with { Line = "" },
-            RemoveStoppedWithoutApp = "",
         },
+        SharingOnThisPc.NotKnownOurs => words with { Remove = words.Remove with { Line = "Any sharing it started stops and is removed.", Facts = [] } },
         _ => words with { Remove = words.Remove with { Line = "Any sharing it started stops and is removed.", Facts = [AnyoneMovesIfOn] } },
     };
 }

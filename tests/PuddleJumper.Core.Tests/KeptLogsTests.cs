@@ -49,6 +49,21 @@ public sealed class KeptLogsTests
     }
 
     [Fact]
+    public void ALogThatVanishesBeforeItsTurnDoesNotKeepTheOthers()
+    {
+        using TestFolder folder = new();
+        string root = ProxyFolder(folder);
+        List<string> listed = [];
+        KeptLogFiles.DeleteProxyLogsNow(root, name =>
+        {
+            if (listed.Count == 0) { File.Delete(Path.Combine(root, "data", name)); }   // the program renamed its crash log's working copy just now
+            listed.Add(name);
+        });
+        Assert.Equal(5, listed.Count);
+        Assert.Equal(["past-months.json", "state.json", "totals-since.json"], Directory.GetFiles(Path.Combine(root, "data")).Select(f => Path.GetFileName(f)!).Order().ToList());
+    }
+
+    [Fact]
     public async Task AFolderThatHasALogsNameIsNotALogAndIsLeftAlone()
     {
         using TestFolder folder = new();

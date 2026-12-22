@@ -47,7 +47,9 @@ public sealed partial class KeptLogFiles(string helperFolder, Func<TimeSpan, Can
         }
     }
 
-    private static void DeleteProxyLogsNow(string root)
+    /// <param name="root">The proxy's folder.</param>
+    /// <param name="listed">For tests: called with each log's name before it is deleted.</param>
+    internal static void DeleteProxyLogsNow(string root, Action<string>? listed = null)
     {
         try
         {
@@ -56,7 +58,10 @@ public sealed partial class KeptLogFiles(string helperFolder, Func<TimeSpan, Can
             foreach (SafeEntry entry in SafeFs.ListChildren(data))
             {
                 // a link is deleted as a link, and what it points to is never touched; a folder of that name is not a log
-                if (!entry.IsDirectory && IsProxyLog(entry.Name)) { SafeFs.DeleteChild(data, entry.Name); }
+                if (entry.IsDirectory || !IsProxyLog(entry.Name)) { continue; }
+                listed?.Invoke(entry.Name);
+                try { SafeFs.DeleteChild(data, entry.Name); }
+                catch (Exception e) when (SafeFs.IsNotThere(e)) { }   // renamed or deleted since the list was made: the others are still to go
             }
         }
         catch (Exception e) when (SafeFs.IsNotThere(e))

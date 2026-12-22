@@ -57,7 +57,8 @@ internal static class WriteThenRename
 
     /// <summary>
     /// Writes <paramref name="bytes"/> to <paramref name="name"/> in <paramref name="folder"/>, replacing the file there, if there is one.
-    /// Nothing under that name changes until the new file is whole and checked; on any failure the new file is removed and the name is left as it was.
+    /// Nothing under that name changes until the new file is whole and checked, and a failure up to then removes the new file and leaves the name as it was.
+    /// A failure in the look at the file afterwards leaves what is under the name in doubt: a caller that can put the old bytes back does so.
     /// </summary>
     /// <param name="securityDescriptor">Owner and permissions for the new file (from <see cref="SafeFs.FromSddl"/>), or null to inherit the folder's.</param>
     /// <param name="hooks">For tests.</param>

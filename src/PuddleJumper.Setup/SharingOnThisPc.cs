@@ -11,6 +11,7 @@
 // such a combination shall include the source code for the parts of those libraries used
 // as well as that of the covered work.
 using System.Runtime.InteropServices;
+using Microsoft.Win32;
 
 namespace PuddleJumper.Setup;
 
@@ -28,18 +29,23 @@ internal enum SharingOnThisPc
 
     /// <summary>The service is running or starting.</summary>
     Running,
+
+    /// <summary>The service is there with no record that Puddle Jumper made it: another app's, which the removal leaves, or an early Puddle Jumper's.</summary>
+    NotKnownOurs,
 }
 
 /// <summary>
 /// Reads the sharing service's state with the rights any account has (connect to the service manager, query status), before anything is elevated.
-/// A person's stop shows as a paused service (snowflake/host/service_windows.go). It cannot see a pause of sharing's own (battery, limited data), which lives inside the program,
-/// nor which app started the service: that needs the proxy's folder, which only administrators read.
+/// Which app made the service is the record on its own key in the registry (PuddleJumper.Core's RegistryServiceRecords). A person's stop shows as a paused service (snowflake/host/service_windows.go). It cannot see a pause of sharing's own (battery, limited data), which lives inside the program.
 /// The app reads the same service the same way (PuddleJumper.Core's ServiceQuery); the setup does not compile Core in.
 /// </summary>
 internal static class SharingService
 {
     /// <summary>The service's name, as PuddleJumper.Core's SnowflakeProxy.ServiceName (RemovalTruthTests checks they match).</summary>
     internal const string Name = "SgcSnowflake";
+
+    /// <summary>The record on the service's key, as PuddleJumper.Core's RegistryServiceRecords (RemovalTruthTests checks they match).</summary>
+    internal const string RecordName = "SgcApp", RecordValue = "PuddleJumper";
 
     private const uint ScManagerConnect = 0x0001;
     private const uint ServiceQueryStatus = 0x0004;
@@ -61,7 +67,7 @@ internal static class SharingService
             if (service == IntPtr.Zero) { return Marshal.GetLastWin32Error() == ErrorServiceDoesNotExist ? SharingOnThisPc.None : SharingOnThisPc.Unknown; }
             byte[] status = new byte[StatusBytes];
             if (!NativeMethods.QueryServiceStatus(service, status)) { return SharingOnThisPc.Unknown; }
-            return Of(BitConverter.ToInt32(status, 4));   // dwCurrentState
+            return Of(BitConverter.ToInt32(status, 4), RecordOf(Registry.LocalMachine));   // dwCurrentState
         }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
         {
@@ -75,7 +81,22 @@ internal static class SharingService
     }
 
     /// <summary>What Windows' number for a service's state means here. One on its way from a state to another may still be helping someone, so it counts as running.</summary>
-    internal static SharingOnThisPc Of(int state) => state is Stopped or Paused ? SharingOnThisPc.Stopped : SharingOnThisPc.Running;
+    /// <param name="ours">Whether the service carries Puddle Jumper's record; without it nothing is said of who is being helped.</param>
+    internal static SharingOnThisPc Of(int state, bool ours) => !ours ? SharingOnThisPc.NotKnownOurs : state is Stopped or Paused ? SharingOnThisPc.Stopped : SharingOnThisPc.Running;
+
+    /// <summary>Whether the service's key under <paramref name="hive"/> says Puddle Jumper made it. False when it cannot be read.</summary>
+    internal static bool RecordOf(RegistryKey hive)
+    {
+        try
+        {
+            using RegistryKey? key = hive.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\" + Name);
+            return key?.GetValue(RecordName) is string app && string.Equals(app, RecordValue, StringComparison.Ordinal);
+        }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or System.IO.IOException)
+        {
+            return false;
+        }
+    }
 
     private static class NativeMethods
     {

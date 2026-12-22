@@ -98,7 +98,7 @@ public sealed partial class PjSetupWordingTests
     [Fact]
     public void AnUpdateSaysSharingIsLeftAsItWas()
     {
-        Assert.Equal("If sharing is on, it stops for a moment and anyone using it moves to another volunteer's computer. Its settings and totals are kept.", Assert.Single(W.Update.LearnMore));
+        Assert.Equal("If sharing is on, it stops for a moment. Its settings and totals are kept.", Assert.Single(W.Update.LearnMore));
         Assert.Equal("Sharing is left as it was.", W.Done[SetupJob.Update].Line);
     }
 
@@ -169,7 +169,7 @@ public sealed partial class PjSetupWordingTests
         }
         Assert.Equal("Open it to start sharing.", W.Done[SetupJob.Install].Line);
         Assert.Contains(PjSetup.SetupWording.NothingYet, W.Install.Facts);
-        Assert.Contains("Each of them can start and stop sharing.", W.Install.LearnMore[0], StringComparison.Ordinal);
+        Assert.Contains("Every account on this PC can start and stop sharing.", W.Install.LearnMore[0], StringComparison.Ordinal);
         Assert.Contains("SetupWording.FactsFor(SharingService.Read())", File.ReadAllText(Repo.File("src/PuddleJumper.Setup/Program.cs")), StringComparison.Ordinal);
         Assert.Contains("AccountCanApprove = WindowsElevation.CanApproveItself() || WindowsElevation.AdministratorProtectionOn()",
             File.ReadAllText(Repo.File("src/PuddleJumper.App/App.xaml.cs")), StringComparison.Ordinal);   // the app still asks, for what only an administrator can approve
@@ -486,7 +486,6 @@ public sealed partial class PjSetupWordingTests
     public void ThePagesSayWhatTheyMeanAndWhereTheNextStepIs()
     {
         Assert.Empty(W.Install.Line);   // the headline, then the three points: who it is installed for is behind Learn more
-        Assert.StartsWith("It is installed for every account on this PC.", W.Install.LearnMore[0], StringComparison.Ordinal);
         Assert.Contains("Nothing is shared until you press Start sharing.", W.Install.Facts);
 
         Assert.Equal("Sharing it started stops and is removed.", W.Remove.Line);

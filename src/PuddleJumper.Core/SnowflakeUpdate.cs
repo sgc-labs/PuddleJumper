@@ -111,7 +111,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         private byte[] _oldConf = [], _pinned = [];
         private Work _work = Work.Nothing;
         private bool _lists, _exeMissing, _wasPaused, _stopTried, _startTried, _newWritten, _movedOld, _renaming, _movedNew, _confBad, _recoverStart, _answered, _restore, _blockMade;
-        private bool _stopMade, _stopKept;
+        private bool _stopMade, _stopKept, _up;
         private byte[]? _stopTaken, _stopFound;
         private string _startType = "demand";
 
@@ -135,7 +135,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
 
         private async Task Check(CancellationToken ct)
         {
-            string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
+            string? state = await SettledAsync(ct).ConfigureAwait(false);
             if (state is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
             if (state.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.ProxyBusy); }
             ServiceConfig? config = _service.Config(op.Service, ct);
@@ -166,6 +166,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _confBad = true; }
             _wasPaused = state == "PAUSED";
+            _up = state != "STOPPED";
             _stopFound = op.StopFile?.Read(op.Root);
             // Windows Firewall must answer before anything is changed, as in set-up: a stopped firewall then fails the run here, with nothing changed,
             // instead of after sharing was stopped and its program swapped.
@@ -251,6 +252,8 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             else if (SnowflakeLayout.IsPinned(inUse, op.PinnedSha256)) { _work = leftovers ? Work.Tidy : Work.Nothing; }
             else { _work = Work.Swap; }
             if (_work == Work.Swap && _confBad) { throw new ElevatedRefusal(ElevatedWhy.SettingsNotUsable); }
+            // Switched off in Windows while it was up: once stopped it could be started neither with the new program nor by the undo.
+            if (_work == Work.Swap && _up && _startType == "disabled") { throw new InvalidOperationException("Sharing is switched off in Windows."); }
             return Task.CompletedTask;
         }
 
@@ -304,7 +307,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             // were found; no account reads what it should not, and the next run sets both again.
             op.Files.ProtectFolders(op.Root, ServiceIdentity.Sid(op.Service), _reader);
             if (_work != Work.Swap) { return; }
-            string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
+            string? state = await SettledAsync(ct).ConfigureAwait(false);   // a start, a stop or a pause still going on is waited for, as the settings change waits for it
             if (state is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
             if (state.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.ProxyBusy); }
             if (state == "STOPPED")
@@ -328,15 +331,28 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             if (!_stopTried) { return; }
             // For the setup program and for Start sharing: sharing the person had stopped is left not running, not started and then paused. The program going back
             // may be one that shares as soon as it starts. Start sharing starts it.
-            if (install is not null && _wasPaused && await _service.StateAsync(op.Service, ct).ConfigureAwait(false) is null or "STOPPED") { return; }
+            if (install is not null && _wasPaused && await SettledAsync(ct).ConfigureAwait(false) is null or "STOPPED") { return; }
             await BringBackAsync("Sharing did not start again", ct).ConfigureAwait(false);
+        }
+
+        /// <summary>The service's state once it is no longer between two, or the one it is still in after <see cref="SnowflakeSettingsChange.SettleLimit"/>: a stop that was given up on may still end.</summary>
+        private async Task<string?> SettledAsync(CancellationToken ct)
+        {
+            string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
+            for (TimeSpan waited = TimeSpan.Zero; state is not null && state.EndsWith("_PENDING", StringComparison.Ordinal) && waited < SnowflakeSettingsChange.SettleLimit; waited += TimeSpan.FromSeconds(1))
+            {
+                await (op.Delay ?? Task.Delay)(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
+                state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
+            }
+            return state;
         }
 
         /// <summary>Starts it if it is stopped, waits for it to answer, and pauses it again if it was paused.</summary>
         private async Task BringBackAsync(string failure, CancellationToken ct)
         {
-            string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
+            string? state = await SettledAsync(ct).ConfigureAwait(false);
             if (state is null) { return; }
+            if (state.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new InvalidOperationException($"{failure}: Windows did not finish stopping it."); }
             if (state == "STOPPED")
             {
                 _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);   // a refusal shows as the proxy not answering

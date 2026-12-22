@@ -32,7 +32,6 @@ public sealed class RemovalTruthTests
         Assert.DoesNotContain(Moves, Said(idle), StringComparison.Ordinal);
         Assert.Equal("Sharing stops for good, and its settings, logs and totals are deleted.", idle.Line);
         Assert.Equal(helping with { Line = idle.Line }, idle);   // only the line changes
-        Assert.Contains("You can install Puddle Jumper again later.", idle.More, StringComparison.Ordinal);
     }
 
     /// <summary>The main window's answer, by what it last read: only running sharing, or sharing it cannot see, can be helping anyone.</summary>
@@ -84,15 +83,19 @@ public sealed class RemovalTruthTests
         Assert.Equal("Its files are removed from this PC.", none.Remove.Line);
         Assert.Empty(none.Remove.Facts);
         Assert.Equal("Removing Puddle Jumper's files", none.Working[SetupJob.Remove].Line);
-        Assert.Equal("", none.Failed[SetupJob.Remove].Line);   // "Sharing may be off" would be about sharing that was never there
-        Assert.Equal("", none.RemoveCancelled.Line);
-        Assert.Equal("", none.RemoveStoppedWithoutApp);
+        Assert.Equal(running.Failed, none.Failed);   // the app can have put sharing in after the setup looked, so a removal that did not finish still says it may be off
+        Assert.Equal(running.RemoveCancelled, none.RemoveCancelled);
+        Assert.Equal(running.RemoveStoppedWithoutApp, none.RemoveStoppedWithoutApp);
 
         SetupWords unknown = PjSetup.SetupWording.FactsFor(PjSetup.SharingOnThisPc.Unknown).Words;
         Assert.Equal("Any sharing it started stops and is removed.", unknown.Remove.Line);
         Assert.StartsWith("If sharing is on, ", Assert.Single(unknown.Remove.Facts), StringComparison.Ordinal);
 
-        foreach (SetupWords words in new[] { stopped, none, unknown })
+        SetupWords notKnown = PjSetup.SetupWording.FactsFor(PjSetup.SharingOnThisPc.NotKnownOurs).Words;
+        Assert.Equal("Any sharing it started stops and is removed.", notKnown.Remove.Line);
+        Assert.Empty(notKnown.Remove.Facts);   // another app's sharing stays, and nobody moves
+
+        foreach (SetupWords words in new[] { stopped, none, unknown, notKnown })
         {
             Assert.Equal(running.Remove.Headline, words.Remove.Headline);
             Assert.Equal(running.Remove.Primary, words.Remove.Primary);
@@ -117,13 +120,36 @@ public sealed class RemovalTruthTests
     [InlineData(5, "Running")]   // SERVICE_CONTINUE_PENDING
     [InlineData(6, "Running")]   // SERVICE_PAUSE_PENDING
     [InlineData(7, "Stopped")]   // SERVICE_PAUSED
-    public void TheSetupTakesAPausedServiceForStoppedSharing(int state, string expected) => Assert.Equal(expected, PjSetup.SharingService.Of(state).ToString());
+    public void TheSetupTakesAPausedServiceForStoppedSharing(int state, string expected) => 
+        Assert.Equal((expected, "NotKnownOurs"), (PjSetup.SharingService.Of(state, ours: true).ToString(), PjSetup.SharingService.Of(state, ours: false).ToString()));
 
     /// <summary>The setup reads the service the app runs, by the same name.</summary>
     [Fact]
     public void TheSetupReadsTheAppsSharingService()
     {
         Assert.Equal(SnowflakeProxy.ServiceName, PjSetup.SharingService.Name);
+        Assert.Equal((RegistryServiceRecords.RecordName, RegistryServiceRecords.RecordValue), (PjSetup.SharingService.RecordName, PjSetup.SharingService.RecordValue));
         Assert.True(Enum.IsDefined(PjSetup.SharingService.Read()));   // never throws, on any PC
+    }
+
+    /// <summary>Only the record Puddle Jumper writes on its service says the sharing is its own.</summary>
+    [Fact]
+    public void TheSetupTakesSharingForOursOnlyByItsRecord()
+    {
+        string path = @"Software\PuddleJumperTests-" + Guid.NewGuid().ToString("N");
+        using Microsoft.Win32.RegistryKey hive = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(path);
+        try
+        {
+            Assert.False(PjSetup.SharingService.RecordOf(hive));
+            using Microsoft.Win32.RegistryKey service = hive.CreateSubKey(@"SYSTEM\CurrentControlSet\Services\SgcSnowflake");
+            Assert.False(PjSetup.SharingService.RecordOf(hive));
+            foreach ((object value, bool ours) in new (object, bool)[] { ("Chappaai", false), (1, false), ("PuddleJumper", true) })
+            {
+                service.SetValue("SgcApp", value);
+                Assert.Equal(ours, PjSetup.SharingService.RecordOf(hive));
+                service.DeleteValue("SgcApp");
+            }
+        }
+        finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(path); }
     }
 }

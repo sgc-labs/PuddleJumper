@@ -94,7 +94,9 @@ public static class SharingProgramUpdate
             {
                 return SharingProgramState.Unknown;
             }
-            if (!Directory.Exists(proxyRoot)) { return SharingProgramState.NotSetUp; }
+            // Not Directory.Exists, which is false too for a folder this account may not look into.
+            try { if ((File.GetAttributes(proxyRoot) & FileAttributes.Directory) == 0) { return SharingProgramState.NotSetUp; } }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return SharingProgramState.NotSetUp; }
             string program = Path.Combine(proxyRoot, SnowflakeLayout.ExeName);
             string? inUse = Hash(program, cancel);
             if (inUse is null)
