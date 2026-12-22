@@ -169,7 +169,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             if (rateMbit > 0 && setup.Limits!.Find(SnowflakeProxy.SpeedLimitName(setup.Service)) is { } limit && !setup.IsOurExe(limit.ExePath)) { throw new ElevatedRefusal(ElevatedWhy.SpeedLimitInTheWay); }
             // A home network block for this program may be left over from an interrupted removal; it is made again.
             // A block with that name for another program is not ours to replace.
-            if (setup.Blocks?.Find(SnowflakeProxy.HomeNetworkBlockName(setup.Service)) is { } blocked && !setup.IsOurExe(blocked)) { throw new ElevatedRefusal(ElevatedWhy.NameInUse); }
+            if (setup.Blocks is { } blocks && FirewallService.FindBlock(blocks, setup.Service, setup.Sc) is { } blocked && !setup.IsOurExe(blocked)) { throw new ElevatedRefusal(ElevatedWhy.NameInUse); }
             try { _exe = setup.Exe.Read(); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new ElevatedRefusal(ElevatedWhy.ProgramNotAsBuilt); }   // missing, unreadable, or in a place others can change (UnsafePathException is an IOException)
             if (!SnowflakeLayout.IsPinned(_exe, setup.PinnedSha256)) { throw new ElevatedRefusal(ElevatedWhy.ProgramNotAsBuilt); }

@@ -170,7 +170,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             _stopFound = op.StopFile?.Read(op.Root);
             // Windows Firewall must answer before anything is changed, as in set-up: a stopped firewall then fails the run here, with nothing changed,
             // instead of after sharing was stopped and its program swapped.
-            _ = op.Blocks?.Find(SnowflakeProxy.HomeNetworkBlockName(op.Service));
+            if (op.Blocks is { } blocks) { _ = FirewallService.FindBlock(blocks, op.Service, op.Sc); }
         }
 
         /// <summary>

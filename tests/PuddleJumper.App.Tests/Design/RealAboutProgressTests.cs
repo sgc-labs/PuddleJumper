@@ -410,4 +410,30 @@ public sealed class RealAboutProgressTests
             Scenes.Cell(mode, "Puddle Jumper: Settings were not saved", Shot(mode, () => Failed(fix), scale: s), hideTitle: false, resize: ResizeMode.NoResize),
         ]);
     });
+
+    private static ProgressWindow FirewallStopped()
+    {
+        ProgressWindow w = Working(RefusalFixes.StartSharing);
+        w.End(new ElevatedResult(false, ElevatedReasons.Say(ElevatedWhy.FirewallServiceStopped), Undone: true, ElevatedWhy.FirewallServiceStopped));
+        return w;
+    }
+
+    /// <summary>Start sharing refused because Windows Firewall is not running: closed, and with Learn more open.</summary>
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void AFirewallThatIsNotRunningIsDrawn(BrandMode mode) => Sta.Run(() => Scenes.Sheet(mode, "real-progress-firewall", s => FirewallCells(mode, s)));
+
+    /// <summary>The same at the biggest text size.</summary>
+    [Fact]
+    public void AFirewallThatIsNotRunningIsDrawnAtTheBiggestText() => Sta.Run(() =>
+    {
+        using IDisposable size = TextScale.Force(225);
+        Scenes.Sheet(BrandMode.Light, "real-progress-firewall-225", s => FirewallCells(BrandMode.Light, s), width: 3600);
+    });
+
+    private static Border[] FirewallCells(BrandMode mode, double scale) =>
+    [
+        Scenes.Cell(mode, "Puddle Jumper: Sharing did not start", Shot(mode, FirewallStopped, scale: scale), hideTitle: false, resize: ResizeMode.NoResize),
+        Scenes.Cell(mode, "Puddle Jumper: Sharing did not start", Shot(mode, FirewallStopped, w => ((ProgressWindow)w).AMore.IsExpanded = true, scale), hideTitle: false, resize: ResizeMode.NoResize),
+    ];
 }

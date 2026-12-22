@@ -191,6 +191,51 @@ public sealed class SnowflakeHomeNetworkBlockTests
         Assert.Empty(blocks.Rules);
     }
 
+    /// <summary>What Windows says of the firewall's service: its state (null for no service), or the error it answers with.</summary>
+    [Theory]
+    [InlineData(1, null, true)]
+    [InlineData(null, null, true)]     // there is none
+    [InlineData(2, null, false)]       // starting: another try will do
+    [InlineData(3, null, false)]
+    [InlineData(4, null, false)]       // it runs, so something else is wrong
+    [InlineData(99, null, false)]      // a state Windows does not document
+    [InlineData(null, 5, false)]       // Windows does not say
+    public async Task AFirewallThatDoesNotAnswerIsNamedOnlyWhenItsServiceIsStopped(int? state, int? error, bool named)
+    {
+        foreach (bool update in new[] { false, true })
+        {
+            FakePc pc = update ? await SetUpBeforeBlocksAsync() : new FakePc();
+            byte[]? before = pc.ProgramInUse;
+            string? service = pc.ServiceState;
+            pc.FirewallService = state is { } s ? new ServiceStatus(s, 0) : null;
+            pc.FirewallQueryRefused = error;
+            FakeHomeNetworkBlocks blocks = new() { NotAnswering = true };
+            ElevatedResult r = update ? await UpdateAsync(pc, blocks) : await SetUpAsync(pc, blocks);
+            Assert.False(r.Done);
+            Assert.True(r.Undone);
+            Assert.Equal(named ? ElevatedWhy.FirewallServiceStopped : ElevatedWhy.None, r.Why);
+            Assert.Equal(named ? ElevatedReasons.Say(ElevatedWhy.FirewallServiceStopped) : ElevatedRunner.CouldNotGoAhead, r.Reason);
+            Assert.Equal(["block find"], blocks.Log);
+            Assert.Equal(before, pc.ProgramInUse);
+            Assert.Equal(service, pc.ServiceState);
+            Assert.Equal(update, pc.Folder is not null);
+        }
+    }
+
+    /// <summary>A stopped service is no reason to refuse where Windows Firewall answers all the same.</summary>
+    [Fact]
+    public async Task AFirewallThatAnswersIsNotAskedAboutItsService()
+    {
+        FakePc pc = new() { FirewallService = new ServiceStatus(1, 0) };
+        FakeHomeNetworkBlocks blocks = new();
+        Assert.True((await SetUpAsync(pc, blocks)).Done);
+        Assert.Equal(Exe, blocks.Rules[Name]);
+    }
+
+    /// <summary>The name is the one Windows knows, and this account, whatever it is, is told of it.</summary>
+    [Fact]
+    public void WindowsKnowsTheFirewallsServiceByThatName() => Assert.NotNull(new WindowsServiceQuery().Status(FirewallService.Name));
+
     [Fact]
     public async Task UpdateBlocksAfterReplacingBeforeStarting()
     {

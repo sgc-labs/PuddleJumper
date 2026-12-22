@@ -127,8 +127,15 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     /// <summary>When set, Windows refuses to say anything about the service, with this error (5: access denied).</summary>
     public int? QueryRefused { get; set; }
 
+    /// <summary>What Windows says of its firewall's service, or null for none; a test stops it.</summary>
+    public ServiceStatus? FirewallService { get; set; } = new(4, 900);
+
+    /// <summary>Windows' error number when it does not tell of the firewall's service.</summary>
+    public int? FirewallQueryRefused { get; set; }
+
     public ServiceStatus? Status(string name)
     {
+        if (name == "MpsSvc") { return FirewallQueryRefused is { } error ? throw new Win32Exception(error) : FirewallService; }
         Log.Add("service status");
         if (QueryRefused is { } refused) { throw new Win32Exception(refused); }
         if (_stopQueriesLeft != 0 && ServiceState is { } s && s.EndsWith("_PENDING", StringComparison.Ordinal) && --_stopQueriesLeft == 0) { ServiceState = _settlesTo; }   // a change that was sent finishes after the set number of questions
