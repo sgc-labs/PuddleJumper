@@ -47,11 +47,12 @@ Puddle Jumper's own design and architecture decisions, newest first: what was de
 ## Removing
 
 **A removal takes only sharing proven to be Puddle Jumper's** (19 Dec 2026). Chappa'ai can set up the same Snowflake service and folder.
-- The folder's `sgc-setup.txt` must name this service, say `kind=snowflake` and have exactly one `app=` line, `app=PuddleJumper`. Anything else is left as it is.
+- The folder's `sgc-setup.txt` must name this service, say `kind=snowflake` and have exactly one `app=` line, `app=PuddleJumper`. The helper leaves anything else as it is.
 - The trade-off: a folder whose proof file a cut-short setup left unfinished is refused too.
 
-**Sharing is never left on with no app to stop it** (22 Dec 2026). After the helper, Windows Installer's own `ServiceControl` step stops and deletes the service, and the removal fails if it cannot.
+**An uninstall does not leave sharing on with no app to stop it** (22 Dec 2026). After the helper, Windows Installer's own `ServiceControl` step stops and deletes the service, and the removal fails if it cannot.
 - That step cannot read `sgc-setup.txt`. It goes by the service's own key, which only administrators can write: `SgcApp` is `PuddleJumper` and the command line runs our program.
+- **Known gaps.** The step reads whose the service is when the removal starts, so it misses a service that another helper is making just then. Sharing that 0.9.0 set up has no `SgcApp` until an update adds it, so only the helper removes it. A removal that fails or is cancelled right after Windows deleted the service puts it back without `SgcApp`: the next one then needs the helper, which a repair puts back.
 - **Rejected:** a removal that asks for a repair first when the helper's file is gone; a second program carried in the MSI.
 
 **A complete removal takes the app's own registry values with it** (15 Dec 2026). A value nobody can see is not something a person agreed to keep.

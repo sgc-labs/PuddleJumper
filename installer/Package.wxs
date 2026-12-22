@@ -90,7 +90,7 @@
          Not in an update (UPGRADINGPRODUCTCODE), a repair or an install. -->
     <CustomAction Id="PjRemoveSharingOnUninstall" FileRef="HelperExe" ExeCommand="--remove-for-uninstall" Execute="deferred" Impersonate="no" Return="ignore" />
 
-    <!-- Sharing is never left on with no app to stop it: after the helper, Windows Installer itself stops and deletes the service when it is still there. That needs
+    <!-- Sharing is not left on with no app to stop it: after the helper, Windows Installer itself stops and deletes the service when it is still there. That needs
          no file of ours. When Windows cannot, the removal fails and the app stays. A ServiceControl row cannot say whose a service is, so the two
          standard actions that read it carry the condition: the service's own key, which only administrators can write, says Puddle Jumper made it, and it runs our
          program (Microsoft Learn, "ServiceControl table", "AppSearch action"). tools\PjPack holds the MSI to these exact rows. -->

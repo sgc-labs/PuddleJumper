@@ -602,7 +602,7 @@ internal sealed class FakeMsi : IMsiTables
         foreach (string file in PackFacts.LayoutFiles)
         {
             string component = "c" + n, key = file == PackFacts.HelperExe ? "HelperExe" : file == PackFacts.MainExe ? "AppExe" : "f" + n;
-            msi.Add("Component", ("Component", component), ("Directory_", file.StartsWith(@"snowflake\", StringComparison.Ordinal) ? "SnowflakeFolder" : "CurrentFolder"));
+            msi.Add("Component", ("Component", component), ("Directory_", file.StartsWith(@"snowflake\", StringComparison.Ordinal) ? "SnowflakeFolder" : "CurrentFolder"), ("Attributes", "256"));
             msi.Add("File", ("File", key), ("Component_", component), ("FileName", "short" + n + "|" + Path.GetFileName(file)));
             n++;
         }
@@ -630,7 +630,7 @@ internal sealed class FakeMsi : IMsiTables
         msi.Add("AppSearch", ("Property", "PJSHARINGPROGRAM"), ("Signature_", "SharingProgram"));
         msi.Add("RegLocator", ("Signature_", "SharingProgram"), ("Root", "2"), ("Key", @"SYSTEM\CurrentControlSet\Services\SgcSnowflake"), ("Name", "ImagePath"), ("Type", "18"));
         msi.Add("Property", ("Property", "SecureCustomProperties"), ("Value", "DESKTOPSHORTCUT;PJBETAFOUND;PJSHARINGAPP;PJSHARINGPROGRAM;WIX_DOWNGRADE_DETECTED;WIX_UPGRADE_DETECTED"));
-        foreach ((string action, string number) in new[] { ("CostFinalize", "1000"), ("InstallValidate", "1400"), ("InstallInitialize", "1500"), ("RemoveExistingProducts", "1501"), (AppClose.ActionName, "1502"), (UninstallRemoval.ActionName, "1899"), ("StopServices", "1900"), ("DeleteServices", "2000"), ("RemoveFiles", "3500"), ("InstallFiles", "4000"), (InstallReady.ActionName, "6599"), ("InstallFinalize", "6600"), (AppClose.RebootCheckName, "6601") })
+        foreach ((string action, string number) in new[] { ("AppSearch", "50"), ("CostFinalize", "1000"), ("InstallValidate", "1400"), ("InstallInitialize", "1500"), ("RemoveExistingProducts", "1501"), (AppClose.ActionName, "1502"), (UninstallRemoval.ActionName, "1899"), ("StopServices", "1900"), ("DeleteServices", "2000"), ("RemoveFiles", "3500"), ("InstallFiles", "4000"), (InstallReady.ActionName, "6599"), ("InstallFinalize", "6600"), (AppClose.RebootCheckName, "6601") })
         {
             string condition = action is "StopServices" or "DeleteServices" ? ServiceRemoval.Condition : action == UninstallRemoval.ActionName ? UninstallRemoval.Condition : action == InstallReady.ActionName ? "NOT Installed" : action == AppClose.RebootCheckName ? "NOT REMOVE~=\"ALL\" AND VersionNT > 400" : string.Empty;
             msi.Add("InstallExecuteSequence", ("Action", action), ("Condition", condition), ("Sequence", number));
@@ -1018,6 +1018,21 @@ public sealed class PjReleaseInspectorTests : IDisposable
             Fails(FakeMsi.Real().Set("InstallExecuteSequence", "Action", action, "Sequence", place), "The order is not");
         }
 
+        // the component is never removed, or not by every removal
+        string main = "c" + PackFacts.LayoutFiles.ToList().IndexOf(PackFacts.MainExe);
+        foreach (string attributes in new[] { "272", "320", "0", "" }) { Fails(FakeMsi.Real().Set("Component", "Component", main, "Attributes", attributes), "not a plain 64-bit one"); }
+        Fails(FakeMsi.Real().Add("Condition", ("Feature_", "Main"), ("Level", "0"), ("Condition", "1")), "has a Condition table");
+        // the search is gone, held back, too late or made twice; what says a complete removal is set
+        Fails(FakeMsi.Real().Without("InstallExecuteSequence", "Action", "AppSearch"), "AppSearch is not in");
+        Fails(FakeMsi.Real().Set("InstallExecuteSequence", "Action", "AppSearch", "Condition", "NOT Installed"), "AppSearch is not in");
+        Fails(FakeMsi.Real().Add("InstallExecuteSequence", ("Action", "AppSearch"), ("Condition", ""), ("Sequence", "60")), "AppSearch is not in");
+        Fails(FakeMsi.Real().Set("InstallExecuteSequence", "Action", "AppSearch", "Sequence", "1950"), "The order is not");
+        foreach (string property in new[] { "REMOVE", "UPGRADINGPRODUCTCODE" })
+        {
+            Fails(FakeMsi.Real().Add("Property", ("Property", property), ("Value", "x")), $"The MSI sets {property}:");
+            Fails(FakeMsi.Real().Add("CustomAction", ("Action", "SetIt"), ("Type", "307"), ("Source", property), ("Target", "x")), $"The MSI sets {property}:");
+        }
+
         // where it reads whose the service is
         foreach ((string property, string signature) in new[] { ("PJSHARINGAPP", "SharingApp"), ("PJSHARINGPROGRAM", "SharingProgram") })
         {
@@ -1025,6 +1040,8 @@ public sealed class PjReleaseInspectorTests : IDisposable
             Fails(FakeMsi.Real().Without("AppSearch", "Property", property), notRead);
             Fails(FakeMsi.Real().Add("AppSearch", ("Property", property), ("Signature_", "DesktopShortcutKept")), notRead);   // a second place that may win
             Fails(FakeMsi.Real().Without("RegLocator", "Signature_", signature), notRead);
+            foreach (string table in new[] { "CompLocator", "IniLocator", "DrLocator" }) { Fails(FakeMsi.Real().Add(table, ("Signature_", signature)), notRead); }   // read before the registry, or in its place
+            Fails(FakeMsi.Real().Add("Signature", ("Signature", signature), ("FileName", "x")), notRead);
             foreach ((string column, string value) in new[] { ("Root", "1"), ("Key", @"SYSTEM\CurrentControlSet\Services\tor"), ("Name", "DisplayName"), ("Type", "2"), ("Type", "16") })
             {
                 Fails(FakeMsi.Real().Set("RegLocator", "Signature_", signature, column, value), notRead);

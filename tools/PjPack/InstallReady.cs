@@ -70,8 +70,8 @@ public static class InstallReady
 
     // whether anything in the MSI writes a property that is Windows Installer's: a value of its own, a folder of that name, a search, the search for older
     // versions, or an action (51 sets a property, 35 a folder's)
-    private static bool Sets(IMsiTables msi, string[][] actions, string property) =>
-        msi.Rows("Property", "Property").Concat(msi.Rows("Directory", "Directory")).Concat(msi.Rows("AppSearch", "Property")).Concat(msi.Rows("Upgrade", "ActionProperty")).Any(r => r[0] == property)
+    internal static bool Sets(IMsiTables msi, string[][] actions, string property, bool searchToo = true) =>
+        msi.Rows("Property", "Property").Concat(msi.Rows("Directory", "Directory")).Concat(searchToo ? msi.Rows("AppSearch", "Property") : []).Concat(msi.Rows("Upgrade", "ActionProperty")).Any(r => r[0] == property)
         || actions.Any(a => Number(a[1]) is { } type && (type & 63) is 51 or 35 && a[2] == property);
 
     private static int? Number(string text) => int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : null;
