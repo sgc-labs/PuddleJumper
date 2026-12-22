@@ -25,7 +25,7 @@ const (
 // networkWatch notes a network that went away and came back. The level it is given is Windows'
 // one answer for the whole PC, so a network with only IPv4 or only IPv6 counts as a network.
 type networkWatch struct {
-	away     bool      // the network was away, and no run has done its checks since
+	away     bool      // the network was away or limited, and no run has done its checks since
 	backFrom time.Time // from when it has been there without a break; zero while it is not
 	since    time.Time // from when Windows has named a network beyond this place, a limited one too; zero without
 	last     time.Time
@@ -34,7 +34,8 @@ type networkWatch struct {
 
 // look takes one answer from Windows about the network. An answer that says nothing (a failed
 // call, a Windows without it) counts as there, so a PC that cannot tell still gets its fresh run
-// after a sleep. A sign-in page or another limited connection is neither away nor back.
+// after a sleep. Behind a sign-in page or on another limited connection the checks can fail as they
+// do without a network, so it counts as away until Windows says more.
 func (w *networkWatch) look(now time.Time, h connectionHint, err error) {
 	if !w.last.IsZero() && elapsed(w.last, now) > networkSlept {
 		w.away, w.backFrom, w.since = true, time.Time{}, time.Time{}
@@ -45,7 +46,7 @@ func (w *networkWatch) look(now time.Time, h connectionHint, err error) {
 		w.away, w.backFrom, w.since = true, time.Time{}, time.Time{}
 		return
 	case err == nil && h.Level == levelLimited:
-		w.backFrom = time.Time{}
+		w.away, w.backFrom = true, time.Time{}
 	case w.backFrom.IsZero():
 		w.backFrom = now
 	}

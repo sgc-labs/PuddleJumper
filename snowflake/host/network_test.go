@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	sf "gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/proxy/lib"
 )
 
 const backLine = "host: the network is back"
@@ -111,7 +113,8 @@ func TestFreshRunForAnUnknownNATType(t *testing.T) {
 }
 
 // Stop, pause, battery, metered and the data limit are never overridden, and the outage is
-// forgotten when the run after them does its checks with the network there.
+// forgotten when the run after them does its checks with the network there
+// (TestARunForgetsTheOutageBeforeIt).
 func TestFreshRunOverridesNothing(t *testing.T) {
 	for name, set := range map[string]func(*Host){
 		"off":     func(h *Host) { h.cfg.Enabled = false },
@@ -228,7 +231,54 @@ func TestFreshRunAfterASleep(t *testing.T) {
 	}
 }
 
-// A sign-in page is not a network that is back.
+// A sign-in page is not a network that is back, and the checks that failed behind it are
+// repeated after the sign-in, though the network never went away.
+func TestFreshRunAfterASignIn(t *testing.T) {
+	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.Local)
+	h, win := networkHost(t, "MetricsPort=9981\n", &now)
+	outage(h, win, &now, levelLimited, 5*time.Minute)
+	if h.restartWanted {
+		t.Fatal("a fresh run behind a sign-in page")
+	}
+	ticks(h, &now, time.Minute)
+	if !h.restartWanted {
+		t.Fatal("no fresh run after the sign-in")
+	}
+
+	// where both checks had worked, a limited spell costs nobody a run
+	h, win = networkHost(t, "MetricsPort=9981\n", &now)
+	win.h.Level = levelLimited
+	ticks(h, &now, 5*time.Minute)
+	win.h.Level = 3
+	ticks(h, &now, time.Hour)
+	if h.restartWanted || h.network.away {
+		t.Fatalf("a fresh run %v, away %v, though both checks had worked", h.restartWanted, h.network.away)
+	}
+}
+
+// A run that starts with the network there does its checks with it, so the outage before it is
+// forgotten. One that starts while the network settles is not.
+func TestARunForgetsTheOutageBeforeIt(t *testing.T) {
+	for _, settled := range []bool{true, false} {
+		now := time.Now()
+		h, _ := networkHost(t, "MetricsPort=9981\n", &now)
+		h.cfg.TestRun, h.cfg.Broker = true, "http://%zz" // the library ends the run at once: no traffic
+		h.upstream, h.runEv = sf.NewMetrics(), make(chan runEvent, 1)
+		h.cur, h.network.away, h.network.backFrom = nil, true, now
+		if settled {
+			h.network.backFrom = now.Add(-networkSettle)
+		}
+		h.startRun()
+		if h.network.away == settled {
+			t.Errorf("settled %v: away %v after a run started", settled, h.network.away)
+		}
+		if ev := <-h.runEv; ev.kind != evExited || ev.err == nil {
+			t.Fatalf("the run did not end at once: %+v", ev)
+		}
+	}
+}
+
+// A lost network and then a sign-in page.
 func TestSignInPageIsNotBack(t *testing.T) {
 	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.Local)
 	h, win := networkHost(t, "MetricsPort=9981\n", &now)
