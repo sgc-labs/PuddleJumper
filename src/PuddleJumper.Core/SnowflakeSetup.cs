@@ -69,10 +69,11 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
     /// they are used in place of the starting ones (the port is chosen again).</item>
     /// <item><paramref name="stopContent"/> is what the stop says (<see cref="ProxyStop.NoTime"/> when null).</item>
     /// <item><paramref name="putTotals"/> puts what was shared before in the new data folder, before the program first runs.</item>
+    /// <item><paramref name="again"/> saves what was kept before anything is cleared, and takes that away once the new sharing holds it.</item>
     /// </list>
     /// </summary>
     internal IReadOnlyList<ElevatedStep> PlanForInstall(string? readerSid, IProxyStop stop, bool everyone, bool startNow = true, SnowflakeSettings? keep = null, int keepRateMbit = 0,
-        byte[]? stopContent = null, Action? putTotals = null)
+        byte[]? stopContent = null, Action? putTotals = null, WhileMadeAgain? again = null)
     {
         ArgumentNullException.ThrowIfNull(stop);
         if (readerSid is not null) { _ = ServiceSddl.Trustee(readerSid); }   // throws for anything but a local or domain account
@@ -80,11 +81,16 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         _ = SnowflakeConf.Write(settings);
         _ = SnowflakeServiceCommands.Create(service, DisplayName, SnowflakeLayout.ImagePath(root));
         int rate = keepRateMbit is > 0 and <= SnowflakeProxy.MaxMbit && limits is not null ? keepRateMbit : 0;
-        return new Run(this, readerSid, settings, rate, bridgeAccepted: false, notCheckedAccepted: false, new ForInstall(stop, everyone, startNow, stopContent ?? ProxyStop.NoTime, putTotals)).Steps();
+        return new Run(this, readerSid, settings, rate, bridgeAccepted: false, notCheckedAccepted: false, new ForInstall(stop, everyone, startNow, stopContent ?? ProxyStop.NoTime, putTotals, again)).Steps();
     }
 
     /// <summary>What a set-up by the setup program does differently (<see cref="PlanForInstall"/>).</summary>
-    private sealed record ForInstall(IProxyStop Stop, bool Everyone, bool StartNow, byte[] StopContent, Action? PutTotals);
+    private sealed record ForInstall(IProxyStop Stop, bool Everyone, bool StartNow, byte[] StopContent, Action? PutTotals, WhileMadeAgain? Again);
+
+    /// <summary>What was kept of sharing that is made again, outside its folder while that is cleared.</summary>
+    /// <param name="Save">Writes it; done again it writes the same.</param>
+    /// <param name="Forget">Takes it away.</param>
+    internal sealed record WhileMadeAgain(Action Save, Action Forget);
 
     /// <inheritdoc />
     public IReadOnlyList<ElevatedStep> Plan(IReadOnlyDictionary<string, JsonElement> args)
@@ -112,7 +118,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         private int _port;
         private string _serviceSid = string.Empty;
         private string? _rulesBefore;
-        private bool _serviceMade, _sourceMade, _folderMade, _limitMade, _blockMade, _parentExisted = true, _clearLeft, _clearSource;
+        private bool _serviceMade, _sourceMade, _folderMade, _limitMade, _blockMade, _parentExisted = true, _clearLeft, _clearSource, _forgotten;
 
         public IReadOnlyList<ElevatedStep> Steps() =>
         [
@@ -131,7 +137,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             // in the way of that first start. The service's undo takes the rules with it.
             .. install is null
                 ? (ElevatedStep[])[new("Letting you start and pause it", GrantUser), new("Starting sharing", Start, UndoStart)]
-                : [new(ReadyStep, Start, UndoStart), new(WhoStep, GrantUser, UndoGrant)],
+                : [new(ReadyStep, StartAndForget, SaveAndUndoStart), new(WhoStep, GrantUser, UndoGrant)],
         ];
 
         // The folder above is named as the one to delete only when it is there and is the one other accounts can change.
@@ -237,6 +243,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             {
                 throw new InvalidOperationException("The folder changed after it was checked.");
             }
+            install?.Again?.Save();   // a failure here leaves the folder as it was
             await setup.Files.RemoveAsync(setup.Root, ct).ConfigureAwait(false);
         }
 
@@ -382,8 +389,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         private Task LeaveStopped(CancellationToken ct)
         {
             install!.Stop.Make(setup.Root, install.StopContent);
-            try { install.PutTotals?.Invoke(); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // counting begins again: no reason to have no sharing
+            install.PutTotals?.Invoke();
             return Task.CompletedTask;
         }
 
@@ -400,6 +406,28 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start: {why}."); }
             // The program is up and its page answers. It must also show as stopped: one that shares here would share with nobody having pressed Start.
             if (install is not null && !await _service.ShowsPausedAsync(setup.Service, ct).ConfigureAwait(false)) { throw new InvalidOperationException("Sharing did not stay stopped."); }
+        }
+
+        /// <summary>
+        /// What was kept is taken away while only an administrator can start sharing: left there after someone had started it, the next run would put
+        /// old settings and totals over newer ones.
+        /// </summary>
+        private async Task StartAndForget(CancellationToken ct)
+        {
+            await Start(ct).ConfigureAwait(false);
+            if (install?.Again is not { } again) { return; }
+            _forgotten = true;   // before the call: the undo then writes it again even if this half fails
+            again.Forget();
+        }
+
+        private async Task SaveAndUndoStart(CancellationToken ct)
+        {
+            if (_forgotten)
+            {
+                try { install!.Again!.Save(); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // the rest is still undone
+            }
+            await UndoStart(ct).ConfigureAwait(false);
         }
 
         private async Task UndoStart(CancellationToken ct)

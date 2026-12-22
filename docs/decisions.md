@@ -14,7 +14,7 @@ Puddle Jumper's own design and architecture decisions, newest first. The family'
 
 **What sharing does is on the window before the first start, not in a question (#278)**. A window after the button would ask for the same press twice.
 
-**Start sharing never drops a data limit silently (#278)**. Damaged settings are written again with every one that can still be read, and the totals are kept. When the limit cannot be read, sharing waits and the window says the settings were reset.
+**Start sharing never drops a data limit silently (#278)**. Damaged settings are written again with every one that can still be read, and the totals are kept. When the limit cannot be read, sharing waits and the window says the settings were reset. When sharing has to be made again, what is kept waits in a file beside its folder until the new one holds it.
 
 ## 21 Dec 2026
 

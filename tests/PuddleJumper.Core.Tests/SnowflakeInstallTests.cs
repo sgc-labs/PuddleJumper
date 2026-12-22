@@ -23,7 +23,7 @@ public sealed class SnowflakeInstallTests
     {
         SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask, random: _ => 1, inventory: pc, limits: pc, records: pc);
         SnowflakeUpdate update = new(pc, pc, pc, pc, pc, FakePc.ExeSha, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, stop: pc);
-        return new SnowflakeInstall(setup, update, pc, pc, pc, pc, pc, pc, Root, Service, pc, (_, _) => Task.CompletedTask, () => protection, byTheInstaller, pc);
+        return new SnowflakeInstall(setup, update, pc, pc, pc, pc, pc, pc, Root, Service, pc, (_, _) => Task.CompletedTask, () => protection, byTheInstaller, pc, pc);
     }
 
     private static Dictionary<string, JsonElement> Args(string? account = FakePc.UserSid) =>
@@ -490,6 +490,126 @@ public sealed class SnowflakeInstallTests
         (pc.StartType, pc.FolderRoot, pc.Folder) = (startType, null, null);
         Assert.True((await RunAsync(pc)).Done);
         Assert.Equal(said ? ProxyStop.SettingsReset : ProxyStop.NoTime, pc.StopContent);
+    }
+
+    // ---- made again: a run that fails or is cut short loses nothing
+
+    /// <summary>Sharing with a 50 GB limit, a speed limit and totals, whose service is gone, so that it is made again.</summary>
+    private static async Task<FakePc> ToBeMadeAgainAsync()
+    {
+        FakePc pc = await WithDamagedSettingsAsync(text => text);
+        pc.Limits[SnowflakeProxy.SpeedLimitName(Service)] = new SpeedLimit(Path.Combine(Root, SnowflakeLayout.ExeName), 5_000_000);
+        (pc.ServiceState, pc.ServiceRecord, pc.Sddl) = (null, null, FakePc.Original);
+        pc.Log.Clear();
+        return pc;
+    }
+
+    private static void HasEverything(FakePc pc)
+    {
+        Assert.Equal(50, pc.Settings().CapGB);
+        Assert.Equal(MonthSoFar, pc.Totals["state.json"]);
+        Assert.Equal(5_000_000, pc.Limits[SnowflakeProxy.SpeedLimitName(Service)].BitsPerSecond);
+        Assert.Null(pc.SavedBeside);
+    }
+
+    [Theory]
+    [InlineData("folder")]
+    [InlineData("totals")]
+    [InlineData("start")]
+    [InlineData("forget")]
+    [InlineData("rules")]
+    public async Task ARunThatFailsAfterTheFolderWasClearedLosesNothing(string fails)
+    {
+        FakePc pc = await ToBeMadeAgainAsync();
+        (pc.ThrowOnCreateFolder, pc.FailTotalsPut, pc.FailForget, pc.SdSetNotKept) = (fails == "folder", fails == "totals", fails == "forget", fails == "rules");
+        pc.FailCommand = fails == "start" ? "config" : null;
+        Assert.False((await RunAsync(pc)).Done);
+        Assert.Null(pc.FolderRoot);
+        Assert.NotNull(pc.SavedBeside);
+        (pc.ThrowOnCreateFolder, pc.FailTotalsPut, pc.FailForget, pc.SdSetNotKept, pc.FailCommand) = (false, false, false, false, null);
+        Assert.True((await RunAsync(pc)).Done);
+        HasEverything(pc);
+    }
+
+    [Fact]
+    public async Task NothingIsClearedBeforeWhatIsKeptIsSaved()
+    {
+        FakePc pc = await ToBeMadeAgainAsync();
+        pc.FailSave = true;
+        Assert.False((await RunAsync(pc)).Done);
+        Assert.DoesNotContain("folder remove", pc.Log);
+        Assert.Equal(MonthSoFar, pc.Totals["state.json"]);
+        pc.FailSave = false;
+        pc.Log.Clear();
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.True(pc.Log.IndexOf("kept save") < pc.Log.IndexOf("folder remove"));
+        Assert.True(pc.Log.IndexOf("sc start") < pc.Log.IndexOf("kept forget"));
+        Assert.True(pc.Log.IndexOf("kept forget") < pc.Log.IndexOf("sc sdset"));   // before anyone else can start it
+        HasEverything(pc);
+    }
+
+    [Fact]
+    public async Task ARunCutShortWithTheServiceMadeIsFinishedFromWhatWasSaved()
+    {
+        FakePc pc = await ToBeMadeAgainAsync();
+        SnowflakeInstall cut = Install(pc);
+        foreach (ElevatedStep step in cut.Plan(Args()))
+        {
+            await step.Do(CancellationToken.None);
+            if (step.Say == SnowflakeSetup.StoppedStep) { break; }   // power goes here: no undo runs
+        }
+        pc.Totals.Clear();   // and before the totals were on the disk
+        Assert.NotNull(pc.ServiceState);
+        Assert.NotNull(pc.SavedBeside);
+        Assert.True((await RunAsync(pc)).Done);
+        HasEverything(pc);
+    }
+
+    [Fact]
+    public async Task ALostLimitIsStillSaidAfterARunThatFailed()
+    {
+        FakePc pc = await WithEarlierSetUpAsync("STOPPED");
+        (pc.FolderRoot, pc.Folder, pc.StartType, pc.ThrowOnCreateFolder) = (null, null, "delayed-auto", true);
+        Assert.False((await RunAsync(pc)).Done);
+        pc.ThrowOnCreateFolder = false;
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal(ProxyStop.SettingsReset, pc.StopContent);
+        Assert.Null(pc.SavedBeside);
+    }
+
+    [Fact]
+    public async Task RemovingPuddleJumperAfterARunThatFailedTakesWhatWasSaved()
+    {
+        FakePc pc = await ToBeMadeAgainAsync();
+        pc.ThrowOnCreateFolder = true;
+        Assert.False((await RunAsync(pc)).Done);
+        SnowflakeRemove remove = new(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, pc, records: pc, saved: pc);
+        Assert.True((await ElevatedRunner.RunAsync(remove, new ElevatedRequest(SnowflakeRemove.OperationName, FakePc.NoArguments, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None)).Done);
+        Assert.Null(pc.SavedBeside);
+        Assert.True(pc.Log.IndexOf("kept forget") < pc.Log.LastIndexOf("parent remove"));   // the folder above goes only when it is empty
+    }
+
+    [Fact]
+    public async Task AFirstSetUpSavesNothing()
+    {
+        FakePc pc = new();
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.DoesNotContain("kept save", pc.Log);
+    }
+
+    [Fact]
+    public void WhatIsSavedReadsBackAndAnythingElseIsNotTaken()
+    {
+        KeptSharing kept = new(SnowflakeSetup.StartingSettings with { CapGB = 50 }, 5, LimitLost: false, new Dictionary<string, byte[]> { ["state.json"] = MonthSoFar });
+        KeptSharing back = KeptSharing.From(kept.ToBytes())!;
+        Assert.Equal((kept.Settings, 5, false), (back.Settings, back.RateMbit, back.LimitLost));
+        Assert.Equal(MonthSoFar, back.Totals["state.json"]);
+        Assert.Null(KeptSharing.From(null));
+        Assert.Null(KeptSharing.From([0, 0, 0]));
+        Assert.Null(KeptSharing.From(Encoding.ASCII.GetBytes("null")));
+        KeptSharing odd = KeptSharing.From(Encoding.ASCII.GetBytes("{\"Settings\":\"not settings\"}"))!;
+        Assert.True(odd.LimitLost);
+        Assert.Null(odd.Settings);
     }
 
     // ---- switched off

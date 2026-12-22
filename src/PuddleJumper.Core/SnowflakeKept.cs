@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Text;
+using System.Text.Json;
+using Sgc.Core;
+
+namespace PuddleJumper.Core;
+
+/// <summary>
+/// What was kept of sharing that is being made again, in one file beside the proxy's folder. It is written before anything is cleared and taken away
+/// once the new sharing holds it, so a run that fails or is cut short in between loses nothing: the next one finds it here.
+/// </summary>
+public interface IProxyKept
+{
+    /// <summary>Writes the file whole, or leaves it as it was.</summary>
+    /// <exception cref="IOException">It could not be written.</exception>
+    void Save(string root, byte[] content);
+
+    /// <summary>The file's content, or null when there is none that can be trusted.</summary>
+    byte[]? Read(string root);
+
+    /// <summary>Takes the file away, if it is there.</summary>
+    void Forget(string root);
+}
+
+/// <summary>The real file: in the folder the proxy's folder goes in, which only administrators can change, and readable by administrators and the system only.</summary>
+public sealed class ProxyKeptFile : IProxyKept
+{
+    /// <summary>What goes after the folder's name.</summary>
+    internal const string Suffix = ".kept";
+
+    /// <summary>More than the settings and the totals can come to.</summary>
+    internal const int MaxBytes = 512 * 1024;
+
+    private const string FileSddl = "O:BAG:SYD:P(A;;FA;;;SY)(A;;FA;;;BA)";
+
+    /// <inheritdoc />
+    public void Save(string root, byte[] content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        if (content.Length > MaxBytes) { throw new IOException("Too much to keep."); }
+        (string parent, string name) = Place(root);
+        using SafeNode folder = OpenParent(parent);
+        SafeFs.EnablePrivileges();   // setting the owner of a new file needs them
+        WriteThenRename.Replace(folder, name, content, SafeFs.FromSddl(FileSddl));
+    }
+
+    /// <inheritdoc />
+    public byte[]? Read(string root)
+    {
+        (string parent, string name) = Place(root);
+        try
+        {
+            using SafeNode folder = OpenParent(parent);
+            using SafeNode file = SafeFs.OpenChild(folder, name, directory: false, SafeAccess.Read);
+            return AdminOnly.CheckDescriptor(name, SafeFs.GetSecurity(file)) is null ? SafeFs.ReadAll(file, MaxBytes) : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }   // not there, or not one to trust
+    }
+
+    /// <inheritdoc />
+    public void Forget(string root)
+    {
+        (string parent, string name) = Place(root);
+        try
+        {
+            using SafeNode folder = OpenParent(parent);
+            foreach (string file in new[] { name + WriteThenRename.Suffix, name })   // the first is what a cut write leaves
+            {
+                try { SafeFs.DeleteChild(folder, file); }
+                catch (Exception e) when (SafeFs.IsNotThere(e)) { }
+            }
+        }
+        catch (Exception e) when (SafeFs.IsNotThere(e)) { }   // no folder, so no file
+    }
+
+    private static (string Parent, string Name) Place(string root)
+    {
+        string full = Path.GetFullPath(root).TrimEnd('\\');
+        return (Path.GetDirectoryName(full) ?? throw new ArgumentException("Not a folder in another.", nameof(root)), Path.GetFileName(full) + Suffix);
+    }
+
+    private static SafeNode OpenParent(string parent)
+    {
+        if (AdminOnly.CheckChain(parent) is { } reason) { throw new UnsafePathException($"Refusing {parent}: {reason}"); }
+        return SafeFs.OpenRoot(parent, directory: true);
+    }
+}
+
+/// <summary>What is kept of sharing that is made again.</summary>
+/// <param name="Settings">Its settings, or null for the starting ones.</param>
+/// <param name="RateMbit">Its speed limit, or 0.</param>
+/// <param name="LimitLost">It may have had a data limit that could not be read back.</param>
+/// <param name="Totals">What it had shared.</param>
+internal sealed record KeptSharing(SnowflakeSettings? Settings, int RateMbit, bool LimitLost, IReadOnlyDictionary<string, byte[]> Totals)
+{
+    /// <summary>What the file holds. The settings are the settings file's own text, read back by its own strict reader.</summary>
+    private sealed record Saved(string? Settings, int RateMbit, bool LimitLost, Dictionary<string, byte[]>? Totals);
+
+    internal static KeptSharing Nothing(bool limitLost) => new(null, 0, limitLost, new Dictionary<string, byte[]>());
+
+    /// <summary>Whether there is anything a failed run could lose.</summary>
+    internal bool IsWorthSaving => Settings is not null || RateMbit != 0 || LimitLost || Totals.Count != 0;
+
+    internal byte[] ToBytes() =>
+        JsonSerializer.SerializeToUtf8Bytes(new Saved(Settings is null ? null : SnowflakeConf.Write(Settings), RateMbit, LimitLost, new(Totals)));
+
+    /// <summary>What the bytes hold, or null when they are not such a file. Settings that do not read back count as a lost limit.</summary>
+    internal static KeptSharing? From(byte[]? bytes)
+    {
+        if (bytes is null) { return null; }
+        Saved? saved;
+        try { saved = JsonSerializer.Deserialize<Saved>(bytes); }
+        catch (JsonException) { return null; }
+        if (saved is null) { return null; }
+        SnowflakeSettings? settings = null;
+        bool lost = saved.LimitLost || (saved.Settings is not null && !SnowflakeConf.TryParse(saved.Settings, out settings, out _));
+        return new KeptSharing(settings, Math.Clamp(saved.RateMbit, 0, SnowflakeProxy.MaxMbit), lost, saved.Totals ?? []);
+    }
+}

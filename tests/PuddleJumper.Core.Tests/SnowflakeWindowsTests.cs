@@ -191,6 +191,41 @@ public sealed class SnowflakeWindowsTests
         await folder.RemoveAsync(root, CancellationToken.None);   // already gone is fine
     }
 
+    [Fact]
+    public void WhatIsKeptIsNeitherWrittenToNorReadFromAFolderOthersCanChange()
+    {
+        using TestFolder temp = new();
+        string root = Path.Combine(temp.MakeDirectory("theirs"), "proxy");
+        ProxyKeptFile kept = new();
+        _ = Assert.ThrowsAny<IOException>(() => kept.Save(root, [1, 2, 3]));
+        Assert.Empty(Directory.GetFileSystemEntries(Path.GetDirectoryName(root)!));
+        File.WriteAllBytes(root + ProxyKeptFile.Suffix, [1, 2, 3]);
+        Assert.Null(kept.Read(root));
+        Assert.Null(kept.Read(temp.Combine("nothing", "proxy")));
+    }
+
+    [ElevatedFact]
+    public void WhatIsKeptIsReplacedWholeReadBackAndTakenAway()
+    {
+        string parent = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PuddleJumperTest-" + Guid.NewGuid().ToString("N"));
+        string root = Path.Combine(parent, "proxy");
+        AdminOnly.CreateFolder(parent);
+        try
+        {
+            ProxyKeptFile kept = new();
+            Assert.Null(kept.Read(root));
+            kept.Forget(root);   // nothing there is fine
+            kept.Save(root, [1, 2, 3]);
+            kept.Save(root, [4, 5]);
+            Assert.Equal([4, 5], kept.Read(root));
+            _ = Assert.Single(Directory.GetFileSystemEntries(parent));
+            File.WriteAllBytes(root + ProxyKeptFile.Suffix + WriteThenRename.Suffix, [6]);   // a write cut short
+            kept.Forget(root);
+            Assert.Empty(Directory.GetFileSystemEntries(parent));
+        }
+        finally { Directory.Delete(parent, recursive: true); }
+    }
+
     [ElevatedFact]
     public void AParentFolderThatAnotherAccountOwnsIsNeverBuiltIn()
     {

@@ -6,7 +6,7 @@ namespace PuddleJumper.Core.Tests;
 /// The file that keeps the person's stop, in the fake proxy's data folder. The pinned program (<see cref="ExeBytes"/>) reads it as the real one does:
 /// started with the file there, it shows as paused. Any other program shares with the file there, as the programs before it did.
 /// </summary>
-internal sealed partial class FakePc : IProxyStop, IProxyTotals
+internal sealed partial class FakePc : IProxyStop, IProxyTotals, IProxyKept
 {
     /// <summary>The totals in the data folder, by file name; they go with the folder.</summary>
     public Dictionary<string, byte[]> Totals { get; set; } = [];
@@ -16,7 +16,33 @@ internal sealed partial class FakePc : IProxyStop, IProxyTotals
     void IProxyTotals.Put(string root, IReadOnlyDictionary<string, byte[]> files)
     {
         Log.Add("totals put");
+        if (FailTotalsPut) { throw new IOException("disk full"); }
         Totals = new(files);
+    }
+
+    public bool FailTotalsPut { get; set; }
+
+    /// <summary>What a run that makes sharing again keeps beside the folder; null when there is nothing.</summary>
+    public byte[]? SavedBeside { get; set; }
+
+    public bool FailSave { get; set; }
+
+    public bool FailForget { get; set; }
+
+    void IProxyKept.Save(string root, byte[] content)
+    {
+        Log.Add("kept save");
+        if (FailSave) { throw new IOException("disk full"); }
+        SavedBeside = content;
+    }
+
+    byte[]? IProxyKept.Read(string root) => SavedBeside;
+
+    void IProxyKept.Forget(string root)
+    {
+        Log.Add("kept forget");
+        if (FailForget) { throw new IOException("in use"); }
+        SavedBeside = null;
     }
 
     /// <summary>The stop file's content; null when there is none.</summary>

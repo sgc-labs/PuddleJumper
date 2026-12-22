@@ -23,8 +23,9 @@ namespace PuddleJumper.Core;
 /// <param name="records">
 /// The record set-up writes on the service it makes (<see cref="IServiceRecords"/>), which also counts as proof; null to accept only the marker.
 /// </param>
+/// <param name="saved">What a set-up that failed kept beside the folder, taken away with it; null to leave it.</param>
 public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IProxyFiles files, string root, string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null,
-    IHomeNetworkBlocks? blocks = null, IServiceRecords? records = null) : IElevatedOperation
+    IHomeNetworkBlocks? blocks = null, IServiceRecords? records = null, IProxyKept? saved = null) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = SupportVocabulary.RemoveOperationName;
@@ -147,11 +148,15 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
         private async Task RemoveFolder(CancellationToken ct)
         {
             if (_hasRoot) { await remove.Files.RemoveAsync(remove.Root, ct).ConfigureAwait(false); }
+            try { remove.Saved?.Forget(remove.Root); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // in a folder others can change, or in use: it holds nothing that shares
             _ = remove.Files.RemoveEmptyParent(remove.Root);   // the folder above is taken away too when nothing else is in it (a setup that was cut short may have left it empty)
         }
     }
 
     private IServiceManager Sc => sc;
+
+    private IProxyKept? Saved => saved;
 
     private IEventSources Events => events;
 

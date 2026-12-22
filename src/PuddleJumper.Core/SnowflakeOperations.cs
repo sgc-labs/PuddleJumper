@@ -110,7 +110,7 @@ public static class SnowflakeOperations
         InstalledExeSource program = new(InstalledExePath(appFolder));
         SnowflakeSetup setup = new(sc, events, files, new WindowsProxyRuntime(sc), program, PinnedExeSha256, root, inventory: inventory, limits: limits, geoIp: geoIp, blocks: blocks, records: new RegistryServiceRecords());
         SnowflakeUpdate update = new(sc, files, new ProxyConfFile(), new ProxyProgramFiles(), program, PinnedExeSha256, new ProxyLists(), geoIp, new WindowsProxyRuntime(sc), root, blocks: blocks, stop: new ProxyStopFile());
-        return new SnowflakeInstall(setup, update, sc, events, files, new ProxyConfFile(), new ProxyStopFile(), new RegistryServiceRecords(), root, limits: limits, byTheInstaller: byTheInstaller, totals: new ProxyTotalsFiles());
+        return new SnowflakeInstall(setup, update, sc, events, files, new ProxyConfFile(), new ProxyStopFile(), new RegistryServiceRecords(), root, limits: limits, byTheInstaller: byTheInstaller, totals: new ProxyTotalsFiles(), saved: new ProxyKeptFile());
     }
 
     /// <summary>
@@ -129,7 +129,7 @@ public static class SnowflakeOperations
     /// The support log is written only if logs are not turned off.
     /// </summary>
     public static ElevatedUninstallJob UninstallRemoval { get; } = new(
-        delay => new SnowflakeRemove(new WindowsServiceManager(), new RegistryEventSources(), new ProxyFolder(delay), SnowflakeProxy.RootPath, delay: delay, limits: new WindowsSpeedLimits(), blocks: new WindowsHomeNetworkBlocks(), records: new RegistryServiceRecords()),
+        delay => new SnowflakeRemove(new WindowsServiceManager(), new RegistryEventSources(), new ProxyFolder(delay), SnowflakeProxy.RootPath, delay: delay, limits: new WindowsSpeedLimits(), blocks: new WindowsHomeNetworkBlocks(), records: new RegistryServiceRecords(), saved: new ProxyKeptFile()),
         () => SnowflakeLogChoice.KeepingSafely(SnowflakeProxy.ConfPath),
         appEnder: new InstalledAppEnder(new WindowsProcessTable()),
         startEntry: StartEntryName,
