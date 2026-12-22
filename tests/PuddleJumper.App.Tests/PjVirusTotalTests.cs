@@ -260,8 +260,9 @@ public sealed class PjVirusTotalTests : IDisposable
     [Fact]
     public void AnUnfinishedRunLeavesNoEarlierReport()
     {
+        const string Before = "VirusTotal, 1 Dec 2026\n\nfrom an earlier run";
         string report = Path.Combine(_temp, "vt.md");
-        File.WriteAllText(report, "from an earlier run");
+        File.WriteAllText(report, Before);
         File.SetAttributes(report, FileAttributes.ReadOnly);
         Assert.Equal(1, Run([Unknown(), Scan("queued", null, Few())], "-Out", report, "-WaitMinutes", "0").Code);
         Assert.False(File.Exists(report));
@@ -277,10 +278,41 @@ public sealed class PjVirusTotalTests : IDisposable
         (int code, _, string[] calls) = RunPaths([folder], [Page(Earlier, Results(), Second)], "-Out", Path.Combine(folder, "vt.md"));
         Assert.Equal((1, 0), (code, calls.Length));
         // and none is left by a run refused at the start
-        File.WriteAllText(report, "from an earlier run");
         Assert.Equal(1, RunPaths([_temp], [], "-Out", Path.Combine(Path.GetDirectoryName(_temp)!, "not-written.md")).Code);
-        Assert.Equal(1, RunPaths([Directory.CreateDirectory(Path.Combine(_temp, "empty")).FullName], [], "-Out", report).Code);
-        Assert.False(File.Exists(report));
+        foreach ((string path, string[] more) in new (string, string[])[]
+        {
+            (Directory.CreateDirectory(Path.Combine(_temp, "empty")).FullName, []), (Path.Combine(_temp, "mistyped.exe"), []), (Path.Combine(_temp, First), ["-Comment"]),
+        })
+        {
+            File.WriteAllText(report, Before);
+            Assert.Equal(1, RunPaths([path], [], ["-Out", report, .. more]).Code);
+            Assert.False(File.Exists(report));
+        }
+    }
+
+    /// <summary>The place to write is emptied first, so nothing there but this script's own report may go, whatever name it is given by.</summary>
+    [Fact]
+    public void OnlyAnEarlierReportIsEverDeleted()
+    {
+        string folder = Directory.CreateDirectory(Path.Combine(_temp, "release")).FullName, link = Path.Combine(_temp, "link");
+        string program = Path.Combine(folder, First), page = Path.Combine(_temp, "README.md");
+        File.WriteAllText(program, First);
+        File.WriteAllText(page, "# VirusTotal, 1 Dec 2026");
+        using (Process mk = Process.Start(new ProcessStartInfo("cmd.exe") { UseShellExecute = false, CreateNoWindow = true, ArgumentList = { "/c", "mklink", "/J", link, folder }, RedirectStandardOutput = true })!)
+        {
+            mk.WaitForExit();
+            Assert.Equal(0, mk.ExitCode);
+        }
+        try
+        {
+            foreach ((string path, string place) in new[] { (program, Path.Combine(link, First)), (link, program), (folder, Path.Combine(link, First)), (program, page) })
+            {
+                (int code, _, string[] calls) = RunPaths([path], [Page(Earlier, Results())], "-Out", place);
+                Assert.Equal((1, 0), (code, calls.Length));
+            }
+            Assert.Equal((First, "# VirusTotal, 1 Dec 2026"), (File.ReadAllText(program), File.ReadAllText(page)));
+        }
+        finally { Directory.Delete(link); }
     }
 
     [Fact]

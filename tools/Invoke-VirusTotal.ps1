@@ -30,8 +30,6 @@ $ErrorActionPreference = 'Stop'
 $api = 'https://www.virustotal.com/api/v3'
 $repoUrl = 'https://github.com/sgc-labs/PuddleJumper'
 $key = [Environment]::GetEnvironmentVariable('VT_API_KEY', 'User')
-if (-not $key) { Write-Host 'VT_API_KEY is not set for this Windows user: see the top of this script.' -ForegroundColor Red; exit 1 }
-if ($Comment -and -not $Version) { Write-Host '-Comment needs -Version, which the comment names.' -ForegroundColor Red; exit 1 }
 
 # what each program is, for the comment
 $roles = @{
@@ -110,15 +108,21 @@ function Add-Flags($Work, $Flagged, [string]$Note) {
 
 try {
     if ($Out) {
-        # no report of an earlier run is left by one that does not finish
+        # No report of an earlier run is left by one that does not finish, so it goes first. Only a report of this script is ever deleted: a file to check can be named
+        # in more than one way.
         $Out = [IO.Path]::GetFullPath([IO.Path]::Combine((Get-Location).ProviderPath, $Out))
         if (Test-Path -LiteralPath $Out -PathType Container) { throw "$Out is a folder, not a file to write." }
+        if (Test-Path -LiteralPath $Out) {
+            if ("$(Get-Content -LiteralPath $Out -TotalCount 1)" -notmatch '^VirusTotal, [0-9]') { throw "$Out is there and is not a report of this script: give another place to write." }
+            Remove-Item -LiteralPath $Out -Force
+        }
         foreach ($p in $Path) {
             $toCheck = (Get-Item -LiteralPath $p).FullName.TrimEnd('\')
             if ($Out -eq $toCheck -or $Out.StartsWith("$toCheck\", [StringComparison]::OrdinalIgnoreCase)) { throw "$Out is among the files to check: give another place to write." }
         }
-        if (Test-Path -LiteralPath $Out) { Remove-Item -LiteralPath $Out -Force }
     }
+    if (-not $key) { throw 'VT_API_KEY is not set for this Windows user: see the top of this script.' }
+    if ($Comment -and -not $Version) { throw '-Comment needs -Version, which the comment names.' }
     $files = @(foreach ($p in $Path) {
         $item = Get-Item -LiteralPath $p
         if ($item.PSIsContainer) {
