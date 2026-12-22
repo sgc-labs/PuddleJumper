@@ -13,8 +13,9 @@ import (
 )
 
 // snowflake.conf is the host's only input besides -config, because the service's command
-// line is fixed. Every value has a strict pattern and range. The parser refuses unknown keys,
-// repeated keys, bytes outside printable ASCII and files over 4 KB.
+// line is fixed. Every value is checked: a number by its range, a switch as 0 or 1, a file name by
+// its pattern, a test address by its host. The parser refuses unknown keys, repeated keys, bytes
+// outside printable ASCII and files over 4 KB.
 //
 // Broker, Relay, Stun and NatProbe are for tests only. They are accepted only with
 // TestRun=1, which then requires all four, and each must point at 127.0.0.1. So a proxy can

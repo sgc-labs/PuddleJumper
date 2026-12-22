@@ -114,7 +114,19 @@ function Get-GoExe {
             [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
             # Windows PowerShell's progress bar slows a large download many times over
             $ProgressPreference = 'SilentlyContinue'
-            Invoke-WebRequest -UseBasicParsing -Uri "https://go.dev/dl/$GoZipName" -OutFile $zip
+            # under another name until its hash is right, so a download that was cut short is never
+            # taken for the toolchain by a later run
+            $part = Join-Path $dl "$GoZipName.$PID.part"
+            try {
+                Invoke-WebRequest -UseBasicParsing -Uri "https://go.dev/dl/$GoZipName" -OutFile $part
+                $got = Get-Sha256 $part
+                if ($got -cne $GoZipSha256) {
+                    throw "The download of $GoZipName has SHA-256 $got, not the pinned $GoZipSha256. It was deleted: run this again. If it happens twice, the pin or the download is wrong."
+                }
+                Move-Item -LiteralPath $part -Destination $zip -Force
+            } finally {
+                if (Test-Path -LiteralPath $part) { Remove-Item -LiteralPath $part -Force }
+            }
         }
     }
     $root = Join-Path $work 'go'
@@ -128,7 +140,7 @@ function Get-GoExe {
         $sha = [Security.Cryptography.SHA256]::Create()
         try { $got = -join ($sha.ComputeHash($fs) | ForEach-Object { $_.ToString('x2') }) } finally { $sha.Dispose() }
         if ($got -cne $GoZipSha256) {
-            throw "$zip has SHA-256 $got, not the pinned $GoZipSha256. Nothing was unpacked."
+            throw "$zip has SHA-256 $got, not the pinned $GoZipSha256. Nothing was unpacked. Delete that file and run this again."
         }
         $fs.Position = 0
         Write-Host "Unpacking $GoZipName (SHA-256 checked) into $root..."

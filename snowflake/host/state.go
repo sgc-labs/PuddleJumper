@@ -74,7 +74,8 @@ type sinceRecord struct {
 func SincePath(statePath string) string { return filepath.Join(filepath.Dir(statePath), sinceName) }
 
 // Ledger keeps the totals and decides whether the cap is reached. It is safe for
-// concurrent use.
+// concurrent use, except Save: two at once could leave the older totals on the disk. Every save is
+// made on the goroutine of Host.Run.
 type Ledger struct {
 	mu    sync.Mutex
 	t     Totals // t.CapDay is the CapDay in use

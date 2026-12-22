@@ -35,18 +35,29 @@ func TestOnlyOneUpstreamLineAndOneHostVersionAreTaken(t *testing.T) {
 	if p, f, err := versions(dir); err != nil || p != "2.15.4" || f != p+".7" {
 		t.Fatalf("%q %q %v", p, f, err)
 	}
-	write("go.mod", "require "+upstreamModule+" v2.16.0-rc1\n")
+	write("go.mod", "\t"+upstreamModule+" v2.16.0-rc1\n")
 	if _, _, err := versions(dir); err == nil {
 		t.Fatal("a pre-release version was taken")
 	}
-	write("go.mod", "require "+upstreamModule+" v2.15.4\nrequire "+upstreamModule+" v2.15.5\n")
+	write("go.mod", "\t"+upstreamModule+" v2.15.4\n\t"+upstreamModule+" v2.15.5\n")
 	if _, _, err := versions(dir); err == nil {
 		t.Fatal("two versions were taken")
 	}
-	write("go.mod", "require "+upstreamModule+" v2.15.4 // indirect\n")
+	write("go.mod", "\t"+upstreamModule+" v2.15.4 // indirect\n")
 	write("host.go", "hostVersion = \"x\"\n")
 	if _, _, err := versions(dir); err == nil {
 		t.Fatal("a host version that is not a number was taken")
+	}
+	// Windows keeps each number in 16 bits
+	for _, c := range []struct {
+		upstream, host string
+		ok             bool
+	}{{"2.15.65535", "65535", true}, {"2.15.65536", "7", false}, {"65536.15.4", "7", false}, {"2.99999.4", "7", false}, {"2.15.4", "65536", false}} {
+		write("go.mod", "\t"+upstreamModule+" v"+c.upstream+"\n")
+		write("host.go", "hostVersion = \""+c.host+"\"\n")
+		if p, f, err := versions(dir); (err == nil) != c.ok || (c.ok && (p != c.upstream || f != p+"."+c.host)) {
+			t.Errorf("%s and %s: %q %q %v", c.upstream, c.host, p, f, err)
+		}
 	}
 }
 

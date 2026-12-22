@@ -20,6 +20,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 
 	"github.com/tc-hib/winres"
 	"github.com/tc-hib/winres/version"
@@ -63,6 +64,12 @@ func versions(hostDir string) (product, file string, err error) {
 	hv := hostLine.FindAllSubmatch(src, -1)
 	if len(hv) != 1 {
 		return "", "", fmt.Errorf("host.go sets hostVersion to a number %d times, not once", len(hv))
+	}
+	// Windows keeps each number in 16 bits, and winres cuts a larger one off without an error
+	for _, n := range append(up[0][1:4:4], hv[0][1]) {
+		if _, err := strconv.ParseUint(string(n), 10, 16); err != nil {
+			return "", "", fmt.Errorf("%s is too large for a part of a Windows version (65535 at most)", n)
+		}
 	}
 	product = fmt.Sprintf("%s.%s.%s", up[0][1], up[0][2], up[0][3])
 	return product, product + "." + string(hv[0][1]), nil
