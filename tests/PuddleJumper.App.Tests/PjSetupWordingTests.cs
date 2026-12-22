@@ -41,7 +41,7 @@ public sealed partial class PjSetupWordingTests
         { SetupStep.Failed, SetupJob.Repair, SetupRefusal.None, 24 },
         { SetupStep.Failed, SetupJob.Remove, SetupRefusal.None, 27 },   // says that settings and totals may be deleted (+5, #278)
         { SetupStep.Cancelled, SetupJob.Install, SetupRefusal.None, 8 },
-        { SetupStep.Cancelled, SetupJob.Remove, SetupRefusal.None, 17 },
+        { SetupStep.Cancelled, SetupJob.Remove, SetupRefusal.None, 8 },   // before its package began: nothing was changed
         { SetupStep.Refused, SetupJob.Install, SetupRefusal.NewerInstalled, 12 },
         { SetupStep.Refused, SetupJob.Install, SetupRefusal.WindowsUpdates, 19 },
         { SetupStep.Refused, SetupJob.Install, SetupRefusal.WindowsTooOld, 22 },   // names the oldest Windows 10 it runs on (version 1607): an older Windows 10 is Windows 10
@@ -297,8 +297,8 @@ public sealed partial class PjSetupWordingTests
     }
 
     /// <summary>
-    /// A removal started from the app has removed sharing before the setup starts, and the removal's own sharing step has no rollback, so a removal that was
-    /// stopped or failed never says that nothing was changed, nor that all of it is still there.
+    /// The removal's own sharing step has no rollback, so a removal that failed, or was stopped once its package began, never says that nothing was changed, nor
+    /// that all of it is still there. One stopped before that, as by a no to Windows, changed nothing and says so.
     /// </summary>
     [Fact]
     public void AStoppedOrFailedRemovalNeverSaysNothingWasChanged()
@@ -314,8 +314,12 @@ public sealed partial class PjSetupWordingTests
             Assert.DoesNotContain("Nothing", p.Headline + p.Line, StringComparison.Ordinal);
             Assert.DoesNotContain("still", p.Headline + p.Line, StringComparison.Ordinal);
         }
-        Assert.Same(W.RemoveCancelled, SetupScreens.For(SetupStep.Cancelled, SetupJob.Remove, SetupRefusal.None, W, 1602, programThere: true).Page);
-        Assert.Equal(W.RemoveCancelled.Facts, SetupScreens.For(SetupStep.Cancelled, SetupJob.Remove, SetupRefusal.None, W, 1602, programThere: false).Page.Facts);
+        Assert.Same(W.RemoveCancelled, SetupScreens.For(SetupStep.Cancelled, SetupJob.Remove, SetupRefusal.None, W, 1602, begun: true, programThere: true).Page);
+        Assert.Equal(W.RemoveCancelled.Facts, SetupScreens.For(SetupStep.Cancelled, SetupJob.Remove, SetupRefusal.None, W, 1602, begun: true, programThere: false).Page.Facts);
+        SetupScreen untouched = SetupScreens.For(SetupStep.Cancelled, SetupJob.Remove, SetupRefusal.None, W, 1602, begun: false, programThere: true);
+        Assert.Equal(W.Cancelled with { Primary = "Open Puddle Jumper" }, untouched.Page);
+        Assert.Equal(("Nothing was changed", "", SetupButton.Open), (untouched.Page.Headline, untouched.Page.Line, untouched.Primary));
+        Assert.Empty(untouched.Page.Facts);
         Assert.Same(W.Cancelled, SetupScreens.For(SetupStep.Cancelled, SetupJob.Install, SetupRefusal.None, W, 1602).Page);
     }
 

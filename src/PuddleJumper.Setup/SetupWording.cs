@@ -206,8 +206,8 @@ internal static class SetupWording
     /// <summary>What to do about Windows updates; the shared setup window refuses a Windows 10 the app cannot start on.</summary>
     internal const string WindowsUpdatesMore = "Install all of them, then restart this PC.";
 
-    // The removal's own sharing step has no rollback: a stopped or failed
-    // removal never says that nothing was changed, but one Windows refused its permission outright (Blocked).
+    // The removal's own sharing step has no rollback: a stopped or failed removal never says that nothing was changed, but one
+    // stopped before its package began (Cancelled) or refused its permission outright (Blocked).
     // with the program gone there is nothing to open and no button for it, so the page does not ask
     private const string MayBeOff = "Sharing may be off.", MayBeOn = "Sharing may be on.";
 

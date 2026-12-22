@@ -59,7 +59,7 @@ Puddle Jumper's own design and architecture decisions, newest first: what was de
 - The elevated step deletes `CheckForNewVersions`, `StartAtSignIn`, `VersionSeen`, `StartedSharing` and the sign-in entry for every account signed in at the time, and the two keys when empty (`PersonalValues`). It writes nothing there.
 - An account that is not signed in keeps its values. An update and a repair do not touch them.
 
-**A stopped or failed removal's page never says that nothing was changed** (10, 13 and 19 Dec 2026). Sharing may already be gone by then. A stopped one says "Sharing may be off.", a failed one "Sharing may be on.", with "Open Puddle Jumper"; a failed one also has "Try again". The one exception is a removal Windows refuses outright (error 1260): no package ran, so nothing was changed.
+**A stopped or failed removal's page never says that nothing was changed** (10, 13 and 19 Dec 2026). Sharing may already be gone by then. A stopped one says "Sharing may be off.", a failed one "Sharing may be on.", with "Open Puddle Jumper"; a failed one also has "Try again". The exception is a removal whose package never ran, after a "no" to Windows or where Windows refuses outright (error 1260): nothing was changed.
 
 **When Windows' removal cannot be started from Settings, the notice offers "Open installed apps"** (13 Dec 2026). The button is left out when opening that list is what failed.
 
