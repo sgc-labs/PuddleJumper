@@ -428,7 +428,7 @@ public sealed class PuddleJumperWindowTests
     [InlineData(ProxyState.PausedOnMetered, "Stop sharing")]
     [InlineData(ProxyState.PausedByCap, "Stop sharing")]
     [InlineData(ProxyState.Off, "Start sharing")]
-    [InlineData(ProxyState.Error, "Save a log file")]   // a problem always has a button
+    [InlineData(ProxyState.Error, "Stop sharing")]   // it is on, and tries again by itself
     public void TheButtonOffersWhatThePersonCanDoInThatState(ProxyState state, string label) => Sta.Run(() =>
     {
         var w = new PjWindow();

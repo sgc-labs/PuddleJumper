@@ -233,7 +233,7 @@ public sealed class WordBudgetTests
         Dictionary<string, int> budget = new()
         {
             ["ready to start"] = 30, ["ready"] = 35, ["limited"] = 37, ["helping"] = 33, ["helping, limited"] = 37, ["stopped"] = 39,
-            ["warning"] = 37, ["warning, helping"] = 36, ["warning, limited"] = 37, ["warning, tries again"] = 37, ["warning, unreachable"] = 38, ["problem"] = 39,
+            ["warning"] = 37, ["warning, helping"] = 36, ["warning, limited"] = 37, ["warning, tries again"] = 37, ["warning, unreachable"] = 38, ["problem"] = 37,
         };
         IReadOnlyList<string> notes = [.. MainWindow.AllNotes];
         Assert.True(notes.Count >= 8, "the notes were not found");   // five service answers worth a note, and the window's own three

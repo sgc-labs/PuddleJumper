@@ -76,7 +76,8 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
 
     /// <summary>
     /// Whether the service is this person's: its access list gives <paramref name="userSid"/> the rights Puddle Jumper's setup gives the person who set it up
-    /// (<see cref="ServiceSddl.StartStopPauseRights"/>). Only setup grants them, and only to the account that pressed Start sharing.
+    /// (<see cref="ServiceSddl.StartStopPauseRights"/>). Only making sharing grants them, and to one account: the one that installed the app or, where none was named, the one that pressed Start sharing.
+    /// Everyone signed in may start, pause and continue it (<see cref="ServiceSddl"/>); that rule names nobody, so it is not this one.
     /// False when sc.exe cannot show the list.
     /// </summary>
     /// <exception cref="ArgumentException"><paramref name="userSid"/> is not a user account.</exception>

@@ -63,6 +63,11 @@ public sealed class PjQuotedSentencesTests
             ["An upgrade and the sharing program"] = "a section of the packaging page",
             ["The rule it sets for every later release"] = "a part of that section",
         },
+        ["docs/release-notes-puddle-jumper-0.9.1.md"] = new(StringComparer.Ordinal)
+        {
+            ["Sharing is still in Windows"] = "what 0.9.1 says; its notes are not edited after",
+            ["Update Snowflake first."] = "what 0.9.1 says; its notes are not edited after",
+        },
         ["docs/proxy-host-facts.md"] = new(StringComparer.Ordinal)
         {
             ["Error polling broker"] = "a log line of the proxy library",
@@ -92,6 +97,11 @@ public sealed class PjQuotedSentencesTests
             ["Still to run in the virtual machines"] = "a list in the packaging page",
             ["Uninstall and the proxy"] = "a section of the packaging page",
             ["Removal by the installer"] = "a section of the helper page",
+            ["Getting ready at the install"] = "a section of the helper page",
+            ["Putting sharing right"] = "a section of the helper page",
+            ["Commit Custom Actions"] = "a page of Microsoft Learn",
+            ["UserSID property"] = "a page of Microsoft Learn",
+            ["the user running the installation"] = "that page's words",
             ["Gaps that remain"] = "a section of the helper page",
             ["The launcher"] = "a section of the helper page",
             ["Time limits"] = "a section of the helper page",
@@ -101,17 +111,6 @@ public sealed class PjQuotedSentencesTests
             ["An upgrade and the sharing program"] = "a section of the packaging page",
             ["Country lists"] = "a section of the facts page",
             ["Tor's country lists"] = "a section of the notices file",
-            ["Getting ready at the install"] = "a section of the helper page",
-            ["Putting sharing right"] = "a section of the helper page",
-            ["Commit Custom Actions"] = "a page of Microsoft Learn",
-            ["UserSID property"] = "a page of Microsoft Learn",
-            ["the user running the installation"] = "that page's words",
-            ["A text file for someone helping you. Nothing is sent."] = "what the app says once it has Start and Stop (#278); the helper page is the library's own",
-            ["There is nothing it can save yet."] = "what the app says once it has Start and Stop (#278); the helper page is the library's own",
-            ["Nothing to save. Logs are turned off in Settings."] = "what the app says once it has Start and Stop (#278); the helper page is the library's own",
-            ["The log file could not be saved there. Try another folder."] = "what the app says once it has Start and Stop (#278); the helper page is the library's own",
-            ["It says what was done and when, and how sharing has run. It has no folders, account or computer names, or addresses."] = "what the app says once it has Start and Stop (#278); the helper page is the library's own",
-            ["If sharing is on, it stops for a moment. Anyone you are helping moves to another volunteer."] = "what the app says once it has Start and Stop (#278); the helper page is the library's own",
             ["did not answer"] = "what a person saw before a fix",
             ["Windows' permission step did not finish, so nothing was changed. Try again."] = "what a person saw in a test run, before the wording changed",
             ["put back"] = "what the code could wrongly say before a fix",
@@ -437,7 +436,7 @@ public sealed class PjQuotedSentencesTests
     [Fact]
     public void DocsPromiseAButtonOnlyWhenThereIsOne()
     {
-        // sharing's own pauses offer Stop sharing; Something went wrong offers the log file, Needs an update the download page
+        // sharing's own pauses and Something went wrong offer Stop sharing, Needs an update the download page
         ProxyState[] none = [.. Enum.GetValues<ProxyState>().Where(s => SnowflakeServiceControl.ActionFor(new SnowflakeReading { State = s }) == ControlAction.None)];
         Assert.Empty(none);
         string listing = File.ReadAllText(Repo.File("docs/puddle-jumper-store-listing.md"));

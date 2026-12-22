@@ -85,7 +85,7 @@ public sealed class SnowflakeServiceControlTests
     [InlineData(ProxyState.PausedOnMetered, ControlAction.Stop)]
     [InlineData(ProxyState.PausedByCap, ControlAction.Stop)]
     [InlineData(ProxyState.Off, ControlAction.PutRight)]   // off in its settings: only the helper can switch it on
-    [InlineData(ProxyState.Error, ControlAction.SaveRecord)]   // a problem always has a button: the record to give to whoever helps
+    [InlineData(ProxyState.Error, ControlAction.Stop)]   // it is on and tries again by itself
     [InlineData(ProxyState.Unknown, ControlAction.GetUpdate)]   // "Needs an update": the download page has the newer version
     [InlineData((ProxyState)99, ControlAction.GetUpdate)]
     public void TheActionOfferedFollowsTheState(ProxyState state, ControlAction expected)
@@ -180,7 +180,6 @@ public sealed class SnowflakeServiceControlTests
     [Theory]
     [InlineData(ControlAction.None)]
     [InlineData(ControlAction.PutRight)]
-    [InlineData(ControlAction.SaveRecord)]
     [InlineData(ControlAction.GetUpdate)]
     [InlineData(ControlAction.OpenSecurity)]
     public async Task OnlyStartAndStopReachTheService(ControlAction action) =>

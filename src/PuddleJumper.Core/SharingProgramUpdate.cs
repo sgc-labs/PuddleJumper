@@ -16,19 +16,19 @@ public enum SharingProgramState
     /// <summary>The program in use is the one that comes with this app.</summary>
     UpToDate,
 
-    /// <summary>The program in use came with an earlier version of the app, and the bundled one can replace it with one button (Windows asks once).</summary>
+    /// <summary>The program in use came with an earlier version of the app, and the bundled one replaces it at the next install or by Start sharing (Windows asks once).</summary>
     UpdateReady,
 
     /// <summary>
     /// An update was cut short between its two renames: the program is missing and the old one sits beside it, so sharing cannot start.
-    /// The same button finishes the job: the helper puts the old program back first, then carries on. Nothing else starts this repair.
+    /// Start sharing or the next install finishes the job: the helper puts the old program back first, then carries on.
     /// It is offered only when the bundled program is the pinned one, as for <see cref="UpdateReady"/>.
     /// </summary>
     NeedsRepair,
 
     /// <summary>
     /// The program in use is neither the bundled one nor one from an earlier version: a newer app's, or a changed file.
-    /// The same button can put the bundled one back, as for <see cref="UpdateReady"/>.
+    /// Start sharing or the next install puts the bundled one back, as for <see cref="UpdateReady"/>.
     /// </summary>
     Different,
 

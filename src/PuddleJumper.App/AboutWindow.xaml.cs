@@ -278,17 +278,11 @@ public partial class AboutWindow : Window
 
     private async void OnReport(object sender, RoutedEventArgs e) => await SaveReportSafelyAsync();
 
-    /// <summary>True to save the report as soon as the window shows; set when the main window's problem button opens About.</summary>
-    internal bool SavesReportWhenShown { get; init; }
-
     /// <inheritdoc />
     protected override void OnContentRendered(EventArgs e)
     {
         base.OnContentRendered(e);
         if (OpensWhatsNew) { OpenWhatsNew(); }
-        if (!SavesReportWhenShown) { return; }
-        AReport.BringIntoView();   // what the save came to is said beside the button, so it is in view
-        _ = SaveReportSafelyAsync();
     }
 
     /// <summary>Saves the record as its button does; what it came to is said beside the button, and nothing is ever thrown.</summary>

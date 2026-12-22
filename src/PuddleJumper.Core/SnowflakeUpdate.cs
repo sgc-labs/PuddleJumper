@@ -8,8 +8,8 @@ namespace PuddleJumper.Core;
 
 /// <summary>
 /// Replaces the sharing program of an existing proxy with the one shipped with this app, so an app upgrade also upgrades sharing.
-/// Runs only when the service and folder pass the usual set-up checks, the caller set sharing up, the app's copy matches the pinned
-/// hash, and the program in use differs from it. Started only by the app's button.
+/// Runs only when the service and folder pass the usual checks, the app's copy matches the pinned
+/// hash, and the program in use differs from it. A part of <see cref="SnowflakeInstall"/>: the installer and Start sharing run it.
 /// <para>Steps: stop the service (dropping current connections), place the new program beside the old one, swap them with two renames,
 /// start the service and wait for it to answer, then delete the old program. Settings, totals, permissions, the speed limit and start-up
 /// are left alone, except that a proxy without a home network block gets one. A paused proxy is paused again; a stopped one stays stopped.

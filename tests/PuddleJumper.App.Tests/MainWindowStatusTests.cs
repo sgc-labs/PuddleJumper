@@ -127,18 +127,17 @@ public sealed class MainWindowStatusTests
     }
 
     [Fact]
-    public void AnErrorsFooterButtonSavesATroubleshootingRecord() => Sta.Run(() =>
+    public void SharingThatKeepsTryingCanBeStopped() => Sta.Run(() =>
     {
-        // DESIGN_SYSTEM section 12: a problem has a button that fixes it or says what to do; the error retries by itself, so the button is the record its Learn more names
-        int saves = 0;
-        var w = new PjWindow { SaveRecord = () => saves++ };
+        // it is on and tries again by itself, so Stop sharing is the way to switch it off here too; Learn more names the record, in About
+        ControlAction? ran = null;
+        var w = new PjWindow { RunAction = (action, _) => { ran = action; return Task.FromResult(ControlResult.Done); }, Settle = TimeSpan.Zero };
         w.Apply(Reading(ProxyState.Error), Taken);
         Assert.Equal(Visibility.Visible, w.AAction.Visibility);
-        Assert.Equal("Save a log file", w.AAction.Content);
-        Assert.Equal("Save a log file", System.Windows.Automation.AutomationProperties.GetName(w.AAction));
-        Assert.Contains("press Save a log file", SnowflakeSummary.Of(Reading(ProxyState.Error)).More, StringComparison.Ordinal);
+        Assert.Equal("Stop sharing", w.AAction.Content);
+        Assert.Contains("open About and press Save a log file", SnowflakeSummary.Of(Reading(ProxyState.Error)).More, StringComparison.Ordinal);
         Click(w.AAction);
-        Assert.Equal(1, saves);
+        Assert.Equal(ControlAction.Stop, ran);
         w.Close();
     });
 

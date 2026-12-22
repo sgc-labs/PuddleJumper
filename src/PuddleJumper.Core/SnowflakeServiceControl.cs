@@ -69,12 +69,6 @@ public enum ControlAction
     PutRight,
 
     /// <summary>
-    /// Save a log file. The proxy retries by itself, so the person only needs the record to give to whoever helps.
-    /// The tray offers it through Open.
-    /// </summary>
-    SaveRecord,
-
-    /// <summary>
     /// Open the download page. The proxy reports a state this version does not know, so a newer version is the fix.
     /// The tray offers it through Open.
     /// </summary>
@@ -102,10 +96,10 @@ public static partial class SnowflakeServiceControl
     public static ControlAction ActionFor(SnowflakeReading? reading) => reading is null ? ControlAction.Start : reading.State switch
     {
         ProxyState.Running or ProxyState.Starting => ControlAction.Stop,
+        ProxyState.Error => ControlAction.Stop,   // it is on and tries again by itself, so switching it off is the choice there is
         ProxyState.PausedOnBattery or ProxyState.PausedOnMetered or ProxyState.PausedByCap => ControlAction.Stop,   // it goes on by itself, so stopping it is still a choice to make
         ProxyState.PausedByUser => ControlAction.Start,
         ProxyState.Off => ControlAction.PutRight,
-        ProxyState.Error => ControlAction.SaveRecord,
         _ => ControlAction.GetUpdate,   // every state SnowflakeSummary.Of calls "Needs an update"
     };
 

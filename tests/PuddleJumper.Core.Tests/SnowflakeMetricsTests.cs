@@ -664,7 +664,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         SnowflakeSummary s = Summary("error");
         Assert.Equal("It tries again every 5 minutes.", s.Line);
-        Assert.Equal("If this keeps happening, press Save a log file, then give the file to whoever is helping you.", s.More);
+        Assert.Equal("If this keeps happening, open About and press Save a log file.", s.More);
         Assert.DoesNotContain("please report", s.More, StringComparison.OrdinalIgnoreCase);
     }
 

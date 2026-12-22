@@ -67,8 +67,8 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
         "A Tor Project server did not answer as expected. This usually clears by itself. If this lasts an hour, your network, your internet provider, a firewall or an antivirus may be blocking it.");
 
     /// <summary>It ran into an error and tries again by itself.</summary>
-    public static MainMockState Problem { get; } = new("problem", SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.", "Save a log file", true,
-        "If this keeps happening, press Save a log file, then give the file to whoever is helping you.");
+    public static MainMockState Problem { get; } = new("problem", SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.", "Stop sharing", true,
+        "If this keeps happening, open About and press Save a log file.");
 
     /// <summary>Windows says sharing is stopped, and starts it by itself shortly: the PC started only minutes ago.</summary>
     public static MainMockState StartingSoon { get; } = new("starting soon", SummaryLevel.Paused, "Starting soon", "Windows will start sharing soon.", "Start sharing now", false,
@@ -160,7 +160,6 @@ public partial class MainMock : UserControl
 
     private static string HelpFor(MainMockState state, string action) => action switch
     {
-        "Save a log file" => PuddleJumper.App.SupportReportFile.WhatItIs,
         "Stop sharing" => PuddleJumper.App.SwitchNotes.StopHelp,
         "Open the download page" => PuddleJumper.App.MainWindow.DownloadPageHelp,
         PuddleJumper.App.MainWindow.OpenSecurityLabel => PuddleJumper.App.MainWindow.OpenSecurityHelp,

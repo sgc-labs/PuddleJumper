@@ -78,37 +78,6 @@ public sealed class PjAboutSupportReportTests
     }
 
     [Fact]
-    public void AboutOffersTheSaveAsSoonAsItShows() => Sta.Run(() =>
-    {
-        // the main window's button for an error opens About with the save started, so the person is offered where to save it at once
-        Sta.UseDispatcherContext();
-        string dir = NewFolder();
-        try
-        {
-            PlaceLog(dir, Log);
-            List<string> offered = [];
-            PjAbout w = new(_ => null, dir, () => true)
-            {
-                SavesReportWhenShown = true,
-                ChooseFile = name => { offered.Add(name); return null; },   // they cancel: nothing written, nothing said
-                LogCheck = _ => null,
-                LogsAreOff = () => false,
-                SharingPart = () => Sharing,
-                WindowStartupLocation = WindowStartupLocation.Manual,
-                Left = -20000,
-                Top = -20000,
-                ShowActivated = false,
-                ShowInTaskbar = false,
-            };
-            w.Show();
-            Assert.True(Sta.Until(() => offered.Count == 1 && w.AReport.IsEnabled));
-            Assert.Equal(["Puddle Jumper log file.txt"], offered);
-            w.Close();
-        }
-        finally { Directory.Delete(dir, recursive: true); }
-    });
-
-    [Fact]
     public void ARecordIsSavedWhereChosenAndSaidSo() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
@@ -453,22 +422,19 @@ public sealed class PjAboutSupportReportTests
     });
 
     [Fact]
-    public void LearnMoreNamesTheButtonByLabelErrorSkipsAbout()
+    public void LearnMoreNamesTheButtonByLabelAndWhereItIs()
     {
-        // "Did not stay on" and "Not running" each say, behind Learn more, which button to press; it must be the one About has
+        // "Did not stay on", "Not running" and "Something went wrong" each say, behind Learn more, which button to press; it must be the one About has
         string press = "open About and press " + SupportReportFile.ButtonLabel;
         foreach (PuddleJumper.Core.SnowflakeSummary summary in new[]
         {
             PuddleJumper.Core.SnowflakeSummary.NotStaying,
             PuddleJumper.Core.SnowflakeSummary.Of(null),
+            PuddleJumper.Core.SnowflakeSummary.Of(new PuddleJumper.Core.SnowflakeReading { State = PuddleJumper.Core.ProxyState.Error }),
         })
         {
             Assert.Contains(press, summary.More, StringComparison.Ordinal);
             Assert.DoesNotContain("support report", summary.More, StringComparison.OrdinalIgnoreCase);
         }
-        // "Something went wrong" has the button in its own footer, so it sends the person to that one, by the same name
-        string error = PuddleJumper.Core.SnowflakeSummary.Of(new PuddleJumper.Core.SnowflakeReading { State = PuddleJumper.Core.ProxyState.Error }).More;
-        Assert.Contains("press " + SupportReportFile.ButtonLabel, error, StringComparison.Ordinal);
-        Assert.DoesNotContain("open About", error, StringComparison.Ordinal);
     }
 }

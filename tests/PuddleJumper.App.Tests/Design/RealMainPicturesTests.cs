@@ -251,7 +251,7 @@ public sealed class RealMainPicturesTests
                 w.UpdateLayout();
                 BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
                 PictureChecks.AssertDrawnAndLegible(w, picture, $"{state.Name}-225-{Scenes.Slug(mode)}");   // what it draws is checked, not only that it draws
-                if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-main-{state.Name}-225-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
+                if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-main-{state.Name.Replace(' ', '-')}-225-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
                 w.Close();
             }
         }

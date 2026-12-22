@@ -69,7 +69,6 @@ public partial class MainWindow : Window
         OfferNewVersion = () => ConfirmWindow.Ask(AppName, this, ConfirmWords.OpenNewVersion);
         ShowSettings = ShowSettingsWindow;
         ShowAbout = ShowAboutWindow;
-        SaveRecord = () => OpenAbout(saveReport: true);
         ProgressClosed = WhenProgressClosed;
         CancellationTokenSource cancel = new();
         _closed = cancel.Token;
@@ -204,7 +203,6 @@ public partial class MainWindow : Window
         string label = _action switch
         {
             ControlAction.Stop => TrayModel.StopSharing,
-            ControlAction.SaveRecord => SupportReportFile.ButtonLabel,
             ControlAction.GetUpdate => RefusalFixes.InstallAgain.ButtonText,
             ControlAction.OpenSecurity => OpenSecurityLabel,
             _ => start,
@@ -215,7 +213,6 @@ public partial class MainWindow : Window
         {
             ControlAction.Stop => SwitchNotes.StopHelp,
             ControlAction.PutRight => SwitchNotes.PutRightHelp,
-            ControlAction.SaveRecord => SupportReportFile.WhatItIs,
             ControlAction.GetUpdate => DownloadPageHelp,
             ControlAction.OpenSecurity => OpenSecurityHelp,
             _ => SwitchNotes.StartHelp,
@@ -370,7 +367,6 @@ public partial class MainWindow : Window
         if (_acting || action == ControlAction.None) { return; }
         switch (action)
         {
-            case ControlAction.SaveRecord: SaveRecord(); return;
             case ControlAction.GetUpdate: OpenDownloadPage(); return;
             case ControlAction.OpenSecurity: OpenSecurityPressed(); return;
             case ControlAction.PutRight: await PutRightAsync(); return;
@@ -739,9 +735,6 @@ public partial class MainWindow : Window
 
     private void OnAbout(object sender, RoutedEventArgs e) => ShowAbout();
 
-    /// <summary>Opens About and saves the troubleshooting record there (the button a problem offers); a test swaps it.</summary>
-    internal Action SaveRecord { get; set; }
-
     /// <summary>
     /// Opens the download page in the browser: the "Needs an update" button, since only a newer version can read a state this one does not know.
     /// Same page and words as <see cref="RefusalFixes.InstallAgain"/>; a test swaps it.
@@ -834,7 +827,7 @@ public partial class MainWindow : Window
     private void OnChangedOpen(object sender, RoutedEventArgs e)
     {
         PutAwayChanged();
-        OpenAbout(saveReport: false, showNews: true);
+        OpenAbout(showNews: true);
     }
 
     private void PutAwayChanged()
@@ -926,18 +919,17 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ShowAboutWindow() => OpenAbout(saveReport: false);
+    private void ShowAboutWindow() => OpenAbout();
 
-    private void OpenAbout(bool saveReport, bool showNews = false)
+    private void OpenAbout(bool showNews = false)
     {
         if (_about is { } open)
         {
             if (open.WindowState == WindowState.Minimized) { open.WindowState = WindowState.Normal; }
             _ = open.Activate();   // already open (the tray's About, pressed again): bring it forward, never a second
-            if (saveReport) { _ = open.SaveReportSafelyAsync(); }
             return;
         }
-        _about = new AboutWindow { Owner = this, SavesReportWhenShown = saveReport, OpensWhatsNew = showNews, News = News, OpenDownloadPage = () => OpenDownloadPage() };
+        _about = new AboutWindow { Owner = this, OpensWhatsNew = showNews, News = News, OpenDownloadPage = () => OpenDownloadPage() };
         if (!_status.AccountCanApprove) { _about.ForStandardAccount(_status.MayControl()); }   // no answer names a button this account does not have
         try { _ = ShowModal(_about); }
         finally { _about = null; }

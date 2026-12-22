@@ -263,7 +263,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
             ProxyState.Off => SwitchedOff,
             ProxyState.Error => new(SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.")
             {
-                More = "If this keeps happening, press Save a log file, then give the file to whoever is helping you.",
+                More = SupportMore,
             },
             _ => new(SummaryLevel.Problem, "Needs an update", "Update Puddle Jumper to check on sharing.") { More = "This version does not know what Puddle Jumper reported." },
         };
