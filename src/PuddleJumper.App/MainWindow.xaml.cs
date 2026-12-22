@@ -1022,6 +1022,7 @@ public partial class MainWindow : Window
     /// <summary>
     /// Whether removing sharing now would move anyone to another volunteer's computer: it is running, or nothing has said it is not (then the question still says so).
     /// A pause, a stop, one starting or gone wrong, and sharing Windows says is not there or not running (no status page: a problem shown, or Start sharing offered) help nobody.
+    /// One that has not answered yet, or that is starting while Windows says its service is up, may be sharing.
     /// </summary>
     internal bool HelpingNow() => _shown switch
     {
