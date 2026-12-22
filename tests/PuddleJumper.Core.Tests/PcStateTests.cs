@@ -83,6 +83,24 @@ public sealed class PcStateTests
         }
     }
 
+    /// <summary>A rule read before is named only when it is still there on a second read; rules just read are not read twice.</summary>
+    [Fact]
+    public void AKeptRuleThatIsGoneIsNotNamed()
+    {
+        FirewallRule rule = Rule();
+        Assert.Equal((default, 2), Look(kept: true, first: [rule], second: []));
+        Assert.Equal((new FirewallBlock(rule.Name, rule.Name), 2), Look(kept: true, first: [rule], second: [rule]));
+        Assert.Equal((new FirewallBlock(rule.Name, rule.Name), 1), Look(kept: false, first: [rule], second: []));
+        Assert.Equal((default, 1), Look(kept: true, first: [], second: [rule]));
+
+        static (FirewallBlock, int) Look(bool kept, FirewallRule[] first, FirewallRule[] second)
+        {
+            int reads = 0;
+            FirewallBlock found = WindowsPcState.BlockedNow(again => { reads++; return again ? (second, false) : (first, kept); }, rules => WindowsPcState.BlockedOf(Wall(), InForce(true), rules, Program, Service));
+            return (found, reads);
+        }
+    }
+
     [Fact]
     public void ARuleIsNotNamedWhereTheFirewallMayNotUseIt()
     {

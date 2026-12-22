@@ -99,11 +99,11 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// </summary>
     internal const string CheckConnection = "If it lasts an hour, your network, internet provider, firewall or antivirus may be blocking it.";
 
-    /// <summary>The headline when the server's name leads nowhere on this PC (<see cref="SnowflakeReading.BrokerNameBlocked"/>). It says where, never who: that is not known.</summary>
+    /// <summary>The headline when the server's name leads nowhere on this PC (<see cref="SnowflakeReading.BrokerNameBlocked"/>). It says for whom, never by whom: a name server far away can do it too.</summary>
     internal const string NameBlockedHeadline = "Sharing is blocked here";
 
     /// <summary>Learn more for <see cref="NameBlockedHeadline"/>.</summary>
-    internal const string NameBlockedMore = "The Tor Project's server is blocked on this PC or its network. A web filter or an antivirus can do this.";
+    internal const string NameBlockedMore = "The Tor Project's server is blocked for this PC. A web filter, an antivirus or your internet provider can do this.";
 
     /// <summary>What to show before the first reading is in (the window just opened, the tray just started): it is looking, so it does not say it is not running.</summary>
     public static SnowflakeSummary Looking { get; } = new(SummaryLevel.Paused, "Checking…", string.Empty);

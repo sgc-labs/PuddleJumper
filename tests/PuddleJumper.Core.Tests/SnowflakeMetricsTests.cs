@@ -398,7 +398,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
             string line = Broker[..^1] + ok + "\nsgc_snowflake_broker_name_blocked ";
             SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", Nobody, Broker, line + "1");
             Assert.Equal((SummaryLevel.Warning, "Sharing is blocked here", "New people cannot connect just now."), (s.Level, s.Headline, s.Line));
-            Assert.Equal("The Tor Project's server is blocked on this PC or its network. A web filter or an antivirus can do this.", s.More);
+            Assert.Equal("The Tor Project's server is blocked for this PC. A web filter, an antivirus or your internet provider can do this.", s.More);
             Assert.Null(s.Notice);   // what blocks it is not known, so no button is offered
             SnowflakeSummary helping = Summary("running", Broker, line + "1");
             Assert.Equal((SummaryLevel.Warning, "Helping 3 people", s.Line, s.More), (helping.Level, helping.Headline, helping.Line, helping.More));

@@ -34,12 +34,17 @@ public static class WindowsPcState
         if (!failing) { return new PcState { Firewall = off }; }
         // addresses kept for documentation (RFC 5737, RFC 3849): only the way there is looked up
         if (IsOffline(Route(IPAddress.Parse("203.0.113.1")), Route(IPAddress.Parse("2001:db8::1")), Connectivity(), Proxy())) { return new PcState { Offline = true, Firewall = off }; }
-        bool kept = false;
-        FirewallBlock blocked = Blocked(() => RulesForNow(again: false, out kept));
-        if (kept && blocked != default) { blocked = Blocked(() => RulesForNow(again: true, out _)); }   // a rule is named only while it is there: the person may have just taken it away
-        return new PcState { Firewall = off, Blocked = blocked };
+        return new PcState { Firewall = off, Blocked = BlockedNow(RulesForNow, rules => BlockedOf(wall, Active, rules, Path.Combine(SnowflakeProxy.RootPath, SnowflakeLayout.ExeName), SnowflakeProxy.ServiceName)) };
+    }
 
-        FirewallBlock Blocked(Func<IEnumerable<FirewallRule>> rules) => BlockedOf(wall, Active, rules, Path.Combine(SnowflakeProxy.RootPath, SnowflakeLayout.ExeName), SnowflakeProxy.ServiceName);
+    /// <summary>What blocks sharing, by rules read just now: a rule read before is named only while it is there, as the person may have just taken it away.</summary>
+    /// <param name="rulesForNow">The rules, read again whatever is kept when asked to; and whether they are ones read before.</param>
+    /// <param name="blockedOf"><see cref="BlockedOf"/> for this PC.</param>
+    internal static FirewallBlock BlockedNow(Func<bool, (IReadOnlyList<FirewallRule> Rules, bool Kept)> rulesForNow, Func<Func<IEnumerable<FirewallRule>>, FirewallBlock> blockedOf)
+    {
+        bool kept = false;
+        FirewallBlock blocked = blockedOf(() => { (IReadOnlyList<FirewallRule> rules, kept) = rulesForNow(false); return rules; });
+        return kept && blocked != default ? blockedOf(() => rulesForNow(true).Rules) : blocked;
     }
 
     /// <summary>
@@ -114,17 +119,17 @@ public static class WindowsPcState
 
     /// <summary>The rules that block something going out, kept for five minutes: there can be a thousand rules, and reading them takes half a second.</summary>
     /// <param name="again">Reads them now, whatever is kept.</param>
-    /// <param name="kept">Whether they are ones read before.</param>
-    private static IReadOnlyList<FirewallRule> RulesForNow(bool again, out bool kept)
+    /// <returns>The rules, and whether they are ones read before. What could not be read is not kept: the next look tries again.</returns>
+    private static (IReadOnlyList<FirewallRule> Rules, bool Kept) RulesForNow(bool again)
     {
         lock (RulesGate)
         {
-            kept = !again && Environment.TickCount64 < _rulesUntil;
-            if (kept) { return _rules; }
+            if (!again && Environment.TickCount64 < _rulesUntil) { return (_rules, true); }
+            _rulesUntil = long.MinValue;
             try { _rules = [.. Rules()]; }
-            catch (Exception e) when (WindowsHomeNetworkBlocks.IsFirewallFailure(e) || e is InvalidCastException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { _rules = []; }
+            catch (Exception e) when (WindowsHomeNetworkBlocks.IsFirewallFailure(e) || e is InvalidCastException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { return ([], false); }
             _rulesUntil = Environment.TickCount64 + 5 * 60 * 1000;
-            return _rules;
+            return (_rules, false);
         }
     }
 
