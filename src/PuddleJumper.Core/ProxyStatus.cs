@@ -69,6 +69,9 @@ public sealed class ProxyStatus
     /// <summary>Remembers <see cref="HasShared"/> for this Windows account: called when Windows has taken its Stop.</summary>
     public Action RememberStopped { get; init; } = () => { };
 
+    /// <summary>Looks at this PC while sharing is on, for the notices about it; null to say nothing of it.</summary>
+    public PcWatch? Pc { get; init; }
+
     private readonly Func<bool>? _hasStarted;
 
     private DateTimeOffset _startPressed = DateTimeOffset.MinValue;
@@ -215,6 +218,8 @@ public sealed class ProxyStatus
         if (reading is null && (notSetUp || (damaged && !resetFirst) || _details.Closed) && !unseen) { view = view with { Summary = view.Summary with { HasNoSharingHere = true, SettingsAskFirst = settingsAsk } }; }   // last: the words for this account are found by the state's own summary
         if (view.Summary is { SettingsAskFirst: true, Line: SnowflakeSummary.NoNumbersLine }) { view = view with { Summary = view.Summary with { Line = SnowflakeSummary.OpenSettingsLine } }; }
         if (view.Action is ControlAction.Start or ControlAction.PutRight && !HasStarted()) { view = view with { StartsInWindow = true }; }
+        bool sharing = !before && (reading is { State: ProxyState.Running } || (silent && _details.Closed));
+        if (Pc is not null && sharing) { view = view with { Summary = PcNotices.Apply(view.Summary, reading, sharing, Pc.Look(PcNotices.Failing(reading) != BlockedTraffic.None, now), AccountCanApprove) }; }
         Current = view;
         Changed?.Invoke(view);
         return view;

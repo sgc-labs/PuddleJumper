@@ -34,7 +34,10 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
 
     private const string ServerDidNotAnswer = "A request to the Tor Project failed. This usually clears by itself.";
 
-    private const string NoNewPeople = "New people cannot connect just now.";
+    /// <summary>A notice about this PC that the window shows in its footer, or null.</summary>
+    public PcNotice? Notice { get; init; }
+
+    internal const string NoNewPeople = "New people cannot connect just now.";
 
     /// <summary>
     /// How many people matched with this PC in a row, none of whom could connect, before the window warns that nobody can reach it. With outbound UDP blocked every

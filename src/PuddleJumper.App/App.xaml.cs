@@ -46,6 +46,7 @@ public partial class App : Application, IDisposable
             HasStarted = SharedBefore.ReadStarted,
             RememberStarted = SharedBefore.RememberStarted,
             RememberStopped = SharedBefore.RememberStopped,
+            Pc = new PcWatch(WindowsPcState.Read),
         };
         ReleaseNews news = new();   // a newer version, found by the timed check or About's button
         string exe = Environment.ProcessPath ?? string.Empty;

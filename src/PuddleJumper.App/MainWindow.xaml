@@ -100,6 +100,13 @@
                         <Button x:Name="AChangedHide" Style="{DynamicResource Brand.Style.Button.Link}" Content="Hide" Click="OnChangedHide"
                                 AutomationProperties.Name="Hide, for what's new" AutomationProperties.HelpText="Puts this note away for good." />
                     </WrapPanel>
+                    <!-- What this PC's own settings do to sharing (PcNotices): in the time's place too, before the note above, for as long as it is true. One link at most; where the
+                         headline says it, the link alone. Said once, without taking the keyboard. -->
+                    <WrapPanel x:Name="APc" Visibility="Collapsed">
+                        <TextBlock x:Name="APcText" Style="{DynamicResource Brand.Style.Text.Caption}" VerticalAlignment="Center" Margin="0,0,16,0"
+                                   AutomationProperties.LiveSetting="Polite" />
+                        <Button x:Name="APcOpen" Style="{DynamicResource Brand.Style.Button.Link}" Content="Open firewall settings" Click="OnPcOpen" />
+                    </WrapPanel>
                     <TextBlock x:Name="AUpdated" Style="{DynamicResource Brand.Style.Text.Caption}" VerticalAlignment="Center" />
                 </Grid>
                 <!-- Only while an antivirus has blocked the sharing program: looks at sharing again once it is allowed. -->

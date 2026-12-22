@@ -113,7 +113,8 @@ To set up a connection, the Snowflake library sends small UDP checks to the addr
 
 The rule does not cover:
 
-- a PC where Windows Firewall is off, or where policy ignores rules made on the PC
+- a PC where Windows Firewall is off, which the window says, or where policy ignores rules made on the PC
+- a PC where another firewall has taken over and Windows Firewall's own setting still says on
 - another rule set to override block rules, or another program's own filters
 - the PC itself (`127.0.0.1`, `::1` and its own addresses)
 - public IPv6 addresses of devices on another subnet, or on the same one if Windows was not told the subnet

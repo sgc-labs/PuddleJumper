@@ -33,6 +33,7 @@ public sealed class RealPcSeamTests
         RealPcSeam.SignInStart => SignInStart.TestRead is not null && SignInStart.TestWrite is not null,
         RealPcSeam.DownloadPage => MainWindow.TestOpenDownloadPage is not null,
         RealPcSeam.WindowsSecurity => MainWindow.TestOpenWindowsSecurity is not null,
+        RealPcSeam.PcSettings => MainWindow.TestOpenPcSettings is not null,
         RealPcSeam.ReleaseFeed => ReleaseCheck.TestNewest is not null,
         RealPcSeam.ReleaseChoice => ReleaseChoice.TestRead is not null && ReleaseChoice.TestWrite is not null,
         RealPcSeam.VersionSeen => VersionSeen.TestRead is not null && VersionSeen.TestWrite is not null && VersionSeen.TestPlacesKept is not null,

@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.IO;
+using System.Windows;
+using System.Windows.Media.Imaging;
+using PuddleJumper.Core;
+using Sgc.Shell;
+using Sgc.Shell.Design;
+
+namespace PuddleJumper.App.Tests.Design;
+
+/// <summary>
+/// The pictures of the main window's notices about this PC, in the three colour sets, at 100% and 225% text and at 150% scaling. With <c>PJ_DESIGN_OUT</c> set they are written as
+/// <c>real-main-pc-*.png</c>.
+/// </summary>
+[Collection("TextScale")]
+public sealed class PcNoticePicturesTests
+{
+    private static DateTimeOffset Taken => new(new DateTime(2026, 12, 2, 10, 42, 0, DateTimeKind.Unspecified), TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 12, 2, 10, 42, 0)));
+
+    public static TheoryData<string, BrandMode, int> Cases()
+    {
+        TheoryData<string, BrandMode, int> cases = [];
+        foreach (string what in new[] { "firewall-off", "another-firewall", "offline", "blocked" })
+        {
+            foreach (int text in new[] { 100, 225 })
+            {
+                foreach (BrandMode mode in new[] { BrandMode.Light, BrandMode.Dark, BrandMode.HighContrast }) { cases.Add(what, mode, text); }
+            }
+        }
+        return cases;
+    }
+
+    [Theory]
+    [MemberData(nameof(Cases))]
+    public void ANoticeIsDrawn(string what, BrandMode mode, int text) => Sta.Run(() =>
+    {
+        using IDisposable size = TextScale.Force(text);
+        using IDisposable brand = BrandTheme.Force(mode);
+        using IDisposable contrast = Contrast.Force(mode == BrandMode.HighContrast);
+        PcState pc = what switch
+        {
+            "firewall-off" => new() { Firewall = FirewallOff.Off },
+            "another-firewall" => new() { Firewall = FirewallOff.AnotherIsOn },
+            "offline" => new() { Offline = true },
+            _ => new() { Blocked = BlockedTraffic.Tcp },
+        };
+        bool well = pc.Firewall != FirewallOff.No;
+        PcWatch watch = new(_ => pc);
+        _ = watch.Look(true, Taken);
+        watch.Looking!.Wait();
+        MainWindow w = new(new ProxyStatus { Pc = watch }, new ReleaseNews());
+        try
+        {
+            w.Apply(new SnowflakeReading
+            {
+                State = ProxyState.Running, ClientsNow = well ? 3 : 0, NatType = "open", BrokerOk = well, BridgeOk = true, DayConnections = 5, DayKB = 350, PeriodConnections = 41, PeriodKB = 4600,
+                PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero),
+            }, Taken);
+            PjLooks.Dress(w, mode);
+            Looks.ShowOutOfSight(w);
+            w.MaxHeight = Scenes.LaptopWorkHeight;
+            w.ALearn.IsExpanded = what == "another-firewall";
+            Looks.Settle(w);
+            Assert.True(w.APc.IsVisible);
+            string file = $"pc-{what}{(text > 100 ? $"-{text}" : string.Empty)}-{Scenes.Slug(mode)}";
+            foreach (double scale in Scenes.Scales)
+            {
+                BitmapSource picture = Looks.Picture(w, scale, Scenes.Backdrop(mode));
+                if (scale == 1) { PictureChecks.AssertDrawnAndLegible(w, picture, file); }
+                if (Scenes.OutFolder is { } folder) { Scenes.Save(picture, Path.Combine(folder, $"real-main-{file}{Scenes.At(scale)}.png")); }
+            }
+        }
+        finally { w.Close(); }
+    });
+}

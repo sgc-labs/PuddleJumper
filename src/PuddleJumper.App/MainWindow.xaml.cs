@@ -76,7 +76,7 @@ public partial class MainWindow : Window
         ScrollAccess.KeyboardReachable(AScroll, "What Puddle Jumper is doing, scrolling text");
         ShowSummary(SnowflakeSummary.Looking, SnowflakeSummary.Looking.Line);   // until the first answer it is looking, not "not running"
         _timer.Tick += async (_, _) => await AskAsync();
-        IsVisibleChanged += (_, _) => { Resume(); ChangedSeen(); };
+        IsVisibleChanged += (_, _) => { Resume(); ChangedSeen(); SayPc(); };
         StateChanged += (_, _) => Resume();
         _look = (_, e) => { if (Contrast.IsHighContrastSetting(e)) { _ = Dispatcher.InvokeAsync(RefreshLook); } };
         EventHandler found = (_, _) => ShowRelease();
@@ -195,9 +195,10 @@ public partial class MainWindow : Window
         bool actionHadFocus = AAction.IsKeyboardFocused;
         AAction.Visibility = _action == ControlAction.None ? Visibility.Hidden : Visibility.Visible;   // hidden, not collapsed: the footer keeps its height in every state, so nothing in it moves
         ACheckAgain.Visibility = _action == ControlAction.OpenSecurity ? Visibility.Visible : Visibility.Collapsed;
-        ShowChanged(room: !summary.IsLooking && summary.Level != SummaryLevel.Problem);   // a problem keeps the footer to itself: its buttons need the row; before the first answer it is not known
+        ShowPc(summary.Notice);
+        ShowChanged(room: summary.Notice is null && !summary.IsLooking && summary.Level != SummaryLevel.Problem);   // a problem keeps the footer to itself: its buttons need the row; before the first answer it is not known
         // ... but a footer with nothing in it (no button, no time, no note: there is nothing here for this account) is not drawn at all, rather than as an empty bar
-        AFooter.Visibility = _action == ControlAction.None && AUpdated.Text.Length == 0 && AChanged.Visibility != Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        AFooter.Visibility = _action == ControlAction.None && AUpdated.Text.Length == 0 && AChanged.Visibility != Visibility.Visible && summary.Notice is null ? Visibility.Collapsed : Visibility.Visible;
         ACheckAgain.IsEnabled = !_acting;
         string start = summary.Headline == SnowflakeSummary.StartingSoon.Headline ? StartNowLabel : TrayModel.StartSharing;   // Windows starts it shortly anyway: the button says it does not wait
         string label = _action switch
@@ -862,7 +863,7 @@ public partial class MainWindow : Window
     {
         bool show = room && News.UpdatedNoteWanted && News.Updated is not null;
         bool hadFocus = AChanged.IsKeyboardFocusWithin;
-        AUpdated.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
+        AUpdated.Visibility = show || APc.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
         AChanged.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         if (show)
         {
@@ -900,6 +901,70 @@ public partial class MainWindow : Window
         ShowChanged(room: false);
         AFooter.Visibility = _action == ControlAction.None && AUpdated.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
+
+    private PcNotice? _pcNotice;
+
+    /// <summary>Shows a notice about this PC in the footer, in the time's place, or takes it away.</summary>
+    private void ShowPc(PcNotice? notice)
+    {
+        if (Equals(notice, _pcNotice)) { return; }
+        bool hadFocus = APcOpen.IsKeyboardFocused;
+        _pcNotice = notice;
+        APc.Visibility = notice is null ? Visibility.Collapsed : Visibility.Visible;
+        APcText.Text = notice?.Text ?? string.Empty;
+        APcText.Visibility = APcText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (notice is { Action: not PcNoticeAction.None }) { APcOpen.Content = PcButton(notice.Action); }
+        APcOpen.Visibility = notice is null or { Action: PcNoticeAction.None } ? Visibility.Collapsed : Visibility.Visible;
+        AutomationProperties.SetHelpText(APcOpen, notice?.Action == PcNoticeAction.FirewallSettings ? ElevatedFix.FirewallSettings.HelpText : string.Empty);
+        if (hadFocus && !APcOpen.IsVisible) { _ = AAction is { IsVisible: true, IsEnabled: true } ? AAction.Focus() : AAbout.Focus(); }   // the link went with the keyboard on it: keep it somewhere
+        if (APcText.Text.Length == 0) { _pcSaid = string.Empty; }
+        SayPc();
+    }
+
+    private string _pcSaid = string.Empty;
+
+    /// <summary>Says the notice's words to a screen reader, once, as soon as they are on screen: a window in the tray has nothing on screen to say them from.</summary>
+    private void SayPc() => _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+    {
+        if (!IsVisible || !APcText.IsVisible || APcText.Text == _pcSaid) { return; }
+        _pcSaid = APcText.Text;
+        LiveRegion.Announce(APcText);
+    });
+
+    /// <summary>The words on the notice's one button.</summary>
+    internal static string PcButton(PcNoticeAction action) => action switch
+    {
+        PcNoticeAction.FirewallSettings => ElevatedFix.FirewallSettings.ButtonText,
+        PcNoticeAction.NetworkSettings => OpenNetworkLabel,
+        _ => string.Empty,
+    };
+
+    /// <summary>The button while this PC is offline.</summary>
+    internal const string OpenNetworkLabel = "Open network settings";
+
+    /// <summary>The network page of Windows' Settings (Microsoft Learn, "Launch Windows Settings").</summary>
+    internal const string NetworkSettingsAddress = "ms-settings:network-status";
+
+    /// <summary>Opens the page, and looks at the PC more often for a while, so the notice goes soon after the setting is changed.</summary>
+    private void OnPcOpen(object sender, RoutedEventArgs e)
+    {
+        if (_pcNotice is not { Action: not PcNoticeAction.None } notice) { return; }
+        _status.Pc?.Soon(Clock());
+        OpenPcSettings(notice.Action);
+    }
+
+    /// <summary>Opens Windows' own page for a notice; a test sets its own. When nothing opens, nothing more is said: the words on show say what to change.</summary>
+    internal Action<PcNoticeAction> OpenPcSettings { get; set; } = action =>
+    {
+        if (TestOpenPcSettings is { } fake) { fake(action); return; }
+        RealPc.Counts.Reached(RealPcSeam.PcSettings);
+        if (action == PcNoticeAction.FirewallSettings) { _ = Task.Run(ElevatedFix.FirewallSettings.OpenAsThePerson); return; }   // off the window's thread, as it asks
+        try { _ = AsThePerson.Start(new ProcessStartInfo(NetworkSettingsAddress) { UseShellExecute = true }); }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { }
+    };
+
+    /// <summary>Test override for <see cref="OpenPcSettings"/> in every window unless a test sets its own; null in the app.</summary>
+    internal static Action<PcNoticeAction>? TestOpenPcSettings { get; set; }
 
     /// <summary>
     /// Windows Security's address, where a file an antivirus stopped can be allowed (Microsoft Learn, "Launch the Windows Settings app").
