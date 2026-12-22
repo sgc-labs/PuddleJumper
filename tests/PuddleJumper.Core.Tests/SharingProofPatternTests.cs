@@ -11,18 +11,36 @@ namespace PuddleJumper.Core.Tests;
 /// </summary>
 public sealed class SharingProofPatternTests
 {
-    private static Regex Ready()
+    private static JsonElement Sharing()
     {
         using var config = JsonDocument.Parse(File.ReadAllText(Path.Combine(RepoRoot.Path, "docs", "audit", "lifecycle.json")));
-        string pattern = config.RootElement.GetProperty("sharing").GetProperty("prove").GetProperty("ready").GetString()!;
-        return new Regex(pattern, RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));   // as PowerShell's -match, which the judge uses
+        return config.RootElement.GetProperty("sharing").Clone();
     }
 
+    private static Regex Pattern(string part, string name) =>
+        new(Sharing().GetProperty(part).GetProperty(name).GetString()!, RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));   // as PowerShell's -match, which the judge uses
+
+    private static Regex Ready() => Pattern("prove", "ready");
+
     // the start of the status area's spoken name, which is what the test reads: the headline, then the line
-    private static string Said(SnowflakeReading reading)
+    private static string Said(SnowflakeSummary s) => s.Line.Length == 0 ? s.Headline : s.Headline + ". " + s.Line;
+
+    private static string Said(SnowflakeReading reading) => Said(SnowflakeSummary.Of(reading));
+
+    /// <summary>
+    /// The test installs as the system, so no account sees the numbers yet, and an account that sees none is never told that sharing works.
+    /// Settings names the account first, as it does for a person; Save with nothing changed closes it.
+    /// </summary>
+    [Fact]
+    public void TheAccountIsNamedInSettingsBeforeSharingIsStarted()
     {
-        SnowflakeSummary s = SnowflakeSummary.Of(reading);
-        return s.Line.Length == 0 ? s.Headline : s.Headline + ". " + s.Line;
+        Assert.DoesNotMatch(Ready(), Said(SnowflakeSummary.SharingWithoutNumbers));
+        Assert.DoesNotMatch(Ready(), Said(SnowflakeSummary.SharingWithoutNumbers with { Line = SnowflakeSummary.OpenSettingsLine }));
+        Assert.Equal(["ASettings=^Settings$", "ASave=^Save$", "AAction=^" + TrayModel.StartSharing + "$"], Sharing().GetProperty("rules").EnumerateArray().Select(r => r.GetString()!));
+        Assert.Matches(Pattern("started", "before"), Said(SnowflakeSummary.ReadyToStart));
+        string app = Path.Combine(RepoRoot.Path, "src", "PuddleJumper.App");
+        Assert.Contains("x:Name=\"ASettings\" Content=\"Settings\"", File.ReadAllText(Path.Combine(app, "MainWindow.xaml")), StringComparison.Ordinal);
+        Assert.Matches("x:Name=\"ASave\"[^>]* Content=\"Save\"", File.ReadAllText(Path.Combine(app, "SettingsWindow.xaml")));
     }
 
     [Theory]
