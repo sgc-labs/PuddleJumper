@@ -9,7 +9,7 @@ After updating, press **Update Snowflake…** to get the changes to sharing itse
 ### Added
 
 - A note when a newer version is out, and a switch to stop checking
-- Pausing on a limited-data connection, such as a phone's hotspot (from Windows 10 version 2004)
+- Pausing on a metered connection
 - Past months: connections and data for the last 24 months
 - **Put back Snowflake…**, for when an antivirus has removed it
 - The name of the file to allow when an antivirus blocks Snowflake

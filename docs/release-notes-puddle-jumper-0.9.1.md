@@ -11,7 +11,7 @@ Puddle Jumper lets people in countries that censor the internet reach the Tor ne
 ### What's new
 
 - Tells you when a newer version is out
-- Can pause on a limited-data connection, such as a phone's hotspot (from Windows 10 version 2004)
+- Can pause on a metered connection
 - Shows the last 24 months of connections and data
 - Helps you put things right when an antivirus removes or blocks Snowflake
 - Answers common safety questions, in About under **Is it safe for me?**

@@ -31,7 +31,7 @@ Every known fault in what the helper or the installer does as administrator is f
 What was planned as 0.9.2 joined this version on 15 Dec 2026. Nothing new is first seen in 1.0.0: these features get this beta and the next one.
 
 - What people report from 0.9.0, fixed.
-- Pause sharing while the PC is on a metered connection, such as a phone hotspot.
+- Pause sharing while the PC is on a metered connection.
 - See what was shared over time.
 - Windows reopen where they were last left.
 - Tell people when a newer version is out. It is on by default and only notifies. The choice is in setup and in Settings.

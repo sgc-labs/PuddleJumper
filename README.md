@@ -7,7 +7,7 @@
 
 **Lend a little of your PC's internet to people whose own is censored.**
 
-Puddle Jumper is a Windows app for [Snowflake](https://snowflake.torproject.org/), the Tor Project's volunteer network. While it runs, people in countries that censor the internet can reach the Tor network through your PC. The sites they visit see a Tor address, not yours.
+Puddle Jumper is a Windows app for [Snowflake](https://snowflake.torproject.org/), the Tor Project's volunteer network. While it runs, people in countries that censor the internet can reach the Tor network through your PC. The sites they visit see a Tor server's address, not yours.
 
 It is free and has no accounts or telemetry. You press one button: no relay to run, no router to set up.
 
@@ -35,7 +35,7 @@ It needs 64-bit Windows 11, or Windows 10 version 1607 or later with the latest 
 - Shares in the background and starts with Windows
 - Shows how many people you are helping and how much data it has used
 - Limits people at once, data each month and speed (no speed limit on Windows Home). There is no data limit until you set one
-- Pauses on battery, or on a limited-data connection such as a phone's hotspot (from Windows 10 version 2004)
+- Pauses on battery or a metered connection
 - Keeps the people you help off your home network with a Windows Firewall rule
 - Tells you when a new version is out
 
