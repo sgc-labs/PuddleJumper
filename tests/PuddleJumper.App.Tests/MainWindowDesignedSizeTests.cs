@@ -67,8 +67,13 @@ public sealed class MainWindowDesignedSizeTests(ITestOutputHelper output)
         finally { w.Close(); }
     });
 
-    /// <summary>The room the main window keeps under its content, sharing, at its designed size and 100% text: a window frame a few units taller than this PC's still shows it whole, with no scroll bar.</summary>
-    private const double Spare = 4;
+    /// <summary>
+    /// How tall what surrounds the main window's content may be (Windows' frame, and in high contrast the 2 wide edge) with the content still whole, sharing, at
+    /// the designed size and 100% text, with no scroll bar. Windows draws the frame, and it differs between PCs: in high contrast the two come to 41.3 on a
+    /// development PC and 43 on GitHub's build machine (Dec 2026). So the test adds this PC's own to the room it finds: that is the window's layout alone, and
+    /// the same on every PC but for rounding. It is 45.3 now.
+    /// </summary>
+    private const double TallestFrame = 44;
 
     [Theory]
     [MemberData(nameof(Modes))]
@@ -84,9 +89,10 @@ public sealed class MainWindowDesignedSizeTests(ITestOutputHelper output)
             ShowAsDesigned(w, mode);
             Assert.Equal(w.Height, w.ActualHeight, 0.5);   // the designed size, not one a screen cut
             Assert.True(w.AFigures.IsVisible && w.ALearn.IsVisible, "the two figures and Learn more are not both shown");
-            double spare = w.AScroll.ViewportHeight - w.AScroll.ExtentHeight;
-            output.WriteLine($"sharing, {mode}: the content is {w.AScroll.ExtentHeight:0.##} tall in a view {w.AScroll.ViewportHeight:0.##} tall, {spare:0.##} to spare");
-            Assert.True(spare >= Spare - 0.01, $"sharing, {mode}: only {spare:0.##} to spare under the content, at least {Spare} wanted");
+            double spare = w.AScroll.ViewportHeight - w.AScroll.ExtentHeight, frame = w.ActualHeight - ((FrameworkElement)w.Content).ActualHeight;
+            output.WriteLine($"sharing, {mode}: the content is {w.AScroll.ExtentHeight:0.##} tall in a view {w.AScroll.ViewportHeight:0.##} tall, {spare:0.##} to spare in a frame {frame:0.##} tall");
+            Assert.True(spare >= 0, $"sharing, {mode}: the content scrolls on this PC ({spare:0.##})");
+            Assert.True(frame + spare >= TallestFrame - 0.01, $"sharing, {mode}: fits in a frame up to {frame + spare:0.##} tall, at least {TallestFrame} wanted (this PC's is {frame:0.##})");
         }
         finally { w.Close(); }
     });
