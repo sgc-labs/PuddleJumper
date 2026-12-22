@@ -1,10 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 SGC Labs contributors
-# Invoke-VirusTotal.ps1 - the release's antivirus check on VirusTotal (issue #3): each file is looked up by its SHA-256, uploaded only if VirusTotal does
-# not have it, waited for until its analysis is "completed", and every engine that flags it is listed. With -Comment, each file's page gets one comment
+# Invoke-VirusTotal.ps1 - the release's antivirus check on VirusTotal (issue #3): each file is looked up by its SHA-256, uploaded only if VirusTotal has
+# no finished scan of it, waited for until its analysis is "completed", and every engine that flags it is listed. With -Comment, each file's page gets one comment
 # saying what the file is and where it comes from (not again if it already has that comment). With -Rescan, a file VirusTotal already has is scanned again
 # (its Reanalyse), so the verdicts are today's: use it for a release, and after an antivirus company has answered a false-positive report. The free
 # API's rescans can wait in VirusTotal's queue for hours: one still waiting after -WaitMinutes shows the file's last scan, and the Scanned column says when.
+# Nothing is called clean without a finished scan: a file with none, or with answers from fewer than 40 engines, ends the script with "Not finished" and exit
+# code 1. A detection seen anywhere counts, also in a new scan that has not ended, on the file's page, or in the last scan of an engine that gives no answer now.
+# "0 of 60" counts the engines that finished checking the file, not those that failed, ran out of time or cannot read such a file.
+# A folder may hold only files: one with folders in it, or with nothing in it, is refused rather than partly checked.
 # Only release files: an upload is shared with the security companies, so test builds stay off VirusTotal.
 # VirusTotal does not remove detections: each company is asked itself (contacts: https://docs.virustotal.com/docs/contributors).
 # The API key is read from the user environment variable VT_API_KEY and is never printed, written anywhere or put on a program's command line (curl.exe
@@ -71,57 +75,123 @@ function Send-File([IO.FileInfo]$File) {
     return $parsed.data.id
 }
 
-function Get-Flags($Results) {
-    @($Results.PSObject.Properties | Where-Object { $_.Value.category -eq 'malicious' -or $_.Value.category -eq 'suspicious' } | ForEach-Object { "$($_.Name): $($_.Value.result)" })
+# The fewest engines whose answers make a scan: VirusTotal has about 70, and a file's page does not say whether the scan on it has ended
+$fewest = 40
+
+# The engines that finished checking the file: every other category means that the engine did not (docs.virustotal.com, "Analyses")
+function Get-Answers($Results) {
+    if (-not $Results) { return @() }
+    @($Results.PSObject.Properties | Where-Object { @('malicious', 'suspicious', 'harmless', 'undetected') -contains $_.Value.category })
+}
+
+# A finished scan as this script reports it, or $null when there is none: no date, or too few answers
+function Get-Scan($Results, $Date) {
+    if (-not $Date -or [long]$Date -le 0 -or @(Get-Answers $Results).Count -lt $fewest) { return $null }
+    return [pscustomobject]@{ Results = $Results; Date = [long]$Date }
+}
+
+function Get-Flagged($Results) {
+    @(Get-Answers $Results | Where-Object { $_.Value.category -eq 'malicious' -or $_.Value.category -eq 'suspicious' })
+}
+
+# Takes a new scan that has ended as the file's own: its answers, not the file's page, which may still show an earlier one
+function Complete-Scan($Work, $Analysis) {
+    $Work.Scan = Get-Scan $Analysis.data.attributes.results $Analysis.data.attributes.date
+    if ($Work.Scan) { Write-Host "$($Work.File.Name): analysed"; return }
+    Add-Flags $Work (Get-Flagged $Analysis.data.attributes.results) ''
+    $Work.Why = "The scan of $($Work.File.Name) ended with no date, or with answers from fewer than $fewest engines."
+}
+
+# Puts what these results flag on the file's list, one entry an engine; the note says where it was seen when that is not the scan reported
+function Add-Flags($Work, $Flagged, [string]$Note) {
+    foreach ($e in @($Flagged)) { if ($e -and -not $Work.Flags.Contains($e.Name)) { $Work.Flags[$e.Name] = "$($e.Name): $($e.Value.result)$Note" } }
 }
 
 try {
+    if ($Out) {
+        # no report of an earlier run is left by one that does not finish
+        $Out = [IO.Path]::GetFullPath([IO.Path]::Combine((Get-Location).ProviderPath, $Out))
+        if (Test-Path -LiteralPath $Out -PathType Container) { throw "$Out is a folder, not a file to write." }
+        foreach ($p in $Path) {
+            $toCheck = (Get-Item -LiteralPath $p).FullName.TrimEnd('\')
+            if ($Out -eq $toCheck -or $Out.StartsWith("$toCheck\", [StringComparison]::OrdinalIgnoreCase)) { throw "$Out is among the files to check: give another place to write." }
+        }
+        if (Test-Path -LiteralPath $Out) { Remove-Item -LiteralPath $Out -Force }
+    }
     $files = @(foreach ($p in $Path) {
         $item = Get-Item -LiteralPath $p
-        if ($item.PSIsContainer) { Get-ChildItem -LiteralPath $item.FullName -File } else { $item }
+        if ($item.PSIsContainer) {
+            $inside = @(Get-ChildItem -LiteralPath $item.FullName -Force)
+            if ($inside.Count -eq 0) { throw "$($item.FullName) is empty." }
+            if (@($inside | Where-Object PSIsContainer).Count -gt 0) { throw "$($item.FullName) holds folders, whose files would not be checked: give the files one by one." }
+            $inside
+        } else { $item }
     })
     if ($files.Count -eq 0) { throw 'No files given.' }
-    Write-Host "$($files.Count) file(s); about $([Math]::Ceiling($files.Count * 3 * 15.5 / 60)) minutes at the free API's 4 requests a minute, plus the analyses."
+    Write-Host "$($files.Count) file(s); about $([Math]::Ceiling($files.Count * 4 * 15.5 / 60)) minutes at the free API's 4 requests a minute, plus the analyses."
 
     $work = foreach ($f in $files) {
         $sha = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
         $known = Invoke-Vt GET "$api/files/$sha"
         $analysis = $null
-        if ($known -and @($known.data.attributes.last_analysis_results.PSObject.Properties).Count -gt 0) {
-            if ($Rescan) { $analysis = (Invoke-Vt POST "$api/files/$sha/analyse").data.id; Write-Host "$($f.Name): VirusTotal has it; scanning again" }
+        $before = $null   # the last finished scan, read before a new one is asked for: during one, the file's own page may hold part of it
+        if ($known) { $before = Get-Scan $known.data.attributes.last_analysis_results $known.data.attributes.last_analysis_date }
+        if ($before) {
+            if ($Rescan) {
+                $analysis = (Invoke-Vt POST "$api/files/$sha/analyse").data.id
+                if (-not $analysis) { throw "VirusTotal did not take $($f.Name) for a new scan." }
+                Write-Host "$($f.Name): VirusTotal has it; scanning again"
+            }
             else { Write-Host "$($f.Name): VirusTotal has it" }
         }
         else { $analysis = Send-File $f; Write-Host "$($f.Name): uploaded ($([Math]::Round($f.Length / 1MB, 1)) MB)" }
-        [pscustomobject]@{ File = $f; Sha = $sha; Analysis = $analysis; Known = [bool]$known }
+        [pscustomobject]@{ File = $f; Sha = $sha; Analysis = $analysis; Before = $before; Scan = $before; Flags = [ordered]@{}; Why = '' }
     }
 
     # An upload must finish: there is no earlier scan to show. A rescan may not (the free API's reanalyses can wait in the queue for hours):
     # then the file's last finished scan is shown, with its date.
     $deadline = (Get-Date).AddMinutes($WaitMinutes)
+    $late = @()
     foreach ($w in @($work | Where-Object Analysis)) {
         do {
             $a = Invoke-Vt GET "$api/analyses/$($w.Analysis)"
             $status = $a.data.attributes.status
-            if ($status -ne 'completed' -and (Get-Date) -gt $deadline) {
-                if (-not $w.Known) { throw "The analysis of $($w.File.Name) was still '$status' after $WaitMinutes minutes." }
-                Write-Host "$($w.File.Name): the new scan is still '$status'; its last scan is shown" -ForegroundColor Yellow
-                break
-            }
-        } while ($status -ne 'completed')
-        if ($status -eq 'completed') { Write-Host "$($w.File.Name): analysed" }
+        } while ($status -ne 'completed' -and (Get-Date) -le $deadline)
+        if ($status -eq 'completed') { Complete-Scan $w $a } else { $late += $w }
+    }
+    foreach ($w in $late) {
+        $a = Invoke-Vt GET "$api/analyses/$($w.Analysis)"   # once more: it may have ended while the others were waited for
+        $status = $a.data.attributes.status
+        if ($status -eq 'completed') { Complete-Scan $w $a; continue }
+        if ($w.Scan) { Add-Flags $w (Get-Flagged $w.Scan.Results) '' }
+        Add-Flags $w (Get-Flagged $a.data.attributes.results) ' (new scan, not finished)'
+        if ($w.Scan) { Write-Host "$($w.File.Name): the new scan is still '$status'; its last scan is shown" -ForegroundColor Yellow }
+        else { $w.Why = "The analysis of $($w.File.Name) was still '$status' after $WaitMinutes minutes." }
     }
 
-    $flagged = $false
     $rows = foreach ($w in $work) {
-        $attr = (Invoke-Vt GET "$api/files/$($w.Sha)").data.attributes
-        $flags = Get-Flags $attr.last_analysis_results
-        if ($flags.Count -gt 0) { $flagged = $true }
-        $engines = @($attr.last_analysis_results.PSObject.Properties).Count
-        $by = ''
-        if ($flags.Count -gt 0) { $by = $flags -join '; ' }
-        $scanned = [DateTimeOffset]::FromUnixTimeSeconds([long]$attr.last_analysis_date).UtcDateTime.ToString('d MMM yyyy HH:mm') + ' UTC'
-        "| ``$($w.File.Name)`` | $($flags.Count) of $engines | $by | $scanned | [report](https://www.virustotal.com/gui/file/$($w.Sha)) |"
-        if ($Comment) {
+        $scan = $w.Scan
+        if (-not $scan -and -not $w.Why) { $w.Why = "$($w.File.Name) has no finished scan." }
+        $answered = @()
+        if ($scan) {
+            Add-Flags $w (Get-Flagged $scan.Results) ''
+            $answered = @(Get-Answers $scan.Results | ForEach-Object { $_.Name })
+        }
+        if ($w.Before) { Add-Flags $w @(Get-Flagged $w.Before.Results | Where-Object { $answered -notcontains $_.Name }) ' (its last scan, no answer in this one)' }
+        Add-Flags $w (Get-Flagged (Invoke-Vt GET "$api/files/$($w.Sha)").data.attributes.last_analysis_results) ' (on its page)'   # as it is now: it may have changed while other files were waited for
+        $by = @($w.Flags.Values) -join '; '
+        $link = "[report](https://www.virustotal.com/gui/file/$($w.Sha))"
+        if ($w.Why) { "| ``$($w.File.Name)`` | not finished | $by | | $link |"; continue }
+        $scanned = [DateTimeOffset]::FromUnixTimeSeconds($scan.Date).UtcDateTime.ToString('d MMM yyyy HH:mm') + ' UTC'
+        "| ``$($w.File.Name)`` | $($w.Flags.Count) of $(@(Get-Answers $scan.Results).Count) | $by | $scanned | $link |"
+    }
+    $report = @("VirusTotal, $((Get-Date).ToString('d MMM yyyy'))", '', '| File | Flagged | By | Scanned | |', '|---|---|---|---|---|') + $rows
+    $report | ForEach-Object { Write-Host $_ }
+    $not = @($work | Where-Object Why | ForEach-Object { $_.Why })
+    if ($not.Count -gt 0) { throw ($not -join ' ') }
+    if ($Out) { [IO.File]::WriteAllText($Out, (($report -join "`n") + "`n"), (New-Object Text.UTF8Encoding $false)) }
+    if ($Comment) {
+        foreach ($w in $work) {
             $part = 'The installer of'
             if ($w.File.Name -notlike 'PuddleJumperSetup-*.exe') { $role = $roles[$w.File.Name]; if (-not $role) { $role = 'a program' }; $part = "$($w.File.Name): $role, part of" }
             $text = "$part Puddle Jumper $Version, a free, open-source Windows app from SGC Labs that runs a Tor Snowflake proxy to help people get past internet censorship. Source code and releases: $repoUrl . Each release lists the SHA-256 of every file in SHA256SUMS.txt."
@@ -135,10 +205,7 @@ try {
             }
         }
     }
-    $report = @("VirusTotal, $((Get-Date).ToString('d MMM yyyy'))", '', '| File | Flagged | By | Scanned | |', '|---|---|---|---|---|') + $rows
-    $report | ForEach-Object { Write-Host $_ }
-    if ($Out) { [IO.File]::WriteAllText([IO.Path]::GetFullPath($Out), (($report -join "`n") + "`n"), (New-Object Text.UTF8Encoding $false)) }
-    if ($flagged) { exit 2 }
+    if (@($work | Where-Object { $_.Flags.Count -gt 0 }).Count -gt 0) { exit 2 }
     exit 0
 } catch {
     Write-Host "Not finished: $($_.Exception.Message)" -ForegroundColor Red
