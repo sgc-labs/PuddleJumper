@@ -45,6 +45,7 @@ updates:
     directory: "/snowflake/host"
     schedule:
       interval: "monthly"
+    open-pull-requests-limit: 0
     groups:
       go-modules:
         patterns: ["*"]
