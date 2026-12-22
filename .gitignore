@@ -55,6 +55,7 @@
 !/tests/
 /tests/*
 !/tests/check.ps1
+!/tests/check-parts.json
 !/tests/Sgc-CheckSteps.ps1
 !/tests/fast.ps1
 !/tests/Run-Hidden.ps1

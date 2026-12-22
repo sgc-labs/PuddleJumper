@@ -1,0 +1,13 @@
+{
+  "projects": {
+    "PuddleJumper.App.Tests": {
+      "parts": [
+        ["TextScaleLayoutTests"],
+        ["PublishLayoutTests", "PjPackPlanTests", "PjSetupNet48Tests", "PjDefenderScanTests"],
+        ["SettingsWindowTests", "Design.WordBudgetTests", "ConfirmWindowTests", "ScreenReaderTreeTests"],
+        ["Design.RealAboutProgressTests", "Design.DialogWindowPictureTests", "Design.RealMainPicturesTests", "Design.RealSettingsPicturesTests", "Design.DesignGalleryTests", "PuddleJumperWindowTests", "MainWindowStatusTests", "DisclosureRevealTests", "WindowAccessTests"]
+      ],
+      "everyPart": []
+    }
+  }
+}
