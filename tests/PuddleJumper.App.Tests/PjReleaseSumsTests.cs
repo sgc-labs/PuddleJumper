@@ -60,13 +60,22 @@ public sealed class PjReleaseSumsTests
                 Assert.False(File.Exists(list), as_.ToString());
                 Assert.False(File.Exists(record), as_.ToString());
             }
-            File.WriteAllText(list, "from an earlier run");
+            foreach (string old in new[] { list, record }) { File.WriteAllText(old, "from an earlier run"); }
             using (new FileStream(list, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
                 Assert.Contains("SHA256SUMS.txt", RunOnNoSetupProgram(setup), StringComparison.Ordinal);   // held by another program: said, and nothing goes on
                 Assert.False(File.Exists(record));
             }
-            foreach (string[] wrong in new string[][] { ["-Out", setup], ["-Out", "PuddleJumperSetup-9.9.9.exe"], ["-ScanOut", setup], ["-Also", list, "-Out", list] })
+            // and where the setup program is not there, or is a trial
+            foreach (string none in new[] { Path.Combine(folder, "PuddleJumperSetup-8.8.8.exe"), Path.Combine(folder, "PuddleJumperSetup-9.9.9-trial.exe") })
+            {
+                if (none.Contains("trial", StringComparison.Ordinal)) { File.WriteAllText(none, "not a setup program"); }
+                string its = Path.ChangeExtension(none, null) + "-defender.txt";
+                foreach (string old in new[] { list, its }) { File.WriteAllText(old, "from an earlier run"); }
+                _ = RunOnNoSetupProgram(none);
+                Assert.False(File.Exists(list) || File.Exists(its), none);
+            }
+            foreach (string[] wrong in new string[][] { ["-Out", setup], ["-Out", "PuddleJumperSetup-9.9.9.exe"], ["-ScanOut", setup], ["-Also", list, "-Out", list], ["-Out", @"\\?\" + setup], ["-Also", "LICENSE," + list + ",other.md", "-Out", list] })
             {
                 File.WriteAllText(list, "a file to list");
                 Assert.Contains("isoneofthefilestolist", RunOnNoSetupProgram(setup, wrong), StringComparison.Ordinal);

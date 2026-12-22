@@ -41,26 +41,36 @@ function Get-Line([string]$path, [string]$name) {
     return "$h  $name"
 }
 
-# A file from an earlier run must not survive a failure, a read-only one either: one that cannot be deleted stops the run
-function Remove-Earlier([string]$path) {
-    foreach ($kept in @($Setup) + $Also) {
-        if ([IO.Path]::GetFullPath([IO.Path]::Combine((Get-Location).ProviderPath, $kept)) -eq [IO.Path]::GetFullPath($path)) { throw "$path is one of the files to list: give another place to write." }
-    }
-    if (Test-Path -LiteralPath $path -PathType Container) { throw "$path is a folder, not a file to write." }
-    if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force -ErrorAction Stop }
-    if (Test-Path -LiteralPath $path) { throw "$path is from an earlier run and could not be deleted." }
+# A path from where this is run, as one plain full path: without the \\?\ form, which names the same file
+function Get-Full([string]$path) {
+    $full = [IO.Path]::GetFullPath([IO.Path]::Combine((Get-Location).ProviderPath, $path))
+    if ($full.StartsWith('\\?\') -and -not $full.StartsWith('\\?\UNC\')) { $full = [IO.Path]::GetFullPath($full.Substring(4)) }
+    return $full
 }
 
-$target = if ([IO.Path]::IsPathRooted($Out)) { $Out } else { Join-Path (Get-Location).Path $Out }
-Remove-Earlier $target
-$setupPath = (Resolve-Path -LiteralPath $Setup).Path
+# A file from an earlier run must not survive a failure, a read-only one either: gives what is wrong when one cannot be deleted.
+# Under "powershell -File", "-Also a,b" comes as one word: its parts are kept safe too
+function Remove-Earlier([string]$path) {
+    foreach ($kept in @($Setup) + @($Also | ForEach-Object { $_; $_ -split ',' } | Where-Object { $_ })) {
+        try { $full = Get-Full $kept } catch { continue }   # not a path at all, as "a,C:\b" is: its parts are looked at by themselves
+        if ($full -eq $path) { return "$path is one of the files to list: give another place to write." }
+    }
+    if (Test-Path -LiteralPath $path -PathType Container) { return "$path is a folder, not a file to write." }
+    if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue }
+    if (Test-Path -LiteralPath $path) { return "$path is from an earlier run and could not be deleted." }
+}
+
+$setupFull = Get-Full $Setup
+if (-not $ScanOut) { $ScanOut = Join-Path (Split-Path -Parent $setupFull) ([IO.Path]::GetFileNameWithoutExtension($setupFull) + '-defender.txt') }
+$target = Get-Full $Out
+$scanRecord = Get-Full $ScanOut
+$problems = @((Remove-Earlier $target), (Remove-Earlier $scanRecord) | Where-Object { $_ })   # both are tried, before anything can stop the run
+if ($problems.Count -gt 0) { throw ($problems -join ' ') }
+$setupPath = (Resolve-Path -LiteralPath $Setup).ProviderPath
 # a trial (PjPack trial) was never scanned and is never released: known by its name and, under another name, by the mark in its copyright line
 if ([IO.Path]::GetFileNameWithoutExtension($setupPath) -match '(?i)-trial$' -or "$([Diagnostics.FileVersionInfo]::GetVersionInfo($setupPath).LegalCopyright)" -match '(?i)Trial build, not for release') {
     throw "$([IO.Path]::GetFileName($setupPath)) is a trial build, never for release: no SHA256SUMS.txt is written. Pack a release with tools\PjPack pack."
 }
-if (-not $ScanOut) { $ScanOut = Join-Path (Split-Path -Parent $setupPath) ([IO.Path]::GetFileNameWithoutExtension($setupPath) + '-defender.txt') }
-$scanRecord = if ([IO.Path]::IsPathRooted($ScanOut)) { $ScanOut } else { Join-Path (Get-Location).Path $ScanOut }
-Remove-Earlier $scanRecord   # a Defender record
 $packages = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path ([Environment]::GetFolderPath('UserProfile')) '.nuget\packages' }
 $wix = Join-Path $packages "wixtoolset.sdk\$WixVersion\tools\net472\x64\wix.exe"
 if (-not (Test-Path -LiteralPath $wix)) { throw "WiX $WixVersion is not in this PC's NuGet packages ($wix): build installer\PuddleJumper.Package.wixproj once first." }
