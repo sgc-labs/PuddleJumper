@@ -49,7 +49,7 @@ public sealed class PjReleaseSumsTests
         string[] libraries = [.. System.Text.RegularExpressions.Regex.Matches(signing, "`([A-Za-z.]+\\.dll)`").Select(m => m.Groups[1].Value).Distinct()];
         Assert.Equal(9, libraries.Length);   // our five, the tray icon library's three, the setup window's Sgc.Setup.dll; Sgc.Shell.dll is named for both
         string page = File.ReadAllText(Repo.File("docs/release-puddle-jumper.md"));
-        string step = page[page.IndexOf("### Step 14.", StringComparison.Ordinal)..page.IndexOf("2. **Where it is listed**", StringComparison.Ordinal)];
+        string step = page[page.IndexOf("**Signing**, once SignPath", StringComparison.Ordinal)..page.IndexOf("**Where it is listed.**", StringComparison.Ordinal)];
         foreach (string library in libraries)
         {
             Assert.True(step.Contains("`" + library + "`", StringComparison.Ordinal), library + " is to be signed (docs/packaging-puddle-jumper.md) but the release page's signing step does not name it");

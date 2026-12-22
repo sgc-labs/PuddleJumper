@@ -43,24 +43,9 @@ public sealed class PjQuotedSentencesTests
         ["docs/release-puddle-jumper.md"] = new(StringComparer.Ordinal)
         {
             ["Gaps that remain"] = "a section of the helper page",
-            ["What the virtual machine run showed"] = "a section of the packaging page",
-            ["Still to run in the virtual machines"] = "a list in the packaging page",
-            ["Exactly what is shared"] = "a title of an earlier version, in a dated list of what was found",
             ["To update, install the next version over this one."] = "the 0.8.0 beta page's words, as published",
-            ["Steps to publish"] = "a section of the packaging page",
-            ["Signing"] = "a section of the packaging page",
-            ["What it shares"] = "a section of the release notes",
-            ["Not verified"] = "a heading in issues",
-            ["none in 0.9.0"] = "one of the plan's decisions",
-            ["the proxy program"] = "a word of the plan",
-            ["SGC Labs Snowflake proxy"] = "a name Windows shows",
-            ["SGC Labs"] = "a file property",
             ["Skipped"] = "what the test runner writes",
-            ["Publisher: Unknown"] = "Windows' permission prompt",
             ["Windows protected your PC"] = "SmartScreen",
-            ["already released in the form to be signed"] = "SignPath's conditions",
-            ["Pluggable transports"] = "a section of the awesome-tor list",
-            ["An upgrade and the sharing program"] = "a section of the packaging page",
             ["The rule it sets for every later release"] = "a part of that section",
         },
         ["docs/release-notes-puddle-jumper-0.9.1.md"] = new(StringComparer.Ordinal)
@@ -333,8 +318,8 @@ public sealed class PjQuotedSentencesTests
         Assert.False(Listed(new("docs/release-notes-puddle-jumper-0.9.0.md", 1, "put back")));
         Assert.True(Listed(new("docs/puddle-jumper-store-listing.md", 1, "proxy")));
         Assert.False(Listed(new("docs/proxy-host-facts.md", 1, "proxy")));
-        Assert.True(Listed(new("docs/release-puddle-jumper.md", 1, "none in 0.9.0")));
-        Assert.False(Listed(new("docs/elevated-helper.md", 1, "none in 0.9.0")));
+        Assert.True(Listed(new("docs/release-puddle-jumper.md", 1, "Windows protected your PC")));
+        Assert.False(Listed(new("docs/elevated-helper.md", 1, "Windows protected your PC")));
         Assert.False(Listed(new("docs/release-puddle-jumper.md", 1, "off")));
     }
 

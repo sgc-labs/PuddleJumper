@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// CHANGELOG.md (repository root) says what changed in each version, in Keep a Changelog's shape (docs\release-puddle-jumper.md, "The changelog, for every release").
+/// CHANGELOG.md (repository root) says what changed in each version, in Keep a Changelog's shape (docs\release-puddle-jumper.md, "Freeze the words").
 /// A release with no entry for its own version fails here, so the release cannot go out without its notes.
 /// </summary>
 public sealed class ChangelogTests
