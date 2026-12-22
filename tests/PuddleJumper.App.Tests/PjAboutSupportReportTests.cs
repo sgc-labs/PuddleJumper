@@ -124,17 +124,16 @@ public sealed class PjAboutSupportReportTests
     });
 
     [Fact]
-    public void NoHelperLogMeansNoRecordAndNoSharingAsk()
+    public void WithLogsOffAndNoHelperLogNoRecordIsMadeAndNothingIsAsked()
     {
-        // the record is made only when the helper has something to say: with logs off and nothing kept, About still says so and saves nothing
         string dir = NewFolder();
         try
         {
             bool asked = false;
-            Assert.Null(SupportReportFile.Make(dir, "0.9.1", DateTime.UtcNow, _ => null, () => { asked = true; return Sharing; }));
+            Assert.Null(SupportReportFile.Make(dir, "0.9.1", DateTime.UtcNow, () => true, _ => null, () => { asked = true; return Sharing; }));
             Assert.False(asked);
             PlaceLog(dir, Log);
-            Assert.EndsWith(Sharing, SupportReportFile.Make(dir, "0.9.1", DateTime.UtcNow, _ => null, () => Sharing), StringComparison.Ordinal);
+            Assert.EndsWith(Sharing, SupportReportFile.Make(dir, "0.9.1", DateTime.UtcNow, () => true, _ => null, () => Sharing), StringComparison.Ordinal);
         }
         finally { Directory.Delete(dir, recursive: true); }
     }
@@ -158,31 +157,30 @@ public sealed class PjAboutSupportReportTests
     });
 
     [Fact]
-    public void NoLogSaysNothingRecordedYetEachTime() => Sta.Run(() =>
+    public void ANewInstallWithNoHelperRunSavesTheSharingRecord() => Sta.Run(() =>
     {
+        // the window sends people to this button when sharing fails, and a new install's helper has recorded nothing by then
         Sta.UseDispatcherContext();
         string dir = NewFolder();
         try
         {
-            bool asked = false;
-            PjAbout w = Window(dir, _ => { asked = true; return null; });
-            List<UIElement> said = [];
-            using (LiveRegion.Watch(said))
-            {
-                Finish(w.SaveReportAsync());
-                Finish(w.SaveReportAsync());   // the same answer twice: a screen reader is told both times
-            }
-            Assert.False(asked);
-            Assert.Equal("There is nothing it can save yet.", w.AReportState.Text);
-            Assert.Equal([w.AReportState, w.AReportState], said);
-            Assert.True(w.AReport.IsEnabled);
+            string target = Path.Combine(dir, "mine.txt");
+            PjAbout w = Window(dir, _ => target);
+            Finish(w.SaveReportAsync());
+            string version = PjAbout.VersionOf(typeof(PjAbout).Assembly);
+            Assert.Equal($"Log file from Puddle Jumper, version {version}\r\nMade 3 Dec 2026 08:30 UTC\r\n\r\nThere is no log to read of what the helper that makes changes on this PC did.\r\n" + Sharing, File.ReadAllText(target));
+            Assert.StartsWith("Saved.", w.AReportState.Text, StringComparison.Ordinal);
+            string first = File.ReadAllText(target);
+            PlaceLog(dir, Log);
+            Finish(w.SaveReportAsync());
+            Assert.Equal(first.Split("\r\n")[..3], File.ReadAllText(target).Split("\r\n")[..3]);   // the same first lines as a file with the helper's part
             w.Close();
         }
         finally { Directory.Delete(dir, recursive: true); }
     });
 
     [Fact]
-    public void LogsOffAndNoLogSaysWhereToTurnThemOn() => Sta.Run(() =>
+    public void LogsOffAndNoLogSaysSoEachTime() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         string dir = NewFolder();
@@ -190,9 +188,16 @@ public sealed class PjAboutSupportReportTests
         {
             bool asked = false;
             PjAbout w = Window(dir, _ => { asked = true; return null; }, logsOff: true);
-            Finish(w.SaveReportAsync());
+            List<UIElement> said = [];
+            using (LiveRegion.Watch(said))
+            {
+                Finish(w.SaveReportAsync());
+                Finish(w.SaveReportAsync());   // the same answer twice: a screen reader is told both times
+            }
             Assert.False(asked);
             Assert.Equal("Nothing to save. Logs are turned off in Settings.", w.AReportState.Text);
+            Assert.Equal([w.AReportState, w.AReportState], said);
+            Assert.True(w.AReport.IsEnabled);
             w.Close();
         }
         finally { Directory.Delete(dir, recursive: true); }
@@ -223,12 +228,13 @@ public sealed class PjAboutSupportReportTests
         try
         {
             PlaceLog(dir, Log);
-            bool asked = false;
-            PjAbout w = Window(dir, _ => { asked = true; return null; });
+            string target = Path.Combine(dir, "mine.txt");
+            PjAbout w = Window(dir, _ => target);
             w.LogCheck = null;   // the real one
             Finish(w.SaveReportAsync());
-            Assert.False(asked);
-            Assert.Equal("There is nothing it can save yet.", w.AReportState.Text);
+            string text = File.ReadAllText(target);
+            Assert.Contains(SupportReportFile.NoHelperLog, text, StringComparison.Ordinal);
+            Assert.DoesNotContain("Entry 1", text, StringComparison.Ordinal);
             w.Close();
         }
         finally { Directory.Delete(dir, recursive: true); }
@@ -428,7 +434,7 @@ public sealed class PjAboutSupportReportTests
         Assert.EndsWith("Nothing is sent.", PuddleJumper.App.SupportReportFile.WhatItIs, StringComparison.Ordinal);
         Assert.StartsWith("Nothing is sent by itself.", PjAbout.ReportLine, StringComparison.Ordinal);   // on show under the button, before and after
         Assert.Contains("no folders, account or computer names, or addresses", PuddleJumper.App.SupportReportFile.Saved, StringComparison.Ordinal);
-        Assert.DoesNotContain("Stargate", PuddleJumper.App.SupportReportFile.Saved + PuddleJumper.App.SupportReportFile.NothingYet + PuddleJumper.App.SupportReportFile.NotSaved, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Stargate", PuddleJumper.App.SupportReportFile.Saved + PuddleJumper.App.SupportReportFile.NoHelperLog + PuddleJumper.App.SupportReportFile.NotSaved, StringComparison.OrdinalIgnoreCase);
     }
 
     // ---- one name for the record everywhere a person meets it

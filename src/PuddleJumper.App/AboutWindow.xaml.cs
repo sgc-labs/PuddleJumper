@@ -268,7 +268,7 @@ public partial class AboutWindow : Window
     /// <summary>Why a folder may not be trusted to hold the helper's log, or null; null here means the real check (<see cref="Sgc.Core.AdminOnly.CheckChain"/>).</summary>
     internal Func<string, string?>? LogCheck { get; set; }
 
-    /// <summary>True when logs are turned off in Settings, so an empty report can say why. Reads the proxy's settings file unless a test replaces it.</summary>
+    /// <summary>True when logs are turned off in Settings: nothing is saved then unless the helper has something recorded. Reads the proxy's settings file unless a test replaces it.</summary>
     internal Func<bool> LogsAreOff { get; set; } = () => PuddleJumper.Core.SnowflakeLogChoice.TurnedOff(PuddleJumper.Core.SnowflakeProxy.ConfPath);
 
     /// <summary>The report's part about the sharing program; this PC's unless a test replaces it.</summary>
@@ -308,10 +308,10 @@ public partial class AboutWindow : Window
         {
             string version = VersionOf(typeof(AboutWindow).Assembly);
             DateTime now = UtcNow();
-            string? report = await Task.Run(() => SupportReportFile.Make(_programDir, version, now, LogCheck, SharingPart));
+            string? report = await Task.Run(() => SupportReportFile.Make(_programDir, version, now, LogsAreOff, LogCheck, SharingPart));
             if (report is null)
             {
-                ShowReportState(LogsAreOff() ? SupportReportFile.NothingBecauseOff : SupportReportFile.NothingYet);
+                ShowReportState(SupportReportFile.NothingBecauseOff);
                 return;
             }
             string? path = (ChooseFile ?? ChooseWithSaveBox)(SupportReportFile.SuggestedName);

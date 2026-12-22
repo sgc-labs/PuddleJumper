@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.Globalization;
 using System.IO;
 using System.Text;
 using Sgc.Core;
@@ -18,10 +19,7 @@ internal static class SupportReportFile
     /// <summary>The button's help text in About: what the file is and that nothing is sent (it is true: the file is only written where the person chooses).</summary>
     internal const string WhatItIs = "A text file for someone helping you. Nothing is sent.";
 
-    /// <summary>Said when there is no log, it could not be read safely, or it holds no run.</summary>
-    internal const string NothingYet = "There is nothing it can save yet.";
-
-    /// <summary>Said when nothing was recorded because logs are turned off in Settings.</summary>
+    /// <summary>Said when the helper recorded nothing and logs are turned off in Settings. With logs on there is always a file to save.</summary>
     internal const string NothingBecauseOff = "Nothing to save. Logs are turned off in Settings.";
 
     /// <summary>Said when the file was written. Keep this text true to the file: it holds only what
@@ -44,15 +42,26 @@ internal static class SupportReportFile
     /// <summary>The app's name as the report prints it.</summary>
     internal const string AppName = "Puddle Jumper";
 
+    /// <summary>In the file in place of the helper's part, when there is no log of the helper's, it could not be read safely, or it holds no run.</summary>
+    internal const string NoHelperLog = "There is no log to read of what the helper that makes changes on this PC did.";
+
     /// <summary>
-    /// The helper's report followed by the sharing program's part, or null when the helper has nothing to report, so no record is made with logs off.
+    /// The helper's report followed by the sharing program's part. A new install's helper has recorded nothing, and an ordinary Start or Stop does not use it:
+    /// the sharing program's part is still made then. Null only when the helper has nothing to report and logs are turned off.
     /// </summary>
+    /// <param name="logsOff">Whether logs are turned off in Settings; asked only when the helper has nothing to report.</param>
     /// <param name="check">Folder trust check; tests may replace it.</param>
     /// <param name="sharing">Builds the sharing program's part; tests may replace it.</param>
-    internal static string? Make(string helperFolder, string version, DateTime nowUtc, Func<string, string?>? check = null, Func<string>? sharing = null) =>
-        SupportReport.Build(SupportLogStore.ReadFrom(helperFolder, check), AppName, version, nowUtc) is { } helper
-            ? helper + (sharing ?? PuddleJumper.Core.SharingRecord.ThisPc)()
-            : null;
+    internal static string? Make(string helperFolder, string version, DateTime nowUtc, Func<bool> logsOff, Func<string, string?>? check = null, Func<string>? sharing = null)
+    {
+        string? helper = SupportReport.Build(SupportLogStore.ReadFrom(helperFolder, check), AppName, version, nowUtc);
+        if (helper is null && logsOff()) { return null; }
+        return (helper ?? WithoutHelper(version, nowUtc)) + (sharing ?? PuddleJumper.Core.SharingRecord.ThisPc)();
+    }
+
+    /// <summary>The first lines as <see cref="SupportReport"/> writes them, then that there is no log of the helper's.</summary>
+    private static string WithoutHelper(string version, DateTime nowUtc) =>
+        $"Log file from {AppName}, version {version}\r\nMade {nowUtc.ToString("d MMM yyyy HH:mm", CultureInfo.InvariantCulture)} UTC\r\n\r\n{NoHelperLog}\r\n";
 
     /// <summary>Writes the report as plain text (ASCII, so any editor opens it); the sentence to show the person.</summary>
     internal static string Write(string path, string report)
