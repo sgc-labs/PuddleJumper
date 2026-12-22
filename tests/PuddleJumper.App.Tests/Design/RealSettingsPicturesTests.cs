@@ -25,11 +25,11 @@ public sealed class RealSettingsPicturesTests
     public static TheoryData<BrandMode> Modes => new() { BrandMode.Light, BrandMode.Dark, BrandMode.HighContrast };
 
     /// <summary>The real window in a set, shown out of sight and as tall as it wants to be (the picture is the whole of it).</summary>
-    internal static SettingsWindow Shown(BrandMode mode, bool notesOpen, bool problem, bool standard = false, bool? signIn = null)
+    internal static SettingsWindow Shown(BrandMode mode, bool notesOpen, bool problem, bool standard = false, bool? signIn = null, SharingProgramState sharing = SharingProgramState.UpToDate, int speedMbit = 0)
     {
         using IDisposable theme = BrandTheme.Force(mode);
         using IDisposable high = Contrast.Force(mode == BrandMode.HighContrast);
-        SettingsWindow w = SettingsWindowTests.ShippedWindow(() => new(Now, 0, signIn: signIn));   // a sign-in choice only from the installed copy (MainWindow.NewSettingsWindow): null hides the switch; the Countries card is hidden, as in the app (#249)
+        SettingsWindow w = SettingsWindowTests.ShippedWindow(() => new(Now, speedMbit, signIn: signIn) { ReadSharingProgram = _ => Task.FromResult(sharing) });   // a sign-in choice only from the installed copy (MainWindow.NewSettingsWindow): null hides the switch; the Countries card is hidden, as in the app (#249)
         w.MaxHeight = double.PositiveInfinity;
         if (mode == BrandMode.HighContrast)
         {
@@ -135,6 +135,25 @@ public sealed class RealSettingsPicturesTests
         Assert.Equal("Open Puddle Jumper when I sign in to Windows", w.ASignIn.Content);
         if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-settings-sign-in-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
         w.Close();
+    });
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void TheRealSettingsWindowBeforeTheSharingProgramIsUpdatedDraws(BrandMode mode) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        foreach (int text in (ReadOnlySpan<int>)[100, 225])
+        {
+            using IDisposable size = TextScale.Force(text);
+            SettingsWindow w = Shown(mode, notesOpen: false, problem: false, sharing: SharingProgramState.UpdateReady, speedMbit: 8);
+            Assert.True(Sta.Until(() => w.ASpeedUnknown.IsVisible));   // the speed and the metered switch both say what comes first
+            Assert.False(w.ALimitSpeed.IsEnabled);
+            w.UpdateLayout();
+            BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
+            AssertDrawn(picture, w);
+            if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-settings-old-program-{(text == 100 ? "" : text + "-")}{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
+            w.Close();
+        }
     });
 
     [Fact]

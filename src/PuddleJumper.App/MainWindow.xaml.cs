@@ -668,7 +668,7 @@ public partial class MainWindow : Window
             _settingsOpen = true;
             try
             {
-                ShowSettings(current, speed);
+                ShowSettings(current, speed is { } old ? SnowflakeProxy.SpeedInForce(current.RateMbit, old) : null);   // while both apply the lower holds, so that is the one shown
             }
             finally { _settingsOpen = false; }
             _countsAt = DateTimeOffset.MinValue;   // the lists may have been added or changed: look again at the next answer
@@ -774,15 +774,14 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>The speed limit now in force, in whole megabits a second (0 for none), or null when it cannot be read; a test swaps it.</summary>
+    /// <summary>The number an earlier version's Windows speed limit still holds sharing to (<see cref="SnowflakeProxy.OldSpeedMbit"/>), or null when it cannot be read; a test swaps it.</summary>
     internal Func<int?> ReadSpeedMbit { get; set; } = () =>
     {
         if (TestReadSpeedMbit is { } fake) { return fake(); }
         RealPc.Counts.Reached(RealPcSeam.SpeedLimit);
         try
         {
-            SpeedLimit? limit = new WindowsSpeedLimits().Find(SnowflakeProxy.SpeedLimitName(SnowflakeProxy.ServiceName));
-            return limit is null ? 0 : (int)Math.Min(SnowflakeProxy.MaxMbit, (limit.BitsPerSecond + 999_999) / 1_000_000);
+            return SnowflakeProxy.OldSpeedMbit(new WindowsSpeedLimits(), RealPc.HomeEdition());
         }
         catch (Exception e) when (WindowsSpeedLimits.IsLookupFailure(e) || e is InvalidOperationException)
         {
@@ -1075,7 +1074,7 @@ public partial class MainWindow : Window
     };
 
     /// <summary>Makes the settings window the Settings button shows; a test swaps it for one that touches nothing on this PC.</summary>
-    internal Func<SnowflakeSettings, int?, SettingsWindow> NewSettingsWindow { get; set; } = (current, speed) => new SettingsWindow(current, speed, RealPc.HomeEdition(), SignInStart.Read(), ReleaseChoice.Read());
+    internal Func<SnowflakeSettings, int?, SettingsWindow> NewSettingsWindow { get; set; } = (current, speed) => new SettingsWindow(current, speed, SignInStart.Read(), ReleaseChoice.Read());
 
     private void ShowSettingsWindow(SnowflakeSettings current, int? speed)
     {

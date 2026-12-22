@@ -60,6 +60,32 @@ public sealed class SnowflakeSpeedLimitTests
 
     private static SpeedLimit Ours(int mbit) => new(Exe, mbit * 1_000_000L);
 
+    // ---- the limit in force, as Settings shows it
+
+    [Theory]
+    [InlineData(0, 0, 0)]
+    [InlineData(8, 0, 8)]
+    [InlineData(0, 5, 5)]
+    [InlineData(8, 5, 5)]   // both apply until an approved run moves the old one over, so the lower is what holds
+    [InlineData(3, 5, 3)]
+    public void TheSpeedInForceIsTheLowerOfTheTwo(int program, int old, int inForce) => Assert.Equal(inForce, SnowflakeProxy.SpeedInForce(program, old));
+
+    [Fact]
+    public void TheOldLimitCountsOnlyWhenItIsOursAndNotOnWindowsHome()
+    {
+        string name = SnowflakeProxy.SpeedLimitName(SnowflakeProxy.ServiceName), exe = System.IO.Path.Combine(SnowflakeProxy.RootPath, SnowflakeLayout.ExeName);
+        FakePc pc = new();
+        Assert.Equal(0, SnowflakeProxy.OldSpeedMbit(pc, home: false));
+        pc.Limits[name] = new SpeedLimit(exe, 4_500_000);
+        Assert.Equal(5, SnowflakeProxy.OldSpeedMbit(pc, home: false));   // rounded up, as it is moved over
+        Assert.Equal(0, SnowflakeProxy.OldSpeedMbit(pc, home: true));
+        pc.Limits[name] = new SpeedLimit(@"C:\Other\sgc-snowflake.exe", 4_500_000);
+        Assert.Equal(0, SnowflakeProxy.OldSpeedMbit(pc, home: false));
+        pc.FindLimitFault = new UnauthorizedAccessException();
+        Assert.Throws<UnauthorizedAccessException>(() => SnowflakeProxy.OldSpeedMbit(pc, home: false));   // not "no limit"
+        Assert.Equal(0, SnowflakeProxy.OldSpeedMbit(pc, home: true));   // Home never applies one, so Windows is not asked
+    }
+
     // ---- set-up
 
     [Theory]

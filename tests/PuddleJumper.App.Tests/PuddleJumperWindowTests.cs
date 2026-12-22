@@ -938,6 +938,24 @@ public sealed class PuddleJumperWindowTests
         w.Close();
     });
 
+    [Theory]
+    [InlineData(0, 0, 0)]
+    [InlineData(8, 0, 8)]
+    [InlineData(8, 5, 5)]   // an earlier version's limit in Windows still holds too: the lower is what sharing gets
+    [InlineData(0, 5, 5)]
+    [InlineData(8, null, null)]   // Windows does not say, so no number is shown as if it were in force
+    public void SettingsOpensWithTheSpeedInForce(int program, int? old, int? shows) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        (bool Opened, int? Speed) got = default;
+        var w = new PjWindow { ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true, RateMbit: program), ShowSettings = (_, speed) => got = (true, speed), ReadSpeedMbit = () => old };
+        w.Apply(Reading(), Taken);
+        Task opening = w.OpenSettingsAsync();
+        Assert.True(Sta.Until(() => opening.IsCompleted));
+        Assert.Equal((true, shows), got);
+        w.Close();
+    });
+
     [Fact]
     public void SettingsButtonOpensSettings() => Sta.Run(() =>
     {

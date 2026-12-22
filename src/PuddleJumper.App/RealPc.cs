@@ -52,7 +52,7 @@ internal enum RealPcSeam
     /// <summary>The Tor services on this PC, read from the registry and Tor's settings before the first Start (<see cref="MainWindow.CheckTor"/>).</summary>
     TorServices,
 
-    /// <summary>The Windows edition, read from the registry as Settings opens (<see cref="RealPc.HomeEdition"/>); Windows Home cannot hold a speed limit.</summary>
+    /// <summary>The Windows edition, read from the registry as Settings opens (<see cref="RealPc.HomeEdition"/>): Windows Home never applies a speed limit an earlier version made.</summary>
     WindowsEdition,
 
     /// <summary>The Run entry that starts Puddle Jumper at sign-in, read and written by Settings (<see cref="SignInStart"/>).</summary>
@@ -116,7 +116,7 @@ internal static class RealPc
     /// <summary>Test stand-in for <see cref="HomeEdition"/>; null in the app.</summary>
     internal static Func<bool>? TestHomeEdition { get; set; }
 
-    /// <summary>True on Windows Home, which keeps a speed limit but never applies it; false otherwise or when Windows does not say.</summary>
+    /// <summary>True on Windows Home, which keeps a speed limit an earlier version made and never applies it; false otherwise or when Windows does not say.</summary>
     internal static bool HomeEdition()
     {
         if (TestHomeEdition is { } fake) { return fake(); }

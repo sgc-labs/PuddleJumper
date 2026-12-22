@@ -25,6 +25,20 @@ public static class SnowflakeProxy
     /// <summary>The name of the speed limit for a service: each service its own, so a test never touches the real one's.</summary>
     public static string SpeedLimitName(string service) => "SgcLabs-" + service;
 
+    /// <summary>
+    /// The number an earlier version's Windows speed limit still holds sharing to, in whole megabits a second; 0 when there is none, when the name is another
+    /// program's, and on Windows Home, which never applies one (Windows is then not asked for it). Throws what <see cref="WindowsSpeedLimits.IsLookupFailure"/> knows when Windows does not say.
+    /// </summary>
+    public static int OldSpeedMbit(ISpeedLimits limits, bool home)
+    {
+        if (home) { return 0; }
+        OldSpeedLimit old = new(limits, ServiceName, RootPath, () => false);
+        return old.Counts(old.Find());
+    }
+
+    /// <summary>The speed limit in force when the program holds one and Windows may still hold an old one: the lower, where 0 is none.</summary>
+    public static int SpeedInForce(int programMbit, int oldMbit) => OldSpeedLimit.Lower(programMbit, oldMbit);
+
     /// <summary>The firewall rule name that keeps a service's program off the home network. Each service has its own, like the speed limit.</summary>
     public static string HomeNetworkBlockName(string service) => "SgcLabs-" + service + "-HomeNetwork";
 

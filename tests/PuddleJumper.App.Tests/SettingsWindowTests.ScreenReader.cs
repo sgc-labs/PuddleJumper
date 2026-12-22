@@ -16,7 +16,7 @@ public sealed partial class SettingsWindowTests
     [Fact]
     public void SpeedGuideIsInHelpTextAndSaidWhenShown() => Sta.Run(() =>
     {
-        SettingsWindow w = Make(new Probe(), null, speed: 0);
+        SettingsWindow w = SharingRead(Make(new Probe(), null, speed: 0));
         foreach (UIElement control in new UIElement[] { w.ALimitSpeed, w.ASpeed })
         {
             Assert.Contains(SettingsWindow.SpeedGuideText, HelpOf(control), StringComparison.Ordinal);

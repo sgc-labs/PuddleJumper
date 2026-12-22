@@ -60,7 +60,7 @@ Once the install has succeeded, Windows Installer runs the app's helper as the s
 | Who can start and stop sharing | everyone signed in at the PC, standard accounts included. The service itself can be stopped by administrators and the one account below, and changed or deleted only by administrators |
 | Who sees the numbers and settings | administrators, and one account: the one that had them before an update, or the one that approved a first install while signed in. After a first install as the system, or with the password of an account that is not signed in, there is none, until an administrator presses **Settings** and approves |
 | Firewall rule | `SgcLabs-SgcSnowflake-HomeNetwork`, which only blocks: see [The local network](#the-local-network) |
-| Speed limit | only if one is chosen: a Windows QoS policy, `SgcLabs-SgcSnowflake` |
+| Speed limit | held by the sharing program itself. A Windows QoS policy from an earlier version, `SgcLabs-SgcSnowflake`, is removed once the program holds the limit |
 | Event log source | `SgcSnowflake`, in the Application log. A failed start, or a stop or pause that could not be kept, goes there even with **Keep logs** off |
 
 If the helper cannot do this, the install still succeeds, and an administrator's first **Start sharing** does it. The same goes where a policy turns Windows Installer's rollback off, since Windows then skips this step.
@@ -197,12 +197,12 @@ To update, run the newer setup program. It replaces the sharing program too, and
 |---|---|
 | People at once, 1 to 200 or no limit | 10 |
 | Data each month, and spreading it across the month | no limit |
-| Speed (not on Windows Home) | no limit |
+| Speed | no limit |
 | Pause on battery | on |
 | Pause on a connection Windows calls metered (from Windows 10 version 2004) | on, or off on a PC updated from 0.9.0 or 0.8.0 |
 | Keep logs | on |
 
-Each change needs an administrator; starting and stopping does not. Whether the speed limit holds everything the program sends has not been measured. You cannot set or lock these from outside the PC.
+Each change needs an administrator; starting and stopping does not. The speed limit covers the data passed on for people, sent and received, over IPv4 and IPv6. It is a guide: many very small messages can go past it. You cannot set or lock these from outside the PC.
 
 ## How to block it
 

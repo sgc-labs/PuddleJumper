@@ -136,9 +136,9 @@ public sealed partial class SettingsWindowTests
         public int SharingReads { get; set; }
     }
 
-    private static SettingsWindow Make(Probe p, SnowflakeSettings? settings = null, int? speed = 0, bool home = false, bool? signIn = false, bool checkReleases = true)
+    private static SettingsWindow Make(Probe p, SnowflakeSettings? settings = null, int? speed = 0, bool? signIn = false, bool checkReleases = true)
     {
-        SettingsWindow w = new(settings ?? Now, speed, home, signIn, checkReleases)
+        SettingsWindow w = new(settings ?? Now, speed, signIn, checkReleases)
         {
             WriteSignIn = on => { if (p.SignInThrows is { } e) { throw e; } if (p.SignInWritesBeforeRefusal is { } n && p.SignInWrites.Count >= n) { throw new UnauthorizedAccessException(); } p.SignInWrites.Add(on); },
             WriteReleaseChoice = on => { if (p.ReleasesThrows is { } e) { throw e; } if (p.ReleaseWritesBeforeRefusal is { } n && p.ReleaseWrites.Count >= n) { throw p.ReleaseRefusal ?? new UnauthorizedAccessException(); } p.ReleaseWrites.Add(on); },
@@ -543,7 +543,7 @@ public sealed partial class SettingsWindowTests
     {
         Sta.UseDispatcherContext();
         Probe p = new();
-        SettingsWindow w = Make(p);
+        SettingsWindow w = SharingRead(Make(p));
         w.ALimitSpeed.IsChecked = true;
         w.ASpeed.Text = "6";
         Click(w.ASave);
@@ -601,7 +601,7 @@ public sealed partial class SettingsWindowTests
     {
         Sta.UseDispatcherContext();
         Probe p = new();
-        SettingsWindow w = Make(p, Now with { Capacity = 10, CapGB = 50, CapSpread = true });
+        SettingsWindow w = SharingRead(Make(p, Now with { Capacity = 10, CapGB = 50, CapSpread = true }));
         w.ALimitSpeed.IsChecked = true;
         Looks.ShowOutOfSight(w);
         System.Windows.Controls.TextBox field = (System.Windows.Controls.TextBox)w.FindName(box);
@@ -835,7 +835,7 @@ public sealed partial class SettingsWindowTests
     {
         SettingsWindow w = Make(new Probe());
         Assert.Equal(SettingsWindow.SpeedNoteText, w.ASpeedNote.Text);
-        Assert.Equal("Limits only what Puddle Jumper sends.", w.ASpeedNote.Text);   // no unit and no reason
+        Assert.Equal("Limits what Puddle Jumper sends.", w.ASpeedNote.Text);   // no unit and no reason
         w.Close();
     });
 
@@ -1145,7 +1145,7 @@ public sealed partial class SettingsWindowTests
     [Fact]
     public void AScreenReaderCanToggleEverySwitch() => Sta.Run(() =>
     {
-        SettingsWindow w = Make(new Probe());
+        SettingsWindow w = SharingRead(Make(new Probe()));
         (CheckBox Switch, Func<bool> Follows)[] cases =
         [
             (w.ALimitPeople, () => w.APeople.IsEnabled),
@@ -1203,7 +1203,7 @@ public sealed partial class SettingsWindowTests
     [Fact]
     public void TheSpaceKeyFlipsASwitchAndItsBox() => Sta.Run(() =>
     {
-        SettingsWindow w = Make(new Probe());
+        SettingsWindow w = SharingRead(Make(new Probe()));
         Looks.ShowOutOfSight(w);
         (CheckBox Switch, Func<bool> Follows)[] cases =
         [
@@ -1419,7 +1419,7 @@ public sealed partial class SettingsWindowTests
     [Fact]
     public void NumberBoxesHaveNoClearButtonOverTheText() => Sta.Run(() =>
     {
-        SettingsWindow w = Make(new Probe());
+        SettingsWindow w = SharingRead(Make(new Probe()));
         Looks.UseFluent(w, Looks.Theme.Light);   // the theme the app has: its text boxes carry a clear button when focused
         Looks.ShowOutOfSight(w);
         w.ALimitSpeed.IsChecked = true;

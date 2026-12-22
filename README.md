@@ -37,7 +37,7 @@ It works on 64-bit Windows 10 and Windows 11, on an Intel or AMD processor. Inst
 - Shares in the background and carries on after a restart. **Stop sharing** keeps it off until you start it again
 - Lets every account on the PC start and stop sharing. At most one account sees the numbers and settings in the app
 - Shows how many people you are helping and how much data it has used
-- Limits people at once, data each month and speed (no speed limit on Windows Home). There is no data limit until you set one
+- Limits people at once, data each month and speed. There is no data limit until you set one
 - Pauses on battery or a metered connection
 - Keeps the people you help off your home network with a Windows Firewall rule
 - Tells you when a new version is out

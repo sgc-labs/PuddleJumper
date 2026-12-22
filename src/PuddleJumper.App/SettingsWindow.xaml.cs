@@ -31,9 +31,6 @@ public partial class SettingsWindow : Window
     /// <summary>True while a run of the helper is under way (its progress window may stay up after); for tests.</summary>
     internal bool IsBusy => _busy;
 
-    /// <summary>True on Windows Home, which never applies a speed limit.</summary>
-    private readonly bool _home;
-
     /// <summary>Whether Puddle Jumper starts at sign-in, as read on opening or last saved; null when this copy does not offer it.</summary>
     private bool? _signIn;
 
@@ -58,17 +55,15 @@ public partial class SettingsWindow : Window
     private SharingProgramState _sharing = SharingProgramState.Unknown;
 
     /// <summary>Creates the window on the settings now in use.</summary>
-    /// <param name="speedMbit">The speed limit Windows holds now, in megabits a second (0 for none), or null when it could not be read.</param>
-    /// <param name="homeEdition">True on Windows Home, which never applies a speed limit: the switch is off and greyed out, and says why.</param>
+    /// <param name="speedMbit">The speed limit in force, in megabits a second (0 for none), or null when it could not be read.</param>
     /// <param name="signIn">Whether Puddle Jumper starts at sign-in; null when this copy does not offer it.</param>
-    public SettingsWindow(SnowflakeSettings current, int? speedMbit = 0, bool homeEdition = false, bool? signIn = null, bool checkReleases = true)
+    public SettingsWindow(SnowflakeSettings current, int? speedMbit = 0, bool? signIn = null, bool checkReleases = true)
     {
         ArgumentNullException.ThrowIfNull(current);
         _settings = current;
         _form = new SnowflakeSettingsForm(current, speedMbit ?? 0);
         _originalDay = _form.MonthStartsOnDay;
         _speedKnown = speedMbit is not null;
-        _home = homeEdition;
         _signIn = signIn;
         _checkReleases = checkReleases;
         BrandWindow.Prepare(this);   // a window with no application look (a test) wears one of its own
@@ -86,10 +81,6 @@ public partial class SettingsWindow : Window
         AutomationProperties.SetHelpText(ADay, "A day of the month from 1 to 28.");
         // Facts needed to use a control are in its help text too, so a screen reader that tabs to it hears them.
         AutomationProperties.SetHelpText(ASpeed, "From 1 to " + SnowflakeProxy.MaxMbit.ToString(CultureInfo.CurrentCulture) + ". " + SpeedGuideText);
-        AutomationProperties.SetHelpText(ALimitSpeed, _home ? SpeedHomeText : SpeedGuideText + (_speedKnown ? string.Empty : " " + SpeedUnknownText));
-        ASpeedUnknown.Text = _home ? SpeedHomeText : SpeedUnknownText;
-        // Tab skips a greyed-out switch, so its "i" says why too.
-        if (!SpeedUsable) { AutomationProperties.SetHelpText(ASpeedInfo, ASpeedUnknown.Text); }
         // The battery choice shows only on a PC with a battery; hiding it leaves the saved value alone.
         BatteryShown = BatteryPresence.Reported();
         CancellationTokenSource cancel = new();
@@ -100,8 +91,9 @@ public partial class SettingsWindow : Window
         AGB.Text = _form.MonthGB.ToString("N0", CultureInfo.CurrentCulture);
         ADay.Text = _form.MonthStartsOnDay.ToString(CultureInfo.CurrentCulture);
         ASpread.IsChecked = _form.SpreadMonth;
-        ALimitSpeed.IsChecked = !_home && _form.LimitSpeed;   // a limit Windows Home keeps does nothing there, so it is not shown as on
-        ASpeed.Text = _form.SpeedMbit.ToString(CultureInfo.CurrentCulture);
+        _speedWas = (_form.LimitSpeed, _form.SpeedMbit.ToString(CultureInfo.CurrentCulture));
+        ALimitSpeed.IsChecked = _speedWas.On;
+        ASpeed.Text = _speedWas.Mbit;
         APause.IsChecked = _form.PauseOnBattery;
         AMetered.IsChecked = _form.PauseOnMetered;
         ShowCost(ConnectionCost.NotReported);
@@ -194,6 +186,9 @@ public partial class SettingsWindow : Window
         ShowMetered();
         FocusManager.SetFocusedElement(this, _signIn is null ? ACheckReleases : ASignIn);   // the first thing that can be changed
     }
+
+    /// <summary>The speed limit as the window opened: the switch, and the number in its box.</summary>
+    private readonly (bool On, string Mbit) _speedWas;
 
     /// <summary>True once this copy was found replaced: nothing in the window can be saved or run, so only Close and Open the new version stay on.</summary>
     private bool _replaced;
@@ -378,16 +373,12 @@ public partial class SettingsWindow : Window
         ADay.IsEnabled = ALimitMonth.IsChecked == true;
         ASpread.IsEnabled = ALimitMonth.IsChecked == true;
         ShowSpreadNote();
-        ASpeed.IsEnabled = SpeedUsable && ALimitSpeed.IsChecked == true;
-        ALimitSpeed.IsEnabled = SpeedUsable;
         ADeleteLogs.IsEnabled = !_busy && !_replaced && AKeepLogs.IsChecked != true;   // deleting is for logs that are off: while they are kept Puddle Jumper is writing them
         ADeleteLogsNote.Visibility = AKeepLogs.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        ASpeedUnknown.Visibility = SpeedUsable ?Visibility.Collapsed : Visibility.Visible;   // a switch that is greyed out says why, on Windows Home and when the limit could not be read
-        ASpeedGuide.Visibility = SpeedUsable && ALimitSpeed.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;   // a limit that is on is a guide: said where it is set, not only behind the "i"
         if (_standard || _replaced)
         {
             ALimitPeople.IsEnabled = APeople.IsEnabled = ALimitMonth.IsEnabled = AGB.IsEnabled = ADay.IsEnabled = ASpread.IsEnabled = false;
-            ALimitSpeed.IsEnabled = ASpeed.IsEnabled = APause.IsEnabled = AKeepLogs.IsEnabled = false;
+            APause.IsEnabled = AKeepLogs.IsEnabled = false;
             ADeleteLogsNote.Visibility = Visibility.Collapsed;   // there is no button for it to explain
         }
         if (_replaced)
@@ -398,7 +389,7 @@ public partial class SettingsWindow : Window
         ADayLabel.SetResourceReference(TextBlock.ForegroundProperty, ADay.IsEnabled ? "Brand.Text" : "Brand.TextDisabled");   // the box's own words are greyed with it, as a switch's are
         APeopleUnit.SetResourceReference(TextBlock.ForegroundProperty, APeople.IsEnabled ? "Brand.TextSecondary" : "Brand.TextDisabled");   // and so is each box's unit
         AGBUnit.SetResourceReference(TextBlock.ForegroundProperty, AGB.IsEnabled ? "Brand.TextSecondary" : "Brand.TextDisabled");
-        ASpeedUnit.SetResourceReference(TextBlock.ForegroundProperty, ASpeed.IsEnabled ? "Brand.TextSecondary" : "Brand.TextDisabled");
+        ShowSpeed();
         _ = ShowFieldError();   // a switch turned off takes its box's problem with it; one turned on may bring one
     }
 
@@ -434,7 +425,7 @@ public partial class SettingsWindow : Window
     /// <summary>Said under Delete logs while it is greyed out because the logs are being kept.</summary>
     internal const string DeleteLogsNoteText = "Turn Keep logs off to delete them.";
 
-    /// <summary>Said under the speed limit while it is on: it was not measured whether it holds everything that is sent (the whole note is behind the "i").</summary>
+    /// <summary>Said under the speed limit while it is on: many very small messages can go past it, and the checks sharing makes for itself are not held (docs/snowflake-host-design-notes.md).</summary>
     internal const string SpeedGuideText = "This is only a guide.";
 
     /// <summary>What the metered switch does, for a screen reader and behind its "i": Windows' own word, with the case most people meet.</summary>
@@ -443,11 +434,11 @@ public partial class SettingsWindow : Window
     /// <summary>Said under the metered switch when Windows gave the proxy no answer, as on Windows 10 before version 2004.</summary>
     internal const string MeteredUnknownText = "Windows cannot tell if this connection has limited data, so this does nothing.";
 
-    /// <summary>Said under the greyed-out metered switch when the sharing program is not known to support it and no button here would fix that.</summary>
+    /// <summary>Said under the greyed-out metered and speed switches when the sharing program is not known to support it and no button here would fix that.</summary>
     internal const string MeteredUnavailableText = "Not available right now.";
 
     /// <summary>
-    /// Said under the metered switch, greyed out, while an earlier (or a different) sharing program is in place: Start sharing puts the right one there
+    /// Said under the metered and speed switches, greyed out, while an earlier (or a different) sharing program is in place: Start sharing puts the right one there
     /// (<see cref="ProxyStatus.NoteProgram"/>), once sharing is stopped.
     /// </summary>
     internal const string MeteredFirstText = "Stop sharing, then press Start sharing.";
@@ -465,16 +456,49 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>
+    /// Why the choices that need the sharing program of this version cannot be used now, or nothing: they can, or the program was not looked at yet, or
+    /// this account changes none of them (the line about sharing says who does, and no note names a button this account does not have).
+    /// </summary>
+    private string ProgramNote => _standard || !_sharingLooked || ProgramKnowsThem ? string.Empty
+        : _sharing is SharingProgramState.UpdateReady or SharingProgramState.Different or SharingProgramState.NeedsRepair && !ReplacedLeads ? MeteredFirstText : MeteredUnavailableText;
+
+    /// <summary>Whether the sharing program in place is the one that comes with this version, which knows the metered choice and the speed limit.</summary>
+    private bool ProgramKnowsThem => _sharing == SharingProgramState.UpToDate;
+
+    private bool SpeedUsable => _speedKnown && ProgramKnowsThem;
+
+    /// <summary>
+    /// The speed limit is held by the sharing program, and an earlier one refuses a settings file with that line, so the switch works as the metered one does
+    /// (<see cref="ShowMetered"/>); it is greyed out too when the limit in force could not be read. A greyed-out switch says why.
+    /// </summary>
+    private void ShowSpeed()
+    {
+        bool usable = SpeedUsable;
+        if (!usable)
+        {
+            ALimitSpeed.IsChecked = _speedWas.On;   // a greyed switch shows what is in force
+            ASpeed.Text = _speedWas.Mbit;
+        }
+        ALimitSpeed.IsEnabled = usable && !_standard && !_replaced;
+        ASpeed.IsEnabled = ALimitSpeed.IsEnabled && ALimitSpeed.IsChecked == true;
+        ASpeedUnit.SetResourceReference(TextBlock.ForegroundProperty, ASpeed.IsEnabled ? "Brand.TextSecondary" : "Brand.TextDisabled");
+        string note = _speedKnown ? ProgramNote : SpeedUnknownText;
+        ASpeedUnknown.Text = note;
+        ASpeedUnknown.Visibility = note.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ASpeedGuide.Visibility = usable && ALimitSpeed.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;   // a limit that is on is a guide: said where it is set, not only behind the "i"
+        AutomationProperties.SetHelpText(ALimitSpeed, note.Length > 0 ? SpeedGuideText + " " + note : SpeedGuideText);
+        AutomationProperties.SetHelpText(ASpeedInfo, note);   // Tab skips the greyed switch and lands on its "i"
+    }
+
+    /// <summary>
     /// The metered switch works only with the sharing program that comes with this version: an earlier one refuses a settings file with that line.
     /// Once the program has been checked, a greyed-out switch says why.
     /// </summary>
     private void ShowMetered()
     {
-        bool usable = _sharing == SharingProgramState.UpToDate;
+        bool usable = ProgramKnowsThem;
         AMetered.IsEnabled = usable && !_standard && !_replaced;   // one of the sharing choices only an administrator can change
-        string note = _standard ? string.Empty   // the line about sharing already says who changes it, and no note names a button this account does not have
-            : _sharingLooked && !usable ? (_sharing is SharingProgramState.UpdateReady or SharingProgramState.Different or SharingProgramState.NeedsRepair && !ReplacedLeads ? MeteredFirstText : MeteredUnavailableText)
-            : _cost == ConnectionCost.Unknown ? MeteredUnknownText : string.Empty;
+        string note = ProgramNote is { Length: > 0 } why ? why : !_standard && _cost == ConnectionCost.Unknown ? MeteredUnknownText : string.Empty;
         AMeteredNote.Text = note;
         AMeteredNote.Visibility = note.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         AutomationProperties.SetHelpText(AMetered, note.Length > 0 ? MeteredHelp + " " + note : MeteredHelp);
@@ -483,15 +507,6 @@ public partial class SettingsWindow : Window
 
     /// <summary>Said under the speed limit, which is greyed out, when Windows' speed rule could not be read: why the switch cannot be used, and what to do.</summary>
     internal const string SpeedUnknownText = "Could not read the speed limit. Close and reopen Settings.";
-
-    /// <summary>
-    /// Shown under the speed limit, which is off and greyed out, on Windows Home: Home keeps the Windows rule the limit uses but never applies it.
-    /// Shown whenever the window is open, not behind the "i", and read to a screen reader with the switch.
-    /// </summary>
-    internal const string SpeedHomeText = "Not available on Windows Home.";
-
-    /// <summary>Whether the speed limit can be changed here: Windows can hold it on this PC (not Home) and it was read as the window opened.</summary>
-    private bool SpeedUsable => _speedKnown && !_home;
 
     /// <summary>Takes what is typed into the form, saying nothing and moving nothing; false when a number is not one (the form then has a problem).</summary>
     private bool ReadFormQuietly()
@@ -503,13 +518,10 @@ public partial class SettingsWindow : Window
         _form.PauseOnMetered = AMetered.IsChecked == true;
         _form.KeepLogs = AKeepLogs.IsChecked == true;
         _form.DeleteKept = false;   // not on the form: a yes to deleting the logs is asked at each Save and is for that save only, so one that did not finish leaves nothing changed behind
-        // On Windows Home the form keeps whatever limit Windows holds, so Save never sends one and the switch never counts as changed.
-        if (!_home)
-        {
-            _form.LimitSpeed = ALimitSpeed.IsChecked == true;
-            bool speedOk = TryNumber(ASpeed.Text, out int speed);
-            _form.SpeedMbit = speedOk ? speed : 0;
-        }
+        // What the greyed-out controls hold is never read: Save must not send a speed the program in place would refuse.
+        _form.LimitSpeed = SpeedUsable ? ALimitSpeed.IsChecked == true : _speedWas.On;
+        bool speedOk = TryNumber(SpeedUsable ? ASpeed.Text : _speedWas.Mbit, out int speed);
+        _form.SpeedMbit = speedOk ? speed : 0;
         // A box that is switched off keeps its number; a number that is not a number is a problem only where it matters.
         bool peopleOk = TryNumber(APeople.Text, out int people);
         bool gbOk = TryNumber(AGB.Text, out int gb);
@@ -737,7 +749,7 @@ public partial class SettingsWindow : Window
         return replaced;
     }
 
-    /// <summary>Looks at the sharing program in use: the limited-data switch works only with the one that comes with this version.</summary>
+    /// <summary>Looks at the sharing program in use: the limited-data and speed switches work only with the one that comes with this version.</summary>
     internal async Task CheckSharingAsync()
     {
         SharingProgramState state;
@@ -748,6 +760,7 @@ public partial class SettingsWindow : Window
         _sharing = state;
         _sharingLooked = true;
         ShowMetered();
+        ShowSpeed();
     }
 
     /// <summary>How much of the window the messages above the footer may take before they scroll, so the choices keep room: two fifths of the window's maximum height.</summary>
@@ -1016,8 +1029,8 @@ public partial class SettingsWindow : Window
         else { ACountryState.Text = line; }
     }
 
-    /// <summary>What the speed limit covers: the policy names only the proxy's program.</summary>
-    internal const string SpeedNoteText = "Limits only what Puddle Jumper sends.";
+    /// <summary>What the speed limit covers. What is received is the same data on its other side, so it is held too; the rest of the PC is not.</summary>
+    internal const string SpeedNoteText = "Limits what Puddle Jumper sends.";
 
     /// <summary>
     /// What the logs are for and where they are; keep it as true as the code. With them off, the proxy's log and crash record stop

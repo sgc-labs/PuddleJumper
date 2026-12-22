@@ -13,9 +13,9 @@ public sealed partial class SettingsWindowTests
     private static readonly string[] CloseAndSave = ["AClose", "ASave"];
     private static readonly bool[] OffThenOn = [false, true];
 
-    private static SettingsWindow Standard(Probe p, int? speed = 0, bool home = false, bool? signIn = false)
+    private static SettingsWindow Standard(Probe p, int? speed = 0, bool? signIn = false)
     {
-        SettingsWindow w = Make(p, speed: speed, home: home, signIn: signIn);
+        SettingsWindow w = Make(p, speed: speed, signIn: signIn);
         w.ForStandardAccount();
         return w;
     }
@@ -83,13 +83,13 @@ public sealed partial class SettingsWindowTests
     });
 
     [Theory]
-    [InlineData(false, 0)]
-    [InlineData(true, 10)]   // Windows Home shows a stored speed limit as off: that is not a change for an account that cannot make one
-    public void AStandardAccountSavesWithoutTheHelper(bool home, int speed) => Sta.Run(() =>
+    [InlineData(0)]
+    [InlineData(10)]
+    public void AStandardAccountSavesWithoutTheHelper(int speed) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new();
-        SettingsWindow w = Standard(p, speed: speed, home: home);
+        SettingsWindow w = Standard(p, speed: speed);
         Looks.ShowOutOfSight(w);
         Assert.False(w.HasUnsavedChanges);
         w.ASignIn.IsChecked = true;

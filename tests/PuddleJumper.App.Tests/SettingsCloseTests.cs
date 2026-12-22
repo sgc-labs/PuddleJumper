@@ -111,6 +111,7 @@ public sealed class SettingsCloseTests
     public void EscWithAChangeAsksAndClosingSavesNothing() => Sta.Run(() =>
     {
         (PjSettings w, Run run) = Settings(answer: true);
+        Assert.True(w.CheckSharingAsync().IsCompletedSuccessfully);   // the speed switch works once the sharing program is read
         w.ALimitSpeed.IsChecked = !(w.ALimitSpeed.IsChecked == true);   // a switch is a change too
         Assert.True(Looks.DialogEndedByKey(w, Looks.Esc));
         Assert.Equal([CloseQuestion], run.Asked);
@@ -162,6 +163,7 @@ public sealed class SettingsCloseTests
     public void ALimitTurnedOnAndOffAgainAsksNothing() => Sta.Run(() =>
     {
         (PjSettings w, Run run) = SettingsWithNoLimits(answer: false);
+        Assert.True(w.CheckSharingAsync().IsCompletedSuccessfully);   // the speed switch works once the sharing program is read
         w.ALimitPeople.IsChecked = false;
         w.ALimitMonth.IsChecked = false;
         w.ALimitSpeed.IsChecked = true;       // on from off, with a number of its own typed in

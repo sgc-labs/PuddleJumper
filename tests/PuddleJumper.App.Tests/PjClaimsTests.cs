@@ -133,7 +133,7 @@ public sealed class PjClaimsTests
         // the numbers SetupNotice tells and MainWindow sends
         foreach (string row in new[]
         {
-            "| People at once, 1 to 200 or no limit | 10 |", "| Data each month, and spreading it across the month | no limit |", "| Speed (not on Windows Home) | no limit |",
+            "| People at once, 1 to 200 or no limit | 10 |", "| Data each month, and spreading it across the month | no limit |", "| Speed | no limit |",
             "| Pause on battery | on |", "| Pause on a connection Windows calls metered (from Windows 10 version 2004) | on, or off on a PC updated from 0.9.0 or 0.8.0 |", "| Keep logs | on |",
         })
         {
