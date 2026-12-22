@@ -4,8 +4,8 @@
     {
       "name": "Confirm dialog",
       "show": [
-        "real-confirm-remove-sharing",
-        "real-confirm-remove-sharing-open",
+        "real-confirm-remove-puddle-jumper",
+        "real-confirm-remove-puddle-jumper-open",
         "real-confirm-225",
         "real-confirm-small",
         "real-confirm-small-bottom",
@@ -22,8 +22,8 @@
         "real-main-ready",
         "real-main-paused-metered-open",
         "real-main-past-months",
-        "real-main-paused-225",
-        "real-main-paused-225-bottom",
+        "real-main-stopped-225",
+        "real-main-stopped-225-bottom",
         "real-main-warning"
       ],
       "states": [
@@ -82,18 +82,6 @@
       "states": [
         "real-about*",
         "about-*"
-      ]
-    },
-    {
-      "name": "Setup notice",
-      "show": [
-        "real-setup-notice",
-        "real-setup-notice-open",
-        "real-setup-notice-225",
-        "real-setup-notice-225-bottom"
-      ],
-      "states": [
-        "real-setup-notice*"
       ]
     },
     {
