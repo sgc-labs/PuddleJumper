@@ -22,7 +22,9 @@ public partial class App : Application, IDisposable
     internal string? StartNote { get; init; }
     private UnexpectedErrors? _errors;
     private IDisposable? _look;
+    private ReleaseNews? _news;
     private ReleaseWatch? _releases;
+    private readonly CancellationTokenSource _ending = new();
 
     /// <inheritdoc />
     protected override void OnStartup(StartupEventArgs e)
@@ -48,7 +50,7 @@ public partial class App : Application, IDisposable
             RememberStopped = SharedBefore.RememberStopped,
             Pc = new PcWatch(WindowsPcState.Read),
         };
-        ReleaseNews news = new();   // a newer version, found by the timed check or About's button
+        ReleaseNews news = _news = new();   // a newer version, found by the timed check or About's button, and its download
         string exe = Environment.ProcessPath ?? string.Empty;
         StartWithWindows startup = new(SnowflakeOperations.StartEntryName);   // the name the removal by the installer takes away
         bool ownsSignIn = SignInEntry.Owns(exe, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));   // only the installed copy
@@ -58,7 +60,9 @@ public partial class App : Application, IDisposable
         // A second copy, which only wakes the first, starts it too: running twice is safe,
         // and once the files are gone it finds nothing to do.
         EarlierBetaLeftovers.Start(ownsSignIn, VelopackLeftovers.RemoveForThisPerson, EarlierBetaLeftovers.TraceLine);
-        // The first start after an update to a version that added something shows a note in the main window. Decided before any window is made; a second copy, which
+        // What an update left in the person's folder goes the same way: at once, or once the setup that is still at work there has ended.
+        _ = UpdateLeftovers.Start(ownsSignIn, new UpdateFolder(ReleaseCheck.Source).RemoveLeftovers, Task.Delay, EarlierBetaLeftovers.TraceLine, _ending.Token);
+        // The first start after an update shows a note in the main window. Decided before any window is made; a second copy, which
         // only wakes the first, decides the same and writes nothing new. A copy that could not start again without administrator rights (a start note) writes nothing at all.
         VersionSeen.AtStart(news, mayWrite: StartNote is null);
         Placement.Use(SupportReportFile.AppName);   // the windows reopen where they were left; setup deletes the file under the same name (SetupWording.Facts)
@@ -74,9 +78,9 @@ public partial class App : Application, IDisposable
         if (!_shell.Start(e.Args)) { Shutdown(); return; }   // another copy is running: its tray icon is the one
         if (StartNote is { } note) { _shell.Say(note); }
         // Checks for a newer version a random while after start, then about once a day, unless turned off in Settings.
-        // With the window closed, the tray says it once; the window's card shows it whenever the window is open.
-        news.Found += (_, _) => { if (_shell is { WindowOpen: false } shell && news.Newer is { } newer) { shell.Say(TrayNewer(newer)); } };
-        _releases = new ReleaseWatch(news);
+        // With the window closed, the tray says it once; the window's line shows it whenever the window is open.
+        news.Found += (_, _) => { if (_shell is { WindowOpen: false } shell && news.Update.Version is { } newer) { shell.Say(news.Update.Step == UpdateStep.Ready ? TrayReady(newer) : TrayNewer(newer)); } };
+        _releases = new ReleaseWatch(news.Update);
         _ = _releases.RunAsync();
     }
 
@@ -85,6 +89,13 @@ public partial class App : Application, IDisposable
     {
         ArgumentNullException.ThrowIfNull(newer);
         return "Puddle Jumper " + newer.Text + " is out: open Puddle Jumper to get it.";
+    }
+
+    /// <summary>The same for one that is downloaded and waits for the person's Install.</summary>
+    internal static string TrayReady(ReleaseVersion newer)
+    {
+        ArgumentNullException.ThrowIfNull(newer);
+        return "Puddle Jumper " + newer.Text + " is ready: open Puddle Jumper to install it.";
     }
 
     /// <summary>
@@ -119,6 +130,10 @@ public partial class App : Application, IDisposable
     {
         _releases?.Dispose();   // a check under way is cut short
         _releases = null;
+        _news?.Dispose();   // a download under way ends, and what it left is deleted
+        _news = null;
+        _ending.Cancel();
+        _ending.Dispose();
         _errors?.Dispose();
         _errors = null;
         _look?.Dispose();   // stops following Windows' colours

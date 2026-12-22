@@ -67,7 +67,7 @@ internal enum RealPcSeam
     /// <summary>Windows' own page for a notice about this PC (<see cref="MainWindow.OpenPcSettings"/>).</summary>
     PcSettings,
 
-    /// <summary>The GitHub release list, the app's only internet request: checked after start, about daily, and from About (<see cref="ReleaseCheck.NewestAsync"/>).</summary>
+    /// <summary>GitHub, the only place the app itself asks on the internet: the release list, after start, about daily and from About, and a newer version's setup once the person asks for it (<see cref="ReleaseCheck.NewUpdate"/>).</summary>
     ReleaseFeed,
 
     /// <summary>The user's choice to check for new versions. Settings reads and writes it; each timed check reads it (<see cref="ReleaseChoice"/>).</summary>

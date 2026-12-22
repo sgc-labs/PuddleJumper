@@ -34,7 +34,7 @@ public sealed class RealPcSeamTests
         RealPcSeam.DownloadPage => MainWindow.TestOpenDownloadPage is not null,
         RealPcSeam.WindowsSecurity => MainWindow.TestOpenWindowsSecurity is not null,
         RealPcSeam.PcSettings => MainWindow.TestOpenPcSettings is not null,
-        RealPcSeam.ReleaseFeed => ReleaseCheck.TestNewest is not null,
+        RealPcSeam.ReleaseFeed => ReleaseCheck.TestUpdate is not null,
         RealPcSeam.ReleaseChoice => ReleaseChoice.TestRead is not null && ReleaseChoice.TestWrite is not null,
         RealPcSeam.VersionSeen => VersionSeen.TestRead is not null && VersionSeen.TestWrite is not null,
         RealPcSeam.Clipboard => MainWindow.TestCopyToClipboard is not null,
@@ -64,7 +64,7 @@ public sealed class RealPcSeamTests
         try
         {
             // the check for a newer version: the list of releases is never asked for, and the person's choice is neither read nor written
-            Assert.Null(about.CheckReleases(CancellationToken.None).GetAwaiter().GetResult());
+            Assert.Equal(UpdateAnswer.Unknown, about.News.Update.CheckAsync(CancellationToken.None).GetAwaiter().GetResult());
             Assert.True(ReleaseChoice.Read());
             settings.WriteReleaseChoice(false);
             about.OpenDownloadPage();

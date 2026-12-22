@@ -184,7 +184,7 @@ So an update also moves the people being helped in a quiet install that asks nob
 - About's links and Windows' list of apps are opened through Explorer too, so a browser never gets those rights.
 - The setup window opens the app the same way.
 
-The app tells of a newer version and never installs one. An update needs administrator rights, and an app that asks by itself would teach people to say yes. The setup program is also what the release gate tests.
+The app starts an update only when a person presses **Update**. An update needs administrator rights, and an app that asks by itself would teach people to say yes. The setup program is also what the release gate tests.
 
 ## Signing
 

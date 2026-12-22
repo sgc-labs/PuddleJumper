@@ -419,8 +419,8 @@ public partial class SettingsWindow : Window
     /// <summary>Said while spreading is ticked and no amount is typed yet: what happens at a day's share, which does not need the figure.</summary>
     internal const string SpreadWithoutAmount = "Each day gets 1/30, then it stops until midnight.";
 
-    /// <summary>Note behind the "i" of "Check for new versions": what is asked of GitHub and how often, what GitHub sees, and that nothing is downloaded.</summary>
-    internal const string ReleasesNoteText = "Asks GitHub after each start, then about once a day. GitHub sees your internet address. Nothing is downloaded.";
+    /// <summary>Note behind the "i" of "Check for new versions": what is asked of GitHub and how often, and what GitHub sees.</summary>
+    internal const string ReleasesNoteText = "Asks GitHub after each start, then about once a day. GitHub sees your internet address.";
 
     /// <summary>Said under Delete logs while it is greyed out because the logs are being kept.</summary>
     internal const string DeleteLogsNoteText = "Turn Keep logs off to delete them.";

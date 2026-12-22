@@ -96,7 +96,7 @@ public sealed class WindowAccessTests
     [Fact]
     public void EveryControlHasANameThatSaysWhatIsOnIt() => Sta.Run(() =>
     {
-        PjMain main = new();
+        PjMain main = new(new ProxyStatus(), PjUpdates.Found());   // with the update's card, whose buttons have words only while it is there
         main.Apply(Running, DateTimeOffset.Now);
         foreach (Window w in new Window[] { About(), Settings(), main })
         {

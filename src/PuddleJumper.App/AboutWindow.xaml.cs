@@ -61,14 +61,21 @@ public partial class AboutWindow : Window
 
     /// <summary>Builds the window. Links open through <see cref="AsThePerson.Start"/>, so they never run with administrator rights,
     /// and LICENSE is looked for in the program directory.</summary>
-    public AboutWindow() : this(AsThePerson.Start, AppContext.BaseDirectory) { }
+    public AboutWindow() : this(new ReleaseNews()) { }
+
+    /// <summary>The same with the app's news of a newer version, shared with the main window and the tray.</summary>
+    internal AboutWindow(ReleaseNews news) : this(AsThePerson.Start, AppContext.BaseDirectory, PuddleJumperMark.PrefersStill, news) { }
 
     /// <summary>Builds the window; <paramref name="start"/> opens a file or address (<see cref="AsThePerson.Start"/>, never with administrator rights, outside the tests) and <paramref name="programDir"/> is where LICENSE would be.</summary>
     internal AboutWindow(Func<ProcessStartInfo, Process?> start, string programDir) : this(start, programDir, PuddleJumperMark.PrefersStill) { }
 
     /// <summary>Builds the window, asking <paramref name="prefersStill"/> whether the mark should be still (<see cref="PuddleJumperMark.PrefersStill"/> outside the tests).</summary>
-    internal AboutWindow(Func<ProcessStartInfo, Process?> start, string programDir, Func<bool> prefersStill)
+    internal AboutWindow(Func<ProcessStartInfo, Process?> start, string programDir, Func<bool> prefersStill) : this(start, programDir, prefersStill, new ReleaseNews()) { }
+
+    /// <summary>Builds the window with everything given.</summary>
+    internal AboutWindow(Func<ProcessStartInfo, Process?> start, string programDir, Func<bool> prefersStill, ReleaseNews news)
     {
+        News = news;
         BrandWindow.Prepare(this);   // a window with no application look (a test) wears one of its own
         InitializeComponent();
         BrandWindow.ColourTitleBar(this, hideTitle: true);   // the banner says the name, so the title bar's text is drawn in its own colour (the window keeps its Title)
@@ -77,13 +84,10 @@ public partial class AboutWindow : Window
         _prefersStill = prefersStill;
         CancellationTokenSource closing = new();
         _closing = closing.Token;
-        _close = () =>
-        {
-            closing.Cancel();
-            closing.Dispose();
-        };
-        _found = (_, _) => ShowNewer();
-        _news.Found += _found;
+        _close = closing.Cancel;
+        _updateChanged = (_, _) => ShowNewer();
+        News.Update.Changed += _updateChanged;
+        ShowNewer();   // one found before the window was made is on show from the start
         _motionChanged = OnSystemParameterChanged;
         _tierChanged = (_, _) => RefreshMotion();
         _seen = BrandMotion.WatchSeen(this, UpdateMotion);   // shown or hidden, minimised or restored, the PC locked or disconnected: the mark moves only while someone can see it
@@ -196,7 +200,7 @@ public partial class AboutWindow : Window
         _seen?.Dispose();
         _seen = null;
         _close();                                     // a check still asking is let go: nothing is said into a closed window
-        News.Found -= _found;                         // the news outlives the window: it lets go of it
+        News.Update.Changed -= _updateChanged;        // the news outlives the window: it lets go of it
         Mark?.Stop();                                 // nothing keeps animating once it is closed
         Mark = null;
         AMark.Child = null;
@@ -372,40 +376,44 @@ public partial class AboutWindow : Window
     /// <summary>Said when the list of releases could not be read: offline, an error, or an answer that was not as expected.</summary>
     internal const string CouldNotCheckText = "Could not check. Try again later.";
 
-    /// <summary>Asks for the newest published version; null when it could not be found. <see cref="ReleaseCheck.NewestAsync"/> unless a test sets its own.</summary>
-    internal Func<CancellationToken, Task<ReleaseVersion?>> CheckReleases { get; init; } = ReleaseCheck.NewestAsync;
+    /// <summary>Said by an older copy that still runs after another account updated the app.</summary>
+    internal const string OpenAgainText = "The newest version is installed. Quit Puddle Jumper, then open it again.";
 
-    /// <summary>The app's news of a newer version, shared with the main window and the tray; a window of its own when About is opened by itself (a test).</summary>
-    internal ReleaseNews News
-    {
-        get => _news;
-        init
-        {
-            _news.Found -= _found;
-            _news = value;
-            _news.Found += _found;
-            ShowNewer();   // one found before the window was made is on show from the start
-        }
-    }
+    /// <summary>The app's news of a newer version, shared with the main window and the tray; its own when About is opened by itself (a test).</summary>
+    internal ReleaseNews News { get; }
 
-    private ReleaseNews _news = new();
-    private readonly EventHandler _found;
+    private readonly EventHandler _updateChanged;
 
-    /// <summary>The words on the button that gets a newer version, under this copy's own version.</summary>
+    /// <summary>The words on the button that updates to a newer version, under this copy's own version.</summary>
+    internal static string UpdateText(ReleaseVersion newer) => "Update to " + newer;
+
+    /// <summary>The words on the button when this copy cannot update itself: it opens the download page.</summary>
     internal static string GetVersionText(ReleaseVersion newer) => "Get newer version " + newer;
 
+    /// <summary>Whether the button for the newer version only opens the download page: this copy cannot update itself, or the setup could not be started.</summary>
+    private bool OnlyThePage => News.Update.Step is UpdateStep.PageOnly or UpdateStep.NotStarted;
+
     /// <summary>
-    /// Replaces the check button with the one that gets the newer version. Keyboard focus on the check moves with it,
+    /// Replaces the check button with the one for the newer version, and back when there is none any more. Keyboard focus on the check moves with it,
     /// so a screen reader reads the new button. The main window announces finds by the timed check.
     /// </summary>
     private void ShowNewer()
     {
-        if (News.Newer is not { } newer) { return; }
-        bool wasOnCheck = ACheckNew.IsKeyboardFocused;
-        AGetNew.Content = GetVersionText(newer);
+        if (News.Update.Step == UpdateStep.None || News.Update.Version is not { } newer)
+        {
+            bool wasOnGet = AGetNew.IsKeyboardFocused;
+            ACheckNew.Visibility = Visibility.Visible;
+            AGetNew.Visibility = Visibility.Collapsed;
+            if (wasOnGet) { _ = ACheckNew.Focus(); }
+            return;
+        }
+        bool wasOnCheck = ACheckNew.IsKeyboardFocused || AOpenPage.IsKeyboardFocused;
+        AGetNew.Content = OnlyThePage ? GetVersionText(newer) : UpdateText(newer);
+        AutomationProperties.SetHelpText(AGetNew, OnlyThePage ? MainWindow.DownloadPageHelp : string.Empty);
+        AGetNew.IsEnabled = News.Update.Step is not (UpdateStep.Downloading or UpdateStep.SetupStarting or UpdateStep.SetupOpen);   // on its way already: the main window's line says how far
         AGetNew.Visibility = Visibility.Visible;   // shown before it takes the focus, so it can
         ACheckNew.Visibility = Visibility.Collapsed;
-        ANewState.Visibility = ANewRow.Visibility = Visibility.Collapsed;
+        ANewState.Visibility = ANewRow.Visibility = AOpenPage.Visibility = Visibility.Collapsed;
         if (wasOnCheck) { _ = AGetNew.Focus(); }
     }
 
@@ -425,18 +433,19 @@ public partial class AboutWindow : Window
     {
         if (!ACheckNew.IsEnabled) { return; }
         ACheckNew.IsEnabled = false;   // not twice at once
+        AOpenPage.Visibility = Visibility.Collapsed;
         ShowNewState(CheckingText, SummaryLevel.Paused);
         string said;
         try
         {
-            ReleaseVersion? newest = await CheckReleases(_closing);
+            UpdateAnswer answer = await News.Update.CheckAsync(_closing);   // the main window's line and the tray hear of a newer one too
             if (_closing.IsCancellationRequested) { return; }
-            if (newest is null || !News.KnowsRunning) { said = CouldNotCheckText; }   // without this copy's own version, nothing can be compared
-            else
+            said = answer switch   // "newest" only when that is known; a newer one is shown below
             {
-                _ = News.Offer(newest);   // the main window's card and the tray hear of it too
-                said = NewestText;
-            }
+                UpdateAnswer.UpToDate => NewestText,
+                UpdateAnswer.OpenAgain => OpenAgainText,
+                _ => CouldNotCheckText,
+            };
         }
         catch (OperationCanceledException) { return; }   // the window was closed while it asked
         catch (Exception e) when (e is not OutOfMemoryException) { said = CouldNotCheckText; }
@@ -444,7 +453,7 @@ public partial class AboutWindow : Window
         {
             if (!_closing.IsCancellationRequested) { ACheckNew.IsEnabled = true; }
         }
-        if (News.Newer is not null)
+        if (News.Update.Step != UpdateStep.None)
         {
             ShowNewer();
             FocusUnlessMoved(AGetNew);   // the pressed button is gone, so the keyboard goes to the one in its place, which says the newer version
@@ -452,6 +461,7 @@ public partial class AboutWindow : Window
         }
         FocusUnlessMoved(ACheckNew);   // keyboard focus stays on the button that was pressed
         ShowNewState(said, said == NewestText ? SummaryLevel.Good : SummaryLevel.Warning);
+        AOpenPage.Visibility = said == CouldNotCheckText ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>
@@ -472,7 +482,24 @@ public partial class AboutWindow : Window
         LiveRegion.Say(ANewState, sentence, always: true);   // again, if the same answer comes again on the next press
     }
 
-    private void OnGetNew(object sender, RoutedEventArgs e) => OpenDownloadPage();
+    /// <summary>
+    /// The button for the newer version. The update is shown by the main window's line, so About closes and leaves it to that; a copy that cannot
+    /// update itself opens the download page instead, and About stays.
+    /// </summary>
+    private void OnGetNew(object sender, RoutedEventArgs e)
+    {
+        if (OnlyThePage) { OpenDownloadPage(); return; }
+        AppUpdate update = News.Update;
+        Close();
+        _ = update.Step switch
+        {
+            UpdateStep.Ready => update.InstallAsync(),
+            UpdateStep.Found or UpdateStep.Stopped or UpdateStep.FailedCheck or UpdateStep.NoSpace => update.UpdateAsync(),
+            _ => Task.CompletedTask,
+        };
+    }
+
+    private void OnOpenPage(object sender, RoutedEventArgs e) => OpenDownloadPage();
 
     internal void OnLicence(object sender, RoutedEventArgs e) => Open(StartFor(_programDir, "LICENSE", LicenceOnline), LicenceOnline);
 

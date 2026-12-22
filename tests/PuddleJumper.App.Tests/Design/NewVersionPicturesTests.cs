@@ -7,24 +7,19 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using PuddleJumper.Core;
+using Sgc.Core;
 using Sgc.Shell;
 using Sgc.Shell.Design;
 
 namespace PuddleJumper.App.Tests.Design;
 
 /// <summary>
-/// The pictures of a newer version being out: the real main window with its card, and About after its button found one. With <c>PJ_DESIGN_OUT</c> set
+/// The pictures of a newer version being out: the real main window with its line at every step of the update, and About after its button found one. With <c>PJ_DESIGN_OUT</c> set
 /// they are written as <c>main-new-version-*.png</c>, <c>about-new-version-*.png</c> and, for the button's other answers, <c>about-check-*.png</c>, at 100% and 150%, in the three colour sets.
 /// </summary>
 public sealed class NewVersionPicturesTests
 {
     private static DateTimeOffset Taken => new(new DateTime(2026, 12, 2, 10, 42, 0, DateTimeKind.Unspecified), TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 12, 2, 10, 42, 0)));
-
-    /// <summary>This copy's own version, which About shows; a build with no release's version counts as the first one.</summary>
-    private static ReleaseVersion Own => ReleaseCheck.Running ?? (ReleaseVersion.TryParse("0.9.0", out ReleaseVersion? v) ? v! : throw new InvalidOperationException("0.9.0 is not a version"));
-
-    /// <summary>The version the pictures say is out: the one after this copy's own.</summary>
-    internal static ReleaseVersion Next => ReleaseVersion.TryParse(string.Create(CultureInfo.InvariantCulture, $"{Own.Major}.{Own.Minor}.{Own.Patch + 1}"), out ReleaseVersion? v) ? v! : throw new InvalidOperationException("no version comes after " + Own.Text);
 
     private static readonly SnowflakeReading Helping = new()
     {
@@ -44,56 +39,70 @@ public sealed class NewVersionPicturesTests
 
     [Theory]
     [MemberData(nameof(Modes))]
-    public void TheMainWindowWithANewerVersionsCardIsDrawn(BrandMode mode) => Sta.Run(() =>
+    public void TheMainWindowWithANewerVersionsLineIsDrawn(BrandMode mode) => Sta.Run(() =>
     {
-        Draw(mode, "main-new-version", () =>
+        foreach (UpdateStep step in Enum.GetValues<UpdateStep>().Where(s => s != UpdateStep.None))
         {
-            ReleaseNews news = new(Own);
-            Assert.True(news.Offer(Next));
-            MainWindow w = new(new ProxyStatus(), news);
-            w.Apply(Helping, Taken);
-            Assert.Equal(Visibility.Visible, w.ARelease.Visibility);
-            return w;
-        });
+            Draw(mode, step == UpdateStep.Found ? "main-new-version" : "main-new-version-" + step.ToString().ToLowerInvariant(), () =>
+            {
+                UpdateStandIn update = PjUpdates.StandIn();
+                update.GoTo(step);
+                MainWindow w = new(new ProxyStatus(), new ReleaseNews(update.Update));
+                w.Apply(Helping, Taken);
+                Assert.Equal(Visibility.Visible, w.ARelease.Visibility);
+                return w;
+            });
+        }
     });
 
     [Theory]
     [MemberData(nameof(Modes))]
     public void AboutAfterItsButtonFoundANewerVersionIsDrawn(BrandMode mode) => Sta.Run(() =>
     {
-        Sta.UseDispatcherContext();
-        Draw(mode, "about-new-version", () =>
+        Draw(mode, "about-new-version", () => Pressed(PjUpdates.StandIn(), w => w.AGetNew.Visibility == Visibility.Visible));
+        Draw(mode, "about-new-version-pageonly", () =>
         {
-            AboutWindow w = new(_ => null, Path.GetTempPath(), () => true)
-            {
-                News = new ReleaseNews(Own),
-                CheckReleases = _ => Task.FromResult<ReleaseVersion?>(Next),
-            };
-            w.ACheckNew.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-            Assert.True(Sta.Until(() => w.ACheckNew.IsEnabled && w.AGetNew.Visibility == Visibility.Visible));
+            UpdateStandIn update = PjUpdates.StandIn();
+            update.CanInstall = false;   // a copy that cannot install over itself: the page, and no Update
+            AboutWindow w = Pressed(update, w => w.AGetNew.Visibility == Visibility.Visible);
+            Assert.Equal("Get newer version 0.9.1", w.AGetNew.Content);
             return w;
         });
     });
 
-    /// <summary>The button's other three answers: while it asks, when this is the newest, and when GitHub could not be asked.</summary>
+    /// <summary>The button's other three answers: while it asks, when this is the newest, and when it could not check, which offers the download page.</summary>
     [Theory]
     [MemberData(nameof(Modes))]
     public void AboutCheckAskingNewestAndFailedAreDrawn(BrandMode mode) => Sta.Run(() =>
     {
-        Sta.UseDispatcherContext();
-        TaskCompletionSource<ReleaseVersion?> never = new();
-        Draw(mode, "about-check-asking", () => Pressed(_ => never.Task, answered: false));
-        Draw(mode, "about-check-newest", () => Pressed(_ => Task.FromResult<ReleaseVersion?>(Own), answered: true));
-        Draw(mode, "about-check-failed", () => Pressed(_ => Task.FromResult<ReleaseVersion?>(null), answered: true));
+        Draw(mode, "about-check-asking", () =>
+        {
+            UpdateStandIn update = PjUpdates.StandIn();
+            update.Answering = new TaskCompletionSource().Task;   // never answers
+            return Pressed(update, w => !w.ACheckNew.IsEnabled);
+        });
+        Draw(mode, "about-check-newest", () =>
+        {
+            AboutWindow w = Pressed(PjUpdates.StandIn("0.9.1", "0.9.1"), w => w.ACheckNew.IsEnabled);
+            Assert.Equal(Visibility.Collapsed, w.AOpenPage.Visibility);
+            return w;
+        });
+        Draw(mode, "about-check-failed", () =>
+        {
+            UpdateStandIn update = PjUpdates.StandIn();
+            update.Newest = null;
+            AboutWindow w = Pressed(update, w => w.ACheckNew.IsEnabled);
+            Assert.Equal(Visibility.Visible, w.AOpenPage.Visibility);
+            Assert.Equal(Visibility.Collapsed, w.AGetNew.Visibility);
+            return w;
+        });
     });
 
-    private static AboutWindow Pressed(Func<CancellationToken, Task<ReleaseVersion?>> check, bool answered)
+    private static AboutWindow Pressed(UpdateStandIn update, Func<AboutWindow, bool> until)
     {
-        AboutWindow w = new(_ => null, Path.GetTempPath(), () => true) { News = new ReleaseNews(Own), CheckReleases = check };
+        AboutWindow w = new(_ => null, Path.GetTempPath(), () => true, new ReleaseNews(update.Update));
         w.ACheckNew.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        if (answered) { Assert.True(Sta.Until(() => w.ACheckNew.IsEnabled)); }
-        else { Assert.False(w.ACheckNew.IsEnabled); }
-        Assert.Equal(Visibility.Collapsed, w.AGetNew.Visibility);
+        Assert.True(Sta.Until(() => until(w)));
         return w;
     }
 

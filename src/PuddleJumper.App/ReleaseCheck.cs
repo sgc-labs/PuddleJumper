@@ -3,35 +3,37 @@
 using System.IO;
 using Microsoft.Win32;
 using PuddleJumper.Core;
+using Sgc.Core;
 
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Finds out whether a newer Puddle Jumper is out. The app never downloads or installs it; it only says so
-/// and opens the fixed download page (<see cref="RefusalFixes.DownloadPage"/>).
+/// Puddle Jumper's part of the one-step update (<see cref="AppUpdate"/>): where its releases are, which version this copy is,
+/// and whether this copy may update itself. A copy that may not says a newer version is out and opens the download page
+/// (<see cref="RefusalFixes.DownloadPage"/>).
 /// </summary>
 internal static class ReleaseCheck
 {
-    /// <summary>
-    /// Test replacement for <see cref="NewestAsync"/>; null in the app.
-    /// Note that when <see cref="Running"/> is null (not a release build), nothing is ever newer.
-    /// </summary>
-    internal static Func<CancellationToken, Task<ReleaseVersion?>>? TestNewest { get; set; }
+    /// <summary>Where Puddle Jumper's releases are, how they are named, and the folder an update is kept in.</summary>
+    internal static ReleaseSource Source { get; } = new("sgc-labs", "PuddleJumper", "puddle-jumper-v", "PuddleJumperSetup-", "PuddleJumper", "Puddle Jumper");
 
     /// <summary>The version this copy is, as About shows it; null when it is not of a release's shape (a build of its own), and then nothing is ever newer.</summary>
     internal static ReleaseVersion? Running { get; } = ReleaseVersion.TryParse(AboutWindow.VersionOf(typeof(ReleaseCheck).Assembly), out ReleaseVersion? v) ? v : null;
 
-    /// <summary>The newest version published, or null when it could not be found out.</summary>
-    internal static Task<ReleaseVersion?> NewestAsync(CancellationToken cancel)
+    /// <summary>Test replacement for <see cref="NewUpdate"/>; null in the app.</summary>
+    internal static Func<AppUpdate>? TestUpdate { get; set; }
+
+    /// <summary>The update of the copy that is running. Making it asks nothing yet.</summary>
+    internal static AppUpdate NewUpdate()
     {
-        if (TestNewest is { } fake) { return fake(cancel); }
+        if (TestUpdate is { } fake) { return fake(); }
         RealPc.Counts.Reached(RealPcSeam.ReleaseFeed);
-        return ReleaseFeed.NewestAsync(cancel);
+        return new AppUpdate(Source, Running, IsInstalledCopy);
     }
 
-    /// <summary><paramref name="newest"/> when it is newer than <paramref name="running"/>; null otherwise, and when either is not known.</summary>
-    internal static ReleaseVersion? NewerThan(ReleaseVersion? running, ReleaseVersion? newest) =>
-        running is not null && newest is not null && newest > running ? newest : null;
+    /// <summary>Whether this is the copy the setup installed for the whole PC: only that one is replaced by the setup.</summary>
+    internal static bool IsInstalledCopy() =>
+        SignInEntry.Owns(Environment.ProcessPath, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
 }
 
 /// <summary>
@@ -137,43 +139,43 @@ internal static class ReleaseChoice
 }
 
 /// <summary>
-/// The newer version found while the app runs, shared by the timed check, About, the main window and the tray.
-/// Each newer version is announced once; one not newer than this copy, or than one already announced, changes nothing.
-/// Use on the window's thread only.
+/// What the windows and the tray say about versions, shared by all of them: the update this copy could take (<see cref="Update"/>),
+/// and that this copy was itself just updated. Use on the window's thread only.
 /// </summary>
-internal sealed class ReleaseNews
+internal sealed class ReleaseNews : IDisposable
 {
-    private readonly ReleaseVersion? _running;
+    private ReleaseVersion? _announced;
+    private bool _waits;
+    private bool _updatedPutAway;
+    private bool _updatedSeen;
 
     /// <summary>News for the copy that is running.</summary>
     internal ReleaseNews()
-        : this(ReleaseCheck.Running)
+        : this(ReleaseCheck.NewUpdate())
     {
     }
 
-    /// <summary>News for a copy of the version given (for the tests).</summary>
-    internal ReleaseNews(ReleaseVersion? running) => _running = running;
+    /// <summary>News about the update given (for the tests).</summary>
+    internal ReleaseNews(AppUpdate update)
+    {
+        Update = update;
+        Update.Changed += OnUpdateChanged;
+    }
 
-    /// <summary>Whether this copy's own version is known; when it is not, no version found can be called newer or not.</summary>
-    internal bool KnowsRunning => _running is not null;
+    /// <summary>The one update of this run: checked for, downloaded and installed here, and shown by the main window's line.</summary>
+    internal AppUpdate Update { get; }
 
-    /// <summary>The newest version found that is newer than this copy; null until one is.</summary>
-    internal ReleaseVersion? Newer { get; private set; }
-
-    /// <summary>The version whose note the person put away with Later; its note stays away while the app runs, and a newer one brings it back.</summary>
-    internal ReleaseVersion? PutAway { get; private set; }
-
-    /// <summary>Whether the main window's note is wanted: a newer version is known and its note was not put away.</summary>
-    internal bool NoteWanted => Newer is { } newer && (PutAway is not { } away || newer > away);
-
-    /// <summary>Puts the note for the version known now away, for as long as the app runs.</summary>
-    internal void PutAwayNote() => PutAway = Newer;
+    /// <summary>Raised once for each newer version found, and when a downloaded one waits for the person's Install, for the tray's message.</summary>
+    internal event EventHandler? Found;
 
     /// <summary>
-    /// What this version added, when this start is the first after an update to it (<see cref="VersionSeen.Decide"/>);
+    /// This copy's version, when this start is the first after an update to it (<see cref="VersionSeen.Decide"/>);
     /// null otherwise. Set once, as the app starts, before any window is made.
     /// </summary>
-    internal WhatsNew? Updated { get; set; }
+    internal ReleaseVersion? Updated { get; set; }
+
+    /// <summary>What the version updated to added; null when it added nothing to tell.</summary>
+    internal WhatsNew? Added { get; set; }
 
     /// <summary>Whether the main window's note that Puddle Jumper was updated is wanted: there is one, and it was not put away.</summary>
     internal bool UpdatedNoteWanted => Updated is not null && !_updatedPutAway;
@@ -190,26 +192,68 @@ internal sealed class ReleaseNews
     {
         if (Updated is not { } updated || _updatedSeen) { return false; }
         _updatedSeen = true;
-        if (RemembersSeen) { VersionSeen.Write(updated.Version); }
+        if (RemembersSeen) { VersionSeen.Write(updated); }
         return true;
     }
 
     /// <summary>False in a copy that could not start again without administrator rights, which writes nothing (<see cref="VersionSeen.AtStart(ReleaseNews, bool)"/>).</summary>
     internal bool RemembersSeen { get; set; } = true;
 
-    private bool _updatedPutAway;
-    private bool _updatedSeen;
-
-    /// <summary>Raised when <see cref="Newer"/> changes.</summary>
-    internal event EventHandler? Found;
-
-    /// <summary>Takes in what a check found. True when it is news: newer than this copy and than anything found before.</summary>
-    internal bool Offer(ReleaseVersion? newest)
+    private void OnUpdateChanged(object? sender, EventArgs e)
     {
-        if (ReleaseCheck.NewerThan(_running, newest) is not { } newer || (Newer is { } known && newer <= known)) { return false; }
-        Newer = newer;
+        bool waited = _waits;
+        _waits = Update.Step == UpdateStep.Ready;
+        if (_waits)
+        {
+            if (!waited) { Found?.Invoke(this, EventArgs.Empty); }
+            return;
+        }
+        if (Update.Step is not (UpdateStep.Found or UpdateStep.PageOnly) || Update.Version is not { } newer) { return; }
+        if (_announced is { } last && newer <= last) { return; }
+        _announced = newer;
         Found?.Invoke(this, EventArgs.Empty);
-        return true;
+    }
+
+    /// <summary>Ends the update: a download under way stops and what it left is deleted.</summary>
+    public void Dispose()
+    {
+        Update.Changed -= OnUpdateChanged;
+        Update.Dispose();
+    }
+}
+
+/// <summary>
+/// At each start of the installed copy, removes what an update left in the person's folder (<see cref="UpdateFolder"/>), on a worker thread.
+/// The setup that installed this copy may still be running then, and holds its file: it is tried again every ten minutes, for an hour.
+/// </summary>
+internal static class UpdateLeftovers
+{
+    internal static readonly TimeSpan Every = TimeSpan.FromMinutes(10);
+
+    /// <summary>How often it is tried in one run; what is still there after that goes at the next start.</summary>
+    internal const int Tries = 7;
+
+    /// <summary>Starts the removal, only for the copy installed in Program Files.</summary>
+    /// <param name="installedCopy">Whether this is that copy.</param>
+    /// <param name="remove">Removes what it can; true when nothing is left.</param>
+    /// <param name="wait">Waits between two tries.</param>
+    /// <param name="log">The app's own log; nothing is shown to the person.</param>
+    /// <param name="ending">Cancelled as the app ends.</param>
+    /// <returns>The running task, or null when nothing started. The task never fails: errors are caught and logged.</returns>
+    internal static Task? Start(bool installedCopy, Func<bool> remove, Func<TimeSpan, CancellationToken, Task> wait, Action<string> log, CancellationToken ending) =>
+        installedCopy ? Task.Run(() => RunAsync(remove, wait, log, ending), CancellationToken.None) : null;
+
+    private static async Task RunAsync(Func<bool> remove, Func<TimeSpan, CancellationToken, Task> wait, Action<string> log, CancellationToken ending)
+    {
+        try
+        {
+            for (int i = 1; !remove() && i < Tries; i++) { await wait(Every, ending).ConfigureAwait(false); }
+        }
+        catch (OperationCanceledException) when (ending.IsCancellationRequested) { }   // the app is ending: the next start tries again
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            log("update: what it left was not removed (" + e.GetType().Name + ": " + e.Message + ")");
+        }
     }
 }
 
@@ -217,32 +261,30 @@ internal sealed class ReleaseNews
 /// Checks for a new version at random times, so installed copies do not all ask at once and one PC's checks do not fall at the same hour.
 /// The first comes 5 minutes to 6 hours after each start (nothing is kept between runs), then every 20 to 28 hours.
 /// Reads the person's choice before each check and sends nothing while it is off.
-/// Results go to <see cref="ReleaseNews"/>; a failed check stays silent and is retried at the next one.
+/// A failed check stays silent and is retried at the next one.
 /// </summary>
 internal sealed class ReleaseWatch : IDisposable
 {
     internal static readonly TimeSpan FirstFrom = TimeSpan.FromMinutes(5), FirstTo = TimeSpan.FromHours(6);
     internal static readonly TimeSpan EveryFrom = TimeSpan.FromHours(20), EveryTo = TimeSpan.FromHours(28);
 
-    private readonly ReleaseNews _news;
     private readonly Func<bool> _allowed;
-    private readonly Func<CancellationToken, Task<ReleaseVersion?>> _newest;
+    private readonly Func<CancellationToken, Task> _check;
     private readonly Func<TimeSpan, CancellationToken, Task> _wait;
     private readonly Random _random;
     private readonly CancellationTokenSource _stop = new();
 
-    /// <summary>The check the app runs: the person's choice, the feed, real time and a shared source of chance.</summary>
-    internal ReleaseWatch(ReleaseNews news)
-        : this(news, ReleaseChoice.Read, ReleaseCheck.NewestAsync, Task.Delay, Random.Shared)
+    /// <summary>The check the app runs: the person's choice, the update's own check, real time and a shared source of chance.</summary>
+    internal ReleaseWatch(AppUpdate update)
+        : this(ReleaseChoice.Read, update.CheckAsync, Task.Delay, Random.Shared)
     {
     }
 
     /// <summary>The check with each part given (for the tests).</summary>
-    internal ReleaseWatch(ReleaseNews news, Func<bool> allowed, Func<CancellationToken, Task<ReleaseVersion?>> newest, Func<TimeSpan, CancellationToken, Task> wait, Random random)
+    internal ReleaseWatch(Func<bool> allowed, Func<CancellationToken, Task> check, Func<TimeSpan, CancellationToken, Task> wait, Random random)
     {
-        _news = news;
         _allowed = allowed;
-        _newest = newest;
+        _check = check;
         _wait = wait;
         _random = random;
     }
@@ -257,8 +299,8 @@ internal sealed class ReleaseWatch : IDisposable
         {
             try
             {
-                await _wait(wait, stop);   // back on the window's thread, where the news is used
-                if (_allowed()) { _ = _news.Offer(await _newest(stop)); }
+                await _wait(wait, stop);   // back on the window's thread, where the update is used
+                if (_allowed()) { await _check(stop); }
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested)
             {

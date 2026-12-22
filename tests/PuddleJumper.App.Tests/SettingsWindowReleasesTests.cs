@@ -26,13 +26,13 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void ReleasesNoteGivesTimingGitHubAddressAndNoDownload()
+    public void ReleasesNoteGivesTimingGitHubAndAddress()
     {
         string note = SettingsWindow.ReleasesNoteText;
         Assert.Contains("after each start, then about once a day", note, StringComparison.Ordinal);
         Assert.Contains("GitHub", note, StringComparison.Ordinal);
         Assert.Contains("internet address", note, StringComparison.Ordinal);
-        Assert.Contains("Nothing is downloaded.", note, StringComparison.Ordinal);
+        Assert.DoesNotContain("downloaded", note, StringComparison.OrdinalIgnoreCase);   // an update is, once it is asked for
     }
 
     [Fact]

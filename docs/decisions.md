@@ -77,19 +77,23 @@ Puddle Jumper's own design and architecture decisions, newest first: what was de
 ## The app
 
 **What's new is read from the changelog built into the program, and offered once after an update** (22 Dec 2026, #266). `CHANGELOG.md` is a resource of the app, so About can never say something the changelog does not. About's closed **What's new** has the **Added** lines of the running version and a link to all changes. After an update the main window's footer says "Updated to 0.9.x.", with **What's new** and **Hide**, in the place of the time.
-- Only a version that added something has the note, and a What's new in About.
+- Every update has the note. What's new is in it, and in About, only when the version added something.
 - The note is in the footer because the window does not grow (#282, #290): a card above the figures made it scroll. A problem keeps the footer to itself, and the note waits. It never takes the main button's place or the keyboard.
 - An update is told from a new install by `VersionSeen`, the last version the person has seen started, in `HKCU\Software\SGC Labs\Puddle Jumper`. With no such value nothing is shown: a new install, the same version installed again and an update from 0.9.1 or older look the same. A removal leaves the value of an account that is not signed in, so a newer version installed later counts as an update for that person: it is newer than the one they saw last.
 - The version is written once the note has been on screen, so a start in the tray keeps it for when the window is opened. An older version put back over a newer one shows nothing.
 - Removal deletes `VersionSeen` with the person's other values.
 
-**Telling people a newer version is out reads GitHub's Atom feed of releases** (15 Dec 2026). It never downloads or installs. **Open the download page** goes to a fixed address (`RefusalFixes.DownloadPage`), never to a link from the answer.
+**Telling people a newer version is out reads GitHub's Atom feed of releases** (15 Dec 2026). **Open the download page** goes to a fixed address (`RefusalFixes.DownloadPage`), never to a link from the answer.
 - **Why the feed.** `releases/latest` leaves out pre-releases, and every 0.9.x is one. The API's list has them, but calls without a sign-in share 60 an hour between everyone behind one internet address (https://docs.github.com/en/rest/releases/releases, read 15 Dec 2026). The feed has pre-releases, is not under that limit and leaves drafts out.
 - **Known gaps.** GitHub publishes no schema for the feed. A tag pushed without a release also shows in it, so for the minutes between the tag and the release the app could name a version whose page is not up yet.
 - **When.** A random 5 minutes to 6 hours after each start, then every 20 to 28 hours, and when About's button is pressed. Nothing is kept between runs.
 - **What is read.** Only tags of the form `puddle-jumper-v` and a version (`ReleaseVersion`), ordered by Semantic Versioning 2.0.0, section 11. An entry's id and link must name the same tag of this repository.
 - **The request.** One GET with `User-Agent: PuddleJumper`: no cookies, no sign-in, no identifier. At most 3 redirects, to `https://github.com` only; at most 1 MB and 20 seconds; no document type and no outside files in the XML. A failed timed look says nothing.
 - **The choice** is each person's own: off writes `CheckForNewVersions` = 0 in `HKCU\Software\SGC Labs\Puddle Jumper`. No setting for a whole PC was added; that waits for someone to ask.
+
+**The app downloads its own update and starts its setup, after a click** (23 Dec 2026, sgc-labs/sgc-shared#165). Nobody pays for a download they did not ask for, no setup file waits on the disk, and a withdrawn release is not installed. The code and its reasons are the library's (`lib/sgc-shared/docs/decisions.md`, 23 Dec 2026). A copy that is not the installed one, or runs as administrator, gets the download page instead.
+- **What is checked.** The size and SHA-256 that GitHub's API gives for the setup file, and its hash in the release's `SHA256SUMS.txt`. Both must be there and agree. This proves the file is the one we published on GitHub, the same one a person would get by hand; it does not protect against a taken-over GitHub account.
+- **The API's limit** of 60 calls an hour is met only when a newer version is out. At the limit the app offers the download page.
 
 **The installed copy removes the 0.8.0 beta's per-user copy at each start** (12 and 13 Dec 2026). The update's setup window removes it only for the person who ran it (`EarlierBetaLeftovers`).
 - Only that exact layout goes, never through a link and never recursively. It does nothing as SYSTEM or with an administrator's full token.

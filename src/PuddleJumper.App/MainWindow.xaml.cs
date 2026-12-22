@@ -79,12 +79,14 @@ public partial class MainWindow : Window
         IsVisibleChanged += (_, _) => { Resume(); ChangedSeen(); SayPc(); };
         StateChanged += (_, _) => Resume();
         _look = (_, e) => { if (Contrast.IsHighContrastSetting(e)) { _ = Dispatcher.InvokeAsync(RefreshLook); } };
-        EventHandler found = (_, _) => ShowRelease();
-        News.Found += found;
-        ShowRelease();   // one found before the window was made is on show from the start
+        ARelease.KeyboardLeft += (_, _) => FocusAfterItsButton();
+        UpdateNotice release = new(News.Update, () => OpenDownloadPage());
+        ARelease.Follow(release);   // one found before the window was made is on show from the start
+        DressButtons();
         Closed += (_, _) =>
         {
-            News.Found -= found;
+            ARelease.Follow(null);
+            release.Dispose();   // a download goes on without the window
             _timer.Stop();
             SystemParameters.StaticPropertyChanged -= _look;
             cancel.Cancel();
@@ -196,7 +198,8 @@ public partial class MainWindow : Window
         AAction.Visibility = _action == ControlAction.None ? Visibility.Hidden : Visibility.Visible;   // hidden, not collapsed: the footer keeps its height in every state, so nothing in it moves
         ACheckAgain.Visibility = _action == ControlAction.OpenSecurity ? Visibility.Visible : Visibility.Collapsed;
         // which of the two the footer has room for; a newer version has a card of its own in this window
-        bool changed = NoticeStrip.Pick(summary, update: null, News.UpdatedNoteWanted ? News.Updated?.Version : null).Notice is { First.Does: NoticeAction.WhatsNew };
+        StripNotice? updated = News.UpdatedNoteWanted && News.Updated is { } now ? NoticeStrip.Updated(now, added: News.Added is not null) : null;
+        bool changed = updated is not null && NoticeStrip.Pick(summary, update: null, updated).Notice == updated;
         ShowPc(changed ? null : PcLine(summary));
         ShowChanged(changed);
         // ... but a footer with nothing in it (no button, no time, no note: there is nothing here for this account) is not drawn at all, rather than as an empty bar
@@ -824,29 +827,8 @@ public partial class MainWindow : Window
     /// <summary>Test override for <see cref="OpenDownloadPage"/> in every window unless a test sets its own; null in the app.</summary>
     internal static Action? TestOpenDownloadPage { get; set; }
 
-    /// <summary>The newer version found while the app runs, shared with the timed check, the tray and About.</summary>
+    /// <summary>The newer version found while the app runs and its update, shared with the timed check, the tray and About.</summary>
     internal ReleaseNews News { get; }
-
-    /// <summary>Shows the card for a newer version once one is found and its note was not put away; said to a screen reader as it appears or changes, without moving the keyboard.</summary>
-    private void ShowRelease()
-    {
-        if (!News.NoteWanted || News.Newer is not { } newer) { return; }
-        ARelease.Visibility = Visibility.Visible;   // shown before it is said, so a screen reader can find what it was told about
-        DressButtons();   // its button is the main one, unless a problem with a button of its own is on show
-        LiveRegion.Say(AReleaseText, NoticeStrip.NewVersion(newer).Text);
-    }
-
-    /// <summary>The card's button: the fixed download page, in the browser.</summary>
-    private void OnGetRelease(object sender, RoutedEventArgs e) => OpenDownloadPage();
-
-    /// <summary>Later: the card goes away while the app runs, in this window and any opened after it, until a newer version is found.</summary>
-    private void OnReleaseLater(object sender, RoutedEventArgs e)
-    {
-        News.PutAwayNote();
-        ARelease.Visibility = Visibility.Collapsed;
-        DressButtons();   // the footer action is the main button again
-        FocusAfterItsButton();
-    }
 
     /// <summary>
     /// Where the keyboard goes when the button it was on goes: About. Never Start or Stop, since Enter held down presses again and again, and the person pressed
@@ -863,7 +845,8 @@ public partial class MainWindow : Window
         AChanged.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         if (show)
         {
-            AChangedText.Text = NoticeStrip.Updated(News.Updated!.Version).Text;
+            AChangedText.Text = NoticeStrip.Updated(News.Updated!, added: News.Added is not null).Text;
+            AChangedOpen.Visibility = News.Added is null ? Visibility.Collapsed : Visibility.Visible;   // a version that added nothing has no list to open
             ChangedSeen();
         }
         else if (hadFocus) { FocusAfterItsButton(); }
@@ -1042,7 +1025,7 @@ public partial class MainWindow : Window
             _ = open.Activate();   // already open (the tray's About, pressed again): bring it forward, never a second
             return;
         }
-        _about = new AboutWindow { Owner = this, OpensWhatsNew = showNews, News = News, OpenDownloadPage = () => OpenDownloadPage() };
+        _about = new AboutWindow(News) { Owner = this, OpensWhatsNew = showNews, OpenDownloadPage = () => OpenDownloadPage() };
         if (!_status.AccountCanApprove) { _about.ForStandardAccount(); }   // no answer names a button this account does not have
         try { _ = ShowModal(_about); }
         finally { _about = null; }
@@ -1346,24 +1329,12 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// One main button in the window (<c>DESIGN_SYSTEM.md</c> section 5): while the card for a newer Puddle Jumper leads (<see cref="ReleaseLeads"/>), its Open the download page is the
-    /// filled one and the footer action gives way to the secondary look; otherwise the footer action is. Later on the card stays quiet. Where the footer action is itself Open the
-    /// download page, the card has no button of its own for it.
+    /// One main button in the window (<c>DESIGN_SYSTEM.md</c> section 5): the footer action. A newer version's line has links, which never lead.
     /// </summary>
     private void DressButtons()
     {
-        bool hadFocus = AReleaseGet.IsFocused;
-        AReleaseGet.Visibility = _action == ControlAction.GetUpdate ? Visibility.Collapsed : Visibility.Visible;
-        if (hadFocus && _action == ControlAction.GetUpdate) { FocusManager.SetFocusedElement(this, AAction is { IsVisible: true, IsEnabled: true } ? AAction : AReleaseLater); }   // the same button, in the footer; Later while that one cannot be pressed
-        ActionButton.Dress(AAction, removes: false, givesWay: ReleaseLeads, asksForPermission: _action == ControlAction.PutRight);
-        ActionButton.Lead(AReleaseGet, ReleaseLeads);
+        ActionButton.Dress(AAction, removes: false, asksForPermission: _action == ControlAction.PutRight);
     }
-
-    /// <summary>
-    /// True while the card for a newer Puddle Jumper has the window's main button. With a problem on show a button in the footer stays the main one.
-    /// </summary>
-    internal bool ReleaseLeads => ARelease.Visibility == Visibility.Visible && AReleaseGet.Visibility == Visibility.Visible
-        && !(_shown?.Summary.Level == SummaryLevel.Problem && AAction.Visibility == Visibility.Visible);
 
     /// <summary>
     /// Notes what Windows says about the service when the proxy gave no reading. Not installed: Start sharing puts it there.

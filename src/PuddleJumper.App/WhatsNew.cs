@@ -4,13 +4,14 @@ using System.IO;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 using PuddleJumper.Core;
+using Sgc.Core;
 
 namespace PuddleJumper.App;
 
 /// <summary>
 /// What one version added, from <c>CHANGELOG.md</c>, which is built into the program: the lines of its entry's Added part, in the file's order.
-/// A line keeps the file's <c>**bold**</c>; code marks are dropped and a link keeps only its words. About shows them, and the main window has a note after an
-/// update to a version that has any. The rest of the entry is on the page About links to.
+/// A line keeps the file's <c>**bold**</c>; code marks are dropped and a link keeps only its words. About shows them, and the main window's note
+/// after an update to a version that has any leads there. The rest of the entry is on the page About links to.
 /// </summary>
 internal sealed partial class WhatsNew
 {
@@ -114,7 +115,7 @@ internal enum UpdatedNote
     /// <summary>Nothing: the version seen is this one already.</summary>
     Nothing,
 
-    /// <summary>Remembers this version as seen at once: a new install, an update from 0.9.1 or older (which kept no value), a value that is not a version, a version that added nothing, or one older than the one seen.</summary>
+    /// <summary>Remembers this version as seen at once: a new install, an update from 0.9.1 or older (which kept no value), a value that is not a version, or a version older than the one seen.</summary>
     Remember,
 
     /// <summary>Shows the note in the main window, and remembers this version once the note has been on screen.</summary>
@@ -160,10 +161,11 @@ internal static class VersionSeen
         {
             return;   // refused is not the same as no value: nothing is shown or written, so a note that is due waits for a start that can read
         }
-        switch (Decide(seen, running, entry))
+        switch (Decide(seen, running))
         {
             case UpdatedNote.Show:
-                news.Updated = entry;
+                news.Updated = running;
+                news.Added = entry?.Version == running ? entry : null;
                 break;
             case UpdatedNote.Remember when mayWrite:
                 // Decide never says Remember without a version
@@ -217,16 +219,16 @@ internal static class VersionSeen
     }
 
     /// <summary>
-    /// What to do at start. <paramref name="seen"/> is the value as read, <paramref name="running"/> this copy's version and <paramref name="entry"/> its entry in the changelog.
+    /// What to do at start. <paramref name="seen"/> is the value as read and <paramref name="running"/> this copy's version.
     /// Updated means the value names an older version, and nothing else does; the value of an account that was not signed in outlives a removal, and still says what that person saw last. With no value this may be a new install, the same version installed again, or an update from
-    /// 0.9.1 or older, which kept no value: they cannot be told apart, so none of them is called an update. Only an update to a version that added something shows the note.
+    /// 0.9.1 or older, which kept no value: they cannot be told apart, so none of them is called an update. Every update shows the note, also one that added nothing: it is how a person who pressed Install sees that it worked.
     /// </summary>
-    internal static UpdatedNote Decide(string? seen, ReleaseVersion? running, WhatsNew? entry)
+    internal static UpdatedNote Decide(string? seen, ReleaseVersion? running)
     {
         if (running is null) { return UpdatedNote.Nothing; }   // a build of its own: nothing to compare or keep
         ReleaseVersion? before = ReleaseVersion.TryParse(seen, out ReleaseVersion? v) ? v : null;
         if (before is not null && before == running) { return UpdatedNote.Nothing; }
         bool updated = before is not null && before < running;
-        return updated && entry?.Version == running ? UpdatedNote.Show : UpdatedNote.Remember;
+        return updated ? UpdatedNote.Show : UpdatedNote.Remember;
     }
 }

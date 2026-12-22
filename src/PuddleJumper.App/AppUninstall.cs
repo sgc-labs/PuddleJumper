@@ -101,7 +101,7 @@ internal static partial class AppUninstall
 
     /// <summary>
     /// True for an .exe directly inside one entry folder of ProgramData\Package Cache. Only administrators can change that folder,
-    /// and it is the only place we start a setup from, because the setup's elevated part runs as an administrator.
+    /// and a removal starts a setup from nowhere else, because the setup's elevated part runs as an administrator.
     /// </summary>
     internal static bool IsCachedSetup(string? path, string programData)
     {

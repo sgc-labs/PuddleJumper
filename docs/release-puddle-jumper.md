@@ -45,7 +45,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\Run-ElevatedTests.ps1
 
 - **The notes** (`docs\release-notes-puddle-jumper-<version>.md`) and the listing (`docs\puddle-jumper-store-listing.md`): read every line again against the commit to be tagged. Take a `[to check]` mark out only when its check was done. A second reader checks each claim.
 - **`CHANGELOG.md`**: one line of about twelve words for each change a person can see, with no second sentence and no reason why, under **Added**, **Changed** and **Fixed**, newest version first. **Highlights** only for a big change. The entry goes in before the audit, and the date once it is published (`ChangelogTests`). The app shows a version's **Added** lines in About, and offers them after an update.
-- **`PRIVACY.md`** must name everything the app and the proxy program contact. The app itself makes one request, to GitHub's list of releases; `AppFetchesOnlyTheReleaseListAndNoDownloads` fails if another is added.
+- **`PRIVACY.md`** must name everything the app and the proxy program contact. The app itself asks only GitHub: for its list of releases, for a newer release's hashes, and for its own update when someone presses Update; `AppDownloadsOnlyItsOwnUpdateAndOnlyAfterAClick` fails if another is added.
 - **The country lists**: `geoip-freshness.yml` checks their age every month. `docs\geoip-lists.md` says how to take a newer pair.
 
 Only the version lines may change after the release audit. Anything else a page needs goes in before it.
@@ -164,6 +164,7 @@ gh release verify-asset puddle-jumper-v0.9.3 dist\PuddleJumper\draft-check\Puddl
 
 - The first line runs the whole local gate, then starts the `audit` check on GitHub that the tag rule asks for. Never start that workflow by hand: such a run is not accepted.
 - Stop after the download: compare every file with `SHA256SUMS.txt`, and do step 12. Then publish.
+- The app updates itself only from a release that has `SHA256SUMS.txt`, with the setup program in it by name.
 - The last two lines check the published release, and that a downloaded file is the one in it.
 
 ## 12. Check the draft's files
@@ -194,7 +195,7 @@ The table goes in #3. For each company that flags a file, a false-positive repor
 
 ## If a release is bad
 
-1. **Say so on its release page the same day**, above everything else: what goes wrong, and the steps below. A published release's title and notes can still be changed; its files cannot. A security fault goes in a private advisory first, and the page says only what to do.
+1. **Say so on its release page the same day**, above everything else: what goes wrong, and the steps below. Put `(withdrawn)` in its title: the app from 0.9.3 on then stops offering it. A published release's title and notes can still be changed; its files cannot. A security fault goes in a private advisory first, and the page says only what to do.
 2. **Publish the fix as a new version.** It installs over the bad one and keeps the settings.
 3. **Point the public pages that name the bad version at the one to use** until then.
 

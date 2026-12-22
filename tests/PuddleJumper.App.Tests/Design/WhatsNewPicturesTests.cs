@@ -4,6 +4,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using PuddleJumper.Core;
+using Sgc.Core;
 using Sgc.Shell;
 using Sgc.Shell.Design;
 
@@ -56,7 +57,7 @@ public sealed class WhatsNewPicturesTests
         using IDisposable size = TextScale.Force(text);
         using IDisposable brand = BrandTheme.Force(mode);
         using IDisposable contrast = Contrast.Force(mode == BrandMode.HighContrast);
-        ReleaseNews news = new(V("0.9.1")) { Updated = Entry };
+        ReleaseNews news = new(UpdateStandIn.Nothing(ReleaseCheck.Source)) { Updated = V("0.9.1"), Added = Entry };
         MainWindow w = new(new ProxyStatus(), news);
         try
         {

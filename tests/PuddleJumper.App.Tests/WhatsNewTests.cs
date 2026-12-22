@@ -9,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using Microsoft.Win32;
 using PuddleJumper.Core;
+using Sgc.Core;
 using Sgc.Shell;
 using Sgc.Shell.Design;
 using Sgc.TestSupport;
@@ -138,16 +139,14 @@ public sealed class WhatsNewTests
     [InlineData("0.9.2-beta", "0.9.2", "Show")]
     public void TheStartDecidesFromTheVersionSeen(string? seen, string running, string expected)
     {
-        WhatsNew entry = WhatsNew.For(Sample, V("0.9.2"))!;
-        Assert.Equal(Enum.Parse<UpdatedNote>(expected), VersionSeen.Decide(seen, V(running), entry));
+        Assert.Equal(Enum.Parse<UpdatedNote>(expected), VersionSeen.Decide(seen, V(running)));
     }
 
     [Fact]
-    public void OnlyAnUpdateThatAddedSomethingIsShown()
+    public void EveryUpdateIsShownWhateverItAdded()
     {
-        Assert.Equal(UpdatedNote.Remember, VersionSeen.Decide("0.9.1", V("0.9.2"), null));   // no entry, or nothing added
-        Assert.Equal(UpdatedNote.Remember, VersionSeen.Decide("0.9.1", V("0.9.3"), WhatsNew.For(Sample, V("0.9.2"))));   // another version's entry
-        Assert.Equal(UpdatedNote.Nothing, VersionSeen.Decide("0.9.1", null, null));   // a build of its own
+        Assert.Equal(UpdatedNote.Show, VersionSeen.Decide("0.9.1", V("0.9.3")));   // no entry of its own in the sample
+        Assert.Equal(UpdatedNote.Nothing, VersionSeen.Decide("0.9.1", null));   // a build of its own
     }
 
     [Fact]
@@ -202,7 +201,7 @@ public sealed class WhatsNewTests
 
             // a new install: remembered at once, no note
             VersionSeen.TestRead = () => null;
-            ReleaseNews fresh = new(running);
+            ReleaseNews fresh = PjUpdates.None();
             VersionSeen.AtStart(fresh, true, running, entry);
             Assert.Null(fresh.Updated);
             Assert.Equal([running], written);
@@ -210,7 +209,7 @@ public sealed class WhatsNewTests
             // seen already: nothing
             written.Clear();
             VersionSeen.TestRead = () => running.Text;
-            ReleaseNews same = new(running);
+            ReleaseNews same = PjUpdates.None();
             VersionSeen.AtStart(same, true, running, entry);
             Assert.Null(same.Updated);
             Assert.Empty(written);
@@ -218,35 +217,40 @@ public sealed class WhatsNewTests
             // an update: the note, and nothing remembered until it has been on screen
             written.Clear();
             VersionSeen.TestRead = () => "0.1.0";
-            ReleaseNews updated = new(running);
+            ReleaseNews updated = PjUpdates.None();
             VersionSeen.AtStart(updated, true, running, entry);
-            Assert.Same(entry, updated.Updated);
+            Assert.Equal(running, updated.Updated);
+            Assert.Same(entry, updated.Added);
             Assert.Empty(written);
             updated.UpdatedNoteSeen();
             Assert.Equal([running], written);
 
-            // an update to a version that added nothing: remembered at once, no note
+            // an update to a version that added nothing: the note says the update is in, with nothing to show under it
             written.Clear();
-            ReleaseNews plain = new(V("0.8.0-beta"));
+            ReleaseNews plain = PjUpdates.None();
             VersionSeen.AtStart(plain, true, V("0.8.0-beta"), WhatsNew.For(Sample, V("0.8.0-beta")));
-            Assert.Null(plain.Updated);
+            Assert.Equal(V("0.8.0-beta"), plain.Updated);
+            Assert.Null(plain.Added);
+            Assert.Empty(written);
+            plain.UpdatedNoteSeen();
             Assert.Equal([V("0.8.0-beta")], written);
 
             // a copy that could not start again without administrator rights: the same note, and nothing written, now or once it is seen
             written.Clear();
-            ReleaseNews elevated = new(running);
+            ReleaseNews elevated = PjUpdates.None();
             VersionSeen.AtStart(elevated, false, running, entry);
-            Assert.Same(entry, elevated.Updated);
+            Assert.Equal(running, elevated.Updated);
+            Assert.Same(entry, elevated.Added);
             elevated.UpdatedNoteSeen();
             VersionSeen.TestRead = () => null;
-            VersionSeen.AtStart(new ReleaseNews(running), false, running, entry);
+            VersionSeen.AtStart(PjUpdates.None(), false, running, entry);
             Assert.Empty(written);
 
             // Windows refuses the read: no note and nothing written, so a note that is due is not lost
             foreach (Exception refusal in new Exception[] { new System.Security.SecurityException(), new UnauthorizedAccessException(), new IOException() })
             {
                 VersionSeen.TestRead = () => throw refusal;
-                ReleaseNews unread = new(running);
+                ReleaseNews unread = PjUpdates.None();
                 VersionSeen.AtStart(unread, true, running, entry);
                 Assert.Null(unread.Updated);
                 Assert.Empty(written);
@@ -276,7 +280,7 @@ public sealed class WhatsNewTests
         Action<ReleaseVersion>? write = VersionSeen.TestWrite;
         List<ReleaseVersion> written = [];
         VersionSeen.TestWrite = written.Add;
-        ReleaseNews news = new(V("0.9.2")) { Updated = show ? WhatsNew.For(Sample, V("0.9.2")) : null };
+        ReleaseNews news = new(UpdateStandIn.Nothing(ReleaseCheck.Source)) { Updated = show ? V("0.9.2") : null, Added = WhatsNew.For(Sample, V("0.9.2")) };
         PjWindow w = new(new ProxyStatus(), news);
         return (w, written, () => { w.Close(); VersionSeen.TestWrite = write; });
     }
@@ -457,7 +461,7 @@ public sealed class WhatsNewTests
         Sta.UseDispatcherContext();
         Action<ReleaseVersion>? write = VersionSeen.TestWrite;
         VersionSeen.TestWrite = _ => { };
-        PjWindow w = Design.RealMainPicturesTests.Built(Design.MainMockState.NeedsAdministrator, new ReleaseNews(V("0.9.2")) { Updated = SampleEntry });
+        PjWindow w = Design.RealMainPicturesTests.Built(Design.MainMockState.NeedsAdministrator, new ReleaseNews(UpdateStandIn.Nothing(ReleaseCheck.Source)) { Updated = V("0.9.2"), Added = SampleEntry });
         try
         {
             Looks.ShowOutOfSight(w);

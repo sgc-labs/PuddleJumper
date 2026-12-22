@@ -109,7 +109,7 @@ public sealed class AsThePersonTests
     {
         string about = CodeOnly(File.ReadAllText(Path.Combine(Repo.Root, "src", "PuddleJumper.App", "AboutWindow.xaml.cs")));
         string fixes = CodeOnly(File.ReadAllText(Path.Combine(Repo.Root, "src", "PuddleJumper.App", "RefusalFixes.cs")));
-        Assert.Contains("this(AsThePerson.Start, AppContext.BaseDirectory)", about, StringComparison.Ordinal);
+        Assert.Contains("this(AsThePerson.Start, AppContext.BaseDirectory, PuddleJumperMark.PrefersStill, news)", about, StringComparison.Ordinal);
         Assert.Contains("Apply(fix, App.HandOver, AsThePerson.Start)", fixes, StringComparison.Ordinal);
     }
 

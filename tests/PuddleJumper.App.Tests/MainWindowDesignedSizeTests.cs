@@ -8,6 +8,7 @@ using Sgc.Shell;
 using Sgc.Shell.Design;
 using Xunit.Abstractions;
 using PjMain = PuddleJumper.App.MainWindow;
+using ReleaseVersion = Sgc.Core.ReleaseVersion;
 using SummaryLevel = Sgc.Core.SummaryLevel;
 
 namespace PuddleJumper.App.Tests;
@@ -115,7 +116,7 @@ public sealed class MainWindowDesignedSizeTests(ITestOutputHelper output)
             for (int with = 0; with < 2; with++)
             {
                 Assert.True(ReleaseVersion.TryParse("10.20.30", out ReleaseVersion? wide));   // wider than any version is likely to be
-                ReleaseNews news = new(wide) { Updated = with == 1 ? WhatsNew.For("## [10.20.30] - 2030-01-01\n### Added\n- A line", wide!) : null };
+                ReleaseNews news = new(UpdateStandIn.Nothing(ReleaseCheck.Source)) { Updated = with == 1 ? wide : null, Added = WhatsNew.For("## [10.20.30] - 2030-01-01\n### Added\n- A line", wide!) };
                 PjMain w = RealMainPicturesTests.Built(state, news);
                 try
                 {
@@ -155,7 +156,7 @@ public sealed class MainWindowDesignedSizeTests(ITestOutputHelper output)
     {
         using IDisposable size = TextScale.Force(percent);
         Assert.True(ReleaseVersion.TryParse("10.20.30", out ReleaseVersion? wide));
-        ReleaseNews news = new(wide) { Updated = WhatsNew.For("## [10.20.30] - 2030-01-01\n### Added\n- A line", wide!) };
+        ReleaseNews news = new(UpdateStandIn.Nothing(ReleaseCheck.Source)) { Updated = wide, Added = WhatsNew.For("## [10.20.30] - 2030-01-01\n### Added\n- A line", wide!) };
         PjMain w = RealMainPicturesTests.Built(MainMockState.Helping, news);
         try
         {

@@ -107,6 +107,7 @@ Then the note after an update. `VersionSeen` is in `HKCU\Software\SGC Labs\Puddl
 | Set `VersionSeen` to 0.9.1, install a version that added something, and open the window | "Updated to 0.9.x." with What's new and Hide, on one row with the button. Nothing new scrolls. A screen reader says it once |
 | Press What's new | The time is back. About opens with its What's new open and in view, the keyboard on its header. All changes opens the changelog |
 | Close and open the app again | No note. `VersionSeen` names the running version |
+| The same with a version that added nothing | The note has Hide only |
 | Install on a clean account, and open the window | No note. `VersionSeen` is written |
 | Remove it and install the same version again, also with `/quiet` | No note |
 
@@ -150,10 +151,14 @@ On an installed build older than the newest release, with internet. Only this sh
 
 | Step | Expected |
 |---|---|
-| About, Check for a newer version | The button becomes "Get newer version 0.9.x", and the keyboard stays on it. Pressing it opens the releases page |
-| Main window, after that | A card with the same version |
+| About, Check for a newer version | The button becomes "Update to 0.9.x", and the keyboard stays on it |
+| Main window, after that | A line with the same version and its size |
+| Update, with the window in front | The download shows its progress, then Windows asks for permission. After Yes the new version opens and says it was updated |
+| Update, then No to Windows | The line offers Update again, and `AppData\Local\SGC Labs\Puddle Jumper\Updates` has no setup file |
+| Update, then another window in front | The line says it is ready to install. Nothing asks for permission before Install is pressed |
+| Update, then close the window before the download ends | One notification that it is ready. The window has Install |
 | The same on the newest build | "This is the newest version." |
-| The same with the network off | "Could not check. Try again later." |
+| The same with the network off | "Could not check. Try again later.", with Open the download page |
 | Leave the app running with its window closed, for up to 6 hours | One notification about the newer version |
 | Settings: Check for new versions off, then Save | `CheckForNewVersions` = 0 in the registry. On again: the value is gone |
 

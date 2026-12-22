@@ -243,7 +243,7 @@
                         </DockPanel>
                         <Separator x:Name="ALogsDivider" Style="{DynamicResource Brand.Style.Divider}" />
 
-                        <!-- The app's one request to the internet: on unless turned off, kept for the person, saved without permission, as "Open Puddle Jumper when I sign in to Windows" is. -->
+                        <!-- The one time the app asks the internet by itself: on unless turned off, kept for the person, saved without permission, as "Open Puddle Jumper when I sign in to Windows" is. -->
                         <Grid Margin="20,4">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />

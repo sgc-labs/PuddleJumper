@@ -39,7 +39,7 @@ Puddle Jumper lets people in countries that censor the internet connect to the T
 
 **Before you share**
 
-- The people you help can see your PC's internet address. So can the Tor Project's servers, two servers that help find that address (Google's and BlackBerry's), and GitHub when Puddle Jumper checks for new versions. The websites those people visit cannot.
+- The people you help can see your PC's internet address. So can the Tor Project's servers, two servers that help find that address (Google's and BlackBerry's), and GitHub, for new versions of Puddle Jumper. The websites those people visit cannot.
 - Use only your own connection, if your internet provider's terms allow it. Not a work, school or public network, and not while a VPN is connected.
 
 **This version**

@@ -15,9 +15,9 @@ using PjWindow = PuddleJumper.App.MainWindow;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// Telling people when a newer Puddle Jumper is out: the person's choice, kept in their part of the registry; the news shared by the timed check, About's
-/// button, the main window's card and the tray; the timed check's timing and its switch; About's button and what it says. No test reaches the internet: the
-/// list of releases is always a stand-in.
+/// Telling people when a newer Puddle Jumper is out, and updating to it: the person's choice, kept in their part of the registry; the news shared by the timed
+/// check, About's button, the main window's line and the tray; the timed check's timing and its switch; About's button and what it says; what an update left.
+/// No test reaches the internet or starts a setup: the update is always a stand-in. The update's own steps are tested in sgc-shared.
 /// </summary>
 public sealed class ReleaseCheckTests
 {
@@ -151,39 +151,65 @@ public sealed class ReleaseCheckTests
     // --- the news ---
 
     [Fact]
-    public void OnlyAVersionNewerThanThisAndAnySeenIsNews()
+    public void EachNewerVersionIsToldOnce() => Sta.Run(() =>
     {
-        ReleaseNews news = new(V("0.9.1"));
+        using UpdateStandIn update = PjUpdates.StandIn("0.9.1", "0.9.1");
+        using ReleaseNews news = new(update.Update);
+        List<string?> told = [];
+        news.Found += (_, _) => told.Add(news.Update.Version?.Text);
+        foreach (string? newest in new[] { null, "0.9.0", "0.9.1", "0.9.1-beta" })
+        {
+            update.Newest = newest;
+            Assert.NotEqual(UpdateAnswer.Newer, update.Check());
+        }
+        Assert.Empty(told);
+        update.Newest = "0.9.2";
+        Assert.Equal(UpdateAnswer.Newer, update.Check());
+        _ = update.Check();
+        update.Update.Later();
+        _ = update.Check();
+        Assert.Equal(["0.9.2"], told);
+        update.Newest = "1.0.0";
+        _ = update.Check();
+        Assert.Equal(["0.9.2", "1.0.0"], told);
+    });
+
+    [Fact]
+    public void TheTrayIsNotToldAgainOfAnUpdateThatWentWrong() => Sta.Run(() =>
+    {
+        using UpdateStandIn update = PjUpdates.StandIn();
+        using ReleaseNews news = new(update.Update);
         int told = 0;
         news.Found += (_, _) => told++;
-        Assert.False(news.Offer(null));                  // could not check
-        Assert.False(news.Offer(V("0.9.0")));            // older
-        Assert.False(news.Offer(V("0.9.1")));            // the same
-        Assert.False(news.Offer(V("0.9.1-beta")));       // this version's own pre-release is older
-        Assert.Null(news.Newer);
-        Assert.True(news.Offer(V("0.9.2")));
-        Assert.Equal("0.9.2", news.Newer?.Text);
-        Assert.False(news.Offer(V("0.9.2")));            // told once
-        Assert.False(news.Offer(V("0.9.1")));
-        Assert.True(news.Offer(V("1.0.0")));
-        Assert.Equal(2, told);
-    }
+        update.GoTo(UpdateStep.Downloading);
+        update.Update.Cancel();
+        Assert.True(Sta.Until(() => update.Update.Step == UpdateStep.Found));   // back to the button that offers it
+        Assert.Equal(1, told);
+    });
 
     [Fact]
-    public void APreReleaseOfTheNextVersionIsNewerThanThisOne()
+    public void TheTrayIsToldWhenADownloadedUpdateWaits() => Sta.Run(() =>
     {
-        ReleaseNews news = new(V("0.9.0"));
-        Assert.True(news.Offer(V("0.9.1-rc.1")));
-        Assert.True(news.Offer(V("0.9.1")));   // and the release itself after it
-    }
+        using UpdateStandIn update = PjUpdates.StandIn();
+        using ReleaseNews news = new(update.Update);
+        List<UpdateStep> told = [];
+        news.Found += (_, _) => told.Add(news.Update.Step);
+        update.GoTo(UpdateStep.Ready);
+        _ = update.Check();   // the timed look meanwhile says nothing more
+        Assert.Equal([UpdateStep.Found, UpdateStep.Ready], told);
+    });
 
     [Fact]
-    public void UnknownOwnVersionIsNeverToldOfNewer()
+    public void AVersionWhoseHashesCannotBeHadIsToldOfButOffersOnlyThePage() => Sta.Run(() =>
     {
-        ReleaseNews news = new(null);
-        Assert.False(news.Offer(V("9.9.9")));
-        Assert.Null(news.Newer);
-    }
+        using UpdateStandIn update = PjUpdates.StandIn();
+        update.Vouched = false;
+        using ReleaseNews news = new(update.Update);
+        int told = 0;
+        news.Found += (_, _) => told++;
+        Assert.Equal(UpdateAnswer.Newer, update.Check());
+        Assert.Equal((1, UpdateStep.PageOnly, 0), (told, news.Update.Step, update.Downloads));
+    });
 
     [Fact]
     public void TheRunningVersionIsTheOneAboutShows()
@@ -217,8 +243,7 @@ public sealed class ReleaseCheckTests
     public async Task FirstCheckIn5MinTo6HoursThenEvery20To28()
     {
         Clock clock = new() { Rounds = 3 };
-        ReleaseNews news = new(V("0.9.0"));
-        using ReleaseWatch watch = new(news, () => true, _ => { clock.Asked++; return Task.FromResult<ReleaseVersion?>(V("0.9.1")); }, clock.Wait, new Random(7));
+        using ReleaseWatch watch = new(() => true, _ => { clock.Asked++; return Task.CompletedTask; }, clock.Wait, new Random(7));
         Task running = watch.RunAsync();
         Assert.Equal(4, clock.Waits.Count);   // three checks, and the wait for the fourth
         Assert.Equal(3, clock.Asked);
@@ -228,7 +253,6 @@ public sealed class ReleaseCheckTests
         Assert.Equal(TimeSpan.FromHours(6), ReleaseWatch.FirstTo);
         Assert.Equal(TimeSpan.FromHours(20), ReleaseWatch.EveryFrom);
         Assert.Equal(TimeSpan.FromHours(28), ReleaseWatch.EveryTo);
-        Assert.Equal("0.9.1", news.Newer?.Text);
         watch.Dispose();
         await running.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.True(running.IsCompletedSuccessfully);   // stopping ends it quietly
@@ -240,8 +264,7 @@ public sealed class ReleaseCheckTests
         Clock clock = new() { Rounds = 3 };
         bool[] allowed = [false, true, false];
         int read = 0;
-        ReleaseNews news = new(V("0.9.0"));
-        using ReleaseWatch watch = new(news, () => allowed[read++], _ => { clock.Asked++; return Task.FromResult<ReleaseVersion?>(null); }, clock.Wait, new Random(1));
+        using ReleaseWatch watch = new(() => allowed[read++], _ => { clock.Asked++; return Task.CompletedTask; }, clock.Wait, new Random(1));
         _ = watch.RunAsync();
         Assert.Equal(3, read);
         Assert.Equal(1, clock.Asked);   // only the round where it was on
@@ -251,26 +274,22 @@ public sealed class ReleaseCheckTests
     public void AFailedCheckIsQuietlyTriedAgain()
     {
         Clock clock = new() { Rounds = 3 };
-        ReleaseNews news = new(V("0.9.0"));
-        int told = 0;
-        news.Found += (_, _) => told++;
         int round = 0;
-        using ReleaseWatch watch = new(news, () => true, _ => ++round switch
+        using ReleaseWatch watch = new(() => true, _ => ++round switch
         {
             1 => throw new InvalidOperationException("odd"),
-            2 => Task.FromException<ReleaseVersion?>(new OperationCanceledException()),   // a time limit, not the app stopping
-            _ => Task.FromResult<ReleaseVersion?>(V("0.9.3")),
+            2 => Task.FromException(new OperationCanceledException()),   // a time limit, not the app stopping
+            _ => Task.CompletedTask,
         }, clock.Wait, new Random(2));
         Task running = watch.RunAsync();
         Assert.Equal(3, round);
-        Assert.Equal(1, told);
         Assert.False(running.IsCompleted);   // still waiting for the next
     }
 
     [Fact]
     public void TheRandomTimeIsSpreadAcrossTheWholeWindow()
     {
-        using ReleaseWatch watch = new(new ReleaseNews(V("0.9.0")), () => false, _ => Task.FromResult<ReleaseVersion?>(null), (_, _) => Task.CompletedTask, new Random(3));
+        using ReleaseWatch watch = new(() => false, _ => Task.CompletedTask, (_, _) => Task.CompletedTask, new Random(3));
         TimeSpan[] times = [.. Enumerable.Range(0, 2000).Select(_ => watch.Between(ReleaseWatch.EveryFrom, ReleaseWatch.EveryTo))];
         Assert.All(times, t => Assert.InRange(t, ReleaseWatch.EveryFrom, ReleaseWatch.EveryTo));
         Assert.True(times.Min() < TimeSpan.FromHours(20.5));
@@ -279,37 +298,72 @@ public sealed class ReleaseCheckTests
 
     // --- About's button ---
 
-    private static PjAbout About(Func<CancellationToken, Task<ReleaseVersion?>> check, ReleaseNews? news = null, Action? open = null) =>
-        new(_ => null, Path.GetTempPath()) { CheckReleases = check, News = news ?? new ReleaseNews(V("0.9.0")), OpenDownloadPage = open ?? (() => { }) };
+    private static PjAbout About(UpdateStandIn update, Action? open = null) =>
+        new(_ => null, Path.GetTempPath(), () => true, new ReleaseNews(update.Update)) { OpenDownloadPage = open ?? (() => { }) };
+
+    private static void PressCheck(PjAbout w)
+    {
+        Click(w.ACheckNew);
+        Assert.True(Sta.Until(() => w.ACheckNew.IsEnabled && w.ANewState.Text != PjAbout.CheckingText || w.AGetNew.Visibility == Visibility.Visible));
+    }
 
     [Fact]
     public void AboutHasTheButtonAndNothingIsSaidUntilItIsPressed() => Sta.Run(() =>
     {
-        PjAbout w = About(_ => Task.FromResult<ReleaseVersion?>(null));
+        using UpdateStandIn update = PjUpdates.StandIn();
+        PjAbout w = About(update);
         Assert.Equal("Check for a newer version", w.ACheckNew.Content);
-        Assert.Equal("Asks GitHub, which sees your internet address. Nothing is downloaded.", AutomationProperties.GetHelpText(w.ACheckNew));
-        Assert.Equal(Visibility.Collapsed, w.ANewState.Visibility);
-        Assert.Equal(Visibility.Collapsed, w.AGetNew.Visibility);
+        Assert.Equal("Asks GitHub, which sees your internet address.", AutomationProperties.GetHelpText(w.ACheckNew));
+        foreach (UIElement hidden in new UIElement[] { w.ANewState, w.AGetNew, w.AOpenPage }) { Assert.Equal(Visibility.Collapsed, hidden.Visibility); }
         w.Close();
     });
 
     [Fact]
-    public void AboutSwapsTheCheckForTheGetButton() => Sta.Run(() =>
+    public void AboutSwapsTheCheckForTheUpdateButton() => Sta.Run(() =>
     {
-        Sta.UseDispatcherContext();
-        int opened = 0;
-        ReleaseNews news = new(V("0.9.0"));
-        PjAbout w = About(_ => Task.FromResult<ReleaseVersion?>(V("0.9.2")), news, () => opened++);
-        Click(w.ACheckNew);
-        Assert.True(Sta.Until(() => w.AGetNew.Visibility == Visibility.Visible));
-        Assert.Equal("Get newer version 0.9.2", w.AGetNew.Content);
-        Assert.Equal("Opens in your browser.", AutomationProperties.GetHelpText(w.AGetNew));
+        using UpdateStandIn update = PjUpdates.StandIn(newest: "0.9.2");
+        PjAbout w = About(update, () => Assert.Fail("the page was opened"));
+        PressCheck(w);
+        Assert.Equal("Update to 0.9.2", w.AGetNew.Content);
+        Assert.Equal(string.Empty, AutomationProperties.GetHelpText(w.AGetNew));
         Assert.Equal(Visibility.Collapsed, w.ACheckNew.Visibility);
         Assert.Equal(Visibility.Collapsed, w.ANewState.Visibility);   // the button says it
-        Assert.Equal("0.9.2", news.Newer?.Text);   // the main window and the tray hear of it too
+        Assert.Equal(0, update.Downloads);   // finding it downloads nothing
+        bool closed = false;
+        w.Closed += (_, _) => closed = true;
         Click(w.AGetNew);
-        Assert.Equal(1, opened);
+        Assert.True(closed);   // the main window's line shows the rest
+        Assert.True(Sta.Until(() => update.Downloads == 1));
+        Assert.Equal(UpdateStep.Downloading, update.Update.Step);
+        Assert.Empty(update.Started);
+    });
+
+    [Fact]
+    public void ACopyThatCannotUpdateItselfGetsThePageFromAbout() => Sta.Run(() =>
+    {
+        using UpdateStandIn update = PjUpdates.StandIn(newest: "0.9.2");
+        update.CanInstall = false;
+        int opened = 0;
+        PjAbout w = About(update, () => opened++);
+        PressCheck(w);
+        Assert.Equal("Get newer version 0.9.2", w.AGetNew.Content);
+        Assert.Equal("Opens in your browser.", AutomationProperties.GetHelpText(w.AGetNew));
+        Click(w.AGetNew);
+        Assert.Equal((1, 0), (opened, update.Downloads));
         w.Close();
+    });
+
+    [Fact]
+    public void AboutInstallsAnUpdateThatWaits() => Sta.Run(() =>
+    {
+        using UpdateStandIn update = PjUpdates.StandIn();
+        update.GoTo(UpdateStep.Ready);
+        PjAbout w = About(update);
+        Assert.Equal("Update to 0.9.1", w.AGetNew.Content);
+        Click(w.AGetNew);
+        Assert.True(Sta.Until(() => update.Update.Step == UpdateStep.SetupOpen));
+        Assert.Equal(1, update.Downloads);   // not downloaded again
+        Assert.Single(update.Started);
     });
 
     [Theory]
@@ -323,9 +377,10 @@ public sealed class ReleaseCheckTests
     [InlineData("0.9.0", false, true)]
     public void AboutKeepsKeyboardWherePersonPutIt(string found, bool moved, bool small) => Sta.Run(() =>
     {
-        Sta.UseDispatcherContext();
-        TaskCompletionSource<ReleaseVersion?> answer = new();
-        PjAbout w = About(_ => answer.Task);
+        TaskCompletionSource answer = new();
+        using UpdateStandIn update = PjUpdates.StandIn(newest: found);
+        update.Answering = answer.Task;
+        PjAbout w = About(update);
         using IDisposable screen = Sgc.Shell.ScrollAccess.UseWorkArea(_ => new Rect(-20000, -20000, 1366, small ? 500 : 2000));
         (w.WindowStartupLocation, w.Left, w.Top, w.ShowActivated, w.ShowInTaskbar) = (WindowStartupLocation.Manual, -20000, -20000, false, false);
         w.Show();   // off screen: only a control on show can take the keyboard
@@ -337,7 +392,7 @@ public sealed class ReleaseCheckTests
         Assert.True(Sta.Until(() => Keyboard.FocusedElement != w.ACheckNew));
         if (small) { Assert.True(Sta.Until(() => FocusManager.GetFocusedElement(w) == w.AScroll)); }
         if (moved) { FocusManager.SetFocusedElement(w, w.AClose); }
-        answer.SetResult(V(found));
+        answer.SetResult();
         Assert.True(Sta.Until(() => checking.IsCompleted));
         UIElement expected = moved ? w.AClose : found == "0.9.2" ? w.AGetNew : w.ACheckNew;
         Assert.Same(expected, FocusManager.GetFocusedElement(w));
@@ -345,12 +400,13 @@ public sealed class ReleaseCheckTests
     });
 
     [Fact]
-    public void GetNewerButtonSitsUnderTheVersion() => Sta.Run(() =>
+    public void TheUpdateButtonSitsUnderTheVersion() => Sta.Run(() =>
     {
-        // the two versions are read together: version, then what gets the newer one, in the banner
-        PjAbout w = About(_ => Task.FromResult<ReleaseVersion?>(null));
+        // the two versions are read together: version, then what gets the newer one, in the banner; the page's button comes after what could not be checked
+        using UpdateStandIn update = PjUpdates.StandIn();
+        PjAbout w = About(update);
         StackPanel actions = Assert.IsType<StackPanel>(w.AVersion.Parent);
-        Assert.Equal(new UIElement[] { w.AVersion, w.ACheckNew, w.AGetNew, w.ANewRow }, actions.Children.Cast<UIElement>());
+        Assert.Equal(new UIElement[] { w.AVersion, w.ACheckNew, w.AGetNew, w.ANewRow, w.AOpenPage }, actions.Children.Cast<UIElement>());
         w.Close();
     });
 
@@ -358,7 +414,8 @@ public sealed class ReleaseCheckTests
     public void TheMarkOnTheBandTakesTheBandsColours() => Sta.Run(() =>
     {
         // the band is dark in every theme: the check's mark sits on it, the problem mark under it does not
-        PjAbout w = About(_ => Task.FromResult<ReleaseVersion?>(null));
+        using UpdateStandIn update = PjUpdates.StandIn();
+        PjAbout w = About(update);
         Assert.Equal((true, false), (w.ANewMark.OnHeader, w.AProblemMark.OnHeader));
         w.Close();
     });
@@ -366,39 +423,74 @@ public sealed class ReleaseCheckTests
     [Fact]
     public void AboutSaysThisIsTheNewestWhenNothingNewerIsOut() => Sta.Run(() =>
     {
-        Sta.UseDispatcherContext();
-        PjAbout w = About(_ => Task.FromResult<ReleaseVersion?>(V("0.9.0")));
-        Click(w.ACheckNew);
-        Assert.True(Sta.Until(() => w.ACheckNew.IsEnabled && w.ANewState.Text != PjAbout.CheckingText));
+        using UpdateStandIn update = PjUpdates.StandIn(newest: "0.9.0");
+        PjAbout w = About(update);
+        PressCheck(w);
         Assert.Equal(PjAbout.NewestText, w.ANewState.Text);
         Assert.Equal(Visibility.Collapsed, w.AGetNew.Visibility);
+        Assert.Equal(Visibility.Collapsed, w.AOpenPage.Visibility);
         w.Close();
     });
 
     [Fact]
-    public void AboutWithoutItsOwnVersionSaysItCouldNotCheck() => Sta.Run(() =>
+    public void ACopyThatFindsNothingOutSaysItCouldNotCheck() => Sta.Run(() =>
     {
-        // a copy whose own version cannot be read cannot tell whether what GitHub lists is newer: it could not check
+        // the copy the other window tests use, whose own version is not known: it cannot tell whether anything is newer
         Sta.UseDispatcherContext();
-        PjAbout w = About(_ => Task.FromResult<ReleaseVersion?>(V("0.9.2")), new ReleaseNews(running: null));
-        Click(w.ACheckNew);
-        Assert.True(Sta.Until(() => w.ACheckNew.IsEnabled && w.ANewState.Text != PjAbout.CheckingText));
+        PjAbout w = new(_ => null, Path.GetTempPath(), () => true, PjUpdates.None());
+        PressCheck(w);
         Assert.Equal(PjAbout.CouldNotCheckText, w.ANewState.Text);
+        w.Close();
+    });
+
+    [Fact]
+    public void AnOlderCopyThatStillRunsIsToldToOpenAgain() => Sta.Run(() =>
+    {
+        using UpdateStandIn update = PjUpdates.StandIn();
+        update.Installed = "0.9.1";
+        PjAbout w = About(update);
+        PressCheck(w);
+        Assert.Equal("The newest version is installed. Quit Puddle Jumper, then open it again.", w.ANewState.Text);
         Assert.Equal(Visibility.Collapsed, w.AGetNew.Visibility);
+        Assert.Equal(Visibility.Collapsed, w.AOpenPage.Visibility);
+        w.Close();
+    });
+
+    [Fact]
+    public void AboutsButtonIsOffWhileTheUpdateIsOnItsWay() => Sta.Run(() =>
+    {
+        using UpdateStandIn update = PjUpdates.StandIn();
+        update.GoTo(UpdateStep.Downloading);
+        PjAbout w = About(update);
+        Assert.Equal("Update to 0.9.1", w.AGetNew.Content);
+        Assert.False(w.AGetNew.IsEnabled);
+        update.Update.Cancel();
+        Assert.True(Sta.Until(() => w.AGetNew.IsEnabled));
         w.Close();
     });
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AboutSaysPlainlyWhenItCouldNotCheck(bool throws) => Sta.Run(() =>
+    [InlineData("no answer")]
+    [InlineData("an error")]
+    public void AboutSaysPlainlyWhenItCouldNotCheckAndOffersThePage(string why) => Sta.Run(() =>
     {
-        Sta.UseDispatcherContext();
-        PjAbout w = About(_ => throws ? Task.FromException<ReleaseVersion?>(new InvalidOperationException()) : Task.FromResult<ReleaseVersion?>(null));
-        Click(w.ACheckNew);
-        Assert.True(Sta.Until(() => w.ACheckNew.IsEnabled && w.ANewState.Text != PjAbout.CheckingText));
+        using UpdateStandIn update = PjUpdates.StandIn();
+        if (why == "no answer") { update.Newest = null; }
+        if (why == "an error") { update.Answering = Task.FromException(new InvalidOperationException()); }
+        int opened = 0;
+        PjAbout w = About(update, () => opened++);
+        PressCheck(w);
         Assert.Equal(PjAbout.CouldNotCheckText, w.ANewState.Text);
         Assert.Equal(Visibility.Collapsed, w.AGetNew.Visibility);
+        Assert.Equal(Visibility.Visible, w.AOpenPage.Visibility);
+        Assert.Equal("Open the download page", w.AOpenPage.Content);
+        Assert.Equal("Opens in your browser.", AutomationProperties.GetHelpText(w.AOpenPage));
+        Click(w.AOpenPage);
+        Assert.Equal((1, 0), (opened, update.Downloads));
+        (update.Newest, update.Answering) = ("0.9.0", Task.CompletedTask);
+        PressCheck(w);   // the next press can still find out
+        Assert.Equal(PjAbout.NewestText, w.ANewState.Text);
+        Assert.Equal(Visibility.Collapsed, w.AOpenPage.Visibility);
         w.Close();
     });
 
@@ -406,51 +498,51 @@ public sealed class ReleaseCheckTests
     public void AboutPutsAShapeBesideWhatTheCheckCameTo() => Sta.Run(() =>
     {
         // never by words alone or colour alone: a ring while it asks, a disc for "newest", a triangle for "could not check"
-        Sta.UseDispatcherContext();
-        TaskCompletionSource<ReleaseVersion?> answer = new();
-        PjAbout w = About(_ => answer.Task);
+        TaskCompletionSource answer = new();
+        using UpdateStandIn update = PjUpdates.StandIn(newest: "0.9.0");
+        update.Answering = answer.Task;
+        PjAbout w = About(update);
         Assert.Equal(Visibility.Collapsed, w.ANewRow.Visibility);
         Click(w.ACheckNew);
         Assert.Equal(Visibility.Visible, w.ANewRow.Visibility);
         Assert.Equal(SummaryLevel.Paused, w.ANewMark.Level);
-        answer.SetResult(V("0.9.0"));
+        answer.SetResult();
         Assert.True(Sta.Until(() => w.ACheckNew.IsEnabled && w.ANewState.Text != PjAbout.CheckingText));
         Assert.Equal(SummaryLevel.Good, w.ANewMark.Level);
+        update.Newest = null;
+        PressCheck(w);
+        Assert.Equal(PjAbout.CouldNotCheckText, w.ANewState.Text);
+        Assert.Equal(SummaryLevel.Warning, w.ANewMark.Level);
+        Assert.Equal(Visibility.Visible, w.ANewRow.Visibility);
         w.Close();
-        PjAbout failed = About(_ => Task.FromResult<ReleaseVersion?>(null));
-        Click(failed.ACheckNew);
-        Assert.True(Sta.Until(() => failed.ACheckNew.IsEnabled && failed.ANewState.Text != PjAbout.CheckingText));
-        Assert.Equal(PjAbout.CouldNotCheckText, failed.ANewState.Text);
-        Assert.Equal(SummaryLevel.Warning, failed.ANewMark.Level);
-        Assert.Equal(Visibility.Visible, failed.ANewRow.Visibility);
-        failed.Close();
     });
 
     [Fact]
     public void AboutAsksOnceAtATimeAndSaysItIsChecking() => Sta.Run(() =>
     {
-        Sta.UseDispatcherContext();
-        TaskCompletionSource<ReleaseVersion?> answer = new();
-        int asked = 0;
-        PjAbout w = About(_ => { asked++; return answer.Task; });
-        Click(w.ACheckNew);
+        TaskCompletionSource answer = new();
+        using UpdateStandIn update = PjUpdates.StandIn();
+        update.Answering = answer.Task;
+        PjAbout w = About(update);
+        Task first = w.CheckNewAsync();
         Assert.Equal(PjAbout.CheckingText, w.ANewState.Text);
         Assert.False(w.ACheckNew.IsEnabled);
-        Click(w.ACheckNew);
-        Assert.Equal(1, asked);
-        answer.SetResult(null);
+        Assert.True(w.CheckNewAsync().IsCompleted);   // a second press asks nothing
+        Assert.False(first.IsCompleted);
+        update.Newest = null;
+        answer.SetResult();
         Assert.True(Sta.Until(() => w.ACheckNew.IsEnabled));
         w.Close();
     });
 
     [Fact]
-    public void AboutOpensWithGetButtonForAVersionFoundBefore() => Sta.Run(() =>
+    public void AboutOpensWithTheButtonForAVersionFoundBefore() => Sta.Run(() =>
     {
-        ReleaseNews news = new(V("0.9.0"));
-        Assert.True(news.Offer(V("0.9.3")));
-        PjAbout w = About(_ => Task.FromResult<ReleaseVersion?>(null), news);
+        using UpdateStandIn update = PjUpdates.StandIn(newest: "0.9.3");
+        update.GoTo(UpdateStep.Found);
+        PjAbout w = About(update);
         Assert.Equal(Visibility.Visible, w.AGetNew.Visibility);
-        Assert.Equal("Get newer version 0.9.3", w.AGetNew.Content);
+        Assert.Equal("Update to 0.9.3", w.AGetNew.Content);
         Assert.Equal(Visibility.Collapsed, w.ACheckNew.Visibility);
         w.Close();
     });
@@ -458,64 +550,109 @@ public sealed class ReleaseCheckTests
     [Fact]
     public void OpenAboutHearsOfNewsUntilClosed() => Sta.Run(() =>
     {
-        ReleaseNews news = new(V("0.9.0"));
-        PjAbout w = About(_ => Task.FromResult<ReleaseVersion?>(null), news);
-        Assert.True(news.Offer(V("0.9.1")));
-        Assert.Equal("Get newer version 0.9.1", w.AGetNew.Content);
+        using UpdateStandIn update = PjUpdates.StandIn();
+        PjAbout w = About(update);
+        _ = update.Check();   // the timed check, while About is open
+        Assert.Equal("Update to 0.9.1", w.AGetNew.Content);
         Assert.Equal(Visibility.Visible, w.AGetNew.Visibility);
         Assert.Equal(Visibility.Collapsed, w.ACheckNew.Visibility);
         w.Close();
-        Assert.True(news.Offer(V("0.9.2")));
-        Assert.Equal("Get newer version 0.9.1", w.AGetNew.Content);   // a closed window is not told
+        update.Newest = "0.9.2";
+        _ = update.Check();
+        Assert.Equal("Update to 0.9.1", w.AGetNew.Content);   // a closed window is not told
     });
 
-    // --- the main window's card and the tray ---
+    // --- the main window's line and the tray ---
+
+    // the line keeps a size and its unit, and its last two words, together
+    private static string Said(PjWindow w) => w.ARelease.Text.Text.Replace('\u00A0', ' ');
 
     [Fact]
-    public void TheMainWindowShowsTheCardOnceANewerVersionIsFound() => Sta.Run(() =>
+    public void TheMainWindowShowsTheLineOnceANewerVersionIsFound() => Sta.Run(() =>
     {
-        Sta.UseDispatcherContext();
-        ReleaseNews news = new(V("0.9.0"));
-        PjWindow w = new(new ProxyStatus(), news);
-        int opened = 0;
-        w.OpenDownloadPage = () => opened++;
+        using UpdateStandIn update = PjUpdates.StandIn();
+        using ReleaseNews news = new(update.Update);
+        PjWindow w = new(new ProxyStatus(), news) { OpenDownloadPage = () => Assert.Fail("the page was opened") };
         try
         {
             Assert.Equal(Visibility.Collapsed, w.ARelease.Visibility);
-            Assert.True(news.Offer(V("0.9.1")));
+            _ = update.Check();
             Assert.Equal(Visibility.Visible, w.ARelease.Visibility);
-            Assert.Equal("Puddle Jumper 0.9.1 is out.", w.AReleaseText.Text);
-            Assert.Equal("Open the download page", w.AReleaseGet.Content);
-            Assert.Equal(PjWindow.DownloadPageHelp, AutomationProperties.GetHelpText(w.AReleaseGet));
-            Click(w.AReleaseGet);
-            Assert.Equal(1, opened);
-            Assert.True(news.Offer(V("0.9.2")));
-            Assert.Equal("Puddle Jumper 0.9.2 is out.", w.AReleaseText.Text);
+            Assert.Equal("Version 0.9.1 is out (59 MB).", Said(w));
+            Assert.Equal("Update", w.ARelease.First.Content);
+            Assert.Equal(0, update.Downloads);   // only on the person's click
+            PjUpdates.Settle();
+            Click(w.ARelease.First);
+            Assert.True(Sta.Until(() => update.Downloads == 1));
         }
         finally
         {
             w.Close();
         }
-        Assert.True(news.Offer(V("0.9.3")));   // a closed window has let go of the news: nothing is said into it
+        Assert.Equal(UpdateStep.Downloading, update.Update.Step);   // closing the window lets it go on
+        string last = Said(w);
+        update.Come(50);
+        Assert.True(Sta.Until(() => update.Update.Percent == 50));
+        Assert.Equal(last, Said(w));   // a closed window has let go of it
     });
 
     [Fact]
-    public void LaterPutsTheCardAwayUntilANewerVersionIsFound() => Sta.Run(() =>
+    public void ACopyThatCannotUpdateItselfGetsThePageFromTheLine() => Sta.Run(() =>
     {
-        Sta.UseDispatcherContext();
-        ReleaseNews news = new(V("0.9.0"));
-        Assert.True(news.Offer(V("0.9.1")));
+        using UpdateStandIn update = PjUpdates.StandIn();
+        update.GoTo(UpdateStep.PageOnly);
+        using ReleaseNews news = new(update.Update);
+        int opened = 0;
+        PjWindow w = new(new ProxyStatus(), news) { OpenDownloadPage = () => opened++ };
+        try
+        {
+            Assert.Equal("Version 0.9.1 is out.", Said(w));
+            Assert.Equal("Download page", w.ARelease.First.Content);
+            PjUpdates.Settle();
+            Click(w.ARelease.First);
+            Assert.Equal((1, 0), (opened, update.Downloads));
+        }
+        finally
+        {
+            w.Close();
+        }
+    });
+
+    [Fact]
+    public void LaterLeavesTheKeyboardWhereAnEnterHeldDownStopsNothing() => Sta.Run(() =>
+    {
+        using UpdateStandIn update = PjUpdates.StandIn();
+        update.GoTo(UpdateStep.Found);
+        using ReleaseNews news = new(update.Update);
         PjWindow w = new(new ProxyStatus(), news);
         try
         {
-            Assert.Equal("Later", w.AReleaseLater.Content);
             Looks.ShowOutOfSight(w);
-            Assert.True(w.AReleaseLater.Focus());
-            Click(w.AReleaseLater);
-            Assert.Same(w.AAbout, Looks.Focused(w));   // not Start or Stop: Enter held down on Later would press it
+            FocusManager.SetFocusedElement(w, w.ARelease.Second);
+            PjUpdates.Settle();
+            Click(w.ARelease.Second);
+            Assert.Same(w.AAbout, Looks.Focused(w));
+        }
+        finally
+        {
+            w.Close();
+        }
+    });
+
+    [Fact]
+    public void LaterPutsTheLineAwayUntilANewerVersionIsFound() => Sta.Run(() =>
+    {
+        using UpdateStandIn update = PjUpdates.StandIn();
+        update.GoTo(UpdateStep.Found);
+        using ReleaseNews news = new(update.Update);
+        PjWindow w = new(new ProxyStatus(), news);
+        try
+        {
+            Assert.Equal("Later", w.ARelease.Second.Content);
+            PjUpdates.Settle();
+            Click(w.ARelease.Second);
             Assert.Equal(Visibility.Collapsed, w.ARelease.Visibility);
-            Assert.False(news.NoteWanted);
-            Assert.Equal(V("0.9.1"), news.Newer);   // About and the tray still know it
+            Assert.Equal(V("0.9.1"), news.Update.Version);   // About still knows it
         }
         finally
         {
@@ -525,9 +662,10 @@ public sealed class ReleaseCheckTests
         try
         {
             Assert.Equal(Visibility.Collapsed, again.ARelease.Visibility);   // a window opened later keeps it away
-            Assert.True(news.Offer(V("0.9.2")));
+            update.Newest = "0.9.2";
+            _ = update.Check();
             Assert.Equal(Visibility.Visible, again.ARelease.Visibility);
-            Assert.Equal("Puddle Jumper 0.9.2 is out.", again.AReleaseText.Text);
+            Assert.Equal("Version 0.9.2 is out (59 MB).", Said(again));
         }
         finally
         {
@@ -536,33 +674,63 @@ public sealed class ReleaseCheckTests
     });
 
     [Fact]
-    public void AWindowMadeAfterTheNewsShowsTheCardFromTheStart() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        ReleaseNews news = new(V("0.9.0"));
-        Assert.True(news.Offer(V("0.9.1")));
-        PjWindow w = new(new ProxyStatus(), news);
-        try
-        {
-            Assert.Equal(Visibility.Visible, w.ARelease.Visibility);
-            Assert.Equal("Puddle Jumper 0.9.1 is out.", w.AReleaseText.Text);
-        }
-        finally
-        {
-            w.Close();
-        }
-    });
-
-    [Fact]
     public void TheTraySaysWhatIsOutAndWhereToGetIt()
     {
         Assert.Equal("Puddle Jumper 0.9.1 is out: open Puddle Jumper to get it.", App.TrayNewer(V("0.9.1")));   // one sentence, as every notification is (DESIGN_SYSTEM section 8)
+        Assert.Equal("Puddle Jumper 0.9.1 is ready: open Puddle Jumper to install it.", App.TrayReady(V("0.9.1")));
     }
 
     [Fact]
-    public void TheCardsButtonAndAboutsOpenTheFixedDownloadPage()
+    public void TheDownloadPageIsAFixedAddress()
     {
         Assert.Equal("https://github.com/sgc-labs/PuddleJumper/releases", RefusalFixes.DownloadPage);
         Assert.Equal(RefusalFixes.DownloadPage, RefusalFixes.InstallAgain.Target);
+    }
+
+    // --- what an update left ---
+
+    private static async Task<(int Tried, List<TimeSpan> Waits, List<string> Logged)> Leftovers(Func<int, bool> remove, CancellationToken ending = default)
+    {
+        int tried = 0;
+        List<TimeSpan> waits = [];
+        List<string> logged = [];
+        Task? run = UpdateLeftovers.Start(true, () => remove(++tried), (wait, cancel) => { waits.Add(wait); return Task.Delay(0, cancel); }, logged.Add, ending);
+        Assert.NotNull(run);
+        await run.WaitAsync(TimeSpan.FromSeconds(10), CancellationToken.None);
+        return (tried, waits, logged);
+    }
+
+    [Fact]
+    public void OnlyTheInstalledCopyRemovesWhatAnUpdateLeft() =>
+        Assert.Null(UpdateLeftovers.Start(false, () => throw new InvalidOperationException(), (_, _) => Task.CompletedTask, _ => { }, CancellationToken.None));
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(3, 3)]   // the setup that installed this copy was still closing
+    [InlineData(99, 7)]   // an hour, then the next start
+    public async Task WhatAnUpdateLeftIsTriedUntilItIsGone(int goesAt, int tries)
+    {
+        (int tried, List<TimeSpan> waits, List<string> logged) = await Leftovers(n => n >= goesAt);
+        Assert.Equal(tries, tried);
+        Assert.Equal(tries - 1, waits.Count);
+        Assert.All(waits, w => Assert.Equal(TimeSpan.FromMinutes(10), w));
+        Assert.Empty(logged);
+    }
+
+    [Fact]
+    public async Task ARemovalThatGoesWrongIsLoggedAndEndsQuietly()
+    {
+        (int tried, _, List<string> logged) = await Leftovers(_ => throw new InvalidOperationException("odd"));
+        Assert.Equal(1, tried);
+        Assert.Contains("odd", Assert.Single(logged), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EndingTheAppEndsTheRemoval()
+    {
+        using CancellationTokenSource ending = new();
+        (int tried, _, List<string> logged) = await Leftovers(_ => { ending.Cancel(); return false; }, ending.Token);
+        Assert.Equal(1, tried);
+        Assert.Empty(logged);
     }
 }

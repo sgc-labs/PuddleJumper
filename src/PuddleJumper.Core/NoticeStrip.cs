@@ -110,11 +110,13 @@ public static class NoticeStrip
     }
 
     /// <summary>The first start after an update to this version.</summary>
-    public static StripNotice Updated(ReleaseVersion version)
+    /// <param name="version">This version.</param>
+    /// <param name="added">Whether it added something to read about; without that there is only Hide.</param>
+    public static StripNotice Updated(ReleaseVersion version, bool added)
     {
         ArgumentNullException.ThrowIfNull(version);
         string about = "version " + version.Text;
-        return new("Updated to " + version.Text + ".", new("What's new", about, string.Empty, NoticeAction.WhatsNew), new("Hide", about, string.Empty, NoticeAction.Hide)) { CanWait = true };
+        return new("Updated to " + version.Text + ".", added ? new("What's new", about, string.Empty, NoticeAction.WhatsNew) : null, new("Hide", about, string.Empty, NoticeAction.Hide)) { CanWait = true };
     }
 
     /// <summary>
@@ -124,8 +126,8 @@ public static class NoticeStrip
     /// </summary>
     /// <param name="summary">The state as the window shows it, with what is known of the PC in it (<see cref="PcNotices.Apply"/>).</param>
     /// <param name="update">What there is to say of a new version or of its download, or null: also for a version that Later put away. The person started it when it cannot wait.</param>
-    /// <param name="updated">The version this start is the first of after an update, until the person puts it away; null otherwise.</param>
-    public static WindowNotices Pick(SnowflakeSummary summary, StripNotice? update, ReleaseVersion? updated)
+    /// <param name="updated">The note of the first start after an update (<see cref="Updated"/>), until the person puts it away; null otherwise.</param>
+    public static WindowNotices Pick(SnowflakeSummary summary, StripNotice? update, StripNotice? updated)
     {
         ArgumentNullException.ThrowIfNull(summary);
         StateFix? fix = summary.Fix is { } page ? new(summary.Headline, summary.Line, PcButton(page)) : null;
@@ -134,7 +136,7 @@ public static class NoticeStrip
             update is { CanWait: false } ? update
             : fix is not null || summary.IsLooking || summary.Level == SummaryLevel.Problem ? null
             : firewall is { First: not null } ? firewall
-            : update ?? (updated is null ? firewall : Updated(updated));
+            : update ?? updated ?? firewall;
         return new(fix, shown, update is null || shown == update ? string.Empty : update.Text);
     }
 }

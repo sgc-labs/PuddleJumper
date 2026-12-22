@@ -26,14 +26,13 @@
                                         AutomationProperties.Name="Puddle Jumper's logo" />
                     </d:BrandHeader.Mark>
                     <!-- The version, and right under it what there is to do about a newer one: the check, or once a newer version is known the button that gets it.
-                         What a check came to is said under the button, where the person is looking. Nothing is downloaded or installed by the app. -->
+                         What a check came to is said under the button, where the person is looking. A check only asks; the update itself starts with the button that names it. -->
                     <d:BrandHeader.Actions>
                         <StackPanel>
                             <TextBlock x:Name="AVersion" TextAlignment="Center" TextWrapping="Wrap" />
                             <Button x:Name="ACheckNew" Content="Check for a newer version" Style="{DynamicResource Brand.Style.Button.Header.Edged}" HorizontalAlignment="Center" Margin="0,12,0,0" Click="OnCheckNew"
-                                    AutomationProperties.HelpText="Asks GitHub, which sees your internet address. Nothing is downloaded." />
-                            <Button x:Name="AGetNew" Style="{DynamicResource Brand.Style.Button.Header.Edged}" HorizontalAlignment="Center" Margin="0,12,0,0" Click="OnGetNew"
-                                    AutomationProperties.HelpText="Opens in your browser." Visibility="Collapsed" />
+                                    AutomationProperties.HelpText="Asks GitHub, which sees your internet address." />
+                            <Button x:Name="AGetNew" Style="{DynamicResource Brand.Style.Button.Header.Edged}" HorizontalAlignment="Center" Margin="0,12,0,0" Click="OnGetNew" Visibility="Collapsed" />
                             <!-- What the check came to: a shape and the words, so it is never said by colour alone. The row, and with it the words, shows only once a check has answered. -->
                             <Grid x:Name="ANewRow" HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed">
                                 <Grid.ColumnDefinitions>
@@ -44,6 +43,9 @@
                                 <TextBlock x:Name="ANewState" Grid.Column="1" TextAlignment="Center" TextWrapping="Wrap"
                                            AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
                             </Grid>
+                            <!-- Only after a check that could not be made: the page has every version, and the person can look there. -->
+                            <Button x:Name="AOpenPage" Content="Open the download page" Style="{DynamicResource Brand.Style.Button.Header.Edged}" HorizontalAlignment="Center" Margin="0,8,0,0" Click="OnOpenPage"
+                                    AutomationProperties.HelpText="Opens in your browser." Visibility="Collapsed" />
                         </StackPanel>
                     </d:BrandHeader.Actions>
                 </d:BrandHeader>

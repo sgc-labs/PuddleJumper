@@ -131,7 +131,7 @@
         "type": "Project",
         "dependencies": {
           "H.NotifyIcon.Wpf": "[2.4.1, )",
-          "PuddleJumper.Core": "[0.9.0, )",
+          "PuddleJumper.Core": "[0.9.1, )",
           "Sgc.Core": "[0.9.0, )",
           "Sgc.Shell": "[0.9.0, )"
         }
@@ -169,6 +169,7 @@
       "sgc.testsupport": {
         "type": "Project",
         "dependencies": {
+          "Sgc.Core": "[0.9.0, )",
           "xunit": "[2.9.3, )"
         }
       }

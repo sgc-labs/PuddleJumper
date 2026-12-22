@@ -93,9 +93,12 @@ The app runs as the signed-in person. For each change it starts a helper, `Puddl
 | `stun.l.google.com` | UDP 19302 | finds the PC's public address |
 | `stun.voip.blackberry.com` | UDP 3478 | the same |
 | the people being helped | UDP, any | the connection to each person (WebRTC) |
-| `github.com` | TCP 443 | the app checks `https://github.com/sgc-labs/PuddleJumper/releases.atom` for new versions, 5 minutes to 6 hours after each start and then about once a day, and when a person asks in About |
+| `github.com` | TCP 443 | the app checks `https://github.com/sgc-labs/PuddleJumper/releases.atom` for new versions, 5 minutes to 6 hours after each start and then about once a day, and when a person asks in About. When there is one, it also reads the release's `SHA256SUMS.txt`, and **Update** starts the download here |
+| `api.github.com` | TCP 443 | when a newer version is out: the size and hash of its setup program |
+| `release-assets.githubusercontent.com` | TCP 443 | that list of hashes, and the new version's setup program once **Update** is pressed |
 
-- **Proxies:** sharing does not read Windows' proxy settings. It follows `HTTPS_PROXY` and `NO_PROXY` from the service's environment for TCP. UDP never goes through a proxy. The app's own check for new versions uses the person's Windows proxy settings. Not tested.
+- **Proxies:** sharing does not read Windows' proxy settings. It follows `HTTPS_PROXY` and `NO_PROXY` from the service's environment for TCP. UDP never goes through a proxy. The app's own check for new versions, and its download, use the person's Windows proxy settings. Not tested.
+- **IPv6 only:** GitHub has no IPv6 addresses (December 2026), so on a network without NAT64 or a proxy the app cannot check for or download a new version.
 - **TLS inspection:** Windows checks the certificates and nothing is pinned, so an inspecting proxy that Windows trusts is accepted. Not tested.
 - **VPNs:** the Tor Project asks volunteers not to share while connected to a VPN. Puddle Jumper says so in short under Learn more, but does not check for one.
 
@@ -188,7 +191,7 @@ A switch it does not know is ignored.
 
 ## Updates
 
-There is no automatic update. The app says when a newer version is out and links to its download page. **Check for new versions**, or the registry value above, turns that off.
+Nothing updates by itself. The app says when a newer version is out, and **Update** downloads its setup, checks it against the size and hash GitHub gives, and starts it, which needs an administrator. **Check for new versions**, or the registry value above, turns the automatic check off.
 
 To update, run the newer setup program. It replaces the sharing program too, and keeps settings and totals. If it could not, the update still succeeds, and the old program stays until an administrator stops sharing and presses **Start sharing**.
 

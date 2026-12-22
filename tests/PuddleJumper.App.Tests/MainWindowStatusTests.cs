@@ -1092,44 +1092,37 @@ public sealed class MainWindowStatusTests
         w.Close();
     });
 
-    private static ReleaseVersion Version(string text) => ReleaseVersion.TryParse(text, out ReleaseVersion? version) ? version! : throw new InvalidOperationException();
-
-    /// <summary>A window that knows of a newer Puddle Jumper, so its card is there.</summary>
+    /// <summary>A window that knows of a newer Puddle Jumper, so its line is there.</summary>
     private static PjWindow WithNews(Func<SnowflakeReading> reading)
     {
         Sta.UseDispatcherContext();
-        ReleaseNews news = new(Version("0.9.0"));
-        PjWindow w = new(new ProxyStatus(), news)
+        return new PjWindow(new ProxyStatus(), PjUpdates.Found())
         {
             Probe = _ => Task.FromResult(ControlResult.Done),
             Settle = TimeSpan.Zero,
             Read = _ => Task.FromResult<SnowflakeReading?>(reading()),
         };
-        Assert.True(news.Offer(Version("0.9.1")));
-        return w;
     }
 
     [Fact]
-    public void TheNewVersionCardLeadsUntilItIsPutAway() => Sta.Run(() =>
+    public void StopSharingLeadsWhileANewVersionIsOutAndAfterItIsPutAway() => Sta.Run(() =>
     {
-        // DESIGN_SYSTEM.md section 5: one main button, and it is what the window asks for. The card for a newer Puddle Jumper asks for something, so its
-        // button leads and Stop sharing gives way; Later stays quiet, and once the card is put away Stop sharing leads again
+        // DESIGN_SYSTEM.md section 5: one main button. A newer version is told in a line with links, so Stop sharing leads throughout
         PjWindow w = WithNews(() => Reading());
-        Style main = (Style)w.FindResource("Brand.Style.Button.Primary"), second = (Style)w.FindResource("Brand.Style.Button.Secondary"), quiet = (Style)w.FindResource("Brand.Style.Button.Quiet");
+        Style main = (Style)w.FindResource("Brand.Style.Button.Primary"), link = (Style)w.FindResource("Brand.Style.Button.Link");
         try
         {
             for (int i = 0; i < 2; i++)   // a new reading keeps it so
             {
                 w.Apply(Reading(), Taken);
-                Assert.True(w.ReleaseLeads);
-                Assert.Same(main, w.AReleaseGet.Style);
-                Assert.Same(second, w.AAction.Style);
-                Assert.Same(quiet, w.AReleaseLater.Style);
+                Assert.Same(main, w.AAction.Style);
+                Assert.Same(link, w.ARelease.First.Style);
+                Assert.Same(link, w.ARelease.Second.Style);
             }
-            Click(w.AReleaseLater);
-            Assert.False(w.ReleaseLeads);
+            PjUpdates.Settle();
+            Click(w.ARelease.Second);
             Assert.Same(main, w.AAction.Style);
-            Assert.Same(second, w.AReleaseGet.Style);
+            Assert.Equal(Visibility.Collapsed, w.ARelease.Visibility);
         }
         finally
         {
@@ -1141,59 +1134,23 @@ public sealed class MainWindowStatusTests
 
     [Theory]
     [MemberData(nameof(EveryState))]
-    public void WithTheNewVersionCardOneButtonIsTheMainOneAndNoTwoSayTheSame(string name) => Sta.Run(() =>
+    public void WithTheNewVersionLineOneButtonIsTheMainOneAndNoTwoSayTheSame(string name) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Design.MainMockState state = Design.MainMockState.All.Single(s => s.Name == name);
-        for (int turn = 0; turn < 2; turn++)
+        foreach (bool before in new[] { true, false })   // the news can be there before the state, or come while it is on show
         {
-            bool before = turn == 0;   // the news can be there before the state, or come while it is on show
-            ReleaseNews news = new(Version("0.9.0"));
-            if (before) { Assert.True(news.Offer(Version("0.9.1"))); }
-            PjWindow w = Design.RealMainPicturesTests.Built(state, news);
+            UpdateStandIn update = PjUpdates.StandIn();
+            if (before) { update.GoTo(UpdateStep.Found); }
+            PjWindow w = Design.RealMainPicturesTests.Built(state, new ReleaseNews(update.Update));
             Looks.ShowOutOfSight(w);
-            if (!before) { Assert.True(news.Offer(Version("0.9.1"))); }
+            if (!before) { update.GoTo(UpdateStep.Found); }
             w.UpdateLayout();
             Assert.True(w.ARelease.IsVisible);
             object main = w.FindResource(ActionButton.MainStyleKey);
             Button[] shown = [.. Looks.Walk(w).OfType<Button>().Where(b => b.IsVisible && b.Content is string)];
-            Button lead = Assert.Single(shown, b => ReferenceEquals(b.Style, main));
-            // with a problem on show the footer's button stays the main one; otherwise the card asks for more than the footer does
-            Assert.Same(state.Level == SummaryLevel.Problem ? w.AAction : w.AReleaseGet, lead);
+            Assert.Same(w.AAction, Assert.Single(shown, b => ReferenceEquals(b.Style, main)));   // the line has links only
             Assert.Equal(shown.Length, shown.Select(b => (string)b.Content).Distinct().Count());
-            w.Close();
-        }
-    });
-
-    [Fact]
-    public void TheCardsButtonFollowsTheStateAndTheKeyboardIsKept() => Sta.Run(() =>
-    {
-        PjWindow w = WithNews(() => Reading());
-        try
-        {
-            w.Apply(Reading(), Taken);
-            Looks.ShowOutOfSight(w);
-            Assert.True(w.ReleaseLeads);
-            FocusManager.SetFocusedElement(w, w.AReleaseGet);
-            Assert.True(w.AReleaseGet.IsFocused);   // the window's own focus: one out of sight may not be given the keyboard itself
-            w.Apply(Reading(ProxyState.Unknown), Taken.AddSeconds(10));
-            Assert.False(w.ReleaseLeads);
-            Assert.Equal(Visibility.Collapsed, w.AReleaseGet.Visibility);
-            Assert.Equal(w.AReleaseGet.Content, w.AAction.Content);
-            Assert.True(w.AAction.IsFocused, "the focus is not on the footer's button");
-            w.Apply(Reading(ProxyState.Error), Taken.AddSeconds(20));
-            Assert.False(w.ReleaseLeads);
-            Assert.Equal(Visibility.Visible, w.AReleaseGet.Visibility);
-            w.Apply(Reading(), Taken.AddSeconds(30));
-            Assert.True(w.ReleaseLeads);
-            FocusManager.SetFocusedElement(w, w.AReleaseGet);
-            w.AAction.IsEnabled = false;   // as while an action runs
-            w.Apply(Reading(ProxyState.Unknown), Taken.AddSeconds(40));
-            Assert.Equal(Visibility.Collapsed, w.AReleaseGet.Visibility);
-            Assert.True(w.AReleaseLater.IsFocused, "the focus is not on Later");
-        }
-        finally
-        {
             w.Close();
         }
     });
@@ -1216,52 +1173,52 @@ public sealed class MainWindowStatusTests
     [InlineData(225, BrandMode.Dark)]
     [InlineData(100, BrandMode.HighContrast)]
     [InlineData(225, BrandMode.HighContrast)]
-    public void TheNewVersionCardScrollsWholeUnderHeadlineAtEveryTextSize(int percent, BrandMode theme) => Sta.Run(() =>
+    public void TheNewVersionLineScrollsWholeUnderHeadlineAtEveryTextSize(int percent, BrandMode theme) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(percent);
         using IDisposable look = PjLooks.Force(theme);
         PjWindow w = WithNews(() => Reading());
         PjLooks.Dress(w, theme);
-        w.Height = 480;   // a small window (PuddleJumper#21: the card is inside the part that scrolls, so it never takes the room the headline needs)
+        w.Height = 480;   // a small window (PuddleJumper#21: the line is inside the part that scrolls, so it never takes the room the headline needs)
         Looks.ShowOutOfSight(w);
         Assert.True(Sta.Until(() => w.AAction.IsVisible));
         Looks.Settle(w);
         string where = percent + "% " + theme + ": ";
         Size client = ((FrameworkElement)w.Content).RenderSize;
-        Assert.True(InsideScroller(w.ARelease) && InsideScroller(w.AReleaseGet), where + "the card is not in the part that scrolls");
-        Assert.True(Box(w.AHero, w).Bottom <= Box(w.ARelease, w).Top + 0.5, where + "the card is not under the headline");
+        Assert.True(InsideScroller(w.ARelease) && InsideScroller(w.ARelease.First), where + "the line is not in the part that scrolls");
+        Assert.True(Box(w.AHero, w).Bottom <= Box(w.ARelease, w).Top + 0.5, where + "the line is not under the headline");
         w.ARelease.BringIntoView();
         w.UpdateLayout();
         Rect view = Box(w.AScroll, w);
-        foreach (FrameworkElement e in new FrameworkElement[] { w.ARelease, w.AReleaseText, w.AReleaseGet })
+        foreach (FrameworkElement e in new FrameworkElement[] { w.ARelease, w.ARelease.Text, w.ARelease.First })
         {
             Rect box = Box(e, w);
             Assert.True(box.Left >= -0.5 && box.Right <= client.Width + 0.5 && box.Top >= view.Top - 0.5 && box.Bottom <= view.Bottom + 0.5, where + e.Name + " is cut off once scrolled to (" + box + " in " + view + ")");
         }
         Assert.True(view.Bottom <= Box(w.AUpdated, w).Top + 0.5, where + "the part that scrolls is not over the footer");
-        Assert.True(w.AReleaseText.ActualHeight >= w.AReleaseText.FontSize, where + "the line is squeezed to nothing");
-        Assert.Contains(w.AReleaseGet, Looks.TabStops(w).OfType<Button>());           // the keyboard can reach it
+        Assert.True(w.ARelease.Text.ActualHeight >= w.ARelease.Text.FontSize, where + "the words are squeezed to nothing");
+        Assert.Contains(w.ARelease.First, Looks.TabStops(w).OfType<Button>());           // the keyboard can reach it
         List<IInputElement> order = Looks.TabStops(w);
-        // the keyboard goes in the order the window shows: the band's buttons, the card's button, Learn more's own control, then the footer's button (the card used to come after Learn more,
+        // the keyboard goes in the order the window shows: the band's buttons, the line's links, Learn more's own control, then the footer's button (it used to come after Learn more,
         // below the scrolling part). The headline is not a tab stop, and Learn more is a container whose header takes the keyboard, so that is the stop inside it.
         Assert.Equal(Visibility.Visible, w.ALearn.Visibility);
         Assert.Equal(Visibility.Visible, w.AAction.Visibility);
         int learn = order.FindIndex(e => e is DependencyObject d && (d == w.ALearn || w.ALearn.IsAncestorOf(d)));
-        int[] at = [order.IndexOf(w.AAbout), order.IndexOf(w.AReleaseGet), learn, order.IndexOf(w.AAction)];
-        Assert.True(at[0] >= 0 && at[0] < at[1] && at[1] < at[2] && at[2] < at[3], where + "the tab order is not the band, Open the download page, Learn more, the footer's button (places " + string.Join(", ", at) + ")");
+        int[] at = [order.IndexOf(w.AAbout), order.IndexOf(w.ARelease.First), learn, order.IndexOf(w.AAction)];
+        Assert.True(at[0] >= 0 && at[0] < at[1] && at[1] < at[2] && at[2] < at[3], where + "the tab order is not the band, the line's link, Learn more, the footer's button (places " + string.Join(", ", at) + ")");
         w.Close();
     });
 
     /// <summary>
     /// PuddleJumper#21: at the window's own size (512 x 580 at 100% text, bigger with bigger text) a person who opens it sees the note of a newer version without scrolling, in the state that is running and in the one with a warning (the
-    /// headline that takes most room). The card is under the headline in the part that scrolls, so this is what holds that it is not below the fold at the normal size.
+    /// headline that takes most room). The line is under the headline in the part that scrolls, so this is what holds that it is not below the fold at the normal size.
     /// </summary>
     [Theory]
     [InlineData(100, false)]
     [InlineData(100, true)]
     [InlineData(150, false)]
     [InlineData(150, true)]
-    public void TheNewVersionCardIsInViewWithoutScrolling(int percent, bool warning) => Sta.Run(() => PjLooks.Each(mode =>
+    public void TheNewVersionLineIsInViewWithoutScrolling(int percent, bool warning) => Sta.Run(() => PjLooks.Each(mode =>
     {
         using IDisposable size = TextScale.Force(percent);
         PjWindow w = WithNews(() => warning ? Reading() with { ClientsNow = 0, BrokerOk = false } : Reading());
@@ -1274,8 +1231,8 @@ public sealed class MainWindowStatusTests
         w.AScroll.ScrollToTop();
         w.UpdateLayout();
         Rect view = Box(w.AScroll, w);
-        Rect card = Box(w.ARelease, w);
-        Assert.True(card.Top >= view.Top - 0.5 && card.Bottom <= view.Bottom + 0.5, where + $"the window is {w.ActualWidth:0}x{w.ActualHeight:0}, the new version card " + card + " is not in view of the part that scrolls " + view + " before any scrolling");
+        Rect line = Box(w.ARelease, w);
+        Assert.True(line.Top >= view.Top - 0.5 && line.Bottom <= view.Bottom + 0.5, where + $"the window is {w.ActualWidth:0}x{w.ActualHeight:0}, the new version line " + line + " is not in view of the part that scrolls " + view + " before any scrolling");
         w.Close();
     }));
 }

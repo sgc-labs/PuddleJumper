@@ -36,20 +36,9 @@
                      and at most one short line; a screen reader is told the headline, the line and the level, and again when they change. -->
                 <d:StatusHero x:Name="AHero" Style="{DynamicResource Brand.Style.Hero}" />
 
-                <!-- A newer Puddle Jumper is out: a notice card, there only once the timed check or About's button found one. Its button opens the fixed download
-                     page; nothing is downloaded or installed by the app. Later puts the card away while the app runs, until a newer version is found.
-                     Said as it appears, without taking the keyboard. -->
-                <ContentControl x:Name="ARelease" Style="{DynamicResource Brand.Style.Notice}" Margin="0,16,0,0" Visibility="Collapsed">
-                    <shell:EdgeRow Gap="12">
-                        <TextBlock x:Name="AReleaseText" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center" TextWrapping="Wrap"
-                                   AutomationProperties.LiveSetting="Polite" />
-                        <StackPanel Orientation="Horizontal">
-                            <Button x:Name="AReleaseLater" Style="{DynamicResource Brand.Style.Button.Quiet}" Content="Later" Click="OnReleaseLater" />
-                            <Button x:Name="AReleaseGet" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Open the download page" Margin="8,0,0,0" Click="OnGetRelease"
-                                    AutomationProperties.HelpText="Opens in your browser." />
-                        </StackPanel>
-                    </shell:EdgeRow>
-                </ContentControl>
+                <!-- A newer Puddle Jumper is out: one line with its links, there only once the timed check or About's button found one. Nothing is downloaded before the person
+                     presses Update. Its words and what a press does are the library's UpdateNotice. -->
+                <shell:NoticeLine x:Name="ARelease" Margin="0,16,0,0" />
 
                 <!-- The two tiles share their row heights, so their figures stand level when one name takes two lines. -->
                 <Grid x:Name="AFigures" Margin="0,16,0,0" Visibility="Collapsed" Grid.IsSharedSizeScope="True">
@@ -90,8 +79,8 @@
         <Border x:Name="AFooter" Grid.Row="2" Style="{DynamicResource Brand.Style.FooterBar}">
             <shell:EdgeRow Gap="8">
                 <Grid VerticalAlignment="Center">
-                    <!-- The first start after an update to a version that added something: here, in the time's place, so what the window says keeps its room and
-                         nothing scrolls. What's new opens About with its list open; Hide puts the note away for good. Said once, without taking the keyboard. -->
+                    <!-- The first start after an update: here, in the time's place, so what the window says keeps its room and
+                         nothing scrolls. What's new, there when the version added something, opens About with its list open; Hide puts the note away for good. Said once, without taking the keyboard. -->
                     <WrapPanel x:Name="AChanged" Visibility="Collapsed">
                         <TextBlock x:Name="AChangedText" Style="{DynamicResource Brand.Style.Text.Caption}" VerticalAlignment="Center" Margin="0,0,16,0"
                                    AutomationProperties.LiveSetting="Polite" />
@@ -111,7 +100,7 @@
                 </Grid>
                 <!-- Only while an antivirus has blocked the sharing program: looks at sharing again once it is allowed. -->
                 <Button x:Name="ACheckAgain" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Check again" Visibility="Collapsed" Click="OnCheckAgain" />
-                <!-- Its look is set in code with each state: filled, or secondary while the button for a newer version leads. -->
+                <!-- Its look is set in code with each state; it is always the main one. -->
                 <Button x:Name="AAction" Style="{DynamicResource Brand.Style.Button.Primary}" Visibility="Hidden" Click="OnAction" />
             </shell:EdgeRow>
         </Border>

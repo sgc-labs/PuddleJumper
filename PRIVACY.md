@@ -10,7 +10,7 @@ While you share:
 - The Tor Project's servers: one matches people with volunteers, one checks your network, and the Snowflake server passes people's traffic on
 - Two servers that help find your PC's public address, one run by Google and one by BlackBerry
 
-GitHub sees it too, when Puddle Jumper checks for new versions.
+GitHub sees it too, when Puddle Jumper checks for or downloads a new version.
 
 The sites those people visit do not see it.
 
@@ -33,6 +33,7 @@ Other people's data, encrypted. It goes to the Tor Project's Snowflake server an
 | A note of each change made with your permission, 32 KB at most, with no names, paths or addresses. Every account on the PC can read it | `Program Files\PuddleJumper\current\support` |
 | Whether it opens when you sign in, whether it checks for new versions, whether you have started or stopped sharing before, and the last version you opened | your own part of the Windows registry |
 | Where you last left its windows, and their size | `AppData\Local\SGC Labs\Puddle Jumper` |
+| A new version's setup file, until soon after the update | `AppData\Local\SGC Labs\Puddle Jumper\Updates` |
 | A log file, only if you press **Save a log file** in About | where you choose |
 | Setup's own logs, with your Windows account name and this PC's name in them | your Temp folder, in files whose names start with `Puddle_Jumper_` |
 
@@ -52,7 +53,7 @@ It keeps no list of the people you help. It counts connections by country only w
 - Setup's own logs in your Temp folder. You can delete them.
 - What went to Windows' own event log.
 - Another account's choices, if that account is not signed in at the time.
-- Where other accounts left the windows. Yours stays too if an IT tool, the built-in Administrator account or an administrator prompt removes Puddle Jumper, or if User Account Control is turned off. It is one small file, `windows.json`, and you can delete it.
+- Where other accounts left the windows. Yours stays too if an IT tool, the built-in Administrator account or an administrator prompt removes Puddle Jumper, or if User Account Control is turned off. That is `windows.json`, and a setup file if an update was cut short. You can delete both.
 
 Both also leave sharing that another SGC Labs program set up. **That sharing can keep running.**
 
@@ -71,7 +72,7 @@ To clear it, install Puddle Jumper again, then remove it again. If the folder is
 Puddle Jumper asks GitHub for its [list of releases](https://github.com/sgc-labs/PuddleJumper/releases.atom) a while after each start, then about once a day, and when you press **Check for a newer version** in About.
 
 - The request has no account, no cookie and nothing that identifies you or your PC. GitHub sees your internet address, as any website does.
-- It never downloads or installs anything.
+- When one is out, it also reads that release's details. It downloads the new version only when you press **Update**.
 - To turn off the automatic check, use **Check for new versions** in Settings, or under **Options** when you first install.
 
 Any other web page opens only when you press a button or a link for it. **Report a problem** in About opens GitHub's forms, and what you post there is public.

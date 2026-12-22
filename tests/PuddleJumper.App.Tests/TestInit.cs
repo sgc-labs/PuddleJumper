@@ -59,7 +59,7 @@ internal static class TestInit
         MainWindow.TestOpenWindowsSecurity = () => true;   // nor Windows Security
         MainWindow.TestOpenPcSettings = _ => { };   // nor its Settings
         MainWindow.TestCopyToClipboard = _ => true;   // nor the person's clipboard
-        ReleaseCheck.TestNewest = _ => Task.FromResult<ReleaseVersion?>(null);   // and the internet is never asked for the newest version: nothing is found
+        ReleaseCheck.TestUpdate = () => UpdateStandIn.Nothing(ReleaseCheck.Source);   // and the internet is never asked for the newest version, nor anything downloaded: nothing is found
         ReleaseChoice.TestRead = () => true;   // the person's choice to check is the one a new PC has, and is never written
         ReleaseChoice.TestWrite = _ => { };
         VersionSeen.TestRead = () => null;   // the last version started is never read or written: a new install
