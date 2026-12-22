@@ -18,7 +18,8 @@ public sealed class SnowflakeTotalsTests
         string data = Directory.CreateDirectory(temp.Combine(ProxyStop.DataFolder)).FullName;
         string state = Path.Combine(data, "state.json");
         File.WriteAllBytes(state, Month);
-        ProxyTotalsFiles totals = new();
+        Assert.Empty(new ProxyTotalsFiles().Read(temp.Path));   // this account can change the folder, so what is in it is not carried over
+        ProxyTotalsFiles totals = new() { OpenToRead = root => SafeFs.OpenRoot(root, directory: true) };
         using (new FileStream(state, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
             IOException held = Assert.ThrowsAny<IOException>(() => totals.Read(temp.Path));

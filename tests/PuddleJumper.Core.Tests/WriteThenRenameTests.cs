@@ -317,7 +317,7 @@ public sealed class WriteThenRenameTests
         new ProxyConfFile().Write(root, New);
         Assert.Equal([SnowflakeLayout.ConfName], Snapshot(root).Keys);
         Assert.Equal(New, File.ReadAllBytes(conf));
-        Assert.Equal(New, new ProxyConfFile().Read(root));
+        _ = Assert.Throws<UnsafePathException>(() => new ProxyConfFile().Read(root));   // written here, but not read: the folders above are the test's own, which others can change
         ReplacedFileRights.AssertUnchangedAndReadableBy(conf, daclBefore, ServiceSid);
     }
 

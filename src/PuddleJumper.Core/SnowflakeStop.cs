@@ -67,7 +67,7 @@ public sealed class ProxyStopFile : IProxyStop
     /// <inheritdoc />
     public byte[]? Read(string root)
     {
-        using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
+        using SafeNode folder = AdminOnly.OpenChecked(root, directory: true);   // only administrators can change it, all the way up
         using SafeNode data = SafeFs.OpenChild(folder, ProxyStop.DataFolder, directory: true);
         try
         {

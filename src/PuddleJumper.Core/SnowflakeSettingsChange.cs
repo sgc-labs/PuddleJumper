@@ -375,7 +375,7 @@ public sealed class ProxyConfFile : IProxyConf
     /// <inheritdoc />
     public byte[] Read(string root)
     {
-        using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
+        using SafeNode folder = AdminOnly.OpenChecked(root, directory: true);   // only administrators can change it, all the way up
         using SafeNode file = SafeFs.OpenChild(folder, SnowflakeLayout.ConfName, directory: false, SafeAccess.Read);
         return SafeFs.ReadAll(file, MaxBytes);
     }

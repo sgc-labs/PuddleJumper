@@ -82,11 +82,7 @@ public sealed class ProxyKeptFile : IProxyKept
         return (Path.GetDirectoryName(full) ?? throw new ArgumentException("Not a folder in another.", nameof(root)), Path.GetFileName(full) + Suffix);
     }
 
-    private static SafeNode OpenParent(string parent)
-    {
-        if (AdminOnly.CheckChain(parent) is { } reason) { throw new UnsafePathException($"Refusing {parent}: {reason}"); }
-        return SafeFs.OpenRoot(parent, directory: true);
-    }
+    private static SafeNode OpenParent(string parent) => AdminOnly.OpenChecked(parent, directory: true);   // the folder checked is the folder used
 }
 
 /// <summary>What is kept of sharing that is made again.</summary>

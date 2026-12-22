@@ -26,13 +26,16 @@ public sealed class ProxyTotalsFiles : IProxyTotals
 
     private const string FileSddl = "O:BAG:SY";
 
+    /// <summary>Opens the folder the totals are read in: only one that nobody but administrators can change, all the way up. A test swaps it, as its own folder is not one.</summary>
+    internal Func<string, SafeNode> OpenToRead { get; init; } = root => AdminOnly.OpenChecked(root, directory: true);
+
     /// <inheritdoc />
     public IReadOnlyDictionary<string, byte[]> Read(string root)
     {
         Dictionary<string, byte[]> found = new(StringComparer.Ordinal);
         try
         {
-            using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
+            using SafeNode folder = OpenToRead(root);
             using SafeNode data = SafeFs.OpenChild(folder, ProxyStop.DataFolder, directory: true);
             foreach ((string name, int most) in Names)
             {

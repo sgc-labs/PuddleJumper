@@ -204,6 +204,19 @@ public sealed class SnowflakeWindowsTests
         Assert.Null(kept.Read(temp.Combine("nothing", "proxy")));
     }
 
+    [Fact]
+    public void SettingsAStopAndTotalsAreNotReadFromAFolderOthersCanChange()
+    {
+        using TestFolder temp = new();
+        string root = temp.MakeDirectory("theirs"), data = temp.MakeDirectory("theirs", ProxyStop.DataFolder);
+        File.WriteAllBytes(Path.Combine(root, SnowflakeLayout.ConfName), [1]);
+        File.WriteAllBytes(Path.Combine(data, ProxyStop.FileName), [1]);
+        File.WriteAllBytes(Path.Combine(data, "state.json"), [1]);
+        _ = Assert.Throws<UnsafePathException>(() => new ProxyConfFile().Read(root));
+        _ = Assert.Throws<UnsafePathException>(() => new ProxyStopFile().Read(root));
+        Assert.Empty(new ProxyTotalsFiles().Read(root));
+    }
+
     [ElevatedFact]
     public void WhatIsKeptIsReplacedWholeReadBackAndTakenAway()
     {
