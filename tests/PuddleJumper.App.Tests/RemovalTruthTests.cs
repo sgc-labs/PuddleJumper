@@ -65,8 +65,11 @@ public sealed class RemovalTruthTests
             }
             w.ApplyView(new ProxyView(null, SnowflakeSummary.StartingUp, ControlAction.None, Taken));
             Assert.False(w.HelpingNow());
-            w.ApplyView(new ProxyView(null, SnowflakeSummary.NotAnsweringYet, ControlAction.None, Taken));   // Windows says it is up, and it has not answered: it may be sharing
-            Assert.True(w.HelpingNow());
+            foreach (ControlAction offered in new[] { ControlAction.None, ControlAction.Start })
+            {
+                w.ApplyView(new ProxyView(null, SnowflakeSummary.NotAnsweringYet, offered, Taken));   // it has not answered: it may be sharing
+                Assert.True(w.HelpingNow());
+            }
             w.ApplyView(new ProxyView(null, SnowflakeSummary.Looking, ControlAction.None, Taken));
             Assert.True(w.HelpingNow());
         }
@@ -87,6 +90,22 @@ public sealed class RemovalTruthTests
             Assert.Equal(sharing is PjSetup.SharingOnThisPc.Unknown or PjSetup.SharingOnThisPc.NotKnownOurs, page.Facts.Contains(GoesOfIt));   // sharing that may be another app's keeps its own
         }
     }
+
+    /// <summary>"Starting up" stays for minutes where the service is up and its page is silent: it may be sharing by then.</summary>
+    [Fact]
+    public void AStartThatWindowsSaysIsUpMayBeHelping() => Sta.Run(() =>
+    {
+        ProxyStatus status = new();
+        PjWindow w = new(status);
+        try
+        {
+            w.ApplyView(new ProxyView(null, SnowflakeSummary.StartingUp, ControlAction.None, Taken));
+            Assert.False(w.HelpingNow());
+            status.NoteStopped(false);
+            Assert.True(w.HelpingNow());
+        }
+        finally { w.Close(); }
+    });
 
     /// <summary>The setup's Remove page, Working page and stopped removals, by what it saw of the sharing service.</summary>
     [Fact]

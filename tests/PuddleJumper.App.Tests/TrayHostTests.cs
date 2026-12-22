@@ -852,6 +852,7 @@ public sealed class TrayHostTests
         rig.Read = _ => new TaskCompletionSource<SnowflakeReading?>().Task;
         rig.Timer.Fire();
         Task press = rig.Host.RunAsync(TrayCommand.Stop);
+        Assert.False(press.IsCompleted);
         rig.Dispose();
         await press.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Empty(rig.Icon.Notes);

@@ -1026,8 +1026,9 @@ public partial class MainWindow : Window
     internal bool HelpingNow() => _shown switch
     {
         { Reading: { } reading } => reading.State == ProxyState.Running,
+        { Summary: { } known } when known.Headline == SnowflakeSummary.NotAnsweringYet.Headline => true,   // it has not answered, and nothing says it is off
         { Summary.Level: SummaryLevel.Problem } or { Action: ControlAction.Start or ControlAction.PutRight } => false,   // no status page, and Windows says it is stopped, missing or blocked
-        { Summary: { Level: SummaryLevel.Paused, IsLooking: false } known } => known.Headline == SnowflakeSummary.NotAnsweringYet.Headline,   // stopped or starting, on an account with no button for it; one that is up and has not answered may be sharing
+        { Summary: { Level: SummaryLevel.Paused, IsLooking: false } known } => known.Headline == SnowflakeSummary.StartingUp.Headline && _status.IsServiceUp,   // stopped, on an account with no button for it, or starting; one Windows says is up may be sharing already
         _ => true,
     };
 

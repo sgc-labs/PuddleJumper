@@ -135,7 +135,7 @@ internal sealed class TrayHost : ITrayHost
     }
 
     /// <summary>Asks the proxy once, unless an ask is already under way; the answer reaches the status, which draws it.</summary>
-    /// <param name="waitIfBusy">True after a press: an ask already under way is older than the change, so it is waited for (4 seconds at most) and the proxy is asked again.</param>
+    /// <param name="waitIfBusy">True after a press: an ask already under way is older than the change, so it is waited for, 4 seconds at most, and the proxy is asked again once it has ended.</param>
     internal async Task AskAsync(bool waitIfBusy = false)
     {
         for (int i = 0; waitIfBusy && _asking && !_disposed && i < 40; i++) { await Task.Delay(100, _stop.Token); }
