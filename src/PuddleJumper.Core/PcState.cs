@@ -144,7 +144,7 @@ public static class PcNotices
     /// </summary>
     public static FailingTraffic Failing(SnowflakeReading? reading) =>
         reading is not { State: ProxyState.Running, ClientsNow: <= 0 } ? FailingTraffic.None
-        : reading.BrokerOk == false || reading.BridgeOk == false ? FailingTraffic.Tcp
+        : reading.BrokerOk == false || reading.BridgeOk == false || reading.BrokerNameBlocked ? FailingTraffic.Tcp
         : reading.UnopenedInARow >= SnowflakeSummary.UnreachableAfter ? FailingTraffic.Udp
         : FailingTraffic.None;
 }

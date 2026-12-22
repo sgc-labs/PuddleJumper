@@ -228,6 +228,8 @@ public sealed class PcStateTests
         {
             Assert.Equal(SnowflakeSummary.Of(r, T0), Say(r, pc));
         }
+        SnowflakeReading name = Reading() with { BrokerNameBlocked = true };
+        Assert.Equal(("Blocked by Windows Firewall", "Sharing is blocked here"), (Say(name, tcp).Headline, Say(name, udp).Headline));   // a rule that is known is the one to act on
         Assert.Equal("This PC is offline", Say(Reading(broker: false), tcp with { Offline = true }).Headline);   // first: no rule matters without a network
     }
 

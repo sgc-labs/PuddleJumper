@@ -114,6 +114,12 @@ public sealed record SnowflakeReading
     /// <summary>When a broker poll last worked.</summary>
     public DateTimeOffset? BrokerLastOk { get; init; }
 
+    /// <summary>
+    /// Several name lookups in a row on this PC gave only addresses that lead nowhere for the broker (<c>sgc_snowflake_broker_name_blocked</c>). False says nothing: the
+    /// proxy does not know, or is from before the line.
+    /// </summary>
+    public bool BrokerNameBlocked { get; init; }
+
     /// <summary>Whether the Snowflake bridge answered the last check; null before the first check.</summary>
     public bool? BridgeOk { get; init; }
 
@@ -263,6 +269,7 @@ public static partial class SnowflakeMetrics
             NatType = nat,
             BrokerOk = Flag(plain, "sgc_snowflake_broker_ok"),
             BrokerLastOk = Time(plain, "sgc_snowflake_broker_last_ok_seconds"),
+            BrokerNameBlocked = Flag(plain, "sgc_snowflake_broker_name_blocked") == true,
             BridgeOk = Flag(plain, "sgc_snowflake_bridge_ok"),
             BridgeRetryAt = Time(plain, "sgc_snowflake_bridge_retry_at_seconds"),
             DayKB = Whole(dayIn + dayOut),

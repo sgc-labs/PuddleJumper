@@ -21,7 +21,7 @@ public sealed class PcNoticePicturesTests
     public static TheoryData<string, BrandMode, int> Cases()
     {
         TheoryData<string, BrandMode, int> cases = [];
-        foreach (string what in new[] { "firewall-off", "another-firewall", "offline", "blocked" })
+        foreach (string what in new[] { "firewall-off", "another-firewall", "offline", "blocked", "name-blocked" })
         {
             foreach (int text in new[] { 100, 225 })
             {
@@ -43,6 +43,7 @@ public sealed class PcNoticePicturesTests
             "firewall-off" => new() { Firewall = FirewallOff.Off },
             "another-firewall" => new() { Firewall = FirewallOff.AnotherIsOn },
             "offline" => new() { Offline = true },
+            "name-blocked" => PcState.None,
             _ => new() { Blocked = new("Block unknown programs", null) },
         };
         bool well = pc.Firewall != FirewallOff.No;
@@ -54,15 +55,15 @@ public sealed class PcNoticePicturesTests
         {
             w.Apply(new SnowflakeReading
             {
-                State = ProxyState.Running, ClientsNow = well ? 3 : 0, NatType = "open", BrokerOk = well, BridgeOk = true, DayConnections = 5, DayKB = 350, PeriodConnections = 41, PeriodKB = 4600,
+                State = ProxyState.Running, ClientsNow = well ? 3 : 0, NatType = "open", BrokerOk = well, BridgeOk = true, BrokerNameBlocked = what == "name-blocked", DayConnections = 5, DayKB = 350, PeriodConnections = 41, PeriodKB = 4600,
                 PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero),
             }, Taken);
             PjLooks.Dress(w, mode);
             Looks.ShowOutOfSight(w);
             w.MaxHeight = Scenes.LaptopWorkHeight;
-            w.ALearn.IsExpanded = what is "another-firewall" or "blocked";
+            w.ALearn.IsExpanded = what is "another-firewall" or "blocked" or "name-blocked";
             Looks.Settle(w);
-            Assert.True(w.APc.IsVisible);
+            Assert.Equal(what != "name-blocked", w.APc.IsVisible);   // no button: what blocks it is not known
             string file = $"pc-{what}{(text > 100 ? $"-{text}" : string.Empty)}-{Scenes.Slug(mode)}";
             foreach (double scale in Scenes.Scales)
             {

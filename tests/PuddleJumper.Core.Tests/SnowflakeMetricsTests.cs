@@ -390,6 +390,25 @@ public sealed class SnowflakeMetricsTests : IDisposable
     }
 
     [Fact]
+    public void ABlockedServerNameIsSaidWhateverTheLastCheckGave()
+    {
+        const string Broker = "sgc_snowflake_broker_ok 1", Nobody = "sgc_snowflake_clients 0";
+        foreach (string ok in new[] { "-1", "0", "1" })
+        {
+            string line = Broker[..^1] + ok + "\nsgc_snowflake_broker_name_blocked ";
+            SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", Nobody, Broker, line + "1");
+            Assert.Equal((SummaryLevel.Warning, "Sharing is blocked here", "New people cannot connect just now."), (s.Level, s.Headline, s.Line));
+            Assert.Equal("The Tor Project's server is blocked on this PC or its network. A web filter or an antivirus can do this.", s.More);
+            Assert.Null(s.Notice);   // what blocks it is not known, so no button is offered
+            SnowflakeSummary helping = Summary("running", Broker, line + "1");
+            Assert.Equal((SummaryLevel.Warning, "Helping 3 people", s.Line, s.More), (helping.Level, helping.Headline, helping.Line, helping.More));
+            // 0 is not an all-clear, and an older program has no such line: both say what was said before
+            foreach (string none in new[] { line + "0", line + "-1", Broker[..^1] + ok }) { Assert.Equal(Summary("running", "sgc_snowflake_clients 3", Nobody, Broker, Broker[..^1] + ok), Summary("running", "sgc_snowflake_clients 3", Nobody, Broker, none)); }
+        }
+        Assert.NotEqual("Sharing is blocked here", Summary("paused_user", Broker, Broker + "\nsgc_snowflake_broker_name_blocked 1").Headline);
+    }
+
+    [Fact]
     public void ANoAnswerWarningSaysWhatToCheckIfItLasts()
     {
         SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients 0", "sgc_snowflake_bridge_ok 1", "sgc_snowflake_bridge_ok 0");

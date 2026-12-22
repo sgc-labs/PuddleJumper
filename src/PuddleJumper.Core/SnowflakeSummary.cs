@@ -99,6 +99,12 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// </summary>
     internal const string CheckConnection = "If it lasts an hour, your network, internet provider, firewall or antivirus may be blocking it.";
 
+    /// <summary>The headline when the server's name leads nowhere on this PC (<see cref="SnowflakeReading.BrokerNameBlocked"/>). It says where, never who: that is not known.</summary>
+    internal const string NameBlockedHeadline = "Sharing is blocked here";
+
+    /// <summary>Learn more for <see cref="NameBlockedHeadline"/>.</summary>
+    internal const string NameBlockedMore = "The Tor Project's server is blocked on this PC or its network. A web filter or an antivirus can do this.";
+
     /// <summary>What to show before the first reading is in (the window just opened, the tray just started): it is looking, so it does not say it is not running.</summary>
     public static SnowflakeSummary Looking { get; } = new(SummaryLevel.Paused, "Checking…", string.Empty);
 
@@ -363,7 +369,8 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         {
             again = " It tries again at about " + at.ToLocalTime().ToString("t", CultureInfo.CurrentCulture) + ".";
         }
-        bool problem = broker || bridge;
+        // The blocked name counts by itself: the last check may have failed, passed or not been made yet.
+        bool problem = broker || bridge || r.BrokerNameBlocked;
         // A stricter router is a limit, not a fault. Show a calm note in the good state, whether or not someone is connected, and never as a warning:
         // with a server problem it is left out, since it says nothing needs changing.
         bool limited = r.Reach == NetworkReach.FewerKinds;
@@ -372,9 +379,10 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         {
             string helping = "Helping " + Formats.FormatCount((int)Math.Min(r.ClientsNow, int.MaxValue), "person", "people");
             return problem
-                ? new(SummaryLevel.Warning, helping, NoNewPeople) { More = ServerDidNotAnswer + again }   // people are connected, so this PC is online: no advice to check it
+                ? new(SummaryLevel.Warning, helping, NoNewPeople) { More = r.BrokerNameBlocked ? NameBlockedMore : ServerDidNotAnswer + again }   // people are connected, so this PC is online: no advice to check it
                 : new(SummaryLevel.Good, helping, limited ? LimitLine : HelpingLine) { More = working };   // always a line, so the cards below stay where the other states put them
         }
+        if (r.BrokerNameBlocked) { return new(SummaryLevel.Warning, NameBlockedHeadline, NoNewPeople) { More = NameBlockedMore }; }
         if (problem) { return new(SummaryLevel.Warning, "Server not answering", NoNewPeople) { More = ServerDidNotAnswer + again + " " + CheckConnection }; }
         // The servers answer but nobody sent here could connect. Not "Sharing", which would claim this PC can help.
         // The stricter-router sentence is left out: it says nothing needs changing, and a network that blocks these connections tests as strict anyway.
