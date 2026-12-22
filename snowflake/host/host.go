@@ -307,6 +307,7 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 		ctl: make(chan string, 16), ask: make(chan ctlAsk, 16), changed: make(chan struct{}, 1), runEv: make(chan runEvent, 16), gap: restartGap, startMost: stuckStart, maxRuns: maxRunsPerProcess, tickEvery: tickEvery}
 	h.status.setSettings(sum)
 	countBridgeTraffic() // before any run dials the bridge
+	bridgeLimit.Set(cfg.RateMbit)
 	h.dataDir = dataDirOf(confPath)
 	if err := os.MkdirAll(h.dataDir, 0o750); err != nil {
 		return nil, err
@@ -651,10 +652,11 @@ func (h *Host) reload() {
 			log.Printf("host: people at once changes from %s to %s: the proxy restarts with it the first moment nobody is connected", capacityText(o.Capacity), capacityText(n.Capacity))
 		}
 	}
-	if n.PauseOnBattery != o.PauseOnBattery || n.PauseOnMetered != o.PauseOnMetered || n.Enabled != o.Enabled || n.CapGB != o.CapGB || n.CapDay != o.CapDay || n.CapSpread != o.CapSpread {
-		log.Printf("host: settings: Enabled=%v CapGB=%d CapDay=%d CapSpread=%v PauseOnBattery=%v PauseOnMetered=%v", n.Enabled, n.CapGB, n.CapDay, n.CapSpread, n.PauseOnBattery, n.PauseOnMetered)
+	if n.PauseOnBattery != o.PauseOnBattery || n.PauseOnMetered != o.PauseOnMetered || n.Enabled != o.Enabled || n.CapGB != o.CapGB || n.CapDay != o.CapDay || n.CapSpread != o.CapSpread || n.RateMbit != o.RateMbit {
+		log.Printf("host: settings: Enabled=%v CapGB=%d CapDay=%d CapSpread=%v RateMbit=%d PauseOnBattery=%v PauseOnMetered=%v", n.Enabled, n.CapGB, n.CapDay, n.CapSpread, n.RateMbit, n.PauseOnBattery, n.PauseOnMetered)
 	}
 	h.cfg = n
+	bridgeLimit.Set(n.RateMbit) // holds at once, for the people connected now too
 	h.checkLimit()
 	now := h.now()
 	h.ledger.SetCap(now, n.CapGB, n.CapDay)

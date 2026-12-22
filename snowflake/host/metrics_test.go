@@ -104,6 +104,7 @@ func TestMetricsPage(t *testing.T) {
 		"sgc_snowflake_day_connections 1",
 		"sgc_snowflake_month_connections 1",
 		"sgc_snowflake_cap_kb 1e+08",
+		"sgc_snowflake_rate_limit_mbit 0",
 		"sgc_snowflake_proxy_starts 1",
 		`sgc_snowflake_connection_cost{cost="unchecked"} 1`,
 		`sgc_snowflake_settings{sha256="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"} 1`,

@@ -30,6 +30,7 @@ type Config struct {
 	CapGB          int64  // monthly data cap, in and out together; 0 = none
 	CapDay         int    // day of the month the cap starts again (1 to 28)
 	CapSpread      bool   // also stop for the rest of the day at a thirtieth of the cap (see DailyShareKB); only with CapGB > 0
+	RateMbit       int    // the most the PC sends for people, in Mbit/s (ratelimit.go); 0 = no limit
 	PauseOnBattery bool   // pause while the PC runs on battery
 	PauseOnMetered bool   // pause while Windows says the connection is metered (metered.go); off unless the file says so
 	GeoIP          string // file name beside the conf, or "" for none
@@ -135,6 +136,10 @@ func (c *Config) set(key, value string) error {
 		v, err := parseBool(value)
 		c.CapSpread = v
 		return err
+	case "RateMbit":
+		v, err := parseRange(value, 0, 10000)
+		c.RateMbit = int(v)
+		return err
 	case "PauseOnBattery":
 		v, err := parseBool(value)
 		c.PauseOnBattery = v
@@ -230,6 +235,9 @@ func (c Config) Format() string {
 	}
 	if c.PauseOnMetered { // the same: written only when on, so a file from before it stays as it was
 		s.WriteString("PauseOnMetered=1\n")
+	}
+	if c.RateMbit > 0 { // the same
+		fmt.Fprintf(&s, "RateMbit=%d\n", c.RateMbit)
 	}
 	if c.GeoIP != "" {
 		fmt.Fprintf(&s, "GeoIP=%s\n", c.GeoIP)

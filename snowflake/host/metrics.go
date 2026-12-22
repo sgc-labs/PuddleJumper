@@ -58,6 +58,7 @@ var (
 	descPastKB      = prometheus.NewDesc("sgc_snowflake_past_month_kb", "Traffic relayed in a cap period that is over, in KB, by its first day counted and its last day (local dates). None before the first one ends.", []string{"from", "to", "dir"}, nil)
 	descPastConn    = prometheus.NewDesc("sgc_snowflake_past_month_connections", "Client connections that ended in a cap period that is over, by its first day counted and its last day (local dates).", []string{"from", "to"}, nil)
 	descCapKB       = prometheus.NewDesc("sgc_snowflake_cap_kb", "The monthly data cap, in and out together, in KB (0 none).", nil, nil)
+	descRate        = prometheus.NewDesc("sgc_snowflake_rate_limit_mbit", "The speed limit in force on what is relayed, in Mbit/s (0 none).", nil, nil)
 	descStarts      = prometheus.NewDesc("sgc_snowflake_proxy_starts", "Proxy runs started in this process (1, plus one per resume).", nil, nil)
 	descCost        = prometheus.NewDesc("sgc_snowflake_connection_cost", "What Windows last said about how this PC's connection is charged: unmetered, metered, no_network or unknown; unchecked while pause on a metered connection is off.", []string{"cost"}, nil)
 	descSettings    = prometheus.NewDesc("sgc_snowflake_settings", "The SHA-256 of the settings file the host uses: the last one it read and took.", []string{"sha256"}, nil)
@@ -108,6 +109,7 @@ func (c *hostCollector) Collect(ch chan<- prometheus.Metric) {
 		gauge(descPastConn, float64(m.Conn), m.From, m.To)
 	}
 	gauge(descCapKB, float64(capKB))
+	gauge(descRate, float64(bridgeLimit.Mbit()))
 	gauge(descStarts, float64(v.Starts))
 	gauge(descCost, 1, v.Cost)
 	if v.Settings != "" {

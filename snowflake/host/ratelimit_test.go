@@ -306,3 +306,65 @@ func TestTheLimitOnRealConnections(t *testing.T) {
 		})
 	}
 }
+
+func TestConfigRateMbit(t *testing.T) {
+	for text, want := range map[string]int{"": 0, "RateMbit=0\n": 0, "RateMbit=1\r\n": 1, "RateMbit=10000\n": 10000} {
+		c, err := ParseConfig([]byte("MetricsPort=9981\n" + text))
+		if err != nil || c.RateMbit != want {
+			t.Fatalf("%q: %+v, %v", text, c, err)
+		}
+		// written only when there is a limit, so an older program reads a file without one
+		if strings.Contains(c.Format(), "RateMbit") != (want > 0) {
+			t.Errorf("%q is written back as %q", text, c.Format())
+		}
+		if back, err := ParseConfig([]byte(c.Format())); err != nil || back != c {
+			t.Errorf("round trip of %q: %+v, %v", text, back, err)
+		}
+	}
+	for _, bad := range []string{"RateMbit=10001\n", "RateMbit=-1\n", "RateMbit=1.5\n", "RateMbit=01\n", "RateMbit=\n", "RateMbit=1\nRateMbit=1\n", "ratembit=1\n"} {
+		if _, err := ParseConfig([]byte("MetricsPort=9981\n" + bad)); err == nil {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+}
+
+// The limit is in force as soon as the host has read it, at its start and later, with no run
+// restarted. The status page says what is in force, not what the file asks for.
+func TestHostTakesTheLimit(t *testing.T) {
+	logTo(t)
+	t.Cleanup(func() { bridgeLimit.Set(0) })
+	hc, up := testCollector(time.Now())
+	metrics := metricsHandler(newMetricsRegistry(up, hc, false), 9981, testKey)
+	inForce := func(want string) {
+		t.Helper()
+		if _, page := getPage(t, metrics, "GET", "127.0.0.1:9981", "/metrics"); !strings.Contains(page, "sgc_snowflake_rate_limit_mbit "+want+"\n") {
+			t.Errorf("the page does not say %s", want)
+		}
+	}
+	h, stop := newTestHost(t, t.TempDir())
+	conf, err := os.ReadFile(h.confPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inForce("0")
+	for _, c := range []struct{ line, want string }{
+		{"RateMbit=20\n", "20"},
+		{"RateMbit=5\n", "5"},
+		{"RateMbit=lots\n", "5"}, // refused: what was set stays
+		{"", "0"},
+		{"RateMbit=8\n", "8"},
+	} {
+		if err := os.WriteFile(h.confPath, append(conf[:len(conf):len(conf)], c.line...), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		h.reload()
+		inForce(c.want)
+	}
+	stop()
+	bridgeLimit.Set(0) // as in a new process
+	if h, err = NewHost(h.confPath, nil); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { h.srv.Close(); <-h.srvDone; h.logFile.Close() }()
+	inForce("8")
+}
