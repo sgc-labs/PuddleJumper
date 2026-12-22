@@ -813,10 +813,12 @@ public partial class SettingsWindow : Window
         }
         else if (_form.TurnsLogsOff)
         {
+            // Asked before the logs: that question says turning logs off is saved either way, so nothing after it may stop the save by a person's no.
+            if (!AgreesToWarning()) { return; }
             _form.DeleteKept = Confirm(ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true));   // "no" keeps them, as the person had them: the save, which turns logs off, still goes ahead
         }
         IReadOnlyDictionary<string, JsonElement>? changes = _form.Changes();
-        if (changes is not null && _form.Warning is { } warning && !Confirm(ConfirmWords.SaveDisconnects(warning, ConfirmWords.DoNotSave))) { return; }
+        if (changes is not null && (deleteKept || !_form.TurnsLogsOff) && !AgreesToWarning()) { return; }
         bool? signInWas = SignInChanged ? _signIn : null;
         bool? releasesWas = ReleasesChanged ? _checkReleases : null;
         if (signInWas is not null && !SaveSignIn()) { return; }   // the person's own entry: no permission needed, so it is saved first, and a refusal of it stops the rest
@@ -843,6 +845,9 @@ public partial class SettingsWindow : Window
             if (PutOwnChoicesBack(signInWas, releasesWas) is { } left) { Say(left, isProblem: true); }
         }, leftIfFailedThrows: () => OnlyOwnChoicesChanged(signInWas is { } s && _signIn != s, releasesWas is { } r && _checkReleases != r));
     }
+
+    /// <summary>Asks about what the save does to the people being helped now. True when it does nothing to them, or the person says to save it.</summary>
+    private bool AgreesToWarning() => _form.Warning is not { } warning || Confirm(ConfirmWords.SaveDisconnects(warning, ConfirmWords.DoNotSave));
 
     /// <summary>Said when a save failed and Windows would not put the sign-in choice back.</summary>
     internal const string OnlySignInChanged = "Only the sign-in choice was saved.";

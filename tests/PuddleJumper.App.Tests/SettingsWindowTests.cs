@@ -353,6 +353,33 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
+    public void LoweringPeopleIsAskedBeforeTheLogsWhenBothAreSaved() => Sta.Run(() =>
+    {
+        // the logs question says turning logs off is saved either way, so no later question may stop the save
+        Sta.UseDispatcherContext();
+        Probe yes = new();
+        SettingsWindow w = Make(yes);
+        w.AKeepLogs.IsChecked = false;
+        w.APeople.Text = "5";
+        Click(w.ASave);
+        Assert.True(Sta.Until(() => yes.Closed));
+        Assert.Equal(["Lower how many people at once?", "Delete the logs?"], yes.Asked.Select(c => c.Question));   // each once, the logs last
+        Assert.Contains("Turning logs off is saved either way.", yes.Asked[1].Line, StringComparison.Ordinal);
+        Assert.False(yes.Saved.Single()["keepLogs"].GetBoolean());
+
+        Probe no = new() { Yes = false };
+        w = Make(no);
+        w.AKeepLogs.IsChecked = false;
+        w.APeople.Text = "5";
+        Click(w.ASave);
+        Assert.True(Sta.Until(() => no.Asked.Count >= 1));
+        Assert.Equal("Lower how many people at once?", no.Asked.Single().Question);   // a no ends it there: the logs are not asked about
+        Assert.Empty(no.Saved);
+        Assert.False(no.Closed);
+        w.Close();
+    });
+
+    [Fact]
     public void TurningLogsOnAsksNothingAndSendsOnlyThat() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
