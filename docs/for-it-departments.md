@@ -25,7 +25,7 @@ One file, `PuddleJumperSetup-<version>.exe`, installs for everyone who uses the 
 
 | What | Where |
 |---|---|
-| Programs | `C:\Program Files\PuddleJumper\current`. The folder cannot be changed |
+| Programs | `C:\Program Files\PuddleJumper\current`. You cannot choose another folder |
 | Start menu | one entry, for all users. A desktop shortcut only if a person asks for one |
 | List of apps | one entry, under `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall` |
 | Setup program | a copy in `C:\ProgramData\Package Cache`, used to remove it |
@@ -73,7 +73,7 @@ The app runs as the signed-in person. For each change it starts a helper, `Puddl
 - It accepts only local, Microsoft and Active Directory accounts. Microsoft Entra work or school accounts are refused, and so is every change while Windows' Administrator protection is on.
 - An administrator signed in to another account can only remove sharing, for everyone.
 
-**A known gap:** another program running as the same person can start the helper itself, with .NET options that load that program's own code once the person approves the prompt. While nothing is signed, that gives it nothing it could not get by asking for a prompt of its own. It will be decided before anything is signed (issue 13).
+**A known gap:** another program running as the same person can start the helper itself, with .NET options that load that program's own code once the person approves the prompt. While nothing is signed, that gives it nothing it could not get by asking for a prompt of its own (issue 13).
 
 ## Network
 
