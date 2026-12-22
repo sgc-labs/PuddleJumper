@@ -2,6 +2,38 @@
 
 Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases).
 
+## [0.9.2] - not released yet
+
+### Added
+
+- Sharing that is ready as soon as Puddle Jumper is installed, and off until you press **Start sharing**
+- **Stop sharing**, which keeps it off, even after a restart
+- Starting and stopping for every account on the PC, with no administrator needed
+- **Stop sharing** while it is paused by itself, and when something went wrong
+- Since when sharing has been stopped
+- Who will connect and what they can see, in the window before you first share
+- **What's new**, in About and after an update
+- A message when damaged settings had to be reset
+
+### Changed
+
+- **Pause sharing** and **Remove sharing…** give way to **Stop sharing**
+- Installing a new version updates sharing too, so **Update Snowflake…** is gone
+- **Start sharing** puts back missing parts, in place of **Put back Snowflake…** and **Remove what is left…**
+- Removing Puddle Jumper asks for Windows' permission once, not twice
+- The tray menu has one way to close, which says when sharing stays on
+- Advice for work, school or abroad: press **Stop sharing** before you go
+- Fewer words in every window
+
+### Fixed
+
+- An open window could miss that sharing's files were gone
+- A start or a change that failed could leave sharing in the wrong state
+- The window could say sharing continues at midnight when it waits for next month
+- Settings could say that logs were turned off when nothing was saved
+- Small faults in saving choices and in noticing an update
+- The main window had no room to spare in high contrast
+
 ## [0.9.1] - 2026-12-22
 
 After updating, press **Update Snowflake…** to get the changes to sharing itself.

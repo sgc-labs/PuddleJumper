@@ -50,8 +50,6 @@ public sealed class PjQuotedSentencesTests
         },
         ["docs/release-notes-puddle-jumper-0.9.1.md"] = new(StringComparer.Ordinal)
         {
-            ["Windows asks for your permission next."] = "what 0.9.1 says; the shield says it since",
-            ["Sharing is still in Windows"] = "what 0.9.1 says; its notes are not edited after",
             ["Update Snowflake first."] = "what 0.9.1 says; its notes are not edited after",
         },
         ["docs/proxy-host-facts.md"] = new(StringComparer.Ordinal)
@@ -472,7 +470,7 @@ public sealed class PjQuotedSentencesTests
     public void DocsCountTheHelpersJobsLikeTheAllowlist()
     {
         Assert.Equal(3, SnowflakeOperations.Allowlist(AppContext.BaseDirectory).Count);
-        Assert.Contains("The helper does one of five jobs and ends", File.ReadAllText(Repo.File("docs/for-it-departments.md")), StringComparison.Ordinal);
+        Assert.Contains("The helper does one of three jobs and ends", File.ReadAllText(Repo.File("docs/for-it-departments.md")), StringComparison.Ordinal);
         Assert.All(Documents(), d => Assert.DoesNotContain("four jobs", File.ReadAllText(Repo.File(d)), StringComparison.OrdinalIgnoreCase));
     }
 }

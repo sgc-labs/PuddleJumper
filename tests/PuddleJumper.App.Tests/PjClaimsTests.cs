@@ -36,10 +36,11 @@ public sealed class PjClaimsTests
     {
         // the Tor Project's page for Snowflake volunteers asks them not to run a proxy while connected to a VPN (some countries censor VPN servers)
         string readme = Flat(Read("README.md"));
-        Assert.Contains("Pause sharing while a VPN is connected, as the Tor Project asks.", readme, StringComparison.Ordinal);   // a button the app has (Pause sharing)
-        // a pause ends when Windows restarts: the advice says so
-        Assert.Contains("Pausing does not last past a restart: sharing starts again", readme, StringComparison.Ordinal);
-        Assert.Contains("Sharing starts again when Windows does, paused or not.", Flat(Readme), StringComparison.Ordinal);
+        Assert.Contains("Stop sharing while a VPN is connected.", readme, StringComparison.Ordinal);   // a button the app has (Stop sharing)
+        // a stop is kept on file, so a VPN that connects at sign-in does not have sharing back on
+        Assert.Contains("**Stop sharing** keeps it off until you start it again", readme, StringComparison.Ordinal);
+        Assert.Contains("Press Stop sharing before you go. It stays off, even after a restart.", readme, StringComparison.Ordinal);
+        Assert.Contains("The sharing program keeps a stop on file, so it stays off through a restart.", Flat(Readme), StringComparison.Ordinal);
         // not a block and no detection: what a VPN does differs, and the app cannot tell reliably
         Assert.Contains("It does not look for a VPN", Flat(Readme), StringComparison.Ordinal);
         Assert.Contains("the Tor Project asks volunteers not to share while connected to a VPN. Puddle Jumper says so in short under Learn more, but does not check for one.", ItPage, StringComparison.Ordinal);
@@ -48,7 +49,7 @@ public sealed class PjClaimsTests
         Assert.EndsWith("Press Start sharing afterwards.", SnowflakeSummary.VpnMore, StringComparison.Ordinal);   // it does not come back by itself
         Assert.Contains("the sentence about a VPN follows under Learn more", Flat(Read("docs/release-puddle-jumper.md")), StringComparison.Ordinal);   // the live run tells the tester to read it in the real window
         Assert.Contains("`SnowflakeSummary.VpnMore`", Read("docs/proxy-host-facts.md"), StringComparison.Ordinal);
-        // no reason of our own in the window: only what the Tor Project asks and what a pause lasts for
+        // no reason of our own in the window: only what to do, and that sharing does not come back by itself
         Assert.DoesNotContain("guess", SnowflakeSummary.VpnMore, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -113,9 +114,12 @@ public sealed class PjClaimsTests
     {
         Assert.DoesNotContain("only those three things", Flat(Readme), StringComparison.Ordinal);
         Assert.DoesNotContain("It does only those", Flat(Readme), StringComparison.Ordinal);
-        Assert.Contains("It does one of five jobs and ends: the first start, settings, removal, country lists and updating the sharing program.", Flat(Readme), StringComparison.Ordinal);
-        Assert.Contains("The helper does one of five jobs and ends: set sharing up, change its settings, remove it, update its country lists or update its program.", ItPage, StringComparison.Ordinal);
+        Assert.Contains("It does one of three jobs and ends: putting sharing in place or right, settings and country lists.", Flat(Readme), StringComparison.Ordinal);
+        Assert.Contains("The helper does one of three jobs and ends: put sharing in place or right, change its settings, or update its country lists.", ItPage, StringComparison.Ordinal);
         Assert.Equal(3, SnowflakeOperations.Allowlist(AppContext.BaseDirectory).Count);
+        // and what Windows Installer starts it for
+        Assert.Contains("Windows Installer starts the same helper to get sharing ready at an install or update, and to remove it.", Flat(Readme), StringComparison.Ordinal);
+        Assert.Contains("Windows Installer also starts it, as the system, to get sharing ready, update it or remove it.", ItPage, StringComparison.Ordinal);
     }
 
     [Fact]

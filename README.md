@@ -22,17 +22,20 @@ Puddle Jumper is a pre-release. It is not made, endorsed or supported by the Tor
 
 1. Download `PuddleJumperSetup-<version>.exe` from the newest [release](https://github.com/sgc-labs/PuddleJumper/releases) and run it.
 2. It is not signed yet, so Windows may say "Windows protected your PC" for each new version. Choose **More info**, then **Run anyway**. If Smart App Control blocks it, it can't be installed while that is on.
-3. Open Puddle Jumper from the Start menu and press **Start sharing**. Nothing is shared until you do. The first time needs an administrator account. Its icon is by the clock, or behind the **^** arrow.
+3. Open Puddle Jumper from the Start menu and press **Start sharing**. Nothing is shared until you do. Its icon is by the clock, or behind the **^** arrow.
+
+Installing it, changing its settings and removing it need an administrator account. Starting and stopping does not.
 
 It needs 64-bit Windows 11, or Windows 10 version 1607 or later with the latest updates, on an Intel or AMD processor. Windows 11 on Arm is untested. Windows in S mode or Windows 10 on Arm can't run it. So far it has been tested on one Windows 11 PC, and on Windows 10 22H2 and Windows 11 Home in virtual machines.
 
-**To update,** run the new version's installer, then press **Update Snowflake…** if Puddle Jumper offers it. Until you do, sharing runs on the old program, and sharing first set up by the 0.8.0 beta has no firewall rule.
+**To update,** run the new version's installer. Sharing is updated too, and stays on or stopped as it was.
 
 **To remove it,** press **Remove Puddle Jumper…** in its Settings, or use Windows Settings > Apps.
 
 ## Features
 
-- Shares in the background and starts with Windows
+- Shares in the background and carries on after a restart. **Stop sharing** keeps it off until you start it again
+- Lets every account on the PC start and stop sharing. One account sees the numbers and settings
 - Shows how many people you are helping and how much data it has used
 - Limits people at once, data each month and speed (no speed limit on Windows Home). There is no data limit until you set one
 - Pauses on battery or a metered connection
@@ -45,13 +48,13 @@ It runs the Tor Project's own Snowflake library, unchanged. The sharing program 
 
 Also in the app: About, under **Is it safe for me?**
 
-- **Do I use Tor myself?** No. Other people reach the Tor network through this PC. Your own browsing does not go through Tor.
-- **Can I see what they send?** No. It is encrypted, and neither you nor Puddle Jumper can read it.
-- **How much data does it use?** As much as the people you help need, unless you set a limit. In Settings you can limit data each month, people at once and, except on Windows Home, speed.
-- **Who can see my internet address?** The people you help, the Tor Project's servers, servers run by Google and BlackBerry that help find this address, and GitHub when Puddle Jumper checks for new versions. Your internet provider sees these connections, but not what passes through.
-- **Which networks can I share on?** Only your own connection, if your internet provider's terms allow it. Not a work, school or public network. Pause sharing while a VPN is connected, as the Tor Project asks.
-- **Is it legal where I live?** Puddle Jumper cannot tell you: laws differ by country. The Tor Project has a legal FAQ about United States law, for people who run parts of Tor. It is not legal advice. [The Legal FAQ for Tor Relay Operators](https://community.torproject.org/relay/community-resources/eff-tor-legal-faq/)
-- **What if I take this PC to work, school or abroad?** Pausing does not last past a restart: sharing starts again wherever this PC is. Before using it on a work or school network, or in a country that blocks Tor, open Settings and press **Remove sharing…**.
+- **Do I use Tor myself?** No. Other people use Tor through this PC. Your own browsing does not go through Tor.
+- **Can I see what they send?** No. It is encrypted, and goes only to the Tor Project's server. Puddle Jumper cannot read it.
+- **How much data does it use?** As much as the people you help need, unless you set a limit in Settings.
+- **Who can see my internet address?** The people you help, the Tor Project's servers, servers run by Google and BlackBerry that help find this address, and GitHub when Puddle Jumper checks for new versions. Sites those people visit cannot. Your internet provider sees these connections, but not what passes through.
+- **Which networks can I share on?** Only your own connection, if your internet provider's terms allow it. Not a work, school or public network. Stop sharing while a VPN is connected.
+- **Is it legal where I live?** Puddle Jumper cannot tell you: laws differ by country. The Tor Project's legal FAQ covers United States law only. It is not legal advice. [The Legal FAQ for Tor Relay Operators](https://community.torproject.org/relay/community-resources/eff-tor-legal-faq/)
+- **What if I take this PC to work, school or abroad?** Press Stop sharing before you go. It stays off, even after a restart.
 
 [PRIVACY.md](PRIVACY.md) lists what it shares, keeps and contacts. For IT departments, there is [a page of its own](docs/for-it-departments.md).
 

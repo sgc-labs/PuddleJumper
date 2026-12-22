@@ -1,13 +1,16 @@
 # Privacy
 
-What Puddle Jumper shares, keeps and contacts, from version 0.9.1. It is made by SGC Labs, not by the Tor Project. There are no accounts and no analytics.
+What Puddle Jumper shares, keeps and contacts, from version 0.9.2. It is made by SGC Labs, not by the Tor Project. There are no accounts and no analytics.
 
 ## Who can see your internet address
+
+While you share:
 
 - The people you help
 - The Tor Project's servers: one matches people with volunteers, one checks your network, and the Snowflake server passes people's traffic on
 - Two servers that help find your PC's public address, one run by Google and one by BlackBerry
-- GitHub, when Puddle Jumper checks for new versions
+
+GitHub sees it too, when Puddle Jumper checks for new versions.
 
 The sites those people visit do not see it.
 
@@ -22,13 +25,16 @@ Other people's data, encrypted. It goes to the Tor Project's Snowflake server an
 | What | Where |
 |---|---|
 | Your settings, and the totals of connections and data, with each month's for the last 24 months | `ProgramData\SGC Labs\Snowflake` |
+| When you last stopped sharing, until you start it again | the same folder |
 | A log, about 2 MB at most, with addresses removed | the same folder |
 | A log of crashes, in two files that are about 1.3 MB at most together. The newest crash can hold one internet address, yours or someone else's, until sharing next starts | the same folder |
 | A random key for sharing's status page, made new each time sharing starts | the same folder |
 | A note of each change made with your permission, 32 KB at most, with no names, paths or addresses | `Program Files\PuddleJumper\current\support` |
-| Whether it opens when you sign in, whether it checks for new versions, and, from 0.9.2, the last version you opened | your own part of the Windows registry |
+| Whether it opens when you sign in, whether it checks for new versions, whether you have started or stopped sharing before, and the last version you opened | your own part of the Windows registry |
 | Where you last left its windows, and their size | `AppData\Local\SGC Labs\Puddle Jumper` |
 | A log file, only if you press **Save a log file** in About | where you choose |
+
+Only administrators and one Windows account can see the numbers and settings. Other accounts see whether sharing is on.
 
 It keeps no list of the people you help. It counts connections by country only while sharing runs, and never writes that count to disk.
 
@@ -42,7 +48,7 @@ It keeps no list of the people you help. It counts connections by country only w
 - Another account's choices, if that account is not signed in at the time.
 - Where other accounts left the windows. Yours stays too if an IT tool, the built-in Administrator account or an administrator prompt removes Puddle Jumper, or if User Account Control is turned off. It is one small file, `windows.json`, and you can delete it.
 
-Windows' list of apps also leaves sharing that another SGC Labs program set up, and sharing that could not be stopped within about a minute. **That sharing can keep running.** To clear the second, install Puddle Jumper again and press **Remove sharing…** in Settings.
+Both also leave sharing that another SGC Labs program set up, and sharing that could not be stopped within about a minute. **That sharing can keep running.** To clear the second, install Puddle Jumper again, then remove it again.
 
 ## Checking for new versions
 

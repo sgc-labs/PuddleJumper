@@ -22,17 +22,18 @@ Lend a little of your PC's internet to people whose own is censored.
 
 ## Short description (about 250 characters)
 
-A Windows app for Snowflake, the Tor Project's volunteer network. It lets people in countries that censor the internet reach the Tor network through your PC. One button to start sharing, one to remove it. Free software. Not made by the Tor Project.
+A Windows app for Snowflake, the Tor Project's volunteer network. It lets people in countries that censor the internet reach the Tor network through your PC. One button to start and stop sharing. Free software. Not made by the Tor Project.
 
 ## Long description
 
 Puddle Jumper lets people in countries that censor the internet connect to the Tor network through your PC. It uses Snowflake, the Tor Project's volunteer network, and is not made by the Tor Project. You do not need to run a Tor relay, open ports on your router or keep a browser tab open.
 
-- One button, **Start sharing**. Windows asks for your permission first
+- One button to start and stop. Nothing is shared until you press **Start sharing**
+- **Stop sharing** stays off, even after a restart
 - Keeps sharing after you close the window, with an icon by the clock
 - Limits for people at once, data each month and speed (no speed limit on Windows Home)
 - Can pause on battery or a metered connection
-- **Remove Puddle Jumper…** stops sharing and removes the app with what it set up
+- **Remove Puddle Jumper…** stops sharing and removes the app and the sharing it started
 - Light, dark and high contrast
 - No accounts and no analytics
 
@@ -43,7 +44,7 @@ Puddle Jumper lets people in countries that censor the internet connect to the T
 
 **This version**
 
-A pre-release for 64-bit Windows 11, or Windows 10 version 1607 or later, on an Intel or AMD processor. It is not signed yet, so Windows may warn you: choose **More info**, then **Run anyway**. If Smart App Control blocks it, it can't be installed while that is on. Starting to share the first time needs an administrator account. Tested on one Windows 11 PC, and on Windows 10 22H2 and Windows 11 Home in virtual machines.
+A pre-release for 64-bit Windows 11, or Windows 10 version 1607 or later, on an Intel or AMD processor. It is not signed yet, so Windows may warn you: choose **More info**, then **Run anyway**. If Smart App Control blocks it, it can't be installed while that is on. Installing it, changing its settings and removing it need an administrator account. Starting and stopping does not. Tested on one Windows 11 PC, and on Windows 10 22H2 and Windows 11 Home in virtual machines.
 
 **Free software**
 
@@ -80,6 +81,7 @@ No mock-ups, and no names, paths or addresses on show.
 | Fact | Source |
 |---|---|
 | Limits and pauses | `SnowflakeSettingsForm.cs` |
+| A stop that lasts, and who may start and stop | `docs\proxy-host-facts.md`, `ServiceSddl` |
 | Who sees the address, and what is contacted | `PRIVACY.md`, `docs\proxy-host-facts.md` |
 | Not signed, and what it was tested on | `README.md` |
 | Snowflake, and not made by the Tor Project | https://snowflake.torproject.org, `AboutWindow.SnowflakeText` |
