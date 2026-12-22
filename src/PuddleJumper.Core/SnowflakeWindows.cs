@@ -644,7 +644,7 @@ public sealed class WindowsPcInventory : IPcInventory
             (string exe, string torrc) = TorOnPc.SplitImagePath(image);
             if (!string.Equals(Path.GetFileName(exe), "tor.exe", StringComparison.OrdinalIgnoreCase)) { continue; }
             (string? text, bool adminOnly) = ReadTorrc(torrc);
-            found.Add(new TorService(name, torrc, text, exe, adminOnly, TorOnPc.SaysMore(image)));
+            found.Add(new TorService(name, torrc, text, exe, adminOnly, TorOnPc.SaysMore(image) || (DefaultsAreThere(AccountOf(name), ProfileOf) ?? Environment.IsPrivilegedProcess)));
         }
         return found;
     }
@@ -717,6 +717,70 @@ public sealed class WindowsPcInventory : IPcInventory
         {
             throw new UnauthorizedAccessException("The services on this PC could not all be read.", e);
         }
+    }
+
+    /// <summary>
+    /// Whether tor finds a <c>torrc-defaults</c> file, which it reads before its torrc and which can make it a bridge: in the <c>tor</c> folder of the
+    /// roaming app data of the account the service runs as (get_windows_conf_root in tor's src/app/config/config.c). Null when that cannot be told:
+    /// the account is not one of Windows' own service accounts, has no profile or no roaming app data (tor then looks in its current folder), or its folder
+    /// cannot be opened. An app without administrator rights
+    /// cannot open it and says nothing of it: the helper, which can, looks again before anything is changed and takes "cannot be told" for a reason to ask.
+    /// </summary>
+    /// <param name="account">The service's account as Windows keeps it (<c>ObjectName</c>).</param>
+    /// <param name="profileOf">The profile folder of an account's SID, or null.</param>
+    internal static bool? DefaultsAreThere(string? account, Func<string, string?> profileOf)
+    {
+        // Only the accounts whose names are the same on every PC: looking up another one can ask a server on the network.
+        string? sid = account?.ToUpperInvariant() switch
+        {
+            null or "" or "LOCALSYSTEM" or @".\LOCALSYSTEM" or @"NT AUTHORITY\SYSTEM" => "S-1-5-18",
+            @"NT AUTHORITY\LOCALSERVICE" or @"NT AUTHORITY\LOCAL SERVICE" => "S-1-5-19",
+            @"NT AUTHORITY\NETWORKSERVICE" or @"NT AUTHORITY\NETWORK SERVICE" => "S-1-5-20",
+            _ => null,
+        };
+        if (sid is null || profileOf(sid) is not { } profile || !Path.IsPathFullyQualified(profile)) { return null; }
+        // A 32-bit tor run as the system finds its profile below SysWOW64 (Microsoft Learn, "File System Redirector").
+        // Not seen: one whose profile there has no roaming app data, and so reads a file in its current folder, a Windows folder only administrators can change.
+        string[] profiles = [profile, profile.Replace(@"\System32\", @"\SysWOW64\", StringComparison.OrdinalIgnoreCase)];
+        bool told = IsThere(Path.Combine(profile, "AppData", "Roaming"), directory: true) == true;
+        foreach (string one in profiles.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            bool? there = IsThere(Path.Combine(one, "AppData", "Roaming", "tor", "torrc-defaults"), directory: false);
+            if (there == true) { return true; }
+            told &= there is not null;
+        }
+        return told ? false : null;
+
+        static bool? IsThere(string path, bool directory)
+        {
+            try
+            {
+                using SafeNode node = SafeFs.OpenRoot(path, directory);
+                return true;
+            }
+            catch (UnsafePathException) { return true; }   // a link, or the other kind: something is there
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return SafeFs.IsNotThere(e) ? false : null; }
+        }
+    }
+
+    private static string? AccountOf(string service)
+    {
+        try
+        {
+            using RegistryKey? key = Registry.LocalMachine.OpenSubKey(ServicesKey + @"\" + service);
+            return key?.GetValue("ObjectName") as string;
+        }
+        catch (Exception e) when (e is SecurityException or UnauthorizedAccessException or IOException) { return "?"; }   // not null, which is the system's own account
+    }
+
+    private static string? ProfileOf(string sid)
+    {
+        try
+        {
+            using RegistryKey? key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\" + sid);
+            return key?.GetValue("ProfileImagePath", null, RegistryValueOptions.DoNotExpandEnvironmentNames) is string path ? SystemEnvironment.Expand(path) : null;
+        }
+        catch (Exception e) when (e is SecurityException or UnauthorizedAccessException or IOException or System.ComponentModel.Win32Exception) { return null; }
     }
 
     /// <summary>

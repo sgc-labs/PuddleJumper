@@ -160,6 +160,33 @@ public sealed class TorOnPcTests
     }
 
     [Fact]
+    public void AFileOfDefaultsInTheServiceAccountsFolderIsSeen()
+    {
+        using TestFolder temp = new();
+        string? asked = null;
+        bool? Look(string? account) => WindowsPcInventory.DefaultsAreThere(account, sid => { asked = sid; return temp.Path; });
+        Assert.Null(Look(@"NT AUTHORITY\LocalService"));   // no roaming app data: tor would look somewhere else
+        Assert.Equal("S-1-5-19", asked);
+        _ = Directory.CreateDirectory(temp.Combine("AppData", "Roaming"));
+        Assert.False(Look(@"NT AUTHORITY\LocalService"));   // no tor folder in it
+        string folder = Directory.CreateDirectory(temp.Combine("AppData", "Roaming", "tor")).FullName;
+        Assert.False(Look(@"NT AUTHORITY\NetworkService"));
+        Assert.Equal("S-1-5-20", asked);
+        File.WriteAllText(Path.Combine(folder, "torrc-defaults"), "BridgeRelay 1");
+        foreach (string? account in new[] { @"nt authority\localservice", @"NT AUTHORITY\NetworkService", "LocalSystem", null, string.Empty })
+        {
+            Assert.True(Look(account));
+        }
+        Assert.Equal("S-1-5-18", asked);
+        Assert.Null(Look(@".\someone"));      // not looked up: whose folder it is cannot be told
+        Assert.Null(Look(@"NT SERVICE\tor"));
+        Assert.Null(Look("?"));                // the account could not be read
+        Assert.Null(WindowsPcInventory.DefaultsAreThere("LocalSystem", _ => null));
+        Assert.Null(WindowsPcInventory.DefaultsAreThere("LocalSystem", _ => "profile"));
+        Assert.Equal(TorYes.NotChecked, TorOnPc.YesNeeded([new("T", "t", "ORPort 9001", SaysMore: true)]));
+    }
+
+    [Fact]
     public void ATorrcOthersCanChangeIsReadButNotTrusted()
     {
         using TestFolder temp = new();   // the person's own folder

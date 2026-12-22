@@ -8,7 +8,8 @@ namespace PuddleJumper.Core;
 /// <param name="Torrc">The torrc path from the service's command line, or empty.</param>
 /// <param name="Exe">The tor.exe path from the service's command line, or empty if it could not be found.</param>
 /// <param name="AdminOnlyTorrc">True when only administrators can change the torrc the text was read from, and every folder above it. A file it names is used only then.</param>
-/// <param name="SaysMore">True when the service's command line gives tor more than a torrc (<see cref="TorOnPc.SaysMore"/>), so the torrc alone does not say what tor is.</param>
+/// <param name="SaysMore">True when the service's command line gives tor more than a torrc (<see cref="TorOnPc.SaysMore"/>), or tor has a file of defaults
+/// or may have one (<see cref="WindowsPcInventory.DefaultsAreThere"/>), so the torrc alone does not say what tor is.</param>
 public sealed record TorService(string Name, string Torrc, string? Text, string Exe = "", bool AdminOnlyTorrc = false, bool SaysMore = false);
 
 /// <summary>
