@@ -28,6 +28,10 @@ What it does, from Microsoft's page "Configure and manage Microsoft Defender Ant
    - clean: exit code 0 and the line "Scanning <that path> found no threats." for the very path given, and no threat named;
    - a detection: any line "Scanning <path> found <N> threats" with N above 0, or any "Threat : <name>" line, whatever the exit code;
    - anything else (an error, a scan of another path, output in words this script does not know): the check could not be made.
+   In a folder, Defender passes over a file it cannot open and still says "found no threats" (seen on 22 Dec 2026, platform 4.18.26110.10, with a file
+   another program held). So every file is opened by this script first and held open for reading until the scans are done and the files are hashed: no other program can then lock,
+   change or take one away. A file that could not be opened, a folder with no file in it, or a file that came during the scan makes a clean answer
+   "could not be made"; a detection stays a detection.
    The page does not show the output of a detection; the two forms above are read where they appear, and everything Defender said is kept in the
    record either way, so a detection in words not foreseen still stops the release (as "could not be made") and is not lost.
 Microsoft's page says to run MpCmdRun from an elevated prompt. On the development PC (Windows 11, platform 4.18.26110.5) the update and
@@ -128,7 +132,30 @@ function Add-Settings($s, $p) {
     $when = $s.AntivirusSignatureLastUpdated
     if ($when -is [DateTime]) { $when = $when.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') }
     $record.Add("Defender: platform $($s.AMProductVersion), engine $($s.AMEngineVersion), security intelligence $($s.AntivirusSignatureVersion) (updated $when)")
-    $record.Add("Settings: running mode $($s.AMRunningMode); real-time protection $($s.RealTimeProtectionEnabled); cloud-delivered protection (MAPSReporting) $($p.MAPSReporting); samples (SubmitSamplesConsent) $($p.SubmitSamplesConsent); block at first sight turned off (DisableBlockAtFirstSeen) $($p.DisableBlockAtFirstSeen); tamper protection $($s.IsTamperProtected)")
+    $record.Add("Settings: running mode $($s.AMRunningMode); real-time protection $($s.RealTimeProtectionEnabled); cloud-delivered protection (MAPSReporting) $($p.MAPSReporting); samples (SubmitSamplesConsent) $($p.SubmitSamplesConsent); potentially unwanted apps (PUAProtection) $($p.PUAProtection); block at first sight turned off (DisableBlockAtFirstSeen) $($p.DisableBlockAtFirstSeen); tamper protection $($s.IsTamperProtected)")
+}
+
+# opens every file of a path for reading, so that no other program can lock, change or remove it: the open files, and those that could not be opened
+function Open-Files([string]$path) {
+    $files = @(if (Test-Path -LiteralPath $path -PathType Leaf) { $path } else { [IO.Directory]::GetFiles($path, '*', [IO.SearchOption]::AllDirectories) })
+    $held = @()
+    $shut = @()
+    foreach ($f in $files) {
+        try { $held += [IO.File]::Open($f, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read) }
+        catch { $shut += $f }
+    }
+    return @{ Files = $files; Held = $held; Shut = $shut }
+}
+
+# why a clean answer for this path does not stand; nothing means it does
+function Get-Gap([string]$path, $open) {
+    if ($open.Files.Count -eq 0) { return 'there is no file in it' }
+    if ($open.Shut.Count -gt 0) { return "$($open.Shut.Count) could not be opened, so Defender may have passed over it: $($open.Shut[0])" }
+    if (Test-Path -LiteralPath $path -PathType Container) {
+        $new = @([IO.Directory]::GetFiles($path, '*', [IO.SearchOption]::AllDirectories) | Where-Object { $open.Files -notcontains $_ })
+        if ($new.Count -gt 0) { return "a file came while it was scanned: $($new[0])" }
+    }
+    return $null
 }
 
 # a detected file is blocked by real-time protection, so the record says so where its hash would be
@@ -152,7 +179,7 @@ try {
         if (-not (Test-Path -LiteralPath $Path[$i])) { throw "There is no file or folder $($Path[$i])." }
         $full = (Resolve-Path -LiteralPath $Path[$i]).Path
         $name = if ($Label.Count -gt 0) { $Label[$i] } else { Split-Path -Leaf $full }
-        $targets += [pscustomobject]@{ Full = $full; Label = $name }
+        $targets += [pscustomobject]@{ Full = $full; Label = $name; Open = $null }
     }
     try {
         $os = Get-CimInstance Win32_OperatingSystem
@@ -185,10 +212,14 @@ try {
     $record.Add('Scan: MpCmdRun -Scan -ScanType 3 -File <each path> -DisableRemediation')
 
     $results = @()
+    foreach ($t in $targets) { $t.Open = Open-Files $t.Full }   # all of them until the end, so the hashes below are of what was scanned
     foreach ($t in $targets) {
         Write-Host "Defender is scanning $($t.Label)..."
         $scan = Invoke-Mp $exe @('-Scan', '-ScanType', '3', '-File', $t.Full, '-DisableRemediation')
+        $gap = Get-Gap $t.Full $t.Open
         $read = Read-Scan $t.Full $scan.Lines $scan.Code
+        $read.Why = "Defender's output was not a clean result (exit code $($scan.Code))"
+        if ($read.Result -eq 'Clean' -and $gap) { $read = @{ Result = 'Error'; Threats = @(); Found = 0; Why = $gap } }
         $results += [pscustomobject]@{ Target = $t; Code = $scan.Code; Lines = $scan.Lines; Read = $read }
     }
 
@@ -204,10 +235,11 @@ try {
         $what = switch ($r.Read.Result) {
             'Clean' { 'no threats' }
             'Detected' { if ($r.Read.Threats.Count -gt 0) { 'DETECTED: ' + (($r.Read.Threats | Select-Object -Unique) -join ', ') } else { "DETECTED: $($r.Read.Found) (no name in Defender's output; see below)" } }
-            default { "NOT CHECKED: Defender's output was not a clean result (exit code $($r.Code); see below)" }
+            default { 'NOT CHECKED: ' + (Hide $r.Read.Why) + '; see below' }
         }
         $record.Add("- $($r.Target.Label): $what")
     }
+    foreach ($r in $failed) { $record.Add("Why: $($r.Target.Label): " + (Hide $r.Read.Why)) }
     $record.Add('')
     $record.Add('Files scanned, with their SHA-256:')
     foreach ($t in $targets) {
@@ -234,6 +266,8 @@ try {
     $code = 2
     $record.Add('Why: ' + (Hide $_.Exception.Message))
     Write-Host (Hide $_.Exception.Message) -ForegroundColor Red
+} finally {
+    foreach ($t in $targets) { if ($t.Open) { foreach ($h in $t.Open.Held) { $h.Dispose() } } }
 }
 Write-Record
 switch ($code) {

@@ -10,8 +10,9 @@ namespace PjPack;
 /// <para>
 /// Builds Puddle Jumper's setup program from the publish folder (docs\packaging-puddle-jumper.md): the per-machine MSI (<c>installer\Package.wxs</c>),
 /// the family's setup window (src\PuddleJumper.Setup) and the setup program that carries both (<c>installer\Bundle.wxs</c>, WiX's Burn), with the
-/// WiX the projects pin. It puts only the setup program in the output folder, then reads it back with WiX's own tool and checks what is inside
-/// without installing it. <c>inspect</c> does only the last part. Exit code: 0 done and as designed, 1 the command line was wrong, 2 refused before
+/// WiX the projects pin. Microsoft Defender scans the publish folder before the build, then the setup program and what is in it, and anything but a clean scan
+/// stops the pack (<see cref="DefenderScan"/>). It puts only the setup program in the output folder, then reads it back with WiX's own tool and checks
+/// what is inside without installing it. <c>inspect</c> does only the last part. Exit code: 0 done and as designed, 1 the command line was wrong, 2 refused before
 /// building or something in the release is not as designed. It installs nothing.
 /// </para>
 /// </summary>
@@ -44,57 +45,115 @@ public static class Program
         string dist = Path.Combine(root, "dist", "PuddleJumper");
         PackRequest request = new(version, Path.GetFullPath(publish ?? Path.Combine(dist, "publish")), Path.GetFullPath(output ?? Path.Combine(dist, "releases")),
             Path.GetFullPath(work ?? Path.Combine(dist, "pack-work")), root);
-        return command == "pack" ? Pack(request) : Inspect(request, compare: false);   // a setup program already made: no publish to compare with
+        return command == "pack" ? Pack(request, new PackTools(Scan(request), step => Run(DotnetExe(), step.Arguments, request.RepoRoot, echo: true).Exit, () => Inspect(request, compare: true))) : Inspect(request, compare: false);   // a setup program already made: no publish to compare with
     }
 
-    private static int Pack(PackRequest request)
+    /// <summary>What a pack runs, so the tests can stand in for each.</summary>
+    /// <param name="Scan">Runs Microsoft Defender's check on a path, with the place for its record, and gives the script's exit code.</param>
+    /// <param name="Build">Runs one build step and gives its exit code.</param>
+    /// <param name="Inspect">Reads the setup program in the output folder back: 0 when it is as designed.</param>
+    public sealed record PackTools(Func<string, string, int> Scan, Func<PackStep, int> Build, Func<int> Inspect);
+
+    /// <summary>One pack: 0 only when Microsoft Defender found nothing, every build ended well and the setup program is as designed.</summary>
+    public static int Pack(PackRequest request, PackTools tools)
     {
-        IReadOnlyList<string> problems = PackPlan.Problems(request);
-        if (problems.Count > 0)
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(tools);
+        string put = Path.Combine(request.OutputDir, PackFacts.SetupName(request.Version));
+        bool ours = false, packed = false;   // whether this pack put the setup program out, and whether it may stay
+        try
         {
-            foreach (string p in problems) { Console.Error.WriteLine("Not packed: " + p); }
-            return 2;
+            packed = Pack(request, tools, put, () => ours = true);
         }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception) { _ = Refused([e.Message]); }
+        finally
+        {
+            if (!packed && ours) { TakeOut(put); }   // a setup program that did not pass is not left under its release name
+        }
+        if (!packed) { return 2; }
+        Console.WriteLine($"Put {PackFacts.SetupName(request.Version)} in {request.OutputDir}: the one file to publish. Sign it after this, never before.");
+        return 0;
+    }
+
+    private static void TakeOut(string put)
+    {
+        if (!File.Exists(put)) { return; }
+        try
+        {
+            File.Delete(put);
+            Console.Error.WriteLine($"Not packed: {Path.GetFileName(put)} was taken out of {Path.GetDirectoryName(put)} again.");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"Not packed: {put} is still there and could not be deleted. Do not publish it. {e.Message}");
+        }
+    }
+
+    private static bool Pack(PackRequest request, PackTools tools, string put, Action putting)
+    {
+        if (Refused(PackPlan.RequestProblems(request))) { return false; }
+        if (!Directory.Exists(request.PublishDir)) { _ = Refused(PackPlan.PublishProblems(request)); return false; }
         if (Directory.Exists(request.WorkDir)) { Directory.Delete(request.WorkDir, recursive: true); }
         Directory.CreateDirectory(request.WorkDir);
         File.WriteAllText(Path.Combine(request.WorkDir, PackPlan.WorkMarker), "PjPack's work folder: emptied at each pack.");
+        Directory.CreateDirectory(PackPlan.ScanDir(request));
+        // before the files are looked at one by one: a program Defender blocks cannot be read, and would be called one without our version information (#272)
+        IReadOnlyDictionary<string, string?> scanned = DefenderScan.Fingerprints(request.PublishDir);
+        if (Refused(Scanned(request, tools, "the publish folder", request.PublishDir, "publish"))) { return false; }
+        if (Refused(PackPlan.PublishProblems(request))) { return false; }
         foreach (PackStep step in PackPlan.Steps(request))
         {
             Console.WriteLine($"Building {step.What}.");
-            int exit = Run(DotnetExe(), step.Arguments, request.RepoRoot, echo: true).Exit;
+            int exit = tools.Build(step);
             if (exit != 0)
             {
                 Console.Error.WriteLine($"Not packed: building {step.What} ended with code {exit}.");
-                return 2;
+                return false;
             }
         }
         string built = Path.Combine(PackPlan.BundleDir(request), PackFacts.SetupName(request.Version));
         if (!File.Exists(built))
         {
             Console.Error.WriteLine($"Not packed: the build made no {PackFacts.SetupName(request.Version)}.");
-            return 2;
+            return false;
         }
         // the builds took minutes and read the publish folder: what was looked at before them is looked at again, before anything is put out
         IReadOnlyList<string> since = PackPlan.PublishProblems(request);
         if (since.Count > 0)
         {
             foreach (string p in since) { Console.Error.WriteLine("Not packed (the publish folder changed while building): " + p); }
-            return 2;
+            return false;
         }
+        if (Refused(DefenderScan.Changed(scanned, DefenderScan.Fingerprints(request.PublishDir)))) { return false; }
+        string? setup = DefenderScan.Fingerprint(built);
+        if (Refused(Scanned(request, tools, "the setup program", built, "setup"))) { return false; }
         Directory.CreateDirectory(request.OutputDir);
-        string put = Path.Combine(request.OutputDir, PackFacts.SetupName(request.Version));
+        putting();   // the output folder was empty: from here on, a file of this name there is this pack's
         File.Copy(built, put);
-        int looked = Inspect(request, compare: true);
-        if (looked != 0)
+        if (setup is null || DefenderScan.Fingerprint(put) != setup)
         {
-            // a setup program that did not pass is not left under its release name
-            File.Delete(put);
-            Console.Error.WriteLine($"Not packed: {PackFacts.SetupName(request.Version)} was taken out of {request.OutputDir} again.");
-            return looked;
+            return !Refused([$"{PackFacts.SetupName(request.Version)} is not known to be the file Microsoft Defender scanned: it changed, or could not be read."]);
         }
-        Console.WriteLine($"Put {PackFacts.SetupName(request.Version)} in {request.OutputDir}: the one file to publish. Sign it after this, never before.");
-        return 0;
+        if (tools.Inspect() != 0) { return false; }
+        // what the setup program really carries, as it was just taken out of it: the setup window, the MSI with WiX's own parts in it, and the MSI's files.
+        // Defender looking at the setup program alone may not look inside all three
+        return !Refused(Scanned(request, tools, "what is in the setup program", PackPlan.ReadBackDir(request), "read-back"));
     }
+
+    private static bool Refused(IReadOnlyList<string> problems)
+    {
+        foreach (string p in problems) { Console.Error.WriteLine("Not packed: " + p); }
+        return problems.Count > 0;
+    }
+
+    private static IReadOnlyList<string> Scanned(PackRequest request, PackTools tools, string what, string path, string name)
+    {
+        Console.WriteLine($"Microsoft Defender is scanning {what}.");
+        return DefenderScan.Problems(what, path, Path.Combine(PackPlan.ScanDir(request), name + ".txt"), tools.Scan);
+    }
+
+    private static Func<string, string, int> Scan(PackRequest request) => (path, record) =>
+        Run(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"), DefenderScan.Arguments(request.RepoRoot, path, record), request.RepoRoot, echo: true).Exit;
 
     private static int Inspect(PackRequest request, bool compare)
     {
@@ -160,6 +219,7 @@ public static class Program
         foreach (string a in args) { start.ArgumentList.Add(a); }
         start.Environment["DOTNET_NOLOGO"] = "1";
         start.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
+        _ = start.Environment.Remove("PSModulePath");   // from PowerShell 7 it points Windows PowerShell at 7's modules; without it, it makes its own
         StringBuilder captured = new();
         object gate = new();
         void Take(string? line)

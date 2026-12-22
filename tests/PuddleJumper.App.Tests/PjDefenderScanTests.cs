@@ -164,6 +164,46 @@ public sealed class PjDefenderScanTests : IDisposable
         Assert.Contains("tamper protection True", record, StringComparison.Ordinal);
     }
 
+    /// <summary>In a folder, Defender passes over a file it cannot open and still says it found nothing: that is not a clean scan.</summary>
+    [Fact]
+    public void AFileAnotherProgramHoldsMakesACleanAnswerNoAnswer()
+    {
+        WriteFake(0, Clean);
+        using FileStream held = new(Path.Combine(Taken, "msi", "PuddleJumper.App.exe"), FileMode.Open, FileAccess.Read, FileShare.None);
+        (int code, _) = Run();
+        Assert.Equal(2, code);
+        Assert.Contains("Result: NOT CHECKED", RecordText, StringComparison.Ordinal);
+        Assert.Contains(@"Why: taken out of the setup program: 1 could not be opened, so Defender may have passed over it: taken out of the setup program\msi\PuddleJumper.App.exe", RecordText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AFolderWithNoFileInItIsNotClean()
+    {
+        File.Delete(Path.Combine(Taken, "msi", "PuddleJumper.App.exe"));
+        WriteFake(0, Clean);
+        Assert.Equal(2, Run().Code);
+        Assert.Contains("there is no file in it", RecordText, StringComparison.Ordinal);
+    }
+
+    /// <summary>While Defender scans, no other program can change, take away or lock a file, and one that comes is noticed. The stand-in tries.</summary>
+    [Fact]
+    public void FilesAreHeldWhileTheyAreScanned()
+    {
+        string program = Path.Combine(Taken, "msi", "PuddleJumper.App.exe");
+        WriteFake(0, Clean);
+        string fake = File.ReadAllText(Fake);
+        string tries = "del /f /q \"" + program + "\" 2>nul\r\n(echo changed>\"" + program + "\") 2>nul\r\n";
+        File.WriteAllText(Fake, fake.Replace("echo Scan starting...", tries + "echo Scan starting...", StringComparison.Ordinal), Encoding.ASCII);
+        (int code, string said) = Run();
+        Assert.True(code == 0, said);
+        Assert.Equal("not a real program", File.ReadAllText(program));
+        File.WriteAllText(program, "not a real program");   // let go again once the scan is over
+
+        File.WriteAllText(Fake, fake.Replace("echo Scan starting...", "echo new>\"" + Path.Combine(Taken, "came.exe") + "\"\r\necho Scan starting...", StringComparison.Ordinal), Encoding.ASCII);
+        Assert.Equal(2, Run().Code);
+        Assert.Contains("a file came while it was scanned: taken out of the setup program\\came.exe", RecordText, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ADetectionStopsTheReleaseAndNamesTheThreat()
     {

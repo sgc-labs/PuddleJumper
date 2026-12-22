@@ -1205,15 +1205,12 @@ public sealed class PjReleaseInspectorTests : IDisposable
     public void PackComparesTheMsiWithThePublishFolderAndInspectAloneCannot()
     {
         string program = File.ReadAllText(Repo.File("tools/PjPack/Program.cs"));
-        Assert.Contains("int looked = Inspect(request, compare: true);", program, StringComparison.Ordinal);
+        Assert.Contains("() => Inspect(request, compare: true)", program, StringComparison.Ordinal);
         Assert.Contains("Inspect(request, compare: false)", program, StringComparison.Ordinal);
         Assert.Contains("\"msiexec.exe\"", program, StringComparison.Ordinal);
         Assert.Contains("/a ", program, StringComparison.Ordinal);   // the administrative extraction, which installs nothing
         Assert.Contains("process.WaitForExit(StepLimit)", program[program.IndexOf("TakeOutFiles(string msi", StringComparison.Ordinal)..], StringComparison.Ordinal);   // a stuck msiexec is stopped
-        // a setup program that did not pass is taken out again, and "the one file to publish" is said only after it passed
-        int check = program.IndexOf("int looked = Inspect(", StringComparison.Ordinal);
-        Assert.True(check < program.IndexOf("File.Delete(put);", StringComparison.Ordinal));
-        Assert.True(check < program.IndexOf("the one file to publish", StringComparison.Ordinal));
+        // PjPackDefenderTests: a setup program that did not pass is taken out again
     }
 
     [Fact]

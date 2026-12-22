@@ -168,7 +168,10 @@ public static partial class PackPlan
         Path.GetFullPath(Path.Combine(request.RepoRoot, "dist", "PuddleJumper", "pack-work")), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Everything that stops a pack, each as one plain sentence; empty when it may go ahead. Nothing is changed.</summary>
-    public static IReadOnlyList<string> Problems(PackRequest request)
+    public static IReadOnlyList<string> Problems(PackRequest request) => [.. RequestProblems(request), .. PublishProblems(request)];
+
+    /// <summary>What is wrong with what was asked: the version, the folders and the repository's own files. Not what is in the publish folder.</summary>
+    public static IReadOnlyList<string> RequestProblems(PackRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
         List<string> problems = [];
@@ -190,7 +193,6 @@ public static partial class PackPlan
             problems.Add("The work folder must not be the repository or a folder that holds it: it is emptied before the pack.");
         }
         if (WorkDirProblem(request) is { } work) { problems.Add(work); }
-        problems.AddRange(PublishProblems(request));
         return problems;
     }
 
@@ -391,6 +393,9 @@ public static partial class PackPlan
     /// incremental build does not count the published files as inputs, so an <c>obj</c> left by an earlier pack gave back that pack's MSI.
     /// </summary>
     public static string IntermediateDir(PackRequest request, string project) => Path.Combine(Need(request).WorkDir, "obj", project) + Path.DirectorySeparatorChar;
+
+    /// <summary>Where Microsoft Defender's records of this pack go.</summary>
+    public static string ScanDir(PackRequest request) => Path.Combine(Need(request).WorkDir, "defender");
 
     /// <summary>Where the built setup program is read back (<c>wix burn extract</c>).</summary>
     public static string ReadBackDir(PackRequest request) => Path.Combine(Need(request).WorkDir, "read-back");
