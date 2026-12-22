@@ -41,8 +41,8 @@ public sealed class RealAboutProgressTests
         AboutWindow w = About();
         w.ShowChanges(WhatsNewTests.SampleEntry);   // a version that only fixes things has none, and two words fewer
         int shown = Shown(w);
-        Assert.True(shown <= 47, $"{shown} words on show in the real About window, budget 47");   // 57 until #301; the closed "What's new" is 2 of them (#266)
-        Assert.True(shown >= 46, $"{shown} words is more than one under the budget of 47: set the budget to the true number");
+        Assert.True(shown <= 50, $"{shown} words on show in the real About window, budget 50");   // 57 until #301; the link "Report a problem" is 3 of them (#308), the closed "What's new" is 2 of them (#266)
+        Assert.True(shown >= 49, $"{shown} words is more than one under the budget of 50: set the budget to the true number");
         Assert.False(w.ANews.IsExpanded || w.ANewsLines.IsVisible);           // there, and closed too
         Assert.False(w.ASmallPrint.IsExpanded);                               // closed until a person opens it
         Assert.False(w.ALegal.IsVisible || w.ASnowflake.IsVisible || w.ANotAffiliated.IsVisible);

@@ -361,7 +361,8 @@ public sealed class PjAboutSupportReportTests
             string help = AutomationProperties.GetHelpText(w.AReport);
             Assert.Contains("Nothing is sent.", help, StringComparison.Ordinal);   // what the file holds is said when it is saved (SupportReportFile.Saved)
             Assert.Contains("Nothing is sent", help, StringComparison.Ordinal);
-            Assert.Equal(SupportReportFile.WhatItIs, w.AReportAbout.Text);
+            Assert.Equal(SupportReportFile.WhatItIs, help);
+            Assert.Equal(PjAbout.ReportLine, w.AReportAbout.Text);
             Assert.DoesNotContain("support report", w.AReport.Content + help + w.AReportAbout.Text, StringComparison.OrdinalIgnoreCase);
             w.AReport.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             Assert.True(Sta.Until(() => File.Exists(target) && w.AReport.IsEnabled));
@@ -372,11 +373,44 @@ public sealed class PjAboutSupportReportTests
     });
 
     [Fact]
+    public void ReportAProblemSaysAnyoneCanReadItAndOnlyOpensTheFormsOnGitHub() => Sta.Run(() =>
+    {
+        List<System.Diagnostics.ProcessStartInfo> opened = [];
+        bool fails = false;
+        PjAbout w = new(i => { opened.Add(i); return fails ? throw new System.ComponentModel.Win32Exception(1155) : null; }, Path.GetTempPath());
+        try
+        {
+            Assert.Equal("Report a problem", w.AReportProblem.Content);
+            Assert.Same(w.FindResource("Brand.Style.Button.Link"), w.AReportProblem.Style);   // a link beside the button, which stays the only button of the two
+            Assert.Same(w.AReport.Parent, w.AReportProblem.Parent);
+            // said on the window before the press, and to a screen reader on the link itself
+            Assert.Contains("Anyone can read a report.", w.AReportAbout.Text, StringComparison.Ordinal);
+            Assert.Contains("Anyone can read a report.", AutomationProperties.GetHelpText(w.AReportProblem), StringComparison.Ordinal);
+
+            w.AReportProblem.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            // the address and nothing else: nothing about this PC goes with it
+            Assert.Equal("https://github.com/sgc-labs/PuddleJumper/issues/new/choose", Assert.Single(opened).FileName);
+            Assert.Empty(opened[0].Arguments);
+            Assert.Empty(opened[0].ArgumentList);
+            Assert.Equal(Visibility.Collapsed, w.AProblem.Visibility);
+
+            fails = true;   // no browser: the address is shown, to copy
+            w.AReportProblem.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Assert.Equal(Visibility.Visible, w.AProblem.Visibility);
+            Assert.EndsWith(opened[0].FileName, w.AProblem.Text, StringComparison.Ordinal);
+        }
+        finally
+        {
+            w.Close();
+        }
+    });
+
+    [Fact]
     public void AboutButtonsAreNamedByLabelWithHelpText() => Sta.Run(() =>
     {
         // a short name that is the label on the button: a voice command says what it sees, and a reader does not read the detail twice
         PjAbout w = Window(Path.GetTempPath(), _ => null);
-        foreach (System.Windows.Controls.Button b in new[] { w.ALicence, w.ASource, w.ANotices, w.AReport })
+        foreach (System.Windows.Controls.Button b in new[] { w.ALicence, w.ASource, w.ANotices, w.AReport, w.AReportProblem })
         {
             string name = AutomationProperties.GetName(b);
             Assert.True(name.Length == 0 || name == (string)b.Content, $"{b.Name} is named '{name}', not by its label '{b.Content}'");
@@ -391,7 +425,8 @@ public sealed class PjAboutSupportReportTests
         // The report holds when each thing was done (UTC) and the kind of failure, never a name, folder or address: see SupportReportTests in Sgc.Core.Tests (the shared library keeps those).
         Assert.Contains("what was done and when", PuddleJumper.App.SupportReportFile.Saved, StringComparison.Ordinal);
         Assert.Contains("how sharing has run", PuddleJumper.App.SupportReportFile.Saved, StringComparison.Ordinal);   // SharingRecordTests in the Core tests
-        Assert.EndsWith("Nothing is sent.", PuddleJumper.App.SupportReportFile.WhatItIs, StringComparison.Ordinal);   // on show under the button, before and after
+        Assert.EndsWith("Nothing is sent.", PuddleJumper.App.SupportReportFile.WhatItIs, StringComparison.Ordinal);
+        Assert.StartsWith("Nothing is sent by itself.", PjAbout.ReportLine, StringComparison.Ordinal);   // on show under the button, before and after
         Assert.Contains("no folders, account or computer names, or addresses", PuddleJumper.App.SupportReportFile.Saved, StringComparison.Ordinal);
         Assert.DoesNotContain("Stargate", PuddleJumper.App.SupportReportFile.Saved + PuddleJumper.App.SupportReportFile.NothingYet + PuddleJumper.App.SupportReportFile.NotSaved, StringComparison.OrdinalIgnoreCase);
     }
@@ -415,8 +450,8 @@ public sealed class PjAboutSupportReportTests
     public void LineUnderButtonMatchesDesignAndMockUp() => Sta.Run(() =>
     {
         // the exact words, so the design document, the mock-up and the window cannot drift apart (10 words, in About's budget)
-        const string Line = "A text file for someone helping you. Nothing is sent.";
-        Assert.Equal(Line, SupportReportFile.WhatItIs);
+        const string Line = "Nothing is sent by itself. Anyone can read a report.";
+        Assert.Equal(Line, PjAbout.ReportLine);
         Assert.Equal(10, Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length);
         Assert.Equal(Line, new Design.AboutMock().AReportAbout.Text);
     });

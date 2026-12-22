@@ -80,11 +80,15 @@
                         <Button x:Name="ANotices" Content="Other software" Style="{DynamicResource Brand.Style.Button.Quiet}" Margin="4,0,4,8" Click="OnNotices"
                                 AutomationProperties.HelpText="Software it uses, and the licences." />
                     </WrapPanel>
-                    <!-- One line under the button says what it is for. The label stays short and the detail is the help text, so a screen reader
-                         and voice commands use the same name as the button. -->
-                    <Button x:Name="AReport" Content="Save a log file" Style="{DynamicResource Brand.Style.Button.Secondary}" HorizontalAlignment="Center" Margin="0,8,0,0" Click="OnReport"
-                            AutomationProperties.Name="Save a log file"
-                            AutomationProperties.HelpText="A text file for someone helping you. Nothing is sent." />
+                    <!-- One line under the two says what is true of both. The labels stay short and the detail is the help text, so a screen reader
+                         and voice commands use the same name as the button. A wrapping row, as the one above. -->
+                    <WrapPanel HorizontalAlignment="Center" Margin="0,8,0,-8">
+                        <Button x:Name="AReport" Content="Save a log file" Style="{DynamicResource Brand.Style.Button.Secondary}" Margin="8,0,8,8" Click="OnReport"
+                                AutomationProperties.Name="Save a log file"
+                                AutomationProperties.HelpText="A text file for someone helping you. Nothing is sent." />
+                        <Button x:Name="AReportProblem" Content="Report a problem" Style="{DynamicResource Brand.Style.Button.Link}" VerticalAlignment="Center" Margin="8,0,8,8" Click="OnReportProblem"
+                                AutomationProperties.HelpText="Opens the forms on GitHub in your browser. Anyone can read a report." />
+                    </WrapPanel>
                     <TextBlock x:Name="AReportAbout" Style="{DynamicResource Brand.Style.Text.Secondary}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0" />
                     <TextBlock x:Name="AReportState" Style="{DynamicResource Brand.Style.Text.Body}" TextAlignment="Center" Margin="0,12,0,0"
                                AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />

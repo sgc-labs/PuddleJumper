@@ -56,6 +56,8 @@ Also in the app: About, under **Is it safe for me?**
 - **Is it legal where I live?** Puddle Jumper cannot tell you: laws differ by country. The Tor Project's legal FAQ covers United States law only. It is not legal advice. [The Legal FAQ for Tor Relay Operators](https://community.torproject.org/relay/community-resources/eff-tor-legal-faq/)
 - **What if I take this PC to work, school or abroad?** Press Stop sharing before you go. It stays off, even after a restart.
 
+To report a problem, press **Report a problem** in About, or [open an issue](https://github.com/sgc-labs/PuddleJumper/issues/new/choose). Anyone can read it.
+
 [PRIVACY.md](PRIVACY.md) lists what it shares, keeps and contacts. For IT departments, there is [a page of its own](docs/for-it-departments.md).
 
 ## Build it

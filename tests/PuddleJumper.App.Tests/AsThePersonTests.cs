@@ -38,7 +38,7 @@ public sealed class AsThePersonTests
         // Starting again without administrator rights, through the desktop.
         ["src/PuddleJumper.App/UnelevatedStart.cs: UnelevatedShell"] = 1,
         // The licence and the other pages (online, or Notepad for the copy beside the app), handed to AsThePerson.Start.
-        ["src/PuddleJumper.App/AboutWindow.xaml.cs: new ProcessStartInfo"] = 5,
+        ["src/PuddleJumper.App/AboutWindow.xaml.cs: new ProcessStartInfo"] = 6,
         // Windows Security, opened with AsThePerson.Start.
         ["src/PuddleJumper.App/MainWindow.xaml.cs: new ProcessStartInfo"] = 1,
         // Windows' list of installed apps, and the setup program's own removal.

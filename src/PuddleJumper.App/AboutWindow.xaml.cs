@@ -38,6 +38,12 @@ public partial class AboutWindow : Window
     /// <summary>Where this program's source is.</summary>
     internal const string SourceOnline = "https://github.com/sgc-labs/PuddleJumper";
 
+    /// <summary>GitHub's page of forms for this repository: a problem, or a security problem in private.</summary>
+    internal const string ReportOnline = SourceOnline + "/issues/new/choose";
+
+    /// <summary>The line under Save a log file and Report a problem, true of both: the file is only written, and the link only opens a page. A report on GitHub is public.</summary>
+    internal const string ReportLine = "Nothing is sent by itself. Anyone can read a report.";
+
     /// <summary>The notices for other software, opened when the file is not beside the program.</summary>
     internal const string NoticesOnline = SourceOnline + "/blob/main/THIRD-PARTY-NOTICES.md";
 
@@ -79,7 +85,7 @@ public partial class AboutWindow : Window
         _seen = BrandMotion.WatchSeen(this, UpdateMotion);   // shown or hidden, minimised or restored, the PC locked or disconnected: the mark moves only while someone can see it
         AVersion.Text = "Version " + VersionOf(typeof(AboutWindow).Assembly);
         AWhat.Text = Sentence;
-        AReportAbout.Text = SupportReportFile.WhatItIs;
+        AReportAbout.Text = ReportLine;
         ALegal.Text = LegalText;
         ASnowflake.Text = SnowflakeText;
         AddAnswers(SafetyAnswers.All);
@@ -467,6 +473,8 @@ public partial class AboutWindow : Window
     internal void OnLicence(object sender, RoutedEventArgs e) => Open(StartFor(_programDir, "LICENSE", LicenceOnline), LicenceOnline);
 
     internal void OnSource(object sender, RoutedEventArgs e) => Open(new ProcessStartInfo(SourceOnline) { UseShellExecute = true }, SourceOnline);
+
+    internal void OnReportProblem(object sender, RoutedEventArgs e) => Open(new ProcessStartInfo(ReportOnline) { UseShellExecute = true }, ReportOnline);
 
     internal void OnAllChanges(object sender, RoutedEventArgs e) => Open(new ProcessStartInfo(ChangesOnline) { UseShellExecute = true }, ChangesOnline);
 

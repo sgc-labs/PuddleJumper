@@ -13,6 +13,7 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 - Since when sharing has been stopped
 - Who will connect and what they can see, in the window before you first share
 - **What's new**, in About and after an update
+- **Report a problem** in About, which opens the forms on GitHub
 - A message when damaged settings had to be reset
 
 ### Changed
