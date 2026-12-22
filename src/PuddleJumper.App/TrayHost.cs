@@ -117,7 +117,7 @@ internal sealed class TrayHost : ITrayHost
             if (result == ControlResult.ProgramBlocked) { _ = _status.NoteProgramBlocked(true); }   // the icon then says an antivirus blocked it, and Open offers Windows Security
             Say(SnowflakeServiceControl.Sentence(result, offered));
             await Task.Delay(_parts.Settle, stop);   // the service takes a moment to change what its page says
-            await AskAsync();
+            await AskAsync(waitIfBusy: true);
         }
         catch (OperationCanceledException)
         {
@@ -135,8 +135,10 @@ internal sealed class TrayHost : ITrayHost
     }
 
     /// <summary>Asks the proxy once, unless an ask is already under way; the answer reaches the status, which draws it.</summary>
-    internal async Task AskAsync()
+    /// <param name="waitIfBusy">True after a press: an ask already under way is older than the change, so it is waited for (4 seconds at most) and the proxy is asked again.</param>
+    internal async Task AskAsync(bool waitIfBusy = false)
     {
+        for (int i = 0; waitIfBusy && _asking && !_disposed && i < 40; i++) { await Task.Delay(100, _stop.Token); }
         if (_asking || _disposed) { return; }
         _asking = true;
         // cancelled by Dispose, so it answers "gone?" after each await

@@ -468,6 +468,23 @@ public sealed class WindowAccessTests
         w.Close();
     });
 
+    /// <summary>A state with neither a button nor Settings: the keyboard goes to About, not to a Settings that is hidden in the same moment.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheKeyboardGoesToAboutWhenSettingsGoesAwayToo(bool fromTheAction) => Sta.Run(() =>
+    {
+        PjMain w = new();
+        w.Apply(Running, DateTimeOffset.Now);
+        Looks.ShowOutOfSight(w);
+        Assert.True((fromTheAction ? w.AAction : w.ASettings).Focus());
+        w.ApplyView(new ProxyView(null, SnowflakeSummary.StartingUp with { HasNoSharingHere = true }, ControlAction.None, DateTimeOffset.Now));
+        Assert.False(w.AAction.IsVisible);
+        Assert.False(w.ASettings.IsVisible);
+        Assert.Same(w.AAbout, Looks.Focused(w));
+        w.Close();
+    });
+
     // ---- errors ----
 
     /// <summary>

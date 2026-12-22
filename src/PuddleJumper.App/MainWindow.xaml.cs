@@ -219,7 +219,7 @@ public partial class MainWindow : Window
         });
         DressButtons();
         AAction.IsEnabled = !_acting;
-        KeepFocus(actionHadFocus);
+        bool settingsHadFocus = ASettings.IsKeyboardFocused;
         ASettings.Visibility = summary.OffersSettings ? Visibility.Visible : Visibility.Collapsed;   // nothing to change before it is set up, nor while it is still checking whether it is (the tray's menu has no Settings then either)
         if (_settingsAsk != summary.SettingsAskFirst)
         {
@@ -227,6 +227,7 @@ public partial class MainWindow : Window
             ActionButton.Shield(ASettings, _settingsAsk);
             AutomationProperties.SetHelpText(ASettings, _settingsAsk ? SwitchNotes.PutRightHelp : string.Empty);
         }
+        KeepFocus(actionHadFocus, settingsHadFocus);   // last: only once every button is there or gone is it known where the keyboard can go
     }
 
     private bool _settingsAsk;
@@ -354,12 +355,12 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Moves keyboard focus to the next button when the focused action button is hidden.
+    /// Moves keyboard focus to the next button when the focused action button or Settings is hidden.
     /// The first time an action is offered and nothing has focus, focuses it so Enter or Space does it.
     /// </summary>
-    private void KeepFocus(bool hadFocus)
+    private void KeepFocus(bool actionHadFocus, bool settingsHadFocus)
     {
-        if (hadFocus && !AAction.IsVisible)
+        if ((actionHadFocus && !AAction.IsVisible) || (settingsHadFocus && !ASettings.IsVisible))
         {
             _ = (ASettings.IsVisible ? ASettings : AAbout).Focus();
             return;
@@ -1026,6 +1027,7 @@ public partial class MainWindow : Window
     {
         { Reading: { } reading } => reading.State == ProxyState.Running,
         { Summary.Level: SummaryLevel.Problem } or { Action: ControlAction.Start or ControlAction.PutRight } => false,   // no status page, and Windows says it is stopped, missing or blocked
+        { Summary: { Level: SummaryLevel.Paused, IsLooking: false } known } => known.Headline == SnowflakeSummary.NotAnsweringYet.Headline,   // stopped or starting, on an account with no button for it; one that is up and has not answered may be sharing
         _ => true,
     };
 

@@ -826,6 +826,38 @@ public sealed class TrayHostTests
         Assert.Contains("Puddle Jumper - Helping 2 people", rig.Icon.ToolTips[^1], StringComparison.Ordinal);
     }
 
+    /// <summary>An ask from before a press may answer with what was true before it: the press waits for it and asks again.</summary>
+    [Fact]
+    public async Task APressLooksAgainOnceAnEarlierLookIsDone()
+    {
+        using Rig rig = new Rig().Build(_ => Task.FromResult<SnowflakeReading?>(Running()));
+        TaskCompletionSource<SnowflakeReading?> earlier = new();
+        rig.Read = _ => earlier.Task;
+        rig.Timer.Fire();
+        Assert.Equal(2, rig.ReadTokens.Count);
+        rig.Read = _ => Task.FromResult<SnowflakeReading?>(Running(ProxyState.PausedByUser));
+        Task press = rig.Host.RunAsync(TrayCommand.Stop);
+        Assert.False(press.IsCompleted);
+        earlier.SetResult(Running());
+        await press;
+        Assert.Equal(3, rig.ReadTokens.Count);
+        Assert.Contains("Stopped", rig.Icon.ToolTips[^1], StringComparison.Ordinal);
+        Assert.Contains("Start sharing", rig.Icon.MenuText);
+    }
+
+    [Fact]
+    public async Task APressWaitingForAnEarlierLookEndsQuietlyWhenTheAppCloses()
+    {
+        Rig rig = new Rig().Build(_ => Task.FromResult<SnowflakeReading?>(Running()));
+        rig.Read = _ => new TaskCompletionSource<SnowflakeReading?>().Task;
+        rig.Timer.Fire();
+        Task press = rig.Host.RunAsync(TrayCommand.Stop);
+        rig.Dispose();
+        await press.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Empty(rig.Icon.Notes);
+        Assert.Equal(2, rig.ReadTokens.Count);
+    }
+
     [Fact]
     public async Task AnAskThatFailsInSomeUnexpectedWayIsJustNoReading()
     {

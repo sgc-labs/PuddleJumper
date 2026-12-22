@@ -60,7 +60,15 @@ public sealed class RemovalTruthTests
             {
                 w.ApplyView(new ProxyView(null, off, ControlAction.Start, Taken));   // stopped by a person or not started yet: no status page says so, and nobody is there to move
                 Assert.False(w.HelpingNow());
+                w.ApplyView(new ProxyView(null, off, ControlAction.None, Taken));   // the same on an account Windows gives no right to start it
+                Assert.False(w.HelpingNow());
             }
+            w.ApplyView(new ProxyView(null, SnowflakeSummary.StartingUp, ControlAction.None, Taken));
+            Assert.False(w.HelpingNow());
+            w.ApplyView(new ProxyView(null, SnowflakeSummary.NotAnsweringYet, ControlAction.None, Taken));   // Windows says it is up, and it has not answered: it may be sharing
+            Assert.True(w.HelpingNow());
+            w.ApplyView(new ProxyView(null, SnowflakeSummary.Looking, ControlAction.None, Taken));
+            Assert.True(w.HelpingNow());
         }
         finally { w.Close(); }
     });
