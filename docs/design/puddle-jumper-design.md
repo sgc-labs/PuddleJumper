@@ -120,6 +120,8 @@ Every pairing the design uses is in `BrandContrast.Pairings`, checked by `BrandT
 | `ChartUse` #1F5FBF / #3D8BFF | `Window` #F3F5F8 / #14171B | the history charts' bars on the window | 5.58 | 5.42 | 3 |
 | `ChartLimit` #9A7000 / #F2C230 | `Card` #FFFFFF / #1D2127 | the history chart's allowance line on a card | 4.48 | 9.65 | 3 |
 | `ChartLimit` #9A7000 / #F2C230 | `Window` #F3F5F8 / #14171B | the history chart's allowance line on the window | 4.10 | 10.73 | 3 |
+| `ChartSecond` #C2500F / #E76624 | `Card` #FFFFFF / #1D2127 | the live graph's upload line on a card | 4.72 | 4.87 | 3 |
+| `ChartSecond` #C2500F / #E76624 | `Window` #F3F5F8 / #14171B | the live graph's upload line on the window | 4.32 | 5.41 | 3 |
 
 Every other line the styles draw is in `BrandContrast.UncheckedLines` with the reason it needs no 3 to 1. The one that matters is `Border`, the edge of cards, tiles and dividers: it is decoration, since a card also differs by its surface. No button, switch or box a person uses is outlined in it.
 

@@ -191,7 +191,7 @@ public sealed class RealAboutProgressTests
     /// <summary>Every sentence the app can give a person as the reason a run did not finish: the helper's refusals, what the runner says of a run that went wrong, what the launcher says when it could not even start, and what the progress flow says of a run that threw.</summary>
     private static List<string> EveryReason()
     {
-        List<string> all = [.. ElevatedReasons.All.Select(ElevatedReasons.Say), ElevatedFlow.DidNotFinish];
+        List<string> all = [.. ElevatedReasons.All.Where(w => !w.ToString().StartsWith("Relay", StringComparison.Ordinal)).Select(ElevatedReasons.Say), ElevatedFlow.DidNotFinish];   // the ones about a Tor relay are another app's
         foreach (Type holder in (Type[])[typeof(ElevatedRunner), typeof(ElevatedLauncher)])
         {
             all.AddRange(holder.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
@@ -247,12 +247,13 @@ public sealed class RealAboutProgressTests
                     Assert.False(w.ASay.IsVisible);
                     Assert.Equal(reason, w.AHero.SpokenLine);
                     if (reason == ElevatedLauncher.NotTheHelper) { Assert.Equal(ElevatedProgressModel.NotTheHelperLine, line); }   // another program answered: the cause stays on show, never the calm line
+                    else if (WhyOf(reason) != ElevatedWhy.None) { Assert.Equal(ElevatedReasons.OnShow(WhyOf(reason)), line); }   // a refusal on the list always has its own line, however short its reason
                     else { Assert.StartsWith(AllPutBack(reason) ? ElevatedProgressModel.NothingChangedLine : ElevatedProgressModel.PartDoneLine, line, StringComparison.Ordinal); }
                     // the three lines that ask for the SGC Labs folder to be checked may use two more words (ElevatedReasons.MostWordsAskingForTheFolder)
                     int most = ElevatedReasons.AsksForTheFolder(WhyOf(reason)) ? ElevatedReasons.MostWordsAskingForTheFolder : ElevatedProgressModel.MostWordsOnShow;
                     Assert.True(ElevatedProgressModel.Words(line) <= most, line);
                     if (SaysWhatToDo(reason)) { Assert.True(SaysWhatToDo(line), $"the line on show, \"{line}\", does not say what to do, which \"{reason}\" does"); }
-                    Assert.True(ElevatedProgressModel.Words(reason) > ElevatedProgressModel.MostWordsOnShow);
+                    Assert.True(WhyOf(reason) == ElevatedWhy.None ? ElevatedProgressModel.Words(reason) > ElevatedProgressModel.MostWordsOnShow : ElevatedReasons.SaysMoreThanItsLine(WhyOf(reason)), reason);   // never a Learn more that repeats the line
                     w.AMore.IsExpanded = true;
                     w.UpdateLayout();
                     Assert.True(w.AWhy.IsVisible);
@@ -260,9 +261,11 @@ public sealed class RealAboutProgressTests
                 }
                 else
                 {
-                    Assert.Equal(reason, w.AHero.Line);
+                    ElevatedWhy why = WhyOf(reason);
+                    Assert.False(ElevatedReasons.SaysMoreThanItsLine(why) && why != ElevatedWhy.None, reason);
+                    Assert.Equal(why == ElevatedWhy.None ? reason : ElevatedReasons.OnShow(why), w.AHero.Line);
                     Assert.False(w.ASay.IsVisible);
-                    Assert.True(ElevatedProgressModel.Words(reason) <= ElevatedProgressModel.MostWordsOnShow);
+                    Assert.True(ElevatedProgressModel.Words(w.AHero.Line) <= ElevatedProgressModel.MostWordsOnShow);
                 }
                 w.Close();
             }

@@ -176,7 +176,7 @@ public sealed class SupportLogRunTests
             ["pauseOnBattery"] = JsonSerializer.SerializeToElement(true), ["enabled"] = JsonSerializer.SerializeToElement(true), ["rateMbit"] = JsonSerializer.SerializeToElement(5),
             ["keepLogs"] = JsonSerializer.SerializeToElement(false), ["deleteLogs"] = JsonSerializer.SerializeToElement(true),
         };
-        HashSet<SupportStep> seen = [];
+        HashSet<SupportStep> seen = [SupportStep.FindRelay, SupportStep.CopyRelaySettings, SupportStep.StopRelay, SupportStep.TurnOnRelayFigures, SupportStep.StartRelay];   // a Tor relay's five are another app's: no plan here has them
         foreach (IElevatedOperation op in real)
         {
             Assert.NotEqual(SupportOp.Other, SupportVocabulary.OpOf(op.Name));
