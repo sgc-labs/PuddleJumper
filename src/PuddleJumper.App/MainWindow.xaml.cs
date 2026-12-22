@@ -708,6 +708,7 @@ public partial class MainWindow : Window
             helper = Helper.Answered;
             opened = outcome.Result.Done;
             if (opened) { CloseEndedProgress(); }   // Settings itself says that it worked
+            else if (!outcome.Declined && outcome.Result.Why == ElevatedWhy.None) { _status.NoteSettingsRefused(); }   // one with a reason (busy) is worth another try
             NoteHowItEnded(outcome);
             _probedAt = DateTimeOffset.MinValue;
             await AskAsync(waitIfBusy: true);

@@ -159,8 +159,9 @@ public sealed class RealMainPastAndMeteredPicturesTests
         status.NoteDetails(new ServiceDetails(Closed: true, NobodyNamed: true));
         status.NoteStopped(false);
         MainWindow w = Shown(null, mode, text, _ => { }, status);
-        Assert.Equal("Sharing", w.AHero.Headline);
-        Assert.Equal("Open Settings to see the numbers.", w.AHero.Line);
+        Assert.Equal("Sharing is on", w.AHero.Headline);
+        Assert.Equal(SummaryLevel.Paused, w.AHero.Level);
+        Assert.Equal("It may be paused. Settings shows the numbers.", w.AHero.Line);
         Assert.True(w.ASettings.IsVisible);
         Assert.NotNull(w.ASettings.ContentTemplate);
         Draw(w, "settings-ask", mode, text);

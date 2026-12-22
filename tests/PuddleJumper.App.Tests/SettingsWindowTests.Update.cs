@@ -307,6 +307,14 @@ public sealed partial class SettingsWindowTests
         Assert.Contains("Your other changes are saved too.", more.Asked.Single().Line, StringComparison.Ordinal);   // on the line, not behind Learn more
         Assert.True(Sta.Until(() => more.Closed));
         Assert.Equal(["deleteLogs", "keepLogs", "pauseOnBattery"], more.Saved.Single().Keys.Order(StringComparer.Ordinal).ToList());   // and the other change is saved, as the question said
+
+        Probe own = new();
+        SettingsWindow c = Make(own, Now with { KeepLogs = false });
+        c.ACheckReleases.IsChecked = c.ACheckReleases.IsChecked != true;   // a choice of the person's own, saved without the helper
+        Click(c.ADeleteLogs);
+        Assert.True(Sta.Until(() => own.Asked.Count == 1));
+        Assert.Contains("Your other changes are saved too.", own.Asked.Single().Line, StringComparison.Ordinal);
+        Assert.True(Sta.Until(() => own.Closed));
     });
 
     [Fact]

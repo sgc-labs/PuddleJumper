@@ -31,8 +31,8 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
         FirstLine + " " + SnowflakeSummary.AskAnAdministrator, NoNumbers: true);
 
     /// <summary>Another Windows account's view while sharing is on: whether it shares, and the button, and no numbers or settings.</summary>
-    public static MainMockState SharingNoNumbers { get; } = new("sharing, no numbers", SummaryLevel.Good, "Sharing", "Numbers are not shown on this Windows account.", "Stop sharing", false,
-        "It can pause by itself, for example on battery.", NoNumbers: true);
+    public static MainMockState SharingNoNumbers { get; } = new("sharing, no numbers", SummaryLevel.Paused, "Sharing is on", "It may be paused.", "Stop sharing", false,
+        "Numbers are not shown on this Windows account. Sharing can pause by itself, for example on battery.", NoNumbers: true);
 
     /// <summary>The same while a person has stopped it.</summary>
     public static MainMockState StoppedNoNumbers { get; } = new("stopped, no numbers", SummaryLevel.Paused, "Stopped", "It stays off until you start it.", "Start sharing", false,

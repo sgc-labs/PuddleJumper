@@ -807,7 +807,7 @@ public partial class SettingsWindow : Window
         if (deleteKept)
         {
             // The question says this saves other changes too; turning logs off does not count, since that is why the button is there.
-            bool saveOthers = _form.Changes() is { } pending && pending.Keys.Any(k => k != "keepLogs");
+            bool saveOthers = SignInChanged || ReleasesChanged || (_form.Changes() is { } pending && pending.Keys.Any(k => k != "keepLogs"));
             if (!Confirm(ConfirmWords.DeleteLogs(ConfirmWords.KeepThem, savesOthers: saveOthers))) { return; }
             _form.DeleteKept = true;
         }

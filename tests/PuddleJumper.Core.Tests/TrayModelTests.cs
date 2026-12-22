@@ -188,11 +188,12 @@ public sealed class TrayModelTests
     }
 
     [Fact]
-    public void OnlyAStopThatEndsAtARestartAddsItsLineToTheTooltip()
+    public void OnlyWhatTheTrayMustSayItselfAddsItsLineToTheTooltip()
     {
         Assert.Equal("Puddle Jumper - Stopped. Stopped until this PC restarts", TrayModel.Of(EndsAtARestart, ControlAction.Start).Tooltip);   // #252: the tray, with the window closed, says it too
         // the line stays the window's for every other state, and every tooltip fits Windows' limit
-        foreach (SnowflakeSummary s in EveryState().Where(s => s != EndsAtARestart))
+        Assert.Equal("Puddle Jumper - Sharing is on. It may be paused", TrayModel.Of(SnowflakeSummary.SharingWithoutNumbers, ControlAction.Stop).Tooltip);
+        foreach (SnowflakeSummary s in EveryState().Where(s => s != EndsAtARestart && s != SnowflakeSummary.SharingWithoutNumbers))
         {
             Assert.DoesNotContain(". ", TrayModel.Of(s, ControlAction.None).Tooltip, StringComparison.Ordinal);
         }

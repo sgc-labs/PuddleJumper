@@ -211,7 +211,7 @@ public sealed class ProxyStatus
             : silent ? ControlAction.Stop
             : SnowflakeServiceControl.ActionFor(reading);
         ProxyView view = Offered(reading, summary, action, now);
-        bool settingsAsk = AccountCanBeNamed && _details is { Closed: true, NobodyNamed: true } && !notSetUp && !damaged && !missing && !off;   // where something has to be put right, Start sharing comes first
+        bool settingsAsk = AccountCanBeNamed && !_settingsRefused && _details is { Closed: true, NobodyNamed: true } && !notSetUp && !damaged && !missing && !off;   // where something has to be put right, Start sharing comes first
         if (reading is null && (notSetUp || (damaged && !resetFirst) || _details.Closed) && !unseen) { view = view with { Summary = view.Summary with { HasNoSharingHere = true, SettingsAskFirst = settingsAsk } }; }   // last: the words for this account are found by the state's own summary
         if (view.Summary is { SettingsAskFirst: true, Line: SnowflakeSummary.NoNumbersLine }) { view = view with { Summary = view.Summary with { Line = SnowflakeSummary.OpenSettingsLine } }; }
         if (view.Action is ControlAction.Start or ControlAction.PutRight && !HasStarted()) { view = view with { StartsInWindow = true }; }
@@ -352,6 +352,14 @@ public sealed class ProxyStatus
         _details = details;
         _notInstalled = false;
     }
+
+    private bool _settingsRefused;
+
+    /// <summary>
+    /// The helper could not open the numbers and settings to this account. This account sees only the service's rules; the helper also reads the folder's, and
+    /// they may name somebody. The same press would fail the same way, so it is not offered again until Puddle Jumper is opened again.
+    /// </summary>
+    public void NoteSettingsRefused() => _settingsRefused = true;
 
     /// <summary>True once Windows has said the numbers and settings are closed to this account, until a reading arrives.</summary>
     public bool IsClosed => _details.Closed;

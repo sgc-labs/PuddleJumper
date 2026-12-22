@@ -147,7 +147,8 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>The rest of what a person might refuse over, behind Learn more. About answers more questions, under "Is it safe for me?".</summary>
     public const string FirstStartMore = "The Tor Project's servers see the address too, and so do two run by Google and BlackBerry.\r\n\r\n"
         + "What people send is encrypted, and Puddle Jumper cannot read it. They cannot reach your files.\r\n\r\n"
-        + "Sharing carries on after a restart. There is no data limit unless one is set in Settings.";
+        + "Sharing carries on after a restart. There is no data limit unless one is set in Settings.\r\n\r\n"
+        + "Puddle Jumper opens when you sign in, unless that is turned off.";
 
     /// <summary>Nobody has started sharing from this Windows account yet: the button starts it, and what that means is said beside it.</summary>
     public static SnowflakeSummary ReadyToStart { get; } = new(SummaryLevel.Paused, "Ready to start", FirstStartLine) { More = FirstStartMore, StartsInWindow = true };
@@ -162,17 +163,18 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     public const string SettingsWereResetSentence = "Settings were reset. Check them in Settings first.";
 
     /// <summary>What a Windows account that may not read the numbers is told while sharing is on.</summary>
-    internal const string NoNumbersLine = "Numbers are not shown on this Windows account.";
+    internal const string NoNumbersLine = "It may be paused.";
 
     /// <summary>The same where no account sees them yet and this one may (<see cref="SettingsAskFirst"/>).</summary>
-    internal const string OpenSettingsLine = "Open Settings to see the numbers.";
+    internal const string OpenSettingsLine = "It may be paused. Settings shows the numbers.";
 
     /// <summary>
-    /// Sharing is on, and its numbers are closed to this Windows account. Windows says only that the service is on, so Learn more says that it may be paused by itself.
+    /// Sharing is on, and its numbers are closed to this Windows account. Windows says only that the service is on, not whether sharing paused itself: the line says so, here and in the tray, and nothing is green.
     /// </summary>
-    public static SnowflakeSummary SharingWithoutNumbers { get; } = new(SummaryLevel.Good, "Sharing", NoNumbersLine)
+    public static SnowflakeSummary SharingWithoutNumbers { get; } = new(SummaryLevel.Paused, "Sharing is on", NoNumbersLine)
     {
-        More = "It can pause by itself, for example on battery.",
+        More = "Numbers are not shown on this Windows account. Sharing can pause by itself, for example on battery.",
+        LineInTooltip = true,
         HasNoSharingHere = true,
     };
 

@@ -537,8 +537,8 @@ public sealed class MainWindowStatusTests
             ShowSettings = (_, _) => throw new InvalidOperationException("its settings are closed to this account"),
         };
         Poll(w);
-        Assert.Equal("Sharing", w.AHero.Headline);
-        Assert.Equal("Numbers are not shown on this Windows account.", w.AHero.Line);
+        Assert.Equal("Sharing is on", w.AHero.Headline);
+        Assert.Equal("It may be paused.", w.AHero.Line);
         Assert.Equal(Visibility.Collapsed, w.AFigures.Visibility);
         Assert.Equal(Visibility.Collapsed, w.ASettings.Visibility);
         Wait(w.OpenSettingsAsync());
@@ -554,7 +554,7 @@ public sealed class MainWindowStatusTests
         Assert.Equal([ControlAction.Stop, ControlAction.Start], asked);
         clock += TimeSpan.FromSeconds(31);
         Poll(w);
-        Assert.Equal("Sharing", w.AHero.Headline);
+        Assert.Equal("Sharing is on", w.AHero.Headline);
         w.Close();
     });
 
@@ -584,7 +584,7 @@ public sealed class MainWindowStatusTests
         List<string> did = [];
         PjWindow w = Unnamed(() => new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false), did);
         Poll(w);
-        Assert.Equal("Sharing", w.AHero.Headline);
+        Assert.Equal("Sharing is on", w.AHero.Headline);
         Assert.Equal(Visibility.Visible, w.ASettings.Visibility);
         Assert.Equal("Settings", w.ASettings.Content);
         Assert.NotNull(w.ASettings.ContentTemplate);   // the shield: this press ends in Windows' prompt
@@ -620,6 +620,22 @@ public sealed class MainWindowStatusTests
         Poll(w);
         Wait(w.OpenSettingsAsync());
         Assert.Equal(["read", "alone"], did);
+        w.Close();
+    });
+
+    [Theory]
+    [InlineData(ElevatedWhy.None, false)]
+    [InlineData(ElevatedWhy.Busy, true)]   // worth another try
+    public void SettingsTheHelperCouldNotOpenAreNoLongerOffered(ElevatedWhy why, bool offered) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        List<string> did = [];
+        PjWindow w = Unnamed(() => new ElevatedOutcome(new ElevatedResult(false, "It could not go ahead.", Undone: true, why), Declined: false), did);
+        Poll(w);
+        Wait(w.OpenSettingsAsync());
+        Assert.Equal(["asked"], did);
+        Poll(w);
+        Assert.Equal(offered ? Visibility.Visible : Visibility.Collapsed, w.ASettings.Visibility);
         w.Close();
     });
 

@@ -311,8 +311,12 @@ public sealed class ProxyStatusTests
         s.NoteStopped(false);
         ProxyView on = s.Observe(null, T.AddSeconds(1), forWindow: true)!;   // no grace: no reading can come
         Assert.Equal(SnowflakeSummary.SharingWithoutNumbers, on.Summary);
-        Assert.Equal("Sharing", on.Summary.Headline);
-        Assert.Equal(SummaryLevel.Good, on.Summary.Level);
+        Assert.Equal("Sharing is on", on.Summary.Headline);
+        Assert.NotEqual(SummaryLevel.Good, on.Summary.Level);   // it may be paused by itself, and this account cannot see that: nothing is green
+        Assert.Equal("It may be paused.", on.Summary.Line);
+        TrayModel tray = TrayModel.Of(on);
+        Assert.NotEqual(SummaryLevel.Good, tray.Level);
+        Assert.Equal("Puddle Jumper - Sharing is on. It may be paused", tray.Tooltip);
         Assert.Equal(ControlAction.Stop, on.Action);
         Assert.True(on.Summary.HasNoSharingHere);
         Assert.True(s.IsClosed);
@@ -1111,6 +1115,20 @@ public sealed class ProxyStatusTests
         Assert.False(s.IsNotInstalled);
     }
 
+    [Fact]
+    public void SettingsTheHelperCouldNotOpenAreNotOfferedAgain()
+    {
+        ProxyStatus s = new() { AccountCanBeNamed = true };
+        s.NoteDetails(new ServiceDetails(Closed: true, NobodyNamed: true));
+        s.NoteStopped(false);
+        Assert.True(s.Show(null, DateTimeOffset.Now).Summary.OffersSettings);
+        s.NoteSettingsRefused();
+        s.NoteDetails(new ServiceDetails(Closed: true, NobodyNamed: true));   // the next look says the same of the service
+        ProxyView view = s.Show(null, DateTimeOffset.Now);
+        Assert.False(view.Summary.OffersSettings);
+        Assert.Equal("It may be paused.", view.Summary.Line);
+    }
+
     [Theory]
     [InlineData(true, true, true)]     // nobody named, an administrator
     [InlineData(true, false, false)]   // nobody named, a standard account
@@ -1125,8 +1143,8 @@ public sealed class ProxyStatusTests
             ProxyView view = s.Show(null, DateTimeOffset.Now);
             Assert.Equal(offered, view.Summary.OffersSettings);
             Assert.Equal(offered, view.Summary.SettingsAskFirst);
-            Assert.Equal(stopped ? "Stopped" : "Sharing", view.Summary.Headline);
-            Assert.Equal(stopped ? "It stays off until you start it." : offered ? "Open Settings to see the numbers." : "Numbers are not shown on this Windows account.", view.Summary.Line);
+            Assert.Equal(stopped ? "Stopped" : "Sharing is on", view.Summary.Headline);
+            Assert.Equal(stopped ? "It stays off until you start it." : offered ? "It may be paused. Settings shows the numbers." : "It may be paused.", view.Summary.Line);
             Assert.True(view.Summary.HasNoSharingHere);
             Assert.Equal(stopped ? ControlAction.Start : ControlAction.Stop, view.Action);
             Assert.Equal(offered, TrayModel.Of(view).Menu.Any(m => m.Command == TrayCommand.Settings));

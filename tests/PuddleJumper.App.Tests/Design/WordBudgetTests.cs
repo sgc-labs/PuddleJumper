@@ -200,8 +200,8 @@ public sealed class WordBudgetTests
     });
 
     [Theory]
-    [InlineData("ready to start", 5, 50)]   // every other fact a person might refuse over
-    [InlineData("sharing, no numbers", 5, 9)]
+    [InlineData("ready to start", 5, 63)]   // every other fact a person might refuse over; +13: that Puddle Jumper opens at sign-in from now on (#278)
+    [InlineData("sharing, no numbers", 5, 17)]   // +8: that numbers are not shown came here from the line on show (#278)
     [InlineData("stopped, no numbers", 0, 0)]
     [InlineData("needs putting right", 0, 0)]
     [InlineData("switched off", 0, 0)]
