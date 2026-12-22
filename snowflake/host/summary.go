@@ -51,11 +51,11 @@ func localHour(now time.Time) (hour int64, in time.Duration) {
 }
 
 // writeSummary writes the value if a new hour has just begun. The first look only notes the
-// hour, and so does one after a sleep or with the clock set back: the registry keeps the time of
-// a key's last change, and a write at a start or a wake would tell everybody when that was.
-// An hour that comes twice, at the end of summer time or with the clock put back a little, is
-// written once. Go reads the time zone once: after a change of zone the hours are the old zone's
-// until the program starts again.
+// hour, and so does one after a sleep or with the clock set back by hours: the registry keeps
+// the time of a key's last change, and a write at a start or a wake would tell everybody when
+// that was. An hour that comes twice, at the end of summer time or with the clock put back a
+// little, is written at most once: if it had only been noted, it is left out. Go reads the time
+// zone once: after a change of zone the hours are the old zone's until the program starts again.
 func (h *Host) writeSummary(now time.Time) {
 	if h.putSummary == nil {
 		return

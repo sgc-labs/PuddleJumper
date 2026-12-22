@@ -18,7 +18,7 @@ const dnsNoSuchName = windows.Errno(9003)
 const dnsFreeRecordList = 1
 
 // dnsTreatAsFQDN is DNS_QUERY_TREAT_AS_FQDN (windns.h): only this name, and never the same with
-// a company's own ending after it.
+// a company's own ending after it. No test covers it: that takes a PC with such an ending.
 const dnsTreatAsFQDN = 0x1000
 
 // lookUpBroker asks Windows for the broker's IPv4 and IPv6 addresses.
