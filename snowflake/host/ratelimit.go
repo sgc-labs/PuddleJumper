@@ -31,6 +31,12 @@ const (
 	// that fires late, so a high limit is reached.
 	rateBurstTime  = 50 * time.Millisecond
 	rateBurstLeast = 16 << 10
+
+	// rateSetup is how much of a new connection never waits, both directions together: the TLS
+	// and WebSocket greetings are several turns one after the other, and behind a long line they
+	// would take longer than a person's Snowflake waits. It takes its place in the line all the
+	// same, so the limit holds: the others wait for it.
+	rateSetup = 16 << 10
 )
 
 // rateCost is what n relayed bytes take from the budget.
@@ -123,14 +129,16 @@ func (l *rateLimiter) left(place float64) (time.Duration, <-chan struct{}) {
 }
 
 // heldConn is a connection whose data waits for its turn. A wait ends early when the
-// connection closes or its deadline passes, so closing never waits for the line.
+// connection closes or its deadline passes. The WebSocket and TLS layers write a goodbye before
+// they close, which waits like any data, for 1 s and 5 s at most.
 type heldConn struct {
 	net.Conn
 	limit *rateLimiter
 
 	closing         sync.Once
 	closed          chan struct{}
-	readBy, writeBy atomic.Int64 // the deadlines in unix nanoseconds, 0 for none
+	readBy, writeBy atomic.Pointer[time.Time] // the deadlines, nil or zero for none
+	setup           atomic.Int64              // how much of rateSetup is used
 }
 
 func hold(c net.Conn, l *rateLimiter) *heldConn {
@@ -142,34 +150,28 @@ func (c *heldConn) Close() error {
 	return c.Conn.Close()
 }
 
-func deadlineNanos(t time.Time) int64 {
-	if t.IsZero() {
-		return 0
-	}
-	return t.UnixNano()
-}
-
 func (c *heldConn) SetDeadline(t time.Time) error {
-	c.readBy.Store(deadlineNanos(t))
-	c.writeBy.Store(deadlineNanos(t))
+	c.readBy.Store(&t)
+	c.writeBy.Store(&t)
 	return c.Conn.SetDeadline(t)
 }
 
 func (c *heldConn) SetReadDeadline(t time.Time) error {
-	c.readBy.Store(deadlineNanos(t))
+	c.readBy.Store(&t)
 	return c.Conn.SetReadDeadline(t)
 }
 
 func (c *heldConn) SetWriteDeadline(t time.Time) error {
-	c.writeBy.Store(deadlineNanos(t))
+	c.writeBy.Store(&t)
 	return c.Conn.SetWriteDeadline(t)
 }
 
 // wait takes a place for n bytes and waits for it. A deadline set while it waits holds from
-// the next wait on: only the TLS and WebSocket layers set one, before they read or write.
-func (c *heldConn) wait(n int, by int64) error {
+// the next wait on: only the TLS and WebSocket layers set one, before they read or write. A wait
+// that ends early keeps its place: the others wait once for a piece that never went.
+func (c *heldConn) wait(n int, by *time.Time) error {
 	place := c.limit.take(n)
-	if place == 0 {
+	if place == 0 || c.setup.Load() < rateSetup && c.setup.Add(int64(n)) <= rateSetup {
 		return nil
 	}
 	for {
@@ -178,8 +180,8 @@ func (c *heldConn) wait(n int, by int64) error {
 			return nil
 		}
 		late := false
-		if by != 0 {
-			if most := time.Until(time.Unix(0, by)); most < d {
+		if by != nil && !by.IsZero() {
+			if most := time.Until(*by); most < d {
 				d, late = max(most, 0), true
 			}
 		}

@@ -86,7 +86,7 @@ So a new run starts no sooner than `restartGap` after the last run's Start retur
 
 A run begins with the library's NAT check. Until it ends, the run shares nothing and cannot be stopped: the library's Stop closes a channel that Start makes only after the check (proxy/lib, v2.15.5: Start, checkNATType).
 
-**A check that never ends.** The check asks for its addresses, sends one request to the NAT probe and tries one connection. Two of its steps have no time limit: gathering the addresses and reading the probe's answer. One that ends by itself takes at most about 200 s. After ten minutes (stuckStart) the host exits with code 3, because only a new process gets rid of a run that cannot be stopped. A cap, battery or metered pause does not hold that back: the new process pauses again by itself. The person's own stop does, like any other recycle, and the host exits at the first tick after they start sharing again.
+**A check that never ends.** The check asks for its addresses, sends one request to the NAT probe and tries one connection. Two of its steps have no time limit: gathering the addresses and reading the probe's answer. One that ends by itself takes at most about 200 s. After ten minutes (stuckStart) the host exits with code 3, because only a new process gets rid of a run that cannot be stopped. Time the PC slept does not count. A cap, battery or metered pause does not hold that back: the new process pauses again by itself. The person's own stop does, like any other recycle, and the host exits at the first tick after they start sharing again.
 
 **A pause during the check.** Nothing is noted when a run cannot be stopped yet. `reconcile` looks again after every event, and the end of the check is one. So a pause that is over by then changes nothing, and one that is not stops the run at that moment. A stop that was noted used to end the run although sharing was wanted again, and the 180 s gap followed.
 
@@ -108,7 +108,7 @@ The library checks the NAT type and the relay when a run starts, and asks the br
 
 **When.** The network was away and has been back for 30 seconds, and the current run has no NAT type or no relay. Both are needed: a PC whose relay is blocked, with a network that never went away, is left to the library's own waits.
 
-**Away** is Windows' answer "none" or "local access only" (GetNetworkConnectivityHint, Microsoft Learn), or a gap of more than two minutes between two looks: the PC slept or the virtual machine was paused. A sign-in page is neither away nor back. Where Windows cannot answer (before Windows 10 version 2004), only the gap counts. A PC that Windows always calls "local access only" never gets a fresh run and is no worse off than before.
+**Away** is Windows' answer "none" or "local access only" (GetNetworkConnectivityHint, Microsoft Learn), or a gap of more than two minutes between two looks: the PC slept or the virtual machine was paused. A sign-in page, or another connection that Windows calls limited, counts as away until Windows says more: the checks fail behind it too. Where both had worked, nothing starts again. Where Windows cannot answer (before Windows 10 version 2004), only the gap counts. A PC that Windows always calls "local access only" never gets a fresh run and is no worse off than before.
 
 **IPv4 and IPv6.** The answer is one for the whole PC, so either of them coming back alone is a network that came back. One of the two lost while the other stays is not seen.
 
@@ -175,11 +175,13 @@ Windows' own limit (a QoS policy) is not there on every edition, needs an admini
 
 **What counts.** The bytes to and from the bridge, and an allowance for the headers the network adds: 150 bytes for each started 1200. That covers a full packet to a person over IPv6, and a little more over IPv4, whose headers are 20 bytes shorter. Data alone therefore stays below the limit. Tests with real connections on this PC, over IPv4 and IPv6, plain and TLS, moved between 86 % and 91 % of the limit as data at 1, 10 and 100 Mbit/s.
 
-**What is not held.** The library's polls of the broker, the NAT check, the check of the relay, and setting up a person's connection. They are small, and a slow answer there would look like a fault. Data sent again after a loss is not seen either.
+The allowance fits ordinary packets. The bridge's data is counted as it arrives, inside TLS, where the program cannot see how many messages it holds, and each message goes to the person with headers of its own. Measured on loopback with real WebRTC, what left the PC was within 3 % of the limit for messages of 300 bytes and more, 1.3 times it at 60 bytes and 3 times it at 10 bytes. Only a bridge can send streams of such small messages, and the program connects only to the bridges the Tor Project's library allows.
+
+**What is not held.** The library's polls of the broker, the NAT check, the check of the relay, and setting up a person's connection: they are small, and a slow answer there would look like a fault. Setting up includes the first 16 KB of each connection to the bridge (rateSetup), because the TLS and WebSocket greetings take several turns one after the other. Those bytes take their place in the line without waiting for it, so the others wait for them and the limit holds. Data sent again after a loss is not seen either.
 
 **A small limit with many people.** A person's Snowflake leaves a proxy it has heard nothing from for 20 seconds, and the library here closes a connection with nothing to pass on for 30 (client/lib and proxy/lib, v2.15.5). At 1 Mbit/s with 200 people busy both ways at once, a turn for everybody takes up to about 11 seconds: 4 KB from the bridge and 2 KB to it for each. So waiting alone drops nobody, but it is slow for all of them.
 
-**A change** holds at once, also for the pieces that wait already. No run is restarted and nobody is dropped. Closing a connection ends its wait.
+**A change** holds at once, also for the pieces that wait already. No run is restarted and nobody is dropped. Closing a connection ends its wait; the goodbyes of the WebSocket and TLS layers can wait for up to 6 seconds first.
 
 ## Data cap and totals
 

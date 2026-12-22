@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"io"
 	"net"
@@ -114,7 +115,30 @@ func (sink) Close() error                     { return nil }
 func (sink) SetWriteDeadline(time.Time) error { return nil }
 
 func heldSink(l *rateLimiter) *countingConn {
-	return &countingConn{heldConn: hold(sink{}, l), c: &bridgeCounter{}}
+	c := &countingConn{heldConn: hold(sink{}, l), c: &bridgeCounter{}}
+	c.setup.Store(rateSetup) // past its greetings
+	return c
+}
+
+// The first bytes of a connection do not wait behind a long line, but take their place in it.
+func TestSettingUpDoesNotWait(t *testing.T) {
+	l, _ := limiterAt(1) // the clock stands still: a wait would never end
+	l.take(10_000_000)
+	c := &countingConn{heldConn: hold(sink{}, l), c: &bridgeCounter{}}
+	before := l.taken
+	for range rateSetup / ratePiece / 2 {
+		c.Read(make([]byte, ratePiece))
+		if _, err := c.Write(make([]byte, ratePiece)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, want := l.taken-before, float64(rateSetup/ratePiece)*rateCost(ratePiece); got != want {
+		t.Errorf("the greetings took %.0f of the budget, want %.0f", got, want)
+	}
+	c.SetWriteDeadline(time.Now().Add(20 * time.Millisecond))
+	if _, err := c.Write(make([]byte, 1)); !errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Errorf("the first byte after them did not wait: %v", err)
+	}
 }
 
 // Closing ends a wait at once, in both directions; a write past its deadline says so.
@@ -210,6 +234,38 @@ func TestTheLimitIsShared(t *testing.T) {
 	}
 }
 
+// A new person's connection to the relay is made in good time however long the line is.
+func TestDialingBesideALongLine(t *testing.T) {
+	for _, host := range []string{"127.0.0.1", "::1"} {
+		ln, err := net.Listen("tcp", net.JoinHostPort(host, "0"))
+		if err != nil {
+			t.Logf("no %s here: %v", host, err)
+			continue
+		}
+		srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if ws, err := (&websocket.Upgrader{}).Upgrade(w, r, nil); err == nil {
+				ws.Close()
+			}
+		}))
+		srv.Listener.Close()
+		srv.Listener = ln
+		srv.StartTLS()
+		l := newRateLimiter()
+		l.Set(1)
+		l.take(10_000_000) // a line of over a minute
+		dialer := &websocket.Dialer{HandshakeTimeout: 10 * time.Second,
+			TLSClientConfig: srv.Client().Transport.(*http.Transport).TLSClientConfig}
+		countDialer(dialer, &bridgeCounter{}, l)
+		ws, _, err := dialer.Dial("wss"+strings.TrimPrefix(srv.URL, "https")+"/?client_ip=192.0.2.1", nil)
+		if err != nil {
+			t.Errorf("%s: %v", host, err)
+		} else {
+			ws.NetConn().(*tls.Conn).NetConn().Close()
+		}
+		srv.Close()
+	}
+}
+
 // relayRate moves data through the library's dialer, both ways at once, over ws or wss, and
 // returns the bytes of data a second.
 func relayRate(t *testing.T, secure bool, network, host string, mbit, people int, d time.Duration) float64 {
@@ -267,7 +323,8 @@ func relayRate(t *testing.T, secure bool, network, host string, mbit, people int
 		go func() { defer wg.Done(); send(ws) }()
 		go func() { defer wg.Done(); receive(ws) }()
 	}
-	time.Sleep(300 * time.Millisecond) // past the burst
+	past := float64(people) * rateCost(rateSetup) / (float64(mbit) * 1e6 / 8) // the greetings' place in the line
+	time.Sleep(300*time.Millisecond + time.Duration(past*float64(time.Second)))
 	c.take()
 	start := time.Now()
 	time.Sleep(d)
