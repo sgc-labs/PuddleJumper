@@ -20,6 +20,11 @@ internal sealed partial class FakePc : IProxyStop
     /// <summary>A program started with the stop file there never shows as paused (it is not one that reads the file).</summary>
     public bool StopNeverShows { get; set; }
 
+    /// <summary>The folder's making was cut short, or its program never ran (<see cref="IProxyFiles.IsUnfinished"/>); a new folder is whole.</summary>
+    public bool Unfinished { get; set; }
+
+    public bool IsUnfinished(string root) => Unfinished;
+
     private int _pauseQueriesLeft;
 
     private bool ReadsStop => StopContent is not null && !StopNeverShows && ProgramInUse is { } running && running.AsSpan().SequenceEqual(ExeBytes);

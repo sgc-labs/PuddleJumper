@@ -138,7 +138,7 @@ public sealed class SupportLogRunTests
     [Fact]
     public async Task EveryRealStepHasAVocabularyName()
     {
-        // The plans of the five real operations (the removal in both its modes), against an in-memory PC; a sentence changed or a step added without a name here fails this.
+        // The plans of the six real operations (the removal in both its modes, putting sharing right on each of the PCs it may find), against in-memory PCs; a sentence changed or a step added without a name here fails this.
         FakePc pc = new();
         FakeHomeNetworkBlocks blocks = new();
         const string root = @"C:\ProgramData\SGC Labs\Snowflake";
@@ -150,7 +150,14 @@ public sealed class SupportLogRunTests
             new SnowflakeSettingsChange(pc, pc, pc, pc, pc, root, "SgcSnowflake", (_, _) => Task.CompletedTask, limits: pc, logs: pc),
             new SnowflakeGeoIpUpdate(pc, pc, pc, pc, pc, pc, root, "SgcSnowflake", (_, _) => Task.CompletedTask),
             new SnowflakeUpdate(pc, pc, pc, pc, pc, FakePc.ExeSha, pc, pc, pc, root, "SgcSnowflake", (_, _) => Task.CompletedTask, blocks),
+            PutRight(new FakePc()),                                                                                        // no sharing
+            PutRight(new FakePc { ServiceState = "STOPPED", ServiceRecord = RegistryServiceRecords.RecordValue }),         // a service whose folder is gone
+            PutRight(new FakePc { ServiceState = "STOPPED", Folder = [], FolderRoot = root }),                             // sharing that is there
         ];
+        SnowflakeInstall PutRight(FakePc on) => new(
+            new SnowflakeSetup(on, on, on, on, on, FakePc.ExeSha, root, "SgcSnowflake", delay: (_, _) => Task.CompletedTask, random: _ => 1, inventory: on, limits: on, geoIp: on, blocks: blocks, records: on),
+            new SnowflakeUpdate(on, on, on, on, on, FakePc.ExeSha, on, on, on, root, "SgcSnowflake", (_, _) => Task.CompletedTask, blocks, stop: on),
+            on, on, on, on, on, on, root, "SgcSnowflake", on, (_, _) => Task.CompletedTask, () => false);
         Dictionary<string, JsonElement> setupArgs = new()
         {
             ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid), ["capacity"] = JsonSerializer.SerializeToElement(10), ["capGB"] = JsonSerializer.SerializeToElement(0),
@@ -166,7 +173,7 @@ public sealed class SupportLogRunTests
         foreach (IElevatedOperation op in real)
         {
             Assert.NotEqual(SupportOp.Other, SupportVocabulary.OpOf(op.Name));
-            IReadOnlyList<ElevatedStep> steps = op.Plan(op.Name == SnowflakeSetup.OperationName ? setupArgs : op.Name == SnowflakeSettingsChange.OperationName ? settingsArgs : op.Name is SnowflakeUpdate.OperationName or SnowflakeGeoIpUpdate.OperationName ? new Dictionary<string, JsonElement> { ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid) } : op is SnowflakeRemove { ByTheInstaller: false } ? FakePc.OwnRemoval() : new Dictionary<string, JsonElement>());
+            IReadOnlyList<ElevatedStep> steps = op.Plan(op.Name == SnowflakeSetup.OperationName ? setupArgs : op.Name == SnowflakeSettingsChange.OperationName ? settingsArgs : op.Name == SnowflakeInstall.OperationName ? [] : op.Name is SnowflakeUpdate.OperationName or SnowflakeGeoIpUpdate.OperationName ? new Dictionary<string, JsonElement> { ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid) } : op is SnowflakeRemove { ByTheInstaller: false } ? FakePc.OwnRemoval() : new Dictionary<string, JsonElement>());
             Assert.NotEmpty(steps);
             foreach (ElevatedStep step in steps)
             {

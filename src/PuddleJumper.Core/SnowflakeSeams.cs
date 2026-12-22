@@ -80,6 +80,12 @@ public interface IProxyFiles
     bool IsEmpty(string root) => false;
 
     /// <summary>
+    /// True when the folder's making was cut short (power, a kill) or its program has never run: there is no <c>data</c> folder in it, which is made last, or
+    /// nothing there but the person's stop. Asked only of a folder already found safe. There is nothing in it to lose but the settings.
+    /// </summary>
+    bool IsUnfinished(string root) => false;
+
+    /// <summary>
     /// Deletes the folder and all in it, links as links, retrying a while: the proxy lets go of its files a moment after it stops.
     /// The marker goes last, so a removal cut short leaves either the marker or an empty folder.
     /// </summary>

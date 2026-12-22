@@ -112,7 +112,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         private Work _work = Work.Nothing;
         private bool _lists, _exeMissing, _wasPaused, _stopTried, _startTried, _newWritten, _movedOld, _renaming, _movedNew, _confBad, _recoverStart, _answered, _restore, _blockMade;
         private bool _stopMade, _stopKept;
-        private byte[]? _stopTaken;
+        private byte[]? _stopTaken, _stopFound;
         private string _startType = "demand";
 
         private bool Stopping => _work == Work.Swap && _stopTried;
@@ -122,7 +122,6 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             new("Checking that this sharing is yours", Check, Checks: true),
             new("Looking at the sharing program", Look, Checks: true),
             new("Looking for a newer list of countries", Find, Checks: true),
-            .. install is not null ? (ElevatedStep[])[new(SnowflakeSetup.WhoStep, Who, UndoWho)] : [],
             new("Stopping sharing for a moment, if needed", Stop, UndoStop),
             new("Replacing the sharing program", Swap, UndoSwap),
             .. op.Blocks is not null ? (ElevatedStep[])[new(SnowflakeSetup.BlockStep, Block, UndoBlock)] : [],   // once the program is in its place (a run cut short has it missing until the swap) and before it starts
@@ -130,6 +129,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             new("Telling Puddle Jumper to use it", Flags, UndoFlags),
             .. op.StopFile is not null ? (ElevatedStep[])[new(KeepStep, Keep, UndoKeep)] : [],   // while the service is stopped, and before the new program starts
             new("Starting sharing again, if it was running", Start, UndoStart),
+            .. install is not null ? (ElevatedStep[])[new(SnowflakeSetup.WhoStep, Who, UndoWho)] : [],   // once the new program is in use: nobody new can start the old one
             new("Removing the old sharing program", Remove, Irreversible: true),
         ];
 
@@ -166,6 +166,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _confBad = true; }
             _wasPaused = state == "PAUSED";
+            _stopFound = op.StopFile?.Read(op.Root);
             // Windows Firewall must answer before anything is changed, as in set-up: a stopped firewall then fails the run here, with nothing changed,
             // instead of after sharing was stopped and its program swapped.
             _ = op.Blocks?.Find(SnowflakeProxy.HomeNetworkBlockName(op.Service));
@@ -325,6 +326,9 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         private async Task UndoStop(CancellationToken ct)
         {
             if (!_stopTried) { return; }
+            // For the setup program and for Start sharing: sharing the person had stopped is left not running, not started and then paused. The program going back
+            // may be one that shares as soon as it starts. Start sharing starts it.
+            if (install is not null && _wasPaused && await _service.StateAsync(op.Service, ct).ConfigureAwait(false) is null or "STOPPED") { return; }
             await BringBackAsync("Sharing did not start again", ct).ConfigureAwait(false);
         }
 
@@ -432,7 +436,8 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         /// <summary>
         /// Makes the stop file match how sharing was found, for a service this run stopped: paused, the file is there before the new program starts
         /// (made now, with this moment as its time: an earlier program kept no time); running, a file left from before is taken away, since the
-        /// earlier program shared with it there and the new one would not. A service found stopped is left with what it has.
+        /// earlier program shared with it there and the new one would not. A file that was not there at the check is a Stop pressed since: it is kept, and
+        /// sharing comes back stopped. A service found stopped is left with what it has.
         /// </summary>
         private Task Keep(CancellationToken ct)
         {
@@ -447,6 +452,11 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
                 return Task.CompletedTask;
             }
             if (there is null) { return Task.CompletedTask; }
+            if (_stopFound is null || !there.AsSpan().SequenceEqual(_stopFound))
+            {
+                _wasPaused = _stopKept = true;
+                return Task.CompletedTask;
+            }
             _stopTaken = there;
             op.StopFile.Delete(op.Root);
             return Task.CompletedTask;
@@ -466,6 +476,8 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         {
             if (!Stopping && !_recoverStart) { return; }
             _startTried = true;
+            // An account that may start the service can have started the earlier program between the stop and the swap: it is stopped again, so what runs is the new one.
+            if (await _service.StateAsync(op.Service, ct).ConfigureAwait(false) is not (null or "STOPPED")) { await _service.StopAsync(op.Service, ct).ConfigureAwait(false); }
             _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);   // a refusal shows as the proxy not answering
             string why = await op.Runtime.WaitUpAsync(op.Service, _current.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false);
             if (why.Length != 0)

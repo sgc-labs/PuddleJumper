@@ -74,7 +74,9 @@ public sealed class SnowflakeOperationsTests
         // made in one place, the uninstall job, and nothing on the pipe's allowlist is it
         Assert.DoesNotContain(SnowflakeOperations.Allowlist(@"C:\Program Files\Puddle Jumper").Values, op => op is SnowflakeRemove { ByTheInstaller: true });
         string source = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Core", "SnowflakeOperations.cs"));
-        Assert.Single(System.Text.RegularExpressions.Regex.Matches(source, "byTheInstaller: true"));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(source, "MakeRemove[(].*byTheInstaller: true"));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(source, "PutSharingRight[(].*byTheInstaller: true"));   // the install job, the other one the installer has
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(source, "byTheInstaller: true"));
     }
 
     private static IElevatedOperation Make(ElevatedUninstallJob job)
@@ -116,8 +118,18 @@ public sealed class SnowflakeOperationsTests
     public void HelperMainOnlyAddsTheInstallersJob()
     {
         string program = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Elevated", "Program.cs"));
-        Assert.Contains("ElevatedEntry.RunAsync(args, SnowflakeOperations.Allowlist, \"PuddleJumper.App.exe\", SnowflakeOperations.UninstallRemoval)", program, StringComparison.Ordinal);
+        Assert.Contains("ElevatedEntry.RunAsync(args, SnowflakeOperations.Allowlist, \"PuddleJumper.App.exe\", SnowflakeOperations.UninstallRemoval, SnowflakeOperations.InstallReady)", program, StringComparison.Ordinal);
         Assert.Equal("--remove-for-uninstall", ElevatedUninstallJob.Argument);
+        Assert.Equal("--ready-for-install", ElevatedInstallJob.Argument);
+    }
+
+    [Fact]
+    public void TheInstallersRunIsMadeInOnePlaceAndNothingOnThePipesListIsIt()
+    {
+        const string folder = @"C:\Program Files\Puddle Jumper";
+        Assert.True(SnowflakeOperations.PutSharingRight(folder, byTheInstaller: true).ByTheInstaller);
+        Assert.False(SnowflakeOperations.PutSharingRight(folder, byTheInstaller: false).ByTheInstaller);
+        Assert.DoesNotContain(SnowflakeOperations.Allowlist(folder).Values, op => op is SnowflakeInstall { ByTheInstaller: true });
     }
 
     [Fact]

@@ -37,6 +37,9 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
 
     public string Sddl { get; set; } = Original;
 
+    /// <summary>Windows says the service's rules were set and does not keep them.</summary>
+    public bool SdSetNotKept { get; set; }
+
     /// <summary>When set, the service's rules become these once they have been shown this many times (someone else changes them in between).</summary>
     public (int Shows, string Sddl)? SddlAfterShows { get; set; }
 
@@ -165,7 +168,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
                 }
                 return Task.FromResult(new ScResult(0, "\r\n" + shown + "\r\n"));
             case "sdset":
-                Sddl = args[2];
+                if (!SdSetNotKept) { Sddl = args[2]; }
                 return Task.FromResult(new ScResult(0, "[SC] SetServiceObjectSecurity SUCCESS"));
             case "start":
                 if (ServiceState is not (null or "STOPPED")) { return Task.FromResult(new ScResult(1056, "An instance of the service is already running.")); }   // as Windows: only a stopped service starts, so a start sent while it is still stopping is lost
@@ -232,6 +235,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     public void Create(string root, string serviceSid, string? userSid, IReadOnlyDictionary<string, byte[]> files)
     {
         Log.Add("folder create");
+        Unfinished = false;
         if (ThrowOnCreateFolder) { throw new IOException("disk full"); }
         FolderReaderSid = userSid;
         ParentFolderExists = true;   // made if it was not there

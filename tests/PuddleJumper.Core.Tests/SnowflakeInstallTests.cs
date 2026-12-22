@@ -306,6 +306,94 @@ public sealed class SnowflakeInstallTests
         Assert.Equal((Root, ServiceIdentity.Sid(Service), (string?)FakePc.UserSid), one.FoldersProtected);
     }
 
+    [Fact]
+    public async Task AFailedUpdateLeavesSharingThePersonHadStoppedNotRunning()
+    {
+        // the program going back shares as soon as it starts, whatever is on file: it is not started
+        FakePc pc = await WithEarlierSetUpAsync("PAUSED");
+        pc.BrokenProgram = FakePc.ExeBytes;
+        Assert.False((await RunAsync(pc)).Done);
+        Assert.Equal(OldProgram, pc.ProgramInUse);
+        Assert.Equal("STOPPED", pc.ServiceState);
+        Assert.Equal(1, pc.Log.Count(l => l == "sc start"));   // the new program's one start, and none of the old one's
+
+        // sharing that was on comes back on, as before
+        FakePc on = await WithEarlierSetUpAsync();
+        on.BrokenProgram = FakePc.ExeBytes;
+        Assert.False((await RunAsync(on)).Done);
+        Assert.Equal((OldProgram, "RUNNING"), (on.ProgramInUse!, on.ServiceState));
+    }
+
+    [Fact]
+    public async Task TheRulesOfSharingThatIsThereAreWrittenOnlyOnceTheNewProgramIsInUse()
+    {
+        FakePc pc = await WithEarlierSetUpAsync();
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal(["sc stop", "sc start", "sc sdset"], pc.Log.Where(l => l is "sc stop" or "sc start" or "sc sdset"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SharingWhoseMakingWasCutShortIsMadeAgainWithItsSettings(bool byTheInstaller)
+    {
+        FakePc pc = await WithEarlierSetUpAsync("STOPPED");
+        pc.Folder![SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes(SnowflakeConf.Write(pc.Settings() with { CapGB = 77 }));
+        pc.Unfinished = true;
+        ElevatedResult r = await RunAsync(pc, byTheInstaller: byTheInstaller);
+        Assert.True(r.Done);
+        Assert.Contains("sc delete", pc.Log);
+        Assert.Equal(("PAUSED", "delayed-auto"), (pc.ServiceState, pc.StartType));   // up, and stopped until Start sharing
+        Assert.Equal(77, pc.Settings().CapGB);
+        Assert.Equal(FakePc.UserSid, pc.FolderReaderSid);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("not settings")]
+    public async Task DamagedSettingsArePutRightByStartSharingAndLeftAloneByTheSetupProgram(string? content)
+    {
+        async Task<FakePc> Damaged()
+        {
+            FakePc made = await WithEarlierSetUpAsync("STOPPED");
+            if (content is null) { made.Folder!.Remove(SnowflakeLayout.ConfName); } else { made.Folder![SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes(content); }
+            return made;
+        }
+
+        FakePc pc = await Damaged();
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal(SnowflakeSetup.StartingSettings.CapGB, pc.Settings().CapGB);
+        Assert.Equal("PAUSED", pc.ServiceState);
+
+        FakePc installing = await Damaged();
+        ElevatedResult refused = await RunAsync(installing, byTheInstaller: true);
+        Assert.False(refused.Done);
+        Assert.Equal(ElevatedWhy.SettingsNotUsable, refused.Why);
+        Assert.DoesNotContain("sc delete", installing.Log);
+    }
+
+    [Fact]
+    public async Task ASharingFolderOfOursBesideAServiceThatRunsAnotherProgramIsNotCleared()
+    {
+        FakePc pc = await WithEarlierSetUpAsync("STOPPED");
+        pc.Unfinished = true;
+        pc.ImagePath = "another program";
+        ElevatedResult r = await RunAsync(pc);
+        Assert.Equal(ElevatedWhy.NotThisProxy, r.Why);
+        Assert.DoesNotContain("sc delete", pc.Log);
+        Assert.NotNull(pc.Folder);
+    }
+
+    [Fact]
+    public async Task ANewSetUpWhoseRulesCannotBeReadBackLeavesNothing()
+    {
+        FakePc pc = new() { SdSetNotKept = true };
+        Assert.False((await RunAsync(pc)).Done);
+        Assert.Null(pc.ServiceState);
+        Assert.Null(pc.Folder);
+        Assert.Equal(2, pc.Log.Count(l => l == "sc sdset"));   // the new rules, and Windows' own put back before the rest is taken away
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

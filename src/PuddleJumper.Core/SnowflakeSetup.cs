@@ -108,6 +108,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         private GeoIpFiles? _lists;
         private int _port;
         private string _serviceSid = string.Empty;
+        private string? _rulesBefore;
         private bool _serviceMade, _sourceMade, _folderMade, _limitMade, _blockMade, _parentExisted = true, _clearLeft, _clearSource;
 
         public IReadOnlyList<ElevatedStep> Steps() =>
@@ -127,7 +128,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             // in the way of that first start. The service's undo takes the rules with it.
             .. install is null
                 ? (ElevatedStep[])[new("Letting you start and pause it", GrantUser), new("Starting sharing", Start, UndoStart)]
-                : [new(ReadyStep, Start, UndoStart), new(WhoStep, GrantUser)],
+                : [new(ReadyStep, Start, UndoStart), new(WhoStep, GrantUser, UndoGrant)],
         ];
 
         // The folder above is named as the one to delete only when it is there and is the one other accounts can change.
@@ -355,12 +356,20 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
                 added.Add(ServiceSddl.EveryoneRule);
             }
             if (added.Count == 0) { return; }   // nobody to name: the service keeps the rules Windows gave it
+            _rulesBefore = before;
             await _service.RunAsync(SnowflakeServiceCommands.SdSet(setup.Service, updated), "setting the service's permissions", ct).ConfigureAwait(false);
             ScResult after = await setup.Sc.RunAsync(SnowflakeServiceCommands.SdShow(setup.Service), ct).ConfigureAwait(false);
             if (!after.Ok || added.Exists(rule => !after.Output.Contains(rule, StringComparison.Ordinal)))
             {
                 throw new InvalidOperationException("The permission to pause sharing was not recorded.");
             }
+        }
+
+        /// <summary>The rules Windows gave the service, so nobody but an administrator can start it while the rest is undone.</summary>
+        private async Task UndoGrant(CancellationToken ct)
+        {
+            if (_rulesBefore is not { } before) { return; }
+            await _service.RunAsync(SnowflakeServiceCommands.SdSet(setup.Service, before), "putting the service's permissions back", ct).ConfigureAwait(false);
         }
 
         /// <summary>

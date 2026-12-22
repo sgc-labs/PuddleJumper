@@ -313,6 +313,15 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     }
 
     /// <inheritdoc />
+    public bool IsUnfinished(string root)
+    {
+        using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
+        if (!SafeFs.ListChildren(folder).Any(e => e.IsDirectory && !e.IsLink && string.Equals(e.Name, "data", StringComparison.OrdinalIgnoreCase))) { return true; }
+        using SafeNode data = SafeFs.OpenChild(folder, "data", directory: true);
+        return SafeFs.ListChildren(data).All(e => string.Equals(e.Name, ProxyStop.FileName, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <inheritdoc />
     public void ProtectFolders(string root, string serviceSid, string? userSid)
     {
         byte[] rootSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.RootSddl(serviceSid, userSid));

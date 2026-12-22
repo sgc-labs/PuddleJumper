@@ -64,6 +64,9 @@ public sealed class SnowflakeInstall(
     /// <inheritdoc />
     public string Name => OperationName;
 
+    /// <summary>True for the run the setup program starts.</summary>
+    internal bool ByTheInstaller => byTheInstaller;
+
     /// <inheritdoc />
     public IReadOnlyList<ElevatedStep> Plan(IReadOnlyDictionary<string, JsonElement> args)
     {
@@ -81,6 +84,16 @@ public sealed class SnowflakeInstall(
         }
         bool folder = files.Exists(root) && !files.LeftEmptyByAnother(root);
         // Its own checks refuse a folder or service that is not provably ours. From the setup program no account is offered as the reader.
+        if (folder && MustBeMadeAgain())
+        {
+            (SnowflakeSettings? keep, int rate) = Kept();
+            return
+            [
+                new("Checking that this sharing is yours", RemakeCheck, Checks: true),
+                new(LeftoverStep, ClearForRemake),   // the set-up clears the folder; a run cut short between the two leaves a folder of ours with no service, which the next run sets up again
+                .. setup.PlanForInstall(account, stop, EveryoneMayStartAndStop, StartedWhenMade, keep, rate),
+            ];
+        }
         if (folder) { return update.PlanForInstall(byTheInstaller ? null : account, EveryoneMayStartAndStop, records); }
         if (!records.ProvesPuddleJumper(service)) { return [new("Checking that this sharing is yours", NotOurs, Checks: true)]; }
         return
@@ -89,6 +102,39 @@ public sealed class SnowflakeInstall(
             new(LeftoverStep, ClearLeftover),   // no undo: a service with no folder could not run, and the set-up after it makes a whole one
             .. setup.PlanForInstall(account, stop, EveryoneMayStartAndStop, StartedWhenMade),
         ];
+    }
+
+    /// <summary>
+    /// Whether sharing of ours is there but cannot be used as it is, so it is cleared and set up again: its making was cut short
+    /// (<see cref="IProxyFiles.IsUnfinished"/>), or its settings are gone or are no settings. The second only behind Start sharing's prompt: clearing it
+    /// takes the totals with it, and the setup program changes nothing it was not asked to. Only a safe folder whose own marker proves it is Puddle
+    /// Jumper's; a file that is there and cannot be read just now is not one that is gone.
+    /// </summary>
+    private bool MustBeMadeAgain()
+    {
+        try
+        {
+            if (files.FolderProblem(root) is not null || !SnowflakeLayout.MarkerProvesPuddleJumper(files.ReadMarker(root), service)) { return false; }
+            if (files.IsUnfinished(root)) { return true; }
+            return !byTheInstaller && !SnowflakeConf.TryParse(Encoding.ASCII.GetString(conf.Read(root)), out _, out _);
+        }
+        catch (Exception e) when (e is FileNotFoundException) { return !byTheInstaller; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return false; }
+    }
+
+    private Task RemakeCheck(CancellationToken ct)
+    {
+        if (sc.Status(service) is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
+        string? image = new SnowflakeService(sc, delay).Config(service, ct)?.ImagePath;
+        if (!string.Equals(image, SnowflakeLayout.ImagePath(root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }   // a service of this name that runs another program is not cleared
+        if (!files.Exists(root) || !MustBeMadeAgain()) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+        return Task.CompletedTask;
+    }
+
+    private async Task ClearForRemake(CancellationToken ct)
+    {
+        await RemakeCheck(ct).ConfigureAwait(false);
+        await ClearService(ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -133,6 +179,11 @@ public sealed class SnowflakeInstall(
     private async Task ClearLeftover(CancellationToken ct)
     {
         await LeftoverCheck(ct).ConfigureAwait(false);
+        await ClearService(ct).ConfigureAwait(false);
+    }
+
+    private async Task ClearService(CancellationToken ct)
+    {
         SnowflakeService control = new(sc, delay);
         if (await control.StateAsync(service, ct).ConfigureAwait(false) is not "STOPPED") { await control.StopAsync(service, ct).ConfigureAwait(false); }
         await control.DeleteAsync(service, ct).ConfigureAwait(false);
