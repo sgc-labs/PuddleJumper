@@ -23,7 +23,7 @@ internal sealed class TrayHost : ITrayHost
     private Dictionary<int, System.Drawing.Icon> _icons = [];
     private ProxyView? _view;
     private string _tooltip = string.Empty;
-    private string _menuKey = string.Empty;
+    private IReadOnlyList<TrayMenuItem> _menu = [];
     private int? _drawn;
     private TrayLook _look;
     private readonly Func<DateTimeOffset> _now;
@@ -270,9 +270,8 @@ internal sealed class TrayHost : ITrayHost
                     // The icon is retried at the next reading; the menu below still updates.
                 }
             }
-            string key = string.Join('|', menu.Select(m => m.Command));
-            if (key == _menuKey) { return; }
-            _menuKey = key;
+            if (menu.SequenceEqual(_menu)) { return; }   // the words too: Close can change what it says while every entry does the same
+            _menu = menu;
             _parts.Icon.SetMenu(menu, command => _ = RunAsync(command));
         }
         catch (Exception)

@@ -649,6 +649,19 @@ public sealed class TrayHostTests
         Assert.Equal("Puddle Jumper - Stopped", rig.Icon.ToolTips[^1]);   // the ring was drawn while it was checking, and is kept
     }
 
+    /// <summary>Sharing that pauses by itself can still be stopped, so the entries do the same things as before: only what Close says is different.</summary>
+    [Fact]
+    public void CloseNoLongerSaysSharingStaysOnOnceItPausedByItself()
+    {
+        using Rig rig = new Rig().Build();
+        _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
+        IReadOnlyList<TrayMenuItem> sharing = rig.Icon.Menu;
+        _ = rig.Status.Observe(Running(ProxyState.PausedOnBattery), DateTimeOffset.Now);
+        Assert.Equal(sharing.Select(m => m.Command), rig.Icon.Menu.Select(m => m.Command));
+        Assert.Equal(TrayModel.CloseWhileSharing, sharing[^1].Text);
+        Assert.Equal(TrayModel.Close, rig.Icon.MenuText[^1]);
+    }
+
     [Fact]
     public void ASecondReadingThatChangesNothingTouchesNothing()
     {
