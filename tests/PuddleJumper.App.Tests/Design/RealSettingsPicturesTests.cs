@@ -332,6 +332,7 @@ public sealed class RealSettingsPicturesTests
     /// </summary>
     private static void AssertDrawn(BitmapSource picture, SettingsWindow w, FrameworkElement[]? words = null)
     {
+        PictureChecks.AssertOneMainButton(w, "Settings");
         Assert.Equal(96, picture.DpiX, 3);
         Looks.LayOutAt(w, 1);
         Assert.True(picture.PixelWidth > 300 && picture.PixelHeight > 300);

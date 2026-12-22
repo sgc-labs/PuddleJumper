@@ -24,6 +24,14 @@ internal static class PictureChecks
 
     internal static string Describe(FrameworkElement e) => e is TextBlock t ? "\"" + t.Text[..Math.Min(30, t.Text.Length)] + "\"" : e.GetType().Name + " " + (e as ContentControl)?.Content;
 
+    /// <summary>A window has one main button at most, in every state that is drawn.</summary>
+    internal static void AssertOneMainButton(Window w, string name)
+    {
+        Assert.True(w.IsVisible, $"{name}: the window is not on show, so its buttons cannot be counted");
+        IReadOnlyList<string> main = WindowRules.MainButtons(w);
+        Assert.True(main.Count <= 1, $"{name}: {main.Count} main buttons: {string.Join(", ", main)}");
+    }
+
     /// <summary>
     /// What the picture must show, read from its pixels and the drawn tree: every word that is on show is inside the window (or in a scroll area that scrolls), is drawn and, unless its control is off, has
     /// at least <see cref="LeastContrast"/> to 1 against what is behind it, and the buttons are whole and inside the window. The picture is one at 100%, and the window is
@@ -31,6 +39,7 @@ internal static class PictureChecks
     /// </summary>
     internal static void AssertDrawnAndLegible(Window w, BitmapSource picture, string name)
     {
+        AssertOneMainButton(w, name);
         Assert.Equal(96, picture.DpiX, 3);   // a unit of the window is a pixel of the picture
         Looks.LayOutAt(w, 1);
         Looks.Pixels pixels = new(picture);

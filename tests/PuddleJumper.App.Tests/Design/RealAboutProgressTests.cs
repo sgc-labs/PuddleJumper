@@ -331,6 +331,7 @@ public sealed class RealAboutProgressTests
         }
         then?.Invoke(w);
         Settle(w);
+        PictureChecks.AssertOneMainButton(w, $"{w.GetType().Name} {mode}");
         RenderTargetBitmap? picture = whole ? Scenes.ShotOf(w, scale) : Scenes.LaptopShot(w, scale, bottom);
         w.Close();
         return picture;
