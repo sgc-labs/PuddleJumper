@@ -27,7 +27,7 @@ public sealed class MainWindowDesignedSizeTests(ITestOutputHelper output)
     public static TheoryData<BrandMode> Modes => new() { BrandMode.Light, BrandMode.Dark, BrandMode.HighContrast };
 
     /// <summary>Shows the window out of sight at its designed size, in a set of colours.</summary>
-    private static void ShowAsDesigned(PjMain w, BrandMode mode)
+    internal static void ShowAsDesigned(Window w, BrandMode mode)
     {
         if (mode == BrandMode.HighContrast)
         {

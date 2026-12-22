@@ -25,13 +25,13 @@
         <StackPanel Margin="28,24,28,0">
             <TextBlock x:Name="AWhat" Text="Lets people whose internet is censored connect through this PC." Style="{StaticResource Brand.Style.Text.Body}"
                        TextAlignment="Center" HorizontalAlignment="Center" />
-            <Expander x:Name="ASafe" Header="Is it safe for me?" Style="{StaticResource Brand.Style.Disclosure}" Margin="0,16,0,0" HorizontalAlignment="Center">
+            <Expander x:Name="ASafe" Header="Is it safe for me?" Style="{StaticResource Brand.Style.Disclosure}" Margin="0,8,0,0" HorizontalAlignment="Center">
                 <StackPanel x:Name="AAnswers" Width="384">
                     <Button x:Name="ALegalFaq" Style="{StaticResource Brand.Style.Button.Quiet}" Content="Open the legal FAQ" HorizontalAlignment="Left" Margin="0,4,0,0"
                             AutomationProperties.HelpText="Opens in your browser." />
                 </StackPanel>
             </Expander>
-            <WrapPanel HorizontalAlignment="Center" Margin="0,16,0,0">
+            <WrapPanel HorizontalAlignment="Center" Margin="0,12,0,0">
                 <Button x:Name="ALicence" Style="{StaticResource Brand.Style.Button.Quiet}" Content="Licence" Margin="2,0"
                         AutomationProperties.HelpText="GNU GPL, version 3 or later." />
                 <Button x:Name="ASource" Style="{StaticResource Brand.Style.Button.Quiet}" Content="Source code" Margin="2,0"
@@ -44,11 +44,11 @@
                         AutomationProperties.Name="Save a log file"
                         AutomationProperties.HelpText="A text file for someone helping you. Nothing is sent." />
                 <Button x:Name="AReportProblem" Style="{StaticResource Brand.Style.Button.Link}" Content="Report a problem" VerticalAlignment="Center" Margin="8,0,8,8"
-                        AutomationProperties.HelpText="Opens the forms on GitHub in your browser. Anyone can read a report." />
+                        AutomationProperties.HelpText="Opens the forms on GitHub in your browser. Reports are public." />
             </WrapPanel>
             <TextBlock x:Name="AReportAbout" Style="{StaticResource Brand.Style.Text.Secondary}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0"
-                       Text="Nothing is sent by itself. Anyone can read a report." />
-            <Expander x:Name="ASmallPrint" Header="Legal" Style="{StaticResource Brand.Style.Disclosure}" Margin="0,16,0,0" HorizontalAlignment="Center">
+                       Text="Nothing is sent by itself. Reports are public." />
+            <Expander x:Name="ASmallPrint" Header="Legal" Style="{StaticResource Brand.Style.Disclosure}" Margin="0,8,0,0" HorizontalAlignment="Center">
                 <StackPanel Width="384">
                     <TextBlock Style="{StaticResource Brand.Style.Text.Caption}" Text="Copyright (C) 2026 SGC Labs contributors. This program comes with ABSOLUTELY NO WARRANTY. This is free software, and you are welcome to redistribute it under the terms of the GNU General Public License, version 3 or later." />
                     <TextBlock x:Name="ASnowflake" Style="{StaticResource Brand.Style.Text.Caption}" Margin="0,8,0,0" />

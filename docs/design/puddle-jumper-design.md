@@ -248,7 +248,7 @@ There is no Details button. The log file (About, Save a log file) holds what the
 
 ### 11.5 About
 
-The banner, with one sentence under it. The buttons are **Check for a newer version**, **Licence**, **Source code**, **Other software** and **Save a log file**, with the link **Report a problem** beside it. One line under those two says that nothing is sent by itself and that anyone can read a report. Behind closed headings are **Is it safe for me?**, **What's new** and **Legal**.
+The banner, with one sentence under it. The buttons are **Check for a newer version**, **Licence**, **Source code**, **Other software** and **Save a log file**, with the link **Report a problem** beside it. One line under those two says that nothing is sent by itself and that reports are public. Closed, all of it fits a 1366x768 screen with no scroll bar (`AboutDesignedSizeTests`). Behind closed headings are **Is it safe for me?**, **What's new** and **Legal**.
 
 - **Is it safe for me?** has the seven questions a beginner asks before sharing. The README has the same answers, word for word. It is in About because that is the one window a person can open both before the first start and after.
 - **No legal advice.** The answer about the law points to the Tor Project's copy of the EFF's FAQ and says what it covers.

@@ -42,7 +42,7 @@ public partial class AboutWindow : Window
     internal const string ReportOnline = SourceOnline + "/issues/new/choose";
 
     /// <summary>The line under Save a log file and Report a problem, true of both: the file is only written, and the link only opens a page. A report on GitHub is public.</summary>
-    internal const string ReportLine = "Nothing is sent by itself. Anyone can read a report.";
+    internal const string ReportLine = "Nothing is sent by itself. Reports are public.";
 
     /// <summary>The notices for other software, opened when the file is not beside the program.</summary>
     internal const string NoticesOnline = SourceOnline + "/blob/main/THIRD-PARTY-NOTICES.md";

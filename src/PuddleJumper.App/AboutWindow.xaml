@@ -53,7 +53,7 @@
 
                     <!-- A beginner's questions before they share, one line each, the question in bold (SafetyAnswers, filled in by the code), and the Tor Project's
                          legal FAQ under the answer about the law. Right under what the app is, above the links to the developers' pages. Closed until the person opens it. -->
-                    <d:Disclosure x:Name="ASafe" Header="Is it safe for me?" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,16,0,0" HorizontalContentAlignment="Center"
+                    <d:Disclosure x:Name="ASafe" Header="Is it safe for me?" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,8,0,0" HorizontalContentAlignment="Center"
                               AutomationProperties.Name="Is it safe for me">
                         <StackPanel x:Name="AAnswers">
                             <Button x:Name="ALegalFaq" Content="Open the legal FAQ" Style="{DynamicResource Brand.Style.Button.Quiet}" HorizontalAlignment="Left" Margin="0,4,0,0" Click="OnLegalFaq"
@@ -63,7 +63,7 @@
 
                     <!-- What this version added, from the changelog built into the program (WhatsNew, filled in by the code), then the page with every change.
                          There only when this version added something. Closed until the person opens it, or the main window's What's new opens it. -->
-                    <d:Disclosure x:Name="ANews" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,16,0,0" HorizontalContentAlignment="Center" Visibility="Collapsed">
+                    <d:Disclosure x:Name="ANews" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,8,0,0" HorizontalContentAlignment="Center" Visibility="Collapsed">
                         <StackPanel>
                             <StackPanel x:Name="ANewsLines" />
                             <Button x:Name="AAllChanges" Content="All changes" Style="{DynamicResource Brand.Style.Button.Link}" Margin="0,4,0,0" Click="OnAllChanges"
@@ -72,7 +72,7 @@
                     </d:Disclosure>
 
                     <!-- a wrapping row: with a long translation or a big font the three buttons go onto a second line, never off the edge -->
-                    <WrapPanel HorizontalAlignment="Center" Margin="0,16,0,-8">
+                    <WrapPanel HorizontalAlignment="Center" Margin="0,12,0,-8">
                         <Button x:Name="ALicence" Content="Licence" Style="{DynamicResource Brand.Style.Button.Quiet}" Margin="4,0,4,8" Click="OnLicence"
                                 AutomationProperties.HelpText="GNU GPL, version 3 or later." />
                         <Button x:Name="ASource" Content="Source code" Style="{DynamicResource Brand.Style.Button.Quiet}" Margin="4,0,4,8" Click="OnSource"
@@ -87,7 +87,7 @@
                                 AutomationProperties.Name="Save a log file"
                                 AutomationProperties.HelpText="A text file for someone helping you. Nothing is sent." />
                         <Button x:Name="AReportProblem" Content="Report a problem" Style="{DynamicResource Brand.Style.Button.Link}" VerticalAlignment="Center" Margin="8,0,8,8" Click="OnReportProblem"
-                                AutomationProperties.HelpText="Opens the forms on GitHub in your browser. Anyone can read a report." />
+                                AutomationProperties.HelpText="Opens the forms on GitHub in your browser. Reports are public." />
                     </WrapPanel>
                     <TextBlock x:Name="AReportAbout" Style="{DynamicResource Brand.Style.Text.Secondary}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0" />
                     <TextBlock x:Name="AReportState" Style="{DynamicResource Brand.Style.Text.Body}" TextAlignment="Center" Margin="0,12,0,0"
@@ -111,7 +111,7 @@
 
                     <!-- The small print: the notice GPL-3.0 asks for, whose Snowflake is, and that this is not the Tor Project's. Who sees the address and where the data goes
                          is in the answers above. Closed until the person opens it. -->
-                    <d:Disclosure x:Name="ASmallPrint" Header="Legal" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,16,0,0" HorizontalContentAlignment="Center"
+                    <d:Disclosure x:Name="ASmallPrint" Header="Legal" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,8,0,0" HorizontalContentAlignment="Center"
                               AutomationProperties.Name="Legal">
                         <StackPanel>
                             <TextBlock x:Name="ALegal" Style="{DynamicResource Brand.Style.Text.Caption}" />

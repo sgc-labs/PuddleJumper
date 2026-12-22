@@ -373,7 +373,7 @@ public sealed class PjAboutSupportReportTests
     });
 
     [Fact]
-    public void ReportAProblemSaysAnyoneCanReadItAndOnlyOpensTheFormsOnGitHub() => Sta.Run(() =>
+    public void ReportAProblemSaysReportsArePublicAndOnlyOpensTheFormsOnGitHub() => Sta.Run(() =>
     {
         List<System.Diagnostics.ProcessStartInfo> opened = [];
         bool fails = false;
@@ -384,8 +384,8 @@ public sealed class PjAboutSupportReportTests
             Assert.Same(w.FindResource("Brand.Style.Button.Link"), w.AReportProblem.Style);   // a link beside the button, which stays the only button of the two
             Assert.Same(w.AReport.Parent, w.AReportProblem.Parent);
             // said on the window before the press, and to a screen reader on the link itself
-            Assert.Contains("Anyone can read a report.", w.AReportAbout.Text, StringComparison.Ordinal);
-            Assert.Contains("Anyone can read a report.", AutomationProperties.GetHelpText(w.AReportProblem), StringComparison.Ordinal);
+            Assert.Contains("Reports are public.", w.AReportAbout.Text, StringComparison.Ordinal);
+            Assert.Contains("Reports are public.", AutomationProperties.GetHelpText(w.AReportProblem), StringComparison.Ordinal);
 
             w.AReportProblem.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             // the address and nothing else: nothing about this PC goes with it
@@ -449,10 +449,10 @@ public sealed class PjAboutSupportReportTests
     [Fact]
     public void LineUnderButtonMatchesDesignAndMockUp() => Sta.Run(() =>
     {
-        // the exact words, so the design document, the mock-up and the window cannot drift apart (10 words, in About's budget)
-        const string Line = "Nothing is sent by itself. Anyone can read a report.";
+        // the exact words, so the design document, the mock-up and the window cannot drift apart (8 words, in About's budget)
+        const string Line = "Nothing is sent by itself. Reports are public.";
         Assert.Equal(Line, PjAbout.ReportLine);
-        Assert.Equal(10, Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length);
+        Assert.Equal(8, Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length);
         Assert.Equal(Line, new Design.AboutMock().AReportAbout.Text);
     });
 

@@ -456,7 +456,7 @@ public sealed class WordBudgetTests
     [Fact]
     public void AboutShowsOneSentenceAndItsButtons() => Sta.Run(() =>
     {
-        Assert.InRange(Shown(BrandMode.Light, new AboutMock()), 47, 48);   // 55 until #301; the drawing has no What's new (the window has it, and 50 words: RealAboutProgressTests)
+        Assert.InRange(Shown(BrandMode.Light, new AboutMock()), 45, 46);   // 55 until #301; the drawing has no What's new (the window has it, and 48 words: RealAboutProgressTests)
         Assert.True(Behind(BrandMode.Light, new AboutMock(), new AboutMock()) >= 50, "the small print is behind its disclosure");
     });
 
