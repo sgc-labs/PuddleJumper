@@ -49,6 +49,10 @@ Library behaviour the host depends on (checked against v2.15.4; check again on e
   - Stop() closes a channel that Start() makes, so Stop before Start has made it panics. The
     host stops a run only after EventOnCurrentNATTypeDetermined, which Start sends after
     making the channel.
+  - The NAT check that Start makes first has two steps with no time limit: gathering
+    addresses, and reading the NAT probe's answer. A run held there can neither share nor be
+    stopped. The host exits with code 3 after 10 minutes (stuckStart), so the service manager
+    starts a clean process (issue sgc-labs/PuddleJumper#299).
   - Start() returns within one poll interval after Stop(), plus any broker poll in progress.
   - The capacity tokens, the broker and the WebRTC configuration are package variables. A
     client session that was starting when a run stopped returns its token to the next run;

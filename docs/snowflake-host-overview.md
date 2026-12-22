@@ -43,13 +43,13 @@ The rest can wait until a question sends you there.
 
 `reconcile` asks `desired`: the proxy should run when `Enabled` is on and nothing has paused it. Four things can pause it: the person (Stop sharing, which is the service manager's pause, kept through a restart by `choice.go`), the battery, a metered connection and the data cap. If a run exists and is no longer wanted, `stopRun` stops it. If none exists and one is wanted, and the restart gap is over, `startRun` builds a fresh `SnowflakeProxy` and calls its `Start` in a goroutine. When `Start` returns, the controller gets an event.
 
-`stopRun` waits until the library has finished its first NAT check, because its `Stop` closes a channel that `Start` creates late. Then it stops counting for that run and calls `Stop`.
+`stopRun` waits until the library has finished its first NAT check, because its `Stop` closes a channel that `Start` creates late. A pause that is over by then stops nothing. Then it stops counting for that run and calls `Stop`.
 
 **The restart gap.** After the host stops a run, it waits 180 seconds before it starts the next one (`restartGap`, `host.go`). The 180 seconds are counted from the moment the stopped run's `Start` returns, and only inside one running program. A new process has no gap. The number is our own safety margin: the library keeps some state in package variables, and a client session that was being set up when a run stopped can finish after the next run has started. `verify_test.go` (`TestVerifyTokenAcrossRuns`) measures the 20-second part of that. The rest of the 180 seconds comes from adding up the library's own timeouts and leaving room.
 
 **A run that dies on its own** puts the state at `error` and is retried after five minutes (`errorRetry`).
 
-**Recycling.** In three cases the host exits with code 3, so the service manager starts a clean process. The first is after 50 runs (`maxRunsPerProcess`). The second is after 200 HTTP error answers from the broker or relay (`maxHTTPErrors`). The third is when a stopped run has not returned after five minutes (`stuckStop`). A recycle waits while the person has stopped sharing: nothing runs meanwhile, and a stop that could not be saved yet is not lost to a new process.
+**Recycling.** In four cases the host exits with code 3, so the service manager starts a clean process. The first is after 50 runs (`maxRunsPerProcess`). The second is after 200 HTTP error answers from the broker or relay (`maxHTTPErrors`). The third is when a stopped run has not returned after five minutes (`stuckStop`). The fourth is when a run's first NAT check has not ended after ten minutes (`stuckStart`). A recycle waits while the person has stopped sharing: nothing runs meanwhile, and a stop that could not be saved yet is not lost to a new process.
 
 **Capacity.** A lower `Capacity` restarts the run at once. A higher one, or none, waits for the first moment nobody is connected (`checkLimit`, `reload`). Either way the stop starts the gap.
 

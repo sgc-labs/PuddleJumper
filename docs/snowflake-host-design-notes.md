@@ -82,6 +82,16 @@ After that the copy loop sees the stop at once.
 
 So a new run starts no sooner than `restartGap` after the last run's Start returned. At 180 s, that leaves 50 s for anything the sum above leaves out, such as a slow name lookup.
 
+## The first NAT check
+
+A run begins with the library's NAT check. Until it ends, the run shares nothing and cannot be stopped: the library's Stop closes a channel that Start makes only after the check (proxy/lib, v2.15.4: Start, checkNATType).
+
+**A check that never ends.** The check asks for its addresses, sends one request to the NAT probe and tries one connection. Two of its steps have no time limit: gathering the addresses and reading the probe's answer. One that ends by itself takes at most about 200 s. After ten minutes (stuckStart) the host exits with code 3, because only a new process gets rid of a run that cannot be stopped. A cap, battery or metered pause does not hold that back: the new process pauses again by itself. The person's own stop does, like any other recycle, and the host exits at the first tick after they start sharing again.
+
+**A pause during the check.** Nothing is noted when a run cannot be stopped yet. `reconcile` looks again after every event, and the end of the check is one. So a pause that is over by then changes nothing, and one that is not stops the run at that moment. A stop that was noted used to end the run although sharing was wanted again, and the 180 s gap followed.
+
+It is the same for IPv4 and IPv6: both are settled in the one check.
+
 ## Changing people at once
 
 `checkLimit` asks for a new run when the people-at-once setting differs from the limit the current run started with.
@@ -97,7 +107,7 @@ So the host handles the two directions differently:
 
 A pause, Continue or a new process starts the next run with the current setting anyway.
 
-`checkLimit` acts only on a run that can be stopped at once. Before that point the run is still testing the network, and nobody can be connected yet. A stop asked for then is only recorded and happens later. If the setting changed and was then changed back meanwhile, that recorded stop would still restart the run. So instead the run's first check after it becomes stoppable decides, using the setting as it is at that moment.
+`checkLimit` acts only on a run that can be stopped at once. Before that point the run is still testing the network, and nobody can be connected yet. So the first look after the run becomes stoppable decides, using the setting as it is at that moment. A setting that was changed and changed back meanwhile restarts nothing.
 
 ## Past months file
 

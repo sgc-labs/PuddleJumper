@@ -59,6 +59,11 @@ const (
 	maxHTTPErrors = 200
 	// If a stopped run has not returned after this long, the host exits with code 3.
 	stuckStop = 5 * time.Minute
+	// If a run has not finished its first NAT check after this long, the host exits with code
+	// 3: the run can neither share nor be stopped before that, and the library's check has
+	// steps with no time limit of their own. A check that ends by itself takes at most about
+	// 200 s. See docs/snowflake-host-design-notes.md, "The first NAT check".
+	stuckStart = 10 * time.Minute
 	// After a run fails to start (an error from the library), wait this long before retrying.
 	errorRetry = 5 * time.Minute
 
@@ -135,6 +140,7 @@ type Host struct {
 	// tests only
 	pollInterval   time.Duration                       // 0: upstream's default
 	gap            time.Duration                       // restartGap unless a test shortens it
+	startMost      time.Duration                       // stuckStart unless a test shortens it
 	tickEvery      time.Duration                       // tickEvery unless a test shortens it
 	maxRuns        int                                 // maxRunsPerProcess unless a test changes it
 	onClientEvent  func(gen int, connected bool)       // every client event, before filtering
@@ -144,16 +150,16 @@ type Host struct {
 }
 
 type proxyRun struct {
-	gen        int
-	proxy      *sf.SnowflakeProxy
-	disp       event.SnowflakeEventDispatcher
-	lis        *runListener
-	em         *sf.EventMetrics
-	stoppable  bool
-	stopWanted bool
-	stopped    bool
-	stoppedAt  time.Time
-	capacity   uint // the people at once this run was started with (0: no limit); the library cannot change it while it runs
+	gen       int
+	proxy     *sf.SnowflakeProxy
+	disp      event.SnowflakeEventDispatcher
+	lis       *runListener
+	em        *sf.EventMetrics
+	startedAt time.Time
+	stoppable bool
+	stopped   bool
+	stoppedAt time.Time
+	capacity  uint // the people at once this run was started with (0: no limit); the library cannot change it while it runs
 }
 
 const (
@@ -297,7 +303,7 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 		return nil, fmt.Errorf("%s: %w", confPath, err)
 	}
 	h := &Host{confPath: confPath, cfg: cfg, status: newStatus(), now: time.Now,
-		ctl: make(chan string, 16), ask: make(chan ctlAsk, 16), changed: make(chan struct{}, 1), runEv: make(chan runEvent, 16), gap: restartGap, maxRuns: maxRunsPerProcess, tickEvery: tickEvery}
+		ctl: make(chan string, 16), ask: make(chan ctlAsk, 16), changed: make(chan struct{}, 1), runEv: make(chan runEvent, 16), gap: restartGap, startMost: stuckStart, maxRuns: maxRunsPerProcess, tickEvery: tickEvery}
 	h.status.setSettings(sum)
 	countBridgeTraffic() // before any run dials the bridge
 	h.dataDir = dataDirOf(confPath)
@@ -689,9 +695,7 @@ func (h *Host) runEvent(ev runEvent) {
 			if h.onRunStoppable != nil {
 				h.onRunStoppable(r.gen, r.proxy)
 			}
-			if r.stopWanted {
-				h.stopRun(r)
-			}
+			// if it is not wanted by now, reconcile, which follows every event, stops it
 		}
 	case evExited:
 		if h.onRunExit != nil {
@@ -796,11 +800,17 @@ func (h *Host) saveTotals(force bool) {
 	}
 }
 
-// recycleIfDue exits with code 3, so the service manager starts a clean process, when a
-// stopped run never returned or the library has left too many connections open.
+// recycleIfDue exits with code 3, so the service manager starts a clean process, when a run's
+// first NAT check never ends, a stopped run never returned, or the library has left too many
+// connections open.
 func (h *Host) recycleIfDue(now time.Time) {
 	if r := h.cur; r != nil && r.stopped && now.Sub(r.stoppedAt) > stuckStop {
 		log.Printf("host: the proxy has not stopped after %v; exiting so the service starts again cleanly", stuckStop)
+		h.exitCode, h.quit = exitRecycle, true
+		return
+	}
+	if r := h.cur; r != nil && !r.stoppable && !r.stopped && now.Sub(r.startedAt) > h.startMost {
+		log.Printf("host: the first NAT check has not finished after %v; exiting so the service starts again cleanly", h.startMost)
 		h.exitCode, h.quit = exitRecycle, true
 		return
 	}
@@ -1032,7 +1042,7 @@ func (h *Host) startRun() {
 	if cfg.TestRun {
 		p.BrokerURL, p.RelayURL, p.STUNURL, p.NATProbeURL = cfg.Broker, cfg.Relay, cfg.Stun, cfg.NatProbe
 	}
-	r := &proxyRun{gen: h.gen, proxy: p, disp: disp, lis: lis, em: em, capacity: cfg.Capacity}
+	r := &proxyRun{gen: h.gen, proxy: p, disp: disp, lis: lis, em: em, startedAt: h.now(), capacity: cfg.Capacity}
 	h.cur = r
 	log.Printf("host: starting the proxy (run %d, people at once %s)", r.gen, capacityText(cfg.Capacity))
 	go func() {
@@ -1050,13 +1060,10 @@ func capacityText(c uint) string {
 
 // stopRun stops a run. The library's Stop closes a channel that Start makes after it
 // begins, so a run is stopped only once it has reported its NAT type (Start has made the
-// channel by then); until then the stop waits.
+// channel by then). Until then this does nothing, and nothing is noted either: reconcile asks
+// again after every event, so a stop taken back meanwhile is forgotten.
 func (h *Host) stopRun(r *proxyRun) {
-	if r.stopped {
-		return
-	}
-	if !r.stoppable {
-		r.stopWanted = true
+	if r.stopped || !r.stoppable {
 		return
 	}
 	h.detach(r)

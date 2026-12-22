@@ -32,7 +32,7 @@ func testHost(t *testing.T, conf string, now time.Time) *Host {
 		t.Fatal(err)
 	}
 	h := &Host{confPath: path, dataDir: dir, cfg: cfg, status: newStatus(), now: func() time.Time { return now },
-		ledger: NewLedger(now, cfg.CapGB, cfg.CapDay), gap: restartGap, maxRuns: maxRunsPerProcess}
+		ledger: NewLedger(now, cfg.CapGB, cfg.CapDay), gap: restartGap, startMost: stuckStart, maxRuns: maxRunsPerProcess}
 	h.ledger.SetSpread(cfg.CapSpread)
 	h.status.setSettings(sum)
 	return h
@@ -509,7 +509,7 @@ func TestHostPeopleLimitWaitsUntilTheRunCanBeStopped(t *testing.T) {
 			}
 			h.reload()
 			h.reconcile()
-			if h.restartWanted || r.stopWanted || r.stopped {
+			if h.restartWanted || r.stopped {
 				t.Fatalf("%s: a run that cannot be stopped yet was asked to stop", c.name)
 			}
 		}
@@ -684,5 +684,105 @@ func TestASaveThatKeepsFailingIsSaidOnce(t *testing.T) {
 	}
 	if n := strings.Count(out.String(), "could not save the totals"); n != 1 {
 		t.Fatalf("after it worked again: %d lines:\n%s", n, out)
+	}
+}
+
+// A run whose first NAT check never ends can neither share nor be stopped. Past the limit the
+// host exits for a clean process, whatever has paused sharing except the person: their stop
+// holds it back until they continue. A run that got past its check is left alone.
+func TestHostRecyclesARunWhoseFirstCheckNeverEnds(t *testing.T) {
+	start := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
+	setUp := func(t *testing.T) (*Host, *time.Time) {
+		now := start
+		h := testHost(t, "MetricsPort=9981\n", now)
+		h.now = func() time.Time { return now }
+		h.status.newRun()
+		h.cur = &proxyRun{gen: 1, lis: &runListener{h: h, gen: 1}, startedAt: start}
+		return h, &now
+	}
+	recycled := func(h *Host) bool { return h.quit && h.exitCode == exitRecycle }
+
+	t.Run("only past the limit", func(t *testing.T) {
+		h, now := setUp(t)
+		*now = start.Add(stuckStart)
+		h.tick()
+		if h.quit {
+			t.Fatalf("the host ended at %v, which is not past the limit", stuckStart)
+		}
+		*now = start.Add(stuckStart + time.Second)
+		h.tick()
+		if !recycled(h) {
+			t.Fatalf("past the limit: quit %v, exit code %d", h.quit, h.exitCode)
+		}
+	})
+	t.Run("a check that ended", func(t *testing.T) {
+		h, now := setUp(t)
+		h.runEvent(runEvent{gen: 1, kind: evStoppable})
+		*now = start.Add(24 * time.Hour)
+		h.tick()
+		if h.quit {
+			t.Fatal("a run that is past its first check was ended")
+		}
+	})
+	t.Run("the person has stopped sharing", func(t *testing.T) {
+		h, now := setUp(t)
+		h.userPaused = true
+		*now = start.Add(stuckStart + time.Second)
+		h.tick()
+		if h.quit {
+			t.Fatal("the host ended while the person had stopped sharing")
+		}
+		h.userPaused = false
+		h.tick()
+		if !recycled(h) {
+			t.Fatalf("after they continued: quit %v, exit code %d", h.quit, h.exitCode)
+		}
+	})
+	t.Run("the data cap has paused", func(t *testing.T) {
+		h, now := setUp(t)
+		h.cfg.CapGB, h.capPaused = 1, true
+		*now = start.Add(stuckStart + time.Second)
+		h.recycleIfDue(*now)
+		if !recycled(h) {
+			t.Fatalf("while paused by the cap: quit %v, exit code %d", h.quit, h.exitCode)
+		}
+	})
+}
+
+// A pause during the first NAT check cannot stop the run yet. If it is over by the time the
+// check ends, the run goes on; if not, the run is stopped then. The same for every kind of
+// pause.
+func TestHostPauseDuringTheFirstCheck(t *testing.T) {
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
+	for name, pause := range map[string]func(h *Host, on bool){
+		"the person":    func(h *Host, on bool) { h.userPaused = on },
+		"the battery":   func(h *Host, on bool) { h.batteryPaused = on },
+		"metered":       func(h *Host, on bool) { h.meteredPaused = on },
+		"the data cap":  func(h *Host, on bool) { h.capPaused = on },
+		"Enabled is no": func(h *Host, on bool) { h.cfg.Enabled = !on },
+	} {
+		for _, over := range []bool{true, false} {
+			h := testHost(t, "MetricsPort=9981\n", now)
+			h.status.newRun()
+			r := &proxyRun{gen: 1, lis: &runListener{h: h, gen: 1}, startedAt: now, capacity: h.cfg.Capacity}
+			h.cur = r
+			pause(h, true)
+			h.reconcile()
+			if r.stopped {
+				t.Fatalf("%s: a run that cannot be stopped yet was stopped", name)
+			}
+			if over {
+				pause(h, false)
+				h.reconcile()
+			}
+			h.runEvent(runEvent{gen: 1, kind: evStoppable})
+			h.reconcile()
+			if r.stopped == over {
+				t.Errorf("%s, over before the check ended %v: stopped %v", name, over, r.stopped)
+			}
+			if over && h.state() != StateRunning {
+				t.Errorf("%s: state %s after a pause that was taken back", name, h.state())
+			}
+		}
 	}
 }

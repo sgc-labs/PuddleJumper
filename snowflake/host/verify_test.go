@@ -26,6 +26,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -62,7 +63,8 @@ func needVerify(t *testing.T) {
 
 type fakeBroker struct {
 	*testnet.Broker
-	probeErr bool // the NAT probe answers 503 instead of being a closed port
+	probeErr bool   // the NAT probe answers 503 instead of being a closed port
+	probeURL string // another NAT probe, when a test brings its own
 }
 
 func newFakeBroker(t *testing.T) *fakeBroker {
@@ -77,6 +79,9 @@ func newFakeBroker(t *testing.T) *fakeBroker {
 // probe is the NAT probe URL: a closed port, as when the real probe cannot be reached.
 // With probeErr, a probe that answers 503 (see TestVerifyHTTPErrorConnections).
 func (b *fakeBroker) probe() string {
+	if b.probeURL != "" {
+		return b.probeURL
+	}
 	if b.probeErr {
 		return b.URL() + "probe"
 	}
@@ -848,6 +853,77 @@ func TestVerifyHostCycles(t *testing.T) {
 		t.Logf("after %d runs the host exited with code %d, as designed", runs, code)
 	case <-time.After(60 * time.Second):
 		t.Fatalf("the host did not exit after %d runs", runs)
+	}
+}
+
+// A NAT probe that starts its answer and never ends it holds the library's first check for
+// ever (it reads the answer with no time limit): the run never becomes stoppable, and only a
+// new process gets out of it.
+func TestVerifyFirstCheckThatNeverEnds(t *testing.T) {
+	needVerify(t)
+	reached, release := make(chan struct{}, 8), make(chan struct{})
+	probe := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("{"))
+		w.(http.Flusher).Flush()
+		reached <- struct{}{}
+		<-release
+	}))
+	defer probe.Close()
+	defer close(release)
+	b, r := newFakeBroker(t), newFakeRelay(t)
+	b.probeURL = probe.URL
+	const limit = 40 * time.Second // past the library's 20 s wait for the answer's headers
+	began := time.Now()
+	tr := startTestHost(t, b, r, 10, func(h *Host) { h.startMost = limit })
+	select {
+	case <-reached:
+	case <-time.After(30 * time.Second):
+		t.Fatal("the library did not ask the NAT probe")
+	}
+	select {
+	case <-tr.done:
+	case <-time.After(limit + 10*time.Second):
+		t.Fatalf("the host still waits after %v: %s", time.Since(began), tr.state(t))
+	}
+	if tr.code != exitRecycle || time.Since(began) < limit {
+		t.Fatalf("the host exited with %d after %v, want %d after %v", tr.code, time.Since(began), exitRecycle, limit)
+	}
+}
+
+// Stop sharing and then Start sharing during the first check: the run goes on, with no
+// restart and no gap.
+func TestVerifyPauseAndContinueDuringTheFirstCheck(t *testing.T) {
+	needVerify(t)
+	reached, release := make(chan struct{}, 8), make(chan struct{})
+	probe := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reached <- struct{}{}
+		<-release // the check lasts as long as the test needs it to
+		http.Error(w, "no NAT probe in this test", http.StatusServiceUnavailable)
+	}))
+	defer probe.Close()
+	let := sync.OnceFunc(func() { close(release) })
+	defer let()
+	b, r := newFakeBroker(t), newFakeRelay(t)
+	b.probeURL = probe.URL
+	tr := startTestHost(t, b, r, 10, nil)
+	select {
+	case <-reached:
+	case <-time.After(30 * time.Second):
+		t.Fatal("the library did not ask the NAT probe")
+	}
+	tr.h.Control("pause")
+	waitFor(t, "paused", 10*time.Second, func() bool { return tr.state(t) == StatePausedUser })
+	tr.h.Control("continue")
+	waitFor(t, "starting again", 10*time.Second, func() bool { return tr.state(t) == StateStarting })
+	let()
+	waitFor(t, "running", 60*time.Second, func() bool { return tr.state(t) == StateRunning })
+	select {
+	case <-tr.exits:
+		t.Fatal("the run was stopped by a stop that had been taken back")
+	case <-time.After(3 * time.Second):
+	}
+	if n := tr.gauge(t, "sgc_snowflake_proxy_starts"); n != 1 || tr.state(t) != StateRunning {
+		t.Fatalf("%v runs, state %s: want the first run still going", n, tr.state(t))
 	}
 }
 
