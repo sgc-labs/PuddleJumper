@@ -195,8 +195,10 @@ public partial class MainWindow : Window
         bool actionHadFocus = AAction.IsKeyboardFocused;
         AAction.Visibility = _action == ControlAction.None ? Visibility.Hidden : Visibility.Visible;   // hidden, not collapsed: the footer keeps its height in every state, so nothing in it moves
         ACheckAgain.Visibility = _action == ControlAction.OpenSecurity ? Visibility.Visible : Visibility.Collapsed;
-        ShowPc(summary.Notice);
-        ShowChanged(room: summary.Notice is null && !summary.IsLooking && summary.Level != SummaryLevel.Problem);   // a problem keeps the footer to itself: its buttons need the row; before the first answer it is not known
+        // a notice with nothing to press waits for the note after an update, which is put away for good; one with a button comes first
+        bool changedFirst = summary.Notice is { Action: PcNoticeAction.None } && summary.Level != SummaryLevel.Problem && News.UpdatedNoteWanted && News.Updated is not null;
+        ShowPc(changedFirst ? null : summary.Notice);
+        ShowChanged(room: (summary.Notice is null || changedFirst) && !summary.IsLooking && summary.Level != SummaryLevel.Problem);   // a problem keeps the footer to itself: its buttons need the row; before the first answer it is not known
         // ... but a footer with nothing in it (no button, no time, no note: there is nothing here for this account) is not drawn at all, rather than as an empty bar
         AFooter.Visibility = _action == ControlAction.None && AUpdated.Text.Length == 0 && AChanged.Visibility != Visibility.Visible && summary.Notice is null ? Visibility.Collapsed : Visibility.Visible;
         ACheckAgain.IsEnabled = !_acting;
@@ -898,8 +900,9 @@ public partial class MainWindow : Window
     {
         _ = News.UpdatedNoteSeen();
         News.PutAwayUpdatedNote();
+        ShowPc(_shown?.Summary.Notice);   // one that waited for the note
         ShowChanged(room: false);
-        AFooter.Visibility = _action == ControlAction.None && AUpdated.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        AFooter.Visibility = _pcNotice is null && _action == ControlAction.None && AUpdated.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private PcNotice? _pcNotice;
@@ -915,7 +918,12 @@ public partial class MainWindow : Window
         APcText.Visibility = APcText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         if (notice is { Action: not PcNoticeAction.None }) { APcOpen.Content = PcButton(notice.Action); }
         APcOpen.Visibility = notice is null or { Action: PcNoticeAction.None } ? Visibility.Collapsed : Visibility.Visible;
-        AutomationProperties.SetHelpText(APcOpen, notice?.Action == PcNoticeAction.FirewallSettings ? ElevatedFix.FirewallSettings.HelpText : string.Empty);
+        AutomationProperties.SetHelpText(APcOpen, notice?.Action switch
+        {
+            PcNoticeAction.FirewallSettings => ElevatedFix.FirewallSettings.HelpText,
+            PcNoticeAction.FirewallRules => RulesHelp,
+            _ => string.Empty,
+        });
         if (hadFocus && !APcOpen.IsVisible) { _ = AAction is { IsVisible: true, IsEnabled: true } ? AAction.Focus() : AAbout.Focus(); }   // the link went with the keyboard on it: keep it somewhere
         if (APcText.Text.Length == 0) { _pcSaid = string.Empty; }
         SayPc();
@@ -934,10 +942,13 @@ public partial class MainWindow : Window
     /// <summary>The words on the notice's one button.</summary>
     internal static string PcButton(PcNoticeAction action) => action switch
     {
-        PcNoticeAction.FirewallSettings => ElevatedFix.FirewallSettings.ButtonText,
+        PcNoticeAction.FirewallSettings or PcNoticeAction.FirewallRules => ElevatedFix.FirewallSettings.ButtonText,
         PcNoticeAction.NetworkSettings => OpenNetworkLabel,
         _ => string.Empty,
     };
+
+    /// <summary>What a screen reader says after the button while a rule blocks sharing.</summary>
+    internal const string RulesHelp = "Opens Windows Security. The rule is in Advanced settings.";
 
     /// <summary>The button while this PC is offline.</summary>
     internal const string OpenNetworkLabel = "Open network settings";
@@ -958,7 +969,7 @@ public partial class MainWindow : Window
     {
         if (TestOpenPcSettings is { } fake) { fake(action); return; }
         RealPc.Counts.Reached(RealPcSeam.PcSettings);
-        if (action == PcNoticeAction.FirewallSettings) { _ = Task.Run(ElevatedFix.FirewallSettings.OpenAsThePerson); return; }   // off the window's thread, as it asks
+        if (action != PcNoticeAction.NetworkSettings) { _ = Task.Run(ElevatedFix.FirewallSettings.OpenAsThePerson); return; }   // off the window's thread, as it asks
         try { _ = AsThePerson.Start(new ProcessStartInfo(NetworkSettingsAddress) { UseShellExecute = true }); }
         catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { }
     };

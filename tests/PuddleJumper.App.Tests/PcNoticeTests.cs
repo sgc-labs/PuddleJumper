@@ -95,8 +95,8 @@ public sealed class PcNoticeTests
         foreach ((PcState pc, SnowflakeReading r, string headline, string link, PcNoticeAction opens) in new[]
         {
             (Offline, NoServer, "This PC is offline", "Open network settings", PcNoticeAction.NetworkSettings),
-            (Blocked, NoServer, "Blocked by Windows Firewall", "Open firewall settings", PcNoticeAction.FirewallSettings),
-            (Blocked, NoneReachUs, "Blocked by Windows Firewall", "Open firewall settings", PcNoticeAction.FirewallSettings),
+            (Blocked, NoServer, "Blocked by Windows Firewall", "Open firewall settings", PcNoticeAction.FirewallRules),
+            (Blocked, NoneReachUs, "Blocked by Windows Firewall", "Open firewall settings", PcNoticeAction.FirewallRules),
         })
         {
             MainWindow w = On(pc, r);
@@ -109,6 +109,7 @@ public sealed class PcNoticeTests
                 Assert.False(w.APcText.IsVisible || w.AUpdated.IsVisible);
                 Assert.Equal(link, w.APcOpen.Content);
                 Assert.Equal(pc != Offline, w.ALearn.IsVisible);
+                Assert.Equal(pc == Offline ? string.Empty : MainWindow.RulesHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.APcOpen));   // never "turn it on": it is on
                 Click(w.APcOpen);
                 Assert.Equal([opens], opened);
             }
@@ -159,6 +160,25 @@ public sealed class PcNoticeTests
             w.Apply(Helping with { State = ProxyState.PausedByUser }, Taken);
             Assert.False(w.APc.IsVisible);
             Assert.True(w.AChanged.IsVisible);
+        }
+        finally { w.Close(); }
+    });
+
+    /// <summary>A notice with nothing to press may be true for good, so the note after an update comes first, and the notice when that is put away.</summary>
+    [Fact]
+    public void ANoticeWithNoLinkWaitsForTheUpdatedNote() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Assert.True(ReleaseVersion.TryParse("0.9.3", out ReleaseVersion? v));
+        MainWindow w = On(Another, Helping, news: new(v!) { Updated = WhatsNew.For("## [0.9.3] - 2030-01-01\n### Added\n- A line", v!) });
+        try
+        {
+            Looks.ShowOutOfSight(w);
+            Assert.True(w.AChanged.IsVisible);
+            Assert.False(w.APc.IsVisible || w.AUpdated.IsVisible);
+            Click(w.AChangedHide);
+            Assert.False(w.AChanged.IsVisible || w.AUpdated.IsVisible);
+            Assert.True(w.APc.IsVisible && w.AFooter.IsVisible);
         }
         finally { w.Close(); }
     });

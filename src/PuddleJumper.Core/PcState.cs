@@ -8,11 +8,14 @@ public enum FirewallOff
     /// <summary>It is on, or it is not known for certain that it is off.</summary>
     No,
 
-    /// <summary>Its setting is off for a network this PC is on now.</summary>
+    /// <summary>It is off for every network this PC is on now, and no other maker's firewall is on.</summary>
     Off,
 
-    /// <summary>The same, and another maker's firewall says it is on (Windows Security Center).</summary>
+    /// <summary>It is off, and another maker's firewall says it is on (Windows Security Center).</summary>
     AnotherIsOn,
+
+    /// <summary>It is off, and Windows does not say whether another firewall is on.</summary>
+    OffAndNoMoreKnown,
 }
 
 /// <summary>Kinds of traffic an enabled Windows Firewall rule stops the sharing program sending, wherever it goes.</summary>
@@ -40,6 +43,9 @@ public sealed record PcState
 
     /// <summary>What Windows Firewall stops the sharing program sending. Looked for only while sharing is failing.</summary>
     public BlockedTraffic Blocked { get; init; }
+
+    /// <summary>The name of the rule that does it, as Windows shows it; empty when it has none.</summary>
+    public string BlockedBy { get; init; } = string.Empty;
 }
 
 /// <summary>What the one button of a <see cref="PcNotice"/> opens.</summary>
@@ -48,8 +54,11 @@ public enum PcNoticeAction
     /// <summary>No button: there is nothing this account can do there.</summary>
     None,
 
-    /// <summary>Windows Security's firewall page.</summary>
+    /// <summary>Windows Security's firewall page, to turn the firewall on.</summary>
     FirewallSettings,
+
+    /// <summary>The same page, to change a rule.</summary>
+    FirewallRules,
 
     /// <summary>The network page of Windows' Settings.</summary>
     NetworkSettings,
@@ -72,8 +81,15 @@ public static class PcNotices
     /// <summary>The headline when a Windows Firewall rule stops the sharing program and nobody can connect.</summary>
     public const string BlockedHeadline = "Blocked by Windows Firewall";
 
-    /// <summary>Learn more under <see cref="BlockedHeadline"/>.</summary>
-    public const string BlockedMore = "One of its rules stops " + SnowflakeLayout.ExeName + ", Puddle Jumper's sharing program.";
+    /// <summary>Learn more under <see cref="BlockedHeadline"/>: what does it, and where it is on the page the button opens.</summary>
+    internal static string BlockedMore(string rule)
+    {
+        string name = new([.. rule.Where(c => !char.IsControl(c))]);   // the words are another program's or a person's
+        name = name.Length > MostOfAName ? name[..MostOfAName].TrimEnd() + "\u2026" : name.Trim();
+        return (name.Length == 0 ? "A rule" : "The rule \u201C" + name + "\u201D") + " stops " + SnowflakeLayout.ExeName + ", Puddle Jumper's sharing program. It is in Advanced settings, under Outbound Rules.";
+    }
+
+    private const int MostOfAName = 60;
 
     /// <summary>The notice while Windows Firewall is off.</summary>
     public const string FirewallOffText = "Windows Firewall is off.";
@@ -95,7 +111,6 @@ public static class PcNotices
         ArgumentNullException.ThrowIfNull(summary);
         ArgumentNullException.ThrowIfNull(pc);
         if (!sharing) { return summary; }
-        PcNoticeAction firewall = canApprove ? PcNoticeAction.FirewallSettings : PcNoticeAction.None;
         BlockedTraffic failing = Failing(reading);
         if (pc.Offline && (failing & BlockedTraffic.Tcp) != 0)
         {
@@ -103,18 +118,19 @@ public static class PcNotices
         }
         if ((pc.Blocked & failing) != 0)
         {
-            return summary with { Headline = BlockedHeadline, Line = SnowflakeSummary.NoNewPeople, More = BlockedMore, Notice = firewall == PcNoticeAction.None ? null : new(string.Empty, firewall) };
+            return summary with { Headline = BlockedHeadline, Line = SnowflakeSummary.NoNewPeople, More = BlockedMore(pc.BlockedBy), Notice = canApprove ? new(string.Empty, PcNoticeAction.FirewallRules) : null };
         }
         return pc.Firewall switch
         {
-            FirewallOff.Off => Off(FirewallOffMore, firewall),
+            FirewallOff.Off => Off(FirewallOffMore, canApprove ? PcNoticeAction.FirewallSettings : PcNoticeAction.None),
+            FirewallOff.OffAndNoMoreKnown => Off(FirewallOffMore, PcNoticeAction.None),
             FirewallOff.AnotherIsOn => Off(AnotherFirewallMore, PcNoticeAction.None),
             _ => summary,
         };
 
         SnowflakeSummary Off(string more, PcNoticeAction action) => summary with
         {
-            More = summary.More.Length == 0 ? more : more + "\r\n\r\n" + summary.More,
+            More = summary.More.Length == 0 ? more : failing == BlockedTraffic.None ? more + "\r\n\r\n" + summary.More : summary.More + "\r\n\r\n" + more,   // what is wrong comes first
             Notice = new(FirewallOffText, action),
         };
     }

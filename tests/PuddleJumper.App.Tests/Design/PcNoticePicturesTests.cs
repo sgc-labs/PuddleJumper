@@ -43,7 +43,7 @@ public sealed class PcNoticePicturesTests
             "firewall-off" => new() { Firewall = FirewallOff.Off },
             "another-firewall" => new() { Firewall = FirewallOff.AnotherIsOn },
             "offline" => new() { Offline = true },
-            _ => new() { Blocked = BlockedTraffic.Tcp },
+            _ => new() { Blocked = BlockedTraffic.Tcp, BlockedBy = "Block unknown programs" },
         };
         bool well = pc.Firewall != FirewallOff.No;
         PcWatch watch = new(_ => pc);
@@ -60,7 +60,7 @@ public sealed class PcNoticePicturesTests
             PjLooks.Dress(w, mode);
             Looks.ShowOutOfSight(w);
             w.MaxHeight = Scenes.LaptopWorkHeight;
-            w.ALearn.IsExpanded = what == "another-firewall";
+            w.ALearn.IsExpanded = what is "another-firewall" or "blocked";
             Looks.Settle(w);
             Assert.True(w.APc.IsVisible);
             string file = $"pc-{what}{(text > 100 ? $"-{text}" : string.Empty)}-{Scenes.Slug(mode)}";

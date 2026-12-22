@@ -40,7 +40,8 @@ public sealed class AsThePersonTests
         // The licence and the other pages (online, or Notepad for the copy beside the app), handed to AsThePerson.Start.
         ["src/PuddleJumper.App/AboutWindow.xaml.cs: new ProcessStartInfo"] = 6,
         // Windows Security, opened with AsThePerson.Start.
-        ["src/PuddleJumper.App/MainWindow.xaml.cs: new ProcessStartInfo"] = 1,
+        // The network page of Windows' Settings, while the PC is offline, through the same.
+        ["src/PuddleJumper.App/MainWindow.xaml.cs: new ProcessStartInfo"] = 2,
         // Windows' list of installed apps, and the setup program's own removal.
         ["src/PuddleJumper.App/AppUninstall.cs: new ProcessStartInfo"] = 2,
         // Settings' removal: the list of installed apps through AsThePerson.Start; the setup program with this copy's rights,

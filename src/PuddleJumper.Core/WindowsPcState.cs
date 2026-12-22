@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.Buffers.Binary;
+using System.Management;
 using System.Net;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
@@ -10,9 +11,12 @@ namespace PuddleJumper.Core;
 /// <summary>A Windows Firewall rule, as far as telling whether it stops the sharing program needs (netfw.h, INetFwRule).</summary>
 /// <param name="Program">The program it is for, or null for every program.</param>
 /// <param name="Service">The service it is for, or null for any.</param>
-/// <param name="OneAdapterOnly">It names the adapters it is for.</param>
+/// <param name="OnlySome">It is for some adapters, one Store app or some people only.</param>
 internal sealed record FirewallRule(string Name, bool Enabled, int Direction, int Action, int Profiles, int Protocol, string? Program, string? Service,
-    string? RemoteAddresses, string? LocalAddresses, string? RemotePorts, string? LocalPorts, string? InterfaceTypes, bool OneAdapterOnly = false);
+    string? RemoteAddresses, string? LocalAddresses, string? RemotePorts, string? LocalPorts, string? InterfaceTypes, bool OnlySome = false);
+
+/// <summary>What Windows Firewall really does for one kind of network, with every policy counted in (MSFT_NetFirewallProfile, the active store).</summary>
+internal readonly record struct ActiveProfile(bool? On, bool? UsesLocalRules);
 
 /// <summary>
 /// Reads <see cref="PcState"/> from Windows. It needs no administrator, changes nothing and sends nothing. What Windows does not say, or does not say for certain, is left out.
@@ -22,59 +26,58 @@ public static class WindowsPcState
     private const int Outbound = 2, Block = 0, AnyProtocol = 256, TcpProtocol = 6, UdpProtocol = 17;
 
     /// <summary>What Windows says now.</summary>
-    /// <param name="failing">Sharing is failing: also looks for a firewall rule that stops the sharing program, which means reading every rule.</param>
+    /// <param name="failing">Sharing is failing: also looks for the reason.</param>
     public static PcState Read(bool failing)
     {
         FirewallState? wall = WindowsHomeNetworkBlocks.ReadState();
-        return new PcState
-        {
-            Offline = failing && IsOffline(Route(IPAddress.Parse("203.0.113.1")), Route(IPAddress.Parse("2001:db8::1")), Connectivity()),   // addresses kept for documentation (RFC 5737, RFC 3849): only the way there is looked up
-            Firewall = OffOf(wall, AnotherFirewallIsOn),
-            Blocked = failing ? BlockedOf(wall, Rules, Path.Combine(SnowflakeProxy.RootPath, SnowflakeLayout.ExeName), SnowflakeProxy.ServiceName) : BlockedTraffic.None,
-        };
+        FirewallOff off = OffOf(wall, Active, AnotherFirewallIsOn);
+        if (!failing) { return new PcState { Firewall = off }; }
+        // addresses kept for documentation (RFC 5737, RFC 3849): only the way there is looked up
+        if (IsOffline(Route(IPAddress.Parse("203.0.113.1")), Route(IPAddress.Parse("2001:db8::1")), Connectivity(), HasProxy())) { return new PcState { Offline = true, Firewall = off }; }
+        (BlockedTraffic blocked, string by) = BlockedOf(wall, Active, RulesForNow, Path.Combine(SnowflakeProxy.RootPath, SnowflakeLayout.ExeName), SnowflakeProxy.ServiceName);
+        return new PcState { Firewall = off, Blocked = blocked, BlockedBy = by };
     }
 
     /// <summary>
-    /// Whether Windows Firewall is certainly off for a network this PC is on. A group policy can turn it on whatever this PC's own setting says, so under one nothing is said.
-    /// Its setting is one for IPv4 and IPv6.
+    /// Whether Windows Firewall is certainly off for every network this PC is on. This PC's own setting is asked first, since that is quick; a policy can overrule it, so only what is
+    /// really in force counts. Its setting is one for IPv4 and IPv6.
     /// </summary>
-    internal static FirewallOff OffOf(FirewallState? wall, Func<bool> another)
+    /// <param name="another">Whether another maker's firewall is on, or null when Windows does not say.</param>
+    internal static FirewallOff OffOf(FirewallState? wall, Func<FirewallProfiles, ActiveProfile> active, Func<bool?> another)
     {
-        if (wall is not { Off: not FirewallProfiles.None } || wall.LocalRules is not (LocalRulesUse.Used or LocalRulesUse.InboundBlocked)) { return FirewallOff.No; }
-        return another() ? FirewallOff.AnotherIsOn : FirewallOff.Off;
+        if (wall is not { Current: { } current } || current == FirewallProfiles.None || wall.Off != current || !Each(current).All(p => active(p).On == false)) { return FirewallOff.No; }
+        return another() switch { true => FirewallOff.AnotherIsOn, false => FirewallOff.Off, null => FirewallOff.OffAndNoMoreKnown };
     }
+
+    private static IEnumerable<FirewallProfiles> Each(FirewallProfiles of) => new[] { FirewallProfiles.Domain, FirewallProfiles.Private, FirewallProfiles.Public }.Where(p => (of & p) != 0);
 
     /// <summary>
     /// What Windows Firewall stops the sharing program sending, by a rule made on this PC: an enabled outbound block for that program, or for every program, on every network this PC is on, to any address
     /// and port. A narrower rule is not named, as sharing may still work beside it. The home network rule is narrower: it is for home addresses only.
     /// </summary>
-    internal static BlockedTraffic BlockedOf(FirewallState? wall, Func<IEnumerable<FirewallRule>> rules, string program, string service)
+    internal static (BlockedTraffic Blocked, string By) BlockedOf(FirewallState? wall, Func<FirewallProfiles, ActiveProfile> active, Func<IEnumerable<FirewallRule>> rules, string program, string service)
     {
-        if (wall is not { Current: { } current } || current == FirewallProfiles.None || wall.On != current || wall.LocalRules is not (LocalRulesUse.Used or LocalRulesUse.InboundBlocked)) { return BlockedTraffic.None; }
+        if (wall is not { Current: { } current } || current == FirewallProfiles.None || wall.On != current) { return (BlockedTraffic.None, string.Empty); }
         BlockedTraffic blocked = BlockedTraffic.None;
-        try
+        string by = string.Empty;
+        foreach (FirewallRule r in rules())
         {
-            foreach (FirewallRule r in rules())
+            if (!r.Enabled || r.OnlySome || r.Direction != Outbound || r.Action != Block || (r.Profiles & (int)current) != (int)current) { continue; }
+            if (!string.IsNullOrEmpty(r.Program) && !SameProgram(r.Program, program)) { continue; }
+            if (!string.IsNullOrEmpty(r.Service) && !string.Equals(r.Service, service, StringComparison.OrdinalIgnoreCase)) { continue; }
+            if (!Any(r.RemoteAddresses) || !Any(r.LocalAddresses) || !Any(r.RemotePorts) || !Any(r.LocalPorts)
+                || !(Any(r.InterfaceTypes) || string.Equals(r.InterfaceTypes, "All", StringComparison.OrdinalIgnoreCase))) { continue; }
+            BlockedTraffic it = r.Protocol switch
             {
-                if (!r.Enabled || r.Direction != Outbound || r.Action != Block || (r.Profiles & (int)current) != (int)current) { continue; }
-                if (!string.IsNullOrEmpty(r.Program) && !SameProgram(r.Program, program)) { continue; }
-                if (!string.IsNullOrEmpty(r.Service) && !string.Equals(r.Service, service, StringComparison.OrdinalIgnoreCase)) { continue; }
-                if (r.OneAdapterOnly || !Any(r.RemoteAddresses) || !Any(r.LocalAddresses) || !Any(r.RemotePorts) || !Any(r.LocalPorts)
-                    || !(Any(r.InterfaceTypes) || string.Equals(r.InterfaceTypes, "All", StringComparison.OrdinalIgnoreCase))) { continue; }
-                blocked |= r.Protocol switch
-                {
-                    AnyProtocol => BlockedTraffic.Tcp | BlockedTraffic.Udp,
-                    TcpProtocol => BlockedTraffic.Tcp,
-                    UdpProtocol => BlockedTraffic.Udp,
-                    _ => BlockedTraffic.None,
-                };
-            }
+                AnyProtocol => BlockedTraffic.Tcp | BlockedTraffic.Udp,
+                TcpProtocol => BlockedTraffic.Tcp,
+                UdpProtocol => BlockedTraffic.Udp,
+                _ => BlockedTraffic.None,
+            };
+            if (it != BlockedTraffic.None && by.Length == 0) { by = r.Name; }
+            blocked |= it;
         }
-        catch (Exception e) when (WindowsHomeNetworkBlocks.IsFirewallFailure(e) || e is InvalidCastException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
-        {
-            return BlockedTraffic.None;
-        }
-        return blocked;
+        return blocked != BlockedTraffic.None && Each(current).All(p => active(p) is { On: true, UsesLocalRules: true }) ? (blocked, by) : (BlockedTraffic.None, string.Empty);
 
         static bool Any(string? value) => string.IsNullOrEmpty(value) || value == "*";
     }
@@ -85,8 +88,50 @@ public static class WindowsPcState
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or ArgumentException) { return false; }
     }
 
-    /// <summary>Every rule made on this PC that blocks something going out; the others are not read whole.</summary>
-    private static IEnumerable<FirewallRule> Rules()
+    /// <summary>What is really in force for a kind of network. It asks Windows' management interface, which takes a moment, so only once there is something to confirm.</summary>
+    internal static ActiveProfile Active(FirewallProfiles kind)
+    {
+        try
+        {
+            ManagementScope scope = new(@"\\.\root\StandardCimv2");
+            scope.Connect();
+            System.Management.EnumerationOptions options = new() { Context = new ManagementNamedValueCollection { { "PolicyStore", "ActiveStore" } }, Timeout = TimeSpan.FromSeconds(10) };
+            using ManagementObjectSearcher searcher = new(scope, new ObjectQuery("SELECT * FROM MSFT_NetFirewallProfile"), options);
+            using ManagementObjectCollection found = searcher.Get();
+            foreach (ManagementBaseObject profile in found)
+            {
+                using (profile)
+                {
+                    if (profile["InstanceID"] is string id && id.EndsWith("|" + kind, StringComparison.OrdinalIgnoreCase)) { return new(Told(profile["Enabled"]), Told(profile["AllowLocalFirewallRules"])); }   // "MSFT|FW|FirewallProfile|Private", in every language
+                }
+            }
+        }
+        catch (Exception e) when (e is ManagementException or COMException or UnauthorizedAccessException) { }
+        return default;
+
+        static bool? Told(object? value) => value is ushort n ? n switch { 0 => false, 1 => true, _ => null } : null;   // GpoBoolean: 2 is "not configured"
+    }
+
+    private static readonly Lock RulesGate = new();
+    private static IReadOnlyList<FirewallRule> _rules = [];
+    private static long _rulesUntil = long.MinValue;
+
+    /// <summary>The rules that block something going out, read at most every five minutes: there can be a thousand rules, and reading them takes half a second. A block taken away shows by sharing working again.</summary>
+    private static IReadOnlyList<FirewallRule> RulesForNow()
+    {
+        lock (RulesGate)
+        {
+            if (Environment.TickCount64 < _rulesUntil) { return _rules; }
+            try { _rules = [.. Rules()]; }
+            catch (Exception e) when (WindowsHomeNetworkBlocks.IsFirewallFailure(e) || e is InvalidCastException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { _rules = []; }
+            _rulesUntil = Environment.TickCount64 + 5 * 60 * 1000;
+            return _rules;
+        }
+    }
+
+    /// <summary>The rules made on this PC that block something going out; the others are not read whole.</summary>
+    /// <param name="all">Every rule, for a test that they can be read.</param>
+    internal static IEnumerable<FirewallRule> Rules(bool all = false)
     {
         dynamic policy = Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FwPolicy2", throwOnError: true)!)!;
         try
@@ -95,9 +140,8 @@ public static class WindowsPcState
             {
                 try
                 {
-                    if ((int)rule.Direction != Outbound || (int)rule.Action != Block || !(bool)rule.Enabled) { continue; }
-                    yield return new FirewallRule((string?)rule.Name ?? string.Empty, true, Outbound, Block, (int)rule.Profiles, (int)rule.Protocol, (string?)rule.ApplicationName, (string?)rule.ServiceName,
-                        (string?)rule.RemoteAddresses, (string?)rule.LocalAddresses, (string?)rule.RemotePorts, (string?)rule.LocalPorts, (string?)rule.InterfaceTypes, rule.Interfaces is not null);
+                    if (!all && ((int)rule.Direction != Outbound || (int)rule.Action != Block || !(bool)rule.Enabled)) { continue; }
+                    yield return RuleOf(rule);
                 }
                 finally { _ = Marshal.ReleaseComObject(rule); }
             }
@@ -105,13 +149,21 @@ public static class WindowsPcState
         finally { _ = Marshal.ReleaseComObject(policy); }
     }
 
+    /// <summary>One of Windows' rules (INetFwRule3).</summary>
+    internal static FirewallRule RuleOf(dynamic rule)
+    {
+        bool some = rule.Interfaces is not null || !string.IsNullOrEmpty((string?)rule.LocalAppPackageId) || !string.IsNullOrEmpty((string?)rule.LocalUserAuthorizedList) || !string.IsNullOrEmpty((string?)rule.LocalUserOwner);
+        return new FirewallRule((string?)rule.Name ?? string.Empty, (bool)rule.Enabled, (int)rule.Direction, (int)rule.Action, (int)rule.Profiles, (int)rule.Protocol, (string?)rule.ApplicationName, (string?)rule.ServiceName,
+            (string?)rule.RemoteAddresses, (string?)rule.LocalAddresses, (string?)rule.RemotePorts, (string?)rule.LocalPorts, (string?)rule.InterfaceTypes, some);
+    }
+
     // ---- another maker's firewall ----
 
     /// <summary>
     /// Whether Windows Security Center lists a firewall that is on and is not Windows' own. Windows' own is told by its settings program, which is the same in every language;
-    /// its name is not. False when Windows does not say.
+    /// its name is not. Null when Windows does not say: the service behind it starts a while after Windows.
     /// </summary>
-    private static bool AnotherFirewallIsOn()
+    internal static bool? AnotherFirewallIsOn()
     {
         const int Firewall = 1;   // WSC_SECURITY_PROVIDER_FIREWALL
         object? list = null;
@@ -119,19 +171,21 @@ public static class WindowsPcState
         {
             list = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("17072F7B-9ABE-4A74-A261-1EB76B55107A"), throwOnError: true)!)!;   // WSCProductList
             IWSCProductList products = (IWSCProductList)list;
-            if (products.Initialize(Firewall) != 0 || products.GetCount(out int count) != 0) { return false; }
+            if (products.Initialize(Firewall) != 0 || products.GetCount(out int count) != 0) { return null; }
             List<(int State, string? Path)> found = [];
             for (uint i = 0; i < count; i++)
             {
-                if (products.GetItem(i, out IWscProduct product) != 0) { continue; }
-                if (product.GetProductState(out int state) == 0 && product.GetRemediationPath(out string? path) == 0) { found.Add((state, path)); }
+                if (products.GetItem(i, out IWscProduct product) != 0) { return null; }
+                bool told = product.GetProductState(out int state) == 0 & product.GetRemediationPath(out string? path) == 0;
                 _ = Marshal.ReleaseComObject(product);
+                if (!told) { return null; }
+                found.Add((state, path));
             }
-            return IsAnother(found);
+            return count == 0 ? null : IsAnother(found);   // Windows' own is always on the list: an empty one is not filled yet
         }
         catch (Exception e) when (e is COMException or InvalidCastException or IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or TypeLoadException)
         {
-            return false;
+            return null;
         }
         finally
         {
@@ -145,7 +199,7 @@ public static class WindowsPcState
 
     // ---- offline ----
 
-    /// <summary>Whether Windows has a way to an address; null when it does not say.</summary>
+    /// <summary>Whether Windows has a way to an address.</summary>
     internal enum Way
     {
         NotKnown,
@@ -154,15 +208,26 @@ public static class WindowsPcState
     }
 
     /// <summary>
-    /// Offline is said only when there is no way out over IPv4 and none over IPv6, and Windows does not say that there is internet. "No internet" from Windows alone is not enough: that is
-    /// told by reaching a Microsoft server, which a web filter can stop. A virtual adapter leads nowhere by itself, so it does not hide that the PC is offline; a VPN that keeps its
-    /// way out while the network under it is gone does.
+    /// Offline is said only when there is no way out over IPv4 and none over IPv6, and Windows says there is no connection, or a local one only. "No internet" from Windows alone is not
+    /// enough: that is told by reaching a Microsoft server, which a web filter can stop. A virtual adapter leads nowhere by itself, so it does not hide that the PC is offline; a VPN that keeps its
+    /// way out while the network under it is gone does. A PC that is set to go through a proxy may have no way out of its own and be online, so nothing is said of it.
     /// </summary>
-    internal static bool IsOffline(Way v4, Way v6, int connectivity) => v4 == Way.None && v6 == Way.None && connectivity is not (InternetAccess or LimitedInternetAccess);
+    internal static bool IsOffline(Way v4, Way v6, int connectivity, bool proxy) => v4 == Way.None && v6 == Way.None && (connectivity is NoConnection or LocalOnly) && !proxy;
 
-    private const int InternetAccess = 3, LimitedInternetAccess = 4, NotTold = 0;   // NL_NETWORK_CONNECTIVITY_LEVEL_HINT (nldef.h)
+    private const int NotTold = 0, NoConnection = 1, LocalOnly = 2;   // NL_NETWORK_CONNECTIVITY_LEVEL_HINT (nldef.h); 0 also for a moment as Windows starts
 
-    private static Way Route(IPAddress to)
+    /// <summary>Whether this person's Windows is set to use a proxy. Only the setting is read: nothing is looked for on the network.</summary>
+    private static bool HasProxy()
+    {
+        try
+        {
+            using Microsoft.Win32.RegistryKey? key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Internet Settings");
+            return key?.GetValue("ProxyEnable") is int and not 0 || key?.GetValue("AutoConfigURL") is string { Length: > 0 };
+        }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return true; }   // not known, so nothing is said
+    }
+
+    internal static Way Route(IPAddress to)
     {
         // SOCKADDR_IN and SOCKADDR_IN6 (ws2def.h, ws2ipdef.h): the family, then the port, then, for IPv6, the flow, then the address
         bool six = to.AddressFamily == AddressFamily.InterNetworkV6;
@@ -174,7 +239,7 @@ public static class WindowsPcState
             return NativeMethods.GetBestInterfaceEx(address, out _) switch
             {
                 0 => Way.There,
-                1231 or 1232 or 1168 => Way.None,   // ERROR_NETWORK_UNREACHABLE, ERROR_HOST_UNREACHABLE, ERROR_NOT_FOUND
+                1231 or 1232 or 1168 or 50 => Way.None,   // ERROR_NETWORK_UNREACHABLE, ERROR_HOST_UNREACHABLE, ERROR_NOT_FOUND; ERROR_NOT_SUPPORTED: this PC has no such family
                 _ => Way.NotKnown,
             };
         }

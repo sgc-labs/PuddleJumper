@@ -18,20 +18,26 @@ public sealed class PcStateTests
 
     // ---- the firewall is off ----
 
+    /// <summary>What is really in force: on or off for each kind of network, with rules made on this PC used or not.</summary>
+    private static Func<FirewallProfiles, ActiveProfile> InForce(bool? on, bool? local = true) => _ => new(on, local);
+
     [Fact]
-    public void OffIsSaidOnlyWhereNoPolicyCanHaveTurnedItOn()
+    public void OffIsSaidOnlyWhereItIsReallyOffForEveryNetwork()
     {
-        static FirewallOff Of(FirewallState? wall, bool another = false) => WindowsPcState.OffOf(wall, () => another);
-        Assert.Equal(FirewallOff.Off, Of(Wall(off: FirewallProfiles.Private)));
-        Assert.Equal(FirewallOff.Off, Of(Wall(FirewallProfiles.Private | FirewallProfiles.Public, off: FirewallProfiles.Public)));   // two networks at once, off for one
-        Assert.Equal(FirewallOff.AnotherIsOn, Of(Wall(off: FirewallProfiles.Private), another: true));
+        const FirewallProfiles Home = FirewallProfiles.Private, Two = FirewallProfiles.Private | FirewallProfiles.Public;
+        static FirewallOff Of(FirewallState? wall, bool? on = false, bool? another = false) => WindowsPcState.OffOf(wall, InForce(on), () => another);
+        Assert.Equal(FirewallOff.Off, Of(Wall(off: Home)));
+        Assert.Equal(FirewallOff.Off, Of(Wall(Two, off: Two)));
+        Assert.Equal(FirewallOff.AnotherIsOn, Of(Wall(off: Home), another: true));
+        Assert.Equal(FirewallOff.OffAndNoMoreKnown, Of(Wall(off: Home), another: null));
+        Assert.Equal(FirewallOff.No, Of(Wall(Two, off: FirewallProfiles.Public)));   // off for one of two networks: "is off" would not be true
+        Assert.Equal(FirewallOff.No, Of(Wall(off: Home), on: true));                 // a policy turns it on, whatever this PC's own setting says
+        Assert.Equal(FirewallOff.No, Of(Wall(off: Home), on: null));
         Assert.Equal(FirewallOff.No, Of(Wall(), another: true));
         Assert.Equal(FirewallOff.No, Of(null));
         Assert.Equal(FirewallOff.No, Of(new FirewallState()));
-        foreach (LocalRulesUse rules in Enum.GetValues<LocalRulesUse>())
-        {
-            Assert.Equal(rules is LocalRulesUse.Used or LocalRulesUse.InboundBlocked ? FirewallOff.Off : FirewallOff.No, Of(Wall(off: FirewallProfiles.Private, rules: rules)));
-        }
+        Assert.Equal(FirewallOff.No, WindowsPcState.OffOf(Wall(), _ => throw new InvalidOperationException("asked for nothing"), () => throw new InvalidOperationException("asked for nothing")));   // on: nothing more is asked
+        Assert.Equal(FirewallOff.No, WindowsPcState.OffOf(Wall(Two, off: Two), p => new(p == Home, true), () => false));
     }
 
     /// <summary>Windows' own firewall is told by its settings program, not by its name, which Windows translates.</summary>
@@ -50,7 +56,8 @@ public sealed class PcStateTests
 
     private static FirewallRule Rule(string? program = Program, int protocol = 256) => new("Blocked by a person", true, 2, 0, 0x7FFFFFFF, protocol, program, null, "*", "*", null, null, "All");
 
-    private static BlockedTraffic Blocked(FirewallRule rule, FirewallState? wall = null) => WindowsPcState.BlockedOf(wall ?? Wall(), () => [rule], Program, Service);
+    private static BlockedTraffic Blocked(FirewallRule rule, FirewallState? wall = null, Func<FirewallProfiles, ActiveProfile>? inForce = null) =>
+        WindowsPcState.BlockedOf(wall ?? Wall(), inForce ?? InForce(true), () => [rule], Program, Service).Blocked;
 
     [Fact]
     public void ARuleIsNamedOnlyWhenItStopsAllTheProgramSends()
@@ -68,7 +75,7 @@ public sealed class PcStateTests
             Rule(@"C:\Other\other.exe"), Rule(protocol: 1), Rule() with { Enabled = false }, Rule() with { Direction = 1 }, Rule() with { Action = 1 },
             Rule() with { Service = "*" }, Rule() with { Service = "Other" }, Rule() with { RemoteAddresses = SnowflakeProxy.HomeNetworkAddresses }, Rule() with { RemoteAddresses = "2001:db8::/32" },
             Rule() with { LocalAddresses = "192.0.2.1" }, Rule() with { RemotePorts = "443" }, Rule() with { LocalPorts = "5000" }, Rule() with { InterfaceTypes = "Wireless" },
-            Rule() with { OneAdapterOnly = true }, Rule() with { Profiles = (int)FirewallProfiles.Public },
+            Rule() with { OnlySome = true }, Rule(null) with { OnlySome = true }, Rule() with { Profiles = (int)FirewallProfiles.Public },
         })
         {
             Assert.Equal(BlockedTraffic.None, Blocked(narrower));
@@ -79,22 +86,52 @@ public sealed class PcStateTests
     public void ARuleIsNotNamedWhereTheFirewallMayNotUseIt()
     {
         FirewallProfiles two = FirewallProfiles.Private | FirewallProfiles.Public;
-        foreach (FirewallState wall in new[] { Wall(off: FirewallProfiles.Private), Wall(two, off: FirewallProfiles.Public), Wall(rules: LocalRulesUse.IgnoredByPolicy), Wall(rules: LocalRulesUse.UsedOnSome), new FirewallState() })
+        foreach (FirewallState wall in new[] { Wall(off: FirewallProfiles.Private), Wall(two, off: FirewallProfiles.Public), new FirewallState() })
         {
             Assert.Equal(BlockedTraffic.None, Blocked(Rule(), wall));
         }
-        Assert.Equal(BlockedTraffic.None, WindowsPcState.BlockedOf(null, () => [Rule()], Program, Service));
-        Assert.Equal(BlockedTraffic.None, WindowsPcState.BlockedOf(Wall(), () => throw new IOException("Windows Firewall does not answer"), Program, Service));
+        foreach (Func<FirewallProfiles, ActiveProfile> inForce in new[] { InForce(false), InForce(null), InForce(true, false), InForce(true, null) })
+        {
+            Assert.Equal(BlockedTraffic.None, Blocked(Rule(), inForce: inForce));   // a policy turns it off, or has it ignore rules made on this PC
+        }
+        Assert.Equal((BlockedTraffic.None, string.Empty), WindowsPcState.BlockedOf(null, InForce(true), () => [Rule()], Program, Service));
         Assert.NotEqual(BlockedTraffic.None, Blocked(Rule(), Wall(two)));
         Assert.Equal(BlockedTraffic.None, Blocked(Rule() with { Profiles = (int)FirewallProfiles.Private }, Wall(two)));   // for one of the two networks
+        Assert.Equal((BlockedTraffic.Tcp | BlockedTraffic.Udp, "First"), WindowsPcState.BlockedOf(Wall(), InForce(true), () => [Rule(@"C:\Other\other.exe") with { Name = "Not it" }, Rule(protocol: 6) with { Name = "First" }, Rule(protocol: 17) with { Name = "Second" }], Program, Service));
+        _ = WindowsPcState.BlockedOf(Wall(), _ => throw new InvalidOperationException("asked for nothing"), () => [], Program, Service);   // no rule: nothing more is asked
+    }
+
+    /// <summary>A rule as Windows gives it, made in memory and never added to the firewall: every part is read from its own place.</summary>
+    [Fact]
+    public void ARuleOfWindowsIsReadPartByPart()
+    {
+        dynamic made = Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FWRule", throwOnError: true)!)!;
+        made.Name = "A test's own";
+        made.ApplicationName = Program;
+        made.Direction = 2;
+        made.Action = 0;
+        made.Enabled = true;
+        made.Profiles = 2;
+        made.Protocol = 6;
+        made.RemotePorts = "443";
+        FirewallRule read = WindowsPcState.RuleOf(made);
+        Assert.Equal(("A test's own", true, 2, 0, 2, 6, Program, "443", "All", false), (read.Name, read.Enabled, read.Direction, read.Action, read.Profiles, read.Protocol, read.Program, read.RemotePorts, read.InterfaceTypes, read.OnlySome));
+        Assert.Equal("*", read.RemoteAddresses);
+        made.RemotePorts = "*";
+        Assert.Equal(BlockedTraffic.Tcp, Blocked(WindowsPcState.RuleOf(made)));
+        made.LocalAppPackageId = "S-1-15-2-1-2-3-4-5-6-7";   // a rule for one Store app names no program
+        Assert.True(WindowsPcState.RuleOf(made).OnlySome);
+        made.LocalAppPackageId = string.Empty;
+        made.LocalUserAuthorizedList = "D:(A;;CC;;;BU)";
+        Assert.True(WindowsPcState.RuleOf(made).OnlySome);
     }
 
     // ---- offline ----
 
     [Theory]
     [InlineData(WindowsPcState.Way.None, WindowsPcState.Way.None, 1, true)]
-    [InlineData(WindowsPcState.Way.None, WindowsPcState.Way.None, 0, true)]      // Windows does not say (before Windows 10 2004)
     [InlineData(WindowsPcState.Way.None, WindowsPcState.Way.None, 2, true)]      // a virtual adapter: local access only, and no way out
+    [InlineData(WindowsPcState.Way.None, WindowsPcState.Way.None, 0, false)]     // Windows does not say: it is starting, or older than Windows 10 2004
     [InlineData(WindowsPcState.Way.None, WindowsPcState.Way.None, 3, false)]     // Windows says there is internet
     [InlineData(WindowsPcState.Way.None, WindowsPcState.Way.None, 4, false)]
     [InlineData(WindowsPcState.Way.There, WindowsPcState.Way.None, 1, false)]    // IPv4 only
@@ -102,13 +139,20 @@ public sealed class PcStateTests
     [InlineData(WindowsPcState.Way.There, WindowsPcState.Way.There, 2, false)]   // "no internet" may be a web filter's doing
     [InlineData(WindowsPcState.Way.NotKnown, WindowsPcState.Way.None, 1, false)]
     [InlineData(WindowsPcState.Way.None, WindowsPcState.Way.NotKnown, 1, false)]
-    internal void OfflineMeansNoWayOutOverEitherFamily(WindowsPcState.Way v4, WindowsPcState.Way v6, int connectivity, bool offline) =>
-        Assert.Equal(offline, WindowsPcState.IsOffline(v4, v6, connectivity));
+    internal void OfflineMeansNoWayOutOverEitherFamily(WindowsPcState.Way v4, WindowsPcState.Way v6, int connectivity, bool offline)
+    {
+        Assert.Equal(offline, WindowsPcState.IsOffline(v4, v6, connectivity, proxy: false));
+        Assert.False(WindowsPcState.IsOffline(v4, v6, connectivity, proxy: true));   // it may be online through the proxy
+    }
 
-    /// <summary>Only reads, so it is safe on any PC; what it finds is this PC's and is not checked, only that nothing is thrown.</summary>
+    /// <summary>The reads of Windows work, with no administrator; they change nothing. What they find is this PC's and is checked only for being an answer.</summary>
     [Fact]
     public void ThisPcIsReadWithoutAnAdministrator()
     {
+        Assert.NotEmpty(WindowsPcState.Rules(all: true));                                          // every Windows has firewall rules
+        Assert.NotNull(WindowsPcState.Active(FirewallProfiles.Public).On);
+        Assert.Equal(WindowsPcState.Way.There, WindowsPcState.Route(System.Net.IPAddress.Loopback));
+        if (new WindowsServiceQuery().Status("wscsvc") is { State: 4 }) { Assert.NotNull(WindowsPcState.AnotherFirewallIsOn()); }   // Windows Server has no Security Center
         PcState calm = WindowsPcState.Read(failing: false);
         Assert.False(calm.Offline);                               // looked for only while sharing is failing
         Assert.Equal(BlockedTraffic.None, calm.Blocked);
@@ -139,11 +183,13 @@ public sealed class PcStateTests
             SnowflakeSummary plain = SnowflakeSummary.Of(r, T0), said = Say(r, off);
             Assert.Equal((plain.Level, plain.Headline, plain.Line), (said.Level, said.Headline, said.Line));   // sharing itself is as well as it was
             Assert.Equal(new PcNotice("Windows Firewall is off.", PcNoticeAction.FirewallSettings), said.Notice);
-            Assert.Equal("Puddle Jumper uses it to keep the people you help off your home network.\r\n\r\n" + plain.More, said.More);
+            bool failing = PcNotices.Failing(r) != BlockedTraffic.None;
+            Assert.Equal(failing ? plain.More + "\r\n\r\n" + PcNotices.FirewallOffMore : PcNotices.FirewallOffMore + "\r\n\r\n" + plain.More, said.More);   // what is wrong comes first
             Assert.Equal(new PcNotice("Windows Firewall is off.", PcNoticeAction.None), Say(r, off, canApprove: false).Notice);   // turning it on needs an administrator
+            Assert.Equal(new PcNotice("Windows Firewall is off.", PcNoticeAction.None), Say(r, new() { Firewall = FirewallOff.OffAndNoMoreKnown }).Notice);   // it may be another firewall that is meant to be on
             SnowflakeSummary calm = Say(r, another);
             Assert.Equal(new PcNotice("Windows Firewall is off.", PcNoticeAction.None), calm.Notice);   // on purpose, and Windows' page has nothing to turn on
-            Assert.StartsWith("Another firewall is on. Puddle Jumper's home network rule needs Windows Firewall.", calm.More, StringComparison.Ordinal);
+            Assert.Contains("Another firewall is on. Puddle Jumper's home network rule needs Windows Firewall.", calm.More, StringComparison.Ordinal);
         }
     }
 
@@ -166,13 +212,13 @@ public sealed class PcStateTests
     [Fact]
     public void ABlockIsSaidOnlyForTheTrafficThatIsFailing()
     {
-        PcState tcp = new() { Blocked = BlockedTraffic.Tcp }, udp = new() { Blocked = BlockedTraffic.Udp };
+        PcState tcp = new() { Blocked = BlockedTraffic.Tcp, BlockedBy = "Keep it in" }, udp = new() { Blocked = BlockedTraffic.Udp, BlockedBy = "Keep it in" };
         foreach ((SnowflakeReading r, PcState pc) in new[] { (Reading(broker: false), tcp), (Reading(unopened: 6), udp) })
         {
             SnowflakeSummary said = Say(r, pc);
             Assert.Equal(("Blocked by Windows Firewall", "New people cannot connect just now."), (said.Headline, said.Line));
-            Assert.Equal("One of its rules stops sgc-snowflake.exe, Puddle Jumper's sharing program.", said.More);
-            Assert.Equal(new PcNotice(string.Empty, PcNoticeAction.FirewallSettings), said.Notice);
+            Assert.Equal("The rule \u201CKeep it in\u201D stops sgc-snowflake.exe, Puddle Jumper's sharing program. It is in Advanced settings, under Outbound Rules.", said.More);
+            Assert.Equal(new PcNotice(string.Empty, PcNoticeAction.FirewallRules), said.Notice);
             Assert.Null(Say(r, pc, canApprove: false).Notice);
         }
         foreach ((SnowflakeReading r, PcState pc) in new[] { (Reading(broker: false), udp), (Reading(unopened: 6), tcp), (Reading(unopened: 5), udp), (Reading(), tcp), (Reading(people: 1, broker: false), tcp) })
@@ -188,7 +234,10 @@ public sealed class PcStateTests
         static int Words(string s) => s.Split([' ', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Length;
         Assert.True(Words(PcNotices.OfflineHeadline) <= 5 && Words(PcNotices.BlockedHeadline) <= 5);
         Assert.True(Words(PcNotices.OfflineLine) <= 8);
-        Assert.Equal((4, 14, 12, 10), (Words(PcNotices.FirewallOffText), Words(PcNotices.FirewallOffMore), Words(PcNotices.AnotherFirewallMore), Words(PcNotices.BlockedMore)));
+        Assert.Equal((4, 14, 12, 16), (Words(PcNotices.FirewallOffText), Words(PcNotices.FirewallOffMore), Words(PcNotices.AnotherFirewallMore), Words(PcNotices.BlockedMore(string.Empty))));
+        Assert.StartsWith("A rule stops sgc-snowflake.exe", PcNotices.BlockedMore(" \r\n"), StringComparison.Ordinal);   // a rule can have no name
+        string wide = PcNotices.BlockedMore(new string('x', 500) + "\u0007");
+        Assert.StartsWith("The rule \u201C" + new string('x', 60) + "\u2026\u201D stops", wide, StringComparison.Ordinal);
     }
 
     // ---- when it looks ----
