@@ -124,6 +124,11 @@ What the app must know about the host's files:
     connections, nothing finer. The metrics page gives them as sgc_snowflake_past_month_kb
     and sgc_snowflake_past_month_connections, which are absent until one has ended. An older
     host never reads the file and leaves it alone.
+  - data\past-days.json keeps the totals of the last 30 days (issue
+    sgc-labs/PuddleJumper#315, days.go): each date, KB in and out together, and connections,
+    nothing finer. The metrics page gives them as sgc_snowflake_past_day_kb and
+    sgc_snowflake_past_day_connections, without today, and absent for a day with nothing
+    shared. An older host never reads the file and leaves it alone.
   - CapSpread=1 adds a daily allowance of the cap divided by 30, rounded down (DailyShareKB):
     at it the host pauses (state paused_cap) until local midnight. It uses the day totals the
     host already keeps; the metrics page is unchanged. The month's cap still holds on its own.

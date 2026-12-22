@@ -128,7 +128,7 @@ A separate network segment is the cautious place for such a PC.
 |---|---|
 | `C:\ProgramData\SGC Labs\Snowflake\snowflake.conf` | the settings |
 | `...\sgc-setup.txt`, `sgc-snowflake.exe`, `geoip`, `geoip6` | which app set it up, the program and the country lists |
-| `...\data\state.json`, `totals-since.json`, `past-months.json` | totals of connections and data, with up to 24 past months |
+| `...\data\state.json`, `totals-since.json`, `past-months.json`, `past-days.json` | totals of connections and data, with up to 24 past months and the last 30 days, by date |
 | `...\data\status.key` | the status page's key |
 | `...\data\stopped` | there while sharing is stopped: it keeps sharing off after a restart |
 | `...\data\snowflake.log`, `snowflake.log.1` | starts, stops, connections and errors, 1 MB each at most. Addresses are replaced with `[scrubbed]` |

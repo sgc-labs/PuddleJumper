@@ -137,7 +137,7 @@ A pause, Continue or a new process starts the next run with the current setting 
 
 ## Past months file
 
-When a cap period ends, its totals are kept as one entry: its first and last day, KB in, KB out, and connections. The app uses these entries to show what was shared over time. Nothing finer is kept: no days, no times of day, no countries. Only the newest pastMost entries stay. A period in which nothing was shared gets no entry.
+When a cap period ends, its totals are kept as one entry: its first and last day, KB in, KB out, and connections. The app uses these entries to show what was shared over time. Nothing finer is kept here: no times of day, no countries. The last 30 days have a file of their own (next section). Only the newest pastMost entries stay. A period in which nothing was shared gets no entry.
 
 The entries live in a file of their own beside state.json: past-months.json (pastName). The reason is the same as for totals-since.json (see state.go): an older host refuses a state.json with a field it does not know. If an older host runs over this host's totals, it leaves the file alone, and the months it ends are missing.
 
@@ -148,6 +148,20 @@ Save takes what both files are to hold at one moment, and writes past-months.jso
 A file that is there but cannot be read (for example, another program has it open) is not written over. Each Save tries to read it first, then adds the months that ended meanwhile. A file written by a newer host is left as it is. A damaged file is replaced, and the host says so.
 
 A change of time zone does not end the running month (see state.go). If two entries are still made for the same days, they are added into one. An entry is shown only once its last day is over.
+
+## Past days file
+
+The app shows the last 30 days as a chart, so each day's totals are kept as one entry: its date, KB in and out together, and connections. They are in past-days.json (daysName), apart from state.json for the reason the months are.
+
+**Traffic is entered under the date the clock shows, when it is counted.** The entry is not taken from state.json's day when that day ends, because that day only moves forward. After a clock was set ahead by mistake and put right, state.json stays at the wrong day until the clock passes it, and everything meanwhile counts as that one day. The chart goes on at the right dates instead. "Today" on the page is still state.json's, so it stays wrong for as long as before.
+
+**Old days are deleted only after an hour.** A clock years ahead makes every day too old. Days that are too old are hidden at once, but they are deleted only when they have been too old for an hour (daysWait) of one run of the service. The hour is measured by Go's monotonic clock, which setting the PC's clock does not move. A clock that stays wrong for longer costs the days that are too old by it. Days dated after today, counted while the clock was ahead, are hidden. A service that never runs for an hour deletes nothing by date, so the file also has a most (daysMost), and the oldest go first.
+
+**The file is written when a day ends, not each minute.** Until then state.json has the day, and at start its day is entered into the days again, keeping the larger counts. So neither a host that dies between the two files nor one updated in the middle of a day loses the day or counts it twice. While the clock is behind state.json's day, that file does not have the clock's day, and this one is written at each save instead.
+
+A file that cannot be read, is damaged or is from a newer host is treated as the months' file is (above).
+
+What it does not cover: traffic counted by an older host is only in the chart for the day it last ran on. The date is the PC's own, so a change of time zone can make a day longer or shorter.
 
 ## Soak checker method
 

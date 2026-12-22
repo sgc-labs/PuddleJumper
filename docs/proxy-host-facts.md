@@ -65,6 +65,12 @@ Source: `snowflake\host\*.go` (host.go, status.go, metrics.go, state.go, logcap.
 - They are in `data\past-months.json`, a file of its own because older hosts refuse a `state.json` with a field they do not know. Removing sharing deletes it with the data folder; Delete logs leaves it.
 - The page shows them as `sgc_snowflake_past_month_kb{from,to,dir}` and `sgc_snowflake_past_month_connections{from,to}`; there are none before the first period ends.
 
+## Past days (issue sgc-labs/PuddleJumper#315)
+- Each of the 30 days before today has one entry: its local date, KB in and out in one number, and connections. Nothing finer: no times of day, no countries. A day on which nothing was shared has none (`days.go`).
+- They are in `data\past-days.json`: `{"version": 1, "days": [{"date": "2026-12-22", "kb": 1234, "connections": 5}]}`, oldest first. It is written when a day ends, not every minute, and can hold the running day and days that wait to be deleted. Removing sharing deletes it with the data folder; Delete logs leaves it.
+- The page shows them as `sgc_snowflake_past_day_kb{day}` and `sgc_snowflake_past_day_connections{day}`, with `day` as `YYYY-MM-DD`. Today is never among them: it is `sgc_snowflake_day_*`.
+- A day that is too old leaves the page at once. It leaves the file after the service has run for an hour without a break, so a clock set far ahead by mistake costs nothing when it is put right within the hour.
+
 ## Numbers
 - `KB` means 1000 bytes (a cap of N GB is N times 1,000,000 KB). `sgc_snowflake_day_*` is today in local time; `month_*` is the **cap period**, which starts at local midnight on `CapDay` whether or not a cap is set. A change of time zone does not start it again: its totals stay, and its start becomes midnight of the same day in the new zone (`state.go`, `roll`).
 - `day_connections` and `month_connections` count client connections that have **ended**, not people, and not connections still open. `sgc_snowflake_clients` is the open data channels now. A connection is counted in both as soon as it ends; the next traffic report (up to 10 s later) moves it into the saved totals. So Today never dips (#83).

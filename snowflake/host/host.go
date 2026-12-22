@@ -760,6 +760,9 @@ func (h *Host) tick() {
 		if h.ledger.PastUnread() {
 			log.Printf("host: the past months still cannot be read: their file is left as it is")
 		}
+		if unread, _ := h.ledger.DaysUnread(); unread {
+			log.Printf("host: the past days still cannot be read: their file is left as it is")
+		}
 	}
 	// a stopped run's last traffic report comes within one summary interval; then let it go
 	keep := h.retiring[:0]
@@ -788,13 +791,15 @@ func (h *Host) tick() {
 	}
 }
 
-// saveTotals saves the totals and the past months (Ledger.Save) and logs what came of it only
-// when that differs from the last time: a save that fails every minute is one line, not 1,440 a
-// day pushing the start and stop lines out of the capped log, and the save that works again
-// is said too (a few lines an hour at most: sayLimit). A file of past months that is there and cannot be read is not a failed save
-// (nothing is written to it meanwhile): NewHost said so once, in the reading's own words, and
-// what comes of reading it at last is said once here (PuddleJumper#273).
+// saveTotals saves the totals, the past months and the last days (Ledger.Save) and logs what came
+// of it only when that differs from the last time: a save that fails every minute is one line, not
+// 1,440 a day pushing the start and stop lines out of the capped log, and the save that works again
+// is said too (a few lines an hour at most: sayLimit). A file of past months or days that is there
+// and cannot be read is not a failed save (nothing is written to it meanwhile): NewHost said so
+// once, in the reading's own words, and what comes of reading it at last is said once here
+// (PuddleJumper#273).
 func (h *Host) saveTotals(force bool) {
+	wasUnread, _ := h.ledger.DaysUnread()
 	err := h.ledger.Save(h.statePath(), force)
 	said := ""
 	if err != nil {
@@ -813,6 +818,13 @@ func (h *Host) saveTotals(force bool) {
 			log.Printf("host: %v", note)
 		} else {
 			log.Printf("host: the past months can be read again")
+		}
+	}
+	if unread, note := h.ledger.DaysUnread(); wasUnread && !unread {
+		if note != nil {
+			log.Printf("host: %v", note)
+		} else {
+			log.Printf("host: the past days can be read again")
 		}
 	}
 }

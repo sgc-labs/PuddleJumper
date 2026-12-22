@@ -24,6 +24,7 @@ The rest can wait until a question sends you there.
 | `config.go` | Parses `snowflake.conf` and checks every value. |
 | `state.go` | `Ledger`: totals in and out, the day and month periods, the data cap, `state.json`. |
 | `past.go` | Up to 24 finished months, `past-months.json`. |
+| `days.go` | The last 30 days, `past-days.json`. |
 | `status.go` | `Status`: what the host knows now (state, NAT type, clients, errors). |
 | `metrics.go` | The status page: its own HTTP server and Prometheus registry. |
 | `brokername.go`, `brokername_windows.go` | While the broker cannot be reached: whether its name leads nowhere on this PC. |
@@ -66,7 +67,7 @@ The status page is Prometheus text on `127.0.0.1:<MetricsPort>`, at `/metrics` (
 Everything else the host writes goes to a `data` folder beside the settings file:
 
 - `state.json`: totals in KB, saved every minute and at stop (`Ledger.Save`, written through a temporary file and a rename).
-- `totals-since.json`, `past-months.json`: when the totals began, and the finished months.
+- `totals-since.json`, `past-months.json`, `past-days.json`: when the totals began, the finished months and the last 30 days.
 - `snowflake.log`, `snowflake.log.1`: the log. `KeepLogs=0` creates no file.
 - `crash.log`, `crash.log.1`: crash output: `crash.log` is moved aside as `crash.log.1` past 256 KB, and scrubbing keeps the last 1 MB of each, so about 1.3 MB at most together.
 - `status.key`: the status page's key, written at each start (`saveStatusKey`, through a temporary file and a rename).

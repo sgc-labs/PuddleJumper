@@ -24,7 +24,7 @@ Other people's data, encrypted. It goes to the Tor Project's Snowflake server an
 
 | What | Where |
 |---|---|
-| Your settings, and the totals of connections and data, with each month's for the last 24 months | `ProgramData\SGC Labs\Snowflake` |
+| Your settings, and the totals of connections and data, with each month's for the last 24 months and each day's for the last 30 days | `ProgramData\SGC Labs\Snowflake` |
 | When you last stopped sharing, until you start it again | the same folder |
 | A log, about 2 MB at most, with addresses removed | the same folder |
 | A log of crashes, in two files that are about 1.3 MB at most together. The newest crash can hold internet addresses, yours or other people's, until the sharing program next starts | the same folder |
@@ -36,6 +36,8 @@ Other people's data, encrypted. It goes to the Tor Project's Snowflake server an
 | Setup's own logs, with your Windows account name and this PC's name in them | your Temp folder, in files whose names start with `Puddle_Jumper_` |
 
 Only administrators and at most one other Windows account can see the numbers and settings. Other accounts see whether sharing is on.
+
+A day older than that is no longer shown. It is deleted once sharing's Windows service has run for an hour without a break, even if sharing is stopped.
 
 It keeps no list of the people you help. It counts connections by country only while sharing runs, and never writes that count to disk.
 

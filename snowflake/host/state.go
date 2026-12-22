@@ -34,7 +34,8 @@ import (
 // totals-since.json (sinceName), beside state.json and never in state.json, so older hosts
 // can still read state.json. RecordSince writes it, and at start it is used only if it
 // matches the totals (sinceMatches). A period's totals are kept when it ends, in a third
-// file: past.go. See docs/snowflake-host-design-notes.md, "When counting began".
+// file: past.go. The last 30 days are kept in a fourth: days.go. See
+// docs/snowflake-host-design-notes.md, "When counting began".
 
 // stateVersion 2 added capDay. A version 1 file is read, and its CapDay is the day of its
 // period start; it is written back as version 2.
@@ -115,6 +116,13 @@ type Ledger struct {
 	pastKeep   bool
 	pastNote   error
 	pastNoted  bool
+	// days: the last days, the one that runs included, oldest first; daysDirty: past-days.json is
+	// to be written at the next Save; daysErr: what its last reading said; daysOld: when a day was
+	// first found too old, zero when none is (all four: days.go)
+	days      []PastDay
+	daysDirty bool
+	daysErr   error
+	daysOld   time.Time
 }
 
 // Ended counts n connections that ended (or, negative, takes back a run's leftover when it
@@ -138,6 +146,7 @@ func (l *Ledger) Keep(now time.Time, n int64) {
 	l.roll(now)
 	l.t.MonthConn += n
 	l.t.DayConn += n
+	l.addDay(now, 0, n)
 	l.pending -= n
 	l.dirty = true
 }
@@ -230,8 +239,9 @@ func (l *Ledger) roll(now time.Time) {
 		l.t.DayInKB, l.t.DayOutKB, l.t.DayConn = 0, 0, 0
 		l.t.Day = day
 		l.carryIn, l.carryOut = 0, 0
-		l.dirty = true
+		l.dirty, l.daysDirty = true, true // the day that ended leaves state.json
 	}
+	l.dropOldDays(now)
 }
 
 // AddBytes counts one stats report given in bytes: what this PC received and sent
@@ -244,7 +254,7 @@ func (l *Ledger) AddBytes(now time.Time, inBytes, outBytes, conns int64) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.roll(now)
-	l.add(roundUpKB(&l.carryIn, inBytes), roundUpKB(&l.carryOut, outBytes), conns)
+	l.add(now, roundUpKB(&l.carryIn, inBytes), roundUpKB(&l.carryOut, outBytes), conns)
 }
 
 // roundUpKB takes carry (0 down to -999) off n bytes and returns the KB that leaves, rounded
@@ -268,11 +278,12 @@ func (l *Ledger) Add(now time.Time, inKB, outKB, conns int64) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.roll(now)
-	l.add(inKB, outKB, conns)
+	l.add(now, inKB, outKB, conns)
 }
 
 // add counts KB and connections into the day and the period. Caller holds mu and has rolled.
-func (l *Ledger) add(inKB, outKB, conns int64) {
+func (l *Ledger) add(now time.Time, inKB, outKB, conns int64) {
+	l.addDay(now, min(inKB, pastMaxCount)+min(outKB, pastMaxCount), conns)
 	l.t.MonthInKB += inKB
 	l.t.MonthOutKB += outKB
 	l.t.MonthConn += conns
@@ -390,19 +401,22 @@ var dayPattern = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
 // file that exists but cannot be opened or read gives errStateUnread, and the host does
 // not start (NewHost). Read totals take their time from the since-file if it matches, and
 // a since-file that does not match is deleted (see the top of this file). A different
-// capDay is applied as SetCap does, keeping the totals. Ended months come from their own
-// file (past.go); if it cannot be used the error says so and the totals are unaffected.
+// capDay is applied as SetCap does, keeping the totals. Ended months and the last days come from
+// their own files (past.go, days.go); if one cannot be used the error says so and the totals are
+// unaffected.
 func LoadLedger(path string, now time.Time, capGB int64, capDay int) (*Ledger, error) {
 	l, err := loadTotals(path, now, capGB, capDay)
 	past, pastErr := readPast(PastPath(path))
 	l.setPast(past, pastErr, now.Location())
+	days, daysErr := readDays(DaysPath(path))
+	l.setDays(days, daysErr)
 	l.setCapDay(now, capDay)
 	l.roll(now)
-	return l, errors.Join(err, pastErr)
+	return l, errors.Join(err, pastErr, daysErr)
 }
 
-// loadTotals is LoadLedger without the past months, and with the totals as state.json has them:
-// not moved to capDay or rolled forward yet.
+// loadTotals is LoadLedger without the past months and days, and with the totals as state.json has
+// them: not moved to capDay or rolled forward yet.
 func loadTotals(path string, now time.Time, capGB int64, capDay int) (*Ledger, error) {
 	l := NewLedger(now, capGB, capDay)
 	f, err := os.Open(path)
@@ -537,7 +551,7 @@ func (l *Ledger) RecordSince(statePath string) error {
 		l.mu.Unlock()
 		return err
 	}
-	// if the past months cannot be written, the next Save tries again and says so
+	// if the past months or days cannot be written, the next Save tries again and says so
 	if _, err := l.save(statePath, true); err != nil {
 		return err
 	}
@@ -554,22 +568,24 @@ func (l *Ledger) RecordSince(statePath string) error {
 	return nil
 }
 
-// Save writes the past months if they changed (past.go), then state.json. A failure of the
-// first does not stop the second.
+// Save writes the past months (past.go) and the last days (days.go) if they changed, then
+// state.json. A failure of one does not stop the next.
 func (l *Ledger) Save(path string, force bool) error {
 	pastErr, err := l.save(path, force)
 	return errors.Join(pastErr, err)
 }
 
-// save is Save with the two errors apart. What both files are to hold is taken at one moment, so
-// a period that ends during the writing is in neither. Each is written through a temporary file
+// save is Save with state.json's error apart. What the files are to hold is taken at one moment, so
+// a period or a day that ends during the writing is in none. Each is written through a temporary file
 // in the same folder, then renamed, so a crash never leaves a half-written file; and only when
 // something changed (state.json also when force is set). A since-file that is to be deleted
 // (dropSince) is deleted before state.json is written (see the top of this file).
 func (l *Ledger) save(path string, force bool) (pastErr, err error) {
 	l.readPastAgain(path)
+	l.readDaysAgain(path)
 	l.mu.Lock()
 	past, perr := l.pastData()
+	days, derr := l.daysData()
 	drop := l.dropSince
 	write := l.dirty || force || drop
 	var data []byte
@@ -579,7 +595,7 @@ func (l *Ledger) save(path string, force bool) (pastErr, err error) {
 		}
 	}
 	l.mu.Unlock()
-	pastErr = errors.Join(perr, l.writePast(path, past))
+	pastErr = errors.Join(perr, l.writePast(path, past), derr, l.writeDays(path, days))
 	if !write || err != nil {
 		return pastErr, err
 	}

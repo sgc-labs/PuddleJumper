@@ -30,11 +30,11 @@ const (
 	dayLayout    = "2006-01-02"
 )
 
-// errPastUnread is a file of past months that is there and could not be read; errPastNewer is
-// one that a newer host wrote.
+// errPastUnread is a file of past months or days that is there and could not be read; errPastNewer
+// is one that a newer host wrote. readKept puts "the past months" or "the past days" before them.
 var (
-	errPastUnread = errors.New("the past months could not be read")
-	errPastNewer  = errors.New("the past months were written by a newer version, and stay as they are")
+	errPastUnread = errors.New("could not be read")
+	errPastNewer  = errors.New("were written by a newer version, and stay as they are")
 )
 
 // PastMonth is what was shared in one cap period that has ended.
@@ -59,36 +59,46 @@ type pastRecord struct {
 // PastPath is the file of past months that goes with the state.json at statePath.
 func PastPath(statePath string) string { return filepath.Join(filepath.Dir(statePath), pastName) }
 
-// readPast reads past-months.json. A missing file is no months and no error; one that cannot be
-// used is no months and an error that says so (the host logs it): errPastUnread and errPastNewer
-// are the ones that leave the file as it is.
-func readPast(path string) (pastRecord, error) {
+// readKept reads a file beside state.json that holds what is over (what names it in errors) into v:
+// found is false when there is none. The errors errPastUnread and errPastNewer are the ones that
+// leave the file as it is.
+func readKept(path, what string, version int, v any) (found bool, err error) {
 	f, err := os.Open(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return pastRecord{}, nil
+		return false, nil
 	}
 	if err != nil {
-		return pastRecord{}, fmt.Errorf("%w: %w", errPastUnread, err)
+		return false, fmt.Errorf("the %s %w: %w", what, errPastUnread, err)
 	}
 	defer f.Close()
 	data, err := io.ReadAll(io.LimitReader(f, pastMaxSize+1))
 	if err != nil {
-		return pastRecord{}, fmt.Errorf("%w: %w", errPastUnread, err)
+		return false, fmt.Errorf("the %s %w: %w", what, errPastUnread, err)
 	}
 	if len(data) > pastMaxSize {
-		return pastRecord{}, errors.New("the file of past months is too long")
+		return false, fmt.Errorf("the file of %s is too long", what)
 	}
-	var v struct {
+	var head struct {
 		Version int `json:"version"`
 	}
-	if json.Unmarshal(data, &v) == nil && v.Version > pastVersion {
-		return pastRecord{}, errPastNewer
+	if json.Unmarshal(data, &head) == nil && head.Version > version {
+		return false, fmt.Errorf("the %s %w", what, errPastNewer)
 	}
-	var r pastRecord
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&r); err != nil {
-		return pastRecord{}, fmt.Errorf("the file of past months is corrupt: %w", err)
+	if err := dec.Decode(v); err != nil {
+		return false, fmt.Errorf("the file of %s is corrupt: %w", what, err)
+	}
+	return true, nil
+}
+
+// readPast reads past-months.json. A missing file is no months and no error; one that cannot be
+// used is no months and an error that says so (readKept), for the host to log.
+func readPast(path string) (pastRecord, error) {
+	var r pastRecord
+	found, err := readKept(path, "past months", pastVersion, &r)
+	if !found || err != nil {
+		return pastRecord{}, err
 	}
 	if r.Version != pastVersion || r.PeriodStart <= 0 || r.CapDay < 1 || r.CapDay > 28 || !isDay(r.From) || len(r.Months) > pastMost {
 		return pastRecord{}, errors.New("the file of past months has values out of range")

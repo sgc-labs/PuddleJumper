@@ -58,6 +58,8 @@ var (
 	descTotalsSince = prometheus.NewDesc("sgc_snowflake_totals_since_seconds", "When this host's totals (state.json) were first made (unix seconds). Absent when not known: totals from an older host.", nil, nil)
 	descPastKB      = prometheus.NewDesc("sgc_snowflake_past_month_kb", "Traffic relayed in a cap period that is over, in KB, by its first day counted and its last day (local dates). None before the first one ends.", []string{"from", "to", "dir"}, nil)
 	descPastConn    = prometheus.NewDesc("sgc_snowflake_past_month_connections", "Client connections that ended in a cap period that is over, by its first day counted and its last day (local dates).", []string{"from", "to"}, nil)
+	descPastDayKB   = prometheus.NewDesc("sgc_snowflake_past_day_kb", "Traffic relayed on a day that is over, in and out together, in KB, by its local date (YYYY-MM-DD). The last 30 days; none for a day with nothing shared.", []string{"day"}, nil)
+	descPastDayConn = prometheus.NewDesc("sgc_snowflake_past_day_connections", "Client connections that ended on a day that is over, by its local date (YYYY-MM-DD).", []string{"day"}, nil)
 	descCapKB       = prometheus.NewDesc("sgc_snowflake_cap_kb", "The monthly data cap, in and out together, in KB (0 none).", nil, nil)
 	descRate        = prometheus.NewDesc("sgc_snowflake_rate_limit_mbit", "The speed limit in force on what is relayed, in Mbit/s (0 none).", nil, nil)
 	descStarts      = prometheus.NewDesc("sgc_snowflake_proxy_starts", "Proxy runs started in this process (1, plus one per resume).", nil, nil)
@@ -113,6 +115,10 @@ func (c *hostCollector) Collect(ch chan<- prometheus.Metric) {
 		gauge(descPastKB, float64(m.InKB), m.From, m.To, "in")
 		gauge(descPastKB, float64(m.OutKB), m.From, m.To, "out")
 		gauge(descPastConn, float64(m.Conn), m.From, m.To)
+	}
+	for _, d := range c.ledger.Days(now) {
+		gauge(descPastDayKB, float64(d.KB), d.Date)
+		gauge(descPastDayConn, float64(d.Conn), d.Date)
 	}
 	gauge(descCapKB, float64(capKB))
 	gauge(descRate, float64(bridgeLimit.Mbit()))
