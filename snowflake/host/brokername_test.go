@@ -156,17 +156,16 @@ func TestBrokerNameBlocked(t *testing.T) {
 		t.Fatal("a lookup before a poll failed")
 	}
 	s.h.status.brokerResult(false, now)
-	var took []time.Duration
-	for i := 0; i < 8; i++ {
-		s.want(t, "lookups so far", i >= nameAgree)
-		took = append(took, s.lookup(t, nameDead).Round(time.Minute))
-	}
-	want := []time.Duration{0, 1, 2, 4, 8, 16, 30, 30}
-	for i, w := range want {
-		if took[i] != w*time.Minute {
-			t.Fatalf("the pauses are %v, want %v minutes", took, want)
+	pauses := func(a nameAnswer, want ...time.Duration) {
+		t.Helper()
+		for i, w := range want {
+			s.want(t, "lookups so far", a == nameDead && i >= nameAgree)
+			if took := s.lookup(t, a).Round(time.Minute); took != w*time.Minute {
+				t.Fatalf("lookup %d after %v, want %d minutes", i+1, took, w)
+			}
 		}
 	}
+	pauses(nameDead, 0, 1, 2, 4, 5, 5)
 	if n := strings.Count(out.String(), "lead nowhere for the broker"); n != 1 {
 		t.Errorf("said %d times, want once", n)
 	}
@@ -177,6 +176,19 @@ func TestBrokerNameBlocked(t *testing.T) {
 		t.Fatal("a lookup while polls work")
 	}
 	s.blocked(t) // and it starts again from nothing
+
+	// lookups that say nothing, and then the filter: the long pause ends once it is sure
+	s.h.status.brokerResult(true, now)
+	s.h.tick()
+	s.h.status.brokerResult(false, now)
+	pauses(nameNothing, 0, 1, 2, 4, 8, 16, 30, 30)
+	for range nameAgree {
+		s.lookup(t, nameDead)
+	}
+	if took := s.lookup(t, nameReal); took > namePauseDead {
+		t.Errorf("the filter is gone, and that is seen after %v", took)
+	}
+	s.want(t, "the filter is gone", false)
 }
 
 // A filter over the whole domain ends the library's check of the Snowflake server first, and then
@@ -186,8 +198,8 @@ func TestBrokerNameBeforeAnyPoll(t *testing.T) {
 	s, _ := nameHost(t, &now)
 	for run := range 2 {
 		s.h.status.newRun()
+		s.want(t, "a new run, at once", false)
 		s.h.tick()
-		s.want(t, "a new run", false)
 		ticks(s.h, &now, 10*time.Minute)
 		if s.h.name.answer != nil {
 			t.Fatal("a lookup before the first check failed")
@@ -202,10 +214,29 @@ func TestBrokerNameBeforeAnyPoll(t *testing.T) {
 			t.Fatalf("run %d: the broker was polled: %d", run, v.BrokerOK)
 		}
 	}
+	// a run whose check fails before the host has looked once: the row starts again all the same
+	s.h.status.newRun()
+	s.h.status.bridgeResult(false, now)
+	for range nameAgree {
+		s.want(t, "the next run, before enough lookups agree", false)
+		s.lookup(t, nameDead)
+	}
+	s.want(t, "the next run", true)
+
 	s.h.status.bridgeResult(true, now)
 	s.h.tick()
 	s.want(t, "the server answers", false)
 	s.blocked(t) // and the polls that follow fail
+
+	// the polls worked, and then a later check fails: the library stops polling
+	s.h.status.brokerResult(true, now)
+	s.h.status.bridgeResult(true, now)
+	s.h.tick()
+	s.h.status.bridgeResult(false, now)
+	for range nameAgree {
+		s.lookup(t, nameDead)
+	}
+	s.want(t, "a later check failed", true)
 }
 
 func TestBrokerNameRowEnds(t *testing.T) {

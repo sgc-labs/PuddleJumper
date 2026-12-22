@@ -46,7 +46,7 @@ var (
 	descNAT         = prometheus.NewDesc("sgc_snowflake_nat_type", "The NAT type the proxy found (unknown until tested).", []string{"type"}, nil)
 	descBrokerOK    = prometheus.NewDesc("sgc_snowflake_broker_ok", "1 if the last poll of the Tor Project's broker succeeded, 0 if it failed, -1 before the first poll.", nil, nil)
 	descBrokerLast  = prometheus.NewDesc("sgc_snowflake_broker_last_ok_seconds", "When a broker poll last succeeded (unix seconds, 0 never).", nil, nil)
-	descNameBlocked = prometheus.NewDesc("sgc_snowflake_broker_name_blocked", "1 if name lookups on this PC give only addresses that lead nowhere for the broker, several in a row while polls fail. 0 says only that nothing was found.", nil, nil)
+	descNameBlocked = prometheus.NewDesc("sgc_snowflake_broker_name_blocked", "1 if name lookups on this PC give only addresses that lead nowhere for the broker, several in a row while the broker or the Snowflake bridge cannot be reached. 0 says only that nothing was found.", nil, nil)
 	descBridgeOK    = prometheus.NewDesc("sgc_snowflake_bridge_ok", "1 if the Snowflake bridge answered the last check, 0 if not, -1 before the first check.", nil, nil)
 	descBridgeRetry = prometheus.NewDesc("sgc_snowflake_bridge_retry_at_seconds", "When the proxy checks the bridge again after a failure (unix seconds, 0 none due).", nil, nil)
 	descState       = prometheus.NewDesc("sgc_snowflake_state", "The host's state.", []string{"state"}, nil)

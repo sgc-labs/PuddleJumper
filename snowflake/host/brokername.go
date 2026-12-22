@@ -21,9 +21,11 @@ import (
 const (
 	// nameAgree is how many lookups must agree before the host says so.
 	nameAgree = 3
-	// The pause after a lookup: a minute, doubling to at most half an hour.
-	namePauseMin = time.Minute
-	namePauseMax = 30 * time.Minute
+	// The pause after a lookup: a minute, doubling to at most half an hour. While the host says
+	// so it is five minutes at most: with no polls, only a lookup can show that the filter is gone.
+	namePauseMin  = time.Minute
+	namePauseMax  = 30 * time.Minute
+	namePauseDead = 5 * time.Minute
 )
 
 type nameAnswer int
@@ -77,6 +79,7 @@ type nameWatch struct {
 	dead    int // lookups in a row that found only dead addresses, those that said nothing left out
 	pause   time.Duration
 	askedAt time.Time
+	run     int64           // the run (StatusView.Starts) when the row began
 	lastOK  time.Time       // the last good poll when the row began
 	since   time.Time       // networkWatch.since when the row began
 	answer  chan nameAnswer // the lookup under way, nil without one
@@ -86,14 +89,14 @@ type nameWatch struct {
 
 // clear forgets what was found. A lookup under way is left to end, so there is never a second
 // beside it.
-func (w *nameWatch) clear(lastOK, since time.Time) {
+func (w *nameWatch) clear(v StatusView, since time.Time) {
 	w.dead, w.pause, w.askedAt, w.stale = 0, 0, time.Time{}, w.answer != nil
-	w.lastOK, w.since = lastOK, since
+	w.run, w.lastOK, w.since = v.Starts, v.BrokerLastOK, since
 }
 
-// checkName looks the broker's name up while the polls fail, and tells the metrics page what the
-// answers say. The library does not poll at all until the Snowflake server has answered its check,
-// and a filter over the whole domain ends that check first: so a failed check counts like a poll.
+// checkName looks the broker's name up while the last poll or the last check of the Snowflake
+// server failed, and tells the metrics page what the answers say. The library does not poll at all
+// until that check has passed, and a filter over the whole domain ends the check first.
 // A good poll, a new run, a stop, a lost network and a sleep each end what was found.
 // A limited network is looked at too: a filter can also make Windows call the network limited.
 func (h *Host) checkName(now time.Time) {
@@ -103,8 +106,8 @@ func (h *Host) checkName(now time.Time) {
 	}
 	v := h.status.View()
 	off := !h.desired() || h.network.since.IsZero() || v.BrokerOK != 0 && v.BridgeOK != 0
-	if off || !v.BrokerLastOK.Equal(w.lastOK) || !h.network.since.Equal(w.since) {
-		w.clear(v.BrokerLastOK, h.network.since)
+	if off || v.Starts != w.run || !v.BrokerLastOK.Equal(w.lastOK) || !h.network.since.Equal(w.since) {
+		w.clear(v, h.network.since)
 		h.status.setNameBlocked(false, v.BrokerLastOK)
 	}
 	if w.answer != nil {
@@ -119,10 +122,14 @@ func (h *Host) checkName(now time.Time) {
 			return
 		}
 	}
-	if off || !w.askedAt.IsZero() && elapsed(w.askedAt, now) < w.pause {
+	longest := namePauseMax
+	if w.dead >= nameAgree {
+		longest = namePauseDead
+	}
+	if off || !w.askedAt.IsZero() && elapsed(w.askedAt, now) < min(w.pause, longest) {
 		return
 	}
-	w.askedAt, w.pause = now, min(max(2*w.pause, namePauseMin), namePauseMax)
+	w.askedAt, w.pause = now, min(max(2*w.pause, namePauseMin), longest)
 	answer, ask := make(chan nameAnswer, 1), h.askName
 	w.answer = answer
 	go func() { answer <- ask() }() // Windows' lookup can take many seconds and cannot be broken off

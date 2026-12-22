@@ -106,7 +106,7 @@ func (s *Status) setState(state string) {
 func (s *Status) newRun() {
 	s.mu.Lock()
 	s.connected, s.over, s.unopened = 0, 0, 0
-	s.brokerOK, s.bridgeOK, s.bridgeFails = -1, -1, 0
+	s.brokerOK, s.bridgeOK, s.bridgeFails, s.nameBlocked = -1, -1, 0, false
 	s.bridgeRetryAt = time.Time{}
 	s.starts++
 	s.mu.Unlock()
