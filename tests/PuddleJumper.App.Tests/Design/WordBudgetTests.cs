@@ -270,7 +270,7 @@ public sealed class WordBudgetTests
     {
         int closed = Shown(BrandMode.Light, new SettingsMock());
         Assert.InRange(closed, 40, 65);   // the mock keeps the logs, so it has the line under Delete logs on show
-        Assert.True(Behind(BrandMode.Light, new SettingsMock(), new SettingsMock(notesOpen: true)) >= 80, "the notes exist, behind their seven glyphs, and the mock opens all seven");
+        Assert.True(Behind(BrandMode.Light, new SettingsMock(), new SettingsMock(notesOpen: true)) >= 80, "the notes exist, behind their eight glyphs, and the mock opens all eight");
     });
 
     private static readonly SnowflakeSettings Usual = new(10, 12345, 0, 1, true, true);

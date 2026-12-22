@@ -319,6 +319,53 @@ public sealed class PjClaimsTests
     }
 
     /// <summary>
+    /// #311: sharing pauses on a connection Windows marks as metered, and Windows often does not mark a phone's hotspot. So no page and no text of a window gives a
+    /// hotspot as an example of where it pauses: wherever one is named, the same line says to mark it yourself, or that it was not tried.
+    /// And the address a site sees is a Tor server's, said so ("a Tor address" can be read as the reader's own).
+    /// </summary>
+    [Fact]
+    public void NoPageOrWindowPromisesAPauseOnAPhonesHotspot()
+    {
+        string root = Path.GetFullPath(Repo.File("README.md") + "/..");
+        char s = Path.DirectorySeparatorChar;
+        bool Ours(string f) => !f.Contains($"{s}obj{s}", StringComparison.Ordinal) && !f.Contains($"{s}bin{s}", StringComparison.Ordinal) && !f.Contains($"{s}audit{s}", StringComparison.Ordinal);
+        List<string> files = [Path.Combine(root, "README.md"), Path.Combine(root, "PRIVACY.md"), Path.Combine(root, "SECURITY.md"), Path.Combine(root, "CHANGELOG.md"), Path.Combine(root, "CONTRIBUTING.md")];
+        files.AddRange(Directory.EnumerateFiles(Path.Combine(root, "docs"), "*.md", SearchOption.AllDirectories).Where(Ours));
+        foreach (string kind in (string[])["*.cs", "*.xaml", "*.md"]) { files.AddRange(Directory.EnumerateFiles(Path.Combine(root, "src"), kind, SearchOption.AllDirectories).Where(Ours)); }
+        List<string> wrong = [];
+        int named = 0;
+        foreach (string file in files)
+        {
+            foreach (string line in File.ReadLines(file))
+            {
+                if (line.TrimStart().StartsWith("//", StringComparison.Ordinal)) { continue; }   // a comment is not read by a person who uses the app
+                if (line.Contains("hotspot", StringComparison.OrdinalIgnoreCase)) { named++; }
+                if (PromisesAHotspot(line) || line.Contains("a Tor address", StringComparison.OrdinalIgnoreCase)) { wrong.Add(Path.GetRelativePath(root, file) + ": " + line.Trim()); }
+            }
+        }
+        Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong));
+        Assert.True(named >= 4, $"{named} lines name a hotspot: README, the listing, the 0.9.1 notes and Settings do");   // it reads the lines it is for
+
+        // both facts are in the note behind the switch's "i", and where a person decides to share
+        Assert.StartsWith("A connection Windows calls metered.", SettingsWindow.MeteredHelp, StringComparison.Ordinal);
+        Assert.EndsWith("Turn that on for phone hotspots, in Windows' Wi-Fi settings.", SettingsWindow.MeteredHelp, StringComparison.Ordinal);
+        Assert.Contains("The sites they visit see the address of a Tor server, not yours.", Read("README.md"), StringComparison.Ordinal);
+    }
+
+    private static bool PromisesAHotspot(string line) => line.Contains("hotspot", StringComparison.OrdinalIgnoreCase)
+        && (System.Text.RegularExpressions.Regex.IsMatch(line, @"(such as|like|for example|including)[^.:]{0,30}hotspot", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+            || !(line.Contains("turn on Metered connection", StringComparison.Ordinal) || line.Contains("yourself", StringComparison.Ordinal) || line.Contains("Turn that on for phone hotspots", StringComparison.Ordinal)
+            || line.Contains("Not tried", StringComparison.Ordinal) || line.Contains("not been tried", StringComparison.Ordinal)));
+
+    [Theory]
+    [InlineData("- Can pause on a limited-data connection, such as a phone's hotspot", true)]
+    [InlineData("A connection Windows calls metered, such as some phone hotspots.", true)]
+    [InlineData("It pauses on a phone's hotspot.", true)]
+    [InlineData("A phone's hotspot is often not marked: turn on Metered connection for it in Windows' Wi-Fi settings", false)]
+    [InlineData("It pauses on a connection Windows marks as metered.", false)]
+    public void TheHotspotCheckSeesAPromise(string line, bool promises) => Assert.Equal(promises, PromisesAHotspot(line));
+
+    /// <summary>
     /// #261: one word for each job. "Install" is the installer's job, "set up" turns sharing on (two words as a verb), and "setup" is only the noun for the setup window.
     /// So no "set-up", no "setup" used as a verb, and no "set up Puddle Jumper" (Puddle Jumper is installed; sharing is set up).
     /// </summary>

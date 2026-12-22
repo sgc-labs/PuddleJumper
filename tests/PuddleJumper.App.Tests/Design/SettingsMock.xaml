@@ -88,7 +88,10 @@
 
                     <shell:EdgeRow Style="{StaticResource ARow}">
                         <CheckBox x:Name="AMetered" Style="{StaticResource Brand.Style.Switch}" Content="Pause on a limited-data connection" IsChecked="True" />
+                        <d:InfoGlyphButton x:Name="AMeteredInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About pausing on a limited-data connection" />
                     </shell:EdgeRow>
+                    <TextBlock x:Name="AMeteredAbout" Text="x" Style="{StaticResource Brand.Style.Text.Secondary}" TextWrapping="Wrap" Margin="76,-4,20,12"
+                               Visibility="{Binding IsChecked, ElementName=AMeteredInfo, Converter={StaticResource AShow}}" />
                 </StackPanel>
             </ContentControl>
 

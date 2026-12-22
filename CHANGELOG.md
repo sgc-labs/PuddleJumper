@@ -25,6 +25,7 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 - The tray menu has one way to close, which says when sharing stays on
 - Advice for work, school or abroad: press **Stop sharing** before you go
 - Fewer words in every window
+- Settings says to mark a phone's hotspot as a metered connection yourself
 
 ### Fixed
 

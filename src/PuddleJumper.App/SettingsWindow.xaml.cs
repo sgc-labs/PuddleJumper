@@ -438,7 +438,7 @@ public partial class SettingsWindow : Window
     internal const string SpeedGuideText = "This is only a guide.";
 
     /// <summary>What the metered switch does, for a screen reader and behind its "i": Windows' own word, with the case most people meet.</summary>
-    internal const string MeteredHelp = "A connection Windows calls metered, such as some phone hotspots.";
+    internal const string MeteredHelp = "A connection Windows calls metered. Turn that on for phone hotspots, in Windows' Wi-Fi settings.";
 
     /// <summary>Said under the metered switch when Windows gave the proxy no answer, as on Windows 10 before version 2004.</summary>
     internal const string MeteredUnknownText = "Windows cannot tell if this connection has limited data, so this does nothing.";
@@ -1017,7 +1017,7 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>What the speed limit covers: the policy names only the proxy's program.</summary>
-    internal const string SpeedNoteText = "Limits what Puddle Jumper sends, not the rest of your internet.";
+    internal const string SpeedNoteText = "Limits only what Puddle Jumper sends.";
 
     /// <summary>
     /// What the logs are for and where they are; keep it as true as the code. With them off, the proxy's log and crash record stop

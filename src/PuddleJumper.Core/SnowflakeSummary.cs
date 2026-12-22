@@ -55,8 +55,8 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
 
     /// <summary>
     /// Learn more for a pause on a metered connection: when sharing continues, and where the choice is
-    /// (the Pause on a limited-data connection setting). Windows marks phone hotspots and mobile data as metered, and a person can mark any network
-    /// (Microsoft Support, "Metered connections in Windows").
+    /// (the Pause on a limited-data connection setting). Windows marks mobile data as metered, and Wi-Fi only when a person turns it on for that
+    /// network or the network says so: a phone's hotspot is Wi-Fi, so it is often not marked, and no text may promise it (Microsoft Support, "Metered connections in Windows").
     /// </summary>
     internal const string PausedOnMeteredMore = "It continues on a connection that is not limited. To share anyway, switch off Pause on a limited-data connection in Settings.";
 
