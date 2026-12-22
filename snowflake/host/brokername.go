@@ -21,8 +21,10 @@ import (
 const (
 	// nameAgree is how many lookups must agree before the host says so.
 	nameAgree = 3
-	// The pause after a lookup: a minute, doubling to at most half an hour. While the host says
-	// so it is five minutes at most: with no polls, only a lookup can show that the filter is gone.
+	// nameBack is how many real answers in a row end a block that the host has said.
+	nameBack = 2
+	// The pause after a lookup: a minute, doubling to at most half an hour. In a run that saw a
+	// block it is five minutes at most: with no polls, only a lookup can show that the filter is gone.
 	namePauseMin  = time.Minute
 	namePauseMax  = 30 * time.Minute
 	namePauseDead = 5 * time.Minute
@@ -84,8 +86,14 @@ type nameWatch struct {
 	since   time.Time       // networkWatch.since when the row began
 	answer  chan nameAnswer // the lookup under way, nil without one
 	stale   bool            // its answer is about a time that is over
+	seen    bool            // the current run saw a block, and may still wait because of it
+	real    int             // real answers and good polls in a row
 	lines   sayLimit
 }
+
+// over says whether a block that the current run saw has ended. The library may still wait up to a
+// day before it checks again, so checkNetwork then starts a fresh run.
+func (w *nameWatch) over() bool { return w.seen && w.real >= nameBack }
 
 // clear forgets what was found. A lookup under way is left to end, so there is never a second
 // beside it.
@@ -105,8 +113,18 @@ func (h *Host) checkName(now time.Time) {
 		return
 	}
 	v := h.status.View()
+	ended := !h.desired() || h.network.since.IsZero() || v.Starts != w.run || !h.network.since.Equal(w.since)
+	polled := !v.BrokerLastOK.Equal(w.lastOK)
+	if ended {
+		w.seen, w.real = false, 0
+	} else if polled {
+		w.real++
+	}
+	if v.BridgeOK == 1 && v.NAT != natUnknown {
+		w.seen = false // both checks have worked, and the polls go on by themselves
+	}
 	off := !h.desired() || h.network.since.IsZero() || v.BrokerOK != 0 && v.BridgeOK != 0
-	if off || v.Starts != w.run || !v.BrokerLastOK.Equal(w.lastOK) || !h.network.since.Equal(w.since) {
+	if off || ended || polled {
 		w.clear(v, h.network.since)
 		h.status.setNameBlocked(false, v.BrokerLastOK)
 	}
@@ -123,7 +141,7 @@ func (h *Host) checkName(now time.Time) {
 		}
 	}
 	longest := namePauseMax
-	if w.dead >= nameAgree {
+	if w.seen || w.dead >= nameAgree {
 		longest = namePauseDead
 	}
 	if off || !w.askedAt.IsZero() && elapsed(w.askedAt, now) < min(w.pause, longest) {
@@ -140,12 +158,20 @@ func (h *Host) nameAnswered(now time.Time, a nameAnswer) {
 	switch a {
 	case nameReal:
 		w.dead = 0
+		w.real++
+		if w.seen && w.real == 1 {
+			w.pause = namePauseMin // the second answer soon
+		}
 		h.status.setNameBlocked(false, w.lastOK)
+	case nameNothing:
+		w.real = 0
 	case nameDead:
+		w.real = 0
 		w.dead++
 		if w.dead < nameAgree {
 			return
 		}
+		w.seen = true
 		h.status.setNameBlocked(true, w.lastOK)
 		if w.dead == nameAgree && w.lines.ok(now) {
 			log.Printf("host: name lookups on this PC give only addresses that lead nowhere for the broker (%s)", brokerName())

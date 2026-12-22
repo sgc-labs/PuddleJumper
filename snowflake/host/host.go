@@ -1042,6 +1042,7 @@ func (h *Host) startRun() {
 	if h.network.settled(h.now()) {
 		h.network.away = false // and does its checks with the network there
 	}
+	h.name.seen = false // a block that an earlier run saw (brokername.go)
 	h.status.newRun()
 	disp := event.NewSnowflakeEventDispatcher()
 	lis := &runListener{h: h, gen: h.gen}

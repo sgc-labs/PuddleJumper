@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/common/event"
 	"golang.org/x/sys/windows"
 )
 
@@ -323,5 +324,203 @@ func TestBrokerNameNotInATestRun(t *testing.T) {
 	ticks(s.h, &now, time.Hour)
 	if s.h.name.answer != nil {
 		t.Fatal("a lookup in a test run")
+	}
+}
+
+const nameBackLine = "give a real address for the broker again"
+
+// behindFilter is a host whose checks failed because of a filter that it has seen.
+func behindFilter(t *testing.T, now *time.Time) *names {
+	t.Helper()
+	s, _ := nameHost(t, now)
+	s.farCheck()
+	s.blocked(t)
+	return s
+}
+
+// farCheck makes the library's next check of the server one that is hours away.
+func (s *names) farCheck() {
+	for range 8 {
+		s.h.status.bridgeResult(false, *s.now)
+	}
+}
+
+// The filter is switched off: the library may wait up to a day, so a fresh run asks at once. The
+// answers are judged as Windows' are, for IPv4 and for IPv6.
+func TestFreshRunWhenAFilterIsGone(t *testing.T) {
+	for _, c := range []struct{ dead, back []netip.Addr }{
+		{addrs("0.0.0.0"), addrs("203.0.113.7")},
+		{addrs("::"), addrs("2001:db8::7")},
+		{addrs("0.0.0.0", "::"), addrs("203.0.113.7", "2001:db8::7")},
+		{addrs("0.0.0.0", "::"), addrs("0.0.0.0", "2001:db8::7")},
+	} {
+		now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.Local)
+		out := logTo(t)
+		s := behindFilter(t, &now)
+		s.lookup(t, judgeName(c.dead, true))
+		if took := s.lookup(t, judgeName(c.back, true)); took > namePauseDead {
+			t.Errorf("%v: the first real answer after %v", c.back, took)
+		}
+		if s.h.tick(); s.h.restartWanted {
+			t.Fatalf("%v: a fresh run after one real answer", c.back)
+		}
+		if took := s.lookup(t, judgeName(c.back, true)); took > namePauseMin {
+			t.Errorf("%v: the second real answer after %v more", c.back, took)
+		}
+		ticks(s.h, &now, tickEvery)
+		if !s.h.restartWanted || strings.Count(out.String(), nameBackLine) != 1 || strings.Contains(out.String(), backLine) {
+			t.Fatalf("%v: fresh run %v, log %q", c.back, s.h.restartWanted, out.String())
+		}
+	}
+}
+
+// Only a block that the host has said counts, and only two real answers in a row end it.
+func TestNoFreshRunWithoutABlock(t *testing.T) {
+	const no, re, de = nameNothing, nameReal, nameDead
+	for _, answers := range [][]nameAnswer{
+		{re, re, re, re},
+		{de, de, re, re, re},
+		{de, de, de, re, de, re, no, re, de},
+	} {
+		now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.Local)
+		s, _ := nameHost(t, &now)
+		s.farCheck()
+		for i, a := range answers {
+			s.lookup(t, a)
+			if s.h.tick(); s.h.restartWanted {
+				t.Fatalf("%v: a fresh run after answer %d", answers, i+1)
+			}
+		}
+	}
+
+	// a run that has begun since then does its own checks
+	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.Local)
+	s := behindFilter(t, &now)
+	s.h.status.newRun()
+	s.farCheck()
+	for range 3 {
+		s.lookup(t, nameReal)
+	}
+	if s.h.tick(); s.h.restartWanted {
+		t.Fatal("a fresh run for a block that an earlier run saw")
+	}
+}
+
+// Without the broker's name the NAT type stays unknown for a day, though polls work again at once.
+func TestFreshRunForTheNATTypeAfterAFilter(t *testing.T) {
+	for nat, want := range map[string]bool{natUnknown: true, "moderate": false} {
+		now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.Local)
+		s, _ := nameHost(t, &now)
+		s.h.status.setNAT(nat)
+		s.blocked(t)
+		for i := range 3 {
+			now = now.Add(tickEvery)
+			s.h.status.brokerResult(true, now)
+			if s.h.tick(); i == 0 && s.h.restartWanted {
+				t.Fatalf("%s: a fresh run after one good poll", nat)
+			}
+		}
+		if s.h.restartWanted != want || !want && s.h.name.seen {
+			t.Errorf("%s: fresh run %v, block kept in mind %v", nat, s.h.restartWanted, s.h.name.seen)
+		}
+	}
+}
+
+// A filter that goes on and off gets one fresh run in 15 minutes at most, and none while it is on.
+func TestFreshRunsForAFilterAreFarApart(t *testing.T) {
+	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.Local)
+	s := behindFilter(t, &now)
+	var at []time.Time
+	turns := 0
+	for start := now; now.Sub(start) < 3*time.Hour; turns++ {
+		for _, a := range []nameAnswer{nameReal, nameReal, nameDead, nameDead, nameDead} {
+			on := s.h.name.real == 0
+			s.lookup(t, a)
+			if s.h.tick(); !s.h.restartWanted {
+				continue
+			}
+			if on {
+				t.Fatal("a fresh run while the filter is on")
+			}
+			at = append(at, now)
+			s.h.restartWanted = false // as startRun does; the new run's check fails too
+			s.h.status.newRun()
+			s.farCheck()
+			for range nameAgree {
+				s.lookup(t, nameDead)
+			}
+			break
+		}
+	}
+	if len(at) < 3 || len(at) >= turns {
+		t.Fatalf("%d fresh runs for a filter that went %d times", len(at), turns)
+	}
+	for i := 1; i < len(at); i++ {
+		if d := at[i].Sub(at[i-1]); d < freshRunEvery {
+			t.Fatalf("two fresh runs %v apart", d)
+		}
+	}
+}
+
+// Stop, a pause and the data limit go first, somebody connected is never dropped, and the totals
+// go through the fresh run whole.
+func TestFreshRunAfterAFilterOverridesNothing(t *testing.T) {
+	for what, set := range map[string]func(*Host){
+		"off":  func(h *Host) { h.cfg.Enabled = false },
+		"stop": func(h *Host) { h.userPaused = true },
+		"metered": func(h *Host) {
+			h.cfg.PauseOnMetered, h.readHint = true, (&fakeCost{h: connectionHint{Level: 3, Cost: costFixed}}).read
+		},
+		"limit": func(h *Host) {
+			h.ledger.SetCap(h.now(), 1, 1)
+			h.ledger.AddBytes(h.now(), 2e9, 0, 0)
+		},
+	} {
+		now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.Local)
+		s := behindFilter(t, &now)
+		s.h.status.clientEvent(true) // the fresh run is due, and waits for one person
+		s.lookup(t, nameReal)
+		s.lookup(t, nameReal)
+		s.h.askName = func() nameAnswer { return nameReal }
+		if set(s.h); what == "metered" {
+			ticks(s.h, &now, 5*time.Minute) // Windows' answer has to stand for a while
+		}
+		s.h.checkCap(now)
+		s.h.status.clientEvent(false)
+		if ticks(s.h, &now, time.Hour); s.h.restartWanted || s.h.desired() {
+			t.Errorf("%s: a fresh run %v, sharing wanted %v", what, s.h.restartWanted, s.h.desired())
+		}
+	}
+
+	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.Local)
+	s := behindFilter(t, &now)
+	h := s.h
+	h.cur.lis, h.cur.disp = &runListener{h: h, gen: 1}, event.NewSnowflakeEventDispatcher()
+	h.ledger.SetCap(now, 1, 1)
+	h.ledger.AddBytes(now, 4e6, 5e6, 3)
+	was, conns := h.ledger.Shown(now)
+	h.status.clientEvent(true)
+	s.lookup(t, nameReal)
+	s.lookup(t, nameReal)
+	h.askName = func() nameAnswer { return nameReal }
+	if ticks(h, &now, 20*time.Minute); h.restartWanted {
+		t.Fatal("a fresh run would have dropped the person connected")
+	}
+	h.status.clientEvent(false)
+	ticks(h, &now, tickEvery)
+	if h.reconcile(); !h.cur.stopped {
+		t.Fatal("no fresh run once nobody was connected")
+	}
+	h.runEvent(runEvent{gen: h.cur.gen, kind: evExited})
+	h.userPaused = true // Stop, before the new run starts
+	for range 60 {
+		ticks(h, &now, tickEvery)
+		h.reconcile()
+	}
+	if h.cur != nil || h.quit {
+		t.Fatalf("a run after a Stop: %v, quit %v", h.cur, h.quit)
+	}
+	if got, n := h.ledger.Shown(now); got != was || n != conns {
+		t.Errorf("the totals were %+v, %d and are %+v, %d", was, conns, got, n)
 	}
 }

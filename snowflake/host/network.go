@@ -11,14 +11,16 @@ import (
 // A run checks the NAT type and the Tor Project's relay when it starts. Without a network both
 // checks fail, and the library then waits: 5 minutes and up to a day for the relay, a day for
 // the NAT type. So once the network is back, the host starts a fresh run, which checks both at
-// once. See docs/snowflake-host-design-notes.md, "A network that comes back".
+// once. A filter that blocked the broker's name and is gone (brokername.go) leaves the same wait
+// behind. See docs/snowflake-host-design-notes.md, "A network that comes back".
 const (
 	// networkSettle is how long the network must be back before a fresh run.
 	networkSettle = 30 * time.Second
 	// networkSlept is a gap between two looks (tickEvery apart) that means the PC slept or was
 	// paused: its network was away too, though no look saw it.
 	networkSlept = 2 * time.Minute
-	// freshRunEvery is the least time between two fresh runs, for a network that comes and goes.
+	// freshRunEvery is the least time between two fresh runs, for a network or a filter that comes
+	// and goes.
 	freshRunEvery = 15 * time.Minute
 )
 
@@ -66,14 +68,15 @@ func elapsed(a, b time.Time) time.Duration {
 	return max(b.Sub(a), b.Round(0).Sub(a.Round(0)))
 }
 
-// checkNetwork asks for a fresh run when the network is back and the current run's checks failed
-// without it. It only replaces a run that is wanted and that nobody is connected to; what pauses
-// or stops sharing is decided elsewhere (desired) and is never overridden.
+// checkNetwork asks for a fresh run when the network is back, or a filter is gone, and the current
+// run's checks failed because of it. It only replaces a run that is wanted and that nobody is
+// connected to; what pauses or stops sharing is decided elsewhere (desired) and is never
+// overridden.
 func (h *Host) checkNetwork(now time.Time, hint connectionHint, err error) {
 	w := &h.network
 	w.look(now, hint, err)
 	r := h.cur
-	if !w.away || !w.settled(now) || !h.desired() || r == nil || r.stopped || !r.stoppable || h.restartWanted {
+	if !w.away && !h.name.over() || !w.settled(now) || !h.desired() || r == nil || r.stopped || !r.stoppable || h.restartWanted {
 		return
 	}
 	v := h.status.View()
@@ -94,7 +97,11 @@ func (h *Host) checkNetwork(now time.Time, hint connectionHint, err error) {
 	if h.status.clientsNow() != 0 || !w.freshAt.IsZero() && elapsed(w.freshAt, now) < freshRunEvery {
 		return
 	}
-	log.Printf("host: the network is back: the proxy starts again to repeat the checks that failed without it")
+	if w.away {
+		log.Printf("host: the network is back: the proxy starts again to repeat the checks that failed without it")
+	} else {
+		log.Printf("host: name lookups on this PC give a real address for the broker again: the proxy starts again to repeat the checks that failed")
+	}
 	w.away, w.freshAt = false, now
 	h.restartWanted = true
 }

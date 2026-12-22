@@ -114,6 +114,8 @@ The library checks the NAT type and the relay when a run starts, and asks the br
 
 **What holds it back.** Stop, a pause, battery, a metered connection and the data limit all go first: only a run that is wanted is replaced. It waits until nobody is connected, and for 15 minutes after the last fresh run, so a network that comes and goes does not restart it over and over. A relay check of the library's own that comes sooner than a fresh run could (the gap between runs, 180 s) is left to do the work.
 
+**A filter that is gone** leaves the same wait behind, with nothing for a person to see: the page no longer says that the name is blocked, and no people come. So it gets the same fresh run (`brokername.go`, `over`). Only a block that the current run saw counts, and only two real answers in a row end it, so one stray answer does nothing. A filter that goes on and off is held to the same 15 minutes. IPv4 and IPv6 are judged together, as for the block itself: a real address of either kind is a real answer.
+
 **Not covered.** An outage beyond the PC's own network that Windows does not notice, or the relay itself being down. The library's own waits end those.
 
 ## Changing people at once
