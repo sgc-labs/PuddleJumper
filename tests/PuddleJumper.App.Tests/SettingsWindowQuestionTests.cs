@@ -61,7 +61,7 @@ public sealed partial class SettingsWindowTests
 
     /// <summary>
     /// Runs <paramref name="step"/> on the window's thread every few milliseconds, also while a dialog is being shown (a dispatcher timer is not run inside its own tick, and a dialog shown from a
-    /// step blocks that step), until disposed. After 12 seconds <paramref name="giveUp"/> runs instead, so that a question that never goes away (the frames of the dialogs are ended) fails the test where it would hang it.
+    /// step blocks that step), until disposed. After 25 seconds, longer than any wait of a test here, <paramref name="giveUp"/> runs instead, so that a question that never goes away (the frames of the dialogs are ended) fails the test where it would hang it.
     /// </summary>
     private static Stopper Drive(Action step, Action giveUp)
     {
@@ -80,7 +80,7 @@ public sealed partial class SettingsWindowTests
                     _ = ui.BeginInvoke(DispatcherPriority.Background, () =>
                     {
                         _ = Interlocked.Exchange(ref queued, 0);   // before the step, which may show a dialog and so not return for a long time
-                        if (clock.Elapsed > TimeSpan.FromSeconds(12)) { giveUp(); } else { step(); }
+                        if (clock.Elapsed > TimeSpan.FromSeconds(25)) { giveUp(); } else { step(); }
                     });
                 }
                 catch (InvalidOperationException) { return; }   // the dispatcher has shut down

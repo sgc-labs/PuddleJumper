@@ -621,7 +621,7 @@ public sealed class WindowAccessTests
         {
             // a new state sets the level, the line and the headline one after the other: one announcement once they are all in, not three
             w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);
-            Assert.True(Sta.Until(() => heard.Contains(w.AHero), TimeSpan.FromSeconds(5)), "a new state was not announced");
+            Assert.True(Sta.Until(() => heard.Contains(w.AHero)), "a new state was not announced");
             Settle();
             Assert.Equal(1, heard.Count(e => ReferenceEquals(e, w.AHero)));
             heard.Clear();
@@ -629,7 +629,7 @@ public sealed class WindowAccessTests
             Settle();
             Assert.DoesNotContain(w.AHero, heard);
             w.Apply(Running, DateTimeOffset.Now);                                                           // and back: told again
-            Assert.True(Sta.Until(() => heard.Contains(w.AHero), TimeSpan.FromSeconds(5)));
+            Assert.True(Sta.Until(() => heard.Contains(w.AHero)));
         }
         w.Close();
     });
@@ -676,7 +676,7 @@ public sealed class WindowAccessTests
         using (LiveRegion.Watch(heard))
         {
             w.Note(SnowflakeServiceControl.Sentence(ControlResult.Failed));
-            Assert.True(Sta.Until(() => heard.Contains(w.AHero), TimeSpan.FromSeconds(5)), "what the press came to was not announced");
+            Assert.True(Sta.Until(() => heard.Contains(w.AHero)), "what the press came to was not announced");
             Settle();
             heard.Clear();
             Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Failed), w.AHero.Line);
@@ -685,7 +685,7 @@ public sealed class WindowAccessTests
             Assert.Equal("A restart of this PC ends the pause.", w.AHero.Line);   // the line is the state's again...
             Assert.DoesNotContain(w.AHero, heard);                          // ...and nobody is read the whole statement a second time
             w.Apply(Running, DateTimeOffset.Now.AddSeconds(16));            // a real change is still announced
-            Assert.True(Sta.Until(() => heard.Contains(w.AHero), TimeSpan.FromSeconds(5)));
+            Assert.True(Sta.Until(() => heard.Contains(w.AHero)));
         }
         w.Close();
     });
@@ -703,10 +703,10 @@ public sealed class WindowAccessTests
         {
             ElevatedResult failed = new(false, SnowflakeServiceControl.Sentence(ControlResult.NotAllowed), Undone: true);
             w.Note(PjMain.FailureLine(failed), TimeSpan.FromMinutes(1));
-            Assert.True(Sta.Until(() => heard.Count == 1, TimeSpan.FromSeconds(5)));
+            Assert.True(Sta.Until(() => heard.Count == 1));
             Settle();
             w.Note(PjMain.FailureLine(failed), TimeSpan.FromMinutes(1));   // the second try fails for the same reason: the line is the very same words
-            Assert.True(Sta.Until(() => heard.Count == 2, TimeSpan.FromSeconds(5)), "the same failure the second time was not announced");
+            Assert.True(Sta.Until(() => heard.Count == 2), "the same failure the second time was not announced");
             Settle();
             Assert.Equal(2, heard.Count);   // once each, not more
         }

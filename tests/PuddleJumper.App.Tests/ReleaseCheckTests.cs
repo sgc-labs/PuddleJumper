@@ -322,8 +322,7 @@ public sealed class ReleaseCheckTests
         Sta.UseDispatcherContext();
         TaskCompletionSource<ReleaseVersion?> answer = new();
         PjAbout w = About(_ => answer.Task);
-        (w.WindowStartupLocation, w.Left, w.Top, w.ShowActivated, w.ShowInTaskbar) = (WindowStartupLocation.Manual, -20000, -20000, false, false);
-        w.Show();   // off screen: only a control on show can take the keyboard
+        Looks.ShowOutOfSight(w);   // only a control on show can take the keyboard; on a roomy screen, as About scrolls on a small one and its scrolling area then takes the keyboard
         FocusManager.SetFocusedElement(w, w.ACheckNew);
         Task checking = w.CheckNewAsync();
         // WPF takes the keyboard off a button that can no longer be pressed, a moment later; a person may have put it elsewhere meanwhile

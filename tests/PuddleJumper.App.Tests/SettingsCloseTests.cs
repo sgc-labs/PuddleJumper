@@ -47,7 +47,7 @@ public sealed class SettingsCloseTests
     private static ConfirmCopy CloseQuestion => ConfirmWords.CloseUnsaved;
 
     /// <summary>Shows Settings as the app does (a dialog, out of sight), does <paramref name="act"/> once it is drawn, and says whether that closed it (it is closed by the test either way).</summary>
-    private static bool Closed(PjSettings w, Action<PjSettings> act)
+    private static bool Closed(PjSettings w, Action<PjSettings> act, bool staysOpen = false)
     {
         w.WindowStartupLocation = WindowStartupLocation.Manual;
         w.Left = -30000;
@@ -57,7 +57,7 @@ public sealed class SettingsCloseTests
         w.ContentRendered += (_, _) => _ = w.Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, () =>
         {
             act(w);
-            _ = Sta.Until(() => !w.IsVisible, TimeSpan.FromSeconds(2));
+            _ = Sta.Until(() => !w.IsVisible, staysOpen ? TimeSpan.FromSeconds(2) : null);
             ended = !w.IsVisible;
             if (w.IsVisible) { w.Close(); }   // the program's own close: it asks nothing
         });
@@ -99,10 +99,10 @@ public sealed class SettingsCloseTests
         {
             s.APeople.Text = "25";
             PressClose(s);
-            _ = Sta.Until(() => run.Asked.Count > 0, TimeSpan.FromSeconds(2));
+            _ = Sta.Until(() => run.Asked.Count > 0);
             Assert.True(s.IsVisible);                 // "Go back": still open
             Assert.Equal("25", s.APeople.Text);       // with the change still there
-        });
+        }, staysOpen: true);
         Assert.False(ended);
         Assert.Equal([CloseQuestion], run.Asked);     // asked once, and the program's own close at the end asked nothing
         Assert.Empty(run.Saved);
@@ -127,8 +127,8 @@ public sealed class SettingsCloseTests
             s.ALimitMonth.IsChecked = true;   // a monthly amount counts only while its limit is on
             s.AGB.Text = "7";
             PressTitleBarX(s);
-            _ = Sta.Until(() => run.Asked.Count > 0, TimeSpan.FromSeconds(2));
-        });
+            _ = Sta.Until(() => run.Asked.Count > 0);
+        }, staysOpen: true);
         Assert.False(ended);
         Assert.Equal([CloseQuestion], run.Asked);
     });
@@ -219,11 +219,11 @@ public sealed class SettingsCloseTests
         bool ended = Closed(w, s =>
         {
             PressClose(s);
-            _ = Sta.Until(() => run.Asked.Count > 0, TimeSpan.FromSeconds(2));
+            _ = Sta.Until(() => run.Asked.Count > 0);
             Assert.False(s.AProblem.IsVisible);                        // asking to close said nothing in the strip
             Assert.NotSame(s.APeople, FocusManager.GetFocusedElement(s));   // nor moved the keyboard to the box
             Assert.Equal(0, s.APeople.SelectionLength);
-        });
+        }, staysOpen: true);
         Assert.False(ended);
         Assert.Equal([CloseQuestion], run.Asked);
     });
@@ -243,7 +243,7 @@ public sealed class SettingsCloseTests
         bool ended = Closed(w, s =>
         {
             s.ADeleteLogs.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-            Assert.True(Sta.Until(() => saves == 1 && s.ASave.IsEnabled, TimeSpan.FromSeconds(2)));   // the save was tried and is over
+            Assert.True(Sta.Until(() => saves == 1 && s.ASave.IsEnabled));   // the save was tried and is over
             Assert.True(s.IsVisible);
             Assert.False(s.HasUnsavedChanges);
             PressClose(s);

@@ -43,7 +43,7 @@ public sealed class ProgressHoldTests
     private static ProgressWindow OpenProgress(Window owner)
     {
         ProgressWindow? open = null;
-        Assert.True(Sta.Until(() => (open = owner.OwnedWindows.OfType<ProgressWindow>().LastOrDefault(p => p.IsVisible)) is not null, TimeSpan.FromSeconds(5)));
+        Assert.True(Sta.Until(() => (open = owner.OwnedWindows.OfType<ProgressWindow>().LastOrDefault(p => p.IsVisible)) is not null));
         return open!;
     }
 
@@ -60,7 +60,7 @@ public sealed class ProgressHoldTests
             w.APeople.Text = "25";
             Click(w.ASave);
             ProgressWindow progress = OpenProgress(w);
-            Assert.True(Sta.Until(() => !w.IsBusy, TimeSpan.FromSeconds(5)));   // the run is over; its window still says so
+            Assert.True(Sta.Until(() => !w.IsBusy));   // the run is over; its window still says so
             Assert.True(ModalOwner.IsHeld(w));
             Assert.False(w.ASave.IsEnabled);                                     // nothing can be pressed again under it
             Assert.False(w.ASave.IsKeyboardFocused);
@@ -68,7 +68,7 @@ public sealed class ProgressHoldTests
             Assert.False(Sta.Until(() => !w.IsVisible, TimeSpan.FromMilliseconds(300)));   // the X does not close it mid-answer
             Assert.True(w.IsVisible);                                            // nor did the save's own close
             progress.Close();
-            Assert.True(Sta.Until(() => !w.IsVisible, TimeSpan.FromSeconds(5)));   // and now it does, as after any save that went through
+            Assert.True(Sta.Until(() => !w.IsVisible));   // and now it does, as after any save that went through
         }
         finally
         {
@@ -96,14 +96,14 @@ public sealed class ProgressHoldTests
             w.Apply(new SnowflakeReading { State = ProxyState.Off }, DateTimeOffset.Now);
             Click(w.AAction);
             ProgressWindow progress = OpenProgress(w);
-            Assert.True(Sta.Until(() => !w.IsActing, TimeSpan.FromSeconds(5)));
+            Assert.True(Sta.Until(() => !w.IsActing));
             Assert.True(ModalOwner.IsHeld(w));
             Assert.False(w.AAction.IsEnabled);                                   // Enter cannot start a second run (and a second permission question)
             Assert.False(w.AAction.IsKeyboardFocused);
             PressTitleBarX(w);
             Assert.False(Sta.Until(() => !w.IsVisible, TimeSpan.FromMilliseconds(300)));   // the window stays with its progress window
             progress.Close();
-            Assert.True(Sta.Until(() => !ModalOwner.IsHeld(w), TimeSpan.FromSeconds(5)));
+            Assert.True(Sta.Until(() => !ModalOwner.IsHeld(w)));
             Assert.True(w.AAction.IsEnabled || !w.AAction.IsVisible);           // given back
             Assert.Equal(1, runs);
         }
@@ -137,7 +137,7 @@ public sealed class ProgressHoldTests
             w.Apply(new SnowflakeReading { State = ProxyState.Off }, DateTimeOffset.Now);   // sharing is off, so the tray offers Start sharing, and Settings
             Click(w.AAction);
             ProgressWindow progress = OpenProgress(w);
-            Assert.True(Sta.Until(() => !w.IsActing, TimeSpan.FromSeconds(5)));   // the run is over; its window still says how it ended
+            Assert.True(Sta.Until(() => !w.IsActing));   // the run is over; its window still says how it ended
             progress.WindowState = WindowState.Minimized;
 
             MainWindowHost tray = new(w);   // what the tray's entries reach, through the shell
@@ -150,10 +150,10 @@ public sealed class ProgressHoldTests
             Assert.True(ModalOwner.IsHeld(w));
 
             progress.Close();
-            Assert.True(Sta.Until(() => !ModalOwner.IsHeld(w), TimeSpan.FromSeconds(5)));
+            Assert.True(Sta.Until(() => !ModalOwner.IsHeld(w)));
             tray.ShowAbout();   // once it is closed, the tray's entries work as before
             tray.OpenSettings();
-            Assert.True(Sta.Until(() => about == 1 && settings == 1, TimeSpan.FromSeconds(5)));
+            Assert.True(Sta.Until(() => about == 1 && settings == 1));
             Assert.Equal(1, runs);
         }
         finally

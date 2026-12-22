@@ -18,6 +18,7 @@ namespace PuddleJumper.App.Tests;
 /// the window smaller, or larger text, still gets the footer wrapped (DESIGN_SYSTEM.md section 5), which <see cref="MainWindowSmallestSizeTests"/> and the
 /// 225% tests prove.
 /// </summary>
+[Trait("Screen", "Size")]   // run again with the small screen of GitHub's machine emulated (tests/check.ps1), where they must still get the size they ask for
 [Collection("TextScale")]   // the text size is process-wide: these draw at 100%, so never beside a test that sets another size
 public sealed class MainWindowDesignedSizeTests(ITestOutputHelper output)
 {

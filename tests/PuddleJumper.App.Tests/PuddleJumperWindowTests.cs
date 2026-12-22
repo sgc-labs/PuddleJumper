@@ -1499,10 +1499,9 @@ public sealed class PuddleJumperWindowTests
     [Fact]
     public void TheLongestStateFitsAndTheRestScrolls() => Sta.Run(() =>
     {
-        var w = new PjWindow { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = -20000, ShowActivated = false, ShowInTaskbar = false };
+        PjWindow w = new();
         w.Apply(Reading() with { BrokerOk = false, ClientsNow = 0 }, Taken);   // a warning with its line, the two figures and the longest explanation
-        w.Show();
-        w.UpdateLayout();
+        Looks.ShowOutOfSight(w);   // at its usual size: a small real screen would hold it to less
         System.Windows.Controls.ScrollViewer scroll = w.AScroll;
         Point bottom = w.AFigures.TranslatePoint(new Point(0, w.AFigures.ActualHeight), scroll);
         Assert.True(bottom.Y <= scroll.ViewportHeight + 0.5, "the figures are inside the window at its usual size");

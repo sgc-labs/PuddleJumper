@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using PuddleJumper.Core;
 using Sgc.Core;
@@ -19,6 +20,8 @@ internal static class TestInit
     [ModuleInitializer]
     internal static void Init()
     {
+        // nor on how this PC writes numbers and dates ("4.6 MB", "13 Nov 2026"): a test of another country's way sets it for itself
+        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
         LibraryNames.Give();   // the library's sentences name the app, and its speed limit, as the programs' start does
         TextScale.Reader = () => 100;
         ScrollAccess.TestScreenOf = ScreenLimits.ScreenOf;   // the screen a window out of sight is on, and, with SGC_EMULATE_SMALL_SCREEN=1, the runner's (Sgc.TestSupport's ScreenLimits)
