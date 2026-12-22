@@ -378,18 +378,24 @@ public static class ReleaseInspector
         report.Add($"It replaces the 0.8.0 beta: {(replacesBeta ? "yes (every version of its upgrade code, removed first)" : "no")}.");
         Expect(replacesBeta, $"The MSI does not replace the 0.8.0 beta: it needs exactly one Upgrade row for {PackFacts.BetaUpgradeCode} that removes every version of it, or the beta stays beside it.", problems);
 
-        // Nothing in the MSI runs but the removal of sharing and WiX's closing of an open copy of the app: no start of the
+        // Nothing in the MSI runs but the helper's two actions (sharing made ready, sharing removed) and WiX's closing of an open copy of the app: no start of the
         // app, as the setup window offers "Open Puddle Jumper" itself.
         string[] actions = [.. msi.Rows("CustomAction", "Action").Select(a => a[0])];
-        foreach (string other in actions.Where(a => a != UninstallRemoval.ActionName && !AppClose.Actions.Contains(a)))
+        foreach (string other in actions.Where(a => a != UninstallRemoval.ActionName && a != InstallReady.ActionName && !AppClose.Actions.Contains(a)))
         {
-            problems.Add($"The MSI has the custom action {other}: only {UninstallRemoval.ActionName} and WiX's {string.Join(", ", AppClose.Actions)} are designed.");
+            problems.Add($"The MSI has the custom action {other}: only {UninstallRemoval.ActionName}, {InstallReady.ActionName} and WiX's {string.Join(", ", AppClose.Actions)} are designed.");
         }
         IReadOnlyList<string> removal = UninstallRemoval.Problems(msi);
         problems.AddRange(removal);
         if (removal.Count == 0)
         {
             report.Add($"Removing Puddle Jumper from Windows' list of apps also removes sharing: {UninstallRemoval.ActionName} runs {PackFacts.HelperExe} {UninstallRemoval.ActionTarget} as the system, before the files go, on a complete removal only.");
+        }
+        IReadOnlyList<string> ready = InstallReady.Problems(msi);
+        problems.AddRange(ready);
+        if (ready.Count == 0)
+        {
+            report.Add($"Installing or updating gets sharing ready and leaves it stopped: {InstallReady.ActionName} runs {PackFacts.HelperExe} {InstallReady.ActionTarget} as the system once the install has succeeded, never in a repair.");
         }
         IReadOnlyList<string> keptLog = SupportLogKept.Problems(msi);
         problems.AddRange(keptLog);

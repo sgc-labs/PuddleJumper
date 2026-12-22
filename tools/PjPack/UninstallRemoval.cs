@@ -5,7 +5,7 @@ using System.Globalization;
 namespace PjPack;
 
 /// <summary>
-/// Puddle Jumper's own custom action in its MSI, the only one beside WiX's closing of an open copy of the app (<see cref="AppClose"/>) (<c>installer\Package.wxs</c>; docs\packaging-puddle-jumper.md, "Uninstall and
+/// One of Puddle Jumper's own two custom actions in its MSI, with <see cref="InstallReady"/>; beside them is only WiX's closing of an open copy of the app (<see cref="AppClose"/>) (<c>installer\Package.wxs</c>; docs\packaging-puddle-jumper.md, "Uninstall and
 /// the proxy"): when Windows removes Puddle Jumper completely, the installed helper removes the proxy as well. It runs as the system (deferred, no
 /// impersonation), can never fail or hold up the removal (continue on failure; the helper ends with exit code 0 anyway), runs only for a complete
 /// removal and never for an upgrade or a repair, and runs while the helper still exists (after InstallInitialize, before RemoveFiles). These are the
@@ -69,9 +69,9 @@ public static class UninstallRemoval
             if (placed[1] != Condition) { problems.Add($"{ActionName} runs on '{placed[1]}', not on {Condition}: an upgrade or a repair could remove the proxy."); }
             if (PlaceProblem(sequence, placed[2]) is { } place) { problems.Add(place); }
         }
-        foreach (string[] other in actions.Where(a => a[0] != ActionName && keys.Contains(a[2], StringComparer.Ordinal)))
+        foreach (string[] other in actions.Where(a => a[0] != ActionName && a[0] != InstallReady.ActionName && keys.Contains(a[2], StringComparer.Ordinal)))
         {
-            problems.Add($"{other[0]} also starts the helper: only {ActionName} may.");
+            problems.Add($"{other[0]} also starts the helper: only {ActionName} and {InstallReady.ActionName} may.");
         }
         problems.AddRange(PersonPathProblems(actions));
         return problems;

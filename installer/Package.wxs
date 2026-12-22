@@ -87,8 +87,15 @@
     <!-- A complete removal removes sharing too: the installed helper, as the system, before the files go, never failing the removal.
          Not in an update (UPGRADINGPRODUCTCODE), a repair or an install. -->
     <CustomAction Id="PjRemoveSharingOnUninstall" FileRef="HelperExe" ExeCommand="--remove-for-uninstall" Execute="deferred" Impersonate="no" Return="ignore" />
+
+    <!-- Installing gets sharing ready, left stopped until Start sharing is pressed: once the install or update has succeeded (a commit action; Microsoft Learn,
+         "Commit Custom Actions"), the installed helper, as the system, never failing the install. Not in a repair, a change or a removal (Installed is set there).
+         UserSID is the account running the install. It is a private property, so no command line can set it; it is written here as it is and
+         never put in a public one. The helper decides whether to use it. tools\PjPack holds both actions to these exact rows. -->
+    <CustomAction Id="PjReadySharing" FileRef="HelperExe" ExeCommand="--ready-for-install [UserSID]" Execute="commit" Impersonate="no" Return="ignore" />
     <InstallExecuteSequence>
       <Custom Action="override Wix4CloseApplications_$(sys.BUILDARCHSHORT)" After="RemoveExistingProducts" />
+      <Custom Action="PjReadySharing" Before="InstallFinalize" Condition="NOT Installed" />
       <Custom Action="PjRemoveSharingOnUninstall" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
     </InstallExecuteSequence>
   </Package>

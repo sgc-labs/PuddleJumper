@@ -114,6 +114,15 @@ public static class SnowflakeOperations
     }
 
     /// <summary>
+    /// What the helper does when Windows Installer has installed or updated the app: sharing is put right and left as it was, or, set up for the first time, left
+    /// stopped (<see cref="PutSharingRight"/>, by the installer). Only <c>--ready-for-install</c> reaches it, never the pipe. The support log is written only if logs are
+    /// not turned off.
+    /// </summary>
+    public static ElevatedInstallJob InstallReady { get; } = new(
+        folder => PutSharingRight(folder, byTheInstaller: true),
+        () => SnowflakeLogChoice.KeepingSafely(SnowflakeProxy.ConfPath));
+
+    /// <summary>
     /// What the helper does when Windows Installer removes the app: the same removal as the Remove buttons, in its own mode (<see cref="SnowflakeRemoveMode.InstallerRemovingTheApp"/>),
     /// with bounded waits so uninstall is not held up. This is the one place that mode is made, and only <c>--remove-for-uninstall</c> reaches it, never the pipe.
     /// Nobody is asked and no account is named, so whose sharing it is is not asked either; only a proxy proved Puddle Jumper's is removed, and a service with no folder is left too.

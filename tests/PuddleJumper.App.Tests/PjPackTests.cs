@@ -447,6 +447,8 @@ public sealed class PjPackPlanTests : IDisposable
         Assert.Contains(PackFacts.BetaUpgradeCode, File.ReadAllText(Repo.File("docs/decisions.md")), StringComparison.Ordinal);
         Assert.Contains($"\"{UninstallRemoval.ActionTarget}\"", package, StringComparison.Ordinal);
         Assert.Contains($"Id=\"{UninstallRemoval.ActionName}\"", package, StringComparison.Ordinal);
+        Assert.Contains($"Id=\"{InstallReady.ActionName}\" FileRef=\"HelperExe\" ExeCommand=\"{InstallReady.ActionTarget}\" Execute=\"commit\" Impersonate=\"no\" Return=\"ignore\"", package, StringComparison.Ordinal);
+        Assert.StartsWith(InstallReady.ActionTarget.Split(' ')[0], Sgc.Core.ElevatedInstallJob.Argument, StringComparison.Ordinal);   // the word the helper knows
     }
 
     [Fact]
@@ -615,14 +617,15 @@ internal sealed class FakeMsi : IMsiTables
         msi.Add("Upgrade", ("UpgradeCode", PackFacts.MsiUpgradeCode), ("VersionMax", ""), ("ActionProperty", "WIX_DOWNGRADE_DETECTED"));
         msi.Add("Upgrade", ("UpgradeCode", PackFacts.BetaUpgradeCode), ("VersionMin", "0.0.0"), ("VersionMax", ""), ("Attributes", "256"), ("Remove", ""), ("ActionProperty", "PJBETAFOUND"));
         msi.Add("CustomAction", ("Action", UninstallRemoval.ActionName), ("Type", UninstallRemoval.ActionType.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("Source", "HelperExe"), ("Target", UninstallRemoval.ActionTarget));
+        msi.Add("CustomAction", ("Action", InstallReady.ActionName), ("Type", "3666"), ("Source", "HelperExe"), ("Target", "--ready-for-install [UserSID]"));
         // WiX's closing of an open copy, as the 7.0.1 util extension writes it (read back from a built MSI)
         msi.Add(AppClose.Table, ("CloseApplication", "PjCloseOpenApp"), ("Target", PackFacts.MainExe), ("Attributes", "40"), ("TerminateExitCode", "1"), ("Timeout", "5000"));
         msi.Add("CustomAction", ("Action", AppClose.ActionName), ("Type", "1"), ("Source", AppClose.BinaryName), ("Target", "WixCloseApplications"));
         msi.Add("CustomAction", ("Action", AppClose.DeferredName), ("Type", "3073"), ("Source", AppClose.BinaryName), ("Target", "WixCloseApplicationsDeferred"));
         msi.Add("CustomAction", ("Action", AppClose.RebootCheckName), ("Type", "65"), ("Source", AppClose.BinaryName), ("Target", "WixCheckRebootRequired"));
-        foreach ((string action, string number) in new[] { ("CostFinalize", "1000"), ("InstallValidate", "1400"), ("InstallInitialize", "1500"), ("RemoveExistingProducts", "1501"), (AppClose.ActionName, "1502"), (UninstallRemoval.ActionName, "3499"), ("RemoveFiles", "3500"), ("InstallFiles", "4000"), ("InstallFinalize", "6600"), (AppClose.RebootCheckName, "6601") })
+        foreach ((string action, string number) in new[] { ("CostFinalize", "1000"), ("InstallValidate", "1400"), ("InstallInitialize", "1500"), ("RemoveExistingProducts", "1501"), (AppClose.ActionName, "1502"), (UninstallRemoval.ActionName, "3499"), ("RemoveFiles", "3500"), ("InstallFiles", "4000"), (InstallReady.ActionName, "6599"), ("InstallFinalize", "6600"), (AppClose.RebootCheckName, "6601") })
         {
-            string condition = action == UninstallRemoval.ActionName ? UninstallRemoval.Condition : action == AppClose.RebootCheckName ? "NOT REMOVE~=\"ALL\" AND VersionNT > 400" : string.Empty;
+            string condition = action == UninstallRemoval.ActionName ? UninstallRemoval.Condition : action == InstallReady.ActionName ? "NOT Installed" : action == AppClose.RebootCheckName ? "NOT REMOVE~=\"ALL\" AND VersionNT > 400" : string.Empty;
             msi.Add("InstallExecuteSequence", ("Action", action), ("Condition", condition), ("Sequence", number));
         }
         return msi;
@@ -922,6 +925,39 @@ public sealed class PjReleaseInspectorTests : IDisposable
         XDocument doubled = Manifest();
         Beta(doubled).AddAfterSelf(new XElement(B + "RelatedPackage", new XAttribute("Id", PackFacts.BetaUpgradeCode), new XAttribute("OnlyDetect", "yes")));
         Assert.Contains(ManifestProblems(doubled), p => p.Contains("0.8.0 beta as an earlier version", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheInstallsActionIsHeldToItsExactRows()
+    {
+        Assert.Empty(InstallReady.Problems(FakeMsi.Real()));
+        static void Fails(FakeMsi msi) => Assert.Contains(MsiProblems(msi), p => p.Contains(InstallReady.ActionName, StringComparison.Ordinal) || p.Contains(InstallReady.AccountProperty, StringComparison.Ordinal));
+        const string name = InstallReady.ActionName;
+        Fails(FakeMsi.Real().Without("CustomAction", "Action", name));
+        Fails(FakeMsi.Real().Without("InstallExecuteSequence", "Action", name));
+        // impersonated; deferred, not on commit; on rollback; failing the install; another kind of action
+        foreach (string type in new[] { "1618", "3154", "3410", "3602", "3650", "18", "" }) { Fails(FakeMsi.Real().Set("CustomAction", "Action", name, "Type", type)); }
+        foreach (string target in new[] { "--ready-for-install", "--ready-for-install \"[UserSID]\"", "--ready-for-install [USERSID]", "--ready-for-install  [UserSID]", "--ready-for-install [UserSID] x", "--remove-for-uninstall", "" })
+        {
+            Fails(FakeMsi.Real().Set("CustomAction", "Action", name, "Target", target));
+        }
+        Fails(FakeMsi.Real().Set("CustomAction", "Action", name, "Source", "AppExe"));
+        foreach (string condition in new[] { "", "1", "NOT REMOVE", "NOT Installed OR REINSTALL", "Installed", "NOT INSTALLED" }) { Fails(FakeMsi.Real().Set("InstallExecuteSequence", "Action", name, "Condition", condition)); }
+        foreach (string place in new[] { "3999", "4000", "6600", "7000", "", "-1" }) { Fails(FakeMsi.Real().Set("InstallExecuteSequence", "Action", name, "Sequence", place)); }
+        // a second row of the same name, or the action in another sequence
+        Fails(FakeMsi.Real().Add("CustomAction", ("Action", name), ("Type", "3666"), ("Source", "HelperExe"), ("Target", InstallReady.ActionTarget)));
+        Fails(FakeMsi.Real().Add("InstallUISequence", ("Action", name), ("Condition", "NOT Installed"), ("Sequence", "1300")));
+        // the account's property is Windows Installer's alone
+        Fails(FakeMsi.Real().Add("Property", ("Property", "UserSID"), ("Value", "S-1-5-21-1-2-3-1001")));
+        Fails(FakeMsi.Real().Add("CustomAction", ("Action", "SetWho"), ("Type", "51"), ("Source", "UserSID"), ("Target", "[WHO]")));
+        Fails(FakeMsi.Real().Add("AppSearch", ("Property", "UserSID"), ("Signature_", "Any")));
+    }
+
+    [Fact]
+    public void NoThirdActionMayStartTheHelper()
+    {
+        FakeMsi msi = FakeMsi.Real().Add("CustomAction", ("Action", "Another"), ("Type", "3666"), ("Source", "HelperExe"), ("Target", InstallReady.ActionTarget));
+        Assert.Contains(UninstallRemoval.Problems(msi), p => p.Contains("Another also starts the helper", StringComparison.Ordinal));
     }
 
     [Fact]
