@@ -94,6 +94,7 @@ func TestMetricsPage(t *testing.T) {
 		"sgc_snowflake_unopened_in_a_row 2",
 		`sgc_snowflake_nat_type{type="restricted"} 1`,
 		"sgc_snowflake_broker_ok 1",
+		"sgc_snowflake_broker_name_blocked 0",
 		"sgc_snowflake_bridge_ok 1",
 		"sgc_snowflake_bridge_retry_at_seconds 0",
 		`sgc_snowflake_state{state="running"} 1`,

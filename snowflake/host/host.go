@@ -122,6 +122,8 @@ type Host struct {
 	metered       meteredDebounce
 	cost          string // the last answer about the connection's cost (metered.go)
 	network       networkWatch
+	name          nameWatch
+	askName       func() nameAnswer // looks the broker's name up (brokername.go); nil without a service
 	notBefore     time.Time
 	restartWanted bool
 	lastErr       error
@@ -736,6 +738,7 @@ func (h *Host) tick() {
 	}
 	h.checkConnection(now)
 	h.checkCap(now)
+	h.checkName(now)
 	h.writeSummary(now)
 	if now.Sub(h.lastSave) >= saveEvery {
 		h.lastSave = now

@@ -27,6 +27,7 @@ const (
 type networkWatch struct {
 	away     bool      // the network was away, and no run has done its checks since
 	backFrom time.Time // from when it has been there without a break; zero while it is not
+	since    time.Time // from when Windows has named a network beyond this place, a limited one too; zero without
 	last     time.Time
 	freshAt  time.Time // the last fresh run
 }
@@ -36,16 +37,20 @@ type networkWatch struct {
 // after a sleep. A sign-in page or another limited connection is neither away nor back.
 func (w *networkWatch) look(now time.Time, h connectionHint, err error) {
 	if !w.last.IsZero() && elapsed(w.last, now) > networkSlept {
-		w.away, w.backFrom = true, time.Time{}
+		w.away, w.backFrom, w.since = true, time.Time{}, time.Time{}
 	}
 	w.last = now
 	switch {
 	case err == nil && (h.Level == levelNone || h.Level == levelLocal):
-		w.away, w.backFrom = true, time.Time{}
+		w.away, w.backFrom, w.since = true, time.Time{}, time.Time{}
+		return
 	case err == nil && h.Level == levelLimited:
 		w.backFrom = time.Time{}
 	case w.backFrom.IsZero():
 		w.backFrom = now
+	}
+	if w.since.IsZero() {
+		w.since = now
 	}
 }
 

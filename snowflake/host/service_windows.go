@@ -95,6 +95,7 @@ func (s *service) Execute(args []string, req <-chan svc.ChangeRequest, st chan<-
 			h, err := startHost(path, nil)
 			if err == nil {
 				h.putSummary = registrySummary(registry.LOCAL_MACHINE, summaryKey(name))
+				h.askName = lookUpBroker
 			}
 			return h, err
 		}

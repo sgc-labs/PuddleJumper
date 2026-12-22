@@ -34,7 +34,8 @@ type Status struct {
 	nat           string
 	brokerOK      int // 1, 0, or -1 before the first poll of this proxy run
 	brokerLastOK  time.Time
-	bridgeOK      int // 1, 0, or -1 before the first check of this proxy run
+	nameBlocked   bool // the broker's name leads nowhere on this PC (brokername.go)
+	bridgeOK      int  // 1, 0, or -1 before the first check of this proxy run
 	bridgeFails   int
 	bridgeRetryAt time.Time
 	connected     int64  // this proxy run: EventOnProxyClientConnected
@@ -62,6 +63,7 @@ type StatusView struct {
 	NAT           string
 	BrokerOK      int
 	BrokerLastOK  time.Time
+	NameBlocked   bool
 	BridgeOK      int
 	BridgeRetryAt time.Time
 	Clients       int64
@@ -77,7 +79,7 @@ type StatusView struct {
 func (s *Status) View() StatusView {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	v := StatusView{State: s.state, NAT: s.nat, BrokerOK: s.brokerOK, BrokerLastOK: s.brokerLastOK,
+	v := StatusView{State: s.state, NAT: s.nat, BrokerOK: s.brokerOK, BrokerLastOK: s.brokerLastOK, NameBlocked: s.nameBlocked,
 		BridgeOK: s.bridgeOK, BridgeRetryAt: s.bridgeRetryAt, Starts: s.starts, HTTPErrors: s.httpErrors, Settings: s.settings, Cost: s.cost,
 		ChoiceSaved: s.choiceSaved, StoppedSince: s.stoppedSince}
 	if s.state == StateRunning || s.state == StateStarting {
@@ -179,10 +181,18 @@ func (s *Status) brokerResult(ok bool, now time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if ok {
-		s.brokerOK, s.brokerLastOK = 1, now
+		s.brokerOK, s.brokerLastOK, s.nameBlocked = 1, now, false
 	} else {
 		s.brokerOK = 0
 	}
+}
+
+// setNameBlocked records what the lookups of the broker's name say (brokername.go). A poll that
+// has worked since lastOK, the last good one they knew of, counts for more.
+func (s *Status) setNameBlocked(blocked bool, lastOK time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.nameBlocked = blocked && s.brokerLastOK.Equal(lastOK)
 }
 
 func (s *Status) bridgeResult(ok bool, now time.Time) {
