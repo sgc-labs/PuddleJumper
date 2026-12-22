@@ -162,7 +162,7 @@ public sealed class PjProseNamesTests
             ["docs/puddle-jumper-store-listing.md"] = 5,   // 7 until the listing was shortened
             ["docs/elevated-helper.md"] = 3,
             ["docs/packaging-puddle-jumper.md"] = 5,   // 6 until the Velopack installer's text went
-            ["docs/geoip-lists.md"] = 3,
+            ["docs/geoip-lists.md"] = 2,   // 3 until the page was shortened: it names the two buttons once each
             ["docs/for-it-departments.md"] = 4,
             ["docs/release-puddle-jumper.md"] = 1,
             ["tools/split-pages/PuddleJumper/README.md"] = 1,
