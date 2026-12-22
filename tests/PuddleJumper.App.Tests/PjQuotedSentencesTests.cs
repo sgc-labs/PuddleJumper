@@ -110,39 +110,6 @@ public sealed class PjQuotedSentencesTests
             ["no log"] = "what a missing settings file counts as",
             ["i"] = "the small button of a setting",
         },
-        ["docs/release-notes-puddle-jumper-0.9.0.md"] = new(StringComparer.Ordinal)
-        {
-            ["Ready to share"] = "0.9.0's headline while nobody was connected, since changed to Sharing",
-            ["Start when I sign in"] = "0.9.0's name for the sign-in switch in Settings, since renamed to match setup's tick box",
-            ["SGC Labs Snowflake proxy"] = "a name Windows shows",
-            ["Tor Snowflake, run by Puddle Jumper"] = "a name Windows shows (the sharing program's file description, snowflake/verinfo/main.go)",
-            ["Puddle Jumper needs the latest Windows updates"] = "what 0.9.0's setup window said; it says it in fewer words since",
-            ["Updates: absent, on purpose"] = "a section of the packaging page",
-            ["The installer"] = "a section of the packaging page",
-            ["the proxy"] = "a word the app does not say",
-            ["Snowflake"] = "a name",
-            ["Stargate"] = "a word that is never used",
-            ["official"] = "a word that is never used",
-            ["not made by the Tor Project"] = "words that must stay in release text",
-            ["Windows protected your PC"] = "SmartScreen",
-            ["standalone (not browser-based)"] = "the Tor Project's README",
-            ["if you saved the file in Downloads"] = "these notes' own words, quoted in their table of sources",
-            ["i"] = "the small button of a setting",
-        },
-        ["docs/release-notes-puddle-jumper-0.8.0-beta.md"] = new(StringComparer.Ordinal)
-        {
-            ["Ready to share"] = "0.8.0's headline while nobody was connected, since changed to Sharing",
-            ["SGC Labs Snowflake proxy"] = "a name Windows shows",
-            ["Updates: absent, on purpose"] = "a section of the packaging page",
-            ["What the MSI does"] = "a section of the packaging page",
-            ["Stargate"] = "a word that is never used",
-            ["Windows protected your PC"] = "SmartScreen",
-            ["unknown publisher"] = "what Windows' own permission question says about an unsigned program",
-            ["Start when I sign in to Windows"] = "0.8.0's tray menu entry, which 0.9.0 moved into Settings (#95)",
-            ["standalone (not browser-based)"] = "the Tor Project's README",
-            ["i"] = "the small button of a setting",
-            ["Sent and received count together."] = "0.8.0's note on the monthly data limit, which 0.9.0 changed when the Tor side of the relay began to count",
-        },
     };
 
     // ---- what the app says ----
@@ -425,10 +392,13 @@ public sealed class PjQuotedSentencesTests
         ProxyState[] none = [.. Enum.GetValues<ProxyState>().Where(s => SnowflakeServiceControl.ActionFor(new SnowflakeReading { State = s }) == ControlAction.None)];
         Assert.Empty(none);
         string listing = File.ReadAllText(Repo.File("docs/puddle-jumper-store-listing.md"));
-        string notes = File.ReadAllText(Repo.File("docs/release-notes-puddle-jumper-0.9.0.md"));
-        Assert.DoesNotContain("offers the button for it", listing, StringComparison.Ordinal);
-        Assert.Contains("a button when one fits", notes, StringComparison.Ordinal);
-        Assert.DoesNotContain("one button that fits", notes, StringComparison.Ordinal);
+        string[] notes = [.. Directory.EnumerateFiles(Repo.File("docs"), "release-notes-puddle-jumper-*.md").Select(File.ReadAllText)];
+        Assert.NotEmpty(notes);
+        foreach (string page in (string[])[listing, File.ReadAllText(Repo.File("README.md")), File.ReadAllText(Repo.File("src/PuddleJumper.App/README.md")), .. notes])
+        {
+            Assert.DoesNotContain("offers the button for it", page, StringComparison.Ordinal);
+            Assert.DoesNotContain("one button that fits", page, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -502,11 +472,7 @@ public sealed class PjQuotedSentencesTests
     public void DocsCountTheHelpersJobsLikeTheAllowlist()
     {
         Assert.Equal(3, SnowflakeOperations.Allowlist(AppContext.BaseDirectory).Count);
-        string notes = File.ReadAllText(Repo.File(Documents().Single(d => d.EndsWith("0.9.0.md", StringComparison.Ordinal))));
-        // the notes of 0.9.0 describe that version, whose helper did five
-        Assert.Contains("does one of five jobs", notes, StringComparison.Ordinal);
-        Assert.Contains("| Five jobs, one at a time", notes, StringComparison.Ordinal);
-        Assert.DoesNotContain("Four jobs", notes, StringComparison.Ordinal);
         Assert.Contains("The helper does one of five jobs and ends", File.ReadAllText(Repo.File("docs/for-it-departments.md")), StringComparison.Ordinal);
+        Assert.All(Documents(), d => Assert.DoesNotContain("four jobs", File.ReadAllText(Repo.File(d)), StringComparison.OrdinalIgnoreCase));
     }
 }

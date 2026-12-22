@@ -66,34 +66,13 @@ public sealed class PjProseNamesTests
     /// </summary>
     private static readonly (string File, string Name, int Line, string Now)[] Retired =
     [
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Start when I sign in to Windows", 85,"Open Puddle Jumper when I sign in to Windows, in Settings (#95)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Update sharing", 84,"Update Snowflake (#102)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Update sharing", 122,"Update Snowflake (#102)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Start sharing, Pause sharing, Continue sharing and Switch sharing on", 82, "Start sharing, Pause sharing (#247)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Continue sharing or the PC restarts", 116, "Start sharing or the PC restarts (#247)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Start sharing, Pause sharing, Continue sharing and Switch sharing on", 49, "Start sharing, Pause sharing (#247)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Continue sharing or the PC restarts", 88, "Start sharing or the PC restarts (#247)"),
-        // one name for each removal, said the same everywhere (#251): the button Settings called "Remove sharing but keep the app" is "Remove sharing"
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Remove sharing but keep the app", 86, "Remove sharing (#251)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Remove sharing but keep the app", 125, "Remove sharing (#251)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Remove sharing but keep the app", 29, "Remove sharing (#251)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Remove sharing but keep the app", 86, "Remove sharing (#251)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Remove sharing but keep the app", 130, "Remove sharing (#251)"),
         // one verb for the first step (#277): the button that was Set up is Start sharing; the first time it shows the notice before it starts
         ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Set up", 13, "Start sharing (#277)"),
         ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Set up once", 13, "Start sharing (#277)"),
         ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Set up", 21, "Start sharing (#277)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Set up", 91, "Start sharing (#277)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Set up", 11, "Start sharing (#277)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Set up once", 11, "Start sharing (#277)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Set up", 21, "Start sharing (#277)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Set up", 91, "Start sharing (#277)"),
+        ("docs/release-notes-puddle-jumper-0.9.0.md", "Update Snowflake", 9, "installing the next version, or Start sharing (#278)"),
+        ("docs/release-notes-puddle-jumper-0.9.0.md", "Update Snowflake", 15, "installing the next version, or Start sharing (#278)"),
         // Start and Stop only (#278): the setup program and Start sharing do what these buttons did
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Remove sharing but keep the app", 124, "Remove Puddle Jumper (#278)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Update Snowflake", 3, "installing the next version, or Start sharing (#278)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Update Snowflake", 86, "installing the next version, or Start sharing (#278)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Update Snowflake", 129, "installing the next version, or Start sharing (#278)"),
-        ("docs/release-notes-puddle-jumper-0.9.0.md", "Remove sharing but keep the app", 129, "Remove Puddle Jumper (#278)"),
         ("docs/release-notes-puddle-jumper-0.9.1.md", "Update Snowflake", 20, "installing the next version, or Start sharing (#278)"),
         ("docs/release-notes-puddle-jumper-0.9.1.md", "Put back Snowflake", 24, "Start sharing (#278)"),
         ("docs/release-notes-puddle-jumper-0.9.1.md", "Remove what is left", 34, "Start sharing, or removing the app (#278)"),

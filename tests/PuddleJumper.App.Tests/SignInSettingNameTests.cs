@@ -19,8 +19,6 @@ public sealed class SignInSettingNameTests
 
     private static readonly string[] Kept =
     [
-        "docs/release-notes-puddle-jumper-0.8.0-beta.md",
-        "docs/release-notes-puddle-jumper-0.9.0.md",
         "tests/PuddleJumper.App.Tests/PjProseNamesTests.cs",
         "tests/PuddleJumper.App.Tests/PjQuotedSentencesTests.cs",
         "tests/PuddleJumper.App.Tests/SignInSettingNameTests.cs",

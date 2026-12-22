@@ -104,8 +104,7 @@ public sealed class PjClaimsTests
         Assert.Contains("has not been seen in a live Resource Monitor or firewall log", Flat(Read("docs/proxy-host-facts.md")), StringComparison.Ordinal);   // what was and was not checked
         Assert.DoesNotContain("**Resource Monitor**", Readme, StringComparison.Ordinal);   // bold names in the README must be real buttons
         Assert.Contains(SnowflakeSummary.AddressesMore, Flat(Read("docs/design/puddle-jumper-design.md")), StringComparison.Ordinal);
-        Assert.Contains("Resource Monitor", Read("docs/release-notes-puddle-jumper-0.9.0.md"), StringComparison.Ordinal);
-        Assert.Contains("SnowflakeSummary.AddressesMore", Read("docs/release-notes-puddle-jumper-0.9.0.md"), StringComparison.Ordinal);   // the evidence row names the source
+        Assert.Contains("The app's words for it are `SnowflakeSummary.AddressesMore`.", Read("docs/proxy-host-facts.md"), StringComparison.Ordinal);   // the facts page names the source
         Assert.Contains("The sharing program does not browse or open your files", Flat(Read("README.md")), StringComparison.Ordinal);
     }
 
