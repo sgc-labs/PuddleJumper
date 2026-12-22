@@ -170,6 +170,16 @@ public sealed class SnowflakeServiceRecordTests
         Assert.Null(pc.FolderRoot);
     }
 
+    [Fact]
+    public async Task ARecordThatCannotBeReadLeavesTheFolderToDecide()
+    {
+        FakePc pc = new();
+        Assert.True((await SetUpAsync(pc)).Done);
+        pc.RecordUnreadable = true;
+        Assert.True((await RemoveAsync(pc)).Done);
+        Assert.Null(pc.ServiceState);
+    }
+
     [Theory]
     [InlineData("Chappaai", false)]
     [InlineData("puddlejumper", false)]

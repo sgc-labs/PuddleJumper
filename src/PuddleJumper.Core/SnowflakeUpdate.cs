@@ -68,7 +68,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
     /// <list type="bullet">
     /// <item>No account has to be the one that set sharing up. The sharing must be provably Puddle Jumper's instead: the folder's marker says so
     /// (<see cref="SnowflakeLayout.MarkerProvesPuddleJumper"/>) or it names no app and the service carries Puddle Jumper's record (<paramref name="records"/>). The marker
-    /// naming the service is not enough, and one that names another app is refused whatever the record says.</item>
+    /// naming the service is not enough, and one that names another app is refused whatever the record says. So is a record that names another app, whatever the marker says.</item>
     /// <item>The one person in the service's rules stays the one account that may read the folders. With none there, or more than one,
     /// <paramref name="candidateSid"/> becomes that person (null: nobody), and is then the only person in the rules.
     /// With <paramref name="onlyIfNobodyElse"/>, any other person there, or no <paramref name="candidateSid"/>, ends the run before anything is changed.</item>
@@ -215,13 +215,18 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
                 _rulesBefore = null;   // nothing of this step's to put back
                 throw new InvalidOperationException("The service's permissions changed while this was being checked.");
             }
+            if (install!.Records?.NamesAnother(op.Service) == true)
+            {
+                _rulesBefore = null;
+                throw new InvalidOperationException("The service was taken over while this was being checked.");
+            }
             // Not undone either, and before the rules: an account that may start it finds a service that can share.
             if (_bare)
             {
                 if (_service.Config(op.Service, ct)?.StartType == "auto") { await _service.RunAsync(SnowflakeServiceCommands.DelayedStart(op.Service), "starting it with Windows", ct).ConfigureAwait(false); }   // its delay was lost too
                 await _service.MakeOursAsync(op.Service, ct).ConfigureAwait(false);
             }
-            if (install!.Records is { } records && !records.ProvesPuddleJumper(op.Service)) { records.Write(op.Service); }   // not undone: it says only what the checks already showed
+            if (install.Records is { } records && !records.ProvesPuddleJumper(op.Service)) { records.Write(op.Service); }   // not undone: it says only what the checks already showed
             string updated = _rulesBefore!;
             foreach (string person in ServiceSddl.PeopleGranted(updated))
             {

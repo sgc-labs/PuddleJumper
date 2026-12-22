@@ -457,6 +457,19 @@ public sealed class SnowflakeInstallTests
         Assert.False(pc.HasIdentity);
     }
 
+    [Fact]
+    public async Task ARecordAnotherAppWritesMeanwhileIsNotWrittenOver()
+    {
+        FakePc pc = await WithEarlierSetUpAsync("STOPPED");
+        (pc.HasIdentity, pc.ServiceRecord, pc.Sddl) = (false, null, FakePc.Original);
+        string rules = pc.Sddl;
+        pc.AfterProgramWrite = () => pc.ServiceRecord = "Chappaai";
+        pc.Log.Clear();
+        Assert.False((await RunAsync(pc, byTheInstaller: true)).Done);
+        Assert.DoesNotContain(pc.Log, l => l is "sc sdset" or "sc sidtype" or "record write");
+        Assert.Equal(("Chappaai", false, rules), (pc.ServiceRecord, pc.HasIdentity, pc.Sddl));
+    }
+
     [Theory]
     [InlineData("whole", false)]
     [InlineData("whole", true)]
@@ -1051,6 +1064,10 @@ public sealed class SnowflakeInstallTests
     {
         FakePc bare = new();
         Assert.False((await OpenSettingsAsync(bare)).Done);
+        FakePc claimed = await WithEarlierSetUpAsync("STOPPED");
+        claimed.ServiceRecord = "Chappaai";
+        Assert.Equal(ElevatedWhy.NotThisProxy, (await OpenSettingsAsync(claimed)).Why);
+        Assert.Equal("Chappaai", claimed.ServiceRecord);
         Assert.Null(bare.ServiceState);
         Assert.Null(bare.Folder);
 

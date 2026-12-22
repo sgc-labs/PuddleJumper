@@ -169,6 +169,17 @@ public sealed class SnowflakeLifecycleWindowsTests
             Assert.Equal(newer.V4, File.ReadAllBytes(Path.Combine(root, GeoIpLists.V4Name)));
             Assert.Equal(newer.V6, File.ReadAllBytes(Path.Combine(root, GeoIpLists.V6Name)));
 
+            RegistryServiceRecords records = new();   // the record on a real service's key
+            records.Write(service);
+            Assert.True(records.ProvesPuddleJumper(service) && !records.NamesAnother(service));
+            using (Microsoft.Win32.RegistryKey key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\" + service, writable: true)!)
+            {
+                key.SetValue(RegistryServiceRecords.RecordName, "Chappaai");
+                Assert.True(records.NamesAnother(service) && !records.ProvesPuddleJumper(service));
+                key.DeleteValue(RegistryServiceRecords.RecordName);
+                Assert.False(records.NamesAnother(service) || records.ProvesPuddleJumper(service));
+            }
+
             SnowflakeRemove remove = new(sc, events, files, root, service, limits: limits);
             ElevatedResult gone = await RunAsync(remove, said);
             Assert.True(gone.Done, gone.Reason + " | " + string.Join("; ", said));
