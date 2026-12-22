@@ -194,6 +194,28 @@ public sealed class WindowAccessTests
         w.Close();
     });
 
+    /// <summary>Another account whose sharing is on, with or without servers that did not answer up to an hour ago: neither "not helping right now" nor "working" is known.</summary>
+    [Fact]
+    public void SharingThatIsOnElsewhereIsNeverCalledNotHelping() => Sta.Run(() =>
+    {
+        PjMain w = new();
+        SharedNumbers numbers = new(DateTimeOffset.UtcNow, 8, 350, new DateOnly(2026, 12, 1), 44, 4600) { ServersAnswered = false };
+        ProxyView silent = new(null, SnowflakeSummary.WithNumbers(SnowflakeSummary.SharingWithoutNumbers, numbers), ControlAction.Stop, DateTimeOffset.Now);
+        ProxyView old = silent with { Summary = SnowflakeSummary.SharingWithoutNumbers };
+        w.ApplyView(silent);
+        Assert.Equal("Sharing is on", Peer(w.AHero).GetItemStatus());
+        Assert.True(w.HelpingNow());   // a removal still warns
+        w.ApplyView(old);
+        Assert.Equal("Sharing is on", Peer(w.AHero).GetItemStatus());
+
+        // it may be paused, so it is never shown as having just connected; nor is an account that is let see the numbers of sharing that was on already
+        Assert.False(PjMain.JustConnected(old with { Summary = SnowflakeSummary.SwitchedOff }, old.Summary));
+        SnowflakeSummary good = new(SummaryLevel.Good, "Sharing", "Waiting for someone to connect.");
+        Assert.False(PjMain.JustConnected(old, good));
+        Assert.True(PjMain.JustConnected(old with { Summary = SnowflakeSummary.SwitchedOff }, good));
+        w.Close();
+    });
+
     [Fact]
     public void TheLogoHasANameAndTilesReadFigureFirst() => Sta.Run(() =>
     {

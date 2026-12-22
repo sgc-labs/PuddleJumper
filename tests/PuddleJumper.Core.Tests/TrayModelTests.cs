@@ -176,6 +176,7 @@ public sealed class TrayModelTests
         yield return SnowflakeSummary.NotStaying;
         yield return SnowflakeSummary.ReadyToStart;
         yield return SnowflakeSummary.SharingWithoutNumbers;
+        yield return SnowflakeSummary.WithNumbers(SnowflakeSummary.SharingWithoutNumbers, new SharedNumbers(DateTimeOffset.UtcNow, 8, 350, new DateOnly(2026, 12, 1), 44, 4600) { ServersAnswered = false });
         yield return SnowflakeSummary.OnButSilent;
         yield return SnowflakeSummary.ProgramMissing;
         yield return SnowflakeSummary.ProgramAndCopyMissing;

@@ -1196,6 +1196,38 @@ public sealed class ProxyStatusTests
         }
     }
 
+    /// <summary>The servers' answer is up to an hour old, so it is told in the past and never as sharing that works.</summary>
+    [Theory]
+    [InlineData(null, "It may be paused. Numbers up to 14:00.")]
+    [InlineData(true, "It may be paused. Numbers up to 14:00.")]
+    [InlineData(false, "The server was not answering at 14:00.")]
+    public void AnotherAccountIsToldWhenTheServerWasNotAnswering(bool? answered, string line)
+    {
+        CultureInfo before = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-GB");
+        try
+        {
+            DateTimeOffset hour = new(new DateTime(2026, 12, 23, 14, 0, 0, DateTimeKind.Local));
+            SharedNumbers numbers = new(hour.ToUniversalTime(), 8, 350, new DateOnly(2026, 12, 1), 44, 4600) { ServersAnswered = answered };
+            ProxyStatus s = new();
+            s.NoteDetails(new ServiceDetails(Closed: true, Numbers: numbers));
+            s.NoteStopped(false);
+            ProxyView on = s.Show(null, hour);
+            Assert.Equal(("Sharing is on", line, SummaryLevel.Paused), (on.Summary.Headline, on.Summary.Line, on.Summary.Level));
+            Assert.Null(on.Summary.Fix);   // nothing here to put right
+            Assert.Equal((ControlAction.Stop, true, true), (on.Action, on.Summary.HasNoSharingHere, on.Summary.IsOnElsewhere));
+            Assert.Equal(SnowflakeSummary.Figures(numbers), on.Figures);
+
+            s.NotePaused();
+            ProxyView off = s.Show(null, hour);
+            Assert.Equal(("Stopped", "It stays off until you start it.", false), (off.Summary.Headline, off.Summary.Line, off.Summary.IsOnElsewhere));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = before;
+        }
+    }
+
     [Fact]
     public void WhereSomethingHasToBePutRightSettingsWait()
     {

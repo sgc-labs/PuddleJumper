@@ -37,6 +37,7 @@ public sealed class SharingProofPatternTests
     public void TheAccountIsNamedInSettingsBeforeSharingIsStarted()
     {
         Assert.DoesNotMatch(Ready(), Said(SnowflakeSummary.SharingWithoutNumbers));
+        Assert.DoesNotMatch(Ready(), Said(SnowflakeSummary.WithNumbers(SnowflakeSummary.SharingWithoutNumbers, new SharedNumbers(DateTimeOffset.UtcNow, 8, 350, new DateOnly(2026, 12, 1), 44, 4600) { ServersAnswered = false })));
         Assert.DoesNotMatch(Ready(), Said(SnowflakeSummary.SharingWithoutNumbers with { Line = SnowflakeSummary.OpenSettingsLine }));
         Assert.Equal(["ASettings=^Settings$", "on:ALimitMonth=^Limit data each month$", "ASave=^Save$", "in[^Puddle Jumper: Settings are saved$]:AClose=^Close$", "AAction=^" + TrayModel.StartSharing + "$"],
             Sharing().GetProperty("rules").EnumerateArray().Select(r => r.GetString()!));

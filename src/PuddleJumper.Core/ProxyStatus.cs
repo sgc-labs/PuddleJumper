@@ -225,7 +225,7 @@ public sealed class ProxyStatus
         if (_details.NoPlaceForNumbers && view.Summary.More == SnowflakeSummary.HourlyMore) { view = view with { Summary = view.Summary with { More = SnowflakeSummary.NeverNumbersMore } }; }
         if (view.Summary is { SettingsAskFirst: true, Line: SnowflakeSummary.NoNumbersLine }) { view = view with { Summary = view.Summary with { Line = SnowflakeSummary.OpenSettingsLine } }; }
         // The hourly numbers, only while sharing is on: a stop would leave them standing for an hour or two and then take them away.
-        if (silent && _details is { Closed: true, Numbers: { } numbers }) { view = view with { Shared = numbers, Summary = view.Summary with { Line = SnowflakeSummary.NumbersUpTo(numbers) } }; }
+        if (silent && _details is { Closed: true, Numbers: { } numbers }) { view = view with { Shared = numbers, Summary = SnowflakeSummary.WithNumbers(view.Summary, numbers) }; }
         if (view.Action is ControlAction.Start or ControlAction.PutRight && !HasStarted()) { view = view with { StartsInWindow = true }; }
         bool sharing = !before && (reading is { State: ProxyState.Running } || (silent && _details.Closed));
         if (Pc is not null && sharing) { view = view with { Summary = PcNotices.Apply(view.Summary, reading, sharing, Pc.Look(PcNotices.Failing(reading) != FailingTraffic.None, now), AccountCanApprove) }; }

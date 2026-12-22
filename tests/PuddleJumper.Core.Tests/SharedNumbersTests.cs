@@ -35,6 +35,23 @@ public sealed class SharedNumbersTests
     public void ALineItDoesNotKnowIsSkipped() => Assert.NotNull(SharedNumbers.Parse([.. Lines(), "later=1", "no sign", string.Empty], Now));
 
     [Theory]
+    [InlineData(true, "servers=1")]
+    [InlineData(false, "servers=0")]
+    [InlineData(null, "servers=")]
+    [InlineData(null, "servers=2")]
+    [InlineData(null, "servers= 1")]
+    [InlineData(null, "servers=yes")]
+    [InlineData(null, "servers=0", "servers=0")]
+    [InlineData(null, "servers=1", "servers=0", "servers=1")]
+    public void WhetherTheServersAnsweredNeverCostsTheNumbers(bool? answered, params string[] said)
+    {
+        SharedNumbers? numbers = SharedNumbers.Parse([.. Lines(), .. said], Now);
+        Assert.Equal((answered, 8L, 4600L), (numbers!.ServersAnswered, numbers.DayConnections, numbers.MonthKB));
+        Assert.Null(SharedNumbers.Parse(Lines(), Now)!.ServersAnswered);
+        Assert.Null(SharedNumbers.Parse([.. Lines(Now.AddHours(-2).AddMinutes(-1)), .. said], Now));   // too old: nothing is said of the servers either
+    }
+
+    [Theory]
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]

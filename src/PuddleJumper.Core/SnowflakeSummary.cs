@@ -205,10 +205,27 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     internal const string OpenSettingsLine = "It may be paused. Settings shows the numbers.";
 
     /// <summary>The same line once the hourly numbers are there: they are of that time, not of now.</summary>
-    internal static string NumbersUpTo(SharedNumbers numbers)
+    internal static string NumbersUpTo(SharedNumbers numbers) => NoNumbersLine + " Numbers up to " + TimeOf(numbers) + ".";
+
+    /// <summary>Whether sharing is on, on an account that is told no more of it than the hourly numbers.</summary>
+    public bool IsOnElsewhere => HasNoSharingHere && Headline == SharingWithoutNumbers.Headline;
+
+    /// <summary>
+    /// Sharing that is on, with the hourly numbers of an account that sees no others. A server that did not answer is said as it was then, never as it is now.
+    /// </summary>
+    public static SnowflakeSummary WithNumbers(SnowflakeSummary sharing, SharedNumbers numbers)
+    {
+        ArgumentNullException.ThrowIfNull(sharing);
+        ArgumentNullException.ThrowIfNull(numbers);
+        return numbers.ServersAnswered == false
+            ? sharing with { Line = "The server was not answering at " + TimeOf(numbers) + "." }
+            : sharing with { Line = NumbersUpTo(numbers) };
+    }
+
+    private static string TimeOf(SharedNumbers numbers)
     {
         ArgumentNullException.ThrowIfNull(numbers);
-        return NoNumbersLine + " Numbers up to " + numbers.Written.ToLocalTime().ToString("t", CultureInfo.CurrentCulture) + ".";
+        return numbers.Written.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
     }
 
     /// <summary>
@@ -261,6 +278,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     public static SnowflakeSummary ProgramBlocked { get; } = new(SummaryLevel.Problem, "Blocked by your antivirus", "Allow " + SnowflakeLayout.ExeName + ", Puddle Jumper's sharing program, in your\u00A0antivirus.")
     {
         More = "This is most likely a false alarm. In Windows Security, open Virus & threat protection, then Protection history, and allow it there. Then start sharing again.",
+        Fix = NoticeAction.WindowsSecurity,
     };
 
     /// <summary>
@@ -282,7 +300,6 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// Any other state is returned unchanged.
     /// </summary>
     internal SnowflakeSummary NeedingAnAdministrator()
-        Fix = NoticeAction.WindowsSecurity,
     {
         if (More == PausedOnMeteredMore) { return this with { More = PausedOnMeteredStandardMore }; }
         if (Headline == ReadyToStart.Headline) { return this with { Headline = "Not sharing yet", Line = AdministratorLine, More = FirstStartLine + " " + AskAnAdministrator }; }

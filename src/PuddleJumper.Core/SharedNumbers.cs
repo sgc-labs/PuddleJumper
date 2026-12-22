@@ -12,8 +12,9 @@ using Microsoft.Win32.SafeHandles;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// The numbers every Windows account on the PC may see: the connections that ended and the data passed on, today and this month. The sharing program writes them once
-/// an hour, on the hour (<c>snowflake\host\summary.go</c>), to one value of its service's own key; it never writes how many people are connected.
+/// The numbers every Windows account on the PC may see: the connections that ended and the data passed on, today and this month,
+/// and whether the Tor Project's servers answered. The sharing program writes them once an hour, on the hour (<c>snowflake\host\summary.go</c>), to one value of its
+/// service's own key; it never writes how many people are connected.
 /// </summary>
 /// <param name="Written">When they were written: the start of an hour.</param>
 /// <param name="DayConnections">Connections that ended today.</param>
@@ -23,17 +24,25 @@ namespace PuddleJumper.Core;
 /// <param name="MonthKB">Data sent and received since then, in KB.</param>
 public sealed partial record SharedNumbers(DateTimeOffset Written, long DayConnections, long DayKB, DateOnly MonthStart, long MonthConnections, long MonthKB)
 {
+    /// <summary>
+    /// Whether the Tor Project's servers answered when the numbers were written; null when that was not said. Only false is used: true can be up to a day old,
+    /// so nothing is told from it.
+    /// </summary>
+    public bool? ServersAnswered { get; init; }
+
     /// <summary>The key under the service's own, and the value in it.</summary>
     public const string KeyName = "Parameters", ValueName = "Summary";
 
     /// <summary>The one version of the text this app reads.</summary>
     internal const string Version = "1";
 
-    /// <summary>The text is eight short lines: anything much longer is not it.</summary>
+    /// <summary>The text is nine short lines at most: anything much longer is not it.</summary>
     internal const int MaxChars = 4096;
 
     /// <summary>How old they may be. They are written each hour, so older ones are from sharing that has not run for a while, or a PC that slept.</summary>
     internal static readonly TimeSpan MaxAge = TimeSpan.FromHours(2);
+
+    private const string Servers = "servers";
 
     private const string DayFormat = "yyyy-MM-dd";
 
@@ -63,7 +72,10 @@ public sealed partial record SharedNumbers(DateTimeOffset Written, long DayConne
         catch (Exception e) when (e is SecurityException or UnauthorizedAccessException or IOException) { return true; }
     }
 
-    /// <summary>The numbers in the text, or null when it is another version's, says something twice, leaves something out, or is not of today. A line it does not know is skipped.</summary>
+    /// <summary>
+    /// The numbers in the text, or null when it is another version's, says something twice, leaves something out, or is not of today. A line it does not know is
+    /// skipped, and so is one about the servers that is not clear: it never costs the numbers.
+    /// </summary>
     internal static SharedNumbers? Parse(IReadOnlyList<string> lines, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(lines);
@@ -72,7 +84,9 @@ public sealed partial record SharedNumbers(DateTimeOffset Written, long DayConne
         foreach (string line in lines)
         {
             int at = line.IndexOf('=', StringComparison.Ordinal);
-            if (at > 0 && !said.TryAdd(line[..at], line[(at + 1)..])) { return null; }
+            if (at <= 0 || said.TryAdd(line[..at], line[(at + 1)..])) { continue; }
+            if (line[..at] != Servers) { return null; }
+            said[Servers] = string.Empty;
         }
         if (said.GetValueOrDefault("version") != Version || !Count("written", out long seconds) || seconds > 253_402_300_799
             || !Day("day", out DateOnly day) || !Count("day_connections", out long dayConnections) || !Count("day_kb", out long dayKB)
@@ -80,7 +94,7 @@ public sealed partial record SharedNumbers(DateTimeOffset Written, long DayConne
         DateTimeOffset written = DateTimeOffset.FromUnixTimeSeconds(seconds);
         DateOnly today = DateOnly.FromDateTime(now.DateTime);
         return written <= now && now - written <= MaxAge && day == today && month <= today
-            ? new SharedNumbers(written, dayConnections, dayKB, month, monthConnections, monthKB) : null;
+            ? new SharedNumbers(written, dayConnections, dayKB, month, monthConnections, monthKB) { ServersAnswered = said.GetValueOrDefault(Servers) switch { "1" => true, "0" => false, _ => null } } : null;
 
         bool Count(string name, out long value) => long.TryParse(said.GetValueOrDefault(name), NumberStyles.None, CultureInfo.InvariantCulture, out value);
         bool Day(string name, out DateOnly value) => DateOnly.TryParseExact(said.GetValueOrDefault(name), DayFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out value);

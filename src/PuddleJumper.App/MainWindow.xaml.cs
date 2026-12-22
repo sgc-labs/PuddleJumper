@@ -183,8 +183,8 @@ public partial class MainWindow : Window
         bool quiet = noteEnded && AHero.Level == summary.Level && AHero.Headline == summary.Headline;
         ShowSummary(summary, noted ? _note : summary.Line, quiet, noted ? _noteMore : string.Empty);
         // The lock-in (DESIGN_SYSTEM.md section 9.3): plays when sharing connects after this window showed it paused or not working,
-        // never for the state the window opened on or was still checking. The hero plays it only when visible and Windows allows motion.
-        if (summary.Level == SummaryLevel.Good && before is { Summary: { IsLooking: false, Level: SummaryLevel.Paused or SummaryLevel.Problem } }) { _ = AHero.LockIn(); }
+        // never for the state the window opened on or was still checking, nor where sharing was on all along and only the servers' answer has become old. The hero plays it only when visible and Windows allows motion.
+        if (JustConnected(before, summary)) { _ = AHero.LockIn(); }
         ShowFigures(summary.StartsInWindow ? null : view.Figures);   // before the first Start there is nothing to count, and two zeros beside what to read first would only be in the way
         ShowPast(reading?.PastMonths ?? []);
         string countries = reading is null || !CountsOn ? string.Empty : CountryNames.Sentence(reading.Countries);   // nothing at all while the proxy does not count by country
@@ -262,6 +262,10 @@ public partial class MainWindow : Window
 
     private DateTimeOffset _countsAt = DateTimeOffset.MinValue;
 
+    /// <summary>Whether sharing went from paused or not working, as this window showed it, to working.</summary>
+    internal static bool JustConnected(ProxyView? before, SnowflakeSummary now) =>
+        now.Level == SummaryLevel.Good && before is { Summary: { IsLooking: false, IsOnElsewhere: false, Level: SummaryLevel.Paused or SummaryLevel.Problem } };
+
     /// <summary>Shows the state in the hero and behind Learn more.</summary>
     /// <param name="line">The summary's own line, or a note on a button press.</param>
     /// <param name="quiet">True when the line only returns to the state's own, so a screen reader is not told again.</param>
@@ -272,7 +276,8 @@ public partial class MainWindow : Window
         // While checking, the hero shows the shape-less ring (DESIGN_SYSTEM section 12) and a screen reader hears "Checking",
         // not the ring's words ("Not helping right now"), which would be a claim.
         AHero.Checking = summary.IsLooking;
-        AHero.Status = summary.IsLooking ? CheckingStatus : string.Empty;
+        // Nor are they known to be true of sharing that is on and tells this account no more: the headline is all that is known.
+        AHero.Status = summary.IsLooking ? CheckingStatus : summary.IsOnElsewhere ? summary.Headline : string.Empty;
         if (quiet) { AHero.SetLineQuietly(line); }
         else { AHero.Line = line; }
         AHero.Headline = summary.Headline;   // last: the hero tells a screen reader about each change, and the headline is what it should end on
@@ -890,15 +895,15 @@ public partial class MainWindow : Window
 
     private PcNotice? _pcNotice;
 
+    /// <summary>What the footer has room for: the button alone where the headline says what is wrong, or else the notice about this PC.</summary>
+    private static PcNotice? PcLine(SnowflakeSummary summary) =>
+        summary.Fix is NoticeAction.NetworkSettings or NoticeAction.FirewallRules ? new(string.Empty, summary.Fix.Value) : summary.Notice;
+
     /// <summary>Shows a notice about this PC in the footer, in the time's place, or takes it away.</summary>
     private void ShowPc(PcNotice? notice)
     {
         if (Equals(notice, _pcNotice)) { return; }
         bool hadFocus = APcOpen.IsKeyboardFocused;
-    /// <summary>What the footer has room for: the button alone where the headline says what is wrong, or else the notice about this PC.</summary>
-    private static PcNotice? PcLine(SnowflakeSummary summary) =>
-        summary.Fix is NoticeAction.NetworkSettings or NoticeAction.FirewallRules ? new(string.Empty, summary.Fix.Value) : summary.Notice;
-
         _pcNotice = notice;
         APc.Visibility = notice is null ? Visibility.Collapsed : Visibility.Visible;
         APcText.Text = notice?.Text ?? string.Empty;
@@ -1072,6 +1077,7 @@ public partial class MainWindow : Window
     internal bool HelpingNow() => _shown switch
     {
         { Reading: { } reading } => reading.State == ProxyState.Running,
+        { Summary.IsOnElsewhere: true } => true,   // on, whether or not its servers answered an hour ago
         { Summary: { } known } when known.Headline == SnowflakeSummary.NotAnsweringYet.Headline => true,   // it has not answered, and nothing says it is off
         { Summary.Level: SummaryLevel.Problem } or { Action: ControlAction.Start or ControlAction.PutRight } => false,   // no status page, and Windows says it is stopped, missing or blocked
         { Summary: { Level: SummaryLevel.Paused, IsLooking: false } known } => known.Headline == SnowflakeSummary.StartingUp.Headline && _status.IsServiceUp,   // stopped, on an account with no button for it, or starting; one Windows says is up may be sharing already

@@ -100,6 +100,7 @@ public sealed class PjVocabularyTests
             yield return summary.More;
         }
         foreach (SnowflakeSummary summary in new[] { SnowflakeSummary.Of(null), SnowflakeSummary.Looking, SnowflakeSummary.StartingUp, SnowflakeSummary.NotStaying, SnowflakeSummary.ReadyToStart, SnowflakeSummary.Stopped(null), SnowflakeSummary.SharingWithoutNumbers, SnowflakeSummary.NeedsPuttingRight, SnowflakeSummary.ProgramMissing, SnowflakeSummary.ProgramAndCopyMissing, SnowflakeSummary.ProgramBlocked, SnowflakeSummary.SwitchedOff, SnowflakeSummary.StartingSoon, SnowflakeSummary.NotAnsweringYet, SnowflakeSummary.NotRunningYet, SnowflakeSummary.OnButSilent,
+            SnowflakeSummary.WithNumbers(SnowflakeSummary.SharingWithoutNumbers, new SharedNumbers(DateTimeOffset.UtcNow, 8, 350, new DateOnly(2026, 12, 1), 44, 4600) { ServersAnswered = false }),
             SnowflakeSummary.Of(new SnowflakeReading { State = ProxyState.Running, BrokerOk = false }),
             SnowflakeSummary.Of(new SnowflakeReading { State = ProxyState.Running, BridgeOk = false }),
             SnowflakeSummary.Of(new SnowflakeReading { State = ProxyState.Running, ClientsNow = 1, BridgeOk = false }),

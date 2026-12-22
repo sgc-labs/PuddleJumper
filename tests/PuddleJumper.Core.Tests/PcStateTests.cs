@@ -338,7 +338,7 @@ public sealed class PcStateTests
         status.NoteDetails(ServiceDetails.None with { Closed = true });
         status.NoteStopped(false);
         SnowflakeSummary closed = status.Observe(null, T0.AddSeconds(10))!.Summary;
-        Assert.Equal("Sharing", closed.Headline);
+        Assert.Equal("Sharing is on", closed.Headline);
         Assert.Equal(PcNotices.FirewallOffText, closed.Notice!.Text);
     }
 }

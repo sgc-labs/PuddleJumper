@@ -492,7 +492,8 @@ public sealed class SnowflakeMetricsTests : IDisposable
     public void EveryHeadlineAndLineKeepToTheWordLimits()
     {
         List<SnowflakeSummary> all = [SnowflakeSummary.Of(null), SnowflakeSummary.Looking, SnowflakeSummary.StartingUp, SnowflakeSummary.NotStaying, SnowflakeSummary.SharingWithoutNumbers, SnowflakeSummary.ProgramMissing, SnowflakeSummary.ProgramAndCopyMissing,
-            SnowflakeSummary.NeedsPuttingRight, SnowflakeSummary.SwitchedOff, SnowflakeSummary.Stopped(new StopFound(true)), SnowflakeSummary.Stopped(new StopFound(false)), SnowflakeSummary.ReadyToStart.NeedingAnAdministrator()];
+            SnowflakeSummary.NeedsPuttingRight, SnowflakeSummary.SwitchedOff, SnowflakeSummary.Stopped(new StopFound(true)), SnowflakeSummary.Stopped(new StopFound(false)), SnowflakeSummary.ReadyToStart.NeedingAnAdministrator(),
+            SnowflakeSummary.WithNumbers(SnowflakeSummary.SharingWithoutNumbers, new SharedNumbers(DateTimeOffset.UtcNow, 8, 350, new DateOnly(2026, 12, 1), 44, 4600) { ServersAnswered = false })];
         foreach (string state in new[] { "starting", "running", "paused_user", "paused_battery", "paused_metered", "paused_cap", "off", "error", "x" })
         {
             foreach (string replace in new[] { string.Empty, "sgc_snowflake_broker_ok 1|sgc_snowflake_broker_ok 0", "sgc_snowflake_bridge_ok 1|sgc_snowflake_bridge_ok 0", "type=\"open\"|type=\"strict\"", "sgc_snowflake_clients 3|sgc_snowflake_clients 0" })
