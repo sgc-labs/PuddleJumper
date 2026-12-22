@@ -11,6 +11,7 @@ namespace PuddleJumper.Core;
 public interface IProxyTotals
 {
     /// <summary>File name to content, for each that is there and can be read. Empty when there are none.</summary>
+    /// <exception cref="IOException">Another program holds one just now (<see cref="KeptSharing.IsHeld"/>): left out, it would be lost.</exception>
     IReadOnlyDictionary<string, byte[]> Read(string root);
 
     /// <summary>Puts them in the data folder of a proxy that has not run yet. One whose name is taken is left as it is.</summary>
@@ -40,10 +41,10 @@ public sealed class ProxyTotalsFiles : IProxyTotals
                     using SafeNode file = SafeFs.OpenChild(data, name, directory: false, SafeAccess.Read);
                     found[name] = SafeFs.ReadAll(file, most);
                 }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // not there, or not one to carry over
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException && !KeptSharing.IsHeld(e)) { }   // not there, or not one to carry over
             }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException && !KeptSharing.IsHeld(e)) { }
         return found;
     }
 

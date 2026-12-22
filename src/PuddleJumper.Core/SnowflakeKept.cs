@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.ComponentModel;
 using System.Text;
 using System.Text.Json;
 using Sgc.Core;
@@ -17,6 +18,7 @@ public interface IProxyKept
     void Save(string root, byte[] content);
 
     /// <summary>The file's content, or null when there is none that can be trusted.</summary>
+    /// <exception cref="IOException">Another program holds it just now (<see cref="KeptSharing.IsHeld"/>).</exception>
     byte[]? Read(string root);
 
     /// <summary>Takes the file away, if it is there.</summary>
@@ -55,7 +57,7 @@ public sealed class ProxyKeptFile : IProxyKept
             using SafeNode file = SafeFs.OpenChild(folder, name, directory: false, SafeAccess.Read);
             return AdminOnly.CheckDescriptor(name, SafeFs.GetSecurity(file)) is null ? SafeFs.ReadAll(file, MaxBytes) : null;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }   // not there, or not one to trust
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException && !KeptSharing.IsHeld(e)) { return null; }   // not there, or not one to trust
     }
 
     /// <inheritdoc />
@@ -89,15 +91,21 @@ public sealed class ProxyKeptFile : IProxyKept
 
 /// <summary>What is kept of sharing that is made again.</summary>
 /// <param name="Settings">Its settings, or null for the starting ones.</param>
-/// <param name="RateMbit">Its speed limit, or 0.</param>
+/// <param name="RateMbit">Its speed limit, 0 for none, or null when Windows did not say: the limit is then left as it is, and goes on holding.</param>
 /// <param name="LimitLost">It may have had a data limit that could not be read back.</param>
 /// <param name="Totals">What it had shared.</param>
-internal sealed record KeptSharing(SnowflakeSettings? Settings, int RateMbit, bool LimitLost, IReadOnlyDictionary<string, byte[]> Totals)
+internal sealed record KeptSharing(SnowflakeSettings? Settings, int? RateMbit, bool LimitLost, IReadOnlyDictionary<string, byte[]> Totals)
 {
     /// <summary>What the file holds. The settings are the settings file's own text, read back by its own strict reader.</summary>
-    private sealed record Saved(string? Settings, int RateMbit, bool LimitLost, Dictionary<string, byte[]>? Totals);
+    private sealed record Saved(string? Settings, int? RateMbit, bool LimitLost, Dictionary<string, byte[]>? Totals);
 
     internal static KeptSharing Nothing(bool limitLost) => new(null, 0, limitLost, new Dictionary<string, byte[]>());
+
+    /// <summary>Whether a read failed only because another program holds the file just now: it says nothing about what is in it, and is worth trying again.</summary>
+    internal static bool IsHeld(Exception e) =>
+        e is IOException && (e.InnerException is Win32Exception inner ? inner.NativeErrorCode : e.HResult & 0xFFFF) is SharingViolation or LockViolation or LockBeingReleased;
+
+    private const int SharingViolation = 32, LockViolation = 33, LockBeingReleased = 742;   // Win32 error codes; the last is ERROR_OPLOCK_BREAK_IN_PROGRESS
 
     /// <summary>Whether there is anything a failed run could lose.</summary>
     internal bool IsWorthSaving => Settings is not null || RateMbit != 0 || LimitLost || Totals.Count != 0;
@@ -115,6 +123,9 @@ internal sealed record KeptSharing(SnowflakeSettings? Settings, int RateMbit, bo
         if (saved is null) { return null; }
         SnowflakeSettings? settings = null;
         bool lost = saved.LimitLost || (saved.Settings is not null && !SnowflakeConf.TryParse(saved.Settings, out settings, out _));
-        return new KeptSharing(settings, Math.Clamp(saved.RateMbit, 0, SnowflakeProxy.MaxMbit), lost, saved.Totals ?? []);
+        return new KeptSharing(settings, saved.RateMbit is { } rate ? Math.Clamp(rate, 0, SnowflakeProxy.MaxMbit) : null, lost, WithContent(saved.Totals));
+
+        // a file with nothing for its content is not one to put back
+        static Dictionary<string, byte[]> WithContent(Dictionary<string, byte[]>? totals) => (totals ?? []).Where(t => t.Value is not null).ToDictionary(StringComparer.Ordinal);
     }
 }

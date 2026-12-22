@@ -342,7 +342,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
 
     public byte[] Read() => ExeUnreadable ? throw new IOException("missing") : ExeBytes;
 
-    public byte[] Read(string root) => Folder is not null && Folder.TryGetValue(SnowflakeLayout.ConfName, out byte[]? bytes) ? bytes : throw new FileNotFoundException("no conf");
+    public byte[] Read(string root) => HeldFile == "settings" ? throw Held() : Folder is not null && Folder.TryGetValue(SnowflakeLayout.ConfName, out byte[]? bytes) ? bytes : throw new FileNotFoundException("no conf");
 
     public void Write(string root, byte[] bytes)
     {

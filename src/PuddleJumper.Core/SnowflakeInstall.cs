@@ -102,6 +102,13 @@ public sealed partial class SnowflakeInstall(
         _ = SnowflakeServiceCommands.Create(service, "x", SnowflakeLayout.ImagePath(root));   // throws for a name that is not plain
 
         if (openSettings) { return update.PlanForInstall(account, EveryoneMayStartAndStop, records, onlyIfNobodyElse: true); }   // its checks refuse sharing that is not there or not ours
+        try { return PlanFor(account); }
+        // Nothing is cleared while a file that would be kept is held: read as gone, it would be lost.
+        catch (IOException e) when (KeptSharing.IsHeld(e)) { return [new(OursStep, _ => throw new ElevatedRefusal(ElevatedWhy.ProxyBusy), Checks: true)]; }
+    }
+
+    private IReadOnlyList<ElevatedStep> PlanFor(string? account)
+    {
         if (sc.Status(service) is null) { return [.. MadeAgain(account, SavedBefore() ?? Kept(serviceThere: false))]; }
         bool folder = files.Exists(root) && !files.LeftEmptyByAnother(root);
         // Its own checks refuse a folder or service that is not provably ours. From the setup program no account is offered as the reader.
@@ -144,7 +151,7 @@ public sealed partial class SnowflakeInstall(
     private bool MustBeMadeAgain()
     {
         try { return FolderIsOurs() && (files.IsUnfinished(root) || SavedBefore() is not null); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return false; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException && !KeptSharing.IsHeld(e)) { return false; }
     }
 
     private bool FolderIsOurs() =>
@@ -181,6 +188,7 @@ public sealed partial class SnowflakeInstall(
     /// What can be kept of sharing that is made again. Only a folder that is safe and whose marker proves it is Puddle Jumper's is read.
     /// With no folder, a service that was ever started by itself had settings, and they are lost; one whose making was cut short had none yet.
     /// </summary>
+    /// <exception cref="IOException">Another program holds one of the files just now (<see cref="KeptSharing.IsHeld"/>).</exception>
     private KeptSharing Kept(bool serviceThere)
     {
         try
@@ -192,7 +200,7 @@ public sealed partial class SnowflakeInstall(
             SnowflakeConf.Salvaged some = SnowflakeConf.Salvage(text);
             return new KeptSharing(Listless(some.Settings), KeptRate(), !some.LimitKnown, KeptTotals());
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException && !KeptSharing.IsHeld(e))
         {
             return KeptSharing.Nothing(limitLost: true);   // there, and it could not be read
         }
@@ -209,14 +217,15 @@ public sealed partial class SnowflakeInstall(
         catch (Exception e) when (SafeFs.IsNotThere(e)) { return null; }
     }
 
-    private int KeptRate()
+    /// <summary>The speed limit, 0 for none, or null when Windows does not say.</summary>
+    private int? KeptRate()
     {
         try
         {
             return limits?.Find(SnowflakeProxy.SpeedLimitName(service)) is { } limit && string.Equals(limit.ExePath, Path.Combine(root, SnowflakeLayout.ExeName), StringComparison.OrdinalIgnoreCase)
                 ? (int)Math.Clamp(limit.BitsPerSecond / 1_000_000L, 0, SnowflakeProxy.MaxMbit) : 0;
         }
-        catch (Exception e) when (WindowsSpeedLimits.IsLookupFailure(e)) { return 0; }
+        catch (Exception e) when (WindowsSpeedLimits.IsLookupFailure(e)) { return null; }
     }
 
     private string? StartTypeNow() => new SnowflakeService(sc, delay).Config(service)?.StartType;

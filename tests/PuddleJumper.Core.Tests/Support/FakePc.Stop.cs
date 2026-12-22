@@ -11,7 +11,12 @@ internal sealed partial class FakePc : IProxyStop, IProxyTotals, IProxyKept
     /// <summary>The totals in the data folder, by file name; they go with the folder.</summary>
     public Dictionary<string, byte[]> Totals { get; set; } = [];
 
-    IReadOnlyDictionary<string, byte[]> IProxyTotals.Read(string root) => FolderRoot == root ? new Dictionary<string, byte[]>(Totals) : [];
+    /// <summary>A file another program holds just now, so reading it fails: "settings", "totals" or "kept".</summary>
+    public string? HeldFile { get; set; }
+
+    private static IOException Held() => new("Cannot open it (error 32).", new System.ComponentModel.Win32Exception(32));   // as SafeFs says it
+
+    IReadOnlyDictionary<string, byte[]> IProxyTotals.Read(string root) => HeldFile == "totals" ? throw Held() : FolderRoot == root ? new Dictionary<string, byte[]>(Totals) : [];
 
     void IProxyTotals.Put(string root, IReadOnlyDictionary<string, byte[]> files)
     {
@@ -36,7 +41,7 @@ internal sealed partial class FakePc : IProxyStop, IProxyTotals, IProxyKept
         SavedBeside = content;
     }
 
-    byte[]? IProxyKept.Read(string root) => SavedBeside;
+    byte[]? IProxyKept.Read(string root) => HeldFile == "kept" ? throw Held() : SavedBeside;
 
     void IProxyKept.Forget(string root)
     {

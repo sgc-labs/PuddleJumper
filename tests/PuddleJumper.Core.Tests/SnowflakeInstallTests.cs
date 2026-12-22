@@ -548,6 +548,41 @@ public sealed class SnowflakeInstallTests
         HasEverything(pc);
     }
 
+    [Theory]
+    [InlineData("settings", false)]
+    [InlineData("totals", false)]
+    [InlineData("kept", false)]
+    [InlineData("settings", true)]
+    [InlineData("totals", true)]
+    [InlineData("kept", true)]
+    public async Task AFileAnotherProgramHoldsIsNotTakenForOneThatIsGone(string held, bool serviceThere)
+    {
+        FakePc pc = await ToBeMadeAgainAsync();
+        if (serviceThere) { (pc.ServiceState, pc.ServiceRecord, pc.Unfinished) = ("STOPPED", RegistryServiceRecords.RecordValue, true); }
+        Dictionary<string, byte[]> before = new(pc.Folder!);
+        pc.HeldFile = held;
+        ElevatedResult r = await RunAsync(pc);
+        Assert.Equal((false, ElevatedWhy.ProxyBusy), (r.Done, r.Why));   // "Wait a minute, then try again."
+        Assert.DoesNotContain("folder remove", pc.Log);
+        Assert.DoesNotContain("sc delete", pc.Log);
+        Assert.Equal(before, pc.Folder);
+        Assert.Equal(MonthSoFar, pc.Totals["state.json"]);
+        pc.HeldFile = null;
+        Assert.True((await RunAsync(pc)).Done);
+        HasEverything(pc);
+    }
+
+    [Fact]
+    public async Task ASpeedLimitWindowsDoesNotTellIsLeftInPlace()
+    {
+        FakePc pc = await ToBeMadeAgainAsync();
+        pc.FindLimitFault = new System.Management.ManagementException();
+        IReadOnlyList<ElevatedStep> steps = Install(pc).Plan(new Dictionary<string, JsonElement>());
+        pc.FindLimitFault = null;   // Windows answers again before the folder is made: a limit taken for none would be cleared there
+        foreach (ElevatedStep step in steps) { await step.Do(CancellationToken.None); }
+        HasEverything(pc);
+    }
+
     [Fact]
     public async Task NothingIsClearedBeforeWhatIsKeptIsSaved()
     {
@@ -627,6 +662,8 @@ public sealed class SnowflakeInstallTests
         KeptSharing odd = KeptSharing.From(Encoding.ASCII.GetBytes("{\"Settings\":\"not settings\"}"))!;
         Assert.True(odd.LimitLost);
         Assert.Null(odd.Settings);
+        Assert.Empty(KeptSharing.From(Encoding.ASCII.GetBytes("{\"Totals\":{\"state.json\":null}}"))!.Totals);
+        Assert.Null(KeptSharing.From((kept with { RateMbit = null }).ToBytes())!.RateMbit);   // still not known, never "none"
     }
 
     // ---- switched off

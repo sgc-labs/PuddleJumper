@@ -66,13 +66,13 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
     /// Another Snowflake proxy, or services that cannot be read, still do.</item>
     /// <item>With <paramref name="startNow"/> false the service is left not running; Windows starts it, stopped, when the PC next starts.</item>
     /// <item><paramref name="keep"/> and <paramref name="keepRateMbit"/> are the settings and the speed limit of a folder of ours whose service is gone:
-    /// they are used in place of the starting ones (the port is chosen again).</item>
+    /// they are used in place of the starting ones (the port is chosen again). A speed limit of null is one Windows did not tell: it is left as it is.</item>
     /// <item><paramref name="stopContent"/> is what the stop says (<see cref="ProxyStop.NoTime"/> when null).</item>
     /// <item><paramref name="putTotals"/> puts what was shared before in the new data folder, before the program first runs.</item>
     /// <item><paramref name="again"/> saves what was kept before anything is cleared, and takes that away once the new sharing holds it.</item>
     /// </list>
     /// </summary>
-    internal IReadOnlyList<ElevatedStep> PlanForInstall(string? readerSid, IProxyStop stop, bool everyone, bool startNow = true, SnowflakeSettings? keep = null, int keepRateMbit = 0,
+    internal IReadOnlyList<ElevatedStep> PlanForInstall(string? readerSid, IProxyStop stop, bool everyone, bool startNow = true, SnowflakeSettings? keep = null, int? keepRateMbit = 0,
         byte[]? stopContent = null, Action? putTotals = null, WhileMadeAgain? again = null)
     {
         ArgumentNullException.ThrowIfNull(stop);
@@ -80,12 +80,12 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         SnowflakeSettings settings = keep ?? StartingSettings;
         _ = SnowflakeConf.Write(settings);
         _ = SnowflakeServiceCommands.Create(service, DisplayName, SnowflakeLayout.ImagePath(root));
-        int rate = keepRateMbit is > 0 and <= SnowflakeProxy.MaxMbit && limits is not null ? keepRateMbit : 0;
-        return new Run(this, readerSid, settings, rate, bridgeAccepted: false, notCheckedAccepted: false, new ForInstall(stop, everyone, startNow, stopContent ?? ProxyStop.NoTime, putTotals, again)).Steps();
+        int rate = keepRateMbit is int kept and > 0 and <= SnowflakeProxy.MaxMbit && limits is not null ? kept : 0;
+        return new Run(this, readerSid, settings, rate, bridgeAccepted: false, notCheckedAccepted: false, new ForInstall(stop, everyone, startNow, stopContent ?? ProxyStop.NoTime, putTotals, again, LeavesLimit: keepRateMbit is null)).Steps();
     }
 
     /// <summary>What a set-up by the setup program does differently (<see cref="PlanForInstall"/>).</summary>
-    private sealed record ForInstall(IProxyStop Stop, bool Everyone, bool StartNow, byte[] StopContent, Action? PutTotals, WhileMadeAgain? Again);
+    private sealed record ForInstall(IProxyStop Stop, bool Everyone, bool StartNow, byte[] StopContent, Action? PutTotals, WhileMadeAgain? Again, bool LeavesLimit);
 
     /// <summary>What was kept of sharing that is made again, outside its folder while that is cleared.</summary>
     /// <param name="Save">Writes it; done again it writes the same.</param>
@@ -291,7 +291,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             }
             setup.Files.Create(setup.Root, _serviceSid, userSid, contents);
             _folderMade = true;
-            if (rateMbit == 0) { ClearLeftLimit(); }
+            if (rateMbit == 0 && install?.LeavesLimit != true) { ClearLeftLimit(); }
             return Task.CompletedTask;
         }
 
