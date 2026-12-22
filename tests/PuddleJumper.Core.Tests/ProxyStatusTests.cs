@@ -1044,6 +1044,7 @@ public sealed class ProxyStatusTests
             Assert.Equal(offered, view.Summary.OffersSettings);
             Assert.Equal(offered, view.Summary.SettingsAskFirst);
             Assert.Equal(stopped ? "Stopped" : "Sharing", view.Summary.Headline);
+            Assert.Equal(stopped ? "It stays off until you start it." : offered ? "Open Settings to see the numbers." : "Numbers are not shown on this Windows account.", view.Summary.Line);
             Assert.True(view.Summary.HasNoSharingHere);
             Assert.Equal(stopped ? ControlAction.Start : ControlAction.Stop, view.Action);
             Assert.Equal(offered, TrayModel.Of(view).Menu.Any(m => m.Command == TrayCommand.Settings));

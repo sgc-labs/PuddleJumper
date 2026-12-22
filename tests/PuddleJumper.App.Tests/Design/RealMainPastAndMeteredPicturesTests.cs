@@ -160,6 +160,7 @@ public sealed class RealMainPastAndMeteredPicturesTests
         status.NoteStopped(false);
         MainWindow w = Shown(null, mode, text, _ => { }, status);
         Assert.Equal("Sharing", w.AHero.Headline);
+        Assert.Equal("Open Settings to see the numbers.", w.AHero.Line);
         Assert.True(w.ASettings.IsVisible);
         Assert.NotNull(w.ASettings.ContentTemplate);
         Draw(w, "settings-ask", mode, text);

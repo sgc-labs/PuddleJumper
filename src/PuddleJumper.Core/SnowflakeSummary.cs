@@ -163,6 +163,9 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>What a Windows account that may not read the numbers is told while sharing is on.</summary>
     internal const string NoNumbersLine = "Numbers are not shown on this Windows account.";
 
+    /// <summary>The same where no account sees them yet and this one may (<see cref="SettingsAskFirst"/>).</summary>
+    internal const string OpenSettingsLine = "Open Settings to see the numbers.";
+
     /// <summary>
     /// Sharing is on, and its numbers are closed to this Windows account. Windows says only that the service is on, so Learn more says that it may be paused by itself.
     /// </summary>

@@ -197,6 +197,7 @@ public sealed class ProxyStatus
         ProxyView view = Offered(reading, summary, action, now);
         bool settingsAsk = AccountCanBeNamed && _details is { Closed: true, NobodyNamed: true } && !notSetUp && !damaged && !missing && !off;   // where something has to be put right, Start sharing comes first
         if (reading is null && (notSetUp || damaged || _details.Closed) && !unseen) { view = view with { Summary = view.Summary with { HasNoSharingHere = true, SettingsAskFirst = settingsAsk } }; }   // last: the words for this account are found by the state's own summary
+        if (view.Summary is { SettingsAskFirst: true, Line: SnowflakeSummary.NoNumbersLine }) { view = view with { Summary = view.Summary with { Line = SnowflakeSummary.OpenSettingsLine } }; }
         Current = view;
         Changed?.Invoke(view);
         return view;
