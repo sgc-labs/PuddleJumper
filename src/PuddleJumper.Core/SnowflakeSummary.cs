@@ -18,7 +18,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>True when the tray tooltip says the line as well as the headline: a stop that ends by itself, whose line says when (#252).</summary>
     public bool LineInTooltip { get; init; }
 
-    /// <summary>True where there are no numbers and no settings for this Windows account to see: nothing is set up, or they are closed to it. The window then shows no time and no Settings.</summary>
+    /// <summary>True where there are no settings for this Windows account to see, and no numbers but the hourly ones: nothing is set up, or they are closed to it. The window then shows no time and no Settings.</summary>
     public bool HasNoSharingHere { get; init; }
 
     /// <summary>True where no account sees the numbers and settings yet and this one may: Settings is there, and Windows asks for permission before it opens.</summary>
@@ -184,18 +184,33 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>The same, said where a press of Start sharing ends without starting it.</summary>
     public const string SettingsWereResetSentence = "Settings were reset. Check them in Settings first.";
 
-    /// <summary>What a Windows account that may not read the numbers is told while sharing is on.</summary>
+    /// <summary>What a Windows account that may not open the sharing's folder is told while sharing is on.</summary>
     internal const string NoNumbersLine = "It may be paused.";
+
+    /// <summary>Learn more on such an account. The hourly numbers are not there for up to an hour after sharing starts, or the PC wakes (<see cref="SharedNumbers"/>).</summary>
+    internal const string HourlyMore = "Numbers here update every hour. " + CanPause;
+
+    /// <summary>The same where there is no place for them, so none will come: the set-up or the update could not make it.</summary>
+    internal const string NeverNumbersMore = "Numbers are not shown on this Windows account. " + CanPause;
+
+    private const string CanPause = "Sharing can pause by itself, for example on battery.";
 
     /// <summary>The same where no account sees them yet and this one may (<see cref="SettingsAskFirst"/>).</summary>
     internal const string OpenSettingsLine = "It may be paused. Settings shows the numbers.";
+
+    /// <summary>The same line once the hourly numbers are there: they are of that time, not of now.</summary>
+    internal static string NumbersUpTo(SharedNumbers numbers)
+    {
+        ArgumentNullException.ThrowIfNull(numbers);
+        return NoNumbersLine + " Numbers up to " + numbers.Written.ToLocalTime().ToString("t", CultureInfo.CurrentCulture) + ".";
+    }
 
     /// <summary>
     /// Sharing is on, and its numbers are closed to this Windows account. Windows says only that the service is on, not whether sharing paused itself: the line says so, here and in the tray, and nothing is green.
     /// </summary>
     public static SnowflakeSummary SharingWithoutNumbers { get; } = new(SummaryLevel.Paused, "Sharing is on", NoNumbersLine)
     {
-        More = "Numbers are not shown on this Windows account. Sharing can pause by itself, for example on battery.",
+        More = HourlyMore,
         LineInTooltip = true,
         HasNoSharingHere = true,
     };
@@ -342,6 +357,16 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         }
         long open = reading.State == ProxyState.Running ? Math.Max(0, reading.ClientsNow) : 0;   // the headline counts people only while it runs
         return [Figure1("today", "today", Plus(reading.DayConnections, open), reading.DayKB), Figure1(since, spoken, Plus(reading.PeriodConnections, open), reading.PeriodKB)];
+    }
+
+    /// <summary>
+    /// The same two figures from the numbers every account may see: the connections that ended, and the data. The month's says "this month" with no date, for the screen
+    /// reader too: when the totals were first made is not among them, and the period's own start may be earlier.
+    /// </summary>
+    public static IReadOnlyList<Figure> Figures(SharedNumbers numbers)
+    {
+        ArgumentNullException.ThrowIfNull(numbers);
+        return [Figure1("today", "today", numbers.DayConnections, numbers.DayKB), Figure1("this month", "this month", numbers.MonthConnections, numbers.MonthKB)];
     }
 
     /// <summary>The card's words with the date's day and month kept on one line: at large text a card no longer splits "1 Dec" in two. What is spoken keeps plain spaces.</summary>

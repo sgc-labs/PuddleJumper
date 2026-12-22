@@ -25,6 +25,7 @@ Other people's data, encrypted. It goes to the Tor Project's Snowflake server an
 | What | Where |
 |---|---|
 | Your settings, and the totals of connections and data, with each month's for the last 24 months and each day's for the last 30 days | `ProgramData\SGC Labs\Snowflake` |
+| The connections and data of today and this month, and whether the Tor Project's servers answered, for every account on the PC to read | sharing's own part of the Windows registry |
 | When you last stopped sharing, until you start it again | the same folder |
 | A log, about 2 MB at most, with addresses removed | the same folder |
 | A log of crashes, in two files that are about 1.3 MB at most together. The newest crash can hold internet addresses, yours or other people's, until the sharing program next starts | the same folder |

@@ -58,7 +58,7 @@ Once the install has succeeded, Windows Installer runs the app's helper as the s
 | Account | `NT AUTHORITY\LocalService`, with its own service SID and one privilege, `SeChangeNotifyPrivilege` |
 | Program | `C:\ProgramData\SGC Labs\Snowflake\sgc-snowflake.exe`, whose SHA-256 must be the one this version was built with |
 | Who can start and stop sharing | everyone signed in at the PC, standard accounts included. The service itself can be stopped by administrators and the one account below, and changed or deleted only by administrators |
-| Who sees the numbers and settings | administrators, and one account: the one that had them before an update, or the one that approved a first install while signed in. After a first install as the system, or with the password of an account that is not signed in, there is none, until an administrator presses **Settings** and approves |
+| Who sees all the numbers, and the settings | administrators, and one account: the one that had them before an update, or the one that approved a first install while signed in. After a first install as the system, or with the password of an account that is not signed in, there is none, until an administrator presses **Settings** and approves |
 | Firewall rule | `SgcLabs-SgcSnowflake-HomeNetwork`, which only blocks: see [The local network](#the-local-network) |
 | Speed limit | held by the sharing program itself. A Windows QoS policy from an earlier version, `SgcLabs-SgcSnowflake`, is removed once the program holds the limit |
 | Event log source | `SgcSnowflake`, in the Application log. A failed start, or a stop or pause that could not be kept, goes there even with **Keep logs** off |
@@ -135,6 +135,7 @@ A separate network segment is the cautious place for such a PC.
 | `...\data\stopped` | there while sharing is stopped: it keeps sharing off after a restart |
 | `...\data\snowflake.log`, `snowflake.log.1` | starts, stops, connections and errors, 1 MB each at most. Addresses are replaced with `[scrubbed]` |
 | `...\data\crash.log`, `crash.log.1` | crashes, about 1.3 MB at most together. The newest can hold addresses until the sharing program next starts |
+| `HKLM\SYSTEM\CurrentControlSet\Services\SgcSnowflake\Parameters`, value `Summary` | the day's and the month's connections and data, and whether the servers answered, for every account to read |
 | `C:\Program Files\PuddleJumper\current\support\support.log` | what the helper did, 32 KB at most, with no names, paths or addresses. Every account can read it |
 | `%LOCALAPPDATA%\SGC Labs\Puddle Jumper\windows.json` | where that person left the app's windows |
 | `%TEMP%\Puddle_Jumper_*.log` | setup's own logs, with the account name and the PC's name in them, in the Temp folder of the person who ran it |

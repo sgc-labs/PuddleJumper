@@ -13,7 +13,7 @@ namespace PuddleJumper.Core;
 /// </summary>
 public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IProxyFiles files, IProxyRuntime runtime, ISnowflakeExeSource exe, string pinnedSha256, string root,
     string service = SnowflakeProxy.ServiceName, Func<DateTime>? now = null, Func<TimeSpan, CancellationToken, Task>? delay = null, Func<int, int>? random = null, IPcInventory? inventory = null, ISpeedLimits? limits = null, IGeoIpSource? geoIp = null,
-    IHomeNetworkBlocks? blocks = null, IServiceRecords? records = null, Func<bool>? home = null) : IElevatedOperation
+    IHomeNetworkBlocks? blocks = null, IServiceRecords? records = null, Func<bool>? home = null, ISharedNumbersKey? numbers = null) : IElevatedOperation
 {
     /// <summary>The speed limit an earlier version left in Windows.</summary>
     private readonly OldSpeedLimit _oldLimit = new(limits, service, root, home);
@@ -256,6 +256,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             setup.Records?.Write(setup.Service);   // next, so a set-up cut short from here on leaves a service the removal from Windows' list knows as ours
             await _service.MakeOursAsync(setup.Service, ct).ConfigureAwait(false);
             _serviceSid = ServiceIdentity.Sid(setup.Service);   // worked out as Windows does, not read from sc showsid, whose label Windows translates
+            _ = setup.Numbers?.Make(setup.Service);   // without it only the numbers for the other accounts are missing, so the set-up goes on; it goes with the service
         }
 
         private Task UndoService(CancellationToken ct) => _serviceMade ? _service.DeleteAsync(setup.Service, ct) : Task.CompletedTask;
@@ -466,6 +467,8 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
     internal string? LookForBlock() => blocks is null ? null : FirewallService.FindBlock(blocks, service, sc);
 
     private IServiceRecords? Records => records;
+
+    private ISharedNumbersKey? Numbers => numbers;
 
     private ISnowflakeExeSource Exe => exe;
 

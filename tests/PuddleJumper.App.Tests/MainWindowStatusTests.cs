@@ -559,6 +559,38 @@ public sealed class MainWindowStatusTests
         w.Close();
     });
 
+    [Fact]
+    public void AnotherAccountSeesTheHourlyNumbersAndTheyGoWhenSharingStops() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        ControlResult now = ControlResult.Done;
+        SharedNumbers? hourly = null;
+        DateTimeOffset clock = Taken;
+        PjWindow w = new(new ProxyStatus { AccountCanApprove = false })
+        {
+            Read = _ => Task.FromResult<SnowflakeReading?>(null),
+            Probe = _ => Task.FromResult(now),
+            Details = (_, _) => Task.FromResult(new ServiceDetails(Closed: true, Numbers: now == ControlResult.Done ? hourly : null)),
+            Clock = () => clock,
+            Settle = TimeSpan.Zero,
+            RunAction = (_, _) => { now = ControlResult.Paused; return Task.FromResult(ControlResult.Done); },
+        };
+        Poll(w);
+        Assert.Equal(Visibility.Collapsed, w.AFigures.Visibility);
+        hourly = new SharedNumbers(Taken, 5, 350, DateOnly.FromDateTime(Taken.LocalDateTime), 41, 4600);
+        clock += TimeSpan.FromSeconds(31);   // Windows is asked again every half minute
+        Poll(w);
+        Assert.Equal("Sharing", w.AHero.Headline);
+        Assert.StartsWith("It may be paused. Numbers up to ", w.AHero.Line, StringComparison.Ordinal);
+        Assert.Equal(Visibility.Visible, w.AFigures.Visibility);
+        Assert.Equal(Visibility.Collapsed, w.ASettings.Visibility);
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal("Stopped", w.AHero.Headline);
+        Assert.Equal(Visibility.Collapsed, w.AFigures.Visibility);
+        w.Close();
+    });
+
     // ---- where no account sees the numbers and settings ----
 
     /// <summary>A window on an administrator's account where nobody is named, with a helper that answers this.</summary>

@@ -17,7 +17,7 @@ namespace PuddleJumper.App.Tests.Design;
 /// <param name="Action">The one button, or null for none.</param>
 /// <param name="Figures">Whether the two figures show (not before the first Start, nor where there is no reading).</param>
 /// <param name="Learn">What the closed "Learn more" holds.</param>
-/// <param name="NoNumbers">Whether there are no numbers and no settings for this Windows account: no Settings, and no time it was last looked at.</param>
+/// <param name="NoNumbers">Whether this Windows account sees no settings, and no numbers but the hourly ones: no Settings, and no time it was last looked at.</param>
 public sealed record MainMockState(string Name, SummaryLevel Level, string Headline, string Line, string? Action, bool Figures, string Learn, bool NoNumbers = false)
 {
     private const string FirstLine = "People whose internet is censored will connect through this PC. They can see its internet address.";
@@ -30,9 +30,13 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
     public static MainMockState NeedsAdministrator { get; } = new("needs administrator", SummaryLevel.Paused, "Not sharing yet", "An administrator has to start sharing.", null, false,
         FirstLine + " " + SnowflakeSummary.AskAnAdministrator, NoNumbers: true);
 
-    /// <summary>Another Windows account's view while sharing is on: whether it shares, and the button, and no numbers or settings.</summary>
+    /// <summary>Another Windows account's view while sharing is on: whether it shares, the button and the hourly numbers, and no settings.</summary>
+    public static MainMockState SharingHourly { get; } = new("sharing, hourly numbers", SummaryLevel.Paused, "Sharing is on", "It may be paused. Numbers up to 10:00 AM.", "Stop sharing", true,
+        "Numbers here update every hour. Sharing can pause by itself, for example on battery.", NoNumbers: true);
+
+    /// <summary>The same before the first hour is written: whether it shares, and the button.</summary>
     public static MainMockState SharingNoNumbers { get; } = new("sharing, no numbers", SummaryLevel.Paused, "Sharing is on", "It may be paused.", "Stop sharing", false,
-        "Numbers are not shown on this Windows account. Sharing can pause by itself, for example on battery.", NoNumbers: true);
+        "Numbers here update every hour. Sharing can pause by itself, for example on battery.", NoNumbers: true);
 
     /// <summary>The same while a person has stopped it.</summary>
     public static MainMockState StoppedNoNumbers { get; } = new("stopped, no numbers", SummaryLevel.Paused, "Stopped", "It stays off until you start it.", "Start sharing", false,
@@ -96,7 +100,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
     /// <summary>What the app has been told, in each state that is known without a reading; null for every other state.</summary>
     internal static ProxyStatus? WithoutReading(string name)
     {
-        ProxyStatus status = new() { HasShared = () => name != ReadyToStart.Name, AccountCanApprove = name != NeedsAdministrator.Name && name != SharingNoNumbers.Name && name != StoppedNoNumbers.Name };
+        ProxyStatus status = new() { HasShared = () => name != ReadyToStart.Name, AccountCanApprove = name != NeedsAdministrator.Name && name != SharingHourly.Name && name != SharingNoNumbers.Name && name != StoppedNoNumbers.Name };
         if (name == ReadyToStart.Name)
         {
             status.NoteDetails(new ServiceDetails(Stop: new StopFound(true)));   // the installer's own stop, which says no time
@@ -108,10 +112,11 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
             status.NotePaused();
         }
         else if (name == NeedsAdministrator.Name) { status.NoteNotInstalled(); }
-        else if (name == SharingNoNumbers.Name || name == StoppedNoNumbers.Name)
+        else if (name == SharingHourly.Name || name == SharingNoNumbers.Name || name == StoppedNoNumbers.Name)
         {
-            status.NoteDetails(new ServiceDetails(Closed: true));
-            if (name == SharingNoNumbers.Name) { status.NoteStopped(false); } else { status.NotePaused(); }
+            SharedNumbers hourly = new(new DateTimeOffset(new DateTime(2026, 12, 2, 10, 0, 0, DateTimeKind.Local)), 5, 350, new DateOnly(2026, 12, 1), 41, 4600);
+            status.NoteDetails(new ServiceDetails(Closed: true, Numbers: name == SharingHourly.Name ? hourly : null));
+            if (name != StoppedNoNumbers.Name) { status.NoteStopped(false); } else { status.NotePaused(); }
         }
         else if (name == NeedsPuttingRight.Name)
         {
@@ -127,7 +132,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
     }
 
     /// <summary>The states the pictures show.</summary>
-    public static IReadOnlyList<MainMockState> All { get; } = [ReadyToStart, NeedsAdministrator, SharingNoNumbers, StoppedNoNumbers, StartingSoon, Ready, Limited, Helping, Stopped, Warning, Problem, Update, NeedsPuttingRight, SettingsReset, SwitchedOff, ProgramMissing, ProgramAndCopyMissing, ProgramBlocked];
+    public static IReadOnlyList<MainMockState> All { get; } = [ReadyToStart, NeedsAdministrator, SharingHourly, SharingNoNumbers, StoppedNoNumbers, StartingSoon, Ready, Limited, Helping, Stopped, Warning, Problem, Update, NeedsPuttingRight, SettingsReset, SwitchedOff, ProgramMissing, ProgramAndCopyMissing, ProgramBlocked];
 }
 
 /// <summary>The new main window as a mock-up (gallery only), assembled from the design system's components.</summary>

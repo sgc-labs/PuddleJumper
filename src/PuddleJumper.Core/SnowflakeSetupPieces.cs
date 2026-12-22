@@ -62,6 +62,16 @@ public static partial class SnowflakeLayoutRights
         return $"D:AI(A;ID;FA;;;BA)(A;ID;FA;;;SY)(A;ID;{ChangeRights};;;{serviceSid})(A;ID;WD;;;{serviceSid}){Reader("ID", userSid)}(A;ID;RC;;;OW)";
     }
 
+    /// <summary>
+    /// SDDL for the key with the numbers every account may see (<see cref="SharedNumbers"/>). Every account can read it; the service can also set values in it, but not delete it,
+    /// change its rights or make keys. Nothing is inherited from the service's key.
+    /// </summary>
+    public static string NumbersKeySddl(string serviceSid)
+    {
+        RequireServiceSid(serviceSid);
+        return $"O:BAD:P(A;;KA;;;BA)(A;;KA;;;SY)(A;;KR;;;BU)(A;;0x2;;;{serviceSid})";   // 0x2: KEY_SET_VALUE
+    }
+
     private static void RequireServiceSid(string serviceSid)
     {
         ArgumentNullException.ThrowIfNull(serviceSid);

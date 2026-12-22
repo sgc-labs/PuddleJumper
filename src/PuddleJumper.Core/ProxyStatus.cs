@@ -7,6 +7,12 @@ public sealed record ProxyView(SnowflakeReading? Reading, SnowflakeSummary Summa
 {
     /// <summary>This account has never started sharing, so its Start belongs in the window, which asks about Tor first: the tray offers none.</summary>
     public bool StartsInWindow { get; init; }
+
+    /// <summary>The hourly numbers, where sharing is on and its folder is closed to this account; otherwise null.</summary>
+    public SharedNumbers? Shared { get; init; }
+
+    /// <summary>The two figures to show, or null when nothing is known to show.</summary>
+    public IReadOnlyList<SnowflakeSummary.Figure>? Figures => Reading is { } reading ? SnowflakeSummary.Figures(reading) : Shared is { } shared ? SnowflakeSummary.Figures(shared) : null;
 }
 
 /// <summary>
@@ -216,7 +222,10 @@ public sealed class ProxyStatus
         ProxyView view = Offered(reading, summary, action, now);
         bool settingsAsk = AccountCanBeNamed && !_settingsRefused && _details is { Closed: true, NobodyNamed: true } && !notSetUp && !damaged && !missing && !off;   // where something has to be put right, Start sharing comes first
         if (reading is null && (notSetUp || (damaged && !resetFirst) || _details.Closed) && !unseen) { view = view with { Summary = view.Summary with { HasNoSharingHere = true, SettingsAskFirst = settingsAsk } }; }   // last: the words for this account are found by the state's own summary
+        if (_details.NoPlaceForNumbers && view.Summary.More == SnowflakeSummary.HourlyMore) { view = view with { Summary = view.Summary with { More = SnowflakeSummary.NeverNumbersMore } }; }
         if (view.Summary is { SettingsAskFirst: true, Line: SnowflakeSummary.NoNumbersLine }) { view = view with { Summary = view.Summary with { Line = SnowflakeSummary.OpenSettingsLine } }; }
+        // The hourly numbers, only while sharing is on: a stop would leave them standing for an hour or two and then take them away.
+        if (silent && _details is { Closed: true, Numbers: { } numbers }) { view = view with { Shared = numbers, Summary = view.Summary with { Line = SnowflakeSummary.NumbersUpTo(numbers) } }; }
         if (view.Action is ControlAction.Start or ControlAction.PutRight && !HasStarted()) { view = view with { StartsInWindow = true }; }
         bool sharing = !before && (reading is { State: ProxyState.Running } || (silent && _details.Closed));
         if (Pc is not null && sharing) { view = view with { Summary = PcNotices.Apply(view.Summary, reading, sharing, Pc.Look(PcNotices.Failing(reading) != FailingTraffic.None, now), AccountCanApprove) }; }

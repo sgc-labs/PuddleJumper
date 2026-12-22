@@ -44,7 +44,7 @@ namespace PuddleJumper.Core;
 /// <param name="home">Whether this is Windows Home, where such a limit never did anything; by default Windows is asked.</param>
 public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProxyConf conf, IProxyProgram program, ISnowflakeExeSource installed, string pinnedSha256,
     IProxyLists lists, IGeoIpSource? geoIp, IProxyRuntime runtime, string root, string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, IHomeNetworkBlocks? blocks = null,
-    IProxyStop? stop = null, ISpeedLimits? limits = null, Func<bool>? home = null) : IElevatedOperation
+    IProxyStop? stop = null, ISpeedLimits? limits = null, Func<bool>? home = null, ISharedNumbersKey? numbers = null) : IElevatedOperation
 {
     private readonly OldSpeedLimit _oldLimit = new(limits, service, root, home);
 
@@ -328,6 +328,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             // several, they stay open to this one, and the next run sets both again.
             _openedToSomeone = _nobodyBefore && _reader is not null;   // before the call: it may fail half-way
             op.Files.ProtectFolders(op.Root, ServiceIdentity.Sid(op.Service), _reader);
+            _ = op.Numbers?.Make(op.Service);   // sharing set up by an earlier version has none; as in the set-up, a failure stops nothing, and there is nothing to undo
             if (_work != Work.Swap) { return; }
             string? state = await SettledAsync(ct).ConfigureAwait(false);   // a start, a stop or a pause still going on is waited for, as the settings change waits for it
             if (state is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
@@ -634,6 +635,8 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
     private IProxyLists Lists => lists;
 
     private IProxyStop? StopFile => stop;
+
+    private ISharedNumbersKey? Numbers => numbers;
 
     private IGeoIpSource? GeoIp => geoIp;
 

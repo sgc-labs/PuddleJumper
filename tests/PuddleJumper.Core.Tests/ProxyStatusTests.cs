@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.Globalization;
+
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>What the window and the tray share about the proxy between readings.</summary>
@@ -1130,24 +1132,67 @@ public sealed class ProxyStatusTests
     }
 
     [Theory]
-    [InlineData(true, true, true)]     // nobody named, an administrator
-    [InlineData(true, false, false)]   // nobody named, a standard account
-    [InlineData(false, true, false)]   // somebody named already
-    public void SettingsAreOfferedWhereNobodyIsNamedToAnAdministratorOnly(bool nobody, bool administrator, bool offered)
+    [InlineData(true, true, true, false)]     // nobody named, an administrator
+    [InlineData(true, false, false, false)]   // nobody named, a standard account
+    [InlineData(false, true, false, false)]   // somebody named already
+    [InlineData(true, true, true, true)]      // the same, where no hourly numbers will come
+    [InlineData(true, false, false, true)]
+    [InlineData(false, true, false, true)]
+    public void SettingsAreOfferedWhereNobodyIsNamedToAnAdministratorOnly(bool nobody, bool administrator, bool offered, bool noPlace)
     {
         foreach (bool stopped in new[] { false, true })
         {
             ProxyStatus s = new() { AccountCanApprove = administrator, AccountCanBeNamed = administrator };
-            s.NoteDetails(new ServiceDetails(Closed: true, NobodyNamed: nobody));
+            s.NoteDetails(new ServiceDetails(Closed: true, NobodyNamed: nobody, NoPlaceForNumbers: noPlace));
             if (stopped) { s.NotePaused(); } else { s.NoteStopped(false); }
             ProxyView view = s.Show(null, DateTimeOffset.Now);
             Assert.Equal(offered, view.Summary.OffersSettings);
             Assert.Equal(offered, view.Summary.SettingsAskFirst);
             Assert.Equal(stopped ? "Stopped" : "Sharing is on", view.Summary.Headline);
             Assert.Equal(stopped ? "It stays off until you start it." : offered ? "It may be paused. Settings shows the numbers." : "It may be paused.", view.Summary.Line);
+            if (!stopped) { Assert.StartsWith(noPlace ? "Numbers are not shown on this Windows account." : "Numbers here update every hour.", view.Summary.More, StringComparison.Ordinal); }
             Assert.True(view.Summary.HasNoSharingHere);
             Assert.Equal(stopped ? ControlAction.Start : ControlAction.Stop, view.Action);
             Assert.Equal(offered, TrayModel.Of(view).Menu.Any(m => m.Command == TrayCommand.Settings));
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnotherAccountSeesTheHourlyNumbersOnlyWhileSharingIsOn(bool offered)
+    {
+        CultureInfo before = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-GB");
+        try
+        {
+            DateTimeOffset hour = new(new DateTime(2026, 12, 23, 14, 0, 0, DateTimeKind.Local));
+            SharedNumbers numbers = new(hour.ToUniversalTime(), 8, 350, new DateOnly(2026, 12, 1), 44, 4600);
+            ProxyStatus s = new() { AccountCanApprove = offered, AccountCanBeNamed = offered };
+            s.NoteDetails(new ServiceDetails(Closed: true, NobodyNamed: offered, Numbers: numbers));
+            s.NoteStopped(false);
+            ProxyView on = s.Show(null, hour);
+            Assert.Equal("Sharing", on.Summary.Headline);
+            Assert.Equal("It may be paused. Numbers up to 14:00.", on.Summary.Line);
+            Assert.Equal(offered, on.Summary.SettingsAskFirst);
+            Assert.True(on.Summary.HasNoSharingHere);
+            Assert.Equal(["Connections today", "Connections this month"], on.Figures!.Select(f => f.Label));
+            Assert.Equal(["8", "44"], on.Figures!.Select(f => f.Number));
+            Assert.Equal(SnowflakeSummary.Figures(numbers), on.Figures);
+            Assert.DoesNotContain("14:00", TrayModel.Of(on).Tooltip, StringComparison.Ordinal);
+
+            s.NotePaused();   // stopped: they would stand still, then go
+            ProxyView off = s.Show(null, hour);
+            Assert.Equal("It stays off until you start it.", off.Summary.Line);
+            Assert.Null(off.Figures);
+
+            s.NoteDetails(new ServiceDetails(Numbers: numbers));   // the folder is open to this account: its own numbers are the ones to show
+            s.NoteStopped(false);
+            Assert.Null(s.Show(null, hour).Figures);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = before;
         }
     }
 

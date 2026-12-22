@@ -185,7 +185,7 @@ public partial class MainWindow : Window
         // The lock-in (DESIGN_SYSTEM.md section 9.3): plays when sharing connects after this window showed it paused or not working,
         // never for the state the window opened on or was still checking. The hero plays it only when visible and Windows allows motion.
         if (summary.Level == SummaryLevel.Good && before is { Summary: { IsLooking: false, Level: SummaryLevel.Paused or SummaryLevel.Problem } }) { _ = AHero.LockIn(); }
-        ShowFigures(summary.StartsInWindow ? null : reading);   // before the first Start there is nothing to count, and two zeros beside what to read first would only be in the way
+        ShowFigures(summary.StartsInWindow ? null : view.Figures);   // before the first Start there is nothing to count, and two zeros beside what to read first would only be in the way
         ShowPast(reading?.PastMonths ?? []);
         string countries = reading is null || !CountsOn ? string.Empty : CountryNames.Sentence(reading.Countries);   // nothing at all while the proxy does not count by country
         ACountries.Text = countries;
@@ -288,12 +288,11 @@ public partial class MainWindow : Window
         if (more.Length == 0) { ALearn.IsExpanded = false; }
     }
 
-    /// <summary>Shows the two figures, or nothing while there is no reading (the numbers of a proxy that did not answer would be a guess).</summary>
-    private void ShowFigures(SnowflakeReading? reading)
+    /// <summary>Shows the two figures, or nothing while there are none (the numbers of a proxy that did not answer would be a guess).</summary>
+    private void ShowFigures(IReadOnlyList<SnowflakeSummary.Figure>? figures)
     {
-        AFigures.Visibility = reading is null ? Visibility.Collapsed : Visibility.Visible;
-        if (reading is null) { return; }
-        IReadOnlyList<SnowflakeSummary.Figure> figures = SnowflakeSummary.Figures(reading);
+        AFigures.Visibility = figures is null ? Visibility.Collapsed : Visibility.Visible;
+        if (figures is null) { return; }
         Fill(AToday, figures[0]);
         Fill(ASince, figures[1]);
     }

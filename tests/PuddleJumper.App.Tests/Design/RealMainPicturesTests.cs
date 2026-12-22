@@ -79,7 +79,7 @@ public sealed class RealMainPicturesTests
         return data;
     }
 
-    private static readonly MainMockState[] Biggest = [MainMockState.ReadyToStart, MainMockState.Warning, MainMockState.Stopped];
+    private static readonly MainMockState[] Biggest = [MainMockState.ReadyToStart, MainMockState.Warning, MainMockState.Stopped, MainMockState.SharingHourly];
 
     public static TheoryData<BrandMode> Modes => new() { BrandMode.Light, BrandMode.Dark, BrandMode.HighContrast };
 
