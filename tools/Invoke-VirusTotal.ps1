@@ -5,6 +5,7 @@
 # saying what the file is and where it comes from (not again if it already has that comment). With -Rescan, a file VirusTotal already has is scanned again
 # (its Reanalyse), so the verdicts are today's: use it for a release, and after an antivirus company has answered a false-positive report. The free
 # API's rescans can wait in VirusTotal's queue for hours: one still waiting after -WaitMinutes shows the file's last scan, and the Scanned column says when.
+# A last scan from the past two days may not have ended, and VirusTotal does not say: the file is scanned again unasked, and only that new scan counts.
 # Nothing is called clean without a finished scan: a file with none, or with answers from fewer than 40 engines, ends the script with "Not finished" and exit
 # code 1. A detection seen anywhere counts, also in a new scan that has not ended, on the file's page, or in the last scan of an engine that gives no answer now.
 # "0 of 60" counts the engines that finished checking the file, not those that failed, ran out of time or cannot read such a file.
@@ -141,10 +142,13 @@ try {
         $sha = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
         $known = Invoke-Vt GET "$api/files/$sha" -MayBeMissing
         $analysis = $null
-        $before = $null   # the last finished scan, read before a new one is asked for: during one, the file's own page may hold part of it
+        $before = $null   # the scan on the file's page, read before a new one is asked for: during one, the page may hold part of it
         if ($known) { $before = Get-Scan $known.data.attributes.last_analysis_results $known.data.attributes.last_analysis_date }
+        # The page does not say whether the scan on it has ended, so one from the last two days is never taken as finished: the file is scanned again and
+        # waited for. Two days, not an hour: this PC's clock may be out by a wrong time zone, and a date still to come counts as recent too.
+        $young = $before -and [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - $before.Date -lt 172800
         if ($before) {
-            if ($Rescan) {
+            if ($Rescan -or $young) {
                 $analysis = (Invoke-Vt POST "$api/files/$sha/analyse" -MayBeMissing).data.id
                 if (-not $analysis) { throw "VirusTotal did not take $($f.Name) for a new scan." }
                 Write-Host "$($f.Name): VirusTotal has it; scanning again"
@@ -152,11 +156,11 @@ try {
             else { Write-Host "$($f.Name): VirusTotal has it" }
         }
         else { $analysis = Send-File $f; Write-Host "$($f.Name): uploaded ($([Math]::Round($f.Length / 1MB, 1)) MB)" }
-        [pscustomobject]@{ File = $f; Sha = $sha; Analysis = $analysis; Before = $before; Scan = $before; Flags = [ordered]@{}; Why = '' }
+        [pscustomobject]@{ File = $f; Sha = $sha; Analysis = $analysis; Before = $before; Scan = $(if (-not $young) { $before }); Flags = [ordered]@{}; Why = '' }
     }
 
     # An upload must finish: there is no earlier scan to show. A rescan may not (the free API's reanalyses can wait in the queue for hours):
-    # then the file's last finished scan is shown, with its date.
+    # then the file's last scan is shown, with its date, if it is over two days old; a newer one may not have ended, and the file is "not finished".
     $deadline = (Get-Date).AddMinutes($WaitMinutes)
     $late = @()
     foreach ($w in @($work | Where-Object Analysis)) {

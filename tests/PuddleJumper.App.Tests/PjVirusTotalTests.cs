@@ -169,6 +169,32 @@ public sealed class PjVirusTotalTests : IDisposable
         Assert.Contains("| 0 of 40 |", Row(answer), StringComparison.Ordinal);
     }
 
+    /// <summary>A file's page does not say whether the scan on it has ended, so one from the last two days may be a part (the PC's clock can be hours out): the file is scanned again, and only that scan's end counts.</summary>
+    [Theory]
+    [InlineData(false, -50)]
+    [InlineData(true, -50)]
+    [InlineData(false, -47 * 60)]
+    [InlineData(false, 9 * 60)]
+    public void AScanFromTheLastTwoDaysIsNotTakenAsFinished(bool rescan, int minutes)
+    {
+        long justNow = DateTimeOffset.UtcNow.AddMinutes(minutes).ToUnixTimeSeconds();
+        string[] more = rescan ? ["-Rescan"] : [];
+        (int code, string said, string[] calls) = Run([Page(justNow, Results()), Asked(), Scan("in-progress", justNow, Results())], ["-Comment", "-WaitMinutes", "0", .. more]);
+        Assert.True(code == 1, said);
+        Assert.Contains("| not finished |", Row(said), StringComparison.Ordinal);
+        Assert.DoesNotContain(calls, c => c.Contains("/comments", StringComparison.Ordinal));
+        (code, said, _) = Run([Page(justNow, Results("malicious")), Page(Now, Results()), Asked(), Scan("completed", Now, Results("timeout"))], more);
+        Assert.True(code == 2, said);   // what the part flagged still counts
+        (code, said, calls) = Run([Page(justNow, Results()), Asked(), Scan("completed", Now, Results())], more);
+        Assert.True(code == 0, said);
+        Assert.Contains(At(Now), Row(said), StringComparison.Ordinal);
+        Assert.DoesNotContain("UPLOAD " + First, calls);
+        // an older one is the file's last scan
+        (code, said, calls) = Run([Page(DateTimeOffset.UtcNow.AddHours(-49).ToUnixTimeSeconds(), Results())]);
+        Assert.True(code == 0, said);
+        Assert.Equal(2, calls.Length);
+    }
+
     /// <summary>A scan that ended with too few answers is not a scan, even beside an earlier one that found nothing.</summary>
     [Theory]
     [InlineData(true)]
