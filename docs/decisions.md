@@ -4,6 +4,25 @@ Puddle Jumper's own design and architecture decisions, newest first. The family'
 
 ## 22 Dec 2026
 
+**The setup program puts sharing in place; the app only starts and stops it (#278)**. Installing Puddle Jumper makes sharing's service, folder, home network rule and record. An update replaces the sharing program in the same run. Removing Puddle Jumper removes them. The app has **Start sharing** and **Stop sharing**. The window that asked before the first start, **Remove sharing…**, **Remove what is left…**, **Put back Snowflake…** and **Update Snowflake…** are gone. This reverses the decision of 4 Dec 2026 that an update leaves the sharing program for a button (`docs\packaging-puddle-jumper.md`).
+
+- **Not Windows Installer's own service tables.** They cannot make a delayed automatic start, the service's restricted identity and privileges, its failure actions or its rules without further custom actions, and nothing in them makes the folder's rules, the home network rule or a speed limit. They also start a service in the middle of the install, before it is known to succeed. The helper already does all of it in one reviewed order with an undo for each step, so the setup program runs the helper.
+- **Not on the first press of Start sharing.** That would ask for an administrator at the moment a person first presses the one button, and would leave "installed, but not set up" as a state the app has to explain.
+- **A commit custom action** (`PjReadySharing` in `installer\Package.wxs`), run as the system and only when the product is not already installed: a first install or an update, never a repair. Windows Installer runs it only once everything else in the install has succeeded, so a cancelled or failed install never leaves a service, and nothing has to be undone. Its result is ignored: sharing that cannot be put in place never fails the install. The app then shows **Start sharing** with the Windows shield, and one permission prompt puts it right (`SnowflakeInstall`, the helper's `snowflake-install`).
+- **Sharing begins only when Start sharing is pressed.** The setup program leaves the service running with a stop on file. The stop is there before Windows is told to start the service by itself, so nothing is shared after a restart either. A stopped sharing program starts no proxy run, and a run is the only thing in it that connects to anywhere but this PC. The setup program sees the new program start and answer before it finishes, and the first press is a Continue. Whether it is started when made is one line (`SnowflakeInstall.StartedWhenMade`).
+- **An update leaves sharing as it found it.** On stays on, and the people connected at that moment move to another volunteer's computer once. Stopped stays stopped: the program of 0.9.1 and earlier kept a pause only in memory, so the update reads it from the service and writes the stop for the new program.
+
+**Every account signed in at the PC may start and stop sharing; its folder stays closed (#278)**. One rule on the service gives the Interactive group start, pause and continue, and the right to ask its state: no stop, no change of its configuration, and no right on any file. The folders keep the rights of 17 and 19 Dec: administrators, SYSTEM, the service, and read for one account.
+
+- **That one account sees the numbers and settings.** It is the one person already named in the service's rules. With none, a first install names the account running it (Windows Installer's `UserSID`, written into the action's command line), and only when that is a person's account signed in at the PC. Otherwise nobody is named: an administrator typed a password for someone else, administrator protection is on, or a management tool ran the install as the system. An administrator's first **Start sharing** then shows the Windows shield once, and names that administrator.
+- **Every other account sees what Windows says**, "Sharing" or "Stopped", and the button. The app reads no file and no status page there, and does not say why.
+- **What this accepts:** anyone signed in can stop sharing for everyone and start it again, and an administrator who stopped the service by hand can find it started again. Off for everyone is the service switched off in Windows, or Puddle Jumper removed: both need an administrator.
+- **Numbers for the other accounts** need the sharing program to offer them without a file in `data` being opened to those accounts (#293).
+
+**What sharing does is on the window before the first start, not in a question (#278)**. Until this Windows account has started or stopped sharing once, the main window says "Ready to start", who will connect through this PC and what they can see, with the rest behind **Learn more**. A window that asks after the button is pressed asks for the same press twice.
+
+**A stop stays off (#278)**. **Stop sharing** takes the place of **Pause sharing**, because a pause that ends at a restart is not what a person who takes a laptop to another country needs. It is offered during the automatic pauses too, where the sharing program would start again by itself. The tray's "Pause sharing and close Puddle Jumper" goes: it was two actions in one, and a stop now lasts by itself.
+
 **The sharing program keeps a stop itself (#278)**. A stop has to last through a restart of the service and of the PC, without Windows asking for permission each time, and no account but the one that started sharing, administrators and Windows itself may turn sharing either way. From version 6 the sharing program keeps the choice. On the service's Pause control it makes one file, `data\stopped`; on Continue it deletes it; as it starts it looks for the name, and if the name is there it starts no proxy run. The name is the whole state. What is in the file is only when the person stopped (unix seconds), and may be nothing.
 
 Checked against Microsoft Learn, and why the other ways were not taken:
@@ -27,7 +46,7 @@ The service holding the choice, and the app only asking it, is the usual pattern
 - **Programs in the account that started sharing are not kept out**, as they were not from a pause: they can send the controls the app sends. The off that such a program cannot undo is the administrator's switch.
 - **IPv4 and IPv6 are the same.** A stopped program starts no proxy run, and a run is the only thing in it that connects to anywhere but this PC, over either; the status page listens on the IPv4 loopback address only.
 
-The app's side (what each state says and offers, an update from version 5 carrying a stop into version 6, a start after the service was switched off in Windows) is recorded with that work.
+Who may turn sharing either way, and how an update carries a stop from version 5 into version 6, are in the entries above.
 
 ## 21 Dec 2026
 

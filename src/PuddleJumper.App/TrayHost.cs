@@ -202,6 +202,8 @@ internal sealed class TrayHost : ITrayHost
         try { state = await program(stop); }
         catch (Exception) { return; }   // Puddle Jumper is closing, or the look failed: nothing is told
         if (_disposed || stop.IsCancellationRequested) { return; }
+        // Asked only of a service that is not running, and with no folder or no program at its name it cannot start by itself: the first minutes' "Checking" has nothing to wait for.
+        if (state is SharingProgramState.NotSetUp or SharingProgramState.NeedsRepair) { _status.NoteStopped(true); }
         _ = _status.NoteProgram(state);
     }
 

@@ -81,19 +81,18 @@ public sealed class DesignGalleryTests
         }
     }
 
-    /// <summary>The tray menu the app builds (<see cref="ShellTrayIcon"/>), for each thing a state offers: set up, start, pause, continue, switch on.</summary>
+    /// <summary>The tray menu the app builds (<see cref="ShellTrayIcon"/>), for each thing a state offers: nothing (the first start is in the window), start, stop, put right.</summary>
     [Theory]
     [MemberData(nameof(Modes))]
     public void TheTrayMenuDraws(BrandMode mode) => Sta.Run(() => Scenes.Sheet(mode, "tray", scale => TrayCells(mode, scale), width: 1060));
 
     private static readonly (SnowflakeSummary Summary, ControlAction Action, bool SharingOn)[] TrayStates =
     [
-        (SnowflakeSummary.NotSetUp, ControlAction.SetUp, false),
-        (SnowflakeSummary.NeedsAdministrator, ControlAction.None, false),
+        (SnowflakeSummary.ReadyToStart, ControlAction.Start, false),
+        (SnowflakeSummary.NeedsPuttingRight, ControlAction.None, false),
         (SnowflakeSummary.Of(null), ControlAction.Start, false),
-        (SnowflakeSummary.Of(null), ControlAction.Pause, true),   // sharing: Close says it stays on
-        (SnowflakeSummary.Of(null), ControlAction.Continue, false),
-        (SnowflakeSummary.Of(null), ControlAction.SwitchOn, false),
+        (SnowflakeSummary.Of(null), ControlAction.Stop, true),   // sharing: Close says it stays on
+        (SnowflakeSummary.SwitchedOff, ControlAction.PutRight, false),
     ];
 
     private static IEnumerable<Border> TrayCells(BrandMode mode, double scale)

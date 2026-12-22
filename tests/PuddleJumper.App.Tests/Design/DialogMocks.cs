@@ -7,38 +7,7 @@ using Sgc.Shell;
 
 namespace PuddleJumper.App.Tests.Design;
 
-/// <summary>The setup notice as a mock-up (gallery only).</summary>
-public partial class SetupNoticeMock : UserControl
-{
-    /// <summary>Makes the mock-up; <paramref name="exactOpen"/> opens "Exactly what is shared".</summary>
-    /// <param name="exactOpen">Whether the disclosure is open.</param>
-    public SetupNoticeMock(bool exactOpen = false)
-    {
-        InitializeComponent();
-        AHeader.Mark = Scenes.Mark();
-        // the words are the real window's (the mock only lays them out for the gallery), so the picture can never drift from the app
-        AHeading.Text = SetupNotice.Heading;
-        // three lines, or four on a PC with a battery: a box with no line of its own is left out
-        IReadOnlyList<string> lines = SetupNotice.Lines;
-        TextBlock[] boxes = [ALine1, ALine2, ALine3, ALine4];
-        for (int i = 0; i < boxes.Length; i++)
-        {
-            boxes[i].Text = i < lines.Count ? lines[i] : string.Empty;
-            boxes[i].Visibility = i < lines.Count ? Visibility.Visible : Visibility.Collapsed;
-        }
-        AExact.Header = SetupNotice.ExactlyHeader;
-        StackPanel account = (StackPanel)AExact.Content;
-        account.Children.Clear();
-        foreach (string paragraph in SetupNotice.Paragraphs)
-        {
-            _ = account.Children.Add(new TextBlock { Style = (Style)FindResource("Brand.Style.Text.Secondary"), Text = paragraph, Margin = new Thickness(0, 8, 0, 0) });
-        }
-        AExact.IsExpanded = exactOpen;
-        ANext.Text = SetupNotice.Next;   // last, under the account and above the buttons
-    }
-}
-
-/// <summary>What the setup progress window is doing.</summary>
+/// <summary>What the progress window is doing.</summary>
 public enum ProgressStage
 {
     /// <summary>A step is under way.</summary>
@@ -123,7 +92,7 @@ public partial class ConfirmMock : UserControl
     public ConfirmMock()
     {
         InitializeComponent();
-        ConfirmCopy copy = ConfirmWords.RemoveSharing;   // the real dialog's words, so the picture can never drift from the app
+        ConfirmCopy copy = ConfirmWords.RemoveApp();   // the real dialog's words, so the picture can never drift from the app
         AQuestion.Text = copy.Question;
         AText.Text = copy.Line;
         AMoreText.Text = copy.More;

@@ -85,14 +85,11 @@ internal static class PjUiNames
         Add(UpdatedWhileOpen.Button, pressed: true);
         Add(MainWindow.OpenSecurityLabel, pressed: true);
         Add(MainWindow.CheckAgainLabel, pressed: true);
-        Add(MainWindow.RemoveLeftoverLabel, pressed: true);
-        Add(MainWindow.RemoveSharingLabel, pressed: true);
         Add(MainWindow.StartNowLabel, pressed: true);   // the main window's Start sharing, while Windows is about to start it anyway
+        Add(TrayModel.StartSharing, pressed: true);   // the window's button and the tray's entry
+        Add(TrayModel.StopSharing, pressed: true);
         Add(TrayModel.Close, pressed: true);   // the tray's Close, which says so while sharing is on
         Add(TrayModel.CloseWhileSharing, pressed: true);
-        Add(TrayModel.PauseAndClose, pressed: true);   // the tray's other Close, beside it while sharing is on
-        Add(SetupNotice.Heading);   // a heading, not a button
-        Add(SetupNotice.ExactlyHeader, pressed: true);   // the header of a disclosure a person opens
         Add(AppUninstall.YesLabel, pressed: true);
         Add(AppUninstall.NoLabel, pressed: true);
         Add(ConfirmWords.KeepWhatIsThere, pressed: true);
@@ -132,21 +129,11 @@ internal static class PjUiNames
     /// <summary>Confirmations the real call sites build with an argument, so <c>ConfirmCopies.All</c> (one per call site) may not hold each of their words.</summary>
     private static IEnumerable<ConfirmCopy> OtherConfirmCopies() =>
     [
-        ConfirmWords.RemoveSharing,
-        ConfirmWords.RemoveApp(UninstallKind.Package),
-        ConfirmWords.RemoveApp(UninstallKind.InstalledAppsPage),
-        ConfirmWords.RemoveSharingFor(false),
-        ConfirmWords.RemoveApp(UninstallKind.Package, helping: false),
-        ConfirmWords.RemoveApp(UninstallKind.InstalledAppsPage, helping: false),
-        ConfirmWords.RemoveOthersSharingFor(false),
+        ConfirmWords.RemoveApp(),
+        ConfirmWords.RemoveApp(helping: false),
         ConfirmWords.DeleteLogs("Keep the logs"),
         ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, savesOthers: true),
         ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true),
-        ConfirmWords.UpdateSharing,
-        ConfirmWords.FinishUpdate,
-        ConfirmWords.PutBackSharing,
-        ConfirmWords.RemoveLeftover,
-        ConfirmWords.RemoveOthersSharing,
         ConfirmWords.OpenNewVersion,
         ConfirmWords.CloseUnsaved,
         ConfirmWords.UpdateCountries("Update the list of countries"),

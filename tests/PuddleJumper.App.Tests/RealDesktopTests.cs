@@ -275,7 +275,7 @@ public sealed class RealDesktopTests
             tray.SetMenu(
             [
                 new TrayMenuItem("Open Puddle Jumper", TrayCommand.Open),
-                new TrayMenuItem("Pause", TrayCommand.Pause),
+                new TrayMenuItem("Stop sharing", TrayCommand.Stop),
                 new TrayMenuItem("Settings", TrayCommand.Settings),
                 new TrayMenuItem("About", TrayCommand.About),
                 new TrayMenuItem("Close Puddle Jumper", TrayCommand.Exit),

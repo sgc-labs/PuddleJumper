@@ -181,7 +181,7 @@ public sealed class ScreenReaderTreeTests
         string[] texts = [.. stops.Where(n => n.Type != "Button" || n.Box.Height > 0).Select(n => n.Name)];   // a button the state does not offer (Check again) is not drawn, so it is not a stop
         // headline and line (one statement), the two figures, Learn more, when, then what to do; the band's name and links come first
         Assert.Equal(["Settings", "About"], texts.Where(t => t is "Settings" or "About"));
-        Assert.Equal("Pause sharing", texts[^1]);
+        Assert.Equal("Stop sharing", texts[^1]);
         Assert.StartsWith("Checked ", texts[^2], StringComparison.Ordinal);
         string hero = "Helping 3 people. " + SnowflakeSummary.HelpingLine;   // the hero reads its headline and line as one
         Assert.Contains(hero, texts);

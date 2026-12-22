@@ -78,8 +78,7 @@ internal static class ConfirmWords
         GoesAheadIsMain: true);
 
     /// <summary>
-    /// Add or update the list of countries. Sharing stops for a moment. A paused sharing runs for up to 30 seconds first,
-    /// because the helper starts it and pauses it again once its page answers.
+    /// Add or update the list of countries. Sharing that is on stops for a moment; sharing that a person stopped is left stopped.
     /// </summary>
     /// <param name="action">The Settings button text, such as "Update the list of countries".</param>
     internal static ConfirmCopy UpdateCountries(string action)
@@ -87,7 +86,7 @@ internal static class ConfirmWords
         bool add = action.StartsWith("Add", StringComparison.Ordinal);
         return new(
             action + "?",
-            "Sharing stops for a moment, and anyone being helped moves to another volunteer's computer. If sharing was paused, it runs for up to 30 seconds first, then pauses again.",
+            "Sharing stops for a moment, and anyone being helped moves to another volunteer's computer. Sharing that is stopped stays stopped.",
             "It adds or updates the list Puddle Jumper uses to count the people it helps by country. Windows asks for your permission next.",
             add ? "Add" : "Update",
             "Not now",

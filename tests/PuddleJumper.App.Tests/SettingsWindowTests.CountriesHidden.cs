@@ -32,7 +32,7 @@ public sealed partial class SettingsWindowTests
         Assert.False(w.ACountriesCard.IsVisible);
         Assert.Empty(p.Looked);   // nothing looks at the lists of countries while the card is hidden
         Assert.True(w.ALimitsCard.IsVisible);
-        Assert.True(w.ARemove.IsVisible);
+        Assert.True(w.ALogsNote is not null && w.AKeepLogs.IsVisible);
         w.Close();
     });
 
@@ -53,13 +53,4 @@ public sealed partial class SettingsWindowTests
         Assert.DoesNotContain(said, s => s.Contains("countr", StringComparison.OrdinalIgnoreCase));
         w.Close();
     });
-
-    [Fact]
-    public void TheSharingUpdateDialogsNoLongerSpeakOfTheListOfCountries()
-    {
-        foreach (ConfirmCopy copy in new[] { ConfirmWords.UpdateSharing, ConfirmWords.ReplaceSharing })
-        {
-            Assert.DoesNotContain("countries", copy.Line + " " + copy.More, StringComparison.OrdinalIgnoreCase);
-        }
-    }
 }

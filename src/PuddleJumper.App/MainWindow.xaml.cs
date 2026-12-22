@@ -185,7 +185,7 @@ public partial class MainWindow : Window
         // The lock-in (DESIGN_SYSTEM.md section 9.3): plays when sharing connects after this window showed it paused or not working,
         // never for the state the window opened on or was still checking. The hero plays it only when visible and Windows allows motion.
         if (summary.Level == SummaryLevel.Good && before is { Summary: { IsLooking: false, Level: SummaryLevel.Paused or SummaryLevel.Problem } }) { _ = AHero.LockIn(); }
-        ShowFigures(reading);
+        ShowFigures(summary.StartsInWindow ? null : reading);   // before the first Start there is nothing to count, and two zeros beside what to read first would only be in the way
         ShowPast(reading?.PastMonths ?? []);
         string countries = reading is null || !CountsOn ? string.Empty : CountryNames.Sentence(reading.Countries);   // nothing at all while the proxy does not count by country
         ACountries.Text = countries;
@@ -972,12 +972,12 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Whether removing sharing now would move anyone to another volunteer's computer: it is running, or nothing has said it is not (then the question still says so).
-    /// A pause, a switched-off or left-behind service, one starting or gone wrong, and a service Windows says is stopped (no status page, a problem shown) help nobody.
+    /// A pause, a stop, one starting or gone wrong, and sharing Windows says is not there or not running (no status page: a problem shown, or Start sharing offered) help nobody.
     /// </summary>
     internal bool HelpingNow() => _shown switch
     {
         { Reading: { } reading } => reading.State == ProxyState.Running,
-        { Summary.Level: SummaryLevel.Problem } => false,   // no status page, and Windows says it is stopped, missing or blocked
+        { Summary.Level: SummaryLevel.Problem } or { Action: ControlAction.Start or ControlAction.PutRight } => false,   // no status page, and Windows says it is stopped, missing or blocked
         _ => true,
     };
 
@@ -1230,7 +1230,10 @@ public partial class MainWindow : Window
         catch (OperationCanceledException) { return; }   // the window was closed while it looked
         catch (Exception e) when (e is not OutOfMemoryException) { state = SharingProgramState.Unknown; }
         if (_closed.IsCancellationRequested) { return; }
-        if (_status.NoteProgram(state) && _shown is { } shown && !_asking) { ApplyView(_status.Show(shown.Reading, shown.Reading is null ? Clock() : shown.Taken)); }
+        if (!_status.NoteProgram(state) || _shown is not { } shown || _asking) { return; }
+        // With no numbers on show the first minutes' patience still holds: a program that is as it should be is no reason to say that sharing cannot be checked.
+        ProxyView? view = shown.Reading is null ? _status.Observe(null, Clock(), forWindow: true) : _status.Show(shown.Reading, shown.Taken);
+        if (view is not null) { ApplyView(view); }
     }
 
     /// <summary>

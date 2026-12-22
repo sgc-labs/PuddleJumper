@@ -378,7 +378,7 @@ public sealed class RealAboutProgressTests
     }
 
     /// <summary>
-    /// The kept pictures <c>docs\design\dialogs-*.png</c>: the same eight cells in the same order as the gallery's mock-up sheet, but each is the
+    /// The kept pictures <c>docs\design\dialogs-*.png</c>: the same six cells in the same order as the gallery's mock-up sheet, but each is the
     /// real window, with made-up data only. Set <c>PJ_DESIGN_OUT</c> to write them.
     /// </summary>
     [Theory]
@@ -387,10 +387,8 @@ public sealed class RealAboutProgressTests
     {
         Scenes.Sheet(mode, "dialogs", s =>
         [
-            Scenes.Cell(mode, SetupNotice.WindowTitle, Shot(mode, () => new SetupNoticeWindow(), scale: s), hideTitle: true, resize: ResizeMode.NoResize),
-            Scenes.Cell(mode, SetupNotice.WindowTitle, Shot(mode, () => new SetupNoticeWindow(), w => ((SetupNoticeWindow)w).AExact.IsExpanded = true, s), hideTitle: true, resize: ResizeMode.NoResize),
             Scenes.Cell(mode, "About Puddle Jumper", Shot(mode, About, scale: s), hideTitle: true, resize: ResizeMode.NoResize),
-            Scenes.Cell(mode, "Puddle Jumper", Shot(mode, () => new ConfirmWindow(PuddleJumper.App.MainWindow.AppName, ConfirmWords.RemoveSharing), scale: s), hideTitle: false, resize: ResizeMode.NoResize),
+            Scenes.Cell(mode, "Puddle Jumper", Shot(mode, () => new ConfirmWindow(PuddleJumper.App.MainWindow.AppName, ConfirmWords.RemoveApp()), scale: s), hideTitle: false, resize: ResizeMode.NoResize),
             Scenes.Cell(mode, "Puddle Jumper", Shot(mode, Working, scale: s), hideTitle: false, resize: ResizeMode.NoResize),
             Scenes.Cell(mode, "Puddle Jumper: Settings are saved", Shot(mode, Done, scale: s), hideTitle: false, resize: ResizeMode.NoResize),
             Scenes.Cell(mode, "Puddle Jumper: Settings were not saved", Shot(mode, () => Failed(), scale: s), hideTitle: false, resize: ResizeMode.NoResize),

@@ -50,6 +50,7 @@ public sealed partial class SettingsWindowTests
             {
                 SettingsWindow settings = Make(p);
                 settings.Confirm = copy => ConfirmWindow.Ask(PuddleJumper.App.MainWindow.AppName, settings, copy);   // the real question: a window of its own over Settings
+                settings.UninstallPlan = Package;   // the installed copy, whose Remove Puddle Jumper asks
                 OutOfSight(settings);
                 made(settings);
                 return settings;
@@ -132,17 +133,17 @@ public sealed partial class SettingsWindowTests
             seen.Add($"close enabled {w.AClose.IsEnabled}, for a screen reader {PeerOf(w.AClose).IsEnabled()}");
             try { Invoke(w.AClose); seen.Add("Close was pressed"); }
             catch (ElementNotEnabledException) { seen.Add("Close cannot be pressed"); }
-            try { Invoke(w.ARemove); seen.Add("Remove was pressed"); }
+            try { Invoke(w.ARemoveAll); seen.Add("Remove was pressed"); }
             catch (ElementNotEnabledException) { seen.Add("Remove cannot be pressed"); }
             w.Close();   // asked to close while the question is up
             stillOpen = w.IsVisible;
             question.Close();
         }, () => { Dispatcher.ExitAllFrames(); });
-        bool yes = ConfirmWindow.Ask(PuddleJumper.App.MainWindow.AppName, w, ConfirmWords.RemoveSharing);
+        bool yes = ConfirmWindow.Ask(PuddleJumper.App.MainWindow.AppName, w, ConfirmWords.RemoveApp());
         Assert.False(yes);
         Assert.Equal(["close enabled False, for a screen reader False", "Close cannot be pressed", "Remove cannot be pressed"], seen);
         Assert.Equal(true, stillOpen);                   // Settings did not close under its question
-        Assert.True(w.AClose.IsEnabled && w.ASave.IsEnabled && w.ARemove.IsEnabled);   // and it is back as it was
+        Assert.True(w.AClose.IsEnabled && w.ASave.IsEnabled && w.ARemoveAll.IsEnabled);   // and it is back as it was
         Assert.Same(keyboardWas, FocusManager.GetFocusedElement(w));
         Assert.False(ModalOwner.IsHeld(w));
         w.Close();
@@ -183,7 +184,7 @@ public sealed partial class SettingsWindowTests
         bool unreachable = false;
         using Stopper driver = Drive(() =>
         {
-            if (made.Count == 1 && made[0].IsVisible && step == 0) { step = 1; Click(made[0].ARemove); }   // the question is asked
+            if (made.Count == 1 && made[0].IsVisible && step == 0) { step = 1; Click(made[0].ARemoveAll); }   // the question is asked
             else if (made.Count == 1 && QuestionOver(made[0]) is { } question && step == 1)
             {
                 step = 2;
@@ -199,7 +200,7 @@ public sealed partial class SettingsWindowTests
         Assert.True(Sta.Until(() => first.IsCompleted, TimeSpan.FromSeconds(20)), "Settings did not close");
         Assert.True(unreachable, "Close could be pressed under the question");
         Assert.True(stayedOpen);
-        Assert.Equal(0, p.Removed);                      // the question was answered no: nothing was removed
+        Assert.Empty(p.Uninstalls);                      // the question was answered no: nothing was removed
         Assert.False(main.SettingsIsOpen);
         Task again = main.OpenSettingsAsync();           // the Settings button, or the tray's, once more
         Assert.True(Sta.Until(() => again.IsCompleted, TimeSpan.FromSeconds(20)), "Settings did not open again");
@@ -218,7 +219,7 @@ public sealed partial class SettingsWindowTests
         bool? openAfterClose = null;
         using Stopper driver = Drive(() =>
         {
-            if (made.Count == 1 && made[0].IsVisible && step == 0) { step = 1; Click(made[0].ARemove); }
+            if (made.Count == 1 && made[0].IsVisible && step == 0) { step = 1; Click(made[0].ARemoveAll); }
             else if (made.Count == 1 && QuestionOver(made[0]) is not null && step == 1)
             {
                 step = 2;
@@ -259,7 +260,7 @@ public sealed partial class SettingsWindowTests
                 seen.Add($"Settings' Close for a screen reader {PeerOf(settings.AClose).IsEnabled()}, Save {PeerOf(settings.ASave).IsEnabled()}");
                 try { Invoke(settings.AClose); seen.Add("Close was pressed"); }
                 catch (ElementNotEnabledException) { seen.Add("Close cannot be pressed"); }
-                try { Invoke(settings.ARemove); seen.Add("Remove was pressed"); }
+                try { Invoke(settings.ARemoveAll); seen.Add("Remove was pressed"); }
                 catch (ElementNotEnabledException) { seen.Add("Remove cannot be pressed"); }
                 settings.Close();                                 // asked to close under About
                 settingsOpenUnderAbout = settings.IsVisible;
@@ -269,7 +270,7 @@ public sealed partial class SettingsWindowTests
             {
                 step = 3;
                 SettingsWindow settings = made[0];
-                seen.Add($"after About: Close {PeerOf(settings.AClose).IsEnabled()}, Save {PeerOf(settings.ASave).IsEnabled()}, Remove {PeerOf(settings.ARemove).IsEnabled()}, held {ModalOwner.IsHeld(settings)}");
+                seen.Add($"after About: Close {PeerOf(settings.AClose).IsEnabled()}, Save {PeerOf(settings.ASave).IsEnabled()}, Remove {PeerOf(settings.ARemoveAll).IsEnabled()}, held {ModalOwner.IsHeld(settings)}");
                 Invoke(settings.AClose);                         // now it works, and closes Settings
             }
         }, () => { Dispatcher.ExitAllFrames(); });

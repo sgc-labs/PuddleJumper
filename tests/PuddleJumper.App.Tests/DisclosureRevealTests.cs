@@ -169,18 +169,4 @@ public sealed class DisclosureRevealTests
         Check($"Question, {percent}% text, {theme}, keyboard on the header {keyboardOnHeader}", w, w.AScroll, w.AMore, w.AMoreText, keyboardOnHeader);
         w.Close();
     });
-
-    [Theory]
-    [MemberData(nameof(Cases))]
-    public void SetupNoticeWhatIsSharedShowsItsEnd(int percent, BrandMode theme, bool keyboardOnHeader) => Sta.Run(() =>
-    {
-        using IDisposable look = PjLooks.Force(theme);
-        using IDisposable size = TextScale.Force(percent);
-        SetupNoticeWindow w = new();
-        // Its text is taller than what the window can show at either size, so it is the first-line rule that is looked at. The old pair of requests (the expander, then the header) passed
-        // it on a screen 30 taller than the window closed and failed it from one as tall as the window, with the keyboard on the header: so the screen here is 60 shorter.
-        OnASmallScreen(w, theme, taller: -60);
-        Check($"Setup notice, {percent}% text, {theme}, keyboard on the header {keyboardOnHeader}", w, w.AScroll, w.AExact, w.AParagraphs, keyboardOnHeader);
-        w.Close();
-    });
 }

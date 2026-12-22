@@ -16,9 +16,9 @@ namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// PuddleJumper#21: the main window as small as a person can make it (its MinWidth and MinHeight, which is where a real PC showed the icons and most of the information cut off)
-/// keeps its band with both buttons, the update card and the footer's button whole, in the busiest state there is; the part that scrolls (the headline, the tiles, the countries line) is
+/// keeps its band with both buttons, the new version's card and the footer's button whole, in the busiest state there is; the part that scrolls (the headline, the tiles, the countries line) is
 /// at least one headline line tall, and every part is whole once scrolled to. If the minimum were lowered, or the content grown, past what fits, this fails
-/// and says what is cut. The update card is in the part that scrolls, under the headline (it was outside it, above the footer, and left the part that scrolls a sliver: 42 px at 100% text,
+/// and says what is cut. The new version's card is in the part that scrolls, under the headline (it was outside it, above the footer, and left the part that scrolls a sliver: 42 px at 100% text,
 /// 16 at 150%, 40 at 225%), so it takes no room from the headline and the tiles and is scrolled to with them. Pictures of the window at its smallest, at 225% text in the dark set and in the
 /// high contrast set, and in the light and dark sets at 100%, are written to the test output
 /// (<c>pictures</c> beside the test program), never to the repository.
@@ -44,10 +44,12 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
         PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero),
     };
 
-    /// <summary>The busiest the part of the window that must be whole gets: figures, the countries line, the update card with its button, and the footer's button; the longest headline is a warning's.</summary>
-    private static PjMain Busiest(bool warning, SharingProgramState card = SharingProgramState.UpdateReady, ReleaseNews? news = null)
+    /// <summary>The busiest the part of the window that must be whole gets: figures, the countries line, the new version's card with its button, and the footer's button; the longest headline is a warning's.</summary>
+    private static PjMain Busiest(bool warning, bool card = true)
     {
-        PjMain w = new(new ProxyStatus(), news ?? new ReleaseNews()) { CountsOn = true, ReadSharingProgram = _ => Task.FromResult(card) };
+        ReleaseNews news = new(V("0.9.0"));
+        if (card) { Assert.True(news.Offer(V("0.9.1"))); }
+        PjMain w = new(new ProxyStatus(), news) { CountsOn = true };
         w.Apply(warning ? Running with { ClientsNow = 0, BrokerOk = false } : Running, Taken);
         w.ACountries.Text = "Most connections came from Germany, the United States and Brazil.";
         w.ACountries.Visibility = Visibility.Visible;
@@ -77,7 +79,7 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
         Looks.ShowOutOfSight(w);
         if (updateCard)
         {
-            Assert.True(Sta.Until(() => w.AUpdate.IsVisible), "the update card was not shown");   // the look at the sharing program that every window makes as it opens finds an update ready
+            Assert.True(w.ARelease.IsVisible, "the new version's card was not shown");
         }
         w.Width = w.MinWidth;
         w.Height = w.MinHeight;
@@ -129,7 +131,7 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
             Assert.True(i.Left >= band.Left - 0.5 && i.Right <= band.Right + 0.5 && i.Top >= band.Top - 0.5 && i.Bottom <= band.Bottom + 0.5, $"{where}: the mark ({i}) is cut off by the band ({band})");
         }
 
-        output.WriteLine($"  band {Show(w.AHeader, w)}, hero {Show(w.AHero, w)}, today {Show(w.AToday, w)}, countries {Show(w.ACountries, w)}, update {Show(w.AUpdate, w)}, footer {Show(w.AUpdated, w)}");
+        output.WriteLine($"  band {Show(w.AHeader, w)}, hero {Show(w.AHero, w)}, today {Show(w.AToday, w)}, countries {Show(w.ACountries, w)}, update {Show(w.ARelease, w)}, footer {Show(w.AUpdated, w)}");
 
         // The minimum is as small as it is so that the window fits the shortest screens, so the figures scroll at it (the scrolling part holds the hero, the tiles and the countries and is a tab stop while it
         // scrolls). In every state the part that scrolls shows at least one line of the headline (a sliver of a few pixels shows nothing), the hero starts in view, and every part that is no taller
@@ -138,7 +140,7 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
         Assert.True(view.Height >= line, $"{where}: the part that scrolls is {view.Height:0} tall, less than one line of the headline ({line:0}): the headline and the tiles are not shown");
         Rect hero = Box(w.AHero, w);
         Assert.True(hero.Top + line <= view.Bottom + 0.5, $"{where}: the hero ({hero}) does not start in view of the part that scrolls ({view})");
-        foreach (FrameworkElement part in updateCard ? new FrameworkElement[] { w.AHero, w.AUpdate, w.AToday, w.ASince, w.ACountries } : [w.AHero, w.AToday, w.ASince, w.ACountries])
+        foreach (FrameworkElement part in updateCard ? new FrameworkElement[] { w.AHero, w.ARelease, w.AToday, w.ASince, w.ACountries } : [w.AHero, w.AToday, w.ASince, w.ACountries])
         {
             Assert.True(part.IsVisible, $"{where}: {part.Name} is not shown");
             part.BringIntoView();
@@ -175,17 +177,17 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
         Rect since = Box(w.ASince, w);
         Assert.False(today.IntersectsWith(Inflate(since, -1)), $"{where}: the two tiles overlap");
 
-        // the update card (while there is one) is in the part that scrolls, takes no room from it, and its line and button are whole once it is scrolled to (PuddleJumper#21)
+        // the new version's card (while there is one) is in the part that scrolls, takes no room from it, and its line and button are whole once it is scrolled to (PuddleJumper#21)
         if (updateCard)
         {
-            Assert.True(InsideScroller(w.AUpdate) && InsideScroller(w.AUpdateNow), $"{where}: the update card is not in the part that scrolls, so it takes room from the headline");
-            w.AUpdate.BringIntoView();
+            Assert.True(InsideScroller(w.ARelease) && InsideScroller(w.AReleaseGet), $"{where}: the new version's card is not in the part that scrolls, so it takes room from the headline");
+            w.ARelease.BringIntoView();
             w.UpdateLayout();
-            Rect card = Box(w.AUpdate, w);
-            Assert.True(card.Height <= view.Height + 0.5 && card.Top >= view.Top - 0.5 && card.Bottom <= view.Bottom + 0.5, $"{where}: the update card ({card}) cannot be scrolled whole into view ({view})");
-            Assert.True(Box(w.AUpdateNow, w).Right <= card.Right + 0.5 && Box(w.AUpdateText, w).Right <= card.Right + 0.5 && Box(w.AUpdateText, w).Bottom <= card.Bottom + 0.5, $"{where}: the card's line or button is cut off by the card ({card})");
-            Assert.True(w.AUpdateText.ActualHeight >= w.AUpdateText.FontSize, $"{where}: the update line has no room");
-            Assert.Contains(w.AUpdateNow, Looks.TabStops(w).OfType<Button>());   // the keyboard reaches it
+            Rect card = Box(w.ARelease, w);
+            Assert.True(card.Height <= view.Height + 0.5 && card.Top >= view.Top - 0.5 && card.Bottom <= view.Bottom + 0.5, $"{where}: the new version's card ({card}) cannot be scrolled whole into view ({view})");
+            Assert.True(Box(w.AReleaseGet, w).Right <= card.Right + 0.5 && Box(w.AReleaseText, w).Right <= card.Right + 0.5 && Box(w.AReleaseText, w).Bottom <= card.Bottom + 0.5, $"{where}: the card's line or button is cut off by the card ({card})");
+            Assert.True(w.AReleaseText.ActualHeight >= w.AReleaseText.FontSize, $"{where}: the update line has no room");
+            Assert.Contains(w.AReleaseGet, Looks.TabStops(w).OfType<Button>());   // the keyboard reaches it
             w.AScroll.ScrollToTop();
             w.UpdateLayout();
         }
@@ -254,18 +256,20 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
         using IDisposable size = TextScale.Force(percent);
         // a screen far bigger than the window, so the minimum is the window's own and not the screen's
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 3840, 2160));
-        // every card the window can show: its three lines and two labels differ in length
-        SharingProgramState[] cards = updateCard ? [SharingProgramState.UpdateReady, SharingProgramState.NeedsRepair, SharingProgramState.Different] : [SharingProgramState.UpToDate];
-        foreach (SharingProgramState card in cards)
+        foreach (BrandMode theme in PjLooks.All)
         {
-            foreach (BrandMode theme in PjLooks.All)
+            using IDisposable look = PjLooks.Force(theme);
+            PjMain w = Busiest(warning, updateCard);
+            ShowAtItsSmallest(w, theme, updateCard);
+            CheckWhole(w, $"{percent}% text, {theme}, {(warning ? "warning" : "running")}, {(updateCard ? "new version's card" : "no card")}", updateCard);
+            if (updateCard)
             {
-                using IDisposable look = PjLooks.Force(theme);
-                PjMain w = Busiest(warning, card);
-                ShowAtItsSmallest(w, theme, updateCard);
-                CheckWhole(w, $"{percent}% text, {theme}, {(warning ? "warning" : "running")}, {(updateCard ? "update card " + card : "no update card")}", updateCard);
-                w.Close();
+                w.ARelease.BringIntoView();
+                w.UpdateLayout();
+                Rect later = Box(w.AReleaseLater, w), get = Box(w.AReleaseGet, w);
+                Assert.True(Math.Abs(later.Top - get.Top) < 0.5 && later.Right <= get.Left, $"{percent}%: Later ({later}) is not just before the download button ({get})");
             }
+            w.Close();
         }
     }
 
@@ -273,35 +277,10 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
     [MemberData(nameof(Sizes))]
     public void SmallestWindowWithoutUpdateCardStaysWhole(int percent, bool warning) => Sta.Run(() => AtItsSmallest(percent, warning, updateCard: false));
 
-    /// <summary>With the update card (PuddleJumper#21): the card is in the part that scrolls, under the headline, so it takes no room from it and is scrolled to with the rest.</summary>
+    /// <summary>With the new version's card (PuddleJumper#21): the card is in the part that scrolls, under the headline, so it takes no room from it and is scrolled to with the rest.</summary>
     [Theory]
     [MemberData(nameof(Sizes))]
     public void SmallestWindowWithUpdateCardStaysWhole(int percent, bool warning) => Sta.Run(() => AtItsSmallest(percent, warning, updateCard: true));
-
-    /// <summary>With the note that a newer version is out as well: its two buttons stay side by side and inside the window at every text size.</summary>
-    [Theory]
-    [InlineData(100)]
-    [InlineData(150)]
-    [InlineData(225)]
-    public void SmallestWindowWithNewVersionNoteStaysWhole(int percent) => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        using IDisposable size = TextScale.Force(percent);
-        using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 3840, 2160));
-        foreach (BrandMode theme in PjLooks.All)
-        {
-            using IDisposable look = PjLooks.Force(theme);
-            ReleaseNews news = new(V("0.9.0"));
-            Assert.True(news.Offer(V("0.9.1")));
-            PjMain w = Busiest(warning: true, news: news);
-            ShowAtItsSmallest(w, theme);
-            Assert.True(w.ARelease.IsVisible, "the note was not shown");
-            CheckWhole(w, $"{percent}% text, {theme}, new version note", updateCard: true);
-            Rect later = Box(w.AReleaseLater, w), get = Box(w.AReleaseGet, w);
-            Assert.True(Math.Abs(later.Top - get.Top) < 0.5 && later.Right <= get.Left, $"{percent}%: Later ({later}) is not just before the download button ({get})");
-            w.Close();
-        }
-    });
 
     /// <summary>At ordinary text the band is one row even at the window's smallest width: the name, then the two links beside it. At bigger text it may wrap (above).</summary>
     [Theory]
@@ -352,7 +331,7 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
             BitmapSource picture = Looks.Picture(w, 1, Design.Scenes.Backdrop(mode));
             Design.PictureChecks.AssertDrawnAndLegible(w, picture, $"smallest-{name}");
             Design.Scenes.SaveWindow(w, picture, Path.Combine(folder, $"main-smallest-{name}.png"), Design.Scenes.Backdrop(mode));
-            w.AUpdate.BringIntoView();   // and scrolled down to the update card, which is in the part that scrolls
+            w.ARelease.BringIntoView();   // and scrolled down to the new version's card, which is in the part that scrolls
             w.UpdateLayout();
             BitmapSource scrolled = Looks.Picture(w, 1, Design.Scenes.Backdrop(mode));
             Design.PictureChecks.AssertDrawnAndLegible(w, scrolled, $"smallest-{name}-card");

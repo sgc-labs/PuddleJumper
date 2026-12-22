@@ -93,13 +93,6 @@ public sealed class DisclosureOneNameTests
     });
 
     [Fact]
-    public void ExactlyWhatIsSharedInTheSetupNoticeIsOneButton() => Sta.Run(() =>
-    {
-        SetupNoticeWindow w = new();
-        ShowAndOpenAndClose(w, w.AExact, SetupNotice.ExactlyHeader);
-    });
-
-    [Fact]
     public void LearnMoreInAQuestionIsOneButton() => Sta.Run(() =>
     {
         ConfirmCopy withMore = ConfirmCopies.All.First(c => !string.IsNullOrWhiteSpace(c.More));

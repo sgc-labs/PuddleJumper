@@ -85,7 +85,7 @@ public sealed class PuddleJumperWindowTests
     {
         bool soon = true;
         (PjWindow w, _, Action<TimeSpan> pass) = Polling(ControlResult.NotRunning);   // Windows: stopped, waiting for its delayed start
-        w.StartsSoon = _ => Task.FromResult(soon);
+        w.Details = (_, _) => Task.FromResult(new ServiceDetails(StartsSoon: soon));
         Poll(w);
         Assert.Equal("Starting soon", w.AHero.Headline);
         Assert.Equal("Windows will start sharing soon.", w.AHero.Line);
@@ -141,13 +141,13 @@ public sealed class PuddleJumperWindowTests
         pass(TimeSpan.FromMinutes(3));
         Poll(w);
         Assert.Equal("Cannot check sharing", w.AHero.Headline);                            // the grace is over: Windows says it runs, so it is not "Not running"
-        Assert.Equal("Pause sharing", w.AAction.Content);                                             // it may still be sharing: Pause is how to be sure it is not
+        Assert.Equal("Stop sharing", w.AAction.Content);                                              // it may still be sharing: Stop is how to be sure it is not
         Assert.Equal(System.Windows.Visibility.Visible, w.AAction.Visibility);
         w.Close();
     });
 
     [Fact]
-    public void PausingUnreadableSharingOffersContinue() => Sta.Run(() =>
+    public void StoppingUnreadableSharingOffersStart() => Sta.Run(() =>
     {
         (PjWindow w, _, Action<TimeSpan> pass) = Polling(ControlResult.Done);
         ControlAction? ran = null;
@@ -157,41 +157,30 @@ public sealed class PuddleJumperWindowTests
         Poll(w);
         Assert.Equal("Cannot check sharing", w.AHero.Headline);
         w.AAction.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-        Assert.True(Sta.Until(() => w.AHero.Headline == "Paused"));
-        Assert.Equal(ControlAction.Pause, ran);
+        Assert.True(Sta.Until(() => w.AHero.Headline == "Stopped"));
+        Assert.Equal(ControlAction.Stop, ran);
         Assert.Equal("Start sharing", w.AAction.Content);
         w.Close();
     });
 
     [Fact]
-    public void AnotherAccountsSharingOffersRemovalButNoSettings() => Sta.Run(() =>
-    {
-        (PjWindow w, _, _) = Polling(ControlResult.SetUpByAnother);
-        Poll(w);
-        Assert.Equal("Sharing belongs to another account", w.AHero.Headline);
-        Assert.Equal(System.Windows.Visibility.Visible, w.AAction.Visibility);
-        Assert.Equal(PjWindow.AsksFirst(PjWindow.RemoveSharingLabel), w.AAction.Content);
-        Assert.Equal(System.Windows.Visibility.Collapsed, w.ASettings.Visibility);
-        w.Close();
-    });
-
-    [Fact]
-    public void PausedSharingOffersContinueThoughSilent() => Sta.Run(() =>
+    public void StoppedSharingOffersStartThoughSilent() => Sta.Run(() =>
     {
         (PjWindow w, _, Action<TimeSpan> pass) = Polling(ControlResult.Paused);
         ControlAction? ran = null;
-        w.RunAction = (action, _) => { ran = action; return Task.FromResult(ControlResult.Done); };
+        w.RunAction = (action, _) => { ran = action; w.Probe = _ => Task.FromResult(ControlResult.Done); return Task.FromResult(ControlResult.Done); };   // Start answers once sharing is on
         Poll(w);
-        Assert.Equal("Paused", w.AHero.Headline);
+        Assert.Equal("Stopped", w.AHero.Headline);
         Assert.Equal("Start sharing", w.AAction.Content);
         Assert.Equal(System.Windows.Visibility.Visible, w.AAction.Visibility);
         w.AAction.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-        Assert.True(Sta.Until(() => w.AHero.Headline != "Paused"));
-        Assert.Equal(ControlAction.Continue, ran);
+        Assert.True(Sta.Until(() => w.AHero.Headline != "Stopped"));
+        Assert.Equal(ControlAction.Start, ran);
         Assert.Equal(System.Windows.Visibility.Hidden, w.AAction.Visibility);
+        w.Probe = _ => Task.FromResult(ControlResult.Paused);   // someone else stopped it
         pass(TimeSpan.FromMinutes(1));
         Poll(w);
-        Assert.Equal("Paused", w.AHero.Headline);                                   // Windows is asked again, and says it is paused still
+        Assert.Equal("Stopped", w.AHero.Headline);                                  // Windows is asked again, and says so
         w.Close();
     });
 
@@ -218,7 +207,7 @@ public sealed class PuddleJumperWindowTests
         pass(TimeSpan.FromMinutes(3));
         Poll(w);
         Assert.Equal("Cannot check sharing", w.AHero.Headline);                // up for three minutes and silent: it runs and cannot be checked
-        Assert.Equal("Pause sharing", w.AAction.Content);
+        Assert.Equal("Stop sharing", w.AAction.Content);
         w.Close();
     });
 
@@ -302,11 +291,11 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
-    public void NoSharingOffersSetUpAndTheAnswerReplacesTheText() => Sta.Run(() =>
+    public void NoSharingOffersStartAndTheAnswerReplacesTheText() => Sta.Run(() =>
     {
         (PjWindow none, _, _) = Polling(ControlResult.NotInstalled);
         Poll(none);
-        Assert.Equal("Not sharing yet", none.AHero.Headline);
+        Assert.Equal("Ready to start", none.AHero.Headline);
         Assert.Equal("Start sharing", none.AAction.Content);
         none.Close();
         SnowflakeReading? answer = null;
@@ -318,23 +307,23 @@ public sealed class PuddleJumperWindowTests
         answer = Reading();
         Poll(w);
         Assert.Equal("Helping 3 people", w.AHero.Headline);   // what the proxy says replaces it
-        Assert.Equal("Pause sharing", w.AAction.Content);
+        Assert.Equal("Stop sharing", w.AAction.Content);
         w.Close();
     });
 
     [Fact]
-    public void TraySwitchOnWhileBusySaysStillWorking() => Sta.Run(() =>
+    public void TrayPutRightWhileBusySaysStillWorking() => Sta.Run(() =>
     {
         TaskCompletionSource<ControlResult> held = new();
-        int switchedOn = 0;
+        int runs = 0;
         var w = ButtonWindow((_, _) => held.Task);
-        w.RunSwitchOn = _ => { switchedOn++; return Task.FromResult(Outcome(done: true)); };
-        Click(w);                                        // Pause is working
+        w.RunPutRight = (_, _) => { runs++; return Task.FromResult(Outcome(done: true)); };
+        Click(w);                                        // Stop is working
         Assert.True(w.IsActing);
-        Task chosen = w.SwitchOnFromTrayAsync();         // the tray's Start sharing (it was switched off), meanwhile
+        Task chosen = w.PutRightFromTrayAsync();         // the tray's Start sharing (where something has to be put right first), meanwhile
         Assert.True(chosen.IsCompleted);
         Assert.Equal(PjWindow.StillWorking, w.AHero.Line);   // said, not dropped in silence: the person is told to try again
-        Assert.Equal(0, switchedOn);                         // and nothing else was started
+        Assert.Equal(0, runs);                               // and nothing else was started
         Assert.InRange(PjWindow.StillWorking.Split(' ').Length, 1, 8);
         held.SetResult(ControlResult.Done);
         Assert.True(Sta.Until(() => !w.IsActing));
@@ -432,20 +421,20 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Theory]
-    [InlineData(ProxyState.Running, "Pause sharing")]
-    [InlineData(ProxyState.Starting, "Pause sharing")]
+    [InlineData(ProxyState.Running, "Stop sharing")]
+    [InlineData(ProxyState.Starting, "Stop sharing")]
     [InlineData(ProxyState.PausedByUser, "Start sharing")]
-    [InlineData(ProxyState.PausedOnBattery, null)]
-    [InlineData(ProxyState.PausedOnMetered, null)]
-    [InlineData(ProxyState.PausedByCap, null)]
+    [InlineData(ProxyState.PausedOnBattery, "Stop sharing")]   // it goes on by itself, so stopping it is still a choice to make
+    [InlineData(ProxyState.PausedOnMetered, "Stop sharing")]
+    [InlineData(ProxyState.PausedByCap, "Stop sharing")]
     [InlineData(ProxyState.Off, "Start sharing")]
     [InlineData(ProxyState.Error, "Save a log file")]   // a problem always has a button
-    public void TheButtonOffersWhatThePersonCanDoInThatState(ProxyState state, string? label) => Sta.Run(() =>
+    public void TheButtonOffersWhatThePersonCanDoInThatState(ProxyState state, string label) => Sta.Run(() =>
     {
         var w = new PjWindow();
         w.Apply(Reading(state), Taken);
-        Assert.Equal(label is null ? Visibility.Hidden : Visibility.Visible, w.AAction.Visibility);
-        if (label is not null) { Assert.Equal(label, w.AAction.Content); }
+        Assert.Equal(Visibility.Visible, w.AAction.Visibility);
+        Assert.Equal(label, w.AAction.Content);
         Assert.True(w.AAction.IsEnabled);
         w.Close();
     });
@@ -455,7 +444,7 @@ public sealed class PuddleJumperWindowTests
     {
         var w = new PjWindow();
         w.Apply(Reading(), Taken);
-        Assert.Equal("Pause sharing", w.AAction.Content);
+        Assert.Equal("Stop sharing", w.AAction.Content);
         w.Apply(null, Taken);
         Assert.Equal(Visibility.Visible, w.AAction.Visibility);
         Assert.Equal("Start sharing", w.AAction.Content);
@@ -480,27 +469,27 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
-    public void AProxyThatIsNotSetUpOffersToSetItUp() => Sta.Run(() =>
+    public void SharingThatIsNotThereIsOfferedLikeAnyFirstStart() => Sta.Run(() =>
     {
         var w = new PjWindow();
         w.NoteNotInstalled();
         w.Apply(null, Taken);
-        Assert.Equal("Not sharing yet", w.AHero.Headline);
+        Assert.Equal("Ready to start", w.AHero.Headline);
         Assert.Equal("Start sharing", w.AAction.Content);
         w.Apply(Reading(), Taken.AddSeconds(5));
-        Assert.Equal("Pause sharing", w.AAction.Content);   // once it answers, that is forgotten
+        Assert.Equal("Stop sharing", w.AAction.Content);   // once it answers, that is forgotten
         w.Close();
     });
 
     [Fact]
-    public void AStandardAccountIsNotOfferedSetUp() => Sta.Run(() =>
+    public void AStandardAccountIsNotOfferedWhatNeedsAnAdministrator() => Sta.Run(() =>
     {
         var w = new PjWindow(new ProxyStatus { AccountCanApprove = false });
         w.NoteNotInstalled();
         w.Apply(null, Taken);
         Assert.Equal("Not sharing yet", w.AHero.Headline);
         Assert.Equal("An administrator has to start sharing.", w.AHero.Line);
-        Assert.Equal(Visibility.Hidden, w.AAction.Visibility);   // Set up would only refuse
+        Assert.Equal(Visibility.Hidden, w.AAction.Visibility);   // Windows' prompt would only turn it away
         Assert.Equal(Visibility.Collapsed, w.ASettings.Visibility);
         Assert.Equal(string.Empty, w.AUpdated.Text);
         w.Close();
@@ -551,14 +540,14 @@ public sealed class PuddleJumperWindowTests
     {
         Sta.UseDispatcherContext();
         var w = new PjWindow { RunAction = run, Settle = TimeSpan.Zero, Probe = _ => Task.FromResult(ControlResult.Done) };   // Windows is not asked whether a service exists: a press is about what the test says
-        w.Apply(Reading(), Taken);   // Running: the button says Pause
+        w.Apply(Reading(), Taken);   // Running: the button says Stop
         return w;
     }
 
     private static void Click(PjWindow w) => w.AAction.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 
     [Fact]
-    public void PauseIsAskedOnceThoughPressedAgain() => Sta.Run(() =>
+    public void StopIsAskedOnceThoughPressedAgain() => Sta.Run(() =>
     {
         List<ControlAction> asked = [];
         TaskCompletionSource<ControlResult> held = new();
@@ -568,7 +557,7 @@ public sealed class PuddleJumperWindowTests
         Assert.False(w.AAction.IsEnabled);
         Click(w);                                        // pressed again while the first is still working
         Click(w);
-        Assert.Equal([ControlAction.Pause], asked);
+        Assert.Equal([ControlAction.Stop], asked);
         held.SetResult(ControlResult.Done);
         Assert.True(Sta.Until(() => !w.IsActing));
         Assert.True(w.AAction.IsEnabled);
@@ -582,7 +571,7 @@ public sealed class PuddleJumperWindowTests
         var w = ButtonWindow((_, _) => Task.FromResult(ControlResult.Refused));
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal("Sharing was not paused. Try again shortly.", w.AHero.Line);   // the button said Pause: the line names the pause that did not happen
+        Assert.Equal("Sharing was not stopped. Try again shortly.", w.AHero.Line);   // the button said Stop: the line names the stop that did not happen
         Assert.NotEmpty(w.AHero.Line);
         w.Close();
     });
@@ -599,7 +588,7 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
-    public void StartWhenNotInstalledSwitchesTheButtonToSetUp() => Sta.Run(() =>
+    public void StartWhenNotInstalledMakesTheButtonPutItRight() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         var w = new PjWindow { RunAction = (_, _) => Task.FromResult(ControlResult.NotInstalled), Settle = TimeSpan.Zero, Probe = _ => Task.FromResult(ControlResult.NotInstalled) };   // Windows says the same as the press (PuddleJumper#1: never this PC's answer)
@@ -607,22 +596,32 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal("Start sharing", w.AAction.Content);
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal("Not sharing yet", w.AHero.Headline);
-        Assert.Equal("Start sharing", w.AAction.Content);   // a Start that can never work is not offered again: Set up is
+        Assert.Equal("Ready to start", w.AHero.Headline);
+        Assert.Equal("Start sharing", w.AAction.Content);
+        Assert.Equal(SwitchNotes.PutRightHelp, AutomationProperties.GetHelpText(w.AAction));   // a Start that can never work is not offered again: this one puts sharing there
         w.Close();
     });
 
     private static ElevatedOutcome Outcome(bool done, bool declined = false) => new(new ElevatedResult(done, done ? null : "no", Undone: !done), declined);
 
-    [Fact]
-    public void SetUpRunsOnceAndThenSaysStartingUp() => Sta.Run(() =>
+    /// <summary>A window where sharing is not there yet, so Start sharing puts it there first, on an account that has never shared (or has).</summary>
+    private static PjWindow NotThere(Func<Task<ElevatedOutcome>> run, bool shared = false)
     {
         Sta.UseDispatcherContext();
-        int runs = 0;
-        TaskCompletionSource<ElevatedOutcome> held = new();
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => null, ConfirmSetUp = () => true, RunSetUp = _ => { runs++; return held.Task; } };
+        var w = new PjWindow(new ProxyStatus { HasShared = () => shared }) { Probe = _ => Task.FromResult(ControlResult.NotInstalled), Settle = TimeSpan.Zero, CheckTor = () => null, RunPutRight = (_, _) => run() };
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
+        return w;
+    }
+
+    [Fact]
+    public void StartRunsTheHelperOnceThenSaysStartingUp() => Sta.Run(() =>
+    {
+        int runs = 0;
+        TaskCompletionSource<ElevatedOutcome> held = new();
+        PjWindow w = NotThere(() => held.Task);
+        w.RunPutRight = async (start, cancel) => { runs++; return await RefusalFixes.ThenStart(await held.Task, start, cancel); };
+        w.RunAction = (_, _) => { w.Probe = _ => Task.FromResult(ControlResult.Done); return Task.FromResult(ControlResult.Done); };
         Click(w);
         Click(w);   // pressed again while it works
         Assert.True(w.IsActing);
@@ -635,33 +634,61 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
-    public void ATorWarningIsShownFirstAndANoSetsNothingUp() => Sta.Run(() =>
+    public void ATorWarningIsShownFirstAndANoStartsNothing() => Sta.Run(() =>
     {
-        Sta.UseDispatcherContext();
         int runs = 0;
         ConfirmCopy? asked = null;
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => TorOnPc.BridgeWarning, AskYesNo = t => { asked = t; return false; }, ConfirmSetUp = () => true, RunSetUp = _ => { runs++; return Task.FromResult(Outcome(done: true)); } };
-        w.NoteNotInstalled();
-        w.Apply(null, DateTimeOffset.Now);
+        PjWindow w = NotThere(() => { runs++; return Task.FromResult(Outcome(done: true)); });
+        w.CheckTor = () => TorOnPc.BridgeWarning;
+        w.AskYesNo = t => { asked = t; return false; };
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal(ConfirmWords.TorOnThisPc(TorOnPc.BridgeWarning), asked);   // what was found, the warning whole, and the two buttons
+        Assert.Equal(ConfirmWords.TorOnThisPc(TorOnPc.BridgeWarning, asksForPermission: true), asked);   // what was found, the warning whole, and the two buttons
         Assert.Equal("Start sharing anyway", asked!.Yes);
         Assert.Equal(0, runs);
         Assert.Equal("Nothing was changed.", w.AHero.Line);
+        w.AskYesNo = _ => true;
+        Click(w);
+        Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));   // a yes goes ahead
         w.Close();
     });
 
     [Fact]
-    public void ATorWarningThatIsAnsweredYesGoesAheadAndTellsTheHelper() => Sta.Run(() =>
+    public void AStartThatNeedsNoPermissionAsksAboutTorFirstTooAndOnlyOnce() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        int runs = 0;
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => TorOnPc.BridgeWarning, AskYesNo = _ => true, ConfirmSetUp = () => true, RunSetUp = _ => { runs++; return Task.FromResult(Outcome(done: true)); } };
-        w.NoteNotInstalled();
-        w.Apply(null, DateTimeOffset.Now);
+        bool shared = false, yes = false;
+        int looks = 0, starts = 0;
+        List<ConfirmCopy> asked = [];
+        var w = new PjWindow(new ProxyStatus { HasShared = () => shared, RememberShared = () => shared = true })
+        {
+            Read = _ => Task.FromResult<SnowflakeReading?>(null),
+            Probe = _ => Task.FromResult(ControlResult.Paused),
+            Settle = TimeSpan.Zero,
+            CheckTor = () => { looks++; return TorOnPc.UnreadableWarning; },
+            AskYesNo = t => { asked.Add(t); return yes; },
+            RunAction = (action, _) => { if (action == ControlAction.Start) { starts++; } return Task.FromResult(ControlResult.Done); },
+        };
+        Poll(w);
+        Assert.Equal("Ready to start", w.AHero.Headline);
         Click(w);
-        Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal([ConfirmWords.TorOnThisPc(TorOnPc.UnreadableWarning)], asked);
+        Assert.Equal(0, starts);
+        Assert.Equal("Nothing was changed.", w.AHero.Line);
+        Assert.Equal("Start sharing", w.AAction.Content);
+        Assert.True(w.AAction.IsEnabled);
+        yes = true;
+        Click(w);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal((2, 1), (asked.Count, starts));
+        Assert.True(shared);
+        w.NoteStartAccepted(DateTimeOffset.Now.AddHours(-1));   // long ago
+        Poll(w);
+        Assert.Equal("Stopped", w.AHero.Headline);
+        Click(w);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal((2, 2, 2), (asked.Count, looks, starts));   // this account has shared: it is not asked again, nor is the PC looked at again
         w.Close();
     });
 
@@ -682,321 +709,46 @@ public sealed class PuddleJumperWindowTests
         Assert.NotNull(PjWindow.CheckTorOn(() => [new TorService("tor", "C:\\tor\\torrc", "BridgeRelay 1", "C:\\tor\\tor.exe")]));   // a bridge still gets its own
     }
 
-    [Theory]
-    [MemberData(nameof(UnreadableTor))]
-    public void UnreadableServicesAskFirstAndAYesGoesAhead(Type failure) => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        int runs = 0;
-        ConfirmCopy? asked = null;
-        bool yes = false;
-        var w = new PjWindow
-        {
-            Probe = _ => Task.FromResult(ControlResult.Done),
-            Settle = TimeSpan.Zero,
-            CheckTor = () => PjWindow.CheckTorOn(() => throw (Exception)Activator.CreateInstance(failure)!),
-            AskYesNo = t => { asked = t; return yes; },
-            ConfirmSetUp = () => true,
-            RunSetUp = _ => { runs++; return Task.FromResult(Outcome(done: true)); },
-        };
-        w.NoteNotInstalled();
-        w.Apply(null, DateTimeOffset.Now);
-        Click(w);
-        Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal(ConfirmWords.TorOnThisPc(TorOnPc.CouldNotCheckWarning), asked);   // it asked (before: it went straight to the helper, which refused, and the person was sent round again)
-        Assert.Equal(0, runs);                                                  // and a no sets nothing up
-        yes = true;
-        asked = null;
-        Click(w);
-        Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));                 // a yes goes ahead
-        Assert.NotNull(asked);
-        w.Close();
-    });
-
-    private static ElevatedOutcome TorFoundRefusal(ElevatedWhy why = ElevatedWhy.TorBridgeNotConfirmed) =>
-        new(new ElevatedResult(false, ElevatedReasons.Say(why), Undone: true, why), Declined: false);
-
-    /// <summary>The helper's refusals for Tor it found, and the warning the question asked again shows for each when the app's own look could not see this PC.</summary>
-    public static TheoryData<ElevatedWhy, string, int, TorYes> TorFoundKinds() => new()
-    {
-        { ElevatedWhy.TorBridgeFound, TorOnPc.BridgeWarning, 1, TorYes.Bridge },               // the bridge named, as the question would have if the check had worked; no second look
-        { ElevatedWhy.TorFoundNotChecked, TorOnPc.FoundAfterAllWarning, 1, TorYes.NotChecked },
-        { ElevatedWhy.TorBridgeNotConfirmed, TorOnPc.FoundAfterAllWarning, 2, TorYes.NotChecked },  // an older helper does not say what it found: the app looks again, and this look still cannot see
-    };
-
-    [Theory]
-    [MemberData(nameof(TorFoundKinds))]
-    public void CouldNotCheckYesIsNotPassedOnAndFoundTorAsksAgain(ElevatedWhy why, string warning, int expectedLooks, TorYes secondYes) => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        List<ConfirmCopy> asked = [];
-        List<TorYes> told = [];
-        bool yesAgain = false;
-        int looks = 0;
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => { looks++; return TorOnPc.CouldNotCheckWarning; }, ConfirmSetUp = () => true };
-        w.AskYesNo = t => { asked.Add(t); return asked.Count == 1 || yesAgain; };
-        w.RunSetUp = _ => { told.Add(w.TorYesPassedOn); return Task.FromResult(told.Count == 1 ? TorFoundRefusal(why) : Outcome(done: true)); };
-        w.NoteNotInstalled();
-        w.Apply(null, DateTimeOffset.Now);
-        Click(w);
-        Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal([ConfirmWords.TorOnThisPc(TorOnPc.CouldNotCheckWarning), ConfirmWords.TorOnThisPc(warning, asksForPermission: true)], asked);   // asked again, with what the helper found, its yes wearing the shield: Windows' prompt comes next
-        Assert.Equal(expectedLooks, looks);
-        Assert.Equal([TorYes.None], told);                                            // the yes to "cannot tell" was not passed on as a yes to Tor
-        Assert.Equal("Nothing was changed.", w.AHero.Line);                           // and a no to the second question sets nothing up
-        asked.Clear();
-        told.Clear();
-        yesAgain = true;
-        Click(w);
-        Assert.True(Sta.Until(() => told.Count == 2 && !w.IsActing));
-        Assert.Equal([TorYes.None, secondYes], told);                                 // only the yes to the known Tor is passed on, as what it was a yes to
-        w.Close();
-    });
-
     [Fact]
-    public void AnOlderHelperFindingTorMakesTheAppLookAgain() => Sta.Run(() =>
+    public void ADeclinedPromptChangesNothingAndStaysOffered() => Sta.Run(() =>
     {
-        // "with the bridge named, as the question would have if the check had worked"; a helper from before sgc-labs/sgc-shared#37 does not say what it found
-        Sta.UseDispatcherContext();
-        string bridge = TorOnPc.Warning([new TorService("tor", "C:\\tor\\torrc", "BridgeRelay 1", "C:\\tor\\tor.exe")])!;
-        int looks = 0;
-        List<ConfirmCopy> asked = [];
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, ConfirmSetUp = () => true };
-        w.CheckTor = () => ++looks == 1 ? null : bridge;   // the first look sees nothing; by the second the bridge is there
-        w.AskYesNo = t => { asked.Add(t); return false; };
-        w.RunSetUp = _ => Task.FromResult(TorFoundRefusal(ElevatedWhy.TorBridgeNotConfirmed));
-        w.NoteNotInstalled();
-        w.Apply(null, DateTimeOffset.Now);
+        PjWindow w = NotThere(() => Task.FromResult(Outcome(done: false, declined: true)));
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal([ConfirmWords.TorOnThisPc(bridge, asksForPermission: true)], asked);   // asked once, naming what is there, and never with the sentence that cannot say what the helper found
-        Assert.Equal(2, looks);
-        Assert.Equal("Nothing was changed.", w.AHero.Line);
-        w.Close();
-    });
-
-    [Fact]
-    public void HelperFoundBridgeIsNamedWithoutLookingAgain() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        int looks = 0;
-        List<ConfirmCopy> asked = [];
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, ConfirmSetUp = () => true };
-        w.CheckTor = () => { looks++; return null; };   // the app's look sees nothing, then or later
-        w.AskYesNo = t => { asked.Add(t); return false; };
-        w.RunSetUp = _ => Task.FromResult(TorFoundRefusal(ElevatedWhy.TorBridgeFound));
-        w.NoteNotInstalled();
-        w.Apply(null, DateTimeOffset.Now);
-        Click(w);
-        Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal([ConfirmWords.TorOnThisPc(TorOnPc.BridgeWarning, asksForPermission: true)], asked);   // the helper's kind names the bridge, though the app could not see it
-        Assert.Equal(1, looks);
-        Assert.Equal("Nothing was changed.", w.AHero.Line);
-        w.Close();
-    });
-
-    [Theory]
-    [InlineData(ElevatedWhy.TorBridgeFound)]
-    [InlineData(ElevatedWhy.TorFoundNotChecked)]
-    [InlineData(ElevatedWhy.TorBridgeNotConfirmed)]
-    public void ABridgeYesIsPassedOnAndAHelperRefusalIsNotReasked(ElevatedWhy why) => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        int asked = 0, runs = 0;
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => TorOnPc.Warning([new TorService("tor", "C:\\tor\\torrc", "BridgeRelay 1", "C:\\tor\\tor.exe")]), ConfirmSetUp = () => true };
-        w.AskYesNo = _ => { asked++; return true; };
-        w.RunSetUp = _ => { runs++; Assert.Equal(TorYes.Bridge, w.TorYesPassedOn); return Task.FromResult(TorFoundRefusal(why)); };
-        w.NoteNotInstalled();
-        w.Apply(null, DateTimeOffset.Now);
-        Click(w);
-        Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal((1, 1), (asked, runs));
-        w.Close();
-    });
-
-    [Fact]
-    public void AYesToUnreadableTorIsNotAYesToABridge() => Sta.Run(() =>
-    {
-        // "A yes given to an unknown is never taken as a yes to a known bridge"; the helper, with administrator rights, can read a torrc the app could not
-        Sta.UseDispatcherContext();
-        List<ConfirmCopy> asked = [];
-        List<TorYes> told = [];
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => TorOnPc.UnreadableWarning, ConfirmSetUp = () => true };
-        w.AskYesNo = t => { asked.Add(t); return true; };
-        w.RunSetUp = _ => { told.Add(w.TorYesPassedOn); return Task.FromResult(told.Count == 1 ? TorFoundRefusal(ElevatedWhy.TorBridgeFound) : Outcome(done: true)); };
-        w.NoteNotInstalled();
-        w.Apply(null, DateTimeOffset.Now);
-        Click(w);
-        Assert.True(Sta.Until(() => told.Count == 2 && !w.IsActing));
-        Assert.Equal([ConfirmWords.TorOnThisPc(TorOnPc.UnreadableWarning), ConfirmWords.TorOnThisPc(TorOnPc.BridgeWarning, asksForPermission: true)], asked);   // asked again, naming the bridge
-        Assert.Equal([TorYes.NotChecked, TorYes.Bridge], told);                                                                      // and only that yes is passed on as a yes to a bridge
-        w.Close();
-    });
-
-    [Theory]
-    [InlineData(ElevatedWhy.TorFoundNotChecked)]
-    [InlineData(ElevatedWhy.TorBridgeNotConfirmed)]
-    public void AYesToUnreadableTorIsNotAskedAgain(ElevatedWhy why) => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        int asked = 0, runs = 0;
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => TorOnPc.UnreadableWarning, ConfirmSetUp = () => true };
-        w.AskYesNo = _ => { asked++; return true; };
-        w.RunSetUp = _ => { runs++; Assert.Equal(TorYes.NotChecked, w.TorYesPassedOn); return Task.FromResult(TorFoundRefusal(why)); };
-        w.NoteNotInstalled();
-        w.Apply(null, DateTimeOffset.Now);
-        Click(w);
-        Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal((1, 1), (asked, runs));   // the person already said yes to what the helper found: no question round and round
-        w.Close();
-    });
-
-    [Fact]
-    public void HelperIsToldOnlyOfAnAcceptedWarningAndWhichOne()
-    {
-        const string Sid = "S-1-5-21-1-2-3-1001";
-        Dictionary<string, System.Text.Json.JsonElement> none =PjWindow.SetupArguments(Sid), notChecked = PjWindow.SetupArguments(Sid, TorYes.NotChecked), bridge = PjWindow.SetupArguments(Sid, TorYes.Bridge);
-        Assert.False(none.ContainsKey("torWarningAccepted") || none.ContainsKey("torNotCheckedAccepted"));
-        Assert.False(notChecked.ContainsKey("torWarningAccepted"));   // never a yes to a bridge
-        Assert.True(notChecked["torNotCheckedAccepted"].GetBoolean());
-        Assert.True(bridge["torWarningAccepted"].GetBoolean());
-        Assert.False(bridge.ContainsKey("torNotCheckedAccepted"));
-    }
-
-    [Fact]
-    public void ADeclinedSetUpChangesNothingAndStaysOffered() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => null, ConfirmSetUp = () => true, RunSetUp = _ => Task.FromResult(Outcome(done: false, declined: true)) };
-        w.NoteNotInstalled();
-        w.Apply(null, DateTimeOffset.Now);
-        Click(w);
-        Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal("Not sharing yet", w.AHero.Headline);
+        Assert.Equal("Ready to start", w.AHero.Headline);
         Assert.Equal("Start sharing", w.AAction.Content);
         Assert.Equal("Nothing was changed.", w.AHero.Line);
         w.Close();
     });
 
     [Fact]
-    public void NothingIsSetUpUntilThePersonHasChosen() => Sta.Run(() =>
+    public void SwitchedOffSharingIsSwitchedOnByStart() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         int runs = 0;
-        List<string> order = [];
-        var w = new PjWindow
-        {
-            Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero,
-            CheckTor = () => { order.Add("tor"); return TorOnPc.BridgeWarning; },
-            AskYesNo = _ => { order.Add("tor asked"); return true; },
-            ConfirmSetUp = () => { order.Add("what it shares"); return false; },
-            RunSetUp = _ => { runs++; return Task.FromResult(Outcome(done: true)); },
-        };
-        w.NoteNotInstalled();
-        w.Apply(null, DateTimeOffset.Now);
-        Click(w);
-        Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal(0, runs);                                   // Cancel on the confirmation: nothing was asked of Windows
-        Assert.Equal("Nothing was changed.", w.AHero.Line);
-        Assert.Equal("Start sharing", w.AAction.Content);
-        Assert.Equal(["tor", "tor asked", "what it shares"], order);   // the bridge question first, then the one every person sees
-        w.Close();
-    });
-
-    [Fact]
-    public void TheConfirmationIsShownEveryTimeAndAYesGoesAhead() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        int runs = 0, shown = 0;
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => null, ConfirmSetUp = () => { shown++; return true; }, RunSetUp = _ => { runs++; return Task.FromResult(Outcome(done: true)); } };
-        w.NoteNotInstalled();
-        w.Apply(null, DateTimeOffset.Now);
-        Click(w);
-        Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
-        Assert.Equal(1, shown);
-        w.Close();
-    });
-
-    [Fact]
-    public void TheSetUpButtonSaysItShowsWhatTheProxySharesFirst() => Sta.Run(() =>
-    {
-        var w = new PjWindow();
-        w.NoteNotInstalled();
-        w.Apply(null, DateTimeOffset.Now);
-        Assert.Contains("Shows what Puddle Jumper shares and with whom, then starts sharing. Windows asks for your permission first.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction), StringComparison.Ordinal);
-        w.Close();
-    });
-
-    [Fact]
-    public void TheNoticeSaysWhatTheSetupWillReallyDo()
-    {
-        string all = string.Join("\n", PuddleJumper.App.SetupNotice.Paragraphs);
-        // the numbers it tells are the numbers it sends (one source), and each is in the words
-        Dictionary<string, System.Text.Json.JsonElement> args = PjWindow.SetupArguments("S-1-5-21-1-2-3-1001");
-        Assert.Equal(10, args["capacity"].GetInt32());
-        Assert.Equal(0, args["capGB"].GetInt32());
-        Assert.True(args["pauseOnBattery"].GetBoolean());
-        Assert.True(args["pauseOnMetered"].GetBoolean());
-        Assert.False(args.ContainsKey("rateMbit"));              // no speed limit is sent, so "no speed limit" is true
-        Assert.Contains("10 people at once, no monthly limit, no speed limit, and paused while this PC is on battery or a limited-data connection", all, StringComparison.Ordinal);
-        // who sees the address (library names and host.go:583-586) and where the data goes
-        Assert.Contains("This PC's internet address. The people you help can see it.", all, StringComparison.Ordinal);
-        Assert.Contains("Tor Project's servers", all, StringComparison.Ordinal);
-        Assert.Contains("Google", all, StringComparison.Ordinal);
-        Assert.Contains("BlackBerry", all, StringComparison.Ordinal);
-        Assert.Contains("passes through this PC, encrypted, and goes only to the Tor Project's server", all, StringComparison.Ordinal);
-        // it starts with Windows (DelayedStart) and how to stop it
-        Assert.Contains("starts sharing by itself a short while after Windows starts", all, StringComparison.Ordinal);
-        Assert.Contains("press Pause sharing", all, StringComparison.Ordinal);
-        Assert.Contains("press Remove sharing, or Remove Puddle Jumper", all, StringComparison.Ordinal);
-        Assert.Equal("Windows will ask for your permission next.", PuddleJumper.App.SetupNotice.Next);   // on show, once: the last line, under the account
-        Assert.DoesNotContain(PuddleJumper.App.SetupNotice.Next, PuddleJumper.App.SetupNotice.Lines, StringComparer.Ordinal);
-        Assert.DoesNotContain("broker", all, StringComparison.OrdinalIgnoreCase);                 // no jargon
-        Assert.DoesNotContain("relay", all, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("service", all, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("Stargate", all, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public void NoticeWindowHasItsWordsTwoButtonsAndSafeEnterEsc() => Sta.Run(() =>
-    {
-        var notice = new PuddleJumper.App.SetupNoticeWindow();
-        Assert.Equal("Before you start sharing in Puddle Jumper", notice.Title);   // what the window is, not only whose
-        Assert.Equal(PuddleJumper.App.SetupNotice.Heading, notice.AHeading.Text);
-        Assert.Equal(System.Windows.Automation.AutomationHeadingLevel.Level2, System.Windows.Automation.AutomationProperties.GetHeadingLevel(notice.AHeading));
-        Assert.Equal(PuddleJumper.App.SetupNotice.Lines, notice.ALines.Children.OfType<System.Windows.Controls.TextBlock>().Select(t => t.Text));
-        Assert.Equal(PuddleJumper.App.SetupNotice.Paragraphs, PjSetupNoticeTests.Shown(notice));   // the whole account, behind "Exactly what is shared"
-        Assert.Equal("Start sharing", notice.ASetUp.Content);
-        Assert.Equal("Cancel", notice.ACancel.Content);
-        Assert.False(notice.ASetUp.IsDefault);   // no first Enter agrees: the keyboard starts on the question (PjSetupNoticeTests holds the keyboard)
-        Assert.True(notice.ACancel.IsCancel);   // Esc does not
-        Assert.False(notice.Chosen);
-        notice.ASetUp.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-        Assert.True(notice.Chosen);
-    });
-
-    [Fact]
-    public void SwitchedOffOffersSwitchOnAndAsksOnlyForThat() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        Dictionary<string, System.Text.Json.JsonElement> sent = PjWindow.SwitchOnArguments("S-1-5-21-1-2-3-1001");
-        Assert.Equal(["enabled", "userSid"], sent.Keys.Order());   // that setting, for the account the app runs as, and nothing else
-        Assert.Equal("S-1-5-21-1-2-3-1001", sent["userSid"].GetString());
-        Assert.True(sent["enabled"].GetBoolean());
-        int runs = 0;
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, RunSwitchOn = _ => { runs++; return Task.FromResult(Outcome(done: true)); } };
+        TaskCompletionSource<ElevatedOutcome> held = new();
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, RunPutRight = (_, _) => { runs++; return held.Task; } };
         w.Apply(Reading(ProxyState.Off), Taken);
         Assert.Equal("Switched off", w.AHero.Headline);
+        Assert.Equal("Sharing is switched off on this PC.", w.AHero.Line);
         Assert.Equal("Start sharing", w.AAction.Content);
-        Assert.Equal(System.Windows.Visibility.Visible, w.AAction.Visibility);
-        Assert.Equal("Start sharing", System.Windows.Automation.AutomationProperties.GetName(w.AAction));
-        Assert.Contains("Start sharing to share again", w.AHero.Line, StringComparison.Ordinal);   // the line says what to do, in the words of the button that is there
+        Assert.Equal(Visibility.Visible, w.AAction.Visibility);
+        Assert.Equal("Start sharing", AutomationProperties.GetName(w.AAction));
         Click(w);
         Click(w);   // pressed again while it works
+        held.SetResult(Outcome(done: true));
         Assert.True(Sta.Until(() => runs >= 1 && !w.IsActing));
         Assert.Equal(1, runs);
         w.Close();
     });
+
+    [Fact]
+    public void TheHelperIsToldTheAccountAndNothingElse()
+    {
+        Dictionary<string, System.Text.Json.JsonElement> sent = PjWindow.PutRightArguments("S-1-5-21-1-2-3-1001");
+        Assert.Equal(["userSid"], sent.Keys);   // no limits, no switches: those are the settings file's and the installer's
+        Assert.Equal("S-1-5-21-1-2-3-1001", sent["userSid"].GetString());
+    }
 
     /// <summary>What says whether this copy was replaced while it was open; the real one reads the file on disk, so a test says it.</summary>
     private sealed class ReplacedOrNot(bool replaced) : PuddleJumper.App.IProgramReplaced
@@ -1011,37 +763,25 @@ public sealed class PuddleJumperWindowTests
     }
 
     [Theory]
-    [InlineData("set up", true)]
-    [InlineData("set up", false)]
-    [InlineData("switch on", true)]
-    [InlineData("switch on", false)]
-    public void AnUpdateStopsSetUpAndSwitchOnAndAYesOpensNewVersion(string which, bool yes) => Sta.Run(() =>
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public void AReplacedCopyStartsNothingAndAYesOpensTheNewVersion(bool switchedOff, bool yes) => Sta.Run(() =>
     {
-        Sta.UseDispatcherContext();
-        int helper = 0, confirmed = 0, offered = 0, opened = 0;
+        int helper = 0, asked = 0, offered = 0, opened = 0;
         ReplacedOrNot program = new(replaced: true);
-        var w = new PjWindow
-        {
-            Probe = _ => Task.FromResult(ControlResult.Done),
-            Settle = TimeSpan.Zero,
-            CheckTor = () => null,
-            ConfirmSetUp = () => { confirmed++; return true; },
-            RunSetUp = _ => { helper++; return Task.FromResult(Outcome(done: true)); },
-            RunSwitchOn = _ => { helper++; return Task.FromResult(Outcome(done: true)); },
-            ProgramCheck = program,
-            OfferNewVersion = () => { offered++; return yes; },
-            OpenNewVersion = () => opened++,
-        };
-        if (which == "set up")
-        {
-            w.NoteNotInstalled();
-            w.Apply(null, DateTimeOffset.Now);
-        }
-        else { w.Apply(Reading(ProxyState.Off), Taken); }
+        PjWindow w = NotThere(() => { helper++; return Task.FromResult(Outcome(done: true)); });
+        w.CheckTor = () => TorOnPc.BridgeWarning;
+        w.AskYesNo = _ => { asked++; return true; };
+        w.ProgramCheck = program;
+        w.OfferNewVersion = () => { offered++; return yes; };
+        w.OpenNewVersion = () => opened++;
+        if (switchedOff) { w.Apply(Reading(ProxyState.Off), Taken); }
         Click(w);
         Assert.True(Sta.Until(() => offered == 1 && !w.IsActing));
         Assert.Equal(0, helper);                 // the helper of this copy is not started: it would find nothing to run
-        Assert.Equal(0, confirmed);              // and the person is not asked a question about something that cannot happen
+        Assert.Equal(0, asked);                  // and the person is not asked a question about something that cannot happen
         Assert.Equal(yes ? 1 : 0, opened);
         Assert.Equal("Nothing was changed.", w.AHero.Line);
         Assert.True(w.AAction.IsEnabled);        // the button is back: a person who says Not now is not stuck
@@ -1049,31 +789,13 @@ public sealed class PuddleJumperWindowTests
         w.Close();
     });
 
-    [Theory]
-    [InlineData("set up")]
-    [InlineData("switch on")]
-    public void AProgramThatWasNotReplacedGoesAheadAsBefore(string which) => Sta.Run(() =>
+    [Fact]
+    public void ACopyThatWasNotReplacedGoesAhead() => Sta.Run(() =>
     {
-        Sta.UseDispatcherContext();
         int helper = 0, offered = 0;
-        ReplacedOrNot program = new(replaced: false);
-        var w = new PjWindow
-        {
-            Probe = _ => Task.FromResult(ControlResult.Done),
-            Settle = TimeSpan.Zero,
-            CheckTor = () => null,
-            ConfirmSetUp = () => true,
-            RunSetUp = _ => { helper++; return Task.FromResult(Outcome(done: true)); },
-            RunSwitchOn = _ => { helper++; return Task.FromResult(Outcome(done: true)); },
-            ProgramCheck = program,
-            OfferNewVersion = () => { offered++; return true; },
-        };
-        if (which == "set up")
-        {
-            w.NoteNotInstalled();
-            w.Apply(null, DateTimeOffset.Now);
-        }
-        else { w.Apply(Reading(ProxyState.Off), Taken); }
+        PjWindow w = NotThere(() => { helper++; return Task.FromResult(Outcome(done: true)); });
+        w.ProgramCheck = new ReplacedOrNot(replaced: false);
+        w.OfferNewVersion = () => { offered++; return true; };
         Click(w);
         Assert.True(Sta.Until(() => helper == 1 && !w.IsActing));
         Assert.Equal(0, offered);
@@ -1081,7 +803,7 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
-    public void AnUpdateWhileOpenDoesNotStopPause() => Sta.Run(() =>
+    public void AnUpdateWhileOpenDoesNotStopAStop() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         List<ControlAction> done = [];
@@ -1090,25 +812,13 @@ public sealed class PuddleJumperWindowTests
             Probe = _ => Task.FromResult(ControlResult.Done),
             Settle = TimeSpan.Zero,
             ProgramCheck = new ReplacedOrNot(replaced: true),
-            OfferNewVersion = () => throw new InvalidOperationException("pause must never ask about a new version"),
+            OfferNewVersion = () => throw new InvalidOperationException("Stop must never ask about a new version"),
             RunAction = (action, _) => { done.Add(action); return Task.FromResult(ControlResult.Done); },
         };
         w.Apply(Reading(ProxyState.Running), Taken);
         Click(w);
         Assert.True(Sta.Until(() => done.Count == 1 && !w.IsActing));
-        Assert.Equal(ControlAction.Pause, done.Single());
-        w.Close();
-    });
-
-    [Fact]
-    public void ASwitchOnThePersonDeclinedSaysNothingWasChanged() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, RunSwitchOn = _ => Task.FromResult(Outcome(done: false, declined: true)) };
-        w.Apply(Reading(ProxyState.Off), Taken);
-        Click(w);
-        Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal("Nothing was changed.", w.AHero.Line);
+        Assert.Equal(ControlAction.Stop, done.Single());
         w.Close();
     });
 
@@ -1129,28 +839,14 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
-    public void PauseAndContinueSayWhatTheyDoToAScreenReader() => Sta.Run(() =>
+    public void StopAndStartSayWhatTheyDoToAScreenReader() => Sta.Run(() =>
     {
         var w = new PjWindow();
         w.Apply(Reading(), Taken);
-        Assert.Equal("Stops sharing until you start sharing again or restart this PC. Anyone being helped is moved to another volunteer's computer.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
+        Assert.Equal("Stops sharing, and it stays off until you start it. Anyone being helped is moved to another volunteer's computer.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
         w.Apply(Reading(ProxyState.PausedByUser), Taken);
-        Assert.Equal("Starts sharing again. It can take a few minutes to start.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
+        Assert.Equal("Starts sharing. It can take a few minutes to start.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
         Assert.Equal(SnowflakeSummary.Of(Reading(ProxyState.PausedByUser)).Line, w.AHero.Line);
-        w.Close();
-    });
-
-    [Fact]
-    public void AFailedSetUpLeavesTheSetUpButton() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => null, ConfirmSetUp = () => true, RunSetUp = _ => Task.FromResult(Outcome(done: false)) };
-        w.NoteNotInstalled();
-        w.Apply(null, DateTimeOffset.Now);
-        Click(w);
-        Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal("Not sharing yet", w.AHero.Headline);
-        Assert.Equal("Start sharing", w.AAction.Content);
         w.Close();
     });
 
@@ -1165,16 +861,14 @@ public sealed class PuddleJumperWindowTests
     [InlineData(LongReason, false, ElevatedProgressModel.PartDoneLine)]
     [InlineData(null, true, ElevatedProgressModel.NothingChangedLine)]
     [InlineData("  ", false, ElevatedProgressModel.PartDoneLine)]
-    public void AFailedSetUpLineSaysTheReasonOrWhatWasUndone(string? reason, bool undone, string line) => Sta.Run(() =>
+    public void AFailedStartLineSaysTheReasonOrWhatWasUndone(string? reason, bool undone, string line) => Sta.Run(() =>
     {
-        Sta.UseDispatcherContext();
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => null, ConfirmSetUp = () => true, RunSetUp = _ => Task.FromResult(Failed(reason, undone)) };
-        w.NoteNotInstalled();
-        w.Apply(null, DateTimeOffset.Now);
+        PjWindow w = NotThere(() => Task.FromResult(Failed(reason, undone)));
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal("Not sharing yet", w.AHero.Headline);
-        Assert.Equal(line, w.AHero.Line);   // not a bare "Not sharing yet"
+        Assert.Equal("Ready to start", w.AHero.Headline);
+        Assert.Equal("Start sharing", w.AAction.Content);
+        Assert.Equal(line, w.AHero.Line);   // not a bare "Ready to start"
         Assert.InRange(w.AHero.Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 1, 8);   // a line: the design's eight words
         w.Apply(null, DateTimeOffset.Now.AddSeconds(30));   // the next readings do not wipe it for a minute
         Assert.Equal(line, w.AHero.Line);
@@ -1185,21 +879,13 @@ public sealed class PuddleJumperWindowTests
 
     [Theory]
     [InlineData("check")]     // reading the registry and tor's settings
-    [InlineData("confirm")]   // the window that says what is shared
+    [InlineData("ask")]       // the question about it
     [InlineData("helper")]    // the run itself
-    public void ASetUpThatThrowsSaysWhetherAnythingChanged(string where) => Sta.Run(() =>
+    public void AStartThatThrowsSaysWhetherAnythingChanged(string where) => Sta.Run(() =>
     {
-        Sta.UseDispatcherContext();
-        var w = new PjWindow
-        {
-            Probe = _ => Task.FromResult(ControlResult.Done),
-            Settle = TimeSpan.Zero,
-            CheckTor = () => where == "check" ? throw new InvalidOperationException("registry") : null,
-            ConfirmSetUp = () => where == "confirm" ? throw new InvalidOperationException("window") : true,
-            RunSetUp = _ => where == "helper" ? throw new System.IO.IOException("pipe") : Task.FromResult(Outcome(done: true)),
-        };
-        w.NoteNotInstalled();
-        w.Apply(null, DateTimeOffset.Now);
+        PjWindow w = NotThere(() => where == "helper" ? throw new System.IO.IOException("pipe") : Task.FromResult(Outcome(done: true)));
+        w.CheckTor = () => where == "check" ? throw new InvalidOperationException("registry") : TorOnPc.BridgeWarning;
+        w.AskYesNo = _ => where == "ask" ? throw new InvalidOperationException("window") : true;
         Click(w);   // an exception here would reach the dispatcher and end the test host
         Assert.True(Sta.Until(() => !w.IsActing));
         // before the helper was asked, nothing can have been changed; once it was asked and then threw (the pipe broke), what it did is not known
@@ -1210,40 +896,7 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
-    public void AFailedOrThrowingSwitchOnIsSaid() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, RunSwitchOn = _ => Task.FromResult(Failed(ShortReason)) };
-        w.Apply(Reading(ProxyState.Off), Taken);
-        Click(w);
-        Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal(ShortReason, w.AHero.Line);
-        w.Close();
-
-        var t = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, RunSwitchOn = _ => throw new System.IO.IOException("pipe") };
-        t.Apply(Reading(ProxyState.Off), Taken);
-        Click(t);
-        Assert.True(Sta.Until(() => !t.IsActing));
-        Assert.Equal(ElevatedProgressModel.PartDoneLine, t.AHero.Line);   // the helper was asked: nothing is said about what it changed
-        Assert.True(t.AAction.IsEnabled);
-        t.Close();
-    });
-
-    [Fact]
-    public void NotInstalledOffersSetUpOnlyOnceWindowsSaysSo() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.NotInstalled) };
-        w.Apply(null, DateTimeOffset.Now);
-        Assert.Equal("Start sharing", w.AAction.Content);   // until Windows has been asked
-        w.NoteNotInstalled();
-        w.Apply(null, DateTimeOffset.Now);
-        Assert.Equal("Start sharing", w.AAction.Content);
-        w.Close();
-    });
-
-    [Fact]
-    public void SettingsButtonAppearsOnceSetUp() => Sta.Run(() =>
+    public void SettingsButtonAppearsOnceSharingIsThere() => Sta.Run(() =>
     {
         var w = new PjWindow();
         w.NoteNotInstalled();
@@ -1255,17 +908,15 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
-    public void SettingsButtonOpensSettingsAndARemovalOffersSetUp() => Sta.Run(() =>
+    public void SettingsButtonOpensSettings() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         SnowflakeSettings? shown = null;
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.NotInstalled), ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true), ShowSettings = (s, _) => { shown = s; return true; }, ReadSpeedMbit = () => 0 };
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.NotInstalled), ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true), ShowSettings = (s, _) => shown = s, ReadSpeedMbit = () => 0 };
         w.Apply(Reading(), Taken);
         w.ASettings.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Assert.True(Sta.Until(() => shown is not null));
         Assert.Equal(7, shown!.Capacity);
-        w.Apply(null, Taken.AddSeconds(5));
-        Assert.Equal("Start sharing", w.AAction.Content);   // removed through the window: nothing is set up now
         w.Close();
     });
 
@@ -1274,7 +925,7 @@ public sealed class PuddleJumperWindowTests
     {
         Sta.UseDispatcherContext();
         bool opened = false;
-        var w = new PjWindow { ReadSettings = () => null, ShowSettings = (_, _) => { opened = true; return false; } };
+        var w = new PjWindow { ReadSettings = () => null, ShowSettings = (_, _) => opened = true };
         w.Apply(Reading(), Taken);
         w.ASettings.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Assert.False(opened);
@@ -1296,20 +947,6 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal(1, opened);
         w.Close();
     });
-
-    [Fact]
-    public void SetupAsksOnlyForStartingNumbers()
-    {
-        var args = PjWindow.SetupArguments("S-1-5-21-1-2-3-1001");
-        Assert.Equal(["capDay", "capGB", "capacity", "pauseOnBattery", "pauseOnMetered", "userSid"], args.Keys.Order(StringComparer.Ordinal));
-        Assert.Equal(10, args["capacity"].GetInt32());
-        Assert.True(args["pauseOnBattery"].GetBoolean());
-        Assert.Equal("S-1-5-21-1-2-3-1001", args["userSid"].GetString());
-        // and they are ones the setup accepts: its whole plan, with no speed limit at the starting numbers (and no country list or firewall here)
-        Assert.Equal(
-            ["Checking your computer", "Clearing what was left from before, if needed", "Adding sharing to Windows", "Adding its record of what happens", "Putting its files in their own folder", "Letting you start and pause it", "Starting sharing"],
-            new SnowflakeSetup(null!, null!, null!, null!, null!, new string('a', 64), @"C:ProgramDataSgcSnowflake").Plan(args).Select(s => s.Say));
-    }
 
     private static PjWindow OffScreen(PjWindow w)
     {
@@ -1336,7 +973,6 @@ public sealed class PuddleJumperWindowTests
             {
                 shown++;
                 again = w!.OpenSettingsAsync();   // the tray's Settings chosen while the settings are open
-                return false;
             },
         };
         w.Apply(Reading(), Taken);
@@ -1358,7 +994,7 @@ public sealed class PuddleJumperWindowTests
         int shown = 0;
         w.ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true);
         w.ReadSpeedMbit = () => 0;
-        w.ShowSettings = (_, _) => { shown++; return false; };
+        w.ShowSettings = (_, _) => shown++;
         Assert.NotEqual(Visibility.Visible, w.ASettings.Visibility);   // the first look has not answered: the window's own Settings button is not there either
         Task checking = w.OpenSettingsAsync();                          // the tray's Settings, from a menu that was open when the window began to look
         Assert.True(Sta.Until(() => checking.IsCompleted));
@@ -1368,19 +1004,19 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
-    public void TraySettingsWaitUntilSetUpAndTheWindowOffersSetUp() => Sta.Run(() =>
+    public void TraySettingsWaitUntilSharingIsThere() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         int shown = 0;
-        var w = new PjWindow { ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true), ReadSpeedMbit = () => 0, ShowSettings = (_, _) => { shown++; return false; } };
-        w.NoteNotInstalled();                                           // nothing is set up: the window offers to set it up, and has no Settings button
+        var w = new PjWindow { ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true), ReadSpeedMbit = () => 0, ShowSettings = (_, _) => shown++ };
+        w.NoteNotInstalled();                                           // sharing is not there: the window offers Start sharing, and has no Settings button
         w.Apply(null, Taken);
         Assert.Equal("Start sharing", w.AAction.Content);
         Assert.Equal(Visibility.Collapsed, w.ASettings.Visibility);
         Task notSetUp = w.OpenSettingsAsync();
         Assert.True(Sta.Until(() => notSetUp.IsCompleted));
         Assert.Equal(0, shown);
-        w.Apply(Reading(), Taken.AddSeconds(5));                        // once sharing is known to be set up the same call opens them
+        w.Apply(Reading(), Taken.AddSeconds(5));                        // once sharing is known to be there the same call opens them
         Task known = w.OpenSettingsAsync();
         Assert.True(Sta.Until(() => known.IsCompleted));
         Assert.Equal(1, shown);
@@ -1394,7 +1030,7 @@ public sealed class PuddleJumperWindowTests
         ProxyStatus status = new();
         _ = status.Show(Reading(), Taken);                              // what the tray read at sign-in: the window has not looked itself
         int shown = 0;
-        var w = new PjWindow(status) { ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true), ReadSpeedMbit = () => 0, ShowSettings = (_, _) => { shown++; return false; } };
+        var w = new PjWindow(status) { ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true), ReadSpeedMbit = () => 0, ShowSettings = (_, _) => shown++ };
         Assert.False(w.IsVisible);
         Assert.NotEqual(Visibility.Visible, w.ASettings.Visibility);    // its own band has not caught up with the tray's state
         Task opened = w.OpenSettingsAsync();
@@ -1420,7 +1056,7 @@ public sealed class PuddleJumperWindowTests
         Sta.UseDispatcherContext();
         bool fail = true;
         int shown = 0;
-        var w = new PjWindow { ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true), ReadSpeedMbit = () => 0, ShowSettings = (_, _) => { shown++; return fail ? throw new InvalidOperationException("no window") : false; } };
+        var w = new PjWindow { ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true), ReadSpeedMbit = () => 0, ShowSettings = (_, _) => { shown++; if (fail) { throw new InvalidOperationException("no window"); } } };
         w.Apply(Reading(), Taken);
         Task first = w.OpenSettingsAsync();
         Assert.True(Sta.Until(() => first.IsCompleted));
@@ -1438,11 +1074,11 @@ public sealed class PuddleJumperWindowTests
         Sta.UseDispatcherContext();
         TaskCompletionSource<ControlResult> held = new();
         int shown = 0;
-        var w = new PjWindow { RunAction = (_, _) => held.Task, Settle = TimeSpan.Zero, Probe = _ => Task.FromResult(ControlResult.Done), ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true), ReadSpeedMbit = () => 0, ShowSettings = (_, _) => { shown++; return false; } };
+        var w = new PjWindow { RunAction = (_, _) => held.Task, Settle = TimeSpan.Zero, Probe = _ => Task.FromResult(ControlResult.Done), ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true), ReadSpeedMbit = () => 0, ShowSettings = (_, _) => shown++ };
         w.Apply(Reading(), Taken);
         w.AAction.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Assert.True(w.IsActing);
-        Task asked = w.OpenSettingsAsync();           // chosen in the tray while Pause is working
+        Task asked = w.OpenSettingsAsync();           // chosen in the tray while Stop is working
         Assert.True(asked.IsCompleted);
         Assert.Equal(0, shown);
         held.SetResult(ControlResult.Done);

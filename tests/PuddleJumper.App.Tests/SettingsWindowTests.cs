@@ -54,8 +54,6 @@ public sealed partial class SettingsWindowTests
     {
         public List<IReadOnlyDictionary<string, JsonElement>> Saved { get; } = [];
 
-        public int Removed { get; set; }
-
         /// <summary>Each question as the window handed it to the dialog: its words and its two buttons.</summary>
         public List<ConfirmCopy> Asked { get; } = [];
 
@@ -122,10 +120,6 @@ public sealed partial class SettingsWindowTests
         /// <summary>What starting the removal of the app comes to.</summary>
         public UninstallStart UninstallResult { get; set; } = UninstallStart.Started;
 
-        public bool RemoveDone { get; set; } = true;
-
-        public TaskCompletionSource? HoldRemove { get; set; }
-
         /// <summary>True when Windows' permission prompt is answered no, for every run of the helper.</summary>
         public bool Declined { get; set; }
 
@@ -138,18 +132,8 @@ public sealed partial class SettingsWindowTests
         /// <summary>What the look at the sharing program in use finds now (up to date, until a test says otherwise).</summary>
         public SharingProgramState Sharing { get; set; } = SharingProgramState.UpToDate;
 
-        /// <summary>What the look finds once the helper has done the update.</summary>
-        public SharingProgramState SharingAfter { get; set; } = SharingProgramState.UpToDate;
-
         /// <summary>How many times the sharing program was looked at.</summary>
         public int SharingReads { get; set; }
-
-        /// <summary>What was asked of the helper through the window's one door for named operations: the operation and its arguments.</summary>
-        public List<(string Operation, IReadOnlyDictionary<string, JsonElement> Args)> HelperRuns { get; } = [];
-
-        public bool HelperDone { get; set; } = true;
-
-        public TaskCompletionSource? HoldHelper { get; set; }
     }
 
     private static SettingsWindow Make(Probe p, SnowflakeSettings? settings = null, int? speed = 0, bool home = false, bool? signIn = false, bool checkReleases = true)
@@ -159,19 +143,11 @@ public sealed partial class SettingsWindowTests
             WriteSignIn = on => { if (p.SignInThrows is { } e) { throw e; } if (p.SignInWritesBeforeRefusal is { } n && p.SignInWrites.Count >= n) { throw new UnauthorizedAccessException(); } p.SignInWrites.Add(on); },
             WriteReleaseChoice = on => { if (p.ReleasesThrows is { } e) { throw e; } if (p.ReleaseWritesBeforeRefusal is { } n && p.ReleaseWrites.Count >= n) { throw p.ReleaseRefusal ?? new UnauthorizedAccessException(); } p.ReleaseWrites.Add(on); },
             RunSave = c => { if (p.SaveThrows is { } thrown) { throw thrown; } p.Saved.Add(c); return Task.FromResult(Result(p, p.SaveDone)); },
-            RunRemove = async () => { p.Removed++; if (p.HoldRemove is { } hold) { await hold.Task; } return Result(p, p.RemoveDone); },
             Tell = notice => { p.Told.Add(notice); return p.PressesFix && notice.Fix is not null; },
             ProgramCheck = p.Version,
             OpenNewVersion = () => p.Opened++,
             UserSid = () => "S-1-5-21-1-2-3-1001",
             ReadSharingProgram = _ => { p.SharingReads++; return Task.FromResult(p.Sharing); },
-            RunHelper = async (operation, args) =>
-            {
-                p.HelperRuns.Add((operation, args));
-                if (p.HoldHelper is { } hold) { await hold.Task; }
-                if (p.HelperDone) { p.Sharing = p.SharingAfter; }
-                return Result(p, p.HelperDone);
-            },
             StartUninstall = plan => { p.Uninstalls.Add(plan); return p.UninstallResult; },
             Confirm = copy => { p.Asked.Add(copy); return p.Yes; },
             ReadCountries = async (settings, _) =>
@@ -194,21 +170,16 @@ public sealed partial class SettingsWindowTests
     [Theory]
     [InlineData(100)]
     [InlineData(225)]
-    public void RemoveButtonsAndNumberBoxesLineUp(int percent) => Sta.Run(() =>
+    public void NumberBoxesLineUp(int percent) => Sta.Run(() =>
     {
-        // DESIGN_SYSTEM section 13 #7, #119: the two removals were stacked at different widths, and every number box shares one left edge (section 4)
+        // DESIGN_SYSTEM section 4: every number box shares one left edge
         using (TextScale.Force(percent))
         {
             SettingsWindow w = Make(new Probe());
-            w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);   // the installed copy: both buttons
             Looks.ShowOutOfSight(w);
             w.ALimitMonth.IsChecked = true;
             Looks.Settle(w);
-            Assert.Equal(Visibility.Visible, w.ARemoveAll.Visibility);
             double Left(FrameworkElement e) => e.TranslatePoint(new Point(0, 0), w).X;
-            Assert.InRange(w.ARemove.ActualWidth - w.ARemoveAll.ActualWidth, -0.5, 0.5);
-            Assert.InRange(Left(w.ARemove) - Left(w.ARemoveAll), -0.5, 0.5);
-            Assert.True(w.ARemoveAll.TranslatePoint(new Point(0, 0), w).Y > w.ARemove.TranslatePoint(new Point(0, 0), w).Y, "one above the other");
             Assert.InRange(Left(w.ADay) - Left(w.AGB), -0.5, 0.5);
             Assert.InRange(Left(w.AGB) - Left(w.APeople), -0.5, 0.5);
             w.Close();
@@ -678,32 +649,24 @@ public sealed partial class SettingsWindowTests
         Click(w.ASave);
         Assert.True(Sta.Until(() => p.Saved.Count == 1 && w.ASave.IsEnabled));
         Assert.False(p.Closed);
-        Assert.True(w.ARemove.IsEnabled);
+        Assert.True(w.ARemoveAll.IsEnabled);
         w.Close();
     });
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void AThrowFromAButtonIsSaidNeverLeftUnhandled(bool throwsBeforeTheHelper) => Sta.Run(() =>
+    public void AThrowFromAButtonIsSaidNeverLeftUnhandled(bool fromTheSave) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        SettingsWindow w = Make(new Probe());
-        if (throwsBeforeTheHelper) { w.UserSid = () => throw new InvalidOperationException(); }
-        else { w.RunRemove = () => Task.FromException<ElevatedOutcome>(new InvalidOperationException()); }
-        if (throwsBeforeTheHelper)
-        {
-            w.ReadSharingProgram = _ => Task.FromResult(SharingProgramState.UpdateReady);
-            _ = w.CheckSharingAsync();
-            Click(w.AUpdateNow);
-        }
-        else { Click(w.ARemove); }
+        SettingsWindow w = Make(new Probe() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) });
+        Settle(Looked(w));
+        w.RunSave = _ => Task.FromException<ElevatedOutcome>(new InvalidOperationException());
+        w.RunCountries = () => Task.FromException<ElevatedOutcome>(new InvalidOperationException());
+        if (fromTheSave) { w.APause.IsChecked = false; Click(w.ASave); }
+        else { Click(w.ACountryButton); }
         Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled));
-        ElevatedResult expected = throwsBeforeTheHelper
-            ? new ElevatedResult(false, ElevatedRunner.CouldNotGoAhead, Undone: true)
-            : new ElevatedResult(false, ElevatedFlow.DidNotFinish, Undone: false);
-        Assert.Equal(ElevatedProgressModel.FailureLine(expected), w.AProblem.Text);
-        Assert.False(w.Removed);
+        Assert.Equal(ElevatedProgressModel.FailureLine(new ElevatedResult(false, ElevatedFlow.DidNotFinish, Undone: false)), w.AProblem.Text);
         w.Close();
     });
 
@@ -716,82 +679,26 @@ public sealed partial class SettingsWindowTests
         w.UninstallPlan = Page;
         w.StartUninstall = _ => throw new InvalidOperationException();
         Click(w.ARemoveAll);
-        Assert.True(Sta.Until(() => p.Closed));
+        Assert.True(Sta.Until(() => p.Told.Count == 1));
         Assert.Equal(AppUninstall.ListDidNotOpen, Assert.Single(p.Told));
-    });
-
-    [Fact]
-    public void RemovingAsksFirstAndANoRemovesNothing() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        Probe p = new() { Yes = false };
-        SettingsWindow w = Make(p);
-        Click(w.ARemove);
-        Assert.True(Sta.Until(() => p.Asked.Count == 1));
-        Assert.Equal(0, p.Removed);
-        Assert.False(w.Removed);
         w.Close();
     });
 
+    /// <summary>Issue 277: with sharing stopped there is nobody to move, so the removal question says only what is deleted.</summary>
     [Fact]
-    public void TheRemoveQuestionsButtonsSayWhatTheyDo() => Sta.Run(() =>
+    public void TheRemoveQuestionLeavesOutWhoMovesWhenSharingHelpsNobody() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Yes = false };
         SettingsWindow w = Make(p);
-        Click(w.ARemove);
-        Assert.True(Sta.Until(() => p.Asked.Count == 1));
-        Assert.Equal("Remove sharing|Keep it", Assert.Single(p.Labels));   // not OK and Cancel
-        w.Close();
-    });
-
-    [Fact]
-    public void RemovingAfterAYesRemovesAndSaysSoAndCloses() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        Probe p = new();
-        SettingsWindow w = Make(p);
-        Click(w.ARemove);
-        Assert.True(Sta.Until(() => p.Closed));
-        Assert.Equal(1, p.Removed);
-        Assert.True(w.Removed);
-    });
-
-    [Fact]
-    public void TheRemoveQuestionSaysWhatGoesAndWhoIsMoved() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        Probe p = new() { Yes = false };
-        SettingsWindow w = Make(p);
-        Click(w.ARemove);
-        Assert.True(Sta.Until(() => p.Asked.Count == 1));
-        Assert.Equal(ConfirmWords.RemoveSharing, p.Asked[0]);
-        string said = p.Asked[0].Question + " " + p.Asked[0].Line + " " + p.Asked[0].More;
-        Assert.Contains("deleted", said, StringComparison.Ordinal);       // the totals live in its folder, which is removed whole
-        Assert.Contains("Anyone using sharing moves to another volunteer's computer", said, StringComparison.Ordinal);
-        Assert.DoesNotContain("Chappa'ai", said, StringComparison.Ordinal);   // another app's name means nothing to most people here
-        Assert.Contains("Windows asks for your permission next", said, StringComparison.Ordinal);
-        w.Close();
-    });
-
-    /// <summary>Issue 277: with sharing paused or stopped there is nobody to move, so both removal questions say only what is deleted.</summary>
-    [Fact]
-    public void TheRemoveQuestionsLeaveOutWhoMovesWhenSharingHelpsNobody() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        Probe p = new() { Yes = false };
-        SettingsWindow w = Make(p);
-        Assert.True(w.HelpingNow());   // a window nothing told says it, as before
+        Assert.True(w.HelpingNow());   // a window nothing told says it
         w.HelpingNow = () => false;
         w.UninstallPlan = Package;
-        Click(w.ARemove);
-        Assert.True(Sta.Until(() => p.Asked.Count == 1));
         Click(w.ARemoveAll);
-        Assert.True(Sta.Until(() => p.Asked.Count == 2));
-        Assert.Equal(ConfirmWords.RemoveSharingFor(false), p.Asked[0]);
-        Assert.Equal(ConfirmWords.RemoveApp(Package.Kind, helping: false), p.Asked[1]);
-        Assert.All(p.Asked, q => Assert.DoesNotContain("another volunteer", q.Line, StringComparison.Ordinal));
-        Assert.Equal(0, p.Removed);
+        Assert.True(Sta.Until(() => p.Asked.Count == 1));
+        Assert.Equal(ConfirmWords.RemoveApp(helping: false), p.Asked[0]);
+        Assert.DoesNotContain("another volunteer", p.Asked[0].Line, StringComparison.Ordinal);
+        Assert.Empty(p.Uninstalls);
         w.Close();
     });
 
@@ -808,14 +715,13 @@ public sealed partial class SettingsWindowTests
         w.UninstallPlan = Package;
         Assert.Equal(Visibility.Visible, w.ARemoveAll.Visibility);
         Assert.Equal("Remove Puddle Jumper", System.Windows.Automation.AutomationProperties.GetName(w.ARemoveAll));   // a name is a label: the "…" on the button says a question follows, and a reader would say it as a stop
-        Assert.NotEqual(w.ARemove, w.ARemoveAll);
         w.UninstallPlan = null;
         Assert.Equal(Visibility.Collapsed, w.ARemoveAll.Visibility);
         w.Close();
     });
 
     [Fact]
-    public void RemovingTheAppTooAsksFirstAndANoChangesNothing() => Sta.Run(() =>
+    public void RemovingAsksFirstAndANoChangesNothing() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Yes = false };
@@ -824,41 +730,39 @@ public sealed partial class SettingsWindowTests
         Click(w.ARemoveAll);
         Assert.True(Sta.Until(() => p.Asked.Count == 1));
         Assert.Equal("Remove Puddle Jumper|Keep it", Assert.Single(p.Labels));
-        Assert.Equal(ConfirmWords.RemoveApp(Package.Kind), p.Asked[0]);
-        Assert.Equal(0, p.Removed);
+        Assert.Equal(ConfirmWords.RemoveApp(), p.Asked[0]);
         Assert.Empty(p.Uninstalls);
-        Assert.False(w.Removed);
         Assert.False(p.Closed);
         w.Close();
     });
 
     [Fact]
-    public void RemovingTheAppRemovesTheProxyFirst() => Sta.Run(() =>
+    public void AYesStartsTheOneRemovalAndNoHelperRun() => Sta.Run(() =>
     {
+        // the setup program removes sharing with the app, behind one permission prompt: the app asks the helper for nothing
         Sta.UseDispatcherContext();
         Probe p = new();
         SettingsWindow w = Make(p);
         w.UninstallPlan = Package;
         Click(w.ARemoveAll);
-        Assert.True(Sta.Until(() => p.Closed));
-        Assert.Equal(1, p.Removed);
+        Assert.True(Sta.Until(() => p.Uninstalls.Count == 1));
+        Assert.Single(p.Asked);
         Assert.Equal(Package, Assert.Single(p.Uninstalls));
-        Assert.True(w.Removed);
-        Assert.Empty(p.Told);   // the installer's own window speaks next
+        Assert.Empty(p.Saved);
+        Assert.Empty(p.Told);   // the setup's own window speaks next
+        w.Close();
     });
 
     [Fact]
-    public void AFailedProxyRemovalKeepsTheApp() => Sta.Run(() =>
+    public void WindowsOwnListAsksForItselfSoTheAppDoesNot() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        Probe p = new() { RemoveDone = false };
+        Probe p = new() { UninstallResult = UninstallStart.OpenedInstalledApps };
         SettingsWindow w = Make(p);
-        w.UninstallPlan = Package;
+        w.UninstallPlan = Page;
         Click(w.ARemoveAll);
-        Assert.True(Sta.Until(() => p.Removed == 1 && w.ARemoveAll.IsEnabled));
-        Assert.Empty(p.Uninstalls);   // an app that still has a proxy to remove is not removed
-        Assert.False(w.Removed);
-        Assert.False(p.Closed);
+        Assert.True(Sta.Until(() => p.Uninstalls.Count == 1));
+        Assert.Empty(p.Asked);
         w.Close();
     });
 
@@ -875,30 +779,31 @@ public sealed partial class SettingsWindowTests
         AppUninstallPlan plan = result == UninstallStart.OpenedInstalledApps ? Page : Package;
         w.UninstallPlan = plan;
         Click(w.ARemoveAll);
-        Assert.True(Sta.Until(() => p.Closed));
+        Assert.True(Sta.Until(() => p.Told.Count == 1));
         UninstallNotice said = Assert.Single(p.Told);
         Assert.Equal(result == UninstallStart.Failed ? AppUninstall.CouldNotStart : AppUninstall.PressUninstall, said);
         // the fix, pressed, opens Windows' list of installed apps; the list already open is not opened twice
         AppUninstallPlan[] started = pressesFix ? [plan, new AppUninstallPlan(UninstallKind.InstalledAppsPage, null)] : [plan];
         Assert.Equal(started, p.Uninstalls.ToArray());
-        Assert.True(w.Removed);   // the proxy is gone either way
+        w.Close();
     });
 
     [Fact]
-    public void RemovingTheAppTooRunsOnlyOnce() => Sta.Run(() =>
+    public void RemovingPressedTwiceStartsOnce() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        Probe p = new() { HoldRemove = new TaskCompletionSource() };
+        Probe p = new();
+        TaskCompletionSource<bool> look = new();
+        p.Version.Hold = look;
         SettingsWindow w = Make(p);
         w.UninstallPlan = Package;
         Click(w.ARemoveAll);
-        Click(w.ARemoveAll);   // pressed again while the proxy is still being removed: the window is busy
-        Click(w.ARemove);
-        Assert.Equal(1, p.Removed);
-        p.HoldRemove.SetResult();
-        Assert.True(Sta.Until(() => p.Closed));
-        Assert.Equal(1, p.Removed);
+        Click(w.ARemoveAll);   // pressed again while it looks whether this copy was replaced: the window is busy
+        look.SetResult(false);
+        Assert.True(Sta.Until(() => p.Uninstalls.Count == 1));
+        Assert.Single(p.Asked);
         Assert.Single(p.Uninstalls);
+        w.Close();
     });
 
     [Fact]
@@ -1039,8 +944,8 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(ConfirmWords.UpdateCountries("Update the list of countries"), p.Asked[0]);   // the design's words, buttons included
         Assert.Equal("Update the list of countries?", p.Asked[0].Question);
         Assert.Contains("stops for a moment", p.Asked[0].Line, StringComparison.Ordinal);
-        Assert.Contains("moves to another volunteer's computer", p.Asked[0].Line, StringComparison.Ordinal);   // the same restart as Update Snowflake
-        Assert.Contains("If sharing was paused, it runs for up to 30 seconds first, then pauses again.", p.Asked[0].Line, StringComparison.Ordinal);   // on show, with who is moved
+        Assert.Contains("moves to another volunteer's computer", p.Asked[0].Line, StringComparison.Ordinal);
+        Assert.DoesNotContain("paused", p.Asked[0].Line, StringComparison.Ordinal);
         Assert.Equal(0, p.CountryRuns);
         Assert.Single(p.Looked);   // nothing was looked at again
         w.Close();
@@ -1060,7 +965,7 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(1, p.CountryRuns);
         Assert.True(p.Looked[1].GeoIP && p.Looked[1].GeoIPv6);
         Assert.Equal(Visibility.Collapsed, w.ACountryButton.Visibility);
-        Assert.True(w.ASave.IsEnabled && w.ARemove.IsEnabled);
+        Assert.True(w.ASave.IsEnabled && w.ARemoveAll.IsEnabled);
         Assert.False(p.Closed);   // the window stays: the person may have more to change
         w.Close();
     });
@@ -1076,7 +981,7 @@ public sealed partial class SettingsWindowTests
         Assert.True(Sta.Until(() => p.CountryRuns == 1));
         Assert.False(w.ACountryButton.IsEnabled);
         Assert.False(w.ASave.IsEnabled);
-        Assert.False(w.ARemove.IsEnabled);
+        Assert.False(w.ARemoveAll.IsEnabled);
         Click(w.ACountryButton);   // a second press while it works
         p.HoldRun.SetResult();
         Assert.True(Sta.Until(() => w.ACountryButton.IsEnabled));
@@ -1406,8 +1311,6 @@ public sealed partial class SettingsWindowTests
         (string Name, Action<SettingsWindow> Press, Probe Probe)[] buttons =
         [
             ("Save", w => { w.APause.IsChecked = false; Click(w.ASave); }, new Probe { Declined = true }),
-            ("Remove", w => Click(w.ARemove), new Probe { Declined = true }),
-            ("Remove Puddle Jumper", w => { w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null); Click(w.ARemoveAll); }, new Probe { Declined = true }),
             ("Delete logs", w => { w.AKeepLogs.IsChecked = false; Click(w.ADeleteLogs); }, new Probe { Declined = true }),
             ("Countries", w => Click(w.ACountryButton), new Probe { Declined = true, Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) }),
         ];
@@ -1428,29 +1331,23 @@ public sealed partial class SettingsWindowTests
             Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Assertive, System.Windows.Automation.AutomationProperties.GetLiveSetting(w.AProblem));
             Assert.Equal(SummaryLevel.Paused, w.AMark.Level);          // not a fault: a ring, and not the diamond of a problem
             Assert.False(p.Closed, name + ": the window closed as if it had worked");
-            Assert.False(w.Removed, name);
             w.Close();
         }
     });
 
     [Theory]
     [InlineData("Save")]
-    [InlineData("Remove")]
-    [InlineData("Remove Puddle Jumper")]
+    [InlineData("Countries")]
     public void AnUnfinishedRunSaysWhyAndTheNextTryClearsIt(string which) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        Probe p = new() { SaveDone = false, RemoveDone = false };
+        Probe p = new() { SaveDone = false, CountryDone = false, Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
         SettingsWindow w = Make(p);
-        w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);
+        Settle(Looked(w));
         void Press()
         {
-            switch (which)
-            {
-                case "Save": w.APause.IsChecked = false; Click(w.ASave); break;
-                case "Remove": Click(w.ARemove); break;
-                default: Click(w.ARemoveAll); break;
-            }
+            if (which == "Save") { w.APause.IsChecked = false; Click(w.ASave); }
+            else { Click(w.ACountryButton); }
         }
         Press();
         Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled));
@@ -1458,37 +1355,20 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(SummaryLevel.Problem, w.AMark.Level);
         Assert.False(p.Closed);
         // the next try starts by taking the old words away
-        p.HoldRemove = new TaskCompletionSource();
+        p.HoldRun = new TaskCompletionSource();
         p.SaveDone = true;
-        p.RemoveDone = true;
-        if (which == "Save") { Press(); Assert.True(Sta.Until(() => p.Closed)); }
+        p.CountryDone = true;
+        Press();
+        if (which == "Save") { Assert.True(Sta.Until(() => p.Closed)); }
         else
         {
-            Press();
             Assert.True(Sta.Until(() => !w.ASave.IsEnabled));
             Assert.Equal(Visibility.Collapsed, w.AProblem.Visibility);   // while it works, nothing is said about the last try
-            p.HoldRemove.SetResult();
-            Assert.True(Sta.Until(() => p.Closed));
+            p.HoldRun.SetResult();
+            Assert.True(Sta.Until(() => w.ASave.IsEnabled));
+            Assert.Equal(Visibility.Collapsed, w.AProblem.Visibility);
+            w.Close();
         }
-    });
-
-    [Theory]
-    [InlineData(100, false)]
-    [InlineData(100, true)]
-    [InlineData(225, false)]
-    public void TheRemoveButtonsStayStackedAtAnyWidthWithAGap(int percent, bool wide) => Sta.Run(() =>
-    {
-        using IDisposable size = TextScale.Force(percent);
-        SettingsWindow w = Make(new Probe());
-        w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);
-        if (wide) { w.Width = 1100; }   // room for both on one line, which they do not take: one above the other at every width, one width
-        Looks.ShowOutOfSight(w);
-        Rect keep = InClient(w.ARemove, w), all = InClient(w.ARemoveAll, w);
-        Assert.True(all.Top >= keep.Bottom - 0.5, "one above the other");
-        Assert.InRange(keep.Width - all.Width, -0.5, 0.5);
-        double gap = all.Top - keep.Bottom;
-        Assert.True(gap >= 8, $"the buttons are {gap} apart ({keep} and {all})");
-        w.Close();
     });
 
     [Fact]
@@ -1498,15 +1378,14 @@ public sealed partial class SettingsWindowTests
         w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);
         Looks.ShowOutOfSight(w);
         Style danger = (Style)w.FindResource("Brand.Style.Button.QuietDanger");
-        Assert.Same(danger, w.ARemove.Style);
         Assert.Same(danger, w.ARemoveAll.Style);
         Assert.Same(w.FindResource("Brand.Style.Button.Primary"), w.ASave.Style);
         Assert.Same(w.FindResource("Brand.Style.Button.Secondary"), w.AClose.Style);
-        Assert.True(InsideScroller(w.ARemove));        // reached by scrolling or Tab
+        Assert.True(InsideScroller(w.ARemoveAll));     // reached by scrolling or Tab
         Assert.False(InsideScroller(w.ASave));         // always in view
         Assert.False(InsideScroller(w.AClose));
-        Rect remove = InClient(w.ARemove, w), save = InClient(w.ASave, w);
-        Assert.True(remove.Bottom <= save.Top + 0.5 || InsideScroller(w.ARemove));
+        Rect remove = InClient(w.ARemoveAll, w), save = InClient(w.ASave, w);
+        Assert.True(remove.Bottom <= save.Top + 0.5 || InsideScroller(w.ARemoveAll));
         Assert.Contains(Looks.Walk(w).OfType<TextBlock>(), t => t.Text == "Remove" && System.Windows.Automation.AutomationProperties.GetHeadingLevel(t) == System.Windows.Automation.AutomationHeadingLevel.Level2);
         w.Close();
     });
@@ -1556,12 +1435,13 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void TheRemoveButtonsLeftEdgeIsOnTheHeadingsColumn() => Sta.Run(() =>
+    public void TheRemoveButtonIsOnTheHeadingsColumn() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe());
+        w.UninstallPlan = Page;
         Looks.ShowOutOfSight(w);
         TextBlock heading = Looks.Walk(w).OfType<TextBlock>().First(t => t.Text == "Remove" && System.Windows.Automation.AutomationProperties.GetHeadingLevel(t) == System.Windows.Automation.AutomationHeadingLevel.Level2);
-        Assert.Equal(InClient(heading, w).Left, InClient(w.ARemove, w).Left, 0.5);   // the box's edge, not its words, is on the column
+        Assert.Equal(InClient(heading, w).Left, InClient(w.ARemoveAll, w).Left, 0.5);   // the box's edge, not its words, is on the column
         w.Close();
     });
 

@@ -25,7 +25,7 @@ public sealed class RealSettingsPicturesTests
     public static TheoryData<BrandMode> Modes => new() { BrandMode.Light, BrandMode.Dark, BrandMode.HighContrast };
 
     /// <summary>The real window in a set, shown out of sight and as tall as it wants to be (the picture is the whole of it).</summary>
-    internal static SettingsWindow Shown(BrandMode mode, bool notesOpen, bool problem, bool standard = false, bool leftBehind = false, bool? signIn = null)
+    internal static SettingsWindow Shown(BrandMode mode, bool notesOpen, bool problem, bool standard = false, bool? signIn = null)
     {
         using IDisposable theme = BrandTheme.Force(mode);
         using IDisposable high = Contrast.Force(mode == BrandMode.HighContrast);
@@ -49,13 +49,7 @@ public sealed class RealSettingsPicturesTests
             w.ReadCountries = (_, _) => Task.FromResult<GeoIpReport?>(new GeoIpReport(GeoIpState.Current, new DateTime(2026, 12, 1), Fixable: false));
         }
         if (standard) { w.ForStandardAccount(); }
-        if (leftBehind)
-        {
-            w.ReadSharingProgram = _ => Task.FromResult(SharingProgramState.NotSetUp);
-            w.ForLeftBehind();
-        }
         Looks.ShowOutOfSight(w);
-        if (leftBehind) { Looks.Settle(w); }
         if (problem)
         {
             // as the window says it once a person has typed it and moved on: the message directly under the box, the box's error edge (the focus ring would be drawn over it, so the keyboard is on Close), Save off
@@ -74,10 +68,10 @@ public sealed class RealSettingsPicturesTests
 
     [Theory]
     [MemberData(nameof(Modes))]
-    public void BothRemoveButtonsHaveAnOutlineInTheirTextColour(BrandMode mode) => Sta.Run(() =>
+    public void TheRemoveButtonHasAnOutlineInItsTextColour(BrandMode mode) => Sta.Run(() =>
     {
         SettingsWindow w = Shown(mode, notesOpen: false, problem: false);
-        foreach (Button remove in new[] { w.ARemove, w.ARemoveAll })
+        Button remove = w.ARemoveAll;
         {
             SolidColorBrush edge = Assert.IsType<SolidColorBrush>(remove.BorderBrush);
             Assert.True(remove.BorderThickness.Left >= 1);
@@ -87,14 +81,13 @@ public sealed class RealSettingsPicturesTests
         }
         // and it is drawn: the window's picture is not the same with the outlines taken off
         BitmapSource with = Looks.Picture(w, 1, Scenes.Backdrop(mode));
-        w.ARemove.BorderBrush = Brushes.Transparent;
         w.ARemoveAll.BorderBrush = Brushes.Transparent;
         w.UpdateLayout();
         BitmapSource without = Looks.Picture(w, 1, Scenes.Backdrop(mode));
         byte[] a = new byte[with.PixelWidth * with.PixelHeight * 4], b = new byte[a.Length];
         with.CopyPixels(a, with.PixelWidth * 4, 0);
         without.CopyPixels(b, without.PixelWidth * 4, 0);
-        Assert.False(a.AsSpan().SequenceEqual(b), "the Remove buttons are drawn the same without their outlines");
+        Assert.False(a.AsSpan().SequenceEqual(b), "the Remove button is drawn the same without its outline");
         w.Close();
     });
 
@@ -150,32 +143,6 @@ public sealed class RealSettingsPicturesTests
         // the other pictures are of a copy with no sign-in choice: the heading and its card are not drawn there
         SettingsWindow w = Shown(BrandMode.Light, notesOpen: false, problem: false);
         Assert.All(new FrameworkElement[] { w.ASignInTitle, w.ASignInCard }, e => Assert.Equal(Visibility.Collapsed, e.Visibility));
-        w.Close();
-    });
-
-    [Theory]
-    [MemberData(nameof(Modes))]
-    public void LeftBehindSettingsWindowDraws(BrandMode mode) => Sta.Run(() =>
-    {
-        SettingsWindow w = Shown(mode, notesOpen: false, problem: false, leftBehind: true);
-        BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
-        AssertDrawn(picture, w, [w.AStandardNote, w.ACheckReleases, w.ARemove]);   // the limits and the logs are not shown in this state
-        Assert.Equal(Visibility.Visible, w.AStandardNote.Visibility);
-        Assert.Equal(Visibility.Collapsed, w.ALimitsCard.Visibility);
-        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-settings-left-behind-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
-        w.Close();
-    });
-
-    [Theory]
-    [MemberData(nameof(Modes))]
-    public void LeftBehindSettingsOfAStandardAccountDraws(BrandMode mode) => Sta.Run(() =>
-    {
-        SettingsWindow w = Shown(mode, notesOpen: false, problem: false, standard: true, leftBehind: true);
-        BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
-        AssertDrawn(picture, w, [w.AStandardNote, w.ACheckReleases]);   // no limits, logs, countries or Remove for this account
-        Assert.All(new FrameworkElement[] { w.ALimitsCard, w.ACountriesCard, w.ARemove, w.ARemoveAll }, e => Assert.False(e.IsVisible, e.Name));
-        Assert.StartsWith(SettingsWindow.LeftBehindStandardText, w.AStandardNote.Text, StringComparison.Ordinal);
-        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-settings-left-behind-standard-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
         w.Close();
     });
 
@@ -293,44 +260,24 @@ public sealed class RealSettingsPicturesTests
     public void TheRealSettingsWindowAtTheBiggestTextDraws() => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(225);
-        // the busiest the window gets: an update while it was open, or sharing to update (never both: the stale strip takes the update's place, ShowSharingUpdate),
-        // each sharing line with its own button's words; the longest of them is the one saved as a picture
-        (string Text, SharingProgramState State)[] sharing =
-        [
-            (SettingsWindow.SharingUpdateText, SharingProgramState.UpdateReady),
-            (SettingsWindow.SharingRepairText, SharingProgramState.NeedsRepair),
-            (SettingsWindow.SharingDifferentText, SharingProgramState.Different),
-        ];
-        (string Text, SharingProgramState State) longest = sharing.MaxBy(s => s.Text.Length);
-        foreach ((bool updatedWhileOpen, (string Text, SharingProgramState State) line) in sharing.Select(s => (false, s)).Prepend((true, longest)))
+        // the busiest the window gets: with a problem said, and once this copy was replaced while it was open
+        foreach (bool updatedWhileOpen in OpenOrNot)
         {
             SettingsWindow w = Shown(BrandMode.Light, notesOpen: false, problem: true);
-            w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);   // the installed copy's second removal
-            FrameworkElement strip;
-            if (updatedWhileOpen)
-            {
-                w.ShowUpdatedWhileOpen(replaced: true);   // as the window shows it: everything but Close and the notice's button greyed out
-                strip = w.AStale;
-            }
-            else
-            {
-                _ = SettingsScenes.Answer(w, line.State);   // as the sharing check shows it: its sentence, and its button that asks first
-                Assert.Equal(line.Text, w.AUpdateText.Text);
-                strip = w.AUpdate;
-            }
+            w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);   // the installed copy's removal
+            if (updatedWhileOpen) { w.ShowUpdatedWhileOpen(replaced: true); }   // as the window shows it: everything but Close and the notice's button greyed out
+            else { w.Say(SettingsScenes.ProblemSaid, isProblem: true); }
+            FrameworkElement strip = updatedWhileOpen ? w.AStale : w.AProblem;
             w.UpdateLayout();
             Assert.Equal(ScrollAccess.NeedsScrolling(w.AScroll.ScrollableHeight), w.AScroll.IsTabStop);   // if the choices scroll the keyboard can reach them, and if not (a pixel of rounding is not scrolling) nothing is a stop
             BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(BrandMode.Light));
             AssertDrawn(picture, w);
-            // the stale strip takes the problem's place above the footer; sharing to update is first in the choices, under the title, above the problem: all inside the window, none over another
-            System.Windows.Rect at = Inside(strip, w), problem = Inside(w.AProblem, w), save = Inside(w.ASave, w);
-            bool apart = updatedWhileOpen
-                ? w.AProblem.Visibility == Visibility.Collapsed && at.Bottom <= save.Top + 0.5
-                : at.Bottom <= problem.Top + 0.5 && problem.Bottom <= save.Top + 0.5;
-            Assert.True(apart, $"the strips overlap: {at} {problem} {save}");
+            System.Windows.Rect at = Inside(strip, w), save = Inside(w.ASave, w);
+            Assert.True(at.Bottom <= save.Top + 0.5, $"the strip is over the footer: {at} {save}");
+            Assert.Equal(updatedWhileOpen, w.AProblem.Visibility == Visibility.Collapsed);   // never both
             Assert.True(save.Bottom <= ((FrameworkElement)w.Content).RenderSize.Height + 0.5, "the footer is cut off");
-            Assert.All(new FrameworkElement[] { strip, w.AProblem, w.ASave }, e => Assert.True(Inside(e, w).Right <= ((FrameworkElement)w.Content).RenderSize.Width + 0.5, $"{e.Name} goes past the right edge"));
-            if ((updatedWhileOpen || line == longest) && Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, updatedWhileOpen ? "real-settings-225-light.png" : "real-settings-225-update-light.png"), Scenes.Backdrop(BrandMode.Light)); }
+            Assert.All(new FrameworkElement[] { strip, w.ASave }, e => Assert.True(Inside(e, w).Right <= ((FrameworkElement)w.Content).RenderSize.Width + 0.5, $"{e.Name} goes past the right edge"));
+            if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, updatedWhileOpen ? "real-settings-225-light.png" : "real-settings-225-problem-light.png"), Scenes.Backdrop(BrandMode.Light)); }
             w.Close();
         }
     });

@@ -6,15 +6,15 @@ using Sgc.TestSupport;
 
 namespace PuddleJumper.App.Tests;
 
-// Setting sharing up turns "Open Puddle Jumper when I sign in to Windows" on, so the app is in the tray after a restart. A copy that does not offer the choice, a person for whom it is
+// Starting sharing for the first time turns "Open Puddle Jumper when I sign in to Windows" on, so the app is in the tray after a restart. A copy that does not offer the choice, a person for whom it is
 // already on, and Windows refusing the write all leave it as it was.
 public sealed class SignInStartTests
 {
     [Fact]
-    public void SettingUpTurnsItOnWhenItIsOff()
+    public void TheFirstStartTurnsItOnWhenItIsOff()
     {
         List<bool> written = [];
-        Assert.True(SignInStart.TurnOnAfterSetUp(() => false, written.Add));
+        Assert.True(SignInStart.TurnOnAfterFirstStart(() => false, written.Add));
         Assert.Equal([true], written);
     }
 
@@ -24,26 +24,26 @@ public sealed class SignInStartTests
     public void ItIsLeftAloneWhenAlreadyOnOrNotOffered(bool? state)
     {
         List<bool> written = [];
-        Assert.False(SignInStart.TurnOnAfterSetUp(() => state, written.Add));
+        Assert.False(SignInStart.TurnOnAfterFirstStart(() => state, written.Add));
         Assert.Empty(written);
     }
 
     [Fact]
     public void WindowsRefusingTheWriteIsNotAnError()
     {
-        Assert.False(SignInStart.TurnOnAfterSetUp(() => false, _ => throw new UnauthorizedAccessException()));
-        Assert.False(SignInStart.TurnOnAfterSetUp(() => false, _ => throw new IOException()));
-        Assert.False(SignInStart.TurnOnAfterSetUp(() => false, _ => throw new System.Security.SecurityException()));
+        Assert.False(SignInStart.TurnOnAfterFirstStart(() => false, _ => throw new UnauthorizedAccessException()));
+        Assert.False(SignInStart.TurnOnAfterFirstStart(() => false, _ => throw new IOException()));
+        Assert.False(SignInStart.TurnOnAfterFirstStart(() => false, _ => throw new System.Security.SecurityException()));
     }
 
     [Fact]
-    public void OnceTurnedOffSetUpLeavesItOff()
+    public void OnceTurnedOffAStartLeavesItOff()
     {
         string root = @"Software\PuddleJumperTest-" + Guid.NewGuid().ToString("N")[..8];
         try
         {
             using RegistryKey user = Registry.CurrentUser.CreateSubKey(root, writable: true);
-            Assert.False(SignInStart.Refused(user));   // never chosen: Set up may turn it on
+            Assert.False(SignInStart.Refused(user));   // never chosen: the first Start may turn it on
 
             List<bool> entry = [];
             SignInStart.Write(user, on: false, entry.Add, was: true);
@@ -64,7 +64,7 @@ public sealed class SignInStartTests
     [Theory]
     [InlineData(3, true)]    // what Windows writes when the person switches it off in Startup apps
     [InlineData(2, false)]   // and when they switch it on
-    public void SwitchedOffInWindowsStartupAppsSetUpLeavesItOff(byte flag, bool refused)
+    public void SwitchedOffInWindowsStartupAppsAStartLeavesItOff(byte flag, bool refused)
     {
         string root = @"Software\PuddleJumperTest-" + Guid.NewGuid().ToString("N")[..8];
         try
@@ -135,15 +135,16 @@ public sealed class SignInStartTests
     }
 
     [Fact]
-    public void OnlyASetUpThatWorkedTurnsItOn()
+    public void OnlyAFirstStartWindowsTookTurnsItOn()
     {
         string main = File.ReadAllText(Repo.File("src/PuddleJumper.App/MainWindow.xaml.cs"));
-        int turnOn = main.IndexOf("SignInStart.TurnOnAfterSetUp()", StringComparison.Ordinal);
-        Assert.True(turnOn > 0, "Set up no longer turns Open Puddle Jumper when I sign in to Windows on");
-        Assert.Equal(1, main.Split("SignInStart.TurnOnAfterSetUp()").Length - 1);
-        int done = main.LastIndexOf("if (outcome.Result.Done)", turnOn, StringComparison.Ordinal);
-        int setUp = main.LastIndexOf("RunSetUp(_closed)", turnOn, StringComparison.Ordinal);
-        Assert.True(done > setUp && setUp > 0, "Only a set-up that worked turns it on");
-        Assert.True(main.IndexOf("NoteHowItEnded(outcome);", done, StringComparison.Ordinal) > turnOn, "It is turned on inside Set up's done branch");
+        const string Turn = "if (first) { _ = SignInStart.TurnOnAfterFirstStart(); }";
+        int turnOn = main.IndexOf(Turn, StringComparison.Ordinal);
+        Assert.True(turnOn > 0, "The first Start no longer turns Open Puddle Jumper when I sign in to Windows on");
+        Assert.Equal(1, main.Split("SignInStart.TurnOnAfterFirstStart()").Length - 1);
+        int first = main.LastIndexOf("bool first = !_status.HasShared();", turnOn, StringComparison.Ordinal);
+        int done = main.LastIndexOf("if (action == ControlAction.Start && result == ControlResult.Done)", turnOn, StringComparison.Ordinal);
+        int accepted = main.LastIndexOf("press.Accepted();", turnOn, StringComparison.Ordinal);
+        Assert.True(first > 0 && done > first && accepted > done, "It is turned on only once Windows took this account's first Start, asked before that start is remembered");
     }
 }

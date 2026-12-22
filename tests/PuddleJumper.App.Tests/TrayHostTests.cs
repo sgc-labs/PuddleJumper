@@ -10,7 +10,7 @@ namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// The tray icon's behaviour, run with no real tray: its menu and how it is rebuilt, the About, Settings and
-/// Start-with-Windows choices, the guarded Start, Pause and Continue, notifications, asking the proxy only while the window is
+/// Start-with-Windows choices, the guarded Start and Stop, notifications, asking the proxy only while the window is
 /// closed, drawing the icons again when high contrast or the theme changes, and its end.
 /// </summary>
 public sealed class TrayHostTests
@@ -84,7 +84,8 @@ public sealed class TrayHostTests
 
     private sealed class Rig : IDisposable
     {
-        public readonly ProxyStatus Status = new();
+        public bool HasShared = true;
+        public readonly ProxyStatus Status;
         public readonly FakeIcon Icon = new();
         public readonly FakeTimer Timer = new();
         public readonly List<CancellationToken> ReadTokens = [];
@@ -99,10 +100,13 @@ public sealed class TrayHostTests
         public Func<CancellationToken, Task<SharingProgramState>> Program = _ => Task.FromResult(SharingProgramState.UpToDate);
         public int ProgramLooks;
         public Func<TrayLook> Look = () => DarkLook();
+        public Func<ControlResult, CancellationToken, Task<ServiceDetails>>? Details;
         public Exception? ActionThrows;
         public bool WindowOpen;
         public DateTimeOffset Clock = new(2026, 12, 2, 9, 0, 0, TimeSpan.Zero);   // what the tray believes the time is: a test moves it to be minutes after the start
         public TrayHost Host = null!;
+
+        public Rig() => Status = new ProxyStatus { HasShared = () => HasShared };
 
         public Rig Build(Func<CancellationToken, Task<SnowflakeReading?>>? read = null)
         {
@@ -123,14 +127,15 @@ public sealed class TrayHostTests
                 TimeSpan.Zero,
                 () => Clock,
                 token => { Probes++; return Probe(token); },
-                token => { ProgramLooks++; return Program(token); });
+                token => { ProgramLooks++; return Program(token); })
+            { Details = Details };
             Host = new TrayHost(Status, parts, new TrayActions(
                 () => WindowOpen,
                 () => Do("open"),
                 () => Do("settings"),
                 () => Do("about"),
                 () => Do("exit"),
-                () => Do("switch on")));
+                () => Do("put right")));
             // A proxy that does not answer is "not running" only once the tray has been up for a while (sharing may still be starting after sign-in): the tests that are
             // about what a missing proxy offers begin there. (A test that gives its own read, or the ones below about the first minutes, does not.)
             if (read is null)
@@ -173,7 +178,7 @@ public sealed class TrayHostTests
         Assert.Null(Assert.Single(rig.Made).Level);   // no badge: neither the ring of paused nor the diamond of a problem
         first.SetResult(Running());
         Assert.Equal("Puddle Jumper - Helping 2 people", rig.Icon.ToolTips[^1]);
-        Assert.Contains("Pause sharing", rig.Icon.MenuText);
+        Assert.Contains("Stop sharing", rig.Icon.MenuText);
     }
 
     [Fact]
@@ -227,17 +232,18 @@ public sealed class TrayHostTests
         Assert.DoesNotContain(rig.Icon.ToolTips, t => t.Contains("Not running", StringComparison.Ordinal));
     }
 
-    // ---- sharing removed but the app kept: the tray asks Windows whether sharing is there, as the window does ----
+    // ---- sharing missing from this PC: the tray asks Windows whether it is there, as the window does ----
 
     [Fact]
-    public void NotSetUpIsSaidAtTheFirstAsk()
+    public async Task AMissingServiceIsSaidAtTheFirstAskAndTheWindowOffersStart()
     {
         Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.NotInstalled) };   // Windows: no such service
         using Rig built = rig.Build(_ => Task.FromResult<SnowflakeReading?>(null));       // its own read: still in the first minutes
         Assert.Equal(1, rig.Probes);
-        Assert.Equal("Puddle Jumper - Not sharing yet", rig.Icon.ToolTips[^1]);
-        Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);                       // no Start that cannot work
-        Assert.DoesNotContain(rig.Icon.ToolTips, t => t.Contains("Not running", StringComparison.Ordinal));
+        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.ReadyToStart.Headline, rig.Icon.ToolTips[^1]);
+        // no Settings: there is nothing to change yet. No Start: the window says what sharing means, beside its button
+        Assert.Equal(["Open Puddle Jumper", "About Puddle Jumper", "Close Puddle Jumper"], rig.Icon.MenuText);
+        Assert.Empty(rig.Controls);
     }
 
     [Fact]
@@ -256,7 +262,7 @@ public sealed class TrayHostTests
     }
 
     [Fact]
-    public async Task AMissingProgramIsSaidAtOnceWithNoStart()
+    public async Task AMissingProgramIsSaidAtOnceAndStartSharingPutsItBack()
     {
         // an antivirus took the program; the window, opened from the menu, offers to put it back
         Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.NotRunning), Program = _ => Task.FromResult(SharingProgramState.Missing) };
@@ -264,7 +270,7 @@ public sealed class TrayHostTests
         Assert.Equal(1, rig.ProgramLooks);
         Assert.Equal("Puddle Jumper - " + SnowflakeSummary.ProgramMissing.Headline, rig.Icon.ToolTips[^1]);
         Assert.Equal(SummaryLevel.Problem, rig.Made[^1].Level);
-        Assert.Equal(["Open Puddle Jumper", "Settings", "About Puddle Jumper", "Close Puddle Jumper"], rig.Icon.MenuText);
+        Assert.Equal(["Open Puddle Jumper", "Start sharing", "Settings", "About Puddle Jumper", "Close Puddle Jumper"], rig.Icon.MenuText);   // it puts the program back
         rig.Clock = rig.Clock.AddSeconds(30);
         await rig.Host.AskAsync();
         Assert.Equal(1, rig.ProgramLooks);   // looked at as seldom as Windows is asked
@@ -275,15 +281,18 @@ public sealed class TrayHostTests
     }
 
     [Fact]
-    public async Task ServiceWithoutFolderIsSaidAtOnceWithoutStart()
+    public async Task AServiceWithoutItsFolderIsPutRightByStartSharing()
     {
         Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.NotRunning), Program = _ => Task.FromResult(SharingProgramState.NotSetUp) };
         using Rig built = rig.Build(_ => Task.FromResult<SnowflakeReading?>(null));
         Assert.Equal(1, rig.ProgramLooks);
-        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.LeftBehind.Headline, rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.NeedsPuttingRight.Headline, rig.Icon.ToolTips[^1]);
         Assert.Equal(SummaryLevel.Problem, rig.Made[^1].Level);
-        Assert.Equal(["Open Puddle Jumper", "Settings", "About Puddle Jumper", "Close Puddle Jumper"], rig.Icon.MenuText);   // Open offers to remove it
-        Assert.True(rig.Status.IsLeftBehind);
+        Assert.Contains("Start sharing", rig.Icon.MenuText);
+        await rig.Host.RunAsync(TrayCommand.Start);   // a start of what is not there: the menu offers the other
+        Assert.Empty(rig.Controls);
+        await rig.Host.RunAsync(TrayCommand.PutRight);
+        Assert.Equal(["put right"], rig.Actions);
     }
 
     [Fact]
@@ -295,7 +304,7 @@ public sealed class TrayHostTests
         Assert.Contains("Start sharing", rig.Icon.MenuText);
         await rig.Host.RunAsync(TrayCommand.Start);
         Assert.Equal("Puddle Jumper - " + SnowflakeSummary.ProgramMissing.Headline, rig.Icon.ToolTips[^1]);
-        Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
+        Assert.Contains("Start sharing", rig.Icon.MenuText);   // the next press puts it back
         Assert.Contains(rig.Icon.Notes, n => n.Contains(SnowflakeServiceControl.Sentence(ControlResult.ProgramMissing), StringComparison.Ordinal));
     }
 
@@ -336,7 +345,7 @@ public sealed class TrayHostTests
         Assert.Equal(3, rig.Probes);
         rig.Clock = rig.Clock.AddSeconds(60);
         await rig.Host.AskAsync();
-        Assert.Equal("Puddle Jumper - Not sharing yet", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.ReadyToStart.Headline, rig.Icon.ToolTips[^1]);
         rig.Clock = rig.Clock.AddMinutes(10);
         await rig.Host.AskAsync();
         Assert.Equal(3, rig.Probes);                                                     // known not set up: no process every 30 seconds for as long as the tray runs
@@ -351,7 +360,7 @@ public sealed class TrayHostTests
         await rig.Host.AskAsync();
         Assert.Equal("Puddle Jumper - " + SnowflakeSummary.OnButSilent.Headline, rig.Icon.ToolTips[^1]);
         Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
-        Assert.Contains("Pause sharing", rig.Icon.MenuText);                             // it may still be sharing: Pause is how to be sure it is not
+        Assert.Contains("Stop sharing", rig.Icon.MenuText);                              // it may still be sharing: Stop is how to be sure it is not
         Assert.Equal("Close Puddle Jumper", rig.Icon.MenuText[^1]);                      // but that is not known, so Close does not say it stays on
         rig.Probe = _ => Task.FromResult(ControlResult.NotRunning);
         rig.Clock = rig.Clock.AddMinutes(1);
@@ -360,7 +369,7 @@ public sealed class TrayHostTests
     }
 
     [Fact]
-    public async Task PauseWorksOnAServiceWithNoReadableStatus()
+    public async Task StopWorksOnAServiceWithNoReadableStatus()
     {
         List<ControlAction> ran = [];
         Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.Done) };
@@ -369,40 +378,48 @@ public sealed class TrayHostTests
         rig.Clock = rig.Clock.AddMinutes(4);
         await rig.Host.AskAsync();
         Assert.Equal("Puddle Jumper - " + SnowflakeSummary.OnButSilent.Headline, rig.Icon.ToolTips[^1]);
-        await rig.Host.RunAsync(TrayCommand.Pause);
-        Assert.Equal([ControlAction.Pause], ran);
-        Assert.Equal("Puddle Jumper - Paused. A restart of this PC ends the pause", rig.Icon.ToolTips[^1]);
+        await rig.Host.RunAsync(TrayCommand.Stop);
+        Assert.Equal([ControlAction.Stop], ran);
+        Assert.Equal("Puddle Jumper - Stopped", rig.Icon.ToolTips[^1]);
         Assert.Contains("Start sharing", rig.Icon.MenuText);
     }
 
     [Fact]
-    public async Task APausedServiceOffersContinueAndIsAskedAgain()
+    public async Task AStoppedServiceOffersStartAndIsAskedAgain()
     {
         Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.Paused) };
         using Rig built = rig.Build(_ => Task.FromResult<SnowflakeReading?>(null));
         rig.Clock = rig.Clock.AddMinutes(1);
         await rig.Host.AskAsync();
-        Assert.Equal("Puddle Jumper - Paused. A restart of this PC ends the pause", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - Stopped", rig.Icon.ToolTips[^1]);
         Assert.Contains("Start sharing", rig.Icon.MenuText);
-        rig.Probe = _ => Task.FromResult(ControlResult.Done);                            // continued since, from somewhere else
+        rig.Probe = _ => Task.FromResult(ControlResult.Done);                            // started since, from somewhere else
         rig.Clock = rig.Clock.Add(ProxyStatus.SignInGrace);
         await rig.Host.AskAsync();
         Assert.Equal("Puddle Jumper - " + SnowflakeSummary.OnButSilent.Headline, rig.Icon.ToolTips[^1]);
         Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
     }
 
+    /// <summary>A person's stop is said at once, in the first minutes too: sharing that was stopped does not start by itself, so there is nothing to wait for.</summary>
     [Fact]
-    public async Task AnotherAccountsSetupIsSaidWithNoSettingsAndAskedAgain()
+    public async Task AStopThatIsWrittenDownIsSaidAtOnceWithStart()
     {
-        Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.SetUpByAnother) };
+        Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.NotRunning), Details = (_, _) => Task.FromResult(new ServiceDetails(false, false, false, false, new StopFound(true, new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero)))) };
         using Rig built = rig.Build(_ => Task.FromResult<SnowflakeReading?>(null));
-        await rig.Host.AskAsync();                                                       // at once: nothing here will change by itself
-        Assert.Equal("Puddle Jumper - Sharing belongs to another account", rig.Icon.ToolTips[^1]);
-        Assert.Equal(["Open Puddle Jumper", "About Puddle Jumper", "Close Puddle Jumper"], rig.Icon.MenuText);   // no Start, Pause, Continue or Settings
-        rig.Probe = _ => Task.FromResult(ControlResult.NotInstalled);                    // the other account removed it since
-        rig.Clock = rig.Clock.Add(TrayParts.ProbeInterval);
-        await rig.Host.AskAsync();
-        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.NotSetUp.Headline, rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - Stopped", rig.Icon.ToolTips[^1]);
+        Assert.Equal(["Open Puddle Jumper", "Start sharing", "Settings", "About Puddle Jumper", "Close Puddle Jumper"], rig.Icon.MenuText);
+        await rig.Host.RunAsync(TrayCommand.Start);
+        Assert.Equal([ControlAction.Start], rig.Controls);
+    }
+
+    /// <summary>Before the first Start the tray offers no Start of its own: what sharing means is said in the window, beside its button.</summary>
+    [Fact]
+    public void BeforeTheFirstStartTheTrayLeavesStartToTheWindow()
+    {
+        Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.NotRunning), Details = (_, _) => Task.FromResult(new ServiceDetails(false, false, false, false, new StopFound(true))), HasShared = false };
+        using Rig built = rig.Build(_ => Task.FromResult<SnowflakeReading?>(null));
+        Assert.Equal("Puddle Jumper - Ready to start", rig.Icon.ToolTips[^1]);
+        Assert.Equal(["Open Puddle Jumper", "Settings", "About Puddle Jumper", "Close Puddle Jumper"], rig.Icon.MenuText);
     }
 
     // ---- sharing that runs without its status page: the tray must come to say what the window says ----
@@ -483,7 +500,7 @@ public sealed class TrayHostTests
             await rig.Host.AskAsync();
         }
         Assert.Equal(first + 1, rig.Probes);                                             // and went again: is it still there is a new question, asked once
-        Assert.Equal("Puddle Jumper - Not sharing yet", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.ReadyToStart.Headline, rig.Icon.ToolTips[^1]);
     }
 
     [Fact]
@@ -541,18 +558,18 @@ public sealed class TrayHostTests
     }
 
     [Fact]
-    public async Task SwitchSharingOnGoesThroughTheWindow()
+    public async Task SwitchedOffSharingIsPutRightThroughTheWindow()
     {
         using Rig rig = new Rig().Build();
         _ = rig.Status.Observe(Running(ProxyState.Off), DateTimeOffset.Now);
         Assert.Equal(["Open Puddle Jumper", "Start sharing", "Settings", "About Puddle Jumper", "Close Puddle Jumper"], rig.Icon.MenuText);
         Assert.Equal("Puddle Jumper - Switched off", rig.Icon.ToolTips[^1]);
-        await rig.Host.RunAsync(TrayCommand.SwitchOn);
-        Assert.Equal(["switch on"], rig.Actions);   // the window asks Windows for permission and shows its progress; the tray never touches the service
+        await rig.Host.RunAsync(TrayCommand.PutRight);
+        Assert.Equal(["put right"], rig.Actions);   // the window asks Windows for permission and shows its progress; the tray never touches the service
         Assert.Empty(rig.Controls);
         _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
-        await rig.Host.RunAsync(TrayCommand.SwitchOn);   // a menu that was open while it came back on: nothing
-        Assert.Equal(["switch on"], rig.Actions);
+        await rig.Host.RunAsync(TrayCommand.PutRight);   // a menu that was open while it came back on: nothing
+        Assert.Equal(["put right"], rig.Actions);
     }
 
     [Fact]
@@ -563,36 +580,33 @@ public sealed class TrayHostTests
         Assert.Equal(["open"], rig.Actions);
     }
 
+    /// <summary>Close is one entry in every state, and closing never stops sharing: the stop is its own entry.</summary>
     [Fact]
-    public async Task PauseSharingAndCloseAsksForAPauseAndThenClosesTheApp()
+    public async Task CloseClosesOnlyTheAppInEveryState()
     {
         using Rig rig = new Rig().Build();
-        _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
-        await rig.Host.RunAsync(TrayCommand.PauseAndExit);
-        Assert.Equal([ControlAction.Pause], rig.Controls);   // sharing is paused first
-        Assert.Equal(["exit"], rig.Actions);                   // and only then does the app close
-        Assert.Empty(rig.Icon.Notes);
-    }
-
-    [Fact]
-    public async Task PauseSharingAndCloseKeepsTheAppOpenWhenSharingWasNotPaused()
-    {
-        using Rig rig = new Rig().Build();
-        rig.Control = (_, _) => Task.FromResult(ControlResult.NotAllowed);
-        _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
-        await rig.Host.RunAsync(TrayCommand.PauseAndExit);
-        Assert.Empty(rig.Actions);   // closing now would leave sharing on under an entry that said it pauses it
-        Assert.Equal("Use the Windows account that first started sharing.", Assert.Single(rig.Icon.Notes));
-    }
-
-    [Fact]
-    public async Task PauseSharingAndCloseDoesNothingWhenSharingIsNotOn()
-    {
-        using Rig rig = new Rig().Build();
-        _ = rig.Status.Observe(Running(ProxyState.PausedByUser), DateTimeOffset.Now);   // a menu that was open while sharing was paused
-        await rig.Host.RunAsync(TrayCommand.PauseAndExit);
+        foreach (ProxyState state in Enum.GetValues<ProxyState>())
+        {
+            _ = rig.Status.Observe(Running(state), DateTimeOffset.Now);
+            Assert.Single(rig.Icon.MenuText, t => t.Contains("Close", StringComparison.Ordinal));
+        }
+        await rig.Host.RunAsync(TrayCommand.Exit);
+        Assert.Equal(["exit"], rig.Actions);
         Assert.Empty(rig.Controls);
-        Assert.Empty(rig.Actions);
+    }
+
+    /// <summary>Sharing that paused by itself, on battery, limited data or at the data limit, can still be stopped, so that it does not come back.</summary>
+    [Theory]
+    [InlineData(ProxyState.PausedOnBattery)]
+    [InlineData(ProxyState.PausedOnMetered)]
+    [InlineData(ProxyState.PausedByCap)]
+    public async Task AnAutomaticPauseCanBeStopped(ProxyState state)
+    {
+        using Rig rig = new Rig().Build();
+        _ = rig.Status.Observe(Running(state), DateTimeOffset.Now);
+        Assert.Contains("Stop sharing", rig.Icon.MenuText);
+        await rig.Host.RunAsync(TrayCommand.Stop);
+        Assert.Equal([ControlAction.Stop], rig.Controls);
     }
 
     [Fact]
@@ -601,14 +615,14 @@ public sealed class TrayHostTests
         using Rig rig = new Rig().Build();
         _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
         Assert.Equal("Puddle Jumper - Helping 2 people", rig.Icon.ToolTips[^1]);
-        Assert.Contains("Pause sharing", rig.Icon.MenuText);
+        Assert.Contains("Stop sharing", rig.Icon.MenuText);
         Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
         Assert.Equal(SummaryLevel.Good, rig.Made[^1].Level);
-        Assert.Equal(["Close Puddle Jumper (sharing stays on)", "Pause sharing and close Puddle Jumper"], rig.Icon.MenuText[^2..]);   // closing the app leaves the service sharing, so each close says what happens to it
+        Assert.Equal("Close Puddle Jumper (sharing stays on)", rig.Icon.MenuText[^1]);   // closing the app leaves the service sharing, so Close says so
         _ = rig.Status.Observe(Running(ProxyState.PausedByUser), DateTimeOffset.Now);
         Assert.Contains("Start sharing", rig.Icon.MenuText);
-        Assert.Equal("Close Puddle Jumper", rig.Icon.MenuText[^1]);   // paused: nothing to say stays on
-        Assert.Equal("Puddle Jumper - Paused. A restart of this PC ends the pause", rig.Icon.ToolTips[^1]);   // the ring was drawn while it was checking, and is kept
+        Assert.Equal("Close Puddle Jumper", rig.Icon.MenuText[^1]);   // stopped: nothing to say stays on
+        Assert.Equal("Puddle Jumper - Stopped", rig.Icon.ToolTips[^1]);   // the ring was drawn while it was checking, and is kept
     }
 
     [Fact]
@@ -679,30 +693,29 @@ public sealed class TrayHostTests
     }
 
     [Fact]
-    public async Task AStartWithNoProxySaysNotSetUp()
+    public async Task AStartWithNoServiceSendsThePersonToTheWindow()
     {
         using Rig rig = new Rig().Build();
         rig.Control = (_, _) => Task.FromResult(ControlResult.NotInstalled);
         await rig.Host.RunAsync(TrayCommand.Start);
         Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.NotInstalled), Assert.Single(rig.Icon.Notes));
-        Assert.Equal("Puddle Jumper - Not sharing yet", rig.Icon.ToolTips[^1]);
-        Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
-        Assert.DoesNotContain("Settings", rig.Icon.MenuText);   // nothing to change before it is set up
+        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.ReadyToStart.Headline, rig.Icon.ToolTips[^1]);
+        Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);   // it begins from the start, in the window
+        Assert.DoesNotContain("Settings", rig.Icon.MenuText);   // nothing to change while it is not there
     }
 
     [Fact]
-    public async Task PauseAndContinueOnlyWhileOffered()
+    public async Task StopAndStartOnlyWhileOffered()
     {
         using Rig rig = new Rig().Build();
         _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
-        await rig.Host.RunAsync(TrayCommand.Pause);
-        Assert.Equal([ControlAction.Pause], rig.Controls);
+        await rig.Host.RunAsync(TrayCommand.Stop);
+        Assert.Equal([ControlAction.Stop], rig.Controls);
         _ = rig.Status.Observe(Running(ProxyState.PausedByUser), DateTimeOffset.Now);
-        await rig.Host.RunAsync(TrayCommand.Pause);       // a menu that was open while it changed: nothing, not the wrong thing
+        await rig.Host.RunAsync(TrayCommand.Stop);        // a menu that was open while it changed: nothing, not the wrong thing
+        Assert.Equal([ControlAction.Stop], rig.Controls);
         await rig.Host.RunAsync(TrayCommand.Start);
-        Assert.Equal([ControlAction.Pause], rig.Controls);
-        await rig.Host.RunAsync(TrayCommand.Continue);
-        Assert.Equal([ControlAction.Pause, ControlAction.Continue], rig.Controls);
+        Assert.Equal([ControlAction.Stop, ControlAction.Start], rig.Controls);
     }
 
     [Fact]
@@ -712,14 +725,14 @@ public sealed class TrayHostTests
         _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
         TaskCompletionSource<ControlResult> held = new();
         rig.Control = (_, _) => held.Task;
-        Task first = rig.Host.RunAsync(TrayCommand.Pause);
-        await rig.Host.RunAsync(TrayCommand.Pause);
-        await rig.Host.RunAsync(TrayCommand.Pause);
+        Task first = rig.Host.RunAsync(TrayCommand.Stop);
+        await rig.Host.RunAsync(TrayCommand.Stop);
+        await rig.Host.RunAsync(TrayCommand.Stop);
         Assert.Single(rig.Controls);
         held.SetResult(ControlResult.Refused);
         await first;
-        Assert.Equal("Sharing was not paused. Try again shortly.", Assert.Single(rig.Icon.Notes));   // the tray's note names the pause that did not happen
-        await rig.Host.RunAsync(TrayCommand.Pause);   // once it is over, a press works again
+        Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Refused, ControlAction.Stop), Assert.Single(rig.Icon.Notes));   // the tray's note names the stop that did not happen
+        await rig.Host.RunAsync(TrayCommand.Stop);   // once it is over, a press works again
         Assert.Equal(2, rig.Controls.Count);
     }
 
@@ -729,10 +742,10 @@ public sealed class TrayHostTests
         using Rig rig = new Rig().Build();
         _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
         rig.Control = (_, _) => throw new InvalidOperationException("boom");
-        await rig.Host.RunAsync(TrayCommand.Pause);
+        await rig.Host.RunAsync(TrayCommand.Stop);
         Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Failed), Assert.Single(rig.Icon.Notes));
         rig.Control = (_, _) => Task.FromResult(ControlResult.Done);
-        await rig.Host.RunAsync(TrayCommand.Pause);
+        await rig.Host.RunAsync(TrayCommand.Stop);
         Assert.Equal(2, rig.Controls.Count);
     }
 
@@ -742,7 +755,7 @@ public sealed class TrayHostTests
         using Rig rig = new Rig().Build();
         _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
         rig.Control = (_, _) => Task.FromCanceled<ControlResult>(new CancellationToken(true));
-        await rig.Host.RunAsync(TrayCommand.Pause);
+        await rig.Host.RunAsync(TrayCommand.Stop);
         Assert.Empty(rig.Icon.Notes);
     }
 
@@ -797,10 +810,10 @@ public sealed class TrayHostTests
         _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
         await host.AskAsync();
         Assert.True(rig.Icon.Shown);
-        Assert.Contains("Pause sharing", rig.Icon.MenuText);   // the menu still follows what is offered
+        Assert.Contains("Stop sharing", rig.Icon.MenuText);   // the menu still follows what is offered
         _ = rig.Status.Observe(Running(ProxyState.PausedByUser), DateTimeOffset.Now);
         Assert.Contains("Start sharing", rig.Icon.MenuText);
-        Assert.Equal("Puddle Jumper - Paused. A restart of this PC ends the pause", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - Stopped", rig.Icon.ToolTips[^1]);
     }
 
     [Fact]

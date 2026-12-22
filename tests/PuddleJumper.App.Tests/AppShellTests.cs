@@ -33,7 +33,7 @@ public sealed class AppShellTests
 
         public void OpenSettings() => Calls.Add("settings");
 
-        public void SwitchOn() => Calls.Add("switch on");
+        public void PutRight() => Calls.Add("put right");
 
         public bool Close()
         {
@@ -277,8 +277,8 @@ public sealed class AppShellTests
         rig.Actions.Settings();
         Assert.Equal(["show", "activate", "settings"], rig.Window.Calls);
         rig.Window.Calls.Clear();
-        rig.Actions.SwitchOn!();
-        Assert.Equal(["show", "activate", "switch on"], rig.Window.Calls);   // the window first: Windows' question and the progress window belong over it
+        rig.Actions.PutRight!();
+        Assert.Equal(["show", "activate", "put right"], rig.Window.Calls);   // the window first: Windows' question and the progress window belong over it
         Assert.True(rig.Actions.WindowOpen());
         rig.Window.Hide();
         Assert.False(rig.Actions.WindowOpen());   // closed to the tray: the tray asks the proxy

@@ -9,7 +9,7 @@ namespace PuddleJumper.App;
 /// </summary>
 internal static class SharingNotice
 {
-    /// <summary>What Puddle Jumper is for, in the words the About window, the setup notice and the README's first paragraph use.</summary>
+    /// <summary>What Puddle Jumper is for, in the words the About window and the README's first paragraph use.</summary>
     internal const string What = "Puddle Jumper lets you help people in countries that censor the internet. They can connect to the Tor network through your PC. It uses Snowflake, the program from Tor that does the sharing, and is not made by the Tor Project. Tor is a network, run by volunteers, that keeps the sites people visit from learning where they are.";
 
     internal const string Address = "People you help can see this PC's internet address. So can the Tor Project's servers Puddle Jumper talks to, and two servers, one run by Google and one by BlackBerry, that help it find that address. GitHub sees it when Puddle Jumper checks for new versions.";
@@ -19,17 +19,11 @@ internal static class SharingNotice
 
     /// <summary>What the About window says: both facts.</summary>
     internal const string Both = Address + " " + Data;
-
-    /// <summary>
-    /// Only as strong as the code: the sharing program just passes data to the Tor Project's Snowflake server and opens no files.
-    /// Shown on Set up and on the installer's first page; a test keeps the two the same.
-    /// </summary>
-    internal const string NoFiles = "Nobody who connects can reach your files through Puddle\u00A0Jumper.";
 }
 
 /// <summary>
 /// A beginner's questions before sharing, answered in About under "Is it safe for me?" and word for word in the README
-/// (<c>PjSafetyAnswersTests</c> keeps them the same). About can be opened before Set up and at any time after.
+/// (<c>PjSafetyAnswersTests</c> keeps them the same). About can be opened before the first start and at any time after.
 /// More: docs/csharp-design-notes.md, "Sources of the safety answers".
 /// </summary>
 internal static class SafetyAnswers

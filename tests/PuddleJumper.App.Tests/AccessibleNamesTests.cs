@@ -73,15 +73,11 @@ public sealed class AccessibleNamesTests
         yield return ("main, warning", () => MainWith(Reading(ProxyState.Running, brokerOk: false)));
         yield return ("main, problem", () => MainWith(Reading(ProxyState.Error)));
         yield return ("settings", () => Settings());
-        yield return ("settings, with the app removal and an update offered", () => Settings(w =>
-        {
-            w.UninstallPlan = new AppUninstallPlan(UninstallKind.Package, null);
-            _ = SettingsScenes.Answer(w, SharingProgramState.UpdateReady);
-        }));
+        yield return ("settings, with the app removal", () => Settings(w => w.UninstallPlan = new AppUninstallPlan(UninstallKind.Package, null)));
         yield return ("settings, the app replaced while open", () => Settings(w =>
         {
             w.UninstallPlan = new AppUninstallPlan(UninstallKind.Package, null);
-            _ = SettingsScenes.Answer(w, SharingProgramState.UpdateReady, replaced: true);
+            _ = SettingsScenes.Answer(w, replaced: true);
         }));
         yield return ("settings, every note open", () => Settings(w =>
         {
@@ -89,7 +85,7 @@ public sealed class AccessibleNamesTests
         }));
         yield return ("settings, metered connection not known", () => Settings(w => w.ShowCost(ConnectionCost.Unknown)));
         yield return ("settings, with a problem", () => Settings(w => w.Say(SettingsScenes.ProblemSaid, isProblem: true)));
-        yield return ("settings, with a note", () => Settings(w => w.Say(PjSettings.SharingUpdated, isProblem: false)));
+        yield return ("settings, with a note", () => Settings(w => w.Say(PjSettings.PermissionNotGiven, isProblem: false)));
         yield return ("about", () => new PjAbout(_ => null, Path.GetTempPath(), () => true));
         yield return ("about, with a problem", () =>
         {
@@ -97,7 +93,6 @@ public sealed class AccessibleNamesTests
             w.OnSource(w, new RoutedEventArgs());
             return w;
         });
-        yield return ("setup notice", () => new SetupNoticeWindow());
         yield return ("progress, working", () => new ProgressWindow("Puddle Jumper"));
         yield return ("progress, done", () =>
         {
@@ -118,19 +113,11 @@ public sealed class AccessibleNamesTests
     /// <summary>Every question the app asks (each <see cref="ConfirmCopy"/>), with both ways the buttons can be worded where the code has two.</summary>
     private static IEnumerable<(string Name, ConfirmCopy Copy)> Questions()
     {
-        yield return ("remove sharing", ConfirmWords.RemoveSharing);
-        foreach (UninstallKind kind in Enum.GetValues<UninstallKind>()) { yield return ("remove the app, " + kind, ConfirmWords.RemoveApp(kind)); }
-        yield return ("remove sharing, helping nobody", ConfirmWords.RemoveSharingFor(false));
-        foreach (UninstallKind kind in Enum.GetValues<UninstallKind>()) { yield return ("remove the app, helping nobody, " + kind, ConfirmWords.RemoveApp(kind, helping: false)); }
-        yield return ("remove another account's sharing, helping nobody", ConfirmWords.RemoveOthersSharingFor(false));
+        yield return ("remove the app", ConfirmWords.RemoveApp());
+        yield return ("remove the app, helping nobody", ConfirmWords.RemoveApp(helping: false));
         yield return ("delete logs, keep", ConfirmWords.DeleteLogs("Keep the logs"));
         yield return ("delete logs, turning logs off", ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, savesOthers: true));
         yield return ("delete logs, save with logs turned off", ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true));
-        yield return ("update sharing", ConfirmWords.UpdateSharing);
-        yield return ("finish updating", ConfirmWords.FinishUpdate);
-        yield return ("put back the program", ConfirmWords.PutBackSharing);
-        yield return ("remove what is left", ConfirmWords.RemoveLeftover);
-        yield return ("remove another account's sharing", ConfirmWords.RemoveOthersSharing);
         yield return ("open the new version", ConfirmWords.OpenNewVersion);
         yield return ("close without saving", ConfirmWords.CloseUnsaved);
         yield return ("update the list of countries", ConfirmWords.UpdateCountries("Update the list of countries"));

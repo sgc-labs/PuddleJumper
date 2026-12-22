@@ -35,14 +35,11 @@ internal static class SetupWording
     /// </summary>
     internal const string What = "Puddle Jumper shares some of this PC's internet connection with people whose internet is censored.";
 
-    /// <summary>Answers "can they reach my files?"; same sentence as the app's SharingNotice.NoFiles.</summary>
+    /// <summary>Answers "can they reach my files?". Only as strong as the code: the sharing program just passes data to the Tor Project's Snowflake server and opens no files.</summary>
     internal const string NoFiles = "Nobody who connects can reach your files through Puddle\u00A0Jumper.";
 
-    /// <summary>Installing shares nothing: the app asks first, with its Start sharing button (the setup notice). Says where the next step is.</summary>
+    /// <summary>Installing shares nothing: the last step gets sharing ready and leaves it stopped (SnowflakeInstall), and the app's Start sharing button starts it.</summary>
     internal const string NothingYet = "Nothing is shared until you press Start sharing.";
-
-    /// <summary><see cref="NothingYet"/> where the person cannot set it up (<see cref="FactsFor"/>).</summary>
-    internal const string NothingUntilAnAdministrator = "Nothing is shared until an administrator starts sharing.";
 
     // Shown under "Options" on a first install only, never on an update or repair, and never read or saved by a silent install.
     // Keys, values and arguments match the app's ReleaseChoice and SignInStart, which this program does not compile in.
@@ -61,7 +58,7 @@ internal static class SetupWording
 
     /// <summary>
     /// The app's "Open Puddle Jumper when I sign in to Windows" setting, on unless turned off. The app writes the Run entry itself.
-    /// Once turned off, setting up sharing leaves it off.
+    /// Once turned off, the first Start sharing leaves it off.
     /// </summary>
     internal static SetupChoice StartAtSignIn { get; } = new()
     {
@@ -89,11 +86,11 @@ internal static class SetupWording
     internal static SetupWords Words { get; } = new()
     {
         Checking = Page("Checking this PC…"),
-        // Installed for every account (perMachine, with the Start menu shortcut for all users, in installer\Package.wxs). It says nothing of who may share: that is NothingYet.
+        // Installed for every account (perMachine, with the Start menu shortcut for all users, in installer\Package.wxs), and every account signed in at the PC may start and stop sharing (SnowflakeInstall gives the right).
         Install = Page("Install Puddle Jumper?", "",
             [What, NoFiles, NothingYet],
             [
-                "It is installed for every account on this PC.",
+                "It is installed for every account on this PC. Each of them can start and stop sharing.",
                 "It uses Snowflake, the program from Tor that does the sharing, and is not made by the Tor Project.",
                 "Removing Puddle Jumper later, from the app or from Windows' list of installed apps, also removes the sharing it started.",
                 "It is free, open-source software. About shows its licence once Puddle Jumper is installed.",
@@ -102,19 +99,19 @@ internal static class SetupWording
         // The setup closes open copies of the app just before the package runs, and the MSI closes any left before replacing files (installer\Package.wxs).
         // This holds for updates and repairs. Only "Open Puddle Jumper" on the last page starts it again.
         // "Was started", not "you started": another account may have started it.
+        // The last step of an update puts the new sharing program in, which ends the connections of the moment (SnowflakeInstall).
         Update = Page("Update Puddle Jumper?", "Puddle Jumper closes while it updates.",
-            more: ["If sharing was started on this PC, it carries on with the same settings and totals."], primary: "Update"),
+            more: ["If sharing is on, it stops for a moment and anyone using it moves to another volunteer's computer. Its settings and totals are kept."], primary: "Update"),
         // The line says the app is installed (a repair only runs where it is); Learn more says what a repair does.
         Repair = Page("Repair Puddle Jumper?", "Already installed. Repair puts back missing files.", more: ["Puddle Jumper closes while it is repaired."], primary: "Repair"),
         // The removal takes only sharing Puddle Jumper started (SnowflakeOperations.UninstallRemoval); sharing set up by the Chappa'ai app stays.
-        // The app's own Remove holds to the same rule and keeps the app when it refuses, so the line is true however the person got here.
         // The app's README and release notes explain it.
         Remove = Page("Remove Puddle Jumper?", "Sharing it started stops and is removed.",
             [AnyoneMoves], ["You can install Puddle Jumper again later."], "Remove"),
         Working = new Dictionary<SetupJob, SetupPage>
         {
-            [SetupJob.Install] = Page("Installing Puddle Jumper", "Copying Puddle Jumper's files"),
-            [SetupJob.Update] = Page("Updating Puddle Jumper", "Replacing Puddle Jumper's files"),
+            [SetupJob.Install] = Page("Installing Puddle Jumper", "Copying files and getting sharing ready"),
+            [SetupJob.Update] = Page("Updating Puddle Jumper", "Replacing files and updating sharing"),
             [SetupJob.Repair] = Page("Repairing Puddle Jumper", "Putting back Puddle Jumper's files"),
             [SetupJob.Remove] = Page("Removing Puddle Jumper", "Removing sharing, then Puddle Jumper"),
         },
@@ -159,8 +156,6 @@ internal static class SetupWording
         RemoveStoppedWithoutApp = SharingMayBeOff,
         // Windows refused the job its permission (error 1260) before anything ran: the setup ran nothing,
         // and a restart would not change this PC's settings.
-        // A removal's page holds when started from the app too: the app's own removal asks the same permission,
-        // so it could not have removed sharing first.
         Blocked = new Dictionary<SetupJob, SetupPage>
         {
             [SetupJob.Install] = Page("Puddle Jumper was not installed", "Nothing on this PC was changed.", facts: [BlockedReason], more: [Refused("installation", "install")]),
@@ -209,7 +204,7 @@ internal static class SetupWording
     /// <summary>What to do about Windows updates; the shared setup window refuses a Windows 10 the app cannot start on.</summary>
     internal const string WindowsUpdatesMore = "Puddle Jumper needs the latest Windows updates. Install all of them, restart this PC, then run this again.";
 
-    // A removal started from the app has removed sharing before the setup starts, and the removal's own sharing step has no rollback: a stopped or failed
+    // The removal's own sharing step has no rollback: a stopped or failed
     // removal never says that nothing was changed, but one Windows refused its permission outright (Blocked).
     // with the program gone there is nothing to open and no button for it, so the page does not ask
     private const string SharingMayBeOff = "Sharing may be off.";
@@ -264,29 +259,10 @@ internal static class SetupWording
         },
     };
 
-    /// <summary>
-    /// Facts for the person who will open the app. A standard account cannot approve Start sharing there, so the install pages say an administrator starts sharing.
-    /// Administrators, and cases where Windows would not say, get <see cref="Facts"/>.
-    /// </summary>
-    /// <param name="signedInIsAnother">The setup runs as a different account than the one signed in. The app then starts as the signed-in person, so the token says nothing about them and the general words are used.</param>
-    /// <param name="administratorProtection">Windows' administrator protection is on. An administrator's everyday token can then look like a standard account's, and the app
-    /// still offers Start sharing (<c>App.xaml.cs</c>), so the setup does not say an administrator is needed.</param>
-    /// <param name="sharing">What the setup saw of the sharing service when it started (<see cref="SharingService.Read"/>). The removal's pages say sharing stops,
-    /// or that anyone moves, only where it can be so. The app's own Remove removes sharing before it starts the setup, so that removal finds none.</param>
-    internal static SetupFacts FactsFor(ProcessToken? token, bool signedInIsAnother = false, bool administratorProtection = false, SharingOnThisPc sharing = SharingOnThisPc.Running)
-    {
-        SetupFacts facts = (token is { CanApproveItself: false } && !administratorProtection) || (token is { Elevated: true } && signedInIsAnother)
-            ? Facts with
-            {
-                Words = Words with
-                {
-                    Install = Words.Install with { Facts = [.. Words.Install.Facts.Select(fact => fact == NothingYet ? NothingUntilAnAdministrator : fact)] },
-                    Done = Words.Done.ToDictionary(page => page.Key, page => page.Key == SetupJob.Install ? page.Value with { Line = "An administrator has to start sharing." } : page.Value),
-                },
-            }
-            : Facts;
-        return sharing == SharingOnThisPc.Running ? facts : facts with { Words = RemovalWords(facts.Words, sharing) };
-    }
+    /// <summary>The facts for this PC: the removal's pages say sharing stops, or that anyone moves, only where it can be so. Every account may start sharing, so nothing else differs.</summary>
+    /// <param name="sharing">What the setup saw of the sharing service when it started (<see cref="SharingService.Read"/>).</param>
+    internal static SetupFacts FactsFor(SharingOnThisPc sharing) =>
+        sharing == SharingOnThisPc.Running ? Facts : Facts with { Words = RemovalWords(Words, sharing) };
 
     /// <summary>
     /// The removal's words for what is on this PC. <see cref="Words"/> holds those for running sharing. Stopped sharing has nobody to move;

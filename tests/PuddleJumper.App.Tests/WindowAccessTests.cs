@@ -51,7 +51,6 @@ public sealed class WindowAccessTests
     private static PjSettings Settings(bool saveDone = true) => new(Now, 0)
     {
         RunSave = _ => Task.FromResult(new ElevatedOutcome(new ElevatedResult(saveDone, saveDone ? null : "no", Undone: !saveDone), Declined: false)),
-        RunRemove = () => Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false)),
         Confirm = _ => true,
     };
 
@@ -177,7 +176,7 @@ public sealed class WindowAccessTests
         Assert.Equal("Working", Peer(w.AHero).GetItemStatus());   // the shape is a picture: the level is said in words
         Assert.Empty(Peer(w.AHero).GetChildren() ?? []);
         w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);
-        Assert.Equal("Paused. A restart of this PC ends the pause.", Peer(w.AHero).GetName());
+        Assert.Equal("Stopped. It stays off until you start it.", Peer(w.AHero).GetName());
         Assert.Equal("Not helping right now", Peer(w.AHero).GetItemStatus());
         w.Close();
     });
@@ -200,11 +199,11 @@ public sealed class WindowAccessTests
     {
         PjMain w = new();
         w.Apply(Running, DateTimeOffset.Now);
-        Assert.Equal("Pause sharing", Peer(w.AAction).GetName());
-        Assert.Contains("until you start sharing again", AutomationProperties.GetHelpText(w.AAction), StringComparison.Ordinal);
+        Assert.Equal("Stop sharing", Peer(w.AAction).GetName());
+        Assert.Contains("stays off until you start it", AutomationProperties.GetHelpText(w.AAction), StringComparison.Ordinal);
         w.Apply(null, DateTimeOffset.Now);
         Assert.Equal("Start sharing", Peer(w.AAction).GetName());
-        Assert.Equal("Turns sharing on.", AutomationProperties.GetHelpText(w.AAction));
+        Assert.Equal(SwitchNotes.StartHelp, AutomationProperties.GetHelpText(w.AAction));
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
         Assert.Equal("Start sharing", Peer(w.AAction).GetName());
@@ -302,14 +301,14 @@ public sealed class WindowAccessTests
     });
 
     [Fact]
-    public void TabReachesRemoveAppOnlyIfThereAndAfterTheOther() => Sta.Run(() =>
+    public void TabReachesRemoveAppOnlyIfThere() => Sta.Run(() =>
     {
         PjSettings w = Settings();
         Looks.ShowOutOfSight(w);
-        Assert.Equal(["Remove sharing", "Close", "Save"], TabOrder(w).Where(NotTheScrollArea).TakeLast(3));   // a copy that is not installed has no app to remove
+        Assert.DoesNotContain("Remove Puddle Jumper", TabOrder(w));   // a copy that is not installed has no app to remove
         w.UninstallPlan = new PuddleJumper.App.AppUninstallPlan(PuddleJumper.App.UninstallKind.InstalledAppsPage, null);
         w.UpdateLayout();
-        Assert.Equal(["Remove sharing", "Remove Puddle Jumper", "Close", "Save"], TabOrder(w).Where(NotTheScrollArea).TakeLast(4));   // the one that goes furthest is last
+        Assert.Equal(["Remove Puddle Jumper", "Close", "Save"], TabOrder(w).Where(NotTheScrollArea).TakeLast(3));
         w.Close();
     });
 
@@ -321,7 +320,7 @@ public sealed class WindowAccessTests
         Assert.Same(w.ALimitPeople, Looks.Focused(w));   // the first choice
         Assert.Equal(
             ["Limit people at once, how many", "About limiting people at once", "Limit data each month", "About the monthly limit", "About spreading it across the month", "Limit speed", "About the speed limit",
-             "Pause on battery", "Pause on a limited-data connection", "About pausing on a limited-data connection", "Keep logs", "About logs", "Check for new versions", "About checking for new versions", "About country counts", "Check again", "Remove sharing", "Close", "Save"],
+             "Pause on battery", "Pause on a limited-data connection", "About pausing on a limited-data connection", "Keep logs", "About logs", "Check for new versions", "About checking for new versions", "About country counts", "Check again", "Close", "Save"],
             TabOrder(w).Where(NotTheScrollArea));   // the month, day and speed boxes are off, so Tab goes past them, and so is the button that deletes logs while they are kept
         w.AKeepLogs.IsChecked = false;
         w.ALimitPeople.Focus();
@@ -338,13 +337,13 @@ public sealed class WindowAccessTests
     });
 
     [Fact]
-    public void TabFromSettingsGoesAboutLearnMoreThenPauseOrStart() => Sta.Run(() =>
+    public void TabFromSettingsGoesAboutLearnMoreThenStopOrStart() => Sta.Run(() =>
     {
         PjMain w = new() { Probe = _ => Task.FromResult(ControlResult.NotAllowed) };   // shown, it asks Windows about sharing and learns nothing
         w.Apply(Running, DateTimeOffset.Now);
         Looks.ShowOutOfSight(w);
         w.ASettings.Focus();
-        Assert.Equal(["About", "Learn more", "Pause sharing"], TabOrder(w).Where(NotTheScrollArea).Take(3));   // the band's links, then what is behind Learn more, then the footer's one action
+        Assert.Equal(["About", "Learn more", "Stop sharing"], TabOrder(w).Where(NotTheScrollArea).Take(3));   // the band's links, then what is behind Learn more, then the footer's one action
         w.Apply(null, DateTimeOffset.Now);                                             // no reading: still an explanation to open, and the action is Start
         w.ASettings.Focus();
         Assert.Equal(["About", "Learn more", "Start sharing"], TabOrder(w).Where(NotTheScrollArea).Take(3));
@@ -395,8 +394,7 @@ public sealed class WindowAccessTests
         PjSettings w = Settings();
         Assert.True(w.ASave.IsDefault);
         Assert.True(w.AClose.IsCancel);
-        Assert.False(w.ARemove.IsDefault || w.ARemove.IsCancel);       // the one that removes things is never what Enter or Esc does
-        Assert.False(w.ARemoveAll.IsDefault || w.ARemoveAll.IsCancel);
+        Assert.False(w.ARemoveAll.IsDefault || w.ARemoveAll.IsCancel);   // the one that removes things is never what Enter or Esc does
         w.RunSave = c => { saved.Add(c); return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false)); };
         w.APeople.Text = "25";
         _ = w.APeople.Focus();                                         // typing in a number box, Enter saves
@@ -601,7 +599,7 @@ public sealed class WindowAccessTests
         w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);
         Assert.True(Sta.Until(() => said.Count == 2), Said(said));
         Assert.NotEqual(first, peer.GetName());
-        Assert.Contains("A restart of this PC ends the pause.", peer.GetName(), StringComparison.Ordinal);   // paused has a line to say
+        Assert.Contains("It stays off until you start it.", peer.GetName(), StringComparison.Ordinal);   // stopped has a line to say
         w.Close();
     });
 
@@ -682,7 +680,7 @@ public sealed class WindowAccessTests
             Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Failed), w.AHero.Line);
             w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now.AddSeconds(11));   // the ten seconds are over, the state is the same
             Settle();
-            Assert.Equal("A restart of this PC ends the pause.", w.AHero.Line);   // the line is the state's again...
+            Assert.Equal("It stays off until you start it.", w.AHero.Line);   // the line is the state's again...
             Assert.DoesNotContain(w.AHero, heard);                          // ...and nobody is read the whole statement a second time
             w.Apply(Running, DateTimeOffset.Now.AddSeconds(16));            // a real change is still announced
             Assert.True(Sta.Until(() => heard.Contains(w.AHero)));
@@ -725,7 +723,7 @@ public sealed class WindowAccessTests
         Assert.Equal(SnowflakeSummary.HelpingLine, w.AHero.Line);                      // the reason is not said over "Helping 3 people"
         Assert.DoesNotContain("Use the Windows account", Peer(w.AHero).GetName(), StringComparison.Ordinal);
         w.Apply(Running with { State = ProxyState.Off }, DateTimeOffset.Now.AddSeconds(15));
-        Assert.Equal("Start sharing to share again.", w.AHero.Line);                   // and it does not come back with the old state
+        Assert.Equal(SnowflakeSummary.SwitchedOff.Line, w.AHero.Line);                 // and it does not come back with the old state
         w.Close();
     });
 

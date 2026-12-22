@@ -32,7 +32,7 @@ public sealed class PjClaimsTests
     }
 
     [Fact]
-    public void ReadmeSaysPauseSharingOnAVpnAsTorAsksAndAppWontCheck()
+    public void ReadmeSaysStopSharingOnAVpnAsTorAsksAndAppWontCheck()
     {
         // the Tor Project's page for Snowflake volunteers asks them not to run a proxy while connected to a VPN (some countries censor VPN servers)
         string readme = Flat(Read("README.md"));
@@ -44,14 +44,12 @@ public sealed class PjClaimsTests
         Assert.Contains("It does not look for a VPN", Flat(Readme), StringComparison.Ordinal);
         Assert.Contains("the Tor Project asks volunteers not to share while connected to a VPN. Puddle Jumper says so in short under Learn more, but does not check for one.", ItPage, StringComparison.Ordinal);
         // the window says it too, for a person who never reads a page
-        Assert.Contains("pause sharing while the VPN is connected", SnowflakeSummary.VpnMore, StringComparison.Ordinal);
-        Assert.Contains("Tor Project asks", SnowflakeSummary.VpnMore, StringComparison.Ordinal);
-        Assert.Contains("the VPN is connected", SnowflakeSummary.VpnMore, StringComparison.Ordinal);
+        Assert.StartsWith("Stop sharing while a VPN is connected.", SnowflakeSummary.VpnMore, StringComparison.Ordinal);
+        Assert.EndsWith("Press Start sharing afterwards.", SnowflakeSummary.VpnMore, StringComparison.Ordinal);   // it does not come back by itself
         Assert.Contains("the sentence about a VPN follows under Learn more", Flat(Read("docs/release-puddle-jumper.md")), StringComparison.Ordinal);   // the live run tells the tester to read it in the real window
         Assert.Contains("`SnowflakeSummary.VpnMore`", Read("docs/proxy-host-facts.md"), StringComparison.Ordinal);
         // no reason of our own in the window: only what the Tor Project asks and what a pause lasts for
         Assert.DoesNotContain("guess", SnowflakeSummary.VpnMore, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("A pause lasts until you press Start sharing or this PC restarts.", SnowflakeSummary.VpnMore, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -124,7 +122,7 @@ public sealed class PjClaimsTests
         Assert.DoesNotContain("It does only those", Flat(Readme), StringComparison.Ordinal);
         Assert.Contains("It does one of five jobs and ends: the first start, settings, removal, country lists and updating the sharing program.", Flat(Readme), StringComparison.Ordinal);
         Assert.Contains("The helper does one of five jobs and ends: set sharing up, change its settings, remove it, update its country lists or update its program.", ItPage, StringComparison.Ordinal);
-        Assert.Equal(5, SnowflakeOperations.Allowlist(AppContext.BaseDirectory).Count);   // the first start, settings, remove, country lists, update
+        Assert.Equal(3, SnowflakeOperations.Allowlist(AppContext.BaseDirectory).Count);
     }
 
     [Fact]
@@ -348,15 +346,5 @@ public sealed class PjClaimsTests
             var hit = mixed.Match(text);
             Assert.False(hit.Success, file + ": \"" + hit.Value + "\" mixes the words for installing, setting up sharing and the setup window");
         }
-    }
-
-    /// <summary>#261: the words the app itself uses say "set up sharing", not "set up Puddle Jumper".</summary>
-    [Fact]
-    public void TheAppSaysSetUpSharing()
-    {
-        Assert.Equal("Start sharing?", SetupNotice.Heading);
-        Assert.Equal("Before you start sharing in Puddle Jumper", SetupNotice.WindowTitle);
-        Assert.Equal("Starts sharing. Windows asks for your permission next.", SetupNotice.SetUpHelp);
-        Assert.Equal("Does not start sharing. Nothing is changed.", SetupNotice.CancelHelp);
     }
 }

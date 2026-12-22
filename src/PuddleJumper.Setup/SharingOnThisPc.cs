@@ -20,10 +20,10 @@ internal enum SharingOnThisPc
     /// <summary>Windows would not say. The pages use words true either way.</summary>
     Unknown,
 
-    /// <summary>There is no sharing service: never started, or already removed.</summary>
+    /// <summary>There is no sharing service: Puddle Jumper is not installed, or its last step could not put sharing in.</summary>
     None,
 
-    /// <summary>The service is there and stopped: switched off, or it did not start.</summary>
+    /// <summary>The service is there and shares nothing: a person stopped it, it was never started, it is switched off, or it did not start.</summary>
     Stopped,
 
     /// <summary>The service is running or starting.</summary>
@@ -32,7 +32,8 @@ internal enum SharingOnThisPc
 
 /// <summary>
 /// Reads the sharing service's state with the rights any account has (connect to the service manager, query status), before anything is elevated.
-/// It cannot see a pause, which lives inside the sharing program, nor which app started the service: that needs the proxy's folder, which only administrators read.
+/// A person's stop shows as a paused service (snowflake/host/service_windows.go). It cannot see a pause of sharing's own (battery, limited data), which lives inside the program,
+/// nor which app started the service: that needs the proxy's folder, which only administrators read.
 /// The app reads the same service the same way (PuddleJumper.Core's ServiceQuery); the setup does not compile Core in.
 /// </summary>
 internal static class SharingService
@@ -45,6 +46,7 @@ internal static class SharingService
     private const int ErrorServiceDoesNotExist = 1060;
     private const int StatusBytes = 28;   // SERVICE_STATUS: seven 32-bit numbers
     private const int Stopped = 1;   // SERVICE_STOPPED
+    private const int Paused = 7;    // SERVICE_PAUSED
 
     /// <summary>The state now. Never throws: anything Windows will not say is <see cref="SharingOnThisPc.Unknown"/>.</summary>
     internal static SharingOnThisPc Read()
@@ -59,7 +61,7 @@ internal static class SharingService
             if (service == IntPtr.Zero) { return Marshal.GetLastWin32Error() == ErrorServiceDoesNotExist ? SharingOnThisPc.None : SharingOnThisPc.Unknown; }
             byte[] status = new byte[StatusBytes];
             if (!NativeMethods.QueryServiceStatus(service, status)) { return SharingOnThisPc.Unknown; }
-            return BitConverter.ToInt32(status, 4) == Stopped ? SharingOnThisPc.Stopped : SharingOnThisPc.Running;   // dwCurrentState
+            return Of(BitConverter.ToInt32(status, 4));   // dwCurrentState
         }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
         {
@@ -71,6 +73,9 @@ internal static class SharingService
             if (manager != IntPtr.Zero) { _ = NativeMethods.CloseServiceHandle(manager); }
         }
     }
+
+    /// <summary>What Windows' number for a service's state means here. One on its way from a state to another may still be helping someone, so it counts as running.</summary>
+    internal static SharingOnThisPc Of(int state) => state is Stopped or Paused ? SharingOnThisPc.Stopped : SharingOnThisPc.Running;
 
     private static class NativeMethods
     {

@@ -35,9 +35,9 @@ public sealed partial class SettingsWindowTests
     // An earlier sharing program refuses a settings file with the line, so the switch cannot be used until the program in use is the one that comes with this version.
     [Theory]
     [InlineData(SharingProgramState.UpToDate, true, "")]
-    [InlineData(SharingProgramState.UpdateReady, false, "Update Snowflake first.")]
-    [InlineData(SharingProgramState.NeedsRepair, false, "Update Snowflake first.")]
-    [InlineData(SharingProgramState.Different, false, "Replace Snowflake first.")]
+    [InlineData(SharingProgramState.UpdateReady, false, SettingsWindow.MeteredFirstText)]
+    [InlineData(SharingProgramState.NeedsRepair, false, SettingsWindow.MeteredFirstText)]
+    [InlineData(SharingProgramState.Different, false, SettingsWindow.MeteredFirstText)]
     [InlineData(SharingProgramState.Unknown, false, "Not available right now.")]
     public void MeteredPauseNeedsSnowflakeToKnowItAndNotesWhyInHelp(SharingProgramState state, bool usable, string note) => Sta.Run(() =>
     {

@@ -124,7 +124,7 @@ public sealed class TrayShellTests
     public void EveryEntryAndTheMenuHaveScreenReaderText() => Sta.Run(() =>
     {
         using ShellTrayIcon icon = new();
-        TrayCommand[] all = [TrayCommand.Open, TrayCommand.Start, TrayCommand.Pause, TrayCommand.Continue, TrayCommand.Settings, TrayCommand.About, TrayCommand.Exit];
+        TrayCommand[] all = Enum.GetValues<TrayCommand>();
         icon.SetMenu([.. all.Select(c => new TrayMenuItem(c.ToString(), c))], _ => { });
         Assert.Equal("Puddle Jumper", AutomationProperties.GetName(icon.Menu!));
         foreach (TrayCommand c in all)
@@ -149,22 +149,22 @@ public sealed class TrayShellTests
         {
             Assert.True(first.IsOpen, "the menu did not open: this test cannot tell a swap from a menu that was never open");
             icon.SetMenu([new TrayMenuItem("Two", TrayCommand.Exit), new TrayMenuItem("Three", TrayCommand.About)], _ => { });
-            icon.SetMenu([new TrayMenuItem("Open", TrayCommand.Open), new TrayMenuItem("Pause", TrayCommand.Pause), new TrayMenuItem("Close", TrayCommand.Exit)], chosen.Add);   // the newest wins
+            icon.SetMenu([new TrayMenuItem("Open", TrayCommand.Open), new TrayMenuItem("Stop", TrayCommand.Stop), new TrayMenuItem("Close", TrayCommand.Exit)], chosen.Add);   // the newest wins
             Assert.Same(first, icon.Menu);   // the open menu is the one in the tray still
             Assert.True(first.IsOpen);
             Assert.Equal(["One"], first.Items.OfType<MenuItem>().Select(i => (string)i.Header).ToArray());
         }
         finally { first.IsOpen = false; }
         Assert.True(Sta.Until(() => !ReferenceEquals(first, icon.Menu)), "the menu closed and the entries that came meanwhile were not put in");
-        Assert.Equal(["Open", "Pause", "Close"], icon.Menu!.Items.OfType<MenuItem>().Select(i => (string)i.Header).ToArray());
-        Entry(icon, TrayCommand.Pause).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-        Assert.Equal([TrayCommand.Pause], chosen);   // with the callback that came with them
+        Assert.Equal(["Open", "Stop", "Close"], icon.Menu!.Items.OfType<MenuItem>().Select(i => (string)i.Header).ToArray());
+        Entry(icon, TrayCommand.Stop).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Assert.Equal([TrayCommand.Stop], chosen);   // with the callback that came with them
         ContextMenu second = icon.Menu!;
         second.IsOpen = true;
         try
         {
             icon.SetMenu([new TrayMenuItem("Two", TrayCommand.Exit)], _ => { });   // changed while open ...
-            icon.SetMenu([new TrayMenuItem("Open", TrayCommand.Open), new TrayMenuItem("Pause", TrayCommand.Pause), new TrayMenuItem("Close", TrayCommand.Exit)], _ => { });   // ... and back to what is shown
+            icon.SetMenu([new TrayMenuItem("Open", TrayCommand.Open), new TrayMenuItem("Stop", TrayCommand.Stop), new TrayMenuItem("Close", TrayCommand.Exit)], _ => { });   // ... and back to what is shown
         }
         finally { second.IsOpen = false; }
         Assert.False(Sta.Until(() => !ReferenceEquals(second, icon.Menu), TimeSpan.FromMilliseconds(300)));
@@ -183,13 +183,13 @@ public sealed class TrayShellTests
         try
         {
             Assert.True(first.IsOpen, "the menu did not open: this test cannot tell a swap from a menu that was never open");
-            icon.SetMenu([new TrayMenuItem("Open", TrayCommand.Open), new TrayMenuItem("Pause", TrayCommand.Pause)], chosen.Add);
+            icon.SetMenu([new TrayMenuItem("Open", TrayCommand.Open), new TrayMenuItem("Stop", TrayCommand.Stop)], chosen.Add);
             Assert.Same(first, icon.Menu);   // kept while it says it is open
             icon.Taskbar.RaiseEvent(new RoutedEventArgs(TaskbarIcon.PreviewTrayContextMenuOpenEvent));   // the person right-clicks again, with IsOpen still true
             Assert.NotSame(first, icon.Menu);
-            Assert.Equal(["Open", "Pause"], icon.Menu!.Items.OfType<MenuItem>().Select(i => (string)i.Header).ToArray());
-            Entry(icon, TrayCommand.Pause).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-            Assert.Equal([TrayCommand.Pause], chosen);
+            Assert.Equal(["Open", "Stop"], icon.Menu!.Items.OfType<MenuItem>().Select(i => (string)i.Header).ToArray());
+            Entry(icon, TrayCommand.Stop).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Assert.Equal([TrayCommand.Stop], chosen);
         }
         finally { first.IsOpen = false; }
         ContextMenu second = icon.Menu!;

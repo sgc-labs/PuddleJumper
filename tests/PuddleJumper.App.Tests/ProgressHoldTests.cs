@@ -88,7 +88,7 @@ public sealed class ProgressHoldTests
             Probe = _ => Task.FromResult(ControlResult.Done),
             Settle = TimeSpan.Zero,
         };
-        w.RunSwitchOn = c => { runs++; return RunWithProgress(w, c); };
+        w.RunPutRight = (_, c) => { runs++; return RunWithProgress(w, c); };
         OutOfSight(w);
         w.Show();
         try
@@ -115,7 +115,7 @@ public sealed class ProgressHoldTests
     });
 
     [Fact]
-    public void TraySwitchOnSettingsAboutStartNothingRaiseProgress() => Sta.Run(() =>
+    public void TrayPutRightSettingsAboutStartNothingRaiseProgress() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         int runs = 0, settings = 0, about = 0;
@@ -127,8 +127,8 @@ public sealed class ProgressHoldTests
             ReadSettings = () => Now,
             ReadSpeedMbit = () => 0,
         };
-        w.RunSwitchOn = c => { runs++; return RunWithProgress(w, c); };
-        w.ShowSettings = (_, _) => { settings++; return false; };
+        w.RunPutRight = (_, c) => { runs++; return RunWithProgress(w, c); };
+        w.ShowSettings = (_, _) => settings++;
         w.ShowAbout = () => about++;
         OutOfSight(w);
         w.Show();
@@ -141,7 +141,7 @@ public sealed class ProgressHoldTests
             progress.WindowState = WindowState.Minimized;
 
             MainWindowHost tray = new(w);   // what the tray's entries reach, through the shell
-            tray.SwitchOn();
+            tray.PutRight();
             tray.OpenSettings();
             tray.ShowAbout();
             Assert.False(Sta.Until(() => runs > 1 || settings > 0 || about > 0, TimeSpan.FromMilliseconds(500)));   // no second run, no Settings or About over it

@@ -179,24 +179,20 @@ public sealed class AppUninstallTests
     [Fact]
     public void TheRemoveQuestionSaysWhatGoesWhoAndWhatWindowsAsks()
     {
-        foreach (AppUninstallPlan plan in new[] { new AppUninstallPlan(UninstallKind.Package, Setup), new AppUninstallPlan(UninstallKind.InstalledAppsPage, null) })
+        ConfirmCopy copy = ConfirmWords.RemoveApp();
+        string said = copy.Question + " " + copy.Line + " " + copy.More;
+        Assert.StartsWith("Remove Puddle Jumper from this PC?", said, StringComparison.Ordinal);
+        Assert.Contains("settings, logs and totals are deleted", copy.Line, StringComparison.Ordinal);
+        Assert.Contains("Anyone using it is moved to another volunteer's computer", copy.Line, StringComparison.Ordinal);
+        Assert.DoesNotContain("Chappa'ai", said, StringComparison.Ordinal);
+        Assert.Contains("Puddle Jumper closes and Windows removes it", copy.More, StringComparison.Ordinal);
+        Assert.Contains("Windows asks for your permission next", said, StringComparison.Ordinal);   // once: sharing goes with the app
+        Assert.Contains("You can install Puddle Jumper again later", said, StringComparison.Ordinal);
+        Assert.Equal((AppUninstall.YesLabel, AppUninstall.NoLabel), (copy.Yes, copy.No));
+        foreach (string jargon in new[] { "service", "msiexec", "MSI", "product code", "helper", "elevat", "uninstall hook" })
         {
-            ConfirmCopy copy = ConfirmWords.RemoveApp(plan.Kind);
-            string said = copy.Question + " " + copy.Line + " " + copy.More;
-            Assert.StartsWith("Remove Puddle Jumper from this PC?", said, StringComparison.Ordinal);
-            Assert.Contains("settings, logs and totals are deleted", copy.Line, StringComparison.Ordinal);
-            Assert.Contains("Anyone using it is moved to another volunteer's computer", copy.Line, StringComparison.Ordinal);
-            Assert.DoesNotContain("Chappa'ai", said, StringComparison.Ordinal);
-            Assert.Contains("Windows asks for your permission for each", said, StringComparison.Ordinal);
-            Assert.Contains("You can install it and start sharing again later", said, StringComparison.Ordinal);
-            Assert.Equal((AppUninstall.YesLabel, AppUninstall.NoLabel), (copy.Yes, copy.No));
-            foreach (string jargon in new[] { "service", "msiexec", "MSI", "product code", "helper", "elevat", "uninstall hook" })
-            {
-                Assert.DoesNotContain(jargon, said, StringComparison.OrdinalIgnoreCase);
-            }
+            Assert.DoesNotContain(jargon, said, StringComparison.OrdinalIgnoreCase);
         }
-        Assert.Contains("Then Puddle Jumper closes and Windows removes it", ConfirmWords.RemoveApp(UninstallKind.Package).More, StringComparison.Ordinal);
-        Assert.Contains("you press Uninstall beside Puddle Jumper (on Windows 11, under its three dots)", ConfirmWords.RemoveApp(UninstallKind.InstalledAppsPage).More, StringComparison.Ordinal);   // Windows 11 keeps Uninstall in a menu
     }
 
     [Fact]
@@ -212,7 +208,7 @@ public sealed class AppUninstallTests
         Assert.Contains("Open Start, type Add or remove programs", AppUninstall.ListDidNotOpen.Text, StringComparison.Ordinal);   // with no button, the way there is named (Start's search opens the list on Windows 10 and 11)
         foreach (UninstallNotice notice in AppUninstall.AllNotices)
         {
-            Assert.Contains("Sharing is removed", notice.Statement + ". " + notice.Text, StringComparison.Ordinal);   // the one fact that is true in every case
+            Assert.DoesNotContain("sharing", notice.Statement + notice.Text, StringComparison.OrdinalIgnoreCase);   // Windows takes it away with the app, so nothing has happened to it yet
             Assert.DoesNotContain("service", notice.Statement + notice.Text, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("Settings, then Apps", notice.Text, StringComparison.Ordinal);   // no steps to follow by hand where a button does it
         }

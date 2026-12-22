@@ -12,7 +12,7 @@ namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// Issue 277: a removal says sharing stops, or that anyone moves to another volunteer's computer, only where sharing can be helping someone.
-/// Once sharing is paused, stopped or already removed there is nobody to move, so the app's questions and the setup's pages say only what is deleted.
+/// Once sharing is stopped or already removed there is nobody to move, so the app's question and the setup's pages say only what is deleted.
 /// Where the app or the setup cannot tell, they still say it.
 /// </summary>
 public sealed class RemovalTruthTests
@@ -23,28 +23,16 @@ public sealed class RemovalTruthTests
 
     private static string Said(ConfirmCopy c) => c.Question + " " + c.Line + " " + c.More;
 
-    /// <summary>The app's questions with nobody to move name what is deleted, and keep everything else.</summary>
+    /// <summary>The app's question with nobody to move names what is deleted, and keeps everything else.</summary>
     [Fact]
-    public void TheAppsQuestionsSayAnyoneMovesOnlyWhileSharingHelps()
+    public void TheAppsQuestionSaysAnyoneMovesOnlyWhileSharingHelps()
     {
-        List<(ConfirmCopy Helping, ConfirmCopy Idle)> pairs =
-        [
-            (ConfirmWords.RemoveSharingFor(true), ConfirmWords.RemoveSharingFor(false)),
-            (ConfirmWords.RemoveOthersSharingFor(true), ConfirmWords.RemoveOthersSharingFor(false)),
-            .. Enum.GetValues<UninstallKind>().Select(kind => (ConfirmWords.RemoveApp(kind), ConfirmWords.RemoveApp(kind, helping: false))),
-        ];
-        Assert.Equal(ConfirmWords.RemoveSharing, pairs[0].Helping);
-        Assert.Equal(ConfirmWords.RemoveOthersSharing, pairs[1].Helping);
-        foreach ((ConfirmCopy helping, ConfirmCopy idle) in pairs)
-        {
-            Assert.Contains(Moves, helping.Line, StringComparison.Ordinal);
-            Assert.DoesNotContain(Moves, Said(idle), StringComparison.Ordinal);
-            Assert.Contains("logs and totals are deleted.", idle.Line, StringComparison.Ordinal);
-            Assert.Equal(helping with { Line = idle.Line }, idle);   // only the line changes
-        }
-        Assert.Equal("Puddle Jumper stays. The sharing program and its settings, logs and totals are deleted.", pairs[0].Idle.Line);
-        Assert.Contains("You can start sharing again later.", pairs[0].Idle.More, StringComparison.Ordinal);
-        Assert.Equal("Sharing is removed first, then Puddle Jumper. The sharing program and its settings, logs and totals are deleted.", ConfirmWords.RemoveApp(UninstallKind.Package, helping: false).Line);
+        ConfirmCopy helping = ConfirmWords.RemoveApp(), idle = ConfirmWords.RemoveApp(helping: false);
+        Assert.Contains(Moves, helping.Line, StringComparison.Ordinal);
+        Assert.DoesNotContain(Moves, Said(idle), StringComparison.Ordinal);
+        Assert.Equal("Sharing stops for good, and its settings, logs and totals are deleted.", idle.Line);
+        Assert.Equal(helping with { Line = idle.Line }, idle);   // only the line changes
+        Assert.Contains("You can install Puddle Jumper again later.", idle.More, StringComparison.Ordinal);
     }
 
     /// <summary>The main window's answer, by what it last read: only running sharing, or sharing it cannot see, can be helping anyone.</summary>
@@ -67,24 +55,13 @@ public sealed class RemovalTruthTests
             Assert.False(w.HelpingNow());
             w.ApplyView(new ProxyView(null, SnowflakeSummary.OnButSilent, ControlAction.None, Taken));   // it may still be on
             Assert.True(w.HelpingNow());
-            w.ApplyView(new ProxyView(null, SnowflakeSummary.SetUpByAnother, ControlAction.RemoveSharing, Taken));   // another account's: this one cannot see it
+            w.ApplyView(new ProxyView(null, SnowflakeSummary.SharingWithoutNumbers, ControlAction.Stop, Taken));   // on, with the numbers closed to this account
             Assert.True(w.HelpingNow());
-        }
-        finally { w.Close(); }
-    });
-
-    /// <summary>A service left without its program helps nobody, whatever was read before.</summary>
-    [Fact]
-    public void SharingLeftBehindHelpsNobody() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        ProxyStatus status = new();
-        PjWindow w = new(status);
-        try
-        {
-            status.NoteLeftBehind(true);
-            w.ApplyView(status.Show(null, Taken));
-            Assert.False(w.HelpingNow());
+            foreach (SnowflakeSummary off in new[] { SnowflakeSummary.ReadyToStart, SnowflakeSummary.Stopped(new StopFound(true, Taken)), SnowflakeSummary.SwitchedOff })
+            {
+                w.ApplyView(new ProxyView(null, off, ControlAction.Start, Taken));   // stopped by a person or not started yet: no status page says so, and nobody is there to move
+                Assert.False(w.HelpingNow());
+            }
         }
         finally { w.Close(); }
     });
@@ -94,16 +71,16 @@ public sealed class RemovalTruthTests
     public void TheSetupsRemovalSaysOnlyWhatIsTrueOfSharingHere()
     {
         SetupWords running = PjSetup.SetupWording.Words;
-        Assert.Same(PjSetup.SetupWording.Facts, PjSetup.SetupWording.FactsFor(null, sharing: PjSetup.SharingOnThisPc.Running));
+        Assert.Same(PjSetup.SetupWording.Facts, PjSetup.SetupWording.FactsFor(PjSetup.SharingOnThisPc.Running));
         Assert.Equal("Sharing it started stops and is removed.", running.Remove.Line);
         Assert.Contains(Moves, Assert.Single(running.Remove.Facts), StringComparison.Ordinal);
 
-        SetupWords stopped = PjSetup.SetupWording.FactsFor(null, sharing: PjSetup.SharingOnThisPc.Stopped).Words;
+        SetupWords stopped = PjSetup.SetupWording.FactsFor(PjSetup.SharingOnThisPc.Stopped).Words;
         Assert.Equal("Sharing it started is removed.", stopped.Remove.Line);
         Assert.Empty(stopped.Remove.Facts);
         Assert.Equal(running.Working, stopped.Working);
 
-        SetupWords none = PjSetup.SetupWording.FactsFor(null, sharing: PjSetup.SharingOnThisPc.None).Words;
+        SetupWords none = PjSetup.SetupWording.FactsFor(PjSetup.SharingOnThisPc.None).Words;
         Assert.Equal("Its files are removed from this PC.", none.Remove.Line);
         Assert.Empty(none.Remove.Facts);
         Assert.Equal("Removing Puddle Jumper's files", none.Working[SetupJob.Remove].Line);
@@ -111,7 +88,7 @@ public sealed class RemovalTruthTests
         Assert.Equal("", none.RemoveCancelled.Line);
         Assert.Equal("", none.RemoveStoppedWithoutApp);
 
-        SetupWords unknown = PjSetup.SetupWording.FactsFor(null, sharing: PjSetup.SharingOnThisPc.Unknown).Words;
+        SetupWords unknown = PjSetup.SetupWording.FactsFor(PjSetup.SharingOnThisPc.Unknown).Words;
         Assert.Equal("Any sharing it started stops and is removed.", unknown.Remove.Line);
         Assert.StartsWith("If sharing is on, ", Assert.Single(unknown.Remove.Facts), StringComparison.Ordinal);
 
@@ -131,14 +108,16 @@ public sealed class RemovalTruthTests
         Assert.DoesNotContain("sharing", none.Working[SetupJob.Remove].Line, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>A standard account's install page still says an administrator has to start sharing, whatever the removal's state.</summary>
-    [Fact]
-    public void TheRemovalStateLeavesTheStandardAccountsWordsAlone()
-    {
-        SetupFacts standard = PjSetup.SetupWording.FactsFor(new Sgc.Core.ProcessToken(1, false), sharing: PjSetup.SharingOnThisPc.None);
-        Assert.Equal("An administrator has to start sharing.", standard.Words.Done[SetupJob.Install].Line);
-        Assert.Equal("Its files are removed from this PC.", standard.Words.Remove.Line);
-    }
+    /// <summary>A person's stop is a paused service, so the removal does not say that anyone moves; one still changing may be helping someone.</summary>
+    [Theory]
+    [InlineData(1, "Stopped")]   // SERVICE_STOPPED
+    [InlineData(2, "Running")]   // SERVICE_START_PENDING
+    [InlineData(3, "Running")]   // SERVICE_STOP_PENDING
+    [InlineData(4, "Running")]   // SERVICE_RUNNING
+    [InlineData(5, "Running")]   // SERVICE_CONTINUE_PENDING
+    [InlineData(6, "Running")]   // SERVICE_PAUSE_PENDING
+    [InlineData(7, "Stopped")]   // SERVICE_PAUSED
+    public void TheSetupTakesAPausedServiceForStoppedSharing(int state, string expected) => Assert.Equal(expected, PjSetup.SharingService.Of(state).ToString());
 
     /// <summary>The setup reads the service the app runs, by the same name.</summary>
     [Fact]

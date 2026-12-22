@@ -30,12 +30,12 @@ internal static class TestInit
         Sgc.Shell.Design.BrandMotion.SessionReader = () => new(false, false);   // nor on whether it is locked or disconnected (tests run while nobody is at the PC)
         MotionPreference.HoldStill();   // nor on its animation setting: every change lands at once in its final state, and a test of motion asks for it (MotionPreference.Force)
         BatteryPresence.Reader = () => true;   // nor on whether it has a battery: "Pause on battery" is there unless the test says the PC has none
-        SharingProgramReader.TestReader = _ => Task.FromResult(SharingProgramState.UpToDate);   // nor on the sharing program installed here: no update card, no line about it, unless the test sets ReadSharingProgram
+        SharingProgramReader.TestReader = _ => Task.FromResult(SharingProgramState.UpToDate);   // nor on the sharing program installed here: nothing to put right first, unless the test sets ReadSharingProgram
         // nor on whether this PC shares (PuddleJumper#1): the proxy does not answer, and the question to Windows about its service is still out, as a
         // window sees in its first moments on a PC that never set it up; a test that needs a state sets Probe or Read itself
         MainWindow.TestRead = _ => Task.FromResult<SnowflakeReading?>(null);
         MainWindow.TestProbe = async cancel => { await Task.Delay(Timeout.Infinite, cancel); return ControlResult.NotInstalled; };
-        MainWindow.TestStartsSoon = _ => Task.FromResult(false);   // and a stopped service is not about to be started by Windows
+        MainWindow.TestDetails = (_, _) => Task.FromResult(ServiceDetails.None);   // and nothing more is known of it: no stop on file, not switched off, not about to be started by Windows, open to this account
         // and not on the program file, the lists of countries, the service or the installer of the PC it runs on (PuddleJumper#1): each place a window asks the
         // PC something has a stand-in here, RealPcEndOfRun fails the run if any was reached for real, and a test that needs another answer sets the window's own
         ThisProgram.TestCheck = new NeverReplaced();
@@ -44,7 +44,7 @@ internal static class TestInit
         SettingsWindow.TestReadCountries = (_, _) => Task.FromResult<GeoIpReport?>(null);
         SettingsWindow.ShowCountriesCard = true;   // the card is hidden in the app (#249); its tests look at it, and the tests of the shipped window turn it off for their own window
         SettingsWindow.TestStartUninstall = _ => UninstallStart.Failed;
-        // the places that change this PC or wait on its screen: the helper is never started (a test that presses Set up, Save or Remove gets the answer of a person who said no to Windows' question),
+        // the places that change this PC or wait on its screen: the helper is never started (a test that presses Start sharing or Save gets the answer of a person who said no to Windows' question),
         // nobody is signed in as anyone in particular, the installed copy is never started, and the settings file, the speed limit, the Tor services and the edition of Windows of this PC are not read
         RefusalFixes.TestRun = (_, _) => Task.FromResult(new ElevatedOutcome(new ElevatedResult(false, ElevatedRunner.CouldNotGoAhead, Undone: true), Declined: true));
         RealPc.TestUserSid = () => "S-1-5-21-1000-2000-3000-1001";

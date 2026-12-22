@@ -34,13 +34,10 @@ public sealed class PjVocabularyTests
         yield return AboutWindow.SnowflakeText;
         yield return SharingNotice.Address;
         yield return SharingNotice.Data;
-        yield return PauseNotes.PauseHelp;
-        yield return PauseNotes.ContinueHelp;
-        foreach (string paragraph in SetupNotice.Paragraphs) { yield return paragraph; }
-        yield return SetupNotice.Heading;
-        foreach (string line in SetupNotice.Lines) { yield return line; }
-        yield return SetupNotice.ExactlyHeader;
-        yield return SetupNotice.EnterHint;
+        yield return SwitchNotes.StartHelp;
+        yield return SwitchNotes.StopHelp;
+        yield return SwitchNotes.PutRightHelp;
+        yield return MainWindow.StartNowLabel;
         foreach (ConfirmCopy copy in ConfirmCopies.All)
         {
             yield return copy.Question;
@@ -66,36 +63,19 @@ public sealed class PjVocabularyTests
         yield return SettingsWindow.PermissionNotGiven;
         yield return SettingsWindow.SpreadWithoutAmount;
         yield return SettingsWindow.SpeedGuideText;
-        yield return SettingsWindow.SharingUpdateText;
-        yield return SettingsWindow.SharingRepairText;
-        yield return MainWindow.SharingUpdateLine;
-        yield return MainWindow.SharingRepairLine;
-        yield return MainWindow.SharingUpdateHelp;
-        yield return MainWindow.SharingRepairHelp;
-        yield return SettingsWindow.SharingDifferentText;
-        yield return MainWindow.SharingDifferentLine;
-        yield return MainWindow.SharingDifferentHelp;
         yield return PuddleJumper.Core.SnowflakeSummary.AskAnAdministrator;
         yield return SettingsWindow.StandardText;   // what a standard account reads in place of the buttons
         yield return SettingsWindow.StandardSaveHelp;
-        foreach (SharingProgramState state in new[] { SharingProgramState.UpdateReady, SharingProgramState.NeedsRepair, SharingProgramState.Different }) { yield return MainWindow.SharingStandardLine(state); }
         foreach (SnowflakeSummary standard in StandardAccountSummaries())
         {
             yield return standard.Headline;
             yield return standard.Line;
             yield return standard.More;
         }
-        yield return MainWindow.SharingPutBack;
-        yield return MainWindow.SharingBack;
-        yield return MainWindow.PutBackHelp;
-        yield return MainWindow.RemoveLeftoverHelp;
-        yield return MainWindow.RemoveSharingHelp;
-        yield return SettingsWindow.LeftBehindText;
-        yield return SettingsWindow.LeftBehindStandardText;
         yield return UpdatedWhileOpen.Sentence;
         yield return UpdatedWhileOpen.Button;
         yield return UpdatedWhileOpen.ButtonHelp;
-        foreach (ConfirmCopy copy in new[] { ConfirmWords.UpdateSharing, ConfirmWords.ReplaceSharing, ConfirmWords.PutBackSharing, ConfirmWords.FinishUpdate, ConfirmWords.RemoveLeftover, ConfirmWords.RemoveOthersSharing, ConfirmWords.OpenNewVersion, ConfirmWords.CloseUnsaved, ConfirmWords.DeleteLogs("Keep the logs", savesOthers: true), ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true) })
+        foreach (ConfirmCopy copy in new[] { ConfirmWords.OpenNewVersion, ConfirmWords.CloseUnsaved, ConfirmWords.DeleteLogs("Keep the logs", savesOthers: true), ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true) })
         {
             yield return copy.Question;
             yield return copy.Line;
@@ -109,7 +89,7 @@ public sealed class PjVocabularyTests
         foreach (TrayCommand command in Enum.GetValues<TrayCommand>()) { yield return ShellTrayIcon.HelpFor(command); }
         foreach (ControlAction action in Enum.GetValues<ControlAction>())
         {
-            foreach (TrayMenuItem item in TrayModel.Of(SnowflakeSummary.NotSetUp, action).Menu) { yield return item.Text; }
+            foreach (TrayMenuItem item in TrayModel.Of(SnowflakeSummary.NotRunningYet, action).Menu) { yield return item.Text; }
         }
         foreach (ControlResult result in Enum.GetValues<ControlResult>()) { yield return SnowflakeServiceControl.Sentence(result); }
         foreach (ElevatedWhy why in ElevatedReasons.All) { yield return ElevatedReasons.Say(why); }
@@ -123,7 +103,7 @@ public sealed class PjVocabularyTests
             yield return summary.Line;
             yield return summary.More;
         }
-        foreach (SnowflakeSummary summary in new[] { SnowflakeSummary.Of(null), SnowflakeSummary.Looking, SnowflakeSummary.StartingUp, SnowflakeSummary.NotStaying, SnowflakeSummary.NotSetUp, SnowflakeSummary.NeedsAdministrator, SnowflakeSummary.ProgramMissing, SnowflakeSummary.LeftBehind,
+        foreach (SnowflakeSummary summary in new[] { SnowflakeSummary.Of(null), SnowflakeSummary.Looking, SnowflakeSummary.StartingUp, SnowflakeSummary.NotStaying, SnowflakeSummary.ReadyToStart, SnowflakeSummary.Stopped(null), SnowflakeSummary.SharingWithoutNumbers, SnowflakeSummary.NeedsPuttingRight, SnowflakeSummary.ProgramMissing, SnowflakeSummary.ProgramAndCopyMissing, SnowflakeSummary.ProgramBlocked, SnowflakeSummary.SwitchedOff, SnowflakeSummary.StartingSoon, SnowflakeSummary.NotAnsweringYet, SnowflakeSummary.NotRunningYet, SnowflakeSummary.OnButSilent,
             SnowflakeSummary.Of(new SnowflakeReading { State = ProxyState.Running, BrokerOk = false }),
             SnowflakeSummary.Of(new SnowflakeReading { State = ProxyState.Running, BridgeOk = false }),
             SnowflakeSummary.Of(new SnowflakeReading { State = ProxyState.Running, ClientsNow = 1, BridgeOk = false }),
@@ -144,18 +124,19 @@ public sealed class PjVocabularyTests
         DateTimeOffset now = new(2026, 12, 15, 9, 0, 0, TimeSpan.Zero);
         SnowflakeReading?[] readings = [null, new() { State = ProxyState.Off }, new() { State = ProxyState.Running }, new() { State = ProxyState.PausedByUser }];
         foreach (SnowflakeReading? reading in readings) { yield return new ProxyStatus { AccountCanApprove = false, MayControl = () => false }.Show(reading, now).Summary; }
-        foreach (bool noCopy in new[] { false, true })
+        foreach (SharingProgramState state in Enum.GetValues<SharingProgramState>())
         {
             ProxyStatus gone = new() { AccountCanApprove = false };
-            gone.NoteProgramMissing(true, noCopy);
+            _ = gone.NoteProgram(state);
             yield return gone.Show(null, now).Summary;
         }
-        ProxyStatus left = new() { AccountCanApprove = false };
-        _ = left.NoteLeftBehind(true);
-        yield return left.Show(null, now).Summary;
-        ProxyStatus another = new() { AccountCanApprove = false };
-        another.NoteSetUpByAnother();
-        yield return another.Show(null, now).Summary;
+        ProxyStatus absent = new() { AccountCanApprove = false };
+        absent.NoteNotInstalled();
+        yield return absent.Show(null, now).Summary;
+        ProxyStatus ready = new() { AccountCanApprove = false, HasShared = () => false };
+        ready.NoteDetails(new ServiceDetails(false, false, false, false, new StopFound(true)));
+        ready.NoteStopped(true);
+        yield return ready.Show(null, now).Summary;
     }
 
     [Fact]
@@ -179,32 +160,24 @@ public sealed class PjVocabularyTests
         Assert.True(checkedCount > 60, "the list of sentences is not the list it was meant to be");
     }
 
-    /// <summary>What names the program being updated: the card, the strip, the button and its help, and the question. "Sharing" stays the word for the state.</summary>
-    private static readonly string[] UpdateOfSnowflake =
+    /// <summary>What names the program itself: gone, blocked or allowed again. "Sharing" stays the word for the state.</summary>
+    private static readonly string[] OfTheProgram =
     [
-        MainWindow.SharingUpdateLine, MainWindow.SharingRepairLine, MainWindow.SharingUpdateHelp, MainWindow.SharingRepairHelp, "Later, for the Snowflake update",   // the spoken name of Later on the update card
-        SettingsWindow.SharingUpdateText, SettingsWindow.SharingRepairText, ConfirmWords.UpdateSharing.Question, ConfirmWords.UpdateSharing.Yes, ConfirmWords.FinishUpdate.Question,
-        MainWindow.SharingDifferentLine, MainWindow.SharingDifferentHelp, MainWindow.SharingPutBack, SettingsWindow.SharingDifferentText,
-        ConfirmWords.ReplaceSharing.Question, ConfirmWords.ReplaceSharing.Yes, ConfirmWords.ReplaceSharing.More,   // a different version put back
-        ConfirmWords.UpdateSharing.Line, ConfirmWords.ReplaceSharing.Line, ConfirmWords.FinishUpdate.Line,   // each box says once what Snowflake is
-        SnowflakeSummary.ProgramMissing.Headline, SnowflakeSummary.ProgramMissing.More, SnowflakeServiceControl.Sentence(ControlResult.ProgramMissing), MainWindow.SharingBack, MainWindow.PutBackHelp,
-        ConfirmWords.PutBackSharing.Question, ConfirmWords.PutBackSharing.Line, ConfirmWords.PutBackSharing.Yes, "Put back Snowflake",   // the program gone and put back
-        MainWindow.AsksFirst(ConfirmWords.UpdateSharing.Yes), MainWindow.AsksFirst(ConfirmWords.ReplaceSharing.Yes), MainWindow.AsksFirst("Put back Snowflake"),   // the same buttons, with the three dots of a button that asks first
-        SnowflakeSummary.ProgramBlocked.Line, SnowflakeSummary.ProgramBlocked.More, SnowflakeServiceControl.Sentence(ControlResult.ProgramBlocked), MainWindow.OpenSecurityHelp, MainWindow.CheckAgainHelp,   // allowed again
-        MainWindow.SharingStandardLine(SharingProgramState.UpdateReady), MainWindow.SharingStandardLine(SharingProgramState.NeedsRepair), MainWindow.SharingStandardLine(SharingProgramState.Different),
+        SnowflakeSummary.ProgramMissing.Headline, SnowflakeSummary.ProgramMissing.More, SnowflakeSummary.ProgramAndCopyMissing.More, SnowflakeServiceControl.Sentence(ControlResult.ProgramMissing),
+        SnowflakeSummary.ProgramBlocked.Line, SnowflakeSummary.ProgramBlocked.More, SnowflakeServiceControl.Sentence(ControlResult.ProgramBlocked), MainWindow.OpenSecurityHelp, MainWindow.CheckAgainHelp,
         .. StandardAccountSummaries().Where(s => s.More.Contains("Snowflake", StringComparison.Ordinal)).Select(s => s.More),   // the same things said to a standard account
     ];
 
     [Fact]
     public void SnowflakeIsNamedOnlyInAllowedSentences()
     {
-        // allowed: the setup notice, About (its small print: what Snowflake is, and the data sentence that names the Tor Project's server; the changelog's lines behind What's new), and the update of the program
+        // allowed: About (its small print: what Snowflake is, and the data sentence that names the Tor Project's server; the changelog's lines behind What's new), and what is said of the program itself
         foreach ((string file, string value) in XamlTexts())
         {
-            if (file is "AboutWindow.xaml" or "SetupNoticeWindow.xaml" || UpdateOfSnowflake.Contains(value)) { continue; }
+            if (file is "AboutWindow.xaml" || OfTheProgram.Contains(value)) { continue; }
             Assert.False(value.Contains("Snowflake", StringComparison.OrdinalIgnoreCase), $"{file}: \"{value}\"");
         }
-        string[] allowed = [SharingNotice.What, SharingNotice.Data, SharingNotice.Both, AboutWindow.SnowflakeText, SetupNotice.What, .. SetupNotice.Paragraphs, .. UpdateOfSnowflake];
+        string[] allowed = [SharingNotice.What, SharingNotice.Data, SharingNotice.Both, AboutWindow.SnowflakeText, .. OfTheProgram];
         foreach (string sentence in Sentences())
         {
             // the speed limit's own name, as Windows shows it, is a name to look for, not the word in a sentence
@@ -234,15 +207,15 @@ public sealed class PjVocabularyTests
     }
 
     [Fact]
-    public void NoWindowButAboutAndTheSetupNoticeSaysSnowflakeButForItsUpdateAndAboutSaysItOnlyBehindItsClosedParts() => Sta.Run(() =>
+    public void NoWindowButAboutSaysSnowflakeAndAboutSaysItOnlyBehindItsClosedParts() => Sta.Run(() =>
     {
         // the update's words may be part of a longer text (a question's accessible name holds its line): what is left once they are taken out must not say it
-        static string Rest(string text) => UpdateOfSnowflake.OrderByDescending(u => u.Length).Aggregate(text, (t, u) => t.Replace(u, string.Empty, StringComparison.Ordinal));
+        static string Rest(string text) => OfTheProgram.OrderByDescending(u => u.Length).Aggregate(text, (t, u) => t.Replace(u, string.Empty, StringComparison.Ordinal));
         System.Windows.Window[] others =
         [
             new MainWindow(),
             new SettingsWindow(new SnowflakeSettings(10, 12345, 0, 1, true, true), 0),
-            new ConfirmWindow(PuddleJumper.App.MainWindow.AppName, ConfirmWords.RemoveSharing),
+            new ConfirmWindow(PuddleJumper.App.MainWindow.AppName, ConfirmWords.RemoveApp()),
             new Sgc.Shell.ProgressWindow("Puddle Jumper"),
             .. ConfirmCopies.All.Select(copy => (System.Windows.Window)new ConfirmWindow(PuddleJumper.App.MainWindow.AppName, copy)),
         ];
@@ -261,28 +234,21 @@ public sealed class PjVocabularyTests
         Assert.False(about.ANews.IsExpanded || about.ANewsLines.IsVisible);                // and so is what changed
         Assert.DoesNotContain("Snowflake", WhatsNew.Title, StringComparison.Ordinal);
         about.Close();
-        SetupNoticeWindow notice = new();
-        Assert.Contains(WindowTexts(notice), t => t.Contains("Snowflake", StringComparison.Ordinal));
-        notice.Close();
     });
 
     [Fact]
-    public void AboutAndSetupNoticeDescribeTheAppAlike()
+    public void AboutSaysWhatTheAppIs()
     {
         Assert.Equal("Puddle Jumper lets you help people in countries that censor the internet. They can connect to the Tor network through your PC. It uses Snowflake, the program from Tor that does the sharing, and is not made by the Tor Project. Tor is a network, run by volunteers, that keeps the sites people visit from learning where they are.", SharingNotice.What);
-        Assert.Equal(SharingNotice.What, SetupNotice.What);
-        Assert.Equal("Start sharing?", SetupNotice.Heading);
     }
 
     [Fact]
-    public void RemovalButtonsAreNamedAndInOrder()
+    public void TheOneRemovalIsNamedAndQuiet()
     {
         string settings = File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml"));
-        int keep = settings.IndexOf("Content=\"Remove sharing…\"", StringComparison.Ordinal);
         int all = settings.IndexOf("Content=\"Remove Puddle Jumper…\"", StringComparison.Ordinal);
-        Assert.True(keep > 0 && all > keep, "the removal that keeps the app comes first, the one that goes furthest last (the design's order)");
-        Assert.Contains("x:Name=\"ARemove\"", settings[..keep], StringComparison.Ordinal);
-        Assert.Contains("x:Name=\"ARemoveAll\"", settings[keep..all], StringComparison.Ordinal);
-        Assert.Contains("Brand.Style.Button.QuietDanger", settings[..all], StringComparison.Ordinal);
+        Assert.True(all > 0);
+        Assert.DoesNotContain("Remove sharing", settings, StringComparison.Ordinal);   // sharing is removed with the app, never on its own
+        Assert.EndsWith("Style=\"{DynamicResource Brand.Style.Button.QuietDanger}\" ", settings[..all], StringComparison.Ordinal);
     }
 }

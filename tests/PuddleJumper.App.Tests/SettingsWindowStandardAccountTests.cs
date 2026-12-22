@@ -20,20 +20,16 @@ public sealed partial class SettingsWindowTests
         return w;
     }
 
-    [Theory]
-    [InlineData(SharingProgramState.UpdateReady, "An administrator has to update Snowflake (the program that does the sharing).")]
-    [InlineData(SharingProgramState.NeedsRepair, "An administrator has to repair Snowflake (the program that does the sharing).")]
-    [InlineData(SharingProgramState.Different, "An administrator has to replace Snowflake (the program that does the sharing).")]
-    public void AStandardAccountSeesTheChoicesAboutSharingAndIsOfferedNothingThatOnlyAnAdministratorCanDo(SharingProgramState state, string line) => Sta.Run(() =>
+    [Fact]
+    public void AStandardAccountSeesTheChoicesAboutSharingAndIsOfferedNothingThatOnlyAnAdministratorCanDo() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        Probe p = new() { Sharing = state, Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
+        Probe p = new() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
         SettingsWindow w = Standard(p, speed: 10);
         w.UninstallPlan = new AppUninstallPlan(UninstallKind.Package, null);
         Looks.ShowOutOfSight(w);
-        Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Visible && p.Looked.Count == 1));
+        Assert.True(Sta.Until(() => p.Looked.Count == 1));
         Settle(Looked(w));
-        Assert.Equal(line, w.AUpdateText.Text);
         Assert.Equal(PuddleJumper.App.SettingsWindow.StandardText + Environment.NewLine + PuddleJumper.Core.SnowflakeSummary.AskAnAdministrator, w.AStandardNote.Text);
         Assert.True(w.AStandardNote.IsVisible);
         Assert.All(new Control[] { w.ALimitPeople, w.APeople, w.ALimitMonth, w.AGB, w.ADay, w.ASpread, w.ALimitSpeed, w.ASpeed, w.APause, w.AMetered, w.AKeepLogs }, c => Assert.False(c.IsEnabled, c.Name));
@@ -107,61 +103,6 @@ public sealed partial class SettingsWindowTests
         Assert.Equal([true], p.SignInWrites);
         Assert.Equal([false], p.ReleaseWrites);
         Assert.Empty(p.Saved);
-        Assert.Empty(p.HelperRuns);
         Assert.Empty(p.Asked);
-    });
-
-    private static readonly string[] CloseRemoveAndSave = ["AClose", "ARemove", "ARemoveAll", "ASave"];
-
-    [Fact]
-    public void LeftBehindShowsOnlyRemoveAndPerUserChoices() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        Probe p = new() { Sharing = SharingProgramState.NotSetUp, Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
-        SettingsWindow w = Make(p, settings: SnowflakeSettings.Default(SnowflakePorts.Lowest), speed: 10);
-        w.UninstallPlan = new AppUninstallPlan(UninstallKind.Package, null);
-        w.ForLeftBehind();
-        Looks.ShowOutOfSight(w);
-        Assert.True(Sta.Until(() => p.SharingReads == 1));
-        Looks.Settle(w);
-        Assert.Equal(PuddleJumper.App.SettingsWindow.LeftBehindText, w.AStandardNote.Text);
-        Assert.True(w.AStandardNote.IsVisible);
-        // the limits, the logs and the countries are not there to show, and none of the choices about sharing can be reached
-        Assert.All(new FrameworkElement[] { w.ALimitsTitle, w.ALimitsCard, w.AKeepLogsRow, w.ADeleteLogsRow, w.ALogsDivider, w.ACountriesTitle, w.ACountriesCard }, e => Assert.False(e.IsVisible, e.Name));
-        Assert.All(new Control[] { w.ALimitPeople, w.APeople, w.ALimitMonth, w.AGB, w.ADay, w.ASpread, w.ALimitSpeed, w.ASpeed, w.APause, w.AMetered, w.AKeepLogs }, c => Assert.False(c.IsEnabled, c.Name));
-        Assert.Empty(p.Looked);   // no lists to look at
-        Assert.True(w.ASignIn.IsEnabled);
-        Assert.True(w.ACheckReleases.IsEnabled);
-        Assert.True(w.ARemoveTitle.IsVisible);
-        Assert.False(w.AUpdate.IsVisible);   // nothing to update: set up comes after the removal, from the main window
-        Assert.Equal(CloseRemoveAndSave, Looks.Walk(w).OfType<Button>().Where(b => b.IsVisible).Select(b => b.Name).Order(StringComparer.Ordinal));
-        Assert.False(w.HasUnsavedChanges);
-        Click(w.ARemove);
-        Assert.True(Sta.Until(() => p.Closed));
-        Assert.Equal(1, p.Removed);
-        Assert.True(w.Removed);
-    });
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void LeftBehindForAStandardAccountShowsNoLimitsAndNoRemove(bool standardFirst) => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        Probe p = new() { Sharing = SharingProgramState.NotSetUp, Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
-        SettingsWindow w = Make(p, settings: SnowflakeSettings.Default(SnowflakePorts.Lowest), speed: 10);
-        w.UninstallPlan = new AppUninstallPlan(UninstallKind.Package, null);
-        if (standardFirst) { w.ForStandardAccount(); w.ForLeftBehind(); }
-        else { w.ForLeftBehind(); w.ForStandardAccount(); }
-        Looks.ShowOutOfSight(w);
-        Assert.True(Sta.Until(() => p.SharingReads == 1));
-        Looks.Settle(w);
-        Assert.Equal(PuddleJumper.App.SettingsWindow.LeftBehindStandardText + Environment.NewLine + PuddleJumper.Core.SnowflakeSummary.AskAnAdministrator, w.AStandardNote.Text);
-        // the defaults it was made with are not this PC's limits: none of them is shown, and nothing only an administrator can do is offered
-        Assert.All(new FrameworkElement[] { w.ALimitsTitle, w.ALimitsCard, w.AKeepLogsRow, w.ADeleteLogsRow, w.ACountriesTitle, w.ACountriesCard, w.ARemoveTitle, w.ARemove, w.ARemoveAll }, e => Assert.False(e.IsVisible, e.Name));
-        Assert.Equal(CloseAndSave, Looks.Walk(w).OfType<Button>().Where(b => b.IsVisible).Select(b => b.Name).Order(StringComparer.Ordinal));
-        Assert.True(w.ASignIn.IsEnabled);
-        Assert.Empty(p.Looked);
-        w.Close();
     });
 }

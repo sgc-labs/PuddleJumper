@@ -15,7 +15,7 @@ public sealed class RealPcSeamTests
 {
     private static bool HasStandIn(RealPcSeam seam) => seam switch
     {
-        RealPcSeam.ServiceProbe => MainWindow.TestProbe is not null && MainWindow.TestStartsSoon is not null,
+        RealPcSeam.ServiceProbe => MainWindow.TestProbe is not null && MainWindow.TestDetails is not null,
         RealPcSeam.ProxyRead => MainWindow.TestRead is not null,
         RealPcSeam.ServiceAction => MainWindow.TestRunAction is not null,
         RealPcSeam.ProgramCheck => ThisProgram.TestCheck is not null,
@@ -75,21 +75,17 @@ public sealed class RealPcSeamTests
             gaveUp.Cancel();
             Assert.True(Sta.Until(() => probing.IsCompleted));   // its continuation runs on the window's own thread
             Assert.True(probing.IsCanceled);
-            Assert.False(main.StartsSoon(CancellationToken.None).GetAwaiter().GetResult());
-            Assert.Equal(ControlResult.Done, main.RunAction(ControlAction.Pause, CancellationToken.None).GetAwaiter().GetResult());
+            Assert.Equal(ServiceDetails.None, main.Details(ControlResult.Done, CancellationToken.None).GetAwaiter().GetResult());
+            Assert.Equal(ControlResult.Done, main.RunAction(ControlAction.Stop, CancellationToken.None).GetAwaiter().GetResult());
             Assert.False(main.ReadCountsOn());
             Assert.False(main.ProgramCheck.HasBeenReplacedAsync().GetAwaiter().GetResult());
             Assert.False(settings.ProgramCheck.HasBeenReplacedAsync().GetAwaiter().GetResult());
             Assert.Null(settings.ReadCountries(new SnowflakeSettings(7, 1234, 0, 1, false, true), CancellationToken.None).GetAwaiter().GetResult());
             Assert.Equal(UninstallStart.Failed, settings.StartUninstall(null!));
             Assert.Equal(SharingProgramState.UpToDate, main.ReadSharingProgram(CancellationToken.None).GetAwaiter().GetResult());
-            Assert.Equal(SharingProgramState.UpToDate, settings.ReadSharingProgram(CancellationToken.None).GetAwaiter().GetResult());
             // every default that would start the elevated helper, read this PC's files, registry or Windows' management interface, ask who is signed in, start the installed copy or put up a window
             // answers from its stand-in: Windows' permission question is never asked, and nothing is shown or read
-            ElevatedOutcome said = main.RunSetUp(CancellationToken.None).GetAwaiter().GetResult();
-            Assert.True(said.Declined);
-            Assert.True(main.RunSwitchOn(CancellationToken.None).GetAwaiter().GetResult().Declined);
-            Assert.True(main.RunUpdate(CancellationToken.None).GetAwaiter().GetResult().Declined);
+            Assert.True(main.RunPutRight(_ => throw new InvalidOperationException("nothing starts after a no"), CancellationToken.None).GetAwaiter().GetResult().Declined);
             Assert.Null(main.ReadSettings());
             Assert.Equal(0, main.ReadSpeedMbit());
             Assert.Null(main.CheckTor());
@@ -100,9 +96,7 @@ public sealed class RealPcSeamTests
             settings.OpenNewVersion();
             Dictionary<string, JsonElement> none = [];
             Assert.True(settings.RunSave(none).GetAwaiter().GetResult().Declined);
-            Assert.True(settings.RunRemove().GetAwaiter().GetResult().Declined);
             Assert.True(settings.RunCountries().GetAwaiter().GetResult().Declined);
-            Assert.True(settings.RunHelper("operation", none).GetAwaiter().GetResult().Declined);
             Assert.Equal(RealPc.TestUserSid!(), settings.UserSid());
             Assert.Equal(before, Reached());   // none was counted by this test (the run's own end asserts that none was, in any test)
         }

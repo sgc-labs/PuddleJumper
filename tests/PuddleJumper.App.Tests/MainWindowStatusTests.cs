@@ -13,9 +13,8 @@ using PjWindow = PuddleJumper.App.MainWindow;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// What the main window says about sharing between a press and its answer: "Starting up" from the Start press, the real reason a run of the helper did not
-/// finish kept after the progress window is closed, the tray's Start sharing (when sharing is off) reaching the helper, and a newer sharing program said on the main
-/// window with its button, and in Settings away from the Remove buttons.
+/// What the main window says about sharing between a press and its answer: "Starting up" from the Start press, a Stop that is kept, Start sharing where something has to be put
+/// right first (one press, one Windows prompt, then it starts), and the real reason a run of the helper did not finish, kept after the progress window is closed.
 /// </summary>
 [Trait("Screen", "Size")]   // also run on the runner's small screen emulated (tests\check.ps1, Sgc.TestSupport's ScreenLimits)
 public sealed class MainWindowStatusTests
@@ -268,11 +267,232 @@ public sealed class MainWindowStatusTests
         w.Close();
     });
 
-    // ---- the reason a run of the helper did not finish is kept in the main window ----
+    // ---- Stop sharing ----
+
+    [Fact]
+    public void AStopIsSaidWithItsDayAndStaysAfterTheNextLook() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        SnowflakeReading? answer = Reading();
+        List<ControlAction> asked = [];
+        var w = new PjWindow
+        {
+            Read = _ => Task.FromResult<SnowflakeReading?>(answer),
+            Probe = _ => Task.FromResult(ControlResult.Paused),
+            Details = (_, _) => Task.FromResult(new ServiceDetails(Stop: new StopFound(true, Taken))),
+            Clock = () => Taken,
+            Settle = TimeSpan.Zero,
+            RunAction = (action, _) => { asked.Add(action); answer = null; return Task.FromResult(ControlResult.Done); },
+        };
+        w.Apply(answer, Taken);
+        Assert.Equal("Stop sharing", w.AAction.Content);
+        Assert.Equal("Stop sharing", System.Windows.Automation.AutomationProperties.GetName(w.AAction));
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal([ControlAction.Stop], asked);
+        Poll(w);   // one missed poll keeps what is shown; the next says what Windows does
+        Assert.Equal("Stopped", w.AHero.Headline);
+        Assert.Equal(SnowflakeSummary.Stopped(new StopFound(true, Taken)).Line, w.AHero.Line);
+        Assert.Contains("It stays off until you start it.", w.AHero.Line, StringComparison.Ordinal);
+        Assert.Equal("Start sharing", w.AAction.Content);
+        Assert.Null(w.AAction.ContentTemplate);   // Windows asks nothing, so no shield
+        w.Close();
+    });
+
+    // ---- Start sharing where something has to be put right first ----
+
+    private static readonly ElevatedOutcome PutRightDone = new(new ElevatedResult(true, null, false), Declined: false);
 
     private static ElevatedOutcome Failed(string reason, bool undone) => new(new ElevatedResult(false, reason, undone), Declined: false);
 
-    /// <summary>Every sentence a Set up or Switch on that did not finish can come back with: the helper's refusals, the runner's and the launcher's.</summary>
+    /// <summary>A window on sharing that cannot run as it is: Windows has the service, stopped, and a look at its program finds it as given.</summary>
+    private static PjWindow ToPutRight(Func<SharingProgramState> state, Func<Func<CancellationToken, Task<ControlResult>>, CancellationToken, Task<ElevatedOutcome>> run, ProxyStatus? status = null)
+    {
+        Sta.UseDispatcherContext();
+        PjWindow w = new(status ?? new ProxyStatus())
+        {
+            Read = _ => Task.FromResult<SnowflakeReading?>(null),
+            Probe = _ => Task.FromResult(ControlResult.NotRunning),
+            Settle = TimeSpan.Zero,
+            ReadSharingProgram = _ => Task.FromResult(state()),
+            RunPutRight = run,
+            RunAction = (_, _) => throw new InvalidOperationException("nothing starts sharing but the run"),
+        };
+        Poll(w);
+        return w;
+    }
+
+    [Theory]
+    [InlineData(SharingProgramState.NeedsRepair, "Not running", "Start sharing puts this right.")]
+    [InlineData(SharingProgramState.NotSetUp, "Not running", "Start sharing puts this right.")]
+    [InlineData(SharingProgramState.Missing, "Snowflake is missing", "Start sharing puts it back.")]
+    [InlineData(SharingProgramState.UpdateReady, "Not running", null)]   // an earlier program: nothing is wrong, and nothing is said of it
+    [InlineData(SharingProgramState.Different, "Not running", null)]
+    public void OnePressPutsItRightThenStartsIt(SharingProgramState found, string headline, string? line) => Sta.Run(() =>
+    {
+        SharingProgramState state = found;
+        List<string> order = [];
+        PjWindow w = ToPutRight(() => state, async (start, cancel) =>
+        {
+            order.Add("put right");
+            state = SharingProgramState.UpToDate;
+            return await RefusalFixes.ThenStart(PutRightDone, start, cancel);
+        });
+        w.RunAction = (action, _) => { order.Add(action.ToString()); return Task.FromResult(ControlResult.Done); };
+        w.AskYesNo = _ => throw new InvalidOperationException("no question comes before Windows' own");
+        Assert.Equal(headline, w.AHero.Headline);
+        if (line is not null) { Assert.Equal(line, w.AHero.Line); }
+        Assert.Equal("Start sharing", w.AAction.Content);   // the one button there is, whatever has to be done first
+        Assert.Equal(SwitchNotes.PutRightHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
+        Assert.Equal(UacShield.Picture is not null, w.AAction.ContentTemplate is not null);
+        Click(w.AAction);
+        Click(w.AAction);   // pressed again while it works
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal(["put right", "Start"], order);
+        Assert.Equal("Starting up", w.AHero.Headline);
+        w.Close();
+    });
+
+    [Fact]
+    public void ANoToWindowsStartsNothing() => Sta.Run(() =>
+    {
+        PjWindow w = ToPutRight(() => SharingProgramState.NeedsRepair, (start, cancel) => RefusalFixes.ThenStart(new ElevatedOutcome(new ElevatedResult(false, null, true), Declined: true), start, cancel));
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing));   // RunAction would have thrown, and the line would not be this one
+        Assert.Equal(PjWindow.NothingChanged, w.AHero.Line);
+        Assert.Equal("Not running", w.AHero.Headline);
+        Assert.Equal("Start sharing", w.AAction.Content);
+        Assert.True(w.AAction.IsEnabled);
+        w.Close();
+    });
+
+    [Fact]
+    public void PutRightButNotStartedIsSaidAndCanBePressedAgain() => Sta.Run(() =>
+    {
+        SharingProgramState state = SharingProgramState.NeedsRepair;
+        PjWindow w = ToPutRight(() => state, async (start, cancel) => { state = SharingProgramState.UpToDate; return await RefusalFixes.ThenStart(PutRightDone, start, cancel); });
+        w.RunAction = (_, _) => Task.FromResult(ControlResult.Refused);
+        w.ProgressClosed = () => Task.CompletedTask;
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal("Not running", w.AHero.Headline);                // not "Starting up": Windows did not take it
+        Assert.Equal("Start sharing", w.AAction.Content);
+        Assert.True(w.AAction.IsEnabled);
+        w.Close();
+    });
+
+    [Fact]
+    public void AStandardAccountIsToldWhoStartsItAndGetsNoButton() => Sta.Run(() =>
+    {
+        foreach (SharingProgramState state in new[] { SharingProgramState.NeedsRepair, SharingProgramState.NotSetUp, SharingProgramState.Missing })
+        {
+            int runs = 0;
+            PjWindow w = ToPutRight(() => state, (_, _) => { runs++; return Task.FromResult(PutRightDone); }, new ProxyStatus { AccountCanApprove = false });
+            Assert.Equal("An administrator has to start sharing.", w.AHero.Line);
+            Assert.Contains(SnowflakeSummary.AskAnAdministrator, w.ADetails.Text, StringComparison.Ordinal);
+            Assert.Equal(Visibility.Hidden, w.AAction.Visibility);
+            Click(w.AAction);
+            Wait(w.PollAsync());
+            Assert.Equal(0, runs);
+            w.Close();
+        }
+    });
+
+    [Fact]
+    public void AnEarlierProgramThatRunsIsNotMentioned() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        PjWindow w = new()
+        {
+            Read = _ => Task.FromResult<SnowflakeReading?>(Reading()),
+            Probe = _ => Task.FromResult(ControlResult.Done),
+            ReadSharingProgram = _ => Task.FromResult(SharingProgramState.UpdateReady),
+        };
+        w.Apply(Reading(), Taken);
+        Wait(w.CheckSharingAsync());
+        Assert.Equal("Helping 3 people", w.AHero.Headline);
+        Assert.Equal("Stop sharing", w.AAction.Content);
+        Assert.Null(w.AAction.ContentTemplate);
+        w.Close();
+    });
+
+    // ---- the first Start of a Windows account ----
+
+    [Fact]
+    public void BeforeTheFirstStartTheWindowSaysWhatSharingMeans() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        bool shared = false;
+        List<ControlAction> asked = [];
+        ControlResult windows = ControlResult.Paused;
+        PjWindow w = new(new ProxyStatus { HasShared = () => shared, RememberShared = () => shared = true })
+        {
+            Read = _ => Task.FromResult<SnowflakeReading?>(null),
+            Probe = _ => Task.FromResult(windows),
+            Details = (_, _) => Task.FromResult(windows == ControlResult.Paused ? new ServiceDetails(Stop: new StopFound(true)) : ServiceDetails.None),   // the setup program's own stop: it says no time
+            Settle = TimeSpan.Zero,
+            RunAction = (action, _) => { asked.Add(action); windows = ControlResult.Done; return Task.FromResult(ControlResult.Done); },
+            AskYesNo = _ => throw new InvalidOperationException("there is no Tor here, so nothing is asked"),
+        };
+        Poll(w);
+        Assert.Equal("Ready to start", w.AHero.Headline);
+        Assert.Equal("People whose internet is censored will connect through this PC. They can see its internet address.", w.AHero.Line);
+        Assert.Equal(SnowflakeSummary.ReadyToStart.More, w.ADetails.Text);
+        Assert.Equal(Visibility.Visible, w.ALearn.Visibility);
+        Assert.Equal("Start sharing", w.AAction.Content);
+        Assert.Null(w.AAction.ContentTemplate);
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal([ControlAction.Start], asked);   // one press, and nothing between it and Windows
+        Assert.True(shared);
+        Assert.Equal("Starting up", w.AHero.Headline);
+        w.Close();
+    });
+
+    // ---- an account whose numbers and settings are closed ----
+
+    [Fact]
+    public void AnotherAccountSeesOnOrOffAndTheButtonAndNoNumbers() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        ControlResult now = ControlResult.Done;
+        DateTimeOffset clock = Taken;
+        List<ControlAction> asked = [];
+        PjWindow w = new(new ProxyStatus { AccountCanApprove = false })
+        {
+            Read = _ => Task.FromResult<SnowflakeReading?>(null),
+            Probe = _ => Task.FromResult(now),
+            Details = (_, _) => Task.FromResult(new ServiceDetails(Closed: true)),
+            Clock = () => clock,
+            Settle = TimeSpan.Zero,
+            RunAction = (action, _) => { asked.Add(action); now = action == ControlAction.Stop ? ControlResult.Paused : ControlResult.Done; return Task.FromResult(ControlResult.Done); },
+            ShowSettings = (_, _) => throw new InvalidOperationException("its settings are closed to this account"),
+        };
+        Poll(w);
+        Assert.Equal("Sharing", w.AHero.Headline);
+        Assert.Equal("Numbers are not shown on this Windows account.", w.AHero.Line);
+        Assert.Equal(Visibility.Collapsed, w.AFigures.Visibility);
+        Assert.Equal(Visibility.Collapsed, w.ASettings.Visibility);
+        Wait(w.OpenSettingsAsync());
+        Assert.Equal("Stop sharing", w.AAction.Content);
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal("Stopped", w.AHero.Headline);
+        Assert.Equal("It stays off until you start it.", w.AHero.Line);
+        Assert.Equal(Visibility.Collapsed, w.ASettings.Visibility);
+        Assert.Equal("Start sharing", w.AAction.Content);
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal([ControlAction.Stop, ControlAction.Start], asked);
+        clock += TimeSpan.FromSeconds(31);
+        Poll(w);
+        Assert.Equal("Sharing", w.AHero.Headline);
+        w.Close();
+    });
+
+    // ---- the reason a run of the helper did not finish is kept in the main window ----
+
+    /// <summary>Every sentence a Start sharing that did not finish can come back with: the helper's refusals, the runner's and the launcher's.</summary>
     public static TheoryData<string, bool> RealReasons()
     {
         TheoryData<string, bool> data = [];
@@ -300,15 +520,15 @@ public sealed class MainWindowStatusTests
 
     [Theory]
     [MemberData(nameof(RealReasons))]
-    public void EverySetUpFailureGetsAShortLineAndLearnMore(string reason, bool undone) => Sta.Run(() =>
+    public void EveryFailureGetsAShortLineAndLearnMore(string reason, bool undone) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        var w = new PjWindow { Read = _ => Task.FromResult<SnowflakeReading?>(null), Probe = _ => Task.FromResult(ControlResult.NotInstalled), Settle = TimeSpan.Zero, CheckTor = () => null, ConfirmSetUp = () => true, RunSetUp = _ => Task.FromResult(Failed(reason, undone)) };
+        var w = new PjWindow { Read = _ => Task.FromResult<SnowflakeReading?>(null), Probe = _ => Task.FromResult(ControlResult.NotInstalled), Settle = TimeSpan.Zero, RunPutRight = (_, _) => Task.FromResult(Failed(reason, undone)) };
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
         Click(w.AAction);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal("Not sharing yet", w.AHero.Headline);
+        Assert.Equal("Ready to start", w.AHero.Headline);
         Assert.InRange(Words(w.AHero.Line), 1, 8);                                     // a line
         ElevatedProgressModel progress = new();
         progress.End(Failed(reason, undone).Result);   // what the progress window said of the same run
@@ -317,38 +537,30 @@ public sealed class MainWindowStatusTests
         Assert.Equal(Visibility.Visible, w.ALearn.Visibility);
         if (w.AHero.Line == reason) { Assert.DoesNotContain(reason, w.ADetails.Text, StringComparison.Ordinal); }   // a reason short enough to be the line is not said twice
         else { Assert.StartsWith(reason, w.ADetails.Text, StringComparison.Ordinal); }   // the whole reason, first, where the person can read it again
-        Assert.Contains(SnowflakeSummary.NotSetUp.More, w.ADetails.Text, StringComparison.Ordinal);   // and what Learn more says of the state is still there
+        Assert.Contains(SnowflakeSummary.ReadyToStart.More, w.ADetails.Text, StringComparison.Ordinal);   // and what Learn more says of the state is still there
         w.Close();
     });
 
     [Fact]
     public void TheReasonStaysAMinuteAfterProgressCloses() => Sta.Run(() =>
     {
-        Sta.UseDispatcherContext();
         TaskCompletionSource closed = new();   // the progress window, which shows how the run ended, is still open
         string reason = ElevatedReasons.Say(ElevatedWhy.Busy);
-        var w = new PjWindow
-        {
-            Probe = _ => Task.FromResult(ControlResult.Done),
-            Read = _ => Task.FromResult<SnowflakeReading?>(Reading(ProxyState.Off)),
-            Settle = TimeSpan.Zero,
-            RunSwitchOn = _ => Task.FromResult(Failed(reason, undone: true)),
-            ProgressClosed = () => closed.Task,
-        };
-        w.Apply(Reading(ProxyState.Off), Taken);
+        PjWindow w = ToPutRight(() => SharingProgramState.NeedsRepair, (_, _) => Task.FromResult(Failed(reason, undone: true)));
+        w.ProgressClosed = () => closed.Task;
         Click(w.AAction);
         Assert.True(Sta.Until(() => !w.IsActing));
         Assert.Equal(ElevatedProgressModel.NothingChangedLine, w.AHero.Line);
-        w.Apply(Reading(ProxyState.Off), DateTimeOffset.Now.AddMinutes(5));            // read for five minutes on the progress window
+        w.Apply(null, DateTimeOffset.Now.AddMinutes(5));                                      // read for five minutes on the progress window
         Assert.Equal(ElevatedProgressModel.NothingChangedLine, w.AHero.Line);                 // and still here
         Assert.StartsWith(reason, w.ADetails.Text, StringComparison.Ordinal);
         closed.SetResult();
         Assert.True(Sta.Until(() => w.NoteUntil != DateTimeOffset.MaxValue));            // the window hears of it on its own thread, and the minute starts
-        w.Apply(Reading(ProxyState.Off), DateTimeOffset.Now.AddSeconds(40));
+        w.Apply(null, DateTimeOffset.Now.AddSeconds(40));
         Assert.Equal(ElevatedProgressModel.NothingChangedLine, w.AHero.Line);                 // a minute from the close, so it can be read again
         Assert.StartsWith(reason, w.ADetails.Text, StringComparison.Ordinal);
-        w.Apply(Reading(ProxyState.Off), DateTimeOffset.Now.AddMinutes(2));
-        Assert.Equal(SnowflakeSummary.Of(Reading(ProxyState.Off)).Line, w.AHero.Line);   // then the state's own line
+        w.Apply(null, DateTimeOffset.Now.AddMinutes(2));
+        Assert.Equal(SnowflakeSummary.NeedsPuttingRight.Line, w.AHero.Line);             // then the state's own line
         Assert.DoesNotContain(reason, w.ADetails.Text, StringComparison.Ordinal);        // and Learn more is the state's own again
         w.Close();
     });
@@ -361,26 +573,18 @@ public sealed class MainWindowStatusTests
     [Fact]
     public void AfterTheMinuteTheReasonGoesAndAboutHasTheRecord() => Sta.Run(() =>
     {
-        Sta.UseDispatcherContext();
         string reason = Sgc.Core.ElevatedRunner.NotAllPutBack;
         Assert.Contains(PuddleJumper.App.SupportReportFile.ButtonLabel + " from About", reason, StringComparison.OrdinalIgnoreCase);
         TaskCompletionSource closed = new();
-        var w = new PjWindow
-        {
-            Probe = _ => Task.FromResult(ControlResult.Done),
-            Read = _ => Task.FromResult<SnowflakeReading?>(Reading(ProxyState.Off)),
-            Settle = TimeSpan.Zero,
-            RunSwitchOn = _ => Task.FromResult(Failed(reason, undone: false)),
-            ProgressClosed = () => closed.Task,
-        };
-        w.Apply(Reading(ProxyState.Off), Taken);
+        PjWindow w = ToPutRight(() => SharingProgramState.NeedsRepair, (_, _) => Task.FromResult(Failed(reason, undone: false)));
+        w.ProgressClosed = () => closed.Task;
         Click(w.AAction);
         Assert.True(Sta.Until(() => !w.IsActing));
         closed.SetResult();
         Assert.True(Sta.Until(() => w.NoteUntil != DateTimeOffset.MaxValue));
-        w.Apply(Reading(ProxyState.Off), DateTimeOffset.Now.AddSeconds(40));
+        w.Apply(null, DateTimeOffset.Now.AddSeconds(40));
         Assert.StartsWith(reason, w.ADetails.Text, StringComparison.Ordinal);               // a minute from the close: the whole reason, with the way to the record in it
-        w.Apply(Reading(ProxyState.Off), DateTimeOffset.Now.AddMinutes(2));
+        w.Apply(null, DateTimeOffset.Now.AddMinutes(2));
         Assert.DoesNotContain(reason, w.ADetails.Text, StringComparison.Ordinal);           // then it is gone from the window, as before
         Assert.Equal(Visibility.Visible, w.AAbout.Visibility);                               // and About, where the record is saved, is one press away
         Assert.True(w.AAbout.IsEnabled);
@@ -393,10 +597,9 @@ public sealed class MainWindowStatusTests
     [Fact]
     public void TheReasonGoesAtOnceWhenTheStateItWasAboutChanges() => Sta.Run(() =>
     {
-        Sta.UseDispatcherContext();
         string reason = ElevatedReasons.Say(ElevatedWhy.ProxyBusy);
-        var w = new PjWindow { Read = _ => Task.FromResult<SnowflakeReading?>(Reading(ProxyState.Off)), Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, RunSwitchOn = _ => Task.FromResult(Failed(reason, undone: true)), ProgressClosed = () => new TaskCompletionSource().Task };
-        w.Apply(Reading(ProxyState.Off), Taken);
+        PjWindow w = ToPutRight(() => SharingProgramState.NeedsRepair, (_, _) => Task.FromResult(Failed(reason, undone: true)));
+        w.ProgressClosed = () => new TaskCompletionSource().Task;
         Click(w.AAction);
         Assert.True(Sta.Until(() => !w.IsActing));
         Assert.StartsWith(reason, w.ADetails.Text, StringComparison.Ordinal);
@@ -406,190 +609,40 @@ public sealed class MainWindowStatusTests
         w.Close();
     });
 
-    // ---- the tray's Start sharing (when sharing is off) reaches the helper's switch-on, through the real forwarding ----
+    // ---- the tray's Start sharing (where something has to be put right first) reaches the helper, through the real forwarding ----
 
     [Fact]
-    public void TraySwitchOnReachesTheHelperThroughTheHost() => Sta.Run(() =>
+    public void TrayPutRightReachesTheHelperThroughTheHost() => Sta.Run(() =>
     {
-        Sta.UseDispatcherContext();
         int runs = 0;
-        var w = new PjWindow { Read = _ => Task.FromResult<SnowflakeReading?>(Reading(ProxyState.Off)), Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, RunSwitchOn = _ => { runs++; return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, false), false)); } };
-        w.Apply(Reading(ProxyState.Off), Taken);
-        new MainWindowHost(w).SwitchOn();                                                 // what the shell calls for the tray's entry
+        PjWindow w = ToPutRight(() => SharingProgramState.NeedsRepair, (_, _) => { runs++; return Task.FromResult(PutRightDone); });
+        new MainWindowHost(w).PutRight();                                                 // what the shell calls for the tray's entry
         Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
         Assert.Equal(1, runs);
         w.Close();
     });
 
     [Fact]
-    public void TrayHelpIsDistinctAndSwitchOnSaysWindowsAsks()
+    public void TrayHelpIsDistinctAndPutRightSaysWindowsAsks()
     {
         TrayCommand[] all = Enum.GetValues<TrayCommand>();
         Assert.Equal(all.Length, all.Select(ShellTrayIcon.HelpFor).Distinct().Count());   // none falls through to another's (Close's) words
-        Assert.Equal("Starts sharing again. Windows asks for your permission first.", ShellTrayIcon.HelpFor(TrayCommand.SwitchOn));
+        Assert.Equal("Starts sharing. Windows asks for your permission first.", ShellTrayIcon.HelpFor(TrayCommand.PutRight));
     }
 
-    // ---- a newer sharing program waits ----
-
-    private static PjWindow Updating(Func<SharingProgramState> state, Func<CancellationToken, Task<ElevatedOutcome>>? run = null, Func<bool>? confirm = null)
-    {
-        Sta.UseDispatcherContext();
-        return new PjWindow
-        {
-            Probe = _ => Task.FromResult(ControlResult.Done),
-            Settle = TimeSpan.Zero,
-            Read = _ => Task.FromResult<SnowflakeReading?>(Reading()),
-            ReadSharingProgram = _ => Task.FromResult(state()),
-            ConfirmUpdate = confirm ?? (() => true),
-            RunUpdate = run ?? (_ => Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, false), false))),
-        };
-    }
+    // ---- the sharing program is gone, or an antivirus stops it ----
 
     [Fact]
-    public void OnlyAnUpdateThatIsReadyCanBePutAwayWithLater() => Sta.Run(() =>
-    {
-        // a repair or a replacement is what lets sharing run, so it keeps its card; an update that is ready may wait
-        foreach (SharingProgramState state in new[] { SharingProgramState.NeedsRepair, SharingProgramState.Different })
-        {
-            PjWindow other = Updating(() => state);
-            other.Apply(Reading(), Taken);
-            Wait(other.CheckSharingAsync());
-            Assert.Equal(Visibility.Visible, other.AUpdate.Visibility);
-            Assert.Equal(Visibility.Collapsed, other.AUpdateLater.Visibility);
-            other.Close();
-        }
-        PjWindow w = Updating(() => SharingProgramState.UpdateReady);
-        w.Apply(Reading(), Taken);
-        Wait(w.CheckSharingAsync());
-        Assert.Equal(Visibility.Visible, w.AUpdateLater.Visibility);
-        Assert.Equal("Later", w.AUpdateLater.Content);
-        Assert.Equal("Puts this note away for now.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AUpdateLater));
-        w.AUpdateLater.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-        Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);
-        Assert.True(w.News.SharingUpdatePutAway);   // kept with the news, so a window opened later leaves it away too
-        Wait(w.CheckSharingAsync());   // a look that finds the same update does not bring the card back
-        Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);
-        w.Close();
-    });
-
-    [Theory]
-    [InlineData(SharingProgramState.UpdateReady, PjWindow.SharingUpdateLine)]
-    [InlineData(SharingProgramState.NeedsRepair, PjWindow.SharingRepairLine)]
-    [InlineData(SharingProgramState.Different, PjWindow.SharingDifferentLine)]
-    [InlineData(SharingProgramState.UpToDate, null)]
-    [InlineData(SharingProgramState.NotSetUp, null)]
-    [InlineData(SharingProgramState.Unknown, null)]
-    public void TheUpdateCardShowsOnlyWhileAnUpdateWaits(SharingProgramState state, string? line) => Sta.Run(() =>
-    {
-        PjWindow w = Updating(() => state);
-        w.Apply(Reading(), Taken);
-        Wait(w.CheckSharingAsync());
-        Assert.Equal(line is null ? Visibility.Collapsed : Visibility.Visible, w.AUpdate.Visibility);
-        if (line is not null)
-        {
-            Assert.Equal(line, w.AUpdateText.Text);
-            Assert.InRange(Words(line), 1, 8);
-            Assert.Equal(state == SharingProgramState.Different ? "Replace Snowflake…" : "Update Snowflake…", w.AUpdateNow.Content);   // a different version may be newer: putting the app's back is not an update
-            Assert.Equal(PjWindow.SharingHelp(state), System.Windows.Automation.AutomationProperties.GetHelpText(w.AUpdateNow));
-            Assert.Contains("Windows asks for your permission", System.Windows.Automation.AutomationProperties.GetHelpText(w.AUpdateNow), StringComparison.Ordinal);
-            Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, System.Windows.Automation.AutomationProperties.GetLiveSetting(w.AUpdateText));
-        }
-        w.Close();
-    });
-
-    [Theory]
-    [InlineData(SharingProgramState.UpdateReady, "An administrator has to update Snowflake (the program that does the sharing).")]
-    [InlineData(SharingProgramState.NeedsRepair, "An administrator has to repair Snowflake (the program that does the sharing).")]
-    [InlineData(SharingProgramState.Different, "An administrator has to replace Snowflake (the program that does the sharing).")]
-    public void AStandardAccountIsToldWhoCanUpdateWithNoButton(SharingProgramState state, string line) => Sta.Run(() =>
-    {
-        // the helper would only refuse it
-        Sta.UseDispatcherContext();
-        int runs = 0;
-        PjWindow w = new(new ProxyStatus { AccountCanApprove = false })
-        {
-            Probe = _ => Task.FromResult(ControlResult.Done),
-            Settle = TimeSpan.Zero,
-            Read = _ => Task.FromResult<SnowflakeReading?>(Reading()),
-            ReadSharingProgram = _ => Task.FromResult(state),
-            ConfirmUpdate = () => true,
-            RunUpdate = _ => { runs++; return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, false), false)); },
-        };
-        w.Apply(Reading(), Taken);
-        Wait(w.CheckSharingAsync());
-        Assert.Equal(Visibility.Visible, w.AUpdate.Visibility);
-        Assert.Equal(line, w.AUpdateText.Text);
-        Assert.InRange(Words(line), 1, 12);   // six more, to say what Snowflake is
-        Assert.Equal(Visibility.Collapsed, w.AUpdateNow.Visibility);
-        Wait(w.UpdateSharingAsync());
-        Assert.Equal(0, runs);
-        w.Close();
-    });
-
-    [Fact]
-    public void ReplacingSnowflakeSaysPutBackNotUpToDate() => Sta.Run(() =>
-    {
-        // the version that comes with the app may be older than the different one it replaced
-        SharingProgramState state = SharingProgramState.Different;
-        int runs = 0;
-        PjWindow w = Updating(() => state, _ => { runs++; state = SharingProgramState.UpToDate; return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, false), false)); });
-        w.Apply(Reading(), Taken);
-        Wait(w.CheckSharingAsync());
-        Assert.Equal("Replace Snowflake…", w.AUpdateNow.Content);
-        Click(w.AUpdateNow);
-        Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
-        Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);
-        Assert.Equal(PjWindow.SharingPutBack, w.AHero.Line);
-        Assert.Contains(PjWindow.SharingPutBack, PjWindow.AllNotes);
-        Assert.Same(ConfirmWords.ReplaceSharing, ConfirmWords.ForSharing(SharingProgramState.Different));
-        Assert.Same(ConfirmWords.UpdateSharing, ConfirmWords.ForSharing(SharingProgramState.UpdateReady));
-        Assert.Same(ConfirmWords.FinishUpdate, ConfirmWords.ForSharing(SharingProgramState.NeedsRepair));
-        foreach (ConfirmCopy copy in new[] { ConfirmWords.UpdateSharing, ConfirmWords.FinishUpdate, ConfirmWords.ReplaceSharing, ConfirmWords.PutBackSharing })
-        {
-            Assert.Contains(ConfirmWords.OnlyThisAccount, copy.More, StringComparison.Ordinal);   // other accounts lose sight of it afterwards
-        }
-        w.Close();
-    });
-
-    [Fact]
-    public void AMissingProgramOffersPutBackOnce() => Sta.Run(() =>
-    {
-        // an antivirus took the program; Windows says the service is stopped, and a look at the folder finds it gone
-        SharingProgramState state = SharingProgramState.Missing;
-        int runs = 0, asked = 0;
-        (PjWindow w, _) = Stopped((_, _) => Task.FromResult(ControlResult.Done));
-        w.ReadSharingProgram = _ => Task.FromResult(state);
-        w.ConfirmUpdate = () => { asked++; return true; };
-        w.RunUpdate = _ => { runs++; state = SharingProgramState.UpToDate; return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, false), false)); };
-        Poll(w);
-        Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.ProgramMissing.Headline));
-        Assert.Equal("Put back Snowflake…", w.AAction.Content);
-        Assert.Equal(PjWindow.PutBackHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
-        Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);   // said once, in the hero, not again in the strip
-        Assert.Same(ConfirmWords.PutBackSharing, ConfirmWords.ForSharing(SharingProgramState.Missing));
-        Click(w.AAction);
-        Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
-        Assert.Equal(1, asked);
-        Assert.NotEqual(SnowflakeSummary.ProgramMissing.Headline, w.AHero.Headline);   // looked at again: it is back
-        Assert.Equal(PjWindow.SharingBack, w.AHero.Line);
-        Assert.Contains(PjWindow.SharingBack, PjWindow.AllNotes);
-        w.Close();
-    });
-
-    [Fact]
-    public void PutBackLooksAgainSoAProgramAlreadyBackIsNotPutBack() => Sta.Run(() =>
+    public void AProgramPutBackByHandIsSeenAtTheNextPress() => Sta.Run(() =>
     {
         SharingProgramState state = SharingProgramState.Missing;
-        int asked = 0;
-        (PjWindow w, _) = Stopped((_, _) => Task.FromResult(ControlResult.Done));
-        w.ReadSharingProgram = _ => Task.FromResult(state);
-        w.ConfirmUpdate = () => { asked++; return true; };
-        Poll(w);
-        Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.ProgramMissing.Headline));
+        PjWindow w = ToPutRight(() => state, (_, _) => Task.FromResult(new ElevatedOutcome(new ElevatedResult(false, null, true), Declined: true)));
+        Assert.Equal(SnowflakeSummary.ProgramMissing.Headline, w.AHero.Headline);
         state = SharingProgramState.UpToDate;   // put back from the antivirus while the window stayed open
         Click(w.AAction);
-        Assert.True(Sta.Until(() => w.AHero.Headline != SnowflakeSummary.ProgramMissing.Headline));
-        Assert.Equal(0, asked);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal("Not running", w.AHero.Headline);
+        Assert.Null(w.AAction.ContentTemplate);   // a plain Start does now
         w.Close();
     });
 
@@ -605,7 +658,7 @@ public sealed class MainWindowStatusTests
         w.ProgramPresence = () => presence;
         Poll(w);
         Assert.True(Sta.Until(() => looks == 1 && !w.IsActing));
-        Assert.NotEqual(SnowflakeSummary.LeftBehind.Headline, w.AHero.Headline);
+        Assert.NotEqual(SnowflakeSummary.NeedsPuttingRight.Line, w.AHero.Line);
         pass(TimeSpan.FromSeconds(31));   // the next time Windows is asked
         Poll(w);
         Assert.Equal(1, looks);   // nothing came or went: the program is not read again
@@ -613,9 +666,10 @@ public sealed class MainWindowStatusTests
         presence = SharingProgramPresence.NoFolder;
         pass(TimeSpan.FromSeconds(31));   // the next time Windows is asked
         Poll(w);   // one refresh
-        Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.LeftBehind.Headline));
+        Assert.True(Sta.Until(() => w.AHero.Line == SnowflakeSummary.NeedsPuttingRight.Line));
         Assert.Equal(2, looks);
-        Assert.Equal(PjWindow.AsksFirst(PjWindow.RemoveLeftoverLabel), w.AAction.Content);
+        Assert.Equal("Start sharing", w.AAction.Content);
+        Assert.Equal(SwitchNotes.PutRightHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
         pass(TimeSpan.FromSeconds(31));   // the next time Windows is asked
         Poll(w);
         Assert.Equal(2, looks);
@@ -640,250 +694,14 @@ public sealed class MainWindowStatusTests
         w.Close();
     });
 
-    // ---- part of sharing left behind: Windows has the service, and sharing's folder is gone ----
-
-    private static readonly ElevatedOutcome RemovedOutcome = new(new ElevatedResult(true, null, false), false);
-
-    /// <summary>A window whose service is there and stopped until <paramref name="removed"/> says it was removed, and whose look at sharing's folder finds none.</summary>
-    private static PjWindow LeftBehind(Func<bool> removed, ProxyStatus? status = null)
-    {
-        Sta.UseDispatcherContext();
-        return new PjWindow(status ?? new ProxyStatus())
-        {
-            Read = _ => Task.FromResult<SnowflakeReading?>(null),
-            Probe = _ => Task.FromResult(removed() ? ControlResult.NotInstalled : ControlResult.NotRunning),
-            Clock = () => Taken,
-            Settle = TimeSpan.Zero,
-            ReadSharingProgram = _ => Task.FromResult(SharingProgramState.NotSetUp),
-            RunAction = (_, _) => Task.FromResult(ControlResult.Done),
-        };
-    }
-
     [Fact]
-    public void LeftoverIsRemovedThenSetUpIsOffered() => Sta.Run(() =>
-    {
-        bool removed = false;
-        int runs = 0, asked = 0;
-        PjWindow w = LeftBehind(() => removed);
-        ConfirmCopy? question = null;
-        SnowflakeRemoveMode? asked4 = null;
-        w.ConfirmRemoval = copy => { asked++; question = copy; return true; };
-        w.RunRemoval = (mode, _) => { runs++; asked4 = mode; removed = true; return Task.FromResult(RemovedOutcome); };
-        Poll(w);
-        Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.LeftBehind.Headline));
-        Assert.Equal(SnowflakeSummary.LeftBehind.Line, w.AHero.Line);
-        Assert.Equal(PjWindow.AsksFirst(PjWindow.RemoveLeftoverLabel), w.AAction.Content);
-        Assert.Same(w.FindResource("Brand.Style.Button.QuietDanger"), w.AAction.Style);   // a removal is never the filled main button
-        Assert.Equal(PjWindow.RemoveLeftoverLabel, System.Windows.Automation.AutomationProperties.GetName(w.AAction));
-        Assert.Equal(PjWindow.RemoveLeftoverHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
-        Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);
-        Assert.Equal(Visibility.Visible, w.ASettings.Visibility);   // Settings opens too, with its own Remove
-        Click(w.AAction);
-        Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
-        Assert.Equal(1, asked);
-        Assert.Equal(ConfirmWords.RemoveLeftover, question);
-        Assert.Equal(SnowflakeRemoveMode.PersonRemovingTheirOwn, asked4);   // what is left of this account's own setup
-        Assert.Equal(SnowflakeSummary.NotSetUp.Headline, w.AHero.Headline);   // the first-time state, with its own button
-        Assert.Equal("Start sharing", w.AAction.Content);
-        Assert.Same(w.FindResource("Brand.Style.Button.Primary"), w.AAction.Style);   // and that one is the main button again
-        w.Close();
-    });
-
-    [Fact]
-    public void LeftoverStaysAfterNoDeclineOrFailure() => Sta.Run(() =>
-    {
-        foreach ((bool yes, ElevatedOutcome outcome, string line) in new[]
-        {
-            (false, RemovedOutcome, PjWindow.NothingChanged),
-            (true, new ElevatedOutcome(new ElevatedResult(false, null, true), Declined: true), PjWindow.NothingChanged),
-            (true, Failed("Access is denied.", undone: true), "Access is denied."),
-        })
-        {
-            int runs = 0;
-            PjWindow w = LeftBehind(() => false);
-            w.ConfirmRemoval = _ => yes;
-            w.RunRemoval = (_, _) => { runs++; return Task.FromResult(outcome); };
-            w.ProgressClosed = () => Task.CompletedTask;
-            Poll(w);
-            Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.LeftBehind.Headline));
-            Click(w.AAction);
-            Assert.True(Sta.Until(() => !w.IsActing && w.AHero.Line == line));
-            Assert.Equal(yes ? 1 : 0, runs);
-            Assert.Equal(SnowflakeSummary.LeftBehind.Headline, w.AHero.Headline);   // still there, with its button
-            Assert.Equal(PjWindow.AsksFirst(PjWindow.RemoveLeftoverLabel), w.AAction.Content);
-            Assert.True(w.AAction.IsEnabled);
-            w.Close();
-        }
-    });
-
-    [Fact]
-    public void StandardAccountIsToldAnAdministratorRemovesIt() => Sta.Run(() =>
-    {
-        int runs = 0;
-        PjWindow w = LeftBehind(() => false, new ProxyStatus { AccountCanApprove = false });
-        w.ConfirmRemoval = _ => true;
-        w.RunRemoval = (_, _) => { runs++; return Task.FromResult(RemovedOutcome); };
-        Poll(w);
-        Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.LeftBehind.Headline));
-        Assert.Equal("An administrator has to remove it.", w.AHero.Line);
-        Assert.Equal(Visibility.Hidden, w.AAction.Visibility);
-        Click(w.AAction);
-        Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal(0, runs);
-        w.Close();
-    });
-
-    // ---- sharing set up under another Windows account: an administrator may remove it ----
-
-    /// <summary>A window whose service another account set up, until <paramref name="removed"/> says it was removed.</summary>
-    private static PjWindow ByAnother(Func<bool> removed, ProxyStatus? status = null)
-    {
-        PjWindow w = LeftBehind(removed, status);
-        w.Probe = _ => Task.FromResult(removed() ? ControlResult.NotInstalled : ControlResult.SetUpByAnother);
-        return w;
-    }
-
-    [Fact]
-    public void AnotherAccountsSharingIsRemovedThenSetUpIsOffered() => Sta.Run(() =>
-    {
-        bool removed = false;
-        int runs = 0;
-        ConfirmCopy? question = null;
-        SnowflakeRemoveMode? asked4 = null;
-        PjWindow w = ByAnother(() => removed);
-        w.ConfirmRemoval = copy => { question = copy; return true; };
-        w.RunRemoval = (mode, _) => { runs++; asked4 = mode; removed = true; return Task.FromResult(RemovedOutcome); };
-        Poll(w);
-        Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.SetUpByAnother.Headline));
-        Assert.Equal(PjWindow.AsksFirst(PjWindow.RemoveSharingLabel), w.AAction.Content);
-        Assert.Same(w.FindResource("Brand.Style.Button.QuietDanger"), w.AAction.Style);   // a removal is never the filled main button
-        Assert.Equal(PjWindow.RemoveSharingLabel, System.Windows.Automation.AutomationProperties.GetName(w.AAction));
-        Assert.Equal(PjWindow.RemoveSharingHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
-        Assert.Equal(Visibility.Collapsed, w.ASettings.Visibility);   // its settings are closed to this account
-        Click(w.AAction);
-        Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
-        Assert.Equal(ConfirmWords.RemoveOthersSharing, question);   // says it goes for every account
-        Assert.Equal(SnowflakeRemoveMode.AdministratorRemovingForEveryone, asked4);   // and asks the helper for exactly that
-        Assert.Equal(SnowflakeSummary.NotSetUp.Headline, w.AHero.Headline);
-        Assert.Equal("Start sharing", w.AAction.Content);
-        Assert.Same(w.FindResource("Brand.Style.Button.Primary"), w.AAction.Style);
-        w.Close();
-    });
-
-    [Fact]
-    public void AnotherAccountsSharingStaysAfterNo() => Sta.Run(() =>
-    {
-        int runs = 0;
-        PjWindow w = ByAnother(() => false);
-        w.ConfirmRemoval = _ => false;
-        w.RunRemoval = (_, _) => { runs++; return Task.FromResult(RemovedOutcome); };
-        Poll(w);
-        Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.SetUpByAnother.Headline));
-        Click(w.AAction);
-        Assert.True(Sta.Until(() => !w.IsActing && w.AHero.Line == PjWindow.NothingChanged));
-        Assert.Equal(0, runs);
-        Assert.Equal(PjWindow.AsksFirst(PjWindow.RemoveSharingLabel), w.AAction.Content);
-        w.Close();
-    });
-
-    [Fact]
-    public void AnotherAccountsSharingStaysAfterDeclineOrFailure() => Sta.Run(() =>
-    {
-        foreach ((ElevatedOutcome outcome, string line) in new[]
-        {
-            (new ElevatedOutcome(new ElevatedResult(false, null, true), Declined: true), PjWindow.NothingChanged),
-            (Failed("Access is denied.", undone: true), "Access is denied."),
-        })
-        {
-            int runs = 0;
-            PjWindow w = ByAnother(() => false);
-            w.ConfirmRemoval = _ => true;
-            w.RunRemoval = (_, _) => { runs++; return Task.FromResult(outcome); };
-            w.ProgressClosed = () => Task.CompletedTask;
-            Poll(w);
-            Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.SetUpByAnother.Headline));
-            Click(w.AAction);
-            Assert.True(Sta.Until(() => !w.IsActing && w.AHero.Line == line));
-            Assert.Equal(1, runs);
-            Assert.Equal(SnowflakeSummary.SetUpByAnother.Headline, w.AHero.Headline);   // still there, with its button
-            Assert.Equal(PjWindow.AsksFirst(PjWindow.RemoveSharingLabel), w.AAction.Content);
-            Assert.True(w.AAction.IsEnabled);
-            w.Close();
-        }
-    });
-
-    [Fact]
-    public void StandardAccountIsToldAnAdministratorCanRemoveOthersSharing() => Sta.Run(() =>
-    {
-        int runs = 0;
-        PjWindow w = ByAnother(() => false, new ProxyStatus { AccountCanApprove = false });
-        w.ConfirmRemoval = _ => true;
-        w.RunRemoval = (_, _) => { runs++; return Task.FromResult(RemovedOutcome); };
-        Poll(w);
-        Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.SetUpByAnother.Headline));
-        Assert.Equal(Visibility.Hidden, w.AAction.Visibility);
-        Assert.Equal(Visibility.Collapsed, w.ASettings.Visibility);
-        Click(w.AAction);
-        Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal(0, runs);
-        w.Close();
-    });
-
-    [Fact]
-    public void SettingsOpensWhenLeftBehindAndRemovalResets() => Sta.Run(() =>
-    {
-        bool removed = false;
-        SnowflakeSettings? shown = null;
-        PjWindow w = LeftBehind(() => removed);
-        w.ReadSettings = () => null;   // its folder and its settings are gone with it
-        w.ReadSpeedMbit = () => 0;
-        w.ShowSettings = (s, _) => { shown = s; removed = true; return true; };
-        Poll(w);
-        Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.LeftBehind.Headline));
-        Wait(w.OpenSettingsAsync());
-        Assert.Equal(SnowflakeSettings.Default(SnowflakePorts.Lowest), shown);
-        Assert.NotEqual(PjWindow.SettingsUnreadable, w.AHero.Line);
-        Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.NotSetUp.Headline));
-        w.Close();
-    });
-
-    [Fact]
-    public void TheSettingsWindowIsMadeForWhatIsLeftBehind() => Sta.Run(() =>
-    {
-        PjWindow w = LeftBehind(() => false);
-        w.NewSettingsWindow = (current, speed) => new PjSettings(current, speed, false, false, true) { ReadSharingProgram = _ => Task.FromResult(SharingProgramState.NotSetUp) };
-        Poll(w);
-        Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.LeftBehind.Headline));
-        PjSettings settings = w.MakeSettingsWindow(SnowflakeSettings.Default(SnowflakePorts.Lowest), 0);
-        Assert.Equal(PjSettings.LeftBehindText, settings.AStandardNote.Text);
-        Assert.Equal(Visibility.Collapsed, settings.ALimitsCard.Visibility);
-        settings.Close();
-        w.Close();
-    });
-
-    [Fact]
-    public void AStandardAccountGetsNoMadeUpLimitsWhenLeftBehind() => Sta.Run(() =>
-    {
-        PjWindow w = LeftBehind(() => false, new ProxyStatus { AccountCanApprove = false });
-        w.NewSettingsWindow = (current, speed) => new PjSettings(current, speed, false, false, true) { ReadSharingProgram = _ => Task.FromResult(SharingProgramState.NotSetUp) };
-        Poll(w);
-        Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.LeftBehind.Headline));
-        PjSettings settings = w.MakeSettingsWindow(SnowflakeSettings.Default(SnowflakePorts.Lowest), 0);
-        Assert.StartsWith(PjSettings.LeftBehindStandardText, settings.AStandardNote.Text, StringComparison.Ordinal);
-        Assert.Equal(Visibility.Collapsed, settings.ALimitsCard.Visibility);
-        Assert.Equal(Visibility.Collapsed, settings.ARemoveTitle.Visibility);
-        settings.Close();
-        w.Close();
-    });
-
-    [Fact]
-    public void UnreadableSettingsAreSaidWhenNothingIsLeft() => Sta.Run(() =>
+    public void UnreadableSettingsAreSaidWhileStopped() => Sta.Run(() =>
     {
         bool opened = false;
         (PjWindow w, _) = Stopped((_, _) => Task.FromResult(ControlResult.Done));
         w.ReadSharingProgram = _ => Task.FromResult(SharingProgramState.UpToDate);   // its folder is there: the file is what could not be read
         w.ReadSettings = () => null;
-        w.ShowSettings = (_, _) => { opened = true; return false; };
+        w.ShowSettings = (_, _) => { opened = true; };
         Poll(w);
         Assert.True(Sta.Until(() => w.AHero.Headline != SnowflakeSummary.Looking.Headline));
         Wait(w.OpenSettingsAsync());
@@ -893,7 +711,7 @@ public sealed class MainWindowStatusTests
     });
 
     [Fact]
-    public void AStartWindowsCannotFindTheProgramForSaysSoAndOffersToPutItBackWhenItCan() => Sta.Run(() =>
+    public void AStartWindowsCannotFindTheProgramForSaysSoAndOffersWhatFixesIt() => Sta.Run(() =>
     {
         foreach (SharingProgramState found in new[] { SharingProgramState.Missing, SharingProgramState.NoCopy, SharingProgramState.Unknown })
         {
@@ -907,7 +725,8 @@ public sealed class MainWindowStatusTests
             if (found == SharingProgramState.Missing)
             {
                 Assert.Equal(SnowflakeSummary.ProgramMissing.Headline, w.AHero.Headline);   // the headline says it: the note does not say it again
-                Assert.Equal("Put back Snowflake…", w.AAction.Content);
+                Assert.Equal("Start sharing", w.AAction.Content);
+                Assert.Equal(SwitchNotes.PutRightHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));   // and it puts it back
             }
             else if (found == SharingProgramState.NoCopy)
             {
@@ -918,9 +737,9 @@ public sealed class MainWindowStatusTests
             }
             else
             {
-                // it could not be told: no button for putting it back, but what Windows found is said
+                // it could not be told: what Windows found is said, and Start stays a plain one
                 Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.ProgramMissing), w.AHero.Line);
-                Assert.NotEqual("Put back Snowflake…", w.AAction.Content);
+                Assert.Equal(SwitchNotes.StartHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
             }
             w.Close();
         }
@@ -940,7 +759,7 @@ public sealed class MainWindowStatusTests
         Wait(w.CheckSharingAsync());
         Poll(w);
         Assert.Equal(SnowflakeSummary.ProgramMissing.Headline, w.AHero.Headline);
-        Assert.Equal("Put back Snowflake…", w.AAction.Content);
+        Assert.Equal(SwitchNotes.PutRightHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
         w.Close();
     });
 
@@ -975,21 +794,20 @@ public sealed class MainWindowStatusTests
     });
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    [InlineData(2)]
-    public void AFooterWithNothingInItIsNotDrawn(int which) => Sta.Run(() =>
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AFooterWithNothingInItIsNotDrawn(bool approves) => Sta.Run(() =>
     {
-        // no button and no time: not set up (a standard account), set up by another account (a standard account); the bar would be empty
-        SnowflakeSummary summary = which switch { 0 => SnowflakeSummary.NeedsAdministrator, 1 => SnowflakeSummary.SetUpByAnotherStandard, _ => SnowflakeSummary.SetUpByAnother };
-        var w = new PjWindow();
+        // no button and no time (a standard account where an administrator has to start it): the bar would be empty
+        var w = new PjWindow(new ProxyStatus { AccountCanApprove = approves });
         Looks.ShowOutOfSight(w);
-        w.ApplyView(new ProxyView(null, summary, which == 2 ? ControlAction.RemoveSharing : ControlAction.None, Taken));
+        w.NoteNotInstalled();
+        w.Apply(null, Taken);
         Looks.Settle(w);
         Assert.Equal(string.Empty, w.AUpdated.Text);
-        if (which == 2)
+        if (approves)
         {
-            Assert.Equal(Visibility.Visible, w.AFooter.Visibility);   // an administrator can remove it: the bar has its button
+            Assert.Equal(Visibility.Visible, w.AFooter.Visibility);   // an administrator can start it: the bar has its button
             Assert.True(w.AAction.IsVisible);
         }
         else
@@ -1061,81 +879,42 @@ public sealed class MainWindowStatusTests
         w.Close();
     });
 
-    [Theory]
-    [InlineData(SharingProgramState.UpdateReady)]
-    [InlineData(SharingProgramState.NeedsRepair)]
-    [InlineData(SharingProgramState.Different)]
-    public void WhileAnUpdateWaitsItIsTheMainButtonAndPauseGivesWay(SharingProgramState waiting) => Sta.Run(() =>
-    {
-        // DESIGN_SYSTEM.md section 5: one main button, and it is what the state asks for (sgc-labs/PuddleJumper#255)
-        SharingProgramState state = waiting;
-        int runs = 0;
-        PjWindow w = Updating(() => state, _ => { runs++; state = SharingProgramState.UpToDate; return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, false), false)); });
-        w.Apply(Reading(), Taken);
-        Assert.Equal("Pause sharing", w.AAction.Content);
-        Assert.Same(w.FindResource("Brand.Style.Button.Primary"), w.AAction.Style);   // before it is known that an update waits, Pause is the main button
-        Wait(w.CheckSharingAsync());
-        Assert.True(w.UpdateLeads);
-        Assert.Equal(Visibility.Visible, w.AAction.Visibility);
-        Assert.Equal("Pause sharing", w.AAction.Content);
-        Assert.Same(w.FindResource("Brand.Style.Button.Primary"), w.AUpdateNow.Style);
-        Assert.Same(w.FindResource("Brand.Style.Button.Secondary"), w.AAction.Style);
-        w.Apply(Reading(), Taken);   // a new reading while the update still waits keeps it so
-        Assert.Same(w.FindResource("Brand.Style.Button.Primary"), w.AUpdateNow.Style);
-        Assert.Same(w.FindResource("Brand.Style.Button.Secondary"), w.AAction.Style);
-        Click(w.AUpdateNow);
-        Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
-        Assert.False(w.UpdateLeads);   // done: the update's button went, and Pause is the main button again
-        Assert.Same(w.FindResource("Brand.Style.Button.Primary"), w.AAction.Style);
-        Assert.Same(w.FindResource("Brand.Style.Button.Secondary"), w.AUpdateNow.Style);
-        w.Close();
-    });
+    private static ReleaseVersion Version(string text) => ReleaseVersion.TryParse(text, out ReleaseVersion? version) ? version! : throw new InvalidOperationException();
 
-    [Fact]
-    public void TheNewVersionCardLeadsUnlessASnowflakeUpdateWaits() => Sta.Run(() =>
+    /// <summary>A window that knows of a newer Puddle Jumper, so its card is there.</summary>
+    private static PjWindow WithNews(Func<SnowflakeReading> reading)
     {
-        // DESIGN_SYSTEM.md section 5: one main button, and it is what the window asks for. The card for a newer Puddle Jumper asks for something, so its
-        // button leads and Pause gives way; a waiting Snowflake update leads over it; Later stays quiet, and once both cards are put away Pause leads again
         Sta.UseDispatcherContext();
-        ReleaseNews news = new(ReleaseVersion.TryParse("0.9.0", out ReleaseVersion? running) ? running! : throw new InvalidOperationException());
-        SharingProgramState state = SharingProgramState.UpToDate;
+        ReleaseNews news = new(Version("0.9.0"));
         PjWindow w = new(new ProxyStatus(), news)
         {
             Probe = _ => Task.FromResult(ControlResult.Done),
             Settle = TimeSpan.Zero,
-            Read = _ => Task.FromResult<SnowflakeReading?>(Reading()),
-            ReadSharingProgram = _ => Task.FromResult(state),
+            Read = _ => Task.FromResult<SnowflakeReading?>(reading()),
         };
+        Assert.True(news.Offer(Version("0.9.1")));
+        return w;
+    }
+
+    [Fact]
+    public void TheNewVersionCardLeadsUntilItIsPutAway() => Sta.Run(() =>
+    {
+        // DESIGN_SYSTEM.md section 5: one main button, and it is what the window asks for. The card for a newer Puddle Jumper asks for something, so its
+        // button leads and Stop sharing gives way; Later stays quiet, and once the card is put away Stop sharing leads again
+        PjWindow w = WithNews(() => Reading());
         Style main = (Style)w.FindResource("Brand.Style.Button.Primary"), second = (Style)w.FindResource("Brand.Style.Button.Secondary"), quiet = (Style)w.FindResource("Brand.Style.Button.Quiet");
         try
         {
-            w.Apply(Reading(), Taken);
-            Assert.False(w.ReleaseLeads);
-            Assert.Same(main, w.AAction.Style);
-            Assert.True(news.Offer(ReleaseVersion.TryParse("0.9.1", out ReleaseVersion? newer) ? newer! : throw new InvalidOperationException()));
-            Assert.True(w.ReleaseLeads);   // the card alone: Open the download page is the main button
-            Assert.Same(main, w.AReleaseGet.Style);
-            Assert.Same(second, w.AAction.Style);
-            Assert.Same(quiet, w.AReleaseLater.Style);
-            w.Apply(Reading(), Taken);   // a new reading keeps it so
-            Assert.Same(main, w.AReleaseGet.Style);
-            Assert.Same(second, w.AAction.Style);
-            state = SharingProgramState.UpdateReady;
-            Wait(w.CheckSharingAsync());
-            Assert.True(w.UpdateLeads);   // both cards: the Snowflake update leads, and the release card's button gives way with Pause
-            Assert.False(w.ReleaseLeads);
-            Assert.Same(main, w.AUpdateNow.Style);
-            Assert.Same(second, w.AReleaseGet.Style);
-            Assert.Same(second, w.AAction.Style);
-            Assert.Same(quiet, w.AUpdateLater.Style);
-            Assert.Same(quiet, w.AReleaseLater.Style);
-            Click(w.AUpdateLater);
-            Assert.True(w.ReleaseLeads);   // the update put away: the release card leads again
-            Assert.Same(main, w.AReleaseGet.Style);
-            Assert.Same(second, w.AUpdateNow.Style);
-            Assert.Same(second, w.AAction.Style);
+            for (int i = 0; i < 2; i++)   // a new reading keeps it so
+            {
+                w.Apply(Reading(), Taken);
+                Assert.True(w.ReleaseLeads);
+                Assert.Same(main, w.AReleaseGet.Style);
+                Assert.Same(second, w.AAction.Style);
+                Assert.Same(quiet, w.AReleaseLater.Style);
+            }
             Click(w.AReleaseLater);
-            Assert.False(w.ReleaseLeads);   // both put away: Pause is the main button again
+            Assert.False(w.ReleaseLeads);
             Assert.Same(main, w.AAction.Style);
             Assert.Same(second, w.AReleaseGet.Style);
         }
@@ -1143,146 +922,6 @@ public sealed class MainWindowStatusTests
         {
             w.Close();
         }
-    });
-
-    [Fact]
-    public void AStandardAccountWithNoUpdateButtonKeepsPauseAsTheMainButton() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        PjWindow w = new(new ProxyStatus { AccountCanApprove = false })
-        {
-            Probe = _ => Task.FromResult(ControlResult.Done),
-            Settle = TimeSpan.Zero,
-            Read = _ => Task.FromResult<SnowflakeReading?>(Reading()),
-            ReadSharingProgram = _ => Task.FromResult(SharingProgramState.UpdateReady),
-        };
-        w.Apply(Reading(), Taken);
-        Wait(w.CheckSharingAsync());
-        Assert.Equal(Visibility.Visible, w.AUpdate.Visibility);   // told, with no button
-        Assert.False(w.UpdateLeads);
-        Assert.Same(w.FindResource("Brand.Style.Button.Primary"), w.AAction.Style);
-        w.Close();
-    });
-
-    [Fact]
-    public void UpdateSharingAsksRunsOnceAndSaysUpToDate() => Sta.Run(() =>
-    {
-        SharingProgramState state = SharingProgramState.UpdateReady;
-        int runs = 0, asked = 0;
-        PjWindow w = Updating(() => state, _ => { runs++; state = SharingProgramState.UpToDate; return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, false), false)); }, () => { asked++; return true; });
-        w.Apply(Reading(), Taken);
-        Wait(w.CheckSharingAsync());
-        Click(w.AUpdateNow);
-        Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
-        Assert.Equal(1, asked);
-        Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);   // looked at again: it is the new one
-        Assert.Equal(PjWindow.SharingUpToDate, w.AHero.Line);
-        Assert.Contains(PjWindow.SharingUpToDate, PjWindow.AllNotes);   // counted with the other notes in every state
-        w.Close();
-    });
-
-    [Fact]
-    public void AnUpdateLooksAgainAfterAStaleLook() => Sta.Run(() =>
-    {
-        SharingProgramState state = SharingProgramState.UpdateReady;
-        TaskCompletionSource<SharingProgramState> slow = new();   // a look begun as the window came back on screen, before the update: it read the old program
-        int reads = 0, runs = 0;
-        PjWindow w = Updating(() => state, _ => { runs++; state = SharingProgramState.UpToDate; return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, false), false)); });
-        w.ReadSharingProgram = _ => ++reads == 2 ? slow.Task : Task.FromResult(state);
-        w.Apply(Reading(), Taken);
-        Wait(w.CheckSharingAsync());
-        Task stale = w.CheckSharingAsync();                       // still looking
-        Click(w.AUpdateNow);
-        Assert.True(Sta.Until(() => runs == 1));
-        slow.SetResult(SharingProgramState.UpdateReady);          // what it read before the update
-        Wait(stale);
-        Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal(3, reads);                                   // looked again after it
-        Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);
-        Assert.Equal(PjWindow.SharingUpToDate, w.AHero.Line);
-        w.Close();
-    });
-
-    [Fact]
-    public void TheUpdateLineIsSaidOnAppearingOrChanging() => Sta.Run(() =>
-    {
-        SharingProgramState state = SharingProgramState.UpdateReady;
-        PjWindow w = Updating(() => state);
-        w.Apply(Reading(), Taken);
-        List<UIElement> said = [];
-        using (LiveRegion.Watch(said))
-        {
-            Wait(w.CheckSharingAsync());
-            Assert.Single(said, e => e == w.AUpdateText);         // it appeared: said
-            for (int i = 0; i < 3; i++) { Wait(w.CheckSharingAsync()); }   // the window minimised and restored three times
-            Assert.Single(said, e => e == w.AUpdateText);         // the same line: not said again
-            state = SharingProgramState.NeedsRepair;
-            Wait(w.CheckSharingAsync());
-            Assert.Equal(2, said.Count(e => e == w.AUpdateText)); // it changed: said
-            state = SharingProgramState.Unknown;
-            Wait(w.CheckSharingAsync());
-            state = SharingProgramState.NeedsRepair;
-            Wait(w.CheckSharingAsync());
-            Assert.Equal(3, said.Count(e => e == w.AUpdateText)); // gone and back, with the same words: said again, since it appeared again
-        }
-        w.Close();
-    });
-
-    [Fact]
-    public void ACutShortUpdateSaysSharingCannotStart() => Sta.Run(() =>
-    {
-        SharingProgramState state = SharingProgramState.NeedsRepair;
-        PjWindow w = Updating(() => state);
-        w.Apply(Reading(), Taken);
-        Wait(w.CheckSharingAsync());
-        Assert.StartsWith("Sharing cannot start", w.AUpdateText.Text, StringComparison.Ordinal);   // what it means for the person, on the line itself
-        string help = System.Windows.Automation.AutomationProperties.GetHelpText(w.AUpdateNow);
-        Assert.Contains("Finishes the cut-short update", help, StringComparison.Ordinal);   // why sharing waits is the line on show
-        Assert.DoesNotContain("newer sharing program", help, StringComparison.Ordinal);            // not the help of an update that is merely ready
-        state = SharingProgramState.UpdateReady;
-        Wait(w.CheckSharingAsync());
-        Assert.Equal(PjWindow.SharingUpdateHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.AUpdateNow));
-        w.Close();
-    });
-
-    [Fact]
-    public void NotNowDoesNothingAFailedUpdateKeepsButtonAndSaysWhy() => Sta.Run(() =>
-    {
-        int runs = 0;
-        PjWindow w = Updating(() => SharingProgramState.UpdateReady, _ => { runs++; return Task.FromResult(Failed(ElevatedRunner.PutBack, undone: true)); }, () => false);
-        w.Apply(Reading(), Taken);
-        Wait(w.CheckSharingAsync());
-        Click(w.AUpdateNow);
-        Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal(0, runs);
-        Assert.Equal(PjWindow.NothingChanged, w.AHero.Line);
-        w.ConfirmUpdate = () => true;
-        Click(w.AUpdateNow);
-        Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
-        Assert.Equal(ElevatedProgressModel.NothingChangedLine, w.AHero.Line);                 // the reason is longer than the hero's line: what is true of the PC
-        Assert.Contains(ElevatedRunner.PutBack, w.ADetails.Text, StringComparison.Ordinal);    // and the whole reason is behind Learn more
-        Assert.Equal(Visibility.Visible, w.AUpdate.Visibility);
-        Assert.True(w.AUpdateNow.IsEnabled);
-        w.Close();
-    });
-
-    [Fact]
-    public void UpdateSharingDoesNothingWhileAnotherPressIsWorking() => Sta.Run(() =>
-    {
-        TaskCompletionSource<ControlResult> held = new();
-        int runs = 0;
-        PjWindow w = Updating(() => SharingProgramState.UpdateReady, _ => { runs++; return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, false), false)); });
-        w.RunAction = (_, _) => held.Task;
-        w.Apply(Reading(), Taken);
-        Wait(w.CheckSharingAsync());
-        Click(w.AAction);                                    // Pause is working
-        Assert.False(w.AUpdateNow.IsEnabled);
-        Wait(w.UpdateSharingAsync());
-        Assert.Equal(0, runs);
-        held.SetResult(ControlResult.Done);
-        Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.True(w.AUpdateNow.IsEnabled);
-        w.Close();
     });
 
     private static Rect Box(FrameworkElement e, Window w) => e.TransformToAncestor((Visual)w.Content).TransformBounds(new Rect(e.RenderSize));
@@ -1303,44 +942,44 @@ public sealed class MainWindowStatusTests
     [InlineData(225, BrandMode.Dark)]
     [InlineData(100, BrandMode.HighContrast)]
     [InlineData(225, BrandMode.HighContrast)]
-    public void UpdateCardScrollsWholeUnderHeadlineAtEveryTextSize(int percent, BrandMode theme) => Sta.Run(() =>
+    public void TheNewVersionCardScrollsWholeUnderHeadlineAtEveryTextSize(int percent, BrandMode theme) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(percent);
         using IDisposable look = PjLooks.Force(theme);
-        PjWindow w = Updating(() => SharingProgramState.UpdateReady);
+        PjWindow w = WithNews(() => Reading());
         PjLooks.Dress(w, theme);
         w.Height = 480;   // a small window (PuddleJumper#21: the card is inside the part that scrolls, so it never takes the room the headline needs)
-        Looks.ShowOutOfSight(w);                                      // coming on screen is what makes it look
-        Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Visible));
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => w.AAction.IsVisible));
         Looks.Settle(w);
         string where = percent + "% " + theme + ": ";
         Size client = ((FrameworkElement)w.Content).RenderSize;
-        Assert.True(InsideScroller(w.AUpdate) && InsideScroller(w.AUpdateNow), where + "the card is not in the part that scrolls");
-        Assert.True(Box(w.AHero, w).Bottom <= Box(w.AUpdate, w).Top + 0.5, where + "the card is not under the headline");
-        w.AUpdate.BringIntoView();
+        Assert.True(InsideScroller(w.ARelease) && InsideScroller(w.AReleaseGet), where + "the card is not in the part that scrolls");
+        Assert.True(Box(w.AHero, w).Bottom <= Box(w.ARelease, w).Top + 0.5, where + "the card is not under the headline");
+        w.ARelease.BringIntoView();
         w.UpdateLayout();
         Rect view = Box(w.AScroll, w);
-        foreach (FrameworkElement e in new FrameworkElement[] { w.AUpdate, w.AUpdateText, w.AUpdateNow })
+        foreach (FrameworkElement e in new FrameworkElement[] { w.ARelease, w.AReleaseText, w.AReleaseGet })
         {
             Rect box = Box(e, w);
             Assert.True(box.Left >= -0.5 && box.Right <= client.Width + 0.5 && box.Top >= view.Top - 0.5 && box.Bottom <= view.Bottom + 0.5, where + e.Name + " is cut off once scrolled to (" + box + " in " + view + ")");
         }
         Assert.True(view.Bottom <= Box(w.AUpdated, w).Top + 0.5, where + "the part that scrolls is not over the footer");
-        Assert.True(w.AUpdateText.ActualHeight >= w.AUpdateText.FontSize, where + "the line is squeezed to nothing");
-        Assert.Contains(w.AUpdateNow, Looks.TabStops(w).OfType<Button>());           // the keyboard can reach it
+        Assert.True(w.AReleaseText.ActualHeight >= w.AReleaseText.FontSize, where + "the line is squeezed to nothing");
+        Assert.Contains(w.AReleaseGet, Looks.TabStops(w).OfType<Button>());           // the keyboard can reach it
         List<IInputElement> order = Looks.TabStops(w);
         // the keyboard goes in the order the window shows: the band's buttons, the card's button, Learn more's own control, then the footer's button (the card used to come after Learn more,
         // below the scrolling part). The headline is not a tab stop, and Learn more is a container whose header takes the keyboard, so that is the stop inside it.
         Assert.Equal(Visibility.Visible, w.ALearn.Visibility);
         Assert.Equal(Visibility.Visible, w.AAction.Visibility);
         int learn = order.FindIndex(e => e is DependencyObject d && (d == w.ALearn || w.ALearn.IsAncestorOf(d)));
-        int[] at = [order.IndexOf(w.AAbout), order.IndexOf(w.AUpdateNow), learn, order.IndexOf(w.AAction)];
-        Assert.True(at[0] >= 0 && at[0] < at[1] && at[1] < at[2] && at[2] < at[3], where + "the tab order is not the band, Update Snowflake, Learn more, the footer's button (places " + string.Join(", ", at) + ")");
+        int[] at = [order.IndexOf(w.AAbout), order.IndexOf(w.AReleaseGet), learn, order.IndexOf(w.AAction)];
+        Assert.True(at[0] >= 0 && at[0] < at[1] && at[1] < at[2] && at[2] < at[3], where + "the tab order is not the band, Open the download page, Learn more, the footer's button (places " + string.Join(", ", at) + ")");
         w.Close();
     });
 
     /// <summary>
-    /// PuddleJumper#21: at the window's own size (512 x 580 at 100% text, bigger with bigger text) a person who opens it sees the update notice without scrolling, in the state that is running and in the one with a warning (the
+    /// PuddleJumper#21: at the window's own size (512 x 580 at 100% text, bigger with bigger text) a person who opens it sees the note of a newer version without scrolling, in the state that is running and in the one with a warning (the
     /// headline that takes most room). The card is under the headline in the part that scrolls, so this is what holds that it is not below the fold at the normal size.
     /// </summary>
     [Theory]
@@ -1348,44 +987,21 @@ public sealed class MainWindowStatusTests
     [InlineData(100, true)]
     [InlineData(150, false)]
     [InlineData(150, true)]
-    public void TheUpdateCardIsInViewWithoutScrolling(int percent, bool warning) => Sta.Run(() => PjLooks.Each(mode =>
+    public void TheNewVersionCardIsInViewWithoutScrolling(int percent, bool warning) => Sta.Run(() => PjLooks.Each(mode =>
     {
         using IDisposable size = TextScale.Force(percent);
-        PjWindow w = Updating(() => SharingProgramState.UpdateReady);
-        w.Read = _ => Task.FromResult<SnowflakeReading?>(warning ? Reading() with { ClientsNow = 0, BrokerOk = false } : Reading());
+        PjWindow w = WithNews(() => warning ? Reading() with { ClientsNow = 0, BrokerOk = false } : Reading());
         PjLooks.Dress(w, mode);
         Looks.ShowOutOfSight(w);
-        Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Visible));
+        Assert.True(Sta.Until(() => w.AAction.IsVisible));
         Looks.Settle(w);
         string where = percent + "% " + (warning ? "warning" : "running") + ": ";
         if (percent == 100) { Assert.Equal(512, w.ActualWidth, 0.5); Assert.Equal(580, w.ActualHeight, 0.5); }   // the window's own size; with bigger text it opens bigger
         w.AScroll.ScrollToTop();
         w.UpdateLayout();
         Rect view = Box(w.AScroll, w);
-        Rect card = Box(w.AUpdate, w);
-        Assert.True(card.Top >= view.Top - 0.5 && card.Bottom <= view.Bottom + 0.5, where + $"the window is {w.ActualWidth:0}x{w.ActualHeight:0}, the update card " + card + " is not in view of the part that scrolls " + view + " before any scrolling");
+        Rect card = Box(w.ARelease, w);
+        Assert.True(card.Top >= view.Top - 0.5 && card.Bottom <= view.Bottom + 0.5, where + $"the window is {w.ActualWidth:0}x{w.ActualHeight:0}, the new version card " + card + " is not in view of the part that scrolls " + view + " before any scrolling");
         w.Close();
     }));
-
-    [Theory]
-    [InlineData(100)]
-    [InlineData(225)]
-    public void InSettingsUpdateSharingComesFirst(int percent) => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        using IDisposable size = TextScale.Force(percent);
-        PjSettings w = new(new SnowflakeSettings(7, 1234, 0, 1, false, true), 0) { ReadSharingProgram = _ => Task.FromResult(SharingProgramState.UpdateReady) };
-        w.MaxHeight = 720;
-        Looks.ShowOutOfSight(w);
-        Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Visible));
-        Looks.Settle(w);
-        Rect update = Box(w.AUpdate, w), view = Box(w.AScroll, w);
-        Assert.True(update.Top >= view.Top - 0.5 && update.Bottom <= view.Bottom + 0.5, percent + "%: Update Snowflake is not in sight as Settings opens (" + update + " in " + view + ")");
-        Assert.True(update.Bottom < Box(w.ALimitPeople, w).Top, "Update Snowflake is not above the choices");
-        Assert.True(update.Bottom < Box(w.ARemove, w).Top, "Update Snowflake is not above Remove sharing");
-        Assert.Contains(w.AUpdateNow, Looks.TabStops(w).OfType<Button>());                    // the keyboard reaches it
-        List<Button> order = [.. Looks.Walk(w).OfType<Button>()];                                // and Tab, which goes in this order, comes to it before the Remove buttons
-        Assert.True(order.IndexOf(w.AUpdateNow) < order.IndexOf(w.ARemove), "Update Snowflake comes after the Remove buttons");
-        w.Close();
-    });
 }

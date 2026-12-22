@@ -34,20 +34,20 @@ public sealed class RealMainPicturesTests
         PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero),
     };
 
-    /// <summary>The reading each state of the mock-up is a picture of (none: nothing is set up).</summary>
+    /// <summary>The reading each state of the mock-up is a picture of (none: it is known without one).</summary>
     private static SnowflakeReading? ReadingOf(MainMockState state) => state.Name switch
     {
         "ready" => Reading(ProxyState.Running, empty: true),
         "limited" => Reading(ProxyState.Running, nat: "moderate"),
         "helping" => Reading(ProxyState.Running, people: 3),
-        "paused" => Reading(ProxyState.PausedByUser),
+        "stopped" => Reading(ProxyState.PausedByUser) with { Stop = new StopFound(true, Taken.AddDays(-2)) },
         "warning" => Reading(ProxyState.Running, brokerOk: false),
         "problem" => Reading(ProxyState.Error),
         "update" => Reading(ProxyState.Unknown),
         _ => null,
     };
 
-    /// <summary>The real window told what it is told in a state: nothing set up, Windows saying sharing is stopped and starts by itself shortly, or a reading.</summary>
+    /// <summary>The real window told what it is told in a state: what Windows says, Windows saying sharing is stopped and starts by itself shortly, or a reading.</summary>
     /// <param name="news">What the window has news of; nothing unless given.</param>
     /// <param name="state">The state it shows.</param>
     internal static MainWindow Built(MainMockState state, ReleaseNews? news = null)
@@ -61,22 +61,13 @@ public sealed class RealMainPicturesTests
             soon.ApplyView(status.Observe(null, Taken, forWindow: true)!);
             return soon;
         }
-        if (MainMockState.WithoutProgram(state.Name) is { } without)
+        if (MainMockState.WithoutReading(state.Name) is { } known)
         {
-            MainWindow stuck = new(without, news);
-            stuck.ApplyView(without.Show(null, Taken));
-            return stuck;
+            MainWindow told = new(known, news);
+            told.ApplyView(known.Show(null, Taken));
+            return told;
         }
-        if (state == MainMockState.SetUpByAnother || state == MainMockState.SetUpByAnotherStandard)
-        {
-            ProxyStatus elsewhere = new() { AccountCanApprove = state == MainMockState.SetUpByAnother };
-            elsewhere.NoteSetUpByAnother();
-            MainWindow other = new(elsewhere, news);
-            other.Apply(null, Taken);
-            return other;
-        }
-        MainWindow w = new(new ProxyStatus { AccountCanApprove = state != MainMockState.NeedsAdministrator }, news);
-        if (state.IsNotSetUp) { w.NoteNotInstalled(); }
+        MainWindow w = new(new ProxyStatus(), news);
         w.Apply(ReadingOf(state), Taken);
         return w;
     }
@@ -88,7 +79,7 @@ public sealed class RealMainPicturesTests
         return data;
     }
 
-    private static readonly MainMockState[] Biggest = [MainMockState.Warning, MainMockState.Paused];
+    private static readonly MainMockState[] Biggest = [MainMockState.ReadyToStart, MainMockState.Warning, MainMockState.Stopped];
 
     public static TheoryData<BrandMode> Modes => new() { BrandMode.Light, BrandMode.Dark, BrandMode.HighContrast };
 
@@ -191,7 +182,7 @@ public sealed class RealMainPicturesTests
         w.Close();
     });
 
-    /// <summary>The window while the status page does not answer and Windows says sharing is running (nobody can tell whether it shares) or paused, in every set and at the biggest text.</summary>
+    /// <summary>The window while the status page does not answer and Windows says sharing is running (nobody can tell whether it shares) or stopped by a person, in every set and at the biggest text.</summary>
     [Theory]
     [InlineData(BrandMode.Light, 100)]
     [InlineData(BrandMode.Dark, 100)]
@@ -202,10 +193,10 @@ public sealed class RealMainPicturesTests
     public void TheRealMainWindowDrawsWhatWindowsSaysWhenItsPageDoesNotAnswer(BrandMode mode, int text) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(text);
-        foreach ((string name, bool paused) in new[] { ("status-unreadable", false), ("paused-without-its-page", true) })
+        foreach ((string name, bool stopped) in new[] { ("status-unreadable", false), ("stopped-without-its-page", true) })
         {
             ProxyStatus status = new();
-            if (paused) { status.NotePaused(); } else { status.NoteStopped(false); }
+            if (stopped) { status.NotePaused(); } else { status.NoteStopped(false); }
             MainWindow w;
             using (BrandTheme.Force(mode))
             using (Contrast.Force(mode == BrandMode.HighContrast))
@@ -222,7 +213,7 @@ public sealed class RealMainPicturesTests
                 }
                 Looks.ShowOutOfSight(w);
             }
-            Assert.Equal(paused ? "Paused" : "Cannot check sharing", w.AHero.Headline);
+            Assert.Equal(stopped ? "Stopped" : "Cannot check sharing", w.AHero.Headline);
             string file = $"{name}{(text > 100 ? $"-{text}" : string.Empty)}-{Scenes.Slug(mode)}";
             BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
             PictureChecks.AssertDrawnAndLegible(w, picture, file);
@@ -231,55 +222,20 @@ public sealed class RealMainPicturesTests
         }
     });
 
-    /// <summary>
-    /// The window while a newer sharing program waits: the card's Update button is the filled main one and Pause gives way (sgc-labs/PuddleJumper#255), in every set
-    /// and at the biggest text, each held to a laptop screen and drawn again scrolled to its end.
-    /// </summary>
+    /// <summary>The window never grows for the first Start: what a person agrees to is on show there, and it is still no taller than the window while it shares.</summary>
     [Theory]
-    [InlineData(BrandMode.Light, 100)]
-    [InlineData(BrandMode.Dark, 100)]
-    [InlineData(BrandMode.HighContrast, 100)]
-    [InlineData(BrandMode.Light, 225)]
-    [InlineData(BrandMode.Dark, 225)]
-    [InlineData(BrandMode.HighContrast, 225)]
-    public void TheRealMainWindowDrawsWhileASharingUpdateWaits(BrandMode mode, int text) => Sta.Run(() =>
+    [MemberData(nameof(Modes))]
+    public void TheFirstStartIsNoTallerThanSharing(BrandMode mode) => Sta.Run(() =>
     {
-        Sta.UseDispatcherContext();
-        using IDisposable size = TextScale.Force(text);
-        MainWindow w;
-        using (BrandTheme.Force(mode))
-        using (Contrast.Force(mode == BrandMode.HighContrast))
+        double Tall(MainMockState state)
         {
-            w = new MainWindow(new ProxyStatus { AccountCanApprove = true })
-            {
-                MaxHeight = text > 100 ? 720 : double.PositiveInfinity,
-                Probe = _ => Task.FromResult(ControlResult.Done),
-                Settle = TimeSpan.Zero,
-                Read = _ => Task.FromResult(ReadingOf(MainMockState.All.Single(s => s.Name == "helping"))),
-                ReadSharingProgram = _ => Task.FromResult(SharingProgramState.UpdateReady),
-            };
-            w.Apply(ReadingOf(MainMockState.All.Single(s => s.Name == "helping")), Taken);
-            Task look = w.CheckSharingAsync();
-            Assert.True(Sta.Until(() => look.IsCompleted));
-            look.GetAwaiter().GetResult();
-            if (mode == BrandMode.HighContrast)
-            {
-                foreach ((object key, Color colour) in Scenes.HighContrastBlack) { w.Resources[key] = colour; }
-            }
-            else
-            {
-                Looks.UseFluent(w, mode == BrandMode.Light ? Looks.Theme.Light : Looks.Theme.Dark);
-            }
-            Looks.ShowOutOfSight(w);
+            MainWindow w = Shown(state, mode);
+            double height = Looks.Walk(w).OfType<System.Windows.Controls.ScrollViewer>().Max(s => s.ExtentHeight);   // what the window has to show, whatever the window's own height
+            w.Close();
+            return height;
         }
-        Assert.True(w.UpdateLeads);
-        Assert.Same(w.FindResource("Brand.Style.Button.Primary"), w.AUpdateNow.Style);
-        Assert.Same(w.FindResource("Brand.Style.Button.Secondary"), w.AAction.Style);
-        string file = $"update-waiting{(text > 100 ? $"-{text}" : string.Empty)}-{Scenes.Slug(mode)}";
-        BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
-        PictureChecks.AssertDrawnAndLegible(w, picture, file);
-        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-main-{file}.png"), Scenes.Backdrop(mode)); }
-        w.Close();
+        double first = Tall(MainMockState.ReadyToStart), sharing = Tall(MainMockState.Helping);
+        Assert.True(first > 0 && first <= sharing, $"{mode}: the first Start needs {first:0}, sharing {sharing:0}");
     });
 
     [Fact]

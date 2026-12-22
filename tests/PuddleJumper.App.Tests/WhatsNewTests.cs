@@ -392,7 +392,7 @@ public sealed class WhatsNewTests
             }
             Looks.ShowOutOfSight(w);
             Waits("still checking");
-            w.ApplyView(Design.MainMockState.WithoutProgram(Design.MainMockState.ProgramBlocked.Name)!.Show(null, Now));
+            w.ApplyView(Design.MainMockState.WithoutReading(Design.MainMockState.ProgramBlocked.Name)!.Show(null, Now));
             Assert.True(w.ACheckAgain.IsVisible && w.AUpdated.IsVisible);
             Waits("a problem");
             w.Apply(Sharing, Now);
@@ -416,7 +416,7 @@ public sealed class WhatsNewTests
             w.Apply(Sharing, Now);
             Looks.ShowOutOfSight(w);
             Assert.True(w.AChangedOpen.Focus());
-            w.ApplyView(Design.MainMockState.WithoutProgram(Design.MainMockState.ProgramBlocked.Name)!.Show(null, Now));
+            w.ApplyView(Design.MainMockState.WithoutReading(Design.MainMockState.ProgramBlocked.Name)!.Show(null, Now));
             Assert.False(w.AChanged.IsVisible);
             Assert.Same(w.AAction, Looks.Focused(w));
 
@@ -439,7 +439,7 @@ public sealed class WhatsNewTests
         Sta.UseDispatcherContext();
         Action<ReleaseVersion>? write = VersionSeen.TestWrite;
         VersionSeen.TestWrite = _ => { };
-        PjWindow w = Design.RealMainPicturesTests.Built(Design.MainMockState.SetUpByAnotherStandard, new ReleaseNews(V("0.9.2")) { Updated = SampleEntry });
+        PjWindow w = Design.RealMainPicturesTests.Built(Design.MainMockState.NeedsAdministrator, new ReleaseNews(V("0.9.2")) { Updated = SampleEntry });
         try
         {
             Looks.ShowOutOfSight(w);

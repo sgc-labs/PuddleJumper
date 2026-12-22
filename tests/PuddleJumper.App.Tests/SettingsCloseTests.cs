@@ -38,7 +38,6 @@ public sealed class SettingsCloseTests
         PjSettings w = new(Now, 0)
         {
             RunSave = c => { run.Saved.Add(c); return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false)); },
-            RunRemove = () => Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false)),
             Confirm = copy => { run.Asked.Add(copy); return answer; },
         };
         return (w, run);
@@ -237,7 +236,6 @@ public sealed class SettingsCloseTests
         PjSettings w = new(Now with { KeepLogs = false }, 0)
         {
             RunSave = _ => { saves++; return Task.FromResult(new ElevatedOutcome(new ElevatedResult(false, null, Undone: false), Declined: true)); },
-            RunRemove = () => Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false)),
             Confirm = copy => { asked.Add(copy); return true; },
         };
         bool ended = Closed(w, s =>

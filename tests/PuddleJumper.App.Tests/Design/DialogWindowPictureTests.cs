@@ -50,30 +50,6 @@ public sealed class DialogWindowPictureTests
 
     [Theory]
     [MemberData(nameof(Modes))]
-    public void TheRealSetupNoticeDrawsInEverySet(BrandMode mode) => Sta.Run(() =>
-    {
-        using IDisposable forced = BrandTheme.Force(mode);
-        using IDisposable high = Contrast.Force(mode == BrandMode.HighContrast);   // before the window is made: its mark is drawn in one colour there
-        Draw(new SetupNoticeWindow(), mode, "real-setup-notice");
-        SetupNoticeWindow open = new();
-        open.AExact.IsExpanded = true;
-        Draw(open, mode, "real-setup-notice-open");
-        Func<bool>? edition = RealPc.TestHomeEdition;   // Windows Home, which has no speed limit to speak of
-        RealPc.TestHomeEdition = () => true;
-        try
-        {
-            SetupNoticeWindow home = new();
-            home.AExact.IsExpanded = true;
-            Draw(home, mode, "real-setup-notice-home-open");
-        }
-        finally
-        {
-            RealPc.TestHomeEdition = edition;
-        }
-    });
-
-    [Theory]
-    [MemberData(nameof(Modes))]
     public void TheRealConfirmationsDrawInEverySet(BrandMode mode) => Sta.Run(() =>
     {
         using IDisposable forced = BrandTheme.Force(mode);
@@ -90,8 +66,8 @@ public sealed class DialogWindowPictureTests
     /// <summary>The confirmations drawn, each by its picture's name, with its Learn more closed or open: two on their own, then every question the app really asks both ways.</summary>
     private static IEnumerable<(string Name, ConfirmCopy Copy, bool Open)> Confirmations()
     {
-        yield return ("real-confirm", ConfirmWords.RemoveSharing, false);
-        yield return ("real-confirm-remove-app-open", ConfirmWords.RemoveApp(UninstallKind.Package), true);
+        yield return ("real-confirm", ConfirmWords.CloseUnsaved, false);
+        yield return ("real-confirm-remove-app-open", ConfirmWords.RemoveApp(), true);
         yield return ("real-confirm-countries", ConfirmWords.UpdateCountries("Update the list of countries"), false);
         foreach (ConfirmCopies.Real q in ConfirmCopies.Questions)
         {
@@ -128,18 +104,13 @@ public sealed class DialogWindowPictureTests
     public void SmallWindowsDrawScrollAndKeepTheButtonsInView() => Sta.Run(() =>
     {
         using IDisposable forced = BrandTheme.Force(BrandMode.Light);
-        SetupNoticeWindow notice = new() { MaxHeight = 320 };
-        notice.AExact.IsExpanded = true;
-        Draw(notice, BrandMode.Light, "real-setup-notice-small");
         ConfirmCopies.Real tor = ConfirmCopies.Questions.First(q => q.Name == "Tor unreadable warning");
         ConfirmWindow warning = new(PuddleJumper.App.MainWindow.AppName, tor.Copy) { MaxHeight = 240 };
         Draw(warning, BrandMode.Light, "real-confirm-small");
-        SetupNoticeWindow again = new() { MaxHeight = 320 };
-        again.AExact.IsExpanded = true;
+        ConfirmWindow again = new(PuddleJumper.App.MainWindow.AppName, tor.Copy) { MaxHeight = 240 };
         Looks.ShowOutOfSight(again);
-        Assert.True(again.AScroll.ScrollableHeight > 0);                    // it really scrolls here
-        Assert.Same(again.AHeading, Looks.Focused(again));                  // the keyboard starts on the question, so a first Enter agrees to nothing
-        Assert.True(again.ASetUp.TransformToAncestor(again).TransformBounds(new Rect(again.ASetUp.RenderSize)).Bottom <= again.RenderSize.Height);   // the buttons are not scrolled away
+        Assert.Contains(Looks.Walk(again).OfType<System.Windows.Controls.ScrollViewer>(), s => s.ScrollableHeight > 0);   // it really scrolls here
+        Assert.True(again.ANo.TransformToAncestor(again).TransformBounds(new Rect(again.ANo.RenderSize)).Bottom <= again.RenderSize.Height);   // the buttons are not scrolled away
         again.Close();
     });
 
@@ -147,8 +118,7 @@ public sealed class DialogWindowPictureTests
     public void TheRealWindowsAlsoDrawAtTheLargestText() => Sta.Run(() =>
     {
         using IDisposable forced = BrandTheme.Force(BrandMode.Light);
-        Draw(new SetupNoticeWindow(), BrandMode.Light, "real-setup-notice-225", 225);
-        ConfirmWindow open = new(PuddleJumper.App.MainWindow.AppName, ConfirmWords.RemoveApp(UninstallKind.Package));
+        ConfirmWindow open = new(PuddleJumper.App.MainWindow.AppName, ConfirmWords.RemoveApp());
         open.AMore.IsExpanded = true;
         Draw(open, BrandMode.Light, "real-confirm-225", 225);
     });

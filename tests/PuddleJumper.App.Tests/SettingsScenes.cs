@@ -9,8 +9,7 @@ namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// Puts Settings into a state through its own methods, as the app does, so a test or a picture never shows what the window cannot: a number's problem under its box (typed),
-/// a message in the strip only through <c>Say</c>, the update's strip only from the sharing check, and the notice that this copy was replaced only from the program check,
-/// which takes the update's strip away.
+/// a message in the strip only through <c>Say</c>, and the notice that this copy was replaced only from the program check.
 /// </summary>
 internal static class SettingsScenes
 {
@@ -27,17 +26,17 @@ internal static class SettingsScenes
     /// Each answer is ready, so each is shown before this returns.
     /// </summary>
     /// <returns>The program check, whose answer the test can change.</returns>
-    internal static ProgramIs Answer(PjSettings w, SharingProgramState sharing, bool replaced = false)
+    internal static ProgramIs Answer(PjSettings w, bool replaced = false)
     {
         ProgramIs program = new(replaced);
-        w.ReadSharingProgram = _ => Task.FromResult(sharing);
+        w.ReadSharingProgram = _ => Task.FromResult(SharingProgramState.UpToDate);
         w.ProgramCheck = program;
         Task looked = Task.WhenAll(w.CheckSharingAsync(), w.CheckProgramAsync());
         Assert.True(looked.IsCompleted, "a check of the window did not finish at once");
         return program;
     }
 
-    /// <summary>Both busiest states (<see cref="Busiest"/>): sharing to update, and this copy replaced while the window was open.</summary>
+    /// <summary>Both busiest states (<see cref="Busiest"/>): a message said, and this copy replaced while the window was open.</summary>
     internal static readonly bool[] EitherWay = [false, true];
 
     /// <summary>What the strip really says, as a problem, when a save could not go ahead (<c>SettingsWindow</c> says the helper's failure line): the longest of its problems.</summary>
@@ -45,8 +44,8 @@ internal static class SettingsScenes
 
     /// <summary>
     /// The busiest Settings really gets: every limit on with its note, a number typed that cannot be used (said under its box, Save off), a save that could not go ahead
-    /// (said in the strip), sharing to update, both removals, every "i" open. With <paramref name="replaced"/>, an update was installed while it was open: the notice and its button lead,
-    /// everything that changes something is greyed out, and the update's strip and the earlier message are gone, as the window does it.
+    /// (said in the strip), the removal, every "i" open. With <paramref name="replaced"/>, an update was installed while it was open: the notice and its button lead,
+    /// everything that changes something is greyed out, and the earlier message is gone, as the window does it.
     /// </summary>
     internal static PjSettings Busiest(SnowflakeSettings now, bool replaced)
     {
@@ -54,9 +53,9 @@ internal static class SettingsScenes
         w.ALimitPeople.IsChecked = true;
         w.ALimitSpeed.IsChecked = true;
         w.APeople.Text = "500";   // above the most there can be: the window says so under the box
-        w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);   // the installed copy has both removals
+        w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);   // the installed copy has the removal
         w.Say(ProblemSaid, isProblem: true);
-        _ = Answer(w, SharingProgramState.UpdateReady, replaced);
+        _ = Answer(w, replaced);
         foreach (ToggleButton glyph in new[] { w.APeopleInfo, w.AMonthInfo, w.ASpreadInfo, w.ASpeedInfo, w.AMeteredInfo, w.ALogsInfo }) { glyph.IsChecked = true; }
         return w;
     }

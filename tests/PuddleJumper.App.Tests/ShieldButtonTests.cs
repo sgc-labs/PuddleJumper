@@ -11,7 +11,7 @@ namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// The UAC shield on the buttons whose action always ends in Windows' permission prompt (sgc-labs/sgc-shared#179, DESIGN_SYSTEM.md section 5, "Buttons that ask Windows for
-/// permission"): the "yes" of each removal and update question, Set up on the consent window, and the main window's Start sharing when it switches sharing on again. Not a button
+/// permission"): the "yes" of each such question, and the main window's Start sharing where something has to be put right first. Not a button
 /// that opens a question first (its question's "yes" wears it), not one that asks only sometimes, and never a way out.
 /// </summary>
 [Trait("Screen", "Size")]
@@ -34,26 +34,16 @@ public sealed class ShieldButtonTests
 
     public static TheoryData<string, ConfirmCopy, bool> Questions() => new()
     {
-        { "RemoveSharing", ConfirmWords.RemoveSharing, true },
-        { "RemoveLeftover", ConfirmWords.RemoveLeftover, true },
-        { "RemoveOthersSharing", ConfirmWords.RemoveOthersSharing, true },
-        { "RemoveApp (package)", ConfirmWords.RemoveApp(UninstallKind.Package), true },
-        { "RemoveApp (installed apps)", ConfirmWords.RemoveApp(UninstallKind.InstalledAppsPage), true },
-        { "RemoveSharing (helping nobody)", ConfirmWords.RemoveSharingFor(false), true },
-        { "RemoveOthersSharing (helping nobody)", ConfirmWords.RemoveOthersSharingFor(false), true },
-        { "RemoveApp (package, helping nobody)", ConfirmWords.RemoveApp(UninstallKind.Package, helping: false), true },
+        { "RemoveApp", ConfirmWords.RemoveApp(), true },
+        { "RemoveApp (helping nobody)", ConfirmWords.RemoveApp(helping: false), true },
         { "DeleteLogs", ConfirmWords.DeleteLogs(ConfirmWords.KeepThem), true },
-        { "UpdateSharing", ConfirmWords.UpdateSharing, true },
-        { "ReplaceSharing", ConfirmWords.ReplaceSharing, true },
-        { "PutBackSharing", ConfirmWords.PutBackSharing, true },
-        { "FinishUpdate", ConfirmWords.FinishUpdate, true },
         { "Add countries", ConfirmWords.UpdateCountries("Add the list of countries"), true },
         { "Update countries", ConfirmWords.UpdateCountries("Update the list of countries"), true },
         { "CloseUnsaved", ConfirmWords.CloseUnsaved, false },
         { "OpenNewVersion", ConfirmWords.OpenNewVersion, false },
         { "SaveDisconnects", ConfirmWords.SaveDisconnects("Fewer people can be helped at once.", "Do not save"), true },
         { "TorOnThisPc", ConfirmWords.TorOnThisPc(TorOnPc.UnreadableWarning), false },
-        { "TorOnThisPc (asked again)", ConfirmWords.TorOnThisPc(TorOnPc.BridgeWarning, asksForPermission: true), true },
+        { "TorOnThisPc (something has to be put right first)", ConfirmWords.TorOnThisPc(TorOnPc.BridgeWarning, asksForPermission: true), true },
     };
 
     [Theory]
@@ -83,7 +73,7 @@ public sealed class ShieldButtonTests
     });
 
     [Fact]
-    public void OnlyStartSharingThatSwitchesSharingOnWearsTheShieldInTheMainWindow() => Sta.Run(() =>
+    public void OnlyStartSharingThatPutsSharingRightWearsTheShieldInTheMainWindow() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         PjWindow w = new();
@@ -95,7 +85,7 @@ public sealed class ShieldButtonTests
                 w.Apply(Reading(state), Taken);
                 ControlAction action = SnowflakeServiceControl.ActionFor(Reading(state));
                 if (action == ControlAction.None) { continue; }
-                bool wears = action == ControlAction.SwitchOn && ShieldAvailable;
+                bool wears = action == ControlAction.PutRight && ShieldAvailable;
                 Assert.True(wears == (w.AAction.ContentTemplate is not null), $"{state} ({action}) shield expected {wears}");
             }
             w.Apply(Reading(ProxyState.Off), Taken);
@@ -105,21 +95,7 @@ public sealed class ShieldButtonTests
             Assert.Null(w.AAction.ContentTemplate);              // the shield goes when the action changes
             w.NoteNotInstalled();
             w.Apply(null, Taken);
-            Assert.Null(w.AAction.ContentTemplate);              // Set up opens the consent window first: its button wears the shield
-        }
-        finally { w.Close(); }
-    });
-
-    [Fact]
-    public void SetUpOnTheConsentWindowWearsTheShieldAndCancelDoesNot() => Sta.Run(() =>
-    {
-        SetupNoticeWindow w = new();
-        Looks.ShowOutOfSight(w);
-        try
-        {
-            Assert.Equal(ShieldAvailable, w.ASetUp.ContentTemplate is not null);
-            Assert.Null(w.ACancel.ContentTemplate);
-            Assert.Equal("Start sharing", UIElementAutomationPeer.CreatePeerForElement(w.ASetUp).GetName());
+            Assert.Equal(ShieldAvailable, w.AAction.ContentTemplate is not null);   // sharing that is not there is put there behind Windows' prompt
         }
         finally { w.Close(); }
     });

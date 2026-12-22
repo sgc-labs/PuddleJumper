@@ -66,7 +66,7 @@ public sealed class ConfirmWindowTests
         PjConfirm keepNothing = new(MainWindow.AppName, ConfirmWords.DeleteLogs("Keep the logs"));
         Assert.EndsWith("Nothing is saved.", HelpOf(keepNothing.ANo), StringComparison.Ordinal);
         keepNothing.Close();
-        PjConfirm plain = new(MainWindow.AppName, ConfirmWords.RemoveSharing);
+        PjConfirm plain = new(MainWindow.AppName, ConfirmWords.RemoveApp());
         Assert.EndsWith("Changes nothing.", HelpOf(plain.ANo), StringComparison.Ordinal);
         plain.Close();
         PjConfirm notice = PjConfirm.Notice(MainWindow.AppName, "It could not be opened.");
@@ -125,37 +125,16 @@ public sealed class ConfirmWindowTests
     [Fact]
     public void QuestionsKeepTheDesignsWordsAndConsequences()
     {
-        ConfirmCopy remove = ConfirmWords.RemoveSharing;
-        Assert.Equal("Remove sharing from this PC?", remove.Question);
-        Assert.Equal("Remove sharing", remove.Yes);
-        Assert.Equal("Keep it", remove.No);
-        Assert.Contains("moves to another volunteer's computer", remove.Line, StringComparison.Ordinal);        // who is affected, and what goes, is on show and not behind Learn more
-        Assert.Contains("deleted", remove.Line, StringComparison.Ordinal);
-        // the line says first that the app stays, and names the sharing program, so it cannot be read as Puddle Jumper itself going
-        Assert.StartsWith("Puddle Jumper stays.", remove.Line, StringComparison.Ordinal);
-        Assert.Contains("the sharing program and its settings, logs and totals are deleted", remove.Line, StringComparison.Ordinal);
-        Assert.DoesNotContain("Chappa'ai", remove.More, StringComparison.Ordinal);
-        Assert.Contains("start sharing again later", remove.More, StringComparison.Ordinal);
-        Assert.Contains("Windows asks for your permission", remove.More, StringComparison.Ordinal);
-
-        foreach (UninstallKind kind in Enum.GetValues<UninstallKind>())
-        {
-            ConfirmCopy app = ConfirmWords.RemoveApp(kind);
-            Assert.Equal("Remove Puddle Jumper from this PC?", app.Question);
-            Assert.Equal(AppUninstall.YesLabel, app.Yes);
-            Assert.Equal(AppUninstall.NoLabel, app.No);
-            Assert.Contains("Sharing is removed first", app.Line, StringComparison.Ordinal);
-            Assert.Contains("moved to another volunteer's computer", app.Line, StringComparison.Ordinal);
-            Assert.Contains("deleted", app.Line, StringComparison.Ordinal);   // what is deleted is on show, not behind Learn more
-            Assert.DoesNotContain("Chappa'ai", app.More, StringComparison.Ordinal);
-            Assert.Contains("Windows asks for your permission for each", app.More, StringComparison.Ordinal);
-            Assert.Contains("start sharing again later", app.More, StringComparison.Ordinal);
-            string how = kind == UninstallKind.Package ? "Windows removes it" : "Uninstall";   // what happens second differs between the two, and it is said
-            Assert.Contains(how, app.Line + " " + app.More, StringComparison.Ordinal);
-            Assert.Contains("its program, settings, logs and totals are deleted", app.Line, StringComparison.Ordinal);
-        }
-        // the line names what is deleted instead of saying "not yours" (the removal deletes the service, its record of what happens, its speed limit
-        // and its own folder, SnowflakeRemove, and the app's own install folder: nothing of the person's)
+        ConfirmCopy app = ConfirmWords.RemoveApp();
+        Assert.Equal("Remove Puddle Jumper from this PC?", app.Question);
+        Assert.Equal(AppUninstall.YesLabel, app.Yes);
+        Assert.Equal(AppUninstall.NoLabel, app.No);
+        Assert.StartsWith("Sharing stops for good, and its settings, logs and totals are deleted.", app.Line, StringComparison.Ordinal);   // what ends and what goes is on show, not behind Learn more
+        Assert.Contains("moved to another volunteer's computer", app.Line, StringComparison.Ordinal);                                    // and who is affected
+        Assert.DoesNotContain("Chappa'ai", app.More, StringComparison.Ordinal);
+        Assert.Contains("Sharing that another app started is left as it is.", app.More, StringComparison.Ordinal);
+        Assert.Contains("You can install Puddle Jumper again later.", app.More, StringComparison.Ordinal);
+        Assert.Contains("Windows asks for your permission", app.More, StringComparison.Ordinal);
 
         ConfirmCopy logs = ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere);
         Assert.Equal("Delete the logs?", logs.Question);
@@ -177,11 +156,6 @@ public sealed class ConfirmWindowTests
         Assert.Contains("deleted for good", turnsOff.Line, StringComparison.Ordinal);
         Assert.Contains("The totals are not", turnsOff.Line, StringComparison.Ordinal);
 
-        ConfirmCopy updateSharing = ConfirmWords.UpdateSharing;
-        Assert.Equal("Update Snowflake", updateSharing.Yes);
-        Assert.Contains("Anyone being helped moves to another volunteer's computer after a short pause", updateSharing.Line, StringComparison.Ordinal);   // the cost is on the line
-        Assert.Contains("up to 30 seconds first", updateSharing.Line, StringComparison.Ordinal);
-        Assert.Contains("Windows asks for your permission", updateSharing.More, StringComparison.Ordinal);
         Assert.Equal((ConfirmWords.CloseUnsavedYes, ConfirmWords.CloseUnsavedNo), (ConfirmWords.CloseUnsaved.Yes, ConfirmWords.CloseUnsaved.No));
         Assert.Equal((UpdatedWhileOpen.Button, "Not now"), (ConfirmWords.OpenNewVersion.Yes, ConfirmWords.OpenNewVersion.No));
 
@@ -190,8 +164,8 @@ public sealed class ConfirmWindowTests
         Assert.Equal("Update", update.Yes);
         Assert.Equal("Not now", update.No);
         Assert.Contains("stops for a moment", update.Line, StringComparison.Ordinal);   // the consequence is on show
-        Assert.Contains("moves to another volunteer's computer", update.Line, StringComparison.Ordinal);   // the same restart as Update Snowflake
-        Assert.Contains("If sharing was paused, it runs for up to 30 seconds first", update.Line, StringComparison.Ordinal);   // what a paused sharing does, on show with who is moved
+        Assert.Contains("moves to another volunteer's computer", update.Line, StringComparison.Ordinal);
+        Assert.Contains("Sharing that is stopped stays stopped.", update.Line, StringComparison.Ordinal);   // a person's Stop is kept through it
         Assert.Contains("Windows asks for your permission", update.More, StringComparison.Ordinal);
         Assert.Equal("Add", ConfirmWords.UpdateCountries("Add the list of countries").Yes);
     }
@@ -210,14 +184,14 @@ public sealed class ConfirmWindowTests
         Assert.Equal("Windows asks for your permission next.", copy.More);
     }
 
-    /// <summary>Tor asked about before the setup notice leads to the notice, so that yes wears no shield; asked again after the helper found it, the yes goes straight to the helper and wears it.</summary>
+    /// <summary>The yes to the Tor question wears the shield where something has to be put right first (it goes straight to Windows' prompt), and not where a plain start follows.</summary>
     [Fact]
     public void TheTorQuestionWearsTheShieldOnlyWhenItsYesGoesStraightToTheHelper()
     {
         ConfirmCopy first = ConfirmWords.TorOnThisPc(TorOnPc.CouldNotCheckWarning);
         Assert.False(first.AsksForPermission);
         Assert.Equal(string.Empty, first.More);
-        ConfirmCopy again = ConfirmWords.TorOnThisPc(TorOnPc.FoundAfterAllWarning, asksForPermission: true);
+        ConfirmCopy again = ConfirmWords.TorOnThisPc(TorOnPc.CouldNotCheckWarning, asksForPermission: true);
         Assert.True(again.AsksForPermission);
         Assert.Equal("Windows asks for your permission next.", again.More);
         ConfirmCopy bridge = ConfirmWords.TorOnThisPc(TorOnPc.BridgeWarning, asksForPermission: true);
@@ -229,7 +203,7 @@ public sealed class ConfirmWindowTests
     {
         string[] expected =
         [
-            "Update Snowflake", "Finish updating Snowflake", "Replace Snowflake", "Put back Snowflake", "Open the new version",
+            "Open the new version",
             "Update the list of countries", "Add the list of countries", "Changed number of people",
         ];
         foreach (ConfirmCopies.Real q in ConfirmCopies.Questions)
@@ -289,22 +263,11 @@ internal static class ConfirmCopies
     /// <summary>Each question, as its call site builds it.</summary>
     internal static IReadOnlyList<Real> Questions { get; } =
     [
-        new("Remove sharing", ConfirmWords.RemoveSharing),
-        new("Remove Puddle Jumper (package)", ConfirmWords.RemoveApp(UninstallKind.Package)),
-        new("Remove Puddle Jumper (installed apps)", ConfirmWords.RemoveApp(UninstallKind.InstalledAppsPage)),
-        new("Remove sharing (helping nobody)", ConfirmWords.RemoveSharingFor(false)),
-        new("Remove Puddle Jumper (package, helping nobody)", ConfirmWords.RemoveApp(UninstallKind.Package, helping: false)),
-        new("Remove Puddle Jumper (installed apps, helping nobody)", ConfirmWords.RemoveApp(UninstallKind.InstalledAppsPage, helping: false)),
-        new("Remove another account's sharing (helping nobody)", ConfirmWords.RemoveOthersSharingFor(false)),
+        new("Remove Puddle Jumper", ConfirmWords.RemoveApp()),
+        new("Remove Puddle Jumper (helping nobody)", ConfirmWords.RemoveApp(helping: false)),
         new("Delete the logs (button)", ConfirmWords.DeleteLogs(ConfirmWords.KeepThem)),
         new("Delete the logs (turning logs off)", ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true)),
         new("Delete the logs (button, other changes saved with it)", ConfirmWords.DeleteLogs(ConfirmWords.KeepThem, savesOthers: true)),
-        new("Update Snowflake", ConfirmWords.UpdateSharing),
-        new("Finish updating Snowflake", ConfirmWords.FinishUpdate),
-        new("Replace Snowflake", ConfirmWords.ReplaceSharing),
-        new("Put back Snowflake", ConfirmWords.PutBackSharing),
-        new("Remove what is left", ConfirmWords.RemoveLeftover),
-        new("Remove another account's sharing", ConfirmWords.RemoveOthersSharing),
         new("Open the new version", ConfirmWords.OpenNewVersion),
         new("Close Settings without saving", ConfirmWords.CloseUnsaved),
         new("Update the list of countries", ConfirmWords.UpdateCountries("Update the list of countries")),
@@ -313,8 +276,8 @@ internal static class ConfirmCopies
         new("Tor bridge warning", ConfirmWords.TorOnThisPc(TorWarning("BridgeRelay 1"))),
         new("Tor unreadable warning", ConfirmWords.TorOnThisPc(TorWarning(null))),
         new("Tor could not be checked warning", ConfirmWords.TorOnThisPc(TorOnPc.CouldNotCheckWarning)),
-        new("Tor found after all", ConfirmWords.TorOnThisPc(TorOnPc.FoundAfterAllWarning, asksForPermission: true)),
-        new("Tor bridge found after all", ConfirmWords.TorOnThisPc(TorOnPc.BridgeWarning, asksForPermission: true)),
+        new("Tor could not be checked warning, before Windows asks", ConfirmWords.TorOnThisPc(TorOnPc.CouldNotCheckWarning, asksForPermission: true)),
+        new("Tor bridge warning, before Windows asks", ConfirmWords.TorOnThisPc(TorOnPc.BridgeWarning, asksForPermission: true)),
     ];
 
     /// <summary>The words of each question.</summary>

@@ -193,8 +193,7 @@ public sealed partial class WindowLookTests
             main,
             new PjSettings(Now, 0),
             new PjAbout(_ => null, Path.GetTempPath(), () => true),
-            new PuddleJumper.App.SetupNoticeWindow(),
-            new ConfirmWindow(PjMain.AppName, PuddleJumper.App.ConfirmWords.RemoveSharing),
+            new ConfirmWindow(PjMain.AppName, PuddleJumper.App.ConfirmWords.RemoveApp()),
             new ProgressWindow(PjMain.AppName),
         ];
         foreach (Window w in windows)
@@ -455,9 +454,9 @@ public sealed partial class WindowLookTests
             PjLooks.Dress(settings, theme);
             settings.MaxHeight = height;
             settings.Say(SettingsScenes.ProblemSaid, isProblem: true);
-            settings.UninstallPlan = new PuddleJumper.App.AppUninstallPlan(PuddleJumper.App.UninstallKind.Package, @"C:\ProgramData\Package Cache\{11111111-2222-3333-4444-555555555555}\PuddleJumperSetup-0.9.0.exe");   // the installed copy's extra button, which wraps beside the other
-            CheckFits(settings, where + " Settings", scale, theme, [settings.ASave, settings.AClose], settings.AScroll);   // the removals are in the scrolling part: reached by scrolling or Tab, not always in view
-            CheckReachedByScrolling(settings, where + " Settings", scale, theme, [settings.ARemove, settings.ARemoveAll]);   // and when scrolled to the end they are in view and drawn
+            settings.UninstallPlan = new PuddleJumper.App.AppUninstallPlan(PuddleJumper.App.UninstallKind.Package, @"C:\ProgramData\Package Cache\{11111111-2222-3333-4444-555555555555}\PuddleJumperSetup-0.9.0.exe");   // the installed copy's button
+            CheckFits(settings, where + " Settings", scale, theme, [settings.ASave, settings.AClose], settings.AScroll);   // the removal is in the scrolling part: reached by scrolling or Tab, not always in view
+            CheckReachedByScrolling(settings, where + " Settings", scale, theme, [settings.ARemoveAll]);   // and when scrolled to the end it is in view and drawn
             settings.Close();
 
             PjMain main = Shown();

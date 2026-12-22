@@ -171,9 +171,9 @@ public sealed class TextScaleLayoutTests
 
             foreach (bool replaced in SettingsScenes.EitherWay)
             {
-                // the busiest the window really gets (SettingsScenes): sharing to update with a problem said and every note open, or this copy replaced while it was open
+                // the busiest the window really gets (SettingsScenes): a problem said and every note open, or this copy replaced while it was open
                 PjSettings settings = SettingsScenes.Busiest(Now, replaced);
-                string scene = where + "Settings, " + (replaced ? "replaced while open" : "sharing to update");
+                string scene = where + "Settings, " + (replaced ? "replaced while open" : "a problem said");
                 CheckNothingClipped(settings, scene, scale, theme, workWidth, workHeight);
                 // the strips and the footer sit outside the scrolling choices: with them on show on a small screen the choices must still have room to be read (before the strips scrolled inside two fifths of the window, 17 was all that was left at 225% on a 1080p screen at 150%)
                 Assert.True(settings.AScroll.ViewportHeight >= 200, scene + ": the choices have only " + settings.AScroll.ViewportHeight + " of height left");
@@ -195,18 +195,9 @@ public sealed class TextScaleLayoutTests
                 question.Close();
             }
 
-            Sgc.Shell.ConfirmWindow closed = new(PuddleJumper.App.MainWindow.AppName, PuddleJumper.App.ConfirmWords.RemoveSharing);
+            Sgc.Shell.ConfirmWindow closed = new(PuddleJumper.App.MainWindow.AppName, PuddleJumper.App.ConfirmWords.RemoveApp());
             CheckNothingClipped(closed, where + "Question", scale, theme, workWidth, workHeight);
             closed.Close();
-
-            PuddleJumper.App.SetupNoticeWindow setup = new();
-            CheckNothingClipped(setup, where + "Setup notice", scale, theme, workWidth, workHeight);
-            setup.Close();
-
-            PuddleJumper.App.SetupNoticeWindow setupOpen = new();
-            setupOpen.AExact.IsExpanded = true;
-            CheckNothingClipped(setupOpen, where + "Setup notice, exactly what is shared open", scale, theme, workWidth, workHeight);
-            setupOpen.Close();
 
             Sgc.Shell.ConfirmWindow notice = Sgc.Shell.ConfirmWindow.Notice(PuddleJumper.App.MainWindow.AppName, PuddleJumper.App.RefusalFixes.CouldNotOpen);
             CheckNothingClipped(notice, where + "Notice", scale, theme, workWidth, workHeight);
@@ -407,14 +398,14 @@ public sealed class TextScaleLayoutTests
         PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);
         PjLooks.Dress(w, mode);
         w.MaxHeight = workHeight;
-        _ = SettingsScenes.Answer(w, SharingProgramState.UpdateReady);   // the update's strip above the message, as the sharing check shows it
+        _ = SettingsScenes.Answer(w);
         Looks.ShowOutOfSight(w);
         Looks.LayOutAt(w, scale);
         string where = percent + "% text at " + (int)(scale * 100) + "% scaling: ";
         Assert.True(w.ActualWidth <= workWidth + 0.5, where + "the window is wider than the screen");
         foreach ((string sentence, bool problem) in new[] { (PjSettings.PermissionNotGiven, false), (SettingsScenes.ProblemSaid, true) })
         {
-            w.AStrips.ScrollToEnd();   // the person had scrolled the strip down to the update cards
+            w.AStrips.ScrollToEnd();   // the person had scrolled the strip down
             w.UpdateLayout();
             w.Say(sentence, problem);
             w.UpdateLayout();
@@ -442,7 +433,7 @@ public sealed class TextScaleLayoutTests
         PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);
         PjLooks.Dress(w, mode);
         w.MaxHeight = workHeight;
-        SettingsScenes.ProgramIs program = SettingsScenes.Answer(w, SharingProgramState.UpdateReady);   // sharing to update; this copy not replaced yet
+        SettingsScenes.ProgramIs program = SettingsScenes.Answer(w);   // this copy not replaced yet
         Looks.ShowOutOfSight(w);
         Looks.LayOutAt(w, scale);
         Assert.Equal(Visibility.Collapsed, w.AStale.Visibility);
@@ -460,7 +451,6 @@ public sealed class TextScaleLayoutTests
         Assert.False(w.APeople.IsEnabled);   // what is typed now could not be saved
         Assert.Same(w.AOpenNew, System.Windows.Input.Keyboard.FocusedElement);
         Assert.Equal(Visibility.Collapsed, w.AProblem.Visibility);   // the earlier message went with it
-        Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);   // and the update's strip: the new copy offers the update itself
         // the notice is the first thing in the window: whole, above the choices, and in no scrolling part, so nothing hides it
         Size client = Frame(w).RenderSize;
         Rect notice = Box(w.AStale, w);

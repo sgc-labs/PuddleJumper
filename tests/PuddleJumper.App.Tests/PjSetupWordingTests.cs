@@ -28,8 +28,8 @@ public sealed partial class PjSetupWordingTests
         { SetupStep.Ready, SetupJob.Update, SetupRefusal.None, 15 },
         { SetupStep.Ready, SetupJob.Repair, SetupRefusal.None, 19 },
         { SetupStep.Ready, SetupJob.Remove, SetupRefusal.None, 25 },
-        { SetupStep.Working, SetupJob.Install, SetupRefusal.None, 10 },
-        { SetupStep.Working, SetupJob.Update, SetupRefusal.None, 10 },
+        { SetupStep.Working, SetupJob.Install, SetupRefusal.None, 12 },   // the line says sharing is got ready too (+2, #278)
+        { SetupStep.Working, SetupJob.Update, SetupRefusal.None, 11 },
         { SetupStep.Working, SetupJob.Repair, SetupRefusal.None, 11 },
         { SetupStep.Working, SetupJob.Remove, SetupRefusal.None, 12 },
         { SetupStep.Done, SetupJob.Install, SetupRefusal.None, 20 },
@@ -94,11 +94,11 @@ public sealed partial class PjSetupWordingTests
         finally { w.MayClose = true; w.Close(); }
     });
 
-    /// <summary>The setup cannot tell whether sharing was ever set up, so an update's two lines about sharing say so only of sharing that was.</summary>
+    /// <summary>An update says what it does to sharing: a moment's stop for anyone using it, and then as it was, on or off.</summary>
     [Fact]
-    public void AnUpdateDoesNotSayThatSharingWasSetUp()
+    public void AnUpdateSaysSharingIsLeftAsItWas()
     {
-        Assert.Equal("If sharing was started on this PC, it carries on with the same settings and totals.", Assert.Single(W.Update.LearnMore));
+        Assert.Equal("If sharing is on, it stops for a moment and anyone using it moves to another volunteer's computer. Its settings and totals are kept.", Assert.Single(W.Update.LearnMore));
         Assert.Equal("Sharing is left as it was.", W.Done[SetupJob.Update].Line);
     }
 
@@ -155,62 +155,33 @@ public sealed partial class PjSetupWordingTests
     }
 
     /// <summary>
-    /// In a standard account a first install says that an administrator sets sharing up, before and after, not to open Puddle Jumper and do it: Set up there
-    /// could only refuse. An administrator, elevated or not, and a token Windows would not read get the usual words, and no other
-    /// page differs. The token is the setup program's own: Windows' type 1 is a token that is not split, 2 the full half of a split one, 3 the filtered half.
+    /// Every account signed in at the PC may start and stop sharing, so the install's pages say the same to each: nothing is shared until someone presses Start sharing,
+    /// and opening Puddle Jumper is the way to it. No page sends anyone to an administrator for it.
     /// </summary>
     [Fact]
-    public void AStandardAccountIsToldAnAdminSetsUpSharing()
+    public void TheInstallSaysTheSameToEveryAccount()
     {
-        SetupFacts standard = PjSetup.SetupWording.FactsFor(new Sgc.Core.ProcessToken(1, false));
-        SetupPage done = standard.Words.Done[SetupJob.Install];
-        Assert.Equal("An administrator has to start sharing.", done.Line);
-        Assert.Equal(W.Done[SetupJob.Install].Headline, done.Headline);
-        Assert.Equal(W.Done[SetupJob.Install].Primary, done.Primary);   // still opens the app, which says the same
-        foreach (SetupJob job in new[] { SetupJob.Update, SetupJob.Repair, SetupJob.Remove }) { Assert.Equal(W.Done[job], standard.Words.Done[job]); }
-        Assert.Equal("Open it to start sharing.", W.Done[SetupJob.Install].Line);
-        foreach (Sgc.Core.ProcessToken? administrator in new Sgc.Core.ProcessToken?[] { new(3, false), new(2, true), new(1, true), null })
+        foreach (PjSetup.SharingOnThisPc sharing in Enum.GetValues<PjSetup.SharingOnThisPc>())
         {
-            Assert.Same(PjSetup.SetupWording.Facts, PjSetup.SetupWording.FactsFor(administrator));
+            SetupWords words = PjSetup.SetupWording.FactsFor(sharing).Words;
+            Assert.Equal(W.Install, words.Install);
+            Assert.Equal(W.Done[SetupJob.Install], words.Done[SetupJob.Install]);
         }
+        Assert.Equal("Open it to start sharing.", W.Done[SetupJob.Install].Line);
         Assert.Contains(PjSetup.SetupWording.NothingYet, W.Install.Facts);
-        Assert.Contains("Nothing is shared until an administrator starts sharing.", standard.Words.Install.Facts);
-        Assert.DoesNotContain(PjSetup.SetupWording.NothingYet, standard.Words.Install.Facts);
-        Assert.Equal(W.Install.Facts.Count, standard.Words.Install.Facts.Count);
-        // under administrator protection the app offers Set up to the same token, so the setup says what the app does
-        Assert.Same(PjSetup.SetupWording.Facts, PjSetup.SetupWording.FactsFor(new Sgc.Core.ProcessToken(1, false), administratorProtection: true));
-        Assert.Equal("An administrator has to start sharing.", PjSetup.SetupWording.FactsFor(new Sgc.Core.ProcessToken(2, true), signedInIsAnother: true, administratorProtection: true).Words.Done[SetupJob.Install].Line);
-    }
-
-    /// <summary>
-    /// "Run as administrator" in a standard account, with an administrator's password: the setup's token is an administrator's, but "Open Puddle Jumper" starts
-    /// the app as the signed-in person, so the setup says what holds for any account. Not elevated, the app is started as the setup's own account.
-    /// </summary>
-    [Fact]
-    public void ElevatedAsAnotherAccountSaysAdminSetsUpSharing()
-    {
-        Assert.Equal("An administrator has to start sharing.", PjSetup.SetupWording.FactsFor(new Sgc.Core.ProcessToken(2, true), signedInIsAnother: true).Words.Done[SetupJob.Install].Line);
-        Assert.Same(PjSetup.SetupWording.Facts, PjSetup.SetupWording.FactsFor(new Sgc.Core.ProcessToken(3, false), signedInIsAnother: true));
-
-        Assert.True(PjSetup.SignedInAccount.IsAnother("PC", "Sam", "PC", "Admin"));
-        Assert.True(PjSetup.SignedInAccount.IsAnother("OTHER", "Sam", "PC", "Sam"));
-        Assert.False(PjSetup.SignedInAccount.IsAnother("pc", "sam", "PC", "Sam"));
-        Assert.False(PjSetup.SignedInAccount.IsAnother(null, null, "PC", "Sam"));   // Windows named nobody
-        Assert.False(PjSetup.SignedInAccount.IsAnother("", "", "PC", "Sam"));
-    }
-
-    /// <summary>The app and the setup each ask Windows about the account where they start; the words above are of no use to a person if they do not.</summary>
-    [Fact]
-    public void TheAppAndTheSetupAskWindowsAboutTheAccount()
-    {
-        DirectoryInfo? repository = new(AppContext.BaseDirectory);
-        while (repository is not null && !File.Exists(Path.Combine(repository.FullName, "src", "PuddleJumper.Setup", "Program.cs"))) { repository = repository.Parent; }
-        Assert.NotNull(repository);
-        string source = Path.Combine(repository.FullName, "src");
+        Assert.Contains("Each of them can start and stop sharing.", W.Install.LearnMore[0], StringComparison.Ordinal);
+        Assert.Contains("SetupWording.FactsFor(SharingService.Read())", File.ReadAllText(Repo.File("src/PuddleJumper.Setup/Program.cs")), StringComparison.Ordinal);
         Assert.Contains("AccountCanApprove = WindowsElevation.CanApproveItself() || WindowsElevation.AdministratorProtectionOn()",
-            File.ReadAllText(Path.Combine(source, "PuddleJumper.App", "App.xaml.cs")), StringComparison.Ordinal);
-        Assert.Contains("SetupWording.FactsFor(ProcessToken.OfThisProcess(), SignedInAccount.IsAnotherThanThisProcess(), WindowsElevation.AdministratorProtectionOn(), SharingService.Read())",
-            File.ReadAllText(Path.Combine(source, "PuddleJumper.Setup", "Program.cs")), StringComparison.Ordinal);
+            File.ReadAllText(Repo.File("src/PuddleJumper.App/App.xaml.cs")), StringComparison.Ordinal);   // the app still asks, for what only an administrator can approve
+    }
+
+    /// <summary>While it works, the line covers the last step too: getting sharing ready, or bringing it up to date, is part of the job and not a second one.</summary>
+    [Fact]
+    public void TheWorkingLinesCoverSharingToo()
+    {
+        Assert.Equal("Copying files and getting sharing ready", W.Working[SetupJob.Install].Line);
+        Assert.Equal("Replacing files and updating sharing", W.Working[SetupJob.Update].Line);
+        Assert.Equal("Putting back Puddle Jumper's files", W.Working[SetupJob.Repair].Line);   // a repair leaves sharing alone (installer\Package.wxs)
     }
 
     /// <summary>
@@ -287,9 +258,9 @@ public sealed partial class PjSetupWordingTests
     [Fact]
     public void TheWordsTheAppSaysTooAreTheAppsOwn()
     {
-        // whether the people who connect can reach this PC's files, in the very sentence Set up gives
-        Assert.Equal(SharingNotice.NoFiles, PjSetup.SetupWording.NoFiles);
-        Assert.Contains(SharingNotice.NoFiles, W.Install.Facts);
+        // whether the people who connect can reach this PC's files: the setup's first page and the app before the first start both say they cannot
+        Assert.Contains(PjSetup.SetupWording.NoFiles, W.Install.Facts);
+        Assert.Contains("cannot reach your files", PuddleJumper.Core.SnowflakeSummary.ReadyToStart.More, StringComparison.Ordinal);
         // that it is not made by the Tor Project (DESIGN_SYSTEM.md section 11), as the app's own sentence says it
         string tor = W.Install.LearnMore.Single(s => s.Contains("Tor Project", StringComparison.Ordinal));
         Assert.Contains(tor, SharingNotice.What, StringComparison.Ordinal);
@@ -515,8 +486,7 @@ public sealed partial class PjSetupWordingTests
     public void ThePagesSayWhatTheyMeanAndWhereTheNextStepIs()
     {
         Assert.Empty(W.Install.Line);   // the headline, then the three points: who it is installed for is behind Learn more
-        Assert.Equal("It is installed for every account on this PC.", W.Install.LearnMore[0]);
-        Assert.DoesNotContain(W.Install.LearnMore, s => s.Contains("everyone who uses", StringComparison.Ordinal));   // read as permission for everyone to share
+        Assert.StartsWith("It is installed for every account on this PC.", W.Install.LearnMore[0], StringComparison.Ordinal);
         Assert.Contains("Nothing is shared until you press Start sharing.", W.Install.Facts);
 
         Assert.Equal("Sharing it started stops and is removed.", W.Remove.Line);

@@ -45,6 +45,7 @@ public sealed class PjQuotedSentencesTests
             ["Gaps that remain"] = "a section of the helper page",
             ["What the virtual machine run showed"] = "a section of the packaging page",
             ["Still to run in the virtual machines"] = "a list in the packaging page",
+            ["Exactly what is shared"] = "a title of an earlier version, in a dated list of what was found",
             ["To update, install the next version over this one."] = "the 0.8.0 beta page's words, as published",
             ["Steps to publish"] = "a section of the packaging page",
             ["Signing"] = "a section of the packaging page",
@@ -69,6 +70,7 @@ public sealed class PjQuotedSentencesTests
             ["no GeoIP files set: countries show as ??"] = "a log line of the host",
             ["the GeoIP files could not be read, countries show as ??"] = "a log line of the host",
             ["unknown key"] = "an error of the host",
+            ["Nobody who connects can reach your files through Puddle Jumper."] = "the setup window's words (SetupWording.NoFiles)",
             ["N connections finished, X traffic"] = "wording that must not be used",
             ["works with everyone"] = "wording that must not be used",
             ["continues by itself when a new period starts"] = "the older sentence, named as untrue",
@@ -208,15 +210,13 @@ public sealed class PjQuotedSentencesTests
             yield return h.Done;
             yield return h.Failed;
         }
-        foreach (SharingProgramState state in Enum.GetValues<SharingProgramState>()) { yield return SettingsWindow.MeteredFirstText(state); }   // put together from a button's label
+        yield return SettingsWindow.MeteredFirstText;
         foreach (ConfirmCopies.Real q in ConfirmCopies.Questions)
         {
             yield return q.Copy.Question;
             yield return q.Copy.Line;
             yield return q.Copy.More;
         }
-        foreach (string p in SetupNotice.LinesFor(true).Concat(SetupNotice.ParagraphsFor(true)).Concat(SetupNotice.ParagraphsFor(false))
-            .Concat(SetupNotice.LinesFor(true, home: true)).Concat(SetupNotice.ParagraphsFor(true, home: true)).Concat(SetupNotice.ParagraphsFor(false, home: true))) { yield return p; }
         foreach (ElevatedWhy why in ElevatedReasons.All) { yield return ElevatedReasons.Say(why); }
         foreach (SupportStep step in Enum.GetValues<SupportStep>()) { yield return SupportVocabulary.SentenceOf(step); }   // the progress window's sentences
         foreach (SupportError e in Enum.GetValues<SupportError>()) { yield return RecordWords(e); }
@@ -236,7 +236,7 @@ public sealed class PjQuotedSentencesTests
         foreach (Type t in new[]
         {
             typeof(MainWindow), typeof(SettingsWindow), typeof(AboutWindow), typeof(SupportReportFile), typeof(PjShell), typeof(AppUninstall), typeof(UpdatedWhileOpen),
-            typeof(SharingNotice), typeof(PauseNotes), typeof(SetupNotice), typeof(ElevatedLauncher), typeof(ElevatedRunner), typeof(ElevatedFlow), typeof(ElevatedProgressModel), typeof(TrayModel),
+            typeof(SharingNotice), typeof(SwitchNotes), typeof(SnowflakeSummary), typeof(ElevatedLauncher), typeof(ElevatedRunner), typeof(ElevatedFlow), typeof(ElevatedProgressModel), typeof(TrayModel),
         })
         {
             foreach (FieldInfo f in t.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic).Where(f => f.IsLiteral && f.FieldType == typeof(string)))
@@ -400,8 +400,8 @@ public sealed class PjQuotedSentencesTests
     [InlineData("Helping 3 people")]
     [InlineData("Helping 1 person")]
     [InlineData("Not running")]
-    [InlineData("Sharing has not been started on this PC.")]
-    [InlineData("Not sharing yet")]
+    [InlineData("Ready to start")]
+    [InlineData("Sharing is switched off on this PC.")]
     [InlineData("Nothing is wrong, and nothing needs changing.")]
     [InlineData("Open Puddle Jumper when I sign in to Windows")]
     [InlineData("Remove Puddle Jumper...")]
@@ -437,9 +437,9 @@ public sealed class PjQuotedSentencesTests
     [Fact]
     public void DocsPromiseAButtonOnlyWhenThereIsOne()
     {
-        // Paused on battery, Paused: this connection is metered and Paused for now offer no button; Something went wrong offers the log file, Needs an update the download page
+        // sharing's own pauses offer Stop sharing; Something went wrong offers the log file, Needs an update the download page
         ProxyState[] none = [.. Enum.GetValues<ProxyState>().Where(s => SnowflakeServiceControl.ActionFor(new SnowflakeReading { State = s }) == ControlAction.None)];
-        Assert.Equal([ProxyState.PausedOnBattery, ProxyState.PausedOnMetered, ProxyState.PausedByCap], none);
+        Assert.Empty(none);
         string listing = File.ReadAllText(Repo.File("docs/puddle-jumper-store-listing.md"));
         string notes = File.ReadAllText(Repo.File("docs/release-notes-puddle-jumper-0.9.0.md"));
         Assert.DoesNotContain("offers the button for it", listing, StringComparison.Ordinal);
@@ -515,10 +515,11 @@ public sealed class PjQuotedSentencesTests
     }
 
     [Fact]
-    public void DocsCountFiveHelperJobsLikeTheAllowlist()
+    public void DocsCountTheHelpersJobsLikeTheAllowlist()
     {
-        Assert.Equal(5, SnowflakeOperations.Allowlist(AppContext.BaseDirectory).Count);
+        Assert.Equal(3, SnowflakeOperations.Allowlist(AppContext.BaseDirectory).Count);
         string notes = File.ReadAllText(Repo.File(Documents().Single(d => d.EndsWith("0.9.0.md", StringComparison.Ordinal))));
+        // the notes of 0.9.0 describe that version, whose helper did five
         Assert.Contains("does one of five jobs", notes, StringComparison.Ordinal);
         Assert.Contains("| Five jobs, one at a time", notes, StringComparison.Ordinal);
         Assert.DoesNotContain("Four jobs", notes, StringComparison.Ordinal);

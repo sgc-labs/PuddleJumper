@@ -63,18 +63,21 @@ public sealed class WordBudgetTests
 
     // the budget of each window: what is on show when it opens (docs\design\puddle-jumper-design.md, "Word budget")
     [Theory]
-    [InlineData("not set up", 18)]
+    [InlineData("ready to start", 30)]   // who connects and what they see, on show before the first Start
     [InlineData("needs administrator", 18)]
+    [InlineData("sharing, no numbers", 18)]
+    [InlineData("stopped, no numbers", 18)]
+    [InlineData("needs putting right", 18)]
+    [InlineData("switched off", 20)]
     [InlineData("ready", 35)]
     [InlineData("limited", 37)]
     [InlineData("helping", 33)]   // 30 until it said that sharing is working
-    [InlineData("paused", 35)]
+    [InlineData("stopped", 39)]   // 35 until it said since when it is off
     [InlineData("warning", 37)]
     [InlineData("problem", 39)]   // 30 until its footer had the record's button; "data used" is a word longer on each tile
     [InlineData("program missing", 21)]
     [InlineData("program and copy missing", 24)]   // 20 until the line said which part is gone too (#260)
     [InlineData("program blocked", 27)]   // 23 until the line named the file and Check again came beside the button, 25 until it said whose file it is (#279)
-    [InlineData("left behind", 28)]
     public void TheMainWindowStaysWithinItsBudgetInEveryState(string state, int budget) => Sta.Run(() =>
     {
         MainMockState mock = MainMockState.All.Single(s => s.Name == state);
@@ -110,7 +113,7 @@ public sealed class WordBudgetTests
         ["limited"] = Counted(ProxyState.Running, nat: "moderate"),
         ["helping"] = Counted(ProxyState.Running, people: 3),
         ["helping, limited"] = Counted(ProxyState.Running, nat: "moderate", people: 3),
-        ["paused"] = Counted(ProxyState.PausedByUser),
+        ["stopped"] = Counted(ProxyState.PausedByUser) with { Stop = new StopFound(true, Taken.AddDays(-2)) },
         ["warning"] = Counted(ProxyState.Running, brokerOk: false),
         ["warning, helping"] = Counted(ProxyState.Running, people: 3, brokerOk: false),
         ["warning, limited"] = Counted(ProxyState.Running, nat: "moderate", brokerOk: false),
@@ -120,7 +123,7 @@ public sealed class WordBudgetTests
     };
 
     /// <summary>The real main window in a state, laid out and counted: the budget is held by the window the person gets, not only by the mock-up. The words on show, and the words behind Learn more.</summary>
-    /// <param name="state">A key of <see cref="RealStates"/>, "not set up" or "checking".</param>
+    /// <param name="state">A key of <see cref="RealStates"/>, a state of <see cref="MainMockState.WithoutReading"/>, "not answering yet" or "checking".</param>
     /// <param name="culture">The language of the time and the date (a 12-hour clock says "AM" or "PM", which is a word).</param>
     /// <param name="note">What a button press just said, in the place of the state's own line, or null.</param>
     private static (int Shown, int Behind, int LineWords) RealMain(string state, string culture = "en-US", string? note = null)
@@ -129,9 +132,8 @@ public sealed class WordBudgetTests
         System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo(culture);   // this test's own thread: Sta.Run gives each test one
         try
         {
-            ProxyStatus? without = MainMockState.WithoutProgram(state);
-            MainWindow w = new(without ?? new ProxyStatus { AccountCanApprove = state != "needs administrator" });
-            if (state is "not set up" or "needs administrator") { w.NoteNotInstalled(); }
+            ProxyStatus? without = MainMockState.WithoutReading(state);
+            MainWindow w = new(without ?? new ProxyStatus());
             if (without is not null) { w.ApplyView(without.Show(null, Taken)); }
             else if (state == "not answering yet")
             {
@@ -139,7 +141,7 @@ public sealed class WordBudgetTests
                 _ = status.Observe(null, Taken, forWindow: true);
                 w.ApplyView(status.Observe(null, Taken + ProxyStatus.WindowPatience, forWindow: true)!);
             }
-            else if (state != "checking") { w.Apply(state is "not set up" or "needs administrator" ? null : RealStates[state], Taken); }
+            else if (state != "checking") { w.Apply(RealStates[state], Taken); }
             if (note is not null) { w.Note(note); }
             Looks.ShowOutOfSight(w);
             FrameworkElement content = (FrameworkElement)w.Content;
@@ -164,14 +166,18 @@ public sealed class WordBudgetTests
     [Theory]
     [InlineData("checking", 10)]
     [InlineData("not answering yet", 21)]
-    [InlineData("not set up", 18)]
+    [InlineData("ready to start", 30)]   // who connects and what they see, on show before the first Start
     [InlineData("needs administrator", 18)]
+    [InlineData("sharing, no numbers", 18)]
+    [InlineData("stopped, no numbers", 18)]
+    [InlineData("needs putting right", 18)]
+    [InlineData("switched off", 20)]
     [InlineData("ready", 35)]
     [InlineData("limited", 37)]
     [InlineData("helping", 33)]   // 30 until it said that sharing is working
     [InlineData("helping, limited", 37)]
     [InlineData("ready, past months", 37)]
-    [InlineData("paused", 35)]
+    [InlineData("stopped", 39)]   // 35 until it said since when it is off
     [InlineData("warning", 37)]
     [InlineData("warning, helping", 36)]
     [InlineData("warning, limited", 37)]
@@ -181,7 +187,6 @@ public sealed class WordBudgetTests
     [InlineData("program missing", 21)]
     [InlineData("program and copy missing", 24)]
     [InlineData("program blocked", 27)]
-    [InlineData("left behind", 28)]
     public void RealMainWindowFitsBudgetInEveryCulture(string state, int budget) => Sta.Run(() =>
     {
         foreach (string culture in Cultures)
@@ -193,13 +198,17 @@ public sealed class WordBudgetTests
     });
 
     [Theory]
-    [InlineData("not set up", 5, 40)]
+    [InlineData("ready to start", 5, 80)]   // every other fact a person might refuse over
+    [InlineData("sharing, no numbers", 5, 40)]
+    [InlineData("stopped, no numbers", 5, 40)]
+    [InlineData("needs putting right", 5, 40)]
+    [InlineData("switched off", 5, 40)]
     [InlineData("needs administrator", 5, 40)]
     [InlineData("ready", 5, 104)]
     [InlineData("limited", 5, 127)]
     [InlineData("helping", 5, 104)]
     [InlineData("helping, limited", 5, 127)]
-    [InlineData("paused", 5, 40)]
+    [InlineData("stopped", 5, 40)]
     [InlineData("warning", 5, 65)]
     [InlineData("warning, helping", 5, 65)]
     [InlineData("warning, limited", 5, 65)]
@@ -209,7 +218,6 @@ public sealed class WordBudgetTests
     [InlineData("program missing", 5, 40)]
     [InlineData("program and copy missing", 5, 40)]
     [InlineData("program blocked", 5, 40)]
-    [InlineData("left behind", 5, 40)]
     public void TheExplanationIsBehindLearnMoreAndIsNotAnEssay(string state, int least, int most) => Sta.Run(() =>
     {
         (_, int behind, _) = RealMain(state);
@@ -224,15 +232,14 @@ public sealed class WordBudgetTests
     {
         Dictionary<string, int> budget = new()
         {
-            ["not set up"] = 18, ["ready"] = 35, ["limited"] = 37, ["helping"] = 33, ["helping, limited"] = 37, ["paused"] = 35,
+            ["ready to start"] = 30, ["ready"] = 35, ["limited"] = 37, ["helping"] = 33, ["helping, limited"] = 37, ["stopped"] = 39,
             ["warning"] = 37, ["warning, helping"] = 36, ["warning, limited"] = 37, ["warning, tries again"] = 37, ["warning, unreachable"] = 38, ["problem"] = 39,
         };
         IReadOnlyList<string> notes = [.. MainWindow.AllNotes];
         Assert.True(notes.Count >= 8, "the notes were not found");   // five service answers worth a note, and the window's own three
         foreach (string note in notes)
         {
-            // a line aims for eight words; the refused start says in full what to do, as clear beats short there, and wraps to a second line
-            int words = note == SnowflakeServiceControl.SwitchedOffInWindows ? 15 : 8;
+            const int words = 8;   // a line aims for eight words
             Assert.InRange(note.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 1, words);
             foreach ((string state, int most) in budget)
             {
@@ -283,22 +290,19 @@ public sealed class WordBudgetTests
     /// The real Settings window with a countries report that the window itself looks up (so its own Loaded handler can only say the same), laid out and counted: the
     /// words on show as it opens and the words behind its "i" buttons.
     /// </summary>
-    private static (int Shown, int Behind) RealSettings(bool installed, SnowflakeSettings settings, int? speed, GeoIpReport? report, bool battery = true, bool standard = false, bool leftBehind = false)
+    private static (int Shown, int Behind) RealSettings(bool installed, SnowflakeSettings settings, int? speed, GeoIpReport? report, bool battery = true, bool standard = false)
     {
         Sta.UseDispatcherContext();
         using IDisposable power = BatteryPresence.Force(battery);   // read as the window is made: "Pause on battery" is there only on a PC that has a battery
         SettingsWindow w = new(settings, speed, signIn: installed ? false : null)
         {
             ProgramCheck = new NeverReplaced(),
-            ReadSharingProgram = _ => Task.FromResult(leftBehind ? SharingProgramState.NotSetUp : SharingProgramState.UpToDate),
             ReadCountries = (_, _) => Task.FromResult(report),
         };
         if (installed) { w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null); }   // the installed copy's second removal button
         if (standard) { w.ForStandardAccount(); }
-        if (leftBehind) { w.ForLeftBehind(); }
         Looks.ShowOutOfSight(w);
-        if (leftBehind) { Looks.Settle(w); }   // no countries to look at
-        else { Assert.True(Sta.Until(() => w.ACountryText.Visibility == Visibility.Visible), "the countries report was never shown"); }   // so the count is of the state that is meant
+        Assert.True(Sta.Until(() => w.ACountryText.Visibility == Visibility.Visible), "the countries report was never shown");   // so the count is of the state that is meant
         FrameworkElement content = (FrameworkElement)w.Content;
         int shown = Words(content);
         foreach (ToggleButton glyph in Looks.Walk(w).OfType<ToggleButton>().Where(g => g.Style == g.TryFindResource("Brand.Style.InfoGlyph"))) { glyph.IsChecked = true; }
@@ -312,31 +316,20 @@ public sealed class WordBudgetTests
     // Change the number and the design table together.
     public static TheoryData<string, bool, bool, bool, int, string, bool> SettingsStates => new()
     {
-        { "usual", false, false, false, 64, "current", true },
+        { "usual", false, false, false, 61, "current", true },
         { "standard account", false, false, false, 76, "current", true },
         { "standard account, installed copy", true, false, false, 92, "current", true },
-        { "usual, installed copy", true, false, false, 83, "current", true },
-        { "usual, no battery", false, false, false, 61, "current", false },
-        { "speed unreadable", false, false, true, 74, "current", true },
-        { "spread ticked", false, true, false, 80, "current", true },
-        { "speed limit on", false, false, false, 70, "current", true },
-        { "country button", false, false, false, 71, "missing", true },
-        { "countries could not be checked", false, false, false, 67, "none", true },
-        { "list of countries old", false, false, false, 73, "old", true },
-        { "everything at once", true, true, false, 114, "old", true },
-        { "everything at once, speed unreadable", true, true, true, 112, "none", true },
+        { "usual, installed copy", true, false, false, 81, "current", true },
+        { "usual, no battery", false, false, false, 58, "current", false },
+        { "speed unreadable", false, false, true, 71, "current", true },
+        { "spread ticked", false, true, false, 77, "current", true },
+        { "speed limit on", false, false, false, 67, "current", true },
+        { "country button", false, false, false, 67, "missing", true },
+        { "countries could not be checked", false, false, false, 64, "none", true },
+        { "list of countries old", false, false, false, 70, "old", true },
+        { "everything at once", true, true, false, 112, "old", true },
+        { "everything at once, speed unreadable", true, true, true, 110, "none", true },
     };
-
-    // Part of sharing left behind: the limits, the logs and the countries are not shown, so it says less than the usual window; held exactly like the others.
-    [Theory]
-    [InlineData(false, 27, 101)]
-    [InlineData(true, 46, 101)]
-    public void LeftBehindSettingsHoldsItsWordBudget(bool installed, int budget, int behindBudget) => Sta.Run(() =>
-    {
-        (int shown, int behind) = RealSettings(installed, SnowflakeSettings.Default(SnowflakePorts.Lowest), 0, CountsCurrent, leftBehind: true);
-        Assert.True(shown <= budget && shown >= budget - 1 && behind <= behindBudget && behind >= behindBudget - 1,
-            $"left behind (installed {installed}): {shown} words on show, budget {budget}; {behind} words behind the glyphs, budget {behindBudget}");
-    });
 
     [Theory]
     [MemberData(nameof(SettingsStates))]
@@ -363,7 +356,6 @@ public sealed class WordBudgetTests
         SettingsWindow w = new(Spread, 20)
         {
             ProgramCheck = new NeverReplaced(),
-            ReadSharingProgram = _ => Task.FromResult(SharingProgramState.UpToDate),
             ReadCountries = (_, _) => Task.FromResult<GeoIpReport?>(ListOld),
         };
         Looks.ShowOutOfSight(w);
@@ -403,51 +395,6 @@ public sealed class WordBudgetTests
         Assert.InRange(spread - usual, 1, 24);
     });
 
-    /// <summary>
-    /// The setup notice's budget: its heading, its lines (who connects, what they and the Tor Project's, Google's and BlackBerry's servers can see, no data or speed limit unless one is set and
-    /// the rest of what is agreed), the band, "Exactly what is shared", the last line under it (that Windows asks next) and the two buttons, and on a PC with a battery one more line, to remove sharing in Settings before going to work,
-    /// school or a country that blocks Tor (107 on a PC with none; both were 5 words fewer until the line about Pause said a restart ends it, #252, one more until the heading "Set up sharing?" became "Start sharing?", #277,
-    /// and 5 fewer until the line about Google's and BlackBerry's servers said what they do, "that help find this address", #279). It is larger than the other windows' because it may not leave out a fact a person might refuse over, and it is the true
-    /// number (docs\design\puddle-jumper-design.md, section 10).
-    /// </summary>
-    private const int SetupNoticeBudget = 122;
-
-    /// <summary>The same on a PC with no battery, which has no travel line.</summary>
-    private const int SetupNoticeBudgetNoBattery = 107;
-
-    [Fact]
-    public void SetupNoticeMockFitsBudgetWithDetailsBehind() => Sta.Run(() =>
-    {
-        int shown = Shown(BrandMode.Light, new SetupNoticeMock());
-        Assert.InRange(shown, SetupNoticeBudget - 1, SetupNoticeBudget);
-        Assert.True(Behind(BrandMode.Light, new SetupNoticeMock(), new SetupNoticeMock()) >= 120, "the full account is still there, behind its disclosure");
-    });
-
-    /// <summary>The real setup notice, laid out and counted: the budget is held by the window the person gets (the same words as the mock-up, which reads them from it).</summary>
-    [Fact]
-    public void RealSetupNoticeFitsBudgetWithAndWithoutBattery() => Sta.Run(() =>
-    {
-        PuddleJumper.App.SetupNoticeWindow w = new();
-        Looks.ShowOutOfSight(w);
-        FrameworkElement content = (FrameworkElement)w.Content;
-        int shown = Words(content);
-        w.AExact.IsExpanded = true;
-        w.UpdateLayout();
-        int behind = Words(content) - shown;
-        w.Close();
-        Assert.True(shown <= SetupNoticeBudget, $"{shown} words on show in the real setup notice, budget {SetupNoticeBudget}");
-        Assert.True(shown >= SetupNoticeBudget - 1, $"{shown} words is too few for the window: a fact a person might refuse over was left out (budget {SetupNoticeBudget})");
-        Assert.True(behind >= 120, $"{behind} words behind Exactly what is shared: the account was cut");
-        using (BatteryPresence.Force(false))
-        {
-            PuddleJumper.App.SetupNoticeWindow none = new();
-            Looks.ShowOutOfSight(none);
-            int without = Words((FrameworkElement)none.Content);
-            none.Close();
-            Assert.InRange(without, SetupNoticeBudgetNoBattery - 1, SetupNoticeBudgetNoBattery);   // no travel line on a PC with no battery
-        }
-    });
-
     /// <summary>A real confirmation counted as it opens: the question, one line and the buttons, with Learn more closed.</summary>
     private static (int Shown, int Behind) RealConfirm(Sgc.Shell.ConfirmCopy copy)
     {
@@ -469,32 +416,21 @@ public sealed class WordBudgetTests
     /// </summary>
     private static readonly Dictionary<string, (int Shown, int Behind)> QuestionBudgets = new()
     {
-        ["Remove sharing"] = (34, 23),   // that Puddle Jumper stays is on the line; Learn more says another app's sharing is left (30 and 23 until #251 said whose files are deleted; 24 behind until "set it up again" became "start sharing again", #277)
-        ["Remove Puddle Jumper (package)"] = (38, 39),   // 40 behind until "set it up again" became "start sharing again" (#277)
-        ["Remove Puddle Jumper (installed apps)"] = (48, 44),   // 40 until the Windows 11 three dots; 45 behind until "set it up again" became "start sharing again" (#277)
+        ["Remove Puddle Jumper"] = (34, 30),
+        ["Remove Puddle Jumper (helping nobody)"] = (25, 30),   // stopped or not started: nobody moves, so the line says only what is deleted
         ["Delete the logs (button)"] = (29, 13),
         ["Delete the logs (turning logs off)"] = (38, 13),
         ["Delete the logs (button, other changes saved with it)"] = (39, 13),
-        ["Update Snowflake"] = (35, 23),   // what the update does to people being helped, as tested; #214: what Snowflake is
-        ["Finish updating Snowflake"] = (30, 17),
-        ["Replace Snowflake"] = (35, 38),   // as Update Snowflake, and that the version that comes back may be older
-        ["Put back Snowflake"] = (32, 23),   // the program gone, copied again from the app's folder
-        ["Remove what is left"] = (22, 23),
-        ["Remove another account's sharing"] = (34, 31),   // set up under another Windows account: it goes for every account (32 behind until "set it up again" became "start sharing again", #277)
-        ["Remove sharing (helping nobody)"] = (25, 23),   // paused, stopped or not started: nobody moves, so the line says only what is deleted; Learn more as the running form (#277)
-        ["Remove Puddle Jumper (package, helping nobody)"] = (31, 39),   // the same rule; Learn more as the running form (#277)
-        ["Remove Puddle Jumper (installed apps, helping nobody)"] = (41, 44),
-        ["Remove another account's sharing (helping nobody)"] = (25, 31),
         ["Open the new version"] = (26, 0),
         ["Close Settings without saving"] = (16, 0),
-        ["Update the list of countries"] = (39, 23),   // the paused case is on the line, with who is moved; 22 behind until it said what the list is for (#260)
-        ["Add the list of countries"] = (39, 23),
+        ["Update the list of countries"] = (30, 23),   // 22 behind until it said what the list is for (#260)
+        ["Add the list of countries"] = (30, 23),
         ["Changed number of people"] = (41, 6),   // the save goes straight to the helper: Learn more says Windows asks for permission next (39 and none behind until then, #284)
         ["Tor bridge warning"] = (42, 14),   // the heading says what was found and the line what it means; what a bridge is went behind Learn more (67 on show and none behind until #277)
         ["Tor unreadable warning"] = (68, 0),   // 85 until the heading said what was found (#277)
         ["Tor could not be checked warning"] = (63, 0),   // 92 until the heading said what was found (#277)
-        ["Tor found after all"] = (75, 6),   // 88 until the heading said what was found (#277); asked after the helper found Tor, its yes goes straight to Windows' prompt and Learn more says so (73 and none behind until #284)
-        ["Tor bridge found after all"] = (42, 20),   // as Tor bridge warning, and Learn more also says Windows asks for permission next (#284)
+        ["Tor could not be checked warning, before Windows asks"] = (65, 6),   // its yes goes straight to Windows' prompt, and Learn more says so
+        ["Tor bridge warning, before Windows asks"] = (42, 20),   // as Tor bridge warning, and Learn more also says Windows asks for permission next (#284)
     };
 
     [Fact]
@@ -512,7 +448,6 @@ public sealed class WordBudgetTests
         }
         Assert.Equal(PuddleJumper.App.Tests.ConfirmCopies.Questions.Count, QuestionBudgets.Count);
         Assert.True(wrong.Count == 0, string.Join("; ", wrong) + " | " + string.Join("; ", measured));
-        Assert.True(QuestionBudgets["Remove sharing"].Shown <= 34, "the design's removal question stays within 34 words");   // 28 until #126 put who is moved to another volunteer's computer on the line
     });
 
     [Fact]

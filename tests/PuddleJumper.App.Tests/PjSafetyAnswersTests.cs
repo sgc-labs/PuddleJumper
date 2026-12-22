@@ -49,52 +49,53 @@ public sealed class PjSafetyAnswersTests
         // the address: the same three as the small print, and the VPN request as the main window says it
         Assert.Contains("the Tor Project's servers", SharingNotice.Address, StringComparison.Ordinal);
         Assert.Contains("one run by Google and one by BlackBerry", SharingNotice.Address, StringComparison.Ordinal);
-        Assert.Contains("pause sharing while the VPN is connected, as the Tor Project asks", PuddleJumper.Core.SnowflakeSummary.VpnMore, StringComparison.Ordinal);
+        Assert.StartsWith("Stop sharing while a VPN is connected", PuddleJumper.Core.SnowflakeSummary.VpnMore, StringComparison.Ordinal);
+        Assert.EndsWith("Stop sharing while a VPN is connected, as the Tor Project asks.", SafetyAnswers.All[4].Reply, StringComparison.Ordinal);
         // data: the switches it names are the ones Settings has
         string settings = File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml"));
         foreach (string name in new[] { "Limit data each month", "Limit people at once", "Limit speed" }) { Assert.Contains($"Content=\"{name}\"", settings, StringComparison.Ordinal); }
-        // travel: remove, not pause, with the button Settings has
-        Assert.Contains("Content=\"Remove sharing…\"", settings, StringComparison.Ordinal);
-        Assert.Contains("in a country that blocks Tor, open Settings and press Remove sharing.", SafetyAnswers.All[^1].Reply, StringComparison.Ordinal);
+        // travel: a stop lasts through a restart, so the button in the window and the tray is all it takes
+        Assert.Equal("Press " + PuddleJumper.Core.TrayModel.StopSharing + " before you go. It stays off, even after a restart.", SafetyAnswers.All[^1].Reply);
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void AStandardAccountIsSentToNoButtonItDoesNotHave(bool mayPause) => Sta.Run(() =>
+    public void AStandardAccountIsSentToNoButtonItDoesNotHave(bool mayStop) => Sta.Run(() =>
     {
-        IReadOnlyList<SafetyAnswers.Answer> answers = SafetyAnswers.ForStandardAccount(mayPause);
+        IReadOnlyList<SafetyAnswers.Answer> answers = SafetyAnswers.ForStandardAccount(mayStop);
         Assert.Equal(SafetyAnswers.All.Select(a => a.Question), answers.Select(a => a.Question));
         Assert.All(answers, a => Assert.InRange(a.Reply.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 10, 40));
         string all = string.Join(" ", answers.Select(a => a.Text));
-        Assert.DoesNotContain("Settings", all, StringComparison.Ordinal);   // it can change no limit and remove nothing there
+        Assert.DoesNotContain("Settings", all, StringComparison.Ordinal);   // it can change no limit there
         Assert.Contains("An administrator can limit data each month, people at once", answers[2].Reply, StringComparison.Ordinal);
-        Assert.EndsWith("ask an administrator to remove sharing.", answers[^1].Reply, StringComparison.Ordinal);
-        Assert.Equal(mayPause, answers[4] == SafetyAnswers.All[4]);
-        Assert.Equal(!mayPause, answers[4].Reply.Contains("The account that first started sharing should pause it while a VPN is connected", StringComparison.Ordinal));
+        Assert.Equal(mayStop, answers[^1] == SafetyAnswers.All[^1]);
+        Assert.Equal(!mayStop, answers[^1].Reply.StartsWith("Ask an administrator to stop sharing before you go.", StringComparison.Ordinal));
+        Assert.Equal(mayStop, answers[4] == SafetyAnswers.All[4]);
+        Assert.Equal(!mayStop, answers[4].Reply.Contains("An administrator should stop sharing while a VPN is connected", StringComparison.Ordinal));
         PjAbout w = new(_ => null, Path.GetTempPath(), () => true);
-        w.ForStandardAccount(mayPause);
+        w.ForStandardAccount(mayStop);
         Assert.Equal(answers.Select(a => a.Text), w.Answers);
         int legal = w.AAnswers.Children.IndexOf(w.ALegalFaq);
         Assert.Equal(SafetyAnswers.Legal.Text, System.Windows.Automation.AutomationProperties.GetName((TextBlock)w.AAnswers.Children[legal - 1]));
         w.Close();
     });
 
-    /// <summary>The main window gives About the account it runs as, asking Windows about pausing only for a standard one.</summary>
+    /// <summary>The main window gives About the account it runs as, asking Windows about Start and Stop only for a standard one.</summary>
     [Theory]
     [InlineData(true, true)]
     [InlineData(false, true)]
     [InlineData(false, false)]
-    public void AboutIsOpenedForTheAccount(bool canApprove, bool mayPause) => Sta.Run(() =>
+    public void AboutIsOpenedForTheAccount(bool canApprove, bool mayStop) => Sta.Run(() =>
     {
         int asked = 0;
-        PjWindow main = new(new ProxyStatus { AccountCanApprove = canApprove, MayControl = () => { asked++; return mayPause; } });
+        PjWindow main = new(new ProxyStatus { AccountCanApprove = canApprove, MayControl = () => { asked++; return mayStop; } });
         IReadOnlyList<string> shown = [];
         main.ShowModal = window => { shown = ((PjAbout)window).Answers; window.Close(); return true; };
         Looks.ShowOutOfSight(main);
         int before = asked;
         Click(main.AAbout);
-        Assert.Equal((canApprove ? SafetyAnswers.All : SafetyAnswers.ForStandardAccount(mayPause)).Select(a => a.Text), shown);
+        Assert.Equal((canApprove ? SafetyAnswers.All : SafetyAnswers.ForStandardAccount(mayStop)).Select(a => a.Text), shown);
         Assert.Equal(canApprove ? 0 : 1, asked - before);
         main.Close();
     });

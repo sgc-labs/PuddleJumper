@@ -83,7 +83,7 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
         }
 
         // every label, box and button of the choices is whole once scrolled to, and inside the choices across
-        foreach (FrameworkElement part in Visuals(w.AScroll).OfType<FrameworkElement>().Where(e => e.IsVisible && e.Name.Length > 0 && e is TextBlock or ButtonBase or TextBox && !Inside(e, w.AUpdateNow)))
+        foreach (FrameworkElement part in Visuals(w.AScroll).OfType<FrameworkElement>().Where(e => e.IsVisible && e.Name.Length > 0 && e is TextBlock or ButtonBase or TextBox))
         {
             part.BringIntoView();
             w.UpdateLayout();
@@ -149,7 +149,7 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
                 {
                     Assert.True(w.MinWidth > 460, $"{percent}%: the smallest width ({w.MinWidth}) did not grow with the text");
                 }
-                CheckWhole(w, $"{percent}% text, {theme}, {(replaced ? "replaced while open" : "sharing to update")}");
+                CheckWhole(w, $"{percent}% text, {theme}, {(replaced ? "replaced while open" : "a problem said")}");
                 w.Close();
             }
         }

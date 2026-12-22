@@ -26,7 +26,7 @@ public sealed class PjSmallestWindowsTests(ITestOutputHelper output)
     private static readonly int[] Percents = [100, 125, 150, 175, 200, 225];
 
     private static readonly bool[] Opens = [false, true];
-    private static readonly (bool, bool)[] Cases = [(false, false), (true, false), (true, true)];
+    private static readonly (bool, bool)[] Cases = [(false, false), (true, false), (true, true)];   // a wrong number under its box, and a message in the strip as well
 
     public static TheoryData<int> Sizes()
     {
@@ -99,38 +99,14 @@ public sealed class PjSmallestWindowsTests(ITestOutputHelper output)
 
     [Theory]
     [MemberData(nameof(Sizes))]
-    public void TheSetupNoticeKeepsItsQuestionAndLinesInViewAtItsSmallest(int percent) => Sta.Run(() =>
+    public void SettingsKeepsFourLinesOfChoicesInViewAtItsSmallestWithAnErrorShowing(int percent) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(percent);
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 3840, 2160));
         foreach (BrandMode mode in PjLooks.All)
         {
             using IDisposable look = PjLooks.Force(mode);
-            foreach (bool open in Opens)
-            {
-                SetupNoticeWindow w = new();
-                PjLooks.Dress(w, mode);
-                AtItsSmallest(w);
-                w.AExact.IsExpanded = open;
-                w.UpdateLayout();
-                double wanted = w.AHeading.ActualHeight + (3 * BodyLine(w));
-                CheckBody(w, w.AScroll, [w.ACancel, w.ASetUp], wanted, $"setup notice, {percent}%, {mode}, account {(open ? "open" : "closed")}");
-                Assert.True(Box(w.AHeading, w).Bottom <= Box(w.AScroll, w).Bottom + 0.5, $"{mode}: the question is not in view");
-                w.Close();
-            }
-        }
-    });
-
-    [Theory]
-    [MemberData(nameof(Sizes))]
-    public void SettingsKeepsFourLinesOfChoicesInViewAtItsSmallestWithAnErrorAndAnUpdateShowing(int percent) => Sta.Run(() =>
-    {
-        using IDisposable size = TextScale.Force(percent);
-        using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 3840, 2160));
-        foreach (BrandMode mode in PjLooks.All)
-        {
-            using IDisposable look = PjLooks.Force(mode);
-            foreach ((bool problem, bool update) in Cases)
+            foreach ((bool problem, bool said) in Cases)
             {
                 SettingsWindow w = new(new SnowflakeSettings(10, 12345, 0, 1, true, true), 0, signIn: null);
                 w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);
@@ -142,13 +118,10 @@ public sealed class PjSmallestWindowsTests(ITestOutputHelper output)
                     w.APeople.Text = "500";
                     _ = w.AClose.Focus();
                 }
-                if (update)
-                {
-                    _ = SettingsScenes.Answer(w, SharingProgramState.UpdateReady);   // as the sharing check shows it
-                }
+                if (said) { w.Say(SettingsScenes.ProblemSaid, isProblem: true); }
                 AtItsSmallest(w);
                 double wanted = 4 * BodyLine(w);
-                CheckBody(w, w.AScroll, [w.AClose, w.ASave], wanted, $"settings, {percent}%, {mode}, error {problem}, update {update}");
+                CheckBody(w, w.AScroll, [w.AClose, w.ASave], wanted, $"settings, {percent}%, {mode}, error {problem}, message {said}");
                 w.Close();
             }
         }

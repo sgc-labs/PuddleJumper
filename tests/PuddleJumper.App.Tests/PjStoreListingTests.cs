@@ -2,6 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.IO;
 using System.Text.RegularExpressions;
+using PuddleJumper.Core;
 
 namespace PuddleJumper.App.Tests;
 
@@ -60,19 +61,15 @@ public sealed class PjStoreListingTests
     }
 
     /// <summary>
-    /// The same rule in the app: About and the setup notice say Snowflake too, in the places a person reads more (About's small print, and the notice's "Exactly what is shared"),
-    /// while the lines on show keep plain words, and About keeps the sentence that the Tor Project does not make or endorse it.
+    /// The same rule in the app: About says Snowflake too, in the place a person reads more (its small print), while the words before the first Start keep plain words,
+    /// and About keeps the sentence that the Tor Project does not make or endorse it.
     /// </summary>
     [Fact]
-    public void AboutsSmallPrintAndTheNoticesWholeAccountSaySnowflakeAndTheLinesOnShowKeepPlainWords()
+    public void AboutsSmallPrintSaysSnowflakeAndTheFirstStartKeepsPlainWords()
     {
         Assert.Contains("Snowflake", AboutWindow.SnowflakeText, StringComparison.Ordinal);
         Assert.Contains("not made by or endorsed by the Tor Project", AboutWindow.SnowflakeText, StringComparison.Ordinal);
-        foreach (bool battery in new[] { true, false })
-        {
-            Assert.Contains(SetupNotice.ParagraphsFor(battery), p => p.Contains("Snowflake", StringComparison.Ordinal) && p.Contains("not made by the Tor Project", StringComparison.Ordinal));
-        }
-        Assert.All(SetupNotice.Lines, line => Assert.DoesNotContain("Snowflake", line, StringComparison.Ordinal));
-        Assert.DoesNotMatch(new Regex(@"\bofficial", RegexOptions.IgnoreCase), AboutWindow.SnowflakeText + string.Join(" ", SetupNotice.ParagraphsFor(true)));
+        Assert.DoesNotContain("Snowflake", SnowflakeSummary.ReadyToStart.Line + SnowflakeSummary.ReadyToStart.More, StringComparison.Ordinal);
+        Assert.DoesNotMatch(new Regex(@"\bofficial", RegexOptions.IgnoreCase), AboutWindow.SnowflakeText + SnowflakeSummary.ReadyToStart.More);
     }
 }

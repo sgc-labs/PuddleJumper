@@ -60,7 +60,6 @@ public sealed partial class SettingsWindowTests
         Assert.Equal([!was], p.ReleaseWrites);
         Assert.Empty(p.SignInWrites);
         Assert.Empty(p.Saved);   // nothing for the helper: no permission question
-        Assert.Empty(p.HelperRuns);
     });
 
     [Fact]

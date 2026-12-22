@@ -48,7 +48,7 @@ public sealed class MainWindowDesignedSizeTests(ITestOutputHelper output)
         using IDisposable size = TextScale.Force(100);
         using IDisposable theme = BrandTheme.Force(mode);
         using IDisposable high = Contrast.Force(mode == BrandMode.HighContrast);
-        ProxyStatus status = MainMockState.WithoutProgram(MainMockState.ProgramBlocked.Name)!;
+        ProxyStatus status = MainMockState.WithoutReading(MainMockState.ProgramBlocked.Name)!;
         PjMain w = new(status);
         try
         {
