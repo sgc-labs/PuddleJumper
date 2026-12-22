@@ -173,12 +173,12 @@ A switch it does not know is ignored.
 | 1654 | .NET Framework 4.8 is missing; nothing changed |
 | 1260 | Windows refused to ask for permission; nothing changed |
 | 1621 | the setup window could not start |
-| 1603 | the install failed, and nothing more is known |
+| 1603 | the install or the removal failed, and nothing more is known |
 | any other | a Windows error number, or an HRESULT |
 
 - **An open app is closed first**, in every session, and ended if it does not answer. An update stops sharing for a moment and leaves it on or stopped as it was. A repair does not touch it. The app is not started again after a quiet run.
 - **Use `/norestart`.** Without it, Windows Installer may restart the PC if a file was in use.
-- **Removing** also stops and removes sharing, but only sharing that Puddle Jumper set up. If sharing does not stop in about a minute, the app goes and sharing stays.
+- **Removing** also stops and removes sharing, but only sharing that Puddle Jumper set up. If Windows cannot stop or remove it, the removal fails and Puddle Jumper stays: run it again.
 - **A quiet removal leaves** each person's `windows.json`, and the registry values of accounts that are not signed in.
 - **Tested** in virtual machines on Windows 10 22H2 and Windows 11, as the system account: install, repair, update and removal of 0.9.1. What 0.9.2 does with sharing during an install is not tested there yet. Not tested: Intune, Configuration Manager, Group Policy and winget.
 

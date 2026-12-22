@@ -347,7 +347,7 @@ public static class ReleaseInspector
             problems.Add($"The MSI installs {dump}: {PackFacts.CreateDumpIs}.");
         }
 
-        foreach (string table in new[] { "ServiceInstall", "ServiceControl", "LockPermissions", "MsiLockPermissionsEx", "Environment", "Extension", "ODBCDriver" })
+        foreach (string table in new[] { "ServiceInstall", "LockPermissions", "MsiLockPermissionsEx", "Environment", "Extension", "ODBCDriver" })
         {
             int rows = msi.Rows(table).Count;
             if (rows > 0) { problems.Add($"The MSI has {rows} row(s) in its {table} table: it changes more of the PC than the design says."); }
@@ -390,6 +390,12 @@ public static class ReleaseInspector
         if (removal.Count == 0)
         {
             report.Add($"Removing Puddle Jumper from Windows' list of apps also removes sharing: {UninstallRemoval.ActionName} runs {PackFacts.HelperExe} {UninstallRemoval.ActionTarget} as the system, before the files go, on a complete removal only.");
+        }
+        IReadOnlyList<string> service = ServiceRemoval.Problems(msi);
+        problems.AddRange(service);
+        if (service.Count == 0)
+        {
+            report.Add($"Sharing is never left on by an uninstall: if {ServiceRemoval.Service} is still there after the helper, and it is ours, Windows Installer stops and deletes it, or the uninstall fails. The MSI names no other service.");
         }
         IReadOnlyList<string> ready = InstallReady.Problems(msi);
         problems.AddRange(ready);

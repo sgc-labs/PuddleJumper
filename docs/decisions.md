@@ -50,6 +50,10 @@ Puddle Jumper's own design and architecture decisions, newest first: what was de
 - The folder's `sgc-setup.txt` must name this service, say `kind=snowflake` and have exactly one `app=` line, `app=PuddleJumper`. Anything else is left as it is.
 - The trade-off: a folder whose proof file a cut-short setup left unfinished is refused too.
 
+**Sharing is never left on with no app to stop it** (22 Dec 2026). After the helper, Windows Installer's own `ServiceControl` step stops and deletes the service, and the removal fails if it cannot.
+- That step cannot read `sgc-setup.txt`. It goes by the service's own key, which only administrators can write: `SgcApp` is `PuddleJumper` and the command line runs our program.
+- **Rejected:** a removal that asks for a repair first when the helper's file is gone; a second program carried in the MSI.
+
 **A complete removal takes the app's own registry values with it** (15 Dec 2026). A value nobody can see is not something a person agreed to keep.
 - The elevated step deletes `CheckForNewVersions`, `StartAtSignIn`, `VersionSeen`, `StartedSharing` and the sign-in entry for every account signed in at the time, and the two keys when empty (`PersonalValues`). It writes nothing there.
 - An account that is not signed in keeps its values. An update and a repair do not touch them.

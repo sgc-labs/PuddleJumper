@@ -5,7 +5,7 @@ using System.Globalization;
 namespace PjPack;
 
 /// <summary>
-/// One of Puddle Jumper's own two custom actions in its MSI, with <see cref="InstallReady"/>; beside them is only WiX's closing of an open copy of the app (<see cref="AppClose"/>) (<c>installer\Package.wxs</c>; docs\packaging-puddle-jumper.md, "Uninstall and
+/// One of Puddle Jumper's own two custom actions in its MSI, with <see cref="InstallReady"/>; beside them is only WiX's closing of an open copy of the app (<see cref="AppClose"/>), and after it Windows Installer's own removal of the service (<see cref="ServiceRemoval"/>) (<c>installer\Package.wxs</c>; docs\packaging-puddle-jumper.md, "Uninstall and
 /// the proxy"): when Windows removes Puddle Jumper completely, the installed helper removes the proxy as well. It runs as the system (deferred, no
 /// impersonation), can never fail or hold up the removal (continue on failure; the helper ends with exit code 0 anyway), runs only for a complete
 /// removal and never for an upgrade or a repair, and runs while the helper still exists (after InstallInitialize, before RemoveFiles). These are the
@@ -56,7 +56,7 @@ public static class UninstallRemoval
         string[][] sequence = [.. msi.Rows("InstallExecuteSequence", "Action", "Condition", "Sequence")];
         string[]? action = actions.FirstOrDefault(a => a[0] == ActionName);
         string[]? placed = sequence.FirstOrDefault(s => s[0] == ActionName);
-        if (action is null) { problems.Add($"The MSI has no {ActionName} custom action: uninstalling from Windows' list of apps would leave the proxy running."); }
+        if (action is null) { problems.Add($"The MSI has no {ActionName} custom action: uninstalling from Windows' list of apps would leave the proxy's folder and rules."); }
         else
         {
             if (action[1] != ActionType.ToString(CultureInfo.InvariantCulture)) { problems.Add($"{ActionName} has type {action[1]}, not {ActionType} (an installed program, deferred, with no impersonation, continuing on failure)."); }

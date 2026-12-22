@@ -151,10 +151,15 @@ So an update also moves the people being helped in a quiet install that asks nob
 | Table | Row |
 |---|---|
 | `CustomAction` | `PjRemoveSharingOnUninstall`, type 3154, source the `File` key of `PuddleJumper.Elevated.exe`, target `--remove-for-uninstall` |
-| `InstallExecuteSequence` | `PjRemoveSharingOnUninstall`, condition `REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE`, before `RemoveFiles` |
+| `InstallExecuteSequence` | `PjRemoveSharingOnUninstall`, condition `REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE`, before `StopServices` |
+| `ServiceControl` | `SgcSnowflake`, event 160 (stop and delete, at an uninstall), wait 1, with `PuddleJumper.App.exe`'s component |
+| `InstallExecuteSequence` | `StopServices` and `DeleteServices`, the condition above and that the service is ours (`ServiceRemoval.Condition`) |
+| `AppSearch` | `PJSHARINGAPP` and `PJSHARINGPROGRAM`: `SgcApp` and `ImagePath` in the service's own key |
 
-- It runs as the system, and only at a complete removal: not at an update, a repair or a reinstall.
-- It carries on whatever the helper returns, so it can never stop the removal. It has no rollback either: a removal cancelled after this step leaves the app without sharing.
+- Both steps run as the system, and only at a complete removal: not at an update, a repair or a reinstall.
+- **The helper goes first** and takes everything. The removal carries on whatever it returns. It has no rollback: a removal cancelled after it leaves the app without sharing.
+- **Windows Installer then stops and deletes the service** if it is still there, with no file of ours. If it cannot, the removal fails and the app stays.
+- When the helper could not run, the sharing folder and the network rules are left behind. Nothing uses them, and the next install takes them over.
 
 **What goes:** the service, its event log source, the speed limit, the home network rule, `ProgramData\SGC Labs\Snowflake`, and `ProgramData\SGC Labs` when it is then empty. Also the sign-in entry and the app's other values, for every account that is signed in. Then `Program Files\PuddleJumper`.
 

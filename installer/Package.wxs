@@ -3,7 +3,7 @@
      Copyright (C) 2026 SGC Labs contributors
 
      Puddle Jumper's MSI, built by WiX v7 with no Velopack: only our own published files, in Program Files\PuddleJumper\current (the folder the app, the
-     helper and the sign-in entry already expect), a Start menu entry, a desktop shortcut when asked for, the one action of our own, which removes sharing on a complete removal, and WiX's closing of an open copy of the app (below). It has no window of its
+     helper and the sign-in entry already expect), a Start menu entry, a desktop shortcut when asked for, the two actions of our own, which get sharing ready and remove it, Windows Installer's own removal of the sharing service, and WiX's closing of an open copy of the app (below). It has no window of its
      own: it is installed by the setup .exe (Bundle.wxs), whose window is the family's, and Burn hides its entry from the Apps list so the setup's is the one. -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
   <!-- Its own upgrade code, not the 0.8.0 beta's Velopack code (docs/decisions.md); the beta is replaced through its own row below. -->
@@ -24,6 +24,8 @@
         <Directory Id="CurrentFolder" Name="current">
           <Component Id="AppExe">
             <File Id="AppExe" Source="$(var.Publish)\PuddleJumper.App.exe" KeyPath="yes" />
+            <!-- at a complete removal only, and only when the service is ours: the condition is on StopServices and DeleteServices, below -->
+            <ServiceControl Id="SharingGoes" Name="SgcSnowflake" Stop="uninstall" Remove="uninstall" Wait="yes" />
           </Component>
           <Component Id="HelperExe">
             <File Id="HelperExe" Source="$(var.Publish)\PuddleJumper.Elevated.exe" KeyPath="yes" />
@@ -88,6 +90,17 @@
          Not in an update (UPGRADINGPRODUCTCODE), a repair or an install. -->
     <CustomAction Id="PjRemoveSharingOnUninstall" FileRef="HelperExe" ExeCommand="--remove-for-uninstall" Execute="deferred" Impersonate="no" Return="ignore" />
 
+    <!-- Sharing is never left on with no app to stop it: after the helper, Windows Installer itself stops and deletes the service when it is still there. That needs
+         no file of ours. When Windows cannot, the removal fails and the app stays. A ServiceControl row cannot say whose a service is, so the two
+         standard actions that read it carry the condition: the service's own key, which only administrators can write, says Puddle Jumper made it, and it runs our
+         program (Microsoft Learn, "ServiceControl table", "AppSearch action"). tools\PjPack holds the MSI to these exact rows. -->
+    <Property Id="PJSHARINGAPP" Secure="yes">
+      <RegistrySearch Id="SharingApp" Root="HKLM" Key="SYSTEM\CurrentControlSet\Services\SgcSnowflake" Name="SgcApp" Type="raw" />
+    </Property>
+    <Property Id="PJSHARINGPROGRAM" Secure="yes">
+      <RegistrySearch Id="SharingProgram" Root="HKLM" Key="SYSTEM\CurrentControlSet\Services\SgcSnowflake" Name="ImagePath" Type="raw" />
+    </Property>
+
     <!-- Installing gets sharing ready, left stopped until Start sharing is pressed: once the install or update has succeeded (a commit action; Microsoft Learn,
          "Commit Custom Actions"), the installed helper, as the system, never failing the install. Not in a repair, a change or a removal (Installed is set there).
          UserSID is the account running the install. It is a private property, so no command line can set it; it is written here as it is and
@@ -96,7 +109,9 @@
     <InstallExecuteSequence>
       <Custom Action="override Wix4CloseApplications_$(sys.BUILDARCHSHORT)" After="RemoveExistingProducts" />
       <Custom Action="PjReadySharing" Before="InstallFinalize" Condition="NOT Installed" />
-      <Custom Action="PjRemoveSharingOnUninstall" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="PjRemoveSharingOnUninstall" Before="StopServices" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <StopServices Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND PJSHARINGAPP=&quot;PuddleJumper&quot; AND PJSHARINGPROGRAM&gt;&lt;&quot;\SGC Labs\Snowflake\sgc-snowflake.exe&quot;" />
+      <DeleteServices Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND PJSHARINGAPP=&quot;PuddleJumper&quot; AND PJSHARINGPROGRAM&gt;&lt;&quot;\SGC Labs\Snowflake\sgc-snowflake.exe&quot;" />
     </InstallExecuteSequence>
   </Package>
 </Wix>

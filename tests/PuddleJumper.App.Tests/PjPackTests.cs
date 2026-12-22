@@ -623,9 +623,16 @@ internal sealed class FakeMsi : IMsiTables
         msi.Add("CustomAction", ("Action", AppClose.ActionName), ("Type", "1"), ("Source", AppClose.BinaryName), ("Target", "WixCloseApplications"));
         msi.Add("CustomAction", ("Action", AppClose.DeferredName), ("Type", "3073"), ("Source", AppClose.BinaryName), ("Target", "WixCloseApplicationsDeferred"));
         msi.Add("CustomAction", ("Action", AppClose.RebootCheckName), ("Type", "65"), ("Source", AppClose.BinaryName), ("Target", "WixCheckRebootRequired"));
-        foreach ((string action, string number) in new[] { ("CostFinalize", "1000"), ("InstallValidate", "1400"), ("InstallInitialize", "1500"), ("RemoveExistingProducts", "1501"), (AppClose.ActionName, "1502"), (UninstallRemoval.ActionName, "3499"), ("RemoveFiles", "3500"), ("InstallFiles", "4000"), (InstallReady.ActionName, "6599"), ("InstallFinalize", "6600"), (AppClose.RebootCheckName, "6601") })
+        // Windows Installer's own removal of the sharing service, as WiX 7.0.1 writes it (read back from a built MSI)
+        msi.Add("ServiceControl", ("ServiceControl", "SharingGoes"), ("Name", "SgcSnowflake"), ("Event", "160"), ("Wait", "1"), ("Component_", "c" + PackFacts.LayoutFiles.ToList().IndexOf(PackFacts.MainExe)));
+        msi.Add("AppSearch", ("Property", "PJSHARINGAPP"), ("Signature_", "SharingApp"));
+        msi.Add("RegLocator", ("Signature_", "SharingApp"), ("Root", "2"), ("Key", @"SYSTEM\CurrentControlSet\Services\SgcSnowflake"), ("Name", "SgcApp"), ("Type", "18"));
+        msi.Add("AppSearch", ("Property", "PJSHARINGPROGRAM"), ("Signature_", "SharingProgram"));
+        msi.Add("RegLocator", ("Signature_", "SharingProgram"), ("Root", "2"), ("Key", @"SYSTEM\CurrentControlSet\Services\SgcSnowflake"), ("Name", "ImagePath"), ("Type", "18"));
+        msi.Add("Property", ("Property", "SecureCustomProperties"), ("Value", "DESKTOPSHORTCUT;PJBETAFOUND;PJSHARINGAPP;PJSHARINGPROGRAM;WIX_DOWNGRADE_DETECTED;WIX_UPGRADE_DETECTED"));
+        foreach ((string action, string number) in new[] { ("CostFinalize", "1000"), ("InstallValidate", "1400"), ("InstallInitialize", "1500"), ("RemoveExistingProducts", "1501"), (AppClose.ActionName, "1502"), (UninstallRemoval.ActionName, "1899"), ("StopServices", "1900"), ("DeleteServices", "2000"), ("RemoveFiles", "3500"), ("InstallFiles", "4000"), (InstallReady.ActionName, "6599"), ("InstallFinalize", "6600"), (AppClose.RebootCheckName, "6601") })
         {
-            string condition = action == UninstallRemoval.ActionName ? UninstallRemoval.Condition : action == InstallReady.ActionName ? "NOT Installed" : action == AppClose.RebootCheckName ? "NOT REMOVE~=\"ALL\" AND VersionNT > 400" : string.Empty;
+            string condition = action is "StopServices" or "DeleteServices" ? ServiceRemoval.Condition : action == UninstallRemoval.ActionName ? UninstallRemoval.Condition : action == InstallReady.ActionName ? "NOT Installed" : action == AppClose.RebootCheckName ? "NOT REMOVE~=\"ALL\" AND VersionNT > 400" : string.Empty;
             msi.Add("InstallExecuteSequence", ("Action", action), ("Condition", condition), ("Sequence", number));
         }
         return msi;
@@ -862,7 +869,6 @@ public sealed class PjReleaseInspectorTests : IDisposable
 
     [Theory]
     [InlineData("ServiceInstall")]
-    [InlineData("ServiceControl")]
     [InlineData("LockPermissions")]
     [InlineData("MsiLockPermissionsEx")]
     [InlineData("Environment")]
@@ -958,6 +964,89 @@ public sealed class PjReleaseInspectorTests : IDisposable
             Refused(FakeMsi.Real().Add("Directory", ("Directory", property), ("Directory_Parent", "ProgramFiles64Folder"), ("DefaultDir", "x")));
             Refused(FakeMsi.Real().Add("Upgrade", ("UpgradeCode", PackFacts.BetaUpgradeCode), ("VersionMax", ""), ("ActionProperty", property)));
         }
+    }
+
+    [Fact]
+    public void TheServiceStepIsHeldToItsExactRows()
+    {
+        Assert.Empty(ServiceRemoval.Problems(FakeMsi.Real()));
+        Assert.Empty(MsiProblems(FakeMsi.Real()));
+        // each change is refused by the whole inspection of the MSI, not only by its own check
+        static void Fails(FakeMsi msi, string said)
+        {
+            Assert.Contains(ServiceRemoval.Problems(msi), p => p.Contains(said, StringComparison.Ordinal));
+            Assert.Contains(MsiProblems(msi), p => p.Contains(said, StringComparison.Ordinal));
+        }
+        static FakeMsi Row(string column, string value) => FakeMsi.Real().Set("ServiceControl", "ServiceControl", "SharingGoes", column, value);
+        // missing, a second one for our service, one for another service
+        Fails(FakeMsi.Real().Without("ServiceControl", "ServiceControl", "SharingGoes"), "0 rows in its ServiceControl table");
+        foreach (string second in new[] { "SgcSnowflake", "tor" })
+        {
+            Fails(FakeMsi.Real().Add("ServiceControl", ("ServiceControl", "Another"), ("Name", second), ("Event", "160"), ("Wait", "1"), ("Component_", "c0")), "2 rows in its ServiceControl table");
+        }
+        foreach (string name in new[] { "tor", "SgcSnowflake2", "sgcsnowflake", "[PJSHARINGAPP]", "" }) { Fails(Row("Name", name), "names the service"); }
+        foreach (string when in new[] { "32", "128", "162", "168", "170", "161", "176", "0", "" }) { Fails(Row("Event", when), "has event"); }   // one of the two only; at an install too; started
+        Fails(Row("Arguments", "x"), "gives the service arguments");
+        foreach (string wait in new[] { "0", "" }) { Fails(Row("Wait", wait), "has wait"); }
+        Fails(Row("Component_", "DesktopShortcut"), "goes with the component");
+        Fails(FakeMsi.Real().Set("Component", "Component", "c" + PackFacts.LayoutFiles.ToList().IndexOf(PackFacts.MainExe), "Condition", "X=1"), "component has a condition");
+
+        foreach (string action in new[] { "StopServices", "DeleteServices" })
+        {
+            Fails(FakeMsi.Real().Without("InstallExecuteSequence", "Action", action), action + " is 0 times");
+            Fails(FakeMsi.Real().Add("InstallExecuteSequence", ("Action", action), ("Condition", ServiceRemoval.Condition), ("Sequence", "2001")), action + " is 2 times");
+            Fails(FakeMsi.Real().Add("InstallUISequence", ("Action", action), ("Condition", ServiceRemoval.Condition), ("Sequence", "1300")), action + " is in another sequence");
+            foreach (string condition in new[]
+            {
+                "", "1", "VersionNT", UninstallRemoval.Condition,   // WiX's own; anyone's service
+                ServiceRemoval.Condition.Replace(" AND NOT UPGRADINGPRODUCTCODE", "", StringComparison.Ordinal),   // at an update too
+                ServiceRemoval.Condition.Replace("REMOVE=\"ALL\" AND ", "", StringComparison.Ordinal),
+                ServiceRemoval.Condition.Replace("PuddleJumper", "Chappaai", StringComparison.Ordinal),
+                ServiceRemoval.Condition.Replace("PJSHARINGAPP=", "PJSHARINGAPP~=", StringComparison.Ordinal),
+                ServiceRemoval.Condition.Replace("PJSHARINGAPP=\"PuddleJumper\" AND ", "", StringComparison.Ordinal),
+                ServiceRemoval.Condition.Replace("AND PJSHARINGPROGRAM", "OR PJSHARINGPROGRAM", StringComparison.Ordinal),
+                ServiceRemoval.Condition.Replace("Snowflake\\sgc-snowflake.exe", "", StringComparison.Ordinal),
+                ServiceRemoval.Condition + " OR 1",
+            })
+            {
+                Assert.NotEqual(ServiceRemoval.Condition, condition);
+                Fails(FakeMsi.Real().Set("InstallExecuteSequence", "Action", action, "Condition", condition), action + " runs on");
+            }
+        }
+        foreach ((string action, string place) in new[] { ("StopServices", "1898"), ("StopServices", "2001"), ("StopServices", ""), ("DeleteServices", "3501"), ("DeleteServices", "1900"), (UninstallRemoval.ActionName, "3499") })
+        {
+            Fails(FakeMsi.Real().Set("InstallExecuteSequence", "Action", action, "Sequence", place), "The order is not");
+        }
+
+        // where it reads whose the service is
+        foreach ((string property, string signature) in new[] { ("PJSHARINGAPP", "SharingApp"), ("PJSHARINGPROGRAM", "SharingProgram") })
+        {
+            string notRead = property + " is not read from";
+            Fails(FakeMsi.Real().Without("AppSearch", "Property", property), notRead);
+            Fails(FakeMsi.Real().Add("AppSearch", ("Property", property), ("Signature_", "DesktopShortcutKept")), notRead);   // a second place that may win
+            Fails(FakeMsi.Real().Without("RegLocator", "Signature_", signature), notRead);
+            foreach ((string column, string value) in new[] { ("Root", "1"), ("Key", @"SYSTEM\CurrentControlSet\Services\tor"), ("Name", "DisplayName"), ("Type", "2"), ("Type", "16") })
+            {
+                Fails(FakeMsi.Real().Set("RegLocator", "Signature_", signature, column, value), notRead);
+            }
+            Fails(FakeMsi.Real().Set("Property", "Property", "SecureCustomProperties", "Value", "DESKTOPSHORTCUT"), property + " is not in SecureCustomProperties");
+            string sets = $"The MSI sets {property} itself";
+            Fails(FakeMsi.Real().Add("Property", ("Property", property), ("Value", "PuddleJumper")), sets);
+            Fails(FakeMsi.Real().Add("CustomAction", ("Action", "SetIt"), ("Type", "51"), ("Source", property), ("Target", "PuddleJumper")), sets);
+            Fails(FakeMsi.Real().Add("Directory", ("Directory", property), ("Directory_Parent", "TARGETDIR"), ("DefaultDir", "x")), sets);
+            Fails(FakeMsi.Real().Add("Upgrade", ("UpgradeCode", PackFacts.BetaUpgradeCode), ("VersionMax", ""), ("ActionProperty", property)), sets);
+        }
+    }
+
+    /// <summary>The rows name what the app's own code makes: the service, its record, and the program in its command line.</summary>
+    [Fact]
+    public void TheServiceStepNamesTheServiceTheAppMakes()
+    {
+        Assert.Equal(PuddleJumper.Core.SnowflakeProxy.ServiceName, ServiceRemoval.Service);
+        Assert.Equal(PuddleJumper.Core.RegistryServiceRecords.RecordName, ServiceRemoval.AppValue);
+        Assert.Contains($"{ServiceRemoval.AppProperty}=\"{PuddleJumper.Core.RegistryServiceRecords.RecordValue}\"", ServiceRemoval.Condition, StringComparison.Ordinal);
+        string program = ServiceRemoval.Condition.Split("><")[1].Trim('"');
+        Assert.Contains(program, PuddleJumper.Core.SnowflakeLayout.ImagePath(PuddleJumper.Core.SnowflakeProxy.RootPath), StringComparison.Ordinal);
     }
 
     [Fact]
