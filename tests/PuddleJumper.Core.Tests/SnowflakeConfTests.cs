@@ -172,9 +172,42 @@ public sealed class SnowflakeConfTests
     public void MalformedPauseOnMeteredIsRefused(string text) =>
         Assert.False(SnowflakeConf.TryParse(text, out _, out _));
 
+    // ---- the speed limit
+
+    /// <summary>The line is there only when there is a limit: an earlier sharing program refuses a file with it.</summary>
+    [Fact]
+    public void TheSpeedLimitIsWrittenOnlyWhenThereIsOne()
+    {
+        Assert.DoesNotContain("RateMbit", SnowflakeConf.Write(SnowflakeSetup.StartingSettings), StringComparison.Ordinal);
+        foreach (int rate in new[] { 1, 20, SnowflakeProxy.MaxMbit })
+        {
+            string text = SnowflakeConf.Write(SnowflakeSetup.StartingSettings with { PauseOnMetered = true, RateMbit = rate, GeoIP = true });
+            Assert.Contains($"PauseOnMetered=1\r\nRateMbit={rate}\r\nGeoIP=geoip\r\n", text, StringComparison.Ordinal);   // where the program's own Format puts it
+            Assert.True(SnowflakeConf.TryParse(text, out SnowflakeSettings? back, out _));
+            Assert.Equal(rate, back!.RateMbit);
+        }
+        Assert.Throws<ArgumentException>(() => SnowflakeConf.Write(SnowflakeSetup.StartingSettings with { RateMbit = -1 }));
+        Assert.Throws<ArgumentException>(() => SnowflakeConf.Write(SnowflakeSetup.StartingSettings with { RateMbit = SnowflakeProxy.MaxMbit + 1 }));
+    }
+
+    /// <summary>The same values the sharing program takes, and no others.</summary>
+    [Theory]
+    [InlineData("RateMbit=0", true)]
+    [InlineData("RateMbit=10000", true)]
+    [InlineData("RateMbit=10001", false)]
+    [InlineData("RateMbit=-1", false)]
+    [InlineData("RateMbit=+5", false)]
+    [InlineData("RateMbit=1.5", false)]
+    [InlineData("RateMbit=01", false)]
+    [InlineData("RateMbit=", false)]
+    [InlineData("RateMbit=5\r\nRateMbit=5", false)]
+    [InlineData("ratembit=5", false)]
+    public void ASpeedLimitLineIsReadAsTheProgramReadsIt(string line, bool good) =>
+        Assert.Equal(good, SnowflakeConf.TryParse(SnowflakeConf.Write(SnowflakeSetup.StartingSettings) + line + "\r\n", out _, out _));
+
     // ---- what a damaged file still says
 
-    private static readonly SnowflakeSettings Whole = SnowflakeSetup.StartingSettings with { Capacity = 25, MetricsPort = 23456, CapGB = 50, CapDay = 7, CapSpread = true, PauseOnBattery = false, PauseOnMetered = true, Enabled = true, KeepLogs = false };
+    private static readonly SnowflakeSettings Whole = SnowflakeSetup.StartingSettings with { Capacity = 25, MetricsPort = 23456, CapGB = 50, CapDay = 7, CapSpread = true, RateMbit = 20, PauseOnBattery = false, PauseOnMetered = true, Enabled = true, KeepLogs = false };
 
     [Fact]
     public void AWholeFileIsSalvagedAsItIs()
@@ -194,9 +227,25 @@ public sealed class SnowflakeConfTests
         {
             if (SnowflakeConf.TryParse(text[..length], out _, out _)) { continue; }   // settings to both readers, the sharing program's too: nothing to salvage
             SnowflakeConf.Salvaged some = SnowflakeConf.Salvage(text[..length]);
-            if (some.LimitKnown) { Assert.Equal((Whole.CapGB, Whole.CapDay, Whole.CapSpread), (some.Settings.CapGB, some.Settings.CapDay, some.Settings.CapSpread)); }
+            if (some.LimitKnown) { Assert.Equal((Whole.CapGB, Whole.CapDay, Whole.CapSpread, Whole.RateMbit), (some.Settings.CapGB, some.Settings.CapDay, some.Settings.CapSpread, some.Settings.RateMbit)); }
             if (some.PortKnown) { Assert.Equal(Whole.MetricsPort, some.Settings.MetricsPort); }
         }
+    }
+
+    /// <summary>A damaged file with no speed limit line keeps its limit where the lines on either side of that place are there; otherwise a lost speed limit counts as a lost limit.</summary>
+    [Fact]
+    public void ASpeedLimitThatMayHaveBeenLostIsNotTakenForNone()
+    {
+        string none = SnowflakeConf.Write(Whole with { RateMbit = 0 }).Replace("MetricsPort=", "MetricsPort", StringComparison.Ordinal);
+        SnowflakeConf.Salvaged some = SnowflakeConf.Salvage(none);
+        Assert.True(some.LimitKnown);
+        Assert.Equal((Whole.CapGB, 0), (some.Settings.CapGB, some.Settings.RateMbit));
+        foreach (string between in new[] { "\0\0\0\0\r\n", "\r\n", "RateMbit\r\n" })
+        {
+            Assert.False(SnowflakeConf.Salvage(none.Replace("KeepLogs=", between + "KeepLogs=", StringComparison.Ordinal)).LimitKnown, between);
+        }
+        some = SnowflakeConf.Salvage(SnowflakeConf.Write(Whole).Replace("MetricsPort=", "MetricsPort", StringComparison.Ordinal));
+        Assert.Equal((true, Whole.RateMbit), (some.LimitKnown, some.Settings.RateMbit));
     }
 
     /// <summary>The same for a file with one line of it lost or turned to nothing readable.</summary>
@@ -212,7 +261,7 @@ public sealed class SnowflakeConfTests
                 damaged[i] = put;
                 SnowflakeConf.Salvaged some = SnowflakeConf.Salvage(string.Join('\n', damaged));
                 if (put == "CapGB=51\r" && lines[i].StartsWith("CapGB=", StringComparison.Ordinal)) { continue; }   // a whole file with another limit
-                if (some.LimitKnown) { Assert.Equal((Whole.CapGB, Whole.CapDay, Whole.CapSpread), (some.Settings.CapGB, some.Settings.CapDay, some.Settings.CapSpread)); }
+                if (some.LimitKnown) { Assert.Equal((Whole.CapGB, Whole.CapDay, Whole.CapSpread, Whole.RateMbit), (some.Settings.CapGB, some.Settings.CapDay, some.Settings.CapSpread, some.Settings.RateMbit)); }
             }
         }
     }

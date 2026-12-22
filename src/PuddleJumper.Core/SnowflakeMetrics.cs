@@ -150,6 +150,12 @@ public sealed record SnowflakeReading
     /// <summary>The data cap for a period, in and out together, in KB; 0 for none.</summary>
     public long CapKB { get; init; }
 
+    /// <summary>
+    /// The speed limit the program holds now, in megabits a second, 0 for none (<c>sgc_snowflake_rate_limit_mbit</c>).
+    /// Null when the page has no such line: an earlier program, which holds none itself.
+    /// </summary>
+    public int? RateMbit { get; init; }
+
     /// <summary>Proxy runs started since the host started.</summary>
     public long Starts { get; init; }
 
@@ -279,6 +285,7 @@ public static partial class SnowflakeMetrics
             PeriodStart = Time(plain, "sgc_snowflake_period_start_seconds"),
             TotalsSince = Time(plain, "sgc_snowflake_totals_since_seconds"),
             CapKB = Whole(plain, "sgc_snowflake_cap_kb"),
+            RateMbit = plain.TryGetValue("sgc_snowflake_rate_limit_mbit", out double rate) && rate >= 0 && rate <= SnowflakeProxy.MaxMbit && rate == Math.Floor(rate) ? (int)rate : null,
             Starts = Whole(plain, "sgc_snowflake_proxy_starts"),
             Countries = [.. countries.OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => new CountryCount(c.Key, c.Value))],
             Version = version,

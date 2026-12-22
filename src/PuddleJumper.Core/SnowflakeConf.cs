@@ -12,8 +12,9 @@ namespace PuddleJumper.Core;
 /// KeepLogs (on when the conf does not say) controls data\snowflake.log and data\crash.log. The totals in data\state.json are kept either way.
 /// CapSpread also stops for the day once a thirtieth of the cap is used (<see cref="DailyShareKB"/>), so the month's data is not all used in the first days. Only with a cap.
 /// PauseOnMetered is off when the conf does not say, so older proxies behave as before. New proxies get it on (<see cref="SnowflakeSetup.PauseOnMeteredUnlessSaid"/>). CapSpread and PauseOnMetered are written only when on.
+/// RateMbit is the speed limit the program itself holds, in megabits a second, 0 (none) to <see cref="SnowflakeProxy.MaxMbit"/>; written only when there is one, since an earlier program refuses a file with the line.
 /// </summary>
-public sealed record SnowflakeSettings(int Capacity, int MetricsPort, int CapGB, int CapDay, bool PauseOnBattery, bool Enabled, bool GeoIP = false, bool GeoIPv6 = false, bool TestRun = false, bool KeepLogs = true, bool CapSpread = false, bool PauseOnMetered = false)
+public sealed record SnowflakeSettings(int Capacity, int MetricsPort, int CapGB, int CapDay, bool PauseOnBattery, bool Enabled, bool GeoIP = false, bool GeoIPv6 = false, bool TestRun = false, bool KeepLogs = true, bool CapSpread = false, bool PauseOnMetered = false, int RateMbit = 0)
 {
     /// <summary>
     /// A day's share of a monthly cap of <paramref name="capGB"/> GB spread over the month: a thirtieth, rounded down, in KB.
@@ -40,6 +41,8 @@ public static partial class SnowflakeConf
         ("Capacity", 0, 200), ("MetricsPort", 1024, 65535), ("CapGB", 0, 999999), ("CapDay", 1, 28), ("PauseOnBattery", 0, 1), ("Enabled", 0, 1),
     ];
 
+    private const string RateKey = "RateMbit";
+
     private static readonly (string Key, string Value)[] TestEndpoints =
     [
         ("Broker", "http://127.0.0.1:9/"), ("Relay", "ws://127.0.0.1:9/"), ("Stun", "stun:127.0.0.1:9"), ("NatProbe", "http://127.0.0.1:9/"),
@@ -61,6 +64,8 @@ public static partial class SnowflakeConf
         }
         if (s.CapSpread) { text.Append("CapSpread=1\r\n"); }   // only when on, as the proxy's own Format writes it
         if (s.PauseOnMetered) { text.Append("PauseOnMetered=1\r\n"); }   // the same: a conf from before the setting is the file it always was
+        if (s.RateMbit is < 0 or > SnowflakeProxy.MaxMbit) { throw new ArgumentException($"{RateKey}: {s.RateMbit} is not a whole number from 0 to {SnowflakeProxy.MaxMbit}."); }
+        if (s.RateMbit > 0) { text.Append(RateKey).Append('=').Append(s.RateMbit).Append("\r\n"); }   // the same: an earlier program refuses the line
         if (s.GeoIP) { text.Append("GeoIP=geoip\r\n"); }
         if (s.GeoIPv6) { text.Append("GeoIPv6=geoip6\r\n"); }
         if (!s.KeepLogs) { text.Append("KeepLogs=0\r\n"); }   // written only when off: a conf that keeps logs is the file it always was
@@ -96,13 +101,15 @@ public static partial class SnowflakeConf
                 numbers[key] = key switch { "Capacity" => 10, "CapDay" => 1, "Enabled" => 1, _ => 0 };
                 continue;
             }
-            if (!Number().IsMatch(v) || !int.TryParse(v, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int n) || n < low || n > high) { why = $"{key} is not a whole number from {low} to {high}"; return false; }
+            if (InRange(v, low, high) is not { } n) { why = $"{key} is not a whole number from {low} to {high}"; return false; }
             numbers[key] = n;
         }
         bool spread = false;
         if (seen.Remove("CapSpread", out string? sp)) { if (sp is not ("0" or "1")) { why = "CapSpread is not 0 or 1"; return false; } spread = sp == "1"; }
         bool metered = false;
         if (seen.Remove("PauseOnMetered", out string? pm)) { if (pm is not ("0" or "1")) { why = "PauseOnMetered is not 0 or 1"; return false; } metered = pm == "1"; }
+        int rate = 0;
+        if (seen.Remove(RateKey, out string? r)) { if (InRange(r, 0, SnowflakeProxy.MaxMbit) is not { } mbit) { why = $"{RateKey} is not a whole number from 0 to {SnowflakeProxy.MaxMbit}"; return false; } rate = mbit; }
         bool geo = false, geo6 = false;
         if (seen.Remove("GeoIP", out string? g)) { if (g != "geoip") { why = "GeoIP is not geoip"; return false; } geo = true; }
         if (seen.Remove("GeoIPv6", out string? g6)) { if (g6 != "geoip6") { why = "GeoIPv6 is not geoip6"; return false; } geo6 = true; }
@@ -117,13 +124,13 @@ public static partial class SnowflakeConf
             if (!test && has) { why = $"{key} may only be set for a test proxy"; return false; }
         }
         if (seen.Count > 0) { why = $"a key Puddle Jumper does not write: {seen.Keys.First()}"; return false; }
-        settings = new SnowflakeSettings(numbers["Capacity"], numbers["MetricsPort"], numbers["CapGB"], numbers["CapDay"], numbers["PauseOnBattery"] == 1, numbers["Enabled"] == 1, geo, geo6, test, keepLogs, spread, metered);
+        settings = new SnowflakeSettings(numbers["Capacity"], numbers["MetricsPort"], numbers["CapGB"], numbers["CapDay"], numbers["PauseOnBattery"] == 1, numbers["Enabled"] == 1, geo, geo6, test, keepLogs, spread, metered, rate);
         return true;
     }
 
     /// <summary>What can still be read of a settings file that is not one, for <see cref="Salvage"/>.</summary>
     /// <param name="Settings">Every setting whose line is whole and in range; the starting one for any other. Its port is the lowest one when <paramref name="PortKnown"/> is false.</param>
-    /// <param name="LimitKnown">Whether the monthly data limit, its day and its spreading are what the person set. False when any of them may be lost.</param>
+    /// <param name="LimitKnown">Whether the monthly data limit, its day and its spreading, and the speed limit, are what the person set. False when any of them may be lost.</param>
     /// <param name="PortKnown">Whether the status page's port could be read.</param>
     public sealed record Salvaged(SnowflakeSettings Settings, bool LimitKnown, bool PortKnown);
 
@@ -139,24 +146,29 @@ public static partial class SnowflakeConf
         string all = text is null || text.Length > MaxBytes ? string.Empty : text;
         string[] lines = all.Split('\n');
         bool whole = lines[^1].Length == 0 && all.Length != 0;   // Write ends every line, so what follows the last line end is a line cut short
+        bool noRate = false;   // the line before the speed limit's place and the one after it are both there with nothing between, so none was lost
+        string above = string.Empty;
         Dictionary<string, string?> seen = new(StringComparer.Ordinal);
         foreach (string line in lines[..^1].Select(l => l.TrimEnd('\r')))
         {
-            if (line.Length == 0 || line[0] == '#') { continue; }
+            if (line.Length == 0 || line[0] == '#') { above = string.Empty; continue; }
             Match m = KeyValue().Match(line);
-            if (!m.Success) { whole = false; continue; }
+            if (!m.Success) { whole = false; above = string.Empty; continue; }
             string key = m.Groups[1].Value, value = m.Groups[2].Value;
+            noRate |= (above is "CapSpread" or "PauseOnMetered" || Ranges.Any(r => r.Key == above)) && (key is "GeoIP" or "GeoIPv6" or "KeepLogs" or "TestRun");
+            above = key;
             seen[key] = seen.TryGetValue(key, out string? before) && before != value ? null : value;
         }
         whole &= Ranges.All(r => seen.ContainsKey(r.Key));
         int? Number(string key)
         {
             (_, int low, int high) = Ranges.First(r => r.Key == key);
-            return seen.GetValueOrDefault(key) is { } v && SnowflakeConf.Number().IsMatch(v) && int.TryParse(v, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int n) && n >= low && n <= high ? n : null;
+            return seen.GetValueOrDefault(key) is { } v ? InRange(v, low, high) : null;
         }
         bool? Flag(string key) => seen.GetValueOrDefault(key) switch { "1" => true, "0" => false, _ => seen.ContainsKey(key) || !whole ? null : false };
         int? cap = Number("CapGB"), day = Number("CapDay"), port = Number("MetricsPort");
         bool? spread = Flag("CapSpread");
+        int? rate = seen.GetValueOrDefault(RateKey) is { } said ? InRange(said, 0, SnowflakeProxy.MaxMbit) : seen.ContainsKey(RateKey) || !(whole || noRate) ? null : 0;   // written only when there is a limit, as the flags are when on
         return new Salvaged(
             start with
             {
@@ -172,10 +184,15 @@ public static partial class SnowflakeConf
                 GeoIPv6 = seen.GetValueOrDefault("GeoIPv6") == "geoip6",
                 KeepLogs = seen.GetValueOrDefault("KeepLogs") != "0",
                 TestRun = seen.GetValueOrDefault("TestRun") == "1",
+                RateMbit = rate ?? 0,
             },
-            LimitKnown: cap == 0 || (cap is not null && day is not null && spread is not null),
+            LimitKnown: rate is not null && (cap == 0 || (cap is not null && day is not null && spread is not null)),
             PortKnown: port is not null);
     }
+
+    /// <summary>The whole number a value is, or null when it is not one (a sign, a leading zero) or is out of its range.</summary>
+    private static int? InRange(string value, int low, int high) =>
+        Number().IsMatch(value) && int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int n) && n >= low && n <= high ? n : null;
 
     [GeneratedRegex("^([A-Za-z0-9]{1,32})=(.*)\\z", RegexOptions.CultureInvariant)]
     private static partial Regex KeyValue();

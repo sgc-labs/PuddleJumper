@@ -65,7 +65,18 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal(100000000, r.CapKB);
         Assert.Equal(2, r.Starts);
         Assert.Equal("0.9.0", r.Version);
+        Assert.Null(r.RateMbit);   // a program that knows no speed limit does not say one
     }
+
+    [Theory]
+    [InlineData("0", 0)]
+    [InlineData("20", 20)]
+    [InlineData("10000", 10000)]
+    [InlineData("10001", null)]
+    [InlineData("-1", null)]
+    [InlineData("1.5", null)]
+    public void TheSpeedLimitInForceIsReadAsAWholeNumber(string said, int? mbit) =>
+        Assert.Equal(mbit, SnowflakeMetrics.Parse("sgc_snowflake_state{state=\"running\"} 1\nsgc_snowflake_rate_limit_mbit " + said + "\n").RateMbit);
 
     [Theory]
     [InlineData("starting", ProxyState.Starting)]
