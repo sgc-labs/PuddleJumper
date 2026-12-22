@@ -73,6 +73,7 @@ public static class ReleaseInspector
             return new Inspection(report, problems);
         }
         report.Add($"The setup program to publish: {setupName}, SHA-256 {Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(setup)))}");
+        Expect(!PackPlan.IsTrial(setup), PackFacts.TrialRefusal(setupName), problems);
         Expect(PackPlan.HasOurVersionInfo(setup), $"{setupName} has no version information of ours ({PackFacts.Authors}, {PackFacts.Title}, a description and a version).", problems);
         Expect(PackPlan.FileVersionOf(setup) is { } built && PackPlan.BuiltAs(built, version), $"{setupName} says it is version '{PackPlan.FileVersionOf(setup)}', not {version}.", problems);
 

@@ -8,11 +8,18 @@
      Condition: on a Windows older than 10 version 1607 (build 14393, sgc-shared's WindowsUpdates.FirstSupportedBuild) Burn shows Windows' own "needs
      a newer version of Windows" message and ends with 0x8007047E (1150) before it creates its window or starts the setup window. The 0.9.0 setup, which refused with the
      setup window's page, then crashed on Windows 7. -->
+<!-- A trial (PjPack trial, never scanned by Microsoft Defender) says so in its copyright line, which Windows shows in the file's properties. PjPack inspect,
+     Get-ReleaseSums.ps1, the release gate and the installer test of a release look for these words and refuse it (PackFacts.TrialMark, #310). -->
+<?if $(var.Trial) = "yes" ?>
+<?define SetupCopyright = "Trial build, not for release. Copyright (C) 2026 SGC Labs contributors" ?>
+<?else?>
+<?define SetupCopyright = "Copyright (C) 2026 SGC Labs contributors" ?>
+<?endif?>
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Bundle Name="Puddle Jumper" Manufacturer="SGC Labs" Version="$(var.Version)" UpgradeCode="{52886EC8-B836-4757-A111-2FD85949E850}"
           Condition="WindowsBuildNumber >= 14393"
           IconSourceFile="$(var.Icon)" DisableModify="yes" AboutUrl="https://github.com/sgc-labs/PuddleJumper"
-          HelpUrl="https://github.com/sgc-labs/PuddleJumper" Copyright="Copyright (C) 2026 SGC Labs contributors">
+          HelpUrl="https://github.com/sgc-labs/PuddleJumper" Copyright="$(var.SetupCopyright)">
     <BootstrapperApplication SourceFile="$(var.Setup)\PuddleJumper.Setup.exe">
       <!-- every file published beside the setup window goes with it: its .config (the family's: .NET Framework 4 and no sku), the family's two
            libraries, and WiX's API library and mbanative.dll, which stay files of their own (the GPLv3 section 7 permission). PjPack checks the

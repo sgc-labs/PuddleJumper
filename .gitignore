@@ -129,6 +129,9 @@ obj/
 !/.gitmodules
 !/lib/
 !/tools/Sync-Shared.ps1
+!/tools/Build-RunnerTrial.ps1
+!/tools/InstallerOnRunner.psm1
+!/tools/Test-InstallerOnRunner.ps1
 
 # the family rules for every agent session (sgc-labs/sgc-shared#46)
 !/AGENTS.md

@@ -15,6 +15,10 @@ namespace PjPack;
 /// what is inside without installing it. <c>inspect</c> does only the last part. Exit code: 0 done and as designed, 1 the command line was wrong, 2 refused before
 /// building or something in the release is not as designed. It installs nothing.
 /// </para>
+/// <para>
+/// <c>trial</c> takes the same options and makes a setup program for a test on a PC without Microsoft Defender: never scanned, and marked so that it can never
+/// be a release (<see cref="TrialPack"/>). It goes in <c>dist\PuddleJumper\trial</c> unless <c>--out</c> says otherwise.
+/// </para>
 /// </summary>
 public static class Program
 {
@@ -23,7 +27,7 @@ public static class Program
     /// <summary>The program's entry.</summary>
     public static int Main(string[] args)
     {
-        if (args.Length == 0 || args[0] is not ("pack" or "inspect")) { return Usage("Say pack or inspect."); }
+        if (args.Length == 0 || args[0] is not ("pack" or "inspect" or "trial")) { return Usage("Say pack, inspect or trial."); }
         string command = args[0];
         string? version = null, publish = null, output = null, work = null;
         for (int i = 1; i < args.Length; i++)
@@ -43,8 +47,13 @@ public static class Program
         catch (System.Xml.XmlException e) { return Usage($"Directory.Build.props is not valid XML ({e.Message}): fix it or give --version."); }
         if (version is null) { return Usage("The version is not in Directory.Build.props: give --version."); }
         string dist = Path.Combine(root, "dist", "PuddleJumper");
-        PackRequest request = new(version, Path.GetFullPath(publish ?? Path.Combine(dist, "publish")), Path.GetFullPath(output ?? Path.Combine(dist, "releases")),
+        PackRequest request = new(version, Path.GetFullPath(publish ?? Path.Combine(dist, "publish")), Path.GetFullPath(output ?? Path.Combine(dist, command == "trial" ? "trial" : "releases")),
             Path.GetFullPath(work ?? Path.Combine(dist, "pack-work")), root);
+        if (command == "trial")
+        {
+            return TrialPack.Run(request, new TrialPack.TrialTools(step => Run(DotnetExe(), step.Arguments, request.RepoRoot, echo: true).Exit,
+                folder => ReleaseInspector.Inspect(folder, request.Version, PackPlan.ReadBackDir(request), ReadBack, path => new WindowsInstallerTables(path), request.PublishDir, TakeOutFiles)));
+        }
         return command == "pack" ? Pack(request, new PackTools(Scan(request), step => Run(DotnetExe(), step.Arguments, request.RepoRoot, echo: true).Exit, () => Inspect(request, compare: true))) : Inspect(request, compare: false);   // a setup program already made: no publish to compare with
     }
 
@@ -266,7 +275,7 @@ public static class Program
     private static int Usage(string problem)
     {
         Console.Error.WriteLine(problem);
-        Console.Error.WriteLine("PjPack pack|inspect [--version 0.9.0] [--publish <publish folder>] [--out <release folder>] [--work <work folder>]");
+        Console.Error.WriteLine("PjPack pack|inspect|trial [--version 0.9.0] [--publish <publish folder>] [--out <release folder>] [--work <work folder>]");
         return 1;
     }
 }

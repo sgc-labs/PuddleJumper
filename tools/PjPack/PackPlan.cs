@@ -71,6 +71,15 @@ public static class PackFacts
     /// <summary>The setup program the bundle project makes for a version (its OutputName), with the version in the name: the one file that is published.</summary>
     public static string SetupName(string version) => $"PuddleJumperSetup-{version}.exe";
 
+    /// <summary>The words in a trial's copyright line (<c>installer\Bundle.wxs</c>): never for release (<see cref="TrialPack"/>).</summary>
+    public const string TrialMark = "Trial build, not for release";
+
+    /// <summary>A trial's file name: a release's with -trial, so no one takes it for one.</summary>
+    public static string TrialSetupName(string version) => $"PuddleJumperSetup-{version}-trial.exe";
+
+    /// <summary>What every look at a release says of a trial.</summary>
+    public static string TrialRefusal(string file) => $"{file} is a trial build ({TrialMark}): Microsoft Defender never scanned it, and it is never released.";
+
     /// <summary>
     /// The two .NET programs, by the name of their .dll, dependency list (.deps.json) and runtime settings (.runtimeconfig.json). The helper's .exe alone is
     /// renamed (<see cref="HelperProgram"/>) when the launcher takes its place, so its other files keep this name (sgc-shared's Launcher.targets).
@@ -451,6 +460,14 @@ public static partial class PackPlan
     /// <summary>Whether a program's product version (<c>0.8.0-beta+abc123</c>, <c>0.9.0+abc123</c> or <c>0.9.0.0</c>) is the version being packed.</summary>
     public static bool BuiltAs(string built, string version) =>
         built == version || (built.StartsWith(version, StringComparison.Ordinal) && built.Length > version.Length && built[version.Length] is '.' or '+' or '-');
+
+    /// <summary>Whether a setup program is a trial: by its name, or by the mark in its copyright line, which stays when it is renamed.</summary>
+    public static bool IsTrial(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        return Path.GetFileNameWithoutExtension(path).EndsWith("-trial", StringComparison.OrdinalIgnoreCase)
+            || FileVersionInfo.GetVersionInfo(path).LegalCopyright?.Contains(PackFacts.TrialMark, StringComparison.OrdinalIgnoreCase) == true;
+    }
 
     /// <summary>A program's product version, or null.</summary>
     public static string? FileVersionOf(string path) => FileVersionInfo.GetVersionInfo(path).ProductVersion;

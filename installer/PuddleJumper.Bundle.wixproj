@@ -8,7 +8,7 @@
     <OutputName>PuddleJumperSetup-$(PjVersion)</OutputName>
     <InstallerPlatform>x64</InstallerPlatform>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <DefineConstants>Version=$(PjVersion);Msi=$(PjMsi);Setup=$(PjSetup);Icon=$(MSBuildThisFileDirectory)..\assets\logo-pj\PuddleJumper.ico</DefineConstants>
+    <DefineConstants>Version=$(PjVersion);Msi=$(PjMsi);Setup=$(PjSetup);Icon=$(MSBuildThisFileDirectory)..\assets\logo-pj\PuddleJumper.ico;Trial=$(PjTrial)</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>

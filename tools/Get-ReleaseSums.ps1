@@ -44,6 +44,10 @@ function Get-Line([string]$path, [string]$name) {
 $target = if ([IO.Path]::IsPathRooted($Out)) { $Out } else { Join-Path (Get-Location).Path $Out }
 Remove-Item -LiteralPath $target -ErrorAction SilentlyContinue   # a file from an earlier run must not survive a failure
 $setupPath = (Resolve-Path -LiteralPath $Setup).Path
+# a trial (PjPack trial) was never scanned and is never released: known by its name and, under another name, by the mark in its copyright line
+if ([IO.Path]::GetFileNameWithoutExtension($setupPath) -match '(?i)-trial$' -or "$([Diagnostics.FileVersionInfo]::GetVersionInfo($setupPath).LegalCopyright)" -match '(?i)Trial build, not for release') {
+    throw "$([IO.Path]::GetFileName($setupPath)) is a trial build, never for release: no SHA256SUMS.txt is written. Pack a release with tools\PjPack pack."
+}
 if (-not $ScanOut) { $ScanOut = Join-Path (Split-Path -Parent $setupPath) ([IO.Path]::GetFileNameWithoutExtension($setupPath) + '-defender.txt') }
 $scanRecord = if ([IO.Path]::IsPathRooted($ScanOut)) { $ScanOut } else { Join-Path (Get-Location).Path $ScanOut }
 Remove-Item -LiteralPath $scanRecord -ErrorAction SilentlyContinue   # nor a Defender record from an earlier run
