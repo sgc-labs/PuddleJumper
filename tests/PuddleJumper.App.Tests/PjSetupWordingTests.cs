@@ -39,7 +39,7 @@ public sealed partial class PjSetupWordingTests
         { SetupStep.Failed, SetupJob.Install, SetupRefusal.None, 26 },   // the reason line says the job was stopped before it finished (+3, #279)
         { SetupStep.Failed, SetupJob.Update, SetupRefusal.None, 27 },
         { SetupStep.Failed, SetupJob.Repair, SetupRefusal.None, 24 },
-        { SetupStep.Failed, SetupJob.Remove, SetupRefusal.None, 22 },
+        { SetupStep.Failed, SetupJob.Remove, SetupRefusal.None, 27 },   // says that settings and totals may be deleted (+5, #278)
         { SetupStep.Cancelled, SetupJob.Install, SetupRefusal.None, 8 },
         { SetupStep.Cancelled, SetupJob.Remove, SetupRefusal.None, 17 },
         { SetupStep.Refused, SetupJob.Install, SetupRefusal.NewerInstalled, 12 },
@@ -74,8 +74,8 @@ public sealed partial class PjSetupWordingTests
         { SetupStep.Cancelled, SetupJob.Repair, 18 },
         { SetupStep.Failed, SetupJob.Update, 27 },   // the reason line says the job was stopped before it finished (+3, #279)
         { SetupStep.Failed, SetupJob.Repair, 27 },
-        { SetupStep.Cancelled, SetupJob.Remove, 19 },
-        { SetupStep.Failed, SetupJob.Remove, 25 },
+        { SetupStep.Cancelled, SetupJob.Remove, 20 },   // says that settings and totals may be deleted (+1, and +5 below, #278)
+        { SetupStep.Failed, SetupJob.Remove, 30 },
     };
 
     [Theory]
@@ -300,10 +300,12 @@ public sealed partial class PjSetupWordingTests
         {
             Assert.Equal(p == W.RemoveCancelled ? "Sharing may be off." : "Sharing may be on.", p.Line);   // what the person did not ask for
             Assert.Equal("Open Puddle Jumper", p.Primary);   // the button is the step, so the line only says what may be so
+            Assert.Contains("Settings and totals may be deleted.", p.Facts);   // for good, and the speed and data limits with them
             Assert.DoesNotContain("Nothing", p.Headline + p.Line, StringComparison.Ordinal);
             Assert.DoesNotContain("still", p.Headline + p.Line, StringComparison.Ordinal);
         }
         Assert.Same(W.RemoveCancelled, SetupScreens.For(SetupStep.Cancelled, SetupJob.Remove, SetupRefusal.None, W, 1602, programThere: true).Page);
+        Assert.Equal(W.RemoveCancelled.Facts, SetupScreens.For(SetupStep.Cancelled, SetupJob.Remove, SetupRefusal.None, W, 1602, programThere: false).Page.Facts);
         Assert.Same(W.Cancelled, SetupScreens.For(SetupStep.Cancelled, SetupJob.Install, SetupRefusal.None, W, 1602).Page);
     }
 
@@ -348,7 +350,7 @@ public sealed partial class PjSetupWordingTests
     public void AFailedJobSaysWhyOnThePage(SetupJob job)
     {
         SetupScreen s = SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, 1603, programThere: true);
-        Assert.Equal(["Windows stopped it (error 1603)."], s.Page.Facts);
+        Assert.Equal(job == SetupJob.Remove ? ["Windows stopped it (error 1603).", "Settings and totals may be deleted."] : ["Windows stopped it (error 1603)."], s.Page.Facts);
         Assert.Equal(["Restart this PC, then try again."], s.Page.LearnMore);
         if (job != SetupJob.Remove) { Assert.Equal(SetupButton.TryAgain, s.Primary); }
     }
@@ -401,7 +403,8 @@ public sealed partial class PjSetupWordingTests
     {
         foreach (SetupJob job in new[] { SetupJob.Install, SetupJob.Update, SetupJob.Repair, SetupJob.Remove })
         {
-            Assert.Equal(["Windows stopped it (error {code})."], W.Failed[job].Facts);
+            Assert.Equal("Windows stopped it (error {code}).", W.Failed[job].Facts[0]);
+            Assert.Equal(job == SetupJob.Remove ? 2 : 1, W.Failed[job].Facts.Count);
             Assert.Equal(["Windows did not let it start (error {code})."], W.Blocked[job].Facts);
             Assert.Equal(["Windows did not let it start (error 1260)."], SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, SetupFlow.PermissionBlocked).Page.Facts);
         }

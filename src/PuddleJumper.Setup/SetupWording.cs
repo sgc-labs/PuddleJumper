@@ -133,7 +133,7 @@ internal static class SetupWording
             [SetupJob.Install] = Page("Puddle Jumper was not installed", "Nothing on this PC was changed.", facts: [Reason], more: [Retry]),
             [SetupJob.Update] = Page("Puddle Jumper was not updated", "The version you had is still installed.", facts: [Reason], more: [Retry]),
             [SetupJob.Repair] = Page("Puddle Jumper was not repaired", "It is still installed.", facts: [Reason], more: [Retry]),
-            [SetupJob.Remove] = Page("Puddle Jumper was not removed", MayBeOn, facts: [Reason], more: [Retry], primary: "Open Puddle Jumper"),
+            [SetupJob.Remove] = Page("Puddle Jumper was not removed", MayBeOn, facts: [Reason, MayBeDeleted], more: [Retry], primary: "Open Puddle Jumper"),
         },
         // Once Windows has begun changing the PC, the MSI may have closed the app, and the setup cannot tell whether it was open.
         // So these pages never say nothing was changed, and offer "Open Puddle Jumper" when the program is there.
@@ -149,7 +149,7 @@ internal static class SetupWording
         },
         Cancelled = Page("Nothing was changed"),
         // Not "was not removed": a stopped removal may have removed sharing already, so the page says it was stopped, as the update's and the repair's do.
-        RemoveCancelled = Page("The removal was stopped", MayBeOff, primary: "Open Puddle Jumper"),
+        RemoveCancelled = Page("The removal was stopped", MayBeOff, facts: [MayBeDeleted], primary: "Open Puddle Jumper"),
         RemoveStoppedWithoutApp = MayBeOn,
         // Windows refused the job its permission (error 1260) before anything ran: the setup ran nothing,
         // and a restart would not change this PC's settings.
@@ -210,6 +210,9 @@ internal static class SetupWording
 
     // what goes for good with sharing, as the app's own question says it (ConfirmWords.RemoveApp)
     private const string Deleted = "Settings, logs and totals are deleted.";
+
+    // the same of a removal that did not finish: the setup cannot tell how far it came, and what is deleted is not put back
+    private const string MayBeDeleted = "Settings and totals may be deleted.";
 
     // what removing does to a person using it now: said up front on the remove page, not only behind Learn more
     private const string AnyoneMoves = "Anyone using it moves to another volunteer's computer.";

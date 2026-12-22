@@ -178,7 +178,7 @@ A switch it does not know is ignored.
 
 - **An open app is closed first**, in every session, and ended if it does not answer. An update stops sharing for a moment and leaves it on or stopped as it was. A repair does not touch it. The app is not started again after a quiet run.
 - **Use `/norestart`.** Without it, Windows Installer may restart the PC if a file was in use.
-- **Removing** also stops and removes sharing, but only sharing that Puddle Jumper set up. If Windows cannot stop or remove it, the removal fails and Puddle Jumper stays: run it again. A removal can take three minutes or more when another change to sharing is still running.
+- **Removing** also stops and removes sharing, but only sharing that Puddle Jumper set up. If Windows cannot stop or remove it, the removal fails and Puddle Jumper stays: run it again. If the rest of sharing could not all be removed, the removal still succeeds, and `C:\ProgramData\SGC Labs\Snowflake`, with settings, totals and logs, the speed limit and the home network rule can stay: install again, then remove again. A removal can take three minutes or more when another change to sharing is still running.
 - **A quiet removal leaves** each person's `windows.json`, and the registry values of accounts that are not signed in.
 - **Tested** in virtual machines on Windows 10 22H2 and Windows 11, as the system account: install, repair, update and removal of 0.9.1, and of 0.9.2 before its release. Not tested: Intune, Configuration Manager, Group Policy and winget.
 

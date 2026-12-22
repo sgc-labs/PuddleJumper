@@ -48,7 +48,11 @@ It keeps no list of the people you help. It counts connections by country only w
 - Another account's choices, if that account is not signed in at the time.
 - Where other accounts left the windows. Yours stays too if an IT tool, the built-in Administrator account or an administrator prompt removes Puddle Jumper, or if User Account Control is turned off. It is one small file, `windows.json`, and you can delete it.
 
-Both also leave sharing that another SGC Labs program set up, and sharing that could not be stopped within about a minute. **That sharing can keep running.** To clear the second, install Puddle Jumper again, then remove it again.
+Both also leave sharing that another SGC Labs program set up. **That sharing can keep running.**
+
+If Windows cannot stop or remove Puddle Jumper's own sharing, the removal fails and Puddle Jumper stays: run it again.
+
+If the rest of sharing could not all be removed, its folder can stay, with settings, totals and logs: `C:\ProgramData\SGC Labs\Snowflake`. Nothing says so. To clear it, install Puddle Jumper again, then remove it again.
 
 ## Checking for new versions
 
