@@ -713,6 +713,38 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         Assert.Equal(File.ReadAllBytes(v6), File.ReadAllBytes(six));
     }
 
+    /// <summary>
+    /// A second publish into the same folder replaces what the first left there: the helper's own files are not taken for the app's.
+    /// A file that the app and the helper really ship differently still stops it, the first time and the second.
+    /// </summary>
+    [Fact]
+    public void ASecondPublishIntoTheSameFolderReplacesTheHelpersFiles()
+    {
+        const string Again = "published-twice", HelperOwn = "PuddleJumper.Elevated.dll", Shared = "coreclr.dll";
+        string folder = fixture.Publish(Again), own = Path.Combine(folder, HelperOwn);
+        string first = PublishFixture.Sha256(own);
+        File.AppendAllText(own, "from an earlier build");
+        Assert.Equal(folder, fixture.Publish(Again));
+        Assert.Equal(first, PublishFixture.Sha256(own));
+
+        // the helper's copy of a file both ship is changed between its publish and the comparison
+        string spoil = Path.Combine(fixture.Scratch, "spoil.targets");
+        File.WriteAllText(spoil, $"""
+            <Project>
+              <Target Name="SpoilForTheTest" AfterTargets="PjPublishHelper">
+                <WriteLinesToFile File="$(_PjHelperStage){Shared}" Lines="another file" Overwrite="true" />
+              </Target>
+            </Project>
+            """);
+        foreach (string into in new[] { "clash-first", Again })
+        {
+            (DotnetResult stopped, _) = fixture.PublishExpectingFailure(into, [.. fixture.Inputs.Args, "-p:CustomAfterMicrosoftCommonTargets=" + spoil]);
+            Assert.NotEqual(0, stopped.ExitCode);
+            Assert.Contains("PJ0012", stopped.Output, StringComparison.Ordinal);
+            Assert.Contains(Shared, stopped.Output, StringComparison.Ordinal);
+        }
+    }
+
     // ---- what the code pins and the repository holds ----
 
     [Fact]

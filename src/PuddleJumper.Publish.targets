@@ -172,20 +172,27 @@
     </PropertyGroup>
     <ItemGroup>
       <_PjHelperFile Include="$(_PjHelperStage)**" />
-      <_PjHelperNew Include="@(_PjHelperFile)" Condition="!Exists('$(_PjPublishDir)%(RecursiveDir)%(Filename)%(Extension)')" />
-      <_PjHelperShared Include="@(_PjHelperFile)" Condition="Exists('$(_PjPublishDir)%(RecursiveDir)%(Filename)%(Extension)')" />
+      <_PjHelperFile><From>%(FullPath)</From></_PjHelperFile>
+      <!-- Which files both have is told by what this publish of the app puts there, not by what is in the folder: a second publish into it finds the helper's
+           own files of the first, and those are replaced. -->
+      <_PjAppName Include="@(ResolvedFileToPublish->'%(RelativePath)')" />
+      <_PjHelperName Include="@(_PjHelperFile->'%(RecursiveDir)%(Filename)%(Extension)')" />
+      <_PjHelperNew Include="@(_PjHelperName)" Exclude="@(_PjAppName)" />
+      <_PjHelperShared Include="@(_PjHelperName)" Exclude="@(_PjHelperNew)" />
       <!-- The one runtime both share: WPF's runtime pack carries its own WindowsBase.dll and System.CodeDom.dll, and the app's copies stay.
            System.CodeDom.dll is the same library at the same version as the helper's (System.Management's package), from the same .NET release, only
            precompiled; WindowsBase.dll is one nothing the helper runs references. PublishLayoutTests.TheTwoFilesTheHelperTakesFromWpfAreSafeForIt checks both.
            Every other file both have must still be the same file. -->
       <_PjHelperShared Remove="@(_PjHelperShared)" Condition="'%(Filename)%(Extension)' == 'WindowsBase.dll' Or '%(Filename)%(Extension)' == 'System.CodeDom.dll'" />
     </ItemGroup>
-    <Copy SourceFiles="@(_PjHelperNew)" DestinationFiles="@(_PjHelperNew->'$(_PjPublishDir)%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Error Condition="'@(_PjAppName)' == '' Or '@(_PjHelperShared)' == ''" Code="PJ0016"
+           Text="What the app itself publishes could not be told from the helper's files, so they cannot be compared." />
+    <Copy SourceFiles="@(_PjHelperNew->'%(From)')" DestinationFiles="@(_PjHelperNew->'$(_PjPublishDir)%(Identity)')" />
     <!-- the app and the helper carry the same runtime, so a file both have (one of the runtime's own native files) must be the same file: never one that replaces the other's -->
     <ItemGroup>
-      <_PjAppShared Include="@(_PjHelperShared->'$(_PjPublishDir)%(RecursiveDir)%(Filename)%(Extension)')" />
+      <_PjAppShared Include="@(_PjHelperShared->'$(_PjPublishDir)%(Identity)')" />
     </ItemGroup>
-    <GetFileHash Files="@(_PjHelperShared)" Algorithm="SHA256" Condition="'@(_PjHelperShared)' != ''">
+    <GetFileHash Files="@(_PjHelperShared->'%(From)')" Algorithm="SHA256" Condition="'@(_PjHelperShared)' != ''">
       <Output TaskParameter="Items" ItemName="_PjHelperSharedHash" />
     </GetFileHash>
     <GetFileHash Files="@(_PjAppShared)" Algorithm="SHA256" Condition="'@(_PjAppShared)' != ''">
