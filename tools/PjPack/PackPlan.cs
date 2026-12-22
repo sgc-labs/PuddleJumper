@@ -440,6 +440,18 @@ public static partial class PackPlan
         ];
     }
 
+    /// <summary>
+    /// Why a release may not be looked at with this work folder, or null: the folder is not this program's, or it and the release folder hold one another.
+    /// Reading a setup program back empties a folder inside the work folder.
+    /// </summary>
+    public static string? InspectProblem(PackRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return IsInside(request.WorkDir, request.OutputDir) || IsInside(request.OutputDir, request.WorkDir)
+            ? $"The work folder must be apart from the release folder, {request.OutputDir}: a folder inside it is emptied."
+            : WorkDirProblem(request);
+    }
+
     private static PackRequest Need(PackRequest request) => request ?? throw new ArgumentNullException(nameof(request));
 
     private static bool IsInside(string folder, string other)

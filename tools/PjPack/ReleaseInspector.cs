@@ -77,7 +77,11 @@ public static class ReleaseInspector
         Expect(PackPlan.HasOurVersionInfo(setup), $"{setupName} has no version information of ours ({PackFacts.Authors}, {PackFacts.Title}, a description and a version).", problems);
         Expect(PackPlan.FileVersionOf(setup) is { } built && PackPlan.BuiltAs(built, version), $"{setupName} says it is version '{PackPlan.FileVersionOf(setup)}', not {version}.", problems);
 
-        if (Directory.Exists(readBackDir)) { Directory.Delete(readBackDir, recursive: true); }
+        // Held open while the folder is emptied, so that Windows refuses to delete it: a link can make the two folders one under other names.
+        using (new FileStream(setup, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            if (Directory.Exists(readBackDir)) { Directory.Delete(readBackDir, recursive: true); }
+        }
         Directory.CreateDirectory(readBackDir);
         if (readBack(setup, readBackDir) is { } failed)
         {

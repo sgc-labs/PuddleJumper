@@ -1291,6 +1291,35 @@ public sealed class PjReleaseInspectorTests : IDisposable
         Assert.Contains(PackPlan.RuntimeSettingsProblems(settings), p => p.Contains("additionalProbingPaths", StringComparison.Ordinal));
     }
 
+    /// <summary>The release it is asked to read is never in the folder it empties, whatever the folders are called.</summary>
+    [Theory]
+    [InlineData(@"work\read-back")]
+    [InlineData("work")]
+    [InlineData(@"work\kept")]
+    [InlineData(".")]
+    public void InspectNeverDeletesTheReleaseItReads(string release)
+    {
+        string root = Path.Combine(_scratch, "inspect-" + Guid.NewGuid().ToString("N")), work = Path.Combine(root, "work"), folder = Path.GetFullPath(Path.Combine(root, release));
+        Directory.CreateDirectory(folder);
+        Directory.CreateDirectory(work);
+        File.WriteAllText(Path.Combine(work, PackPlan.WorkMarker), "a work folder this program made");
+        string setup = Path.Combine(folder, PackFacts.SetupName(CurrentVersion.Number));
+        File.WriteAllText(setup, "the release");
+        Assert.Equal(2, global::PjPack.Program.Main(["inspect", "--version", CurrentVersion.Number, "--out", folder, "--work", work]));
+        Assert.Equal("the release", File.ReadAllText(setup));
+    }
+
+    /// <summary>The same where a link gives the read-back folder another name: Windows refuses to delete the file while it is held.</summary>
+    [Fact]
+    public void AReleaseReachedThroughALinkIsNotDeletedEither()
+    {
+        string root = Path.Combine(_scratch, "linked"), readBack = Path.Combine(root, "read-back"), setup = Path.Combine(readBack, PackFacts.SetupName(CurrentVersion.Number));
+        Directory.CreateDirectory(readBack);
+        File.WriteAllText(setup, "the release");
+        _ = Assert.ThrowsAny<IOException>(() => ReleaseInspector.Inspect(readBack, CurrentVersion.Number, readBack, (_, _) => "not reached", _ => FakeMsi.Real()));
+        Assert.Equal("the release", File.ReadAllText(setup));
+    }
+
     [Fact]
     public void AGoodReleaseHasNoProblemAndFreesTheMsi()
     {
