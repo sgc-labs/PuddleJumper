@@ -391,6 +391,7 @@ public sealed class PjPackPlanTests : IDisposable
         Assert.Equal(PackPlan.MsiDir(request), Value(msi, "-o"));
 
         Assert.Equal(["publish", Path.Combine(Repo.Root, PackFacts.SetupWindowProject)], window.Take(2));
+        Assert.Equal("0.9.0", Property(window, "PjVersion"));
         Assert.Equal("true", Property(window, "ReleasePublish"));   // published for an installer: no symbols (Directory.Build.props)
         Assert.Equal("net48", Value(window, "-f"));   // the .NET Framework 4.8 build, which Windows has built in, so the setup program carries no .NET
         Assert.Equal(PackPlan.SetupWindowDir(request), Value(window, "-o"));
@@ -418,6 +419,22 @@ public sealed class PjPackPlanTests : IDisposable
         {
             Assert.StartsWith(request.WorkDir + Path.DirectorySeparatorChar, folder, StringComparison.Ordinal);
         }
+    }
+
+    /// <summary>The setup window is built as the version it is given, and the shared libraries it is built with keep theirs.</summary>
+    [Fact]
+    public void TheVersionGivenReachesTheSetupWindowAlone()
+    {
+        static string Version(string project, params string[] extra)
+        {
+            DotnetResult r = Dotnet.Run(["msbuild", project, "-getProperty:Version", "-p:TargetFramework=net48", .. extra]);
+            Assert.True(r.ExitCode == 0, r.Output);
+            return r.Output.Trim();
+        }
+        string window = Repo.File(PackFacts.SetupWindowProject), library = Repo.LibraryFile("src/Sgc.Setup/Sgc.Setup.csproj");
+        Assert.Equal("9.8.7", Version(window, "-p:PjVersion=9.8.7"));
+        Assert.True(PackPlan.BuiltAs(Version(window), CurrentVersion.Number));
+        Assert.Equal(Version(library), Version(library, "-p:PjVersion=9.8.7"));
     }
 
     [Fact]

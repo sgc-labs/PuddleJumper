@@ -429,7 +429,7 @@ public static partial class PackPlan
             new PackStep($"the setup window, {PackFacts.SetupWindow}",
             [
                 "publish", Path.Combine(root, PackFacts.SetupWindowProject), "-c", "Release", "-f", PackFacts.SetupWindowFramework, "--nologo", "--disable-build-servers",
-                "-p:ReleasePublish=true", "-p:UseArtifactsOutput=true", "-p:ArtifactsPath=" + Path.Combine(request.WorkDir, "artifacts"), "-o", SetupWindowDir(request),
+                "-p:PjVersion=" + request.Version, "-p:ReleasePublish=true", "-p:UseArtifactsOutput=true", "-p:ArtifactsPath=" + Path.Combine(request.WorkDir, "artifacts"), "-o", SetupWindowDir(request),
             ]),
             new PackStep($"the setup program, {PackFacts.SetupName(request.Version)}",
             [

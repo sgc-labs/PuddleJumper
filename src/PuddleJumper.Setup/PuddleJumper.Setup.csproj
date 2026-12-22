@@ -19,6 +19,9 @@
     <!-- WiX v7's packages refuse to build until the Open Source Maintenance Fee EULA is accepted: it was accepted on 9 Dec 2026 (sgc-shared's
          src/Sgc.Setup/Sgc.Setup.csproj says more) -->
     <AcceptEula>wix7</AcceptEula>
+    <!-- the version being packed, as tools\PjPack gives it to the two WiX projects too; without it, the one in Directory.Build.props.
+         Its own name, not VersionPrefix on the command line, which would give the shared libraries this number as well -->
+    <VersionPrefix Condition="'$(PjVersion)' != ''">$(PjVersion)</VersionPrefix>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(TargetFramework)' == 'net48'">
