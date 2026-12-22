@@ -422,6 +422,18 @@ public sealed class TrayHostTests
         Assert.Equal(["Open Puddle Jumper", "Settings", "About Puddle Jumper", "Close Puddle Jumper"], rig.Icon.MenuText);
     }
 
+    /// <summary>An account that never started sharing is asked about Tor in the window: the tray offers it no Start, and a menu left open from before only opens the window.</summary>
+    [Fact]
+    public async Task AFirstStartIsNeverMadeFromTheTray()
+    {
+        Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.NotRunning), Details = (_, _) => Task.FromResult(new ServiceDetails(Stop: new StopFound(true, new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero)))), HasShared = false };
+        using Rig built = rig.Build(_ => Task.FromResult<SnowflakeReading?>(null));
+        Assert.Equal("Puddle Jumper - Stopped", rig.Icon.ToolTips[^1]);
+        Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
+        await rig.Host.RunAsync(TrayCommand.Start);
+        Assert.Empty(rig.Controls);
+    }
+
     // ---- sharing that runs without its status page: the tray must come to say what the window says ----
 
     [Fact]

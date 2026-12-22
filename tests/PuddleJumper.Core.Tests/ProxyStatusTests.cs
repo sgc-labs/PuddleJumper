@@ -322,18 +322,72 @@ public sealed class ProxyStatusTests
         Assert.Equal("Ready to start", removed.Show(null, T).Summary.Headline);
     }
 
+    /// <summary>Someone who upgraded and pressed Stop first was never asked about Tor: their Start stays in the window, and the tray offers none.</summary>
+    [Fact]
+    public void AnAccountThatOnlyStoppedStillStartsInTheWindow()
+    {
+        bool started = false;
+        ProxyStatus s = new() { HasShared = () => true, HasStarted = () => started };
+        ProxyView v = s.Show(StoppedReading(new StopFound(true, StoppedAt)), T);
+        Assert.Equal((ControlAction.Start, "Stopped", true), (v.Action, v.Summary.Headline, v.StartsInWindow));
+        Assert.DoesNotContain(TrayModel.Of(v).Menu, m => m.Command is TrayCommand.Start or TrayCommand.PutRight);
+        Assert.False(s.Show(new SnowflakeReading { State = ProxyState.Running }, T).StartsInWindow);   // Stop is for the tray too
+        started = true;
+        v = s.Show(StoppedReading(new StopFound(true, StoppedAt)), T);
+        Assert.False(v.StartsInWindow);
+        Assert.Contains(TrayModel.Of(v).Menu, m => m.Command == TrayCommand.Start);
+    }
+
+    /// <summary>A stop is promised to last only where the program that keeps it is known to be in use.</summary>
+    [Theory]
+    [InlineData(SharingProgramState.UpToDate, true, "It stays off until you start it.")]
+    [InlineData(SharingProgramState.Unknown, true, "It stays off until you start it.")]      // another account's sharing, which it may start and stop: only the new program's set-up allows that
+    [InlineData(SharingProgramState.Unknown, false, "")]
+    [InlineData(SharingProgramState.Different, true, "")]
+    [InlineData(SharingProgramState.UpdateReady, true, "Stopped until this PC restarts.")]
+    public void AStopThisAccountCannotReadPromisesOnlyWhatIsKnown(SharingProgramState program, bool may, string line)
+    {
+        ProxyStatus s = new() { MayControl = () => may };
+        _ = s.NoteProgram(program);
+        s.NoteDetails(new ServiceDetails(Closed: true));
+        s.NotePaused();
+        SnowflakeSummary said = s.Show(null, T).Summary;
+        Assert.Equal("Stopped", said.Headline);
+        Assert.StartsWith(line, said.Line, StringComparison.Ordinal);
+        if (line.Length == 0) { Assert.DoesNotContain("stays off", said.Line, StringComparison.Ordinal); }
+    }
+
+    [Theory]
+    [InlineData(SharingProgramState.UpToDate, "Stopped since ")]
+    [InlineData(SharingProgramState.UpdateReady, "Stopped until this PC restarts.")]   // the earlier program forgets it at a restart
+    public void AStopJustPressedSaysAtOnceWhetherItLasts(SharingProgramState program, string line)
+    {
+        ProxyStatus s = new();
+        _ = s.NoteProgram(program);
+        s.NoteStopDone(T);
+        Assert.StartsWith(line, s.Show(null, T).Summary.Line, StringComparison.Ordinal);
+    }
+
+    /// <summary>A stop carried over from an earlier version is a person's, so it is never "Ready to start", and it names no day.</summary>
+    [Fact]
+    public void AStopWithoutAKnownTimeIsAPersonsAndNamesNoDay()
+    {
+        SnowflakeSummary said = new ProxyStatus { HasShared = () => false }.Show(StoppedReading(new StopFound(true, TimeNotKnown: true)), T).Summary;
+        Assert.Equal(("Stopped", "It stays off until you start it."), (said.Headline, said.Line));
+    }
+
     [Fact]
     public void AStartOrStopWindowsTookIsRemembered()
     {
-        int remembered = 0;
-        ProxyStatus s = new() { RememberShared = () => remembered++ };
+        List<string> remembered = [];
+        ProxyStatus s = new() { RememberStarted = () => remembered.Add("started"), RememberStopped = () => remembered.Add("stopped") };
         _ = s.NoteStartPressed(T);
         s.NoteStartNotAccepted();
-        Assert.Equal(0, remembered);   // a press Windows did not take is not a start
+        Assert.Empty(remembered);   // a press Windows did not take is not a start
         s.NoteStartAccepted(T);
-        Assert.Equal(1, remembered);
+        Assert.Equal(["started"], remembered);
         s.NoteStopDone(T);
-        Assert.Equal(2, remembered);
+        Assert.Equal(["started", "stopped"], remembered);
         ProxyView v = s.Show(null, T.AddSeconds(1));
         Assert.Equal("Stopped", v.Summary.Headline);
         Assert.StartsWith("Stopped since ", v.Summary.Line, StringComparison.Ordinal);

@@ -60,7 +60,7 @@ public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyLis
     public static TrayModel Of(ProxyView view)
     {
         ArgumentNullException.ThrowIfNull(view);
-        return Of(view.Summary, view.Action, view.Reading is { State: ProxyState.Running or ProxyState.Starting });
+        return Of(view.Summary, view.StartsInWindow ? ControlAction.None : view.Action, view.Reading is { State: ProxyState.Running or ProxyState.Starting });
     }
 
     /// <summary>The tray's model for a summary and the action the person can take.</summary>

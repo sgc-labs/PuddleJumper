@@ -660,7 +660,7 @@ public sealed class PuddleJumperWindowTests
         bool shared = false, yes = false;
         int looks = 0, starts = 0;
         List<ConfirmCopy> asked = [];
-        var w = new PjWindow(new ProxyStatus { HasShared = () => shared, RememberShared = () => shared = true })
+        var w = new PjWindow(new ProxyStatus { HasShared = () => shared, RememberStarted = () => shared = true })
         {
             Read = _ => Task.FromResult<SnowflakeReading?>(null),
             Probe = _ => Task.FromResult(ControlResult.Paused),
@@ -689,6 +689,37 @@ public sealed class PuddleJumperWindowTests
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
         Assert.Equal((2, 2, 2), (asked.Count, looks, starts));   // this account has shared: it is not asked again, nor is the PC looked at again
+        w.Close();
+    });
+
+    /// <summary>A Stop is not a Start: the account that only pressed Stop was never asked.</summary>
+    [Fact]
+    public void AStopBeforeTheFirstStartDoesNotSkipTheQuestionAboutTor() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        bool stopped = false, started = false;
+        List<ConfirmCopy> asked = [];
+        ControlResult now = ControlResult.Done;
+        var w = new PjWindow(new ProxyStatus { HasShared = () => stopped || started, HasStarted = () => started, RememberStarted = () => started = true, RememberStopped = () => stopped = true })
+        {
+            Read = _ => Task.FromResult<SnowflakeReading?>(null),
+            Probe = _ => Task.FromResult(now),
+            Settle = TimeSpan.Zero,
+            CheckTor = () => TorOnPc.BridgeWarning,
+            AskYesNo = t => { asked.Add(t); return true; },
+            RunAction = (action, _) => { now = action == ControlAction.Stop ? ControlResult.Paused : ControlResult.Done; return Task.FromResult(ControlResult.Done); },
+        };
+        w.NoteStartAccepted(DateTimeOffset.Now.AddHours(-1));   // long ago, by another account
+        started = false;
+        Poll(w);
+        Assert.Equal("Stop sharing", w.AAction.Content);
+        Click(w);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal((true, false, 0), (stopped, started, asked.Count));
+        Assert.Equal("Stopped", w.AHero.Headline);
+        Click(w);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal((true, 1), (started, asked.Count));
         w.Close();
     });
 
@@ -843,7 +874,7 @@ public sealed class PuddleJumperWindowTests
     {
         var w = new PjWindow();
         w.Apply(Reading(), Taken);
-        Assert.Equal("It stays off until you start it.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
+        Assert.Equal("Nobody can connect until it starts again.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));   // true of an earlier sharing program too, which forgets a stop at a restart
         w.Apply(Reading(ProxyState.PausedByUser), Taken);
         Assert.Equal("It can take a few minutes to start.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
         Assert.Equal(SnowflakeSummary.Of(Reading(ProxyState.PausedByUser)).Line, w.AHero.Line);

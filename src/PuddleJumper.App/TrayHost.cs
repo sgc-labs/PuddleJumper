@@ -96,6 +96,7 @@ internal sealed class TrayHost : ITrayHost
                 if (_status.Current?.Action == ControlAction.PutRight && _actions.PutRight is { } putRight) { Do(putRight); }
                 return;
         }
+        if (command == TrayCommand.Start && _status.Current is { StartsInWindow: true }) { Do(_actions.Open); return; }   // the window asks about Tor first
         // A menu that was open while the proxy changed may offer what no longer fits: do nothing rather than the wrong thing.
         ControlAction offered = command == TrayCommand.Start ? ControlAction.Start : ControlAction.Stop;
         if (_acting || _status.Current?.Action != offered) { return; }   // not inside the try: a press turned away must not free the one still working

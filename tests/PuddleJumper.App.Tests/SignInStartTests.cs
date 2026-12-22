@@ -142,7 +142,7 @@ public sealed class SignInStartTests
         int turnOn = main.IndexOf(Turn, StringComparison.Ordinal);
         Assert.True(turnOn > 0, "The first Start no longer turns Open Puddle Jumper when I sign in to Windows on");
         Assert.Equal(1, main.Split("SignInStart.TurnOnAfterFirstStart()").Length - 1);
-        int first = main.LastIndexOf("bool first = !_status.HasShared();", turnOn, StringComparison.Ordinal);
+        int first = main.LastIndexOf("bool first = !_status.HasStarted();", turnOn, StringComparison.Ordinal);
         int done = main.LastIndexOf("if (action == ControlAction.Start && result == ControlResult.Done)", turnOn, StringComparison.Ordinal);
         int accepted = main.LastIndexOf("press.Accepted();", turnOn, StringComparison.Ordinal);
         Assert.True(first > 0 && done > first && accepted > done, "It is turned on only once Windows took this account's first Start, asked before that start is remembered");

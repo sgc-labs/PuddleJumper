@@ -43,7 +43,9 @@ public partial class App : Application, IDisposable
             AccountCanBeNamed = WindowsElevation.CanApproveItself() && !WindowsElevation.AdministratorProtectionOn(),
             MayControl = () => SnowflakeServiceControl.MayControl(),
             HasShared = SharedBefore.Read,
-            RememberShared = SharedBefore.Remember,
+            HasStarted = SharedBefore.ReadStarted,
+            RememberStarted = SharedBefore.RememberStarted,
+            RememberStopped = SharedBefore.RememberStopped,
         };
         ReleaseNews news = new();   // a newer version, found by the timed check or About's button
         string exe = Environment.ProcessPath ?? string.Empty;

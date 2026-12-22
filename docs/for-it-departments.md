@@ -42,7 +42,7 @@ Upgrade codes: setup `{52886EC8-B836-4757-A111-2FD85949E850}`, and the MSI insid
 | `Microsoft\Windows\CurrentVersion\Run`, `PuddleJumper` | opens the app at sign-in |
 | `SGC Labs\Puddle Jumper`, `StartAtSignIn` | that person's choice, 1 or 0 |
 | `SGC Labs\Puddle Jumper`, `CheckForNewVersions` = 0 | the timed check for new versions is off. You can set this yourself |
-| `SGC Labs\Puddle Jumper`, `StartedSharing` = 1 | that person has started or stopped sharing before |
+| `SGC Labs\Puddle Jumper`, `StartedSharing` | 1 once that person has started sharing, 2 if they have only stopped it |
 | `SGC Labs\Puddle Jumper`, `VersionSeen` | the last version that person opened: how the app knows it was updated |
 
 The setup window turns opening at sign-in on unless the person unticks it, and so does their first **Start sharing** unless they have turned it off. A quiet install does not.
@@ -57,14 +57,14 @@ Once the install has succeeded, Windows Installer runs the app's helper as the s
 | Account | `NT AUTHORITY\LocalService`, with its own service SID and one privilege, `SeChangeNotifyPrivilege` |
 | Program | `C:\ProgramData\SGC Labs\Snowflake\sgc-snowflake.exe`, whose SHA-256 must be the one this version was built with |
 | Who can start and stop sharing | everyone signed in at the PC, standard accounts included. Only administrators can stop, change or delete the service itself |
-| Who sees the numbers and settings | administrators, and one account: the one that had them before an update, or the one that approved a first install. After a first install as the system there is none, until an administrator presses **Settings** and approves |
+| Who sees the numbers and settings | administrators, and one account: the one that had them before an update, or the one that approved a first install while signed in. After a first install as the system, or with the password of an account that is not signed in, there is none, until an administrator presses **Settings** and approves |
 | Firewall rule | `SgcLabs-SgcSnowflake-HomeNetwork`, which only blocks: see [The local network](#the-local-network) |
 | Speed limit | only if one is chosen: a Windows QoS policy, `SgcLabs-SgcSnowflake` |
 | Event log source | `SgcSnowflake`, in the Application log |
 
 If the helper cannot do this, the install still succeeds, and an administrator's first **Start sharing** does it. The same goes where a policy turns Windows Installer's rollback off, since Windows then skips this step.
 
-There is no unattended way to start sharing. Nothing is shared until a person presses **Start sharing**.
+There is no supported unattended way to start sharing. Nothing is shared until a person presses **Start sharing**.
 
 ## Administrator rights
 

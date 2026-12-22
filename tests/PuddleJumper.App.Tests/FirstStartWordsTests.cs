@@ -55,7 +55,7 @@ public sealed class FirstStartWordsTests
         Assert.Contains("Puddle Jumper cannot read it", more, StringComparison.Ordinal);
         Assert.Contains("They cannot reach your files.", more, StringComparison.Ordinal);
         Assert.Contains("Sharing carries on after a restart.", more, StringComparison.Ordinal);   // that it starts with Windows
-        Assert.Contains("There is no data limit unless you set one in Settings.", more, StringComparison.Ordinal);
+        Assert.Contains("There is no data limit unless one is set in Settings.", more, StringComparison.Ordinal);
         Assert.Equal(0, SnowflakeSettings.Default(SnowflakePorts.Lowest).CapGB);   // and that is what sharing starts with
         foreach (string word in Jargon)
         {
@@ -91,14 +91,18 @@ public sealed class FirstStartWordsTests
         try
         {
             using RegistryKey user = Registry.CurrentUser.CreateSubKey(root, writable: true);
-            Assert.False(SharedBefore.Read(user));
-            SharedBefore.Remember(user);
-            Assert.True(SharedBefore.Read(user));
+            Assert.Equal(0, SharedBefore.Read(user));
+            SharedBefore.Remember(user, 2);
+            Assert.Equal(2, SharedBefore.Read(user));   // it only stopped sharing
+            SharedBefore.Remember(user, 1);
+            Assert.Equal(1, SharedBefore.Read(user));
             using RegistryKey key = user.OpenSubKey(SnowflakeOperations.PersonalKeyPath, writable: true)!;
             Assert.Equal(["StartedSharing"], key.GetValueNames());
             Assert.Equal(RegistryValueKind.DWord, key.GetValueKind("StartedSharing"));
             key.SetValue("StartedSharing", "1");
-            Assert.False(SharedBefore.Read(user));
+            Assert.Equal(0, SharedBefore.Read(user));
+            key.SetValue("StartedSharing", 3, RegistryValueKind.DWord);
+            Assert.Equal(0, SharedBefore.Read(user));
         }
         finally
         {

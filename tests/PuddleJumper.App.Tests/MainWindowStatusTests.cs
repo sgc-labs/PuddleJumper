@@ -465,7 +465,7 @@ public sealed class MainWindowStatusTests
         bool shared = false;
         List<ControlAction> asked = [];
         ControlResult windows = ControlResult.Paused;
-        PjWindow w = new(new ProxyStatus { HasShared = () => shared, RememberShared = () => shared = true })
+        PjWindow w = new(new ProxyStatus { HasShared = () => shared, RememberStarted = () => shared = true })
         {
             Read = _ => Task.FromResult<SnowflakeReading?>(null),
             Probe = _ => Task.FromResult(windows),
@@ -488,6 +488,16 @@ public sealed class MainWindowStatusTests
         Assert.Equal("Starting up", w.AHero.Headline);
         w.Close();
     });
+
+    /// <summary>What Settings asks the helper where nobody is named: this account, and to open the settings, with nothing else changed.</summary>
+    [Fact]
+    public void SettingsAsksTheHelperOnlyToOpenThem()
+    {
+        Dictionary<string, System.Text.Json.JsonElement> sent = PjWindow.OpenSettingsArguments("S-1-5-21-1-2-3-1001");
+        Assert.Equal([SnowflakeInstall.OpenSettingsArgument, "userSid"], sent.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal("S-1-5-21-1-2-3-1001", sent["userSid"].GetString());
+        Assert.True(sent[SnowflakeInstall.OpenSettingsArgument].GetBoolean());
+    }
 
     // ---- an account whose numbers and settings are closed ----
 

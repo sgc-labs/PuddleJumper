@@ -461,7 +461,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
 
         /// <summary>
         /// Makes the stop file match how sharing was found, for a service this run stopped: paused, the file is there before the new program starts
-        /// (made now, with this moment as its time: an earlier program kept no time); running, a file left from before is taken away, since the
+        /// (it says no time: an earlier program kept none); running, a file left from before is taken away, since the
         /// earlier program shared with it there and the new one would not. A file that was not there at the check is a Stop pressed since: it is kept, and
         /// sharing comes back stopped. A service found stopped is left with what it has.
         /// </summary>
@@ -474,7 +474,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
                 _stopKept = true;
                 if (there is not null) { return Task.CompletedTask; }   // the program that was paused made it, with its own time
                 _stopMade = true;   // before the call: a file half-made by a failure is still taken away
-                op.StopFile.Make(op.Root, ProxyStop.Since(DateTimeOffset.UtcNow));
+                op.StopFile.Make(op.Root, ProxyStop.TimeNotKnown);
                 return Task.CompletedTask;
             }
             if (there is null) { return Task.CompletedTask; }

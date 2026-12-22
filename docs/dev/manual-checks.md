@@ -27,7 +27,7 @@ On a Windows account that has never started or stopped sharing (`StartedSharing`
 | Open the main window | "Ready to start" and who will connect are said. Record the order |
 | Open Learn more | Its state is said, then the rest is read |
 | Press Start sharing | Nothing asks first, unless Tor is found on this PC. With the shield on it, the button's hint is "Windows asks for your permission." |
-| Press Stop sharing | "Stopped" and its line are said once |
+| Press Stop sharing | Its hint is "Nobody can connect until it starts again." Then "Stopped" and its line are said once |
 
 ## 3. Narrator: About
 

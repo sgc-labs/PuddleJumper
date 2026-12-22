@@ -3,7 +3,11 @@
 namespace PuddleJumper.Core;
 
 /// <summary>What the window and the tray both show for the proxy at one moment.</summary>
-public sealed record ProxyView(SnowflakeReading? Reading, SnowflakeSummary Summary, ControlAction Action, DateTimeOffset Taken);
+public sealed record ProxyView(SnowflakeReading? Reading, SnowflakeSummary Summary, ControlAction Action, DateTimeOffset Taken)
+{
+    /// <summary>This account has never started sharing, so its Start belongs in the window, which asks about Tor first: the tray offers none.</summary>
+    public bool StartsInWindow { get; init; }
+}
 
 /// <summary>
 /// Keeps what the app knows about the proxy between readings, so the window and the tray agree.
@@ -54,8 +58,18 @@ public sealed class ProxyStatus
     /// <summary>Whether this Windows account has started or stopped sharing before. Until then a stop that says no time is <see cref="SnowflakeSummary.ReadyToStart"/>.</summary>
     public Func<bool> HasShared { get; init; } = () => true;
 
-    /// <summary>Remembers <see cref="HasShared"/> for this Windows account: called when Windows has taken its Start or its Stop.</summary>
-    public Action RememberShared { get; init; } = () => { };
+    /// <summary>
+    /// Whether this Windows account has started sharing before. Until then a Start asks about Tor first. An account that only stopped sharing has not been asked.
+    /// </summary>
+    public Func<bool> HasStarted { get => _hasStarted ?? HasShared; init => _hasStarted = value; }
+
+    /// <summary>Remembers <see cref="HasStarted"/> for this Windows account: called when Windows has taken its Start.</summary>
+    public Action RememberStarted { get; init; } = () => { };
+
+    /// <summary>Remembers <see cref="HasShared"/> for this Windows account: called when Windows has taken its Stop.</summary>
+    public Action RememberStopped { get; init; } = () => { };
+
+    private readonly Func<bool>? _hasStarted;
 
     private DateTimeOffset _startPressed = DateTimeOffset.MinValue;
     private bool _pressing;
@@ -198,6 +212,7 @@ public sealed class ProxyStatus
         bool settingsAsk = AccountCanBeNamed && _details is { Closed: true, NobodyNamed: true } && !notSetUp && !damaged && !missing && !off;   // where something has to be put right, Start sharing comes first
         if (reading is null && (notSetUp || damaged || _details.Closed) && !unseen) { view = view with { Summary = view.Summary with { HasNoSharingHere = true, SettingsAskFirst = settingsAsk } }; }   // last: the words for this account are found by the state's own summary
         if (view.Summary is { SettingsAskFirst: true, Line: SnowflakeSummary.NoNumbersLine }) { view = view with { Summary = view.Summary with { Line = SnowflakeSummary.OpenSettingsLine } }; }
+        if (view.Action is ControlAction.Start or ControlAction.PutRight && !HasStarted()) { view = view with { StartsInWindow = true }; }
         Current = view;
         Changed?.Invoke(view);
         return view;
@@ -206,7 +221,20 @@ public sealed class ProxyStatus
     /// <summary>A stop as this account gets it: one that says no time, on an account that never shared, is the setup program's own, before the first Start.</summary>
     private SnowflakeSummary StoppedOrNew(StopFound? stop) =>
         stop is { SettingsReset: true } && !HasShared() ? SnowflakeSummary.SettingsWereReset with { More = SnowflakeSummary.FirstStartLine + "\r\n\r\n" + SnowflakeSummary.FirstStartMore } :   // nor is what sharing means left out
-        stop is not { There: false } and not { Since: not null } && !HasShared() ? SnowflakeSummary.ReadyToStart : SnowflakeSummary.Stopped(stop);
+        stop is not { There: false } and not { Since: not null } and not { TimeNotKnown: true } && !HasShared() ? SnowflakeSummary.ReadyToStart
+        : stop is not null || StopLasts is true ? SnowflakeSummary.Stopped(stop)
+        : StopLasts is null ? SnowflakeSummary.StoppedForNow : SnowflakeSummary.StoppedUntilARestart;
+
+    /// <summary>
+    /// Whether the sharing program in use keeps a stop through a restart: no for an earlier version's, null where that is not known. Everyone signed in may start and
+    /// stop sharing only once the program that keeps a stop is in use, so an account that may not is told nothing about it.
+    /// </summary>
+    private bool? StopLasts => _program switch
+    {
+        SharingProgramState.UpdateReady => false,
+        SharingProgramState.Different => null,
+        _ => MayControl() ? true : null,
+    };
 
     /// <summary>
     /// The view as this account gets it. A standard account is not offered what needs an administrator, nor any account Start or Stop without Windows' right to them; the text says
@@ -288,7 +316,7 @@ public sealed class ProxyStatus
     /// <summary>Starting was accepted at this time.</summary>
     public void NoteStartAccepted(DateTimeOffset at)
     {
-        RememberShared();
+        RememberStarted();
         StartsAccepted++;
         _pressing = false;
         _pressesWaiting = 0;
@@ -406,9 +434,9 @@ public sealed class ProxyStatus
     /// <summary>The person's Stop was done, now: what is known of the stop until the next look.</summary>
     public void NoteStopDone(DateTimeOffset at)
     {
-        RememberShared();
+        RememberStopped();
         NotePaused();
-        _details = _details with { Stop = _details.Closed ? null : new StopFound(true, at) };
+        _details = _details with { Stop = _details.Closed || StopLasts is null ? null : StopLasts is true ? new StopFound(true, at) : new StopFound(false) };
     }
 
     /// <summary>True after Windows said the service is stopped, until something answers or is pressed; the window polls faster then.</summary>

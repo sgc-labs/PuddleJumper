@@ -45,6 +45,12 @@ public static class ProxyStop
     /// </summary>
     public static byte[] SettingsReset => Encoding.ASCII.GetBytes("settings-reset\n");
 
+    /// <summary>
+    /// A person's stop whose time nobody wrote down, made when sharing they stopped under an earlier program gets the new one. The sharing program reads
+    /// it as a stop with no time; the words tell it from the setup program's own stop, before the first Start (<see cref="NoTime"/>).
+    /// </summary>
+    public static byte[] TimeNotKnown => Encoding.ASCII.GetBytes("stopped\n");
+
     /// <summary>A stop made at this time, as the sharing program writes it: unix seconds in digits and a line end.</summary>
     public static byte[] Since(DateTimeOffset when) => Encoding.ASCII.GetBytes(when.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture) + "\n");
 }

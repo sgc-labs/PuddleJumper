@@ -21,7 +21,7 @@ Puddle Jumper's own design and architecture decisions, newest first: what was de
 
 **What sharing does is on the window before the first start, not in a question** (22 Dec 2026, #278). A window after the button would ask for the same press twice.
 
-**Start sharing never drops a data limit silently** (22 Dec 2026, #278). Damaged settings are written again with every one that can still be read, and the totals are kept. When the limit cannot be read, sharing waits and the window says the settings were reset. When sharing has to be made again, what is kept waits in a file beside its folder until the new one holds it.
+**Start sharing never drops a data limit silently** (22 Dec 2026, #278). Damaged settings are written again with every one that can still be read, and the totals are kept. When the limit cannot be read, sharing waits and the window says the settings were reset. Another account does not see that, and its **Start sharing** ends the wait. When sharing has to be made again, what is kept waits in a file beside its folder until the new one holds it.
 
 **An undone change leaves stopped sharing stopped** (17 Dec 2026). When a change is undone and the status page does not answer afterwards, the helper pauses it again, or else stops the service, and the failure says which.
 
@@ -51,7 +51,7 @@ Puddle Jumper's own design and architecture decisions, newest first: what was de
 - The trade-off: a folder whose proof file a cut-short setup left unfinished is refused too.
 
 **A complete removal takes the app's own registry values with it** (15 Dec 2026). A value nobody can see is not something a person agreed to keep.
-- The elevated step deletes `CheckForNewVersions`, `StartAtSignIn` and the sign-in entry for every account signed in at the time, and the two keys when empty (`PersonalValues`). It writes nothing there.
+- The elevated step deletes `CheckForNewVersions`, `StartAtSignIn`, `VersionSeen`, `StartedSharing` and the sign-in entry for every account signed in at the time, and the two keys when empty (`PersonalValues`). It writes nothing there.
 - An account that is not signed in keeps its values. An update and a repair do not touch them.
 
 **A stopped or failed removal's page never says that nothing was changed** (10, 13 and 19 Dec 2026). Sharing may already be gone by then. The page reads "Sharing may be off." and has an "Open Puddle Jumper" button. The one exception is a removal Windows refuses outright (error 1260): no package ran, so nothing was changed.

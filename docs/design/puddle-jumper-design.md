@@ -192,7 +192,7 @@ The words of each state are in `SnowflakeSummary`. This is when each is said, wh
 | Did not stay on | a start was accepted, and then Windows says it stopped, or nothing answers for three minutes | Start sharing |
 | Cannot check sharing | Windows says the service runs, and its status page does not answer | Stop sharing |
 | Stopped until this PC restarts | an earlier sharing program is still in use, which keeps no stop | Start sharing |
-| Settings were reset | the settings were damaged, so the data limit could not be read back. The tray offers no Start sharing | Start sharing |
+| Settings were reset | the settings were damaged, so the data limit could not be read back. The tray offers no Start sharing. Another account does not see this | Start sharing |
 | Switched off | the service is disabled in Windows, or sharing's settings say it is off | Start sharing |
 | Snowflake is missing | the program is not at its name. Start sharing puts it back from Puddle Jumper's copy, or, with no copy, the person installs again | Start sharing, or Open the download page |
 | Blocked by your antivirus | Windows answered a start with "virus infected". A missing program comes first | Open Windows Security, and Check again |

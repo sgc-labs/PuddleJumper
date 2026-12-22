@@ -125,12 +125,18 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>What a stop says that is not on file: an earlier sharing program keeps it only while it runs.</summary>
     internal const string StopEnds = "Stopped until this PC restarts.";
 
+    /// <summary>Stopped, under a sharing program that keeps a stop only while it runs.</summary>
+    public static SnowflakeSummary StoppedUntilARestart { get; } = new(SummaryLevel.Paused, "Stopped", StopEnds) { LineInTooltip = true };
+
+    /// <summary>Stopped, where this account cannot tell for how long: nothing is promised.</summary>
+    public static SnowflakeSummary StoppedForNow { get; } = new(SummaryLevel.Paused, "Stopped", string.Empty);
+
     /// <summary>A person stopped sharing: the status page says so, or Windows does when the page does not answer. Never battery, a limited-data connection or the data limit.</summary>
     /// <param name="stop">What the stop's file says, or null when this account cannot tell.</param>
     public static SnowflakeSummary Stopped(StopFound? stop) => stop switch
     {
         { SettingsReset: true } => SettingsWereReset,
-        { There: false } => new(SummaryLevel.Paused, "Stopped", StopEnds) { LineInTooltip = true },
+        { There: false } => StoppedUntilARestart,
         { Since: { } since } => new(SummaryLevel.Paused, "Stopped", "Stopped since " + since.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture).Replace(' ', (char)0xA0) + ". " + StaysOff),
         _ => new(SummaryLevel.Paused, "Stopped", StaysOff),
     };
@@ -141,7 +147,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>The rest of what a person might refuse over, behind Learn more. About answers more questions, under "Is it safe for me?".</summary>
     public const string FirstStartMore = "The Tor Project's servers see the address too, and so do two run by Google and BlackBerry.\r\n\r\n"
         + "What people send is encrypted, and Puddle Jumper cannot read it. They cannot reach your files.\r\n\r\n"
-        + "Sharing carries on after a restart. There is no data limit unless you set one in Settings.";
+        + "Sharing carries on after a restart. There is no data limit unless one is set in Settings.";
 
     /// <summary>Nobody has started sharing from this Windows account yet: the button starts it, and what that means is said beside it.</summary>
     public static SnowflakeSummary ReadyToStart { get; } = new(SummaryLevel.Paused, "Ready to start", FirstStartLine) { More = FirstStartMore, StartsInWindow = true };

@@ -48,15 +48,11 @@ public sealed class SnowflakeUpdateStopTests
     public async Task APausedProxyComesUpStoppedAndNoPauseIsSent()
     {
         FakePc pc = await WithOldProgramAsync("PAUSED");
-        DateTimeOffset before = DateTimeOffset.UtcNow.AddSeconds(-2);
         Assert.True((await RunAsync(pc)).Done);
         Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
         Assert.Equal("PAUSED", pc.ServiceState);
         Assert.Equal(["sc stop", "stop make", "sc start"], Moves(pc));   // the file is there before the new program starts, and it pauses by itself
-        string text = Encoding.ASCII.GetString(pc.StopContent!);
-        Assert.EndsWith("\n", text, StringComparison.Ordinal);
-        long since = long.Parse(text.TrimEnd('\n'), CultureInfo.InvariantCulture);
-        Assert.InRange(since, before.ToUnixTimeSeconds(), DateTimeOffset.UtcNow.ToUnixTimeSeconds());   // never later than now: the program reads a later time as not known
+        Assert.Equal(ProxyStop.TimeNotKnown, pc.StopContent);   // nobody wrote down when: "Stopped since" the day of the update would be untrue
     }
 
     [Fact]
@@ -192,6 +188,7 @@ public sealed class SnowflakeUpdateStopTests
         // snowflake\host\choice.go, writeStopped: strconv.FormatInt(since, 10) + "\n"; readStopped reads no more than maxStoppedSize (32) bytes' worth.
         Assert.Equal("1767225600\n", Encoding.ASCII.GetString(ProxyStop.Since(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero))));
         Assert.Empty(ProxyStop.NoTime);
+        Assert.Equal("stopped\n", Encoding.ASCII.GetString(ProxyStop.TimeNotKnown));
         Assert.Equal(32, ProxyStop.MaxBytes);
         Assert.Equal("stopped", ProxyStop.FileName);
     }

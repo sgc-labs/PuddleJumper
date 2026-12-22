@@ -131,7 +131,7 @@ Every install, update, repair and removal closes `PuddleJumper.App.exe` before f
 
 - **It is a commit action:** Windows Installer runs it only once everything else has succeeded, so a cancelled or failed install never leaves a service. Where a policy turns rollback off, Windows Installer runs no commit actions. Puddle Jumper is then installed without sharing.
 - **`NOT Installed`** is a first install or an update, and not a repair or a removal.
-- **`[UserSID]`** is the account running the install, which may see sharing's numbers when nobody is named yet. The helper checks it strictly.
+- **`[UserSID]`** is the account running the install, which sees the numbers of sharing this install sets up. Sharing that is already there keeps the account it has. The helper checks it strictly.
 - **Its result is ignored.** Where sharing could not be got ready, the **Start sharing** button puts it right behind one permission question.
 
 What the helper then does (`SnowflakeInstall`):

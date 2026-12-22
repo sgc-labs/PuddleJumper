@@ -489,7 +489,7 @@ public partial class MainWindow : Window
     /// <summary>Tells the status what Windows answered to a Start or a Stop.</summary>
     private async Task TakeAsync(ControlResult result, ControlAction action, Press press)
     {
-        bool first = !_status.HasShared();
+        bool first = !_status.HasStarted();
         if (action == ControlAction.Start && result == ControlResult.Done)
         {
             press.Accepted();
@@ -518,7 +518,7 @@ public partial class MainWindow : Window
     /// </summary>
     private async Task<bool> TorAgreedAsync(bool asksForPermission)
     {
-        if (_status.HasShared()) { return true; }
+        if (_status.HasStarted()) { return true; }
         string? warning = await Task.Run(CheckTor, _closed);   // reads the registry and Tor's settings: never on the window's thread
         return warning is null || AskYesNo(ConfirmWords.TorOnThisPc(warning, asksForPermission));
     }

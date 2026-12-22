@@ -10,7 +10,8 @@ namespace PuddleJumper.Core;
 /// <param name="There">Whether there is one: the stop then lasts, whatever restarts.</param>
 /// <param name="Since">When the person stopped sharing, or null when it does not say (the setup program's own stop, before the first Start).</param>
 /// <param name="SettingsReset">The settings could not be read back and were set again (<see cref="ProxyStop.SettingsReset"/>).</param>
-public sealed record StopFound(bool There, DateTimeOffset? Since = null, bool SettingsReset = false)
+/// <param name="TimeNotKnown">A person's stop whose time nobody wrote down (<see cref="ProxyStop.TimeNotKnown"/>).</param>
+public sealed record StopFound(bool There, DateTimeOffset? Since = null, bool SettingsReset = false, bool TimeNotKnown = false)
 {
     /// <summary>Reads it as the person; null when it cannot be told (another Windows account's sharing, for one).</summary>
     public static StopFound? Read() => Read(SnowflakeProxy.RootPath);
@@ -22,7 +23,7 @@ public sealed record StopFound(bool There, DateTimeOffset? Since = null, bool Se
             // Opened so that the sharing program can still delete it while it is read.
             using SafeNode file = SafeFs.OpenRoot(Path.Combine(root, ProxyStop.DataFolder, ProxyStop.FileName), directory: false, SafeAccess.Read);
             byte[] content = SafeFs.ReadHead(file, ProxyStop.MaxBytes);
-            return new StopFound(true, TimeIn(content), content.AsSpan().SequenceEqual(ProxyStop.SettingsReset));
+            return new StopFound(true, TimeIn(content), content.AsSpan().SequenceEqual(ProxyStop.SettingsReset), content.AsSpan().SequenceEqual(ProxyStop.TimeNotKnown));
         }
         catch (Exception e) when (SafeFs.IsNotThere(e)) { return new StopFound(false); }
 #pragma warning disable CA1031 // read every few seconds: whatever goes wrong, the answer is "not known"
@@ -30,13 +31,13 @@ public sealed record StopFound(bool There, DateTimeOffset? Since = null, bool Se
 #pragma warning restore CA1031
     }
 
-    /// <summary>The time in the file's content: unix seconds in digits. Null for anything else, and for a time no stop of Puddle Jumper's can have.</summary>
+    /// <summary>The time in the file's content: unix seconds in digits. Null for anything else, and for one before 2026 or still to come, as the sharing program reads it.</summary>
     internal static DateTimeOffset? TimeIn(byte[] content)
     {
         ArgumentNullException.ThrowIfNull(content);
-        if (!long.TryParse(Encoding.ASCII.GetString(content).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out long seconds) || seconds is < 1_735_689_600 or > 253_402_300_799) { return null; }   // 1 January 2025 to the last second a date can hold
+        if (!long.TryParse(Encoding.ASCII.GetString(content).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out long seconds) || seconds is < 1_767_225_600 or > 253_402_300_799) { return null; }   // before 2026 or past the year 9999: the sharing program takes neither for a time (stoppedFloor)
         DateTimeOffset at = DateTimeOffset.FromUnixTimeSeconds(seconds);
-        return at <= DateTimeOffset.UtcNow.AddDays(1) ? at : null;   // a clock that was ahead
+        return at <= DateTimeOffset.UtcNow ? at : null;   // the clock was ahead then
     }
 }
 
