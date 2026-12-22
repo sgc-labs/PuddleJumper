@@ -130,6 +130,10 @@ type Host struct {
 	lastPower     time.Time
 	lastSave      time.Time
 	lastSummary   time.Time
+	// the numbers every account on this PC may see (summary.go): nil without a service
+	putSummary  func(lines []string) error
+	summaryHour int64 // the hour last looked at, 0 before the first look
+	summarySaid bool  // the log has said that they cannot be written
 	// what the log last said about saving the totals ("" for a save that worked): said once,
 	// until it changes (saveTotals, PuddleJumper#273)
 	saveSaid  string
@@ -732,6 +736,7 @@ func (h *Host) tick() {
 	}
 	h.checkConnection(now)
 	h.checkCap(now)
+	h.writeSummary(now)
 	if now.Sub(h.lastSave) >= saveEvery {
 		h.lastSave = now
 		h.saveTotals(false)

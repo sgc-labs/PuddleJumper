@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+
+package main
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"reflect"
+	"testing"
+
+	"golang.org/x/sys/windows/registry"
+)
+
+// In a throwaway key of the account that runs the tests, never a service's.
+func TestRegistrySummary(t *testing.T) {
+	base := fmt.Sprintf(`Software\sgc-snowflake-test-%d`, os.Getpid())
+	path := base + `\` + summaryKey("SgcSnowflakeTest")
+	put := registrySummary(registry.CURRENT_USER, path)
+	if err := put([]string{"version=1"}); !errors.Is(err, registry.ErrNotExist) {
+		t.Fatalf("with no key: %v", err)
+	}
+	if k, err := registry.OpenKey(registry.CURRENT_USER, base, registry.READ); err == nil {
+		k.Close()
+		t.Fatal("the key was made by the write")
+	}
+	k, _, err := registry.CreateKey(registry.CURRENT_USER, path, registry.READ)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		k.Close()
+		for p := path; len(p) >= len(base); p = p[:lastSlash(p)] {
+			if err := registry.DeleteKey(registry.CURRENT_USER, p); err != nil {
+				t.Errorf("%s: %v", p, err)
+			}
+		}
+	})
+	for _, want := range [][]string{{"version=1", "day_kb=70000"}, {"version=1", "day_kb=8"}} {
+		if err := put(want); err != nil {
+			t.Fatal(err)
+		}
+		got, kind, err := k.GetStringsValue(summaryValue)
+		if err != nil || kind != registry.MULTI_SZ || !reflect.DeepEqual(got, want) {
+			t.Fatalf("got %q (%d, %v), want %q", got, kind, err, want)
+		}
+	}
+}
+
+func lastSlash(p string) int {
+	for i := len(p) - 1; i > 0; i-- {
+		if p[i] == '\\' {
+			return i
+		}
+	}
+	return 0
+}

@@ -9,6 +9,7 @@ import (
 	"os"
 	"time"
 
+	"golang.org/x/sys/windows/registry"
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/eventlog"
 )
@@ -56,11 +57,11 @@ func (s *service) Execute(args []string, req <-chan svc.ChangeRequest, st chan<-
 	// Nothing else can say why something failed here: the log may not be open. The source
 	// is this service's own name, so a test service's errors never appear under the real
 	// one's; the setup tool registers it (DESIGN section 5).
+	name := defaultServiceName
+	if len(args) > 0 && args[0] != "" {
+		name = args[0]
+	}
 	report := func(text string) {
-		name := defaultServiceName
-		if len(args) > 0 && args[0] != "" {
-			name = args[0]
-		}
 		if el, e := eventlog.Open(name); e == nil {
 			el.Error(1, text)
 			el.Close()
@@ -90,7 +91,13 @@ func (s *service) Execute(args []string, req <-chan svc.ChangeRequest, st chan<-
 	}
 	newHost := s.newHost
 	if newHost == nil {
-		newHost = func(path string) (*Host, error) { return startHost(path, nil) }
+		newHost = func(path string) (*Host, error) {
+			h, err := startHost(path, nil)
+			if err == nil {
+				h.putSummary = registrySummary(registry.LOCAL_MACHINE, summaryKey(name))
+			}
+			return h, err
+		}
 	}
 	h, err := newHost(s.path)
 	if err != nil {

@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+
+package main
+
+import (
+	"log"
+	"strconv"
+	"time"
+)
+
+// The numbers every account on this PC may see (issue PuddleJumper#293): how many connections
+// ended and how much was passed on, today and in the running month. The status page and the data
+// folder stay closed to them. They go to one registry value (summary_windows.go) once an hour,
+// on the hour by the PC's clock, whether or not anything changed: at any other moment the
+// writing itself would show when somebody connected, or when the PC woke or sharing started.
+// An hour in which the PC slept, or the program had not started, is left out, not made up.
+const summaryVersion = 1
+
+// summaryLate is how long after the hour the value may still be written. The host looks at every
+// tick, so a later look means that the PC was asleep at the hour.
+const summaryLate = time.Minute
+
+// summaryLines is the value's text, one name=value a line, or nil when the totals are not of the
+// day that now is in: they only move forward, so after the clock was set back they are ahead.
+func summaryLines(t Totals, now time.Time, written int64) []string {
+	month := periodDay(t.PeriodStart, t.CapDay, now.Location()).Format(dayLayout)
+	if today := now.Format(dayLayout); t.Day != today || month > today {
+		return nil
+	}
+	n := func(name string, v int64) string { return name + "=" + strconv.FormatInt(v, 10) }
+	return []string{
+		n("version", summaryVersion),
+		n("written", written),
+		"day=" + t.Day,
+		n("day_connections", t.DayConn),
+		n("day_kb", t.DayInKB+t.DayOutKB),
+		"month_start=" + month,
+		n("month_connections", t.MonthConn),
+		n("month_kb", t.MonthInKB+t.MonthOutKB),
+	}
+}
+
+// localHour numbers the hour of the PC's clock that now is in, and says how far into it now is.
+// The clock's own hour, and not UTC's: a day starts at one, also where the two are half an hour
+// apart.
+func localHour(now time.Time) (hour int64, in time.Duration) {
+	_, off := now.Zone()
+	s := now.Unix() + int64(off)
+	return s / 3600, time.Duration(s%3600) * time.Second
+}
+
+// writeSummary writes the value if a new hour has just begun. The first look only notes the
+// hour, so that a start never writes.
+func (h *Host) writeSummary(now time.Time) {
+	if h.putSummary == nil {
+		return
+	}
+	hour, in := localHour(now)
+	last := h.summaryHour
+	h.summaryHour = hour
+	if last == 0 || hour == last || in >= summaryLate {
+		return
+	}
+	t, _ := h.ledger.Shown(now)
+	lines := summaryLines(t, now, now.Unix()-int64(in/time.Second))
+	if lines == nil {
+		return
+	}
+	err := h.putSummary(lines)
+	if err != nil && !h.summarySaid {
+		log.Printf("host: the numbers for the other accounts on this PC could not be written: %v", err)
+	}
+	h.summarySaid = err != nil
+}
