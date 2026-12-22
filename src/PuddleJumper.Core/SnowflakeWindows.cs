@@ -555,6 +555,24 @@ public sealed class InstalledExeSource(string path) : ISnowflakeExeSource
 }
 
 /// <summary>
+/// The inventory for the setup program's run: the services' command lines in the registry, and no file. Another Snowflake proxy is still found by
+/// its service. The run needs nothing from a torrc or from another proxy's settings: Tor does not refuse it, and the port is chosen from what is
+/// listening.
+/// </summary>
+/// <param name="inner">The PC's inventory; only its look at the services' names is used.</param>
+public sealed class RegistryOnlyInventory(IPcInventory inner) : IPcInventory
+{
+    /// <inheritdoc />
+    public IReadOnlyList<TorService> TorServices() => [];
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> SnowflakeServices() => inner.SnowflakeServices();
+
+    /// <inheritdoc />
+    public IReadOnlyList<int> SnowflakePorts() => [];
+}
+
+/// <summary>
 /// Finds tor services and Snowflake proxies on the real PC, using the registry (which only administrators can change)
 /// and files opened by handle without following links. A torrc that cannot be read in full is reported as unreadable, not guessed at.
 /// </summary>

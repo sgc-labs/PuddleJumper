@@ -73,6 +73,8 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
     /// <paramref name="candidateSid"/> becomes that person (null: nobody), and is then the only person in the rules.</item>
     /// <item>With <paramref name="everyone"/>, everyone signed in at the PC may start, pause and continue the service; without it that rule is taken away.</item>
     /// <item>A service from before the record existed gets its record.</item>
+    /// <item>A service that is not running is never started, even one a cut-short run left with its program missing: the program is put back and
+    /// Start sharing starts it.</item>
     /// </list>
     /// </summary>
     internal IReadOnlyList<ElevatedStep> PlanForInstall(string? candidateSid, bool everyone, IServiceRecords? records)
@@ -310,7 +312,9 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
                 // It is started if the settings say sharing was on and the service is not disabled.
                 // With the program in place nothing shows a cut-short run, so a service stopped by hand stays stopped.
                 // A program that was missing is treated the same way once it is put back.
-                _recoverStart = _exeMissing && _current.Enabled && _startType != "disabled";
+                // Not in a run for the setup program or for Start sharing: sharing that is not running is never started there. The program is
+                // put back and the service left as it is; Start sharing starts it.
+                _recoverStart = install is null && _exeMissing && _current.Enabled && _startType != "disabled";
                 return;
             }
             _wasPaused = state == "PAUSED";

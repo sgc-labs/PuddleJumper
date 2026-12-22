@@ -82,6 +82,37 @@ public static class SnowflakeOperations
         return new FirstGeoIpSource(new RelayGeoIpSource(inventory, reader), new PinnedGeoIpSource(reader, four, six, BundledGeoIpPin));
     }
 
+    /// <summary>The country lists the app ships, from the helper's own folder, and no others.</summary>
+    internal static IGeoIpSource ShippedGeoIpSource(string appFolder)
+    {
+        (string four, string six) = InstalledGeoIpPaths(appFolder);
+        return new PinnedGeoIpSource(new AdminOnlyFileReader(), four, six, BundledGeoIpPin);
+    }
+
+    /// <summary>
+    /// Putting sharing right (<see cref="SnowflakeInstall"/>) on the real PC's seams: for the setup program (<paramref name="byTheInstaller"/>),
+    /// and for the app's Start sharing behind Windows' prompt. Neither looks for a Tor relay's country lists: the lists are the ones the app
+    /// ships, in the helper's own folder. The setup program's run, which nobody approves, also opens no torrc and no other proxy's settings
+    /// (<see cref="RegistryOnlyInventory"/>), and never names a reader for sharing that is already there.
+    /// </summary>
+    /// <param name="appFolder">The folder the helper runs from (its own, already checked admin-only).</param>
+    /// <param name="byTheInstaller">True for the run the setup program starts.</param>
+    public static SnowflakeInstall PutSharingRight(string appFolder, bool byTheInstaller)
+    {
+        WindowsServiceManager sc = new();
+        RegistryEventSources events = new();
+        ProxyFolder files = new();
+        string root = SnowflakeProxy.RootPath;
+        WindowsSpeedLimits limits = new();
+        WindowsHomeNetworkBlocks blocks = new();
+        IPcInventory inventory = byTheInstaller ? new RegistryOnlyInventory(new WindowsPcInventory()) : new WindowsPcInventory();
+        IGeoIpSource geoIp = ShippedGeoIpSource(appFolder);
+        InstalledExeSource program = new(InstalledExePath(appFolder));
+        SnowflakeSetup setup = new(sc, events, files, new WindowsProxyRuntime(sc), program, PinnedExeSha256, root, inventory: inventory, limits: limits, geoIp: geoIp, blocks: blocks, records: new RegistryServiceRecords());
+        SnowflakeUpdate update = new(sc, files, new ProxyConfFile(), new ProxyProgramFiles(), program, PinnedExeSha256, new ProxyLists(), geoIp, new WindowsProxyRuntime(sc), root, blocks: blocks, stop: new ProxyStopFile());
+        return new SnowflakeInstall(setup, update, sc, events, files, new ProxyConfFile(), new ProxyStopFile(), new RegistryServiceRecords(), root, limits: limits, byTheInstaller: byTheInstaller);
+    }
+
     /// <summary>
     /// What the helper does when Windows Installer removes the app: the same removal as the Remove buttons, in its own mode (<see cref="SnowflakeRemoveMode.InstallerRemovingTheApp"/>),
     /// with bounded waits so uninstall is not held up. This is the one place that mode is made, and only <c>--remove-for-uninstall</c> reaches it, never the pipe.

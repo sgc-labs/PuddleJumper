@@ -122,8 +122,12 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             .. install is not null ? (ElevatedStep[])[new(StoppedStep, LeaveStopped)] : [],
             .. rateMbit > 0 ? (ElevatedStep[])[new("Limiting how fast it can send", MakeLimit, UndoLimit)] : [],
             .. setup.Blocks is not null ? (ElevatedStep[])[new(BlockStep, MakeBlock, UndoBlock)] : [],
-            new(install is null ? "Letting you start and pause it" : WhoStep, GrantUser),
-            new(install is null ? "Starting sharing" : ReadyStep, Start, UndoStart),
+            // A person's set-up gives them their rule and then starts. The setup program's starts first, as the system, and writes the rules last:
+            // until the program is up and seen stopped nobody but an administrator can start, pause or continue it, so no other account can get
+            // in the way of that first start. The service's undo takes the rules with it.
+            .. install is null
+                ? (ElevatedStep[])[new("Letting you start and pause it", GrantUser), new("Starting sharing", Start, UndoStart)]
+                : [new(ReadyStep, Start, UndoStart), new(WhoStep, GrantUser)],
         ];
 
         // The folder above is named as the one to delete only when it is there and is the one other accounts can change.

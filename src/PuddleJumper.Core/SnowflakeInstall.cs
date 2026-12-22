@@ -33,10 +33,15 @@ namespace PuddleJumper.Core;
 /// <param name="limits">The PC's speed limits, or null where there are none to keep.</param>
 /// <param name="delay">Waits between looks at the service; the tests pass one that does not wait.</param>
 /// <param name="administratorProtectionOn">Whether Windows' administrator protection is on; by default Windows is asked.</param>
+/// <param name="byTheInstaller">
+/// True for the run the setup program starts, with nobody there to approve it. Sharing that is already there then keeps the reader it has, or none:
+/// the account the setup program ran as becomes the reader only of sharing this run sets up. Any run of Windows Installer that reached the helper
+/// could name an account, so it is never let change who reads what is there. The app's Start sharing, behind Windows' prompt, names its own account.
+/// </param>
 public sealed class SnowflakeInstall(
     SnowflakeSetup setup, SnowflakeUpdate update, IServiceManager sc, IEventSources events, IProxyFiles files, IProxyConf conf, IProxyStop stop, IServiceRecords records,
     string root, string service = SnowflakeProxy.ServiceName, ISpeedLimits? limits = null, Func<TimeSpan, CancellationToken, Task>? delay = null,
-    Func<bool>? administratorProtectionOn = null) : IElevatedOperation
+    Func<bool>? administratorProtectionOn = null, bool byTheInstaller = false) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = "snowflake-install";
@@ -75,7 +80,8 @@ public sealed class SnowflakeInstall(
             return setup.PlanForInstall(account, stop, EveryoneMayStartAndStop, StartedWhenMade, keep, rate);
         }
         bool folder = files.Exists(root) && !files.LeftEmptyByAnother(root);
-        if (folder) { return update.PlanForInstall(account, EveryoneMayStartAndStop, records); }   // its own checks refuse a folder or service that is not provably ours
+        // Its own checks refuse a folder or service that is not provably ours. From the setup program no account is offered as the reader.
+        if (folder) { return update.PlanForInstall(byTheInstaller ? null : account, EveryoneMayStartAndStop, records); }
         if (!records.ProvesPuddleJumper(service)) { return [new("Checking that this sharing is yours", NotOurs, Checks: true)]; }
         return
         [

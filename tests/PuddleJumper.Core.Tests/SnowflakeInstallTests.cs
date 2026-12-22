@@ -19,18 +19,18 @@ public sealed class SnowflakeInstallTests
     private static readonly byte[] OldProgram = Encoding.ASCII.GetBytes("the program before the upgrade");
     private static readonly string ReaderRule = $"(A;;{ServiceSddl.StartStopPauseRights};;;{FakePc.UserSid})";
 
-    private static SnowflakeInstall Install(FakePc pc, bool protection = false)
+    private static SnowflakeInstall Install(FakePc pc, bool protection = false, bool byTheInstaller = false)
     {
         SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask, random: _ => 1, inventory: pc, limits: pc, records: pc);
         SnowflakeUpdate update = new(pc, pc, pc, pc, pc, FakePc.ExeSha, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, stop: pc);
-        return new SnowflakeInstall(setup, update, pc, pc, pc, pc, pc, pc, Root, Service, pc, (_, _) => Task.CompletedTask, () => protection);
+        return new SnowflakeInstall(setup, update, pc, pc, pc, pc, pc, pc, Root, Service, pc, (_, _) => Task.CompletedTask, () => protection, byTheInstaller);
     }
 
     private static Dictionary<string, JsonElement> Args(string? account = FakePc.UserSid) =>
         account is null ? [] : new() { ["userSid"] = JsonSerializer.SerializeToElement(account) };
 
-    private static Task<ElevatedResult> RunAsync(FakePc pc, string? account = FakePc.UserSid, bool protection = false) =>
-        ElevatedRunner.RunAsync(Install(pc, protection), new ElevatedRequest(SnowflakeInstall.OperationName, Args(account), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+    private static Task<ElevatedResult> RunAsync(FakePc pc, string? account = FakePc.UserSid, bool protection = false, bool byTheInstaller = false) =>
+        ElevatedRunner.RunAsync(Install(pc, protection, byTheInstaller), new ElevatedRequest(SnowflakeInstall.OperationName, Args(account), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
 
     /// <summary>A PC with sharing as an earlier version's set-up left it: running, this account its one person, the program before the upgrade.</summary>
     private static async Task<FakePc> WithEarlierSetUpAsync(string state = "RUNNING", bool oldProgram = true)
@@ -72,8 +72,8 @@ public sealed class SnowflakeInstallTests
         FakePc pc = new();
         Assert.True((await RunAsync(pc)).Done);
         List<string> order = [.. pc.Log.Where(l => l is "stop make" or "sc config" or "sc start" or "folder create" or "sc create" or "sc sdset")];
-        // also before the rule that lets everyone signed in start it: nobody but an administrator can start it without the stop in place
-        Assert.Equal(["sc create", "folder create", "stop make", "sc sdset", "sc config", "sc start"], order);
+        // and the rule that lets everyone signed in start it comes last: until it is up and seen stopped, no other account can start or continue it
+        Assert.Equal(["sc create", "folder create", "stop make", "sc config", "sc start", "sc sdset"], order);
     }
 
     [Fact]
@@ -277,6 +277,71 @@ public sealed class SnowflakeInstallTests
         Assert.True((await RunAsync(pc, Other)).Done);
         Assert.Equal([Other], ServiceSddl.PeopleGranted(pc.Sddl));
         Assert.Equal((Root, ServiceIdentity.Sid(Service), (string?)Other), pc.FoldersProtected);
+    }
+
+    [Fact]
+    public async Task TheSetupProgramNamesAReaderOnlyForSharingItSetsUp()
+    {
+        // nothing there: the account the setup program ran as is the reader of what is set up
+        FakePc fresh = new();
+        Assert.True((await RunAsync(fresh, byTheInstaller: true)).Done);
+        Assert.Equal(FakePc.UserSid, fresh.FolderReaderSid);
+
+        // sharing that is there, with nobody in its rules or with two people: no account is made the reader, whoever the run names
+        FakePc nobody = await WithEarlierSetUpAsync();
+        nobody.Sddl = FakePc.Original;
+        Assert.True((await RunAsync(nobody, Other, byTheInstaller: true)).Done);
+        Assert.Equal((Root, ServiceIdentity.Sid(Service), (string?)null), nobody.FoldersProtected);
+        Assert.Empty(ServiceSddl.PeopleGranted(nobody.Sddl));
+
+        FakePc two = await WithEarlierSetUpAsync();
+        two.Sddl = ServiceSddl.WithUser(two.Sddl, "S-1-5-21-1000000000-2000000000-3000000000-1003", grant: true, ServiceSddl.StartStopPauseRights);
+        Assert.True((await RunAsync(two, Other, byTheInstaller: true)).Done);
+        Assert.Empty(ServiceSddl.PeopleGranted(two.Sddl));
+
+        // the one person already there stays
+        FakePc one = await WithEarlierSetUpAsync();
+        Assert.True((await RunAsync(one, Other, byTheInstaller: true)).Done);
+        Assert.Equal([FakePc.UserSid], ServiceSddl.PeopleGranted(one.Sddl));
+        Assert.Equal((Root, ServiceIdentity.Sid(Service), (string?)FakePc.UserSid), one.FoldersProtected);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SharingThatIsNotRunningIsNeverStartedEvenWhenItsProgramWasMissing(bool byTheInstaller)
+    {
+        // what a swap cut short leaves: the service stopped, no program at its name, and no stop on file (an older program kept a pause in memory only)
+        FakePc pc = await WithEarlierSetUpAsync("STOPPED");
+        pc.Folder!.Remove(SnowflakeLayout.ExeName);
+        pc.Folder[SnowflakeLayout.OldExeName] = OldProgram;
+        Assert.True((await RunAsync(pc, byTheInstaller: byTheInstaller)).Done);
+        Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);     // the program is back, the pinned one
+        Assert.Equal("STOPPED", pc.ServiceState);
+        Assert.DoesNotContain("sc start", pc.Log);
+    }
+
+    [Fact]
+    public void TheSetupProgramsInventoryNamesOtherProxiesAndOpensNoFile()
+    {
+        Inventory pc = new();
+        RegistryOnlyInventory only = new(pc);
+        Assert.Equal(["another-proxy"], only.SnowflakeServices());
+        Assert.Empty(only.TorServices());
+        Assert.Empty(only.SnowflakePorts());
+        Assert.False(pc.OpenedFiles);
+    }
+
+    /// <summary>A PC whose look at Tor's and other proxies' settings, which opens files, is noted.</summary>
+    private sealed class Inventory : IPcInventory
+    {
+        public bool OpenedFiles { get; private set; }
+
+        public IReadOnlyList<TorService> TorServices() { OpenedFiles = true; return []; }
+
+        public IReadOnlyList<string> SnowflakeServices() => ["another-proxy"];
+
+        public IReadOnlyList<int> SnowflakePorts() { OpenedFiles = true; return []; }
     }
 
     [Fact]
