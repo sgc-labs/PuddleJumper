@@ -88,7 +88,7 @@ public sealed class PjUpgradeSharingTests
         Assert.Contains("Puddle Jumper's helper has two ways in without the app at the other end, `" + ElevatedUninstallJob.Argument + "` and `" + ElevatedInstallJob.Argument + "`", helper, StringComparison.Ordinal);
         // what a person is told: the app's page and the IT page
         Assert.Contains("Installing a newer version replaces the sharing program too. Sharing stays on or stopped, with its settings and totals.", File.ReadAllText(Repo.File("src/PuddleJumper.App/README.md")), StringComparison.Ordinal);
-        Assert.Contains("It replaces the sharing program too, and keeps settings and totals. If it could not, the update still succeeds, and the old program stays until an administrator presses **Start sharing**.", File.ReadAllText(Repo.File("docs/for-it-departments.md")), StringComparison.Ordinal);
+        Assert.Contains("It replaces the sharing program too, and keeps settings and totals. If it could not, the update still succeeds, and the old program stays until an administrator stops sharing and presses **Start sharing**.", File.ReadAllText(Repo.File("docs/for-it-departments.md")), StringComparison.Ordinal);
         // the rule the decision sets for later releases, and the release step that checks it
         Assert.Contains("**The rule it sets for every later release.**", packaging, StringComparison.Ordinal);
         string release = File.ReadAllText(Repo.File("docs/release-puddle-jumper.md"));

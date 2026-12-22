@@ -33,6 +33,7 @@ Other people's data, encrypted. It goes to the Tor Project's Snowflake server an
 | Whether it opens when you sign in, whether it checks for new versions, whether you have started or stopped sharing before, and the last version you opened | your own part of the Windows registry |
 | Where you last left its windows, and their size | `AppData\Local\SGC Labs\Puddle Jumper` |
 | A log file, only if you press **Save a log file** in About | where you choose |
+| Setup's own logs, with your Windows account name and this PC's name in them | your Temp folder, in files whose names start with `Puddle_Jumper_` |
 
 Only administrators and at most one other Windows account can see the numbers and settings. Other accounts see whether sharing is on.
 
@@ -45,13 +46,14 @@ It keeps no list of the people you help. It counts connections by country only w
 **Remove Puddle Jumper…** in Settings, or Windows' list of apps, removes all of this except:
 
 - A log file you saved.
+- Setup's own logs in your Temp folder. You can delete them.
 - What went to Windows' own event log.
 - Another account's choices, if that account is not signed in at the time.
 - Where other accounts left the windows. Yours stays too if an IT tool, the built-in Administrator account or an administrator prompt removes Puddle Jumper, or if User Account Control is turned off. It is one small file, `windows.json`, and you can delete it.
 
 Both also leave sharing that another SGC Labs program set up. **That sharing can keep running.**
 
-If Windows cannot stop or remove Puddle Jumper's own sharing, the removal fails and Puddle Jumper stays: run it again. Only sharing from 0.9.0 or older that was never updated can stay, and nothing says so.
+If Windows cannot stop or remove Puddle Jumper's own sharing, the removal fails and Puddle Jumper stays: run it again. Sharing from 0.9.0 or older that was never updated can stay, and nothing says so.
 
 If the rest of sharing could not all be removed, some of this can stay, and nothing says so:
 
