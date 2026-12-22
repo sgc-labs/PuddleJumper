@@ -278,6 +278,32 @@ func TestARunForgetsTheOutageBeforeIt(t *testing.T) {
 	}
 }
 
+// A run that starts by itself does not take over the wait of the one before it for a filter that
+// is gone.
+func TestANewRunForgetsAnOldBlock(t *testing.T) {
+	now := time.Now()
+	s := behindFilter(t, &now)
+	h := s.h
+	h.upstream, h.runEv = sf.NewMetrics(), make(chan runEvent, 1)
+	h.status.clientEvent(true) // the fresh run is due, and waits for one person
+	s.lookup(t, nameReal)
+	s.lookup(t, nameReal)
+	if !h.name.over() || h.restartWanted {
+		t.Fatalf("block over %v, fresh run %v", h.name.over(), h.restartWanted)
+	}
+	h.cfg.TestRun, h.cfg.Broker = true, "http://%zz" // the library ends the run at once: no traffic
+	h.startRun()
+	<-h.runEv
+	h.cfg.TestRun, h.cur.stoppable = false, true
+	h.status.setNAT(natUnknown) // as when the filter hid the check of the NAT type too
+	if h.status.clientsNow() != 0 || !h.desired() || !h.network.named(now) {
+		t.Fatal("something else holds a fresh run back")
+	}
+	if ticks(h, &now, tickEvery); h.restartWanted {
+		t.Fatal("a fresh run for the block of the run before")
+	}
+}
+
 // A lost network and then a sign-in page.
 func TestSignInPageIsNotBack(t *testing.T) {
 	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.Local)

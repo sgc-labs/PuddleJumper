@@ -62,21 +62,28 @@ func (w *networkWatch) settled(now time.Time) bool {
 	return !w.backFrom.IsZero() && elapsed(w.backFrom, now) >= networkSettle
 }
 
+// named says whether Windows has named a network for long enough, a limited one too: a filter can
+// make Windows call it limited, and leave it so when the name has a real address again.
+func (w *networkWatch) named(now time.Time) bool {
+	return !w.since.IsZero() && elapsed(w.since, now) >= networkSettle
+}
+
 // elapsed is the time from a to b by the clock on the wall or by Go's own, whichever says more:
 // one of them can stand still while a PC sleeps or a virtual machine is paused.
 func elapsed(a, b time.Time) time.Duration {
 	return max(b.Sub(a), b.Round(0).Sub(a.Round(0)))
 }
 
-// checkNetwork asks for a fresh run when the network is back, or a filter is gone, and the current
-// run's checks failed because of it. It only replaces a run that is wanted and that nobody is
+// checkNetwork asks for a fresh run when the network is back, or a filter is gone, and a check of
+// the current run has not worked. It only replaces a run that is wanted and that nobody is
 // connected to; what pauses or stops sharing is decided elsewhere (desired) and is never
 // overridden.
 func (h *Host) checkNetwork(now time.Time, hint connectionHint, err error) {
 	w := &h.network
 	w.look(now, hint, err)
 	r := h.cur
-	if !w.away && !h.name.over() || !w.settled(now) || !h.desired() || r == nil || r.stopped || !r.stoppable || h.restartWanted {
+	back := w.away && w.settled(now)
+	if !back && !(h.name.over() && w.named(now)) || !h.desired() || r == nil || r.stopped || !r.stoppable || h.restartWanted {
 		return
 	}
 	v := h.status.View()
@@ -97,10 +104,10 @@ func (h *Host) checkNetwork(now time.Time, hint connectionHint, err error) {
 	if h.status.clientsNow() != 0 || !w.freshAt.IsZero() && elapsed(w.freshAt, now) < freshRunEvery {
 		return
 	}
-	if w.away {
+	if back {
 		log.Printf("host: the network is back: the proxy starts again to repeat the checks that failed without it")
 	} else {
-		log.Printf("host: name lookups on this PC give a real address for the broker again: the proxy starts again to repeat the checks that failed")
+		log.Printf("host: the block on the broker's name seems to be gone: the proxy starts again to repeat the checks that failed")
 	}
 	w.away, w.freshAt = false, now
 	h.restartWanted = true

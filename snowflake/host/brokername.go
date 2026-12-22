@@ -23,8 +23,9 @@ const (
 	nameAgree = 3
 	// nameBack is how many real answers in a row end a block that the host has said.
 	nameBack = 2
-	// The pause after a lookup: a minute, doubling to at most half an hour. In a run that saw a
-	// block it is five minutes at most: with no polls, only a lookup can show that the filter is gone.
+	// The pause after a lookup: a minute, doubling to at most half an hour. It is five minutes at
+	// most while a check of the run may still wait because of a block: with no polls, only a lookup
+	// can show that the filter is gone. It is a minute while a fresh run for that is held back.
 	namePauseMin  = time.Minute
 	namePauseMax  = 30 * time.Minute
 	namePauseDead = 5 * time.Minute
@@ -87,7 +88,7 @@ type nameWatch struct {
 	answer  chan nameAnswer // the lookup under way, nil without one
 	stale   bool            // its answer is about a time that is over
 	seen    bool            // the current run saw a block, and may still wait because of it
-	real    int             // real answers and good polls in a row
+	real    int             // real answers and good polls since the last lookup that gave none
 	lines   sayLimit
 }
 
@@ -105,7 +106,8 @@ func (w *nameWatch) clear(v StatusView, since time.Time) {
 // checkName looks the broker's name up while the last poll or the last check of the Snowflake
 // server failed, and tells the metrics page what the answers say. The library does not poll at all
 // until that check has passed, and a filter over the whole domain ends the check first.
-// A good poll, a new run, a stop, a lost network and a sleep each end what was found.
+// A good poll, a new run, a stop, a lost network and a sleep each end what the page says. All but
+// the poll also end the wait for a fresh run (seen).
 // A limited network is looked at too: a filter can also make Windows call the network limited.
 func (h *Host) checkName(now time.Time) {
 	w := &h.name
@@ -141,7 +143,10 @@ func (h *Host) checkName(now time.Time) {
 		}
 	}
 	longest := namePauseMax
-	if w.seen || w.dead >= nameAgree {
+	switch {
+	case w.over():
+		longest = namePauseMin // the filter may be on again before the fresh run can start
+	case w.seen || w.dead >= nameAgree:
 		longest = namePauseDead
 	}
 	if off || !w.askedAt.IsZero() && elapsed(w.askedAt, now) < min(w.pause, longest) {
