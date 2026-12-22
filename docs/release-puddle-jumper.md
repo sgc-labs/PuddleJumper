@@ -5,7 +5,7 @@ The whole job, in order, from `main` to a published release and what follows it.
 - Every version before 1.0.0 is a pre-release. Releases are not signed until the SignPath Foundation accepts the project, and none waits for it (`docs\decisions.md`).
 - The one download is `PuddleJumperSetup-<version>.exe`. The MSI alone is never published: it would install without the setup window, its checks and its words.
 - Every published version gets a new number, never only a new suffix: an MSI's version is three numbers, and it installs only over a lower one.
-- **Releases are immutable.** Once published, a release's files and tag cannot be added to, replaced or deleted. A fix is a new version.
+- **Releases are immutable.** Once published, a release's files cannot be added to or replaced, and its tag cannot be moved or deleted. A fix is a new version.
 
 ## 1. Build the proxy program and check its pin
 
@@ -180,7 +180,7 @@ The table goes in #3. Each company that flags a file gets a false-positive repor
 
 What a person does to go back, for the release page:
 
-> 1. Open Windows Settings, then Apps, then Installed apps, and uninstall Puddle Jumper.
+> 1. Open Windows Settings, then Apps, then Installed apps (Windows 10: Apps & features), and uninstall Puddle Jumper.
 > 2. Download the version before from its release page, and install it.
 > 3. Press Start sharing.
 >
@@ -188,6 +188,6 @@ What a person does to go back, for the release page:
 
 - The bad version has to be uninstalled first: setup never installs an older version over a newer one.
 - Tested in the Windows 10 test machine, from a build of 0.9.2 back to the published 0.9.1, with limits set: the removal left nothing behind, and 0.9.1 then set sharing up with its own standard limits.
-- The older version goes on saying that a newer one is out, for as long as the bad version's tag is there.
+- The older version goes on saying that the bad one is out, until the fix is.
 
 **Taking a release down is the Product Owner's decision.** GitHub lets a published release be deleted, but its version number can then never be used again, and it stays on every PC that has it.
