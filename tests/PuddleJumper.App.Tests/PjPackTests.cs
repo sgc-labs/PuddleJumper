@@ -1350,6 +1350,13 @@ public sealed class PjReleaseInspectorTests : IDisposable
         AssertInspectLeavesAlone(readBack, work, @"\\?\" + readBack);
         AssertInspectLeavesAlone(release, Path.Combine(toRelease, "work"), release);      // a work folder not there yet, inside the release
         AssertInspectLeavesAlone(release, @"\\?\" + Path.Combine(release, "work"), release);
+        // a link inside the work folder leads out of it, and goes with it all the same
+        string inside = Path.Combine(work, "out");
+        Junction(inside, release);
+        AssertInspectLeavesAlone(release, work, inside);
+        Assert.True(Directory.Exists(inside));
+        // a network name for a folder of this PC cannot be told to be that folder
+        Assert.Contains("network path", Assert.Throws<IOException>(() => FinalPath.Of(@"\\localhost\" + root.Replace(':', '$'))).Message, StringComparison.Ordinal);
         string drive = Path.GetPathRoot(root)!;
         Assert.True(FinalPath.IsInside(root, drive) && !FinalPath.IsInside(drive, root) && FinalPath.IsInside(drive, drive));
         Assert.False(FinalPath.IsInside(release + "-2", release));

@@ -12,7 +12,7 @@ namespace PjPack;
 /// </summary>
 public static class FinalPath
 {
-    /// <exception cref="IOException">Windows would not say.</exception>
+    /// <exception cref="IOException">Windows would not say, or it is on a network: a folder of this PC can be reached that way too, and its two names cannot be told to be one.</exception>
     public static string Of(string path)
     {
         string there = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
@@ -28,14 +28,17 @@ public static class FinalPath
         uint length = NativeMethods.GetFinalPathNameByHandleW(handle, name, (uint)name.Length, 0);
         if (length == 0 || length >= name.Length) { throw Refused(path); }
         string real = new(name, 0, (int)length);
-        real = real.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase) ? @"\\" + real[8..] : real.StartsWith(@"\\?\", StringComparison.Ordinal) ? real[4..] : real;
+        if (real.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase)) { throw new IOException($"{path} is a network path: give the folder by its own drive."); }
+        real = real.StartsWith(@"\\?\", StringComparison.Ordinal) ? real[4..] : real;
         return below.Aggregate(real, Path.Combine);
     }
 
-    /// <summary>Whether a folder is another, or anywhere inside it.</summary>
-    public static bool IsInside(string folder, string other)
+    /// <summary>Whether a folder is another, or anywhere inside it, by where the two really lead or as they are written: a link inside the other goes with it when that is emptied.</summary>
+    public static bool IsInside(string folder, string other) =>
+        IsUnder(Of(folder), Of(other)) || IsUnder(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(other)));
+
+    private static bool IsUnder(string a, string b)
     {
-        string a = Of(folder), b = Of(other);
         return a.Equals(b, StringComparison.OrdinalIgnoreCase) || a.StartsWith(Path.EndsInDirectorySeparator(b) ? b : b + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);   // a drive's root ends in its separator already
     }
 

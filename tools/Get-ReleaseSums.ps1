@@ -41,10 +41,10 @@ function Get-Line([string]$path, [string]$name) {
     return "$h  $name"
 }
 
-# A path from where this is run, as one plain full path: without the \\?\ form, which names the same file
+# A path from where this is run, as one plain full path: without the \\?\ and \\.\ forms, which name the same file
 function Get-Full([string]$path) {
     $full = [IO.Path]::GetFullPath([IO.Path]::Combine((Get-Location).ProviderPath, $path))
-    if ($full.StartsWith('\\?\') -and -not $full.StartsWith('\\?\UNC\')) { $full = [IO.Path]::GetFullPath($full.Substring(4)) }
+    if (($full.StartsWith('\\?\') -and -not $full.StartsWith('\\?\UNC\')) -or $full.StartsWith('\\.\')) { $full = [IO.Path]::GetFullPath($full.Substring(4)) }
     return $full
 }
 

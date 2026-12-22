@@ -75,7 +75,7 @@ public sealed class PjReleaseSumsTests
                 _ = RunOnNoSetupProgram(none);
                 Assert.False(File.Exists(list) || File.Exists(its), none);
             }
-            foreach (string[] wrong in new string[][] { ["-Out", setup], ["-Out", "PuddleJumperSetup-9.9.9.exe"], ["-ScanOut", setup], ["-Also", list, "-Out", list], ["-Out", @"\\?\" + setup], ["-Also", "LICENSE," + list + ",other.md", "-Out", list] })
+            foreach (string[] wrong in new string[][] { ["-Out", setup], ["-Out", "PuddleJumperSetup-9.9.9.exe"], ["-ScanOut", setup], ["-Also", list, "-Out", list], ["-Out", @"\\?\" + setup], ["-Out", @"\\.\" + setup], ["-Also", "LICENSE," + list + ",other.md", "-Out", list] })
             {
                 File.WriteAllText(list, "a file to list");
                 Assert.Contains("isoneofthefilestolist", RunOnNoSetupProgram(setup, wrong), StringComparison.Ordinal);
