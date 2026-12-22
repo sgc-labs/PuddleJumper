@@ -268,7 +268,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     public bool IsEmpty(string root) => Folder is not null && FolderRoot == root && Folder.Count == 0;
 
     public string? ReadMarker(string root) =>
-        !MarkerUnreadable && Folder is not null && FolderRoot == root && Folder.TryGetValue(SnowflakeLayout.MarkerName, out byte[]? m) ? Encoding.ASCII.GetString(m) : null;
+        HeldFile == "marker" ? throw Held() : !MarkerUnreadable && Folder is not null && FolderRoot == root && Folder.TryGetValue(SnowflakeLayout.MarkerName, out byte[]? m) ? Encoding.ASCII.GetString(m) : null;
 
     public Task RemoveAsync(string root, CancellationToken cancel)
     {

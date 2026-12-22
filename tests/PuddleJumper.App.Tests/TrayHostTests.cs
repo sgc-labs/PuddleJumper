@@ -432,6 +432,7 @@ public sealed class TrayHostTests
         Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
         await rig.Host.RunAsync(TrayCommand.Start);
         Assert.Empty(rig.Controls);
+        Assert.Equal(["open"], rig.Actions);
     }
 
     // ---- sharing that runs without its status page: the tray must come to say what the window says ----

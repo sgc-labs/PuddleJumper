@@ -226,8 +226,9 @@ public sealed class ProxyStatus
         : StopLasts is null ? SnowflakeSummary.StoppedForNow : SnowflakeSummary.StoppedUntilARestart;
 
     /// <summary>
-    /// Whether the sharing program in use keeps a stop through a restart: no for an earlier version's, null where that is not known. Everyone signed in may start and
-    /// stop sharing only once the program that keeps a stop is in use, so an account that may not is told nothing about it.
+    /// Whether the sharing program in use keeps a stop through a restart: no for an earlier version's, null where that is not known. Where a look
+    /// cannot tell, an account that may start and stop sharing is taken to have the program that keeps a stop, since everyone signed in may only once that is in use; one that may not is
+    /// told nothing about it. The account an earlier version was set up for may too, but it can read the folder, so a look tells it.
     /// </summary>
     private bool? StopLasts => _program switch
     {

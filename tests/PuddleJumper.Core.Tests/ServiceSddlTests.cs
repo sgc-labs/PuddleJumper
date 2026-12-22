@@ -35,7 +35,7 @@ public sealed class ServiceSddlTests
     {
         string s = ServiceSddl.WithEveryone(Typical, grant: true);
         Assert.Equal(Typical + "(A;;CCLCSWRPDTLORC;;;IU)", s);
-        string[] rights = [.. "CCLCSWRPDTLORC".Chunk(2).Select(c => new string(c))];
+        string[] rights = [.. ServiceSddl.EveryoneRule.Split(';')[2].Chunk(2).Select(c => new string(c))];
         Assert.Equal(["CC", "LC", "SW", "RP", "DT", "LO", "RC"], rights);   // query the configuration, the state and what depends on it, start, pause and continue, ask it to report, read its rules
         Assert.Empty(rights.Intersect(["DC", "WP", "CR", "SD", "WD", "WO", "GA", "GW", "GX", "GR"]));
     }

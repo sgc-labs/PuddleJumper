@@ -321,6 +321,22 @@ public sealed class MainWindowStatusTests
         return w;
     }
 
+    /// <summary>The run closes sharing's folder to an account that could read it, so no later look tells it that the new program, which keeps a stop, is in use.</summary>
+    [Fact]
+    public void AfterAStartThatUpdatedSharingAStopIsNotSaidToEndAtARestart() => Sta.Run(() =>
+    {
+        SharingProgramState state = SharingProgramState.UpdateReady;
+        ProxyStatus status = new() { MayControl = () => true };
+        PjWindow w = ToPutRight(() => state, async (start, cancel) => { state = SharingProgramState.Unknown; return await RefusalFixes.ThenStart(PutRightDone, start, cancel); }, status);
+        w.RunAction = (_, _) => Task.FromResult(ControlResult.Done);
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        status.NoteDetails(new ServiceDetails(Closed: true));
+        status.NotePaused();
+        Assert.Equal("It stays off until you start it.", status.Show(null, DateTimeOffset.UtcNow).Summary.Line);
+        w.Close();
+    });
+
     [Theory]
     [InlineData(SharingProgramState.NeedsRepair, "Not running", "Start sharing puts this right.")]
     [InlineData(SharingProgramState.NotSetUp, "Not running", "Start sharing puts this right.")]

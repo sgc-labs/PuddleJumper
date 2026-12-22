@@ -71,6 +71,7 @@ public interface IProxyFiles
     string? FolderProblem(string root);
 
     /// <summary>The marker's text, or null when there is none (or it is over 4 KB).</summary>
+    /// <exception cref="IOException">Another program holds it just now (<see cref="KeptSharing.IsHeld"/>): read as none, a folder of ours would be taken for another's, and what it keeps lost.</exception>
     string? ReadMarker(string root);
 
     /// <summary>

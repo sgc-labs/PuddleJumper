@@ -418,6 +418,7 @@ public partial class MainWindow : Window
                 return result;
             }, _closed);
             helper = Helper.Answered;
+            if (outcome.Result.Done) { _ = _status.NoteProgram(SharingProgramState.UpToDate); }   // a finished run leaves this version's program in use, and its folder may now be closed to this account, so no later look would say so
             if (started is { } answer) { await TakeAsync(answer, ControlAction.Start, press); }
             else { await LookAgainAtSharingAsync(); }   // looked at again, not assumed: a run cut short may have changed what is there
             NoteHowItEnded(outcome);

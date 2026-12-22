@@ -167,7 +167,7 @@ All are in sgc-shared's `src/Sgc.Shell/Design`, and drawn in the `components-*.p
 4. A hint for a screen reader is there only for what the label leaves out. It never repeats the label.
 5. The exception to rule 3 is a fact a person needs to use a control well. It is on show in a short line while it applies, and in the control's hint.
 6. What a press comes to takes the place of the state's line for ten seconds, in eight words or fewer.
-7. Until an account has started or stopped sharing once, the main window says who will connect and that they can see this PC's internet address. Every other fact a person might refuse over is behind Learn more: who else sees the address, that what people send is encrypted, that they cannot reach the person's files, that sharing carries on after a restart, and that there is no data limit unless one is set. Start sharing is offered only in the window then, not in the tray menu, so the words are with the button (`StartsInWindow`).
+7. Until an account has started sharing, or stopped it, the main window says who will connect and that they can see this PC's internet address. Every other fact a person might refuse over is behind Learn more: who else sees the address, that what people send is encrypted, that they cannot reach the person's files, that sharing carries on after a restart, and that there is no data limit unless one is set. Until the account has started sharing, Start sharing is only in the window and not in the tray menu, so the words are with the button (`StartsInWindow`).
 
 ## 11. The windows
 
@@ -191,6 +191,7 @@ The words of each state are in `SnowflakeSummary`. This is when each is said, wh
 | Not running | Windows says the service is there and stopped. In the first three minutes Learn more says sharing may start by itself | Start sharing |
 | Did not stay on | a start was accepted, and then Windows says it stopped, or nothing answers for three minutes | Start sharing |
 | Cannot check sharing | Windows says the service runs, and its status page does not answer | Stop sharing |
+| Stopped, with no line | it cannot be told whether the stop lasts through a restart | Start sharing |
 | Stopped until this PC restarts | an earlier sharing program is still in use, which keeps no stop | Start sharing |
 | Settings were reset | the settings were damaged, so the data limit could not be read back. The tray offers no Start sharing. Another account does not see this | Start sharing |
 | Switched off | the service is disabled in Windows, or sharing's settings say it is off | Start sharing |

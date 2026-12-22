@@ -552,6 +552,8 @@ public sealed class SnowflakeInstallTests
     [InlineData("settings", false)]
     [InlineData("totals", false)]
     [InlineData("kept", false)]
+    [InlineData("marker", false)]
+    [InlineData("marker", true)]
     [InlineData("settings", true)]
     [InlineData("totals", true)]
     [InlineData("kept", true)]
@@ -563,6 +565,10 @@ public sealed class SnowflakeInstallTests
         pc.HeldFile = held;
         ElevatedResult r = await RunAsync(pc);
         Assert.Equal((false, ElevatedWhy.ProxyBusy), (r.Done, r.Why));   // "Wait a minute, then try again."
+        IReadOnlyList<ElevatedStep> planned = Install(pc).Plan(new Dictionary<string, JsonElement>());
+        pc.HeldFile = null;   // let go between the plan and its steps: a plan made without it still clears nothing
+        Assert.Equal(ElevatedWhy.ProxyBusy, (await Assert.ThrowsAsync<ElevatedRefusal>(() => planned[0].Do(CancellationToken.None))).Why);
+        Assert.Single(planned);
         Assert.DoesNotContain("folder remove", pc.Log);
         Assert.DoesNotContain("sc delete", pc.Log);
         Assert.Equal(before, pc.Folder);

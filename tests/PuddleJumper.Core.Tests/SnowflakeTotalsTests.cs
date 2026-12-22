@@ -29,6 +29,40 @@ public sealed class SnowflakeTotalsTests
         Assert.Empty(totals.Read(temp.Combine("nowhere")));
     }
 
+    /// <summary>A held marker says nothing about whose the folder is; one that is gone, or that others could write, is none.</summary>
+    [Fact]
+    public void AMarkerThatIsHeldIsAnErrorAndOneThatIsGoneIsNone()
+    {
+        using TestFolder temp = new();
+        ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
+        Assert.Null(folder.ReadMarker(temp.Path));
+        string marker = temp.Combine(SnowflakeLayout.MarkerName);
+        File.WriteAllText(marker, "app=PuddleJumper");
+        using (new FileStream(marker, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Assert.True(KeptSharing.IsHeld(Assert.ThrowsAny<IOException>(() => folder.ReadMarker(temp.Path))));
+        }
+        Assert.Null(folder.ReadMarker(temp.Path));   // this account can write it, so it decides nothing
+    }
+
+    /// <summary>What a stop's file says, read from a real one. A stop with no time is a person's from before; one that is empty is the setup program's own.</summary>
+    [Theory]
+    [InlineData("stopped\n", null, false, true)]
+    [InlineData("settings-reset\n", null, true, false)]
+    [InlineData("", null, false, false)]
+    [InlineData("stopped", null, false, false)]
+    [InlineData("1767225600", 1_767_225_600L, false, false)]   // the first second of 2026
+    [InlineData("1767225599\n", null, false, false)]           // the PC's clock was wrong
+    [InlineData("4102444800\n", null, false, false)]           // still to come
+    public void AStopsFileIsReadAsWhatItSays(string content, long? since, bool reset, bool timeNotKnown)
+    {
+        using TestFolder temp = new();
+        Assert.Equal(new StopFound(false), StopFound.Read(temp.Path));
+        string data = Directory.CreateDirectory(temp.Combine(ProxyStop.DataFolder)).FullName;
+        File.WriteAllText(Path.Combine(data, ProxyStop.FileName), content);
+        Assert.Equal(new StopFound(true, since is { } s ? DateTimeOffset.FromUnixTimeSeconds(s) : null, reset, timeNotKnown), StopFound.Read(temp.Path));
+    }
+
     [Theory]
     [InlineData(32, true)]
     [InlineData(33, true)]

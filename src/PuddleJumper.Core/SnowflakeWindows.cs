@@ -396,7 +396,7 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
             if (AdminOnly.CheckDescriptor("the marker", SafeFs.GetSecurity(marker)) is not null) { return null; }   // a marker someone else could write never decides what is removed
             return Encoding.ASCII.GetString(SafeFs.ReadAll(marker, SnowflakeLayout.MaxMarkerBytes));
         }
-        catch (Exception e) when (e is IOException or UnsafePathException)
+        catch (Exception e) when (e is IOException or UnsafePathException && !KeptSharing.IsHeld(e))
         {
             return null;
         }
