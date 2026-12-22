@@ -40,7 +40,7 @@ public sealed class PjUninstallRemovalTests
             Assert.Contains(part, action, StringComparison.Ordinal);
         }
         string placed = System.Text.RegularExpressions.Regex.Match(package, "<Custom Action=\"" + UninstallRemoval.ActionName + "\"[^>]*/>").Value;
-        Assert.Contains("Before=\"RemoveFiles\"", placed, StringComparison.Ordinal);
+        Assert.Contains("Before=\"StopServices\"", placed, StringComparison.Ordinal);
         Assert.Contains("Condition=\"REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE\"", placed, StringComparison.Ordinal);
     }
 
@@ -113,7 +113,7 @@ public sealed class PjUninstallRemovalTests
     public void AnMsiWithoutTheActionFailsThePack()
     {
         FakeMsi without = FakeMsi.Real().Without("CustomAction", "Action", UninstallRemoval.ActionName).Without("InstallExecuteSequence", "Action", UninstallRemoval.ActionName);
-        Assert.Contains(Problems(without), p => p.Contains("no PjRemoveSharingOnUninstall", StringComparison.Ordinal) && p.Contains("leave the proxy running", StringComparison.Ordinal));
+        Assert.Contains(Problems(without), p => p.Contains("no PjRemoveSharingOnUninstall", StringComparison.Ordinal) && p.Contains("leave the proxy's folder and rules", StringComparison.Ordinal));
         Assert.Contains(Problems(without), p => p.Contains("not in the InstallExecuteSequence", StringComparison.Ordinal));
         Assert.Empty(Problems(FakeMsi.Real()));
     }
