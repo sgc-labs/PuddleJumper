@@ -47,16 +47,14 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
     /// <summary>The busiest the part of the window that must be whole gets: figures, the countries line, the new version's card with its button, and the footer's button; the longest headline is a warning's.</summary>
     private static PjMain Busiest(bool warning, bool card = true)
     {
-        ReleaseNews news = new(V("0.9.0"));
-        if (card) { Assert.True(news.Offer(V("0.9.1"))); }
+        ReleaseNews news = new();
+        if (card) { Assert.True(news.Offer(Design.NewVersionPicturesTests.Next)); }
         PjMain w = new(new ProxyStatus(), news) { CountsOn = true };
         w.Apply(warning ? Running with { ClientsNow = 0, BrokerOk = false } : Running, Taken);
         w.ACountries.Text = "Most connections came from Germany, the United States and Brazil.";
         w.ACountries.Visibility = Visibility.Visible;
         return w;
     }
-
-    private static ReleaseVersion V(string text) => ReleaseVersion.TryParse(text, out ReleaseVersion? v) ? v! : throw new ArgumentException(text, nameof(text));
 
     private static FrameworkElement Frame(Window w) => (FrameworkElement)w.Content;
 
@@ -331,11 +329,9 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
             BitmapSource picture = Looks.Picture(w, 1, Design.Scenes.Backdrop(mode));
             Design.PictureChecks.AssertDrawnAndLegible(w, picture, $"smallest-{name}");
             Design.Scenes.SaveWindow(w, picture, Path.Combine(folder, $"main-smallest-{name}.png"), Design.Scenes.Backdrop(mode));
-            w.ARelease.BringIntoView();   // and scrolled down to the new version's card, which is in the part that scrolls
-            w.UpdateLayout();
-            BitmapSource scrolled = Looks.Picture(w, 1, Design.Scenes.Backdrop(mode));
+            // and scrolled down to the new version's card, which is in the part that scrolls
+            BitmapSource scrolled = Design.Scenes.SaveScrolledTo(w, w.ARelease, Path.Combine(folder, $"main-smallest-{name}-card.png"), Design.Scenes.Backdrop(mode));
             Design.PictureChecks.AssertDrawnAndLegible(w, scrolled, $"smallest-{name}-card");
-            Design.Scenes.SaveWindow(w, scrolled, Path.Combine(folder, $"main-smallest-{name}-card.png"), Design.Scenes.Backdrop(mode));
             output.WriteLine($"{name}: {w.ActualWidth:0}x{w.ActualHeight:0}, written to {folder}");
             w.Close();
         }

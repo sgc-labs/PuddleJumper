@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls.Primitives;
@@ -19,7 +20,11 @@ public sealed class NewVersionPicturesTests
 {
     private static DateTimeOffset Taken => new(new DateTime(2026, 12, 2, 10, 42, 0, DateTimeKind.Unspecified), TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 12, 2, 10, 42, 0)));
 
-    private static ReleaseVersion V(string text) => ReleaseVersion.TryParse(text, out ReleaseVersion? v) ? v! : throw new ArgumentException(text, nameof(text));
+    /// <summary>This copy's own version, which About shows; a build with no release's version counts as the first one.</summary>
+    private static ReleaseVersion Own => ReleaseCheck.Running ?? (ReleaseVersion.TryParse("0.9.0", out ReleaseVersion? v) ? v! : throw new InvalidOperationException("0.9.0 is not a version"));
+
+    /// <summary>The version the pictures say is out: the one after this copy's own.</summary>
+    internal static ReleaseVersion Next => ReleaseVersion.TryParse(string.Create(CultureInfo.InvariantCulture, $"{Own.Major}.{Own.Minor}.{Own.Patch + 1}"), out ReleaseVersion? v) ? v! : throw new InvalidOperationException("no version comes after " + Own.Text);
 
     private static readonly SnowflakeReading Helping = new()
     {
@@ -43,8 +48,8 @@ public sealed class NewVersionPicturesTests
     {
         Draw(mode, "main-new-version", () =>
         {
-            ReleaseNews news = new(V("0.9.0"));
-            Assert.True(news.Offer(V("0.9.1")));
+            ReleaseNews news = new(Own);
+            Assert.True(news.Offer(Next));
             MainWindow w = new(new ProxyStatus(), news);
             w.Apply(Helping, Taken);
             Assert.Equal(Visibility.Visible, w.ARelease.Visibility);
@@ -61,8 +66,8 @@ public sealed class NewVersionPicturesTests
         {
             AboutWindow w = new(_ => null, Path.GetTempPath(), () => true)
             {
-                News = new ReleaseNews(V("0.9.0")),
-                CheckReleases = _ => Task.FromResult<ReleaseVersion?>(V("0.9.1")),
+                News = new ReleaseNews(Own),
+                CheckReleases = _ => Task.FromResult<ReleaseVersion?>(Next),
             };
             w.ACheckNew.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Assert.True(Sta.Until(() => w.ACheckNew.IsEnabled && w.AGetNew.Visibility == Visibility.Visible));
@@ -78,13 +83,13 @@ public sealed class NewVersionPicturesTests
         Sta.UseDispatcherContext();
         TaskCompletionSource<ReleaseVersion?> never = new();
         Draw(mode, "about-check-asking", () => Pressed(_ => never.Task, answered: false));
-        Draw(mode, "about-check-newest", () => Pressed(_ => Task.FromResult<ReleaseVersion?>(V("0.9.1")), answered: true));
+        Draw(mode, "about-check-newest", () => Pressed(_ => Task.FromResult<ReleaseVersion?>(Own), answered: true));
         Draw(mode, "about-check-failed", () => Pressed(_ => Task.FromResult<ReleaseVersion?>(null), answered: true));
     });
 
     private static AboutWindow Pressed(Func<CancellationToken, Task<ReleaseVersion?>> check, bool answered)
     {
-        AboutWindow w = new(_ => null, Path.GetTempPath(), () => true) { News = new ReleaseNews(V("0.9.1")), CheckReleases = check };
+        AboutWindow w = new(_ => null, Path.GetTempPath(), () => true) { News = new ReleaseNews(Own), CheckReleases = check };
         w.ACheckNew.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         if (answered) { Assert.True(Sta.Until(() => w.ACheckNew.IsEnabled)); }
         else { Assert.False(w.ACheckNew.IsEnabled); }

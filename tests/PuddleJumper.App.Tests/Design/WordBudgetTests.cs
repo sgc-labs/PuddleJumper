@@ -114,7 +114,7 @@ public sealed class WordBudgetTests
         ["limited"] = Counted(ProxyState.Running, nat: "moderate"),
         ["helping"] = Counted(ProxyState.Running, people: 3),
         ["helping, limited"] = Counted(ProxyState.Running, nat: "moderate", people: 3),
-        ["stopped"] = Counted(ProxyState.PausedByUser) with { Stop = new StopFound(true, Taken.AddDays(-2)) },
+        ["stopped"] = Counted(ProxyState.PausedByUser) with { Stop = new StopFound(true, Taken.AddDays(-2)), DayConnections = 0, DayKB = 0, PeriodConnections = 0, PeriodKB = 0 },
         ["warning"] = Counted(ProxyState.Running, brokerOk: false),
         ["warning, helping"] = Counted(ProxyState.Running, people: 3, brokerOk: false),
         ["warning, limited"] = Counted(ProxyState.Running, nat: "moderate", brokerOk: false),

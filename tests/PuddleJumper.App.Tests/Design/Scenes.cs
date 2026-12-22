@@ -245,6 +245,50 @@ internal static class Scenes
         if (bottom150 is not null) { Save(bottom150, Path.Combine(folder, stem + "-bottom" + At(1.5) + ".png")); }
     }
 
+    /// <summary>
+    /// A shown window's picture as a laptop screen shows it, scrolled from the top until <paramref name="part"/> is in view: at 100%, and written to <paramref name="path"/> with, when pictures
+    /// are asked for, the same at 150% beside it (<c>name-150.png</c>). Fails where the part is not in view, or the scrolling changed nothing: it would be the picture of the top once more.
+    /// </summary>
+    internal static BitmapSource SaveScrolledTo(Window window, FrameworkElement part, string path, Color backdrop)
+    {
+        BitmapSource? first = null;
+        foreach (double scale in Scales)
+        {
+            BitmapSource top = LaptopPicture(window, scale, backdrop, bottom: false)!;
+            BitmapSource scrolled = LaptopWith(window, scale, bottom: false, () =>
+            {
+                part.BringIntoView();
+                window.UpdateLayout();
+                DependencyObject above = VisualTreeHelper.GetParent(part);
+                while (above is not ScrollViewer) { above = VisualTreeHelper.GetParent(above); }
+                ScrollViewer area = (ScrollViewer)above;
+                Rect box = part.TransformToAncestor(area).TransformBounds(new Rect(part.RenderSize));
+                double seen = Math.Min(box.Bottom, area.ViewportHeight) - Math.Max(box.Top, 0);
+                Xunit.Assert.True(seen >= Math.Min(box.Height, area.ViewportHeight) - 1, $"{Path.GetFileName(path)}: {seen:0} of the part's {box.Height:0} is in view");
+                return Looks.Picture(window, scale, backdrop);
+            })!;
+            string file = Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path) + At(scale) + ".png");
+            Xunit.Assert.False(SamePixels(top, scrolled), $"{Path.GetFileName(file)}: the same picture as the window's top");
+            Save(scrolled, file);
+            first ??= scrolled;
+        }
+        return first!;
+    }
+
+    private static bool SamePixels(BitmapSource one, BitmapSource other)
+    {
+        if (one.PixelWidth != other.PixelWidth || one.PixelHeight != other.PixelHeight) { return false; }
+        return Pixels(one).AsSpan().SequenceEqual(Pixels(other));
+
+        static byte[] Pixels(BitmapSource picture)
+        {
+            FormatConvertedBitmap plain = new(picture, PixelFormats.Bgra32, null, 0);
+            byte[] pixels = new byte[plain.PixelWidth * plain.PixelHeight * 4];
+            plain.CopyPixels(pixels, plain.PixelWidth * 4, 0);
+            return pixels;
+        }
+    }
+
     /// <summary>What a shown window holds, drawn at <paramref name="scale"/>: its own page colour, then its content (the frame is drawn around it by a sheet, as Windows would).</summary>
     internal static RenderTargetBitmap ShotOf(Window window, double scale = 1) => Looks.AtScale(window, scale, () =>   // laid out for the picture's scale
     {
