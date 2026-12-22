@@ -52,12 +52,12 @@ internal static class SignInStart
     }
 
     /// <summary>
-    /// Turns it on once sharing is set up, so the tray icon shows sharing status after a restart.
+    /// Turns it on once this account has started sharing for the first time, so the tray icon shows sharing status after a restart.
     /// Leaves it alone if this copy does not offer the choice, it is already on, or the user turned it off (in setup, Settings or Windows' Startup apps).
-    /// If Windows refuses the write it stays off; sharing is set up either way.
+    /// If Windows refuses the write it stays off; sharing starts either way.
     /// </summary>
     /// <returns>True when it was turned on here.</returns>
-    internal static bool TurnOnAfterSetUp() => !Refused() && TurnOnAfterSetUp(Read, Write);
+    internal static bool TurnOnAfterFirstStart() => !Refused() && TurnOnAfterFirstStart(Read, Write);
 
     private static bool Refused()
     {
@@ -88,10 +88,10 @@ internal static class SignInStart
         }
     }
 
-    /// <summary>The logic of <see cref="TurnOnAfterSetUp()"/> with injectable read and write, for tests.</summary>
+    /// <summary>The logic of <see cref="TurnOnAfterFirstStart()"/> with injectable read and write, for tests.</summary>
     /// <param name="read">Whether it is on; null when this copy does not offer the choice.</param>
     /// <param name="write">Turns it on or off.</param>
-    internal static bool TurnOnAfterSetUp(Func<bool?> read, Action<bool> write)
+    internal static bool TurnOnAfterFirstStart(Func<bool?> read, Action<bool> write)
     {
         if (read() is not false) { return false; }
         try

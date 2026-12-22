@@ -64,20 +64,13 @@ public partial class MainWindow : Window
         InitializeComponent();
         BrandWindow.ColourTitleBar(this, hideTitle: true);   // the band says the name, so the title bar's text is drawn in the bar's own colour (the window keeps its Title)
         AHeader.Mark = NewMark();
-        AutomationProperties.SetHelpText(AUpdateNow, SharingUpdateHelp);   // until a look says which of the two it is
         AskYesNo = AskInWindow;
-        RunSetUp = SetUpWithHelper;
-        RunSwitchOn = SwitchOnWithHelper;
-        ConfirmSetUp = ShowSetupNotice;
+        RunPutRight = PutRightWithHelper;
         OfferNewVersion = () => ConfirmWindow.Ask(AppName, this, ConfirmWords.OpenNewVersion);
         ShowSettings = ShowSettingsWindow;
         ShowAbout = ShowAboutWindow;
         SaveRecord = () => OpenAbout(saveReport: true);
         ProgressClosed = WhenProgressClosed;
-        ConfirmUpdate = () => ConfirmWindow.Ask(AppName, this, ConfirmWords.ForSharing(_sharing));
-        RunUpdate = UpdateWithHelper;
-        ConfirmRemoval = copy => ConfirmWindow.Ask(AppName, this, copy);
-        RunRemoval = RemoveWithHelper;
         CancellationTokenSource cancel = new();
         _closed = cancel.Token;
         ScrollAccess.KeyboardReachable(AScroll, "What Puddle Jumper is doing, scrolling text");
@@ -130,7 +123,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Brings a helper run's progress window forward and returns true when one is up over this window or Settings.
-    /// The tray's Start sharing (when sharing is switched off), Settings and About reach this window without its buttons, which the progress window holds off,
+    /// The tray's Start sharing (where something has to be put right first), Settings and About reach this window without its buttons, which the progress window holds off,
     /// so each calls this first and does nothing else when it returns true.
     /// That prevents a second run (and a second permission question) and any window that could switch the run off under itself.
     /// </summary>
@@ -197,62 +190,38 @@ public partial class MainWindow : Window
         string countries = reading is null || !CountsOn ? string.Empty : CountryNames.Sentence(reading.Countries);   // nothing at all while the proxy does not count by country
         ACountries.Text = countries;
         ACountries.Visibility = countries.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        // nothing to update before it is set up, and the time is when it was looked at, not when anything last changed
+        // nothing to say it of where there are no numbers, and the time is when it was looked at, not when anything last changed
         AUpdated.Text = summary.HasNoSharingHere ? string.Empty : "Checked " + taken.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
         bool actionHadFocus = AAction.IsKeyboardFocused;
         AAction.Visibility = _action == ControlAction.None ? Visibility.Hidden : Visibility.Visible;   // hidden, not collapsed: the footer keeps its height in every state, so nothing in it moves
         ACheckAgain.Visibility = _action == ControlAction.OpenSecurity ? Visibility.Visible : Visibility.Collapsed;
         ShowChanged(room: !summary.IsLooking && summary.Level != SummaryLevel.Problem);   // a problem keeps the footer to itself: its buttons need the row; before the first answer it is not known
-        // ... but a footer with nothing in it (no button, no time, no note: nothing is set up here, or another account set it up) is not drawn at all, rather than as an empty bar
+        // ... but a footer with nothing in it (no button, no time, no note: there is nothing here for this account) is not drawn at all, rather than as an empty bar
         AFooter.Visibility = _action == ControlAction.None && AUpdated.Text.Length == 0 && AChanged.Visibility != Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
         AutomationProperties.SetHelpText(ACheckAgain, CheckAgainHelp);
         ACheckAgain.IsEnabled = !_acting;
-        string start = summary.Headline == SnowflakeSummary.StartingSoon.Headline ? StartNowLabel : "Start sharing";   // Windows starts it shortly anyway: the button says it does not wait
-        AAction.Content = _action switch
+        string start = summary.Headline == SnowflakeSummary.StartingSoon.Headline ? StartNowLabel : TrayModel.StartSharing;   // Windows starts it shortly anyway: the button says it does not wait
+        string label = _action switch
         {
-            ControlAction.Start => start,
-            ControlAction.Continue => "Start sharing",
-            ControlAction.SetUp => "Start sharing",
-            ControlAction.SwitchOn => "Start sharing",
+            ControlAction.Stop => TrayModel.StopSharing,
             ControlAction.SaveRecord => SupportReportFile.ButtonLabel,
             ControlAction.GetUpdate => RefusalFixes.InstallAgain.ButtonText,
-            ControlAction.PutBack => AsksFirst("Put back Snowflake"),
             ControlAction.OpenSecurity => OpenSecurityLabel,
-            ControlAction.RemoveLeftover => AsksFirst(RemoveLeftoverLabel),
-            ControlAction.RemoveSharing => AsksFirst(RemoveSharingLabel),
-            _ => "Pause sharing",
+            _ => start,
         };
-        AutomationProperties.SetName(AAction, _action switch
-        {
-            ControlAction.Start => start,
-            ControlAction.Continue => "Start sharing",
-            ControlAction.SetUp => "Start sharing",
-            ControlAction.SwitchOn => "Start sharing",
-            ControlAction.SaveRecord => SupportReportFile.ButtonLabel,
-            ControlAction.GetUpdate => RefusalFixes.InstallAgain.ButtonText,
-            ControlAction.PutBack => "Put back Snowflake",
-            ControlAction.OpenSecurity => OpenSecurityLabel,
-            ControlAction.RemoveLeftover => RemoveLeftoverLabel,
-            ControlAction.RemoveSharing => RemoveSharingLabel,
-            _ => "Pause sharing",
-        });
+        AAction.Content = label;
+        AutomationProperties.SetName(AAction, label);
         AutomationProperties.SetHelpText(AAction, _action switch
         {
-            ControlAction.Start => "Turns sharing on.",
-            ControlAction.Continue => PauseNotes.ContinueHelp,
-            ControlAction.SetUp => "Shows what Puddle Jumper shares and with whom, then starts sharing. Windows asks for your permission first.",
-            ControlAction.SwitchOn => "Starts sharing again. Windows asks for your permission first.",
+            ControlAction.Stop => SwitchNotes.StopHelp,
+            ControlAction.PutRight => SwitchNotes.PutRightHelp,
             ControlAction.SaveRecord => SupportReportFile.WhatItIs,
             ControlAction.GetUpdate => DownloadPageHelp,
-            ControlAction.PutBack => PutBackHelp,
             ControlAction.OpenSecurity => OpenSecurityHelp,
-            ControlAction.RemoveLeftover => RemoveLeftoverHelp,
-            ControlAction.RemoveSharing => RemoveSharingHelp,
-            _ => PauseNotes.PauseHelp,
+            _ => SwitchNotes.StartHelp,
         });
         DressButtons();
         AAction.IsEnabled = !_acting;
-        AUpdateNow.IsEnabled = !_acting;
         KeepFocus(actionHadFocus);
         ASettings.Visibility = summary.HasNoSharingHere || summary.IsLooking ? Visibility.Collapsed : Visibility.Visible;   // nothing to change before it is set up, nor while it is still checking whether it is (the tray's menu has no Settings then either)
     }
@@ -399,156 +368,155 @@ public partial class MainWindow : Window
     {
         ControlAction action = _action;
         if (_acting || action == ControlAction.None) { return; }
-        if (action == ControlAction.SetUp) { await SetUpAsync(); return; }
-        if (action == ControlAction.SwitchOn) { await SwitchOnAsync(); return; }
-        if (action == ControlAction.SaveRecord) { SaveRecord(); return; }
-        if (action == ControlAction.GetUpdate) { OpenDownloadPage(); return; }
-        if (action == ControlAction.PutBack) { await UpdateSharingAsync(); return; }
-        if (action == ControlAction.OpenSecurity) { OpenSecurityPressed(); return; }
-        if (action == ControlAction.RemoveLeftover) { await RemoveAsync(ConfirmWords.RemoveLeftover, SnowflakeRemoveMode.PersonRemovingTheirOwn); return; }
-        if (action == ControlAction.RemoveSharing) { await RemoveAsync(ConfirmWords.RemoveOthersSharingFor(HelpingNow()), SnowflakeRemoveMode.AdministratorRemovingForEveryone); return; }   // the only place the removal for every account is asked for
-        _acting = true;
-        bool hadFocus = AAction.IsKeyboardFocused;
-        AAction.IsEnabled = AUpdateNow.IsEnabled = false;
-        ProxyView? before = _shown;
-        bool pressing = action == ControlAction.Start;
-        // Show "Starting up" from the press itself: Windows' answer and the wait after it take a few seconds, while the service is already starting.
-        if (pressing) { ApplyView(_status.NoteStartPressed(Clock())); }
-        try
+        switch (action)
         {
-            ControlResult result = await RunAction(action, _closed);
-            if (pressing && result == ControlResult.Done) { StartAccepted(Clock()); }   // the clock the press was noted by
-            else if (pressing) { NotStarted(before); }
-            pressing = false;
-            if (action == ControlAction.Continue && result == ControlResult.Done) { _status.NoteContinueAccepted(); }
-            if (action == ControlAction.Pause && result == ControlResult.Done) { _status.NotePaused(); }   // a silent service then says "Paused" with Continue, until Windows says otherwise
-            if (action == ControlAction.Start && result == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
-            if (result == ControlResult.ProgramMissing) { await LookAgainAtSharingAsync(); }   // whether the one that comes with the app can be put back, which the window then offers
-            if (result == ControlResult.ProgramBlocked) { ShowProgramBlocked(); }   // an antivirus would not let it run, and the window offers Windows Security
-            // No note where the hero already says it: nothing set up, the program missing with Put back offered, or blocked with Windows Security offered.
-            bool heroSaysIt = result == ControlResult.NotInstalled || (result == ControlResult.ProgramMissing && _status.IsProgramMissing)
-                || (result == ControlResult.ProgramBlocked && _shown?.Action == ControlAction.OpenSecurity);
-            Note(heroSaysIt ? string.Empty : SnowflakeServiceControl.Sentence(result, action));
-            await Task.Delay(Settle, _closed);   // the service takes a moment to change what its page says
-            await AskAsync(waitIfBusy: true);
-        }
-        catch (OperationCanceledException)
-        {
-            // the window was closed while it worked
-        }
-        catch (Exception)
-        {
-            if (pressing) { NotStarted(before); pressing = false; }
-            Note(SnowflakeServiceControl.Sentence(ControlResult.Failed));   // never an unhandled exception from a button
-        }
-        finally
-        {
-            if (pressing) { _status.NoteStartNotAccepted(); }   // closed while it worked: the tray is not left saying "Starting up" for a press nobody saw end
-            _acting = false;
-            if (!_closed.IsCancellationRequested)
-            {
-                AAction.IsEnabled = AUpdateNow.IsEnabled = true;
-                if (hadFocus) { RefusalFixes.FocusAfterProgress(this, () => AAction.IsVisible ? AAction : this); }   // a disabled button loses the keyboard focus; keep it somewhere
-            }
+            case ControlAction.SaveRecord: SaveRecord(); return;
+            case ControlAction.GetUpdate: OpenDownloadPage(); return;
+            case ControlAction.OpenSecurity: OpenSecurityPressed(); return;
+            case ControlAction.PutRight: await PutRightAsync(); return;
+            default: await SwitchAsync(action); return;
         }
     }
 
-    /// <summary>Sets up the proxy through the elevated helper, with the progress window up. A declined or failed run leaves everything as it was.</summary>
-    private async Task SetUpAsync()
+    /// <summary>Start sharing or Stop sharing, where Windows asks nothing.</summary>
+    private Task SwitchAsync(ControlAction action) => PressAsync(async press =>
     {
-        _acting = true;
-        bool hadFocus = AAction.IsKeyboardFocused;
-        AAction.IsEnabled = AUpdateNow.IsEnabled = false;
+        if (action == ControlAction.Start)
+        {
+            if (!await TorAgreedAsync(asksForPermission: false)) { Note(NothingChanged); return; }
+            press.Starting();
+        }
+        ControlResult result = await RunAction(action, _closed);
+        await TakeAsync(result, action, press);
+        Note(HeroSays(result) ? string.Empty : SnowflakeServiceControl.Sentence(result, action));
+        await Task.Delay(Settle, _closed);   // the service takes a moment to change what its page says
+        await AskAsync(waitIfBusy: true);
+    }, _ => Note(SnowflakeServiceControl.Sentence(ControlResult.Failed)));
+
+    /// <summary>
+    /// Start sharing where something has to be put right first: Windows asks for permission once, the helper puts sharing right and leaves it stopped, then it is started as
+    /// any Start is, all behind one progress window. A no, a declined prompt or a failed run starts nothing.
+    /// </summary>
+    private async Task PutRightAsync()
+    {
         Helper helper = Helper.NotAsked;
-        try
+        await PressAsync(async press =>
         {
             if (await StopIfReplacedAsync()) { return; }   // nothing is started that the helper of this copy could not finish
-            string? warning = await Task.Run(CheckTor, _closed);   // reads the registry and tor's settings: never on the window's thread
-            _torYes = TorYes.None;
-            if (warning is not null)
-            {
-                if (!AskYesNo(ConfirmWords.TorOnThisPc(warning))) { Note(NothingChanged); return; }
-                _torYes = TorOnPc.YesTo(warning);   // a yes to "cannot tell whether Tor is here" is never a yes to Tor being here, and a yes to settings that could not be read is never a yes to a bridge
-            }
-            if (!ConfirmSetUp()) { Note(NothingChanged); return; }   // what it shares, with whom and how it starts, said before anything is asked of Windows
+            if (!await TorAgreedAsync(asksForPermission: true)) { Note(NothingChanged); return; }
             helper = Helper.Asked;
-            ElevatedOutcome outcome = await RunSetUp(_closed);
+            ControlResult? started = null;
+            ElevatedOutcome outcome = await RunPutRight(async cancel =>
+            {
+                press.Starting();
+                ControlResult result = await RunAction(ControlAction.Start, cancel);
+                started = result;
+                return result;
+            }, _closed);
             helper = Helper.Answered;
-            if (FoundTorAfterAll(outcome))
-            {
-                // The helper found Tor with administrator rights and stopped before changing anything. Ask again with what is now known.
-                try { await ProgressClosed(); }
-                catch (InvalidOperationException) { /* no progress window to wait for */ }
-                string found = await WarningForTorFound(outcome.Result.Why);
-                if (!AskYesNo(ConfirmWords.TorOnThisPc(found, asksForPermission: true))) { Note(NothingChanged); return; }   // the setup notice was agreed to: this yes goes straight to Windows' prompt
-                _torYes = TorOnPc.YesTo(found);
-                helper = Helper.Asked;
-                outcome = await RunSetUp(_closed);
-                helper = Helper.Answered;
-            }
-            if (outcome.Result.Done)
-            {
-                StartAccepted(Clock());   // set up and started: "starting up" until it answers
-                _ = SignInStart.TurnOnAfterSetUp();   // and the app is in the tray after a restart; Settings turns it off
-            }
+            if (started is { } answer) { await TakeAsync(answer, ControlAction.Start, press); }
+            else { await LookAgainAtSharingAsync(); }   // looked at again, not assumed: a run cut short may have changed what is there
             NoteHowItEnded(outcome);
+            _probedAt = DateTimeOffset.MinValue;   // whatever it came to, Windows is asked at once
             await Task.Delay(Settle, _closed);
             await AskAsync(waitIfBusy: true);
+        }, _ => NoteFailedBefore(helper));
+    }
+
+    /// <summary>What a press has shown so far: "Starting up" from the moment it starts sharing, taken back unless Windows accepts it.</summary>
+    private sealed class Press(MainWindow window)
+    {
+        private readonly ProxyView? _before = window._shown;
+        private bool _starting;
+
+        /// <summary>Shows "Starting up" from the press itself: Windows' answer and the wait after it take a few seconds, while the service is already starting.</summary>
+        internal void Starting()
+        {
+            _starting = true;
+            window.ApplyView(window._status.NoteStartPressed(window.Clock()));
         }
+
+        /// <summary>Windows took the start.</summary>
+        internal void Accepted()
+        {
+            _starting = false;
+            window.StartAccepted(window.Clock());   // the clock the press was noted by
+        }
+
+        /// <summary>Drops "Starting up" if it is still said. A window that is closed meanwhile shows nothing, and only the tray is told.</summary>
+        internal void End(bool closed = false)
+        {
+            if (!_starting) { return; }
+            _starting = false;
+            if (closed) { window._status.NoteStartNotAccepted(); }
+            else { window.NotStarted(_before); }
+        }
+    }
+
+    /// <summary>One press at a time: the button is off while <paramref name="work"/> runs, nothing it throws goes unhandled, and the keyboard stays on the window's button.</summary>
+    private async Task PressAsync(Func<Press, Task> work, Action<Exception> failed)
+    {
+        _acting = true;
+        bool hadFocus = AAction.IsKeyboardFocused;
+        AAction.IsEnabled = false;
+        Press press = new(this);
+        try { await work(press); }
         catch (OperationCanceledException)
         {
             // the window was closed while it worked
         }
-        catch (Exception)
+        catch (Exception e)
         {
-            NoteFailedBefore(helper);   // never an unhandled exception from a button
+            press.End();
+            failed(e);   // never an unhandled exception from a button
         }
         finally
         {
+            press.End(closed: true);   // the tray is not left saying "Starting up" for a press nobody saw end
             _acting = false;
             if (!_closed.IsCancellationRequested)
             {
-                AAction.IsEnabled = AUpdateNow.IsEnabled = true;
-                if (hadFocus) { RefusalFixes.FocusAfterProgress(this, () => AAction.IsVisible ? AAction : this); }   // as after Start, once the progress window is closed
+                AAction.IsEnabled = true;
+                if (hadFocus) { RefusalFixes.FocusAfterProgress(this, () => AAction.IsVisible ? AAction : this); }   // a disabled button loses the keyboard focus; keep it somewhere, once a progress window is closed
             }
         }
     }
 
-    /// <summary>Switches the proxy back on through the elevated helper, with the progress window up. A declined or failed run leaves everything as it was.</summary>
-    private async Task SwitchOnAsync()
+    /// <summary>Tells the status what Windows answered to a Start or a Stop.</summary>
+    private async Task TakeAsync(ControlResult result, ControlAction action, Press press)
     {
-        _acting = true;
-        bool hadFocus = AAction.IsKeyboardFocused;
-        AAction.IsEnabled = AUpdateNow.IsEnabled = false;
-        Helper helper = Helper.NotAsked;
-        try
+        bool first = !_status.HasShared();
+        if (action == ControlAction.Start && result == ControlResult.Done)
         {
-            if (await StopIfReplacedAsync()) { return; }
-            helper = Helper.Asked;
-            ElevatedOutcome outcome = await RunSwitchOn(_closed);
-            helper = Helper.Answered;
-            if (outcome.Result.Done) { StartAccepted(Clock()); }   // on again and started: "starting up" until it answers
-            NoteHowItEnded(outcome);
-            await Task.Delay(Settle, _closed);
-            await AskAsync(waitIfBusy: true);
+            press.Accepted();
+            if (first) { _ = SignInStart.TurnOnAfterFirstStart(); }   // the app is in the tray after a restart too; Settings turns it off
+            return;
         }
-        catch (OperationCanceledException)
+        press.End();
+        switch (result)
         {
-            // the window was closed while it worked
+            case ControlResult.Done: _status.NoteStopDone(Clock()); break;   // a silent service then says "Stopped", until Windows says otherwise
+            case ControlResult.NotInstalled: _status.NoteNotInstalled(); break;
+            case ControlResult.SwitchedOff: _status.NoteSwitchedOff(); break;
+            case ControlResult.ProgramMissing: await LookAgainAtSharingAsync(); break;   // whether the one that comes with the app can be put back
+            case ControlResult.ProgramBlocked: ShowProgramBlocked(); break;   // an antivirus would not let it run, and the window offers Windows Security
+            default: break;
         }
-        catch (Exception)
-        {
-            NoteFailedBefore(helper);
-        }
-        finally
-        {
-            _acting = false;
-            if (!_closed.IsCancellationRequested)
-            {
-                AAction.IsEnabled = AUpdateNow.IsEnabled = true;
-                if (hadFocus) { RefusalFixes.FocusAfterProgress(this, () => AAction.IsVisible ? AAction : this); }   // as after Start sharing
-            }
-        }
+    }
+
+    /// <summary>Whether the hero itself says what a press came to, so that no note is needed: sharing missing, switched off, its program gone, or blocked.</summary>
+    private bool HeroSays(ControlResult result) => result is ControlResult.NotInstalled or ControlResult.SwitchedOff
+        || (result == ControlResult.ProgramMissing && _status.IsProgramMissing)
+        || (result == ControlResult.ProgramBlocked && _shown?.Action == ControlAction.OpenSecurity);
+
+    /// <summary>
+    /// Asks whether to go ahead beside Tor, the first time sharing is started from this Windows account; true when there is no Tor here, or the person says yes.
+    /// </summary>
+    private async Task<bool> TorAgreedAsync(bool asksForPermission)
+    {
+        if (_status.HasShared()) { return true; }
+        string? warning = await Task.Run(CheckTor, _closed);   // reads the registry and Tor's settings: never on the window's thread
+        return warning is null || AskYesNo(ConfirmWords.TorOnThisPc(warning, asksForPermission));
     }
 
     /// <summary>Tells whether an upgrade replaced this copy while it was open; a test swaps it.</summary>
@@ -576,74 +544,22 @@ public partial class MainWindow : Window
         return true;
     }
 
-    /// <summary>What the helper is asked to do to switch the proxy on: its one setting, <c>enabled</c>, for the account the app runs as, and nothing else.</summary>
-    /// <param name="userSid">The account the app runs as; the helper checks it is the one that set sharing up.</param>
-    internal static Dictionary<string, JsonElement> SwitchOnArguments(string userSid) =>
-        SettingsWindow.ForThePerson(new Dictionary<string, JsonElement> { ["enabled"] = JsonSerializer.SerializeToElement(true) }, userSid);
+    /// <summary>What <see cref="ControlAction.PutRight"/> does: the helper puts sharing right, then what it is given starts it. A test swaps it for one that touches nothing.</summary>
+    internal Func<Func<CancellationToken, Task<ControlResult>>, CancellationToken, Task<ElevatedOutcome>> RunPutRight { get; set; } = null!;
 
-    /// <summary>What the Switch on button does; a test swaps it for one that touches nothing.</summary>
-    internal Func<CancellationToken, Task<ElevatedOutcome>> RunSwitchOn { get; set; } = null!;
-
-    private Task<ElevatedOutcome> SwitchOnWithHelper(CancellationToken cancel)
+    private Task<ElevatedOutcome> PutRightWithHelper(Func<CancellationToken, Task<ControlResult>> start, CancellationToken cancel)
     {
         string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
-        return RefusalFixes.RunWithProgress(this, helper, SnowflakeSettingsChange.OperationName, SwitchOnArguments(RealPc.UserSid()), cancel, RefusalFixes.StartSharing);
+        return RefusalFixes.RunWithProgress(this, helper, SnowflakeInstall.OperationName, PutRightArguments(RealPc.UserSid()), cancel, RefusalFixes.StartSharing, start);
     }
+
+    /// <summary>What the helper is told: the account the app runs as, which sees the numbers if no account does yet.</summary>
+    internal static Dictionary<string, JsonElement> PutRightArguments(string userSid) => new() { ["userSid"] = JsonSerializer.SerializeToElement(userSid) };
 
     /// <summary>The name on the progress window and the questions the app asks.</summary>
     internal const string AppName = "Puddle Jumper";
 
-    /// <summary>The numbers a new proxy starts with: ten people at once, no monthly limit, and paused on battery and on a metered connection (the same ones <see cref="SetupNotice"/> tells the person).</summary>
-    /// <remarks>The person's yes to a warning about Tor is passed on as what it covers (<see cref="TorYes"/>): <c>torWarningAccepted</c> for the bridge warning, <c>torNotCheckedAccepted</c> for Tor whose settings could not be checked, and nothing otherwise.</remarks>
-    internal static Dictionary<string, JsonElement> SetupArguments(string userSid, TorYes tor = TorYes.None)
-    {
-        Dictionary<string, JsonElement> args = new()
-        {
-        ["userSid"] = JsonSerializer.SerializeToElement(userSid),
-        ["capacity"] = JsonSerializer.SerializeToElement(SetupNotice.People),
-        ["capGB"] = JsonSerializer.SerializeToElement(SetupNotice.MonthlyGB),
-        ["capDay"] = JsonSerializer.SerializeToElement(SetupNotice.MonthStartsOnDay),
-        ["pauseOnBattery"] = JsonSerializer.SerializeToElement(SetupNotice.PauseOnBattery),
-        ["pauseOnMetered"] = JsonSerializer.SerializeToElement(SetupNotice.PauseOnMetered),
-        };
-        if (tor == TorYes.Bridge) { args["torWarningAccepted"] = JsonSerializer.SerializeToElement(true); }
-        else if (tor == TorYes.NotChecked) { args["torNotCheckedAccepted"] = JsonSerializer.SerializeToElement(true); }
-        return args;
-    }
-
-    private Task<ElevatedOutcome> SetUpWithHelper(CancellationToken cancel)
-    {
-        string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
-        return RefusalFixes.RunWithProgress(this, helper, SnowflakeSetup.OperationName, SetupArguments(RealPc.UserSid(), _torYes), cancel);
-    }
-
-    private TorYes _torYes;
-
-    /// <summary>What the run now going out tells the helper the person said yes to about Tor being here; a test reads it.</summary>
-    internal TorYes TorYesPassedOn => _torYes;
-
-    /// <summary>
-    /// True when the helper stopped for Tor the person's yes did not cover: there was none, or it was to Tor with unchecked settings and the helper found a bridge.
-    /// The person is then asked again. A yes to the bridge warning covers any Tor.
-    /// </summary>
-    private bool FoundTorAfterAll(ElevatedOutcome outcome) =>
-        !outcome.Declined && !outcome.Result.Done && ElevatedReasons.FoundTor(outcome.Result.Why)
-        && (_torYes == TorYes.None || (_torYes == TorYes.NotChecked && outcome.Result.Why == ElevatedWhy.TorBridgeFound));
-
-    /// <summary>
-    /// Picks the warning for the Tor the helper found, by the kind of its refusal.
-    /// An older helper refuses with <see cref="ElevatedWhy.TorBridgeNotConfirmed"/>, which does not say what it found, so the app looks again itself
-    /// and names a bridge if it sees one, else uses <see cref="TorOnPc.FoundAfterAllWarning"/>.
-    /// </summary>
-    private async Task<string> WarningForTorFound(ElevatedWhy why)
-    {
-        if (why == ElevatedWhy.TorBridgeFound) { return TorOnPc.BridgeWarning; }
-        if (why == ElevatedWhy.TorFoundNotChecked) { return TorOnPc.FoundAfterAllWarning; }
-        string? again = await Task.Run(CheckTor, _closed);
-        return again is not null && again != TorOnPc.CouldNotCheckWarning ? again : TorOnPc.FoundAfterAllWarning;
-    }
-
-    /// <summary>The warning to show before setting up beside Tor, or null; the real one reads this PC. A test swaps it.</summary>
+    /// <summary>The warning to show before sharing beside Tor, or null; the real one reads this PC. A test swaps it.</summary>
     internal Func<string?> CheckTor { get; set; } = () =>
     {
         if (TestCheckTor is { } fake) { return fake(); }
@@ -656,7 +572,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// The warning for the Tor services found, or null for none. When the services cannot be read it returns <see cref="TorOnPc.CouldNotCheckWarning"/>, not null:
-    /// the helper checks again as administrator and refuses until the person has seen a warning, so null would send them round again and again.
+    /// what could not be looked at is said, not passed over.
     /// </summary>
     internal static string? CheckTorOn(Func<IReadOnlyList<TorService>> services)
     {
@@ -668,22 +584,10 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Shows what the proxy shares, with whom and how it starts, and says whether the person chose to set it up; a test swaps it.</summary>
-    internal Func<bool> ConfirmSetUp { get; set; } = null!;
-
-    private bool ShowSetupNotice()
-    {
-        SetupNoticeWindow notice = new() { Owner = IsVisible ? this : null };
-        return ShowModal(notice) == true;
-    }
-
     /// <summary>Asks a yes-or-no question in an app window (the keyboard is on the no button); a test swaps it.</summary>
     internal Func<ConfirmCopy, bool> AskYesNo { get; set; } = null!;
 
     private bool AskInWindow(ConfirmCopy copy) => ConfirmWindow.Ask(AppName, this, copy);
-
-    /// <summary>What the Set up button does; a test swaps it for one that touches nothing.</summary>
-    internal Func<CancellationToken, Task<ElevatedOutcome>> RunSetUp { get; set; } = null!;
 
     /// <summary>Whether the proxy's service exists; the real one asks Windows. A test swaps it.</summary>
     internal Func<CancellationToken, Task<ControlResult>> Probe { get; set; } = cancel =>
@@ -699,16 +603,16 @@ public partial class MainWindow : Window
     /// </summary>
     internal static Func<CancellationToken, Task<ControlResult>>? TestProbe { get; set; }
 
-    /// <summary>Whether Windows will soon start a stopped service by itself, asked after <see cref="Probe"/> finds it stopped; a test swaps it.</summary>
-    internal Func<CancellationToken, Task<bool>> StartsSoon { get; set; } = cancel =>
+    /// <summary>What more there is to know about the service in the state <see cref="Probe"/> found: switched off, about to start, stopped by a person, closed to this account. A test swaps it.</summary>
+    internal Func<ControlResult, CancellationToken, Task<ServiceDetails>> Details { get; set; } = (probed, cancel) =>
     {
-        if (TestStartsSoon is { } fake) { return fake(cancel); }
+        if (TestDetails is { } fake) { return fake(probed, cancel); }
         RealPc.Counts.Reached(RealPcSeam.ServiceProbe);
-        return SnowflakeServiceControl.StartsByItselfSoonAsync(cancel: cancel);
+        return SnowflakeServiceControl.DetailsAsync(probed, cancel);
     };
 
     /// <summary>See <see cref="TestProbe"/>.</summary>
-    internal static Func<CancellationToken, Task<bool>>? TestStartsSoon { get; set; }
+    internal static Func<ControlResult, CancellationToken, Task<ServiceDetails>>? TestDetails { get; set; }
 
     /// <summary>See <see cref="TestProbe"/>.</summary>
     internal static Func<CancellationToken, Task<SnowflakeReading?>>? TestRead { get; set; }
@@ -717,9 +621,9 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Opens Settings from the window or the tray menu, never twice and not while a button press is working; brings a run's progress window forward instead when one is up.
-    /// Settings is offered only once sharing is known to be set up, by the tray menu's rule (<see cref="SettingsOffered"/>).
+    /// Settings is offered only where there are settings this account may see, by the tray menu's rule (<see cref="SettingsOffered"/>).
     /// When nothing is known yet (the tray just showed the window at sign-in), it asks once and waits, and says "Still working" if it is still checking.
-    /// When nothing is set up, the window says so and offers its own Set up button, where the account can give the approval.
+    /// Where there are none, the window says how sharing is and offers its own button.
     /// </summary>
     internal async Task OpenSettingsAsync()
     {
@@ -738,8 +642,7 @@ public partial class MainWindow : Window
         }
         try
         {
-            // when part of sharing was left behind, its settings went with its folder: Settings opens for its Remove button, with nothing to read
-            SnowflakeSettings? current = ReadSettings() ?? (_status.IsLeftBehind ? SnowflakeSettings.Default(SnowflakePorts.Lowest) : null);
+            SnowflakeSettings? current = ReadSettings();
             if (current is null)
             {
                 Note(SettingsUnreadable, why: SettingsUnreadableWhy);
@@ -752,12 +655,11 @@ public partial class MainWindow : Window
             _settingsOpen = true;
             try
             {
-                if (ShowSettings(current, speed)) { _status.NoteNotInstalled(); }   // removed through the window: nothing is set up now
+                ShowSettings(current, speed);
             }
             finally { _settingsOpen = false; }
             _countsAt = DateTimeOffset.MinValue;   // the lists may have been added or changed: look again at the next answer
             _ = AskAsync();
-            _ = CheckSharingAsync();   // Settings may have updated sharing, or removed it
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -829,8 +731,8 @@ public partial class MainWindow : Window
     /// <summary>Test override for <see cref="ReadSpeedMbit"/> in every window unless a test sets its own; null in the app.</summary>
     internal static Func<int?>? TestReadSpeedMbit { get; set; }
 
-    /// <summary>Shows the settings window and says whether the proxy was removed through it; a test swaps it.</summary>
-    internal Func<SnowflakeSettings, int?, bool> ShowSettings { get; set; } = null!;
+    /// <summary>Shows the settings window; a test swaps it.</summary>
+    internal Action<SnowflakeSettings, int?> ShowSettings { get; set; } = null!;
 
     /// <summary>Shows the About window; a test swaps it.</summary>
     internal Action ShowAbout { get; set; } = null!;
@@ -875,7 +777,7 @@ public partial class MainWindow : Window
     {
         if (!News.NoteWanted || News.Newer is not { } newer) { return; }
         ARelease.Visibility = Visibility.Visible;   // shown before it is said, so a screen reader can find what it was told about
-        DressButtons();   // its button is the main one unless a Snowflake update's is
+        DressButtons();   // its button is the main one
         LiveRegion.Say(AReleaseText, ReleaseLine(newer));
     }
 
@@ -1050,20 +952,18 @@ public partial class MainWindow : Window
     /// <summary>Makes the settings window the Settings button shows; a test swaps it for one that touches nothing on this PC.</summary>
     internal Func<SnowflakeSettings, int?, SettingsWindow> NewSettingsWindow { get; set; } = (current, speed) => new SettingsWindow(current, speed, RealPc.HomeEdition(), SignInStart.Read(), ReleaseChoice.Read());
 
-    private bool ShowSettingsWindow(SnowflakeSettings current, int? speed)
+    private void ShowSettingsWindow(SnowflakeSettings current, int? speed)
     {
         SettingsWindow window = MakeSettingsWindow(current, speed);
         window.Owner = this;
         window.Closed += (_, _) => _settingsOpen = false;   // however it closes, Settings can be opened again
         using (ModalOwner.Hold(this)) { _ = window.ShowDialog(); }   // the main window is off under it
-        return window.Removed;
     }
 
     /// <summary>The settings window for what is on this PC now, not yet shown.</summary>
     internal SettingsWindow MakeSettingsWindow(SnowflakeSettings current, int? speed)
     {
         SettingsWindow window = NewSettingsWindow(current, speed);
-        if (_status.IsLeftBehind) { window.ForLeftBehind(); }   // its settings went with its folder: no limits, logs or countries to show
         if (!_status.AccountCanApprove) { window.ForStandardAccount(); }   // nothing in it that only an administrator can do, Remove included
         window.ShowCost(_shown?.Reading?.ConnectionCost ?? ConnectionCost.NotReported);
         window.HelpingNow = HelpingNow;   // read when a removal is asked, not when the window opens: sharing can pause or continue while it is open
@@ -1074,7 +974,7 @@ public partial class MainWindow : Window
     /// Whether removing sharing now would move anyone to another volunteer's computer: it is running, or nothing has said it is not (then the question still says so).
     /// A pause, a switched-off or left-behind service, one starting or gone wrong, and a service Windows says is stopped (no status page, a problem shown) help nobody.
     /// </summary>
-    internal bool HelpingNow() => !_status.IsLeftBehind && _shown switch
+    internal bool HelpingNow() => _shown switch
     {
         { Reading: { } reading } => reading.State == ProxyState.Running,
         { Summary.Level: SummaryLevel.Problem } => false,   // no status page, and Windows says it is stopped, missing or blocked
@@ -1098,7 +998,7 @@ public partial class MainWindow : Window
     /// A note takes the line's place for a few seconds, so each is held to the line's eight words (all but the refused start, which says in full what to do); a test counts them in every state.
     /// </summary>
     internal static IEnumerable<string> AllNotes =>
-        Enum.GetValues<ControlResult>().SelectMany(r => Enum.GetValues<ControlAction>().Select(a => SnowflakeServiceControl.Sentence(r, a))).Where(s => s.Length > 0).Distinct().Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, ElevatedProgressModel.NothingChangedLine, ElevatedProgressModel.PartDoneLine, SharingUpToDate, SharingPutBack, SharingBack]);
+        Enum.GetValues<ControlResult>().SelectMany(r => Enum.GetValues<ControlAction>().Select(a => SnowflakeServiceControl.Sentence(r, a))).Where(s => s.Length > 0).Distinct().Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, ElevatedProgressModel.NothingChangedLine, ElevatedProgressModel.PartDoneLine]);
 
     /// <summary>Notes that Windows accepted a Start at <paramref name="at"/>, as a press does when Windows says so (a test calls it without a press).</summary>
     internal void NoteStartAccepted(DateTimeOffset at) => StartAccepted(at);
@@ -1125,14 +1025,14 @@ public partial class MainWindow : Window
     internal const string StillWorking = "Still working. Try again in a moment.";
 
     /// <summary>
-    /// The tray's Start sharing when sharing is switched off. Brings an open progress window forward instead (<see cref="BringProgressForward"/>),
+    /// The tray's Start sharing where something has to be put right first. Brings an open progress window forward instead (<see cref="BringProgressForward"/>),
     /// and says "Still working" while another press is busy.
     /// </summary>
-    internal async Task SwitchOnFromTrayAsync()
+    internal async Task PutRightFromTrayAsync()
     {
         if (BringProgressForward()) { return; }
         if (_acting) { Note(StillWorking); return; }
-        await SwitchOnAsync();
+        await PutRightAsync();
     }
 
     /// <summary>The tray's About: while a run's progress window is up it brings that forward instead (<see cref="BringProgressForward"/>), as About over it would switch it off.</summary>
@@ -1181,7 +1081,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Completes when the progress window a helper run left on screen is closed, or at once if there is none. A test swaps it.
-    /// That window shows how the run ended until the person closes it. It belongs to this window when this window is on screen, as it is for Set up and Start sharing when sharing is switched off.
+    /// That window shows how the run ended until the person closes it. It belongs to this window when this window is on screen, as it is for Start sharing where something has to be put right first.
     /// </summary>
     internal Func<Task> ProgressClosed { get; set; } = null!;
 
@@ -1260,12 +1160,7 @@ public partial class MainWindow : Window
     {
         if (TestRunAction is { } fake) { return fake(action, cancel); }
         RealPc.Counts.Reached(RealPcSeam.ServiceAction);
-        return action switch
-        {
-            ControlAction.Start => SnowflakeServiceControl.StartAsync(cancel: cancel),
-            ControlAction.Pause => SnowflakeServiceControl.PauseAsync(cancel: cancel),
-            _ => SnowflakeServiceControl.ContinueAsync(cancel: cancel),
-        };
+        return SnowflakeServiceControl.SwitchAsync(action, cancel);
     };
 
     /// <summary>Test override for <see cref="RunAction"/> on every window a test builds; null in the app.</summary>
@@ -1302,142 +1197,12 @@ public partial class MainWindow : Window
         _ = CheckSharingAsync();   // each time the window comes on screen: an update of Puddle Jumper brings a newer sharing program with it
     }
 
-    // ---- A newer sharing program is ready: shown on the main window with its button, not only in Settings ----
-
-    /// <summary>The line while the sharing program can be replaced by this version's own; the question says what it costs.</summary>
-    internal const string SharingUpdateLine = "A newer Snowflake, the sharing program, is ready.";
-
-    /// <summary>What it says while an update of the sharing program was cut short: what that means for the person first, then why (a line of eight words).</summary>
-    internal const string SharingRepairLine = "Sharing cannot start.";   // short enough for the card to fit whole at the window's smallest with the biggest text; Settings says the whole sentence
-
-    /// <summary>What the Update Snowflake button does while a newer sharing program is ready (a screen reader's help text).</summary>
-    internal const string SharingUpdateHelp = "Replaces Snowflake with the newer version. Anyone being helped moves to another volunteer's computer after a short pause. Asks first, and Windows asks for your permission.";
-
-    /// <summary>What it does while an update was cut short: it finishes that update, and sharing cannot start until it is finished.</summary>
-    internal const string SharingRepairHelp = "Finishes the cut-short update of Snowflake. Asks first, and Windows asks for your permission.";
-
-    /// <summary>What the hero's line says once an update finished and a second look found the program in use is the new one.</summary>
-    internal const string SharingUpToDate = "Sharing is up to date.";
-
-    /// <summary>Said after a different Snowflake was replaced by the app's own version, which may not be the newest.</summary>
-    internal const string SharingPutBack = "Snowflake is the version Puddle Jumper came with.";
-
-    /// <summary>Said once a missing Snowflake was put back and a second look found it.</summary>
-    internal const string SharingBack = "Snowflake is back.";
-
-    /// <summary>The main window's button when part of sharing was left behind.</summary>
-    internal const string RemoveLeftoverLabel = "Remove what is left";
-
-    /// <summary>That button's help text for a screen reader.</summary>
-    internal const string RemoveLeftoverHelp = "Removes what is left of sharing, so you can start sharing again. Asks first, and Windows asks for your permission.";
-
-    /// <summary>The main window's button when another Windows account set up sharing.</summary>
-    internal const string RemoveSharingLabel = "Remove sharing";
-
-    /// <summary>That button's help text for a screen reader.</summary>
-    internal const string RemoveSharingHelp = "Removes sharing from this PC, for every account, so you can start sharing here. Asks first, and Windows asks for your permission.";
-
-    /// <summary>Asks the given question before a removal, true for yes; a test swaps it.</summary>
-    internal Func<ConfirmCopy, bool> ConfirmRemoval { get; set; } = null!;
-
-    /// <summary>What Remove what is left and Remove sharing do after a yes, given which removal each asks for; a test swaps it for one that touches nothing.</summary>
-    internal Func<SnowflakeRemoveMode, CancellationToken, Task<ElevatedOutcome>> RunRemoval { get; set; } = null!;
-
-    /// <summary>
-    /// The helper's removal. Remove what is left asks for this account's own (it removes the service whether or not sharing's folder is there, when this account
-    /// or no account may start it); Remove sharing, offered when another account set sharing up, asks for the removal for every account.
-    /// </summary>
-    private Task<ElevatedOutcome> RemoveWithHelper(SnowflakeRemoveMode mode, CancellationToken cancel)
-    {
-        string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
-        return RefusalFixes.RunWithProgress(this, helper, SnowflakeRemove.OperationName, SettingsWindow.RemoveArguments(mode, RealPc.UserSid()), cancel);
-    }
-
-    /// <summary>Asks <paramref name="question"/>, then runs the helper's removal; once it is done the window offers Set up. A no, a declined prompt or a failed removal leaves the state as it was.</summary>
-    private async Task RemoveAsync(ConfirmCopy question, SnowflakeRemoveMode mode)
-    {
-        if (!_status.AccountCanApprove) { return; }   // the helper would refuse it
-        _acting = true;
-        bool hadFocus = AAction.IsKeyboardFocused;
-        AAction.IsEnabled = AUpdateNow.IsEnabled = false;
-        Helper helper = Helper.NotAsked;
-        try
-        {
-            if (await StopIfReplacedAsync()) { return; }
-            if (!ConfirmRemoval(question)) { Note(NothingChanged); return; }
-            helper = Helper.Asked;
-            ElevatedOutcome outcome = await RunRemoval(mode, _closed);
-            helper = Helper.Answered;
-            NoteHowItEnded(outcome);
-            if (outcome.Result.Done) { _status.NoteNotInstalled(); }   // removed: nothing is set up now
-            _probedAt = DateTimeOffset.MinValue;   // a removal cut short may have changed what is there: ask Windows at once
-            await AskAsync(waitIfBusy: true);
-        }
-        catch (OperationCanceledException)
-        {
-            // the window was closed while it worked
-        }
-        catch (Exception)
-        {
-            NoteFailedBefore(helper);   // a button press does not throw
-        }
-        finally
-        {
-            _acting = false;
-            if (!_closed.IsCancellationRequested)
-            {
-                AAction.IsEnabled = AUpdateNow.IsEnabled = true;
-                if (hadFocus) { RefusalFixes.FocusAfterProgress(this, () => AAction.IsVisible ? AAction : this); }   // as after Start sharing
-            }
-        }
-    }
-
     /// <summary>Start's label while Windows is about to start sharing by itself (<see cref="SnowflakeSummary.StartingSoon"/>).</summary>
     internal const string StartNowLabel = "Start sharing now";
-
-    /// <summary>Screen reader help for the main window's button shown while Snowflake is missing; the button puts it back.</summary>
-    internal const string PutBackHelp ="Copies Snowflake again from Puddle Jumper's folder. Asks first, and Windows asks for your permission.";
-
-    /// <summary>The line when Snowflake is a version no release of the app came with (a newer one, or a changed file). It is not called older.</summary>
-    internal const string SharingDifferentLine = "Snowflake is a different version.";
-
-    /// <summary>The button's help then: it puts back the one that comes with this app.</summary>
-    internal const string SharingDifferentHelp = "Puts back the version of Snowflake that comes with Puddle Jumper. Anyone being helped moves to another volunteer's computer after a short pause. Asks first, and Windows asks for your permission.";
 
     /// <summary>A button's words when pressing it asks a question first: with the ellipsis the design gives such a button. Its name for a screen reader stays without.</summary>
     internal static string AsksFirst(string words) => words + ProgressLine.Ellipsis;
 
-    /// <summary>The button's words: "Replace Snowflake" for a different version (it may be newer, so it is not an update), "Update Snowflake" otherwise.</summary>
-    internal static string SharingButton(SharingProgramState state) => state == SharingProgramState.Different ? "Replace Snowflake" : "Update Snowflake";
-
-    /// <summary>The line for each state that offers the button.</summary>
-    internal static string SharingLine(SharingProgramState state) => state switch
-    {
-        SharingProgramState.NeedsRepair => SharingRepairLine,
-        SharingProgramState.Different => SharingDifferentLine,
-        _ => SharingUpdateLine,
-    };
-
-    /// <summary>The button's help for each state that offers it.</summary>
-    internal static string SharingHelp(SharingProgramState state) => state switch
-    {
-        SharingProgramState.NeedsRepair => SharingRepairHelp,
-        SharingProgramState.Different => SharingDifferentHelp,
-        _ => SharingUpdateHelp,
-    };
-
-    /// <summary>The line for a standard account, which gets no button: it says an administrator has to do it.</summary>
-    internal static string SharingStandardLine(SharingProgramState state) => state switch
-    {
-        SharingProgramState.NeedsRepair => "An administrator has to repair Snowflake (the program that does the sharing).",
-        SharingProgramState.Different => "An administrator has to replace Snowflake (the program that does the sharing).",
-        _ => "An administrator has to update Snowflake (the program that does the sharing).",
-    };
-
-    /// <summary>Whether a state offers the button: an update, a repair, or putting back the app's own version.</summary>
-    internal static bool OffersSharingButton(SharingProgramState state) => state is SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair or SharingProgramState.Different;
-
-    private SharingProgramState _sharing = SharingProgramState.Unknown;
     private Task? _sharingCheck;
     private SharingProgramPresence _presenceAtLook = SharingProgramPresence.Unknown;
 
@@ -1447,19 +1212,7 @@ public partial class MainWindow : Window
     /// <summary>Whether the sharing program in use is the one that comes with this version; the real one reads the PC away from the window's thread. A test swaps it.</summary>
     internal Func<CancellationToken, Task<SharingProgramState>> ReadSharingProgram { get; set; } = SharingProgramReader.ReadAsync;
 
-    /// <summary>Asks the person whether to update sharing (the question Settings asks), true for yes; a test swaps it.</summary>
-    internal Func<bool> ConfirmUpdate { get; set; } = null!;
-
-    /// <summary>What the Update Snowflake button does once the person said yes; a test swaps it for one that touches nothing.</summary>
-    internal Func<CancellationToken, Task<ElevatedOutcome>> RunUpdate { get; set; } = null!;
-
-    private Task<ElevatedOutcome> UpdateWithHelper(CancellationToken cancel)
-    {
-        string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
-        return RefusalFixes.RunWithProgress(this, helper, SnowflakeUpdate.OperationName, SettingsWindow.SharingUpdateArguments(RealPc.UserSid()), cancel, RefusalFixes.SharingHeadlinesFor(_sharing));
-    }
-
-    /// <summary>Looks at the sharing program in use and shows the line and button only while an update is ready or one was cut short. Joins a look already under way.</summary>
+    /// <summary>Looks at the sharing program in use, which decides what Start sharing has to do first (<see cref="ProxyStatus.NoteProgram"/>). Joins a look already under way.</summary>
     internal Task CheckSharingAsync() => _sharingCheck is { IsCompleted: false } running ? running : _sharingCheck = LookAtSharingAsync();
 
     /// <summary>Waits for any look under way, then looks again: the earlier look may predate a change such as a finished update.</summary>
@@ -1477,141 +1230,46 @@ public partial class MainWindow : Window
         catch (OperationCanceledException) { return; }   // the window was closed while it looked
         catch (Exception e) when (e is not OutOfMemoryException) { state = SharingProgramState.Unknown; }
         if (_closed.IsCancellationRequested) { return; }
-        ShowSharingUpdate(state);
-    }
-
-    private void ShowSharingUpdate(SharingProgramState state)
-    {
-        bool appears = AUpdate.Visibility != Visibility.Visible;
-        _sharing = state;
-        // A missing program is the state itself: the hero says so and its button puts it back.
-        // Shown at once while the proxy gives no reading; the tray hears of it too. A look that could not tell changes nothing.
-        if (state != SharingProgramState.Unknown && _status.NoteProgramMissing(state is SharingProgramState.Missing or SharingProgramState.NoCopy, state == SharingProgramState.NoCopy)
-            && _shown is { Reading: null } && !_asking) { ApplyView(_status.Show(null, Clock())); }
-        // No folder while Windows has the service stopped: part of sharing was left behind, and its button removes it. A look that could not tell changes nothing.
-        if (state != SharingProgramState.Unknown && _status.NoteLeftBehind(state == SharingProgramState.NotSetUp && _status.IsStopped)
-            && _shown is { Reading: null } && !_asking) { ApplyView(_status.Show(null, Clock())); }
-        bool offer = OffersSharingButton(state) && !(News.SharingUpdatePutAway && state == SharingProgramState.UpdateReady);
-        bool focused = AUpdateNow.IsKeyboardFocused || AUpdateLater.IsKeyboardFocused;
-        AUpdate.Visibility = offer ? Visibility.Visible : Visibility.Collapsed;   // shown before it is said, so a screen reader can find what it was told about
-        if (offer)
-        {
-            AUpdateLater.Visibility = state == SharingProgramState.UpdateReady ? Visibility.Visible : Visibility.Collapsed;
-            AUpdateNow.Visibility = _status.AccountCanApprove ? Visibility.Visible : Visibility.Collapsed;   // a standard account is told, and given no button
-            AUpdateNow.Content = AsksFirst(SharingButton(state));
-            AutomationProperties.SetName(AUpdateNow, SharingButton(state));
-            AutomationProperties.SetHelpText(AUpdateNow, SharingHelp(state));
-            // Said when it appears or its words change; a look that finds what is already on show (each time the window comes back on screen) says nothing again.
-            LiveRegion.Say(AUpdateText, _status.AccountCanApprove ? SharingLine(state) : SharingStandardLine(state), always: appears);
-        }
-        else if (focused) { _ = AAction.IsVisible ? AAction.Focus() : Focus(); }   // the button went with the keyboard on it: keep it somewhere
-        DressButtons();
+        if (_status.NoteProgram(state) && _shown is { } shown && !_asking) { ApplyView(_status.Show(shown.Reading, shown.Reading is null ? Clock() : shown.Taken)); }
     }
 
     /// <summary>
-    /// One main button in the window (<c>DESIGN_SYSTEM.md</c> section 5): while the update's button is there, it is what the state asks for, so it is the filled one;
-    /// otherwise, while the card for a newer Puddle Jumper is there, its Open the download page is. The footer action then gives way to the secondary look, and is
-    /// the filled one when neither card asks for anything. Later on either card stays quiet. An action that removes is never the filled one.
+    /// One main button in the window (<c>DESIGN_SYSTEM.md</c> section 5): while the card for a newer Puddle Jumper is there, its Open the download page is the filled one and the
+    /// footer action gives way to the secondary look; otherwise the footer action is. Later on the card stays quiet.
     /// </summary>
     private void DressButtons()
     {
-        bool updateLeads = UpdateLeads, releaseLeads = ReleaseLeads;
-        ActionButton.Dress(AAction, removes: _action is ControlAction.RemoveLeftover or ControlAction.RemoveSharing, givesWay: updateLeads || releaseLeads, asksForPermission: _action == ControlAction.SwitchOn);
-        ActionButton.Lead(AUpdateNow, updateLeads);
-        ActionButton.Lead(AReleaseGet, releaseLeads);
+        ActionButton.Dress(AAction, removes: false, givesWay: ReleaseLeads, asksForPermission: _action == ControlAction.PutRight);
+        ActionButton.Lead(AReleaseGet, ReleaseLeads);
     }
 
-    /// <summary>True while the update's button is offered (its card is there and this account can approve it): it is then the window's main button.</summary>
-    internal bool UpdateLeads => AUpdate.Visibility == Visibility.Visible && AUpdateNow.Visibility == Visibility.Visible;
+    /// <summary>True while the card for a newer Puddle Jumper is there: its Open the download page is then the window's main button.</summary>
+    internal bool ReleaseLeads => ARelease.Visibility == Visibility.Visible;
 
     /// <summary>
-    /// True while the card for a newer Puddle Jumper is there and no Snowflake update's button is: its Open the download page is then the window's main button.
-    /// A waiting update leads instead, since it changes sharing on this PC and is done first.
-    /// </summary>
-    internal bool ReleaseLeads => !UpdateLeads && ARelease.Visibility == Visibility.Visible;
-
-    /// <summary>Later on the update card: the note goes away while the app runs. The keyboard moves to the footer's button.</summary>
-    private void OnUpdateLater(object sender, RoutedEventArgs e)
-    {
-        News.SharingUpdatePutAway = true;
-        AUpdate.Visibility = Visibility.Collapsed;
-        DressButtons();   // the footer action is the main button again
-        _ = AAction.IsVisible ? AAction.Focus() : Focus();   // the button went with the keyboard on it: keep it somewhere
-    }
-
-    private async void OnUpdateSharing(object sender, RoutedEventArgs e) => await UpdateSharingAsync();
-
-    /// <summary>
-    /// The Update Snowflake button: asks, runs the helper's update with the progress window, then looks again, so the line and
-    /// button go only once the new program is in use. One thing at a time: nothing else can be pressed meanwhile, and it does
-    /// nothing while another press is working or for an account that cannot approve, as the helper would refuse it.
-    /// </summary>
-    internal async Task UpdateSharingAsync()
-    {
-        if (!_status.AccountCanApprove) { return; }   // the helper would only refuse it
-        // Put back Snowflake: look again first, since the tray may have seen it go before this window did, or it may be back.
-        if (!_acting && (_status.IsProgramMissing || _sharing == SharingProgramState.Missing)) { await LookAgainAtSharingAsync(); }
-        if (_acting || !(OffersSharingButton(_sharing) || _sharing == SharingProgramState.Missing)) { return; }   // Missing: the hero's button
-        _acting = true;
-        SharingProgramState was = _sharing;
-        bool hadFocus = AUpdateNow.IsKeyboardFocused || AAction.IsKeyboardFocused;
-        AUpdateNow.IsEnabled = AAction.IsEnabled = false;
-        Helper helper = Helper.NotAsked;
-        try
-        {
-            if (await StopIfReplacedAsync()) { return; }
-            if (!ConfirmUpdate()) { Note(NothingChanged); return; }
-            helper = Helper.Asked;
-            ElevatedOutcome outcome = await RunUpdate(_closed);
-            helper = Helper.Answered;
-            NoteHowItEnded(outcome);
-            await LookAgainAtSharingAsync();   // looked at again, not assumed: a look begun before the update finished is not the answer
-            if (outcome.Result.Done && _sharing == SharingProgramState.UpToDate) { Note(was switch { SharingProgramState.Different => SharingPutBack, SharingProgramState.Missing => SharingBack, _ => SharingUpToDate }); }   // the line and the button go quietly, and the progress window that said it is gone once closed
-            await AskAsync(waitIfBusy: true);
-        }
-        catch (OperationCanceledException)
-        {
-            // the window was closed while it worked
-        }
-        catch (Exception)
-        {
-            NoteFailedBefore(helper);   // never an unhandled exception from a button
-        }
-        finally
-        {
-            _acting = false;
-            if (!_closed.IsCancellationRequested)
-            {
-                AUpdateNow.IsEnabled = AAction.IsEnabled = true;
-                if (hadFocus) { RefusalFixes.FocusAfterProgress(this, () => AUpdateNow.IsVisible ? AUpdateNow : AAction.IsVisible ? AAction : this); }   // as after Start sharing
-            }
-        }
-    }
-
-    /// <summary>
-    /// Notes what Windows says about the service when the proxy gave no reading. Not installed: nothing to start.
-    /// Stopped or paused: Start sharing is offered at once, without waiting out the grace period.
-    /// Under another Windows account: said at once, with nothing offered. Neither (starting): the grace period stays. Anything else is not told.
+    /// Notes what Windows says about the service when the proxy gave no reading. Not installed: Start sharing puts it there.
+    /// Stopped or paused: Start sharing is offered at once, without waiting out the grace period. Neither (starting): the grace period stays. Anything else is not told.
     /// A delayed-start service reads as stopped until its delay ends, so the window asks again at every poll meanwhile,
     /// and stopped shows "Starting soon" while Windows will start it by itself shortly.
     /// </summary>
     private async Task NoteWhatWindowsSays(ControlResult probed)
     {
+        if (probed == ControlResult.NotInstalled) { _status.NoteNotInstalled(); return; }
+        if (probed is not (ControlResult.NotRunning or ControlResult.Done or ControlResult.Changing or ControlResult.Paused)) { return; }
+        ServiceDetails details = await Details(probed, _closed);
+        _status.NoteDetails(details);
         switch (probed)
         {
-            case ControlResult.NotInstalled: _status.NoteNotInstalled(); break;
             case ControlResult.NotRunning:
                 bool newlyStopped = !_status.IsStopped;
-                _status.NoteStopped(true, await StartsSoon(_closed));
+                _status.NoteStopped(true, details.StartsSoon);
                 // Stopped may be a program that is gone. Looked at once a stop, and again whenever the folder or the program comes or goes,
                 // so a folder deleted after the stop is seen the next time Windows is asked about sharing. The program itself is read only then.
                 if (newlyStopped || ProgramPresenceChanged()) { await LookAgainAtSharingAsync(); }
                 break;
             case ControlResult.Done: _status.NoteStopped(false); break;
             case ControlResult.Changing: _status.NoteChanging(); break;
-            case ControlResult.Paused: _status.NotePaused(); break;
-            case ControlResult.SetUpByAnother: _status.NoteSetUpByAnother(); break;
-            default: break;
+            default: _status.NotePaused(); break;
         }
     }
 

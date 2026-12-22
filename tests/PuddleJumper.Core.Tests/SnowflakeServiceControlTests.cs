@@ -61,7 +61,8 @@ public sealed class SnowflakeServiceControlTests
     [InlineData(5, ControlResult.NotAllowed)]
     [InlineData(1060, ControlResult.NotInstalled)]
     [InlineData(1062, ControlResult.NotRunning)]
-    [InlineData(1052, ControlResult.Refused)]  // the service does not take that now, and trying again will not help
+    [InlineData(1052, ControlResult.Refused)]  // the service does not take that now
+    [InlineData(1058, ControlResult.SwitchedOff)]   // ERROR_SERVICE_DISABLED: trying again will not help
     [InlineData(1061, ControlResult.Failed)]   // it cannot take a request just now
     [InlineData(2, ControlResult.ProgramMissing)]   // StartService: the program the service runs is not there
     [InlineData(3, ControlResult.ProgramMissing)]   // nor its folder
@@ -77,13 +78,13 @@ public sealed class SnowflakeServiceControlTests
     }
 
     [Theory]
-    [InlineData(ProxyState.Running, ControlAction.Pause)]
-    [InlineData(ProxyState.Starting, ControlAction.Pause)]
-    [InlineData(ProxyState.PausedByUser, ControlAction.Continue)]
-    [InlineData(ProxyState.PausedOnBattery, ControlAction.None)]   // it continues by itself; the person did not pause it
-    [InlineData(ProxyState.PausedOnMetered, ControlAction.None)]   // the same: it continues by itself a minute after the connection is not metered
-    [InlineData(ProxyState.PausedByCap, ControlAction.None)]
-    [InlineData(ProxyState.Off, ControlAction.SwitchOn)]   // the summary says "Press Switch on": the button is there
+    [InlineData(ProxyState.Running, ControlAction.Stop)]
+    [InlineData(ProxyState.Starting, ControlAction.Stop)]
+    [InlineData(ProxyState.PausedByUser, ControlAction.Start)]
+    [InlineData(ProxyState.PausedOnBattery, ControlAction.Stop)]   // it carries on by itself, so stopping it is still a choice to make
+    [InlineData(ProxyState.PausedOnMetered, ControlAction.Stop)]
+    [InlineData(ProxyState.PausedByCap, ControlAction.Stop)]
+    [InlineData(ProxyState.Off, ControlAction.PutRight)]   // off in its settings: only the helper can switch it on
     [InlineData(ProxyState.Error, ControlAction.SaveRecord)]   // a problem always has a button: the record to give to whoever helps
     [InlineData(ProxyState.Unknown, ControlAction.GetUpdate)]   // "Needs an update": the download page has the newer version
     [InlineData((ProxyState)99, ControlAction.GetUpdate)]
@@ -121,22 +122,21 @@ public sealed class SnowflakeServiceControlTests
     }
 
     [Fact]
-    public void AnAccountThatMayNotGetsAWayForwardNotAMystery()
+    public void AnAccountThatMayNotIsToldThatWindowsSaysNo()
     {
-        // only the account that ran Set up is given the right (SnowflakeSetup's GrantUser), so a second Windows account on the PC sees this
-        Assert.Equal("Use the Windows account that first started sharing.", SnowflakeServiceControl.Sentence(ControlResult.NotAllowed));
+        Assert.Equal("Windows does not let this account do that.", SnowflakeServiceControl.Sentence(ControlResult.NotAllowed));
     }
 
     [Fact]
     public void SentencesMatchTheDesignAndNeverSayProxy()
     {
         // docs\design\puddle-jumper-design.md, 11.7: each is one line, in the words of the person ("sharing"), never "the proxy"
-        Assert.Equal("Sharing has not been started on this PC.", SnowflakeServiceControl.Sentence(ControlResult.NotInstalled));
+        Assert.Equal("Sharing is missing from this PC.", SnowflakeServiceControl.Sentence(ControlResult.NotInstalled));
         Assert.Equal("Sharing is not running right now.", SnowflakeServiceControl.Sentence(ControlResult.NotRunning));
         // a refusal says what did not happen and what to do (#253)
-        Assert.Equal("Sharing was not paused. Try again shortly.", SnowflakeServiceControl.Sentence(ControlResult.Refused, ControlAction.Pause));
-        Assert.Equal("Sharing did not start. Try again shortly.", SnowflakeServiceControl.Sentence(ControlResult.Refused, ControlAction.Continue));
-        Assert.Equal("Sharing is switched off in Windows. Remove sharing in Settings, then start sharing again.", SnowflakeServiceControl.Sentence(ControlResult.Refused, ControlAction.Start));
+        Assert.Equal("Sharing was not stopped. Try again shortly.", SnowflakeServiceControl.Sentence(ControlResult.Refused, ControlAction.Stop));
+        Assert.Equal("Sharing did not start. Try again shortly.", SnowflakeServiceControl.Sentence(ControlResult.Refused, ControlAction.Start));
+        Assert.Equal("Sharing is switched off on this PC.", SnowflakeServiceControl.Sentence(ControlResult.SwitchedOff, ControlAction.Start));
         Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Failed), SnowflakeServiceControl.Sentence(ControlResult.Refused));   // nothing pressed: no guess at what did not happen
         Assert.Equal("Windows did not take that, so try again.", SnowflakeServiceControl.Sentence(ControlResult.Failed));
         foreach (ControlResult r in Enum.GetValues<ControlResult>())
@@ -144,9 +144,7 @@ public sealed class SnowflakeServiceControlTests
             foreach (ControlAction a in Enum.GetValues<ControlAction>())
             {
                 Assert.DoesNotContain("proxy", SnowflakeServiceControl.Sentence(r, a), StringComparison.OrdinalIgnoreCase);
-                // it takes the place of the window's line, which aims for eight words; the refused start says what to do in full, as clear beats short there (it wraps to a second line)
-                int most = SnowflakeServiceControl.Sentence(r, a) == SnowflakeServiceControl.SwitchedOffInWindows ? 15 : 8;
-                Assert.InRange(SnowflakeServiceControl.Sentence(r, a).Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 0, most);
+                Assert.InRange(SnowflakeServiceControl.Sentence(r, a).Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 0, 8);   // it takes the place of the window's line
             }
         }
     }
@@ -160,17 +158,15 @@ public sealed class SnowflakeServiceControlTests
     [InlineData("a\nb")]
     public async Task ANameThatIsNotAServiceNameNeverReachesWindows(string name)
     {
-        await Assert.ThrowsAsync<ArgumentException>(() => SnowflakeServiceControl.StartAsync(name));
-        await Assert.ThrowsAsync<ArgumentException>(() => SnowflakeServiceControl.PauseAsync(name));
-        await Assert.ThrowsAsync<ArgumentException>(() => SnowflakeServiceControl.ContinueAsync(name));
+        await Assert.ThrowsAsync<ArgumentException>(() => SnowflakeServiceControl.StartSharingAsync(name));
+        await Assert.ThrowsAsync<ArgumentException>(() => SnowflakeServiceControl.StopSharingAsync(name));
     }
 
     [Fact]
     public async Task AServiceThatDoesNotExistIsNotInstalled()
     {
-        Assert.Equal(ControlResult.NotInstalled, await SnowflakeServiceControl.StartAsync(NoSuchService));
-        Assert.Equal(ControlResult.NotInstalled, await SnowflakeServiceControl.PauseAsync(NoSuchService));
-        Assert.Equal(ControlResult.NotInstalled, await SnowflakeServiceControl.ContinueAsync(NoSuchService));
+        Assert.Equal(ControlResult.NotInstalled, await SnowflakeServiceControl.StartSharingAsync(NoSuchService));
+        Assert.Equal(ControlResult.NotInstalled, await SnowflakeServiceControl.StopSharingAsync(NoSuchService));
     }
 
     [Fact]
@@ -178,14 +174,23 @@ public sealed class SnowflakeServiceControlTests
     {
         using CancellationTokenSource gone = new();
         await gone.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => SnowflakeServiceControl.StartAsync(NoSuchService, gone.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => SnowflakeServiceControl.StartSharingAsync(NoSuchService, gone.Token));
     }
+
+    [Theory]
+    [InlineData(ControlAction.None)]
+    [InlineData(ControlAction.PutRight)]
+    [InlineData(ControlAction.SaveRecord)]
+    [InlineData(ControlAction.GetUpdate)]
+    [InlineData(ControlAction.OpenSecurity)]
+    public async Task OnlyStartAndStopReachTheService(ControlAction action) =>
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => SnowflakeServiceControl.SwitchAsync(action));
 
     [Fact]
     public void SourceUsesServiceControlSendNotProcessOrScExe()
     {
         // the same service functions the status check uses, judged by Windows' error number; no child process
-        string source = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Core", "SnowflakeServiceControl.cs"));
+        string source = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Core", "SnowflakeServiceControl.cs")) + File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Core", "SnowflakeSharingSwitch.cs"));
         Assert.DoesNotContain("Process", source, StringComparison.Ordinal);
         Assert.DoesNotContain("sc.exe", source, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("ServiceControlCalls.Send", source, StringComparison.Ordinal);
@@ -231,24 +236,12 @@ public sealed class SnowflakeServiceControlTests
     }
 
     [Theory]
-    [InlineData(ControlResult.Done)]
-    [InlineData(ControlResult.Paused)]
-    [InlineData(ControlResult.NotRunning)]
-    [InlineData(ControlResult.Changing)]
-    public void RefusedSettingsMeanSetUpByAnotherAccount(ControlResult probed)
-    {
-        Assert.Equal(ControlResult.SetUpByAnother, SnowflakeServiceControl.ForThisAccount(probed, () => true));
-        Assert.Equal(probed, SnowflakeServiceControl.ForThisAccount(probed, () => false));
-    }
-
-    [Theory]
     [InlineData(ControlResult.NotInstalled)]
     [InlineData(ControlResult.NotAllowed)]
     [InlineData(ControlResult.Failed)]
-    public void AProbeThatFoundNoServiceNeverLooksAtTheSettings(ControlResult probed)
-    {
-        Assert.Equal(probed, SnowflakeServiceControl.ForThisAccount(probed, () => throw new InvalidOperationException("the settings were looked at")));
-    }
+    public async Task NothingMoreIsAskedAboutAServiceThatIsNotThere(ControlResult probed) =>
+        Assert.Same(ServiceDetails.None, await SnowflakeServiceControl.DetailsAsync(probed));
+
     [Theory]
     [InlineData("")]
     [InlineData("a b")]
@@ -370,7 +363,7 @@ public sealed class SnowflakeServiceControlTests
     {
         using CancellationTokenSource cancel = new();
         await cancel.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => SnowflakeServiceControl.PauseAsync(NoSuchService, cancel.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => SnowflakeServiceControl.StopSharingAsync(NoSuchService, cancel.Token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => SnowflakeServiceControl.ProbeAsync(NoSuchService, cancel.Token));
     }
 }

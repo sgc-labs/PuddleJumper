@@ -15,7 +15,7 @@ internal enum RealPcSeam
     /// <summary>The proxy's own page (<see cref="MainWindow.Read"/>).</summary>
     ProxyRead,
 
-    /// <summary>Starting, pausing or continuing the proxy's service (<see cref="MainWindow.RunAction"/>).</summary>
+    /// <summary>Starting or stopping sharing (<see cref="MainWindow.RunAction"/>).</summary>
     ServiceAction,
 
     /// <summary>Whether this copy of the program was replaced by an upgrade (<see cref="ThisProgram.Check"/>).</summary>
@@ -33,8 +33,8 @@ internal enum RealPcSeam
     /// <summary>The sharing program installed here (<see cref="SharingProgramReader"/>).</summary>
     SharingProgram,
 
-    /// <summary>The elevated helper, started through Windows' permission prompt by Set up, Start sharing (when sharing was switched off),
-    /// Update Snowflake, Save, Remove or the country lists (<see cref="RefusalFixes.RunWithProgress"/>).</summary>
+    /// <summary>The elevated helper, started through Windows' permission prompt by Start sharing (where something has to be put right first),
+    /// Save, Delete logs or the country lists (<see cref="RefusalFixes.RunWithProgress"/>).</summary>
     ElevatedHelper,
 
     /// <summary>Who is signed in to Windows (<see cref="RealPc.UserSid"/>), which the helper is told it acts for.</summary>
@@ -49,7 +49,7 @@ internal enum RealPcSeam
     /// <summary>The speed limit Windows holds for the proxy (<see cref="MainWindow.ReadSpeedMbit"/>, Windows' management interface).</summary>
     SpeedLimit,
 
-    /// <summary>The Tor services on this PC, read from the registry and Tor's settings before Set up (<see cref="MainWindow.CheckTor"/>).</summary>
+    /// <summary>The Tor services on this PC, read from the registry and Tor's settings before the first Start (<see cref="MainWindow.CheckTor"/>).</summary>
     TorServices,
 
     /// <summary>The Windows edition, read from the registry as Settings opens (<see cref="RealPc.HomeEdition"/>); Windows Home cannot hold a speed limit.</summary>

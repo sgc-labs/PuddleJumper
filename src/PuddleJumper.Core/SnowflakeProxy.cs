@@ -238,8 +238,15 @@ public static class SnowflakeProxy
     /// </summary>
     public static async Task<SnowflakeReading?> ReadAsync(CancellationToken cancel = default) =>
         await Task.Run(OwnPort, CancellationToken.None).ConfigureAwait(false) is { } own   // file and Windows work off the UI thread
-            ? await FetchAsync(own.Port, own.ProcessId, cancel).ConfigureAwait(false)
+            ? WithStop(await FetchAsync(own.Port, own.ProcessId, cancel).ConfigureAwait(false), StopFound.Read)
             : null;
+
+    /// <summary>A reading of stopped sharing, with what the stop's file says; any other reading as it is, the file not read.</summary>
+    internal static SnowflakeReading? WithStop(SnowflakeReading? reading, Func<StopFound?> read)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        return reading is { State: ProxyState.PausedByUser } stopped ? stopped with { Stop = read() } : reading;
+    }
 
     private static (int Port, int ProcessId)? OwnPort() =>
         ReadInstalledPort() is { } port && ServicesProcess(port, new WindowsServiceQuery().Status, ProxyListeners.Read) is { } pid ? (port, pid) : null;

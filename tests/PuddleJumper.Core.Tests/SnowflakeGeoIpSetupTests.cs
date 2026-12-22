@@ -162,7 +162,7 @@ public sealed class SnowflakeGeoIpSetupTests
         FakePc pc = new() { Offered = GeoIpTestLists.Pair(Made) };
         Assert.True((await SetUpAsync(pc, pc)).Result.Done);
         SnowflakeRemove remove = new(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask);
-        ElevatedResult r = await ElevatedRunner.RunAsync(remove, new ElevatedRequest(SnowflakeRemove.OperationName, FakePc.OwnRemoval(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+        ElevatedResult r = await ElevatedRunner.RunAsync(remove, new ElevatedRequest(SnowflakeRemove.OperationName, FakePc.NoArguments, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
         Assert.True(r.Done);
         Assert.Null(pc.FolderRoot);
         Assert.Null(pc.Folder);
@@ -177,7 +177,7 @@ public sealed class SnowflakeGeoIpSetupTests
         Assert.True((await SetUpAsync(pc, pc)).Result.Done);
         pc.FailRemoveFolder = true;
         SnowflakeRemove remove = new(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask);
-        ElevatedResult r = await ElevatedRunner.RunAsync(remove, new ElevatedRequest(SnowflakeRemove.OperationName, FakePc.OwnRemoval(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+        ElevatedResult r = await ElevatedRunner.RunAsync(remove, new ElevatedRequest(SnowflakeRemove.OperationName, FakePc.NoArguments, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
         Assert.False(r.Done);
         Assert.Equal(ElevatedRunner.CouldNotFinish, r.Reason);
         Assert.NotNull(pc.Read(Root, GeoIpLists.V4Name));   // the folder is still there with its lists: the next removal finishes the job

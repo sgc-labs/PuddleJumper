@@ -24,9 +24,9 @@ public sealed class SnowflakeServiceRecordTests
         ElevatedRunner.RunAsync(new SnowflakeSetup(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask, random: _ => 1, records: pc),
             new ElevatedRequest(SnowflakeSetup.OperationName, SetupArgs(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
 
-    private static Task<ElevatedResult> RemoveAsync(FakePc pc, bool unasked) =>
-        ElevatedRunner.RunAsync(new SnowflakeRemove(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, pc, byTheInstaller: unasked, records: pc),
-            new ElevatedRequest(SnowflakeRemove.OperationName, unasked ? new Dictionary<string, JsonElement>() : FakePc.OwnRemoval(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+    private static Task<ElevatedResult> RemoveAsync(FakePc pc) =>
+        ElevatedRunner.RunAsync(new SnowflakeRemove(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, pc, records: pc),
+            new ElevatedRequest(SnowflakeRemove.OperationName, FakePc.NoArguments, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
 
     /// <summary>A PC set up whole by the real set-up, with its speed limit, then cut back to what a set-up stopped after making the service leaves.</summary>
     private static async Task<FakePc> LeftAfterTheServiceAsync(bool emptyFolder)
@@ -97,7 +97,7 @@ public sealed class SnowflakeServiceRecordTests
     public async Task TheInstallerRemovesARecordedServiceLeftWithoutItsMarker(bool emptyFolder)
     {
         FakePc pc = await LeftAfterTheServiceAsync(emptyFolder);
-        ElevatedResult r = await RemoveAsync(pc, unasked: true);
+        ElevatedResult r = await RemoveAsync(pc);
         Assert.True(r.Done);
         Assert.Null(pc.ServiceState);
         Assert.Null(pc.ServiceRecord);
@@ -121,7 +121,7 @@ public sealed class SnowflakeServiceRecordTests
         {
             FakePc pc = await LeftAfterTheServiceAsync(emptyFolder);
             pc.ServiceRecord = record;
-            AssertLeftWhole(pc, await RemoveAsync(pc, unasked: true), record);
+            AssertLeftWhole(pc, await RemoveAsync(pc), record);
         }
     }
 
@@ -130,7 +130,7 @@ public sealed class SnowflakeServiceRecordTests
     {
         FakePc pc = await LeftAfterTheServiceAsync(emptyFolder: false);
         pc.RecordUnreadable = true;
-        AssertLeftWhole(pc, await RemoveAsync(pc, unasked: true), RegistryServiceRecords.RecordValue);
+        AssertLeftWhole(pc, await RemoveAsync(pc), RegistryServiceRecords.RecordValue);
     }
 
     [Fact]
@@ -138,7 +138,7 @@ public sealed class SnowflakeServiceRecordTests
     {
         FakePc pc = await LeftAfterTheServiceAsync(emptyFolder: false);
         pc.ImagePath = "\"C:\\Windows\\System32\\other.exe\"";
-        AssertLeftWhole(pc, await RemoveAsync(pc, unasked: true), RegistryServiceRecords.RecordValue);
+        AssertLeftWhole(pc, await RemoveAsync(pc), RegistryServiceRecords.RecordValue);
     }
 
     [Theory]
@@ -154,32 +154,20 @@ public sealed class SnowflakeServiceRecordTests
         else { pc.Folder![SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes(marker); }
         Dictionary<string, byte[]> before = new(pc.Folder, StringComparer.Ordinal);
         pc.Log.Clear();
-        AssertLeftWhole(pc, await RemoveAsync(pc, unasked: true), RegistryServiceRecords.RecordValue);
+        AssertLeftWhole(pc, await RemoveAsync(pc), RegistryServiceRecords.RecordValue);
         Assert.Equal(Root, pc.FolderRoot);
         Assert.Equal(before, pc.Folder);
     }
 
     [Fact]
-    public async Task BothRemovalsTakeAWholeSetUpAndItsRecord()
+    public async Task ARemovalTakesAWholeSetUpAndItsRecord()
     {
-        foreach (bool unasked in new[] { false, true })
-        {
-            FakePc pc = new();
-            Assert.True((await SetUpAsync(pc)).Done);
-            Assert.True((await RemoveAsync(pc, unasked)).Done);
-            Assert.Null(pc.ServiceState);
-            Assert.Null(pc.ServiceRecord);
-            Assert.Null(pc.FolderRoot);
-        }
-    }
-
-    [Fact]
-    public async Task TheButtonStillRemovesAServiceWithoutTheRecord()
-    {
-        FakePc pc = await LeftAfterTheServiceAsync(emptyFolder: false);
-        pc.ServiceRecord = null;
-        Assert.True((await RemoveAsync(pc, unasked: false)).Done);   // asked for, as before: it cannot share with no program
+        FakePc pc = new();
+        Assert.True((await SetUpAsync(pc)).Done);
+        Assert.True((await RemoveAsync(pc)).Done);
         Assert.Null(pc.ServiceState);
+        Assert.Null(pc.ServiceRecord);
+        Assert.Null(pc.FolderRoot);
     }
 
     [Theory]

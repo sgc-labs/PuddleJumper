@@ -7,7 +7,7 @@ using Microsoft.Win32;
 
 namespace PuddleJumper.App;
 
-/// <summary>How Puddle Jumper will take itself off this PC once the proxy is gone.</summary>
+/// <summary>How Puddle Jumper will take itself off this PC.</summary>
 internal enum UninstallKind
 {
     /// <summary>Windows Installer is asked to remove this app's own package, by the package's code.</summary>
@@ -17,7 +17,7 @@ internal enum UninstallKind
     InstalledAppsPage,
 }
 
-/// <summary>What the button that removes the proxy and the app will do (<paramref name="SetupPath"/>, the app's own setup program as Windows keeps it, is set only for <see cref="UninstallKind.Package"/>).</summary>
+/// <summary>What Remove Puddle Jumper will do (<paramref name="SetupPath"/>, the app's own setup program as Windows keeps it, is set only for <see cref="UninstallKind.Package"/>).</summary>
 internal sealed record AppUninstallPlan(UninstallKind Kind, string? SetupPath);
 
 /// <summary>What starting the removal of the app came to.</summary>
@@ -33,11 +33,11 @@ internal enum UninstallStart
     Failed,
 }
 
-/// <summary>Shown when sharing is removed but the app could not remove itself. Fix is the label of the button that fixes it, or null.</summary>
+/// <summary>Shown when the person has something left to do to remove the app. Fix is the label of the button that fixes it, or null.</summary>
 internal sealed record UninstallNotice(string Statement, string Text, string? Fix);
 
 /// <summary>
-/// Removes Puddle Jumper itself after the proxy by asking the setup program's cached copy to uninstall it.
+/// Removes Puddle Jumper, sharing included, by asking the setup program's cached copy to uninstall it.
 /// Only a single match in the admin-only Package Cache is started. Anything else opens Windows' Installed apps page.
 /// More: docs/csharp-design-notes.md, "Uninstalling through the setup".
 /// </summary>
@@ -59,18 +59,18 @@ internal static partial class AppUninstall
     internal const string OpenInstalledAppsLabel = "Open installed apps";
 
     /// <summary>Shown after the Installed apps page opens. The person presses Uninstall in Windows' own window, so the app stays open to show these words.</summary>
-    internal static readonly UninstallNotice PressUninstall = new("Sharing is removed",
+    internal static readonly UninstallNotice PressUninstall = new("One more step",
         "Windows' list of installed apps is open: find Puddle Jumper in it and press Uninstall (on Windows 11, press the three dots beside it first).", null);
 
     /// <summary>What the person is told when the setup program's removal could not be started, with the button that opens Windows' list of installed apps.</summary>
     internal static readonly UninstallNotice CouldNotStart = new("Puddle Jumper was not removed",
-        "Sharing is removed, but removing the app did not start. Press Open installed apps, then Uninstall beside Puddle Jumper (on Windows 11, under its three dots).", OpenInstalledAppsLabel);
+        "Nothing was changed. Press Open installed apps, then Uninstall beside Puddle Jumper (on Windows 11, under its three dots).", OpenInstalledAppsLabel);
 
     /// <summary>What the person is told when Windows' list of installed apps itself did not open: no button, since that list is what failed, so the line names the way there by Start's search.</summary>
     internal static readonly UninstallNotice ListDidNotOpen = new("Puddle Jumper was not removed",
-        "Sharing is removed, but Windows' list of installed apps did not open. Open Start, type Add or remove programs, then find Puddle Jumper and press Uninstall (on Windows 11, under its three dots).", null);
+        "Windows' list of installed apps did not open. Open Start, type Add or remove programs, then find Puddle Jumper and press Uninstall (on Windows 11, under its three dots).", null);
 
-    /// <summary>Every notice shown after the removal, for the tests that hold them to the wording rules.</summary>
+    /// <summary>Every notice shown, for the tests that hold them to the wording rules.</summary>
     internal static IReadOnlyList<UninstallNotice> AllNotices { get; } = [PressUninstall, CouldNotStart, ListDidNotOpen];
 
     /// <summary>What the button does for this copy, or null when this is not the installed copy (an unzipped download or a build folder has nothing to uninstall).</summary>

@@ -145,9 +145,7 @@ public partial class SettingsWindow : Window
         ADeleteLogs.Click += async (_, _) => await SaveAsync(deleteKept: true);
         AGB.TextChanged += (_, _) => ShowSpreadNote();
         AOpenNew.Click += (_, _) => OpenNewVersion();
-        AUpdateNow.Click += async (_, _) => await UpdateSharingAsync();
         ASave.Click += async (_, _) => await SaveAsync();
-        ARemove.Click += async (_, _) => await RemoveAsync();
         ARemoveAll.Click += async (_, _) => await RemoveAllAsync();
         UninstallPlan = AppUninstall.PlanForThisCopy();   // only the installed copy has an app to remove
         ACountryButton.Click += async (_, _) => await (_report is null ? LoadCountriesAsync() : UpdateCountriesAsync());   // after a failed look the button looks again
@@ -168,13 +166,11 @@ public partial class SettingsWindow : Window
         AClose.Click += (_, _) => _personCloses = true;   // Esc presses it too (it is the window's cancel button), before it closes the window
         SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(SeeTitleBarClose);
         RunSave = changes => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeSettingsChange.OperationName, ForThePerson(changes, UserSid()), _closed, RefusalFixes.SaveHeadlinesFor(changes));
-        RunRemove = () => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeRemove.OperationName, RemoveArguments(SnowflakeRemoveMode.PersonRemovingTheirOwn, UserSid()), _closed);
         RunCountries = () => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeGeoIpUpdate.OperationName, ForThePerson(new Dictionary<string, JsonElement>(), UserSid()), _closed);
-        RunHelper = (operation, args) => RefusalFixes.RunWithProgress(this, HelperPath, operation, args, _closed, operation == SnowflakeUpdate.OperationName ? RefusalFixes.SharingHeadlinesFor(_sharing) : null);
     }
 
     /// <summary>Said under the title to a standard account.</summary>
-    internal const string StandardText = "Only an administrator can change or remove sharing.";
+    internal const string StandardText = "Only an administrator can change how sharing works.";
 
     /// <summary>Save's help for a standard account, whose save never asks Windows for anything.</summary>
     internal const string StandardSaveHelp = "Saves your changes.";
@@ -189,9 +185,10 @@ public partial class SettingsWindow : Window
     internal void ForStandardAccount()
     {
         _standard = true;
-        ShowNote();
+        AStandardNote.Text = StandardText + Environment.NewLine + SnowflakeSummary.AskAnAdministrator;
+        AStandardNote.Visibility = Visibility.Visible;
         ADeleteLogsRow.Visibility = ACountryButton.Visibility = ACountryHelp.Visibility = Visibility.Collapsed;
-        ARemoveTitle.Visibility = ARemovals.Visibility = Visibility.Collapsed;
+        ARemoveTitle.Visibility = ARemoveAll.Visibility = Visibility.Collapsed;
         AutomationProperties.SetHelpText(ASave, StandardSaveHelp);
         ALogsNote.Text = StandardLogsNoteText;
         Sync();
@@ -199,52 +196,11 @@ public partial class SettingsWindow : Window
         FocusManager.SetFocusedElement(this, _signIn is null ? ACheckReleases : ASignIn);   // the first thing that can be changed
     }
 
-    /// <summary>Said under the title when part of sharing was left behind on this PC.</summary>
-    internal const string LeftBehindText = "Sharing is still in Windows, but its program is gone. Remove it, then start sharing again.";
-
-    /// <summary>True once the window was made the one shown when part of sharing was left behind.</summary>
-    private bool _leftBehind;
-
-    /// <summary>Said under the title to a standard account when part of sharing was left behind on this PC.</summary>
-    internal const string LeftBehindStandardText = "Sharing is still in Windows, but its program is gone. Only an administrator can remove it.";
-
-    /// <summary>The note under the title, for a standard account, part of sharing left behind, or both, whichever was set first.</summary>
-    private void ShowNote()
-    {
-        AStandardNote.Text = _standard
-            ? (_leftBehind ? LeftBehindStandardText : StandardText) + Environment.NewLine + SnowflakeSummary.AskAnAdministrator
-            : LeftBehindText;
-        AStandardNote.Visibility = Visibility.Visible;
-    }
-
-    /// <summary>Whether the choices about sharing are shown as they are and cannot be changed: for a standard account, and when part of sharing was left behind.</summary>
-    private bool SharingLocked => _standard || _leftBehind;
-
     /// <summary>True once this copy was found replaced: nothing in the window can be saved or run, so only Close and Open the new version stay on.</summary>
     private bool _replaced;
 
     /// <summary>
-    /// Sets the window up, before it is shown, for a service whose folder and settings are gone: the limits, logs and countries are hidden, Remove stays,
-    /// and the per-user choices save as usual.
-    /// </summary>
-    internal void ForLeftBehind()
-    {
-        _leftBehind = true;
-        ShowNote();
-        ALimitsTitle.Visibility = ALimitsCard.Visibility = Visibility.Collapsed;
-        AKeepLogsRow.Visibility = ADeleteLogsRow.Visibility = ALogsDivider.Visibility = Visibility.Collapsed;
-        ACountriesTitle.Visibility = ACountriesCard.Visibility = Visibility.Collapsed;
-        AutomationProperties.SetHelpText(ASave, StandardSaveHelp);
-        Sync();
-        ShowMetered();
-        FocusManager.SetFocusedElement(this, _signIn is null ? ACheckReleases : ASignIn);   // the first thing that can be changed, not a Remove button a stray Enter would press
-    }
-
-    /// <summary>True once the proxy was removed from this PC through this window.</summary>
-    public bool Removed { get; private set; }
-
-    /// <summary>
-    /// Whether sharing is helping people when a removal is asked, so the question says anyone moves only then (<see cref="ConfirmWords.RemoveSharingFor"/>).
+    /// Whether sharing is helping people when a removal is asked, so the question says anyone moves only then (<see cref="ConfirmWords.RemoveApp"/>).
     /// The main window answers from its latest reading; on its own the window says it.
     /// </summary>
     internal Func<bool> HelpingNow { get; set; } = () => true;
@@ -268,7 +224,7 @@ public partial class SettingsWindow : Window
     /// Whether Save would do something, judged by what Save would send rather than what is typed: a limit switched on and off again,
     /// or <c>010</c> for <c>10</c>, asks nothing. An invalid number still asks. Reads the form without a message or moving focus.
     /// </summary>
-    internal bool HasUnsavedChanges => (!SharingLocked && (!ReadFormQuietly() || _form.Changes() is not null)) || SignInChanged || ReleasesChanged;
+    internal bool HasUnsavedChanges => (!_standard && (!ReadFormQuietly() || _form.Changes() is not null)) || SignInChanged || ReleasesChanged;
 
     /// <summary>Whether the sign-in switch differs from what Windows holds.</summary>
     private bool SignInChanged => _signIn is { } was && (ASignIn.IsChecked == true) != was;
@@ -337,12 +293,9 @@ public partial class SettingsWindow : Window
     /// <summary>Saves these changes through the helper; a test swaps it for one that touches nothing.</summary>
     internal Func<IReadOnlyDictionary<string, JsonElement>, Task<ElevatedOutcome>> RunSave { get; set; }
 
-    /// <summary>Removes the proxy through the helper; a test swaps it for one that touches nothing.</summary>
-    internal Func<Task<ElevatedOutcome>> RunRemove { get; set; }
-
     /// <summary>
-    /// What the button that also removes the app will do, or null when this is not the installed copy.
-    /// Setting it shows or hides the button; a test sets it so nothing asks Windows.
+    /// What Remove Puddle Jumper will do, or null when this is not the installed copy.
+    /// Setting it shows or hides the button and its heading; a test sets it so nothing asks Windows.
     /// </summary>
     internal AppUninstallPlan? UninstallPlan
     {
@@ -350,7 +303,7 @@ public partial class SettingsWindow : Window
         set
         {
             _uninstallPlan = value;
-            ARemoveAll.Visibility = value is null ? Visibility.Collapsed : Visibility.Visible;
+            ARemoveTitle.Visibility = ARemoveAll.Visibility = value is null || _standard ? Visibility.Collapsed : Visibility.Visible;
         }
     }
 
@@ -387,36 +340,15 @@ public partial class SettingsWindow : Window
     /// <summary>Adds or updates the proxy's list of countries through the helper; a test swaps it for one that touches nothing.</summary>
     internal Func<Task<ElevatedOutcome>> RunCountries { get; set; }
 
-    /// <summary>
-    /// Runs one named helper operation behind the progress window. The sharing update goes through it so a test sees exactly
-    /// what is asked of the helper; a test swaps it for one that touches nothing.
-    /// </summary>
-    internal Func<string, IReadOnlyDictionary<string, JsonElement>, Task<ElevatedOutcome>> RunHelper { get; set; }
-
     /// <summary>Whether the sharing program in use is the one that comes with this app, read away from the window's thread (it hashes one file); a test swaps it.</summary>
     internal Func<CancellationToken, Task<SharingProgramState>> ReadSharingProgram { get; set; } = SharingProgramReader.ReadAsync;
 
     /// <summary>The account the app runs as, which is the one the helper is told it acts for; a test swaps it.</summary>
     internal Func<string> UserSid { get; set; } = RealPc.UserSid;
 
-    /// <summary>What the helper is asked to do to update the sharing program: the account it is for, and nothing else.</summary>
-    /// <param name="userSid">The account the app runs as.</param>
-    internal static Dictionary<string, JsonElement> SharingUpdateArguments(string userSid) => ForThePerson(new Dictionary<string, JsonElement>(), userSid);
-
-    /// <summary>
-    /// What the helper is asked to do to remove sharing: which removal, and the account that asks, and nothing else. The person's own removal takes only that
-    /// account's sharing; the one for every account is the main window's Remove sharing alone. The installer's cannot be asked for here.
-    /// </summary>
-    /// <param name="mode">Which removal.</param>
-    /// <param name="userSid">The account the app runs as.</param>
-    internal static Dictionary<string, JsonElement> RemoveArguments(SnowflakeRemoveMode mode, string userSid) =>
-        mode is SnowflakeRemoveMode.PersonRemovingTheirOwn or SnowflakeRemoveMode.AdministratorRemovingForEveryone
-            ? ForThePerson(new Dictionary<string, JsonElement> { [SnowflakeRemove.ModeKey] = JsonSerializer.SerializeToElement(mode.ToString()) }, userSid)
-            : throw new ArgumentOutOfRangeException(nameof(mode));
-
     /// <summary>
     /// <paramref name="args"/> and the account the helper acts for, which it checks is the one that set sharing up
-    /// (a change of settings, the country lists, an update and a removal each refuse sharing that is not the person's).
+    /// (a change of settings and the country lists each refuse sharing that is not the person's).
     /// </summary>
     /// <param name="args">What the operation is asked to do; left as it is.</param>
     /// <param name="userSid">The account the app runs as.</param>
@@ -453,7 +385,7 @@ public partial class SettingsWindow : Window
         ADeleteLogsNote.Visibility = AKeepLogs.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         ASpeedUnknown.Visibility = SpeedUsable ?Visibility.Collapsed : Visibility.Visible;   // a switch that is greyed out says why, on Windows Home and when the limit could not be read
         ASpeedGuide.Visibility = SpeedUsable && ALimitSpeed.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;   // a limit that is on is a guide: said where it is set, not only behind the "i"
-        if (SharingLocked || _replaced)
+        if (_standard || _replaced)
         {
             ALimitPeople.IsEnabled = APeople.IsEnabled = ALimitMonth.IsEnabled = AGB.IsEnabled = ADay.IsEnabled = ASpread.IsEnabled = false;
             ALimitSpeed.IsEnabled = ASpeed.IsEnabled = APause.IsEnabled = AKeepLogs.IsEnabled = false;
@@ -462,7 +394,7 @@ public partial class SettingsWindow : Window
         if (_replaced)
         {
             ASignIn.IsEnabled = ACheckReleases.IsEnabled = AMetered.IsEnabled = false;
-            ASave.IsEnabled = ARemove.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = AUpdateNow.IsEnabled = false;
+            ASave.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = false;
         }
         ADayLabel.SetResourceReference(TextBlock.ForegroundProperty, ADay.IsEnabled ? "Brand.Text" : "Brand.TextDisabled");   // the box's own words are greyed with it, as a switch's are
         APeopleUnit.SetResourceReference(TextBlock.ForegroundProperty, APeople.IsEnabled ? "Brand.TextSecondary" : "Brand.TextDisabled");   // and so is each box's unit
@@ -518,8 +450,11 @@ public partial class SettingsWindow : Window
     /// <summary>Said under the greyed-out metered switch when the sharing program is not known to support it and no button here would fix that.</summary>
     internal const string MeteredUnavailableText = "Not available right now.";
 
-    /// <summary>Said under the metered switch, greyed out, while the button above the footer would put the right sharing program in place: "Update Snowflake first."</summary>
-    internal static string MeteredFirstText(SharingProgramState state) => MainWindow.SharingButton(state) + " first.";
+    /// <summary>
+    /// Said under the metered switch, greyed out, while an earlier (or a different) sharing program is in place: Start sharing puts the right one there
+    /// (<see cref="ProxyStatus.NoteProgram"/>), once sharing is stopped.
+    /// </summary>
+    internal const string MeteredFirstText = "Stop sharing, then press Start sharing.";
 
     private ConnectionCost _cost = ConnectionCost.NotReported;
 
@@ -540,9 +475,9 @@ public partial class SettingsWindow : Window
     private void ShowMetered()
     {
         bool usable = _sharing == SharingProgramState.UpToDate;
-        AMetered.IsEnabled = usable && !SharingLocked && !_replaced;   // one of the sharing choices only an administrator can change
-        string note = SharingLocked ? string.Empty   // the line about sharing already says who changes it, and no note names a button this account does not have
-            : _sharingLooked && !usable ? (MainWindow.OffersSharingButton(_sharing) && AStale.Visibility != Visibility.Visible ? MeteredFirstText(_sharing) : MeteredUnavailableText)
+        AMetered.IsEnabled = usable && !_standard && !_replaced;   // one of the sharing choices only an administrator can change
+        string note = _standard ? string.Empty   // the line about sharing already says who changes it, and no note names a button this account does not have
+            : _sharingLooked && !usable ? (_sharing is SharingProgramState.UpdateReady or SharingProgramState.Different or SharingProgramState.NeedsRepair && !ReplacedLeads ? MeteredFirstText : MeteredUnavailableText)
             : _cost == ConnectionCost.Unknown ? MeteredUnknownText : string.Empty;
         AMeteredNote.Text = note;
         AMeteredNote.Visibility = note.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -620,7 +555,7 @@ public partial class SettingsWindow : Window
     {
         string? problem = null;
         TextBox? bad = null;
-        if (!SharingLocked && !_replaced && !ReadFormQuietly())
+        if (!_standard && !_replaced && !ReadFormQuietly())
         {
             problem = _form.Problem;
             bad = problem is null ? null : OffendingBox(problem);
@@ -770,9 +705,8 @@ public partial class SettingsWindow : Window
         _replaced = true;
         Sync();   // greyed out, as for a standard account: what is changed here cannot be saved
         if (!_busy) { ClearStatus(); }   // an earlier message is about a change that can no longer be made; one about a save still under way stays
-        AUpdate.Visibility = Visibility.Collapsed;   // see ShowSharingUpdate: the two buttons are never shown together
         DressButtons();
-        ShowMetered();   // its note must not name the button just taken away
+        ShowMetered();   // nothing is changed from this copy any more
         LiveRegion.Say(AStaleText, UpdatedWhileOpen.Sentence, always: true);
         UpdateLayout();   // the button is laid out before it is given the keyboard
         _ = AOpenNew.Focus();   // the box a person was typing in is off now too
@@ -807,7 +741,7 @@ public partial class SettingsWindow : Window
         return replaced;
     }
 
-    /// <summary>Offers the sharing program's update when the one in use is not the one that ships with this version.</summary>
+    /// <summary>Looks at the sharing program in use: the limited-data switch works only with the one that comes with this version.</summary>
     internal async Task CheckSharingAsync()
     {
         SharingProgramState state;
@@ -815,96 +749,31 @@ public partial class SettingsWindow : Window
         catch (OperationCanceledException) { return; }   // the window was closed while it looked
         catch (Exception e) when (e is not OutOfMemoryException) { state = SharingProgramState.Unknown; }
         if (_closed.IsCancellationRequested) { return; }
-        ShowSharingUpdate(state);
+        _sharing = state;
+        _sharingLooked = true;
+        ShowMetered();
     }
-
-    /// <summary>Said above the footer while the sharing program in use can be replaced by the one that comes with this version.</summary>
-    internal const string SharingUpdateText = "A newer version of Snowflake, the program that does the sharing, is ready. Anyone Puddle Jumper is helping moves to another volunteer's computer after a short pause.";
 
     /// <summary>How much of the window the messages above the footer may take before they scroll, so the choices keep room: two fifths of the window's maximum height.</summary>
     internal const double StripsShare = 0.4;
 
     private void LimitStrips() => AStrips.MaxHeight = double.IsInfinity(MaxHeight) ? double.PositiveInfinity : Math.Max(96, MaxHeight * StripsShare);
 
-    /// <summary>Said once an update finished and a second check found the program up to date.</summary>
-    internal const string SharingUpdated = "Sharing is up to date.";
-
-    /// <summary>Said while a version of Snowflake the app does not know is in use, so it is not called older.</summary>
-    internal const string SharingDifferentText = MainWindow.SharingDifferentLine + " Anyone Puddle Jumper is helping moves to another volunteer's computer after a short pause.";
-
-    /// <summary>Said above the footer while an update of the sharing program was cut short: sharing cannot start until it is finished.</summary>
-    internal const string SharingRepairText = "Sharing cannot start: Snowflake's update was cut short. Update Snowflake finishes it.";   // the main window's card says less, to fit whole at its smallest
-
-    /// <summary>Shows the one button for an update that is ready or a repair that is needed, and nothing for any other answer (not set up, up to date, or not sure).</summary>
-    private void ShowSharingUpdate(SharingProgramState state)
-    {
-        _sharing = state;
-        // Not while this copy was replaced: "Open the new version" is the one thing to press, and the new copy offers the update itself.
-        bool offer = MainWindow.OffersSharingButton(state) && AStale.Visibility != Visibility.Visible;
-        AUpdate.Visibility = offer ? Visibility.Visible : Visibility.Collapsed;   // shown before it is said, as the problem is
-        if (offer)
-        {
-            string text = state switch
-            {
-                SharingProgramState.NeedsRepair => SharingRepairText,
-                SharingProgramState.Different => SharingDifferentText,
-                _ => SharingUpdateText,
-            };
-            if (_standard) { text = MainWindow.SharingStandardLine(state); }
-            AUpdateNow.Visibility = _standard ? Visibility.Collapsed : Visibility.Visible;
-            AUpdateNow.Content = MainWindow.AsksFirst(MainWindow.SharingButton(state));
-            AutomationProperties.SetName(AUpdateNow, MainWindow.SharingButton(state));
-            // The first check is read with the window, not announced over it; later changes are announced.
-            if (_sharingLooked) { LiveRegion.Say(AUpdateText, text); }
-            else { AUpdateText.Text = text; }
-            AutomationProperties.SetHelpText(AUpdateNow, MainWindow.SharingHelp(state));   // the same words as the main window's button, so a repair is not described as an update
-        }
-        else { AUpdateText.Text = string.Empty; }   // gone: if it comes back, that is a change to announce, even in the very same words
-        DressButtons();
-        _sharingLooked = true;
-        ShowMetered();
-    }
-
     /// <summary>
     /// One main button in the window (<c>DESIGN_SYSTEM.md</c> section 5), as the main window keeps it: once this copy was replaced, Open the new version is the
-    /// one thing to press; while an update or repair waits, its button is what the state asks for. Save then gives way to the secondary look, and is the
-    /// main button again when neither is there.
+    /// one thing to press, and Save gives way to the secondary look.
     /// </summary>
     private void DressButtons()
     {
-        bool replacedLeads = ReplacedLeads, updateLeads = UpdateLeads;
-        ActionButton.Dress(ASave, removes: false, givesWay: replacedLeads || updateLeads);
-        ActionButton.Lead(AOpenNew, replacedLeads);
-        ActionButton.Lead(AUpdateNow, updateLeads);
+        ActionButton.Dress(ASave, removes: false, givesWay: ReplacedLeads);
+        ActionButton.Lead(AOpenNew, ReplacedLeads);
     }
 
     /// <summary>True while the notice that this copy was replaced is there: its Open the new version is then the window's main button.</summary>
     internal bool ReplacedLeads => AStale.Visibility == Visibility.Visible;
 
-    /// <summary>True while the update's button is offered (its notice is there and this account can approve it): it is then the window's main button.</summary>
-    internal bool UpdateLeads => !ReplacedLeads && AUpdate.Visibility == Visibility.Visible && AUpdateNow.Visibility == Visibility.Visible;
-
-    /// <summary>Whether the first sharing check has been shown; only later results are announced.</summary>
+    /// <summary>Whether the sharing program was looked at: until then nothing is said about it.</summary>
     private bool _sharingLooked;
-
-    private async Task UpdateSharingAsync()
-    {
-        if (_busy || SharingLocked || !MainWindow.OffersSharingButton(_sharing) || await StopIfReplacedAsync()) { return; }
-        SharingProgramState was = _sharing;
-        if (!Confirm(ConfirmWords.ForSharing(was))) { return; }
-        await RunBusyAsync(async () =>
-        {
-            var arguments = SharingUpdateArguments(UserSid());   // before the ask, so a throw here says nothing was changed
-            ElevatedOutcome outcome = await AskHelper(() => RunHelper(SnowflakeUpdate.OperationName, arguments));
-            if (!outcome.Result.Done)
-            {
-                SayNotDone(outcome);
-                return;
-            }
-            await CheckSharingAsync();   // looked at again, not assumed: the button goes when the program in use is the one that comes with this version
-            if (_sharing == SharingProgramState.UpToDate && !_closed.IsCancellationRequested) { Say(was == SharingProgramState.Different ? MainWindow.SharingPutBack : SharingUpdated, isProblem: false); }   // the strip would go quietly, and the progress window that said it is gone
-        });
-    }
 
     /// <summary>
     /// The number box a problem is about: the one that, made valid, changes the form's problem, since the form reports only the first problem it finds.
@@ -936,7 +805,7 @@ public partial class SettingsWindow : Window
     /// <summary>Saves; with <paramref name="deleteKept"/> (the button that deletes the logs) the logs kept so far are deleted with it, after the person says yes.</summary>
     private async Task SaveAsync(bool deleteKept = false)
     {
-        if (_busy || (!SharingLocked && !ReadForm())) { return; }   // a standard account's form is left as read: only its own choices are saved
+        if (_busy || (!_standard && !ReadForm())) { return; }   // a standard account's form is left as read: only its own choices are saved
         if ((deleteKept || _form.Changes() is not null) && await StopIfReplacedAsync()) { return; }   // nothing to change, nothing to stop for
         _form.DeleteKept = false;
         if (deleteKept)
@@ -1024,64 +893,36 @@ public partial class SettingsWindow : Window
         return true;
     }
 
-    private async Task RemoveAsync()
-    {
-        if (_busy || await StopIfReplacedAsync()) { return; }
-        if (!Confirm(ConfirmWords.RemoveSharingFor(HelpingNow()))) { return; }
-        await RunBusyAsync(async () =>
-        {
-            ElevatedOutcome outcome = await AskHelper(RunRemove);
-            if (outcome.Result.Done)
-            {
-                Removed = true;
-                CloseAfterProgress();
-            }
-            else { SayNotDone(outcome); }
-        });
-    }
-
     /// <summary>
-    /// Removes the proxy as Remove does, then the app. Nothing is done without the person's yes, and the app is only touched once the proxy is gone.
-    /// If the app's removal cannot be started, the person is told what is left and how to finish.
+    /// Remove Puddle Jumper: its own uninstall does it all, sharing included, behind one permission prompt. The setup program is started only on the person's yes, since it asks
+    /// nothing more; Windows' list of installed apps, opened where that program is not found, asks for itself. If neither can be started, the person is told how to finish.
     /// </summary>
     private async Task RemoveAllAsync()
     {
         if (_busy || UninstallPlan is not { } plan || await StopIfReplacedAsync()) { return; }
-        if (!Confirm(ConfirmWords.RemoveApp(plan.Kind, HelpingNow()))) { return; }
-        await RunBusyAsync(async () =>
+        if (plan.Kind == UninstallKind.Package && !Confirm(ConfirmWords.RemoveApp(HelpingNow()))) { return; }
+        UninstallStart result;
+        try { result = StartUninstall(plan); }
+        catch (Exception) { result = UninstallStart.Failed; }   // never an unhandled exception from a button
+        switch (result)
         {
-            ElevatedOutcome outcome = await AskHelper(RunRemove);
-            if (!outcome.Result.Done)
-            {
-                SayNotDone(outcome);   // the progress window has said why, and is gone once it is closed; the app stays
-                return;
-            }
-            Removed = true;
-            UninstallStart result;
-            try { result = StartUninstall(plan); }
-            catch (Exception) { result = UninstallStart.Failed; }   // sharing is gone by now: the person is still told what is left
-            switch (result)
-            {
-                case UninstallStart.OpenedInstalledApps: _ = Tell(AppUninstall.PressUninstall); break;
-                case UninstallStart.Failed:
-                    // The fix opens Windows' list of installed apps; it is not offered when that list is what failed to open.
-                    UninstallNotice said = plan.Kind == UninstallKind.InstalledAppsPage ? AppUninstall.ListDidNotOpen : AppUninstall.CouldNotStart;
-                    try
-                    {
-                        if (Tell(said)) { _ = StartUninstall(new AppUninstallPlan(UninstallKind.InstalledAppsPage, null)); }
-                    }
-                    catch (Exception) { }   // the list did not open: the window still closes, as sharing is gone
-                    break;
-                case UninstallStart.Started: break;   // the program ends with it
-            }
-            CloseAfterProgress();
-        });
+            case UninstallStart.OpenedInstalledApps: _ = Tell(AppUninstall.PressUninstall); break;
+            case UninstallStart.Failed:
+                // The fix opens Windows' list of installed apps; it is not offered when that list is what failed to open.
+                UninstallNotice said = plan.Kind == UninstallKind.InstalledAppsPage ? AppUninstall.ListDidNotOpen : AppUninstall.CouldNotStart;
+                try
+                {
+                    if (Tell(said)) { _ = StartUninstall(new AppUninstallPlan(UninstallKind.InstalledAppsPage, null)); }
+                }
+                catch (Exception) { }   // the list did not open: the notice has said the way there
+                break;
+            case UninstallStart.Started: break;   // the program ends with it
+        }
     }
 
     /// <summary>Checks the country lists and shows whether country counts are on, why not, and a button when one helps.</summary>
     internal async Task LoadCountriesAsync()
     {
-        if (_leftBehind) { return; }   // there are no lists to look at, and the part that shows them is hidden
         GeoIpReport? report;
         SayCountryState(CheckingCountries);
         AutomationProperties.SetHelpText(ACountryInfo, CountryInfoHelp);
@@ -1124,9 +965,9 @@ public partial class SettingsWindow : Window
             ACountryButton.Content = MainWindow.AsksFirst(report.ButtonText);
             AutomationProperties.SetName(ACountryButton, report.ButtonText);
             AutomationProperties.SetHelpText(ACountryButton, CountryButtonHelp);
-            ACountryButton.Visibility = report.Fixable && !SharingLocked ? Visibility.Visible : Visibility.Collapsed;
+            ACountryButton.Visibility = report.Fixable && !_standard ? Visibility.Visible : Visibility.Collapsed;
         }
-        ACountryHelp.Visibility = report is { Fixable: true } && !SharingLocked ? Visibility.Visible : Visibility.Collapsed;   // the note says what its button does, while there is one
+        ACountryHelp.Visibility = report is { Fixable: true } && !_standard ? Visibility.Visible : Visibility.Collapsed;   // the note says what its button does, while there is one
         ACountryText.Visibility = Visibility.Visible;
         string reason = CountryReason(report);
         ACountryReason.Visibility = reason.Length == 0 ? Visibility.Collapsed : Visibility.Visible;   // why counts are off or may be old, while that is so: not only behind the "i"
@@ -1243,7 +1084,7 @@ public partial class SettingsWindow : Window
         _busy = true;
         _ifThrown = new ElevatedResult(false, ElevatedRunner.CouldNotGoAhead, Undone: true);
         IInputElement? had = FocusManager.GetFocusedElement(this);   // a disabled button loses the keyboard; it is given back after
-        ASave.IsEnabled = ARemove.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = ADeleteLogs.IsEnabled = AUpdateNow.IsEnabled = false;
+        ASave.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = ADeleteLogs.IsEnabled = false;
         ClearStatus();   // what was said about the last try is not about this one
         try { await work(); }
         catch (OperationCanceledException)
@@ -1269,7 +1110,7 @@ public partial class SettingsWindow : Window
             _busy = false;
             if (!_closed.IsCancellationRequested)
             {
-                ASave.IsEnabled = ARemove.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = AUpdateNow.IsEnabled = true;
+                ASave.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = true;
                 Sync();   // the button that deletes logs is on only while logs are off
                 // the button that was pressed, or Save when it is gone (the update was done), or the new version's button: the keyboard stays in the window
                 RefusalFixes.FocusAfterProgress(this, () => had is UIElement { IsVisible: true, IsEnabled: true } element ? element : _replaced ? AOpenNew : ASave);

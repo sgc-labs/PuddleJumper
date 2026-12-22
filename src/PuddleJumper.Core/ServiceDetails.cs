@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Globalization;
+using System.Text;
+using Sgc.Core;
+
+namespace PuddleJumper.Core;
+
+/// <summary>What the file that keeps a stop says (<see cref="ProxyStop.FileName"/>).</summary>
+/// <param name="There">Whether there is one: the stop then lasts, whatever restarts.</param>
+/// <param name="Since">When the person stopped sharing, or null when it does not say (the setup program's own stop, before the first Start).</param>
+public sealed record StopFound(bool There, DateTimeOffset? Since = null)
+{
+    /// <summary>Reads it as the person; null when it cannot be told (another Windows account's sharing, for one).</summary>
+    public static StopFound? Read() => Read(SnowflakeProxy.RootPath);
+
+    internal static StopFound? Read(string root)
+    {
+        try
+        {
+            // Opened so that the sharing program can still delete it while it is read.
+            using SafeNode file = SafeFs.OpenRoot(Path.Combine(root, ProxyStop.DataFolder, ProxyStop.FileName), directory: false, SafeAccess.Read);
+            return new StopFound(true, TimeIn(SafeFs.ReadHead(file, ProxyStop.MaxBytes)));
+        }
+        catch (Exception e) when (SafeFs.IsNotThere(e)) { return new StopFound(false); }
+#pragma warning disable CA1031 // read every few seconds: whatever goes wrong, the answer is "not known"
+        catch (Exception) { return null; }
+#pragma warning restore CA1031
+    }
+
+    /// <summary>The time in the file's content: unix seconds in digits. Null for anything else, and for a time no stop of Puddle Jumper's can have.</summary>
+    internal static DateTimeOffset? TimeIn(byte[] content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        if (!long.TryParse(Encoding.ASCII.GetString(content).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out long seconds) || seconds is < 1_735_689_600 or > 253_402_300_799) { return null; }   // 1 January 2025 to the last second a date can hold
+        DateTimeOffset at = DateTimeOffset.FromUnixTimeSeconds(seconds);
+        return at <= DateTimeOffset.UtcNow.AddDays(1) ? at : null;   // a clock that was ahead
+    }
+}
+
+/// <summary>What Windows and sharing's folder say about a service that is there, beside its state, when the status page gives no reading.</summary>
+/// <param name="Closed">The settings are closed to this Windows account: it sees whether sharing is on, and no numbers.</param>
+/// <param name="NoReader">No account may read them: the next Start behind Windows' prompt makes this one the reader.</param>
+/// <param name="SwitchedOff">The service is switched off in Windows (start type Disabled).</param>
+/// <param name="StartsSoon">Windows starts it by itself shortly.</param>
+/// <param name="Stop">The person's stop, or null when this account cannot tell.</param>
+public sealed record ServiceDetails(bool Closed = false, bool NoReader = false, bool SwitchedOff = false, bool StartsSoon = false, StopFound? Stop = null)
+{
+    /// <summary>Nothing more is known.</summary>
+    public static ServiceDetails None { get; } = new();
+}
+
+public static partial class SnowflakeServiceControl
+{
+    /// <summary>What more there is to know about the service after a look (<see cref="ProbeAsync(string, CancellationToken)"/>) found it in this state. Nothing for one that is not there.</summary>
+    public static async Task<ServiceDetails> DetailsAsync(ControlResult probed, CancellationToken cancel = default)
+    {
+        if (probed is not (ControlResult.Done or ControlResult.Paused or ControlResult.NotRunning or ControlResult.Changing)) { return ServiceDetails.None; }
+        bool stopped = probed == ControlResult.NotRunning;
+        bool off = stopped && await IsSwitchedOffAsync(cancel: cancel).ConfigureAwait(false);
+        bool soon = stopped && !off && await StartsByItselfSoonAsync(cancel: cancel).ConfigureAwait(false);
+        return await Task.Run(() =>
+        {
+            bool closed = SnowflakeProxy.SettingsRefused();
+            return new ServiceDetails(closed, closed && NobodyReads(ServiceControlCalls.Rules, WindowsElevation.AdministratorProtectionOn), off, soon, closed ? null : StopFound.Read());
+        }, cancel).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Whether the service's rules name no account as the one that sees the numbers. False when they cannot be read, and under Windows' administrator
+    /// protection, where the account that approves is never made the reader, so asking again would change nothing.
+    /// </summary>
+    internal static bool NobodyReads(Func<string, string?> rules, Func<bool> administratorProtectionOn)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(administratorProtectionOn);
+        try { return !administratorProtectionOn() && rules(SnowflakeProxy.ServiceName) is { } sddl && ServiceSddl.PeopleGranted(sddl).Count == 0; }
+        catch (ArgumentException) { return false; }   // not rules this app knows: nothing is claimed about them
+    }
+}

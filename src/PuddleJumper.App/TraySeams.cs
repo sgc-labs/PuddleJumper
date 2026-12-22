@@ -58,20 +58,21 @@ internal interface ITrayTimer : IDisposable
 /// <param name="Settings">Shows the main window, then the settings.</param>
 /// <param name="About">Shows the main window, then the About window.</param>
 /// <param name="Exit">Closes Puddle Jumper.</param>
-/// <param name="SwitchOn">Shows the main window and switches sharing on there, where Windows asks for permission with its progress window.</param>
-internal sealed record TrayActions(Func<bool> WindowOpen, Action Open, Action Settings, Action About, Action Exit, Action? SwitchOn = null);
+/// <param name="PutRight">Shows the main window and starts sharing there where something has to be put right first, since Windows asks for permission.</param>
+internal sealed record TrayActions(Func<bool> WindowOpen, Action Open, Action Settings, Action About, Action Exit, Action? PutRight = null);
 
 /// <summary>What <see cref="TrayHost"/> reaches the outside through. <see cref="Real"/> is the real one; a test swaps each part.</summary>
 /// <param name="Icon">The icon in the tray.</param>
 /// <param name="Timer">The timer that asks the proxy while the window is closed.</param>
 /// <param name="Read">Asks the proxy's status page.</param>
-/// <param name="Control">Starts, pauses or continues the proxy's service.</param>
+/// <param name="Control">Starts or stops sharing.</param>
 /// <param name="Look">What the icon has to be drawn for now.</param>
 /// <param name="MakeIcon">Draws the icon for a level, or with no badge for none (still checking).</param>
 /// <param name="Settle">How long to wait after a menu choice before asking the proxy what it did.</param>
 /// <param name="Now">The clock the tray's readings are stamped with (null: the real one); a test sets it to see what happens minutes after the tray started.</param>
 /// <param name="Probe">Asks Windows whether sharing's service is there, and stopped or not (null: never asked); the tray asks only while nothing answers, at most every <see cref="ProbeInterval"/>, and once Windows has said it is there and not up, not again until a reading has come and gone, a Start is accepted, the service is said to be up, or (for "stopped" said in the first minutes) those minutes are over.</param>
 /// <param name="Program">Looks at sharing's program file (null: never looked at): asked when Windows says sharing is stopped or could not find the program, to say when the program is missing.</param>
+/// <param name="Details">What more there is to know about the service in the state <paramref name="Probe"/> found (null: nothing).</param>
 internal sealed record TrayParts(
     ITrayIcon Icon,
     ITrayTimer Timer,
@@ -82,7 +83,8 @@ internal sealed record TrayParts(
     TimeSpan Settle,
     Func<DateTimeOffset>? Now = null,
     Func<CancellationToken, Task<ControlResult>>? Probe = null,
-    Func<CancellationToken, Task<SharingProgramState>>? Program = null)
+    Func<CancellationToken, Task<SharingProgramState>>? Program = null,
+    Func<ControlResult, CancellationToken, Task<ServiceDetails>>? Details = null)
 {
     /// <summary>How often, at most, the tray asks Windows whether sharing is set up while nothing answers; the same pace as the window.</summary>
     internal static readonly TimeSpan ProbeInterval = TimeSpan.FromSeconds(30);
@@ -95,18 +97,14 @@ internal sealed record TrayParts(
         new ShellTrayIcon(),
         new DispatcherTrayTimer(PollEvery),
         SnowflakeProxy.ReadAsync,
-        (action, cancel) => action switch
-        {
-            ControlAction.Start => SnowflakeServiceControl.StartAsync(cancel: cancel),
-            ControlAction.Pause => SnowflakeServiceControl.PauseAsync(cancel: cancel),
-            _ => SnowflakeServiceControl.ContinueAsync(cancel: cancel),
-        },
+        SnowflakeServiceControl.SwitchAsync,
         TrayLook.Current,
         TrayIconImage.RenderIcon,
         TimeSpan.FromMilliseconds(1500),   // the service takes a moment to change what its page says
         null,
         cancel => SnowflakeServiceControl.ProbeAsync(cancel: cancel),
-        SharingProgramReader.ReadAsync);
+        SharingProgramReader.ReadAsync,
+        SnowflakeServiceControl.DetailsAsync);
 }
 
 /// <summary>The tray as the app holds it: what it says, and its end (the family's <see cref="Sgc.Shell.IShellTray"/>).</summary>
@@ -194,13 +192,11 @@ internal sealed class ShellTrayIcon : ITrayIcon
     internal static string HelpFor(TrayCommand command) => command switch
     {
         TrayCommand.Open => "Shows the Puddle Jumper window.",
-        TrayCommand.Start => "Turns sharing on.",
-        TrayCommand.Pause => PauseNotes.PauseHelp,
-        TrayCommand.Continue => PauseNotes.ContinueHelp,
-        TrayCommand.SwitchOn => "Starts sharing again. Windows asks for your permission first.",
+        TrayCommand.Start => SwitchNotes.StartHelp,
+        TrayCommand.Stop => SwitchNotes.StopHelp,
+        TrayCommand.PutRight => SwitchNotes.PutRightHelp,
         TrayCommand.Settings => "Shows Puddle Jumper's settings.",
         TrayCommand.About => "Shows the version, the licence and the source.",
-        TrayCommand.PauseAndExit => "Pauses sharing, then closes Puddle Jumper. Sharing starts again when you press Start sharing in Puddle Jumper or this PC restarts.",
         _ => "Closes Puddle Jumper. Sharing carries on as it was.",
     };
 

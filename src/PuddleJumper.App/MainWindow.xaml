@@ -16,7 +16,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- The band: the app's mark (set in code), its name, and Settings (not before sharing is first started) and About at the end. -->
+        <!-- The band: the app's mark (set in code), its name, Settings (only where there are settings this account may see) and About at the end. -->
         <d:BrandHeader x:Name="AHeader" Grid.Row="0" Style="{DynamicResource Brand.Style.Header}" Title="Puddle Jumper">
             <d:BrandHeader.Actions>
                 <!-- 8 apart across and, once they wrap at a big text size or a narrow window, down, as every other row of buttons (DESIGN_SYSTEM.md section 4); the panel's own -8 takes the last row's 8 back, so on one line the band is as tall as its buttons -->
@@ -38,24 +38,7 @@
                      and at most one short line; a screen reader is told the headline, the line and the level, and again when they change. -->
                 <d:StatusHero x:Name="AHero" Style="{DynamicResource Brand.Style.Hero}" />
 
-                <!-- A newer sharing program is ready: one line and the button that installs it. Inside the scrolling part, under the headline,
-                     so it never squeezes the headline at the smallest window size. Announced when it appears without moving the keyboard focus. While its button
-                     is there it is the window's main button and the footer's gives way to the secondary look (DressButtons in the code). -->
-                <ContentControl x:Name="AUpdate" Style="{DynamicResource Brand.Style.Notice}" Margin="0,16,0,0" Visibility="Collapsed">
-                    <shell:EdgeRow Gap="12">
-                        <TextBlock x:Name="AUpdateText" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center" TextWrapping="Wrap"
-                                   AutomationProperties.LiveSetting="Polite" />
-                        <StackPanel Orientation="Horizontal">
-                            <!-- Later only for an update that is ready: a repair or a replacement is what lets sharing run, so it stays. -->
-                            <Button x:Name="AUpdateLater" Style="{DynamicResource Brand.Style.Button.Quiet}" Content="Later" Margin="0,0,8,0" Click="OnUpdateLater"
-                                    AutomationProperties.Name="Later, for the Snowflake update" AutomationProperties.HelpText="Puts this note away for now." />
-                            <!-- Its help text is set with its line: an update that is ready and one that was cut short do different things. -->
-                            <Button x:Name="AUpdateNow" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Update Snowflake…" AutomationProperties.Name="Update Snowflake" Click="OnUpdateSharing" />
-                        </StackPanel>
-                    </shell:EdgeRow>
-                </ContentControl>
-
-                <!-- A newer Puddle Jumper is out: the same notice card, there only once the timed check or About's button found one. Its button opens the fixed download
+                <!-- A newer Puddle Jumper is out: a notice card, there only once the timed check or About's button found one. Its button opens the fixed download
                      page; nothing is downloaded or installed by the app. Later puts the card away while the app runs, until a newer version is found.
                      Said as it appears, without taking the keyboard. -->
                 <ContentControl x:Name="ARelease" Style="{DynamicResource Brand.Style.Notice}" Margin="0,16,0,0" Visibility="Collapsed">
@@ -125,7 +108,7 @@
                 </Grid>
                 <!-- Only while an antivirus has blocked the sharing program: looks at sharing again once it is allowed. -->
                 <Button x:Name="ACheckAgain" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Check again" Visibility="Collapsed" Click="OnCheckAgain" />
-                <!-- Its look is set in code with each state: filled, quiet danger for a removal, or secondary while the update's button leads. -->
+                <!-- Its look is set in code with each state: filled, or secondary while the button for a newer version leads. -->
                 <Button x:Name="AAction" Style="{DynamicResource Brand.Style.Button.Primary}" Visibility="Hidden" Click="OnAction" />
             </shell:EdgeRow>
         </Border>

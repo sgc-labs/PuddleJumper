@@ -170,12 +170,12 @@ public sealed class SnowflakeLifecycleWindowsTests
             Assert.Equal(newer.V6, File.ReadAllBytes(Path.Combine(root, GeoIpLists.V6Name)));
 
             SnowflakeRemove remove = new(sc, events, files, root, service, limits: limits);
-            ElevatedResult gone = await RunAsync(remove, said, FakePc.OwnMode, ("userSid", "S-1-5-21-1-2-3-1001"));
+            ElevatedResult gone = await RunAsync(remove, said);
             Assert.True(gone.Done, gone.Reason + " | " + string.Join("; ", said));
         }
         finally
         {
-            _ = await RunAsync(new SnowflakeRemove(sc, events, files, root, service, limits: limits), [], FakePc.OwnMode, ("userSid", "S-1-5-21-1-2-3-1001"));   // whatever is left of it
+            _ = await RunAsync(new SnowflakeRemove(sc, events, files, root, service, limits: limits), []);   // whatever is left of it
             if (Directory.Exists(admin)) { Directory.Delete(admin, recursive: true); }
         }
         Assert.Null(await control.StateAsync(service, CancellationToken.None));

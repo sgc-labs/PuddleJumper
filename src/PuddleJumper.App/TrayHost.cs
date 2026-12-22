@@ -91,14 +91,13 @@ internal sealed class TrayHost : ITrayHost
             case TrayCommand.Settings: Do(_actions.Settings); return;
             case TrayCommand.About: Do(_actions.About); return;
             case TrayCommand.Exit: Do(_actions.Exit); return;
-            case TrayCommand.PauseAndExit: await PauseAndCloseAsync(); return;
-            case TrayCommand.SwitchOn:
+            case TrayCommand.PutRight:
                 // the window does it (it has the progress window and asks Windows); a menu that was open while sharing changed offers it no more: nothing then
-                if (_status.Current?.Action == ControlAction.SwitchOn && _actions.SwitchOn is { } switchOn) { Do(switchOn); }
+                if (_status.Current?.Action == ControlAction.PutRight && _actions.PutRight is { } putRight) { Do(putRight); }
                 return;
         }
         // A menu that was open while the proxy changed may offer what no longer fits: do nothing rather than the wrong thing.
-        ControlAction offered = command switch { TrayCommand.Start => ControlAction.Start, TrayCommand.Pause => ControlAction.Pause, _ => ControlAction.Continue };
+        ControlAction offered = command == TrayCommand.Start ? ControlAction.Start : ControlAction.Stop;
         if (_acting || _status.Current?.Action != offered) { return; }   // not inside the try: a press turned away must not free the one still working
         _acting = true;
         bool pressing = command == TrayCommand.Start;
@@ -110,10 +109,10 @@ internal sealed class TrayHost : ITrayHost
             if (pressing && result == ControlResult.Done) { _status.NoteStartAccepted(_now()); }
             else if (pressing) { _status.NoteStartNotAccepted(); }   // what was shown before the press comes back
             pressing = false;
-            if (command == TrayCommand.Continue && result == ControlResult.Done) { _status.NoteContinueAccepted(); }
-            if (command == TrayCommand.Pause && result == ControlResult.Done) { _status.NotePaused(); }   // a silent service then says "Paused" with Continue, until Windows says otherwise
-            if (command == TrayCommand.Start && result == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
-            if (result == ControlResult.ProgramMissing) { await LookAtProgramAsync(stop); }   // the icon then says it is missing, and Open offers to put it back
+            if (command == TrayCommand.Stop && result == ControlResult.Done) { _status.NoteStopDone(_now()); }   // a silent service then says "Stopped", until Windows says otherwise
+            if (result == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
+            if (result == ControlResult.SwitchedOff) { _status.NoteSwitchedOff(); }
+            if (result == ControlResult.ProgramMissing) { await LookAtProgramAsync(stop); }   // the icon then says it is missing, and Start sharing puts it back
             if (result == ControlResult.ProgramBlocked) { _ = _status.NoteProgramBlocked(true); }   // the icon then says an antivirus blocked it, and Open offers Windows Security
             Say(SnowflakeServiceControl.Sentence(result, offered));
             await Task.Delay(_parts.Settle, stop);   // the service takes a moment to change what its page says
@@ -130,40 +129,6 @@ internal sealed class TrayHost : ITrayHost
         finally
         {
             if (pressing) { _status.NoteStartNotAccepted(); }   // it failed or Puddle Jumper is closing: no "Starting up" for a press that was not accepted
-            _acting = false;
-        }
-    }
-
-    /// <summary>
-    /// Pauses sharing and closes Puddle Jumper once Windows has said it is paused. If the pause is not accepted,
-    /// Puddle Jumper stays open and says so: closing then would leave sharing on under a menu entry that said it pauses it.
-    /// </summary>
-    private async Task PauseAndCloseAsync()
-    {
-        // A menu that was open while sharing changed may offer what no longer fits: do nothing rather than the wrong thing.
-        if (_acting || _status.Current?.Action != ControlAction.Pause) { return; }
-        _acting = true;
-        try
-        {
-            ControlResult result = await _parts.Control(ControlAction.Pause, _stop.Token);
-            if (result is ControlResult.Done or ControlResult.NotRunning)   // paused, or Windows says it was not running: either way sharing is off
-            {
-                if (result == ControlResult.Done) { _status.NotePaused(); }
-                Do(_actions.Exit);
-                return;
-            }
-            Say(SnowflakeServiceControl.Sentence(result, ControlAction.Pause));
-        }
-        catch (OperationCanceledException)
-        {
-            // Puddle Jumper is closing
-        }
-        catch (Exception)
-        {
-            Say(SnowflakeServiceControl.Sentence(ControlResult.Failed));
-        }
-        finally
-        {
             _acting = false;
         }
     }
@@ -192,18 +157,25 @@ internal sealed class TrayHost : ITrayHost
                 try { probed = await probe(_stop.Token); }
                 catch (OperationCanceledException) { return; }
                 catch (Exception) { /* not told: it stays as it was */ }
+                ServiceDetails details = ServiceDetails.None;
+                if (_parts.Details is { } more)
+                {
+                    try { details = await more(probed, _stop.Token); }
+                    catch (OperationCanceledException) { return; }
+                    catch (Exception) { /* nothing more is known */ }
+                }
                 if (_disposed) { return; }
+                if (probed is ControlResult.Done or ControlResult.Paused or ControlResult.NotRunning or ControlResult.Changing) { _status.NoteDetails(details); }
                 // Only "not installed" is reported from a stopped service. A service set to start after Windows looks stopped for its first minutes,
-                // so the tray keeps showing "Checking" then rather than offer a Start it may not need.
+                // so the tray keeps showing "Checking" then rather than offer a Start it may not need. One a person stopped, or that is switched off, does not start by itself.
                 if (probed == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
                 else if (probed == ControlResult.Done) { _status.NoteStopped(false); }   // up and silent: its status cannot be read, not "Not running"
                 else if (probed == ControlResult.Changing) { _status.NoteChanging(); }
                 else if (probed == ControlResult.Paused) { _status.NotePaused(); }
-                else if (probed == ControlResult.SetUpByAnother) { _status.NoteSetUpByAnother(); }   // there, under another Windows account: nothing here can be read
                 else if (probed == ControlResult.NotRunning)
                 {
                     _stoppedInGrace = _status.InSignInGrace(_now());
-                    if (_status.IsServiceUp) { _status.NoteStopped(true); }   // it was said to be up and is not: that must not stay said
+                    if (_status.IsServiceUp || details.SwitchedOff || details.Stop is { There: true }) { _status.NoteStopped(true, details.StartsSoon); }   // it was said to be up and is not: that must not stay said
                     await LookAtProgramAsync(_stop.Token);   // stopped may be a program that is gone; asked as seldom as the probe itself
                 }
                 if (_disposed) { return; }
@@ -211,8 +183,8 @@ internal sealed class TrayHost : ITrayHost
                 // a reading comes and goes, a Start is accepted, the first minutes end, or the service is said to be up. This avoids asking
                 // the service manager every 30 seconds for a service that stays stopped. Removing sharing through Puddle Jumper says
                 // "not set up" itself. A failed probe (Windows did not answer, or not in time) is asked again at the usual pace, and so is
-                // a service that is up and silent, paused, or set up by another account (it may be removed).
-                _knownThere = probed is not (ControlResult.Failed or ControlResult.Done or ControlResult.Changing or ControlResult.Paused or ControlResult.SetUpByAnother);
+                // a service that is up and silent, stopped by a person, or closed to this account: no reading will ever say that it has started.
+                _knownThere = probed is not (ControlResult.Failed or ControlResult.Done or ControlResult.Changing or ControlResult.Paused) && !details.Closed;
             }
             _ = _status.Observe(reading, _now());   // raises Changed, which draws it
         }
@@ -230,9 +202,7 @@ internal sealed class TrayHost : ITrayHost
         try { state = await program(stop); }
         catch (Exception) { return; }   // Puddle Jumper is closing, or the look failed: nothing is told
         if (_disposed || stop.IsCancellationRequested) { return; }
-        if (state == SharingProgramState.Unknown) { return; }   // a look that could not tell: nothing is told
-        _ = _status.NoteProgramMissing(state is SharingProgramState.Missing or SharingProgramState.NoCopy, state == SharingProgramState.NoCopy);
-        _ = _status.NoteLeftBehind(state == SharingProgramState.NotSetUp);   // stopped, with no folder: part of sharing was left behind
+        _ = _status.NoteProgram(state);
     }
 
     /// <summary>Removes the icon from the tray and stops asking.</summary>

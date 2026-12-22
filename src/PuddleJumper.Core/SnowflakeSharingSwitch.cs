@@ -55,6 +55,15 @@ public static partial class SnowflakeServiceControl
         }
     }
 
+    /// <summary>What a press of Start sharing or Stop sharing does: <see cref="StartSharingAsync"/> or <see cref="StopSharingAsync"/>.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">Any other action: nothing is done.</exception>
+    public static Task<ControlResult> SwitchAsync(ControlAction action, CancellationToken cancel = default) => action switch
+    {
+        ControlAction.Start => StartSharingAsync(cancel: cancel),
+        ControlAction.Stop => StopSharingAsync(cancel: cancel),
+        _ => throw new ArgumentOutOfRangeException(nameof(action)),
+    };
+
     /// <summary><see cref="StartSharingAsync"/> and <see cref="StopSharingAsync"/> with the service manager, the sender and the wait given (for the tests).</summary>
     internal static async Task<ControlResult> SwitchSharingAsync(
         bool on, IServiceQuery query, Func<string, ServiceRequest, int> send, string service, Func<TimeSpan, CancellationToken, Task> delay, CancellationToken cancel)

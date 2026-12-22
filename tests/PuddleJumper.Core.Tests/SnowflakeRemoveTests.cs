@@ -11,13 +11,10 @@ public sealed class SnowflakeRemoveTests
     private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
     private const string Service = "SgcSnowflake";
 
-    private static SnowflakeRemove Remove(FakePc pc) => new(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask);
+    private static SnowflakeRemove Remove(FakePc pc) => new(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, pc, records: pc);
 
     private static Task<ElevatedResult> RunAsync(FakePc pc, Dictionary<string, JsonElement>? args = null) =>
-        ElevatedRunner.RunAsync(Remove(pc), new ElevatedRequest(SnowflakeRemove.OperationName, args ?? ThePerson(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
-
-    /// <summary>The account the app runs as, which the helper has already checked is its own.</summary>
-    private static Dictionary<string, JsonElement> ThePerson(string sid = FakePc.UserSid) => FakePc.OwnRemoval(sid);
+        ElevatedRunner.RunAsync(Remove(pc), new ElevatedRequest(SnowflakeRemove.OperationName, args ?? FakePc.NoArguments, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
 
     /// <summary>A PC with a proxy set up by the real setup.</summary>
     private static async Task<FakePc> WithProxyAsync()
@@ -46,148 +43,28 @@ public sealed class SnowflakeRemoveTests
         Assert.Null(pc.FolderRoot);
     }
 
-    // ---- the buttons' removal takes away only the sharing of the account it is asked for
-
-    private const string SomeoneElse = "S-1-5-21-1000000000-2000000000-3000000000-1002";
-
-    private static void AssertNothingTaken(FakePc pc, ElevatedResult r)
-    {
-        Assert.False(r.Done);
-        Assert.Equal(ElevatedWhy.NotThisProxy, r.Why);
-        Assert.Equal("RUNNING", pc.ServiceState);
-        Assert.NotNull(pc.FolderRoot);
-        Assert.Equal(EventSourceKind.Own, pc.Source);
-        Assert.DoesNotContain(pc.Log, l => l is "sc stop" or "sc delete" or "source remove" or "folder remove");
-    }
-
     [Fact]
-    public async Task ARemovalThatDoesNotSayWhoseItIsIsNotUnderstood()
+    public async Task WhoeverSetSharingUpItGoes()
     {
+        // removing the app takes away the sharing it set up, on purpose without asking whose: no account is named
         FakePc pc = await WithProxyAsync();
-        ElevatedResult r = await RunAsync(pc, []);
-        Assert.Equal(ElevatedRunner.NotUnderstood, r.Reason);
-        Assert.Empty(pc.Log);
-    }
-
-    [Fact]
-    public async Task SharingAnotherAccountSetUpIsLeftWhole()
-    {
-        FakePc pc = await WithProxyAsync();   // set up for FakePc.UserSid
-        AssertNothingTaken(pc, await RunAsync(pc, ThePerson(SomeoneElse)));
-    }
-
-    [Fact]
-    public async Task SharingWhoseRulesCannotBeReadIsLeftWhole()
-    {
-        FakePc pc = await WithProxyAsync();
-        pc.FailCommand = "sdshow";
-        AssertNothingTaken(pc, await RunAsync(pc, ThePerson()));
-    }
-
-    [Fact]
-    public async Task SharingNoAccountWasLetStartIsAnyonesToClearAway()
-    {
-        // a setup cut short before "Letting you start and pause it" leaves a service no account may start: no one's sharing, so the button clears it
-        FakePc pc = await WithProxyAsync();
-        pc.Sddl = FakePc.Original;
-        ElevatedResult r = await RunAsync(pc, ThePerson(SomeoneElse));
-        Assert.True(r.Done);
-        Assert.Null(pc.ServiceState);
-        Assert.Null(pc.FolderRoot);
-    }
-
-    [Fact]
-    public async Task TheInstallersRemovalTakesSharingWhoeverSetItUp()
-    {
-        // removing the app takes away the sharing it set up, on purpose without asking whose: the installer names no account
-        FakePc pc = await WithProxyAsync();
-        pc.Sddl = ServiceSddl.WithUser(FakePc.Original, SomeoneElse, grant: true, ServiceSddl.StartStopPauseRights);
-        ElevatedResult r = await RunInstallersAsync(pc);
-        Assert.True(r.Done);
+        pc.Sddl = ServiceSddl.WithUser(FakePc.Original, "S-1-5-21-1000000000-2000000000-3000000000-1002", grant: true, ServiceSddl.StartStopPauseRights);
+        Assert.True((await RunAsync(pc)).Done);
         Assert.Null(pc.ServiceState);
         Assert.Null(pc.FolderRoot);
         Assert.DoesNotContain("sc sdshow", pc.Log);
-    }
-
-    /// <summary>What the main window's Remove sharing sends, from <paramref name="sid"/>: the removal for every account.</summary>
-    private static Dictionary<string, JsonElement> ForEveryone(string sid = SomeoneElse) => new()
-    {
-        [SnowflakeRemove.ModeKey] = JsonSerializer.SerializeToElement(nameof(SnowflakeRemoveMode.AdministratorRemovingForEveryone)),
-        ["userSid"] = JsonSerializer.SerializeToElement(sid),
-    };
-
-    [Fact]
-    public async Task TheRemovalForEveryoneTakesSharingAnotherAccountSetUp()
-    {
-        // an administrator in another account, after a question that says it goes for every account: it does not ask whose sharing it is
-        FakePc pc = await WithProxyAsync();   // set up for FakePc.UserSid
-        ElevatedResult r = await RunAsync(pc, ForEveryone());
-        Assert.True(r.Done);
-        Assert.Null(pc.ServiceState);
-        Assert.Null(pc.FolderRoot);
-        Assert.Equal(EventSourceKind.None, pc.Source);
-        Assert.DoesNotContain("sc sdshow", pc.Log);
-    }
-
-    [Fact]
-    public async Task TheRemovalForEveryoneKeepsEveryCheckThatIsNotWhoseItIs()
-    {
-        FakePc otherProgram = await WithProxyAsync();
-        otherProgram.ImagePath = "\"C:\\Windows\\System32\\other.exe\"";
-        FakePc openFolder = await WithProxyAsync();
-        openFolder.FolderUnsafe = "the folder can be changed by Users";
-        FakePc noMarker = await WithProxyAsync();
-        _ = noMarker.Folder!.Remove(SnowflakeLayout.MarkerName);
-        FakePc otherMarker = await WithProxyAsync();
-        otherMarker.Folder![SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes("service=SomethingElse\r\nkind=snowflake\r\napp=PuddleJumper\r\n");
-        FakePc otherLimit = await WithProxyAsync();
-        otherLimit.Limits[SnowflakeProxy.SpeedLimitName(Service)] = new SpeedLimit(@"C:\Other\other.exe", 1_000_000);
-        foreach ((FakePc pc, ElevatedWhy why) in new[] { (otherProgram, ElevatedWhy.NotThisProxy), (openFolder, ElevatedWhy.FolderNotSafe), (noMarker, ElevatedWhy.NotThisProxy), (otherMarker, ElevatedWhy.NotThisProxy), (otherLimit, ElevatedWhy.NotThisProxy) })
-        {
-            // with the PC's speed limits, as the helper makes it, so that the limit's program is checked too
-            SnowflakeRemove remove = new(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, pc);
-            ElevatedResult r = await ElevatedRunner.RunAsync(remove, new ElevatedRequest(SnowflakeRemove.OperationName, ForEveryone(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
-            Assert.Equal((false, why), (r.Done, r.Why));
-            Assert.Equal("RUNNING", pc.ServiceState);
-            Assert.NotNull(pc.FolderRoot);
-            Assert.DoesNotContain("sc delete", pc.Log);
-        }
-    }
-
-    [Fact]
-    public async Task TheRemovalForEveryoneStillNeedsAnAccount()
-    {
-        FakePc pc = await WithProxyAsync();
-        Dictionary<string, JsonElement> args = ForEveryone();
-        _ = args.Remove("userSid");
-        Assert.Equal(ElevatedRunner.NotUnderstood, (await RunAsync(pc, args)).Reason);
-        Assert.Equal(ElevatedRunner.NotUnderstood, (await RunAsync(pc, ForEveryone("not an account"))).Reason);
-        Assert.Empty(pc.Log);
     }
 
     [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("Everyone")]
-    [InlineData("InstallerRemovingTheApp")]
-    public async Task ARemovalThatNamesNoModeTheAppMayAskForIsNotUnderstood(string? mode)
+    [InlineData("userSid", FakePc.UserSid)]
+    [InlineData("mode", "PersonRemovingTheirOwn")]   // what 0.9.1's app sent
+    [InlineData("root", @"C:\Windows")]
+    public async Task ARemoveRequestWithAnyArgumentIsRefused(string key, string value)
     {
         FakePc pc = await WithProxyAsync();
-        Dictionary<string, JsonElement> args = ThePerson();
-        if (mode is null) { _ = args.Remove(SnowflakeRemove.ModeKey); } else { args[SnowflakeRemove.ModeKey] = JsonSerializer.SerializeToElement(mode); }
-        Assert.Equal(ElevatedRunner.NotUnderstood, (await RunAsync(pc, args)).Reason);
+        ElevatedResult r = await RunAsync(pc, new Dictionary<string, JsonElement> { [key] = JsonSerializer.SerializeToElement(value) });
+        Assert.Equal(ElevatedRunner.NotUnderstood, r.Reason);
         Assert.Empty(pc.Log);
-        Assert.Equal("RUNNING", pc.ServiceState);
-    }
-
-    [Fact]
-    public void OnlyTheButtonsCheckSaysTheSharingIsYours()
-    {
-        FakePc pc = new();
-        Assert.Equal("Checking that this is yours to remove", Remove(pc).Plan(ThePerson())[0].Say);
-        SnowflakeRemove installers = new(pc, pc, pc, Root, Service, byTheInstaller: true);
-        Assert.DoesNotContain(installers.Plan(new Dictionary<string, JsonElement>()), s => s.Say.Contains("your", StringComparison.OrdinalIgnoreCase) && !s.Say.Contains("your computer", StringComparison.Ordinal));
-        Assert.NotEqual(SupportStep.Unnamed, SupportVocabulary.StepOf(installers.Plan(new Dictionary<string, JsonElement>())[0].Say));
     }
 
     [Fact]
@@ -273,6 +150,7 @@ public sealed class SnowflakeRemoveTests
         FakePc pc = await WithProxyAsync();
         pc.FolderRoot = null;   // the folder is gone already
         pc.Folder = null;
+        pc.ServiceRecord = RegistryServiceRecords.RecordValue;   // what set-up writes on the service
         ElevatedResult r = await RunAsync(pc);
         Assert.True(r.Done);
         Assert.Null(pc.ServiceState);
@@ -290,22 +168,10 @@ public sealed class SnowflakeRemoveTests
         Assert.Equal(ElevatedRunner.CouldNotFinish, r.Reason);
     }
 
-    [Fact]
-    public async Task ARemoveRequestWithAnyArgumentIsRefused()
-    {
-        FakePc pc = await WithProxyAsync();
-        ElevatedResult r = await RunAsync(pc, new Dictionary<string, JsonElement> { ["root"] = JsonSerializer.SerializeToElement(@"C:\Windows") });
-        Assert.Equal(ElevatedRunner.NotUnderstood, r.Reason);
-        Assert.Empty(pc.Log);
-    }
-
-    // ---- only what Puddle Jumper is proved to have set up is removed; the installer, which asks nobody, also leaves a service with no folder
+    // ---- only what Puddle Jumper is proved to have set up is removed
 
     /// <summary>What Chappa'ai's script and Puddle Jumper both wrote before the marker named the app.</summary>
     private const string OldMarker = "service=SgcSnowflake\r\nkind=snowflake\r\nset up=2026-12-02 00:00 UTC by Chappa'ai\r\nhost-sha256-at-setup=943a34adf5611c6332107ca8bd662952def5a9cb3cc6381c3c0e88785aa3f3f2\r\n";
-
-    private static Task<ElevatedResult> RunInstallersAsync(FakePc pc) =>
-        ElevatedRunner.RunAsync(new SnowflakeRemove(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, pc, byTheInstaller: true), new ElevatedRequest(SnowflakeRemove.OperationName, new Dictionary<string, JsonElement>(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
 
     private static void WithLimit(FakePc pc) => pc.Limits[SnowflakeProxy.SpeedLimitName(Service)] = new SpeedLimit(Path.Combine(Root, SnowflakeLayout.ExeName), 1_000_000);
 
@@ -320,11 +186,11 @@ public sealed class SnowflakeRemoveTests
     }
 
     [Fact]
-    public async Task InstallerRemovesAProxyWeSetUpWhole()
+    public async Task ItsSpeedLimitGoesWithIt()
     {
         FakePc pc = await WithProxyAsync();
         WithLimit(pc);
-        Assert.True((await RunInstallersAsync(pc)).Done);
+        Assert.True((await RunAsync(pc)).Done);
         Assert.Null(pc.ServiceState);
         Assert.Equal(EventSourceKind.None, pc.Source);
         Assert.Empty(pc.Limits);
@@ -344,14 +210,13 @@ public sealed class SnowflakeRemoveTests
     }
 
     [Fact]
-    public async Task OnlyChappaaisSharingIsLeftWholeByBothRemovals()
+    public async Task ChappaaisSharingIsLeftWhole()
     {
         FakePc pc = await WithProxyAsync();
         WithLimit(pc);
         pc.Folder![SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes(ChappaaisMarker);
         Dictionary<string, byte[]> before = new(pc.Folder, StringComparer.Ordinal);
         AssertNothingTouched(pc, await RunAsync(pc), "RUNNING", before);
-        AssertNothingTouched(pc, await RunInstallersAsync(pc), "RUNNING", before);
     }
 
     [Fact]
@@ -388,7 +253,7 @@ public sealed class SnowflakeRemoveTests
     [InlineData("app=PuddleJumper\r\n", "RUNNING")]
     [InlineData("\uFEFFservice=SgcSnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\n", "RUNNING")]   // a byte order mark spoils the line it starts
     [InlineData("", "RUNNING")]
-    public async Task AMarkerNotProvedOursIsLeftByBothRemovals(string marker, string state)
+    public async Task AMarkerNotProvedOursIsLeft(string marker, string state)
     {
         FakePc pc = await WithProxyAsync();
         WithLimit(pc);
@@ -396,13 +261,12 @@ public sealed class SnowflakeRemoveTests
         pc.ServiceState = state;
         Dictionary<string, byte[]> before = new(pc.Folder, StringComparer.Ordinal);
         AssertNothingTouched(pc, await RunAsync(pc), state, before);
-        AssertNothingTouched(pc, await RunInstallersAsync(pc), state, before);
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task AMarkerThatCannotBeTrustedIsLeftByBothRemovals(bool alone)
+    public async Task AMarkerThatCannotBeTrustedIsLeft(bool alone)
     {
         FakePc pc = await WithProxyAsync();
         WithLimit(pc);
@@ -410,13 +274,12 @@ public sealed class SnowflakeRemoveTests
         if (alone) { pc.Folder = new Dictionary<string, byte[]>(StringComparer.Ordinal) { [SnowflakeLayout.MarkerName] = pc.Folder![SnowflakeLayout.MarkerName] }; }
         Dictionary<string, byte[]> before = new(pc.Folder!, StringComparer.Ordinal);
         AssertNothingTouched(pc, await RunAsync(pc), "RUNNING", before);
-        AssertNothingTouched(pc, await RunInstallersAsync(pc), "RUNNING", before);
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task AnUnmarkedFolderWithFilesIsLeftByBothRemovals(bool service)
+    public async Task AnUnmarkedFolderWithFilesIsLeft(bool service)
     {
         FakePc pc = await WithProxyAsync();
         WithLimit(pc);
@@ -424,40 +287,31 @@ public sealed class SnowflakeRemoveTests
         if (!service) { pc.ServiceState = null; }
         Dictionary<string, byte[]> before = new(pc.Folder, StringComparer.Ordinal);
         AssertLeftWhole(pc, await RunAsync(pc));
-        AssertLeftWhole(pc, await RunInstallersAsync(pc));
         Assert.Equal(before, pc.Folder);
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task TheButtonRemovesAnEmptyFolderTheInstallerLeavesIt(bool service)
+    public async Task AnEmptyFolderThatNothingProvesIsOursIsLeft(bool service)
     {
         FakePc pc = await WithProxyAsync();
         WithLimit(pc);
         pc.Folder!.Clear();   // a setup cut short before its marker
         if (!service) { pc.ServiceState = null; }
-        AssertLeftWhole(pc, await RunInstallersAsync(pc));
+        AssertLeftWhole(pc, await RunAsync(pc));
         Assert.Equal(Root, pc.FolderRoot);
-
-        Assert.True((await RunAsync(pc)).Done);
-        Assert.Null(pc.FolderRoot);
-        Assert.Null(pc.ServiceState);
-        Assert.Equal(EventSourceKind.None, pc.Source);
     }
 
     [Fact]
-    public async Task TheButtonRemovesAServiceWithNoFolderTheInstallerLeavesIt()
+    public async Task AServiceWithNoFolderThatNothingProvesIsOursIsLeft()
     {
         FakePc pc = await WithProxyAsync();
         WithLimit(pc);
         pc.FolderRoot = null;
         pc.Folder = null;
-        AssertLeftWhole(pc, await RunInstallersAsync(pc));
+        AssertLeftWhole(pc, await RunAsync(pc));
         Assert.Equal("RUNNING", pc.ServiceState);
-
-        Assert.True((await RunAsync(pc)).Done);   // it cannot share with no program, whoever set it up
-        Assert.Null(pc.ServiceState);
     }
 
     [Fact]
@@ -474,20 +328,20 @@ public sealed class SnowflakeRemoveTests
     }
 
     [Fact]
-    public async Task InstallerClearsLeftoversWithNoFolderOrService()
+    public async Task LeftoversWithNoFolderOrServiceAreCleared()
     {
         FakePc pc = await WithProxyAsync();
         WithLimit(pc);
         pc.FolderRoot = null;
         pc.Folder = null;
         pc.ServiceState = null;
-        Assert.True((await RunInstallersAsync(pc)).Done);
+        Assert.True((await RunAsync(pc)).Done);
         Assert.Equal(EventSourceKind.None, pc.Source);
         Assert.Empty(pc.Limits);
     }
 
     [Fact]
-    public async Task TheInstallersRemovalKeepsEveryCheckTheButtonsHasForAProxyPuddleJumperSetUp()
+    public async Task EveryCheckHoldsForAProxyPuddleJumperSetUp()
     {
         FakePc otherProgram = await WithProxyAsync();
         otherProgram.ImagePath = "\"C:\\Windows\\System32\\other.exe\"";
@@ -499,7 +353,7 @@ public sealed class SnowflakeRemoveTests
         otherLimit.Limits[SnowflakeProxy.SpeedLimitName(Service)] = new SpeedLimit(@"C:\Other\other.exe", 1_000_000);
         foreach ((FakePc pc, ElevatedWhy why) in new[] { (otherProgram, ElevatedWhy.NotThisProxy), (openFolder, ElevatedWhy.FolderNotSafe), (otherMarker, ElevatedWhy.NotThisProxy), (otherLimit, ElevatedWhy.NotThisProxy) })
         {
-            ElevatedResult r = await RunInstallersAsync(pc);
+            ElevatedResult r = await RunAsync(pc);
             Assert.Equal(why, r.Why);
             Assert.Equal("RUNNING", pc.ServiceState);
             Assert.NotNull(pc.FolderRoot);

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.ComponentModel;
 using System.Windows;
+using PuddleJumper.Core;
 using Sgc.Shell;
 
 namespace PuddleJumper.App;
@@ -16,10 +17,10 @@ internal interface IMainWindowHost : IShellWindow
     void OpenSettings();
 
     /// <summary>
-    /// Switches sharing back on when its settings have it off. Windows asks for permission, with the progress window over that prompt.
+    /// Starts sharing where something has to be put right first (<see cref="ControlAction.PutRight"/>). Windows asks for permission, with the progress window over that prompt.
     /// If a run's progress window is still up, brings that forward and starts nothing.
     /// </summary>
-    void SwitchOn();
+    void PutRight();
 }
 
 /// <summary>
@@ -61,7 +62,7 @@ internal static class PjShell
             () => shell.ShowWindowThen(w => w.OpenSettings()),
             () => shell.ShowWindowThen(w => w.ShowAbout()),
             shell.CloseApp,
-            () => shell.ShowWindowThen(w => w.SwitchOn()));   // Windows' permission question and the progress window belong over the window, not over nothing
+            () => shell.ShowWindowThen(w => w.PutRight()));   // Windows' permission question and the progress window belong over the window, not over nothing
     }
 }
 
@@ -105,5 +106,5 @@ internal sealed class MainWindowHost : IMainWindowHost
     public void OpenSettings() => _ = _window.OpenSettingsAsync();
 
     /// <inheritdoc />
-    public void SwitchOn() => _ = _window.SwitchOnFromTrayAsync();
+    public void PutRight() => _ = _window.PutRightFromTrayAsync();
 }

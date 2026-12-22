@@ -13,14 +13,11 @@ public enum TrayCommand
     /// <summary>Start the proxy.</summary>
     Start,
 
-    /// <summary>Pause the proxy.</summary>
-    Pause,
+    /// <summary>Stop sharing, so that it stays stopped.</summary>
+    Stop,
 
-    /// <summary>Continue the proxy after the person paused it.</summary>
-    Continue,
-
-    /// <summary>Switch the proxy on again after its settings say it is off (Windows asks for permission, as the main window's button does).</summary>
-    SwitchOn,
+    /// <summary>Start sharing where something has to be put right first: the main window does it, since Windows asks for permission.</summary>
+    PutRight,
 
     /// <summary>Show the main window and then the settings (only once a proxy is set up).</summary>
     Settings,
@@ -30,9 +27,6 @@ public enum TrayCommand
 
     /// <summary>Close Puddle Jumper itself (the proxy keeps its own state).</summary>
     Exit,
-
-    /// <summary>Pause the proxy, and close Puddle Jumper once Windows has said it is paused.</summary>
-    PauseAndExit,
 }
 
 /// <summary>One entry in the tray menu.</summary>
@@ -53,8 +47,8 @@ public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyLis
     /// <summary>What every entry that turns sharing on says: one verb in every state (the window's button says the same).</summary>
     public const string StartSharing = "Start sharing";
 
-    /// <summary>What the entry that pauses sharing and then closes says; it is there only while sharing is on and this account can pause it, beside <see cref="CloseWhileSharing"/>.</summary>
-    public const string PauseAndClose = "Pause sharing and close Puddle Jumper";
+    /// <summary>What the entry that turns it off says, as the window's button.</summary>
+    public const string StopSharing = "Stop sharing";
 
     /// <summary>What Close says while sharing is on: closing the app leaves the Windows service running, so sharing carries on.</summary>
     public const string CloseWhileSharing = "Close Puddle Jumper (sharing stays on)";
@@ -77,21 +71,19 @@ public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyLis
         List<TrayMenuItem> menu = [new("Open Puddle Jumper", TrayCommand.Open)];
         switch (action)
         {
+            case ControlAction.Start or ControlAction.PutRight when summary.StartsInWindow: break;   // what it means is said in the window, beside its button
             case ControlAction.Start: menu.Add(new(StartSharing, TrayCommand.Start)); break;
-            case ControlAction.Pause: menu.Add(new("Pause sharing", TrayCommand.Pause)); break;
-            case ControlAction.Continue: menu.Add(new(StartSharing, TrayCommand.Continue)); break;
-            case ControlAction.SwitchOn: menu.Add(new(StartSharing, TrayCommand.SwitchOn)); break;
+            case ControlAction.PutRight: menu.Add(new(StartSharing, TrayCommand.PutRight)); break;
+            case ControlAction.Stop: menu.Add(new(StopSharing, TrayCommand.Stop)); break;
         }
         // as in the window: nothing to change before it is set up, nor while it is still checking whether it is (the window's Settings is not there yet either)
         if (!summary.HasNoSharingHere && !summary.IsLooking) { menu.Add(new("Settings", TrayCommand.Settings)); }
         menu.Add(new("About Puddle Jumper", TrayCommand.About));
         menu.Add(new(sharingOn ? CloseWhileSharing : Close, TrayCommand.Exit));
-        // the two closes say what each does to sharing; pausing it first only where this account may pause it (an account without the right is offered nothing to do)
-        if (sharingOn && action == ControlAction.Pause) { menu.Add(new(PauseAndClose, TrayCommand.PauseAndExit)); }
         // The headline does not name the app, so prefix it. Trailing dots and ellipses are cut
         // so every state reads the same way for a screen reader ("Checking…" becomes "Checking").
         string tooltip = "Puddle Jumper - " + summary.Headline.TrimEnd('…', '.', ' ');
-        // A pause is the one state whose line the tray says too: the pause does not last a restart, and the tray is where a person sees "Paused" with the window closed.
+        // A stop that does not last a restart is the one state whose line the tray says too: the tray is where a person sees "Stopped" with the window closed.
         if (summary.LineInTooltip) { tooltip += ". " + summary.Line.TrimEnd('…', '.', ' '); }
         return new TrayModel(Fit(tooltip), summary.IsLooking ? null : summary.Level, menu);
     }

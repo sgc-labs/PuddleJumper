@@ -123,17 +123,17 @@ public static class SnowflakeOperations
         () => SnowflakeLogChoice.KeepingSafely(SnowflakeProxy.ConfPath));
 
     /// <summary>
-    /// What the helper does when Windows Installer removes the app: the same removal as the Remove buttons, in its own mode (<see cref="SnowflakeRemoveMode.InstallerRemovingTheApp"/>),
-    /// with bounded waits so uninstall is not held up. This is the one place that mode is made, and only <c>--remove-for-uninstall</c> reaches it, never the pipe.
+    /// What the helper does when Windows Installer removes the app: sharing is taken away whole (<see cref="SnowflakeRemove"/>),
+    /// with bounded waits so uninstall is not held up. This is the one place it is made, and only <c>--remove-for-uninstall</c> reaches it, never the pipe.
     /// Nobody is asked and no account is named, so whose sharing it is is not asked either; only a proxy proved Puddle Jumper's is removed, and a service with no folder is left too.
     /// The support log is written only if logs are not turned off.
     /// </summary>
     public static ElevatedUninstallJob UninstallRemoval { get; } = new(
-        delay => MakeRemove(new WindowsServiceManager(), new RegistryEventSources(), new ProxyFolder(delay), new WindowsSpeedLimits(), new WindowsHomeNetworkBlocks(), delay, byTheInstaller: true),
+        delay => new SnowflakeRemove(new WindowsServiceManager(), new RegistryEventSources(), new ProxyFolder(delay), SnowflakeProxy.RootPath, delay: delay, limits: new WindowsSpeedLimits(), blocks: new WindowsHomeNetworkBlocks(), records: new RegistryServiceRecords()),
         () => SnowflakeLogChoice.KeepingSafely(SnowflakeProxy.ConfPath),
         appEnder: new InstalledAppEnder(new WindowsProcessTable()),
         startEntry: StartEntryName,
-        personal: new PersonalValues(PersonalKeyPath, StartAtSignInName, CheckForNewVersionsName, VersionSeenName));
+        personal: new PersonalValues(PersonalKeyPath, StartAtSignInName, CheckForNewVersionsName, VersionSeenName, StartedSharingName));
 
     /// <summary>Name of Puddle Jumper's value in the user's Run key. The app writes it; the installer's removal deletes it.</summary>
     public const string StartEntryName = "PuddleJumper";
@@ -153,30 +153,24 @@ public static class SnowflakeOperations
     /// <summary>The value that keeps the last version of Puddle Jumper the person has seen started, such as 0.9.2, to tell a start after an update from a new install.</summary>
     public const string VersionSeenName = "VersionSeen";
 
-    /// <summary>The removal of a proxy, on the real PC's seams (the allowlist's and the installer's removal are made here, so they differ only in what is passed).</summary>
-    private static SnowflakeRemove MakeRemove(WindowsServiceManager sc, RegistryEventSources events, ProxyFolder files, WindowsSpeedLimits limits, WindowsHomeNetworkBlocks blocks, Func<TimeSpan, CancellationToken, Task>? delay = null, bool byTheInstaller = false) =>
-        new(sc, events, files, SnowflakeProxy.RootPath, delay: delay, limits: limits, byTheInstaller: byTheInstaller, blocks: blocks, records: new RegistryServiceRecords());
+    /// <summary>The value that, at 1, says that this account has started or stopped sharing before, so what sharing means is no longer the first thing said.</summary>
+    public const string StartedSharingName = "StartedSharing";
 
-    /// <summary>The allowlist, keyed by operation name.</summary>
+    /// <summary>What the app may ask the helper for, keyed by operation name: putting sharing right (Start sharing), a change of settings, and the country lists. Removal is not on it.</summary>
     /// <param name="appFolder">The folder the helper runs from (its own, already checked admin-only).</param>
     public static IReadOnlyDictionary<string, IElevatedOperation> Allowlist(string appFolder)
     {
         WindowsServiceManager sc = new();
-        RegistryEventSources events = new();
         ProxyFolder files = new();
         string root = SnowflakeProxy.RootPath;
         WindowsSpeedLimits limits = new();
-        WindowsHomeNetworkBlocks blocks = new();
-        WindowsPcInventory inventory = new();
-        IGeoIpSource geoIp = GeoIpSource(appFolder, inventory);
+        IGeoIpSource geoIp = GeoIpSource(appFolder, new WindowsPcInventory());
         IElevatedOperation[] operations =
         [
-            new SnowflakeSetup(sc, events, files, new WindowsProxyRuntime(sc), new InstalledExeSource(InstalledExePath(appFolder)), PinnedExeSha256, root, inventory: inventory, limits: limits, geoIp: geoIp, blocks: blocks, records: new RegistryServiceRecords()),
-            MakeRemove(sc, events, files, limits, blocks),
+            PutSharingRight(appFolder, byTheInstaller: false),
             new SnowflakeSettingsChange(sc, files, new ProxyConfFile(), new ProxyStatusReader(), new WindowsProxyRuntime(sc), root, limits: limits, logs: new KeptLogFiles(appFolder),
                 program: new ProxyProgramFiles(), pinnedSha256: PinnedExeSha256),
             new SnowflakeGeoIpUpdate(sc, files, new ProxyConfFile(), new ProxyLists(), geoIp, new WindowsProxyRuntime(sc), root),
-            new SnowflakeUpdate(sc, files, new ProxyConfFile(), new ProxyProgramFiles(), new InstalledExeSource(InstalledExePath(appFolder)), PinnedExeSha256, new ProxyLists(), geoIp, new WindowsProxyRuntime(sc), root, blocks: blocks, stop: new ProxyStopFile()),
         ];
         return operations.ToDictionary(o => o.Name, StringComparer.Ordinal);
     }

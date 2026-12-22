@@ -85,6 +85,9 @@ public sealed record SnowflakeReading
     /// <summary>People connected through the proxy now.</summary>
     public long ClientsNow { get; init; }
 
+    /// <summary>While <see cref="State"/> is <see cref="ProxyState.PausedByUser"/>: the person's stop as kept on file, or null when it could not be read.</summary>
+    public StopFound? Stop { get; init; }
+
     /// <summary>
     /// People matched with this proxy whose connection did not open, counted in a row since the last one that did, in this run (<c>sgc_snowflake_unopened_in_a_row</c>).
     /// 0 when the proxy does not report it.

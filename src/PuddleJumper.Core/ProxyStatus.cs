@@ -40,10 +40,16 @@ public sealed class ProxyStatus
     public bool AccountCanApprove { get; init; } = true;
 
     /// <summary>
-    /// Whether Windows lets this account start and pause sharing. Asked only for a standard account, and only when such a button would be shown.
-    /// Setup grants the right to one account, so another standard account has none.
+    /// Whether Windows lets this account start and stop sharing, asked only when such a button would be shown. The setup program lets everyone signed in at the PC;
+    /// sharing an earlier version set up lets only the account that did, until it is updated.
     /// </summary>
     public Func<bool> MayControl { get; init; } = () => true;
+
+    /// <summary>Whether this Windows account has started or stopped sharing before. Until then a stop that says no time is <see cref="SnowflakeSummary.ReadyToStart"/>.</summary>
+    public Func<bool> HasShared { get; init; } = () => true;
+
+    /// <summary>Remembers <see cref="HasShared"/> for this Windows account: called when Windows has taken its Start or its Stop.</summary>
+    public Action RememberShared { get; init; } = () => { };
 
     private DateTimeOffset _startPressed = DateTimeOffset.MinValue;
     private bool _pressing;
@@ -51,16 +57,14 @@ public sealed class ProxyStatus
     private ProxyView? _beforePress;
     private DateTimeOffset? _began;
     private bool _notInstalled;
-    private bool _programMissing;
-    private bool _leftBehind;   // the service is there, its folder is not
-    private bool _noCopy;
+    private SharingProgramState _program = SharingProgramState.Unknown;
+    private ServiceDetails _details = ServiceDetails.None;
     private bool _programBlocked;
     private bool _stopped;
     private bool _startsSoon;
     private bool _serviceUp;
     private bool _changing;   // up only in that it is not stopped: between states, so not yet (or no longer) on
-    private bool _paused;     // up, and paused by a person
-    private bool _byAnother;  // set up, under another Windows account: this one may not read its settings
+    private bool _paused;     // up, and stopped by a person
     private bool _windowShowsWhatWindowsSaid;   // a stopped or a paused service, from Windows and not from a reading
     private bool _trayShowsWhatWindowsSaid;
     private bool _shownReading;
@@ -91,7 +95,8 @@ public sealed class ProxyStatus
             return null;
         }
         bool inGrace = now - _began.Value < SignInGrace;
-        bool unpressed = _startPressed == DateTimeOffset.MinValue && !_notInstalled && !_byAnother && !_programMissing && !_leftBehind && !_programBlocked && !_pressing;
+        bool unpressed = _startPressed == DateTimeOffset.MinValue && !_notInstalled && !IsProgramMissing && !_programBlocked && !_pressing
+            && !(_details.Closed && _serviceUp && !_changing);   // on, and no reading can come: that is all there is to know
         if (reading is null && !_everRead && unpressed && !_stopped && !_paused && inGrace)
         {
             bool wasSaid = forWindow ? _windowShowsWhatWindowsSaid : _trayShowsWhatWindowsSaid;
@@ -121,80 +126,96 @@ public sealed class ProxyStatus
 
     private ProxyView ShowCore(SnowflakeReading? reading, DateTimeOffset now, bool mayStartByItself, bool startsSoon = false)
     {
+        // A reading of the stop a press is ending is older than the press.
+        bool before = _pressing && reading is { State: ProxyState.PausedByUser };
         // Starting up during the grace after an accepted Start, and for StartPatience while Windows says the service is up.
         // A press Windows has not answered yet also counts: earlier answers were about a service nobody had asked to start.
-        bool starting = reading is null
-            && (_pressing || (!_paused && now - _startPressed < StartGrace) || (_startPressed > DateTimeOffset.MinValue && _serviceUp && !_paused && now - _startPressed < StartPatience));
+        bool starting = before || (reading is null
+            && (_pressing || (!_paused && now - _startPressed < StartGrace) || (_startPressed > DateTimeOffset.MinValue && _serviceUp && !_details.Closed && !_paused && now - _startPressed < StartPatience)));
         // Started, accepted, and still no answer once the grace is over: it did not stay on (unless Windows says it is up: "silent", below).
         bool gone = reading is null && !starting && _startPressed > DateTimeOffset.MinValue;
-        if (reading is not null)
+        if (reading is not null && !before)
         {
             _startPressed = DateTimeOffset.MinValue;
             _pressing = false;   // it answered: what the press comes to no longer changes what is shown
             _pressesWaiting = 0;
             _beforePress = null;
             _notInstalled = false;
-            _programMissing = false;
-            _leftBehind = false;
+            if (IsProgramMissing || IsLeftBehind) { _program = SharingProgramState.Unknown; }   // it answers, so it is there
             _programBlocked = false;
             _stopped = false;
             _startsSoon = false;
             _serviceUp = false;
             _paused = false;
-            _byAnother = false;
+            _details = ServiceDetails.None;
             _windowShowsWhatWindowsSaid = false;
             _trayShowsWhatWindowsSaid = false;
         }
         bool notSetUp = reading is null && _notInstalled;
-        // Set up under another Windows account: nothing can be read or changed here, so say that before any press outcome.
-        bool byAnother = reading is null && _byAnother && !notSetUp;
-        // The service is there with no folder: nothing can start or be put back, and Set up would find the service. Removing it comes first.
-        bool leftBehind = reading is null && _leftBehind && !notSetUp && !byAnother && !starting;
+        // The service is there with no folder, or its program's replacement was cut short: it cannot run as it is.
+        bool damaged = reading is null && (IsLeftBehind || (_program == SharingProgramState.NeedsRepair && _stopped)) && !notSetUp && !starting;
         // The service's program is gone: nothing can start until it is put back, so say and offer that before a press outcome.
-        bool missing = reading is null && _programMissing && !notSetUp && !starting && !leftBehind;
+        bool missing = reading is null && IsProgramMissing && !notSetUp && !starting && !damaged;
+        bool off = reading is null && _stopped && _details.SwitchedOff && !notSetUp && !starting && !damaged && !missing;
         // An antivirus would not let it run: allowing it is the fix, offered until a reading, an accepted Start or the press that opens Windows Security. A program that is gone
         // outranks it: putting it back comes first.
-        bool blocked = reading is null && _programBlocked && !notSetUp && !starting && !leftBehind && !missing;
-        // Windows says a person paused it: that is known without the page, and Continue is what it takes.
-        bool paused = reading is null && _paused && !starting && !notSetUp && !leftBehind && !missing && !blocked;
+        bool blocked = reading is null && _programBlocked && !notSetUp && !starting && !damaged && !missing && !off;
+        // A person stopped it: Windows says so without the page, and a service that is not running yet has the stop on file.
+        bool paused = reading is null && (_paused || (_stopped && _details.Stop is { There: true })) && !starting && !notSetUp && !damaged && !missing && !off && !blocked;
         // The service is up but the page does not answer: not "Not running", and Start would not help. Whether it shares is unknown.
-        bool silent = reading is null && _serviceUp && !_changing && !paused && !starting && !notSetUp && !leftBehind && !missing && !blocked;
-        SnowflakeSummary summary = notSetUp ? (AccountCanApprove ? SnowflakeSummary.NotSetUp : SnowflakeSummary.NeedsAdministrator)
-            : byAnother ? SnowflakeSummary.SetUpByAnother
+        bool silent = reading is null && _serviceUp && !_changing && !paused && !starting && !notSetUp && !damaged && !missing && !blocked;
+        // Windows starts it shortly, and whether it then shares cannot be seen from this account: nothing is claimed.
+        bool unseen = reading is null && startsSoon && _details.Closed && !paused && !starting && !notSetUp && !damaged && !missing && !off && !blocked;
+        SnowflakeSummary summary = notSetUp ? SnowflakeSummary.ReadyToStart
             : starting ? SnowflakeSummary.StartingUp
-            : leftBehind ? SnowflakeSummary.LeftBehind
-            : missing ? (_noCopy ? SnowflakeSummary.ProgramAndCopyMissing : SnowflakeSummary.ProgramMissing)
+            : damaged ? SnowflakeSummary.NeedsPuttingRight
+            : missing ? (_program == SharingProgramState.NoCopy ? SnowflakeSummary.ProgramAndCopyMissing : SnowflakeSummary.ProgramMissing)
+            : off ? SnowflakeSummary.SwitchedOff
             : blocked ? SnowflakeSummary.ProgramBlocked
-            : paused ? SnowflakeSummary.PausedByPerson
-            : silent ? SnowflakeSummary.OnButSilent
+            : paused ? StoppedOrNew(_details.Stop)
+            : silent ? (_details.Closed ? SnowflakeSummary.SharingWithoutNumbers : SnowflakeSummary.OnButSilent)
+            : unseen ? SnowflakeSummary.Looking
             : gone ? SnowflakeSummary.NotStaying
             : reading is null && startsSoon ? SnowflakeSummary.StartingSoon
             : reading is null && mayStartByItself ? SnowflakeSummary.NotRunningYet
+            : reading is { State: ProxyState.PausedByUser } ? StoppedOrNew(reading.Stop)
             : SnowflakeSummary.Of(reading, now);
-        // A silent service may still be sharing, so Pause stays on offer: pausing it is never wrong, and it is the one way to be sure it is not sharing.
-        ControlAction action = notSetUp ? (AccountCanApprove ? ControlAction.SetUp : ControlAction.None) : byAnother ? ControlAction.RemoveSharing : starting ? ControlAction.None : silent ? ControlAction.Pause
-            : leftBehind ? ControlAction.RemoveLeftover
-            : missing ? (_noCopy ? ControlAction.GetUpdate : ControlAction.PutBack)
-            : blocked ? ControlAction.OpenSecurity : paused ? ControlAction.Continue : SnowflakeServiceControl.ActionFor(reading);
+        // A silent service may still be sharing, so Stop stays on offer: it is never wrong, and it is the one way to be sure it is not sharing.
+        ControlAction action = starting || unseen ? ControlAction.None
+            : notSetUp || damaged || off ? ControlAction.PutRight
+            : missing ? (_program == SharingProgramState.NoCopy ? ControlAction.GetUpdate : ControlAction.PutRight)
+            : blocked ? ControlAction.OpenSecurity
+            : paused ? ControlAction.Start
+            : silent ? ControlAction.Stop
+            : SnowflakeServiceControl.ActionFor(reading);
         ProxyView view = Offered(reading, summary, action, now);
+        if (reading is null && (notSetUp || damaged || _details.Closed) && !unseen) { view = view with { Summary = view.Summary with { HasNoSharingHere = true } }; }   // last: the words for this account are found by the state's own summary
         Current = view;
         Changed?.Invoke(view);
         return view;
     }
 
+    /// <summary>A stop as this account gets it: one that says no time, on an account that never shared, is the setup program's own, before the first Start.</summary>
+    private SnowflakeSummary StoppedOrNew(StopFound? stop) =>
+        stop is not { There: false } and not { Since: not null } && !HasShared() ? SnowflakeSummary.ReadyToStart : SnowflakeSummary.Stopped(stop);
+
     /// <summary>
-    /// The view as this account gets it. A standard account is not offered actions that need an administrator, or Start, Pause or Continue without Windows' right to them; the text says what happens instead.
+    /// The view as this account gets it. A standard account is not offered what needs an administrator, nor any account Start or Stop without Windows' right to them; the text says
+    /// what happens instead. For an administrator Start becomes <see cref="ControlAction.PutRight"/> where a plain start would leave something as it should not stay: an earlier
+    /// sharing program in place, no account that may read the numbers, or no right for this account.
     /// </summary>
     private ProxyView Offered(SnowflakeReading? reading, SnowflakeSummary summary, ControlAction action, DateTimeOffset now)
     {
-        if (AccountCanApprove) { return new(reading, summary, action, now); }
-        if (summary.More == SnowflakeSummary.PausedOnMeteredMore) { return new(reading, summary.NeedingAnAdministrator(), action, now); }
-        if (action is ControlAction.SwitchOn or ControlAction.PutBack or ControlAction.RemoveLeftover or ControlAction.RemoveSharing) { return new(reading, summary.NeedingAnAdministrator(), ControlAction.None, now); }
-        if (action == ControlAction.GetUpdate) { return new(reading, summary.AfterInstallingAsStandard(), action, now); }
-        if (action is ControlAction.Start or ControlAction.Pause or ControlAction.Continue && !MayControl())
+        if (AccountCanApprove)
         {
-            return new(reading, summary.WithoutTheButtons(), ControlAction.None, now);
+            bool old = _program is SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair or SharingProgramState.Different;
+            if (action == ControlAction.Start && (old || _details.NoReader || !MayControl())) { action = ControlAction.PutRight; }
+            else if (action == ControlAction.Stop && !MayControl()) { return new(reading, summary.WithoutTheButtons(), ControlAction.None, now); }
+            return new(reading, summary, action, now);
         }
+        if (summary.More == SnowflakeSummary.PausedOnMeteredMore) { summary = summary.NeedingAnAdministrator(); }
+        if (action == ControlAction.PutRight) { return new(reading, summary.NeedingAnAdministrator(), ControlAction.None, now); }
+        if (action is ControlAction.Start or ControlAction.Stop && !MayControl()) { return new(reading, summary.WithoutTheButtons(), ControlAction.None, now); }
         return new(reading, summary, action, now);
     }
 
@@ -224,7 +245,7 @@ public sealed class ProxyStatus
         if (_pressing) { return Current!; }
         _beforePress = Current;
         _pressing = true;
-        return ShowCore(null, at, mayStartByItself: false);
+        return ShowCore(Current?.Reading is { State: ProxyState.PausedByUser } stopped ? stopped : null, at, mayStartByItself: false);   // the numbers of stopped sharing stay on show
     }
 
     /// <summary>
@@ -258,19 +279,19 @@ public sealed class ProxyStatus
     /// <summary>Starting was accepted at this time.</summary>
     public void NoteStartAccepted(DateTimeOffset at)
     {
+        RememberShared();
         StartsAccepted++;
         _pressing = false;
         _pressesWaiting = 0;
         _beforePress = null;
         _startPressed = at;
         _notInstalled = false;
-        _programMissing = false;   // Windows found the program to start
-        _leftBehind = false;
+        if (IsProgramMissing || IsLeftBehind) { _program = SharingProgramState.Unknown; }   // Windows found the program to start
         _programBlocked = false;   // and ran it
         _stopped = false;
         _startsSoon = false;
         _paused = false;
-        _byAnother = false;
+        _details = _details with { SwitchedOff = false, StartsSoon = false, Stop = null };
         _serviceUp = false;   // what Windows said before the press is no longer news: only an answer after it says whether the service is up
     }
 
@@ -278,62 +299,43 @@ public sealed class ProxyStatus
     public void NoteNotInstalled()
     {
         _notInstalled = true;
-        _byAnother = false;
-        _leftBehind = false;   // nothing is there at all now
+        _details = ServiceDetails.None;
     }
 
     /// <summary>
-    /// Windows says the service exists but its settings are closed to this account, so another account set it up.
-    /// <see cref="SnowflakeSummary.SetUpByAnother"/> is shown until a reading or another answer from Windows. Only Remove sharing is offered, and only to an administrator.
+    /// What more is known of a service that is there (<see cref="SnowflakeServiceControl.DetailsAsync"/>), told before its state is (<see cref="NoteStopped"/>,
+    /// <see cref="NotePaused"/>, <see cref="NoteChanging"/>). A reading ends it.
     /// </summary>
-    public void NoteSetUpByAnother()
+    public void NoteDetails(ServiceDetails details)
     {
-        _byAnother = true;
+        ArgumentNullException.ThrowIfNull(details);
+        _details = details;
         _notInstalled = false;
-        _stopped = false;
-        _startsSoon = false;
-        _serviceUp = false;
-        _changing = false;
-        _paused = false;
     }
 
-    /// <summary>True once Windows has said sharing was set up under another Windows account, until a reading arrives or Windows says anything else.</summary>
-    public bool IsSetUpByAnother => _byAnother;
+    /// <summary>True once Windows has said the numbers and settings are closed to this account, until a reading arrives.</summary>
+    public bool IsClosed => _details.Closed;
 
     /// <summary>True once Windows has said there is no proxy on this PC, until a reading arrives or Start is accepted.</summary>
     public bool IsNotInstalled => _notInstalled;
 
     /// <summary>
-    /// Records whether the sharing program is gone: Windows could not find it to start, or the folder was found empty.
-    /// While nothing answers, the summary is <see cref="SnowflakeSummary.ProgramMissing"/> with <see cref="ControlAction.PutBack"/>, with no grace. A reading or accepted Start clears it.
-    /// </summary>
-    /// <param name="noCopy">True when the copy shipped with the app cannot be restored either; installing again is offered then.</param>
-    /// <returns>True when this changed what was known.</returns>
-    public bool NoteProgramMissing(bool missing, bool noCopy = false)
-    {
-        bool changed = _programMissing != missing || _noCopy != noCopy;
-        _programMissing = missing;
-        _noCopy = noCopy;
-        return changed;
-    }
-
-    /// <summary>True while the sharing program is known to be gone (<see cref="NoteProgramMissing"/>), until a reading arrives or Start is accepted.</summary>
-    public bool IsProgramMissing => _programMissing;
-
-    /// <summary>
-    /// Records whether the service is there while sharing's folder is not. While nothing answers, the summary is <see cref="SnowflakeSummary.LeftBehind"/>, ahead of a
-    /// missing program. A reading, an accepted Start, or Windows saying there is no service clears it.
+    /// Records what a look at the sharing program found: gone, half replaced, an earlier one, or the one this version comes with. One that is gone is said while nothing answers, with
+    /// no grace; an earlier one changes only what Start does. A look that could not tell changes nothing.
     /// </summary>
     /// <returns>True when this changed what was known.</returns>
-    public bool NoteLeftBehind(bool left)
+    public bool NoteProgram(SharingProgramState state)
     {
-        bool changed = _leftBehind != left;
-        _leftBehind = left;
-        return changed;
+        if (state == SharingProgramState.Unknown || state == _program) { return false; }
+        _program = state;
+        return true;
     }
 
-    /// <summary>True while the service is known to be left without its folder (<see cref="NoteLeftBehind"/>).</summary>
-    public bool IsLeftBehind => _leftBehind;
+    /// <summary>True while the sharing program is known to be gone (<see cref="NoteProgram"/>), until a reading arrives or Start is accepted.</summary>
+    public bool IsProgramMissing => _program is SharingProgramState.Missing or SharingProgramState.NoCopy;
+
+    /// <summary>True while the service is known to be there, stopped, without its folder.</summary>
+    public bool IsLeftBehind => _program == SharingProgramState.NotSetUp && _stopped && !_notInstalled;
 
     /// <summary>
     /// Records whether an antivirus blocked the sharing program (Start answered <see cref="ControlResult.ProgramBlocked"/>).
@@ -364,7 +366,6 @@ public sealed class ProxyStatus
         _serviceUp = !stopped;
         _changing = false;
         _paused = false;
-        _byAnother = false;
     }
 
     /// <summary>
@@ -377,8 +378,8 @@ public sealed class ProxyStatus
     }
 
     /// <summary>
-    /// Windows says the service is paused, which happens only when a person pauses sharing.
-    /// Shows "Paused" with Continue at once, until a reading, an accepted Start or another answer from Windows.
+    /// Windows says the service is paused, which happens only when a person stops sharing.
+    /// Shows "Stopped" with Start sharing at once, until a reading, an accepted Start or another answer from Windows.
     /// </summary>
     public void NotePaused()
     {
@@ -386,8 +387,20 @@ public sealed class ProxyStatus
         _paused = true;
     }
 
-    /// <summary>Windows accepted a Continue: what it said about a pause before that is out of date. Does nothing when Windows had not said it was paused.</summary>
-    public void NoteContinueAccepted() => _paused = false;
+    /// <summary>Windows would not start it: the service is switched off.</summary>
+    public void NoteSwitchedOff()
+    {
+        NoteStopped(true);
+        _details = _details with { SwitchedOff = true, StartsSoon = false };
+    }
+
+    /// <summary>The person's Stop was done, now: what is known of the stop until the next look.</summary>
+    public void NoteStopDone(DateTimeOffset at)
+    {
+        RememberShared();
+        NotePaused();
+        _details = _details with { Stop = _details.Closed ? null : new StopFound(true, at) };
+    }
 
     /// <summary>True after Windows said the service is stopped, until something answers or is pressed; the window polls faster then.</summary>
     public bool IsStopped => _stopped;

@@ -46,9 +46,6 @@ public enum ControlResult
     /// </summary>
     ProgramBlocked,
 
-    /// <summary>The service exists, but its settings are closed to this Windows account because another account set up sharing.</summary>
-    SetUpByAnother,
-
     /// <summary>The service is switched off in Windows (start type Disabled, ERROR_SERVICE_DISABLED): no press in the app can start it.</summary>
     SwitchedOff,
 }
@@ -59,20 +56,17 @@ public enum ControlAction
     /// <summary>Nothing to offer.</summary>
     None,
 
-    /// <summary>Start the service, which is not answering.</summary>
+    /// <summary>Start sharing: the service is started, or let go on after a stop. Windows asks nothing.</summary>
     Start,
 
-    /// <summary>Pause it.</summary>
-    Pause,
+    /// <summary>Stop sharing, so that it stays stopped until Start.</summary>
+    Stop,
 
-    /// <summary>Continue it after a pause the person made.</summary>
-    Continue,
-
-    /// <summary>Set the proxy up on this PC (it is not there yet).</summary>
-    SetUp,
-
-    /// <summary>Switch the proxy on again: it is there and answering, but its settings say it is off (needs Windows' permission, as Set up does).</summary>
-    SwitchOn,
+    /// <summary>
+    /// Start sharing where something has to be put right first: sharing is missing or damaged, is switched off, or runs an earlier program. Windows asks for
+    /// permission once, the helper does it (<see cref="SnowflakeInstall"/>), then sharing starts. The button says the same as <see cref="Start"/> and wears the shield.
+    /// </summary>
+    PutRight,
 
     /// <summary>
     /// Save a log file. The proxy retries by itself, so the person only needs the record to give to whoever helps.
@@ -87,33 +81,15 @@ public enum ControlAction
     GetUpdate,
 
     /// <summary>
-    /// Put the sharing program back from Puddle Jumper's own copy, when the service exists but its program is gone.
-    /// Needs Windows' permission, as an update does. The tray offers it through Open.
-    /// </summary>
-    PutBack,
-
-    /// <summary>
     /// Open Windows Security, where the person can allow the program that an antivirus blocked.
     /// Pressing it also brings Start back for once it is allowed. The tray offers it through Open.
     /// </summary>
     OpenSecurity,
-
-    /// <summary>
-    /// Remove what is left of sharing: the service is there but its folder is not. Runs the helper's removal (as Settings does), then Set up is offered.
-    /// Needs Windows' permission. Only the main window has it; the tray offers it through Open.
-    /// </summary>
-    RemoveLeftover,
-
-    /// <summary>
-    /// Remove sharing that another Windows account set up, so this account can set up its own. Runs the same removal as <see cref="RemoveLeftover"/>,
-    /// then Set up is offered. Needs an administrator and Windows' permission. Only the main window has it; the tray offers it through Open.
-    /// </summary>
-    RemoveSharing,
 }
 
 /// <summary>
-/// Start, Pause and Continue for the proxy's service. Puddle Jumper's setup gives the person the rights to start, stop,
-/// pause and continue it, and nothing that changes how the service is set up.
+/// Start and Stop for the proxy's service. The setup program lets everyone signed in at the PC start, pause and continue it, and nothing that changes how
+/// the service is set up; Stop is a pause, which the sharing program keeps through a restart.
 /// It calls Windows' service functions directly (<see cref="ServiceControlCalls"/>) after checking the service name,
 /// and judges each answer by Windows' error number. The probe reads state the same way (<see cref="WindowsServiceQuery"/>),
 /// never from text that a Windows in another language translates.
@@ -125,13 +101,12 @@ public static partial class SnowflakeServiceControl
     /// <summary>The action to offer for a reading, or Start when the proxy does not answer.</summary>
     public static ControlAction ActionFor(SnowflakeReading? reading) => reading is null ? ControlAction.Start : reading.State switch
     {
-        ProxyState.Running or ProxyState.Starting => ControlAction.Pause,
-        ProxyState.PausedByUser => ControlAction.Continue,
-        ProxyState.Off => ControlAction.SwitchOn,
+        ProxyState.Running or ProxyState.Starting => ControlAction.Stop,
+        ProxyState.PausedOnBattery or ProxyState.PausedOnMetered or ProxyState.PausedByCap => ControlAction.Stop,   // it goes on by itself, so stopping it is still a choice to make
+        ProxyState.PausedByUser => ControlAction.Start,
+        ProxyState.Off => ControlAction.PutRight,
         ProxyState.Error => ControlAction.SaveRecord,
-        ProxyState.PausedOnBattery or ProxyState.PausedOnMetered or ProxyState.PausedByCap => ControlAction.None,   // it continues by itself
         _ => ControlAction.GetUpdate,   // every state SnowflakeSummary.Of calls "Needs an update"
-
     };
 
     /// <summary>
@@ -139,17 +114,8 @@ public static partial class SnowflakeServiceControl
     /// NotInstalled (does not exist), or NotAllowed (Windows refuses this account a look).
     /// Failed means it could not be told otherwise, no answer came within 15 seconds, or an earlier read is still waiting for the service manager.
     /// Only state number 1 counts as stopped; any other number, documented or not, leaves the first minutes of grace as they were.
-    /// For the proxy's own service, settings closed to this account give SetUpByAnother.
     /// </summary>
-    public static async Task<ControlResult> ProbeAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) =>
-        ForThisAccount(await ProbeAsync(ThisPc, service, cancel).ConfigureAwait(false), service == SnowflakeProxy.ServiceName ? SnowflakeProxy.SettingsRefused : static () => false);
-
-    /// <summary>
-    /// Turns a probe result into <see cref="ControlResult.SetUpByAnother"/> when the service exists but Windows refuses this account its settings.
-    /// Other results pass through and the settings are not read.
-    /// </summary>
-    internal static ControlResult ForThisAccount(ControlResult probed, Func<bool> settingsRefused) =>
-        probed is (ControlResult.Done or ControlResult.Paused or ControlResult.NotRunning or ControlResult.Changing) && settingsRefused() ? ControlResult.SetUpByAnother : probed;
+    public static Task<ControlResult> ProbeAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => ProbeAsync(ThisPc, service, cancel);
 
     /// <summary>
     /// The probe with the query and time limit passed in, so tests can check the mapping.
@@ -326,49 +292,25 @@ public static partial class SnowflakeServiceControl
         }
     }
 
-    /// <summary>Starts the service.</summary>
-    public static Task<ControlResult> StartAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => RunAsync(ServiceRequest.Start, service, cancel);
-
-    /// <summary>Pauses the service.</summary>
-    public static Task<ControlResult> PauseAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => RunAsync(ServiceRequest.Pause, service, cancel);
-
-    /// <summary>Continues a paused service.</summary>
-    public static Task<ControlResult> ContinueAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => RunAsync(ServiceRequest.Continue, service, cancel);
-
-    /// <summary>
-    /// What a refused start says: sharing is switched off in Windows, and only removing sharing and setting it up again puts it back.
-    /// Longer than the hero line's eight words, which the tests allow for this one sentence: here, being clear beats being short.
-    /// </summary>
-    public const string SwitchedOffInWindows = "Sharing is switched off in Windows. Remove sharing in Settings, then start sharing again.";
-
-    /// <summary>A plain sentence for a result, shown in the window (in place of the hero line, so held to its eight words by the tests, all but <see cref="SwitchedOffInWindows"/>) and the tray notification. Empty for Done.</summary>
+    /// <summary>A plain sentence for a result, shown in the window (in place of the hero line, so held to its eight words by the tests) and the tray notification. Empty for Done.</summary>
     /// <param name="result">What Windows answered.</param>
     /// <param name="action">What was pressed: a refusal says what did not happen, and what to do, by it.</param>
     public static string Sentence(ControlResult result, ControlAction action = ControlAction.None) => result switch
     {
         ControlResult.Done => string.Empty,
-        ControlResult.NotAllowed => "Use the Windows account that first started sharing.",
-        ControlResult.NotInstalled => "Sharing has not been started on this PC.",
+        ControlResult.NotAllowed => "Windows does not let this account do that.",
+        ControlResult.NotInstalled => "Sharing is missing from this PC.",
         ControlResult.NotRunning => "Sharing is not running right now.",
-        ControlResult.Refused => Refusal(action),
+        ControlResult.Refused => action switch
+        {
+            ControlAction.Stop => "Sharing was not stopped. Try again shortly.",
+            ControlAction.Start => "Sharing did not start. Try again shortly.",
+            _ => Sentence(ControlResult.Failed),
+        },
         ControlResult.ProgramMissing => "Snowflake is missing from this PC.",
         ControlResult.ProgramBlocked => "Your antivirus stopped Snowflake from starting.",
-        ControlResult.SwitchedOff => SwitchedOffInWindows,
+        ControlResult.SwitchedOff => SnowflakeSummary.SwitchedOffLine,
         _ => "Windows did not take that, so try again.",
-    };
-
-    /// <summary>
-    /// A refusal, by what was pressed. Windows refuses a start only when the service is switched off in Windows
-    /// (ERROR_SERVICE_DISABLED), which waiting does not change and which removing sharing and setting it up again does;
-    /// it refuses a pause or a continue that the service does not take at that moment (ERROR_INVALID_SERVICE_CONTROL),
-    /// which it takes once it is done changing.
-    /// </summary>
-    private static string Refusal(ControlAction action) => action switch
-    {
-        ControlAction.Pause => "Sharing was not paused. Try again shortly.",
-        ControlAction.Continue => "Sharing did not start. Try again shortly.",
-        ControlAction.Start => SwitchedOffInWindows,
-        _ => Sentence(ControlResult.Failed),
     };
 
     /// <summary>Windows' error number for a start, pause or continue (0 when it was accepted) as a result.</summary>
@@ -381,7 +323,8 @@ public static partial class SnowflakeServiceControl
         5 => ControlResult.NotAllowed,                    // ERROR_ACCESS_DENIED
         1060 => ControlResult.NotInstalled,               // ERROR_SERVICE_DOES_NOT_EXIST
         1062 => ControlResult.NotRunning,                 // ERROR_SERVICE_NOT_ACTIVE
-        1052 or 1058 => ControlResult.Refused,            // ERROR_INVALID_SERVICE_CONTROL; ERROR_SERVICE_DISABLED: retrying will not help
+        1052 => ControlResult.Refused,                    // ERROR_INVALID_SERVICE_CONTROL: not in its state just now
+        1058 => ControlResult.SwitchedOff,                // ERROR_SERVICE_DISABLED: trying again will not help
         _ => ControlResult.Failed,
     };
 
@@ -389,25 +332,6 @@ public static partial class SnowflakeServiceControl
     {
         ArgumentNullException.ThrowIfNull(service);
         if (!ServiceNamePattern().IsMatch(service)) { throw new ArgumentException($"Not a service name: '{service}'.", nameof(service)); }
-    }
-
-    /// <summary>
-    /// Asks the service manager on a worker thread, since it can be slow, and waits at most <see cref="Wait"/>.
-    /// A call still going after that ends on its own, holding one thread and two handles until Windows answers.
-    /// </summary>
-    internal static async Task<ControlResult> RunAsync(ServiceRequest request, string service, CancellationToken cancel, TimeSpan? wait = null)
-    {
-        CheckName(service);
-        cancel.ThrowIfCancellationRequested();
-        Task<int> call = Task.Run(() => ServiceControlCalls.Send(service, request), CancellationToken.None);
-        try
-        {
-            return ResultOf(await call.WaitAsync(wait ?? Wait, cancel).ConfigureAwait(false));
-        }
-        catch (TimeoutException)
-        {
-            return ControlResult.Failed;   // the time limit is a failure; the caller's cancel is theirs to see
-        }
     }
 
     [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\\z", RegexOptions.CultureInvariant)]

@@ -35,25 +35,23 @@ internal static class RefusalFixes
     /// Runs one helper operation behind the progress window, offering a fix if the helper is refused. Every button that needs the helper goes through here.
     /// The window ends by naming the job: <paramref name="headlines"/>, or the ones for the operation (<see cref="HeadlinesFor"/>).
     /// </summary>
-    internal static Task<ElevatedOutcome> RunWithProgress(Window owner, string helper, string operation, IReadOnlyDictionary<string, JsonElement> args, CancellationToken cancel, ProgressHeadlines? headlines = null)
+    /// <param name="start">Starts sharing once the helper is done, behind the same progress window, which then ends by what the start came to; or null.</param>
+    internal static async Task<ElevatedOutcome> RunWithProgress(Window owner, string helper, string operation, IReadOnlyDictionary<string, JsonElement> args, CancellationToken cancel, ProgressHeadlines? headlines = null, Func<CancellationToken, Task<ControlResult>>? start = null)
     {
-        if (TestRun is { } fake) { return fake(operation, args); }
+        if (TestRun is { } fake) { return await ThenStart(await fake(operation, args), start, cancel); }
         RealPc.Counts.Reached(RealPcSeam.ElevatedHelper);   // the real one asks Windows for permission and starts the helper: a test never gets here
-        return ElevatedFlow.RunAsync(owner, async (progress, c) => WithThisAppsButtons(await ElevatedLauncher.RunAsync(helper, operation, args, new RunAsHelperStarter(KeepsSupportLog(args)), progress, c, findFix: Find, installAgain: InstallAgain)), cancel, MainWindow.AppName, Apply, headlines ?? HeadlinesFor(operation));
+        return await ElevatedFlow.RunAsync(owner, async (progress, c) => await ThenStart(await ElevatedLauncher.RunAsync(helper, operation, args, new RunAsHelperStarter(KeepsSupportLog(args)), progress, c, findFix: Find, installAgain: InstallAgain), start, c),
+            cancel, MainWindow.AppName, Apply, headlines ?? HeadlinesFor(operation));
     }
 
-    /// <summary>What to do when sharing's saved settings cannot be read, by the buttons this app has: short enough that the progress window shows all of it.</summary>
-    internal const string SettingsNotUsable = "Saved settings could not be read. Remove sharing, then start sharing again.";
-
-    /// <summary>The library says to press Stop sharing, then Start sharing, which this app does not have until #278: this goes then.</summary>
-    internal static ElevatedOutcome WithThisAppsButtons(ElevatedOutcome outcome)
+    /// <summary>The outcome of a helper run that is followed by a start of sharing: what the start came to, when the helper is done and Windows did not take the start.</summary>
+    internal static async Task<ElevatedOutcome> ThenStart(ElevatedOutcome outcome, Func<CancellationToken, Task<ControlResult>>? start, CancellationToken cancel)
     {
         ArgumentNullException.ThrowIfNull(outcome);
-        return outcome.Result.Why == ElevatedWhy.SettingsNotUsable ? outcome with { Result = outcome.Result with { Reason = SettingsNotUsable, Why = ElevatedWhy.None } } : outcome;
+        if (start is null || !outcome.Result.Done) { return outcome; }
+        ControlResult result = await start(cancel);
+        return result == ControlResult.Done ? outcome : outcome with { Result = new ElevatedResult(false, SnowflakeServiceControl.Sentence(result, ControlAction.Start), Undone: false) };
     }
-
-    /// <summary>How the progress window ends after Set up.</summary>
-    internal static ProgressHeadlines SetUp { get; } = new("Sharing has started", "Sharing did not start");
 
     /// <summary>How it ends after Start sharing.</summary>
     internal static ProgressHeadlines StartSharing { get; } = new("Sharing has started", "Sharing did not start");
@@ -64,41 +62,20 @@ internal static class RefusalFixes
     /// <summary>How it ends after Delete logs, when deleting them is all the save does.</summary>
     internal static ProgressHeadlines LogsDeleted { get; } = new("The logs are deleted", "The logs were not deleted");
 
-    /// <summary>How it ends after Remove sharing.</summary>
-    internal static ProgressHeadlines Removed { get; } = new("Sharing is removed", "Sharing was not removed");
-
-    /// <summary>How it ends after Update Snowflake.</summary>
-    internal static ProgressHeadlines Updated { get; } = new("Snowflake is updated", "Snowflake was not updated");
-
-    /// <summary>How it ends after Replace Snowflake (a different version in use, which may be newer, so not an update).</summary>
-    internal static ProgressHeadlines Replaced { get; } = new("Snowflake is replaced", "Snowflake was not replaced");
-
-    /// <summary>How it ends after Put back Snowflake (its program was gone).</summary>
-    internal static ProgressHeadlines PutBack { get; } = new("Snowflake is back", "Snowflake was not put back");
-
-    /// <summary>The headlines for the one job the Update, Replace and Put back Snowflake buttons all run, by what the sharing program was when it was pressed.</summary>
-    internal static ProgressHeadlines SharingHeadlinesFor(SharingProgramState state) => state switch
-    {
-        SharingProgramState.Different => Replaced,
-        SharingProgramState.Missing => PutBack,
-        _ => Updated,
-    };
-
     /// <summary>How it ends after adding or updating the list of countries.</summary>
     internal static ProgressHeadlines Countries { get; } = new("The list of countries is updated", "The list of countries was not updated");
 
     /// <summary>Every job's headlines, for the tests that hold them to the wording rules.</summary>
-    internal static IReadOnlyList<ProgressHeadlines> AllHeadlines { get; } = [SetUp, StartSharing, Saved, LogsDeleted, Removed, Updated, Replaced, PutBack, Countries];
+    internal static IReadOnlyList<ProgressHeadlines> AllHeadlines { get; } = [StartSharing, Saved, LogsDeleted, Countries];
 
     /// <summary>The headlines for a save in Settings: deleting the logs, when that is all it does (logs turned off with them), else a save.</summary>
     internal static ProgressHeadlines SaveHeadlinesFor(IReadOnlyDictionary<string, JsonElement> changes) =>
         changes.ContainsKey("deleteLogs") && changes.Keys.All(k => k is "deleteLogs" or "keepLogs") ? LogsDeleted : Saved;
 
-    /// <summary>The headlines for an operation the helper runs; a settings change is a save. Start sharing and Update Snowflake pass their own (only Settings and the main window may name the update).</summary>
+    /// <summary>The headlines for an operation the helper runs; a settings change is a save.</summary>
     internal static ProgressHeadlines HeadlinesFor(string operation) => operation switch
     {
-        SnowflakeSetup.OperationName => SetUp,
-        SnowflakeRemove.OperationName => Removed,
+        SnowflakeInstall.OperationName => StartSharing,
         SnowflakeGeoIpUpdate.OperationName => Countries,
         SnowflakeSettingsChange.OperationName => Saved,
         _ => ProgressHeadlines.Plain,

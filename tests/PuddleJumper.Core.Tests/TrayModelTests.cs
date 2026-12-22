@@ -10,8 +10,7 @@ public sealed class TrayModelTests
     [Fact]
     public void BothCloseLinesAreTheFormsTheDesignSystemGives()
     {
-        // DESIGN_SYSTEM.md section 8: "Close <App>", or while something carries on without the app, "Close <App> (<what> stays on)", with this app's line as the example.
-        // The design has no pause in the menu any more; this app's second item, "Pause sharing and close", goes when Start and Stop replace the pause (#278)
+        // DESIGN_SYSTEM.md section 8: "Close <App>", or while something carries on without the app, "Close <App> (<what> stays on)", with this app's line as the example
         string doc = File.ReadAllText(Path.Combine(RepoRoot.Library, "DESIGN_SYSTEM.md"));
         int from = doc.IndexOf("## 8. Tray", StringComparison.Ordinal), to = doc.IndexOf("## 9.", from + 1, StringComparison.Ordinal);
         Assert.True(from >= 0 && to > from, "DESIGN_SYSTEM.md has no section 8, Tray");
@@ -20,23 +19,21 @@ public sealed class TrayModelTests
         Assert.Contains($"\"{TrayModel.CloseWhileSharing}\"", tray, StringComparison.Ordinal);
         Assert.Equal("Close Puddle Jumper", TrayModel.Close);
         Assert.Equal(TrayModel.Close + " (sharing stays on)", TrayModel.CloseWhileSharing);
-        Assert.Equal("Pause sharing and close Puddle Jumper", TrayModel.PauseAndClose);
         Assert.Contains($"\"{TrayModel.StartSharing}\"", tray, StringComparison.Ordinal);   // the one verb that turns sharing on, in every state
     }
 
     [Fact]
     public void TheTooltipNamesTheAppAndSaysWhatItIsDoing()
     {
-        TrayModel m = TrayModel.Of(Running, ControlAction.Pause);
+        TrayModel m = TrayModel.Of(Running, ControlAction.Stop);
         Assert.Equal("Puddle Jumper - Ready to share", m.Tooltip);   // whose it is, then the statement; the line is for the window
         Assert.Equal(SummaryLevel.Good, m.Level);
     }
 
     [Theory]
     [InlineData(ControlAction.Start, "Start sharing", TrayCommand.Start)]
-    [InlineData(ControlAction.Pause, "Pause sharing", TrayCommand.Pause)]
-    [InlineData(ControlAction.Continue, "Start sharing", TrayCommand.Continue)]   // one verb turns sharing on in every state
-    [InlineData(ControlAction.SwitchOn, "Start sharing", TrayCommand.SwitchOn)]   // sharing was switched off in its settings: the tray can switch it on again
+    [InlineData(ControlAction.Stop, "Stop sharing", TrayCommand.Stop)]
+    [InlineData(ControlAction.PutRight, "Start sharing", TrayCommand.PutRight)]   // one verb turns sharing on in every state
     public void TheMenuOffersOnlyWhatWorksNow(ControlAction action, string text, TrayCommand command)
     {
         TrayModel m = TrayModel.Of(Running, action);
@@ -45,23 +42,24 @@ public sealed class TrayModelTests
     }
 
     [Fact]
-    public void WhileSharingIsOnTheTwoClosesSayWhatHappensToSharing()
+    public void WhileSharingIsOnCloseSaysThatItStaysOn()
     {
-        TrayModel on = TrayModel.Of(Running, ControlAction.Pause, sharingOn: true);
-        Assert.Equal(
-            [("Close Puddle Jumper (sharing stays on)", TrayCommand.Exit), ("Pause sharing and close Puddle Jumper", TrayCommand.PauseAndExit)],
-            on.Menu.TakeLast(2).Select(i => (i.Text, i.Command)).ToArray());
-        TrayModel off = TrayModel.Of(Running, ControlAction.Continue, sharingOn: false);
-        Assert.Equal(("Close Puddle Jumper", TrayCommand.Exit), (off.Menu[^1].Text, off.Menu[^1].Command));   // nothing carries on: one plain Close
-        Assert.DoesNotContain(off.Menu, i => i.Command == TrayCommand.PauseAndExit);
+        TrayModel on = TrayModel.Of(Running, ControlAction.Stop, sharingOn: true);
+        Assert.Equal(("Close Puddle Jumper (sharing stays on)", TrayCommand.Exit), (on.Menu[^1].Text, on.Menu[^1].Command));
+        Assert.Equal([TrayCommand.Open, TrayCommand.Stop, TrayCommand.Settings, TrayCommand.About, TrayCommand.Exit], on.Menu.Select(i => i.Command).ToArray());   // one Stop, one Close
+        TrayModel off = TrayModel.Of(Running, ControlAction.Start, sharingOn: false);
+        Assert.Equal(("Close Puddle Jumper", TrayCommand.Exit), (off.Menu[^1].Text, off.Menu[^1].Command));
     }
 
-    [Fact]
-    public void AnAccountThatCannotPauseSharingIsNotOfferedToStopItOnClosing()
+    [Theory]
+    [InlineData(ControlAction.Start)]
+    [InlineData(ControlAction.PutRight)]
+    public void AFirstStartIsMadeInTheWindowWhereItsWordsAre(ControlAction action)
     {
-        TrayModel m = TrayModel.Of(Running, ControlAction.None, sharingOn: true);   // sharing set up from another account: this one may not pause it
-        Assert.DoesNotContain(m.Menu, i => i.Command == TrayCommand.PauseAndExit);
-        Assert.Equal(("Close Puddle Jumper (sharing stays on)", TrayCommand.Exit), (m.Menu[^1].Text, m.Menu[^1].Command));   // closing still says sharing carries on
+        TrayModel m = TrayModel.Of(SnowflakeSummary.ReadyToStart, action);
+        Assert.DoesNotContain(m.Menu, i => i.Command is TrayCommand.Start or TrayCommand.PutRight);
+        Assert.Equal((TrayCommand.Open, TrayCommand.Exit), (m.Menu[0].Command, m.Menu[^1].Command));
+        Assert.Equal("Puddle Jumper - Ready to start", m.Tooltip);
     }
 
     [Fact]
@@ -88,35 +86,30 @@ public sealed class TrayModelTests
         SnowflakeReading reading = new() { State = state, ClientsNow = 0, BrokerOk = true };
         SnowflakeSummary summary = SnowflakeSummary.Of(reading);
         TrayModel m = TrayModel.Of(new ProxyView(reading, summary, SnowflakeServiceControl.ActionFor(reading), DateTimeOffset.UnixEpoch));
-        TrayMenuItem close = on ? m.Menu[^2] : m.Menu[^1];
+        TrayMenuItem close = m.Menu[^1];
         Assert.Equal(TrayCommand.Exit, close.Command);
         Assert.Equal(on ? "Close Puddle Jumper (sharing stays on)" : "Close Puddle Jumper", close.Text);
-        Assert.Equal(on, m.Menu.Any(i => i.Command == TrayCommand.PauseAndExit));   // and the entry that pauses it first is there only then
     }
 
     [Fact]
     public void CloseClaimsNothingWithoutAReading()
     {
-        // no reading: not set up, not answering, or a silent service whose sharing is unknown (Pause is still offered then)
-        foreach ((SnowflakeSummary s, ControlAction a) in new[] { (SnowflakeSummary.OnButSilent, ControlAction.Pause), (SnowflakeSummary.Of(null), ControlAction.Start), (SnowflakeSummary.NotSetUp, ControlAction.SetUp), (SnowflakeSummary.Looking, ControlAction.None) })
+        // no reading: not set up, not answering, or a silent service whose sharing is unknown (Stop is still offered then)
+        foreach ((SnowflakeSummary s, ControlAction a) in new[] { (SnowflakeSummary.OnButSilent, ControlAction.Stop), (SnowflakeSummary.Of(null), ControlAction.Start), (SnowflakeSummary.ReadyToStart, ControlAction.PutRight), (SnowflakeSummary.Looking, ControlAction.None) })
         {
             Assert.Equal("Close Puddle Jumper", TrayModel.Of(new ProxyView(null, s, a, DateTimeOffset.UnixEpoch)).Menu[^1].Text);
         }
     }
 
     [Fact]
-    public void SettingsIsOfferedOnceAProxyIsSetUpAndNotBefore()
+    public void SettingsIsOfferedOnlyWhereThereAreSettingsToSee()
     {
-        TrayModel notSetUp = TrayModel.Of(SnowflakeSummary.NotSetUp, ControlAction.SetUp);
-        Assert.DoesNotContain(notSetUp.Menu, i => i.Command == TrayCommand.Settings);   // the same as the window's Settings button
-        Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.Exit], notSetUp.Menu.Select(i => i.Command).ToArray());
-        TrayModel standard = TrayModel.Of(SnowflakeSummary.NeedsAdministrator, ControlAction.None);   // a standard account's
-        Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.Exit], standard.Menu.Select(i => i.Command).ToArray());
-        TrayModel another = TrayModel.Of(SnowflakeSummary.SetUpByAnother, ControlAction.RemoveSharing);   // sharing another account set up: removal is only in the window
-        Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.Exit], another.Menu.Select(i => i.Command).ToArray());
-        TrayModel anotherStandard = TrayModel.Of(SnowflakeSummary.SetUpByAnotherStandard, ControlAction.None);
-        Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.Exit], anotherStandard.Menu.Select(i => i.Command).ToArray());
-        foreach (ControlAction action in new[] { ControlAction.None, ControlAction.Start, ControlAction.Pause, ControlAction.Continue })
+        // the same as the window's Settings button: nothing is there, or another Windows account's sharing keeps its settings closed
+        TrayModel none = TrayModel.Of(SnowflakeSummary.ReadyToStart with { HasNoSharingHere = true }, ControlAction.PutRight);
+        Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.Exit], none.Menu.Select(i => i.Command).ToArray());
+        TrayModel another = TrayModel.Of(SnowflakeSummary.SharingWithoutNumbers, ControlAction.Stop);
+        Assert.Equal([TrayCommand.Open, TrayCommand.Stop, TrayCommand.About, TrayCommand.Exit], another.Menu.Select(i => i.Command).ToArray());
+        foreach (ControlAction action in new[] { ControlAction.None, ControlAction.Start, ControlAction.Stop, ControlAction.PutRight })
         {
             TrayMenuItem settings = Assert.Single(TrayModel.Of(Running, action).Menu, i => i.Command == TrayCommand.Settings);
             Assert.Equal("Settings", settings.Text);
@@ -181,23 +174,32 @@ public sealed class TrayModelTests
         yield return SnowflakeSummary.StartingSoon;
         yield return SnowflakeSummary.StartingUp;
         yield return SnowflakeSummary.NotStaying;
-        yield return SnowflakeSummary.NotSetUp;
-        yield return SnowflakeSummary.NeedsAdministrator;
-        yield return SnowflakeSummary.SetUpByAnother;
+        yield return SnowflakeSummary.ReadyToStart;
+        yield return SnowflakeSummary.SharingWithoutNumbers;
         yield return SnowflakeSummary.OnButSilent;
-        yield return SnowflakeSummary.PausedByPerson;
+        yield return SnowflakeSummary.ProgramMissing;
+        yield return SnowflakeSummary.ProgramAndCopyMissing;
+        yield return SnowflakeSummary.NeedsPuttingRight;
+        yield return SnowflakeSummary.ProgramBlocked;
+        yield return SnowflakeSummary.SwitchedOff;
+        yield return SnowflakeSummary.Stopped(new StopFound(true));
+        yield return SnowflakeSummary.Stopped(new StopFound(true, DateTimeOffset.UnixEpoch));
+        yield return EndsAtARestart;
     }
 
     [Fact]
-    public void APausedTooltipSaysThatARestartEndsThePauseAndNoOtherStateAddsItsLine()
+    public void OnlyAStopThatEndsAtARestartAddsItsLineToTheTooltip()
     {
-        Assert.Equal("Puddle Jumper - Paused. A restart of this PC ends the pause", TrayModel.Of(SnowflakeSummary.PausedByPerson, ControlAction.Continue).Tooltip);   // #252: the window says it under "Paused"; the tray, with the window closed, says it too
-        // the line stays the window's for every other state ("Ready to share" says its line in the window only), and every tooltip fits Windows' limit
-        foreach (SnowflakeSummary s in EveryState().Where(s => !ReferenceEquals(s, SnowflakeSummary.PausedByPerson)))
+        Assert.Equal("Puddle Jumper - Stopped. Stopped until this PC restarts", TrayModel.Of(EndsAtARestart, ControlAction.Start).Tooltip);   // #252: the tray, with the window closed, says it too
+        // the line stays the window's for every other state, and every tooltip fits Windows' limit
+        foreach (SnowflakeSummary s in EveryState().Where(s => s != EndsAtARestart))
         {
             Assert.DoesNotContain(". ", TrayModel.Of(s, ControlAction.None).Tooltip, StringComparison.Ordinal);
         }
     }
+
+    /// <summary>A stop an earlier sharing program keeps only while it runs.</summary>
+    private static readonly SnowflakeSummary EndsAtARestart = SnowflakeSummary.Stopped(new StopFound(false));
 
     [Fact]
     public void EveryStateIsNamedAfterTheAppWithNoStop()

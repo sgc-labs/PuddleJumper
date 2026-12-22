@@ -72,7 +72,7 @@ public sealed class SnowflakeSharingSwitchTests
     {
         Standin pc = new(Stopped) { StartError = 1058 };
         Assert.Equal(ControlResult.SwitchedOff, await StartAsync(pc));
-        Assert.Equal(SnowflakeServiceControl.SwitchedOffInWindows, SnowflakeServiceControl.Sentence(ControlResult.SwitchedOff));
+        Assert.Equal(SnowflakeSummary.SwitchedOffLine, SnowflakeServiceControl.Sentence(ControlResult.SwitchedOff));
     }
 
     [Theory]

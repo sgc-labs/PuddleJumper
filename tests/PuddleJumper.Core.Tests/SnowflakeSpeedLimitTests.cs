@@ -215,7 +215,7 @@ public sealed class SnowflakeSpeedLimitTests
     public async Task RemovingTheProxyTakesAwayItsLimitToo()
     {
         FakePc pc = await WithProxyAsync(5);
-        Assert.True((await RunAsync(Remove(pc), FakePc.OwnMode, ("userSid", FakePc.UserSid))).Done);
+        Assert.True((await RunAsync(Remove(pc))).Done);
         Assert.Empty(pc.Limits);
         Assert.Null(pc.ServiceState);
     }
@@ -225,13 +225,13 @@ public sealed class SnowflakeSpeedLimitTests
     {
         FakePc pc = await WithProxyAsync(5);
         pc.FindLimitFault = new System.Management.ManagementException();
-        Assert.True((await RunAsync(Remove(pc), FakePc.OwnMode, ("userSid", FakePc.UserSid))).Done);
+        Assert.True((await RunAsync(Remove(pc))).Done);
         Assert.Null(pc.ServiceState);
         Assert.Null(pc.FolderRoot);
         Assert.DoesNotContain("limit-remove", pc.Log);   // one that could not be looked at is not touched
 
         pc.FindLimitFault = null;
-        Assert.True((await RunAsync(Remove(pc), FakePc.OwnMode, ("userSid", FakePc.UserSid))).Done);   // removing again, once Windows answers, takes what is left
+        Assert.True((await RunAsync(Remove(pc))).Done);   // removing again, once Windows answers, takes what is left
         Assert.Empty(pc.Limits);
     }
 
@@ -240,7 +240,7 @@ public sealed class SnowflakeSpeedLimitTests
     {
         FakePc pc = await WithProxyAsync(5);
         (pc.FailRemoveLimit, pc.RemoveLimitFault) = (true, new System.Management.ManagementException());
-        Assert.True((await RunAsync(Remove(pc), FakePc.OwnMode, ("userSid", FakePc.UserSid))).Done);
+        Assert.True((await RunAsync(Remove(pc))).Done);
         Assert.Null(pc.ServiceState);
         Assert.Null(pc.FolderRoot);   // the files go too: the service is gone by then
     }
@@ -258,7 +258,7 @@ public sealed class SnowflakeSpeedLimitTests
     {
         FakePc pc = await WithProxyAsync(null);
         pc.Limits[Name] = new SpeedLimit(@"C:\Other\x.exe", 1);
-        ElevatedResult r = await RunAsync(Remove(pc), FakePc.OwnMode, ("userSid", FakePc.UserSid));
+        ElevatedResult r = await RunAsync(Remove(pc));
         Assert.False(r.Done);
         Assert.Equal(ElevatedWhy.NotThisProxy, r.Why);
         Assert.Equal("RUNNING", pc.ServiceState);

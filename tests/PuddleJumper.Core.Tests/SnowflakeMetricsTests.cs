@@ -161,12 +161,13 @@ public sealed class SnowflakeMetricsTests : IDisposable
     }
 
     [Fact]
-    public void NotStayingAndNotSetUpHaveTheirOwnWords()
+    public void NotStayingAndReadyToStartHaveTheirOwnWords()
     {
         Assert.Equal("Did not stay on", SnowflakeSummary.NotStaying.Headline);
         Assert.Equal("Start it again.", SnowflakeSummary.NotStaying.Line);
-        Assert.Equal("Not sharing yet", SnowflakeSummary.NotSetUp.Headline);
-        Assert.Equal("Help people get past internet censorship.", SnowflakeSummary.NotSetUp.Line);
+        Assert.Equal("Ready to start", SnowflakeSummary.ReadyToStart.Headline);
+        Assert.Equal("People whose internet is censored will connect through this PC. They can see its internet address.", SnowflakeSummary.ReadyToStart.Line);
+        Assert.Contains("until you press Stop sharing", SnowflakeSummary.ReadyToStart.More, StringComparison.Ordinal);   // it carries on after a restart: said before the first start
     }
 
     [Fact]
@@ -259,17 +260,14 @@ public sealed class SnowflakeMetricsTests : IDisposable
     public void TheVpnAdviceClaimsNoMoreThanTheReadme()
     {
         string vpn = SnowflakeSummary.VpnMore;
-        Assert.Contains("pause sharing while the VPN is connected", vpn, StringComparison.Ordinal);   // the README's advice, and a button the window has
-        Assert.Contains("while the VPN is connected", vpn, StringComparison.Ordinal);   // not "it": a PC or a VPN, a beginner cannot tell which
+        Assert.StartsWith("Stop sharing while a VPN is connected. Press Start sharing afterwards.", vpn, StringComparison.Ordinal);   // the README's advice, and the two buttons the window has
         Assert.DoesNotContain("reach a VPN", vpn, StringComparison.Ordinal);
-        Assert.Contains("as the Tor Project asks", vpn, StringComparison.Ordinal);   // what the Tor Project asks, in its name
         Assert.DoesNotContain("guess", vpn, StringComparison.OrdinalIgnoreCase);   // no reason of our own in the window
-        Assert.Contains("A pause lasts until you press Start sharing or this PC restarts.", vpn, StringComparison.Ordinal);   // the host keeps a pause in memory only (PausedMore says the same)
-        foreach (string claim in new[] { "detect", "found", "blocked", "stop", "turn off", "turn the VPN off", "service", "relay" })
+        foreach (string claim in new[] { "detect", "found", "blocked", "turn off", "turn the VPN off", "service", "relay" })
         {
-            Assert.DoesNotContain(claim, vpn, StringComparison.OrdinalIgnoreCase);   // the app does not look for a VPN, does not stop anyone, and a beginner is told no jargon
+            Assert.DoesNotContain(claim, vpn, StringComparison.OrdinalIgnoreCase);   // the app does not look for a VPN, and a beginner is told no jargon
         }
-        Assert.InRange(vpn.Split(' ').Length, 20, 40);   // kept short: it is behind Learn more
+        Assert.InRange(vpn.Split(' ').Length, 10, 25);   // kept short: it is behind Learn more
     }
 
     // The advice is for the states where sharing works. A warning's Learn more is about the server that did not answer (nothing in the code ties that to a VPN), a pause's and a
@@ -462,7 +460,8 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [Fact]
     public void EveryHeadlineAndLineKeepToTheWordLimits()
     {
-        List<SnowflakeSummary> all = [SnowflakeSummary.Of(null), SnowflakeSummary.Looking, SnowflakeSummary.StartingUp, SnowflakeSummary.NotStaying, SnowflakeSummary.NotSetUp, SnowflakeSummary.NeedsAdministrator];
+        List<SnowflakeSummary> all = [SnowflakeSummary.Of(null), SnowflakeSummary.Looking, SnowflakeSummary.StartingUp, SnowflakeSummary.NotStaying, SnowflakeSummary.SharingWithoutNumbers, SnowflakeSummary.ProgramMissing, SnowflakeSummary.ProgramAndCopyMissing,
+            SnowflakeSummary.NeedsPuttingRight, SnowflakeSummary.SwitchedOff, SnowflakeSummary.Stopped(new StopFound(true)), SnowflakeSummary.Stopped(new StopFound(false)), SnowflakeSummary.ReadyToStart.NeedingAnAdministrator()];
         foreach (string state in new[] { "starting", "running", "paused_user", "paused_battery", "paused_metered", "paused_cap", "off", "error", "x" })
         {
             foreach (string replace in new[] { string.Empty, "sgc_snowflake_broker_ok 1|sgc_snowflake_broker_ok 0", "sgc_snowflake_bridge_ok 1|sgc_snowflake_bridge_ok 0", "type=\"open\"|type=\"strict\"", "sgc_snowflake_clients 3|sgc_snowflake_clients 0" })
@@ -472,7 +471,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         }
         // what a standard account is told where it gets no button
         all.AddRange([SnowflakeSummary.ProgramMissing.NeedingAnAdministrator(), Summary("off").NeedingAnAdministrator(), SnowflakeSummary.NotAnsweringYet.WithoutTheButtons(), SnowflakeSummary.Of(null).WithoutTheButtons(),
-            SnowflakeSummary.NotStaying.WithoutTheButtons(), SnowflakeSummary.NotRunningYet.WithoutTheButtons(), SnowflakeSummary.StartingSoon.WithoutTheButtons(), Summary("paused_user").WithoutTheButtons()]);
+            SnowflakeSummary.NotStaying.WithoutTheButtons(), SnowflakeSummary.NotRunningYet.WithoutTheButtons(), SnowflakeSummary.StartingSoon.WithoutTheButtons(), Summary("paused_user").WithoutTheButtons(), SnowflakeSummary.ReadyToStart.WithoutTheButtons()]);
         foreach (SnowflakeSummary s in all)
         {
             Assert.InRange(s.Headline.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 1, 5);
@@ -484,7 +483,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
 
     [Theory]
     [InlineData("starting", SummaryLevel.Paused, "Starting up")]
-    [InlineData("paused_user", SummaryLevel.Paused, "Paused")]   // its line is checked on its own below
+    [InlineData("paused_user", SummaryLevel.Paused, "Stopped")]   // its line is checked on its own below
     [InlineData("paused_battery", SummaryLevel.Paused, "Paused on battery")]
     [InlineData("paused_metered", SummaryLevel.Paused, "Paused")]
     [InlineData("paused_cap", SummaryLevel.Paused, "Paused for now")]
@@ -642,22 +641,22 @@ public sealed class SnowflakeMetricsTests : IDisposable
     }
 
     [Fact]
-    public void APauseSaysWhatItCameToAndWhenItEnds()
+    public void AStopSaysWhatItCameToAndThatItStays()
     {
         SnowflakeSummary s = Summary("paused_user");
         Assert.Equal(SummaryLevel.Paused, s.Level);
-        Assert.Equal("A restart of this PC ends the pause.", s.Line);
-        Assert.Equal("Anyone who was being helped was moved to another volunteer's computer. After you press Start sharing, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself.", s.More);
+        Assert.Equal("It stays off until you start it.", s.Line);
+        Assert.Equal("Anyone who was being helped was moved to another volunteer's computer. After you press Start sharing, it can take a few minutes to start again.", s.More);
     }
 
     [Fact]
     public void ASwitchedOffProxyHasAButtonAndSaysSo()
     {
         SnowflakeSummary s = Summary("off");
-        Assert.Equal("Start sharing to share again.", s.Line);
+        Assert.Equal("Sharing is switched off on this PC.", s.Line);
         Assert.Equal("Windows asks for your permission first.", s.More);
-        Assert.Equal(ControlAction.SwitchOn, SnowflakeServiceControl.ActionFor(SnowflakeMetrics.Parse(With("off"))));   // the line points at a button that is offered
-        Assert.NotEqual(ControlAction.SwitchOn, SnowflakeServiceControl.ActionFor(SnowflakeMetrics.Parse(With("running"))));
+        Assert.Equal(ControlAction.PutRight, SnowflakeServiceControl.ActionFor(SnowflakeMetrics.Parse(With("off"))));   // Start sharing, with the shield
+        Assert.Equal(ControlAction.Stop, SnowflakeServiceControl.ActionFor(SnowflakeMetrics.Parse(With("running"))));
     }
 
     [Fact]

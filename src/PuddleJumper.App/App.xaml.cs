@@ -36,11 +36,13 @@ public partial class App : Application, IDisposable
         TextScale.Watch();   // Windows' Text size, read now and again whenever the person changes it
         _look = BrandTheme.FollowWhile(Resources);   // the family's look in Windows' light, dark or high contrast colours, and again whenever Windows changes them
         // Under Administrator protection an administrator's everyday token can look like a standard account's.
-        // Set up stays offered then and explains itself, instead of telling an administrator to sign in as one.
+        // Start sharing stays offered then and explains itself, instead of telling an administrator to sign in as one.
         ProxyStatus proxy = new()
         {
             AccountCanApprove = WindowsElevation.CanApproveItself() || WindowsElevation.AdministratorProtectionOn(),
             MayControl = () => SnowflakeServiceControl.MayControl(),
+            HasShared = SharedBefore.Read,
+            RememberShared = SharedBefore.Remember,
         };
         ReleaseNews news = new();   // a newer version, found by the timed check or About's button
         string exe = Environment.ProcessPath ?? string.Empty;
