@@ -311,7 +311,9 @@ public sealed class SnowflakeGeoIpUpdateTests
     {
         FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
         pc.WhileFetching = () => pc.Settling("START_PENDING", 3, "RUNNING");   // the person starts sharing while the lists are found
-        Assert.True((await RunAsync(pc)).Done);
+        int waits = 0;
+        Assert.True((await RunAsync(pc, Counting(() => waits++))).Done);
+        Assert.Equal(3, waits);   // two until it had started, then the one a stop takes
         Assert.Equal("RUNNING", pc.ServiceState);   // stopped once it had started, and started again with the new lists
         Assert.True(pc.Settings().GeoIP);
         Assert.Equal(["sc stop", "list write geoip", "list write geoip6", "conf write", "sc start", "wait up"], Moves(pc));
@@ -322,7 +324,9 @@ public sealed class SnowflakeGeoIpUpdateTests
     {
         FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
         pc.WhileFetching = () => pc.Settling("PAUSE_PENDING", 3, "PAUSED");   // the person pauses sharing while the lists are found
-        Assert.True((await RunAsync(pc)).Done);
+        int waits = 0;
+        Assert.True((await RunAsync(pc, Counting(() => waits++))).Done);
+        Assert.Equal(3, waits);   // two until it had paused, then the one a stop takes
         Assert.Equal(["sc stop", "list write geoip", "list write geoip6", "conf write", "sc start", "wait up", "sc pause"], Moves(pc));
         Assert.Equal("PAUSED", pc.ServiceState);   // started with the new lists, then paused again as the person left it
         Assert.True(pc.Settings().GeoIP);
