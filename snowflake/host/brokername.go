@@ -13,8 +13,9 @@ import (
 )
 
 // A filter on the PC or the network can block sharing by answering the broker's name with an
-// address that leads nowhere (PJ#82). While the broker cannot be reached, and only then, the host
-// asks Windows for that one name and notes whether every address it gets is such an address.
+// address that leads nowhere (PJ#82). While the broker or the Snowflake server cannot be reached,
+// and only then, the host asks Windows for the broker's name and notes whether every address it
+// gets is such an address.
 // It never says that nothing blocks sharing: a filter that answers "no such name", or with the
 // address of its own page, looks like any other failure. See docs/proxy-host-facts.md.
 const (
@@ -91,7 +92,9 @@ func (w *nameWatch) clear(lastOK, since time.Time) {
 }
 
 // checkName looks the broker's name up while the polls fail, and tells the metrics page what the
-// answers say. A good poll, a stop, a lost network and a sleep each end what was found.
+// answers say. The library does not poll at all until the Snowflake server has answered its check,
+// and a filter over the whole domain ends that check first: so a failed check counts like a poll.
+// A good poll, a new run, a stop, a lost network and a sleep each end what was found.
 // A limited network is looked at too: a filter can also make Windows call the network limited.
 func (h *Host) checkName(now time.Time) {
 	w := &h.name
@@ -99,8 +102,8 @@ func (h *Host) checkName(now time.Time) {
 		return
 	}
 	v := h.status.View()
-	off := !h.desired() || h.network.since.IsZero()
-	if off || v.BrokerOK == 1 || !v.BrokerLastOK.Equal(w.lastOK) || !h.network.since.Equal(w.since) {
+	off := !h.desired() || h.network.since.IsZero() || v.BrokerOK != 0 && v.BridgeOK != 0
+	if off || !v.BrokerLastOK.Equal(w.lastOK) || !h.network.since.Equal(w.since) {
 		w.clear(v.BrokerLastOK, h.network.since)
 		h.status.setNameBlocked(false, v.BrokerLastOK)
 	}
@@ -116,7 +119,7 @@ func (h *Host) checkName(now time.Time) {
 			return
 		}
 	}
-	if off || v.BrokerOK != 0 || !w.askedAt.IsZero() && elapsed(w.askedAt, now) < w.pause {
+	if off || !w.askedAt.IsZero() && elapsed(w.askedAt, now) < w.pause {
 		return
 	}
 	w.askedAt, w.pause = now, min(max(2*w.pause, namePauseMin), namePauseMax)

@@ -6,6 +6,7 @@ package main
 import (
 	"errors"
 	"net/netip"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -71,12 +72,13 @@ func TestLookUpBrokerName(t *testing.T) {
 
 // Windows' own answer for localhost never leaves the PC. It shows that the records are read right.
 func TestWindowsAnswersForLocalhost(t *testing.T) {
+	// a hosts file may name others beside these
 	v4, err := dnsAddresses("localhost", windows.DNS_TYPE_A)
-	if err != nil || len(v4) != 1 || v4[0] != netip.MustParseAddr("127.0.0.1") {
+	if err != nil || !slices.Contains(v4, netip.MustParseAddr("127.0.0.1")) {
 		t.Errorf("IPv4: %v, %v", v4, err)
 	}
 	v6, err := dnsAddresses("localhost", windows.DNS_TYPE_AAAA)
-	if err != nil || len(v6) != 1 || v6[0] != netip.MustParseAddr("::1") {
+	if err != nil || !slices.Contains(v6, netip.MustParseAddr("::1")) {
 		t.Errorf("IPv6: %v, %v", v6, err)
 	}
 }
@@ -177,6 +179,35 @@ func TestBrokerNameBlocked(t *testing.T) {
 	s.blocked(t) // and it starts again from nothing
 }
 
+// A filter over the whole domain ends the library's check of the Snowflake server first, and then
+// there is never a poll (PJ#82).
+func TestBrokerNameBeforeAnyPoll(t *testing.T) {
+	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.Local)
+	s, _ := nameHost(t, &now)
+	for run := range 2 {
+		s.h.status.newRun()
+		s.h.tick()
+		s.want(t, "a new run", false)
+		ticks(s.h, &now, 10*time.Minute)
+		if s.h.name.answer != nil {
+			t.Fatal("a lookup before the first check failed")
+		}
+		s.h.status.bridgeResult(false, now)
+		for range nameAgree {
+			s.want(t, "before enough lookups agree", false)
+			s.lookup(t, nameDead)
+		}
+		s.want(t, "three lookups agree", true)
+		if v := s.h.status.View(); v.BrokerOK != -1 {
+			t.Fatalf("run %d: the broker was polled: %d", run, v.BrokerOK)
+		}
+	}
+	s.h.status.bridgeResult(true, now)
+	s.h.tick()
+	s.want(t, "the server answers", false)
+	s.blocked(t) // and the polls that follow fail
+}
+
 func TestBrokerNameRowEnds(t *testing.T) {
 	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.Local)
 	s, win := nameHost(t, &now)
@@ -242,6 +273,10 @@ func TestBrokerNameLateAnswer(t *testing.T) {
 	<-s.asked // the row that starts then
 	s.reply(nameDead)
 	s.want(t, "one lookup since", false)
+	s.lookup(t, nameDead)
+	s.want(t, "two lookups since", false)
+	s.lookup(t, nameDead)
+	s.want(t, "three lookups since", true)
 
 	// a good poll that the controller has not seen yet
 	s.h.status.brokerResult(true, now.Add(time.Second))
