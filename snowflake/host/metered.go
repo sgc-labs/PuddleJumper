@@ -18,7 +18,7 @@ import "time"
 const meteredSettle = 60 * time.Second
 
 // The answers, as sgc_snowflake_connection_cost{cost} shows them. CostUnchecked is shown
-// while PauseOnMetered is off: Windows is not asked then.
+// while PauseOnMetered is off.
 const (
 	CostUnchecked = "unchecked"
 	CostUnmetered = "unmetered"
@@ -39,6 +39,8 @@ type connectionHint struct {
 // nldef.h; a cost of 0 is NetworkConnectivityCostHintUnknown
 const (
 	levelNone    = 1 // NetworkConnectivityLevelHintNone (0 is unknown)
+	levelLocal   = 2 // NetworkConnectivityLevelHintLocalAccess: a network, but no internet
+	levelLimited = 4 // NetworkConnectivityLevelHintConstrainedInternetAccess: a sign-in page, say
 	costFree     = 1 // NetworkConnectivityCostHintUnrestricted
 	costFixed    = 2 // NetworkConnectivityCostHintFixed: a plan with a data limit
 	costVariable = 3 // NetworkConnectivityCostHintVariable: charged by the amount used

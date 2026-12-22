@@ -41,7 +41,12 @@ Source: `snowflake\host\*.go` (host.go, status.go, metrics.go, state.go, logcap.
 - The host asks Windows through `GetNetworkConnectivityHint`, which exists from Windows 10 version 2004. It asks at start, when it reads its settings again, and every 10 seconds (`metered.go`). A fixed or variable cost, or roaming, counts as metered, and the host pauses at once. It resumes after 60 seconds of answers that are not metered. That is 60 to 70 seconds after the connection is unmetered again (`meteredSettle`). No network keeps what was decided and starts that wait again.
 - Tried on 19 Dec 2026 in Windows 10 (19045) and Windows 11 (26300) virtual machines, with the connection set as metered by hand in Windows Settings. The installed service, as Local Service, got Windows' answer, paused within about 8 seconds, and went on 70 seconds after the switch was put back. Not tried: a phone's hotspot, and Windows 10 before version 2004. The tests give the host a stand-in for Windows' answer (`metered_test.go`). A caller Windows does not tell gets the same as `unknown` (`metered_windows.go`), so there sharing would go on.
 - An answer it cannot get (`unknown`, always the case before version 2004) never keeps it paused.
-- `sgc_snowflake_connection_cost{cost}` shows the last answer: `unmetered`, `metered`, `no_network` or `unknown`. It shows `unchecked` while the setting is off and Windows is not asked.
+- `sgc_snowflake_connection_cost{cost}` shows the last answer: `unmetered`, `metered`, `no_network` or `unknown`. It shows `unchecked` while the setting is off. Windows is asked then too, but only whether there is a network (below).
+
+## A network that comes back (issue sgc-labs/PuddleJumper#38)
+- The same answer says whether the PC has a network. When it was away and has been back for 30 seconds, the host starts a fresh run if the current run could not reach the relay or find its NAT type. It does so when nobody is connected, and at most every 15 minutes (`network.go`). A sleep of the PC counts as away.
+- The log says `host: the network is back: the proxy starts again to repeat the checks that failed without it`.
+- It never starts sharing that is stopped or paused. Why, and what it does not cover: `docs/snowflake-host-design-notes.md`.
 
 ## Past months (issue sgc-labs/PuddleJumper#22)
 - When a monthly period ends, its totals are kept as one entry: its first day counted and its last day, KB in and out, and connections. Nothing finer. The newest 24 are kept, and a period in which nothing was shared has none (`past.go`).

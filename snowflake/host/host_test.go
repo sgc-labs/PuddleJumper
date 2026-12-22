@@ -32,7 +32,8 @@ func testHost(t *testing.T, conf string, now time.Time) *Host {
 		t.Fatal(err)
 	}
 	h := &Host{confPath: path, dataDir: dir, cfg: cfg, status: newStatus(), now: func() time.Time { return now },
-		ledger: NewLedger(now, cfg.CapGB, cfg.CapDay), gap: restartGap, startMost: stuckStart, maxRuns: maxRunsPerProcess}
+		ledger: NewLedger(now, cfg.CapGB, cfg.CapDay), gap: restartGap, startMost: stuckStart, maxRuns: maxRunsPerProcess,
+		readHint: func() (connectionHint, error) { return connectionHint{Level: 3}, nil }} // never this PC's own network
 	h.ledger.SetSpread(cfg.CapSpread)
 	h.status.setSettings(sum)
 	return h

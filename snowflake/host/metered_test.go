@@ -95,7 +95,7 @@ func TestHostPausesOnMeteredAndResumes(t *testing.T) {
 	h.now = func() time.Time { return now }
 	win := &fakeCost{h: connectionHint{Level: 3, Cost: 1}}
 	h.readHint = win.read
-	h.checkMetered(now)
+	h.checkConnection(now)
 	if h.meteredPaused || !h.desired() || h.status.View().Cost != CostUnmetered {
 		t.Fatalf("unmetered: paused %v, cost %s", h.meteredPaused, h.status.View().Cost)
 	}
@@ -140,30 +140,30 @@ func TestHostPausesOnMeteredAndResumes(t *testing.T) {
 	}
 }
 
-// Off (the default, and every file from before the setting): Windows is not asked and
-// nothing pauses; a reload that switches it on pauses at once, and one that switches it off
+// Off (the default, and every file from before the setting): the cost is not
+// looked at and nothing pauses; a reload that switches it on pauses at once, and one that switches it off
 // releases at once.
 func TestHostMeteredSwitch(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
 	h := testHost(t, "MetricsPort=9981\n", now)
 	win := &fakeCost{h: connectionHint{Level: 3, Cost: costVariable}}
 	h.readHint = win.read
-	h.checkMetered(now)
-	if h.cfg.PauseOnMetered || h.meteredPaused || win.asked != 0 || h.status.View().Cost != CostUnchecked {
+	h.checkConnection(now)
+	if h.cfg.PauseOnMetered || h.meteredPaused || win.asked != 1 || h.status.View().Cost != CostUnchecked {
 		t.Fatalf("off: on %v, paused %v, asked %d, cost %s", h.cfg.PauseOnMetered, h.meteredPaused, win.asked, h.status.View().Cost)
 	}
 	if err := os.WriteFile(h.confPath, []byte("MetricsPort=9981\nPauseOnMetered=1\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	h.reload()
-	if !h.meteredPaused || h.state() != StatePausedMetered || win.asked != 1 {
+	if !h.meteredPaused || h.state() != StatePausedMetered || win.asked != 2 {
 		t.Fatalf("switched on: paused %v, state %s, asked %d", h.meteredPaused, h.state(), win.asked)
 	}
 	if err := os.WriteFile(h.confPath, []byte("MetricsPort=9981\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	h.reload()
-	if h.meteredPaused || !h.desired() || h.status.View().Cost != CostUnchecked || win.asked != 1 {
+	if h.meteredPaused || !h.desired() || h.status.View().Cost != CostUnchecked || win.asked != 3 {
 		t.Fatalf("switched off: paused %v, cost %s, asked %d", h.meteredPaused, h.status.View().Cost, win.asked)
 	}
 }

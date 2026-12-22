@@ -121,6 +121,7 @@ type Host struct {
 	battery       batteryDebounce
 	metered       meteredDebounce
 	cost          string // the last answer about the connection's cost (metered.go)
+	network       networkWatch
 	notBefore     time.Time
 	restartWanted bool
 	lastErr       error
@@ -571,7 +572,7 @@ func (h *Host) Run() int {
 	now := h.now()
 	h.lastSave, h.lastSummary = now, now
 	h.checkPower(now, true)
-	h.checkMetered(now)
+	h.checkConnection(now)
 	h.checkCap(now)
 	h.reconcile()
 	for !h.quit {
@@ -662,7 +663,7 @@ func (h *Host) reload() {
 	}
 	h.ledger.SetSpread(n.CapSpread)
 	h.checkPower(now, true)
-	h.checkMetered(now)
+	h.checkConnection(now)
 	h.checkCap(now)
 }
 
@@ -727,7 +728,7 @@ func (h *Host) tick() {
 	if h.cur == nil && len(h.retiring) == 0 {
 		h.countBridgeLeft(now) // no run left to report it
 	}
-	h.checkMetered(now)
+	h.checkConnection(now)
 	h.checkCap(now)
 	if now.Sub(h.lastSave) >= saveEvery {
 		h.lastSave = now
@@ -845,18 +846,25 @@ func (h *Host) checkPower(now time.Time, force bool) {
 	}
 }
 
-// checkMetered asks Windows how the connection is charged, at start, at a reload and at every
-// tick (the call takes well under a millisecond, so no tick skips it), and pauses or resumes
-// as metered.go says. With PauseOnMetered off Windows is not asked, and the page says
-// "unchecked".
-func (h *Host) checkMetered(now time.Time) {
+// checkConnection asks Windows about the connection, at start, at a reload and at every tick (the
+// call takes well under a millisecond, so no tick skips it): how it is charged (checkMetered),
+// and whether there is a network at all (checkNetwork).
+func (h *Host) checkConnection(now time.Time) {
+	read := h.readHint
+	if read == nil {
+		read = readConnectionHint
+	}
+	hint, err := read()
+	h.checkMetered(now, hint, err)
+	h.checkNetwork(now, hint, err)
+}
+
+// checkMetered pauses or resumes as metered.go says. With PauseOnMetered off the cost is not
+// looked at, and the page says "unchecked".
+func (h *Host) checkMetered(now time.Time, hint connectionHint, err error) {
 	cost := CostUnchecked
 	if h.cfg.PauseOnMetered {
-		read := h.readHint
-		if read == nil {
-			read = readConnectionHint
-		}
-		cost = costOf(read())
+		cost = costOf(hint, err)
 	}
 	if cost != h.cost && cost != CostUnchecked {
 		// each new answer once, not every reading: the answer is what a person asks about later
@@ -1015,6 +1023,9 @@ func (h *Host) startRun() {
 	cfg := h.cfg
 	h.gen++
 	h.restartWanted = false // this run starts with the settings in force now
+	if h.network.settled(h.now()) {
+		h.network.away = false // and does its checks with the network there
+	}
 	h.status.newRun()
 	disp := event.NewSnowflakeEventDispatcher()
 	lis := &runListener{h: h, gen: h.gen}

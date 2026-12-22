@@ -92,6 +92,20 @@ A run begins with the library's NAT check. Until it ends, the run shares nothing
 
 It is the same for IPv4 and IPv6: both are settled in the one check.
 
+## A network that comes back
+
+The library checks the NAT type and the relay when a run starts, and asks the broker for people only while the relay's last check worked. A check that fails is repeated late: the relay's after 5 minutes, then twice as long each time, up to a day; the NAT type's after a day (proxy/lib, v2.15.5: Start). So a run that started, or was checked, without a network could sit idle for hours after the network was back. Neither wait can be cut short from outside. A fresh run does both checks at once.
+
+**When.** The network was away and has been back for 30 seconds, and the current run has no NAT type or no relay. Both are needed: a PC whose relay is blocked, with a network that never went away, is left to the library's own waits.
+
+**Away** is Windows' answer "none" or "local access only" (GetNetworkConnectivityHint, Microsoft Learn), or a gap of more than two minutes between two looks: the PC slept or the virtual machine was paused. A sign-in page is neither away nor back. Where Windows cannot answer (before Windows 10 version 2004), only the gap counts. A PC that Windows always calls "local access only" never gets a fresh run and is no worse off than before.
+
+**IPv4 and IPv6.** The answer is one for the whole PC, so either of them coming back alone is a network that came back. One of the two lost while the other stays is not seen.
+
+**What holds it back.** Stop, a pause, battery, a metered connection and the data limit all go first: only a run that is wanted is replaced. It waits until nobody is connected, and for 15 minutes after the last fresh run, so a network that comes and goes does not restart it over and over. A relay check of the library's own that comes sooner than a fresh run could (the gap between runs, 180 s) is left to do the work.
+
+**Not covered.** An outage beyond the PC's own network that Windows does not notice, or the relay itself being down. The library's own waits end those.
+
 ## Changing people at once
 
 `checkLimit` asks for a new run when the people-at-once setting differs from the limit the current run started with.

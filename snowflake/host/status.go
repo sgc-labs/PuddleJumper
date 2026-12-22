@@ -48,8 +48,12 @@ type Status struct {
 	stoppedSince  int64  // when the person stopped sharing (unix seconds, 0 not known or not stopped)
 }
 
+// natUnknown is what the library reports when a run's NAT check failed (nat.NATUnknown), and what
+// is shown before the first check.
+const natUnknown = "unknown"
+
 func newStatus() *Status {
-	return &Status{state: StateStarting, nat: "unknown", brokerOK: -1, bridgeOK: -1, cost: CostUnchecked}
+	return &Status{state: StateStarting, nat: natUnknown, brokerOK: -1, bridgeOK: -1, cost: CostUnchecked}
 }
 
 // StatusView is a copy of Status for the metrics page.

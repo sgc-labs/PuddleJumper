@@ -45,7 +45,7 @@ public enum ConnectionCost
     /// <summary>The page does not say: a proxy program from before the setting, which would also refuse a settings file that has it.</summary>
     NotReported,
 
-    /// <summary>The setting is off, so Windows is not asked.</summary>
+    /// <summary>The setting is off, so the cost is not looked at.</summary>
     NotChecked,
 
     /// <summary>Windows says the connection is not metered.</summary>
