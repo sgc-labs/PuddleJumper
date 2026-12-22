@@ -176,7 +176,9 @@ public sealed class SupportLogRunTests
             }
         }
         // and no name is left over: every named step is one a real plan has
-        Assert.Equal(Enum.GetValues<SupportStep>().Where(s => s != SupportStep.Unnamed).Order(), seen.Order());
+        // but those of getting sharing ready when the app is installed (SupportOp.SnowflakeInstall), which the library names already and no operation here has yet (#278)
+        SupportStep[] coming = [SupportStep.KeepStop, SupportStep.SetWhoMayStart, SupportStep.LeaveStopped, SupportStep.MakeReady, SupportStep.ClearLeftService, SupportStep.RepairSettings, SupportStep.ResetSettings, SupportStep.SwitchOn];
+        Assert.Equal(Enum.GetValues<SupportStep>().Where(s => s != SupportStep.Unnamed).Except(coming).Order(), seen.Order());
         // the operations on the real allowlist are all named too
         foreach (string name in SnowflakeOperations.Allowlist(@"C:\Program Files\Puddle Jumper").Keys) { Assert.NotEqual(SupportOp.Other, SupportVocabulary.OpOf(name)); }
         Assert.Equal(Enum.GetValues<SupportOp>().Count(o => o != SupportOp.Other), SupportVocabulary.KnownOperationNames.Count);

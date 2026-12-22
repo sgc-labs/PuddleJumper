@@ -166,6 +166,10 @@ Every pairing the design uses is listed in `BrandContrast.Pairings` and checked 
 | `Orange` #E76624 / #E76624 | `Card` #FFFFFF / #1D2127 | the progress bar's fill, orange end, on its track | 3.32 | 4.87 | 3 |
 | `Blue` #338CED / #338CED | `Window` #F3F5F8 / #14171B | the progress bar's fill, blue end, on the window | 3.14 | 5.23 | 3 |
 | `Orange` #E76624 / #E76624 | `Window` #F3F5F8 / #14171B | the progress bar's fill, orange end, on the window | 3.04 | 5.41 | 3 |
+| `ChartUse` #1F5FBF / #3D8BFF | `Card` #FFFFFF / #1D2127 | the history charts' bars on a card | 6.09 | 4.88 | 3 |
+| `ChartUse` #1F5FBF / #3D8BFF | `Window` #F3F5F8 / #14171B | the history charts' bars on the window | 5.58 | 5.42 | 3 |
+| `ChartLimit` #9A7000 / #F2C230 | `Card` #FFFFFF / #1D2127 | the history chart's allowance line on a card | 4.48 | 9.65 | 3 |
+| `ChartLimit` #9A7000 / #F2C230 | `Window` #F3F5F8 / #14171B | the history chart's allowance line on the window | 4.10 | 10.73 | 3 |
 
 The brand blue and orange are not text colours and are not asked to be. Under the band they form a line that carries no information a word does not also carry. They have more than 3 to 1 on the band. In the progress bar they do carry information: how far the work has gone. So the fill sits on a `Card`-coloured track, where it has at least 3.32 to 1. The track's end is drawn in `BorderControl`, 3.43 to 1 on the window. The track used to be on the sunken `Well`. There the fill had only 2.82 to 2.92 in the light set, and the track's old `Border` edge had 1.23 on the window. `BrandTokenTests` reads those edges from the drawn pixels in light, dark and high contrast.
 

@@ -114,6 +114,16 @@ try {
     $f1 = New-Commit $work 'src\e.cs' 'wip: unchecked'
     $r = Invoke-Push $work 'HEAD:refs/heads/feature'
     Assert ($r.Code -eq 0 -and (Get-RemoteTip $remote 'feature') -eq $f1) 'other branches are not gated'
+    # what is pushed may be named with spaces or tabs: the hook must still see where it goes
+    $odd = [ordered]@{ 'spaces' = 'main@{0 seconds ago}'; 'tabs' = "main@{0`tseconds`tago}"; 'words of its message' = 'HEAD^{/wip: unchecked}' }
+    foreach ($k in $odd.Keys) {
+        $r = Invoke-Push $work "$($odd[$k]):refs/heads/main"
+        Assert ($r.Code -ne 0 -and $r.Out -match [regex]::Escape($f1) -and (Get-RemoteTip $remote 'main') -eq $d2) "main is refused without a stamp when what is pushed is named with $k ($($r.Out))"
+    }
+    Set-Content -LiteralPath (Join-Path $stamps $f1) -Value 'stamp'
+    $r = Invoke-Push $work "$($odd['spaces']):refs/heads/main"
+    Assert ($r.Code -eq 0 -and (Get-RemoteTip $remote 'main') -eq $f1) "and goes through with one ($($r.Out))"
+    Remove-Item -LiteralPath (Join-Path $stamps $f1); [void](Invoke-G $remote @('update-ref', 'refs/heads/main', $d2)); [void](Invoke-G $work @('fetch', '-q', 'origin'))
     $r = Invoke-Push $work ':feature'
     Assert ($r.Code -eq 0 -and (Get-RemoteTip $remote 'feature') -eq '') 'deleting a branch is not gated'
     $r = Invoke-Push $work 'HEAD:refs/tags/v0'
@@ -129,8 +139,12 @@ try {
     $t1 = (Invoke-G $work @('rev-parse', 'HEAD')).Trim()
     $r = Invoke-Push $work 'HEAD:refs/tags/v0'
     Assert ($r.Code -ne 0 -and $r.Out -match 'No release audit covers') "a tag on a commit with no release audit is refused: $($r.Out)"
+    foreach ($name in 'HEAD^{/the gate rules}', "main@{0`tseconds`tago}") {
+        $r = Invoke-Push $work "${name}:refs/tags/v0"
+        Assert ($r.Code -ne 0 -and $r.Out -match 'No release audit covers') "nor does naming the commit another way get a tag past the gate ($name $($r.Out))"
+    }
     $tagHash = Save-GateReport $work 'tag-audit' $t1
-    Save-GateRecord $work 'tag-audit' @{ kind = 'audit'; commit = $t1; release = $true; clean = $true; verdict = 'PASS'; reportSha256 = $tagHash }
+    Save-GateRecord $work 'tag-audit' @{ kind = 'audit'; mode = 'baseline'; commit = $t1; release = $true; clean = $true; verdict = 'PASS'; reportSha256 = $tagHash }
     $r = Invoke-Push $work 'HEAD:refs/tags/v0'
     Assert ($r.Code -eq 0 -and $r.Out -match 'Release gate: PASS') "a tag on a commit that passed the release audit goes through: $($r.Out)"
     $r = Invoke-Push $work ':refs/tags/v0'
@@ -281,8 +295,25 @@ try {
     foreach ($f in 'Lifecycle', 'AuditSignOff') { Assert (@($r.Out | Where-Object { $_ -match "^PASS  $f\.Tests\.ps1: 1 passed, 0 failed" }).Count -eq 1) "$f.Tests.ps1 runs from a checkout with an apostrophe in its path" }
     Assert (Test-Path -LiteralPath $standStamp) 'and the pass stamp is written'
     if ($r.Code -ne 0 -or -not (Test-Path -LiteralPath $standStamp)) { $r.Out | Select-Object -First 25 | ForEach-Object { Write-Host "      $_" } }
+    # sgc-shared#249: a commit that changes only a page leaves the audit tests out, says so, and its stamp says so too; -All runs them
+    [IO.File]::WriteAllText((Join-Path $stand 'README.md'), "a page`n")
+    [void](Invoke-G $stand @('add', '-A')); [void](Invoke-G $stand @('commit', '-q', '-m', 'a page'))
+    $pageStamp = Join-Path $stand ('.git\sgc-check\passed\' + @(Invoke-G $stand @('rev-parse', 'HEAD'))[0].Trim())
+    foreach ($all in $false, $true) {
+        if ($all) { Remove-Item -LiteralPath $pageStamp -Force -ErrorAction SilentlyContinue }   # else the run would be a second one of this commit, which runs everything
+        $r = & $runCheck $(if ($all) { '-Ps', '-Publish', '-All' } else { '-Visible', '-Ps', '-Publish' })   # -All through the run on a desktop of its own, as a person starts it
+        $stampText = if (Test-Path -LiteralPath $pageStamp) { [IO.File]::ReadAllText($pageStamp) } else { '' }
+        $said = @($r.Out | Where-Object { $_ -match '^SKIP  AuditSignOff\.Tests\.ps1: left out, nothing it covers has changed since ' }).Count
+        $ran = @($r.Out | Where-Object { $_ -match '^PASS  AuditSignOff\.Tests\.ps1: 1 passed, 0 failed' }).Count
+        $other = @($r.Out | Where-Object { $_ -match '^PASS  Lifecycle\.Tests\.ps1: 1 passed, 0 failed' }).Count
+        if ($all) { Assert ($r.Code -eq 0 -and -not $said -and $ran -eq 1 -and $stampText -notmatch 'left out' -and $stampText -match '(?m)^AuditSignOff\.Tests\.ps1: 1 passed, 0 failed') "with -All every script test runs, and the stamp counts it (it exited $($r.Code))" }
+        else { Assert ($r.Code -eq 0 -and $said -eq 1 -and -not $ran -and $other -eq 1 -and $stampText -match "(?m)^left out: AuditSignOff\.Tests\.ps1, nothing it covers changed since $standHead" -and $stampText -notmatch '(?m)^AuditSignOff') "a commit that changes only a page leaves the audit tests out, and the run and its stamp say so (it exited $($r.Code))" }
+        if ($r.Code -ne 0) { $r.Out | Select-Object -First 25 | ForEach-Object { Write-Host "      $_" } }
+    }
     [IO.File]::WriteAllText((Join-Path $stand 'T\OneTest.cs'), "public class OneTest { [Fact] public void Passes() => Assert.True(true); [Fact] public void Breaks() => Assert.True(false); }`n")
     [IO.File]::WriteAllText((Join-Path $stand 'tests\Broken.ps1'), "if (1 -eq 1 {`n")
+    $signoffText = [IO.File]::ReadAllText((Join-Path $stand 'tests\AuditSignOff.Tests.ps1'))
+    [IO.File]::WriteAllText((Join-Path $stand 'tests\AuditSignOff.Tests.ps1'), $signoffText.Replace('1 -ne 1', '1 -eq 1'))
     [void](Invoke-G $stand @('add', '-A')); [void](Invoke-G $stand @('commit', '-q', '-m', 'a failing test'))
     $standHead2 = @(Invoke-G $stand @('rev-parse', 'HEAD'))[0].Trim()
     $r = & $runCheck
@@ -290,6 +321,201 @@ try {
     Assert ($r.Code -ne 0 -and $failLines -ge 1 -and $r.Code -eq $failLines) "a real failure (a failing test) still exits with the number of FAIL lines, and SKIPs are not counted (it exited $($r.Code), $failLines FAIL lines)"
     Assert (@($r.Out | Where-Object { $_ -match '^SKIP' }).Count -eq 3 -and -not (Test-Path -LiteralPath (Join-Path $stand ('.git\sgc-check\passed\' + $standHead2)))) 'and it still says SKIP for the three steps, and writes no stamp for that commit'
     Assert (@($r.Out | Where-Object { $_ -match '^FAIL  PowerShell files parse in Windows PowerShell 5\.1: \d+ files, [1-9]\d* errors' }).Count -eq 1 -and @($r.Out | Where-Object { $_ -match '^\s+tests\\Broken\.ps1:1: ' }).Count -ge 1) 'a PowerShell file that does not parse is one FAIL line, naming the file and line'
+
+    $marks = @(Get-ChildItem -LiteralPath (Join-Path $stand '.git\sgc-check\unproven') -File | ForEach-Object { $_.Name })
+    Assert ($marks.Count -eq 1 -and $marks[0] -like 'AuditSignOff.Tests.ps1.*' -and @($r.Out | Where-Object { $_ -match '^FAIL  AuditSignOff\.Tests\.ps1: 0 passed, 1 failed' }).Count -eq 1) "the runs that passed left no mark, and the script test that failed left one, so it is not left out before it passes (sgc-shared#249: $($marks -join ', '))"
+    [IO.File]::WriteAllText((Join-Path $stand 'tests\AuditSignOff.Tests.ps1'), $signoffText)
+
+    # sgc-shared#251: an app uses the library's files in place. Its hooks and its check are small stubs that refuse when the library is missing, edited or not at the
+    # commit the app pins; the library's own hook refuses a stub that is not its own; and the check refuses a pin that is not on the library's main
+    Write-Host 'An app that uses the library in place (sgc-shared#251)'
+    & {
+        . (Join-Path $PSScriptRoot 'Sgc-CheckSteps.ps1')
+        $libRoot = if (Test-Path -LiteralPath (Join-Path $root 'stubs')) { $root } else { Join-Path $root 'lib\sgc-shared' }
+        $settings = @(@('user.name', 'Test'), @('user.email', 'gate-test'), @('commit.gpgsign', 'false'), @('core.autocrlf', 'false'))
+        $in = Join-Path $tmp 'in place'   # a space in the path
+        $sgc = Join-Path $in 'library'; $sgcRemote = Join-Path $in 'library.git'; $app = Join-Path $in 'app'; $appRemote = Join-Path $in 'app.git'; $shared = Join-Path $app 'lib\sgc-shared'
+        foreach ($d in $sgc, $app) { New-Item -ItemType Directory -Force -Path $d | Out-Null; [void](Invoke-G $d @('init', '-q', '-b', 'main')); foreach ($kv in $settings) { [void](Invoke-G $d (@('config') + $kv)) } }
+        foreach ($d in $sgcRemote, $appRemote) { New-Item -ItemType Directory -Force -Path $d | Out-Null; [void](Invoke-G $d @('init', '-q', '--bare', '-b', 'main')) }
+        $put = { param([string]$dir, [string]$file, [string]$text) $f = Join-Path $dir $file; New-Item -ItemType Directory -Force -Path (Split-Path -Parent $f) | Out-Null; [IO.File]::WriteAllText($f, $text) }
+        # the library: its real scripts, hooks and stubs
+        foreach ($f in 'stubs', '.githooks', '.gitignore', 'tools\Sync-AppFiles.ps1', 'tools\Test-PersonalData.ps1', 'tools\Test-ReleaseGate.ps1', 'tests\check.ps1', 'tests\fast.ps1', 'tests\Sgc-CheckGate.ps1', 'tests\Sgc-CheckSteps.ps1', 'tests\Run-Hidden.ps1',
+                '.editorconfig', 'LICENSE', '.github\workflows\audit.yml', '.claude\agents\strict-reviewer.md', '.claude\commands\quality-loop.md', '.claude\commands\release-gate.md') {
+            $to = Join-Path $sgc $f; New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to) | Out-Null
+            Copy-Item -LiteralPath (Join-Path $libRoot $f) -Destination $to -Recurse
+        }
+        & $put $sgc 'global.json' '{}'; & $put $sgc 'src\Sgc.Core\Sgc.Core.csproj' '<Project />'; & $put $sgc '.gitattributes' "* -text`n"
+        [void](Invoke-G $sgc @('add', '-A')); [void](Invoke-G $sgc @('commit', '-q', '-m', 'the library')); [void](Invoke-G $sgc @('remote', 'add', 'origin', $sgcRemote)); [void](Invoke-G $sgc @('push', '-q', 'origin', 'main'))
+        # the app: the stand-in's test project, the library as its submodule, and what the library's tool puts in it
+        [void](Invoke-G $app @('-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', $sgcRemote, 'lib/sgc-shared')); foreach ($kv in $settings) { [void](Invoke-G $shared (@('config') + $kv)) }
+        & $put $app '.gitmodules' "[submodule `"lib/sgc-shared`"]`n`tpath = lib/sgc-shared`n`turl = ../library.git`n"   # relative, as in the apps
+        $env:SGC_TEST_LIBRARY = $sgcRemote   # read only for a repository in the temporary folder
+        & $put $app 'T\T.csproj' (($projText -join "`n") + "`n"); & $put $app 'T\OneTest.cs' "public class OneTest { [Fact] public void Passes() => Assert.True(true); }`n"; & $put $app '.gitignore' "bin/`nobj/`n"
+        [void](& $dotnetExe new sln --format sln --name App --output $app 2>&1); [void](& $dotnetExe sln (Join-Path $app 'App.sln') add (Join-Path $app 'T\T.csproj') 2>&1)
+        & $put $app 'tests\Sgc-CheckGate.ps1' '# a copy from before'
+        $sync = { param([string[]]$How = @()) $o = @(& $powershellExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $shared 'tools\Sync-AppFiles.ps1') -Repo $app @How 2>&1 | ForEach-Object { [string]$_ }); [pscustomobject]@{ Code = $LASTEXITCODE; Out = ($o -join ' ') } }
+        $powershellExe = Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe'
+        $r = & $sync
+        Assert ($r.Code -eq 1 -and $r.Out -match '\.githooks/pre-push is not the library''s' -and $r.Out -match 'tests/Sgc-CheckGate\.ps1 is used from lib\\sgc-shared now') "the library's tool names a file that is missing and a copy left behind ($($r.Out))"
+        $r = & $sync @('-Update'); $r2 = & $sync
+        Assert ($r.Code -eq 0 -and $r2.Code -eq 0 -and -not (Test-Path -LiteralPath (Join-Path $app 'tests\Sgc-CheckGate.ps1'))) "-Update puts both right ($($r2.Out))"
+        [void](Invoke-G $app @('config', 'core.hooksPath', '.githooks')); [void](Invoke-G $app @('remote', 'add', 'origin', $appRemote))
+        # the three ways in: a commit, a push of main, and the check. Each answer is @{ Code; Out }
+        $n = 0
+        $commit = { param([string]$dir = $app) $script:inPlaceCount++; [IO.File]::WriteAllText((Join-Path $dir 'notes.md'), "note $script:inPlaceCount`n"); [void](Invoke-G $dir @('add', 'notes.md')); $o = Invoke-G $dir @('commit', '-q', '-m', 'a note'); [pscustomobject]@{ Code = $script:GitCode; Out = ($o -join ' ') } }
+        $push = { param([string]$ref = 'main') $o = Invoke-G $app @('push', 'origin', $ref); [pscustomobject]@{ Code = $script:GitCode; Out = ($o -join ' ') } }
+        $run = { param([string]$script = 'check.ps1', [string[]]$How = @('-Ps', '-Publish')) $env:SGC_CHECK_LOCK_NAME = 'Local\SgcLabsFullCheckTest-' + [guid]::NewGuid().ToString('N'); try { $o = @(& $powershellExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $app "tests\$script") @How 2>&1 | ForEach-Object { [string]$_ }); $code = $LASTEXITCODE } finally { Remove-Item Env:\SGC_CHECK_LOCK_NAME -ErrorAction SilentlyContinue }; [pscustomobject]@{ Code = $code; Out = ($o -join "`n") } }
+        $script:inPlaceCount = 0
+        $bash = @((Join-Path (Split-Path -Parent (Split-Path -Parent (Get-Command git).Source)) 'bin\bash.exe'), 'C:\Program Files\Git\bin\bash.exe') | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+        [void](Invoke-G $app @('-c', 'advice.addEmbeddedRepo=false', 'add', '-A'))
+        $o = Invoke-G $app @('commit', '-q', '-m', 'the app')
+        Assert ($script:GitCode -eq 0 -and ($o -join ' ') -match 'Personal-data check') "a commit goes through the stub to the library's hook and its personal-data check ($($o -join ' '))"
+        & $put $app 'leak.md' ('an address 8.8.' + "4.5`n"); [void](Invoke-G $app @('add', 'leak.md')); $o = Invoke-G $app @('commit', '-q', '-m', 'a leak')
+        Assert ($script:GitCode -ne 0 -and ($o -join ' ') -match 'leak\.md:1: public IPv4') 'and that hook still refuses what it refused before'
+        [void](Invoke-G $app @('rm', '-q', '-f', 'leak.md'))
+        $r = & $push
+        Assert ($r.Code -ne 0 -and $r.Out -match 'no passing full check on') "a push of main with no stamp is refused by the library's hook ($($r.Out))"
+        # the check, in place: it passes, says which tests are the library's, and its stamp lets the push through
+        $r = & $run
+        Assert ($r.Code -eq 0 -and $r.Out -match '(?m)^PASS  the files kept from the library are the library''s' -and $r.Out -match '(?m)^PASS  the library''s commit this one pins is on the library''s main' -and $r.Out -match '(?m)^PASS  Passed! - Failed: 0, Passed: 1,' -and $r.Out -match '(?m)^SKIP  the library''s own script tests' -and $r.Out -match '(?m)^PASS  the personal-data check') "the app's check runs in place and passes (it exited $($r.Code))"
+        if ($r.Code -ne 0) { $r.Out -split "`n" | Select-Object -First 30 | ForEach-Object { Write-Host "      $_" } }
+        $r = & $push
+        Assert ($r.Code -eq 0) "and the push goes through on its stamp ($($r.Out))"
+        # what must refuse, and say what to do: each one tried as a commit, a push of main and the check
+        $good = @(Invoke-G $app @('rev-parse', 'HEAD'))[0].Trim()
+        $at = @(Invoke-G $shared @('rev-parse', 'HEAD'))[0].Trim()
+        $away = Join-Path $in 'library-away'
+        $copyOf = { param([string]$from) New-Item -ItemType Directory -Force -Path $shared | Out-Null; Get-ChildItem -LiteralPath $from -Force | Where-Object { $_.Name -ne '.git' } | Copy-Item -Destination $shared -Recurse -Force }
+        # a new commit with a stamp, on the same library: only the state of the library can stop its push
+        $next = @(Invoke-G $app @('commit-tree', "$good^{tree}", '-p', $good, '-m', 'next'))[0].Trim(); & $put $app ".git\sgc-check\passed\$next" 'x'
+        $wrong = [ordered]@{
+            'a clone without its submodule' = @{ Do = { Move-Item -LiteralPath $shared -Destination $away; New-Item -ItemType Directory -Force -Path $shared | Out-Null }; Undo = { Remove-Item -LiteralPath $shared -Recurse -Force; Move-Item -LiteralPath $away -Destination $shared }; Says = 'git submodule update --init' }
+            'the library as a plain folder' = @{ Do = { Move-Item -LiteralPath $shared -Destination $away; & $copyOf $away }; Undo = { Remove-Item -LiteralPath $shared -Recurse -Force; Move-Item -LiteralPath $away -Destination $shared }; Says = 'git submodule update --init' }
+            'the library at another commit' = @{ Do = { & $put $shared 'README.md' 'newer'; [void](Invoke-G $shared @('add', '-A')); [void](Invoke-G $shared @('commit', '-q', '-m', 'newer')) }; Undo = { [void](Invoke-G $shared @('reset', '-q', '--hard', $at)) }; Says = 'git submodule update' }
+            'a file of the library edited'  = @{ Do = { [IO.File]::AppendAllText((Join-Path $shared 'tests\check.ps1'), "# edited`n") }; Undo = { [void](Invoke-G $shared @('checkout', '-q', '--', '.')) }; Says = 'has edits.*status' }
+            'an edit git was told to hide'  = @{ Do = { [void](Invoke-G $shared @('update-index', '--assume-unchanged', 'tests/check.ps1')); [IO.File]::AppendAllText((Join-Path $shared 'tests\check.ps1'), "# hidden`n") }; Undo = { [void](Invoke-G $shared @('update-index', '--no-assume-unchanged', 'tests/check.ps1')); [void](Invoke-G $shared @('checkout', '-q', '--', '.')) }; Says = 'has edits.*status|told not to look for edits in tests/check' }
+            'a new file in the library, with git set not to show new files' = @{ Do = { [void](Invoke-G $shared @('config', 'status.showUntrackedFiles', 'no')); & $put $shared 'stubs\new.ps1' '# new' }; Undo = { [void](Invoke-G $shared @('config', '--unset', 'status.showUntrackedFiles')); Remove-Item -LiteralPath (Join-Path $shared 'stubs\new.ps1') }; Says = 'has edits.*status' }
+        }
+        $wrong['a library whose files are read from elsewhere'] = @{ Do = { [void](Invoke-G $in @('clone', '-q', $sgcRemote, (Join-Path $in 'clean'))); $script:inPlaceWas = @(Invoke-G $shared @('config', '--get', 'core.worktree'))[0]; [void](Invoke-G $shared @('config', 'core.worktree', (Join-Path $in 'clean').Replace('\', '/'))) }; Undo = { [void](& git "--git-dir=$(Join-Path $app '.git\modules\lib\sgc-shared')" config core.worktree $script:inPlaceWas) }; Says = 'git submodule update --init' }
+        foreach ($k in $wrong.Keys) {
+            & $wrong[$k].Do
+            try {
+                $c = & $commit; [void](Invoke-G $app @('reset', '-q', $good)); $p = & $push "${next}:refs/heads/main"; $f = & $run
+                $all = @(@('a commit', $c), @('a push', $p), @('the check', $f))
+                foreach ($x in $all) { Assert ($x[1].Code -ne 0 -and $x[1].Out -match $wrong[$k].Says) "$k`: $($x[0]) is refused, and says what to do ($((($x[1].Out -split "`n") | Select-Object -First 1)))" }
+                Assert ((Get-LibraryProblem $app) -match $wrong[$k].Says) "$k`: a check started without the stub refuses it too"
+                if ($k -eq 'a clone without its submodule') { $f = & $run 'fast.ps1' @(); Assert ($f.Code -eq 1 -and $f.Out -match $wrong[$k].Says) "$k`: the quick run is refused too" }
+            }
+            finally { & $wrong[$k].Undo }
+        }
+        $p = & $push "${next}:refs/heads/main"
+        Assert ($p.Code -eq 0) "with the library put right the same push goes through ($($p.Out))"
+        $good = $next; [void](Invoke-G $app @('reset', '-q', $good))
+        Assert ((Get-LibraryProblem $app) -eq '') "and a check started without the stub finds nothing wrong ($(Get-LibraryProblem $app))"
+        $r = & $run 'fast.ps1' @()
+        Assert ($r.Code -eq 0 -and $r.Out -match '(?m)^PASS  the files kept from the library' -and $r.Out -match '(?m)^DONE  pass \| 1 tests') "the quick run runs in place ($(($r.Out -split "`n")[-1]))"
+        # the folder typed in another letter case, and reached through a junction: the same library
+        $other = Join-Path $in 'other way'; [void](& cmd.exe /c mklink /J "$other" "$app" 2>&1)
+        foreach ($way in (Join-Path $in 'APP'), $other) {
+            $c = & $commit $way; $sh = & $bash -c ("cd '" + $way.Replace('\', '/') + "' && echo x >> notes.md && git add notes.md && git commit -q -m again 2>&1"); $code = $LASTEXITCODE
+            Assert ($c.Code -eq 0 -and $code -eq 0 -and (Get-LibraryProblem $way) -eq '') "a commit from $(Split-Path -Leaf $way), in Git Bash too, is not refused ($($c.Out) $sh $(Get-LibraryProblem $way))"
+        }
+        [IO.Directory]::Delete($other)
+        [void](Invoke-G $app @('reset', '-q', '--hard', $good))
+        # a name with a space, which would hide where the push goes; and -Repo from a library this app does not carry
+        $o = & $commit; $p = & $push 'main@{0 seconds ago}:refs/heads/main'
+        Assert ($o.Code -eq 0 -and $p.Code -ne 0 -and $p.Out -match 'a name with no space') "a push of main under a name with a space is refused ($($p.Out))"
+        $p = & $push "main@{0`tseconds`tago}:refs/heads/main"
+        Assert ($p.Code -ne 0 -and $p.Out -match 'a name with no space or tab') "and with a tab ($($p.Out))"
+        [void](Invoke-G $app @('reset', '-q', '--hard', $good))
+        foreach ($s in 'check.ps1', 'fast.ps1') {
+            $o = @(& $powershellExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $sgc "tests\$s") -Repo $app 2>&1 | ForEach-Object { [string]$_ }); $code = $LASTEXITCODE
+            Assert ($code -eq 1 -and $o.Count -eq 1 -and $o[0] -match '^FAIL  -Repo .* does not run this copy of the library') "$s of another checkout of the library does not check this app ($o)"
+        }
+        # the push itself is what is judged, not the folder: another commit of the app that pins an older library
+        & $put $shared 'README.md' 'newer'; [void](Invoke-G $shared @('add', '-A')); [void](Invoke-G $shared @('commit', '-q', '-m', 'newer'))
+        [void](Invoke-G $app @('add', 'lib/sgc-shared')); $c = & $commit
+        Assert ($c.Code -eq 0) "a commit that takes the newer library goes through ($($c.Out))"
+        & $put $app '.git\sgc-check\passed\x' 'x'
+        $newHead = @(Invoke-G $app @('rev-parse', 'HEAD'))[0].Trim(); & $put $app ".git\sgc-check\passed\$newHead" 'x'
+        $older = @(Invoke-G $app @('commit-tree', "$good^{tree}", '-p', $newHead, '-m', 'back to the older library'))[0].Trim(); & $put $app ".git\sgc-check\passed\$older" 'x'
+        $p = & $push "${older}:refs/heads/main"
+        Assert ($p.Code -ne 0 -and $p.Out -match 'git submodule update') "a push whose commit pins another library than the one here is refused, though it has a stamp ($($p.Out))"
+        [void](Invoke-G $app @('tag', 'v-older', $older))
+        $p = & $push 'refs/tags/v-older'
+        Assert ($p.Code -ne 0 -and $p.Out -match 'git submodule update') "nor may a tag go that pins another library than the one here ($($p.Out))"
+        $p = & $push "${older}:refs/heads/side"
+        Assert ($p.Code -eq 0) "another branch is not gated, as before ($($p.Out))"
+        # a pin the library's main does not have: the check refuses it
+        $why = Get-PinProblem $app
+        Assert ($why -match 'Push it to the library first') "a pin that is not on the library's main is refused, and says what to do ($why)"
+        $r = & $run
+        Assert ($r.Code -ne 0 -and $r.Out -match '(?m)^FAIL  the library''s commit this one pins is on the library''s main: .*Push it to the library first') "by the check too, which then writes no stamp (it exited $($r.Code))"
+        # what this clone calls origin does not count: a folder on this PC that has the commit, or an origin/main moved by hand
+        $elsewhere = Join-Path $in 'elsewhere.git'; [void](Invoke-G $in @('clone', '-q', '--bare', $shared, $elsewhere)); [void](Invoke-G $elsewhere @('update-ref', 'refs/heads/main', 'HEAD'))
+        [void](Invoke-G $shared @('remote', 'set-url', 'origin', $elsewhere)); [void](Invoke-G $shared @('update-ref', 'refs/remotes/origin/main', 'HEAD'))
+        Assert ((Get-PinProblem $app) -match 'Push it to the library first' -and -not $script:PinUnasked) 'also when what the clone calls origin has it'
+        [void](Invoke-G $shared @('remote', 'set-url', 'origin', $sgcRemote))
+        [void](Invoke-G $shared @('config', "url.$($elsewhere.Replace('\', '/')).insteadOf", $sgcRemote))
+        $why = Get-PinProblem $app
+        [void](Invoke-G $shared @('config', '--unset', "url.$($elsewhere.Replace('\', '/')).insteadOf"))
+        Assert ($why -match 'settings send' -and -not $script:PinUnasked) "nor may a setting of git send the question elsewhere ($why)"
+        $env:SGC_TEST_LIBRARY = 'https://example.invalid/library.git'
+        $asked = Get-PinProblem $app 'C:\no\such\library.git'
+        Assert ($asked -match 'no.such.library') "an address of the tests outside the temporary folder is not used ($asked)"
+        & $put $shared 'Directory.Build.targets' '<Project />'
+        Assert ((Get-LibraryProblem $app) -match 'git ignores and a build.*Directory\.Build\.targets') 'a file the ignore rules hide, and a build would use, is found'
+        Remove-Item -LiteralPath (Join-Path $shared 'Directory.Build.targets')
+        $env:SGC_TEST_LIBRARY = Join-Path $in 'no-such.git'
+        $why = Get-PinProblem $app
+        $env:SGC_TEST_LIBRARY = $sgcRemote
+        Assert ($why -match 'could not be fetched' -and -not $script:PinUnasked) "a library that is not there is a FAIL, not a missing network ($why)"
+        $env:SGC_TEST_LIBRARY = 'http://127.0.0.1:1/library.git'   # nothing answers there
+        $why = Get-PinProblem $app
+        Assert ($why -match 'could not be fetched' -and $script:PinUnasked) "one that cannot be reached is no pass either ($why)"
+        $head = @(Invoke-G $app @('rev-parse', 'HEAD'))[0].Trim(); Remove-Item -LiteralPath (Join-Path $app ".git\sgc-check\passed\$head") -ErrorAction SilentlyContinue
+        $r = & $run
+        $env:SGC_TEST_LIBRARY = $sgcRemote
+        Assert ($r.Code -eq 0 -and $r.Out -match "(?m)^SKIP  the library's commit this one pins .*could not be fetched.*no pass stamp" -and $r.Out -match '(?m)^PASS  Passed!' -and $r.Out -match '(?m)^NOTE  no pass stamp written: the library.s main could not be fetched' -and -not (Test-Path -LiteralPath (Join-Path $app ".git\sgc-check\passed\$head"))) "with no network the check still runs, says so and writes no stamp (it exited $($r.Code))"
+        $p = & $push
+        Assert ($p.Code -ne 0 -and $p.Out -match 'no passing full check on') "so the push is refused ($($p.Out))"
+        [void](Invoke-G $shared @('push', '-q', $sgcRemote, 'HEAD:main'))
+        Assert ((Get-PinProblem $app) -eq '') 'and once it is there it is taken, though this clone had not fetched it'
+        # a new worktree has no library yet
+        $tree = Join-Path $in 'tree'
+        [void](Invoke-G $app @('worktree', 'add', '-q', '-b', 'side-work', $tree, 'HEAD'))
+        $c = & $commit $tree
+        Assert ($c.Code -ne 0 -and $c.Out -match 'git submodule update --init') "a commit in a new worktree without its library is refused, and says what to do ($($c.Out))"
+        [void](Invoke-G $tree @('-c', 'protocol.file.allow=always', 'submodule', 'update', '-q', '--init'))
+        $c = & $commit $tree
+        Assert ($c.Code -eq 0) "and goes through once it has it ($($c.Out))"
+        [void](Invoke-G (Join-Path $tree 'lib\sgc-shared') @('checkout', '-q', $at))
+        $c = & $commit $tree
+        Assert ($c.Code -ne 0 -and $c.Out -match 'git submodule update') "a worktree's own library is the one asked, not the main folder's ($($c.Out))"
+        # a stub that is not the library's any more
+        foreach ($hook in 'pre-commit', 'pre-push') {
+            $file = Join-Path $app ".githooks\$hook"; $was = [IO.File]::ReadAllText($file)
+            [IO.File]::WriteAllText($file, $was + "# changed`n")
+            $x = if ($hook -eq 'pre-commit') { & $commit } else { & $push }
+            [IO.File]::WriteAllText($file, $was)
+            Assert ($x.Code -ne 0 -and $x.Out -match 'is not the shared library''s\. Run: .*Sync-AppFiles\.ps1') "a changed $hook stub is refused by the library's hook, and says what to do ($($x.Out))"
+        }
+        # the app cannot talk the check out of it by carrying a list of copies of its own
+        & $put $app 'tools\Sync-Shared.ps1' "exit 0`n"
+        $r = & $sync
+        Assert ($r.Code -eq 1 -and $r.Out -match 'tools/Sync-Shared\.ps1 is used from' -and (Test-InPlace $app (Join-Path $shared 'tests')) -and -not (Test-InPlace $app (Join-Path $app 'tests'))) 'a list of copies left in the app is refused, and whether the check runs in place is told by where it is'
+        Remove-Item -LiteralPath (Join-Path $app 'tools\Sync-Shared.ps1')
+        # a personal-data script left behind in the app is not the one the hook runs
+        & $put $app 'tools\Test-PersonalData.ps1' "exit 0`n"; & $put $app 'leak.md' ('an address 8.8.' + "4.5`n"); [void](Invoke-G $app @('add', 'leak.md'))
+        $o = Invoke-G $app @('commit', '-q', '-m', 'a leak')
+        Assert ($script:GitCode -ne 0 -and ($o -join ' ') -match 'leak\.md:1: public IPv4') 'a personal-data script left behind in the app does not stand in for the library''s'
+        # an app half way: its own copies run, but not everything that compares and tests them is there
+        $half = Join-Path $in 'half'; New-Item -ItemType Directory -Force -Path (Join-Path $half 'lib\sgc-shared') | Out-Null
+        & $put $half 'tests\Test-PushGate.ps1' 'x'
+        $why = @(Get-CopiesProblem $half)
+        Assert ($why.Count -eq 2 -and $why[0] -match 'Sync-Shared\.ps1 is missing' -and $why[1] -match 'Test-AuditAttestation\.ps1 is missing' -and -not @(Get-CopiesProblem $sgc).Count) "an app with copies but without what compares and tests them is told so ($($why -join ' | '))"
+        Remove-Item Env:\SGC_TEST_LIBRARY -ErrorAction SilentlyContinue
+    }
 
     # The Build's checks that need no network fail here too. A shared copy that is not the library's (a stand-in Sync-Shared.ps1 that says so), a
     # warning only a Release build gives (an unused variable under #if !DEBUG) and a tracked file with personal data each make one FAIL line. The failed build
@@ -300,12 +526,13 @@ try {
     [IO.File]::WriteAllText((Join-Path $stand 'T\ReleaseOnly.cs'), "public static class ReleaseOnly { public static void M() {`n#if !DEBUG`n int unused;`n#endif`n } }`n")
     New-Item -ItemType Directory -Force -Path (Join-Path $stand 'tools') | Out-Null
     [IO.File]::WriteAllText((Join-Path $stand 'tools\Sync-Shared.ps1'), "'tools\stand-in.ps1 is not the library''s copy'`nexit 1`n")
-    # a stand-in personal-data check like the real one: it reads each file by the relative name it is given (a throw if the folder is wrong), and says what it
-    # found with Write-Host only; one tracked file holds its marker
+    # a stand-in personal-data check like the real one: it lists the repository's tracked files itself, and says what it found with Write-Host
+    # only; one tracked file holds its marker
     $pdStandIn = @(
-        'param([string[]]$Path = @(), [switch]$GenericOnly)',
+        'param([switch]$Tracked, [string]$Repo = '''', [switch]$GenericOnly)',
         '$ErrorActionPreference = ''Stop''',
-        '$found = @($Path | Where-Object { [IO.File]::ReadAllText($_).Contains(''STAND-IN-PRIVATE'') })',
+        'if (-not $Tracked -or -not $Repo) { throw ''not asked for the tracked files of a repository'' }',
+        '$found = @(& git -C $Repo ls-files | Where-Object { [IO.File]::ReadAllText((Join-Path $Repo $_)).Contains(''STAND-IN-PRIVATE'') })',
         'foreach ($f in $found) { Write-Host "private word in $f" }',
         'exit $found.Count')
     [IO.File]::WriteAllText((Join-Path $stand 'tools\Test-PersonalData.ps1'), (($pdStandIn -join "`n") + "`n"))
@@ -447,7 +674,7 @@ try {
         $passed = "Write-Output '  Passed!  - Failed:     0, Passed:     1, Skipped:     0, Total:     1, Duration: 5 ms - T.dll (net11.0)'"
         $cases = @(
             @{ Name = 'exit1'; Body = "$passed`r`nexit 1`r`n"; Fails = 1; Says = 'dotnet test exited 1, though it said no test failed'; What = 'a run that said it passed and exited 1 is a FAIL that says so' },
-            @{ Name = 'aborted'; Body = "Write-Output 'The active test run was aborted. Reason: Test host process crashed'`r`nexit 0`r`n"; Fails = 2; Says = 'a test run was aborted'; What = 'a run aborted in dotnet''s newer words is a FAIL, though it exited 0' },
+            @{ Name = 'aborted'; Body = "Write-Output 'The active test run was aborted. Reason: Unable to communicate with test host process.'`r`nexit 0`r`n"; Fails = 2; Says = 'a test run was aborted'; What = 'a run aborted in dotnet''s newer words is a FAIL, though it exited 0' },
             @{ Name = 'clean'; Body = "$passed`r`nexit 0`r`n"; Fails = 0; Says = ''; What = 'a run that passed and exited 0 passes' })
         foreach ($c in $cases) {
             $fake = Join-Path $d "dotnet-$($c.Name).ps1"
@@ -457,6 +684,318 @@ try {
             $said = @(Get-Content -LiteralPath (Join-Path $unit 'result.txt') | Where-Object { $_ -match '^FAIL  ' })
             Assert ($n -eq $c.Fails -and $said.Count -eq $c.Fails -and (-not $c.Says -or @($said | Where-Object { $_.Contains($c.Says) }).Count -eq 1)) "$($c.What) ($($said -join ' | '))"
         }
+        # the two steps that run the whole solution: 'no test matches' from one project says nothing about another, and passes only when every project said it and
+        # dotnet exited 0
+        New-Item -ItemType Directory -Force -Path (Join-Path $d 'U') | Out-Null
+        Copy-Item -LiteralPath (Join-Path $d 'T\T.csproj') -Destination (Join-Path $d 'U\U.csproj')
+        $two = Join-Path $d 'Two.sln'
+        [IO.File]::WriteAllText($two, [IO.File]::ReadAllText($sln) + "Project(`"{9A19103F-16F7-4668-BE54-9A1E7A4F7556}`") = `"U`", `"U\U.csproj`", `"{22222222-2222-2222-2222-222222222222}`"`r`nEndProject`r`n")
+        $noMatch = "Write-Output 'No test matches the given testcase filter ``x`` in C:\a b\T.dll'"
+        $noMatchU = "Write-Output 'No test matches the given testcase filter ``x`` in C:\a b\U.dll'"
+        $cases = @(
+            @{ Name = 'none1'; Body = "$noMatch`r`nexit 1`r`n"; Fails = 1; What = 'one project with no such test and exit code 1 is a FAIL' },
+            @{ Name = 'none2'; Body = "$noMatch`r`n$noMatchU`r`nexit 1`r`n"; Fails = 1; What = 'no such test in either project, but exit code 1, is a FAIL' },
+            @{ Name = 'silent'; Body = "$noMatch`r`nexit 0`r`n"; Fails = 1; What = 'a project that said nothing is a FAIL, though the other had no such test and the exit code is 0' },
+            @{ Name = 'twice'; Body = "$noMatch`r`n$noMatch`r`nexit 0`r`n"; Fails = 1; What = 'so is one that said nothing while the other said it twice' },
+            @{ Name = 'half'; Body = "$passed`r`nexit 0`r`n"; Fails = 1; What = 'and one that said nothing while the other passed' },
+            @{ Name = 'skipped'; Body = "Write-Output '  Skipped! - Failed:     0, Passed:     0, Skipped:     1, Total:     1, Duration: 5 ms - T.dll (net11.0)'`r`n$noMatchU`r`nexit 0`r`n"; Fails = 1; What = 'a test that is there and was skipped is a FAIL, not no such test' },
+            @{ Name = 'beside'; Body = "$passed`r`nWrite-Output '  Skipped! - Failed:     0, Passed:     0, Skipped:     1, Total:     1, Duration: 5 ms - U.dll (net11.0)'`r`nexit 0`r`n"; Fails = 0; DebugFails = 1; What = 'a project whose tests were all skipped, beside one that passed, is named, and is a FAIL for the Debug build' },
+            @{ Name = 'both'; Body = "$passed`r`n$noMatchU`r`nexit 0`r`n"; Fails = 0; What = 'one project passed and the other has no such test: passes' },
+            @{ Name = 'neither'; Body = "$noMatch`r`n$noMatchU`r`nexit 0`r`n"; Fails = 0; What = 'no such test in either project, and exit code 0, passes' })
+        foreach ($c in $cases) {
+            $fake = Join-Path $d "dotnet-$($c.Name).ps1"
+            [IO.File]::WriteAllText($fake, $c.Body)
+            foreach ($step in 'small', 'debug') {
+                $unit = Join-Path $d "unit-$step-$($c.Name)"
+                $n = Invoke-CheckUnit $step $unit $d $fake $two $false $false
+                $lines = @(Get-Content -LiteralPath (Join-Path $unit 'result.txt'))
+                $said = @($lines | Where-Object { $_ -match '^(PASS|FAIL)  ' })
+                $fails = if ($step -eq 'debug' -and $c.DebugFails) { $c.DebugFails } else { $c.Fails }
+                Assert ($n -eq $fails -and @($said | Where-Object { $_ -match '^FAIL' }).Count -eq $fails -and $said.Count -ge 1 -and ($c.Name -ne 'beside' -or @($lines | Where-Object { $_ -match 'skipped: Skipped! .* U\.dll' }).Count -eq 1)) "the step $step`: $($c.What) ($($said -join ' | '))"
+            }
+        }
+        $n = Invoke-CheckUnit 'fast:T' (Join-Path $d 'unit-fast') $d (Join-Path $d 'dotnet-none1.ps1') $sln $false $false
+        Assert ($n -eq 1) 'a plain run that says no test matches and exits 1 is a FAIL'
+    }
+
+    # sgc-shared#200: a program a step starts and Windows will not start (it is not there, or Defender took it) is one FAIL line that names it and says why. The
+    # exit code of whatever ran before it, a 0 here, is never read as its own
+    Write-Host 'A program that cannot be started is a FAIL (sgc-shared#200)'
+    & {
+        . (Join-Path $PSScriptRoot 'Sgc-CheckSteps.ps1')
+        $d = Join-Path $tmp 'not-started'
+        New-Item -ItemType Directory -Force -Path (Join-Path $d 'T') | Out-Null
+        $gone = Join-Path $d 'Gone.exe'
+        $cmd = Join-Path ([Environment]::SystemDirectory) 'cmd.exe'
+        function Say([bool]$ok, [string]$text) { ('{0}  {1}' -f $(if ($ok) { 'PASS' } else { 'FAIL' }), $text) }
+        $one = { param($said, [string]$start) $said.Count -eq 1 -and ([string]$said[0]).StartsWith("FAIL  $start") -and $said[0] -match 'Gone\.exe could not be started: \S' }
+        $said = @(Test-AppStaysUp 'PuddleJumper.App' $gone)
+        Assert (& $one $said 'smoke PuddleJumper.App: ') "the smoke run ($($said -join ' | '))"
+        $said = @(Test-SecondCopyExits 'PuddleJumper.App' $gone)
+        Assert (& $one $said 'smoke PuddleJumper.App: a second copy: ') "the second copy ($($said -join ' | '))"
+        $said = @(Test-PublishedAppStaysUp $gone $d)
+        Assert (& $one $said 'smoke published PuddleJumper.App --tray: ') "the published app ($($said -join ' | '))"
+        $savedRoot = $env:DOTNET_ROOT
+        $env:DOTNET_ROOT = 'as it was'
+        try { $said = @(Test-PublishedHelperRefuses $gone (Join-Path $d 'no-dotnet-here')); $after = $env:DOTNET_ROOT } finally { $env:DOTNET_ROOT = $savedRoot }
+        Assert ((& $one $said 'published Gone.exe with a made-up DOTNET_ROOT: ') -and $after -eq 'as it was') "the published helper, and DOTNET_ROOT is put back ($($said -join ' | '))"
+        # the other ways: a file that is there and is no program, and one this account may not run (what Defender takes is refused in the same call, with its own words)
+        $junk = Join-Path $d 'Junk.exe'
+        [IO.File]::WriteAllText($junk, 'not a program')
+        $barred = Join-Path $d 'Barred.exe'
+        Copy-Item -LiteralPath $cmd -Destination $barred
+        $me = [Security.Principal.WindowsIdentity]::GetCurrent().User
+        $acl = Get-Acl -LiteralPath $barred
+        $deny = New-Object Security.AccessControl.FileSystemAccessRule($me, 'ExecuteFile', 'Deny')
+        $acl.AddAccessRule($deny)
+        [IO.File]::SetAccessControl($barred, $acl)
+        foreach ($f in $junk, $barred) {
+            $leaf = Split-Path -Leaf $f
+            $said = @(Test-PublishedHelperRefuses $f (Join-Path $d 'no-dotnet-here'))
+            Assert ($said.Count -eq 1 -and $said[0] -match "^FAIL  published $([regex]::Escape($leaf)) with a made-up DOTNET_ROOT: $([regex]::Escape($leaf)) could not be started: \S") "a program that is there and will not start: $leaf ($($said -join ' | '))"
+            & $cmd /c exit 0
+            $out = @(Invoke-Program $f @('build'))
+            Assert ($LASTEXITCODE -eq 127 -and $out.Count -eq 1 -and $out[0] -match "^$([regex]::Escape($leaf)) could not be started: \S" -and $out[0] -notmatch 'char:') "and as a build's program it ends with 127 (exit code $LASTEXITCODE`: $($out -join ' | '))"
+        }
+        # a helper that does start is still judged by its exit code (these stand-ins take the arguments the step gives and exit)
+        foreach ($code in 2, 3) {
+            $bat = Join-Path $d "helper$code.cmd"
+            [IO.File]::WriteAllText($bat, "@exit $code`r`n")
+            $said = @(Test-PublishedHelperRefuses $bat (Join-Path $d 'no-dotnet-here'))
+            Assert ($said.Count -eq 1 -and $said[0] -eq "$(if ($code -eq 2) { 'PASS' } else { 'FAIL' })  published helper$code.cmd with a made-up DOTNET_ROOT: exit code $code (2 is right: the helper refused)") "a helper that exits $code is judged by that ($($said -join ' | '))"
+        }
+        & $cmd /c exit 0
+        $out = @(Invoke-Program $gone @('build'))
+        Assert ($LASTEXITCODE -eq 127 -and $out.Count -eq 1 -and $out[0] -match '^Gone\.exe could not be started: \S') "a build, publish or pack whose program cannot start ends with 127 and says why, though the program before it ended with 0 (exit code $LASTEXITCODE`: $($out -join ' | '))"
+        $out = @(Invoke-Program $cmd @('/c', 'echo one two& exit 5'))
+        Assert ($LASTEXITCODE -eq 5 -and ($out -join '|') -eq 'one two') "a program that starts gives its own output and exit code (exit code $LASTEXITCODE`: $($out -join ' | '))"
+        # every step that runs dotnet says so too
+        [IO.File]::WriteAllText((Join-Path $d 'T\T.csproj'), "<Project Sdk=`"Microsoft.NET.Sdk`"><ItemGroup><PackageReference Include=`"Microsoft.NET.Test.Sdk`" Version=`"1.0.0`" /></ItemGroup></Project>`r`n")
+        $sln = Join-Path $d 'S.sln'
+        [IO.File]::WriteAllText($sln, "Project(`"{9A19103F-16F7-4668-BE54-9A1E7A4F7556}`") = `"T`", `"T\T.csproj`", `"{11111111-1111-1111-1111-111111111111}`"`r`nEndProject`r`n")
+        foreach ($step in 'test:T', 'fast:T', 'class:T:X', 'listing:T', 'small', 'debug') {
+            $unit = Join-Path $d ('unit-' + ($step -replace ':', '-'))
+            & $cmd /c exit 0
+            $n = Invoke-CheckUnit $step $unit $d $gone $sln $false $false
+            $lines = @(Get-Content -LiteralPath (Join-Path $unit 'result.txt'))
+            Assert ($n -ge 1 -and @($lines | Where-Object { $_ -match '^FAIL  ' }).Count -eq $n -and -not @($lines | Where-Object { $_ -match '^PASS  ' }).Count -and @($lines | Where-Object { $_ -match '^\s+Gone\.exe could not be started: \S' }).Count -eq 1) "the step $step ($(@($lines | Select-Object -First 2) -join ' | '))"
+        }
+        # git too: a list it could not give is not an empty list
+        New-Item -ItemType Directory -Force -Path (Join-Path $d 'tools') | Out-Null
+        $pdReal = @((Join-Path $root 'tools\Test-PersonalData.ps1'), (Join-Path $root 'lib\sgc-shared\tools\Test-PersonalData.ps1')) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+        Copy-Item -LiteralPath $pdReal -Destination (Join-Path $d 'tools\Test-PersonalData.ps1')
+        & git -C $d init -q 2>&1 | Out-Null
+        & git -C $d add T tools 2>&1 | Out-Null
+        $savedPath = $env:PATH
+        foreach ($how in 'git runs', 'git cannot be started') {
+            if ($how -ne 'git runs') { $env:PATH = $d }
+            try {
+                $n = Invoke-CheckUnit 'pd' (Join-Path $d 'unit-pd') $d '' $sln $false $false
+                $not = @(Get-NotCommitted $d $sln)
+                $unpicked = @(Get-UnpickedTestProjects $d $sln)
+                $needPs = (Get-RepoNeeds (Join-Path $d 'T')).NeedPs   # a folder with no PowerShell file
+            }
+            finally { $env:PATH = $savedPath }
+            $said = @(Get-Content -LiteralPath (Join-Path $d 'unit-pd\result.txt') | Select-Object -First 1)
+            if ($how -eq 'git runs') { Assert ($n -eq 0 -and $said[0] -match '^PASS  ' -and -not $not.Count) "with git, the personal-data step and the committed-whole step pass ($said$not)" }
+            if ($how -eq 'git runs') { Assert (-not $unpicked.Count -and -not $needPs) 'and no test project is missed, and -Ps is not needed where there is no PowerShell file' }
+            else { Assert ($unpicked.Count -eq 1 -and $unpicked[0] -match 'exit code 127' -and $needPs) "so is the search for missed test projects, and -Ps is then needed ($unpicked)" }
+            if ($how -ne 'git runs') { Assert ($n -eq 1 -and $said[0] -match '^FAIL  the personal-data check.*: it stopped: ' -and $not.Count -eq 1 -and $not[0] -match '^T \(git could not list its files: exit code 127\)$') "when git cannot be started, both are FAILs ($said | $not)" }
+        }
+        [IO.File]::WriteAllText((Join-Path $d 'T\New.cs'), '// not added')
+        Assert ((@(Get-NotCommitted $d $sln) -join ', ') -eq 'T\New.cs') 'and a file of a project that git does not have is named'
+        # a folder git may not open: it says so and exits 0
+        $shut = Join-Path $d 'T\Shut'
+        New-Item -ItemType Directory -Force -Path $shut | Out-Null
+        $acl = [IO.Directory]::GetAccessControl($shut)
+        $denyList = New-Object Security.AccessControl.FileSystemAccessRule($me, 'ListDirectory', 'Deny')
+        $acl.AddAccessRule($denyList); [IO.Directory]::SetAccessControl($shut, $acl)
+        try { $not = @(Get-NotCommitted $d $sln) } finally { [void]$acl.RemoveAccessRule($denyList); [IO.Directory]::SetAccessControl($shut, $acl) }
+        Assert ($not.Count -eq 1 -and $not[0] -match '^T \(git could not list its files: exit code 128, \S.*Shut') "a folder git cannot open makes its project a FAIL that says which ($not)"
+        # the scripts that count their own cases: an error out of a case is a failure, never a count of the cases before it
+        foreach ($f in 'Test-PushGate.ps1', 'Test-AuditAttestation.ps1') {
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot $f), [ref]$null, [ref]$null)
+            $outer = @($ast.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.TryStatementAst] })
+            Assert ($outer.Count -eq 1 -and $outer[0].CatchClauses.Count -eq 1 -and $outer[0].CatchClauses[0].Body.Extent.Text -match 'Assert \$false "the tests stopped') "$f`: a run that stops part way is a failure"
+        }
+        # no step starts dotnet or Windows PowerShell any other way: Start-Process, and the call operator on them, stand only in the two functions above, in Push-Main
+        # (after the check) and in the one line that starts the whole check on its own desktop, which has a catch of its own. (The steps themselves are started by
+        # Start-CheckUnit, whose failure is tested below.)
+        foreach ($f in 'check.ps1', 'fast.ps1', 'Sgc-CheckSteps.ps1') {
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot $f), [ref]$null, [ref]$null)
+            $loose = @($ast.FindAll({ param($a) $a -is [System.Management.Automation.Language.CommandAst] }, $true) | Where-Object {
+                $first = $_.CommandElements[0].Extent.Text
+                ($first -eq 'Start-Process') -or ($_.InvocationOperator -eq 'Ampersand' -and $first -match '^\$(dotnet|windowsPs|powershell|exe|helper)$|Get-WindowsPowerShell|powershell\.exe')
+            } | Where-Object {
+                $in = $_.Parent
+                while ($in -and $in -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $in = $in.Parent }
+                -not ($in -and $in.Name -in 'Invoke-Program', 'Start-Program', 'Push-Main') -and $_.Extent.Text -notmatch 'Run-Hidden\.ps1'
+            } | ForEach-Object { "line $($_.Extent.StartLineNumber)" })
+            Assert (-not $loose.Count) "$f starts its programs through Invoke-Program and Start-Program$(if ($loose.Count) { ': not at ' + ($loose -join ', ') })"
+        }
+    }
+
+    # sgc-shared#249: a script test is left out only when every file changed since it last ran and passed is one it does not cover. Whatever is not known runs it
+    Write-Host 'A script test nothing has touched is left out (sgc-shared#249)'
+    & {
+        . (Join-Path $PSScriptRoot 'Sgc-CheckSteps.ps1')
+        $git = { param([string]$dir) [void](Invoke-G $dir (@('-c', 'user.name=Test', '-c', 'user.email=gate-test', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=.git/no-hooks', '-c', 'core.autocrlf=false', '-c', 'advice.addEmbeddedRepo=false') + $args)) }
+        $put = { param([string]$dir, [string]$file, [string]$text) $f = Join-Path $dir $file; New-Item -ItemType Directory -Force -Path (Split-Path -Parent $f) | Out-Null; [IO.File]::WriteAllText($f, $text) }
+        $counts = "PowerShell files: 9 parsed, 0 errors`nTest-PushGate.ps1: 500 passed, 0 failed`nTest-AuditAttestation.ps1: Test-AuditAttestation.ps1: 100 passed, 0 failed`nAuditSignOff.Tests.ps1: 300 passed, 0 failed`nLifecycle.Tests.ps1: 140 passed, 0 failed`nOther.Tests.ps1: 5 passed, 0 failed`ntools: $(Get-ToolVersions)"
+        $stampOf = { param([string]$dir, [string]$commit, [string]$said = $counts, [datetime]$when = (Get-Date)) & $put $dir ".git\sgc-check\passed\$commit" "commit: $commit`nswitches: Ps Publish`nstarted: $($when.ToString('s'))`nfinished: $($when.ToString('s'))`nworktree: x`ndotnet: none`n$said`n" }
+        $headOf = { param([string]$dir) @(Invoke-G $dir @('rev-parse', 'HEAD'))[0].Trim() }
+        $app = Join-Path $tmp 'leave-app'; $shared = Join-Path $app 'lib\sgc-shared'
+        $sgc = Join-Path $tmp 'leave-lib'
+        foreach ($d in $app, $shared, $sgc) { New-Item -ItemType Directory -Force -Path $d | Out-Null; & $git $d init -q -b main }
+        & $put $shared 'src\Sgc.Core\Sgc.Core.csproj' '<Project />'; & $git $shared add -A; & $git $shared commit -q -m library
+        & $put $app 'tools\Sync-Shared.ps1' "`$files = @(`n    '.githooks/pre-push',`n    'tests/Test-PushGate.ps1',`n    'tests/Test-AuditAttestation.ps1',`n    'tests/Other.Tests.ps1',`n    'docs/review-checklist.md'`n)`n"
+        foreach ($f in 'src\App\Main.cs', 'src\App\App.csproj', 'tests\App.Tests\MainTests.cs', 'tests\Test-PushGate.ps1', 'tests\Test-AuditAttestation.ps1', 'tests\check.ps1', 'docs\page.md', 'docs\review-checklist.md', 'docs\audit\release-gate.json', '.githooks\pre-push', 'README.md', 'global.json') { & $put $app $f 'one' }
+        foreach ($f in 'src\Sgc.Core\A.cs', 'tests\Sgc.Core.Tests\ATests.cs', 'tests\AuditSignOff.Tests.ps1', 'tests\Test-PushGate.ps1', 'tests\check.ps1', 'tools\Invoke-AgyAudit.ps1', 'docs\audit\agy-audit-prompt.md', 'docs\page.md', 'AGENTS.md', 'README.md') { & $put $sgc $f 'one' }
+        foreach ($d in $app, $sgc) { & $git $d add -A; & $git $d commit -q -m one; & $stampOf $d (& $headOf $d) }
+        $base = @{ $app = (& $headOf $app); $sgc = (& $headOf $sgc) }
+        # one commit on the stamped one, the question, then back
+        $ask = {
+            param([string]$dir, [string]$test, [scriptblock]$change)
+            & $change
+            & $git $dir add -A; & $git $dir commit -q --allow-empty -m change
+            $r = Find-LeaveOut $dir (Join-Path $dir '.git') $test
+            & $git $dir reset -q --hard $base[$dir]; & $git $dir clean -qfd
+            $r
+        }
+        foreach ($test in 'Test-PushGate.ps1', 'Test-AuditAttestation.ps1') {
+            $r = & $ask $app $test { foreach ($f in 'src\App\Main.cs', 'src\App\New.cs', 'tests\App.Tests\MainTests.cs', 'docs\page.md', 'README.md') { & $put $app $f 'two' } }
+            Assert ($r -eq $base[$app]) "an app leaves out $test when only its own code, tests and pages changed ($script:RunBecause)"
+        }
+        foreach ($f in 'tests\Test-PushGate.ps1', 'tests\check.ps1', '.githooks\pre-push', 'docs\review-checklist.md', 'docs\audit\release-gate.json', 'src\App\App.csproj', 'global.json', 'tools\New.ps1', 'tests\App.Tests\run.ps1', '.github\workflows\build.yml', '.gitattributes', 'src\App\.gitattributes') {
+            $r = & $ask $app 'Test-PushGate.ps1' { & $put $app $f 'two'; & $put $app 'src\App\Main.cs' 'two' }
+            Assert (-not $r -and $script:RunBecause -match [regex]::Escape($f.Replace('\', '/'))) "an app runs it when $f changed ($script:RunBecause)"
+        }
+        $r = & $ask $app 'Test-PushGate.ps1' { & $put $shared 'src\Sgc.Core\B.cs' 'new'; & $git $shared add -A; & $git $shared commit -q -m newer }
+        & $git $shared reset -q --hard HEAD~1
+        Assert (-not $r -and $script:RunBecause -match 'lib/sgc-shared') "an app runs it when the library's pin moved ($script:RunBecause)"
+        & $git $app commit -q --allow-empty -m next
+        & $put $shared 'src\Sgc.Core\Sgc.Core.csproj' 'edited, not committed'
+        $r = Find-LeaveOut $app (Join-Path $app '.git') 'Test-PushGate.ps1'
+        & $git $shared checkout -q -- .
+        Assert (-not $r -and $script:RunBecause -match 'lib/sgc-shared') "and when the library has an edit that is not committed ($script:RunBecause)"
+        & $put $app 'tools\untracked.ps1' 'new'
+        $r = Find-LeaveOut $app (Join-Path $app '.git') 'Test-PushGate.ps1'
+        Remove-Item -LiteralPath (Join-Path $app 'tools\untracked.ps1')
+        Assert (-not $r -and $script:RunBecause -match 'tools/untracked\.ps1') "and when there is a new script git does not have yet ($script:RunBecause)"
+        & $git $app reset -q --hard $base[$app]
+        $r = & $ask $app 'Test-PushGate.ps1' { Remove-Item -LiteralPath (Join-Path $app 'src\App\Main.cs') }
+        Assert (-not $r -and $script:RunBecause -match 'D\s+src/App/Main\.cs') "and when a file was deleted ($script:RunBecause)"
+        # the earlier pass: one that itself left the test out is not one, an old one is not enough, a commit's own is not used
+        $r = Find-LeaveOut $app (Join-Path $app '.git') 'Test-PushGate.ps1'
+        Assert (-not $r) "a second run of a commit that passed runs everything ($script:RunBecause)"
+        & $put $app 'src\App\Main.cs' 'two'; & $git $app commit -q -a -m two
+        $two = & $headOf $app
+        & $stampOf $app $two "PowerShell files: 9 parsed, 0 errors`nleft out: Test-PushGate.ps1, nothing it covers changed since $($base[$app])"
+        & $put $app 'src\App\Main.cs' 'three'; & $git $app commit -q -a -m three
+        $r = Find-LeaveOut $app (Join-Path $app '.git') 'Test-PushGate.ps1'
+        Assert ($r -eq $base[$app]) "a run that left it out is passed over for the one that ran it ($r $script:RunBecause)"
+        $common = Join-Path $app '.git'
+        & $stampOf $app $two
+        $r = Find-LeaveOut $app $common 'Test-PushGate.ps1'
+        Assert ($r -eq $two) "the newest pass is the one compared with ($script:RunBecause)"
+        & $stampOf $app (& $headOf $app)
+        $r = Find-LeaveOut $app $common 'Test-PushGate.ps1'
+        Remove-Item -LiteralPath (Join-Path $common ('sgc-check\passed\' + (& $headOf $app)))
+        Assert (-not $r -and $script:RunBecause -match 'passed already') "a second run of a commit that passed runs everything, though an earlier one passed too ($script:RunBecause)"
+        $mark = Start-TestMark $common 'Test-PushGate.ps1'
+        $r = Find-LeaveOut $app $common 'Test-PushGate.ps1'
+        $r2 = Find-LeaveOut $app $common 'Test-AuditAttestation.ps1'
+        Assert (-not $r -and $script:RunBecause -eq '' -and $r2 -eq $two) "a run that did not pass, on whatever commit, brings the test back, and only that test ($r $r2)"
+        & $git $app commit -q --amend -m 'three, amended'
+        Assert (-not (Find-LeaveOut $app $common 'Test-PushGate.ps1')) "also when the commit was amended since ($script:RunBecause)"
+        & $stampOf $app $two $counts (Get-Date).AddSeconds(2)
+        Assert ((Find-LeaveOut $app $common 'Test-PushGate.ps1') -eq $two) "until a pass that was started after it ($script:RunBecause)"
+        [IO.File]::SetLastWriteTime($mark, (Get-Date).AddDays(-9))
+        $mark = Start-TestMark $common 'Test-PushGate.ps1'
+        Assert (@(Get-ChildItem -LiteralPath (Split-Path -Parent $mark) -File).Count -eq 1) 'a mark over eight days old is cleared'
+        Remove-Item -LiteralPath $mark
+        $text = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'check.ps1'))
+        Assert ($text.IndexOf('Start-TestMark $common') -gt 0 -and $text.IndexOf('Start-TestMark $common') -lt $text.IndexOf('{ Invoke-CheckLanes ')) 'check.ps1 leaves the marks before it runs the steps, so a run that is ended part way is not forgotten'
+        Remove-Item -LiteralPath (Join-Path $common "sgc-check\passed\$two")
+        foreach ($case in @(@('failed', ($counts -replace '500 passed, 0 failed', '499 passed, 1 failed'), (Get-Date)), @('counted no case', ($counts -replace '500 passed', '0 passed'), (Get-Date)), @('was with another git', ($counts -replace 'git version', 'git version 1.0 or'), (Get-Date)), @('does not say its versions', ($counts -replace '(?m)^tools: .*$', ''), (Get-Date)), @('is eight days old', $counts, (Get-Date).AddDays(-8)))) {
+            & $stampOf $app $base[$app] $case[1] $case[2]
+            $r = Find-LeaveOut $app (Join-Path $app '.git') 'Test-PushGate.ps1'
+            Assert (-not $r) "a pass that $($case[0]) is no reason to leave it out ($script:RunBecause)"
+        }
+        & $stampOf $app $base[$app]
+        [IO.File]::WriteAllText((Join-Path $app 'tools\Sync-Shared.ps1'), '# no list here')
+        $r = Find-LeaveOut $app (Join-Path $app '.git') 'Test-PushGate.ps1'
+        & $git $app checkout -q -- .
+        Assert (-not $r -and $script:RunBecause -match 'list of shared files') "nor is a list of shared files that cannot be read ($script:RunBecause)"
+        $savedPath = $env:PATH
+        $env:PATH = $tmp
+        try { $r = Find-LeaveOut $app (Join-Path $app '.git') 'Test-PushGate.ps1' } finally { $env:PATH = $savedPath }
+        Assert (-not $r -and $script:RunBecause -match 'git could not list') "nor is a git that cannot be started ($script:RunBecause)"
+        Assert ((Find-LeaveOut $app (Join-Path $app '.git') 'Test-PushGate.ps1') -eq $base[$app]) 'and with all of that put back it is left out again'
+        # the library: only its audit tests
+        $r = & $ask $sgc 'AuditSignOff.Tests.ps1' { foreach ($f in 'src\Sgc.Core\A.cs', 'tests\Sgc.Core.Tests\ATests.cs', 'tests\Test-PushGate.ps1', 'docs\page.md', 'README.md') { & $put $sgc $f 'two' } }
+        Assert ($r -eq $base[$sgc]) "the library leaves out its audit tests when nothing they cover changed ($script:RunBecause)"
+        foreach ($f in 'tools\Invoke-AgyAudit.ps1', 'tests\AuditSignOff.Tests.ps1', 'docs\audit\agy-audit-prompt.md', 'AGENTS.md', 'DESIGN_SYSTEM.md', 'tests\check.ps1') {
+            $r = & $ask $sgc 'AuditSignOff.Tests.ps1' { & $put $sgc $f 'two' }
+            Assert (-not $r -and $script:RunBecause -match [regex]::Escape($f.Replace('\', '/'))) "the library runs them when $f changed ($script:RunBecause)"
+        }
+        foreach ($test in 'Test-PushGate.ps1', 'Test-AuditAttestation.ps1', 'Lifecycle.Tests.ps1') { Assert (-not (& $ask $sgc $test { & $put $sgc 'README.md' 'two' })) "the library always runs $test" }
+        Assert (-not (& $ask $app 'Other.Tests.ps1' { & $put $app 'README.md' 'two' })) 'an app always runs any other script test'
+    }
+
+    # sgc-shared#254: a Pester file in groups. Every Describe is in exactly one, read from the file itself, and a group that did not run just its own is a FAIL
+    Write-Host 'A Pester file run in groups (sgc-shared#254)'
+    & {
+        . (Join-Path $PSScriptRoot 'Sgc-CheckSteps.ps1')
+        $d = Join-Path $tmp 'groups'; New-Item -ItemType Directory -Force -Path (Join-Path $d 'tests') | Out-Null
+        $file = Join-Path $d 'tests\AuditSignOff.Tests.ps1'; $config = Join-Path $d 'tests\check-parts.json'
+        $text = "Describe 'one' { It 'a' { 1 | Should Be 1 }; It 'b' { 1 | Should Be 1 } }`nDescribe 'two [x] *' { It 'c' { 1 | Should Be 1 } }`nDescribe 'two' { It 'd' { 1 | Should Be 1 } }`nDescribe 'three' { It 'e' { 1 | Should Be 1 } }`n"
+        [IO.File]::WriteAllText($file, $text)
+        $ask = { param([string]$json) [IO.File]::WriteAllText($config, $json); Read-ScriptParts $d 'AuditSignOff.Tests.ps1' }
+        Assert ($null -eq (& $ask '{ "projects": {} }')) 'a file nobody splits runs whole'
+        $r = & $ask '{ "scripts": { "AuditSignOff.Tests.ps1": [["two [x] *"], ["one"]] } }'
+        Assert (-not $r.Problem -and $r.Groups.Count -eq 3 -and ($r.Groups[2] -join ',') -eq 'two,three') "what no group lists is a group of its own ($($r.Groups[2] -join ', '))"
+        $lines = @(foreach ($k in 1..3) { $unit = Join-Path $d "unit$k"; $n = Invoke-CheckUnit "signoff:$k" $unit $d '' '' $false $false; "$n " + (@(Get-Content -LiteralPath (Join-Path $unit 'result.txt') | Where-Object { $_ -match '^(PASS|FAIL)' }) -join ' | ') })
+        Assert ($lines[0] -match '^0 PASS  AuditSignOff\.Tests\.ps1 part 1 of 3: 1 passed, 0 failed$' -and $lines[1] -match 'part 2 of 3: 2 passed, 0 failed$' -and $lines[2] -match 'part 3 of 3: 2 passed, 0 failed$') "each group runs its own Describes and no other, a name with signs in it too ($($lines -join '; '))"
+        foreach ($c in @(@('[["gone"]]', 'no such Describe'), @('[["one"], ["one"]]', 'listed twice'), @('[[], ["one"]]', 'empty group'))) {
+            $r = & $ask ('{ "scripts": { "AuditSignOff.Tests.ps1": ' + $c[0] + ' } }')
+            $n = Invoke-CheckUnit 'signoff:1' (Join-Path $d 'unit-bad') $d '' '' $false $false
+            Assert ($r.Problem -match $c[1] -and $n -eq 1) "a wrong list is a FAIL ($($r.Problem))"
+        }
+        $good = '{ "scripts": { "AuditSignOff.Tests.ps1": [["one"]] } }'
+        foreach ($c in @(@("Describe 'one' { It 'f' { } }`n", 'two Describes are named'), @("`$n = 'four'; Describe `$n { It 'g' { } }`n", 'has no plain name'), @("Pester\Describe 'five' { It 'h' { } }`n", 'line 5 names Describe in a way'), @("Set-Alias Group Describe`nGroup 'six' { It 'i' { } }`n", 'line 5 names Describe in a way'))) {
+            [IO.File]::WriteAllText($file, $text + $c[0])
+            $r = & $ask $good
+            Assert ($r.Problem -match $c[1]) "a Describe the groups cannot tell apart is a FAIL ($($r.Problem))"
+        }
+        Assert ((@('signoff:2', 'signoff', 'pushgate', 'attest', 'small', 'test:signoff' | ForEach-Object { Get-MarkedTest $_ }) -join ',') -eq 'AuditSignOff.Tests.ps1,AuditSignOff.Tests.ps1,Test-PushGate.ps1,Test-AuditAttestation.ps1,,') 'each group leaves a mark of its own file, and a step that is always run leaves none'
+        $two = @(1..2 | ForEach-Object { Start-TestMark (Join-Path $d 'common') 'AuditSignOff.Tests.ps1' })
+        Assert (@($two | Select-Object -Unique | Where-Object { Test-Path -LiteralPath $_ }).Count -eq 2) 'two marks made at once are two files, so one group that passed does not take another''s away'
+        [IO.File]::WriteAllText($file, $text + "Describe 'empty' { }`n"); [void](& $ask $good)
+        $n = Invoke-CheckUnit 'signoff:2' (Join-Path $d 'unit-empty') $d '' '' $false $false
+        Assert ($n -eq 1 -and (Get-Content -LiteralPath (Join-Path $d 'unit-empty\result.txt') -Raw) -match "'empty' ran no case") 'and so is one that ran no case'
+    }
+
+    # sgc-shared#192: tests\fast.ps1 stands aside for a full check of this worktree, and only for one that is running
+    Write-Host 'A full check of this worktree that is running (sgc-shared#192)'
+    & {
+        . (Join-Path $PSScriptRoot 'Sgc-CheckSteps.ps1')
+        $file = Join-Path $tmp 'holder.txt'
+        $now = (Get-Date).ToString('s')
+        $cases = @(
+            @{ Text = "C:\some\repo`npid $PID`nsince $now`n"; Is = $true; What = 'this worktree and a PowerShell that was running then' },
+            @{ Text = "C:\some\repo`npid $PID`nsince 2020-01-01T00:00:00`n"; Is = $false; What = 'a PowerShell started long after the file was written has only its number' },
+            @{ Text = "C:\some\repo`npid 4`nsince $now`n"; Is = $false; What = 'another program''s process number' },
+            @{ Text = "C:\some\repo`npid 99999999999999999999`nsince $now`n"; Is = $false; What = 'a number that is no process number' },
+            @{ Text = "C:\other`npid $PID`nsince $now`n"; Is = $false; What = 'another worktree' },
+            @{ Text = "C:\some\repo\`npid $PID`n"; Is = $true; What = 'no time in the file: taken as running' },
+            @{ Text = ''; Is = $false; What = 'an empty file' })
+        foreach ($c in $cases) {
+            [IO.File]::WriteAllText($file, $c.Text)
+            $is = Test-CheckRunsHere $file 'C:\some\repo'
+            Assert ($is -eq $c.Is) "$($c.What): $(if ($c.Is) { 'it is running' } else { 'it is not' })"
+        }
+        Assert (-not (Test-CheckRunsHere (Join-Path $tmp 'no-holder.txt') 'C:\some\repo') -and -not (Test-CheckRunsHere '' 'C:\some\repo')) 'no holder file: none is running'
     }
 
     # sgc-shared#190: the test projects the check runs. A project file names one in either quote and any case; one that names a test framework but cannot be
@@ -481,9 +1020,9 @@ try {
         [IO.File]::WriteAllLines($sln, [string[]]$lines)
         $picked = @(Get-TestProjects $d $sln | ForEach-Object { $_.Name }) -join ', '
         Assert ($picked -eq 'Quoted, Marked') "a project file names a test project in either quote and any case, or with IsTestProject (it found: $picked)"
+        & git -C $d init -q 2>&1 | Out-Null
         $left = @(Get-UnpickedTestProjects $d $sln) -join ', '
         Assert ($left -eq 'Hidden') "a project that names a test framework but cannot be told a test project is found (it found: $left)"
-        & git -C $d init -q 2>&1 | Out-Null
         [IO.File]::WriteAllText((Join-Path $d 'Directory.Build.props'), '<Project><PropertyGroup><IsTestProject>true</IsTestProject></PropertyGroup></Project>')
         & git -C $d add Directory.Build.props 2>&1 | Out-Null
         $left = @(Get-UnpickedTestProjects $d $sln) -join ', '
@@ -520,6 +1059,9 @@ try {
         Assert (-not $c.Ok -and $c.Text -match '1 in no part: T\.A\.Two$') "a test that ran in no part is a FAIL (it said: $($c.Text))"
         $c = Test-PartCoverage 'T' $one $listing @((& $trx 'lost1' @('T.A.One', 'T.A.Two')), (Join-Path $g 'missing.trx'))
         Assert ($c -and -not $c.Ok -and $c.Text -eq 'T in 2 parts: part 2 left no results.trx') "a part that left no results is a FAIL (it said: $($c.Text))"
+        [IO.File]::WriteAllText((Join-Path $g 'cut2.trx'), '<?xml version="1.0"?><TestRun><TestDefinitions><UnitTest name="T.B.Three">')
+        $c = Test-PartCoverage 'T' $one $listing @((& $trx 'cut1' @('T.A.One', 'T.A.Two')), (Join-Path $g 'cut2.trx'))
+        Assert (-not $c.Ok -and $c.Text -match 'part 2 ran nothing' -and $c.Text -match '1 in no part: T\.B\.Three$') "a part whose results file was cut short is a FAIL (it said: $($c.Text))"
         $c = Test-PartCoverage 'T' $one (Join-Path $g 'no-listing.txt') @((& $trx 'list1' @('T.A.One')), (& $trx 'list2' @('T.B.Three')))
         Assert (-not $c.Ok -and $c.Text -match 'the listing of its tests is empty') "an empty listing is a FAIL (it said: $($c.Text))"
         $named = Join-Path $g 'named.txt'
@@ -535,7 +1077,7 @@ try {
 
     # sgc-shared#190, #191: side by side (-Inner, each step on a desktop of its own) and one at a time (-Serial) print the same lines in the same order. A project that
     # tests\check-parts.json splits runs in its parts, and the parts guard finds each of its test methods in exactly one; the exit code is the number of FAIL
-    # lines; and the small-screen setting reaches the small-screen step and no other (each test that looks writes what it saw to a file of its own)
+    # lines; and the small-screen setting and 100% scaling reach the small-screen step and no other (each test that looks writes what it saw to a file of its own)
     Write-Host 'check.ps1 side by side and one at a time, with a project in parts (sgc-shared#190, #191)'
     $probe = Join-Path $tmp 'screen-probe'
     $partsTest = @'
@@ -543,14 +1085,15 @@ namespace T {
     public class OneTest { [Fact] public void Passes() => Assert.True(true); }
     public class Two { [Fact] public void A() => Assert.True(true); [Fact] public void B() => Assert.True(false); }
     public class Screen {
-        static void Say(string what) => System.IO.File.WriteAllText(System.IO.Path.Combine(System.Environment.GetEnvironmentVariable("SGC_STAND_PROBE"), what + "-" + System.Guid.NewGuid().ToString("N")), System.Environment.GetEnvironmentVariable("SGC_EMULATE_SMALL_SCREEN") ?? "none");
+        static void Say(string what) => System.IO.File.WriteAllText(System.IO.Path.Combine(System.Environment.GetEnvironmentVariable("SGC_STAND_PROBE"), what + "-" + System.Guid.NewGuid().ToString("N")), (System.Environment.GetEnvironmentVariable("SGC_EMULATE_SMALL_SCREEN") ?? "none") + "/" + (System.Environment.GetEnvironmentVariable("__COMPAT_LAYER")?.ToUpperInvariant() ?? "none"));   // Windows writes it back in its own capitals
         [Fact, Trait("Screen", "Size")] public void Sized() => Say("sized");
         [Fact] public void Plain() => Say("plain");
     }
 }
 '@
     [IO.File]::WriteAllText((Join-Path $stand 'T\OneTest.cs'), ($partsTest -replace "`r", ''))
-    [IO.File]::WriteAllText((Join-Path $stand 'tests\check-parts.json'), "{ `"projects`": { `"T`": { `"parts`": [ [ `"Two`" ] ], `"everyPart`": [] } } }`n")
+    [IO.File]::WriteAllText((Join-Path $stand 'tests\check-parts.json'), "{ `"projects`": { `"T`": { `"parts`": [ [ `"Two`" ] ], `"everyPart`": [] } }, `"scripts`": { `"AuditSignOff.Tests.ps1`": [ [ `"second`" ] ] } }`n")
+    [IO.File]::WriteAllText((Join-Path $stand 'tests\AuditSignOff.Tests.ps1'), $signoffText + "Describe 'second' { It 'passes' { 1 | Should Be 1 }; It 'passes too' { 1 | Should Be 1 } }`n")
     [void](Invoke-G $stand @('add', '-A')); [void](Invoke-G $stand @('commit', '-q', '-m', 'a project in two parts'))
     $said = @{}
     foreach ($how in 'side by side', 'one at a time') {
@@ -563,8 +1106,9 @@ namespace T {
         Assert (@($r.Out | Where-Object { $_ -match '^\s+Failed T\.Two\.B ' }).Count -eq 1) "$how`: and its name is printed under it"
         Assert (@($r.Out | Where-Object { $_ -match '^PASS  T in 2 parts: every one of its 5 test methods ran in exactly one part$' }).Count -eq 1) "$how`: the parts guard finds each of the 5 test methods in exactly one part"
         Assert (@($r.Out | Where-Object { $_ -match "^TIME  .*\d+ steps $how " }).Count -eq 1) "$how`: the steps ran $how"
+        Assert (@($r.Out | Where-Object { $_ -match '^PASS  AuditSignOff\.Tests\.ps1 part [12] of 2: [12] passed, 0 failed$' }).Count -eq 2 -and @($r.Out | Where-Object { $_ -match '^PASS  AuditSignOff\.Tests\.ps1: 3 passed, 0 failed, in 2 parts' }).Count -eq 1) "$how`: the audit tests run in groups, and are counted as one file"
         $seen = (@(Get-ChildItem -LiteralPath $probe -File | ForEach-Object { ($_.Name -replace '-.*$', '') + ' ' + [IO.File]::ReadAllText($_.FullName).Trim() }) | Sort-Object) -join ', '
-        Assert ($seen -eq 'plain none, sized 1, sized none') "$how`: the small-screen setting reaches the small-screen step and no other (the tests saw: $seen)"
+        Assert ($seen -eq 'plain none/none, sized 1/DPIUNAWARE, sized none/none') "$how`: the small-screen setting and 100% scaling reach the small-screen step and no other (the tests saw: $seen)"
         $said[$how] = @($r.Out | Where-Object { $_ -match '^(PASS|FAIL|SKIP)  |^\s+\S' -and $_ -notmatch '^\s+full output: ' } | ForEach-Object { $_ -replace 'Duration: [^-]*- ', '' -replace '\s*\[[^\]]*\]\s*$', '' })
         if ($r.Code -ne 1) { $r.Out | Select-Object -First 30 | ForEach-Object { Write-Host "      $_" } }
     }
@@ -654,6 +1198,153 @@ namespace T {
     Assert ($got -and ((Get-Content -LiteralPath $holder -TotalCount 1) -eq $work)) 'once the holder has ended (even if it died holding it) the lock is taken and the holder file names this worktree'
     Exit-CheckLock $got $common
     Assert (-not (Test-Path -LiteralPath $holder)) 'releasing removes the holder file'
+    # only this account can open the mutex, in either PowerShell; one that another owner made first is refused at once, not waited for
+    $gateFile = @((Join-Path $root 'tests\Sgc-CheckGate.ps1'), (Join-Path $root 'lib\sgc-shared\tests\Sgc-CheckGate.ps1')) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $aclScript = Join-Path $tmp 'lock-acl.ps1'
+    [IO.File]::WriteAllText($aclScript, ". '$gateFile'`r`n`$m = New-CheckMutex '$name-acl'`r`n`$s = if (`$PSVersionTable.PSEdition -eq 'Core') { [System.Threading.ThreadingAclExtensions]::GetAccessControl(`$m) } else { `$m.GetAccessControl() }`r`n`$again = New-CheckMutex '$name-acl'`r`n`$s.GetSecurityDescriptorSddlForm('Owner,Access')`r`n`$again.Dispose(); `$m.Dispose()`r`n")
+    $shells = @(Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe') + @(Get-Command pwsh.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1 | ForEach-Object { $_.Source })
+    foreach ($sh in $shells) {
+        $sddl = (@(& $sh -NoProfile -ExecutionPolicy Bypass -File $aclScript 2>&1 | ForEach-Object { [string]$_ }) -join ' ').Trim()
+        Assert ($sddl -eq "O:$($me)D:P(A;;0x1f0001;;;$me)") "$(Split-Path -Leaf $sh): the lock is owned by this account and nobody else may open it: $sddl"
+    }
+    # one this account may open but another owns: made by this account, asked for as if by another
+    $mine = New-CheckMutex "$name-own"
+    try { $why = try { (New-CheckMutex "$name-own" ([Security.Principal.SecurityIdentifier]'S-1-5-21-1-2-3-1001')).Dispose(); '' } catch { $_.Exception.Message } } finally { $mine.Dispose() }
+    Assert ($why -match "^another account \($([regex]::Escape($me))\) made ") "a mutex whose owner is another account is refused: $why"
+    $real = ${function:New-CheckMutex}
+    try {
+        ${function:New-CheckMutex} = { param($n) throw "another account (S-1-5-21-1-2-3-1001) made $n first" }
+        $t = Get-Date
+        $got = $null; $said = ''
+        try { $got = Enter-CheckLock $common $work $name 30 { param($x) } } catch { $said = $_.Exception.Message }
+        Assert (-not $got -and ((Get-Date) - $t).TotalSeconds -lt 5 -and $said -match 'the check did not run: another account' -and -not (Test-Path -LiteralPath $holder)) "a lock another account made first is refused at once and said: $said"
+    } finally { ${function:New-CheckMutex} = $real }
+    # one made so that this account has no right to take it
+    $made = New-Object System.Threading.Mutex($false, "$name-shut", [ref]$false, $(
+            $a = New-Object System.Security.AccessControl.MutexSecurity; $a.SetSecurityDescriptorSddlForm("D:P(A;;GR;;;$me)"); $a))
+    try {
+        $got = $null; $said = ''
+        try { $got = Enter-CheckLock $common $work "$name-shut" 30 { param($x) } } catch { $said = $_.Exception.Message }
+        Assert (-not $got -and $said -match 'cannot be used, so the check did not run') "a lock this account has no right to take ends the check with the reason: $said"
+    } finally { $made.Dispose() }
+
+    Write-Host ''
+    Write-Host 'The container test run mounts this PC''s folders read-only (tests\Run-InContainer.ps1)'
+    $boxSrc = @((Join-Path $root 'tests\Run-InContainer.ps1'), (Join-Path $root 'lib\sgc-shared\tests\Run-InContainer.ps1')) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    # the script itself is run, with a docker that only writes down what it is asked, on a stand-in repository and profile
+    $box = Join-Path $tmp 'box'
+    New-Item -ItemType Directory -Force -Path (Join-Path $box 'repo\tests\T.Tests'), (Join-Path $box 'home\sgc-labs\.work\ctest\dotnet'), (Join-Path $box 'home\sgc-labs\.work\ctest\packages') | Out-Null
+    [IO.File]::WriteAllText((Join-Path $box 'home\sgc-labs\.work\ctest\dotnet\dotnet.exe'), 'not a program')
+    Copy-Item -LiteralPath $boxSrc -Destination (Join-Path $box 'repo\tests\Run-InContainer.ps1')
+    [IO.File]::WriteAllText((Join-Path $box 'repo\tests\Some.ps1'), "'x'`r`n")
+    foreach ($how in "-Project T.Tests -Filter ''", '-Script tests\Some.ps1') {
+        $asked = @(& (Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe') -NoProfile -ExecutionPolicy Bypass -Command "`$env:USERPROFILE = '$box\home'; function docker { foreach (`$a in `$args) { [string]`$a }; `$global:LASTEXITCODE = 0 }; & '$box\repo\tests\Run-InContainer.ps1' $how" 2>&1 | ForEach-Object { [string]$_ })
+        $mounts = @(for ($i = 0; $i -lt $asked.Count - 1; $i++) { if ($asked[$i] -in '-v', '--volume', '--mount') { $asked[$i + 1] } })
+        $writable = @($mounts | Where-Object { $_ -notmatch ':ro$' })
+        Assert ($asked[0] -eq 'run' -and @($mounts | Where-Object { $_ -eq "$box\repo:$box\repo:ro" }).Count -eq 1 -and $writable.Count -eq 0 -and @($asked | Where-Object { $_ -match '^--(volume|mount)=' }).Count -eq 0) "$how mounts the checkout, and nothing writable: $($mounts -join ', ')"
+        if ($how -like '-Project*') { Assert (($asked -join ' ') -match 'vstest \S+T\.Tests\.dll /ResultsDirectory:C:\\TestResults ') 'the test results go to the container''s own folder' }
+    }
+
+    Write-Host ''
+    Write-Host 'The administrator-only test run takes only the SDK in Program Files (tests\Run-ElevatedTests.ps1)'
+    $elevSrc = @((Join-Path $root 'tests\Run-ElevatedTests.ps1'), (Join-Path $root 'lib\sgc-shared\tests\Run-ElevatedTests.ps1')) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    $elevText = [IO.File]::ReadAllText($elevSrc)
+    $elevAst = [Management.Automation.Language.Parser]::ParseFile($elevSrc, [ref]$null, [ref]$null)
+    $elevFns = @{}
+    foreach ($f in $elevAst.FindAll({ param($a) $a -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) { $elevFns[$f.Name] = $f }
+    $elevNames = 'Get-ElevatedDotnet', 'Test-Sdk', 'Get-SdkPathsProblem', 'Get-PinnedSdk', 'Get-ElevatedTests', 'Get-ElevatedRefusal', 'Set-ElevatedEnvironment'
+    Assert (@($elevNames | Where-Object { -not $elevFns.ContainsKey($_) }).Count -eq 0) "the runner has its checks as functions ($($elevNames -join ', '))"
+    foreach ($n in $elevNames) { if ($elevFns.ContainsKey($n)) { . ([scriptblock]::Create($elevFns[$n].Extent.Text)) } }
+    $elevParams = @($elevAst.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
+    Assert ($elevParams.Count -eq 1 -and $elevParams[0] -eq 'Elevated') "no SDK path is taken from the command line, so none is handed to the elevated copy: $($elevParams -join ', ')"
+    Assert ($elevText -notmatch 'probes\\dotnet-sdk|Get-Command dotnet|env:DOTNET_ROOT|DotnetPath') 'no copy in probes, the profile, DOTNET_ROOT or the PATH is looked for'
+    Assert ($elevText -match 'Approving the administrator prompt trusts this checkout') 'the header says that approving the prompt trusts the checkout'
+    $notElev = $elevText.IndexOf('if (-not $Elevated) {')
+    $askFirst = $elevText.IndexOf('$refusal = Get-ElevatedRefusal (Get-ElevatedDotnet) $repo', $notElev)
+    $stopFirst = $elevText.IndexOf('if ($refusal) { Write-Output "Not run: $refusal"; exit 1 }', $notElev)
+    $prompt = $elevText.IndexOf('Start-Process', $notElev)
+    Assert ($notElev -ge 0 -and $askFirst -gt $notElev -and $stopFirst -gt $askFirst -and $prompt -gt $stopFirst) 'a run that cannot work stops before the administrator prompt'
+    $elevSide = $elevText.IndexOf('$dotnet = Get-ElevatedDotnet', $prompt)
+    $elevAgain = $elevText.IndexOf('$refusal = Get-ElevatedRefusal $dotnet $repo', $elevSide)
+    $elevEnv = $elevText.IndexOf('Set-ElevatedEnvironment $start $dotnet', $elevAgain)
+    $elevStart = $elevText.IndexOf('[Diagnostics.Process]::Start($start)', $elevEnv)
+    Assert ($elevSide -gt $prompt -and $elevAgain -gt $elevSide -and $elevEnv -gt $elevAgain -and $elevStart -gt $elevEnv) 'the elevated copy checks again for itself and sets the fixed environment before dotnet starts'
+
+    # Program Files as Windows has it, whatever this account's variables say
+    $pfReg = (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion' -Name ProgramFilesDir).ProgramFilesDir
+    $fakeDn = Join-Path $tmp 'fake-dotnet'
+    New-Item -ItemType Directory -Force -Path (Join-Path $fakeDn 'sdk\11.0.101') | Out-Null
+    [IO.File]::WriteAllText((Join-Path $fakeDn 'dotnet.exe'), 'not a program')
+    New-Item -ItemType Directory -Force -Path (Join-Path $tmp 'elev-repo\probes\dotnet-sdk\sdk\11.0.101') | Out-Null
+    [IO.File]::WriteAllText((Join-Path $tmp 'elev-repo\probes\dotnet-sdk\dotnet.exe'), 'not a program')
+    $planted = @{ ProgramFiles = $fakeDn; ProgramW6432 = $fakeDn; DOTNET_ROOT = $fakeDn; DOTNET_ROOT_X64 = $fakeDn; DOTNET_HOST_PATH = (Join-Path $fakeDn 'dotnet.exe')
+        DOTNET_MSBUILD_SDK_RESOLVER_SDKS_DIR = (Join-Path $fakeDn 'sdk\11.0.101\Sdks'); DOTNET_MSBUILD_SDK_RESOLVER_CLI_DIR = $fakeDn; MSBuildSDKsPath = $fakeDn; MSBuildExtensionsPath = $fakeDn
+        DOTNET_STARTUP_HOOKS = (Join-Path $fakeDn 'hook.dll'); DOTNET_ADDITIONAL_DEPS = $fakeDn; DOTNET_SHARED_STORE = $fakeDn; CORECLR_ENABLE_PROFILING = '1'; CORECLR_PROFILER_PATH = (Join-Path $fakeDn 'p.dll')
+        CustomBeforeMicrosoftCommonTargets = (Join-Path $fakeDn 'x.targets'); NUGET_PACKAGES = $fakeDn; PATH = "$fakeDn;$env:PATH"; TEMP = $fakeDn; USERPROFILE = $fakeDn }
+    $envWas = @{}
+    foreach ($k in $planted.Keys) { $envWas[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $planted[$k]) }
+    try {
+        $dn = Get-ElevatedDotnet
+        $si = New-Object Diagnostics.ProcessStartInfo
+        Set-ElevatedEnvironment $si $dn
+    }
+    finally { foreach ($k in $envWas.Keys) { [Environment]::SetEnvironmentVariable($k, $envWas[$k]) } }
+    Assert ($dn -eq (Join-Path $pfReg 'dotnet\dotnet.exe')) "the dotnet is Program Files' by its known folder, not ProgramFiles, DOTNET_ROOT, the PATH or probes: $dn"
+    $siKeys = @($si.EnvironmentVariables.Keys | ForEach-Object { [string]$_ })
+    $leaked = @($planted.Keys | Where-Object { $_ -notin 'ProgramFiles', 'ProgramW6432', 'PATH', 'TEMP', 'USERPROFILE' -and $si.EnvironmentVariables.ContainsKey($_) })
+    Assert ($leaked.Count -eq 0) "no variable that redirects the host, the SDK, MSBuild or loads code reaches dotnet: $($leaked -join ', ')"
+    $allowed = 'computername', 'username', 'userdomain', 'userdnsdomain', 'os', 'pathext', 'number_of_processors', 'processor_architecture', 'processor_identifier', 'processor_level', 'processor_revision', 'sessionname',
+        'dotnet_cli_telemetry_optout', 'systemroot', 'windir', 'systemdrive', 'comspec', 'programfiles', 'programfiles(x86)', 'programw6432', 'commonprogramfiles', 'commonprogramfiles(x86)', 'commonprogramw6432',
+        'programdata', 'allusersprofile', 'userprofile', 'appdata', 'localappdata', 'temp', 'tmp', 'path', 'dotnet_cli_ui_language', 'dotnet_nologo'
+    $extra = @($siKeys | Where-Object { $allowed -notcontains $_.ToLowerInvariant() })
+    Assert ($extra.Count -eq 0) "dotnet gets only the fixed list of variables: $($extra -join ', ')"
+    $siPath = @(([string]$si.EnvironmentVariables['PATH']).Split(';'))
+    Assert ($si.EnvironmentVariables['ProgramFiles'] -eq $pfReg -and $si.EnvironmentVariables['ProgramW6432'] -eq $pfReg -and $siPath.Count -eq 5 -and $siPath[4] -eq (Join-Path $pfReg 'dotnet') -and @($siPath | Where-Object { $_.StartsWith($tmp) }).Count -eq 0) "Program Files and the PATH are Windows' own and the SDK's folder: $($si.EnvironmentVariables['PATH'])"
+    Assert (-not ([string]$si.EnvironmentVariables['TEMP']).StartsWith($tmp) -and -not ([string]$si.EnvironmentVariables['USERPROFILE']).StartsWith($tmp) -and $si.EnvironmentVariables['SystemRoot'] -and $si.EnvironmentVariables['COMPUTERNAME'] -and $si.EnvironmentVariables['DOTNET_CLI_UI_LANGUAGE'] -eq 'en-US') 'the folders the tests need come from Windows, and the output stays in English'
+
+    # global.json: the first one found from the repository up decides; sdk.paths may hold only "$host$"
+    $gjTop = Join-Path $tmp 'gj'
+    $gjRepo = Join-Path $gjTop 'repo'
+    New-Item -ItemType Directory -Force -Path $gjRepo | Out-Null
+    $gjSay = { param($top, $repoJson) Remove-Item -LiteralPath (Join-Path $gjTop 'global.json'), (Join-Path $gjRepo 'global.json') -Force -ErrorAction SilentlyContinue
+        if ($null -ne $top) { [IO.File]::WriteAllText((Join-Path $gjTop 'global.json'), $top) }
+        if ($null -ne $repoJson) { [IO.File]::WriteAllText((Join-Path $gjRepo 'global.json'), $repoJson) }
+        return (Get-SdkPathsProblem $gjRepo) }
+    Assert ((& $gjSay $null $null) -eq '') 'no global.json: nothing to refuse'
+    Assert ((& $gjSay $null '{"sdk":{"version":"11.0.101","rollForward":"disable"}}') -eq '') 'a global.json that only pins the version passes'
+    Assert ((& $gjSay $null '{"sdk":{"paths":["$host$"]}}') -eq '') 'sdk.paths with only "$host$" passes'
+    Assert ((& $gjSay $null '{"sdk":{"paths":[]}}') -eq '') 'an empty sdk.paths passes'
+    Assert ((& $gjSay $null '{"sdk":{"paths":[".dotnet","$host$"]}}') -match '\.dotnet') 'sdk.paths naming a folder of the checkout is refused'
+    Assert ((& $gjSay $null '{"sdk":{"paths":["$HOST$"]}}') -ne '') 'a "$host$" in another case is not the host''s token and is refused'
+    Assert ((& $gjSay $null '{"sdk":{"paths":"probes"}}') -ne '') 'sdk.paths given as one string is refused too'
+    Assert ((& $gjSay '{"sdk":{"paths":["C:/elsewhere"]}}' $null) -match 'elsewhere') 'a global.json above the repository is found and refused'
+    Assert ((& $gjSay '{"sdk":{"paths":["C:/elsewhere"]}}' '{"sdk":{"version":"11.0.101"}}') -eq '') 'only the first global.json found counts, as for the host'
+    foreach ($twice in '{"sdk":{"paths":["C:/elsewhere"]},"sdk":{}}', '{"sdk":{"paths":["C:/elsewhere"],"paths":["$host$"]}}', '{"sdk":{"\u0070aths":["C:/elsewhere"],"paths":["$host$"]}}') {
+        Assert ((& $gjSay $null $twice) -match 'more than once') "a global.json that says it twice, of which the host takes the first, is refused: $twice"
+    }
+    Assert ((& $gjSay $null '{"sdk":{"paths":["C:\\users\\elsewhere"]}}') -match 'sends dotnet to an SDK outside') 'a folder name with a backslash before a u is read as it is'
+    Assert ((& $gjSay $null '{ "sdk": ') -match 'cannot be read') 'a global.json that cannot be read is refused'
+    [void](& $gjSay $null $null)
+
+    # before the prompt and again once elevated: no SDK in Program Files, or a redirecting global.json, stops the run
+    Assert ((Get-ElevatedRefusal (Join-Path $tmp 'none\dotnet.exe') $gjRepo) -match 'No \.NET SDK is installed in Program Files') 'no dotnet there: refused'
+    New-Item -ItemType Directory -Force -Path (Join-Path $tmp 'runtime-only') | Out-Null
+    [IO.File]::WriteAllText((Join-Path $tmp 'runtime-only\dotnet.exe'), 'not a program')
+    Assert ((Get-ElevatedRefusal (Join-Path $tmp 'runtime-only\dotnet.exe') $gjRepo) -match 'No \.NET SDK') 'a dotnet with only the runtime: refused'
+    Assert ((Get-ElevatedRefusal (Join-Path $fakeDn 'dotnet.exe') $gjRepo) -match 'has none of the tests') 'a repository with none of the tests: refused'
+    $gjDll = Join-Path $gjRepo 'tests\Sgc.Core.Tests\bin\Release\net11.0-windows\Sgc.Core.Tests.dll'
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $gjDll) | Out-Null
+    Assert ((Get-ElevatedRefusal (Join-Path $fakeDn 'dotnet.exe') $gjRepo) -match 'Sgc\.Core\.Tests\.dll is not there: build') 'tests that are not built: refused'
+    [IO.File]::WriteAllText($gjDll, 'not a program')
+    Assert ((Get-ElevatedRefusal (Join-Path $fakeDn 'dotnet.exe') $gjRepo) -eq '') 'a dotnet with an SDK, no redirecting global.json and built tests: run'
+    [IO.File]::WriteAllText((Join-Path $gjRepo 'global.json'), '{"sdk":{"version":"11.0.101","rollForward":"disable"}}')
+    Assert ((Get-ElevatedRefusal (Join-Path $fakeDn 'dotnet.exe') $gjRepo) -eq '') 'the pinned SDK is there: run'
+    [IO.File]::WriteAllText((Join-Path $gjRepo 'global.json'), '{"sdk":{"version":"11.0.102","rollForward":"disable"}}')
+    Assert ((Get-ElevatedRefusal (Join-Path $fakeDn 'dotnet.exe') $gjRepo) -match 'not the one global\.json names \(11\.0\.102\)') 'another version than the pinned one: refused before the prompt'
+    Assert ($elevText -match "Arguments = 'vstest " -and $elevText -notmatch '"test"') 'the built tests are run as they are, so no project file is read with administrator rights'
+    [IO.File]::WriteAllText((Join-Path $gjRepo 'global.json'), '{"sdk":{"paths":["probes/dotnet-sdk"]}}')
+    Assert ((Get-ElevatedRefusal (Join-Path $fakeDn 'dotnet.exe') $gjRepo) -match 'probes/dotnet-sdk') 'with an SDK but a redirecting global.json: refused'
 
     Write-Host ''
     Write-Host 'Clearing finished work after a push (tools\Remove-FinishedWork.ps1)'
@@ -793,6 +1484,174 @@ namespace T {
     $r = Invoke-Pd @('-Path', $pdName, '-GenericOnly')
     Assert ($r.Code -eq 0) "-GenericOnly leaves the private list out: $($r.Out)"
 
+    # address ranges no subscriber can hold (sgc-labs/sgc-shared#252): the first and last address of each passes, and the two addresses one step
+    # outside each still stop the check, every one of them. The outside ones are put together here, so this file holds no such address itself.
+    Write-Host 'The personal-data check: address ranges no subscriber can hold'
+    function Get-Ip([int[]]$Parts) { $Parts -join '.' }
+    $reserved = @(
+        @{ Name = '192.0.0.0/24, IETF protocol assignments';    First = @(192, 0, 0, 0);     Last = @(192, 0, 0, 255);      Below = @(191, 255, 255, 255); Above = @(192, 0, 1, 0) },
+        @{ Name = '192.0.2.0/24, documentation';                First = @(192, 0, 2, 0);     Last = @(192, 0, 2, 255);      Below = @(192, 0, 1, 255);     Above = @(192, 0, 3, 0) },
+        @{ Name = '192.31.196.0/24, AS112-v4';                  First = @(192, 31, 196, 0);  Last = @(192, 31, 196, 255);   Below = @(192, 31, 195, 255);  Above = @(192, 31, 197, 0) },
+        @{ Name = '192.52.193.0/24, AMT';                       First = @(192, 52, 193, 0);  Last = @(192, 52, 193, 255);   Below = @(192, 52, 192, 255);  Above = @(192, 52, 194, 0) },
+        @{ Name = '192.175.48.0/24, direct delegation AS112';   First = @(192, 175, 48, 0);  Last = @(192, 175, 48, 255);   Below = @(192, 175, 47, 255);  Above = @(192, 175, 49, 0) },
+        @{ Name = '198.18.0.0/15, benchmarking';                First = @(198, 18, 0, 0);    Last = @(198, 19, 255, 255);   Below = @(198, 17, 255, 255);  Above = @(198, 20, 0, 0) },
+        @{ Name = '198.51.100.0/24, documentation';             First = @(198, 51, 100, 0);  Last = @(198, 51, 100, 255);   Below = @(198, 51, 99, 255);   Above = @(198, 51, 101, 0) },
+        @{ Name = '203.0.113.0/24, documentation';              First = @(203, 0, 113, 0);   Last = @(203, 0, 113, 255);    Below = @(203, 0, 112, 255);   Above = @(203, 0, 114, 0) }
+    )
+    $pdRange = Join-Path $tmp 'pd-range.txt'
+    foreach ($q in $reserved) {
+        [IO.File]::WriteAllText($pdRange, "first $(Get-Ip $q.First)`nlast $(Get-Ip $q.Last)`n")
+        $r = Invoke-Pd @('-Path', $pdRange, '-GenericOnly')
+        Assert ($r.Code -eq 0 -and $r.Out -match '1 file\(s\) clean') "$($q.Name): both ends of the range pass: $($r.Out)"
+        [IO.File]::WriteAllText($pdRange, "below $(Get-Ip $q.Below)`nabove $(Get-Ip $q.Above)`n")
+        $r = Invoke-Pd @('-Path', $pdRange, '-GenericOnly')
+        Assert ($r.Code -eq 1 -and $r.Out -match 'pd-range\.txt:1: public IPv4' -and $r.Out -match 'pd-range\.txt:2: public IPv4') "$($q.Name): the address below it and the one above it are both still refused: $($r.Out)"
+    }
+    # a longer number that begins like a range: 198.180 is not in 198.18.0.0/15, nor 192.0.20 in 192.0.2.0/24
+    [IO.File]::WriteAllText($pdRange, "$(Get-Ip @(198, 180, 0, 1))`n$(Get-Ip @(192, 0, 20, 1))`n")
+    $r = Invoke-Pd @('-Path', $pdRange, '-GenericOnly')
+    Assert ($r.Code -eq 1 -and $r.Out -match 'pd-range\.txt:1: public IPv4' -and $r.Out -match 'pd-range\.txt:2: public IPv4') "a longer number that begins like an allowed range is still refused: $($r.Out)"
+    # the old 6to4 relay range: its entry in the registry has ended, so it is not in the list
+    [IO.File]::WriteAllText($pdRange, "old relay $(Get-Ip @(192, 88, 99, 1))`n")
+    $r = Invoke-Pd @('-Path', $pdRange, '-GenericOnly')
+    Assert ($r.Code -eq 1 -and $r.Out -match 'pd-range\.txt:1: public IPv4') "an address in the old 6to4 relay range is still refused: $($r.Out)"
+    # the check has no IPv6 rule; the documentation (RFC 3849, RFC 9637) and AS112 prefixes must stay usable if it ever gets one
+    [IO.File]::WriteAllText($pdRange, "2001:db8::1`n3fff::1`n2620:4f:8000::1`n2001:4:112::1`n")
+    $r = Invoke-Pd @('-Path', $pdRange, '-GenericOnly')
+    Assert ($r.Code -eq 0) "IPv6 documentation and AS112 addresses pass: $($r.Out)"
+
+    # every tracked file (sgc-labs/sgc-shared#153): git quotes and escapes a name with letters outside ASCII in its plain list, so Test-Path never found
+    # such a file and it was left out of the check without a word. -Tracked reads the list NUL-separated, checks the whole repository from any of its
+    # folders, leaves a submodule pin to its own repository, and stops when a tracked file is not in the working folder.
+    Write-Host 'The personal-data check on every tracked file (-Tracked), names outside ASCII included'
+    $pt = Join-Path $tmp 'pd-tracked'
+    New-Item -ItemType Directory -Force -Path $pt | Out-Null
+    [void](Invoke-G $pt @('init', '-q', '-b', 'main'))
+    foreach ($kv in @(@('user.name', 'Test'), @('user.email', 'gate-test'), @('commit.gpgsign', 'false'), @('core.autocrlf', 'false'))) { [void](Invoke-G $pt @('config', $kv[0], $kv[1])) }
+    $accDir = 'caf' + [char]0xE9 + ' folder'                      # "cafe folder" with an accented e, and a space
+    $accName = 'notes-' + [char]0xFC + [char]0xF1 + '.txt'           # "notes-un.txt" with u-umlaut and n-tilde
+    New-Item -ItemType Directory -Force -Path (Join-Path $pt $accDir) | Out-Null
+    [IO.File]::WriteAllText((Join-Path $pt 'plain.txt'), "nothing personal here`n")
+    [IO.File]::WriteAllText((Join-Path $pt $accName), "nothing personal here either`n")
+    [IO.File]::WriteAllText((Join-Path (Join-Path $pt $accDir) 'inner.txt'), "still nothing`n")
+    [void](Invoke-G $pt @('add', '-A'))
+    # a submodule pin with no folder behind it, as an app's lib/sgc-shared is before its submodule is fetched
+    [void](Invoke-G $pt @('update-index', '--add', '--cacheinfo', '160000,3d6ead9b252b109c7c5fe51230f8d663f55616ef,lib/pin'))
+    [void](Invoke-G $pt @('commit', '-q', '-m', 'files with names outside ASCII'))
+    $plainList = @(& git -C $pt -c core.quotepath=true ls-files | ForEach-Object { [string]$_ } | Where-Object { Test-Path -LiteralPath (Join-Path $pt $_) -PathType Leaf -ErrorAction SilentlyContinue })
+    Assert ($plainList.Count -eq 1 -and $plainList[0] -eq 'plain.txt') "git's plain list, as the check read it before, loses both files with names outside ASCII (it found: $($plainList -join ', '))"
+    $r = Invoke-Pd @('-Tracked', '-GenericOnly', '-Repo', $pt)
+    Assert ($r.Code -eq 0 -and $r.Out -match '3 file\(s\) clean\.') "-Tracked reads all three tracked files and leaves the submodule pin to its own repository: $($r.Out)"
+    [IO.File]::WriteAllText((Join-Path $pt $accName), "first line`nan address $found here`n")
+    [void](Invoke-G $pt @('commit', '-q', '-a', '-m', 'a hit in the file with the accented name'))
+    $r = Invoke-Pd @('-Tracked', '-GenericOnly', '-Repo', $pt)
+    Assert ($r.Code -eq 1 -and $r.Out -match 'notes-.{1,8}\.txt:2: public IPv4' -and -not $r.Out.Contains($found)) "a hit in a file whose name is outside ASCII stops it, named by file, line and rule, without the match: $($r.Out)"
+    Push-Location -LiteralPath (Join-Path $pt $accDir)
+    try { $r = Invoke-Pd @('-Tracked', '-GenericOnly') } finally { Pop-Location }
+    Assert ($r.Code -eq 1 -and $r.Out -match 'notes-.{1,8}\.txt:2: public IPv4') "started in a folder of the repository with no -Repo, it still checks the whole repository: $($r.Out)"
+    [IO.File]::WriteAllText((Join-Path $pt $accName), "nothing personal here either`n")
+    [void](Invoke-G $pt @('commit', '-q', '-a', '-m', 'clean again'))
+    Remove-Item -LiteralPath (Join-Path (Join-Path $pt $accDir) 'inner.txt') -Force
+    $r = Invoke-Pd @('-Tracked', '-GenericOnly', '-Repo', $pt)
+    Assert ($r.Code -eq 1 -and $r.Out -match 'not in the working folder' -and $r.Out -match 'inner\.txt') "a tracked file missing from the working folder stops it, and is named: $($r.Out)"
+    [void](Invoke-G $pt @('checkout', '--', '.'))
+    $r = Invoke-Pd @('-Tracked', '-GenericOnly', '-Repo', $pt)
+    Assert ($r.Code -eq 0) "and with the file back it passes again: $($r.Out)"
+    $r = Invoke-Pd @('-Tracked', '-GenericOnly', '-Repo', $pt, '-Path', $pdClean)
+    Assert ($r.Code -eq 1 -and $r.Out -match 'only one of -Staged, -Tracked and -Path') "-Tracked with -Path is refused, so neither list is silently dropped: $($r.Out)"
+    Push-Location -LiteralPath $pt
+    try { $r = Invoke-Pd @('-Tracked', '-Staged', '-GenericOnly') } finally { Pop-Location }
+    Assert ($r.Code -eq 1 -and $r.Out -match 'only one of') "-Tracked with -Staged is refused: $($r.Out)"
+    $r = Invoke-Pd @('-Path', $pdClean, '-Repo', $pt, '-GenericOnly')
+    Assert ($r.Code -eq 1 -and $r.Out -match '-Repo goes only with -Tracked') "-Repo without -Tracked is refused: $($r.Out)"
+    $r = Invoke-Pd @('-Tracked', '-GenericOnly', '-Repo', $pdHome)
+    Assert ($r.Code -eq 1 -and $r.Out -match 'could not read') "a folder outside any repository stops it: $($r.Out)"
+    New-Item -ItemType Directory -Force -Path (Join-Path $tmp 'pd-none') | Out-Null
+    [void](Invoke-G (Join-Path $tmp 'pd-none') @('init', '-q'))
+    $r = Invoke-Pd @('-Tracked', '-GenericOnly', '-Repo', (Join-Path $tmp 'pd-none'))
+    Assert ($r.Code -eq 1 -and $r.Out -match 'listed no tracked file') "a repository with no tracked file stops it: $($r.Out)"
+    $r = Invoke-Pd @('-Tracked', '-GenericOnly', '-Repo', (Join-Path $tmp 'no-such-folder'))
+    Assert ($r.Code -eq 1 -and $r.Out -match 'was not found') "a folder that is not there stops it: $($r.Out)"
+    # a relative -Repo is taken from where PowerShell is, not from the process's folder, which Set-Location leaves behind
+    [IO.File]::WriteAllText((Join-Path $pt $accName), "first line`nan address $found here`n")
+    [void](Invoke-G $pt @('commit', '-q', '-a', '-m', 'the hit again'))
+    $r = & { $o = @(& (Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe') -NoProfile -ExecutionPolicy Bypass -Command "Set-Location -LiteralPath '$tmp'; & '$pdCheck' -Tracked -GenericOnly -Repo pd-tracked; exit `$LASTEXITCODE" 2>&1 | ForEach-Object { [string]$_ }); [pscustomobject]@{ Code = $LASTEXITCODE; Out = $o -join ' ' } }
+    Assert ($r.Code -eq 1 -and $r.Out -match 'notes-.{1,8}\.txt:2: public IPv4') "a relative -Repo after Set-Location finds the repository: $($r.Out)"
+    # what git holds is what is shared: a hit cleaned up only in the working folder still stops it
+    [IO.File]::WriteAllText((Join-Path $pt $accName), "nothing personal here either`n")
+    $r = Invoke-Pd @('-Tracked', '-GenericOnly', '-Repo', $pt)
+    Assert ($r.Code -eq 1 -and $r.Out -match 'notes-.{1,8}\.txt:2: public IPv4') "the index is read, not the working copy: $($r.Out)"
+    [void](Invoke-G $pt @('commit', '-q', '-a', '-m', 'clean in git too'))
+    # and an edit not staged yet stops it too
+    [IO.File]::WriteAllText((Join-Path $pt 'plain.txt'), "an address $found here`n")
+    $r = Invoke-Pd @('-Tracked', '-GenericOnly', '-Repo', $pt)
+    Assert ($r.Code -eq 1 -and $r.Out -match 'plain\.txt:1: public IPv4') "an edit not staged is read as well: $($r.Out)"
+    [void](Invoke-G $pt @('checkout', '--', 'plain.txt'))
+    # nor is a file git was only told of (add -N), whose copy in the index is empty
+    [IO.File]::WriteAllText((Join-Path $pt 'told.txt'), "an address $found here`n")
+    [void](Invoke-G $pt @('add', '-N', 'told.txt'))
+    $r = Invoke-Pd @('-Tracked', '-GenericOnly', '-Repo', $pt)
+    Assert ($r.Code -eq 1 -and $r.Out -match 'told\.txt:1: public IPv4') "a file added with -N is read too: $($r.Out)"
+    [void](Invoke-G $pt @('rm', '-q', '-f', '--', 'told.txt'))
+    # a console set to UTF-8 (Windows PowerShell then starts what it writes to git with a byte-order mark)
+    $r = & { $o = @(& cmd /c "chcp 65001 >nul & powershell -NoProfile -ExecutionPolicy Bypass -File `"$pdCheck`" -Tracked -GenericOnly -Repo `"$pt`" & call exit %^errorlevel%" 2>&1 | ForEach-Object { [string]$_ }); [pscustomobject]@{ Code = $LASTEXITCODE; Out = $o -join ' ' } }
+    Assert ($r.Code -eq 0 -and $r.Out -match 'file\(s\) clean') "it reads git's answers in a UTF-8 console: $($r.Out)"
+    # a name is content too, and one that hits is not printed; a picture's @2x size and a package's @1.2.3 version are not addresses
+    foreach ($n in ('logo' + '@2x.png'), ('logo' + '@1.5x.dark.png'), ('react' + '@18.2.0.patch')) { [IO.File]::WriteAllText((Join-Path $pt $n), 'picture') }
+    [void](Invoke-G $pt @('add', '-A')); [void](Invoke-G $pt @('commit', '-q', '-m', 'a picture'))
+    $r = Invoke-Pd @('-Tracked', '-GenericOnly', '-Repo', $pt)
+    Assert ($r.Code -eq 0) "a picture named for its size passes: $($r.Out)"
+    [IO.File]::WriteAllText((Join-Path $pt ('mail someone' + '@example.com.txt')), "nothing`n"); [void](Invoke-G $pt @('add', '-A'))
+    $r = Invoke-Pd @('-Tracked', '-GenericOnly', '-Repo', $pt)
+    Assert ($r.Code -eq 1 -and $r.Out -match 'the name: e-mail address' -and $r.Out -notmatch 'someone') "a file named after an address is stopped: $($r.Out)"
+    [void](Invoke-G $pt @('rm', '-q', '-f', '--', ('mail someone' + '@example.com.txt')))
+    # nor does a size or a version before the domain, or an address after the @, hide one
+    foreach ($n in ('log root' + "@$found.txt"), ('someone' + '@2x.example.com.txt'), ('someone' + '@1.2.3.example.com.txt')) {
+        [IO.File]::WriteAllText((Join-Path $pt $n), "nothing`n"); [void](Invoke-G $pt @('add', '-A'))
+        $r = Invoke-Pd @('-Tracked', '-GenericOnly', '-Repo', $pt)
+        Assert ($r.Code -eq 1 -and $r.Out -match 'the name: ' -and -not $r.Out.Contains($n)) "a name that only looks like a size or a version is stopped: $($r.Out)"
+        [void](Invoke-G $pt @('rm', '-q', '-f', '--', $n))
+    }
+    [IO.File]::WriteAllText((Join-Path $pt "relay $found log.txt"), "nothing`n")
+    [void](Invoke-G $pt @('add', '-A'))
+    foreach ($how in @('-Tracked', '-Staged')) {
+        Push-Location -LiteralPath $pt
+        try { $r = Invoke-Pd @($how, '-GenericOnly') } finally { Pop-Location }
+        # in git's own order; of the staged ones it is the first
+        $at = if ($how -eq '-Staged') { 1 } else { 1 + [Array]::IndexOf([string[]]@(& git -C $pt -c core.quotepath=true ls-files), "relay $found log.txt") }
+        Assert ($r.Code -eq 1 -and $at -gt 0 -and $r.Out -match "file $at of git's list \(its name is not shown\): the name: public IPv4" -and -not $r.Out.Contains($found)) "$how stops a file whose name holds an address, without showing it: $($r.Out)"
+    }
+    Remove-Item -LiteralPath (Join-Path $pt "relay $found log.txt") -Force
+    $r = Invoke-Pd @('-Tracked', '-GenericOnly', '-Repo', $pt)
+    Assert ($r.Code -eq 1 -and $r.Out -match 'not in the working folder' -and $r.Out -match 'name is not shown' -and -not $r.Out.Contains($found)) "nor is it shown when the file is missing: $($r.Out)"
+    [void](Invoke-G $pt @('rm', '-q', '-f', '--', "relay $found log.txt"))
+    # the full check's own step (Invoke-CheckUnit 'pd'), with the real check in the repository it looks at: names outside ASCII, with a space and with a
+    # quote are read, a hit in either fails the step, and a tracked file that is not there stops it
+    $quoted = "it's a name.txt"
+    New-Item -ItemType Directory -Force -Path (Join-Path $pt 'tools') | Out-Null
+    Copy-Item -LiteralPath $pdCheck -Destination (Join-Path $pt 'tools\Test-PersonalData.ps1')
+    [IO.File]::WriteAllText((Join-Path $pt $quoted), "nothing`n")
+    $stepRun = Join-Path $tmp 'pd-step.ps1'
+    $steps = @((Join-Path $root 'tests\Sgc-CheckSteps.ps1'), (Join-Path $root 'lib\sgc-shared\tests\Sgc-CheckSteps.ps1')) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    [IO.File]::WriteAllText($stepRun, "`$ErrorActionPreference = 'Stop'`r`n. '$steps'`r`n[void](Invoke-CheckUnit 'pd' '$(Join-Path $tmp 'pd-step')' '$pt' '' '' `$false `$false)`r`nGet-Content -LiteralPath '$(Join-Path $tmp 'pd-step\result.txt')'`r`n")
+    $pdStep = { [void](Invoke-G $pt @('add', '-A')); if ($args[0]) { Remove-Item -LiteralPath (Join-Path $pt $args[0]) -Force }
+        @(& (Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe') -NoProfile -ExecutionPolicy Bypass -File $stepRun 2>&1 | ForEach-Object { [string]$_ }) -join ' ' }
+    $o = & $pdStep
+    Assert ($o -match 'PASS' -and $o -notmatch 'FAIL') "the full check's step passes on clean files with such names: $o"
+    foreach ($n in $accName, $quoted) {
+        [IO.File]::WriteAllText((Join-Path $pt $n), "an address $found here`n")
+        $o = & $pdStep
+        Assert ($o -match 'FAIL' -and $o -match ':1: public IPv4' -and -not $o.Contains($found)) "a hit in a file named with $(if ($n -eq $quoted) { 'a space and a quote' } else { 'letters outside ASCII' }) fails the step: $o"
+        [IO.File]::WriteAllText((Join-Path $pt $n), "nothing`n")
+    }
+    $o = & $pdStep $quoted
+    Assert ($o -match 'FAIL' -and $o -match 'not in the working folder') "a tracked file missing from the working folder fails the step: $o"
+    $buildYml = Join-Path $root '.github\workflows\build.yml'
+    if (Test-Path -LiteralPath $buildYml) {
+        $yml = [IO.File]::ReadAllText($buildYml)
+        Assert ($yml -match 'Test-PersonalData\.ps1 -GenericOnly -Tracked' -and $yml -notmatch 'git ls-files \|') 'GitHub''s Build lists the tracked files with -Tracked, not with git''s plain list'
+    }
+
     Write-Host ''
     Write-Host 'Open issues put on the roadmap board after a push (tools\Add-IssuesToBoard.ps1), with a stand-in gh'
     $boardScript = @((Join-Path $root 'tools\Add-IssuesToBoard.ps1'), (Join-Path $root 'lib\sgc-shared\tools\Add-IssuesToBoard.ps1')) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
@@ -860,7 +1719,7 @@ namespace T {
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $failReport) | Out-Null
     [IO.File]::WriteAllText($failReport, "# Audit of gate, 1 Jan 2026 00:00`n`n- Tool: agy`n- Folders:`n- gate at commit $($g1.Substring(0, 9)) (committed files only), in the folder gate`n`n---`n``FAIL```n`n## BLOCKER`n`n### 1. The window clips`n- **Category:** Visual Craft`n`n## MAJOR`n`n### 2. The wording is wrong`n- **Category:** Wording`n`n## MINOR`n`nNo findings`n")
     $failHash = (Get-FileHash -LiteralPath $failReport -Algorithm SHA256).Hash.ToLowerInvariant()
-    Save-GateRecord $g 'a-fail' @{ kind = 'audit'; repo = 'gate'; commit = $g1; release = $true; clean = $true; verdict = 'FAIL'; reportSha256 = $failHash }
+    Save-GateRecord $g 'a-fail' @{ kind = 'audit'; mode = 'baseline'; repo = 'gate'; commit = $g1; release = $true; clean = $true; verdict = 'FAIL'; reportSha256 = $failHash }
     $r = Invoke-ReleaseGate @('-Stage', 'Bump')
     Assert ($r.Code -eq 1 -and $r.Out -match 'says FAIL') 'an audit that says FAIL refuses'
     $failApproval = Join-Path $g 'docs\audit\reports\a-fail.approved.md'
@@ -879,31 +1738,31 @@ namespace T {
     [IO.File]::AppendAllText($failReport, "`nedited`n")
     $r = Invoke-ReleaseGate @('-Stage', 'Bump')
     Assert ($r.Code -eq 1 -and $r.Out -match 'changed since its record') "a report edited after its record was written refuses: $($r.Out)"
-    Save-GateRecord $g 'b-minor' @{ kind = 'audit'; commit = $g1; release = $true; clean = $true; verdict = 'PASS WITH MINOR FIXES' }
+    Save-GateRecord $g 'b-minor' @{ kind = 'audit'; mode = 'baseline'; commit = $g1; release = $true; clean = $true; verdict = 'PASS WITH MINOR FIXES' }
     $r = Invoke-ReleaseGate @('-Stage', 'Bump')
     Assert ($r.Code -eq 1 -and $r.Out -match 'PASS WITH MINOR FIXES') 'the newest audit decides: PASS WITH MINOR FIXES without a sign-off refuses'
-    Save-GateRecord $g 'c-dirty' @{ kind = 'audit'; commit = $g1; release = $true; clean = $false; verdict = 'PASS' }
-    Save-GateRecord $g 'c-plain' @{ kind = 'audit'; commit = $g1; release = $false; clean = $true; verdict = 'PASS' }
+    Save-GateRecord $g 'c-dirty' @{ kind = 'audit'; mode = 'baseline'; commit = $g1; release = $true; clean = $false; verdict = 'PASS' }
+    Save-GateRecord $g 'c-plain' @{ kind = 'audit'; mode = 'baseline'; commit = $g1; release = $false; clean = $true; verdict = 'PASS' }
     $r = Invoke-ReleaseGate @('-Stage', 'Bump')
     Assert ($r.Code -eq 1) 'an audit of a dirty tree, or one that was not a release audit, does not count'
     # a PASS is read too: one that lists a BLOCKER or MAJOR needs the same sign-off, naming it
     $majorHash = Save-GateReport $g 'd-major' $g1 "PASS`n`n## BLOCKER`n`nNo findings`n`n## MAJOR`n`n### 1. The dialog clips`n- **Category:** Visual Craft`n`n## MINOR`n`nNo findings`n"
-    Save-GateRecord $g 'd-major' @{ kind = 'audit'; repo = 'gate'; commit = $g1; release = $true; clean = $true; verdict = 'PASS'; reportSha256 = $majorHash }
+    Save-GateRecord $g 'd-major' @{ kind = 'audit'; mode = 'baseline'; repo = 'gate'; commit = $g1; release = $true; clean = $true; verdict = 'PASS'; reportSha256 = $majorHash }
     $r = Invoke-ReleaseGate @('-Stage', 'Bump')
     Assert ($r.Code -eq 1 -and $r.Out -match 'says PASS' -and $r.Out -match 'Not signed off: MAJOR 1 \(The dialog clips\)') "a PASS that lists a MAJOR refuses without a sign-off naming it: $($r.Out)"
     [IO.File]::WriteAllText((Join-Path $g 'docs\audit\reports\d-major.approved.md'), "The Product Owner accepts the clipping for now.`n`nReport SHA-256: $majorHash`nSigned off: MAJOR 1`n")
     $r = Invoke-ReleaseGate @('-Stage', 'Bump', '-AttestationFile', $att)
     Assert ($r.Code -eq 0 -and $r.Out -match 'd-major\.md says PASS, signed off' -and (Get-Content -LiteralPath $att -Raw) -match '"verdict":"SIGNED-OFF"') "a PASS whose MAJOR is signed off by name passes, and is attested as SIGNED-OFF, not PASS: $($r.Out)"
     [void](Save-GateReport $g 'd-nohash' $g1)
-    Save-GateRecord $g 'd-nohash' @{ kind = 'audit'; repo = 'gate'; commit = $g1; release = $true; clean = $true; verdict = 'PASS' }
+    Save-GateRecord $g 'd-nohash' @{ kind = 'audit'; mode = 'baseline'; repo = 'gate'; commit = $g1; release = $true; clean = $true; verdict = 'PASS' }
     $r = Invoke-ReleaseGate @('-Stage', 'Bump')
     Assert ($r.Code -eq 1 -and $r.Out -match 'cannot be taken as a pass' -and $r.Out -match 'no reportSha256') "a clean PASS whose record has no reportSha256 refuses: $($r.Out)"
     $openHash = Save-GateReport $g 'd-open' $g1 "PASS`n`n## BLOCKER`n`nNo findings`n`n``````text`n## MAJOR`n### 1. Hidden`n"
-    Save-GateRecord $g 'd-open' @{ kind = 'audit'; repo = 'gate'; commit = $g1; release = $true; clean = $true; verdict = 'PASS'; reportSha256 = $openHash }
+    Save-GateRecord $g 'd-open' @{ kind = 'audit'; mode = 'baseline'; repo = 'gate'; commit = $g1; release = $true; clean = $true; verdict = 'PASS'; reportSha256 = $openHash }
     $r = Invoke-ReleaseGate @('-Stage', 'Bump')
     Assert ($r.Code -eq 1 -and $r.Out -match 'cannot be read with certainty' -and $r.Out -match 'ends inside a code block') "a PASS whose report cannot be read with certainty refuses: $($r.Out)"
     $passHash = Save-GateReport $g 'd-pass' $g1
-    Save-GateRecord $g 'd-pass' @{ kind = 'audit'; repo = 'gate'; commit = $g1; release = $true; clean = $true; verdict = 'PASS'; reportSha256 = $passHash }
+    Save-GateRecord $g 'd-pass' @{ kind = 'audit'; mode = 'baseline'; repo = 'gate'; commit = $g1; release = $true; clean = $true; verdict = 'PASS'; reportSha256 = $passHash }
     $r = Invoke-ReleaseGate @('-Stage', 'Bump', '-AttestationFile', $att)
     Assert ($r.Code -eq 0 -and $r.Out -match 'd-pass\.md says PASS and lists no BLOCKER or MAJOR' -and (Get-Content -LiteralPath $att -Raw) -match '"verdict":"PASS"') "a newer clean PASS passes the bump stage with no sign-off, and is attested as PASS: $($r.Out)"
     [IO.File]::AppendAllText((Join-Path $g 'docs\audit\reports\d-pass.md'), "`n## MAJOR`n`n### 1. Added later`n")
@@ -976,7 +1835,7 @@ namespace T {
     [void](Invoke-G $v @('add', '-A')); [void](Invoke-G $v @('commit', '-q', '-m', 'feat: the app'))
     $v1 = @(Invoke-G $v @('rev-parse', 'HEAD'))[0].Trim()
     $vHash = Save-GateReport $v 'audit' $v1
-    Save-GateRecord $v 'audit' @{ kind = 'audit'; commit = $v1; release = $true; clean = $true; verdict = 'PASS'; reportSha256 = $vHash }
+    Save-GateRecord $v 'audit' @{ kind = 'audit'; mode = 'baseline'; commit = $v1; release = $true; clean = $true; verdict = 'PASS'; reportSha256 = $vHash }
     function Invoke-RulesGate([string[]]$a) {
         $o = @(& $ps51 -NoProfile -ExecutionPolicy Bypass -File $gateSrc -Repo $v @a 2>&1 | ForEach-Object { [string]$_ })
         [pscustomobject]@{ Code = $LASTEXITCODE; Out = ($o -join ' ') }
@@ -1005,7 +1864,7 @@ namespace T {
         [IO.File]::WriteAllText($vProps, $extra[$k]); [void](Invoke-G $v @('add', '-A'))
         Remove-Item -LiteralPath (Join-Path $v 'docs\audit\reports\audit.json')
         $r = Invoke-RulesGate @('-StagedBump')
-        Save-GateRecord $v 'audit' @{ kind = 'audit'; commit = $v1; release = $true; clean = $true; verdict = 'PASS'; reportSha256 = $vHash }
+        Save-GateRecord $v 'audit' @{ kind = 'audit'; mode = 'baseline'; commit = $v1; release = $true; clean = $true; verdict = 'PASS'; reportSha256 = $vHash }
         [void](Invoke-G $v @('reset', '-q', '--hard', $v1))
         Assert ($r.Code -eq 1 -and $r.Out -match 'REFUSED') "and the commit hook still sees it as a bump: $k"
     }
@@ -1018,7 +1877,7 @@ namespace T {
     $r = Invoke-RulesGate @('-StagedBump')
     Assert ($r.Code -eq 1 -and $r.Out -match 'REFUSED') "and the commit hook takes a hidden change of a version file for a bump: $($r.Out)"
     Remove-Item -LiteralPath (Join-Path $v '.git\info\attributes'); [void](Invoke-G $v @('reset', '-q', '--hard', $v1))
-    Save-GateRecord $v 'audit' @{ kind = 'audit'; commit = $v1; release = $true; clean = $true; verdict = 'PASS'; reportSha256 = $vHash }
+    Save-GateRecord $v 'audit' @{ kind = 'audit'; mode = 'baseline'; commit = $v1; release = $true; clean = $true; verdict = 'PASS'; reportSha256 = $vHash }
     # the user's own git settings do not change what is read, and a diff git cannot make is not an empty one
     foreach ($setting in @('diff.noprefix', 'diff.mnemonicPrefix')) {
         [void](Invoke-G $v @('config', $setting, 'true'))
@@ -1030,7 +1889,7 @@ namespace T {
         [IO.File]::WriteAllText($vProps, (& $propsText '0.9.1')); [void](Invoke-G $v @('add', '-A'))
         $r = Invoke-RulesGate @('-StagedBump')
         [void](Invoke-G $v @('config', '--unset', $setting)); [void](Invoke-G $v @('reset', '-q', '--hard', $v1))
-        Save-GateRecord $v 'audit' @{ kind = 'audit'; commit = $v1; release = $true; clean = $true; verdict = 'PASS'; reportSha256 = $vHash }
+        Save-GateRecord $v 'audit' @{ kind = 'audit'; mode = 'baseline'; commit = $v1; release = $true; clean = $true; verdict = 'PASS'; reportSha256 = $vHash }
         Assert ($r.Code -eq 1 -and $r.Out -match 'REFUSED') "with $setting, the commit hook still sees a bump: $($r.Out)"
     }
     # a submodule moved or added is a change, though the settings tell git to leave submodules out of a diff
@@ -1154,6 +2013,77 @@ namespace T {
         $o = @($json | & $ps51 -NoProfile -ExecutionPolicy Bypass -File $hookSrc 2>&1 | ForEach-Object { [string]$_ })
         [pscustomobject]@{ Code = $LASTEXITCODE; Out = ($o -join ' ') }
     }
+    # The same question for each item of a list, when nothing changes between them (sgc-shared#194): each is a real call of the hook in a Windows PowerShell of its
+    # own, as Invoke-Hook makes it, eight at a time, since the hook only reads the repository; then every answer is judged, in the order of the list.
+    # $Call gives the hook's input for an item, $Judge takes the item and the hook's answer. A call that could not be made, or that has not ended after
+    # $LimitSeconds and is ended with what it started, is answered with exit code -1, which no case expects
+    function Test-EachHook([object[]]$Items, [scriptblock]$Call, [scriptblock]$Judge, [int]$LimitSeconds = 120) {
+        $asked = New-Object System.Collections.ArrayList
+        $end = { param($p) & (Join-Path ([Environment]::SystemDirectory) 'taskkill.exe') /T /F /PID $p.Id 2>&1 | Out-Null; [void]$p.WaitForExit(10000) }
+        $running = {
+            foreach ($a in $asked) {
+                if (-not $a.Process -or $a.Process.HasExited) { continue }
+                if (((Get-Date) - $a.Started).TotalSeconds -lt $LimitSeconds) { $a; continue }
+                $a.Failed = "the hook had not ended after $LimitSeconds seconds"
+                & $end $a.Process
+            }
+        }
+        try {
+            foreach ($item in $Items) {
+                while (@(& $running).Count -ge 8) { Start-Sleep -Milliseconds 20 }
+                $a = @{ Process = $null; Said = @(); Started = (Get-Date); Failed = '' }
+                [void]$asked.Add($a)
+                try {
+                    $json = [regex]::Replace(((& $Call $item) | ConvertTo-Json -Depth 5 -Compress), '[^\x00-\x7F]', { param($m) '\u{0:x4}' -f [int][char]$m.Value })
+                    $psi = New-Object System.Diagnostics.ProcessStartInfo
+                    $psi.FileName = $ps51
+                    $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$hookSrc`""
+                    $psi.WorkingDirectory = (Get-Location).ProviderPath
+                    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+                    $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+                    $a.Process = [System.Diagnostics.Process]::Start($psi)
+                    $a.Said = @($a.Process.StandardOutput.ReadToEndAsync(), $a.Process.StandardError.ReadToEndAsync())
+                    $bytes = [Text.Encoding]::ASCII.GetBytes($json + "`r`n")
+                    $wrote = $a.Process.StandardInput.BaseStream.WriteAsync($bytes, 0, $bytes.Length)
+                    if (-not $wrote.Wait($LimitSeconds * 1000)) { & $end $a.Process; throw "it had not read its question after $LimitSeconds seconds" }
+                    $a.Process.StandardInput.Close()
+                }
+                catch { $a.Failed = "the hook could not be asked: $($_.Exception.GetBaseException().Message)" }
+            }
+            while (@(& $running).Count) { Start-Sleep -Milliseconds 20 }
+            for ($i = 0; $i -lt $Items.Count; $i++) {
+                $a = $asked[$i]
+                if (-not $a.Failed -and -not [System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]$a.Said, 10000)) { $a.Failed = 'the hook ended, but its output was still held' }
+                $r = if ($a.Failed) { [pscustomobject]@{ Code = -1; Out = $a.Failed } }
+                else { [pscustomobject]@{ Code = $a.Process.ExitCode; Out = (@($a.Said | ForEach-Object { $_.Result -split "`r?`n" } | Where-Object { $_ }) -join ' ') } }
+                & $Judge $Items[$i] $r
+            }
+        }
+        finally { foreach ($a in $asked) { if ($a.Process) { if (-not $a.Process.HasExited) { & $end $a.Process }; $a.Process.Dispose() } } }
+    }
+    # that function itself, on a stand-in hook that says its question back, the first ones last, and hangs, reading or not, when told to
+    & {
+        $hookSrc = Join-Path $tmp 'echo-hook.ps1'
+        [IO.File]::WriteAllText($hookSrc, "`$q = ([Console]::In.ReadToEnd() | ConvertFrom-Json).n`r`nStart-Sleep -Milliseconds `$(if (`$q -eq 11) { 60000 } else { 100 * (10 - `$q) })`r`n[Console]::Error.WriteLine(`"question `$q`")`r`nexit `$q`r`n")
+        $heard = New-Object System.Collections.ArrayList
+        Test-EachHook @(1..10) { param($n) @{ n = $n } } { param($n, $r) [void]$heard.Add("$n=$($r.Code):$($r.Out)") }
+        $want = @(1..10 | ForEach-Object { "$_=$($_):question $_" })
+        Assert (($heard -join ', ') -eq ($want -join ', ')) "questions asked side by side are each judged on their own answer, in order ($($heard -join ', '))"
+        $heard.Clear()
+        Test-EachHook @(11) { param($n) @{ n = $n } } { param($n, $r) [void]$heard.Add("$n=$($r.Code):$($r.Out)") } 3
+        Assert (($heard -join ', ') -eq '11=-1:the hook had not ended after 3 seconds') "one that hangs is ended ($($heard -join ', '))"
+        $childFile = Join-Path $tmp 'hook-child.txt'
+        [IO.File]::WriteAllText($hookSrc, "`$c = Start-Process -FilePath (Join-Path ([Environment]::SystemDirectory) 'ping.exe') -ArgumentList '-n', '60', '127.0.0.1' -PassThru -WindowStyle Hidden`r`n[IO.File]::WriteAllText('$childFile', `$c.Id)`r`nStart-Sleep -Seconds 60`r`n")
+        $heard.Clear()
+        Test-EachHook @('x' * 200000) { param($n) @{ n = $n } } { param($n, $r) [void]$heard.Add("$($r.Code):$($r.Out)") } 5
+        Assert ($heard.Count -eq 1 -and $heard[0] -match '^-1:the hook could not be asked: it had not read its question after 5 seconds') "and so is one that never reads a long question ($($heard -join ', '))"
+        $childId = if (Test-Path -LiteralPath $childFile) { [int][IO.File]::ReadAllText($childFile) } else { 0 }
+        Assert ($childId -and -not @(Get-Process -Id $childId -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -eq 'ping' }).Count) "with what it started (process $childId)"
+        $ps51 = Join-Path $tmp 'no-powershell-here.exe'
+        $heard.Clear()
+        Test-EachHook @('a', 'b') { param($n) @{ n = $n } } { param($n, $r) [void]$heard.Add("$n=$($r.Code)") }
+        Assert (($heard -join ', ') -eq 'a=-1, b=-1') "a hook that cannot be started is a wrong answer for its own case, and the cases after it still run ($($heard -join ', '))"
+    }
     $r = Invoke-Hook @{ tool_name = 'Bash'; tool_input = @{ command = 'git status; git tag -l' }; cwd = $g }
     Assert ($r.Code -eq 0) 'the hook lets an ordinary command through, and listing tags'
     $r = Invoke-Hook @{ tool_name = 'Bash'; tool_input = @{ command = 'git tag -s puddle-jumper-v0.9.2 -m "Puddle Jumper 0.9.2"' }; cwd = $g }
@@ -1167,16 +2097,16 @@ namespace T {
     $r = Invoke-Hook @{ tool_name = 'Bash'; tool_input = @{ command = 'gh release edit v0.9.1 --notes-file notes.md' }; cwd = $g }
     Assert ($r.Code -eq 0) "the hook lets a notes-only gh release edit through on an audited commit though the installer test is not passing: $($r.Out)"
     [void](Invoke-G $g @('remote', 'add', 'origin', 'https://github.com/sgc-labs/gate.git'))
-    foreach ($good in @(
+    Test-EachHook @(
             "gh release edit v0.9.1 -R sgc-labs/gate -n 'New notes; with a semicolon, a `"quote`" and `$5 | more'",
             "gh release edit 'v0.9.1' --repo sgc-labs/gate --notes '- a list`n- of two'",
-            "gh release edit v0.9.1 -F 'docs/my notes.md'; gh release edit v0.9.1 -n hi && gh release edit v0.9.1 -n hi`n")) {
-        $r = Invoke-Hook @{ tool_name = 'Bash'; tool_input = @{ command = $good }; cwd = $g }
+            "gh release edit v0.9.1 -F 'docs/my notes.md'; gh release edit v0.9.1 -n hi && gh release edit v0.9.1 -n hi`n") { param($good) @{ tool_name = 'Bash'; tool_input = @{ command = $good }; cwd = $g } } {
+        param($good, $r)
         Assert ($r.Code -eq 0) "also with -R, single-quoted values and more than one edit: $good $($r.Out)"
     }
     $r = Invoke-Hook @{ tool_name = 'PowerShell'; tool_input = @{ command = "gh release edit v0.9.1 -F docs\notes.md" }; cwd = $g }
     Assert ($r.Code -eq 0) "and a PowerShell path: $($r.Out)"
-    foreach ($bad in @(
+    Test-EachHook @(
             'gh release edit v0.9.1 --notes-file notes.md --title Other',
             'gh release edit v0.9.1 -n hi --tag v0.9.2',
             'gh release edit v0.9.1 -n hi --target main',
@@ -1217,13 +2147,13 @@ namespace T {
             'gh release edit v0.9.1 -n "left open',
             'gh release view v0.9.1; gh release edit v0.9.1 -n hi',
             'gh release upload v0.9.1 app.msi',
-            'gh release create v0.9.1 --notes hi')) {
-        $r = Invoke-Hook @{ tool_name = 'Bash'; tool_input = @{ command = $bad }; cwd = $g }
+            'gh release create v0.9.1 --notes hi') { param($bad) @{ tool_name = 'Bash'; tool_input = @{ command = $bad }; cwd = $g } } {
+        param($bad, $r)
         Assert ($r.Code -eq 2 -and $r.Out -match 'uninstall fail') "anything else is still gated as a release, with the installer test: $bad"
     }
     $curly = [string][char]0x2019
-    foreach ($bad in @("gh release edit v0.9.1 -n 'a`" --draft=false `"b'", "gh release edit v0.9.1 -n 'a$curly --draft=false ${curly}b'", "gh release edit v0.9.1 -n 'a\' --draft", "gh release edit v0.9.1 -n a``;b")) {
-        $r = Invoke-Hook @{ tool_name = 'PowerShell'; tool_input = @{ command = $bad }; cwd = $g }
+    Test-EachHook @("gh release edit v0.9.1 -n 'a`" --draft=false `"b'", "gh release edit v0.9.1 -n 'a$curly --draft=false ${curly}b'", "gh release edit v0.9.1 -n 'a\' --draft", "gh release edit v0.9.1 -n a``;b") { param($bad) @{ tool_name = 'PowerShell'; tool_input = @{ command = $bad }; cwd = $g } } {
+        param($bad, $r)
         Assert ($r.Code -eq 2 -and $r.Out -match 'uninstall fail') "so is text PowerShell may hand on as more than one word: $bad"
     }
     $env:GH_REPO = 'sgc-labs/other'
@@ -1242,8 +2172,8 @@ namespace T {
     [void](Invoke-G $g @('tag', '-d', 'v0.9.3'))
     $r = Invoke-Hook @{ tool_name = 'Bash'; tool_input = @{ command = 'gh release create v0.9.1 --draft app.msi' }; cwd = $g }
     Assert ($r.Code -eq 0) "and lets it through once that commit and that installer passed: $($r.Out)"
-    foreach ($case in @(@($g, 'cd . && gh release create v0.9.1 --draft app.msi'), @($tmp, "cd $($g.Replace('\', '/')) && gh release create v0.9.1 --draft app.msi"))) {
-        $r = Invoke-Hook @{ tool_name = 'Bash'; tool_input = @{ command = $case[1] }; cwd = $case[0] }
+    Test-EachHook @(@($g, 'cd . && gh release create v0.9.1 --draft app.msi'), @($tmp, "cd $($g.Replace('\', '/')) && gh release create v0.9.1 --draft app.msi")) { param($case) @{ tool_name = 'Bash'; tool_input = @{ command = $case[1] }; cwd = $case[0] } } {
+        param($case, $r)
         Assert ($r.Code -eq 0) "after a cd too, the commit of the tag counts, not the one checked out: $($case[1]) $($r.Out)"
     }
     $r = Invoke-Hook @{ tool_name = 'Bash'; tool_input = @{ command = 'gh release create v0.9.1 --draft other.msi' }; cwd = $g }
@@ -1266,8 +2196,8 @@ namespace T {
         'a Write of the number alone'        = @{ tool_name = 'Write'; tool_input = @{ file_path = (Join-Path $g '.\Directory.Build.props'); content = (& $propsText '0.9.2') }; cwd = $g }
         'an edit whose old text is not there' = @{ tool_name = 'Edit'; tool_input = @{ file_path = $props; old_string = '<Company>Test </Company>'; new_string = '<Company>SGC Labs</Company>' }; cwd = $g }
     }
-    foreach ($k in $sneaky.Keys) {
-        $r = Invoke-Hook $sneaky[$k]
+    Test-EachHook @($sneaky.Keys) { param($k) $sneaky[$k] } {
+        param($k, $r)
         Assert ($r.Code -eq 2 -and $r.Out -match 'Blocked by the pre-release gate hook') "the hook blocks a version edit on a commit that was not audited: $k $($r.Out)"
     }
     $r = Invoke-Hook @{ tool_name = 'MultiEdit'; tool_input = @{ file_path = $props; edits = @(@{ old_string = '>Test<'; new_string = '>SGC Labs<' }, @{ old_string = '0.9.1'; new_string = '0.9.1' }) }; cwd = $g }
@@ -1279,7 +2209,7 @@ namespace T {
 
     # every way of making a tag or a release that the hook reads; the commit checked out here was not audited
     $gSh = $g.Replace('\', '/'); $gBash = '/' + $gSh.Substring(0, 1).ToLowerInvariant() + $gSh.Substring(2)
-    foreach ($bad in @(
+    Test-EachHook @(
             'git tag v2', 'git tag -am "m" v2', 'git tag -m "m" v2', 'git tag -a v2 -m m', 'git tag -sm m v2', 'git tag -fam m v2', 'git tag --annotate --message=m v2', 'git tag --sign v2',
             'git tag -f v0.9.1 HEAD', 'git tag -u KEY v2', 'git tag --no-sign v2', 'git tag -F notes.md v2', 'git  tag   v2', "git`ttag v2",
             'git.exe tag v2', '"git" tag v2', '"C:\Program Files\Git\cmd\git.exe" tag v2', '/usr/bin/git tag v2',
@@ -1296,46 +2226,46 @@ namespace T {
             'gh api repos/sgc-labs/gate/releases -f tag_name=v2', 'gh api -X POST /repos/sgc-labs/gate/releases --input body.json', 'gh api --method PATCH "repos/sgc-labs/gate/releases/12" -F draft=false',
             'gh api --method=POST repos/{owner}/{repo}/releases', 'gh api repos/sgc-labs/gate/releases/12/assets?name=a.msi --input a.bin', 'gh api https://api.github.com/repos/sgc-labs/gate/releases -f tag_name=v2',
             'gh api repos/sgc-labs/gate/git/tags -f tag=v2', 'gh api repos/sgc-labs/gate/git/refs -f ref=refs/tags/v2 -f sha=abc', 'gh api repos/sgc-labs/gate/git/refs --input ref.json',
-            'gh api -XPATCH repos/sgc-labs/gate/git/refs/tags/v2 -f sha=abc', "gh api graphql -f query='mutation { createRelease(input: {}) { release { id } } }'", "gh api graphql -f query='mutation { createRef(input: {}) { ref { id } } }'", 'gh api graphql -F query=@make.graphql')) {
-        $r = Invoke-Hook @{ tool_name = 'Bash'; tool_input = @{ command = $bad }; cwd = $g }
+            'gh api -XPATCH repos/sgc-labs/gate/git/refs/tags/v2 -f sha=abc', "gh api graphql -f query='mutation { createRelease(input: {}) { release { id } } }'", "gh api graphql -f query='mutation { createRef(input: {}) { ref { id } } }'", 'gh api graphql -F query=@make.graphql') { param($bad) @{ tool_name = 'Bash'; tool_input = @{ command = $bad }; cwd = $g } } {
+        param($bad, $r)
         Assert ($r.Code -eq 2 -and $r.Out -match 'No release audit') "the hook gates: $bad"
     }
-    foreach ($bad in @("git -C $gSh tag v2", "git -C $gBash tag v2", "git -C '$gSh' -c x=y tag -am m v2", "git -C $(Split-Path -Parent $gSh) -C gate tag v2", "git --git-dir=$gSh/.git tag v2", "git --git-dir $gSh/.git tag v2",
-            "cd $gSh && git tag v2", "cd '$gBash'; git tag -am m v2", "cd $(Split-Path -Parent $gSh) && cd gate && git tag v2", "cd $(Split-Path -Parent $gSh) && git -C gate tag v2", "(cd $gSh && gh release create v2)", "bash -c 'cd $gSh && git tag v2'")) {
-        $r = Invoke-Hook @{ tool_name = 'Bash'; tool_input = @{ command = $bad }; cwd = $tmp }
+    Test-EachHook @("git -C $gSh tag v2", "git -C $gBash tag v2", "git -C '$gSh' -c x=y tag -am m v2", "git -C $(Split-Path -Parent $gSh) -C gate tag v2", "git --git-dir=$gSh/.git tag v2", "git --git-dir $gSh/.git tag v2",
+            "cd $gSh && git tag v2", "cd '$gBash'; git tag -am m v2", "cd $(Split-Path -Parent $gSh) && cd gate && git tag v2", "cd $(Split-Path -Parent $gSh) && git -C gate tag v2", "(cd $gSh && gh release create v2)", "bash -c 'cd $gSh && git tag v2'") { param($bad) @{ tool_name = 'Bash'; tool_input = @{ command = $bad }; cwd = $tmp } } {
+        param($bad, $r)
         Assert ($r.Code -eq 2 -and $r.Out -match 'No release audit') "the hook gates, in the repository the command names: $bad"
     }
     # a cd in the text may be in a ( ), a quote or a heredoc, or be undone: each folder the command may run in is held to its rules
     $plain = Join-Path $tmp 'plain'; New-Item -ItemType Directory -Force -Path $plain | Out-Null; [void](Invoke-G $plain @('init', '-q'))
-    foreach ($case in @(@($g, '(cd ../plain && ls); git -C . tag v2'), @($g, 'echo "cd ../plain"; git -C . tag v2'), @($g, 'cd ../plain & git -C . tag v2'), @($g, "cat > n.md <<'EOF'`ncd ../plain`nEOF`ngit -C . tag v2"), @($g, '(cd ../plain && ls); git tag v2'),
-            @($tmp, 'cd gate; (cd ../plain; ls); git tag v2'), @($tmp, 'cd gate; pushd ../plain; popd; git tag v2'), @($tmp, 'cd gate; (cd ../plain; ls); gh release create v2'))) {
-        $r = Invoke-Hook @{ tool_name = 'Bash'; tool_input = @{ command = $case[1] }; cwd = $case[0] }
+    Test-EachHook @(@($g, '(cd ../plain && ls); git -C . tag v2'), @($g, 'echo "cd ../plain"; git -C . tag v2'), @($g, 'cd ../plain & git -C . tag v2'), @($g, "cat > n.md <<'EOF'`ncd ../plain`nEOF`ngit -C . tag v2"), @($g, '(cd ../plain && ls); git tag v2'),
+            @($tmp, 'cd gate; (cd ../plain; ls); git tag v2'), @($tmp, 'cd gate; pushd ../plain; popd; git tag v2'), @($tmp, 'cd gate; (cd ../plain; ls); gh release create v2')) { param($case) @{ tool_name = 'Bash'; tool_input = @{ command = $case[1] }; cwd = $case[0] } } {
+        param($case, $r)
         Assert ($r.Code -eq 2 -and $r.Out -match 'No release audit') "a cd that may not apply hides no repository: $($case[1]) $($r.Out)"
     }
     $r = Invoke-Hook @{ tool_name = 'Bash'; tool_input = @{ command = 'git -C $SOMEWHERE tag v2' }; cwd = $g }
     Assert ($r.Code -eq 2 -and $r.Out -match 'not a folder of a git repository this hook can find') "a tag in a folder the hook cannot tell is refused: $($r.Out)"
-    foreach ($bad in @('cd $SOMEWHERE && git tag v2', 'cd "$SOMEWHERE" && gh release create v2')) {
-        $r = Invoke-Hook @{ tool_name = 'Bash'; tool_input = @{ command = $bad }; cwd = $tmp }
+    Test-EachHook @('cd $SOMEWHERE && git tag v2', 'cd "$SOMEWHERE" && gh release create v2') { param($bad) @{ tool_name = 'Bash'; tool_input = @{ command = $bad }; cwd = $tmp } } {
+        param($bad, $r)
         Assert ($r.Code -eq 2 -and $r.Out -match 'not a folder of a git repository this hook can find') "and one it cannot tell after a cd: $bad $($r.Out)"
     }
     $r = Invoke-Hook @{ tool_name = 'PowerShell'; tool_input = @{ command = "Set-Location -LiteralPath '$g'; git tag v2" }; cwd = $tmp }
     Assert ($r.Code -eq 2 -and $r.Out -match 'No release audit') "a tag after Set-Location is held to the folder it names: $($r.Out)"
     $r = Invoke-Hook @{ tool_name = 'Bash'; tool_input = @{ command = "cd $gSh && git tag -l && git push origin main" }; cwd = $tmp }
     Assert ($r.Code -eq 0) "a cd before a command that makes no tag passes: $($r.Out)"
-    foreach ($bad in @('& git tag v2', "& 'C:\Program Files\Git\cmd\git.exe' tag v2", "git ```n tag v2", 'git -c "x=`"y`"" tag v2', 'Invoke-Expression "git tag v2"', 'git.exe tag -am "m" v2', 'gh release create v2 --notes "a `"b`""',
-            "git$([char]0xA0)tag$([char]0xA0)v2", "git tag$([char]0x3000)v2", "git tag$([char]12)v2", "git $([char]0x201C)tag$([char]0x201D) v2", 'git tag <# the tag #> v2', 'git <# make #> tag v2', "Write-Host 'cd ../plain'; git -C . tag v2")) {
-        $r = Invoke-Hook @{ tool_name = 'PowerShell'; tool_input = @{ command = $bad }; cwd = $g }
+    Test-EachHook @('& git tag v2', "& 'C:\Program Files\Git\cmd\git.exe' tag v2", "git ```n tag v2", 'git -c "x=`"y`"" tag v2', 'Invoke-Expression "git tag v2"', 'git.exe tag -am "m" v2', 'gh release create v2 --notes "a `"b`""',
+            "git$([char]0xA0)tag$([char]0xA0)v2", "git tag$([char]0x3000)v2", "git tag$([char]12)v2", "git $([char]0x201C)tag$([char]0x201D) v2", 'git tag <# the tag #> v2', 'git <# make #> tag v2', "Write-Host 'cd ../plain'; git -C . tag v2") { param($bad) @{ tool_name = 'PowerShell'; tool_input = @{ command = $bad }; cwd = $g } } {
+        param($bad, $r)
         Assert ($r.Code -eq 2 -and $r.Out -match 'No release audit') "the hook gates in PowerShell: $bad"
     }
-    foreach ($good in @(
+    Test-EachHook @(
             'git tag', 'git tag -l', 'git tag -i', 'git tag -l -i v0*', 'x=`git tag -l`', 'x=`git tag` && echo v2', 'git tag -l | xargs git tag -d', 'git tag -l | xargs git log', 'git ls-files | xargs grep -n git', 'ls *.md | xargs grep -l git | head', 'ls | xargs -I{} rm -rf {}/.git', 'git commit -m "xargs runs git"', 'git tag -ln "v*"',
             'cd $(ls -d */ | head -1) && git tag -l', 'cd Q:/x && cd y && git tag -l', 'git -C "$(ls | head -1)" tag -l', 'git tag -l 2>&1 | head', 'git tag --list "v*"', 'git tag -n3', 'git tag -l -n v0*', 'git tag -d v0.9.1', 'git tag --delete v0.9.1', 'git tag -v v0.9.1', 'git tag --contains HEAD', 'git tag --contains=HEAD', 'git tag --merged main',
             'git tag --points-at HEAD', 'git tag --sort=-creatordate', 'git tag --sort -creatordate', 'git tag --format "%(refname)"', 'git tag | head -3', 'git tag > tags.txt', 'git -c x=y tag -l', 'git tag 2>/dev/null',
             'git log --oneline --tags', 'git describe --tags', 'git for-each-ref refs/tags/', 'git ls-remote --tags origin', 'git show-ref --tags', 'git fetch origin refs/tags/v1:refs/tags/v1', 'git fetch --tags', 'git push origin :refs/tags/v2',
             'git update-ref -d refs/tags/v2', 'git update-ref refs/heads/x HEAD', 'git push origin main', 'git commit -m "tag it"', 'git checkout tag', 'echo digit tag v2', 'grep "git tag" notes.md', 'git stage tag',
             'gh release list', 'gh release view v0.9.1', 'gh release download v0.9.1', 'gh api repos/sgc-labs/gate/releases', 'gh api repos/sgc-labs/gate/releases/latest --jq .tag_name', 'gh api -X GET repos/sgc-labs/gate/releases -f per_page=5',
-            'gh api repos/sgc-labs/gate/releases/generate-notes -f tag_name=v2', 'gh api repos/sgc-labs/gate/git/refs -f ref=refs/heads/x -f sha=abc', 'gh api repos/sgc-labs/gate/issues -f title=release', 'gh issue create --title "release create"', "gh api graphql -f query='{ viewer { login } }'")) {
-        $r = Invoke-Hook @{ tool_name = 'Bash'; tool_input = @{ command = $good }; cwd = $g }
+            'gh api repos/sgc-labs/gate/releases/generate-notes -f tag_name=v2', 'gh api repos/sgc-labs/gate/git/refs -f ref=refs/heads/x -f sha=abc', 'gh api repos/sgc-labs/gate/issues -f title=release', 'gh issue create --title "release create"', "gh api graphql -f query='{ viewer { login } }'") { param($good) @{ tool_name = 'Bash'; tool_input = @{ command = $good }; cwd = $g } } {
+        param($good, $r)
         Assert ($r.Code -eq 0) "the hook leaves alone: $good $($r.Out)"
     }
     # an installer named for a release that is not there cannot be the tested one
@@ -1349,25 +2279,21 @@ namespace T {
     $r = Invoke-Hook @{ tool_name = 'PowerShell'; tool_input = @{ command = "& 'C:\Program Files\Git\cmd\git.exe' tag v2 v0.9.1; gh release create v0.9.1 app.msi" }; cwd = $g }
     Assert ($r.Code -eq 2 -and $r.Out -notmatch 'git\.exe is not the installer') "the path of the git program is not taken for an installer: $($r.Out)"
     # files it cannot name, and a repository it cannot find, are refused and not guessed at
-    foreach ($bad in @('gh release upload v0.9.1 app.msi dist/*', 'gh release upload v0.9.1 app.msi "$MORE"', 'gh release create v0.9.1 app.msi $(ls dist)', 'ls dist | xargs gh release upload v0.9.1 app.msi', 'echo create v2 | xargs gh release', 'echo release create v2 | xargs gh')) {
-        $r = Invoke-Hook @{ tool_name = 'Bash'; tool_input = @{ command = $bad }; cwd = $g }
+    Test-EachHook @('gh release upload v0.9.1 app.msi dist/*', 'gh release upload v0.9.1 app.msi "$MORE"', 'gh release create v0.9.1 app.msi $(ls dist)', 'ls dist | xargs gh release upload v0.9.1 app.msi', 'echo create v2 | xargs gh release', 'echo release create v2 | xargs gh') { param($bad) @{ tool_name = 'Bash'; tool_input = @{ command = $bad }; cwd = $g } } {
+        param($bad, $r)
         Assert ($r.Code -eq 2 -and $r.Out -match 'names files for a release in a way this hook cannot read') "a release with files the hook cannot name is refused: $bad $($r.Out)"
     }
     $r = Invoke-Hook @{ tool_name = 'Bash'; tool_input = @{ command = "gh release create v0.9.1 app.msi --title 'all * of it' --notes 'a [b] `$5'" }; cwd = $g }
     Assert ($r.Code -eq 0) "such characters in its title and notes are no files: $($r.Out)"
     $r = Invoke-Hook @{ tool_name = 'Bash'; tool_input = @{ command = 'gh release create -t x v0.9.1 app.msi' }; cwd = $g }
     Assert ($r.Code -eq 0) "the value of a flag before the tag is not taken for the tag: $($r.Out)"
-    foreach ($bad in @('gh release create v0.9.1 app.msi -R "$REPO"', 'gh api "repos/$REPO/releases" -f tag_name=v0.9.1')) {
-        foreach ($d in @($g, $tmp)) {
-            $r = Invoke-Hook @{ tool_name = 'Bash'; tool_input = @{ command = $bad }; cwd = $d }
-            Assert ($r.Code -eq 2 -and $r.Out -match 'in a way this hook cannot read') "a release to a repository the hook cannot read is refused: $bad $($r.Out)"
-        }
+    Test-EachHook @(foreach ($bad in @('gh release create v0.9.1 app.msi -R "$REPO"', 'gh api "repos/$REPO/releases" -f tag_name=v0.9.1')) { foreach ($d in @($g, $tmp)) { , @($bad, $d) } }) { param($pair) @{ tool_name = 'Bash'; tool_input = @{ command = $pair[0] }; cwd = $pair[1] } } {
+        param($pair, $r)
+        Assert ($r.Code -eq 2 -and $r.Out -match 'in a way this hook cannot read') "a release to a repository the hook cannot read is refused: $($pair[0]) $($r.Out)"
     }
-    foreach ($bad in @('GH_REPO=sgc-labs/other gh release create v0.9.1 app.msi', 'gh release create v0.9.1 app.msi -R sgc-labs/no-such-folder')) {
-        foreach ($d in @($g, $tmp)) {
-            $r = Invoke-Hook @{ tool_name = 'Bash'; tool_input = @{ command = $bad }; cwd = $d }
-            Assert ($r.Code -eq 2 -and $r.Out -match 'cannot find the repository this releases to') "and to one it cannot find: $bad $($r.Out)"
-        }
+    Test-EachHook @(foreach ($bad in @('GH_REPO=sgc-labs/other gh release create v0.9.1 app.msi', 'gh release create v0.9.1 app.msi -R sgc-labs/no-such-folder')) { foreach ($d in @($g, $tmp)) { , @($bad, $d) } }) { param($pair) @{ tool_name = 'Bash'; tool_input = @{ command = $pair[0] }; cwd = $pair[1] } } {
+        param($pair, $r)
+        Assert ($r.Code -eq 2 -and $r.Out -match 'cannot find the repository this releases to') "and to one it cannot find: $($pair[0]) $($r.Out)"
     }
     $r = Invoke-Hook @{ tool_name = 'Bash'; tool_input = @{ command = 'gh release create v0.9.1 a.txt -R someone/else' }; cwd = $tmp }
     Assert ($r.Code -eq 0) "a release to a repository outside the family, named in full, passes: $($r.Out)"
@@ -1399,6 +2325,10 @@ namespace T {
     [IO.File]::WriteAllText($gRules, '{ broken'); [void](Invoke-G $g @('commit', '-q', '-a', '-m', 'docs: broken rules'))
     $r = Invoke-Hook @{ tool_name = 'Bash'; tool_input = @{ command = 'git tag v2' }; cwd = $g }
     Assert ($r.Code -eq 2 -and $r.Out -match 'nothing was checked') "an error inside the hook blocks: $($r.Out)"
+}
+catch {
+    # an error out of a case ends the run here, with the cases after it not run: that is a failure, never a count of the ones before it
+    Assert $false "the tests stopped before their end, at line $($_.InvocationInfo.ScriptLineNumber): $($_.Exception.Message)"
 }
 finally {
     # only what this run started: the lock holder, and any step of the stand-in check left running (their command lines name this run's folder); never another run's

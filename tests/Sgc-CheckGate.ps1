@@ -13,7 +13,7 @@ function Get-CheckCommon([string]$Repo) {
 # the state of the working tree: HEAD, and every uncommitted or untracked-but-not-ignored change
 function Get-TreeState([string]$Repo) {
     $head = [string](& git -C $Repo rev-parse HEAD 2>$null | Select-Object -First 1)
-    $dirty = @(& git -C $Repo status --porcelain --untracked-files=normal 2>$null | ForEach-Object { [string]$_ })
+    $dirty = @(& git -C $Repo status --porcelain --untracked-files=normal --ignore-submodules=none 2>$null | ForEach-Object { [string]$_ })
     return [pscustomobject]@{ Head = $head.Trim(); Dirty = $dirty }
 }
 
@@ -23,9 +23,11 @@ function Get-NeededSwitches($Switches) {
     @(@('Ps', 'Publish') | Where-Object { -not $Switches.ContainsKey('Need' + $_) -or $Switches['Need' + $_] })
 }
 
-# the PowerShell files git tracks in this repository (scripts, modules and data files), as full paths; a submodule's files are its own repository's
+# the PowerShell files git tracks in this repository (scripts, modules and data files), as full paths; a submodule's files are its own repository's.
+# $LASTEXITCODE is git's, or 127 when it could not be started
 function Get-PowerShellFiles([string]$Repo) {
-    $names = @(& git -C $Repo -c core.quotepath=off ls-files -- '*.ps1' '*.psm1' '*.psd1' 2>$null | ForEach-Object { [string]$_ } | Where-Object { $_ })
+    $global:LASTEXITCODE = 127
+    $names = @(try { & git -C $Repo -c core.quotepath=off ls-files -- '*.ps1' '*.psm1' '*.psd1' 2>$null | ForEach-Object { [string]$_ } | Where-Object { $_ } } catch { })
     @($names | ForEach-Object { Join-Path $Repo ($_ -replace '/', '\') } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
 }
 
@@ -39,9 +41,11 @@ function Get-PowerShellParseErrors([string]$Repo, [string[]]$Files) {
 }
 
 # which steps this repository has: NeedPs where git tracks a PowerShell file (every repository of the family: its check and its tools), NeedPublish where Puddle Jumper
-# is. check.ps1 uses it both to say SKIP (not FAIL) for a step with nothing to run and to tell Save-PassStamp what a full run needs, so the two always agree
+# is. check.ps1 uses it both to say SKIP (not FAIL) for a step with nothing to run and to tell Save-PassStamp what a full run needs, so the two always agree.
+# When git cannot list the files, -Ps is needed: an unread list is not an empty one
 function Get-RepoNeeds([string]$Repo) {
-    return @{ NeedPs = (@(Get-PowerShellFiles $Repo).Count -gt 0); NeedPublish = (Test-Path -LiteralPath (Join-Path $Repo 'src\PuddleJumper.App')) }
+    $files = @(Get-PowerShellFiles $Repo)
+    return @{ NeedPs = ($LASTEXITCODE -ne 0 -or $files.Count -gt 0); NeedPublish = (Test-Path -LiteralPath (Join-Path $Repo 'src\PuddleJumper.App')) }
 }
 
 # says why a pass stamp must not be written, or '' when it may be
@@ -50,6 +54,7 @@ function Get-StampRefusal($Switches, [int]$Fail, $Start, $End) {
     $missing = @(Get-NeededSwitches $Switches | Where-Object { -not $Switches[$_] })
     if ($missing.Count) { return 'not run with -' + ($missing -join ' and -') }
     foreach ($s in 'Quick', 'NoSmoke') { if ($Switches[$s]) { return "run with -$s" } }
+    if ($Switches['NoStamp']) { return [string]$Switches['NoStamp'] }   # something this run could not find out
     if (-not $Start.Head) { return 'no commit to stamp' }
     if ($Start.Dirty.Count) { return 'the tree had uncommitted or untracked changes at the start (' + $Start.Dirty[0].Trim() + ')' }
     if ($End.Dirty.Count) { return 'the tree had uncommitted or untracked changes at the end (' + $End.Dirty[0].Trim() + ')' }
@@ -75,11 +80,30 @@ function Save-PassStamp([string]$Common, $Switches, [int]$Fail, $Start, $End, [d
     return $file
 }
 
+# the mutex behind the lock, made with this account as its owner and the only one with any right to it; one that is there already is taken
+# only when this account owns it. .NET Framework makes it with its constructor, .NET (PowerShell 7) with MutexAcl.
+function New-CheckMutex([string]$Name, [Security.Principal.SecurityIdentifier]$Me = [Security.Principal.WindowsIdentity]::GetCurrent().User) {
+    $acl = New-Object System.Security.AccessControl.MutexSecurity
+    $acl.SetOwner($me)
+    $acl.SetAccessRuleProtection($true, $false)
+    $acl.AddAccessRule((New-Object System.Security.AccessControl.MutexAccessRule($me, [Security.AccessControl.MutexRights]::FullControl, [Security.AccessControl.AccessControlType]::Allow)))
+    $created = $false
+    if ($PSVersionTable.PSEdition -eq 'Core') {
+        $m = [System.Threading.MutexAcl]::Create($false, $Name, [ref]$created, $acl)
+        $owner = [System.Threading.ThreadingAclExtensions]::GetAccessControl($m).GetOwner([Security.Principal.SecurityIdentifier])
+    } else {
+        $m = New-Object System.Threading.Mutex($false, $Name, [ref]$created, $acl)
+        $owner = $m.GetAccessControl().GetOwner([Security.Principal.SecurityIdentifier])
+    }
+    if ($owner -ne $me) { $m.Dispose(); throw "another account ($($owner.Value)) made $Name first" }
+    return $m
+}
+
 # the machine-wide lock: one full check at a time (two at once made the smoke run fail: Puddle Jumper allows one copy per account).
 # Returns the held mutex, or $null after $TimeoutSeconds. The holder's worktree is written to <common>\sgc-check\lock-holder.txt and said once while waiting.
+# Only this account may open it, so no other can hold it; one another account made first under this name is not waited for: that is an error, which ends the check.
 function Enter-CheckLock([string]$Common, [string]$Repo, [string]$Name = 'Global\SgcLabsFullCheck', [int]$TimeoutSeconds = 2700, [scriptblock]$Say = { param($t) Write-Host $t }) {
-    $created = $false
-    $m = New-Object System.Threading.Mutex($false, $Name, [ref]$created)
+    $m = try { New-CheckMutex $Name } catch { throw "The lock for the full check cannot be used, so the check did not run: $($_.Exception.GetBaseException().Message)" }
     $holderFile = if ($Common) { Join-Path $Common 'sgc-check\lock-holder.txt' } else { $null }
     $told = $false
     $deadline = [datetime]::UtcNow.AddSeconds($TimeoutSeconds)

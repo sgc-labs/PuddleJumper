@@ -164,7 +164,7 @@ try {
         $majors = if ($verdict -ne 'PASS' -or $Major) { '### 1. A finding' } else { 'No findings' }
         # as Invoke-AgyAudit.ps1 writes it: the runner's header, then agy's verdict and findings by severity
         [IO.File]::WriteAllText($report, "# Audit`n`n- Folders:`n- repo at commit $($commit.Substring(0, 9)) (committed files only), in the folder repo`n`n---`n$verdict`n`n## BLOCKER`n`nNo findings`n`n## MAJOR`n`n$majors`n`n## MINOR`n`nNo findings`n")
-        $rec = [ordered]@{ kind = 'audit'; repo = 'repo'; release = $true; clean = $true; commit = $commit; time = '2026-01-01T00:00:00Z'; verdict = $verdict; report = $report; reportSha256 = (Get-FileHash -LiteralPath $report -Algorithm SHA256).Hash.ToLowerInvariant() }
+        $rec = [ordered]@{ kind = 'audit'; mode = 'baseline'; repo = 'repo'; release = $true; clean = $true; commit = $commit; time = '2026-01-01T00:00:00Z'; verdict = $verdict; report = $report; reportSha256 = (Get-FileHash -LiteralPath $report -Algorithm SHA256).Hash.ToLowerInvariant() }
         [IO.File]::WriteAllText((Join-Path $dir "$name.json"), ($rec | ConvertTo-Json))
         return $report
     }
@@ -288,7 +288,12 @@ try {
     Assert ($serverText -notmatch 'dispatch|three inputs') 'the server check does not say the workflow can be started by hand or with inputs'
     Assert ($auditText -notmatch 'the only thing that makes') 'the workflow does not claim that nothing else can make its check'
     Assert ($auditText -match 'anyone who may push to this repository can make such a branch' -and $serverText -match 'Anyone who may push to the repository can still make an attest/ branch') 'both say that anyone with push rights can make an attest/ branch'
-} finally {
+}
+catch {
+    # an error out of a case ends the run here, with the cases after it not run: that is a failure, never a count of the ones before it
+    Assert $false "the tests stopped before their end, at line $($_.InvocationInfo.ScriptLineNumber): $($_.Exception.Message)"
+}
+finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
 Write-Host ''

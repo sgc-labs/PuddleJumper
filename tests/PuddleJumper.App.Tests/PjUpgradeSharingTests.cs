@@ -90,9 +90,10 @@ public sealed class PjUpgradeSharingTests
         Assert.Contains("### An upgrade and the sharing program", packaging, StringComparison.Ordinal);
         Assert.Contains("an upgrade of the app never updates the sharing program already set up", packaging, StringComparison.Ordinal);
         string helper = File.ReadAllText(Repo.File("docs/elevated-helper.md"));
-        Assert.Contains("Only a person who presses that button and says yes to its question.", helper, StringComparison.Ordinal);
+        // the helper page is the library's own, word for word, and tells already of the installer getting sharing ready (#278). Until this app does, the packaging page says who may
+        Assert.Contains("The person does, with one button.", packaging, StringComparison.Ordinal);
         Assert.DoesNotContain("#233's open question", helper, StringComparison.Ordinal);
-        Assert.Contains("the helper's only way in without the app at the other end, `" + ElevatedUninstallJob.Argument + "`", helper, StringComparison.Ordinal);
+        Assert.Contains("two ways in without the app at the other end, `" + ElevatedUninstallJob.Argument + "`", helper, StringComparison.Ordinal);
         // what a person is told: the app's page, the IT page and the release notes
         Assert.Contains("Installing a newer version does not change the sharing program in use. **Update Snowflake…** does", File.ReadAllText(Repo.File("src/PuddleJumper.App/README.md")), StringComparison.Ordinal);
         Assert.Contains("The sharing program already in use does not change until the account that set it up presses **Update Snowflake…**.", File.ReadAllText(Repo.File("docs/for-it-departments.md")), StringComparison.Ordinal);

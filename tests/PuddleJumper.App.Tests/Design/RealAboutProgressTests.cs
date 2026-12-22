@@ -226,7 +226,7 @@ public sealed class RealAboutProgressTests
         List<string> reasons = EveryReason();
         Assert.True(reasons.Count >= 25, $"{reasons.Count} reasons: the list is not the list it was meant to be");
         int behind = 0;
-        ElevatedFix?[] fixes = [null, new(ElevatedFixKind.OpenInstalledCopy, "C:\\x\\y.exe"), new(ElevatedFixKind.GetInstaller, "https://example.test/")];
+        ElevatedFix?[] fixes = [null, new(ElevatedFixKind.OpenInstalledCopy, "C:\\x\\y.exe"), new(ElevatedFixKind.GetInstaller, "https://example.test/"), ElevatedFix.FirewallSettings];
         foreach (string reason in reasons)
         {
             foreach (ElevatedFix? fix in fixes)

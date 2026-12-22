@@ -109,7 +109,7 @@ internal static class PjUiNames
             Add(new GeoIpReport(state, new DateTime(2026, 11, 13, 0, 0, 0, DateTimeKind.Utc), true).ButtonText, pressed: true);
         }
         Add(SettingsWindow.CheckAgain, pressed: true);   // the same button, when the window could not look
-        foreach (ElevatedFixKind kind in Enum.GetValues<ElevatedFixKind>()) { Add(new ElevatedFix(kind, "x").ButtonText, pressed: true); }
+        foreach (ElevatedFixKind kind in Enum.GetValues<ElevatedFixKind>()) { Add((kind == ElevatedFixKind.OpenFirewallSettings ? ElevatedFix.FirewallSettings : new ElevatedFix(kind, "x")).ButtonText, pressed: true); }
 
         // the tray menu's entries and the main window's one action are literals in a switch: read from the source, and the test checks that they were found
         foreach (Match m in Regex.Matches(File.ReadAllText(Path.Combine(Repo.Src("PuddleJumper.Core"), "TrayModel.cs")), @"new\(""([^""]+)"", TrayCommand\.", RegexOptions.CultureInvariant)) { Add(m.Groups[1].Value, pressed: true); }

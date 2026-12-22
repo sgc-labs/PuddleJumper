@@ -33,6 +33,20 @@ public sealed class RefusalFixesTests : IDisposable
         return root;
     }
 
+    /// <summary>A refusal never names a button this app does not have; the library's words for this one do, until #278.</summary>
+    [Fact]
+    public void SettingsThatCannotBeReadSayToRemoveSharingAndStartAgain()
+    {
+        ElevatedOutcome from = new(new ElevatedResult(false, ElevatedReasons.Say(ElevatedWhy.SettingsNotUsable), Undone: true, ElevatedWhy.SettingsNotUsable), Declined: false);
+        Assert.Contains("Stop sharing", from.Result.Reason, StringComparison.Ordinal);   // when the library's words fit again, RefusalFixes.WithThisAppsButtons goes
+        ElevatedOutcome said = RefusalFixes.WithThisAppsButtons(from);
+        Assert.Equal((false, true, ElevatedWhy.None, RefusalFixes.SettingsNotUsable), (said.Result.Done, said.Result.Undone, said.Result.Why, said.Result.Reason));
+        Assert.DoesNotContain("Stop sharing", said.Result.Reason, StringComparison.Ordinal);
+        Assert.True(said.Result.Reason!.Split(' ').Length <= ElevatedProgressModel.MostWordsOnShow);   // on show, not behind Learn more
+        ElevatedOutcome other = new(new ElevatedResult(false, ElevatedReasons.Say(ElevatedWhy.Busy), Undone: true, ElevatedWhy.Busy), Declined: false);
+        Assert.Same(other, RefusalFixes.WithThisAppsButtons(other));   // every other refusal as it came
+    }
+
     private const string Downloads = @"D:\Unzipped\PuddleJumper\PuddleJumper.Elevated.exe";
 
     [Fact]

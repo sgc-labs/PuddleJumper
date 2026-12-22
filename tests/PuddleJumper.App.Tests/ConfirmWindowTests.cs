@@ -54,7 +54,7 @@ public sealed class ConfirmWindowTests
             Assert.Equal(spoken, System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(w.AQuestion).GetName());
             Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(w.AQuestion));
             // and each button says only what it does: the Tor warnings are 60 to 80 words, which were read again at every Tab between the two buttons
-            Assert.Equal(PjConfirm.GoesAheadHelp, HelpOf(w.AYes));
+            Assert.Equal(q.Copy.AsksForPermission ? PjConfirm.AsksForPermissionHelp : PjConfirm.GoesAheadHelp, HelpOf(w.AYes));
             Assert.True(HelpOf(w.ANo).Split(' ').Length <= 12, q.Name + ": " + HelpOf(w.ANo));
             Assert.Same(q.Copy.GoesAheadIsMain ? w.AYes : w.ANo, Looks.Focused(w));   // the keyboard starts on the main button, which is the safe choice either way
             w.Close();

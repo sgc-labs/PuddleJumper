@@ -264,8 +264,6 @@ public sealed class RealSettingsPicturesTests
         w.Close();
     });
 
-    private const string OutlinedInfo = "\uE946";   // Segoe MDL2 Assets: Info
-    private const string SolidInfo = "\uF167";      // Segoe MDL2 Assets: InfoSolid
 
     [Theory]
     [MemberData(nameof(Modes))]
@@ -280,8 +278,10 @@ public sealed class RealSettingsPicturesTests
             Looks.Pixels pixels = new(picture);
             foreach (ToggleButton glyph in Looks.Walk(w).OfType<ToggleButton>().Where(IsGlyph).Where(g => g.IsVisible))   // the hidden Countries card has none to draw
             {
-                TextBlock icon = (TextBlock)glyph.Template.FindName("AIcon", glyph);
-                Assert.Equal(open ? SolidInfo : OutlinedInfo, icon.Text);   // the outlined "i" closed, the same "i" drawn solid open: never a cross
+                FrameworkElement icon = (FrameworkElement)glyph.Template.FindName("AIcon", glyph);
+                Visibility Part(string name) => ((UIElement)glyph.Template.FindName(name, glyph)).Visibility;
+                // the outlined "i" closed, the same "i" cut out of a solid disc open: never a cross
+                Assert.Equal(open ? (Visibility.Collapsed, Visibility.Collapsed, Visibility.Visible) : (Visibility.Visible, Visibility.Visible, Visibility.Collapsed), (Part("AOutline"), Part("ALetter"), Part("ASolid")));
                 (_, int marks) = Measure(pixels, Inside(icon, w));
                 Assert.True(marks >= 10, $"{mode}: the {(open ? "open" : "closed")} glyph is not drawn");
             }

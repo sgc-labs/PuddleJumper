@@ -168,6 +168,12 @@ internal static class SetupWording
             [SetupJob.Repair] = Page("Puddle Jumper was not repaired", "Nothing on this PC was changed.", facts: [BlockedReason], more: [Refused("repair", "repair")]),
             [SetupJob.Remove] = Page("Puddle Jumper was not removed", "Nothing on this PC was changed.", facts: [BlockedReason], more: [Refused("removal", "remove")]),
         },
+        Busy = new Dictionary<SetupJob, SetupPage>
+        {
+            [SetupJob.Install] = Page("Puddle Jumper was not installed", BusyLine, facts: [BusyReason]),
+            [SetupJob.Update] = Page("Puddle Jumper was not updated", BusyLine, facts: [BusyReason]),
+            [SetupJob.Repair] = Page("Puddle Jumper was not repaired", BusyLine, facts: [BusyReason]),
+        },
         WindowFailed = Page("Puddle Jumper's setup could not open its window", "Nothing was changed."),
         // Windows' own yes-or-no message, shown before the window when .NET Framework 4.8 is missing. An install, update or repair stops;
         // yes opens Microsoft's page for 4.8 (shared FrameworkCheck). Not shown in quiet or passive runs, nor for a removal, which goes on.
@@ -222,7 +228,10 @@ internal static class SetupWording
     // what is known of why: Windows' own error number, filled in by the shared setup window. Windows Installer or Burn ended a job it had begun.
     private const string Reason = "Windows stopped it before it finished (error {code}).";
 
-    // Windows refused the job its permission (error 1260) before anything ran, so nothing was stopped part way
+    // another installation is running (error 1618): Windows Installer does one at a time
+    private const string BusyLine = "Let the other installation finish, then try again.", BusyReason = "Windows is busy with another installation (error {code}).";
+
+    // a rule of this PC refused the job (error 1260, or Windows Installer's 1625) before it changed anything, so nothing was stopped part way
     private const string BlockedReason = "Windows did not let it start (error {code}).";
 
     private const string Retry = "Restart this PC, then try again.";

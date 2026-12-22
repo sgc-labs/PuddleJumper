@@ -143,6 +143,17 @@ public sealed partial class PjSetupWordingTests
         Assert.DoesNotContain(removed.Page.Facts, f => f.Contains("Installed in", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void WindowsBusyWithAnotherInstallationSaysToLetItFinish()
+    {
+        foreach (SetupJob job in new[] { SetupJob.Install, SetupJob.Update, SetupJob.Repair })
+        {
+            SetupPage page = SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, SetupFlow.InstallerBusy).Page;
+            Assert.Equal((W.Failed[job].Headline, "Let the other installation finish, then try again."), (page.Headline, page.Line));
+            Assert.Equal(["Windows is busy with another installation (error 1618)."], page.Facts);
+        }
+    }
+
     /// <summary>
     /// In a standard account a first install says that an administrator sets sharing up, before and after, not to open Puddle Jumper and do it: Set up there
     /// could only refuse. An administrator, elevated or not, and a token Windows would not read get the usual words, and no other

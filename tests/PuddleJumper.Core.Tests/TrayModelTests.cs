@@ -10,18 +10,17 @@ public sealed class TrayModelTests
     [Fact]
     public void BothCloseLinesAreTheFormsTheDesignSystemGives()
     {
-        // DESIGN_SYSTEM.md section 8: "Close <App>", or while something carries on without the app, "Close <App> (<what> stays on)" and "Pause <what> and close <App>", with this app's lines as the example
+        // DESIGN_SYSTEM.md section 8: "Close <App>", or while something carries on without the app, "Close <App> (<what> stays on)", with this app's line as the example.
+        // The design has no pause in the menu any more; this app's second item, "Pause sharing and close", goes when Start and Stop replace the pause (#278)
         string doc = File.ReadAllText(Path.Combine(RepoRoot.Library, "DESIGN_SYSTEM.md"));
         int from = doc.IndexOf("## 8. Tray", StringComparison.Ordinal), to = doc.IndexOf("## 9.", from + 1, StringComparison.Ordinal);
         Assert.True(from >= 0 && to > from, "DESIGN_SYSTEM.md has no section 8, Tray");
         string tray = doc[from..to];
-        Assert.Contains("Close <App>, or, while something carries on without the app, two items that each say what happens to it: Close <App> (<what> stays on)", tray, StringComparison.Ordinal);
-        Assert.Contains("Pause <what> and close <App>", tray, StringComparison.Ordinal);
+        Assert.Contains("Close <App>, or, while something carries on without the app, Close <App> (<what> stays on)", tray, StringComparison.Ordinal);
         Assert.Contains($"\"{TrayModel.CloseWhileSharing}\"", tray, StringComparison.Ordinal);
-        Assert.Contains($"\"{TrayModel.PauseAndClose}\"", tray, StringComparison.Ordinal);
         Assert.Equal("Close Puddle Jumper", TrayModel.Close);
         Assert.Equal(TrayModel.Close + " (sharing stays on)", TrayModel.CloseWhileSharing);
-        Assert.Equal("Pause sharing and close Puddle Jumper", TrayModel.PauseAndClose);   // "Pause <what> and close <App>"
+        Assert.Equal("Pause sharing and close Puddle Jumper", TrayModel.PauseAndClose);
         Assert.Contains($"\"{TrayModel.StartSharing}\"", tray, StringComparison.Ordinal);   // the one verb that turns sharing on, in every state
     }
 

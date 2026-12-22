@@ -39,7 +39,17 @@ internal static class RefusalFixes
     {
         if (TestRun is { } fake) { return fake(operation, args); }
         RealPc.Counts.Reached(RealPcSeam.ElevatedHelper);   // the real one asks Windows for permission and starts the helper: a test never gets here
-        return ElevatedFlow.RunAsync(owner, (progress, c) => ElevatedLauncher.RunAsync(helper, operation, args, new RunAsHelperStarter(KeepsSupportLog(args)), progress, c, findFix: Find, installAgain: InstallAgain), cancel, MainWindow.AppName, Apply, headlines ?? HeadlinesFor(operation));
+        return ElevatedFlow.RunAsync(owner, async (progress, c) => WithThisAppsButtons(await ElevatedLauncher.RunAsync(helper, operation, args, new RunAsHelperStarter(KeepsSupportLog(args)), progress, c, findFix: Find, installAgain: InstallAgain)), cancel, MainWindow.AppName, Apply, headlines ?? HeadlinesFor(operation));
+    }
+
+    /// <summary>What to do when sharing's saved settings cannot be read, by the buttons this app has: short enough that the progress window shows all of it.</summary>
+    internal const string SettingsNotUsable = "Saved settings could not be read. Remove sharing, then start sharing again.";
+
+    /// <summary>The library says to press Stop sharing, then Start sharing, which this app does not have until #278: this goes then.</summary>
+    internal static ElevatedOutcome WithThisAppsButtons(ElevatedOutcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+        return outcome.Result.Why == ElevatedWhy.SettingsNotUsable ? outcome with { Result = outcome.Result with { Reason = SettingsNotUsable, Why = ElevatedWhy.None } } : outcome;
     }
 
     /// <summary>How the progress window ends after Set up.</summary>
