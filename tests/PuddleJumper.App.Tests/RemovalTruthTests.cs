@@ -65,18 +65,33 @@ public sealed class RemovalTruthTests
         finally { w.Close(); }
     });
 
+    private const string Goes = "Settings, logs and totals are deleted.";
+
+    /// <summary>What is deleted for good is said wherever the removal is asked for, in the same words: by the app and by the setup.</summary>
+    [Fact]
+    public void TheAppAndTheSetupBothSayWhatIsDeleted()
+    {
+        Assert.All([true, false], helping => Assert.Contains(Goes, ConfirmWords.RemoveApp(helping).Line, StringComparison.OrdinalIgnoreCase));
+        foreach (PjSetup.SharingOnThisPc sharing in Enum.GetValues<PjSetup.SharingOnThisPc>())
+        {
+            SetupPage page = PjSetup.SetupWording.FactsFor(sharing).Words.Remove;
+            Assert.Equal(sharing != PjSetup.SharingOnThisPc.None, page.Facts.Contains(Goes));   // with no sharing on the PC there is nothing of it to delete
+        }
+    }
+
     /// <summary>The setup's Remove page, Working page and stopped removals, by what it saw of the sharing service.</summary>
     [Fact]
     public void TheSetupsRemovalSaysOnlyWhatIsTrueOfSharingHere()
     {
         SetupWords running = PjSetup.SetupWording.Words;
         Assert.Same(PjSetup.SetupWording.Facts, PjSetup.SetupWording.FactsFor(PjSetup.SharingOnThisPc.Running));
-        Assert.Equal("Sharing it started stops and is removed.", running.Remove.Line);
-        Assert.Contains(Moves, Assert.Single(running.Remove.Facts), StringComparison.Ordinal);
+        Assert.Equal("Sharing stops for good.", running.Remove.Line);
+        Assert.Equal(2, running.Remove.Facts.Count);
+        Assert.Contains(Moves, running.Remove.Facts[1], StringComparison.Ordinal);
 
         SetupWords stopped = PjSetup.SetupWording.FactsFor(PjSetup.SharingOnThisPc.Stopped).Words;
         Assert.Equal("Sharing it started is removed.", stopped.Remove.Line);
-        Assert.Empty(stopped.Remove.Facts);
+        Assert.Equal([Goes], stopped.Remove.Facts);
         Assert.Equal(running.Working, stopped.Working);
 
         SetupWords none = PjSetup.SetupWording.FactsFor(PjSetup.SharingOnThisPc.None).Words;
@@ -89,11 +104,12 @@ public sealed class RemovalTruthTests
 
         SetupWords unknown = PjSetup.SetupWording.FactsFor(PjSetup.SharingOnThisPc.Unknown).Words;
         Assert.Equal("Any sharing it started stops and is removed.", unknown.Remove.Line);
-        Assert.StartsWith("If sharing is on, ", Assert.Single(unknown.Remove.Facts), StringComparison.Ordinal);
+        Assert.Equal(2, unknown.Remove.Facts.Count);
+        Assert.StartsWith("If sharing is on, ", unknown.Remove.Facts[1], StringComparison.Ordinal);
 
         SetupWords notKnown = PjSetup.SetupWording.FactsFor(PjSetup.SharingOnThisPc.NotKnownOurs).Words;
         Assert.Equal("Any sharing it started stops and is removed.", notKnown.Remove.Line);
-        Assert.Empty(notKnown.Remove.Facts);   // another app's sharing stays, and nobody moves
+        Assert.Equal([Goes], notKnown.Remove.Facts);   // another app's sharing stays, and nobody moves
 
         foreach (SetupWords words in new[] { stopped, none, unknown, notKnown })
         {

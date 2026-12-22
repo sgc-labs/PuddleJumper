@@ -495,8 +495,8 @@ public sealed partial class PjSetupWordingTests
         Assert.Empty(W.Install.Line);   // the headline, then the three points: who it is installed for is behind Learn more
         Assert.Contains("Nothing is shared until you press Start sharing.", W.Install.Facts);
 
-        Assert.Equal("Sharing it started stops and is removed.", W.Remove.Line);
-        Assert.Equal(["Anyone using it moves to another volunteer's computer."], W.Remove.Facts);   // the effect is on show, not behind Learn more
+        Assert.Equal("Sharing stops for good.", W.Remove.Line);
+        Assert.Equal(["Settings, logs and totals are deleted.", "Anyone using it moves to another volunteer's computer."], W.Remove.Facts);   // the effect is on show, not behind Learn more
         Assert.Empty(W.Remove.LearnMore);
 
         Assert.Equal("Already installed. Repair puts back missing files.", W.Repair.Line);

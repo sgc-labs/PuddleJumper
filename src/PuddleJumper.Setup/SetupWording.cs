@@ -103,8 +103,8 @@ internal static class SetupWording
         Repair = Page("Repair Puddle Jumper?", "Already installed. Repair puts back missing files.", more: ["Puddle Jumper closes while it is repaired."], primary: "Repair"),
         // The removal takes only sharing Puddle Jumper started (SnowflakeOperations.UninstallRemoval); sharing set up by the Chappa'ai app stays.
         // The app's README and release notes explain it.
-        Remove = Page("Remove Puddle Jumper?", "Sharing it started stops and is removed.",
-            [AnyoneMoves], primary: "Remove"),
+        Remove = Page("Remove Puddle Jumper?", "Sharing stops for good.",
+            [Deleted, AnyoneMoves], primary: "Remove"),
         Working = new Dictionary<SetupJob, SetupPage>
         {
             [SetupJob.Install] = Page("Installing Puddle Jumper", "Copying files and getting sharing ready"),
@@ -208,6 +208,9 @@ internal static class SetupWording
 
     private const string NothingChanged = "Nothing was changed.";
 
+    // what goes for good with sharing, as the app's own question says it (ConfirmWords.RemoveApp)
+    private const string Deleted = "Settings, logs and totals are deleted.";
+
     // what removing does to a person using it now: said up front on the remove page, not only behind Learn more
     private const string AnyoneMoves = "Anyone using it moves to another volunteer's computer.";
 
@@ -268,13 +271,13 @@ internal static class SetupWording
     internal static SetupWords RemovalWords(SetupWords words, SharingOnThisPc sharing) => sharing switch
     {
         SharingOnThisPc.Running => words,
-        SharingOnThisPc.Stopped => words with { Remove = words.Remove with { Line = "Sharing it started is removed.", Facts = [] } },
+        SharingOnThisPc.Stopped => words with { Remove = words.Remove with { Line = "Sharing it started is removed.", Facts = [Deleted] } },
         SharingOnThisPc.None => words with
         {
             Remove = words.Remove with { Line = "Its files are removed from this PC.", Facts = [] },
             Working = words.Working.ToDictionary(page => page.Key, page => page.Key == SetupJob.Remove ? page.Value with { Line = "Removing Puddle Jumper's files" } : page.Value),
         },
-        SharingOnThisPc.NotKnownOurs => words with { Remove = words.Remove with { Line = "Any sharing it started stops and is removed.", Facts = [] } },
-        _ => words with { Remove = words.Remove with { Line = "Any sharing it started stops and is removed.", Facts = [AnyoneMovesIfOn] } },
+        SharingOnThisPc.NotKnownOurs => words with { Remove = words.Remove with { Line = "Any sharing it started stops and is removed.", Facts = [Deleted] } },
+        _ => words with { Remove = words.Remove with { Line = "Any sharing it started stops and is removed.", Facts = [Deleted, AnyoneMovesIfOn] } },
     };
 }
