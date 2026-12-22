@@ -126,18 +126,35 @@ func TestSettingUpDoesNotWait(t *testing.T) {
 	l.take(10_000_000)
 	c := &countingConn{heldConn: hold(sink{}, l), c: &bridgeCounter{}}
 	before := l.taken
-	for range rateSetup / ratePiece / 2 {
-		c.Read(make([]byte, ratePiece))
-		if _, err := c.Write(make([]byte, ratePiece)); err != nil {
+	pieces := int(rateSetup / rateCost(1000) / 2)
+	for range pieces {
+		c.Read(make([]byte, 1000))
+		if _, err := c.Write(make([]byte, 1000)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if got, want := l.taken-before, float64(rateSetup/ratePiece)*rateCost(ratePiece); got != want {
+	if got, want := l.taken-before, float64(2*pieces)*rateCost(1000); got != want {
 		t.Errorf("the greetings took %.0f of the budget, want %.0f", got, want)
 	}
 	c.SetWriteDeadline(time.Now().Add(20 * time.Millisecond))
+	if _, err := c.Write(make([]byte, 1200)); !errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Errorf("the first piece after them did not wait: %v", err)
+	}
+}
+
+// A connection that is past its greetings when a limit is set waits from its first piece on:
+// otherwise everybody would pass at once, and then wait for all of that.
+func TestALimitSetLaterFindsTheGreetingsOver(t *testing.T) {
+	l, _ := limiterAt(0)
+	c := &countingConn{heldConn: hold(sink{}, l), c: &bridgeCounter{}}
+	if _, err := c.Write(make([]byte, rateSetup)); err != nil {
+		t.Fatal(err)
+	}
+	l.Set(1)
+	l.take(10_000_000)
+	c.SetWriteDeadline(time.Now().Add(20 * time.Millisecond))
 	if _, err := c.Write(make([]byte, 1)); !errors.Is(err, os.ErrDeadlineExceeded) {
-		t.Errorf("the first byte after them did not wait: %v", err)
+		t.Errorf("a connection from before the limit did not wait: %v", err)
 	}
 }
 

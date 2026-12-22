@@ -35,7 +35,7 @@ const (
 	// rateSetup is how much of a new connection never waits, both directions together: the TLS
 	// and WebSocket greetings are several turns one after the other, and behind a long line they
 	// would take longer than a person's Snowflake waits. It takes its place in the line all the
-	// same, so the limit holds: the others wait for it.
+	// same, so the limit holds: the others wait for it. Headers count (rateCost).
 	rateSetup = 16 << 10
 )
 
@@ -171,7 +171,9 @@ func (c *heldConn) SetWriteDeadline(t time.Time) error {
 // that ends early keeps its place: the others wait once for a piece that never went.
 func (c *heldConn) wait(n int, by *time.Time) error {
 	place := c.limit.take(n)
-	if place == 0 || c.setup.Load() < rateSetup && c.setup.Add(int64(n)) <= rateSetup {
+	// counted without a limit too: one that is set later must not let everybody pass at once
+	early := c.setup.Load() < rateSetup && c.setup.Add(int64(rateCost(n))) <= rateSetup
+	if place == 0 || early {
 		return nil
 	}
 	for {
