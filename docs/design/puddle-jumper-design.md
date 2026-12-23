@@ -58,9 +58,9 @@ Every pairing the design uses is in `BrandContrast.Pairings`, checked by `BrandT
 | `Text` #14181D / #F2F4F6 | `Window` #F3F5F8 / #14171B | body text on the window | 16.32 | 16.31 | 4.5 |
 | `Text` #14181D / #F2F4F6 | `Card` #FFFFFF / #1D2127 | body text on a card | 17.82 | 14.66 | 4.5 |
 | `Text` #14181D / #F2F4F6 | `Well` #E9EDF2 / #0F1215 | text in a sunken area | 15.16 | 17.04 | 4.5 |
-| `TextSecondary` #4A5461 / #A9B1BB | `Window` #F3F5F8 / #14171B | notes and units on the window | 7.04 | 8.30 | 4.5 |
-| `TextSecondary` #4A5461 / #A9B1BB | `Card` #FFFFFF / #1D2127 | notes and units on a card | 7.69 | 7.46 | 4.5 |
-| `TextSecondary` #4A5461 / #A9B1BB | `Well` #E9EDF2 / #0F1215 | notes in a sunken area | 6.54 | 8.67 | 4.5 |
+| `TextSecondary` #3D4753 / #B8C0CA | `Window` #F3F5F8 / #14171B | notes and units on the window | 8.64 | 9.79 | 4.5 |
+| `TextSecondary` #3D4753 / #B8C0CA | `Card` #FFFFFF / #1D2127 | notes and units on a card | 9.44 | 8.80 | 4.5 |
+| `TextSecondary` #3D4753 / #B8C0CA | `Well` #E9EDF2 / #0F1215 | notes in a sunken area | 8.03 | 10.23 | 4.5 |
 | `AccentText` #165CB8 / #6AADF5 | `Window` #F3F5F8 / #14171B | quiet buttons and Learn more on the window | 5.90 | 7.63 | 4.5 |
 | `AccentText` #165CB8 / #6AADF5 | `Card` #FFFFFF / #1D2127 | quiet buttons and Learn more on a card | 6.45 | 6.86 | 4.5 |
 | `QuietEdge` #165CB8 / #6AADF5 | `Window` #F3F5F8 / #14171B | the outline of a quiet button on the window | 5.90 | 7.63 | 3 |
@@ -77,20 +77,25 @@ Every pairing the design uses is in `BrandContrast.Pairings`, checked by `BrandT
 | `HeaderText` #F2F4F6 / #F2F4F6 | `HeaderPressed` #383E47 / #383E47 | a header link, pressed | 9.78 | 9.78 | 4.5 |
 | `HeaderMuted` #A3A9AF / #A3A9AF | `HeaderHover` #2B3037 / #2B3037 | the edged header button, hovered | 5.60 | 5.60 | 3 |
 | `HeaderMuted` #A3A9AF / #A3A9AF | `HeaderPressed` #383E47 / #383E47 | the edged header button, pressed | 4.54 | 4.54 | 3 |
+| `OnHeaderButton` #F2F4F6 / #F2F4F6 | `HeaderButtonHover` #2B3037 / #2B3037 | a title bar button of the family's and its keyboard ring, hovered | 12.05 | 12.05 | 4.5 |
+| `OnHeaderButton` #F2F4F6 / #F2F4F6 | `HeaderButtonPressed` #383E47 / #383E47 | a title bar button of the family's and its keyboard ring, pressed or with its menu open | 9.78 | 9.78 | 4.5 |
+| `OnHeaderButton` #F2F4F6 / #F2F4F6 | `HeaderCloseHover` #C42B1C / #C42B1C | Close in the family's title bar, hovered | 5.13 | 5.13 | 4.5 |
+| `OnHeaderButton` #F2F4F6 / #F2F4F6 | `HeaderClosePressed` #B42A1D / #B42A1D | Close in the family's title bar, pressed | 5.79 | 5.79 | 4.5 |
+| `HeaderInactive` #8B9299 / #8B9299 | `Header` #1E2227 / #1E2227 | a title bar button of the family's while another window is in use | 5.08 | 5.08 | 4.5 |
 | `AccentText` #165CB8 / #6AADF5 | `Well` #E9EDF2 / #0F1215 | quiet buttons, Learn more and the info glyph, hovered | 5.48 | 7.97 | 4.5 |
 | `DangerText` #B42828 / #FF8D8D | `Well` #E9EDF2 / #0F1215 | removal buttons, hovered | 5.45 | 8.45 | 4.5 |
 | `Text` #14181D / #F2F4F6 | `Pressed` #D9DFE6 / #2D333B | secondary button label, pressed | 13.28 | 11.56 | 4.5 |
 | `AccentText` #165CB8 / #6AADF5 | `Pressed` #D9DFE6 / #2D333B | quiet button label, pressed | 4.80 | 5.40 | 4.5 |
 | `DangerText` #B42828 / #FF8D8D | `Pressed` #D9DFE6 / #2D333B | removal button label, pressed | 4.78 | 5.73 | 4.5 |
-| `Accent` #1B66C9 / #4C9AF2 | `Window` #F3F5F8 / #14171B | primary button and switch on the window | 5.07 | 6.17 | 3 |
-| `Accent` #1B66C9 / #4C9AF2 | `Card` #FFFFFF / #1D2127 | primary button and switch on a card | 5.54 | 5.55 | 3 |
+| `Accent` #1B66C9 / #4C9AF2 | `Window` #F3F5F8 / #14171B | primary button, switch and the progress bar's fill on the window | 5.07 | 6.17 | 3 |
+| `Accent` #1B66C9 / #4C9AF2 | `Card` #FFFFFF / #1D2127 | primary button, switch and the progress bar's fill on a card | 5.54 | 5.55 | 3 |
 | `AccentHover` #1757AE / #6AADF5 | `Window` #F3F5F8 / #14171B | primary button on the window, hovered | 6.39 | 7.63 | 3 |
 | `AccentHover` #1757AE / #6AADF5 | `Card` #FFFFFF / #1D2127 | primary button on a card, hovered | 6.97 | 6.86 | 3 |
 | `AccentPressed` #124790 / #3C86DB | `Window` #F3F5F8 / #14171B | primary button on the window, pressed | 8.25 | 4.82 | 3 |
 | `AccentPressed` #124790 / #3C86DB | `Card` #FFFFFF / #1D2127 | primary button on a card, pressed | 9.01 | 4.33 | 3 |
 | `BorderControl` #7A8594 / #7C8591 | `Window` #F3F5F8 / #14171B | edge of a control on the window | 3.43 | 4.81 | 3 |
-| `BorderControl` #7A8594 / #7C8591 | `Card` #FFFFFF / #1D2127 | edge of a control on a card, and the ring of a menu's highlighted row | 3.74 | 4.33 | 3 |
-| `BorderControl` #7A8594 / #7C8591 | `Well` #E9EDF2 / #0F1215 | edge of a control in a sunken area, and the ring of a menu's highlighted row | 3.18 | 5.03 | 3 |
+| `BorderControl` #7A8594 / #7C8591 | `Card` #FFFFFF / #1D2127 | edge of a control on a card, and the ring on a menu's marked row | 3.74 | 4.33 | 3 |
+| `BorderControl` #7A8594 / #7C8591 | `Well` #E9EDF2 / #0F1215 | edge of a control in a sunken area, and the ring on a menu's marked row | 3.18 | 5.03 | 3 |
 | `Focus` #1B66C9 / #79B6FF | `Window` #F3F5F8 / #14171B | keyboard focus ring on the window | 5.07 | 8.52 | 3 |
 | `Focus` #1B66C9 / #79B6FF | `Card` #FFFFFF / #1D2127 | keyboard focus ring on a card | 5.54 | 7.66 | 3 |
 | `FocusOnHeader` #79B6FF / #79B6FF | `Header` #1E2227 / #1E2227 | keyboard focus ring on the dark band (Settings and About) | 7.57 | 7.57 | 3 |
@@ -112,10 +117,9 @@ Every pairing the design uses is in `BrandContrast.Pairings`, checked by `BrandT
 | `KnobOff` #5A6472 / #C5CCD5 | `Card` #FFFFFF / #1D2127 | switch knob when off, on a card | 6.00 | 9.99 | 3 |
 | `Blue` #338CED / #338CED | `Header` #1E2227 / #1E2227 | the hairline's blue end on the header | 4.66 | 4.66 | 3 |
 | `Orange` #E76624 / #E76624 | `Header` #1E2227 / #1E2227 | the hairline's orange end on the header | 4.82 | 4.82 | 3 |
-| `Blue` #338CED / #338CED | `Card` #FFFFFF / #1D2127 | the progress bar's fill, blue end, on its track | 3.43 | 4.71 | 3 |
-| `Orange` #E76624 / #E76624 | `Card` #FFFFFF / #1D2127 | the progress bar's fill, orange end, on its track | 3.32 | 4.87 | 3 |
-| `Blue` #338CED / #338CED | `Window` #F3F5F8 / #14171B | the progress bar's fill, blue end, on the window | 3.14 | 5.23 | 3 |
-| `Orange` #E76624 / #E76624 | `Window` #F3F5F8 / #14171B | the progress bar's fill, orange end, on the window | 3.04 | 5.41 | 3 |
+| `Blue` #338CED / #338CED | `Window` #F3F5F8 / #14171B | the working emblem's ring on the window | 3.14 | 5.23 | 3 |
+| `PictureRingDark` #7A8594 / #7C8591 | `PictureSky` #E1E9F3 / #0A0D12 | the picture's dark ring on its sky (the lit one is a gradient in dark: RingPictureTests measures it as drawn) | 3.06 | 5.21 | 3 |
+| `PictureRingDark` #7A8594 / #7C8591 | `Window` #F3F5F8 / #14171B | the picture's dark ring on the near ground | 3.43 | 4.81 | 3 |
 | `ChartUse` #1F5FBF / #3D8BFF | `Card` #FFFFFF / #1D2127 | the history charts' bars on a card | 6.09 | 4.88 | 3 |
 | `ChartUse` #1F5FBF / #3D8BFF | `Window` #F3F5F8 / #14171B | the history charts' bars on the window | 5.58 | 5.42 | 3 |
 | `ChartLimit` #9A7000 / #F2C230 | `Card` #FFFFFF / #1D2127 | the history chart's allowance line on a card | 4.48 | 9.65 | 3 |

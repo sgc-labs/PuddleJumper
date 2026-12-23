@@ -47,9 +47,9 @@ public sealed class ConfirmWindowTests
             }
             string spoken = q.Copy.Question + " " + q.Copy.Line;
             Assert.Equal(spoken, q.Copy.Spoken);
-            // what a screen reader gets from the automation tree: the question and its line as the window's description, and ONE live announcement raised as it opens (the question's name holds its line,
+            // what a screen reader gets from the automation tree: ONE live announcement of the question and its line, raised once the window is open, and no description of the window that says them again (the question's name holds its line,
             // so two live announcements do not cut each other short; the keyboard's own announcement of the button it starts on is still made, and is not counted here)
-            Assert.Equal(spoken, HelpOf(w));
+            Assert.Equal(string.Empty, HelpOf(w));
             Assert.Equal([(UIElement)w.AQuestion], said);
             Assert.Equal(spoken, System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(w.AQuestion).GetName());
             Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(w.AQuestion));
@@ -78,7 +78,7 @@ public sealed class ConfirmWindowTests
         }
         Assert.Equal([(UIElement)notice.ALine], noticeSaid);   // a notice is its sentence, said as it opens
         Assert.Equal("Closes this message.", HelpOf(notice.ANo));
-        Assert.Equal("It could not be opened.", HelpOf(notice));
+        Assert.Equal(string.Empty, HelpOf(notice));
         notice.Close();
     });
 

@@ -798,6 +798,9 @@ public sealed class WindowAccessTests
         List<UIElement> said = [];
         using IDisposable watch = LiveRegion.Watch(said);
         w.Step(new ElevatedProgress(1, 4, "Making the proxy's folder"));
+        Assert.Empty(said);                                                // not open yet: nobody would hear it
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => said.Count > 0), "what the window opens on was not said");
         Assert.Same(w.ASay, Assert.Single(said));
         w.Step(new ElevatedProgress(1, 4, "Making the proxy's folder"));   // the same again: nothing new to say
         Assert.Single(said);

@@ -204,7 +204,7 @@ public sealed class RealAboutProgressTests
     private static List<string> EveryStep()
     {
         System.Reflection.PropertyInfo known = typeof(SupportVocabulary).GetProperty("KnownStepSentences", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
-        string[] relays = [.. new[] { SupportStep.FindRelay, SupportStep.CopyRelaySettings, SupportStep.StopRelay, SupportStep.TurnOnRelayFigures, SupportStep.StartRelay }.Select(SupportVocabulary.SentenceOf)];   // a Tor relay's five are another app's: no plan here has them
+        string[] relays = [.. Enum.GetValues<SupportStep>().Where(s => s.ToString().Contains("Relay", StringComparison.Ordinal)).Select(SupportVocabulary.SentenceOf)];   // a Tor relay's are another app's: no plan here has them
         return [.. ((IEnumerable<string>)known.GetValue(null)!).Except(relays), "Waiting for Windows' approval"];
     }
 

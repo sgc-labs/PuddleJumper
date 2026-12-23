@@ -55,6 +55,10 @@ public sealed class ShieldButtonTests
         Assert.DoesNotContain(Asks, copy.Line + " " + copy.More, StringComparison.Ordinal);
     }
 
+    /// <summary>Whether the shield is drawn in the button: every "yes" has a template of its own, for its access key.</summary>
+    private static bool Wears(System.Windows.Media.Visual node) => node is UacShieldMark
+        || Enumerable.Range(0, System.Windows.Media.VisualTreeHelper.GetChildrenCount(node)).Any(i => System.Windows.Media.VisualTreeHelper.GetChild(node, i) is System.Windows.Media.Visual child && Wears(child));
+
     [Fact]
     public void TheYesOfEachQuestionThatAsksWearsTheShieldAndTheWayOutNeverDoes() => Sta.Run(() =>
     {
@@ -64,8 +68,8 @@ public sealed class ShieldButtonTests
             Looks.ShowOutOfSight(w);
             try
             {
-                Assert.True((asks && ShieldAvailable) == (w.AYes.ContentTemplate is not null), name);
-                Assert.Null(w.ANo.ContentTemplate);
+                Assert.True((asks && ShieldAvailable) == Wears(w.AYes), name);
+                Assert.False(Wears(w.ANo), name);
                 Assert.True(asks == System.Windows.Automation.AutomationProperties.GetHelpText(w.AYes).Contains(Asks, StringComparison.Ordinal), $"{name}: what the button says of permission and its shield differ");
                 Assert.Equal(copy.Yes, UIElementAutomationPeer.CreatePeerForElement(w.AYes).GetName());   // the label is still the name a screen reader says
             }
