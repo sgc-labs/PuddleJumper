@@ -246,7 +246,7 @@ public sealed class SnowflakeConfTests
         }
         // whole lines gone, the speed limit's place among them: what is above the lost part is not the line that comes before that place
         string[] lines = none.Split('\n');
-        int enabled = Array.FindIndex(lines, l => l.StartsWith("Enabled=", StringComparison.Ordinal)), keep = Array.FindIndex(lines, l => l.StartsWith("GeoIP=", StringComparison.Ordinal));
+        int enabled = Array.FindIndex(lines, l => l.StartsWith("Enabled=", StringComparison.Ordinal)), keep = Array.FindIndex(lines, l => l.StartsWith("KeepLogs=", StringComparison.Ordinal));
         Assert.True(enabled > 0 && keep > enabled);
         Assert.False(SnowflakeConf.Salvage(string.Join('\n', lines.Where((_, i) => i < enabled || i >= keep))).LimitKnown);
         some = SnowflakeConf.Salvage(SnowflakeConf.Write(Whole).Replace("MetricsPort=", "MetricsPort", StringComparison.Ordinal));
