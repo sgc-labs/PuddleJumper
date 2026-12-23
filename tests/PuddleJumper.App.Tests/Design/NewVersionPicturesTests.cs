@@ -70,10 +70,10 @@ public sealed class NewVersionPicturesTests
         });
     });
 
-    /// <summary>The button's other three answers: while it asks, when this is the newest, and when it could not check, which offers the download page.</summary>
+    /// <summary>The button's other answers: while it asks, when this is the newest, and, each with the download page, when it could not check and when this version was withdrawn.</summary>
     [Theory]
     [MemberData(nameof(Modes))]
-    public void AboutCheckAskingNewestAndFailedAreDrawn(BrandMode mode) => Sta.Run(() =>
+    public void AboutsOtherAnswersAreDrawn(BrandMode mode) => Sta.Run(() =>
     {
         Draw(mode, "about-check-asking", () =>
         {
@@ -94,6 +94,14 @@ public sealed class NewVersionPicturesTests
             AboutWindow w = Pressed(update, w => w.ACheckNew.IsEnabled);
             Assert.Equal(Visibility.Visible, w.AOpenPage.Visibility);
             Assert.Equal(Visibility.Collapsed, w.AGetNew.Visibility);
+            return w;
+        });
+        Draw(mode, "about-check-withdrawn", () =>
+        {
+            UpdateStandIn update = PjUpdates.StandIn(newest: "0.8.9");
+            update.Withdrawn = true;
+            AboutWindow w = Pressed(update, w => w.ACheckNew.IsEnabled);
+            Assert.Equal("This version was withdrawn.", w.ANewState.Text);
             return w;
         });
     });
