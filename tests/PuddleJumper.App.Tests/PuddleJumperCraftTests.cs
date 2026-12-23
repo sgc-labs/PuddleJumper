@@ -44,6 +44,21 @@ public sealed class PuddleJumperCraftTests
         }
     });
 
+    /// <summary>A window's colours in high contrast follow Windows, so their brushes cannot be frozen; the picture takes the colour of the moment.</summary>
+    [Fact]
+    public void ItTakesWindowsLiveColours() => Sta.Run(() =>
+    {
+        SolidColorBrush live = new();
+        System.Windows.Data.BindingOperations.SetBinding(live, SolidColorBrush.ColorProperty, new System.Windows.Data.Binding { Source = Colors.Yellow });
+        Assert.False(live.CanFreeze);
+        foreach (bool flying in s_both)
+        {
+            Drawing craft = PuddleJumper.App.PuddleJumperCraft.Draw(new CraftLook(BrandMode.HighContrast, flying, live, live));
+            Assert.True(craft.IsFrozen);
+            Assert.All(Parts(craft), part => Assert.Equal(Colors.Yellow, Fill(part)));
+        }
+    });
+
     [Fact]
     public void ItsShapesAreTheLogosOwn()
     {

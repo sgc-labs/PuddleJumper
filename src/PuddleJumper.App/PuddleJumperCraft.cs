@@ -69,7 +69,7 @@ internal static class PuddleJumperCraft
         return craft;
     }
 
-    private static void Add(DrawingGroup to, Brush fill, string shape) => to.Children.Add(new GeometryDrawing(fill, null, Geometry.Parse(shape)));
+    private static void Add(DrawingGroup to, Brush fill, string shape) => to.Children.Add(new GeometryDrawing(fill.CloneCurrentValue(), null, Geometry.Parse(shape)));   // the colour as it is now: in high contrast the ink and the page are Windows' own live colours, which cannot be frozen
 
     private static SolidColorBrush Brush(uint rgb) => new(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
 }
