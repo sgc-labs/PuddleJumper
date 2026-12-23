@@ -29,18 +29,36 @@ public sealed class SharingProofPatternTests
 
     /// <summary>
     /// The test installs as the system, so no account sees the numbers yet, and an account that sees none is never told that sharing works.
-    /// Settings names the account first, as it does for a person; Save with nothing changed closes it.
+    /// Settings names the account first, as it does for a person. The helper that does that on a new installation keeps no log, and a save with nothing changed
+    /// starts no helper; so the monthly limit is turned on as well, and the helper that saves it writes the log the test asks for.
+    /// Close is meant for the window that says the save has ended; Settings closes with it.
     /// </summary>
     [Fact]
     public void TheAccountIsNamedInSettingsBeforeSharingIsStarted()
     {
         Assert.DoesNotMatch(Ready(), Said(SnowflakeSummary.SharingWithoutNumbers));
         Assert.DoesNotMatch(Ready(), Said(SnowflakeSummary.SharingWithoutNumbers with { Line = SnowflakeSummary.OpenSettingsLine }));
-        Assert.Equal(["ASettings=^Settings$", "ASave=^Save$", "AAction=^" + TrayModel.StartSharing + "$"], Sharing().GetProperty("rules").EnumerateArray().Select(r => r.GetString()!));
+        Assert.Equal(["ASettings=^Settings$", "on:ALimitMonth=^Limit data each month$", "ASave=^Save$", "AClose=^Close$", "AAction=^" + TrayModel.StartSharing + "$"],
+            Sharing().GetProperty("rules").EnumerateArray().Select(r => r.GetString()!));
         Assert.Matches(Pattern("started", "before"), Said(SnowflakeSummary.ReadyToStart));
         string app = Path.Combine(RepoRoot.Path, "src", "PuddleJumper.App");
         Assert.Contains("x:Name=\"ASettings\" Content=\"Settings\"", File.ReadAllText(Path.Combine(app, "MainWindow.xaml")), StringComparison.Ordinal);
-        Assert.Matches("x:Name=\"ASave\"[^>]* Content=\"Save\"", File.ReadAllText(Path.Combine(app, "SettingsWindow.xaml")));
+        string settings = File.ReadAllText(Path.Combine(app, "SettingsWindow.xaml"));
+        Assert.Matches("x:Name=\"ASave\"[^>]* Content=\"Save\"", settings);
+        Assert.Matches("<CheckBox x:Name=\"ALimitMonth\"[^>]* Content=\"Limit data each month\"", settings);
+        Assert.Matches("x:Name=\"AClose\"[^>]* Content=\"Close\"", File.ReadAllText(Path.Combine(RepoRoot.Library, "src", "Sgc.Shell", "ProgressWindow.xaml")));
+    }
+
+    /// <summary>On a new installation the monthly limit is off, so the test can turn it on, and that is the one change there is to save.</summary>
+    [Fact]
+    public void TurningTheMonthlyLimitOnIsAChangeToSave()
+    {
+        SnowflakeSettingsForm form = new(SnowflakeSetup.StartingSettings);
+        Assert.False(form.LimitMonth);
+        Assert.Null(form.Changes());
+        form.LimitMonth = true;
+        Assert.Null(form.Problem);
+        Assert.Equal(["capGB"], form.Changes()!.Keys);
     }
 
     [Theory]

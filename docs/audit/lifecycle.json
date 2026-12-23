@@ -17,7 +17,7 @@
   "sharing": {
     "block": "C:\\ProgramData\\SGC Labs\\Snowflake\\sgc-snowflake.exe",
     "processPattern": "^PuddleJumper\\.App$",
-    "rules": [ "ASettings=^Settings$", "ASave=^Save$", "AAction=^Start sharing$" ],
+    "rules": [ "ASettings=^Settings$", "on:ALimitMonth=^Limit data each month$", "ASave=^Save$", "AClose=^Close$", "AAction=^Start sharing$" ],
     "started": { "status": "AHero", "before": "^Ready to start", "said": "^(Starting up|Sharing\\. |Helping )" },
     "withInstall": [ "service=^SgcSnowflake$", "firewall=^SgcLabs-SgcSnowflake-HomeNetwork$" ],
     "expect": [ "service=^SgcSnowflake$", "firewall=^SgcLabs-SgcSnowflake-HomeNetwork$" ],
