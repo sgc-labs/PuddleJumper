@@ -23,7 +23,7 @@ Puddle Jumper's own design and architecture decisions, newest first: what was de
 
 **Start sharing never drops a data limit silently** (22 Dec 2026, #278). Damaged settings are written again with every one that can still be read, and the totals are kept. When the limit cannot be read, sharing waits and the window says the settings were reset. When sharing has to be made again, what is kept waits in a file beside its folder until the new one holds it.
 
-**After a settings reset, sharing waits until the settings are saved** (23 Dec 2026, #278). A data limit may be gone, and only a look at the settings can tell. The sharing program itself refuses to start until then, whichever account or window asks, because an older window or Windows' own tools can ask too. It reads the stop at each start, so no restart is needed after the save. A stop that cannot be read counts as one that may not be ended.
+**After a settings reset, sharing waits until the settings are saved** (23 Dec 2026, #278). A data limit may be gone, and only a look at the settings can tell. The sharing program itself refuses to start until then, whichever account or window asks, because an older window or Windows' own tools can ask too. It reads the stop at each start, so no restart is needed after the save. Where the program cannot tell whether the stop says so, it counts as one that may not be ended.
 
 **An undone change leaves stopped sharing stopped** (17 Dec 2026). When a change is undone and the status page does not answer afterwards, the helper pauses it again, or else stops the service, and the failure says which.
 

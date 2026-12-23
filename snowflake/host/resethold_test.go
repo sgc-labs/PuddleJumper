@@ -50,6 +50,27 @@ func TestNoContinueEndsASettingsReset(t *testing.T) {
 	absent(t, stop)
 }
 
+// Only the word holds a start: a Continue ends a stop with any other text of the same length.
+func TestAContinueEndsAnotherTextOfTheSameLength(t *testing.T) {
+	logTo(t)
+	n := len(resetText)
+	for _, text := range []string{strings.Repeat("1", n-1) + "\n", strings.ToUpper(resetText), resetText[:n-2] + "x\n"} {
+		dir := t.TempDir()
+		stop := stoppedPath(dataOf(t, dir))
+		put(t, stop, text)
+		h, end := newTestHost(t, dir)
+		if h.desired() {
+			t.Errorf("%q in the file did not stop sharing", text)
+		}
+		h.command("continue")
+		if !h.desired() || !h.choiceSaved {
+			t.Errorf("%q in the file: wants to share %v, saved %v", text, h.desired(), h.choiceSaved)
+		}
+		absent(t, stop)
+		end()
+	}
+}
+
 // The word may come while the host runs: a person's stop that turns into it holds as well, and a
 // Continue that came as the host ended is kept once the word is gone.
 func TestASettingsResetThatComesLaterHolds(t *testing.T) {

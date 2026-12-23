@@ -642,7 +642,7 @@ func TestTheWordIsReadWhole(t *testing.T) {
 		for _, c := range []struct {
 			content string
 			want    bool
-		}{{text, true}, {strings.Repeat("1", len(text)-1) + "\n", false}, {strings.ToUpper(text), false}, {text[:len(text)-1], false}, {text + "\n", false}} {
+		}{{text, true}, {strings.Repeat("1", len(text)-1) + "\n", false}, {strings.ToUpper(text), false}, {text[:len(text)-2] + "x\n", false}, {text[:len(text)-1], false}, {text + "\n", false}} {
 			put(t, stoppedPath(data), c.content)
 			if got := stopSays(data, text); got != c.want {
 				t.Errorf("stopSays(%q) with %q in the file = %v", text, c.content, got)
