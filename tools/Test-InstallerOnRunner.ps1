@@ -143,8 +143,10 @@ function Get-SharingFacts {
     $w = if ($s) { Get-CimInstance Win32_Service -Filter "Name='$service'" }
     $stop = Get-Item -LiteralPath (Join-Path $sharingFolder 'data\stopped') -ErrorAction SilentlyContinue
     $log = [string]$config.sharing.supportLog
-    $last = ''
+    $last = ''; $hash = ''
     if (Test-Path -LiteralPath $log) {
+        $sha = [Security.Cryptography.SHA256]::Create()
+        $hash = [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($log)))
         # the newest run of getting sharing ready, and how it ended
         $lines = @(Get-Content -LiteralPath $log)
         for ($i = $lines.Count - 1; $i -ge 0 -and -not $last; $i--) {
@@ -159,7 +161,7 @@ function Get-SharingFacts {
         homeRule = [bool]@(Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq 'SgcLabs-SgcSnowflake-HomeNetwork' -or $_.DisplayName -eq 'SgcLabs-SgcSnowflake-HomeNetwork' }).Count
         running = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $(try { [string]$_.Path } catch { '' }) -eq $sharingProgram }).Count
         speedLimit = [bool]@(Get-NetQosPolicy -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'SgcLabs-SgcSnowflake*' }).Count
-        supportLogEnd = $last
+        settings = [bool](Test-Path -LiteralPath (Join-Path $sharingFolder 'snowflake.conf')); supportLogHash = $hash; supportLogEnd = $last
     }
 }
 $results = New-Object System.Collections.Generic.List[object]
@@ -169,6 +171,7 @@ foreach ($step in @(Get-RunnerPlan)) {
     $why = @()
     try {
         $was = $facts
+        $start = Get-SharingFacts   # for the helper's log
         if ($step.Damage) { Invoke-Guest 'damage' $step.Id }
         if ($step.Action -ne 'state') { Invoke-Guest $step.Action $step.Id }
         $facts = Get-SharingFacts   # before the guest script's look, which ends the app's programs
@@ -176,15 +179,17 @@ foreach ($step in @(Get-RunnerPlan)) {
         [IO.File]::WriteAllText((Join-Path $vmDir "$($step.Id).sharing.json"), ($facts | ConvertTo-Json), $utf8)
         $judged = Get-LifecycleStepResult $step $about $config $vmDir $env:COMPUTERNAME
         if ($judged.result -ne 'pass') { $why += [string]$judged.why }
+        $logged = $expect -ceq 'ready' -and $step.Expect -in 'installed', 'upgraded'   # a step that leaves sharing ready: the helper's log is judged too
         if ($step.Expect -in 'installed', 'upgraded') { $why += @(Get-SharingLeftProblem $expect $facts) }
         elseif ($facts.running) { $why += "$sharingProgram is running" }
+        if ($logged) { $why += @(Get-HelperLogProblem $step.Category $start $facts) }
         if ($step.Category -eq 'repair') { $why += @(Get-RepairProblem $was $facts) }
         # an install that gets sharing ready is watched for a while: a program that starts by itself does so within minutes
         if ($expect -ceq 'ready' -and $step.Name -eq 'install-quiet' -and -not @($why | Where-Object { $_ }).Count) {
             Write-Host "Watching for $([int]$mine.watchMinutes) minutes whether anyone is contacted."
             Start-Sleep -Seconds (60 * [int]$mine.watchMinutes)
             $facts = Get-SharingFacts
-            $why += @(Get-SharingLeftProblem $expect $facts | ForEach-Object { "after $([int]$mine.watchMinutes) minutes: $_" })
+            $why += @(@(Get-SharingLeftProblem $expect $facts) + @(Get-HelperLogProblem $step.Category $start $facts) | Where-Object { $_ } | ForEach-Object { "after $([int]$mine.watchMinutes) minutes: $_" })
         }
     } catch { $why += $_.Exception.Message }
     $why = @($why | Where-Object { $_ })

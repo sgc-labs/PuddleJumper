@@ -59,7 +59,7 @@ public sealed class PjInstallerOnRunnerTests : IDisposable
     {
         ["serviceName"] = "SgcSnowflake", ["service"] = true, ["status"] = "Paused", ["startType"] = "Automatic", ["delayed"] = true, ["processId"] = 4321, ["running"] = 1, ["program"] = @"C:\ProgramData\SGC Labs\Snowflake\sgc-snowflake.exe",
         ["folderPath"] = @"C:\ProgramData\SGC Labs\Snowflake", ["folder"] = true, ["stopFile"] = true, ["stopFileLength"] = 0, ["stopFileWritten"] = "2026-12-22T00:00:00Z",
-        ["homeRule"] = true, ["speedLimit"] = false, ["supportLogEnd"] = "end Worked exit=0",
+        ["homeRule"] = true, ["speedLimit"] = false,
     };
 
     private static Dictionary<string, object> With(string name, object value) { Dictionary<string, object> facts = Ready(); facts[name] = value; return facts; }
@@ -78,8 +78,6 @@ public sealed class PjInstallerOnRunnerTests : IDisposable
     [InlineData("stopFileLength", 20, "as if a person had pressed Stop")]
     [InlineData("homeRule", false, "home network is missing")]
     [InlineData("speedLimit", true, "a speed limit nobody asked for")]
-    [InlineData("supportLogEnd", "end Failed exit=0", "end Failed")]
-    [InlineData("supportLogEnd", "", "no run of getting sharing ready")]
     public void EachThingAnInstallMustLeaveIsLookedAt(string name, object value, string said) =>
         Assert.Contains(Judge("Get-SharingLeftProblem 'ready' $in", With(name, value)), l => l.Contains(said, StringComparison.Ordinal));
 
@@ -95,6 +93,47 @@ public sealed class PjInstallerOnRunnerTests : IDisposable
             Assert.Single(Judge("Get-SharingLeftProblem 'none' $in", one));
         }
         Assert.Contains("not none or ready", Assert.Single(Judge("Get-SharingLeftProblem 'Ready' $in", nothing)), StringComparison.Ordinal);   // a word it does not know passes nothing
+    }
+
+    private const string Good = "end Worked exit=0", Bad = "end Failed exit=0";
+
+    /// <summary>
+    /// The helper's log by what was there before the step: a first install keeps none, a repair does not touch it, and any other run must have ended well.
+    /// The hash stands for the log's content and is empty where there is no log.
+    /// </summary>
+    [Theory]
+    [InlineData("install", false, "", "", "", "")]
+    [InlineData("upgrade", false, "", "", "", "")]                                          // an update from an app whose sharing was never set up
+    [InlineData("install", false, "", "AA", Good, "no settings of sharing before the step (it ends: end Worked")]   // a log that ends well is still one too many
+    [InlineData("upgrade", false, "", "AA", Bad, "no settings of sharing before the step (it ends: end Failed")]
+    [InlineData("install", false, "", "AA", "", "no settings of sharing before the step")]   // a log without a run in it
+    [InlineData("repair", false, "", "", "", "")]
+    [InlineData("repair", true, "AA", "AA", Bad, "")]                                       // the repair wrote none of it
+    [InlineData("repair", false, "", "AA", Good, "was not there and is now")]
+    [InlineData("repair", true, "AA", "BB", Good, "does not hold what it held")]
+    [InlineData("repair", true, "AA", "", "", "was there and is gone")]
+    [InlineData("install", true, "", "AA", Good, "")]
+    [InlineData("upgrade", true, "AA", "BB", Good, "")]
+    [InlineData("upgrade", true, "AA", "BB", Bad, "does not end well: end Failed")]
+    [InlineData("upgrade", true, "", "", "", "no run of getting sharing ready")]
+    [InlineData("uninstall", true, "AA", "AA", Good, "not a step")]                         // a word it does not know passes nothing
+    public void TheHelpersLogIsJudgedByWhatWasThereBefore(string category, bool settings, string before, string after, string end, string said)
+    {
+        string[] problems = Judge("Get-HelperLogProblem $in.category $in.before $in.after", new { category, before = new { settings, supportLogHash = before }, after = new { supportLogHash = after, supportLogEnd = end } });
+        if (said.Length == 0) { Assert.Empty(problems); } else { Assert.Contains(said, Assert.Single(problems), StringComparison.Ordinal); }
+    }
+
+    /// <summary>Settings or a log that were not read pass nothing.</summary>
+    [Fact]
+    public void AHelpersLogThatWasNotReadIsAFailure()
+    {
+        const string Command = "Get-HelperLogProblem 'install' $in.before $in.after";
+        object read = new { settings = false, supportLogHash = "" };
+        Assert.Empty(Judge(Command, new { before = read, after = read }));
+        Assert.Single(Judge(Command, new { before = (object?)null, after = read }));
+        Assert.Single(Judge(Command, new { before = new { supportLogHash = "" }, after = read }));
+        Assert.Single(Judge(Command, new { before = new { settings = false }, after = read }));
+        Assert.Single(Judge(Command, new { before = read, after = new { settings = false } }));
     }
 
     [Fact]
@@ -140,6 +179,29 @@ public sealed class PjInstallerOnRunnerTests : IDisposable
         using JsonDocument lifecycle = JsonDocument.Parse(File.ReadAllText(Repo.File("docs/audit/lifecycle.json")));
         Assert.DoesNotMatch(pattern, lifecycle.RootElement.GetProperty("sharing").GetProperty("block").GetString()!);
         Assert.Matches(pattern, lifecycle.RootElement.GetProperty("app").GetProperty("program").GetString()!);
+    }
+
+    /// <summary>What was there is read just before each step, and the helper's log is judged after the step and again after the wait.</summary>
+    [Fact]
+    public void WhatWasThereIsReadBeforeTheStepIsTaken()
+    {
+        string script = File.ReadAllText(Repo.File("tools/Test-InstallerOnRunner.ps1"));
+        int before = script.IndexOf("$start = Get-SharingFacts", StringComparison.Ordinal), step = script.IndexOf("Invoke-Guest $step.Action $step.Id", StringComparison.Ordinal), facts = script.IndexOf("$facts = Get-SharingFacts", StringComparison.Ordinal);
+        Assert.True(before > 0 && step > before && facts > step);
+        Assert.Equal(3, script.Split("Get-HelperLogProblem $step.Category $start $facts").Length);
+        Assert.Contains("$logged = $expect -ceq 'ready' -and $step.Expect -in 'installed', 'upgraded' ", script, StringComparison.Ordinal);
+        Assert.Contains("if ($logged) { $why += @(Get-HelperLogProblem ", script, StringComparison.Ordinal);
+    }
+
+    /// <summary>"No log" and "no settings" mean something only where the app keeps them.</summary>
+    [Fact]
+    public void TheLogAndTheSettingsAreLookedForWhereTheAppKeepsThem()
+    {
+        using JsonDocument lifecycle = JsonDocument.Parse(File.ReadAllText(Repo.File("docs/audit/lifecycle.json")));
+        JsonElement sharing = lifecycle.RootElement.GetProperty("sharing");
+        string app = lifecycle.RootElement.GetProperty("app").GetProperty("program").GetString()!, program = sharing.GetProperty("block").GetString()!;
+        Assert.Equal(Sgc.Core.SupportLogStore.PathFor(Path.GetDirectoryName(app)!), sharing.GetProperty("supportLog").GetString());
+        Assert.Equal(PuddleJumper.Core.SnowflakeProxy.ConfPath, Path.Combine(Path.GetDirectoryName(program)!, "snowflake.conf"), ignoreCase: true);
     }
 
     [Fact]

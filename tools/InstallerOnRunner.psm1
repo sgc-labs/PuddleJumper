@@ -40,7 +40,25 @@ function Get-SharingLeftProblem([string]$Expect, $Facts) {
     elseif ([long]$Facts.stopFileLength -ne 0) { "data\stopped holds $($Facts.stopFileLength) bytes, as if a person had pressed Stop" }
     if (-not $Facts.homeRule) { 'the firewall rule that keeps sharing off the home network is missing' }
     if ($Facts.speedLimit) { 'there is a speed limit nobody asked for' }
-    if ([string]$Facts.supportLogEnd -notmatch '^end Worked exit=0\b') { "the helper's log does not end well: $(if ($Facts.supportLogEnd) { $Facts.supportLogEnd } else { 'it has no run of getting sharing ready' })" }
+}
+
+# The helper's log after a step that leaves sharing ready. $Before and $After: what was read just before the step and after it. settings: whether
+# snowflake.conf was there; supportLogHash: the log's content, empty where there is no log.
+#   a repair                   does not run the helper: the log is as it was, absent or with the same content
+#   no settings before         a first install, or an update from an app whose sharing was never set up: the helper keeps no log
+#   settings before            the newest run of getting sharing ready ended well
+function Get-HelperLogProblem([string]$Category, $Before, $After) {
+    if ($Category -cnotin @('install', 'upgrade', 'repair')) { return "'$Category' is not a step whose helper's log can be judged" }
+    if (-not $Before -or $Before.settings -isnot [bool] -or $Before.supportLogHash -isnot [string] -or $After.supportLogHash -isnot [string]) { return "the helper's log was not read before and after the step" }
+    if ($Category -ceq 'repair') {
+        if ($Before.supportLogHash -cne $After.supportLogHash) { "the repair touched the helper's log: it $(if (-not $Before.supportLogHash) { 'was not there and is now' } elseif (-not $After.supportLogHash) { 'was there and is gone' } else { 'does not hold what it held' })" }
+        return
+    }
+    if (-not $Before.settings) {
+        if ($After.supportLogHash) { "there is a helper's log, and there were no settings of sharing before the step$(if ($After.supportLogEnd) { " (it ends: $($After.supportLogEnd))" })" }
+        return
+    }
+    if ([string]$After.supportLogEnd -notmatch '^end Worked exit=0\b') { "the helper's log does not end well: $(if ($After.supportLogEnd) { $After.supportLogEnd } else { 'it has no run of getting sharing ready' })" }
 }
 
 # A repair is files only: a service that was there is the same one, still running, not one made or started again.
@@ -59,4 +77,4 @@ function Get-ContactProblem([bool]$Canary, [bool]$NameCanary, $Connections, $Nam
     foreach ($n in @($Names | Where-Object { $_ } | Select-Object -Unique -First 5)) { "the name $n was looked up" }
 }
 
-Export-ModuleMember -Function Get-RunnerPlan, Get-SharingLeftProblem, Get-RepairProblem, Get-ContactProblem
+Export-ModuleMember -Function Get-RunnerPlan, Get-SharingLeftProblem, Get-HelperLogProblem, Get-RepairProblem, Get-ContactProblem
