@@ -31,7 +31,7 @@ internal static class ConfirmWords
     internal const string TorYes = "Start sharing anyway";
 
     /// <summary>The button that does not.</summary>
-    internal const string TorNo = "Do not start sharing";
+    internal const string TorNo = "Do not share";
 
     /// <summary>Remove Puddle Jumper, sharing included, by its own setup program, which asks nothing more itself.</summary>
     /// <param name="helping">Sharing is running, or the app could not tell (<c>MainWindow.HelpingNow</c>): only then does the line say that anyone moves.</param>

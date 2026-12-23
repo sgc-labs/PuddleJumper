@@ -20,6 +20,14 @@ public sealed partial class PjSetupWordingTests
 {
     private static SetupWords W => PjSetup.SetupWording.Words;
 
+    /// <summary>Every set of words the setup can show: sharing as it started, and as a page opens.</summary>
+    private static IEnumerable<SetupWords> EveryWords() =>
+        from before in Enum.GetValues<PjSetup.SharingOnThisPc>() from now in Enum.GetValues<PjSetup.SharingOnThisPc>() select PjSetup.SetupWording.WordsFor(before, now);
+
+    private static IEnumerable<SetupPage> PagesOf(SetupWords w) =>
+        new[] { w.Checking, w.Install, w.Update, w.Repair, w.Remove, w.Cancelled, w.RemoveCancelled, w.NewerInstalled, w.WindowsUpdates, w.WindowsTooOld, w.WindowFailed, w.FrameworkNeeded }
+            .Concat(w.Working.Values).Concat(w.Done.Values).Concat(w.Failed.Values).Concat(w.CancelledMidJob.Values).Concat(w.FailedMidJob.Values).Concat(w.Blocked.Values).Concat(w.Busy.Values).Concat(w.RestartNeeded.Values);
+
     /// <summary>Every screen the window can show, with its budget of words on show as it opens (the band's name and the buttons included).</summary>
     public static TheoryData<SetupStep, SetupJob, SetupRefusal, int> Screens() => new()
     {
@@ -54,10 +62,8 @@ public sealed partial class PjSetupWordingTests
         SetupWindow w = new(PjSetup.SetupWording.Facts);
         try
         {
-            // a finished install, update or repair says where the app is, with the folder the real setup gives it
-            string folder = step == SetupStep.Done && job != SetupJob.Remove ? PjSetup.SetupWording.Facts.InstallFolderIn(@"C:\Program Files\") : "";
             w.Offer([true, true]);   // the "Options" link, on show wherever the window offers it, closed
-            w.Present(SetupScreens.For(step, job, refusal, W, 1603, installFolder: folder));
+            w.Present(SetupScreens.For(step, job, refusal, W, 1603));
             if (step == SetupStep.Working) { w.Progress(40); w.Step(W.Working[job].Line); }
             Looks.ShowOutOfSight(w);
             Looks.Settle(w);
@@ -131,27 +137,6 @@ public sealed partial class PjSetupWordingTests
         Assert.Equal("Puddle Jumper was not repaired", W.FailedMidJob[SetupJob.Repair].Headline);
     }
 
-    /// <summary>
-    /// A finished install, update or repair says where Puddle Jumper is: the folder the MSI installs into, Program Files\PuddleJumper (installer\Package.wxs, under
-    /// ProgramFiles64Folder), first among the page's facts; a removal says nothing of a folder.
-    /// </summary>
-    [Fact]
-    public void TheFinishedPageSaysTheFolderTheInstallerUsed()
-    {
-        string package = File.ReadAllText(Repo.File("installer/Package.wxs"));
-        Assert.Contains("StandardDirectory Id=\"ProgramFiles64Folder\"", package, StringComparison.Ordinal);
-        Assert.Contains("Id=\"InstallFolder\" Name=\"PuddleJumper\"", package, StringComparison.Ordinal);
-        string folder = PjSetup.SetupWording.Facts.InstallFolderIn(@"C:\Program Files\");
-        Assert.Equal(@"C:\Program Files\PuddleJumper", folder);
-        foreach (SetupJob job in new[] { SetupJob.Install, SetupJob.Update, SetupJob.Repair })
-        {
-            SetupScreen done = SetupScreens.For(SetupStep.Done, job, SetupRefusal.None, W, installFolder: folder);
-            Assert.Equal(@"Installed in C:\Program Files\PuddleJumper", done.Page.Facts[0]);
-        }
-        SetupScreen removed = SetupScreens.For(SetupStep.Done, SetupJob.Remove, SetupRefusal.None, W, installFolder: folder);
-        Assert.DoesNotContain(removed.Page.Facts, f => f.Contains("Installed in", StringComparison.Ordinal));
-    }
-
     [Fact]
     public void WindowsBusyWithAnotherInstallationSaysToLetItFinish()
     {
@@ -164,22 +149,23 @@ public sealed partial class PjSetupWordingTests
     }
 
     /// <summary>
-    /// Every account signed in at the PC may start and stop sharing, so the install's pages say the same to each: nothing is shared until someone presses Start sharing,
-    /// and opening Puddle Jumper is the way to it. No page sends anyone to an administrator for it.
+    /// Every account signed in at the PC may start and stop sharing, so the install's page says the same to each: nothing is shared until someone presses Start sharing,
+    /// said only where nothing is shared now, and opening Puddle Jumper is the way to it. No page sends anyone to an administrator for it.
     /// </summary>
     [Fact]
     public void TheInstallSaysTheSameToEveryAccount()
     {
         foreach (PjSetup.SharingOnThisPc sharing in Enum.GetValues<PjSetup.SharingOnThisPc>())
         {
-            SetupWords words = PjSetup.SetupWording.FactsFor(sharing).Words;
-            Assert.Equal(W.Install, words.Install);
-            Assert.Equal(W.Done[SetupJob.Install], words.Done[SetupJob.Install]);
+            SetupPage install = PjSetup.SetupWording.WordsFor(sharing, sharing).Install;
+            bool nothingShared = sharing is PjSetup.SharingOnThisPc.None or PjSetup.SharingOnThisPc.Stopped;
+            Assert.Equal(nothingShared ? W.Install.Facts : [PjSetup.SetupWording.What, PjSetup.SetupWording.NoFiles], install.Facts);
+            Assert.Equal(W.Install with { Facts = install.Facts }, install);
         }
         Assert.Equal("Open it to start sharing.", W.Done[SetupJob.Install].Line);
         Assert.Contains(PjSetup.SetupWording.NothingYet, W.Install.Facts);
         Assert.Contains("Every account on this PC can start and stop sharing.", W.Install.LearnMore[0], StringComparison.Ordinal);
-        Assert.Contains("SetupWording.FactsFor(SharingService.Read())", File.ReadAllText(Repo.File("src/PuddleJumper.Setup/Program.cs")), StringComparison.Ordinal);
+        Assert.Contains("SetupWording.FactsFor(SharingService.Read(), SharingService.Read)", File.ReadAllText(Repo.File("src/PuddleJumper.Setup/Program.cs")), StringComparison.Ordinal);
         Assert.Contains("AccountCanApprove = WindowsElevation.CanApproveItself() || WindowsElevation.AdministratorProtectionOn()",
             File.ReadAllText(Repo.File("src/PuddleJumper.App/App.xaml.cs")), StringComparison.Ordinal);   // the app still asks, for what only an administrator can approve
     }
@@ -261,8 +247,83 @@ public sealed partial class PjSetupWordingTests
         Assert.Contains("<MsiProperty Name=\"DESKTOPSHORTCUT\" Value=\"[" + shortcut.Variable + "]\"", File.ReadAllText(Repo.File("installer/Bundle.wxs")), StringComparison.Ordinal);
 
         // the policy the page links to is the one in this repository
-        Assert.Equal("https://github.com/sgc-labs/PuddleJumper/blob/main/PRIVACY.md", options.PrivacyPage);
+        Assert.Equal("https://github.com/sgc-labs/PuddleJumper/blob/main/PRIVACY.md", PjSetup.SetupWording.Facts.PrivacyPage);
         Assert.True(File.Exists(Repo.File("PRIVACY.md")));
+        Assert.Equal("https://github.com/sgc-labs/PuddleJumper/blob/main/LICENSE", PjSetup.SetupWording.Facts.LicencePage);
+        Assert.True(File.Exists(Repo.File("LICENSE")));
+    }
+
+    /// <summary>
+    /// The last page says what became of sharing, looked at again as it opens: the job ends well for Windows even when its last step could not get sharing ready, and an update that
+    /// found sharing on may have failed to start it again.
+    /// </summary>
+    [Theory]
+    [InlineData("None", "None", "Sharing is not ready yet.", true, "Sharing is not ready yet.", true)]
+    [InlineData("None", "Stopped", "Open it to start sharing.", false, "Sharing is on only if it was before.", false)]
+    [InlineData("Stopped", "Stopped", "Open it to start sharing.", false, "Sharing is on only if it was before.", false)]
+    [InlineData("Running", "Running", "Sharing is on.", false, "Sharing is on only if it was before.", false)]
+    [InlineData("Running", "Stopped", "Open it to start sharing.", false, "Sharing did not start.", true)]
+    [InlineData("Running", "None", "Sharing is not ready yet.", true, "Sharing is not ready yet.", true)]
+    [InlineData("Unknown", "Unknown", "Open it to see whether sharing is on.", false, "Sharing is on only if it was before.", false)]
+    [InlineData("None", "NotKnownOurs", "Open it to see whether sharing is on.", false, "Sharing is on only if it was before.", false)]
+    public void TheLastPageSaysWhatBecameOfSharing(string before, string now, string installed, bool installedSaysHow, string updated, bool updatedSaysHow)
+    {
+        SetupWords words = PjSetup.SetupWording.WordsFor(Enum.Parse<PjSetup.SharingOnThisPc>(before), Enum.Parse<PjSetup.SharingOnThisPc>(now));
+        string[] how = ["Open Puddle Jumper, then press Start sharing."];
+        SetupPage install = words.Done[SetupJob.Install], update = words.Done[SetupJob.Update];
+        Assert.Equal((installed, updated), (install.Line, update.Line));
+        Assert.Equal(installedSaysHow ? how : [], install.Facts);
+        Assert.Equal(updatedSaysHow ? how : [], update.Facts);
+        Assert.Equal(SetupButton.Open, SetupScreens.For(SetupStep.Done, SetupJob.Install, SetupRefusal.None, words).Primary);   // the first of the two things to press is on the page
+        Assert.Equal((W.Done[SetupJob.Repair], W.Done[SetupJob.Remove]), (words.Done[SetupJob.Repair], words.Done[SetupJob.Remove]));   // a repair leaves sharing alone
+    }
+
+    [Fact]
+    public void TheWordsAreAskedForAgainWithSharingAsItIsThen()
+    {
+        PjSetup.SharingOnThisPc now = PjSetup.SharingOnThisPc.Running;
+        SetupFacts facts = PjSetup.SetupWording.FactsFor(PjSetup.SharingOnThisPc.Running, () => now);
+        Assert.Equal("Sharing stops for good.", facts.Words.Remove.Line);
+        now = PjSetup.SharingOnThisPc.Stopped;
+        SetupWords again = facts.WordsNow!();
+        Assert.Equal(("Sharing Puddle Jumper started is removed.", "Sharing did not start."), (again.Remove.Line, again.Done[SetupJob.Update].Line));
+        now = PjSetup.SharingOnThisPc.None;
+        Assert.Equal("Puddle Jumper's files are removed from this PC.", facts.WordsNow!().Remove.Line);
+    }
+
+    /// <summary>What a repair does beside its files: the app closes, and sharing, which the installer leaves alone in a repair, goes on.</summary>
+    [Fact]
+    public void ARepairSaysItLeavesSharingOn()
+    {
+        Assert.Equal(["Puddle Jumper closes while it repairs.", "If sharing is on, it stays on."], W.Repair.LearnMore);
+        Assert.Contains("NOT Installed", File.ReadAllText(Repo.File("installer/Package.wxs")), StringComparison.Ordinal);
+    }
+
+    /// <summary>A sentence names a button only on a page that has it: in every state of sharing, on every page a job can end on, with the program there to open and without.</summary>
+    [Fact]
+    public void ASentenceNamesOnlyAButtonOnItsPage()
+    {
+        foreach (SetupWords words in EveryWords())
+        {
+            foreach (SetupStep step in new[] { SetupStep.Failed, SetupStep.Cancelled })
+            {
+                foreach (SetupJob job in Enum.GetValues<SetupJob>())
+                {
+                    foreach (int code in new[] { 1603, 1625, 1618, 1260 })
+                    {
+                        foreach (int how in Enumerable.Range(0, 4))
+                        {
+                            SetupScreen s = SetupScreens.For(step, job, SetupRefusal.None, words, code, begun: (how & 1) != 0, programThere: (how & 2) != 0);
+                            string said = string.Join(" ", [s.Page.Headline, s.Page.Line, .. s.Page.Facts, .. s.Page.LearnMore]);
+                            if (said.Contains("Open Puddle Jumper", StringComparison.Ordinal)) { Assert.Contains(SetupButton.Open, new[] { s.Primary, s.Secondary }); }
+                            Assert.DoesNotContain("press Try again", said, StringComparison.OrdinalIgnoreCase);
+                            // the setup may have closed the app, and Windows may have begun: only a page of a job that never started says nothing was changed
+                            if (said.Contains("Nothing", StringComparison.Ordinal)) { Assert.Equal(SetupStep.Cancelled, step); }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     [Fact]
@@ -310,7 +371,7 @@ public sealed partial class PjSetupWordingTests
         {
             Assert.Equal(p == W.RemoveCancelled ? "Sharing may be off." : "Sharing may be on.", p.Line);   // what the person did not ask for
             Assert.Equal("Open Puddle Jumper", p.Primary);   // the button is the step, so the line only says what may be so
-            Assert.Contains("Settings and totals may be deleted.", p.Facts);   // for good, and the speed and data limits with them
+            Assert.Contains("Settings, logs and totals may be deleted.", p.Facts);   // for good, and the speed and data limits with them
             Assert.DoesNotContain("Nothing", p.Headline + p.Line, StringComparison.Ordinal);
             Assert.DoesNotContain("still", p.Headline + p.Line, StringComparison.Ordinal);
         }
@@ -354,7 +415,7 @@ public sealed partial class PjSetupWordingTests
 
     /// <summary>
     /// A failed install, update or repair says why on the page, not behind Learn more (sgc-labs/PuddleJumper#246): Windows' error number as a fact,
-    /// the number filled in; Learn more holds only what to try. Each page offers Try again (the shared setup window's own tests hold the button).
+    /// the number filled in, and what to do after it. Each page offers Try again (the shared setup window's own tests hold the button).
     /// </summary>
     [Theory]
     [InlineData(SetupJob.Install)]
@@ -364,8 +425,9 @@ public sealed partial class PjSetupWordingTests
     public void AFailedJobSaysWhyOnThePage(SetupJob job)
     {
         SetupScreen s = SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, 1603, programThere: true);
-        Assert.Equal(job == SetupJob.Remove ? ["Windows stopped it (error 1603).", "Settings and totals may be deleted."] : ["Windows stopped it (error 1603)."], s.Page.Facts);
-        Assert.Equal(["Restart this PC, then try again."], s.Page.LearnMore);
+        Assert.Equal(["Windows stopped it (error 1603).", .. job == SetupJob.Remove ? ["Settings, logs and totals may be deleted."] : Array.Empty<string>(), "Restart this PC, then try again."], s.Page.Facts);
+        Assert.Empty(s.Page.LearnMore);   // what to do is on show
+        Assert.Equal(job switch { SetupJob.Install => "", SetupJob.Update => "The version you had is still installed.", SetupJob.Repair => "It is still installed.", _ => "Sharing may be on." }, s.Page.Line);
         if (job != SetupJob.Remove) { Assert.Equal(SetupButton.TryAgain, s.Primary); }
     }
 
@@ -385,20 +447,20 @@ public sealed partial class PjSetupWordingTests
     }
 
     /// <summary>
-    /// A job Windows refused its permission outright (error 1260, before anything ran) changed nothing, so its page says that and what to do behind Learn more,
-    /// and never asks for a restart, which would not change the PC's settings. For a removal the app's own removal asks the
-    /// same permission, so it could not have removed sharing first.
+    /// A job this PC's rules refused, whether its permission (error 1260, before anything ran) or by Windows Installer as the package started (1625), when the setup has closed the app already:
+    /// the page says what is on the PC, never that nothing was changed, with what to do behind Learn more, and never asks for a restart, which would not change the PC's settings.
     /// </summary>
     [Theory]
     [InlineData(SetupJob.Install, "installed", "install")]
     [InlineData(SetupJob.Update, "updated", "update")]
     [InlineData(SetupJob.Repair, "repaired", "repair")]
     [InlineData(SetupJob.Remove, "removed", "remove")]
-    public void ARefusedPermissionSaysNothingWasChanged(SetupJob job, string done, string verb)
+    public void ARefusedPermissionSaysWhatIsStillThere(SetupJob job, string done, string verb)
     {
         SetupPage p = SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, SetupFlow.PermissionBlocked).Page;
         Assert.Equal($"Puddle Jumper was not {done}", p.Headline);
-        Assert.Equal("Nothing on this PC was changed.", p.Line);
+        Assert.Equal(job switch { SetupJob.Install => "", SetupJob.Update => "The version you had is still installed.", _ => "It is still installed." }, p.Line);
+        if (job != SetupJob.Remove) { Assert.Equal(p.Line, SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, SetupFlow.PolicyForbidden, begun: true).Page.Line); }
         Assert.Equal(["Windows did not let it start (error 1260)."], p.Facts);
         Assert.Equal([$"This PC's settings refused permission. Ask an administrator of this PC to {verb} Puddle Jumper."], p.LearnMore);
         Assert.DoesNotContain("Restart", string.Join(" ", p.LearnMore), StringComparison.OrdinalIgnoreCase);
@@ -418,16 +480,16 @@ public sealed partial class PjSetupWordingTests
         foreach (SetupJob job in new[] { SetupJob.Install, SetupJob.Update, SetupJob.Repair, SetupJob.Remove })
         {
             Assert.Equal("Windows stopped it (error {code}).", W.Failed[job].Facts[0]);
-            Assert.Equal(job == SetupJob.Remove ? 2 : 1, W.Failed[job].Facts.Count);
+            Assert.Equal("Restart this PC, then try again.", W.Failed[job].Facts[^1]);
             Assert.Equal(["Windows did not let it start (error {code})."], W.Blocked[job].Facts);
             Assert.Equal(["Windows did not let it start (error 1260)."], SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, SetupFlow.PermissionBlocked).Page.Facts);
         }
         foreach (SetupJob job in new[] { SetupJob.Update, SetupJob.Repair })
         {
-            Assert.Equal(["Windows stopped it (error {code})."], W.FailedMidJob[job].Facts);
+            Assert.Equal(["Windows stopped it (error {code}).", "Restart this PC, then try again."], W.FailedMidJob[job].Facts);
             SetupPage midJob = SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, 1603, begun: true, programThere: true).Page;
             Assert.Same(W.FailedMidJob[job].Headline, midJob.Headline);
-            Assert.Equal(["Windows stopped it (error 1603)."], midJob.Facts);
+            Assert.Equal("Windows stopped it (error 1603).", midJob.Facts[0]);
         }
     }
 
@@ -461,7 +523,7 @@ public sealed partial class PjSetupWordingTests
     [InlineData(SetupJob.Remove, "removal", "")]
     public void ARestartNeededAsksForItInsteadOfSayingDone(SetupJob job, string noun, string line)
     {
-        SetupScreen s = SetupScreens.For(SetupStep.Done, job, SetupRefusal.None, W, SetupFlow.RestartRequired, installFolder: @"C:\Program Files\PuddleJumper", restartRequired: true);
+        SetupScreen s = SetupScreens.For(SetupStep.Done, job, SetupRefusal.None, W, SetupFlow.RestartRequired, restartRequired: true);
         Assert.Equal($"Restart this PC to finish the {noun}", s.Page.Headline);
         Assert.Equal(line, s.Page.Line);
         Assert.Empty(s.Page.Facts);
@@ -470,7 +532,7 @@ public sealed partial class PjSetupWordingTests
         Assert.Equal(SetupButton.Close, s.Primary);
         Assert.Equal(SetupButton.None, s.Secondary);
         Assert.Equal(SetupButton.None, s.Danger);
-        Assert.Equal(Sgc.Core.SummaryLevel.Paused, s.Level);
+        Assert.Equal(Sgc.Core.SummaryLevel.Warning, s.Level);
     }
 
     [Theory]
@@ -483,7 +545,7 @@ public sealed partial class PjSetupWordingTests
         SetupWindow w = new(PjSetup.SetupWording.Facts);
         try
         {
-            w.Present(SetupScreens.For(SetupStep.Done, job, SetupRefusal.None, W, SetupFlow.RestartRequired, installFolder: @"C:\Program Files\PuddleJumper", restartRequired: true));
+            w.Present(SetupScreens.For(SetupStep.Done, job, SetupRefusal.None, W, SetupFlow.RestartRequired, restartRequired: true));
             Looks.ShowOutOfSight(w);
             Looks.Settle(w);
             int shown = Design.WordBudgetTests.Words((FrameworkElement)w.Content);
@@ -526,7 +588,7 @@ public sealed partial class PjSetupWordingTests
     [Fact]
     public void NoScreenUsesAWordTheFamilysVoiceForbids()
     {
-        List<string> all = [W.Preparing, W.CancelButton, W.CloseButton, W.RemoveButton, W.LearnMoreButton, W.CheckingStatus, W.GoHelp, W.SettingsName];
+        List<string> all = [W.Preparing, W.CancelButton, W.CloseButton, W.RemoveButton, W.RemoveButtonSpoken, W.LicenceLink, W.PrivacyLink, W.LearnMoreButton, W.CheckingStatus, W.GoHelp, W.SettingsName];
         // what a button opens, when it could not be (sgc-shared's UnelevatedShell), with each name it is said with: a line like any other
         foreach (string name in new[] { PjSetup.SetupWording.Facts.AppName, W.SettingsName })
         {
@@ -537,10 +599,10 @@ public sealed partial class PjSetupWordingTests
                 Assert.True(said.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= 12, $"\"{said}\": twelve words or fewer, as \"open it from the Start menu\" needs (sgc-labs/PuddleJumper#270)");
             }
         }
-        foreach (SetupPage p in new[] { W.Checking, W.Install, W.Update, W.Repair, W.Remove, W.Cancelled, W.RemoveCancelled, W.NewerInstalled, W.WindowsUpdates, W.WindowsTooOld, W.WindowFailed, W.FrameworkNeeded }
-            .Concat(W.Working.Values).Concat(W.Done.Values).Concat(W.Failed.Values).Concat(W.CancelledMidJob.Values).Concat(W.FailedMidJob.Values).Concat(W.Blocked.Values).Concat(W.RestartNeeded.Values))
+        foreach (SetupPage p in EveryWords().SelectMany(PagesOf))
         {
             all.AddRange([p.Headline, p.Line, p.Primary, .. p.Facts, .. p.LearnMore]);
+            // Windows' own message, a yes-or-no question about its page, is counted as a whole (TheMessagesWindowsShowsForTheSetupKeepToTheirBudget)
             Assert.True(p.Line.Length == 0 || p.Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= 8, $"\"{p.Line}\": \"at most one short line (aim for eight words)\", DESIGN_SYSTEM.md section 11");
         }
         string text = string.Join("\n", all);
@@ -551,6 +613,7 @@ public sealed partial class PjSetupWordingTests
         }
         Assert.DoesNotMatch(Capitals().ToString(), text.Replace("GNU", "", StringComparison.Ordinal).Replace(".NET Framework", "", StringComparison.Ordinal));   // the licence's own name and Microsoft's product's are the ones
         Assert.EndsWith("…", W.RemoveButton, StringComparison.Ordinal);   // it asks first
+        Assert.Equal("Remove Puddle Jumper…", W.RemoveButtonSpoken);
     }
 
     [Fact]
@@ -571,6 +634,7 @@ public sealed partial class PjSetupWordingTests
                 : Path.GetFullPath(Path.Combine(Repo.File("src/PuddleJumper.Setup"), named)));
         }
         Assert.Contains(files, f => f.EndsWith("PuddleJumperMark.cs", StringComparison.Ordinal));
+        Assert.Contains(files, f => f.EndsWith("PuddleJumperCraft.cs", StringComparison.Ordinal));
         Assert.Contains(files, f => f.EndsWith("Net48.cs", StringComparison.Ordinal));   // the 4.8 build's stand-ins
         Assert.All(files, f => Assert.True(File.Exists(f), f));
         foreach (string f in files)

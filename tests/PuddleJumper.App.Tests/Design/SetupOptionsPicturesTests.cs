@@ -3,7 +3,9 @@
 extern alias setup;
 using System.IO;
 using System.Windows;
-using System.Windows.Controls;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Sgc.Setup;
@@ -17,6 +19,7 @@ namespace PuddleJumper.App.Tests.Design;
 /// The pictures of the setup window before a first install, with **Options** closed and open, in Puddle Jumper's own words. With <c>PJ_DESIGN_OUT</c> set they are written
 /// as <c>setup-options-closed-*.png</c> and <c>setup-options-open-*.png</c>, at 100% and 150%, in the three colour sets; open also
 /// at the biggest text (<c>setup-options-open-225-*.png</c>) and with the privacy page's address, shown when no browser opens (<c>setup-options-address-*.png</c>).
+/// Then the pages whose words depend on sharing, in each of their forms (<c>setup-remove-*.png</c>, <c>setup-installed-*.png</c>, <c>setup-updated-*.png</c>).
 /// </summary>
 public sealed class SetupOptionsPicturesTests
 {
@@ -28,26 +31,20 @@ public sealed class SetupOptionsPicturesTests
     {
         using IDisposable brand = BrandTheme.Force(mode);
         using IDisposable contrast = Contrast.Force(mode == BrandMode.HighContrast);
-        SetupWindow w = new(PjSetup.SetupWording.Facts);
+        SetupWindow w = Open(PjSetup.SetupWording.Facts, mode);
         try
         {
-            if (mode == BrandMode.HighContrast)
-            {
-                foreach ((object key, Color colour) in Scenes.HighContrastBlack) { w.Resources[key] = colour; }
-            }
             w.Offer([true, true]);
             w.Present(SetupScreens.For(SetupStep.Ready, SetupJob.Install, SetupRefusal.None, PjSetup.SetupWording.Words, 0));
             Looks.ShowOutOfSight(w);
             Looks.Settle(w);
             Save(w, "setup-options-closed", mode);
 
-            Expander options = Assert.IsAssignableFrom<Expander>(w.FindName("AOptions"));
-            Assert.Equal(Visibility.Visible, options.Visibility);
-            options.IsExpanded = true;
+            PressOptions(w);
             Looks.Settle(w);
             Save(w, "setup-options-open", mode);
 
-            w.ShowPrivacyAddress();
+            w.ShowAddress(SetupLink.Privacy);
             Looks.Settle(w);
             Save(w, "setup-options-address", mode);
         }
@@ -65,12 +62,65 @@ public sealed class SetupOptionsPicturesTests
             w.Offer([true, true]);
             w.Present(SetupScreens.For(SetupStep.Ready, SetupJob.Install, SetupRefusal.None, PjSetup.SetupWording.Words, 0));
             Looks.ShowOutOfSight(w);
-            Assert.IsAssignableFrom<Expander>(w.FindName("AOptions")).IsExpanded = true;
+            PressOptions(w);
             Looks.Settle(w);
             Save(w, "setup-options-open-225", BrandMode.Light);
         }
         finally { w.MayClose = true; w.Close(); }
     });
+
+    private static readonly int[] TextSizes = [100, 225];
+
+    /// <summary>The removal's question, and the last page after an install and an update, for each thing setup can see of sharing.</summary>
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void ThePagesThatDependOnSharingAreDrawnInEveryForm(BrandMode mode) => Sta.Run(() =>
+    {
+        using IDisposable brand = BrandTheme.Force(mode);
+        using IDisposable contrast = Contrast.Force(mode == BrandMode.HighContrast);
+        foreach (int percent in TextSizes)
+        {
+            using IDisposable size = TextScale.Force(percent);
+            string text = percent == 100 ? "" : "-225";
+            foreach (PjSetup.SharingOnThisPc now in Enum.GetValues<PjSetup.SharingOnThisPc>())
+            {
+                SetupWords words = PjSetup.SetupWording.WordsFor(PjSetup.SharingOnThisPc.Running, now);
+                foreach ((string name, SetupStep step, SetupJob job) in new[]
+                    { ("remove", SetupStep.Ready, SetupJob.Remove), ("installed", SetupStep.Done, SetupJob.Install), ("updated", SetupStep.Done, SetupJob.Update) })
+                {
+                    SetupWindow w = Open(PjSetup.SetupWording.Facts with { Words = words }, mode);
+                    try
+                    {
+                        w.Present(SetupScreens.For(step, job, SetupRefusal.None, words, programThere: true));
+                        Looks.ShowOutOfSight(w);
+                        Looks.Settle(w);
+                        Save(w, $"setup-{name}-{now.ToString().ToLowerInvariant()}{text}", mode);
+                    }
+                    finally { w.MayClose = true; w.Close(); }
+                }
+            }
+        }
+    });
+
+    private static SetupWindow Open(SetupFacts facts, BrandMode mode)
+    {
+        SetupWindow w = new(facts);
+        if (mode == BrandMode.HighContrast)
+        {
+            foreach ((object key, Color colour) in Scenes.HighContrastBlack) { w.Resources[key] = colour; }
+        }
+        return w;
+    }
+
+    private static void PressOptions(SetupWindow w)
+    {
+        ButtonBase options = Assert.IsAssignableFrom<ButtonBase>(w.FindName("AOptions"));
+        Assert.Equal(Visibility.Visible, options.Visibility);
+        AutomationPeer heard = UIElementAutomationPeer.CreatePeerForElement(options);
+        Assert.IsAssignableFrom<IExpandCollapseProvider>(heard.GetPattern(PatternInterface.ExpandCollapse)).Expand();
+        Looks.Settle(w);
+        Assert.Equal(Visibility.Visible, Assert.IsAssignableFrom<FrameworkElement>(w.FindName("ATicks")).Visibility);
+    }
 
     private static void Save(Window w, string name, BrandMode mode)
     {

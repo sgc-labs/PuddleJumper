@@ -74,7 +74,7 @@ public static partial class TorOnPc
 
     /// <summary>
     /// The warning to show before setting up beside these tor services, or null when there is no reason to warn.
-    /// It is a warning, not a stop: the app shows it under its heading (<see cref="Headline"/>) with the buttons Start sharing anyway and Do not start sharing, and the person may go ahead.
+    /// It is a warning, not a stop: the app shows it under its heading (<see cref="Headline"/>) with the buttons Start sharing anyway and Do not share, and the person may go ahead.
     /// Every warning says "bridge", and <see cref="LearnMore"/> explains it. No warning says "relay".
     /// </summary>
     public static string? Warning(IEnumerable<TorService> services) => YesNeeded(services) switch

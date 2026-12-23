@@ -312,11 +312,12 @@ A scroll area is a keyboard stop only when there is something to scroll to. A Le
 
 ### 11.10 Setup window
 
-The family's setup window, sgc-shared's `Sgc.Setup`, with Puddle Jumper's name, mark and words. `PjSetupWordingTests` counts every page.
+The family's setup window, sgc-shared's `Sgc.Setup`, with Puddle Jumper's name, mark, craft and words. `PjSetupWordingTests` counts every page.
 
 - **Install** shows what a person needs before installing: what it is for, that the people who connect see this PC's address and cannot reach its files, and that nothing is shared until Start sharing is pressed.
-- **There is no licence page.** The GPL need not be accepted to use the app (section 9), and it is in About.
-- **Remove, and a removal that stopped,** never say that nothing changed.
+- **Nothing is there to accept.** The GPL need not be accepted to use the app (section 9). A link opens the licence and one the privacy policy.
+- **What is said of sharing** is looked at again as a page opens: people can start and stop it while setup is open. The last page says when sharing is not ready or did not start, and what to press.
+- **A page says that nothing was changed** only when no job began. Any other says what is still on the PC, or what may be gone.
 - **Options** is a small closed link on a first install: Check for new versions and Open Puddle Jumper when I sign in to Windows, both ticked, and Add a desktop shortcut, not ticked. An update or a repair keeps every choice.
 - **A choice is saved** only after the install worked, and only for the person signed in. A setup that runs as another account starts the installed app as that person to save it. Where it cannot tell who is signed in, Options is not shown. A silent install reads and saves nothing.
 

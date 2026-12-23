@@ -112,7 +112,7 @@ public sealed class ConfirmWindowTests
         Assert.Equal(warning, w.ALine.Text);                       // a warning is never shortened or hidden
         Assert.Equal(Visibility.Visible, w.AMore.Visibility);      // what a bridge is, behind Learn more
         Assert.Equal("Start sharing anyway", w.AYes.Content);
-        Assert.Equal("Do not start sharing", w.ANo.Content);
+        Assert.Equal("Do not share", w.ANo.Content);
         w.Close();
         PjConfirm b = new(MainWindow.AppName, ConfirmWords.TorOnThisPc(TorOnPc.BridgeWarning));
         Assert.Equal("This PC has a Tor bridge", b.AQuestion.Text);

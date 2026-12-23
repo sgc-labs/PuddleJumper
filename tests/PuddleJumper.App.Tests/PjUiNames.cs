@@ -71,10 +71,11 @@ internal static class PjUiNames
             }
         }
 
-        // the link, the tick boxes and the privacy link under the setup window's Options are words the code gives the family's window
+        // the links of the setup window and the tick boxes under its Options are words the code gives the family's window
         SetupOptions options = PjSetup.SetupWording.Facts.Options!;
         Add(options.Button, pressed: true);
-        Add(options.PrivacyLabel, pressed: true);
+        Add(PjSetup.SetupWording.Words.LicenceLink, pressed: true);
+        Add(PjSetup.SetupWording.Words.PrivacyLink, pressed: true);
         foreach (SetupChoice choice in options.Choices) { Add(choice.Label, pressed: true); }
         foreach (SetupAddition addition in options.Additions) { Add(addition.Label, pressed: true); }
 

@@ -15,7 +15,7 @@ using Microsoft.Win32;
 
 namespace PuddleJumper.Setup;
 
-/// <summary>What the setup can see of sharing on this PC when it starts, so the removal's pages say only what is true.</summary>
+/// <summary>What the setup can see of sharing on this PC, as it starts and as a page opens, so its pages say only what is true.</summary>
 internal enum SharingOnThisPc
 {
     /// <summary>Windows would not say. The pages use words true either way.</summary>

@@ -10,9 +10,6 @@
 // permission to convey the resulting work. Corresponding Source for a non-source form of
 // such a combination shall include the source code for the parts of those libraries used
 // as well as that of the covered work.
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
 using PuddleJumper.App;
 using Sgc.Core;
 using Sgc.Setup;
@@ -76,10 +73,13 @@ internal static class SetupWording
         Variable = "DesktopShortcut",
     };
 
+    // Where a page cannot name one state of sharing, the two things to press, in their order.
+    private const string ThenStart = "Open Puddle Jumper, then press Start sharing.";
+
     private static SetupPage Page(string headline, string line = "", string[]? facts = null, string[]? more = null, string primary = "") =>
         new(headline, line, facts ?? [], more ?? [], primary);
 
-    /// <summary>The words.</summary>
+    /// <summary>The words, with those that depend on sharing as they are on a PC where it is there and stopped before an install, and running before a removal (<see cref="WordsFor"/>).</summary>
     internal static SetupWords Words { get; } = new()
     {
         Checking = Page("Checking this PC…"),
@@ -104,8 +104,9 @@ internal static class SetupWording
                 "If sharing was removed, it is set up again and left stopped.",
                 "Every account on this PC can start and stop sharing.",
             ], primary: "Update"),
-        // The line says the app is installed (a repair only runs where it is); Learn more says what a repair does.
-        Repair = Page("Repair Puddle Jumper?", "Already installed. Repair puts back missing files.", more: ["Puddle Jumper closes while it is repaired."], primary: "Repair"),
+        // The line says the app is installed (a repair only runs where it is); Learn more says what else it does. The MSI leaves the sharing service alone in a repair
+        // (installer\Package.wxs: its last step is for NOT Installed).
+        Repair = Page("Repair Puddle Jumper?", "Already installed. Repair puts back missing files.", more: ["Puddle Jumper closes while it repairs.", "If sharing is on, it stays on."], primary: "Repair"),
         // The removal takes only sharing Puddle Jumper started (SnowflakeOperations.UninstallRemoval); sharing set up by the Chappa'ai app stays.
         // The app's README says so.
         Remove = Page("Remove Puddle Jumper?", "Sharing stops for good.",
@@ -135,10 +136,11 @@ internal static class SetupWording
         },
         Failed = new Dictionary<SetupJob, SetupPage>
         {
-            [SetupJob.Install] = Page("Puddle Jumper was not installed", "Nothing on this PC was changed.", facts: [Reason], more: [Retry]),
-            [SetupJob.Update] = Page("Puddle Jumper was not updated", "The version you had is still installed.", facts: [Reason], more: [Retry]),
-            [SetupJob.Repair] = Page("Puddle Jumper was not repaired", "It is still installed.", facts: [Reason], more: [Retry]),
-            [SetupJob.Remove] = Page("Puddle Jumper was not removed", MayBeOn, facts: [Reason, MayBeDeleted], more: [Retry], primary: "Open Puddle Jumper"),
+            // no line for an install: Windows puts the files back, but it had begun, so the page claims nothing more than its headline
+            [SetupJob.Install] = Page("Puddle Jumper was not installed", facts: [Reason, Retry]),
+            [SetupJob.Update] = Page("Puddle Jumper was not updated", OldStays, facts: [Reason, Retry]),
+            [SetupJob.Repair] = Page("Puddle Jumper was not repaired", StillThere, facts: [Reason, Retry]),
+            [SetupJob.Remove] = Page("Puddle Jumper was not removed", MayBeOn, facts: [Reason, MayBeDeleted, Retry], primary: "Open Puddle Jumper"),
         },
         // Once Windows has begun changing the PC, the MSI may have closed the app, and the setup cannot tell whether it was open.
         // So these pages never say nothing was changed, and offer "Open Puddle Jumper" when the program is there.
@@ -149,21 +151,21 @@ internal static class SetupWording
         },
         FailedMidJob = new Dictionary<SetupJob, SetupPage>
         {
-            [SetupJob.Update] = Page("Puddle Jumper was not updated", "Puddle Jumper may have been closed.", facts: [Reason], more: [PutBack, Retry], primary: "Open Puddle Jumper"),
-            [SetupJob.Repair] = Page("Puddle Jumper was not repaired", "Puddle Jumper may have been closed.", facts: [Reason], more: [PutBack, Retry], primary: "Open Puddle Jumper"),
+            [SetupJob.Update] = Page("Puddle Jumper was not updated", "Puddle Jumper may have been closed.", facts: [Reason, Retry], more: [PutBack], primary: "Open Puddle Jumper"),
+            [SetupJob.Repair] = Page("Puddle Jumper was not repaired", "Puddle Jumper may have been closed.", facts: [Reason, Retry], more: [PutBack], primary: "Open Puddle Jumper"),
         },
         Cancelled = Page("Nothing was changed"),
         // Not "was not removed": a stopped removal may have removed sharing already, so the page says it was stopped, as the update's and the repair's do.
         RemoveCancelled = Page("The removal was stopped", MayBeOff, facts: [MayBeDeleted], primary: "Open Puddle Jumper"),
         RemoveStoppedWithoutApp = MayBeOn,
-        // Windows refused the job its permission (error 1260) before anything ran: the setup ran nothing,
-        // and a restart would not change this PC's settings.
+        // Windows refused the job by its own rules: its permission (error 1260), or Windows Installer the package (1625), when the setup has closed the app already. So the line
+        // says what is on the PC, not that nothing happened, and a restart, which would not change this PC's settings, is not the advice.
         Blocked = new Dictionary<SetupJob, SetupPage>
         {
-            [SetupJob.Install] = Page("Puddle Jumper was not installed", "Nothing on this PC was changed.", facts: [BlockedReason], more: [Refused("install")]),
-            [SetupJob.Update] = Page("Puddle Jumper was not updated", "Nothing on this PC was changed.", facts: [BlockedReason], more: [Refused("update")]),
-            [SetupJob.Repair] = Page("Puddle Jumper was not repaired", "Nothing on this PC was changed.", facts: [BlockedReason], more: [Refused("repair")]),
-            [SetupJob.Remove] = Page("Puddle Jumper was not removed", "Nothing on this PC was changed.", facts: [BlockedReason], more: [Refused("remove")]),
+            [SetupJob.Install] = Page("Puddle Jumper was not installed", facts: [BlockedReason], more: [Refused("install")]),
+            [SetupJob.Update] = Page("Puddle Jumper was not updated", OldStays, facts: [BlockedReason], more: [Refused("update")]),
+            [SetupJob.Repair] = Page("Puddle Jumper was not repaired", StillThere, facts: [BlockedReason], more: [Refused("repair")]),
+            [SetupJob.Remove] = Page("Puddle Jumper was not removed", StillThere, facts: [BlockedReason], more: [Refused("remove")]),
         },
         Busy = new Dictionary<SetupJob, SetupPage>
         {
@@ -189,13 +191,11 @@ internal static class SetupWording
         Preparing = "Getting ready",
         CancelButton = "Cancel",
         CloseButton = "Close",
-        RemoveButton = "Remove Puddle Jumper…",
+        RemoveButtonSpoken = "Remove Puddle Jumper…",
         LearnMoreButton = "Learn more",
         // Every job is for the whole PC (perMachine in installer\Package.wxs), so Windows asks for permission when the button is pressed, unless the setup already has it.
         GoHelp = "Windows may ask for your permission.",
         CheckingStatus = "Checking…",
-        // Under a finished install, update or repair: the Program Files folder the MSI used. The shared window fills in {folder}.
-        InstalledIn = "Installed in {folder}",
         // when a button's app or Settings page could not be started as the person signed in (sgc-shared's UnelevatedShell): the page stays, with Close
         NotOpened = "{name} did not open. Open it from the Start menu.",
         // Windows took the start but had not answered when the setup stopped waiting: it may have opened or failed, so the line holds either way
@@ -213,14 +213,20 @@ internal static class SetupWording
 
     private const string NothingChanged = "Nothing was changed.";
 
+    // what is on the PC after a job that did not happen
+    private const string OldStays = "The version you had is still installed.", StillThere = "It is still installed.";
+
     // what goes for good with sharing, as the app's own question says it (ConfirmWords.RemoveApp)
     private const string Deleted = "Settings, logs and totals are deleted.";
 
     // the same where the sharing on this PC may be another app's, which stays: only what Puddle Jumper started goes (the line above it names that)
     private const string DeletedOfIt = "Settings, logs and totals of that sharing are deleted.";
 
+    // the removal's line there, which names whose sharing goes
+    private const string OursStops = "Sharing Puddle Jumper started stops for good.";
+
     // the same of a removal that did not finish: the setup cannot tell how far it came, and what is deleted is not put back
-    private const string MayBeDeleted = "Settings and totals may be deleted.";
+    private const string MayBeDeleted = "Settings, logs and totals may be deleted.";
 
     // what removing does to a person using it now: said up front on the remove page, not only behind Learn more
     private const string AnyoneMoves = "Anyone using it moves to another volunteer's computer.";
@@ -237,7 +243,7 @@ internal static class SetupWording
     // another installation is running (error 1618): Windows Installer does one at a time
     private const string BusyLine = "Let the other installation finish, then try again.", BusyReason = "Windows is busy with another installation (error {code}).";
 
-    // a rule of this PC refused the job (error 1260, or Windows Installer's 1625) before it changed anything, so nothing was stopped part way
+    // a rule of this PC refused the job (error 1260, or Windows Installer's 1625) before Windows changed anything, so nothing was stopped part way
     private const string BlockedReason = "Windows did not let it start (error {code}).";
 
     private const string Retry = "Restart this PC, then try again.";
@@ -245,16 +251,12 @@ internal static class SetupWording
     private static string Refused(string verb) =>
         "This PC's settings refused permission. Ask an administrator of this PC to " + verb + " Puddle Jumper.";
 
-    /// <summary>The band's mark, for the eye only; the name beside it says "Puddle Jumper". It fills the square the setup band gives it.</summary>
-    private static Viewbox BandMark() => new()
-    {
-        Child = PuddleJumperMark.Create(still: true).Root,
-        Stretch = Stretch.Uniform,
-    };
-
     /// <summary>What the shared setup window is given. The 0.8.0 beta used Velopack and left its copy in the person's profile; an update with the window removes it.</summary>
-    internal static SetupFacts Facts { get; } = new("Puddle Jumper", BandMark, Words, ProgramPath)
+    internal static SetupFacts Facts { get; } = new("Puddle Jumper", PuddleJumperMark.Image, Words, ProgramPath)
     {
+        Craft = PuddleJumperCraft.Draw,
+        LicencePage = "https://github.com/sgc-labs/PuddleJumper/blob/main/LICENSE",
+        PrivacyPage = "https://github.com/sgc-labs/PuddleJumper/blob/main/PRIVACY.md",
         EarlierVelopackAppId = "PuddleJumper",
         WindowPlacesApp = "Puddle Jumper",   // the name the app gives Placement.Use
         OneCopyName = "SGCLabs.PuddleJumper",   // PjShell.OneCopyName: the app's one-copy lock, which it listens on to be asked to close
@@ -264,31 +266,56 @@ internal static class SetupWording
             Saving = "Saving your choices",
             Choices = [NewVersions, StartAtSignIn],
             Additions = [DesktopShortcut],
-            PrivacyLabel = "Privacy policy",
-            PrivacyPage = "https://github.com/sgc-labs/PuddleJumper/blob/main/PRIVACY.md",
         },
     };
 
-    /// <summary>The facts for this PC: the removal's pages say sharing stops, or that anyone moves, only where it can be so. Every account may start sharing, so nothing else differs.</summary>
-    /// <param name="sharing">What the setup saw of the sharing service when it started (<see cref="SharingService.Read"/>).</param>
-    internal static SetupFacts FactsFor(SharingOnThisPc sharing) =>
-        sharing == SharingOnThisPc.Running ? Facts : Facts with { Words = RemovalWords(Words, sharing) };
+    /// <summary>The facts for this PC. The words are looked at again as the Remove page opens, before another try and at the end, since sharing can change under an open window.</summary>
+    /// <param name="before">What the setup saw of the sharing service when it started (<see cref="SharingService.Read"/>).</param>
+    /// <param name="now">Reads it again; quick, and never throws.</param>
+    internal static SetupFacts FactsFor(SharingOnThisPc before, Func<SharingOnThisPc> now) =>
+        Facts with { Words = WordsFor(before, before), WordsNow = () => WordsFor(before, now()) };
+
+    /// <summary>
+    /// The words that are true of sharing on this PC. Before an install, "Nothing is shared until you press Start sharing" is said only where nothing is shared now. After one, the last page
+    /// says what became of sharing: a job ends well for Windows even when its last step could not get sharing ready.
+    /// </summary>
+    /// <param name="before">Sharing as the setup started.</param>
+    /// <param name="now">Sharing as the page opens.</param>
+    internal static SetupWords WordsFor(SharingOnThisPc before, SharingOnThisPc now)
+    {
+        SetupWords words = RemovalWords(Words, now);
+        if (now is not (SharingOnThisPc.None or SharingOnThisPc.Stopped)) { words = words with { Install = words.Install with { Facts = [What, NoFiles] } }; }
+        Dictionary<SetupJob, SetupPage> done = words.Done.ToDictionary(page => page.Key, page => page.Value);
+        done[SetupJob.Install] = now switch
+        {
+            SharingOnThisPc.None => NotReady(done[SetupJob.Install]),
+            SharingOnThisPc.Stopped => done[SetupJob.Install],
+            SharingOnThisPc.Running => done[SetupJob.Install] with { Line = "Sharing is on." },
+            _ => done[SetupJob.Install] with { Line = "Open it to see whether sharing is on." },
+        };
+        if (now == SharingOnThisPc.None) { done[SetupJob.Update] = NotReady(done[SetupJob.Update]); }
+        // it was on, and the update starts it again: it did not come up
+        else if (before == SharingOnThisPc.Running && now == SharingOnThisPc.Stopped) { done[SetupJob.Update] = done[SetupJob.Update] with { Line = "Sharing did not start.", Facts = [ThenStart] }; }
+        return words with { Done = done };
+
+        static SetupPage NotReady(SetupPage page) => page with { Line = "Sharing is not ready yet.", Facts = [ThenStart] };
+    }
 
     /// <summary>
     /// The removal's words for what is on this PC. <see cref="Words"/> holds those for running sharing. Stopped sharing has nobody to move;
     /// with no sharing at all the page and the work say nothing about it. A stopped or failed removal still says sharing may be off: the app can have put sharing in after this looked.
-    /// Sharing not known to be Puddle Jumper's may be another app's and stay, so nobody is said to move. Where Windows would not say, the line holds either way and the point says who moves "if sharing is on".
+    /// Sharing not known to be Puddle Jumper's may be another app's and stay, so only what Puddle Jumper started is named and nobody is said to move. Where Windows would not say, the point says who moves "if sharing is on".
     /// </summary>
     internal static SetupWords RemovalWords(SetupWords words, SharingOnThisPc sharing) => sharing switch
     {
         SharingOnThisPc.Running => words,
-        SharingOnThisPc.Stopped => words with { Remove = words.Remove with { Line = "Sharing it started is removed.", Facts = [Deleted] } },
+        SharingOnThisPc.Stopped => words with { Remove = words.Remove with { Line = "Sharing Puddle Jumper started is removed.", Facts = [Deleted] } },
         SharingOnThisPc.None => words with
         {
-            Remove = words.Remove with { Line = "Its files are removed from this PC.", Facts = [] },
+            Remove = words.Remove with { Line = "Puddle Jumper's files are removed from this PC.", Facts = [] },
             Working = words.Working.ToDictionary(page => page.Key, page => page.Key == SetupJob.Remove ? page.Value with { Line = "Removing Puddle Jumper's files" } : page.Value),
         },
-        SharingOnThisPc.NotKnownOurs => words with { Remove = words.Remove with { Line = "Any sharing it started stops and is removed.", Facts = [DeletedOfIt] } },
-        _ => words with { Remove = words.Remove with { Line = "Any sharing it started stops and is removed.", Facts = [DeletedOfIt, AnyoneMovesIfOn] } },
+        SharingOnThisPc.NotKnownOurs => words with { Remove = words.Remove with { Line = OursStops, Facts = [DeletedOfIt] } },
+        _ => words with { Remove = words.Remove with { Line = OursStops, Facts = [DeletedOfIt, AnyoneMovesIfOn] } },
     };
 }

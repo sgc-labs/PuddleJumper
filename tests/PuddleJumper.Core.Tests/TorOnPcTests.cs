@@ -92,7 +92,7 @@ public sealed class TorOnPcTests
         Assert.Throws<ArgumentException>(() => TorOnPc.Headline("something else"));   // every warning the app shows is one of the four
         string[] all = [bridge, unknown, TorOnPc.CouldNotCheckWarning, TorOnPc.FoundAfterAllWarning];
         Assert.All(all, s => Assert.DoesNotContain("runs", TorOnPc.Headline(s), StringComparison.Ordinal));
-        // the buttons carry the choice (Start sharing anyway, Do not start sharing), so no warning offers going ahead as well
+        // the buttons carry the choice (Start sharing anyway, Do not share), so no warning offers going ahead as well
         Assert.All(all, s => Assert.DoesNotContain("go ahead", s, StringComparison.Ordinal));
         Assert.All(all, s => Assert.Contains("do not share here.", s, StringComparison.Ordinal));
         Assert.All(all, s => Assert.DoesNotContain("set Puddle Jumper up", s, StringComparison.Ordinal));

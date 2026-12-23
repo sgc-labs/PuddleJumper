@@ -85,7 +85,7 @@ public sealed class RemovalTruthTests
         Assert.All([true, false], helping => Assert.Contains(Goes, ConfirmWords.RemoveApp(helping).Line, StringComparison.OrdinalIgnoreCase));
         foreach (PjSetup.SharingOnThisPc sharing in Enum.GetValues<PjSetup.SharingOnThisPc>())
         {
-            SetupPage page = PjSetup.SetupWording.FactsFor(sharing).Words.Remove;
+            SetupPage page = PjSetup.SetupWording.WordsFor(sharing, sharing).Remove;
             Assert.Equal(sharing is PjSetup.SharingOnThisPc.Running or PjSetup.SharingOnThisPc.Stopped, page.Facts.Contains(Goes));   // with no sharing on the PC there is nothing of it to delete
             Assert.Equal(sharing is PjSetup.SharingOnThisPc.Unknown or PjSetup.SharingOnThisPc.NotKnownOurs, page.Facts.Contains(GoesOfIt));   // sharing that may be another app's keeps its own
         }
@@ -112,32 +112,32 @@ public sealed class RemovalTruthTests
     public void TheSetupsRemovalSaysOnlyWhatIsTrueOfSharingHere()
     {
         SetupWords running = PjSetup.SetupWording.Words;
-        Assert.Same(PjSetup.SetupWording.Facts, PjSetup.SetupWording.FactsFor(PjSetup.SharingOnThisPc.Running));
+        Assert.Equal(running.Remove, PjSetup.SetupWording.WordsFor(PjSetup.SharingOnThisPc.Running, PjSetup.SharingOnThisPc.Running).Remove);
         Assert.Equal("Sharing stops for good.", running.Remove.Line);
         Assert.Equal(2, running.Remove.Facts.Count);
         Assert.Contains(Moves, running.Remove.Facts[1], StringComparison.Ordinal);
 
-        SetupWords stopped = PjSetup.SetupWording.FactsFor(PjSetup.SharingOnThisPc.Stopped).Words;
-        Assert.Equal("Sharing it started is removed.", stopped.Remove.Line);
+        SetupWords stopped = PjSetup.SetupWording.WordsFor(PjSetup.SharingOnThisPc.Stopped, PjSetup.SharingOnThisPc.Stopped);
+        Assert.Equal("Sharing Puddle Jumper started is removed.", stopped.Remove.Line);
         Assert.Equal([Goes], stopped.Remove.Facts);
         Assert.Equal(running.Working, stopped.Working);
 
-        SetupWords none = PjSetup.SetupWording.FactsFor(PjSetup.SharingOnThisPc.None).Words;
-        Assert.Equal("Its files are removed from this PC.", none.Remove.Line);
+        SetupWords none = PjSetup.SetupWording.WordsFor(PjSetup.SharingOnThisPc.None, PjSetup.SharingOnThisPc.None);
+        Assert.Equal("Puddle Jumper's files are removed from this PC.", none.Remove.Line);
         Assert.Empty(none.Remove.Facts);
         Assert.Equal("Removing Puddle Jumper's files", none.Working[SetupJob.Remove].Line);
         Assert.Equal(running.Failed, none.Failed);   // the app can have put sharing in after the setup looked, so a removal that did not finish still says it may be on
         Assert.Equal(running.RemoveCancelled, none.RemoveCancelled);
         Assert.Equal(running.RemoveStoppedWithoutApp, none.RemoveStoppedWithoutApp);
 
-        SetupWords unknown = PjSetup.SetupWording.FactsFor(PjSetup.SharingOnThisPc.Unknown).Words;
-        Assert.Equal("Any sharing it started stops and is removed.", unknown.Remove.Line);
+        SetupWords unknown = PjSetup.SetupWording.WordsFor(PjSetup.SharingOnThisPc.Unknown, PjSetup.SharingOnThisPc.Unknown);
+        Assert.Equal("Sharing Puddle Jumper started stops for good.", unknown.Remove.Line);
         Assert.Equal(2, unknown.Remove.Facts.Count);
         Assert.Equal(GoesOfIt, unknown.Remove.Facts[0]);
         Assert.StartsWith("If sharing is on, ", unknown.Remove.Facts[1], StringComparison.Ordinal);
 
-        SetupWords notKnown = PjSetup.SetupWording.FactsFor(PjSetup.SharingOnThisPc.NotKnownOurs).Words;
-        Assert.Equal("Any sharing it started stops and is removed.", notKnown.Remove.Line);
+        SetupWords notKnown = PjSetup.SetupWording.WordsFor(PjSetup.SharingOnThisPc.NotKnownOurs, PjSetup.SharingOnThisPc.NotKnownOurs);
+        Assert.Equal("Sharing Puddle Jumper started stops for good.", notKnown.Remove.Line);
         Assert.Equal([GoesOfIt], notKnown.Remove.Facts);   // another app's sharing stays with its settings, and nobody moves
 
         foreach (SetupWords words in new[] { stopped, none, unknown, notKnown })
@@ -145,8 +145,8 @@ public sealed class RemovalTruthTests
             Assert.Equal(running.Remove.Headline, words.Remove.Headline);
             Assert.Equal(running.Remove.Primary, words.Remove.Primary);
             Assert.Equal(running.Remove.LearnMore, words.Remove.LearnMore);
-            Assert.Equal(running.Install, words.Install);   // the other jobs' pages are untouched
-            Assert.Equal(running.Update, words.Update);
+            Assert.Equal(running.Update, words.Update);   // the other jobs' pages before the job are untouched
+            Assert.Equal(running.Repair, words.Repair);
         }
         foreach (string said in new[] { stopped.Remove.Line, none.Remove.Line, none.Working[SetupJob.Remove].Line })
         {
