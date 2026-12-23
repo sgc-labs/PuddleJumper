@@ -50,6 +50,20 @@ public sealed class SnowflakeTotalsTests
         Assert.Equal(days, new ProxyTotalsFiles { OpenToRead = root => SafeFs.OpenRoot(root, directory: true) }.Read(temp.Path)["past-days.json"]);
     }
 
+    /// <summary>A totals file longer than any the sharing program writes is damaged. It is carried over cut, so the program finds the damage; left out, it would look like a first start.</summary>
+    [Fact]
+    public void ATotalsFileThatIsTooLongIsCarriedOverCutAndNotLeftOut()
+    {
+        using TestFolder temp = new();
+        string data = Directory.CreateDirectory(temp.Combine(ProxyStop.DataFolder)).FullName;
+        byte[] whole = new byte[1024 * 1024];
+        Array.Fill(whole, (byte)'1');
+        File.WriteAllBytes(Path.Combine(data, "state.json"), whole);
+        byte[] carried = new ProxyTotalsFiles { OpenToRead = root => SafeFs.OpenRoot(root, directory: true) }.Read(temp.Path)["state.json"];
+        Assert.InRange(carried.Length, 1, whole.Length - 1);
+        Assert.Equal(whole[..carried.Length], carried);
+    }
+
     /// <summary>A held marker says nothing about whose the folder is; one that is gone, or that others could write, is none.</summary>
     [Fact]
     public void AMarkerThatIsHeldIsAnErrorAndOneThatIsGoneIsNone()

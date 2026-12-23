@@ -46,6 +46,12 @@ public static class ProxyStop
     public static byte[] SettingsReset => Encoding.ASCII.GetBytes("settings-reset\n");
 
     /// <summary>
+    /// A stop the sharing program made itself (<c>lostText</c> there): with a data limit set, how much of it is used could not be read any more.
+    /// The person's next start ends it. An earlier sharing program reads it as a stop with no time.
+    /// </summary>
+    public static byte[] TotalsLost => Encoding.ASCII.GetBytes("totals-lost\n");
+
+    /// <summary>
     /// A person's stop whose time nobody wrote down, made when sharing they stopped under an earlier program gets the new one. The sharing program reads
     /// it as a stop with no time; the words tell it from the setup program's own stop, before the first Start (<see cref="NoTime"/>).
     /// </summary>

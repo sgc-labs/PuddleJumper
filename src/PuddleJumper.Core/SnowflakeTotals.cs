@@ -42,7 +42,7 @@ public sealed class ProxyTotalsFiles : IProxyTotals
                 try
                 {
                     using SafeNode file = SafeFs.OpenChild(data, name, directory: false, SafeAccess.Read);
-                    found[name] = SafeFs.ReadAll(file, most);
+                    found[name] = SafeFs.ReadHead(file, most);   // one that is too long comes over cut, so the sharing program still finds it damaged, not missing
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException && !KeptSharing.IsHeld(e)) { }   // not there, or not one to carry over
             }
