@@ -37,7 +37,7 @@ public sealed class SnowflakeTotalsTests
         using TestFolder temp = new();
         string data = Directory.CreateDirectory(temp.Combine(ProxyStop.DataFolder)).FullName;
         foreach (string name in new[] { "state.json", "totals-since.json", "past-months.json", "past-days.json", "sharing.log" }) { File.WriteAllBytes(Path.Combine(data, name), Month); }
-        Assert.Equal(["past-days.json", "past-months.json", "state.json", "totals-since.json"], new ProxyTotalsFiles().Read(temp.Path).Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["past-days.json", "past-months.json", "state.json", "totals-since.json"], new ProxyTotalsFiles { OpenToRead = root => SafeFs.OpenRoot(root, directory: true) }.Read(temp.Path).Keys.Order(StringComparer.Ordinal));
     }
 
     /// <summary>A field this app does not know, such as the days' <c>ownTo</c>, goes with the file: it is carried over byte for byte.</summary>
@@ -47,7 +47,7 @@ public sealed class SnowflakeTotalsTests
         using TestFolder temp = new();
         byte[] days = System.Text.Encoding.UTF8.GetBytes("{\"version\": 1, \"ownTo\": \"2026-12-20\", \"days\": []}\n");
         File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(temp.Combine(ProxyStop.DataFolder)).FullName, "past-days.json"), days);
-        Assert.Equal(days, new ProxyTotalsFiles().Read(temp.Path)["past-days.json"]);
+        Assert.Equal(days, new ProxyTotalsFiles { OpenToRead = root => SafeFs.OpenRoot(root, directory: true) }.Read(temp.Path)["past-days.json"]);
     }
 
     /// <summary>A held marker says nothing about whose the folder is; one that is gone, or that others could write, is none.</summary>

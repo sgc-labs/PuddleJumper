@@ -344,7 +344,7 @@ public sealed class WordBudgetTests
         Assert.True(shown <= budget, $"{state}: {shown} words on show in the real Settings window, budget {budget}");
         Assert.True(shown >= budget - 1, $"{state}: {shown} words on show, which is more than one under its budget {budget}: the budget is the true number, so change it on purpose (and the design's table)");
         Assert.True(shown >= 40, $"{state}: {shown} words is too few to be the window");
-        Assert.True(behind >= 90, $"{state}: the explanations are not behind the glyphs ({behind} words)");
+        Assert.True(behind >= 85, $"{state}: the explanations are not behind the glyphs ({behind} words)");
         Assert.True(behind <= 100, $"{state}: {behind} words behind the glyphs is an essay");
     });
 

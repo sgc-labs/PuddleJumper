@@ -176,7 +176,7 @@ public sealed class TrayModelTests
         yield return SnowflakeSummary.NotStaying;
         yield return SnowflakeSummary.ReadyToStart;
         yield return SnowflakeSummary.SharingWithoutNumbers;
-        yield return SnowflakeSummary.WithNumbers(SnowflakeSummary.SharingWithoutNumbers, new SharedNumbers(DateTimeOffset.UtcNow, 8, 350, new DateOnly(2026, 12, 1), 44, 4600) { ServersAnswered = false });
+        yield return ServerNotAnswering;
         yield return SnowflakeSummary.OnButSilent;
         yield return SnowflakeSummary.ProgramMissing;
         yield return SnowflakeSummary.ProgramAndCopyMissing;
@@ -194,11 +194,15 @@ public sealed class TrayModelTests
         Assert.Equal("Puddle Jumper - Stopped. Stopped until this PC restarts", TrayModel.Of(EndsAtARestart, ControlAction.Start).Tooltip);   // #252: the tray, with the window closed, says it too
         // the line stays the window's for every other state, and every tooltip fits Windows' limit
         Assert.Equal("Puddle Jumper - Sharing is on. It may be paused", TrayModel.Of(SnowflakeSummary.SharingWithoutNumbers, ControlAction.Stop).Tooltip);
-        foreach (SnowflakeSummary s in EveryState().Where(s => s != EndsAtARestart && s != SnowflakeSummary.SharingWithoutNumbers))
+        Assert.StartsWith("Puddle Jumper - Sharing is on. The server was not answering at ", TrayModel.Of(ServerNotAnswering, ControlAction.Stop).Tooltip, StringComparison.Ordinal);
+        foreach (SnowflakeSummary s in EveryState().Where(s => s != EndsAtARestart && s != ServerNotAnswering && s != SnowflakeSummary.SharingWithoutNumbers))
         {
             Assert.DoesNotContain(". ", TrayModel.Of(s, ControlAction.None).Tooltip, StringComparison.Ordinal);
         }
     }
+
+    /// <summary>Another account's view where the server had not answered at the last hour.</summary>
+    private static readonly SnowflakeSummary ServerNotAnswering = SnowflakeSummary.WithNumbers(SnowflakeSummary.SharingWithoutNumbers, new SharedNumbers(DateTimeOffset.UtcNow, 8, 350, new DateOnly(2026, 12, 1), 44, 4600) { ServersAnswered = false });
 
     /// <summary>A stop an earlier sharing program keeps only while it runs.</summary>
     private static readonly SnowflakeSummary EndsAtARestart = SnowflakeSummary.Stopped(new StopFound(false));
