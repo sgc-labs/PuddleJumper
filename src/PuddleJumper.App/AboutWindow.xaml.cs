@@ -377,6 +377,9 @@ public partial class AboutWindow : Window
     /// <summary>Said when the list of releases could not be read: offline, an error, or an answer that was not as expected.</summary>
     internal const string CouldNotCheckText = "Could not check. Try again later.";
 
+    /// <summary>Said by a copy whose own version was withdrawn, when nothing newer is out.</summary>
+    internal const string WithdrawnText = "This version was withdrawn.";
+
     /// <summary>Said by an older copy that still runs after another account updated the app.</summary>
     internal const string OpenAgainText = "The newest version is installed. Quit Puddle Jumper, then open it again.";
 
@@ -445,6 +448,7 @@ public partial class AboutWindow : Window
             {
                 UpdateAnswer.UpToDate => NewestText,
                 UpdateAnswer.OpenAgain => OpenAgainText,
+                UpdateAnswer.Withdrawn => WithdrawnText,
                 _ => CouldNotCheckText,
             };
         }
@@ -462,7 +466,7 @@ public partial class AboutWindow : Window
         }
         FocusUnlessMoved(ACheckNew);   // keyboard focus stays on the button that was pressed
         ShowNewState(said, said == NewestText ? SummaryLevel.Good : SummaryLevel.Warning);
-        AOpenPage.Visibility = said == CouldNotCheckText ? Visibility.Visible : Visibility.Collapsed;
+        AOpenPage.Visibility = said is CouldNotCheckText or WithdrawnText ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>

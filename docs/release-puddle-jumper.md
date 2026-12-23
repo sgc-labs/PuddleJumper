@@ -195,7 +195,7 @@ The table goes in #3. For each company that flags a file, a false-positive repor
 
 ## If a release is bad
 
-1. **Say so on its release page the same day**, above everything else: what goes wrong, and the steps below. Put `(withdrawn)` in its title: the app from 0.9.3 on then stops offering it. A published release's title and notes can still be changed; its files cannot. A security fault goes in a private advisory first, and the page says only what to do.
+1. **Say so on its release page the same day**, above everything else: what goes wrong, and the steps below. Put `(withdrawn)` in its title: the app from 0.9.3 on then stops offering it, and a copy that has it says so in About. A published release's title and notes can still be changed; its files cannot. A security fault goes in a private advisory first, and the page says only what to do.
 2. **Publish the fix as a new version.** It installs over the bad one and keeps the settings.
 3. **Point the public pages that name the bad version at the one to use** until then.
 

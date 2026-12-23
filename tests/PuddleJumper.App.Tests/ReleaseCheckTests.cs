@@ -457,6 +457,22 @@ public sealed class ReleaseCheckTests
     });
 
     [Fact]
+    public void AWithdrawnCopyIsToldSoAndNeverThatItIsTheNewest() => Sta.Run(() =>
+    {
+        using UpdateStandIn update = PjUpdates.StandIn(newest: "0.8.9");
+        update.Withdrawn = true;
+        PjAbout w = About(update);
+        PressCheck(w);
+        Assert.Equal("This version was withdrawn.", w.ANewState.Text);
+        Assert.Equal(Visibility.Collapsed, w.AGetNew.Visibility);
+        Assert.Equal(Visibility.Visible, w.AOpenPage.Visibility);
+        update.Newest = "0.9.1";
+        PressCheck(w);   // a newer one is what helps
+        Assert.Equal("Update to 0.9.1", w.AGetNew.Content);
+        w.Close();
+    });
+
+    [Fact]
     public void AboutsButtonIsOffWhileTheUpdateIsOnItsWay() => Sta.Run(() =>
     {
         using UpdateStandIn update = PjUpdates.StandIn();
