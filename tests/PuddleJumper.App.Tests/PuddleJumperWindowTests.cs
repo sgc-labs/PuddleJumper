@@ -1135,6 +1135,151 @@ public sealed class PuddleJumperWindowTests
         w.Close();
     });
 
+    /// <summary>What Settings shows can take seconds to read: the window's button works meanwhile, and Settings opens once its press is done, with what is true then.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]   // the press is over before the read is
+    public void APressWhileSettingsIsBeingReadIsNotLostAndSettingsOpensAfterIt(bool pressEndsFirst) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        using ManualResetEventSlim read = new();
+        TaskCompletionSource<ControlResult> held = new();
+        int presses = 0, capacity = 7;
+        List<int> shown = [];
+        var w = new PjWindow
+        {
+            RunAction = (_, _) => { presses++; return held.Task; },
+            Settle = TimeSpan.Zero,
+            Probe = _ => Task.FromResult(ControlResult.Done),
+            ReadSettings = () => new SnowflakeSettings(capacity, 1234, 0, 1, false, true),
+            ReadSpeedMbit = () => { read.Wait(TimeSpan.FromSeconds(30)); return 0; },
+            ShowSettings = (now, _) => shown.Add(now.Capacity),
+        };
+        w.Apply(Reading(), Taken);
+        Task asked = w.OpenSettingsAsync();
+        w.AAction.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.Equal(1, presses);
+        Task again = w.OpenSettingsAsync();            // on its way already: never two
+        Assert.True(again.IsCompleted);
+        if (!pressEndsFirst)
+        {
+            read.Set();
+            Assert.False(Sta.Until(() => asked.IsCompleted, TimeSpan.FromMilliseconds(400)));
+        }
+        Assert.Empty(shown);                           // never over a press that is still working
+        capacity = 9;
+        held.SetResult(ControlResult.Done);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        read.Set();
+        Assert.True(Sta.Until(() => asked.IsCompleted));
+        Assert.Equal([9], shown);
+        w.Close();
+    });
+
+    /// <summary>A window on screen with Settings on its way, held at its slow read until the test lets it go.</summary>
+    private static (PjWindow Window, Task Asked) SettingsOnItsWay(ManualResetEventSlim read, Action shown, Func<PjWindow, ControlResult> press, bool looks = true)
+    {
+        PjWindow w = null!;
+        w = new PjWindow
+        {
+            RunAction = (_, _) => Task.FromResult(press(w)),
+            Settle = TimeSpan.Zero,
+            Probe = _ => Task.FromResult(ControlResult.Done),
+            ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true),
+            ReadSpeedMbit = () => { read.Wait(TimeSpan.FromSeconds(30)); return 0; },
+            ShowSettings = (_, _) => shown(),
+        };
+        if (!looks) { w.Read = _ => new TaskCompletionSource<SnowflakeReading?>().Task; }   // its own look never ends, so what the test shows stays
+        Looks.ShowOutOfSight(w);
+        w.Apply(Reading(), Taken);
+        return (w, w.OpenSettingsAsync());
+    }
+
+    /// <summary>A run's result window stays up after its press is done: Settings opens once the person has closed it.</summary>
+    [Fact]
+    public void SettingsOnItsWayWaitsForTheResultWindowOfARunAndThenOpens() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        using ManualResetEventSlim read = new();
+        int shown = 0;
+        ProgressWindow? result = null;
+        (PjWindow w, Task asked) = SettingsOnItsWay(read, () => shown++, owner =>
+        {
+            result = new ProgressWindow("Puddle Jumper") { Owner = owner };
+            Looks.ShowOutOfSight(result);
+            result.End(new ElevatedResult(true, null, Undone: false), null, null);
+            return ControlResult.Done;
+        });
+        w.AAction.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.True(Sta.Until(() => !w.IsActing));
+        read.Set();
+        Assert.False(Sta.Until(() => asked.IsCompleted, TimeSpan.FromMilliseconds(400)));
+        Assert.Equal(0, shown);
+        result!.Close();
+        Assert.True(Sta.Until(() => asked.IsCompleted));
+        Assert.Equal(1, shown);
+        w.Close();
+    });
+
+    /// <summary>A press that failed says so in the window, and Settings does not open over it.</summary>
+    [Fact]
+    public void SettingsOnItsWayDoesNotCoverWhatAFailedPressSays() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        using ManualResetEventSlim read = new();
+        int shown = 0;
+        (PjWindow w, Task asked) = SettingsOnItsWay(read, () => shown++, _ => throw new InvalidOperationException("Windows would not"));
+        w.AAction.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.True(Sta.Until(() => !w.IsActing));
+        read.Set();
+        Assert.True(Sta.Until(() => asked.IsCompleted));
+        Assert.Equal(0, shown);
+        Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Failed), w.AHero.Line);
+        w.Close();
+    });
+
+    [Fact]
+    public void SettingsOnItsWayDoesNotOpenOnceTheWindowIsClosedToTheTray() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        using ManualResetEventSlim read = new();
+        int shown = 0;
+        (PjWindow w, Task asked) = SettingsOnItsWay(read, () => shown++, _ => ControlResult.Done);
+        w.Hide();
+        read.Set();
+        Assert.True(Sta.Until(() => asked.IsCompleted));
+        Assert.Equal(0, shown);
+        w.Close();
+    });
+
+    [Fact]
+    public void SettingsOnItsWaySaysStillWorkingWhenTheWindowIsCheckingAgain() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        using ManualResetEventSlim read = new();
+        int shown = 0;
+        (PjWindow w, Task asked) = SettingsOnItsWay(read, () => shown++, _ => ControlResult.Done, looks: false);
+        w.ApplyView(new ProxyView(null, SnowflakeSummary.Looking, ControlAction.None, Taken.AddSeconds(5)));
+        read.Set();
+        Assert.True(Sta.Until(() => asked.IsCompleted));
+        Assert.Equal(0, shown);
+        Assert.Equal(PjWindow.StillWorking, w.AHero.Line);
+        w.Close();
+    });
+
+    /// <summary>Only a window that was closed ends a press without a word: any other cancellation is a press that failed, and says so.</summary>
+    [Fact]
+    public void APressThatIsCancelledFromInsideSaysSo() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        var w = new PjWindow { RunAction = (_, _) => Task.FromException<ControlResult>(new OperationCanceledException()), Settle = TimeSpan.Zero, Probe = _ => Task.FromResult(ControlResult.Done) };
+        w.Apply(Reading(), Taken);
+        w.AAction.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Failed), w.AHero.Line);
+        w.Close();
+    });
+
     [Fact]
     public void AboutTwiceBringsTheOpenOneForward() => Sta.Run(() =>
     {

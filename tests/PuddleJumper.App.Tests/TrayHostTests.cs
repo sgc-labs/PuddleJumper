@@ -773,12 +773,14 @@ public sealed class TrayHostTests
         Assert.Equal(2, rig.Controls.Count);
     }
 
-    [Fact]
-    public async Task AThrowingPressIsNotedAsNotTakenAndCanBeRetried()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]   // cancelled from inside, not because Puddle Jumper is closing
+    public async Task AThrowingPressIsNotedAsNotTakenAndCanBeRetried(bool cancelled)
     {
         using Rig rig = new Rig().Build();
         _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
-        rig.Control = (_, _) => throw new InvalidOperationException("boom");
+        rig.Control = (_, _) => throw (cancelled ? (Exception)new OperationCanceledException() : new InvalidOperationException("boom"));
         await rig.Host.RunAsync(TrayCommand.Stop);
         Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Failed), Assert.Single(rig.Icon.Notes));
         rig.Control = (_, _) => Task.FromResult(ControlResult.Done);
@@ -791,8 +793,11 @@ public sealed class TrayHostTests
     {
         using Rig rig = new Rig().Build();
         _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
-        rig.Control = (_, _) => Task.FromCanceled<ControlResult>(new CancellationToken(true));
-        await rig.Host.RunAsync(TrayCommand.Stop);
+        rig.Control = async (_, closing) => { await Task.Delay(Timeout.InfiniteTimeSpan, closing); return ControlResult.Done; };
+        Task pressed = rig.Host.RunAsync(TrayCommand.Stop);
+        Assert.False(pressed.IsCompleted);
+        rig.Host.Dispose();
+        await pressed.WaitAsync(TimeSpan.FromSeconds(30));
         Assert.Empty(rig.Icon.Notes);
     }
 

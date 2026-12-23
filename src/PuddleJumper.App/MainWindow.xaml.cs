@@ -475,9 +475,10 @@ public partial class MainWindow : Window
         _acting = true;
         bool hadFocus = AAction.IsKeyboardFocused;
         AAction.IsEnabled = false;
+        _presses++;
         Press press = new(this);
         try { await work(press); }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (_closed.IsCancellationRequested)
         {
             // the window was closed while it worked
         }
@@ -646,13 +647,13 @@ public partial class MainWindow : Window
     /// </summary>
     internal async Task OpenSettingsAsync()
     {
-        if (BringProgressForward() || _acting || _settingsOpen) { return; }
+        if (BringProgressForward() || _acting || _settingsOpen || _settingsComing) { return; }
         if (!SettingsOffered(out bool unknown))
         {
             if (!unknown) { return; }
             try { await AskAsync(waitIfBusy: true); }
             catch (OperationCanceledException) { return; }   // the window was closed while it waited
-            if (TakenWhileAsking()) { return; }
+            if (_acting || _settingsOpen || _settingsComing || _closed.IsCancellationRequested || BringProgressForward()) { return; }
             if (!SettingsOffered(out unknown))
             {
                 if (unknown) { Note(StillWorking); }
@@ -668,10 +669,28 @@ public partial class MainWindow : Window
                 Note(SettingsUnreadable, why: SettingsUnreadableWhy);
                 return;
             }
-            _acting = true;
             int? speed;
-            try { speed = await Task.Run(ReadSpeedMbit); }   // Windows' management interface can take seconds: never on the window's thread
-            finally { _acting = false; }
+            int presses = _presses, notes = _noteNumber;
+            bool onScreen = IsVisible;
+            _settingsComing = true;
+            try
+            {
+                speed = await Task.Run(ReadSpeedMbit);   // Windows' management interface can take seconds: never on the window's thread, and the window's button works meanwhile
+                while (_acting || ProgressIsUp(this)) { await Task.Delay(AfterAPress, _closed); }   // Settings, asked for first, opens once that press is done and its result window is closed
+                if (_closed.IsCancellationRequested || (onScreen && !IsVisible)) { return; }   // closed to the tray meanwhile: nothing opens by itself
+                if (_noteNumber != notes && _note.Length > 0) { return; }   // what that press came to is on show: Settings would cover it
+                if (!SettingsOffered(out bool checking))
+                {
+                    if (checking) { Note(StillWorking); }
+                    return;
+                }
+            }
+            finally { _settingsComing = false; }
+            if (_presses != presses && (current = ReadSettings()) is null)   // a press made meanwhile, also one that is done already, may have changed them
+            {
+                Note(SettingsUnreadable, why: SettingsUnreadableWhy);
+                return;
+            }
             _settingsOpen = true;
             try
             {
@@ -681,6 +700,7 @@ public partial class MainWindow : Window
             _countsAt = DateTimeOffset.MinValue;   // the lists may have been added or changed: look again at the next answer
             _ = AskAsync();
         }
+        catch (OperationCanceledException) when (_closed.IsCancellationRequested) { }   // the window was closed while it waited
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             Note(SettingsNotOpened);   // never an unhandled exception from a button
@@ -750,6 +770,15 @@ public partial class MainWindow : Window
     }
 
     private bool _settingsOpen;
+
+    /// <summary>Settings was asked for and is not on show yet: what it shows is still being read, or a press made meanwhile is not done.</summary>
+    private bool _settingsComing;
+
+    /// <summary>How many presses have begun: a Settings on its way tells by it that one was made meanwhile.</summary>
+    private int _presses;
+
+    /// <summary>How often a Settings that is ready looks whether a press made meanwhile is done.</summary>
+    private static readonly TimeSpan AfterAPress = TimeSpan.FromMilliseconds(100);
 
     /// <summary>Whether Settings is open now (it is not once it is closed, however it was closed); a test reads it.</summary>
     internal bool SettingsIsOpen => _settingsOpen;
@@ -1320,7 +1349,6 @@ public partial class MainWindow : Window
         SharingProgramState state;
         _presenceAtLook = ProgramPresence();   // taken before the look, so a change while it reads is seen the next time Windows is asked
         try { state = await ReadSharingProgram(_closed); }
-        catch (OperationCanceledException) { return; }   // the window was closed while it looked
         catch (Exception e) when (e is not OutOfMemoryException) { state = SharingProgramState.Unknown; }
         if (_closed.IsCancellationRequested) { return; }
         if (!_status.NoteProgram(state) || _shown is not { } shown || _asking) { return; }

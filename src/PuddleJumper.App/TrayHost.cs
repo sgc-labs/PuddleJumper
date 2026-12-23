@@ -119,7 +119,7 @@ internal sealed class TrayHost : ITrayHost
             await Task.Delay(_parts.Settle, stop);   // the service takes a moment to change what its page says
             await AskAsync(waitIfBusy: true);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (_stop.IsCancellationRequested)
         {
             // Puddle Jumper is closing
         }
