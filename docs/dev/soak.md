@@ -15,8 +15,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File snowflake\build.ps1
 Then, as yourself and not as administrator, start one run for each number of people. Two can run side by side.
 
 ```
-powershell -NoProfile -ExecutionPolicy Bypass -File snowflake\soak.ps1 -Out D:\soak\10 -People 10 -Hours 72
-powershell -NoProfile -ExecutionPolicy Bypass -File snowflake\soak.ps1 -Out D:\soak\quiet -Profile quiet -Hours 72
+powershell -NoProfile -ExecutionPolicy Bypass -File snowflake\soak.ps1 -Out .build\soak-10 -People 10 -Hours 72
+powershell -NoProfile -ExecutionPolicy Bypass -File snowflake\soak.ps1 -Out .build\soak-quiet -Profile quiet -Hours 72
 ```
 
 | Option | Default | What it does |
