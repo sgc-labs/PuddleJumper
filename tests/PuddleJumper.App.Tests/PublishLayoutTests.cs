@@ -213,6 +213,23 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         Assert.Equal(4, Directory.EnumerateFiles(layout, "*.json").Count());   // each program's dependency list and runtime settings, nothing else
     }
 
+    /// <summary>
+    /// Some of .NET's files are under Microsoft's own terms and not under MIT. One that comes with a new .NET, or with a package, fails here until it is looked up
+    /// and put in <see cref="DotNetFiles"/>, and DotNetNoticesTests then wants it in THIRD-PARTY-NOTICES.md. Only files with native code are looked at: every file
+    /// Microsoft names is one, so a file of .NET code alone under other terms would not be seen here.
+    /// </summary>
+    [Fact]
+    public void EachNativeFileOfDotNetHasItsLicenceLookedUp()
+    {
+        string layout = fixture.Shipped;
+        string[] ours = [App, Helper, HelperProgram, @"snowflake\sgc-snowflake.exe"];
+        string[] native = [.. Listing(layout).Where(f => !ours.Contains(f, StringComparer.OrdinalIgnoreCase) && HasNativeCode(Path.Combine(layout, f)))];
+        Assert.True(native.Length > 10, $"only {native.Length} files with native code were found");
+        string[] unknown = [.. native.Where(f => !DotNetFiles.IsKnown(f))];
+        Assert.True(unknown.Length == 0, "look up the licence of these (.NET's own files in https://github.com/dotnet/core/blob/main/license-information-windows.md, a package's in the package), then add them to DotNetFiles: " + string.Join(", ", unknown));
+        Assert.Empty(DotNetFiles.NotMit.Keys.Except(native, StringComparer.OrdinalIgnoreCase));   // and the notices name no file that is not shipped
+    }
+
     [Fact]
     public void TheTwoFilesTheHelperTakesFromWpfAreSafeForIt()
     {
@@ -787,6 +804,16 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         using FileStream stream = File.OpenRead(file);
         using PEReader pe = new(stream);
         return pe.HasMetadata;
+    }
+
+    /// <summary>A Windows program or library, whatever its name ends in, with native code of its own: all of it, or beside .NET code. What .NET compiles ahead (ReadyToRun) is not that.</summary>
+    private static bool HasNativeCode(string file)
+    {
+        using FileStream stream = File.OpenRead(file);
+        if (stream.ReadByte() != 'M' || stream.ReadByte() != 'Z') { return false; }
+        stream.Position = 0;
+        using PEReader pe = new(stream);
+        return pe.PEHeaders.CorHeader is not { } net || (!net.Flags.HasFlag(CorFlags.ILOnly) && net.ManagedNativeHeaderDirectory.Size == 0);
     }
 
     [GeneratedRegex(@"[A-Za-z]+\.Elevated\.exe", RegexOptions.CultureInvariant)]

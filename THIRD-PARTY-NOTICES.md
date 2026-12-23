@@ -18,7 +18,7 @@ what the build actually contains.
 
 | Part | Licence | Puddle Jumper |
 |---|---|---|
-| [.NET runtime and WPF](#net-runtime-and-wpf) | MIT | yes |
+| [.NET runtime and WPF](#net-runtime-and-wpf) | MIT, .NET Library License, Windows SDK License | yes |
 | [System.Management, System.CodeDom](#systemmanagement-and-systemcodedom) (speed limits) | MIT | yes |
 | [H.NotifyIcon.Wpf](#hnotifyiconwpf) (tray icon) | MIT | yes |
 | [WiX Toolset](#wix-toolset) (setup program) | MS-RL | yes |
@@ -32,8 +32,12 @@ what the build actually contains.
 
 - **Version:** .NET 11, the version the release is built with. One copy of it is installed beside
   `PuddleJumper.App.exe` and `PuddleJumper.Elevated.Helper.exe`, which both use it, so nothing has to be installed first.
-- **Copyright:** Copyright (c) .NET Foundation and Contributors
-- **Licence:** MIT. The runtime (dotnet/runtime) and WPF (dotnet/wpf) use the same text:
+- **Copyright:** Copyright (c) .NET Foundation and Contributors. The six files named here: © Microsoft Corporation. All rights reserved.
+- **Licence:** MIT, below, for all but these, which
+  [Microsoft lists](https://github.com/dotnet/core/blob/main/license-information-windows.md):
+  - under the [.NET Library License](https://dotnet.microsoft.com/dotnet_library_license.htm): `coreclr.dll`,
+    `Microsoft.DiaSymReader.Native.amd64.dll`, `PresentationNative_cor3.dll`, `vcruntime140_cor3.dll` and `wpfgfx_cor3.dll`;
+  - under the [Windows SDK License](https://learn.microsoft.com/legal/windows-sdk/license): `D3DCompiler_47_cor3.dll`.
 
 <pre>
 The MIT License (MIT)
@@ -62,7 +66,8 @@ SOFTWARE.
 </pre>
 
 The runtime contains other people's work too. Its own notices file (THIRD-PARTY-NOTICES.TXT in
-the dotnet/runtime repository) ships beside the programs as `THIRD-PARTY-NOTICES-dotnet.txt`.
+the dotnet/runtime repository) ships beside the programs as `THIRD-PARTY-NOTICES-dotnet.txt`. WPF's own is not in
+Microsoft's packages: [it names zlib and Json.NET](https://github.com/dotnet/wpf/blob/main/THIRD-PARTY-NOTICES.TXT).
 
 ### System.Management and System.CodeDom
 
@@ -1192,8 +1197,5 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 - Each part against the files of the release build as it will be packed and signed, including the libraries'
   own NuGet dependencies (H.NotifyIcon.Wpf, for example, brings other H.NotifyIcon packages). The versions given above are the ones the repository pins; this check is still open.
-- The runtime's licence as shipped. A self-contained build takes the runtime from Microsoft's
-  runtime packs: confirm they are under MIT (the .NET SDK's own folder carries Microsoft's ".NET
-  Library" terms, not MIT). Its THIRD-PARTY-NOTICES.TXT already ships as `THIRD-PARTY-NOTICES-dotnet.txt`.
 - A plain-text copy of this file beside the programs in the installer. The Go part can already be
   made as plain text with `tools\Get-GoLicences.ps1 -Format Text`.
