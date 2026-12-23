@@ -19,12 +19,17 @@ public sealed class WriteThenRenameTests
 
     private static readonly byte[] Old = Bytes('o', 9000), New = Bytes('n', 5000), Newer = Bytes('r', 7000);
 
-    /// <summary>Every file in a folder with its bytes, read without keeping anyone else from the file.</summary>
-    private static Dictionary<string, byte[]> Snapshot(string folder)
+    /// <summary>Every file in a folder with its bytes, read without keeping anyone else from the file; the new one, which nobody else can open, through its own handle.</summary>
+    private static Dictionary<string, byte[]> Snapshot(string folder, SafeNode? own = null)
     {
         Dictionary<string, byte[]> files = new(StringComparer.OrdinalIgnoreCase);
         foreach (string path in Directory.GetFiles(folder))
         {
+            if (own is not null && Path.GetFileName(path) == Name + WriteThenRename.Suffix)
+            {
+                files[Path.GetFileName(path)] = SafeFs.ReadAll(own, 100_000);
+                continue;
+            }
             using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using MemoryStream copy = new();
             stream.CopyTo(copy);
@@ -42,7 +47,9 @@ public sealed class WriteThenRenameTests
     private static Dictionary<ReplaceStep, Dictionary<string, byte[]>> Watch(string folder, byte[] bytes)
     {
         Dictionary<ReplaceStep, Dictionary<string, byte[]>> seen = [];
-        Replace(folder, bytes, new ReplaceHooks { After = step => seen[step] = Snapshot(folder) });
+        ReplaceHooks? hooks = null;
+        hooks = new ReplaceHooks { After = step => seen[step] = Snapshot(folder, hooks!.File) };
+        Replace(folder, bytes, hooks);
         return seen;
     }
 
@@ -179,42 +186,67 @@ public sealed class WriteThenRenameTests
     }
 
     [Fact]
-    public void AChangedNewFileNeverReplacesTheOld()
+    public void ANewFileThatReadsBackDifferentlyNeverReplacesTheOld()
     {
         using TestFolder temp = new();
         File.WriteAllBytes(temp.Combine(Name), Old);
-        IOException error = Assert.Throws<IOException>(() => Replace(temp.Path, New, new ReplaceHooks
-        {
-            After = step =>
-            {
-                if (step != ReplaceStep.Written) { return; }
-                using FileStream stream = new(temp.Combine(Name + WriteThenRename.Suffix), FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
-                stream.WriteByte((byte)'X');   // something changed it after it was written
-            },
-        }));
+        ReplaceHooks? hooks = null;
+        hooks = new ReplaceHooks { After = step => { if (step == ReplaceStep.Written) { SafeFs.ReplaceAll(hooks!.File!, Bytes('x', New.Length)); } } };   // as a disk that did not keep what it was given
+        IOException error = Assert.Throws<IOException>(() => Replace(temp.Path, New, hooks));
         Assert.Contains("not written as given", error.Message);
         Assert.Equal([Name], Snapshot(temp.Path).Keys);
         Assert.Equal(Old, File.ReadAllBytes(temp.Combine(Name)));
     }
 
-    [Fact]
-    public void AFileSwappedInAfterTheCheckIsRefused()
+    /// <summary>The real folder is administrators' only, so nobody can try this there; a test folder stands in for one where somebody could.</summary>
+    [Theory]
+    [InlineData("Made")]
+    [InlineData("Written")]
+    [InlineData("Checked")]
+    public void NobodyCanReadChangeOrSwapTheNewFileBeforeItHasItsName(string step)
     {
-        // The real folder is administrators' only, so nothing can do this there; a test folder stands in for one where something could.
+        ReplaceStep at = Enum.Parse<ReplaceStep>(step);
         using TestFolder temp = new();
         File.WriteAllBytes(temp.Combine(Name), Old);
         string beside = temp.Combine(Name + WriteThenRename.Suffix);
-        _ = Assert.Throws<UnsafePathException>(() => Replace(temp.Path, New, new ReplaceHooks
+        int refused = 0;
+        void Try(Action what)
+        {
+            _ = Assert.ThrowsAny<IOException>(what);
+            refused++;
+        }
+        Replace(temp.Path, New, new ReplaceHooks
+        {
+            After = now =>
+            {
+                if (now != at) { return; }
+                Try(() => new FileStream(beside, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete).Dispose());
+                Try(() => new FileStream(beside, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete).Dispose());
+                Try(() => File.Move(beside, temp.Combine("aside")));
+                Try(() => File.Delete(beside));
+            },
+        });
+        Assert.Equal(4, refused);
+        Assert.Equal([Name], Snapshot(temp.Path).Keys);
+        Assert.Equal(New, File.ReadAllBytes(temp.Combine(Name)));
+    }
+
+    /// <summary>The proxy opens the file as soon as it is told to read it again: by then it is closed.</summary>
+    [Fact]
+    public void TheFileCanBeOpenedOnceItHasItsName()
+    {
+        using TestFolder temp = new();
+        bool opened = false;
+        Replace(temp.Path, New, new ReplaceHooks
         {
             After = step =>
             {
-                if (step != ReplaceStep.Checked) { return; }
-                File.Move(beside, temp.Combine("checked"));   // the file that was written and checked goes aside
-                File.WriteAllBytes(beside, Newer);               // and another takes its name
+                if (step != ReplaceStep.Renamed) { return; }
+                using FileStream reader = new(temp.Combine(Name), FileMode.Open, FileAccess.Read, FileShare.ReadWrite);   // as Go opens it: no sharing for deleting
+                opened = true;
             },
-        }));
-        Assert.False(File.Exists(beside));
-        Assert.Equal(New, File.ReadAllBytes(temp.Combine("checked")));   // the one written and checked never took the name
+        });
+        Assert.True(opened);
     }
 
     // ---- a reader has the old file open
@@ -247,11 +279,72 @@ public sealed class WriteThenRenameTests
         int waits = 0;
         using (new FileStream(temp.Combine(Name), FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
         {
-            _ = Assert.ThrowsAny<IOException>(() => Replace(temp.Path, New, new ReplaceHooks { Wait = _ => waits++ }));
+            _ = Assert.ThrowsAny<IOException>(() => Replace(temp.Path, New, new ReplaceHooks
+            {
+                Wait = time =>
+                {
+                    waits++;
+                    // still held between two tries: nothing can be put in its place after the check
+                    _ = Assert.ThrowsAny<IOException>(() => File.Move(temp.Combine(Name + WriteThenRename.Suffix), temp.Combine("aside")));
+                },
+            }));
         }
         Assert.Equal(WriteThenRename.RenameTries - 1, waits);
         Assert.Equal([Name], Snapshot(temp.Path).Keys);
         Assert.Equal(Old, File.ReadAllBytes(temp.Combine(Name)));
+    }
+
+    /// <summary>Which of the calls to Windows is the rename, counted from 0, when a file is replaced.</summary>
+    private static int RenameCall()
+    {
+        using TestFolder temp = new();
+        File.WriteAllBytes(temp.Combine(Name), Old);
+        using SafeNode node = SafeFs.OpenRoot(temp.Path, directory: true);
+        using SafeFs.Faults calls = new();
+        WriteThenRename.Replace(node, Name, New, securityDescriptor: null);
+        return calls.Calls.ToList().IndexOf(SafeFs.NativeCall.Rename);
+    }
+
+    [Theory]
+    [InlineData(5, true)]
+    [InlineData(32, true)]
+    [InlineData(742, false)]   // the library has waited its second for that one
+    [InlineData(112, false)]   // no room
+    public void OnlyAFileInUseIsTriedAgain(int error, bool again)
+    {
+        int rename = RenameCall(), waits = 0;
+        using TestFolder temp = new();
+        File.WriteAllBytes(temp.Combine(Name), Old);
+        using SafeNode node = SafeFs.OpenRoot(temp.Path, directory: true);
+        using (SafeFs.Faults fails = new(rename, error))
+        {
+            Exception? e = Record.Exception(() => WriteThenRename.Replace(node, Name, New, securityDescriptor: null, new ReplaceHooks { Wait = _ => waits++ }));
+            Assert.Equal(again, e is null);
+            Assert.Equal(again ? 2 : 1, fails.Calls.Count(c => c == SafeFs.NativeCall.Rename));
+        }
+        Assert.Equal(again ? 1 : 0, waits);
+        Assert.Equal([Name], Snapshot(temp.Path).Keys);
+        Assert.Equal(again ? New : Old, File.ReadAllBytes(temp.Combine(Name)));
+    }
+
+    /// <summary>The look after the rename fails: the new file is in place, so nothing is tried again and nothing says that it was not.</summary>
+    [Theory]
+    [InlineData(5)]
+    [InlineData(32)]
+    public void ARenameThatCannotBeConfirmedIsNotTriedAgain(int error)
+    {
+        int rename = RenameCall(), waits = 0;
+        using TestFolder temp = new();
+        File.WriteAllBytes(temp.Combine(Name), Old);
+        using SafeNode node = SafeFs.OpenRoot(temp.Path, directory: true);
+        using (SafeFs.Faults fails = new(rename + 1, error))
+        {
+            _ = Assert.Throws<RenameNotConfirmedException>(() => WriteThenRename.Replace(node, Name, New, securityDescriptor: null, new ReplaceHooks { Wait = _ => waits++ }));
+            Assert.Equal(1, fails.Calls.Count(c => c == SafeFs.NativeCall.Rename));
+        }
+        Assert.Equal(0, waits);
+        Assert.Equal([Name], Snapshot(temp.Path).Keys);
+        Assert.Equal(New, File.ReadAllBytes(temp.Combine(Name)));
     }
 
     // ---- the two files the helper rewrites, as the app uses them

@@ -33,12 +33,15 @@ internal sealed class ReplaceHooks
 
     /// <summary>Waits between two tries of the rename (the real wait when null).</summary>
     public Action<TimeSpan>? Wait { get; init; }
+
+    /// <summary>The new file while it is open, from <see cref="ReplaceStep.Made"/> to just before <see cref="ReplaceStep.Renamed"/>: nobody else can open it then, a test included.</summary>
+    public SafeNode? File { get; internal set; }
 }
 
 /// <summary>
 /// Replaces a file in the proxy's folder so a sign-out, restart or power cut leaves either the old file or the new one, never a mix.
-/// The content goes to the name plus <see cref="Suffix"/>, is flushed and read back, then takes the old name in one atomic step
-/// (<see cref="SafeFs.RenameChild"/>). The next write, or removing the folder, clears a leftover from a cut write.
+/// The content goes to the name plus <see cref="Suffix"/>, is flushed and read back, then takes the old name in one atomic step, through the handle it was written
+/// with (<see cref="SafeFs.RenameChild(SafeNode, SafeNode, string, string, bool)"/>): what gets the name is the file that was checked, whatever happens to names meanwhile. The next write, or removing the folder, clears a leftover from a cut write.
 /// Security: only administrators can change the proxy's folder, and every step works by name relative to the folder's handle,
 /// never by a path a link could redirect.
 /// </summary>
@@ -59,11 +62,13 @@ internal static class WriteThenRename
     /// Writes <paramref name="bytes"/> to <paramref name="name"/> in <paramref name="folder"/>, replacing the file there, if there is one.
     /// Nothing under that name changes until the new file is whole and checked, and a failure up to then removes the new file and leaves the name as it was.
     /// A failure in the look at the file afterwards leaves what is under the name in doubt: a caller that can put the old bytes back does so.
+    /// The file is closed again when this returns, so the proxy can open it.
     /// </summary>
     /// <param name="securityDescriptor">Owner and permissions for the new file (from <see cref="SafeFs.FromSddl"/>), or null to inherit the folder's.</param>
     /// <param name="hooks">For tests.</param>
     /// <exception cref="IOException">The new file was not written as given, or could not take the old file's place.</exception>
-    /// <exception cref="UnsafePathException">The file now under the name is not the one that was written and checked.</exception>
+    /// <exception cref="UnsafePathException">What is at the new file's name is a link, has another name too, or is not the file that was written. Nothing was renamed.</exception>
+    /// <exception cref="RenameNotConfirmedException">It took the old file's place, but the look at what is under the name then failed.</exception>
     public static void Replace(SafeNode folder, string name, byte[] bytes, byte[]? securityDescriptor, ReplaceHooks? hooks = null)
     {
         ArgumentNullException.ThrowIfNull(folder);
@@ -74,21 +79,15 @@ internal static class WriteThenRename
         hooks?.After?.Invoke(ReplaceStep.LeftoverGone);
         try
         {
-            string written;
-            using (SafeNode file = SafeFs.CreateChild(folder, beside, directory: false, securityDescriptor))
-            {
-                written = file.FileId;
-                hooks?.After?.Invoke(ReplaceStep.Made);
-                SafeFs.ReplaceAll(file, bytes);   // writes, and flushes to the disk before it returns
-                hooks?.After?.Invoke(ReplaceStep.Written);
-                if (!SafeFs.ReadAll(file, bytes.Length + 1).AsSpan().SequenceEqual(bytes)) { throw new IOException($"{name} was not written as given."); }
-                hooks?.After?.Invoke(ReplaceStep.Checked);
-            }   // closed: a file that is open cannot be renamed
-            Rename(folder, beside, name, hooks);
-            // The file under the name must be the one we wrote and checked, not another dropped at the .new name before the rename.
-            // Only administrators can change the folder, so this is a second line of defence.
-            using SafeNode now = SafeFs.OpenChild(folder, name, directory: false);
-            if (!string.Equals(now.FileId, written, StringComparison.Ordinal)) { throw new UnsafePathException($"{name} is not the file that was written and checked; refused."); }
+            // shared with no one, so nobody can change it or move it away between the check and the rename, and what is renamed is this very file
+            using SafeNode file = SafeFs.CreateChild(folder, beside, directory: false, securityDescriptor, exclusive: true, toRename: true);
+            if (hooks is not null) { hooks.File = file; }
+            hooks?.After?.Invoke(ReplaceStep.Made);
+            SafeFs.ReplaceAll(file, bytes);   // writes, and flushes to the disk before it returns
+            hooks?.After?.Invoke(ReplaceStep.Written);
+            if (!SafeFs.ReadAll(file, bytes.Length + 1).AsSpan().SequenceEqual(bytes)) { throw new IOException($"{name} was not written as given."); }
+            hooks?.After?.Invoke(ReplaceStep.Checked);
+            Rename(folder, file, beside, name, hooks);
         }
         catch
         {
@@ -99,19 +98,23 @@ internal static class WriteThenRename
             }
             throw;
         }
+        finally
+        {
+            if (hooks is not null) { hooks.File = null; }
+        }
         hooks?.After?.Invoke(ReplaceStep.Renamed);
     }
 
-    private static void Rename(SafeNode folder, string from, string to, ReplaceHooks? hooks)
+    private static void Rename(SafeNode folder, SafeNode file, string from, string to, ReplaceHooks? hooks)
     {
         for (int tries = 1; ; tries++)
         {
             try
             {
-                SafeFs.RenameChild(folder, from, to, replace: true);
+                SafeFs.RenameChild(folder, file, from, to, replace: true);
                 return;
             }
-            catch (IOException e) when (tries < RenameTries && e.InnerException is Win32Exception { NativeErrorCode: 5 or 32 })   // access denied, or in use: a reader has the old file open
+            catch (IOException e) when (tries < RenameTries && e.InnerException is Win32Exception { NativeErrorCode: 5 or 32 })   // access denied, or in use: a reader has the old file open. Not SafeFs.StillHeld: that has waited its second already
             {
                 if (hooks?.Wait is { } wait) { wait(RenameWait); }
                 else { Thread.Sleep(RenameWait); }
