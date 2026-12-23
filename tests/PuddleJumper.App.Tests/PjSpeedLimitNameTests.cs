@@ -28,8 +28,8 @@ public sealed class PjSpeedLimitNameTests
     [Fact]
     public void TheSentencesSayItWordForWord()
     {
-        Assert.Equal("A Windows speed limit named SgcLabs-SgcSnowflake is already there, so nothing was changed.", ElevatedReasons.Say(ElevatedWhy.SpeedLimitInTheWay));
-        Assert.Equal("A speed limit named SgcLabs-SgcSnowflake is in the way, so nothing was changed.", ElevatedReasons.OnShow(ElevatedWhy.SpeedLimitInTheWay));
+        Assert.Equal("A speed limit named SgcLabs-SgcSnowflake is in the way, so nothing was changed.", ElevatedReasons.Say(ElevatedWhy.SpeedLimitInTheWay));
+        Assert.Equal("A speed limit named SgcLabs-SgcSnowflake is in the way. Nothing was changed.", ElevatedReasons.OnShow(ElevatedWhy.SpeedLimitInTheWay));
     }
 
     [Fact]

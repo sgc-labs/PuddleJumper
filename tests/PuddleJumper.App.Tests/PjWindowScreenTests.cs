@@ -52,7 +52,7 @@ public sealed class PjWindowScreenTests
         w.UpdateLayout();
         Assert.True(w.ActualHeight <= area.Height + 0.5, $"the window is {w.ActualHeight} tall on a screen {area.Height} tall");
         AssertOnScreen(w, area, w.AClose, "opened");
-        if (top + w.ActualHeight > area.Bottom) { Assert.True(w.Top < top, "it grew past the bottom, so it was moved up"); }   // the case the virtual machine showed
+        if (top + (SeenFrame.Of(w).Bottom - w.Top) > area.Bottom + 0.5) { Assert.True(w.Top < top, "it grew past the bottom, so it was moved up"); }   // the case the virtual machine showed
 
         w.ASmallPrint.IsExpanded = false;   // and closes it again
         Assert.True(Sta.Until(() => w.ActualHeight < closedHeight + 20));
