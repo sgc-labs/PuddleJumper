@@ -236,6 +236,7 @@ public sealed partial class PjSetupWordingTests
         Assert.False(versions.DoneByProgram);   // no value is on, so a setup running as the person need not start anything for it
         Assert.Contains("GitHub", versions.Line, StringComparison.Ordinal);   // to whom
         Assert.Contains("internet address", versions.Line, StringComparison.Ordinal);   // what, as PRIVACY.md says it
+        Assert.DoesNotMatch("(?i)daily|day|24 hours", versions.Line);   // the app asks after each start too
 
         Assert.Equal("Open Puddle Jumper when I sign in to Windows", signIn.Label);
         Assert.Equal(ReleaseChoice.KeyPath, signIn.Key);

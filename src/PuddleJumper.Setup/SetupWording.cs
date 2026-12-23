@@ -45,7 +45,7 @@ internal static class SetupWording
     internal static SetupChoice NewVersions { get; } = new()
     {
         Label = "Check for new versions",
-        Line = "Asks GitHub daily; it sees your internet address.",
+        Line = "GitHub sees your internet address at each check.",
         Key = @"Software\SGC Labs\Puddle Jumper",
         Value = "CheckForNewVersions",
         OnArguments = "--check-for-new-versions=on",
