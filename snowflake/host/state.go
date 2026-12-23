@@ -37,6 +37,18 @@ import (
 // file: past.go. The last 30 days are kept in a fourth: days.go. See
 // docs/snowflake-host-design-notes.md, "When counting began".
 
+// Totals that are lost (PuddleJumper#317). state.json is there and holds no totals this host can
+// use: it is damaged, too long, has values that cannot be true, or a newer host wrote it. Counting
+// then starts at zero, which would start a data limit again too, so with one set the host stays
+// paused until the person starts sharing (NewHost, choice.go). A damaged file is put aside as
+// state.json.bad (badSuffix; one, a later one takes its place), and only once that pause is on the
+// disk (LetGo): until then the file stays and every start finds it. A newer host's file is never
+// moved or written over, so the totals are in memory only and each start loses them again. No file
+// at all is a first start, not a loss. IPv4 and IPv6 traffic are one count here.
+
+// badSuffix is what a damaged state.json's name ends with once it is put aside.
+const badSuffix = ".bad"
+
 // stateVersion 2 added capDay. A version 1 file is read, and its CapDay is the day of its
 // period start; it is written back as version 2.
 const stateVersion = 2
@@ -92,6 +104,10 @@ type Ledger struct {
 	since     int64
 	made      *sinceRecord
 	dropSince bool
+	// lost: state.json was there and its totals could not be used (see the top of this file);
+	// newer: because a newer host wrote it, so it is left alone; bad: it is damaged and still in
+	// its place; letGo: it may be put aside
+	lost, newer, bad, letGo bool
 	// seen is the clock at the last reading (unix seconds), set by roll: while it is before
 	// since, Since gives no time
 	seen int64
@@ -227,7 +243,7 @@ func (l *Ledger) roll(now time.Time) {
 		l.t.PeriodStart = cur
 		l.dirty, l.pastDirty = true, true // the file of past months names the period
 	}
-	if cur > saved {
+	if cur > saved && periodIsDay(cur) { // not the year 10000, which the next start would call damage
 		l.endPeriod(now.Location())
 		l.t.MonthInKB, l.t.MonthOutKB, l.t.MonthConn = 0, 0, 0
 		l.t.PeriodStart = cur
@@ -401,8 +417,11 @@ func loadLedgerPatiently(path string, now time.Time, capGB int64, capDay int, wa
 
 var dayPattern = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
 
-// LoadLedger reads state.json. A missing file starts empty totals; a corrupt one does too
-// and returns an error for the host to log. New totals are made now, for RecordSince. A
+// errStateNewer marks a state.json that a newer host wrote.
+var errStateNewer = errors.New("the state file is a newer version's: it is left as it is, and the totals are not kept through a restart")
+
+// LoadLedger reads state.json. A missing file starts empty totals; one whose totals cannot be used
+// does too, returns an error for the host to log, and Lost says so. New totals are made now, for RecordSince. A
 // file that exists but cannot be opened or read gives errStateUnread, and the host does
 // not start (NewHost). Read totals take their time from the since-file if it matches, and
 // a since-file that does not match is deleted (see the top of this file). A different
@@ -411,6 +430,10 @@ var dayPattern = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
 // unaffected.
 func LoadLedger(path string, now time.Time, capGB int64, capDay int) (*Ledger, error) {
 	l, err := loadTotals(path, now, capGB, capDay)
+	if err != nil && !errors.Is(err, errStateUnread) {
+		l.lost, l.newer = true, errors.Is(err, errStateNewer)
+		l.bad = !l.newer
+	}
 	past, pastErr := readPast(PastPath(path))
 	l.setPast(past, pastErr, now.Location())
 	days, daysErr := readDays(DaysPath(path))
@@ -440,6 +463,12 @@ func loadTotals(path string, now time.Time, capGB int64, capDay int) (*Ledger, e
 	if len(data) > 64*1024 {
 		return l, errors.New("state file is too large, totals start at zero")
 	}
+	var head struct {
+		Version int `json:"version"`
+	}
+	if json.Unmarshal(data, &head) == nil && head.Version > stateVersion {
+		return l, errStateNewer
+	}
 	var t Totals
 	fromV1 := false
 	dec := json.NewDecoder(bytes.NewReader(data))
@@ -457,8 +486,10 @@ func loadTotals(path string, now time.Time, capGB int64, capDay int) (*Ledger, e
 		fromV1 = true
 		l.dirty = true
 	}
-	if t.Version != stateVersion || t.CapDay < 1 || t.CapDay > 28 || t.PeriodStart <= 0 || !dayPattern.MatchString(t.Day) ||
-		t.MonthInKB < 0 || t.MonthOutKB < 0 || t.MonthConn < 0 || t.DayInKB < 0 || t.DayOutKB < 0 || t.DayConn < 0 {
+	if t.Version != stateVersion || t.CapDay < 1 || t.CapDay > 28 || t.PeriodStart <= 0 ||
+		!periodIsDay(t.PeriodStart) || !isDay(t.Day) ||
+		min(t.MonthInKB, t.MonthOutKB, t.MonthConn, t.DayInKB, t.DayOutKB, t.DayConn) < 0 ||
+		max(t.MonthInKB, t.MonthOutKB, t.MonthConn, t.DayInKB, t.DayOutKB, t.DayConn) > pastMaxCount {
 		l.dirty = false
 		return l, errors.New("state file has values out of range, totals start at zero")
 	}
@@ -482,11 +513,11 @@ func loadTotals(path string, now time.Time, capGB int64, capDay int) (*Ledger, e
 // state.json, can be the ones it describes; 0 otherwise (see the top of this file). The time
 // may be later than now: Since holds it back until the clock has passed it. drop says the
 // file is there and is never to be used, so it is to be deleted: it is not the one for these
-// totals, or it could not be read.
+// totals. One that cannot be read now (another program has it open, say) stays for the next start.
 func readSince(path string, t Totals, now time.Time) (since int64, drop bool) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return 0, !errors.Is(err, os.ErrNotExist)
+		return 0, false
 	}
 	if len(data) > 4*1024 {
 		return 0, false
@@ -527,6 +558,37 @@ func sinceMatches(r sinceRecord, day time.Time, t Totals) bool {
 	return t.Day >= r.Day && !periodDay(t.PeriodStart, t.CapDay, day.Location()).Before(PeriodStart(day, t.CapDay))
 }
 
+// Lost says whether state.json was there at the start and its totals could not be used.
+func (l *Ledger) Lost() bool { return l.lost }
+
+// LetGo lets the next RecordSince or Save put a damaged state.json aside and write a new one.
+func (l *Ledger) LetGo() {
+	l.mu.Lock()
+	l.letGo = true
+	l.mu.Unlock()
+}
+
+// kept says whether the state.json on the disk is to stay as it is for now. Caller holds mu.
+func (l *Ledger) kept() bool { return l.newer || l.bad && !l.letGo }
+
+// periodIsDay says whether a period's start is a date the file may hold.
+func periodIsDay(start int64) bool { return isDay(time.Unix(start, 0).UTC().Format(dayLayout)) }
+
+// putAside gives a damaged state.json its other name, once the new one is written in full beside it.
+// Go's Rename replaces a file of that name on Windows too.
+func (l *Ledger) putAside(path string) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if !l.bad {
+		return nil
+	}
+	if err := os.Rename(path, path+badSuffix); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("putting the damaged %s aside: %w", filepath.Base(path), rootCause(err))
+	}
+	l.bad = false
+	return nil
+}
+
 // Since is when the totals were first made (unix seconds), or 0 when that is not known, or
 // while the clock at its last reading is before it.
 func (l *Ledger) Since() int64 {
@@ -542,10 +604,15 @@ func (l *Ledger) Since() int64 {
 // a since-file never describes totals not on disk. It deletes the old since-file first, so
 // if a later step fails the next start gives no time rather than a wrong one. If that
 // delete fails, nothing is written and each Save retries it before writing state.json.
-// It does nothing for totals read from state.json, or once it has succeeded.
+// It does nothing for totals read from state.json, while a state.json is there that is to stay
+// (kept), or once it has succeeded.
 func (l *Ledger) RecordSince(statePath string) error {
 	l.mu.Lock()
 	made := l.made
+	if made != nil && l.kept() {
+		l.dropSince = l.bad // of the damaged totals: it goes with them, once they may be put aside
+		made = nil
+	}
 	l.mu.Unlock()
 	if made == nil {
 		return nil
@@ -585,7 +652,8 @@ func (l *Ledger) Save(path string, force bool) error {
 // a period or a day that ends during the writing is in none. Each is written through a temporary file
 // in the same folder, then renamed, so a crash never leaves a half-written file; and only when
 // something changed (state.json also when force is set). A since-file that is to be deleted
-// (dropSince) is deleted before state.json is written (see the top of this file).
+// (dropSince) is deleted before state.json is written (see the top of this file). A state.json that
+// is to stay as it is (kept) is not written, nor its since-file touched.
 func (l *Ledger) save(path string, force bool) (pastErr, err error) {
 	l.readPastAgain(path)
 	l.readDaysAgain(path)
@@ -593,7 +661,7 @@ func (l *Ledger) save(path string, force bool) (pastErr, err error) {
 	past, perr := l.pastData()
 	days, derr := l.daysData()
 	drop := l.dropSince
-	write := l.dirty || force || drop
+	write := (l.dirty || force || drop) && !l.kept()
 	var data []byte
 	if write {
 		if data, err = json.MarshalIndent(l.t, "", "  "); err == nil {
@@ -606,15 +674,21 @@ func (l *Ledger) save(path string, force bool) (pastErr, err error) {
 		return pastErr, err
 	}
 	var dropErr error
-	if drop {
-		if dropErr = os.Remove(SincePath(path)); dropErr == nil || errors.Is(dropErr, os.ErrNotExist) {
-			dropErr = nil
-			l.mu.Lock()
-			l.dropSince = false
-			l.mu.Unlock()
+	err = writeReplacingAfter(path, ".state-*.tmp", append(data, '\n'), func() error {
+		if err := l.putAside(path); err != nil {
+			return err
 		}
-	}
-	if err = writeReplacing(path, ".state-*.tmp", append(data, '\n')); err != nil {
+		if drop {
+			if dropErr = os.Remove(SincePath(path)); dropErr == nil || errors.Is(dropErr, os.ErrNotExist) {
+				dropErr = nil
+				l.mu.Lock()
+				l.dropSince = false
+				l.mu.Unlock()
+			}
+		}
+		return nil
+	})
+	if err != nil {
 		l.mu.Lock()
 		l.dirty = true
 		l.mu.Unlock()
@@ -628,6 +702,12 @@ func (l *Ledger) save(path string, force bool) (pastErr, err error) {
 // A failure names the file and Windows' reason, never the temporary file, whose name is new
 // each time: the same failure reads the same, so the host can say it once (saveTotals).
 func writeReplacing(path, pattern string, data []byte) error {
+	return writeReplacingAfter(path, pattern, data, nil)
+}
+
+// writeReplacingAfter is writeReplacing with one thing done once the new content is safely on the
+// disk and before it takes the name: if that fails, the file at path stays, and its error is given.
+func writeReplacingAfter(path, pattern string, data []byte, before func() error) error {
 	tmp, err := os.CreateTemp(filepath.Dir(path), pattern)
 	if err != nil {
 		return fmt.Errorf("writing %s: %w", filepath.Base(path), rootCause(err))
@@ -639,6 +719,12 @@ func writeReplacing(path, pattern string, data []byte) error {
 	}
 	if cerr := tmp.Close(); err == nil {
 		err = cerr
+	}
+	if err == nil && before != nil {
+		if err := before(); err != nil {
+			os.Remove(name)
+			return err
+		}
 	}
 	if err == nil {
 		err = os.Rename(name, path)

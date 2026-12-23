@@ -118,6 +118,12 @@ func TestStoppedFileIsMadeOnceAndDeleted(t *testing.T) {
 // on this PC's loopback address; stop ends its status page.
 func newTestHost(t *testing.T, dir string) (h *Host, stop func()) {
 	t.Helper()
+	return newTestHostWith(t, dir, "")
+}
+
+// newTestHostWith is newTestHost with more lines in the settings.
+func newTestHostWith(t *testing.T, dir, more string) (h *Host, stop func()) {
+	t.Helper()
 	ln, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -125,7 +131,7 @@ func newTestHost(t *testing.T, dir string) (h *Host, stop func()) {
 	port := ln.Addr().(*net.TCPAddr).Port
 	ln.Close()
 	conf := filepath.Join(dir, "snowflake.conf")
-	text := fmt.Sprintf("MetricsPort=%d\nTestRun=1\nBroker=http://127.0.0.1:9/\nRelay=ws://127.0.0.1:9/\nStun=stun:127.0.0.1:9\nNatProbe=http://127.0.0.1:9/probe\n", port)
+	text := fmt.Sprintf("MetricsPort=%d\nTestRun=1\nBroker=http://127.0.0.1:9/\nRelay=ws://127.0.0.1:9/\nStun=stun:127.0.0.1:9\nNatProbe=http://127.0.0.1:9/probe\n%s", port, more)
 	if err := os.WriteFile(conf, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}

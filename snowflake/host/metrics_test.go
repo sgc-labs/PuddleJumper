@@ -196,7 +196,7 @@ func TestMetricsStates(t *testing.T) {
 	}
 	// people now shows 0 while paused, whatever the counters say
 	hc.status.clientEvent(true)
-	for _, s := range []string{StatePausedUser, StatePausedBattery, StatePausedMetered, StatePausedCap, StateOff, StateError} {
+	for _, s := range []string{StatePausedUser, StatePausedBattery, StatePausedMetered, StatePausedCap, StatePausedTotals, StateOff, StateError} {
 		hc.status.setState(s)
 		_, page = getPage(t, h, "GET", "127.0.0.1:9981", "/metrics")
 		if !strings.Contains(page, "sgc_snowflake_clients 0") || !strings.Contains(page, `sgc_snowflake_state{state="`+s+`"} 1`) {

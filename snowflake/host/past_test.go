@@ -288,6 +288,7 @@ func TestPastSurvivesNewTotals(t *testing.T) {
 	if err == nil {
 		t.Fatal("a corrupt state.json was not said")
 	}
+	l.LetGo()
 	if err := l.RecordSince(path); err != nil {
 		t.Fatal(err)
 	}

@@ -13,6 +13,7 @@ const (
 	StateStarting      = "starting"
 	StateRunning       = "running"
 	StatePausedUser    = "paused_user"
+	StatePausedTotals  = "paused_totals"
 	StatePausedBattery = "paused_battery"
 	StatePausedMetered = "paused_metered"
 	StatePausedCap     = "paused_cap"

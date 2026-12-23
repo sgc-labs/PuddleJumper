@@ -50,12 +50,18 @@ func openCappedFile(path string, max int64) (*cappedFile, error) {
 }
 
 // newCappedFile is openCappedFile for a log that may be switched off: when it is, nothing
-// is created or opened, so a folder that holds no log stays so.
+// is created or opened, so a folder that holds no log stays so. One that cannot be opened now
+// (a folder has its name, another program holds it) comes back with the error and is opened by
+// the first write that can: what is written before that is lost, and sharing goes on.
 func newCappedFile(path string, max int64, keep bool) (*cappedFile, error) {
 	if !keep {
 		return &cappedFile{path: path, max: max, off: true}, nil
 	}
-	return openCappedFile(path, max)
+	c, err := openCappedFile(path, max)
+	if err != nil {
+		c = &cappedFile{path: path, max: max}
+	}
+	return c, err
 }
 
 // setKeep switches the log off (the file is closed at once, so it can be deleted, and what is

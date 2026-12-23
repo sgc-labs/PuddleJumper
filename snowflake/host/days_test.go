@@ -478,8 +478,8 @@ func TestPastDaysFullAndTheClockStartsBehind(t *testing.T) {
 	}
 }
 
-// A day in state.json that is no date, and a clock in the year 10000, never reach the file, which
-// could not be read again.
+// A day in state.json that is no date is damage, so its count is lost; neither it nor a clock in the
+// year 10000 ever reaches the file, which could not be read again.
 func TestPastDaysNoSuchDate(t *testing.T) {
 	l, path := newDays(t, dec(1, 8, 0))
 	l.Add(dec(1, 8, 0), 1, 0, 1)
@@ -494,12 +494,15 @@ func TestPastDaysNoSuchDate(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := 0; i < 3; i++ {
-		l = mustLoad(t, path, dec(3, 8+i, 0), 1)
+		if l, err = LoadLedger(path, dec(3, 8+i, 0), 0, 1); l.Lost() != (i == 0) {
+			t.Fatalf("load %d: lost %v, %v", i+1, l.Lost(), err)
+		}
+		l.LetGo()
 		l.Add(dec(3, 8+i, 0), 4, 0, 1)
-		l.Add(time.Date(10000, 1, 1, 0, i, 0, 0, time.Local), 8, 0, 1)
+		l.Add(time.Date(10000, 2, 1, 0, i, 0, 0, time.Local), 8, 0, 1)
 		mustSave(t, l, path)
 	}
-	wantDays(t, mustLoad(t, path, dec(4, 8, 0), 1), dec(4, 8, 0), PastDay{"2026-12-01", 1, 1}, PastDay{"2026-12-02", 2, 1}, PastDay{"2026-12-03", 12, 3})
+	wantDays(t, mustLoad(t, path, dec(4, 8, 0), 1), dec(4, 8, 0), PastDay{"2026-12-01", 1, 1}, PastDay{"2026-12-02", 2, 1}, PastDay{"2026-12-03", 36, 6})
 }
 
 // Travel west over midnight: the date comes again and its entry goes on.

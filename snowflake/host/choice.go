@@ -21,6 +21,13 @@ import (
 // argument below) and deletes it when they continue (the Continue control). It reads it once,
 // as it starts, before any run: a host that finds it starts stopped and stays so.
 //
+// The host makes the file itself in one case (PuddleJumper#317): the totals were lost (state.go)
+// while a data limit is set. Nobody can then say how much of the month's limit is used, so sharing
+// waits for the person, through every restart, until they start it, once. The file then holds the
+// word lostText in place of a time. An older host and the app's helper read that as a stop with no
+// time, so going back to an older version stays stopped, and removing sharing removes this file as
+// before.
+//
 // Who can change it is who can change the file or send those controls. The data folder lets
 // only this service, administrators and SYSTEM write; the one account that may see sharing's
 // numbers can read it, and nobody else can. The controls and a start are for administrators,
@@ -44,6 +51,12 @@ const stoppedName = "stopped"
 // while the service was not running, so there was nothing to pause. It can only turn sharing
 // off; any other argument is ignored.
 const startStoppedArg = "stopped"
+
+// lostText is what the file holds when the host made it because the totals were lost.
+const lostText = "totals-lost\n"
+
+// resetText is what the app's helper puts in the file when the settings could not be read back.
+const resetText = "settings-reset\n"
 
 // maxStoppedSize is more than a time in seconds needs; a longer file's time is not read.
 const maxStoppedSize = 32
@@ -93,6 +106,21 @@ func readStopped(dataDir string, now time.Time) (stopped bool, since int64, err 
 	return true, n, nil
 }
 
+// stoppedForLost says whether the file that is there holds lostText.
+func stoppedForLost(dataDir string) bool { return stopSays(dataDir, lostText) }
+
+// stopSays says whether the file that is there holds this text. One that cannot be read is a stop
+// all the same (readStopped); only the reason is not known then.
+func stopSays(dataDir, text string) bool {
+	path := stoppedPath(dataDir)
+	fi, err := lstat(path)
+	if err != nil || !fi.Mode().IsRegular() || fi.Size() != int64(len(text)) {
+		return false
+	}
+	data, err := os.ReadFile(path)
+	return err == nil && string(data) == text
+}
+
 // writeStopped makes the file, if it is not there, and has Windows write it to the disk
 // before it returns. The file is made under its own name, not written beside and renamed:
 // the name is the state, and an empty file is made even on a full disk. Nothing here ever
@@ -104,8 +132,44 @@ func readStopped(dataDir string, now time.Time) (stopped bool, since int64, err 
 // earlier try could not have written to the disk. Otherwise a file that is there is left as
 // it is, with its time: the name is there, which is the state. So is a name that is not a
 // file, and a file that cannot be opened to take a new time. A time that could not be
-// written is not an error: one cut short reads as not known (stoppedFloor).
+// written is not an error: one cut short reads as not known (stoppedFloor). A file that says the
+// totals were lost keeps saying so: a stop on top of it changes nothing until sharing is started.
 func writeStopped(dataDir string, since int64, fresh bool) error {
+	return writeStop(dataDir, stopTime(since), fresh && !stoppedForLost(dataDir))
+}
+
+// writeStoppedAnew is writeStopped for a stop made while sharing was started: whatever a file that
+// could not be deleted at that start says is over.
+func writeStoppedAnew(dataDir string, since int64, fresh bool) error {
+	return writeStop(dataDir, stopTime(since), fresh)
+}
+
+func stopTime(since int64) string {
+	if since > 0 {
+		return strconv.FormatInt(since, 10) + "\n"
+	}
+	return ""
+}
+
+var errLostNotKept = errors.New("why sharing waits could not be written")
+
+// writeStoppedLost is writeStopped for totals that were lost, over a stop of the person's too: that
+// one stands as well, and what they are to know first is this. Here the word matters, not only the
+// name: without it the damaged file must stay, so an error says that it is not there.
+func writeStoppedLost(dataDir string) error {
+	if stoppedForLost(dataDir) {
+		return nil
+	}
+	if err := writeStop(dataDir, lostText, true); err != nil {
+		return err
+	}
+	if !stoppedForLost(dataDir) {
+		return errLostNotKept
+	}
+	return nil
+}
+
+func writeStop(dataDir, text string, fresh bool) error {
 	path := stoppedPath(dataDir)
 	flags := os.O_WRONLY | os.O_CREATE | os.O_EXCL
 	there := false
@@ -122,9 +186,7 @@ func writeStopped(dataDir string, since int64, fresh bool) error {
 		}
 		return err
 	}
-	if since > 0 {
-		f.WriteString(strconv.FormatInt(since, 10) + "\n")
-	}
+	f.WriteString(text)
 	err = fsync(f)
 	if cerr := f.Close(); err == nil {
 		err = cerr

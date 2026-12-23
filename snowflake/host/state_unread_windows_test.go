@@ -14,13 +14,16 @@ import (
 )
 
 // holdAlone opens a file as a program that lets no one else open it does, and returns how to let go.
-func holdAlone(t *testing.T, path string) func() {
+func holdAlone(t *testing.T, path string) func() { return holdOpen(t, path, 0) }
+
+// holdOpen opens path, letting other programs do only what share says.
+func holdOpen(t *testing.T, path string, share uint32) func() {
 	t.Helper()
 	name, err := syscall.UTF16PtrFromString(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := syscall.CreateFile(name, syscall.GENERIC_READ, 0, nil, syscall.OPEN_EXISTING, syscall.FILE_ATTRIBUTE_NORMAL, 0)
+	h, err := syscall.CreateFile(name, syscall.GENERIC_READ, share, nil, syscall.OPEN_EXISTING, syscall.FILE_ATTRIBUTE_NORMAL, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

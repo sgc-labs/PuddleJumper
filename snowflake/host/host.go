@@ -110,6 +110,8 @@ type Host struct {
 	// and what the log last said about saving it ("" for saved)
 	stoppedSince  int64
 	freshStop     bool // a stop made in this process whose time is not in the file yet
+	stopAnew      bool // the last stop was made while sharing was started (writeStoppedAnew)
+	totalsLost    bool // stopped because the totals were lost with a data limit set (choice.go)
 	choiceUnread  bool // stopped only because the file could not be asked about at the start
 	choiceSaved   bool
 	choiceSaid    string
@@ -320,16 +322,17 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	if err := os.MkdirAll(h.dataDir, 0o750); err != nil {
 		return nil, err
 	}
-	h.logFile, err = newCappedFile(filepath.Join(h.dataDir, "snowflake.log"), maxLogSize, cfg.KeepLogs)
-	if err != nil {
-		return nil, err
-	}
+	var logErr error
+	h.logFile, logErr = newCappedFile(filepath.Join(h.dataDir, "snowflake.log"), maxLogSize, cfg.KeepLogs)
 	var out io.Writer = h.logFile
 	if console != nil {
-		out = io.MultiWriter(h.logFile, console)
+		out = io.MultiWriter(console, h.logFile) // a log that cannot be opened must not keep the lines from the terminal
 	}
 	log.SetFlags(log.LstdFlags | log.LUTC)
 	log.SetOutput(&safelog.LogScrubber{Output: &logSink{out: out, st: h.status}})
+	if logErr != nil {
+		log.Printf("host: the log could not be opened, and is tried again at each line: %v", rootCause(logErr))
+	}
 
 	now := h.now()
 	h.ledger, err = loadLedgerPatiently(h.statePath(), now, cfg.CapGB, cfg.CapDay, time.Sleep)
@@ -342,6 +345,11 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	}
 	if err != nil {
 		log.Printf("host: %v", err)
+	}
+	if h.ledger.Lost() && cfg.CapGB > 0 {
+		h.pauseForLost() // before the damaged file is put aside: until then every start finds it
+	} else {
+		h.ledger.LetGo()
 	}
 	if err := h.ledger.RecordSince(h.statePath()); err != nil {
 		log.Printf("host: could not record when the totals were made: %v", err)
@@ -454,7 +462,13 @@ func (h *Host) Changed() <-chan struct{} { return h.changed }
 // The log's own "paused" line follows the start line, as after a pause, so that whoever reads
 // the log sees a start that did not share.
 func (h *Host) readChoice(now time.Time) {
+	if h.totalsLost { // pauseForLost has just made it so, and said whether it is in the folder
+		log.Printf("host: paused")
+		h.status.setChoice(h.choiceSaved, 0)
+		return
+	}
 	stopped, since, err := readStopped(h.dataDir, now)
+	h.totalsLost = stopped && err == nil && stoppedForLost(h.dataDir)
 	h.userPaused, h.stoppedSince, h.choiceSaved, h.choiceUnread = stopped, since, err == nil, err != nil
 	if err != nil {
 		h.choiceSaid = err.Error()
@@ -464,6 +478,20 @@ func (h *Host) readChoice(now time.Time) {
 		log.Printf("host: paused")
 	}
 	h.status.setChoice(h.choiceSaved, h.stoppedSince)
+}
+
+// pauseForLost stops sharing because the totals were lost with a data limit set (state.go), until
+// the person starts it. Call it as the host starts. The damaged file is let go once the stop is in
+// the data folder; until then each save of the choice tries again (saveChoice). A stop that says the
+// settings were reset is left as it is, for that is to be known first: sharing waits already, and the
+// damaged file stays in its place, so a later start finds it again unless sharing was started.
+func (h *Host) pauseForLost() {
+	if stopSays(h.dataDir, resetText) {
+		return
+	}
+	log.Printf("host: how much of the data limit is used is not known any more: sharing waits until it is started")
+	h.userPaused, h.totalsLost, h.stoppedSince = true, true, 0
+	h.saveChoice()
 }
 
 // rereadChoice asks again whether sharing was stopped, after a start that could not tell
@@ -481,6 +509,7 @@ func (h *Host) rereadChoice() {
 	}
 	h.choiceUnread, h.choiceSaved, h.choiceSaid = false, true, ""
 	h.userPaused, h.stoppedSince = stopped, since
+	h.totalsLost = stopped && stoppedForLost(h.dataDir)
 	if stopped {
 		log.Printf("host: whether sharing was stopped can be read now: it was")
 	} else {
@@ -504,7 +533,10 @@ func (h *Host) StartStopped() { h.command("pause") }
 func (h *Host) AfterRun(cmd string) error {
 	switch cmd {
 	case "pause":
-		return writeStopped(h.dataDir, h.now().Unix(), !h.userPaused)
+		if !h.userPaused {
+			return writeStoppedAnew(h.dataDir, h.now().Unix(), true)
+		}
+		return writeStopped(h.dataDir, h.now().Unix(), false)
 	case "continue":
 		return clearStopped(h.dataDir)
 	}
@@ -550,8 +582,17 @@ func (h *Host) saveChoice() {
 		return
 	}
 	var err error
-	if h.userPaused {
-		if err = writeStopped(h.dataDir, h.stoppedSince, h.freshStop); err == nil {
+	if h.totalsLost {
+		if err = writeStoppedLost(h.dataDir); err == nil {
+			h.freshStop = false
+			h.ledger.LetGo()
+		}
+	} else if h.userPaused {
+		write := writeStopped
+		if h.stopAnew {
+			write = writeStoppedAnew
+		}
+		if err = write(h.dataDir, h.stoppedSince, h.freshStop); err == nil {
 			h.freshStop = false
 		}
 	} else {
@@ -609,7 +650,7 @@ func (h *Host) command(c string) {
 			log.Printf("host: paused")
 		}
 		if !h.userPaused || h.choiceUnread {
-			h.stoppedSince, h.freshStop = h.now().Unix(), true
+			h.stoppedSince, h.freshStop, h.stopAnew = h.now().Unix(), true, !h.userPaused
 		}
 		h.userPaused, h.choiceUnread = true, false
 		h.saveChoice()
@@ -617,7 +658,8 @@ func (h *Host) command(c string) {
 		if h.userPaused {
 			log.Printf("host: resumed")
 		}
-		h.userPaused, h.stoppedSince, h.freshStop, h.choiceUnread = false, 0, false, false
+		h.userPaused, h.stoppedSince, h.freshStop, h.choiceUnread, h.totalsLost = false, 0, false, false, false
+		h.ledger.LetGo() // the person has chosen: a damaged totals file has nothing more to say
 		h.saveChoice()
 	case "reload":
 		h.reload()
@@ -1002,6 +1044,8 @@ func (h *Host) state() string {
 	switch {
 	case !h.cfg.Enabled:
 		return StateOff
+	case h.totalsLost:
+		return StatePausedTotals
 	case h.userPaused:
 		return StatePausedUser
 	case h.capPaused:

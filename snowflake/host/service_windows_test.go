@@ -44,6 +44,12 @@ func startSvc(t *testing.T, onHost func(*Host)) *svcHarness {
 // being made: the caller reads the states that follow StartPending.
 func startSvcIn(t *testing.T, dir string, args []string, onHost func(*Host)) *svcHarness {
 	t.Helper()
+	return startSvcWith(t, dir, args, "Enabled=0\n", onHost)
+}
+
+// startSvcWith is startSvcIn with these settings after the port.
+func startSvcWith(t *testing.T, dir string, args []string, conf string, onHost func(*Host)) *svcHarness {
+	t.Helper()
 	ln, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -52,7 +58,7 @@ func startSvcIn(t *testing.T, dir string, args []string, onHost func(*Host)) *sv
 	ln.Close()
 	x := &svcHarness{t: t, conf: filepath.Join(dir, "snowflake.conf"),
 		req: make(chan svc.ChangeRequest), st: make(chan svc.Status, 16), ret: make(chan [2]uint64, 1)}
-	x.write(fmt.Sprintf("MetricsPort=%d\nEnabled=0\n", port))
+	x.write(fmt.Sprintf("MetricsPort=%d\n%s", port, conf))
 	got := make(chan *Host, 1)
 	s := &service{path: x.conf,
 		newHost: func(p string) (*Host, error) { return NewHost(p, nil) },

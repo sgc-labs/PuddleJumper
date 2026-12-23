@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 	_ "time/tzdata" // the DST tests need real zones on any test machine
@@ -794,6 +795,7 @@ func TestLedgerSinceFileMadeWithNewTotalsAndKept(t *testing.T) {
 	if err == nil {
 		t.Fatal("corrupt file: no error")
 	}
+	l4.LetGo()
 	if err := l4.RecordSince(path); err != nil {
 		t.Fatal(err)
 	}
@@ -962,18 +964,16 @@ func TestLedgerSinceFileDroppedWhenTheTotalsCannotBeIt(t *testing.T) {
 		}
 	}
 
-	// one that cannot be read cannot be checked, so it goes too; one that cannot be deleted
-	// at once is deleted at the next Save, and state.json is written all the same
-	path := writeSinceAndState(t, "", state(2, 1, time.Unix(dec1, 0), "2026-12-04"))
-	if err := os.MkdirAll(filepath.Join(SincePath(path), "x"), 0o700); err != nil { // cannot be read, and a folder that is not empty cannot be deleted
-		t.Fatal(err)
-	}
+	// one that cannot be deleted at once is deleted at the next Save, and state.json is written
+	// all the same
+	path := writeSinceAndState(t, since, state(2, 1, time.Unix(dec1, 0), "2026-12-04"))
+	release := holdOpen(t, SincePath(path), syscall.FILE_SHARE_READ) // it can be read, not deleted
 	l, err := LoadLedger(path, now, 100, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if l.Since() != 0 {
-		t.Fatalf("a since-file that cannot be read: since %d", l.Since())
+		t.Fatalf("a since-file of other totals: since %d", l.Since())
 	}
 	if err := l.Save(path, false); err == nil {
 		t.Fatal("a since-file that could not be deleted: no error")
@@ -981,12 +981,7 @@ func TestLedgerSinceFileDroppedWhenTheTotalsCannotBeIt(t *testing.T) {
 	if o := readAsOlderHost(t, path); o.Day != "2026-12-10" {
 		t.Fatalf("state.json not written: %+v", o)
 	}
-	if err := os.RemoveAll(SincePath(path)); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(SincePath(path), []byte(since), 0o600); err != nil { // readable now, and it would fit the saved totals
-		t.Fatal(err)
-	}
+	release() // it would fit the saved totals now
 	if err := l.Save(path, false); err != nil {
 		t.Fatal(err)
 	}
