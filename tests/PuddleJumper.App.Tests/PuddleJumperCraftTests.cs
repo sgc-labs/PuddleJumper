@@ -14,7 +14,9 @@ namespace PuddleJumper.App.Tests;
 /// <summary>The craft by itself, for the picture at the top of a window, and the mark for the title bar.</summary>
 public sealed class PuddleJumperCraftTests
 {
-    private static readonly BrandMode[] s_modes = [BrandMode.Light, BrandMode.Dark, BrandMode.HighContrast];
+    private static readonly BrandMode[] s_modes = [BrandMode.Light, BrandMode.Dark, BrandMode.HighContrast], s_coloured = [BrandMode.Light, BrandMode.Dark];
+    private static readonly bool[] s_both = [true, false];
+    private static readonly double[] s_scales = [1.0, 1.25, 1.5, 2.0];
 
     private static CraftLook Look(BrandMode mode, bool flying) => new(mode, flying, Brushes.White, Brushes.Black);
 
@@ -29,7 +31,7 @@ public sealed class PuddleJumperCraftTests
     {
         foreach (BrandMode mode in s_modes)
         {
-            foreach (bool flying in new[] { true, false })
+            foreach (bool flying in s_both)
             {
                 Drawing craft = PuddleJumper.App.PuddleJumperCraft.Draw(Look(mode, flying));
                 Assert.True(craft.IsFrozen);
@@ -60,7 +62,7 @@ public sealed class PuddleJumperCraftTests
     public void TheEngineGlowsOnlyOnItsWayAndTheParkedCraftIsGrey() => Sta.Run(() =>
     {
         Color orange = PjMark.Hex("#E76624"), blue = PjMark.Hex("#338CED");
-        foreach (BrandMode mode in new[] { BrandMode.Light, BrandMode.Dark })
+        foreach (BrandMode mode in s_coloured)
         {
             List<GeometryDrawing> flying = Parts(PuddleJumper.App.PuddleJumperCraft.Draw(Look(mode, true))), parked = Parts(PuddleJumper.App.PuddleJumperCraft.Draw(Look(mode, false)));
             Assert.Single(flying, p => Fill(p) == orange);
@@ -72,7 +74,7 @@ public sealed class PuddleJumperCraftTests
     [Fact]
     public void InHighContrastItIsWindowsTwoColours() => Sta.Run(() =>
     {
-        foreach (bool flying in new[] { true, false })
+        foreach (bool flying in s_both)
         {
             Assert.All(Parts(PuddleJumper.App.PuddleJumperCraft.Draw(Look(BrandMode.HighContrast, flying))), p => Assert.True(p.Brush == Brushes.White || p.Brush == Brushes.Black));
         }
@@ -92,7 +94,7 @@ public sealed class PuddleJumperCraftTests
         if (contrast) { Assert.All(parts.Skip(1), p => Assert.Equal(SystemColors.WindowTextColor, ((SolidColorBrush)(p.Brush ?? p.Pen.Brush)).Color)); }
         else { Assert.Contains(parts, p => p.Pen?.Brush is SolidColorBrush b && b.Color == PjMark.Hex("#338CED")); }
         // 16 of the bar's points: it is seen, and it reaches the edges of its room
-        foreach (double scale in new[] { 1.0, 1.25, 1.5, 2.0 })
+        foreach (double scale in s_scales)
         {
             int side = (int)(16 * scale);
             DrawingVisual v = new();
@@ -119,7 +121,7 @@ public sealed class PuddleJumperCraftTests
             int x = 0;
             foreach (BrandMode mode in s_modes)
             {
-                foreach (bool flying in new[] { true, false })
+                foreach (bool flying in s_both)
                 {
                     dc.DrawRectangle(new SolidColorBrush(PjMark.Hex(mode == BrandMode.Light ? "#E1E9F3" : mode == BrandMode.Dark ? "#0A0D12" : "#000000")), null, new Rect(x, 40, 106, 90));
                     dc.PushTransform(new TranslateTransform(x + 50, 85));

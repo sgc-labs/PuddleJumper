@@ -265,11 +265,6 @@ public sealed partial class WindowLookTests
             about.Close();
             settings.Close();
             main.Close();
-
-            PuddleJumper.App.ConnectionsWindow connections = ConnectionsScenes.With(ConnectionsScenes.Full);
-            PjLooks.Dress(connections, theme);
-            connections.MaxHeight = height;
-            CheckFits(connections, where + " Connections", scale, theme, [connections.AClose], connections.AScroll);
             connections.Close();
         }
     });
@@ -340,6 +335,12 @@ public sealed partial class WindowLookTests
             main.MaxHeight = height;
             CheckFits(main, where + " Main", scale, theme, [main.AAction, main.ASettings, main.AAbout], main.AScroll);
             main.Close();
+
+            PuddleJumper.App.ConnectionsWindow connections = ConnectionsScenes.With(ConnectionsScenes.Full);
+            PjLooks.Dress(connections, theme);
+            connections.MaxHeight = height;
+            CheckFits(connections, where + " Connections", scale, theme, [connections.AClose], connections.AScroll);
+            connections.Close();
         }
     });
 
