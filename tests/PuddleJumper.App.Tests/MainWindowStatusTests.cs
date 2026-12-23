@@ -1173,7 +1173,9 @@ public sealed class MainWindowStatusTests
             Assert.True(w.ARelease.IsVisible);
             object main = w.FindResource(ActionButton.MainStyleKey);
             Button[] shown = [.. Looks.Walk(w).OfType<Button>().Where(b => b.IsVisible && b.Content is string)];
-            Assert.Same(w.AAction, Assert.Single(shown, b => ReferenceEquals(b.Style, main)));   // the line has links only
+            Button[] lead = [.. shown.Where(b => ReferenceEquals(b.Style, main))];
+            if (state == Design.MainMockState.NeedsAdministrator) { Assert.Empty(lead); }   // this account can start nothing, and the line has links only
+            else { Assert.Same(w.AAction, Assert.Single(lead)); }
             Assert.Equal(shown.Length, shown.Select(b => (string)b.Content).Distinct().Count());
             w.Close();
         }
