@@ -15,6 +15,7 @@ For the people who decide whether Puddle Jumper may be used at work, and who ins
 ## Which Windows
 
 - 64-bit Windows 11, or Windows 10 version 1607 or later, on an Intel or AMD processor. Windows 11 on Arm is untested, and Windows 10 on Arm can't run it. Windows 10 2004 to 22H2 need an update number of 5007 or higher. Setup refuses anything older and changes nothing.
+- Windows in S mode can't run Puddle Jumper.
 - Setup needs .NET Framework 4.8. Windows 11, and Windows 10 from version 1903, have it. Windows 10 LTSC 1607 and 1809 may not: install it first. The .NET the app runs on comes with it.
 - Tested on one Windows 11 PC, and in virtual machines on Windows 10 22H2, Windows 11 Home and Windows 11 Enterprise. Windows 10 LTSC 1809 and 21H2 are not tested.
 - Microsoft's support for Windows 10 22H2 ended on 14 October 2025. On Windows 10, .NET supports only the LTSC versions.

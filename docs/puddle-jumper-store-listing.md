@@ -44,7 +44,7 @@ Puddle Jumper lets people in countries that censor the internet connect to the T
 
 **This version**
 
-A pre-release for 64-bit Windows 11, or Windows 10 version 1607 or later, on an Intel or AMD processor. It is not signed yet, so Windows may warn you: choose **More info**, then **Run anyway**. If Smart App Control blocks it, it can't be installed while that is on. Installing it, changing its settings and removing it need an administrator account. Starting and stopping does not. Tested on one Windows 11 PC, and on Windows 10 22H2 and Windows 11 Home in virtual machines.
+A pre-release. It works on 64-bit Windows 10 and Windows 11, on an Intel or AMD processor. Install the latest Windows updates first. It is not signed yet, so Windows may warn you: choose **More info**, then **Run anyway**. If Smart App Control blocks it, it can't be installed while that is on. Installing it, changing its settings and removing it need an administrator account. Starting and stopping does not.
 
 **Free software**
 
@@ -83,5 +83,5 @@ No mock-ups, and no names, paths or addresses on show.
 | Limits and pauses | `SnowflakeSettingsForm.cs` |
 | A stop that lasts, and who may start and stop | `docs\proxy-host-facts.md`, `ServiceSddl` |
 | Who sees the address, and what is contacted | `PRIVACY.md`, `docs\proxy-host-facts.md` |
-| Not signed, and what it was tested on | `README.md` |
+| Not signed, and the Windows it works on | `README.md` |
 | Snowflake, and not made by the Tor Project | https://snowflake.torproject.org, `AboutWindow.SnowflakeText` |

@@ -172,7 +172,7 @@ The table goes in #3. For each company that flags a file, a false-positive repor
 
 ## 13. After the release
 
-**Every public page, in the same piece of work.** A public page describes what is on the Releases page, not unreleased work. Read each again: `README.md` (version, file name, tested Windows, how to update), `src\PuddleJumper.App\README.md`, `SECURITY.md`, `CONTRIBUTING.md`, `THIRD-PARTY-NOTICES.md`, `docs\for-it-departments.md`, the shared library's `README.md` and notices, and the organisation's profile page. The 0.8.0 beta's page stays as published: its line "To update, install the next version over this one." is still true.
+**Every public page, in the same piece of work.** A public page describes what is on the Releases page, not unreleased work. Read each again: `README.md` (version, file name, the Windows it works on, how to update), `src\PuddleJumper.App\README.md`, `SECURITY.md`, `CONTRIBUTING.md`, `THIRD-PARTY-NOTICES.md`, `docs\for-it-departments.md`, the shared library's `README.md` and notices, and the organisation's profile page. The 0.8.0 beta's page stays as published: its line "To update, install the next version over this one." is still true.
 
 **Signing**, once SignPath accepts the project. It needs a build made by GitHub Actions, so the release workflow and its attestations come with it.
 - The order is WiX's: the setup window and the MSI are signed before the setup program is built. Then its engine is taken out (`wix burn detach`), signed and put back (`wix burn reattach`), and the whole setup program is signed last. Whether SignPath signs a WiX setup program is to ask with the application (#110).

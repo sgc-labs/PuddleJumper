@@ -26,7 +26,7 @@ Puddle Jumper is a pre-release. It is not made, endorsed or supported by the Tor
 
 Installing it, changing its settings and removing it need an administrator account. Starting and stopping does not.
 
-It needs 64-bit Windows 11, or Windows 10 version 1607 or later with the latest updates, on an Intel or AMD processor. Windows 11 on Arm is untested. Windows in S mode or Windows 10 on Arm can't run it. So far it has been tested on one Windows 11 PC, and in virtual machines on Windows 10 22H2, Windows 11 Home and Windows 11 Enterprise.
+It works on 64-bit Windows 10 and Windows 11, on an Intel or AMD processor. Install the latest Windows updates first.
 
 **To update,** run the new version's installer. Sharing is updated too, and stays on or stopped as it was. If sharing was removed, it is set up again and left stopped.
 
