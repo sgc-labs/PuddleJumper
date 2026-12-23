@@ -117,6 +117,7 @@ type Host struct {
 	choiceSaid    string
 	choiceAgain   bool // say a failure that still stands once more (sayAgain)
 	choiceLines   sayLimit
+	heldLines     sayLimit // a Continue that does not end the stop (startHeld)
 	batteryPaused bool
 	meteredPaused bool
 	capPaused     bool
@@ -140,6 +141,13 @@ type Host struct {
 	summaryHour int64     // the hour last looked at, 0 before the first look
 	summaryLook time.Time // when that was
 	summarySaid bool      // the log has said that they cannot be written
+	// why sharing waits, for the same accounts (waiting.go): nil without a service. The lines are
+	// the value's text, none to remove it
+	putWaiting   func(lines []string) error
+	waiting      string // the reason last given to it ("" for none)
+	waitingShown bool   // and that worked
+	waitingSaid  bool   // the log has said that it did not
+	waitingLines sayLimit
 	// what the log last said about saving the totals ("" for a save that worked): said once,
 	// until it changes (saveTotals, PuddleJumper#273)
 	saveSaid  string
@@ -346,7 +354,7 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	if err != nil {
 		log.Printf("host: %v", err)
 	}
-	if h.ledger.Lost() && cfg.CapGB > 0 {
+	if h.ledger.Lost() && (cfg.CapGB > 0 || stopSays(h.dataDir, resetText)) { // a reset can take the limit too
 		h.pauseForLost() // before the damaged file is put aside: until then every start finds it
 	} else {
 		h.ledger.LetGo()
@@ -445,8 +453,9 @@ type ctlAsk struct {
 }
 
 // Ask sends a command as Control does; the channel it returns gives, once the controller has
-// taken it, whether the person has stopped sharing: for "pause" and "continue", once the
-// choice is in the data folder, or could not be put there (choice.go). "state" only asks.
+// taken it, whether sharing is stopped: for "pause" and "continue", once the choice is in the
+// data folder, or could not be put there (choice.go). It is still stopped after a "continue" that
+// may not end the stop (startHeld). "state" only asks.
 // A controller that has ended never answers.
 func (h *Host) Ask(cmd string) <-chan bool {
 	done := make(chan bool, 1)
@@ -496,8 +505,8 @@ func (h *Host) pauseForLost() {
 
 // rereadChoice asks again whether sharing was stopped, after a start that could not tell
 // (readChoice). That doubt is never written down as the person's stop: it is asked again at
-// every tick until Windows answers, and the answer is taken, either way. A stop or start the
-// person makes meanwhile ends the doubt (command).
+// every tick until Windows answers, and the answer is taken, either way. A stop the person makes
+// meanwhile ends the doubt; a start does only if the file may be ended by one (startHeld).
 func (h *Host) rereadChoice() {
 	stopped, since, err := readStopped(h.dataDir, h.now())
 	if err != nil {
@@ -538,14 +547,14 @@ func (h *Host) AfterRun(cmd string) error {
 		}
 		return writeStopped(h.dataDir, h.now().Unix(), false)
 	case "continue":
-		return clearStopped(h.dataDir)
+		return clearStopped(h.dataDir) // not one that says the settings were reset
 	}
 	return nil
 }
 
-// sayAgain has a save of the totals or of the choice that is still failing said once more,
-// at its next try.
-func (h *Host) sayAgain() { h.saveAgain, h.choiceAgain = true, true }
+// sayAgain has a save of the totals, of the choice or of the reason for the other accounts that is
+// still failing said once more, at its next try.
+func (h *Host) sayAgain() { h.saveAgain, h.choiceAgain, h.waitingSaid = true, true, false }
 
 // sayLimit keeps the lines about one thing that keeps changing to a few an hour: a save
 // that fails and works by turns would otherwise write two lines each time, and push the
@@ -624,6 +633,7 @@ func (h *Host) Run() int {
 	h.checkPower(now, true)
 	h.checkConnection(now)
 	h.checkCap(now)
+	h.showWaiting()
 	h.reconcile()
 	for !h.quit {
 		select {
@@ -644,6 +654,7 @@ func (h *Host) Run() int {
 }
 
 func (h *Host) command(c string) {
+	defer h.showWaiting()
 	switch c {
 	case "pause":
 		if !h.userPaused {
@@ -656,6 +667,12 @@ func (h *Host) command(c string) {
 		h.saveChoice()
 	case "continue":
 		if h.userPaused {
+			if err := startHeld(h.dataDir); err != nil {
+				if h.heldLines.ok(h.now()) {
+					log.Printf("host: sharing stays stopped: %v", err)
+				}
+				return
+			}
 			log.Printf("host: resumed")
 		}
 		h.userPaused, h.stoppedSince, h.freshStop, h.choiceUnread, h.totalsLost = false, 0, false, false, false
@@ -823,6 +840,7 @@ func (h *Host) tick() {
 	if !h.choiceSaved {
 		h.saveChoice()
 	}
+	h.showWaiting()
 	// While the person has stopped sharing, a recycle waits until they continue: nothing runs
 	// meanwhile, so nothing more is left behind, and a stop that could not be saved
 	// (saveChoice) is not lost to a new process. A start that could not be saved does not

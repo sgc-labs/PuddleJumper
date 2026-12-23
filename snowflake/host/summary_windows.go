@@ -4,6 +4,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 
 	"golang.org/x/sys/windows/registry"
@@ -16,6 +17,10 @@ import (
 // removes it with the service. Nothing in the key decides anything: the service never reads it,
 // and no other program should trust it for more than numbers to show.
 const summaryValue = "Summary"
+
+// waitingValue is the name of the value beside it that says why sharing waits (waiting.go). The
+// right to set values in the key is also the one to delete them (Microsoft Learn, RegDeleteValueW).
+const waitingValue = "Waiting"
 
 func summaryKey(service string) string {
 	return `SYSTEM\CurrentControlSet\Services\` + service + `\Parameters`
@@ -32,5 +37,24 @@ func registrySummary(root registry.Key, path string) func(lines []string) error 
 		}
 		defer k.Close()
 		return k.SetStringsValue(summaryValue, lines)
+	}
+}
+
+// registryWaiting is registrySummary for the reason; no lines delete the value. One that is not
+// there, or whose key is not, is as good as deleted.
+func registryWaiting(root registry.Key, path string) func(lines []string) error {
+	return func(lines []string) error {
+		k, err := registry.OpenKey(root, path, registry.SET_VALUE)
+		if err == nil {
+			defer k.Close()
+			if len(lines) > 0 {
+				return k.SetStringsValue(waitingValue, lines)
+			}
+			err = k.DeleteValue(waitingValue)
+		}
+		if err == nil || len(lines) == 0 && errors.Is(err, registry.ErrNotExist) {
+			return nil
+		}
+		return fmt.Errorf("%s: %w", path, err)
 	}
 }

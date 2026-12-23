@@ -135,8 +135,9 @@ A separate network segment is the cautious place for such a PC.
 | `...\data\state.json`, `totals-since.json`, `past-months.json`, `past-days.json` | totals of connections and data, with up to 24 past months and the last 30 days, by date |
 | `...\data\state.json.bad` | a totals file that was damaged, kept aside. The next one replaces it |
 | `HKLM\SYSTEM\CurrentControlSet\Services\SgcSnowflake\Parameters`, value `Summary` | the day's and the month's connections and data, and whether the servers answered, for every account to read |
+| the same key, value `Waiting` | there only while sharing waits after a settings reset or lost totals: which of the two, for every account to read |
 | `...\data\status.key` | the status page's key |
-| `...\data\stopped` | there while sharing is stopped: it keeps sharing off after a restart. The sharing program makes it itself when a data limit is set and the totals were lost |
+| `...\data\stopped` | there while sharing is stopped: it keeps sharing off after a restart. The sharing program makes it itself when a data limit is set and the totals were lost. After a settings reset, sharing cannot start until the settings are saved |
 | `...\data\snowflake.log`, `snowflake.log.1` | starts, stops, connections and errors, 1 MB each at most. Addresses are replaced with `[scrubbed]` |
 | `...\data\crash.log`, `crash.log.1` | crashes, about 1.3 MB at most together. The newest can hold addresses until the sharing program next starts |
 | `HKLM\SYSTEM\CurrentControlSet\Services\SgcSnowflake\Parameters`, value `Summary` | the day's and the month's connections and data, and whether the servers answered, for every account to read |
@@ -144,7 +145,7 @@ A separate network segment is the cautious place for such a PC.
 | `%LOCALAPPDATA%\SGC Labs\Puddle Jumper\windows.json` | where that person left the app's windows |
 | `%TEMP%\Puddle_Jumper_*.log` | setup's own logs, with the account name and the PC's name in them, in the Temp folder of the person who ran it |
 
-- Administrators, the service and the one account that sees the numbers can read the files in `ProgramData`. Every account can see whether it is sharing. The service's own registry key also shows them, once an hour, the connections and the data passed on, today and this month, and whether the Tor Project's servers answered. The crash logs are for administrators and the service only. Only administrators, and the service in `data`, can change any of them.
+- Administrators, the service and the one account that sees the numbers can read the files in `ProgramData`. Every account can see whether it is sharing. The service's own registry key also shows them, once an hour, the connections and the data passed on, today and this month, and whether the Tor Project's servers answered. While sharing waits after a settings reset or lost totals, the key says which. The crash logs are for administrators and the service only. Only administrators, and the service in `data`, can change any of them.
 - On a PC set up by 0.9.0 or earlier, every signed-in user can read these files until Puddle Jumper is updated.
 - There is no list of the people helped. Their addresses, and the counts by country, are only in memory, apart from the crash log above.
 - **Keep logs** in Settings turns the logs off. The event log stays on. The logs are limited by size, not age, and nothing is sent anywhere.

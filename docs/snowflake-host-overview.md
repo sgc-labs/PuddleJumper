@@ -20,7 +20,7 @@ The rest can wait until a question sends you there.
 | `main.go` | Command line (`-config`, `-console`), starts the host, wraps it as a service or a console program. |
 | `host.go` | The controller: one goroutine that starts, stops and restarts the proxy. |
 | `service_windows.go` | Maps service manager commands (stop, pause, continue, parameter change) to `Host.Control`, and answers a pause or continue once the host has saved it (`Host.Ask`). |
-| `choice.go` | The person's stop, kept through a restart: the file `data\stopped`. |
+| `choice.go` | The person's stop, kept through a restart: the file `data\stopped`. After a settings reset it holds sharing until the settings are saved. |
 | `config.go` | Parses `snowflake.conf` and checks every value. |
 | `state.go` | `Ledger`: totals in and out, the day and month periods, the data cap, `state.json`. |
 | `past.go` | Up to 24 finished months, `past-months.json`. |
@@ -29,6 +29,7 @@ The rest can wait until a question sends you there.
 | `metrics.go` | The status page: its own HTTP server and Prometheus registry. |
 | `brokername.go`, `brokername_windows.go` | While the broker cannot be reached: whether its name leads nowhere on this PC. |
 | `summary.go`, `summary_windows.go` | The day's and the month's numbers, and whether the servers answered, for every account on the PC, written to the registry once an hour. |
+| `waiting.go` | Which of two things sharing waits for, a settings reset or lost totals, for every account on the PC, in a second registry value. |
 | `statuskey.go` | The status page's key: made at each start, saved to `data\status.key`, checked on each request. |
 | `bridgecount.go` | Counts bytes on the connection to the Tor bridge, which the library does not report. |
 | `logcap.go` | The log: scrubbing and two files of at most 1 MB. |
@@ -44,7 +45,7 @@ The rest can wait until a question sends you there.
 
 `Host.Run` is the only goroutine that decides anything. It waits on three things: a command (`Control`), an event from the running proxy, and a ten-second tick. After each one it calls `reconcile`.
 
-`reconcile` asks `desired`: the proxy should run when `Enabled` is on and nothing has paused it. Five things can pause it: the person (Stop sharing, which is the service manager's pause, kept through a restart by `choice.go`), totals that were lost while a data cap is set (kept the same way, until a person starts sharing), the battery, a metered connection and the data cap. If a run exists and is no longer wanted, `stopRun` stops it. If none exists and one is wanted, and the restart gap is over, `startRun` builds a fresh `SnowflakeProxy` and calls its `Start` in a goroutine. When `Start` returns, the controller gets an event.
+`reconcile` asks `desired`: the proxy should run when `Enabled` is on and nothing has paused it. Five things can pause it: the person (Stop sharing, which is the service manager's pause, kept through a restart by `choice.go`, and after a settings reset not ended by a Continue until the settings are saved), totals that were lost while a data cap is set (kept the same way, until a person starts sharing), the battery, a metered connection and the data cap. If a run exists and is no longer wanted, `stopRun` stops it. If none exists and one is wanted, and the restart gap is over, `startRun` builds a fresh `SnowflakeProxy` and calls its `Start` in a goroutine. When `Start` returns, the controller gets an event.
 
 `stopRun` waits until the library has finished its first NAT check, because its `Stop` closes a channel that `Start` creates late. A pause that is over by then stops nothing. Then it stops counting for that run and calls `Stop`.
 

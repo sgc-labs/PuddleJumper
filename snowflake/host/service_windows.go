@@ -103,8 +103,9 @@ func (s *service) Execute(args []string, req <-chan svc.ChangeRequest, st chan<-
 		}
 		return true, 1
 	}
-	// What only a service does: a run in a console has neither.
+	// What only a service does: a run in a console has none of these.
 	h.putSummary = registrySummary(registry.LOCAL_MACHINE, summaryKey(name))
+	h.putWaiting = registryWaiting(registry.LOCAL_MACHINE, summaryKey(name))
 	h.askName = lookUpBroker
 	if s.onHost != nil {
 		s.onHost(h)
@@ -175,13 +176,18 @@ func (s *service) Execute(args []string, req <-chan svc.ChangeRequest, st chan<-
 				// Windows is told Paused or Running only once the host has taken the choice
 				// and tried to save it: a PC that loses power just after Paused keeps the
 				// stop. Stop and Shutdown stay accepted meanwhile; they wait their turn.
-				cmd, pending, after := "pause", svc.PausePending, svc.Paused
+				// A Continue that may not end the stop (startHeld) goes back to Paused.
+				cmd, pending := "pause", svc.PausePending
 				if c.Cmd == svc.Continue {
-					cmd, pending, after = "continue", svc.ContinuePending, svc.Running
+					cmd, pending = "continue", svc.ContinuePending
 				}
 				st <- svc.Status{State: pending, Accepts: accepted, WaitHint: 10000}
 				select {
-				case <-h.Ask(cmd):
+				case paused := <-h.Ask(cmd):
+					after := svc.Running
+					if paused {
+						after = svc.Paused
+					}
 					st <- svc.Status{State: after, Accepts: accepted}
 				case code := <-done:
 					// The host ended by itself meanwhile (a recycle), and may not have taken

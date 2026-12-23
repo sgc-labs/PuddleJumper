@@ -463,6 +463,31 @@ func TestLostTotalsOverAStop(t *testing.T) {
 	holds(t, stoppedPath(data), lostText)
 }
 
+// A reset can take the data limit as well. The damaged totals stay all the same, so once a limit is
+// saved again the next start says that the count was lost.
+func TestLostTotalsOutlastAResetThatTookTheLimit(t *testing.T) {
+	logTo(t)
+	dir := t.TempDir()
+	data := dataOf(t, dir)
+	totals := filepath.Join(data, "state.json")
+	put(t, totals, "{")
+	put(t, stoppedPath(data), resetText)
+	h, stop := limitedHost(t, dir, false)
+	if err := h.ledger.Save(h.statePath(), true); err != nil {
+		t.Fatal(err)
+	}
+	stop()
+	holds(t, totals, "{")
+	absent(t, totals+badSuffix)
+	put(t, stoppedPath(data), "")
+	h, stop = limitedHost(t, dir, true)
+	defer stop()
+	if h.desired() || !h.totalsLost {
+		t.Fatalf("wants to share %v, totals lost %v", h.desired(), h.totalsLost)
+	}
+	holds(t, stoppedPath(data), lostText)
+}
+
 // A stop that says the settings were reset is not written over: that is said first. The damaged
 // totals stay where they are until sharing is started, and it stays stopped until then.
 func TestLostTotalsLeaveASettingsResetStanding(t *testing.T) {
@@ -483,6 +508,13 @@ func TestLostTotalsLeaveASettingsResetStanding(t *testing.T) {
 		absent(t, totals+badSuffix)
 	}
 	h, stop := limitedHost(t, dir, true)
+	h.command("continue") // it ends neither: the settings come first
+	if err := h.ledger.Save(h.statePath(), true); err != nil {
+		t.Fatal(err)
+	}
+	holds(t, stoppedPath(data), resetText)
+	holds(t, totals, "{")
+	put(t, stoppedPath(data), "") // the settings are saved
 	h.command("continue")
 	if err := h.ledger.Save(h.statePath(), true); err != nil {
 		t.Fatal(err)

@@ -429,7 +429,8 @@ func TestAReadDoubtTakesTheAnswerOrThePersonsChoice(t *testing.T) {
 		t.Fatalf("once Windows answered that there was a stop: wants to share %v, view %+v", h.desired(), h.status.View())
 	}
 
-	// the person starts sharing while it cannot be read: that is their choice, and it is saved when it can be
+	// a start while it cannot be read changes nothing, since the stop may say that the settings were
+	// reset: the doubt goes on, and the start works once Windows answers
 	refuse = true
 	h = testHost(t, "MetricsPort=9981\n", now)
 	if err := os.WriteFile(stoppedPath(h.dataDir), nil, 0o600); err != nil {
@@ -437,9 +438,15 @@ func TestAReadDoubtTakesTheAnswerOrThePersonsChoice(t *testing.T) {
 	}
 	h.readChoice(now)
 	h.command("continue")
-	if !h.desired() || h.choiceUnread {
-		t.Fatalf("a start during the doubt: wants to share %v", h.desired())
+	if stopped, _, _ := readStoppedPlain(h.dataDir); !stopped || h.desired() || !h.choiceUnread {
+		t.Fatalf("a start during the doubt: file there %v, wants to share %v, doubt %v", stopped, h.desired(), h.choiceUnread)
 	}
+	refuse = false
+	h.command("continue")
+	if !h.desired() || h.choiceUnread || !h.choiceSaved {
+		t.Fatalf("a start once it can be read: wants to share %v", h.desired())
+	}
+	refuse = true
 	if stopped, _, _ := readStoppedPlain(h.dataDir); stopped {
 		t.Fatal("the start did not delete the file")
 	}
