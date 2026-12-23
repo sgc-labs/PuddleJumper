@@ -98,7 +98,7 @@ public static partial class SnowflakeServiceControl
         ProxyState.Running or ProxyState.Starting => ControlAction.Stop,
         ProxyState.Error => ControlAction.Stop,   // it is on and tries again by itself, so switching it off is the choice there is
         ProxyState.PausedOnBattery or ProxyState.PausedOnMetered or ProxyState.PausedByCap => ControlAction.Stop,   // it goes on by itself, so stopping it is still a choice to make
-        ProxyState.PausedByUser => ControlAction.Start,
+        ProxyState.PausedByUser or ProxyState.PausedForLostTotals => ControlAction.Start,
         ProxyState.Off => ControlAction.PutRight,
         _ => ControlAction.GetUpdate,   // every state SnowflakeSummary.Of calls "Needs an update"
     };

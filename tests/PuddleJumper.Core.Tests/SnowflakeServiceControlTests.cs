@@ -84,6 +84,7 @@ public sealed class SnowflakeServiceControlTests
     [InlineData(ProxyState.PausedOnBattery, ControlAction.Stop)]   // it carries on by itself, so stopping it is still a choice to make
     [InlineData(ProxyState.PausedOnMetered, ControlAction.Stop)]
     [InlineData(ProxyState.PausedByCap, ControlAction.Stop)]
+    [InlineData(ProxyState.PausedForLostTotals, ControlAction.Start)]   // nothing but a press ends it
     [InlineData(ProxyState.Off, ControlAction.PutRight)]   // off in its settings: only the helper can switch it on
     [InlineData(ProxyState.Error, ControlAction.Stop)]   // it is on and tries again by itself
     [InlineData(ProxyState.Unknown, ControlAction.GetUpdate)]   // "Needs an update": the download page has the newer version

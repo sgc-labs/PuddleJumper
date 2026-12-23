@@ -62,6 +62,9 @@ public enum HostEvent
     /// <summary>"host: data cap of N GB reached; paused until ..." or the day's share of it.</summary>
     PausedByCap,
 
+    /// <summary>"host: how much of the data limit is used is not known any more: sharing waits until it is started".</summary>
+    PausedForLostTotals,
+
     /// <summary>"host: the data cap period or day started again (or the cap changed): resuming".</summary>
     ResumedAfterCap,
 
@@ -345,6 +348,7 @@ public static partial class SharingRecord
         "host: resumed" => HostEvent.Resumed,
         "host: on battery: paused" => HostEvent.PausedOnBattery,
         "host: metered connection: paused" => HostEvent.PausedOnMetered,
+        "host: how much of the data limit is used is not known any more: sharing waits until it is started" => HostEvent.PausedForLostTotals,
         "host: the data cap period or day started again (or the cap changed): resuming" => HostEvent.ResumedAfterCap,
         "host: stopping" => HostEvent.Stopping,
         "host: stopped" => HostEvent.Stopped,
@@ -526,6 +530,7 @@ public static partial class SharingRecord
         ProxyState.PausedOnBattery => "paused while the PC is on battery",
         ProxyState.PausedOnMetered => "paused while the connection is metered",
         ProxyState.PausedByCap => "paused because the data cap is used",
+        ProxyState.PausedForLostTotals => "paused because how much of the data cap is used is not known any more",
         ProxyState.Off => "switched off in its settings",
         ProxyState.Error => "something went wrong",
         _ => "in a state this version does not know",
@@ -545,6 +550,7 @@ public static partial class SharingRecord
         HostEvent.PausedOnMetered => "paused because the connection was metered",
         HostEvent.ResumedOffMetered => "continued because the connection was no longer metered",
         HostEvent.PausedByCap => "paused because the data cap was used",
+        HostEvent.PausedForLostTotals => "paused because how much of the data cap is used was not known any more",
         HostEvent.ResumedAfterCap => "continued because a new data cap period or day began, or the cap changed",
         HostEvent.Stopping => "the sharing program was asked to stop",
         HostEvent.Stopped => "the sharing program stopped",

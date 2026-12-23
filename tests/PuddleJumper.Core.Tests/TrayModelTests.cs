@@ -78,6 +78,7 @@ public sealed class TrayModelTests
     [InlineData(ProxyState.PausedOnBattery, false)]
     [InlineData(ProxyState.PausedOnMetered, false)]
     [InlineData(ProxyState.PausedByCap, false)]
+    [InlineData(ProxyState.PausedForLostTotals, false)]
     [InlineData(ProxyState.Off, false)]
     [InlineData(ProxyState.Error, false)]
     [InlineData(ProxyState.Unknown, false)]

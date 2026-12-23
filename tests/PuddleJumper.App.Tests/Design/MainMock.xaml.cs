@@ -49,6 +49,10 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
     /// <summary>The settings could not be read back, so a data limit may be gone: sharing waits.</summary>
     public static MainMockState SettingsReset { get; } = new("settings reset", SummaryLevel.Warning, "Settings were reset", "Check them in Settings, then start sharing.", "Start sharing", false, string.Empty);
 
+    /// <summary>How much of the data limit is used is not known any more: sharing waits.</summary>
+    public static MainMockState TotalsLost { get; } = new("totals lost", SummaryLevel.Warning, "The data count was lost", "Start sharing to count again from zero.", "Start sharing", false,
+        SnowflakeSummary.TotalsWereLost.More);
+
     /// <summary>Sharing is switched off in Windows.</summary>
     public static MainMockState SwitchedOff { get; } = new("switched off", SummaryLevel.Paused, "Switched off", "Sharing is switched off on this PC.", "Start sharing", false,
         string.Empty);
@@ -111,6 +115,11 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
             status.NoteDetails(new ServiceDetails(Stop: new StopFound(true, null, SettingsReset: true)));
             status.NotePaused();
         }
+        else if (name == TotalsLost.Name)
+        {
+            status.NoteDetails(new ServiceDetails(Stop: new StopFound(true, null, TotalsLost: true)));
+            status.NotePaused();
+        }
         else if (name == NeedsAdministrator.Name) { status.NoteNotInstalled(); }
         else if (name == SharingHourly.Name || name == SharingNoNumbers.Name || name == StoppedNoNumbers.Name)
         {
@@ -132,7 +141,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
     }
 
     /// <summary>The states the pictures show.</summary>
-    public static IReadOnlyList<MainMockState> All { get; } = [ReadyToStart, NeedsAdministrator, SharingHourly, SharingNoNumbers, StoppedNoNumbers, StartingSoon, Ready, Limited, Helping, Stopped, Warning, Problem, Update, NeedsPuttingRight, SettingsReset, SwitchedOff, ProgramMissing, ProgramAndCopyMissing, ProgramBlocked];
+    public static IReadOnlyList<MainMockState> All { get; } = [ReadyToStart, NeedsAdministrator, SharingHourly, SharingNoNumbers, StoppedNoNumbers, StartingSoon, Ready, Limited, Helping, Stopped, Warning, Problem, Update, NeedsPuttingRight, SettingsReset, TotalsLost, SwitchedOff, ProgramMissing, ProgramAndCopyMissing, ProgramBlocked];
 }
 
 /// <summary>The new main window as a mock-up (gallery only), assembled from the design system's components.</summary>

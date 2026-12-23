@@ -164,6 +164,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     public static SnowflakeSummary Stopped(StopFound? stop) => stop switch
     {
         { SettingsReset: true } => SettingsWereReset,
+        { TotalsLost: true } => TotalsWereLost,
         { There: false } => StoppedUntilARestart,
         { Since: { } since } => new(SummaryLevel.Paused, "Stopped", "Stopped since " + since.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture).Replace(' ', (char)0xA0) + ". " + StaysOff),
         _ => new(SummaryLevel.Paused, "Stopped", StaysOff),
@@ -189,6 +190,16 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
 
     /// <summary>The same, said where a press of Start sharing ends without starting it.</summary>
     public const string SettingsWereResetSentence = "Settings were reset. Check them in Settings first.";
+
+    /// <summary>
+    /// A data limit is set and how much of it is used was lost, so sharing waits (<see cref="ProxyState.PausedForLostTotals"/>). A start counts again from zero,
+    /// which can take the month over the limit: the tray opens the window for it, where that is said, and does not start sharing.
+    /// </summary>
+    public static SnowflakeSummary TotalsWereLost { get; } = new(SummaryLevel.Warning, "The data count was lost", "Start sharing to count again from zero.")
+    {
+        More = "Sharing paused because a data limit was set, and it needs that count.\r\n\r\nData used earlier this month is no longer counted. If you have a data limit, this month can go over it.",
+        StartsInWindow = true,
+    };
 
     /// <summary>What a Windows account that may not open the sharing's folder is told while sharing is on.</summary>
     internal const string NoNumbersLine = "It may be paused.";
@@ -295,6 +306,9 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>The line where Windows gives this account no right to start sharing: the words Windows' refusal comes to (<see cref="SnowflakeServiceControl.Sentence"/>).</summary>
     internal const string NoRightLine = "Windows does not let this account start it.";
 
+    /// <summary>The same, under a headline that does not name sharing.</summary>
+    internal const string NoRightToShareLine = "Windows does not let this account start sharing.";
+
     /// <summary>
     /// The same state for a standard account where starting sharing needs an administrator (it is missing, damaged or switched off), so no button is offered.
     /// Any other state is returned unchanged.
@@ -317,6 +331,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         if (Equals(NotRunningYet)) { return this with { Line = NoRightLine }; }
         if (Headline is "Not running" or "Did not stay on" or "Stopped") { return this with { Line = NoRightLine, More = string.Empty }; }
         if (Headline == ReadyToStart.Headline) { return this with { Headline = "Not sharing yet", Line = NoRightLine }; }
+        if (Headline == TotalsWereLost.Headline) { return this with { Line = NoRightToShareLine }; }
         return this with { More = More.Replace(VpnMore + "\r\n\r\n", string.Empty, StringComparison.Ordinal) };
     }
 
@@ -333,6 +348,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
             ProxyState.PausedOnBattery => new(SummaryLevel.Paused, "Paused on battery", "It continues when this PC is plugged in."),
             ProxyState.PausedOnMetered => new(SummaryLevel.Paused, "Paused", "This is a limited-data connection.") { More = PausedOnMeteredMore },
             ProxyState.PausedByCap => PausedByCap(reading),
+            ProxyState.PausedForLostTotals => TotalsWereLost,
             ProxyState.Off => SwitchedOff,
             ProxyState.Error => new(SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.")
             {

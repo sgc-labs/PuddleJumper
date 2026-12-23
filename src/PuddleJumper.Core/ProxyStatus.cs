@@ -156,7 +156,7 @@ public sealed class ProxyStatus
     private ProxyView ShowCore(SnowflakeReading? reading, DateTimeOffset now, bool mayStartByItself, bool startsSoon = false)
     {
         // A reading of the stop a press is ending is older than the press.
-        bool before = _pressing && reading is { State: ProxyState.PausedByUser };
+        bool before = _pressing && reading is { State: ProxyState.PausedByUser or ProxyState.PausedForLostTotals };
         // Starting up during the grace after an accepted Start, and for StartPatience while Windows says the service is up.
         // A press Windows has not answered yet also counts: earlier answers were about a service nobody had asked to start.
         bool starting = before || (reading is null
@@ -210,6 +210,7 @@ public sealed class ProxyStatus
             : reading is null && startsSoon ? SnowflakeSummary.StartingSoon
             : reading is null && mayStartByItself ? SnowflakeSummary.NotRunningYet
             : reading is { State: ProxyState.PausedByUser } ? StoppedOrNew(reading.Stop)
+            : reading is { State: ProxyState.PausedForLostTotals } ? StoppedOrNew(new StopFound(true, TotalsLost: true))
             : SnowflakeSummary.Of(reading, now);
         // A silent service may still be sharing, so Stop stays on offer: it is never wrong, and it is the one way to be sure it is not sharing.
         ControlAction action = starting || unseen ? ControlAction.None
@@ -237,6 +238,7 @@ public sealed class ProxyStatus
     /// <summary>A stop as this account gets it: one that says no time, on an account that never shared, is the setup program's own, before the first Start.</summary>
     private SnowflakeSummary StoppedOrNew(StopFound? stop) =>
         stop is { SettingsReset: true } && !HasShared() ? SnowflakeSummary.SettingsWereReset with { More = SnowflakeSummary.FirstStartLine + "\r\n\r\n" + SnowflakeSummary.FirstStartMore } :   // nor is what sharing means left out
+        stop is { TotalsLost: true } && !HasShared() ? SnowflakeSummary.TotalsWereLost with { More = SnowflakeSummary.TotalsWereLost.More + "\r\n\r\n" + SnowflakeSummary.FirstStartLine + "\r\n\r\n" + SnowflakeSummary.FirstStartMore } :
         stop is not { There: false } and not { Since: not null } and not { TimeNotKnown: true } && !HasShared() ? SnowflakeSummary.ReadyToStart
         : stop is not null || StopLasts is true ? SnowflakeSummary.Stopped(stop)
         : StopLasts is null ? SnowflakeSummary.StoppedForNow : SnowflakeSummary.StoppedUntilARestart;
@@ -299,7 +301,7 @@ public sealed class ProxyStatus
         if (_pressing) { return Current!; }
         _beforePress = Current;
         _pressing = true;
-        return ShowCore(Current?.Reading is { State: ProxyState.PausedByUser } stopped ? stopped : null, at, mayStartByItself: false);   // the numbers of stopped sharing stay on show
+        return ShowCore(Current?.Reading is { State: ProxyState.PausedByUser or ProxyState.PausedForLostTotals } stopped ? stopped : null, at, mayStartByItself: false);   // the numbers of stopped sharing stay on show
     }
 
     /// <summary>

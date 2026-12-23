@@ -89,13 +89,15 @@ public sealed class SnowflakeTotalsTests
     [InlineData("1767225600", 1_767_225_600L, false, false)]   // the first second of 2026
     [InlineData("1767225599\n", null, false, false)]           // the PC's clock was wrong
     [InlineData("4102444800\n", null, false, false)]           // still to come
-    public void AStopsFileIsReadAsWhatItSays(string content, long? since, bool reset, bool timeNotKnown)
+    [InlineData("totals-lost\n", null, false, false, true)]
+    [InlineData("totals-lost", null, false, false)]            // cut short: a stop all the same
+    public void AStopsFileIsReadAsWhatItSays(string content, long? since, bool reset, bool timeNotKnown, bool totalsLost = false)
     {
         using TestFolder temp = new();
         Assert.Equal(new StopFound(false), StopFound.Read(temp.Path));
         string data = Directory.CreateDirectory(temp.Combine(ProxyStop.DataFolder)).FullName;
         File.WriteAllText(Path.Combine(data, ProxyStop.FileName), content);
-        Assert.Equal(new StopFound(true, since is { } s ? DateTimeOffset.FromUnixTimeSeconds(s) : null, reset, timeNotKnown), StopFound.Read(temp.Path));
+        Assert.Equal(new StopFound(true, since is { } s ? DateTimeOffset.FromUnixTimeSeconds(s) : null, reset, timeNotKnown, totalsLost), StopFound.Read(temp.Path));
     }
 
     [Theory]

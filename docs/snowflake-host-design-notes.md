@@ -213,6 +213,16 @@ A change of time zone does not end a period either. Local midnight on CapDay is 
 
 The cost of this choice: if the clock was ahead and is then put back, the saved period is in the future. Its totals are not reset until the clock reaches the end of that period. The metrics page shows the period's start (sgc_snowflake_period_start_seconds), so Chappa'ai can tell the person. Raising the cap, or setting CapGB=0, releases it at once. Going over the person's data allowance costs money, and a proxy paused for too long does not.
 
+**Totals that are lost** (sgc-labs/PuddleJumper#317). When state.json is there and cannot be used, counting starts at zero. That alone would give a person with a data cap a second month's worth, and their provider may charge for it. So with a cap set, sharing waits until a person starts it. Without one there is nothing to go over, and it goes on.
+
+- The wait has a state of its own (paused_totals). The cap is not known to be reached, so paused_cap would be untrue.
+- It is kept in the file for a person's stop, not in a new one. Older hosts and the app's helper know that file, so an update that is undone, or an older version put back, stays stopped, and a removal deletes it as before.
+- The stop is written first, and its word is read back. Then the new file is written in full under a passing name, and only then is the damaged one put aside as state.json.bad. If the host dies before that, the next start finds the damage again and waits again. The other order could lose the wait.
+- The damaged file is kept because a person may still read their numbers out of it. A newer host's file is left in its place, so the newer version finds it again. One over 64 KB is not read, so it counts as damaged.
+- A day is read as a date, and a count too large to be true (over pastMaxCount) is damage, as in the past months' file.
+
+What it does not cover: a state.json that is deleted cannot be told from a first start. Numbers that are wrong but could be true are taken as they are.
+
 A new CapDay (setCapDay) moves the period's start to that day and keeps its traffic. This works the same whether CapDay changes while the host runs or while it is stopped. state.json keeps the CapDay its period was counted with, so a change found at start is treated the same way.
 
 The move follows the clock, but never goes before the start of the new day's period that holds the last day counted (state.json's day). That start is never more than one period before the saved period's start. So a clock that is behind, or a period saved while the clock was ahead, cannot move the period back to the clock's date. There, the clock's correction would start the period again and release the cap. Instead, the period moves as it would have if the clock had been right on the last day counted.
@@ -223,7 +233,7 @@ The host keeps the time these totals were first made. The app uses it to say "si
 
 The time is kept in its own file beside state.json: totals-since.json (sinceName). It is never put in state.json. Every older host reads state.json with DisallowUnknownFields. A new field there would make an older host that runs over this host's totals refuse the file and start its totals at zero, and the data cap's count with them. That happens on a downgrade, or when Chappa'ai's setup or update runs over Puddle Jumper's sharing. So state.json keeps the format older hosts read, unchanged, and older hosts never read the other file.
 
-The time is set only when the host makes new totals: state.json is missing, or it cannot be used and the totals start again at zero. RecordSince then writes state.json at once, and only after that the since-file. The since-file holds the time, plus the period's start, the CapDay and the day the totals had when they were made.
+The time is set only when the host makes new totals: state.json is missing, or it cannot be used and the totals start again at zero. RecordSince then writes state.json at once, and only after that the since-file. It runs once, at start: where the damaged file has to stay for longer (above), these totals get no time. The since-file holds the time, plus the period's start, the CapDay and the day the totals had when they were made.
 
 Any since-file from before is removed first, so a write that fails leaves none. If the old one cannot be removed, nothing more is written. It is marked for deletion (dropSince, see below), and each Save tries again to delete it before it writes state.json. Until a try succeeds, the state.json beside that old since-file holds the new totals. So a start that follows a run in which every try failed can still give the time from that since-file.
 
@@ -236,7 +246,7 @@ At start the since-file is used only if the totals read from state.json can be t
 
 If state.json fails either check, or is version 1 (older than any since-file), it does not hold the totals the since-file describes. The time is not given, and the since-file is deleted: at once, or if that fails, at the next Save, before state.json is written (dropSince). It has to go. The host moves the day and the period forward and saves them, and those saved totals could then pass the check at the next start and give a time that has nothing to do with them.
 
-A since-file that is there but cannot be read is deleted the same way, because it could not be checked. A since-file that is missing, or is not exactly the form of sinceRecord, gives no time either and is left as it is, since no later state.json can make it fit. No time is guessed, and the app then names the period's start, as before.
+A since-file that cannot be read just then, for example because another program has it open, gives no time in this run and stays for the next start. It is not deleted: nothing says it is wrong. A since-file that is missing, or is not exactly the form of sinceRecord, gives no time either and is left as it is, since no later state.json can make it fit. No time is guessed, and the app then names the period's start, as before.
 
 A wrong clock: the time is what the clock said when the totals were made. While the clock, at its last reading, is before that time, the host gives no time, and the since-file stays. A clock that is behind for a while says nothing against the time, so the time is given again once the clock has passed it. Examples: a flat battery before Windows has set the clock, a virtual machine put back to a checkpoint, or another system that keeps the hardware clock its own way.
 

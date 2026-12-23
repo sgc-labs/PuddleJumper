@@ -11,7 +11,8 @@ namespace PuddleJumper.Core;
 /// <param name="Since">When the person stopped sharing, or null when it does not say (the setup program's own stop, before the first Start).</param>
 /// <param name="SettingsReset">The settings could not be read back and were set again (<see cref="ProxyStop.SettingsReset"/>).</param>
 /// <param name="TimeNotKnown">A person's stop whose time nobody wrote down (<see cref="ProxyStop.TimeNotKnown"/>).</param>
-public sealed record StopFound(bool There, DateTimeOffset? Since = null, bool SettingsReset = false, bool TimeNotKnown = false)
+/// <param name="TotalsLost">Nobody stopped it: how much of the data limit is used was lost (<see cref="ProxyStop.TotalsLost"/>).</param>
+public sealed record StopFound(bool There, DateTimeOffset? Since = null, bool SettingsReset = false, bool TimeNotKnown = false, bool TotalsLost = false)
 {
     /// <summary>Reads it as the person; null when it cannot be told (another Windows account's sharing, for one).</summary>
     public static StopFound? Read() => Read(SnowflakeProxy.RootPath);
@@ -23,7 +24,8 @@ public sealed record StopFound(bool There, DateTimeOffset? Since = null, bool Se
             // Opened so that the sharing program can still delete it while it is read.
             using SafeNode file = SafeFs.OpenRoot(Path.Combine(root, ProxyStop.DataFolder, ProxyStop.FileName), directory: false, SafeAccess.Read);
             byte[] content = SafeFs.ReadHead(file, ProxyStop.MaxBytes);
-            return new StopFound(true, TimeIn(content), content.AsSpan().SequenceEqual(ProxyStop.SettingsReset), content.AsSpan().SequenceEqual(ProxyStop.TimeNotKnown));
+            return new StopFound(true, TimeIn(content), content.AsSpan().SequenceEqual(ProxyStop.SettingsReset), content.AsSpan().SequenceEqual(ProxyStop.TimeNotKnown),
+                content.AsSpan().SequenceEqual(ProxyStop.TotalsLost));
         }
         catch (Exception e) when (SafeFs.IsNotThere(e)) { return new StopFound(false); }
 #pragma warning disable CA1031 // read every few seconds: whatever goes wrong, the answer is "not known"

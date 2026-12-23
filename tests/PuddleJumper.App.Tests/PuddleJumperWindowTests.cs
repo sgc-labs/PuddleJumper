@@ -427,6 +427,7 @@ public sealed class PuddleJumperWindowTests
     [InlineData(ProxyState.PausedOnBattery, "Stop sharing")]   // it goes on by itself, so stopping it is still a choice to make
     [InlineData(ProxyState.PausedOnMetered, "Stop sharing")]
     [InlineData(ProxyState.PausedByCap, "Stop sharing")]
+    [InlineData(ProxyState.PausedForLostTotals, "Start sharing")]
     [InlineData(ProxyState.Off, "Start sharing")]
     [InlineData(ProxyState.Error, "Stop sharing")]   // it is on, and tries again by itself
     public void TheButtonOffersWhatThePersonCanDoInThatState(ProxyState state, string label) => Sta.Run(() =>

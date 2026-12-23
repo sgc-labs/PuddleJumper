@@ -43,6 +43,7 @@ public sealed class SharingRecordTests
         Assert.Equal(HostEvent.ResumedOffMetered, SharingRecord.Read("host: not on a metered connection for 1m0s: resuming"));
         Assert.Equal(HostEvent.PausedByCap, SharingRecord.Read("host: data cap of 50 GB reached; paused until 2027-01-01 00:00"));
         Assert.Equal(HostEvent.PausedByCap, SharingRecord.Read("host: the day's share of the data cap (a thirtieth of 50 GB) is used; paused until 2026-12-16 00:00"));
+        Assert.Equal(HostEvent.PausedForLostTotals, SharingRecord.Read("host: how much of the data limit is used is not known any more: sharing waits until it is started"));
         Assert.Equal(HostEvent.ResumedAfterCap, SharingRecord.Read("host: the data cap period or day started again (or the cap changed): resuming"));
         Assert.Equal(HostEvent.Stopping, SharingRecord.Read("host: stopping"));
         Assert.Equal(HostEvent.Stopped, SharingRecord.Read("host: stopped"));
@@ -54,6 +55,7 @@ public sealed class SharingRecordTests
         Assert.Equal(HostEvent.SettingsRefused, SharingRecord.Read("host: the new settings were refused, the previous ones stay: bad line"));
         // anything else is not counted: the library's lines, the hourly summary, a near miss
         Assert.Null(SharingRecord.Read("host: stopped early"));
+        Assert.Null(SharingRecord.Read("host: how much of the data limit is used is not known any more"));
         Assert.Null(SharingRecord.Read("host: starting the proxy (run x, people at once 5)"));
         Assert.Null(SharingRecord.Read("In the last 1h0m0s, there were 3 connections."));
         Assert.Null(SharingRecord.Read("host: paused "));

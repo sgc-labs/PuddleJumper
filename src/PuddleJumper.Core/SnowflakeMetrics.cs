@@ -29,6 +29,9 @@ public enum ProxyState
     /// <summary>Paused because the data cap for this period is used.</summary>
     PausedByCap,
 
+    /// <summary>Paused because a data limit is set and how much of it is used was lost. Only the person's start ends it.</summary>
+    PausedForLostTotals,
+
     /// <summary>Switched off in its settings.</summary>
     Off,
 
@@ -319,6 +322,7 @@ public static partial class SnowflakeMetrics
         "paused_battery" => ProxyState.PausedOnBattery,
         "paused_metered" => ProxyState.PausedOnMetered,
         "paused_cap" => ProxyState.PausedByCap,
+        "paused_totals" => ProxyState.PausedForLostTotals,
         "off" => ProxyState.Off,
         "error" => ProxyState.Error,
         _ => ProxyState.Unknown,

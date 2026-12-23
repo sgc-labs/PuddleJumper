@@ -636,7 +636,7 @@ public sealed class SnowflakeInstallTests
     {
         FakePc pc = await WithEarlierSetUpAsync("STOPPED");
         byte[] damaged = Encoding.ASCII.GetBytes("{\"month\":");
-        pc.Totals["state.json"] = damaged;                               // the sharing program itself begins again at zero for it
+        pc.Totals["state.json"] = damaged;                               // the sharing program itself finds the damage: with a data limit it then waits for the person
         byte[] settings = pc.Folder![SnowflakeLayout.ConfName];
         Assert.True((await RunAsync(pc)).Done);
         Assert.Equal(settings, pc.Folder[SnowflakeLayout.ConfName]);

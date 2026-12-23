@@ -44,7 +44,7 @@ The rest can wait until a question sends you there.
 
 `Host.Run` is the only goroutine that decides anything. It waits on three things: a command (`Control`), an event from the running proxy, and a ten-second tick. After each one it calls `reconcile`.
 
-`reconcile` asks `desired`: the proxy should run when `Enabled` is on and nothing has paused it. Four things can pause it: the person (Stop sharing, which is the service manager's pause, kept through a restart by `choice.go`), the battery, a metered connection and the data cap. If a run exists and is no longer wanted, `stopRun` stops it. If none exists and one is wanted, and the restart gap is over, `startRun` builds a fresh `SnowflakeProxy` and calls its `Start` in a goroutine. When `Start` returns, the controller gets an event.
+`reconcile` asks `desired`: the proxy should run when `Enabled` is on and nothing has paused it. Five things can pause it: the person (Stop sharing, which is the service manager's pause, kept through a restart by `choice.go`), totals that were lost while a data cap is set (kept the same way, until a person starts sharing), the battery, a metered connection and the data cap. If a run exists and is no longer wanted, `stopRun` stops it. If none exists and one is wanted, and the restart gap is over, `startRun` builds a fresh `SnowflakeProxy` and calls its `Start` in a goroutine. When `Start` returns, the controller gets an event.
 
 `stopRun` waits until the library has finished its first NAT check, because its `Stop` closes a channel that `Start` creates late. A pause that is over by then stops nothing. Then it stops counting for that run and calls `Stop`.
 
@@ -72,7 +72,7 @@ Everything else the host writes goes to a `data` folder beside the settings file
 - `crash.log`, `crash.log.1`: crash output: `crash.log` is moved aside as `crash.log.1` past 256 KB, and scrubbing keeps the last 1 MB of each, so about 1.3 MB at most together.
 - `status.key`: the status page's key, written at each start (`saveStatusKey`, through a temporary file and a rename).
 
-If `state.json` exists but cannot be read, `NewHost` returns an error and the service exits, so Windows restarts it. Starting with empty totals would reset the data cap (`state.go`, `loadLedgerPatiently`, `errStateUnread`).
+If `state.json` exists but cannot be read, `NewHost` returns an error and the service exits, so Windows restarts it. Starting with empty totals would reset the data cap (`state.go`, `loadLedgerPatiently`, `errStateUnread`). If it can be read but not used, the totals start at zero, and with a data cap set sharing waits for a person (`pauseForLost` in `host.go`).
 
 ## What it does not do
 

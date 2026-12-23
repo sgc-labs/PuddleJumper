@@ -273,6 +273,36 @@ public sealed class ProxyStatusTests
         Assert.Contains(SnowflakeSummary.FirstStartLine, first.More, StringComparison.Ordinal);
     }
 
+    /// <summary>Lost totals are said the same from the program's own state and from the stop it left on file, which is all there is once it has ended.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void LostTotalsAreSaidAndSharingWaitsForThePerson(bool fromTheState)
+    {
+        SnowflakeReading reading = fromTheState ? new() { State = ProxyState.PausedForLostTotals } : StoppedReading(new StopFound(true, null, TotalsLost: true));
+        ProxyView v = new ProxyStatus { HasShared = () => true }.Show(reading, T);
+        Assert.Equal((SnowflakeSummary.TotalsWereLost, ControlAction.Start), (v.Summary, v.Action));
+        Assert.True(v.Summary.StartsInWindow);   // the tray opens the window, where the line is
+        SnowflakeSummary first = new ProxyStatus { HasShared = () => false }.Show(reading, T).Summary;
+        Assert.Equal((SnowflakeSummary.TotalsWereLost.Headline, SnowflakeSummary.TotalsWereLost.Line), (first.Headline, first.Line));
+        Assert.StartsWith(SnowflakeSummary.TotalsWereLost.More, first.More, StringComparison.Ordinal);
+        Assert.Contains(SnowflakeSummary.FirstStartLine, first.More, StringComparison.Ordinal);
+        ProxyView noRight = Standard(_ => { }, mayControl: false).Show(reading, T);
+        Assert.Equal((SnowflakeSummary.TotalsWereLost.Headline, "Windows does not let this account start sharing.", ControlAction.None), (noRight.Summary.Headline, noRight.Summary.Line, noRight.Action));
+    }
+
+    [Fact]
+    public void AStartPressedOverLostTotalsIsStartingUpAndKeepsTheNumbers()
+    {
+        ProxyStatus s = new() { HasShared = () => true };
+        SnowflakeReading reading = new() { State = ProxyState.PausedForLostTotals, PeriodConnections = 3 };
+        _ = s.Show(reading, T);
+        ProxyView pressed = s.NoteStartPressed(T);
+        Assert.Equal(("Starting up", ControlAction.None), (pressed.Summary.Headline, pressed.Action));
+        Assert.Same(reading, pressed.Reading);
+        Assert.Equal("Starting up", s.Observe(reading, T.AddSeconds(1), forWindow: true)!.Summary.Headline);   // read before the program took the press
+    }
+
     [Fact]
     public void AServiceThatHasNotStartedYetWithAStopOnFileIsStoppedNotStartingSoon()
     {

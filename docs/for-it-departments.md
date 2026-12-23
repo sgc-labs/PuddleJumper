@@ -133,9 +133,10 @@ A separate network segment is the cautious place for such a PC.
 | `C:\ProgramData\SGC Labs\Snowflake\snowflake.conf` | the settings |
 | `...\sgc-setup.txt`, `sgc-snowflake.exe`, `geoip`, `geoip6` | which app set it up, the program and the country lists |
 | `...\data\state.json`, `totals-since.json`, `past-months.json`, `past-days.json` | totals of connections and data, with up to 24 past months and the last 30 days, by date |
+| `...\data\state.json.bad` | a totals file that was damaged, kept aside. The next one replaces it |
 | `HKLM\SYSTEM\CurrentControlSet\Services\SgcSnowflake\Parameters`, value `Summary` | the day's and the month's connections and data, and whether the servers answered, for every account to read |
 | `...\data\status.key` | the status page's key |
-| `...\data\stopped` | there while sharing is stopped: it keeps sharing off after a restart |
+| `...\data\stopped` | there while sharing is stopped: it keeps sharing off after a restart. The sharing program makes it itself when a data limit is set and the totals were lost |
 | `...\data\snowflake.log`, `snowflake.log.1` | starts, stops, connections and errors, 1 MB each at most. Addresses are replaced with `[scrubbed]` |
 | `...\data\crash.log`, `crash.log.1` | crashes, about 1.3 MB at most together. The newest can hold addresses until the sharing program next starts |
 | `HKLM\SYSTEM\CurrentControlSet\Services\SgcSnowflake\Parameters`, value `Summary` | the day's and the month's connections and data, and whether the servers answered, for every account to read |
