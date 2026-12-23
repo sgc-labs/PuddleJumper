@@ -204,7 +204,8 @@ public sealed class RealAboutProgressTests
     private static List<string> EveryStep()
     {
         System.Reflection.PropertyInfo known = typeof(SupportVocabulary).GetProperty("KnownStepSentences", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
-        return [.. (IEnumerable<string>)known.GetValue(null)!, "Waiting for Windows' approval"];
+        string[] relays = [.. new[] { SupportStep.FindRelay, SupportStep.CopyRelaySettings, SupportStep.StopRelay, SupportStep.TurnOnRelayFigures, SupportStep.StartRelay }.Select(SupportVocabulary.SentenceOf)];   // a Tor relay's five are another app's: no plan here has them
+        return [.. ((IEnumerable<string>)known.GetValue(null)!).Except(relays), "Waiting for Windows' approval"];
     }
 
     /// <summary>Whether a run that ends with this reason has put everything back (false: it may be part done).</summary>

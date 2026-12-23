@@ -60,8 +60,9 @@ public sealed class PjWindowPlaceTests : IDisposable
 
     private static void AssertWhollyOn(Rect screen, Window w)
     {
-        Assert.True(w.Left >= screen.Left - 1 && w.Left + w.ActualWidth <= screen.Right + 1, $"across: {w.Left} to {w.Left + w.ActualWidth}, on a screen from {screen.Left} to {screen.Right}");
-        Assert.True(w.Top >= screen.Top - 1 && w.Top + w.ActualHeight <= screen.Bottom + 1, $"down: {w.Top} to {w.Top + w.ActualHeight}, on a screen from {screen.Top} to {screen.Bottom}");
+        Rect seen = SeenFrame.Of(w);
+        Assert.True(seen.Left >= screen.Left - 1 && seen.Right <= screen.Right + 1, $"across: {seen.Left} to {seen.Right}, on a screen from {screen.Left} to {screen.Right}");
+        Assert.True(seen.Top >= screen.Top - 1 && seen.Bottom <= screen.Bottom + 1, $"down: {seen.Top} to {seen.Bottom}, on a screen from {screen.Top} to {screen.Bottom}");
     }
 
     private static void AssertCentredAcross(Window owner, Window w) => Assert.Equal(owner.Left + (owner.ActualWidth / 2), w.Left + (w.ActualWidth / 2), 2.0);

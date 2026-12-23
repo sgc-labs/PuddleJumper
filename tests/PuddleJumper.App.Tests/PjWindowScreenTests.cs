@@ -21,9 +21,10 @@ public sealed class PjWindowScreenTests
 
     private static void AssertOnScreen(Window w, Rect area, Button button, string when)
     {
-        Assert.True(w.Top >= area.Top - 0.5, $"{when}: top {w.Top} is above {area.Top}");
-        Assert.True(w.Top + w.ActualHeight <= area.Bottom + 0.5, $"{when}: bottom {w.Top + w.ActualHeight} is below {area.Bottom}");
-        Assert.True(w.Left >= area.Left - 0.5 && w.Left + w.ActualWidth <= area.Right + 0.5, $"{when}: the window is off the side of the screen");
+        Rect seen = SeenFrame.Of(w);
+        Assert.True(seen.Top >= area.Top - 0.5, $"{when}: top {seen.Top} is above {area.Top}");
+        Assert.True(seen.Bottom <= area.Bottom + 0.5, $"{when}: bottom {seen.Bottom} is below {area.Bottom}");
+        Assert.True(seen.Left >= area.Left - 0.5 && seen.Right <= area.Right + 0.5, $"{when}: the window is off the side of the screen");
         Rect where = button.TransformToAncestor(w).TransformBounds(new Rect(button.RenderSize));
         Assert.True(button.IsVisible && where.Bottom <= w.RenderSize.Height + 0.5 && where.Top >= 0, $"{when}: {button.Content} is cut off");
     }

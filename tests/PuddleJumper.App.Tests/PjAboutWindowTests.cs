@@ -462,7 +462,7 @@ public sealed class PjAboutWindowTests
         Assert.True(w.ActualHeight > closedHeight, $"the small print adds height: {closedHeight} closed, {w.ActualHeight} open");
         Rect close = w.AClose.TransformToAncestor(w).TransformBounds(new Rect(w.AClose.RenderSize));
         double closeBottom = w.Top + (w.ActualHeight - w.RenderSize.Height) + close.Bottom;   // the window's own frame above the content, then Close inside it
-        Assert.True(w.Top + w.ActualHeight <= screen.Bottom + 0.5, "the window ends at " + (w.Top + w.ActualHeight) + " on a screen that ends at " + screen.Bottom);
+        Assert.True(SeenFrame.Of(w).Bottom <= screen.Bottom + 0.5, "the window ends at " + SeenFrame.Of(w).Bottom + " on a screen that ends at " + screen.Bottom);
         Assert.True(closeBottom <= screen.Bottom + 0.5, "Close ends at " + closeBottom);
         Assert.True(w.Top >= screen.Top - 0.5);
         w.Close();
