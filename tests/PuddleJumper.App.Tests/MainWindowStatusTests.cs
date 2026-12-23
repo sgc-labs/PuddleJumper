@@ -1153,6 +1153,40 @@ public sealed class MainWindowStatusTests
         }
     });
 
+    [Fact]
+    public void WithTheNewVersionLineTheButtonFollowsTheStateAndTheKeyboardKeepsItsPlace() => Sta.Run(() =>
+    {
+        PjWindow w = WithNews(() => Reading());
+        Style main = (Style)w.FindResource("Brand.Style.Button.Primary");
+        try
+        {
+            w.Apply(Reading(), Taken);
+            Looks.ShowOutOfSight(w);
+            FocusManager.SetFocusedElement(w, w.ARelease.First);
+            List<object> says = [];
+            int seconds = 0;
+            foreach (ProxyState state in new[] { ProxyState.Running, ProxyState.Unknown, ProxyState.Error, ProxyState.Running })
+            {
+                w.Apply(Reading(state), Taken.AddSeconds(seconds += 10));
+                Assert.True(w.ARelease.IsVisible);
+                Assert.Same(main, w.AAction.Style);
+                Assert.True(w.ARelease.First.IsFocused, $"{state}: the keyboard is not on the line's first link any more");
+                says.Add(w.AAction.Content);
+            }
+            Assert.NotEqual(says[0], says[1]);
+            Assert.Equal(says[0], says[3]);
+            FocusManager.SetFocusedElement(w, w.ARelease.Second);
+            PjUpdates.Settle();
+            Click(w.ARelease.Second);
+            Assert.Equal(Visibility.Collapsed, w.ARelease.Visibility);
+            Assert.True(w.AAbout.IsFocused, "the keyboard is not on About");   // never on Stop sharing, where an Enter still held down would press it
+        }
+        finally
+        {
+            w.Close();
+        }
+    });
+
     public static TheoryData<string> EveryState() => Design.RealMainPicturesTests.States();
 
     [Theory]
