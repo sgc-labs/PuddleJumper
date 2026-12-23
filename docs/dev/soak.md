@@ -96,6 +96,14 @@ Not proven:
 
 ## Runs so far
 
-One full run: 8 hours at 10 people, mixed, on 8 to 9 Dec 2026 (#112). It was steady: 3,726 connections, 1,443 MB through the relay, about 95 MB of memory, no restart, and nothing off loopback.
+Three full runs, each 8 hours at 10 people, mixed, and each of another build. All were steady, with no restart and nothing off loopback.
+
+| Run | Build | Connections | Through the relay | Private memory | Handles | Threads |
+|---|---|---|---|---|---|---|
+| 8 to 9 Dec 2026 (#112) | an earlier one | 3,726 | 1,443 MB | 94 to 95 MB | 364 to 376 | 29 to 30 |
+| 22 Dec 2026 (#278) | `1d962ee7` | 3,669 | 1,426 MB | 96 to 97 MB | 376 to 390 | 29 to 31 |
+| 23 to 24 Dec 2026 (#10) | `84990f99` | 3,702, of them 1,248 over IPv6 | 1,433 MB | 93 to 94 MB | 396 to 396 | 31 to 31 |
+
+Memory, handles and threads are the lowest reading of the second hour and of the last one. The last run is the first with people over IPv6. It went over midnight, and the two days' totals add up to the month's.
 
 Still to do (#10): days at 10 and at 50 people, and the quiet, silent and flapping profiles. In a 20-minute trial at 50 people, threads rose from 39 to 91. Go keeps the threads it starts, so this may be the first fill-up only. Look at it first in the long run.
