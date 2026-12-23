@@ -21,7 +21,7 @@ namespace PuddleJumper.App.Tests;
 /// </summary>
 [Collection("TextScale")]   // the text size is process-wide: never beside a test that draws a window at 100%
 [Trait("Screen", "Size")]   // also run on the runner's small screen emulated (tests\check.ps1, Sgc.TestSupport's ScreenLimits)
-public sealed class PjSmallestWindowsTests(ITestOutputHelper output)
+public sealed partial class PjSmallestWindowsTests(ITestOutputHelper output)
 {
     private static readonly int[] Percents = [100, 125, 150, 175, 200, 225];
 
@@ -96,34 +96,4 @@ public sealed class PjSmallestWindowsTests(ITestOutputHelper output)
         }
         return false;
     }
-
-    [Theory]
-    [MemberData(nameof(Sizes))]
-    public void SettingsKeepsFourLinesOfChoicesInViewAtItsSmallestWithAnErrorShowing(int percent) => Sta.Run(() =>
-    {
-        using IDisposable size = TextScale.Force(percent);
-        using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 3840, 2160));
-        foreach (BrandMode mode in PjLooks.All)
-        {
-            using IDisposable look = PjLooks.Force(mode);
-            foreach ((bool problem, bool said) in Cases)
-            {
-                SettingsWindow w = new(new SnowflakeSettings(10, 12345, 0, 1, true, true), 0, signIn: null);
-                w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);
-                PjLooks.Dress(w, mode);
-                Looks.ShowOutOfSight(w);
-                if (problem)
-                {
-                    _ = w.APeople.Focus();
-                    w.APeople.Text = "500";
-                    _ = w.AClose.Focus();
-                }
-                if (said) { w.Say(SettingsScenes.ProblemSaid, isProblem: true); }
-                AtItsSmallest(w);
-                double wanted = 4 * BodyLine(w);
-                CheckBody(w, w.AScroll, [w.AClose, w.ASave], wanted, $"settings, {percent}%, {mode}, error {problem}, message {said}");
-                w.Close();
-            }
-        }
-    });
 }

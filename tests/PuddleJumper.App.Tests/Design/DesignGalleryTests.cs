@@ -15,7 +15,7 @@ namespace PuddleJumper.App.Tests.Design;
 /// the kept ones); otherwise the tests only check that every picture draws. The mock-ups stay as the tests' record of what each window says
 /// (<see cref="RealMainPicturesTests"/>), but no picture is drawn from them: every window in a picture is the real one. The gallery is a test, never part of the app.
 /// </summary>
-public sealed class DesignGalleryTests
+public sealed partial class DesignGalleryTests
 {
     public static TheoryData<BrandMode> Modes => new() { BrandMode.Light, BrandMode.Dark, BrandMode.HighContrast };
 
@@ -31,55 +31,6 @@ public sealed class DesignGalleryTests
             if (Scenes.OutFolder is { } folder) { Scenes.Save(picture, System.IO.Path.Combine(folder, $"components-{Scenes.Slug(mode)}{Scenes.At(scale)}.png")); }
         }
     });
-
-    /// <summary>The real main window in every state, three across.</summary>
-    [Theory]
-    [MemberData(nameof(Modes))]
-    public void TheMainWindowDrawsInEveryState(BrandMode mode) => Sta.Run(() => Scenes.Sheet(mode, "main-states", scale => MainWindowCells(mode, scale)));
-
-    private static IEnumerable<Border> MainWindowCells(BrandMode mode, double scale)
-    {
-        foreach (MainMockState state in MainMockState.All)
-        {
-            MainWindow w = RealMainPicturesTests.Shown(state, mode);
-            System.Windows.Media.Imaging.RenderTargetBitmap shot = Scenes.LaptopShot(w, scale)!;
-            w.Close();
-            yield return Scenes.Cell(mode, "Puddle Jumper", shot, hideTitle: true);
-        }
-    }
-
-    /// <summary>The real Settings with every note closed, and with them open.</summary>
-    [Theory]
-    [MemberData(nameof(Modes))]
-    public void SettingsDrawsWithItsNotesClosedAndOpen(BrandMode mode) => Sta.Run(() => Scenes.Sheet(mode, "settings", scale => SettingsCells(mode, scale), width: 1060));
-
-    private static IEnumerable<Border> SettingsCells(BrandMode mode, double scale)
-    {
-        foreach (bool open in new[] { false, true })
-        {
-            SettingsWindow w = RealSettingsPicturesTests.Shown(mode, open, problem: false);
-            System.Windows.Media.Imaging.RenderTargetBitmap shot = Scenes.LaptopShot(w, scale)!;
-            w.Close();
-            yield return Scenes.Cell(mode, w.Title, shot, hideTitle: false);
-        }
-    }
-
-    /// <summary>The same two windows scrolled to their end: what a laptop screen hides below the fold.</summary>
-    [Theory]
-    [MemberData(nameof(Modes))]
-    public void SettingsDrawsScrolledToItsEnd(BrandMode mode) => Sta.Run(() => Scenes.Sheet(mode, "settings-bottom", scale => SettingsBottomCells(mode, scale), width: 1060));
-
-    private static IEnumerable<Border> SettingsBottomCells(BrandMode mode, double scale)
-    {
-        foreach (bool open in new[] { false, true })
-        {
-            SettingsWindow w = RealSettingsPicturesTests.Shown(mode, open, problem: false);
-            System.Windows.Media.Imaging.RenderTargetBitmap? shot = Scenes.LaptopShot(w, scale, bottom: true);
-            string title = w.Title;
-            w.Close();
-            if (shot is not null) { yield return Scenes.Cell(mode, title, shot, hideTitle: false); }
-        }
-    }
 
     /// <summary>The tray menu the app builds (<see cref="ShellTrayIcon"/>), for each thing a state offers: nothing (the first start is in the window), start, stop, put right.</summary>
     [Theory]

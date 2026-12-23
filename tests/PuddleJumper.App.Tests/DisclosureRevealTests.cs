@@ -18,7 +18,7 @@ namespace PuddleJumper.App.Tests;
 /// Sgc.Shell.Tests, the progress window). What is looked at is what the design asks for (<see cref="Looks.OpenedNotInView"/>): the header and text when they fit, else the end of the text
 /// with most of the header or the header at the top, else the header at the top with the first line of the text wholly in view. Settings has none: its notes are the small round "i" beside a setting, which grows the window and has no scroll to follow.
 /// </summary>
-public sealed class DisclosureRevealTests
+public sealed partial class DisclosureRevealTests
 {
     private static readonly SnowflakeReading Running = new()
     {
@@ -92,81 +92,4 @@ public sealed class DisclosureRevealTests
         w.MaxHeight = w.ActualHeight + taller;
         Looks.Settle(w);
     }
-
-    [Theory]
-    [MemberData(nameof(Cases))]
-    public void MainWindowLearnMoreShowsItsEnd(int percent, BrandMode theme, bool keyboardOnHeader) => Sta.Run(() =>
-    {
-        using IDisposable look = PjLooks.Force(theme);
-        using IDisposable size = TextScale.Force(percent);
-        foreach (double screenHeight in ScreenHeights)
-        {
-            PjMain w = new();
-            // the longest explanation there is
-            w.Apply(Running with { ClientsNow = 0, BridgeOk = false, BridgeRetryAt = DateTimeOffset.Now.AddMinutes(20), NatType = "moderate", PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero) }, DateTimeOffset.Now);
-            PjLooks.Dress(w, theme);
-            w.MaxHeight = screenHeight;
-            Looks.ShowOutOfSight(w);
-            Looks.Settle(w);
-            Check($"Main, {percent}% text, {theme}, keyboard on the header {keyboardOnHeader}, window {w.ActualHeight:0}", w, w.AScroll, w.ALearn, w.ADetails, keyboardOnHeader);
-            w.Close();
-        }
-    });
-
-    [Theory]
-    [MemberData(nameof(Cases))]
-    public void MainWindowPastMonthsShowsItsEnd(int percent, BrandMode theme, bool keyboardOnHeader) => Sta.Run(() =>
-    {
-        using IDisposable look = PjLooks.Force(theme);
-        using IDisposable size = TextScale.Force(percent);
-        foreach (double screenHeight in ScreenHeights)
-        {
-            PjMain w = new();
-            w.Apply(Running with { PastMonths = [new PastMonth(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), 350, 12), new PastMonth(new DateOnly(2026, 10, 15), new DateOnly(2026, 10, 31), 350, 12)] }, DateTimeOffset.Now);
-            PjLooks.Dress(w, theme);
-            w.MaxHeight = screenHeight;
-            Looks.ShowOutOfSight(w);
-            Looks.Settle(w);
-            Check($"Past months, {percent}% text, {theme}, keyboard on the header {keyboardOnHeader}, window {w.ActualHeight:0}", w, w.AScroll, w.APast, (FrameworkElement)w.APast.Content, keyboardOnHeader);
-            w.Close();
-        }
-    });
-
-    [Theory]
-    [MemberData(nameof(Cases))]
-    public void OpeningLegalInAboutShowsTheEndOfWhatItHolds(int percent, BrandMode theme, bool keyboardOnHeader) => Sta.Run(() =>
-    {
-        using IDisposable look = PjLooks.Force(theme);
-        using IDisposable size = TextScale.Force(percent);
-        PjAbout w = new(_ => null, Path.GetTempPath(), () => true);
-        OnASmallScreen(w, theme);
-        Check($"About, {percent}% text, {theme}, keyboard on the header {keyboardOnHeader}", w, w.AScroll, w.ASmallPrint, (FrameworkElement)w.ASmallPrint.Content, keyboardOnHeader);
-        w.Close();
-    });
-
-    [Theory]
-    [MemberData(nameof(Cases))]
-    public void WhatsNewInAboutShowsWhatItHolds(int percent, BrandMode theme, bool keyboardOnHeader) => Sta.Run(() =>
-    {
-        using IDisposable look = PjLooks.Force(theme);
-        using IDisposable size = TextScale.Force(percent);
-        PjAbout w = new(_ => null, Path.GetTempPath(), () => true);
-        OnASmallScreen(w, theme);
-        w.ShowChanges(WhatsNewTests.SampleEntry);
-        Check($"About's What's new, {percent}% text, {theme}, keyboard on the header {keyboardOnHeader}", w, w.AScroll, w.ANews, w.ANewsLines, keyboardOnHeader);
-        w.Close();
-    });
-
-    [Theory]
-    [MemberData(nameof(Cases))]
-    public void QuestionLearnMoreShowsItsEnd(int percent, BrandMode theme, bool keyboardOnHeader) => Sta.Run(() =>
-    {
-        using IDisposable look = PjLooks.Force(theme);
-        using IDisposable size = TextScale.Force(percent);
-        ConfirmCopy longest = ConfirmCopies.All.Where(c => !string.IsNullOrWhiteSpace(c.More)).OrderByDescending(c => c.More.Length).First();
-        ConfirmWindow w = new(PuddleJumper.App.MainWindow.AppName, longest);
-        OnASmallScreen(w, theme);
-        Check($"Question, {percent}% text, {theme}, keyboard on the header {keyboardOnHeader}", w, w.AScroll, w.AMore, w.AMoreText, keyboardOnHeader);
-        w.Close();
-    });
 }

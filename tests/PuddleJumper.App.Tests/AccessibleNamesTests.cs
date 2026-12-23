@@ -19,7 +19,7 @@ namespace PuddleJumper.App.Tests;
 /// code; so this keeps to the safe rule and does not claim how any speech engine says either. This walks every window the app builds, in each state it has, through the automation
 /// peers a screen reader is given, and fails for any name that ends in one of them. A pass with Narrator or NVDA is still to be made.
 /// </summary>
-public sealed class AccessibleNamesTests
+public sealed partial class AccessibleNamesTests
 {
     private static readonly SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);
 
@@ -40,90 +40,8 @@ public sealed class AccessibleNamesTests
         PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero),
     };
 
-    private static PjMain MainWith(SnowflakeReading? reading, Action<PjMain>? more = null)
-    {
-        PjMain w = new();
-        if (reading is null) { w.NoteNotInstalled(); }
-        w.Apply(reading, DateTimeOffset.Now);
-        w.ALearn.IsExpanded = true;
-        more?.Invoke(w);
-        return w;
-    }
-
-    private static PjSettings Settings(Action<PjSettings>? more = null)
-    {
-        PjSettings w = new(Now, 0);
-        more?.Invoke(w);
-        return w;
-    }
-
     /// <summary>Every window the app builds, in every state it has: the name of the window with how it was made, and what makes it.</summary>
-    private static IEnumerable<(string Name, Func<Window> Make)> Windows()
-    {
-        yield return ("main, not set up", () => MainWith(null));
-        yield return ("main, ready", () => MainWith(Reading(ProxyState.Running)));
-        yield return ("main, helping", () => MainWith(Reading(ProxyState.Running, people: 3)));
-        yield return ("main, stricter network", () => MainWith(Reading(ProxyState.Running, nat: "moderate")));
-        yield return ("main, past months", () => MainWith(Reading(ProxyState.Running) with { PastMonths = [new PastMonth(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), 350, 12)] }, w =>
-        {
-            w.APast.IsExpanded = true;
-            w.APastCopy.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));   // and what it says when it has copied
-        }));
-        yield return ("main, paused", () => MainWith(Reading(ProxyState.PausedByUser)));
-        yield return ("main, warning", () => MainWith(Reading(ProxyState.Running, brokerOk: false)));
-        yield return ("main, problem", () => MainWith(Reading(ProxyState.Error)));
-        yield return ("settings", () => Settings());
-        yield return ("settings, with the app removal", () => Settings(w => w.UninstallPlan = new AppUninstallPlan(UninstallKind.Package, null)));
-        yield return ("settings, the app replaced while open", () => Settings(w =>
-        {
-            w.UninstallPlan = new AppUninstallPlan(UninstallKind.Package, null);
-            _ = SettingsScenes.Answer(w, replaced: true);
-        }));
-        yield return ("settings, every note open", () => Settings(w =>
-        {
-            foreach (System.Windows.Controls.Primitives.ToggleButton glyph in Looks.Walk(w).OfType<System.Windows.Controls.Primitives.ToggleButton>()) { glyph.IsChecked = true; }
-        }));
-        yield return ("settings, metered connection not known", () => Settings(w => w.ShowCost(ConnectionCost.Unknown)));
-        yield return ("settings, with a problem", () => Settings(w => w.Say(SettingsScenes.ProblemSaid, isProblem: true)));
-        yield return ("settings, with a note", () => Settings(w => w.Say(PjSettings.PermissionNotGiven, isProblem: false)));
-        yield return ("about", () => new PjAbout(_ => null, Path.GetTempPath(), () => true));
-        yield return ("about, with a problem", () =>
-        {
-            PjAbout w = new(_ => throw new System.ComponentModel.Win32Exception("no"), Path.GetTempPath(), () => true);
-            w.OnSource(w, new RoutedEventArgs());
-            return w;
-        });
-        yield return ("progress, working", () => new ProgressWindow("Puddle Jumper"));
-        yield return ("progress, done", () =>
-        {
-            ProgressWindow w = new("Puddle Jumper");
-            w.End(new ElevatedResult(true, null, Undone: false));
-            return w;
-        });
-        yield return ("progress, did not finish", () =>
-        {
-            ProgressWindow w = new("Puddle Jumper");
-            w.End(new ElevatedResult(false, "It could not finish, so nothing was changed.", Undone: true));
-            return w;
-        });
-        foreach ((string name, ConfirmCopy copy) in Questions()) { yield return ("confirm: " + name, () => new ConfirmWindow(PuddleJumper.App.MainWindow.AppName, copy)); }
-        yield return ("confirm: a notice", () => ConfirmWindow.Notice(PuddleJumper.App.MainWindow.AppName, "Nothing was changed."));
-    }
-
-    /// <summary>Every question the app asks (each <see cref="ConfirmCopy"/>), with both ways the buttons can be worded where the code has two.</summary>
-    private static IEnumerable<(string Name, ConfirmCopy Copy)> Questions()
-    {
-        yield return ("remove the app", ConfirmWords.RemoveApp());
-        yield return ("remove the app, helping nobody", ConfirmWords.RemoveApp(helping: false));
-        yield return ("delete logs, keep", ConfirmWords.DeleteLogs("Keep the logs"));
-        yield return ("delete logs, turning logs off", ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, savesOthers: true));
-        yield return ("delete logs, save with logs turned off", ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true));
-        yield return ("open the new version", ConfirmWords.OpenNewVersion);
-        yield return ("close without saving", ConfirmWords.CloseUnsaved);
-        yield return ("update the list of countries", ConfirmWords.UpdateCountries("Update the list of countries"));
-        yield return ("add the list of countries", ConfirmWords.UpdateCountries("Add the list of countries"));
-        yield return ("save the change", ConfirmWords.SaveDisconnects("Lowering how many people can use it at once moves anyone using it now to another volunteer's computer. It is saved when you press Save.", "Do not save"));
-    }
+    private static IEnumerable<(string Name, Func<Window> Make)> Windows() => [.. MainWindows(), .. SettingsWindows(), .. AboutWindows(), .. DialogWindows()];
 
     private static void Collect(string window, AutomationPeer? peer, string path, List<string> bad, ref int seen)
     {

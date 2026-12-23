@@ -9,7 +9,7 @@ namespace PuddleJumper.App.Tests;
 /// <summary>
 /// What the README and the design pages promise about privacy, the network and the helper, held to the code.
 /// </summary>
-public sealed class PjClaimsTests
+public sealed partial class PjClaimsTests
 {
     private static string Read(string relative) => File.ReadAllText(Repo.File(relative));
 
@@ -54,34 +54,6 @@ public sealed class PjClaimsTests
     }
 
     [Fact]
-    public void VpnAdviceInLearnMoreNotTheHeadlineAndInTheDesign() => Sta.Run(() =>
-    {
-        var w = new PuddleJumper.App.MainWindow();
-        w.Apply(new SnowflakeReading { State = ProxyState.Running, BrokerOk = true, BridgeOk = true, NatType = "open" }, DateTimeOffset.Now);
-        Assert.Contains(SnowflakeSummary.VpnMore, w.ADetails.Text, StringComparison.Ordinal);
-        Assert.DoesNotContain("VPN", w.AHero.Headline + w.AHero.Line, StringComparison.Ordinal);
-        w.Close();
-        Assert.Contains(SnowflakeSummary.VpnMore, Flat(Read("docs/design/puddle-jumper-design.md")), StringComparison.Ordinal);
-    });
-
-    // what a person sees in Resource Monitor or a firewall's log. One string in code (SnowflakeSummary.AddressesMore) is what the window says; the README and the design
-    // page say it in their own words, so the parts of the claim are held in each.
-    [Fact]
-    public void AddressHelpIsUnderLearnMoreOnlyWhileSharing() => Sta.Run(() =>
-    {
-        var w = new PuddleJumper.App.MainWindow();
-        foreach (int people in (int[])[0, 3])
-        {
-            w.Apply(new SnowflakeReading { State = ProxyState.Running, BrokerOk = true, BridgeOk = true, NatType = "open", ClientsNow = people }, DateTimeOffset.Now);
-            Assert.Contains(SnowflakeSummary.AddressesMore, w.ADetails.Text, StringComparison.Ordinal);   // the screen reader reads ADetails.Text, so it reads the same words
-            Assert.DoesNotContain("firewall", w.AHero.Headline + w.AHero.Line, StringComparison.Ordinal);   // behind Learn more, not on show (the word budget)
-        }
-        w.Apply(new SnowflakeReading { State = ProxyState.PausedByUser, BrokerOk = true, BridgeOk = true }, DateTimeOffset.Now);
-        Assert.DoesNotContain("firewall", w.ADetails.Text, StringComparison.Ordinal);
-        w.Close();
-    });
-
-    [Fact]
     public void TheAddressSentenceClaimsNoMoreThanTheCode()
     {
         string s = SnowflakeSummary.AddressesMore;
@@ -120,28 +92,6 @@ public sealed class PjClaimsTests
         // and what Windows Installer starts it for
         Assert.Contains("Windows Installer starts the same helper to get sharing ready at an install or update, and to remove it.", Flat(Readme), StringComparison.Ordinal);
         Assert.Contains("Windows Installer also starts it, as the system, to get sharing ready, update it or remove it.", ItPage, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void ThePagesSayWhatSharingMeansAsTheWindowsDo()
-    {
-        string readme = Flat(Readme);
-        string privacy = Flat(Read("PRIVACY.md"));
-        Assert.Contains("- The Tor Project's servers:", privacy, StringComparison.Ordinal);
-        Assert.Contains("one run by Google and one by BlackBerry", privacy, StringComparison.Ordinal);
-        Assert.Contains("It goes to the Tor Project's Snowflake server and nowhere else.", privacy, StringComparison.Ordinal);
-        // the numbers SetupNotice tells and MainWindow sends
-        foreach (string row in new[]
-        {
-            "| People at once, 1 to 200 or no limit | 10 |", "| Data each month, and spreading it across the month | no limit |", "| Speed | no limit |",
-            "| Pause on battery | on |", "| Pause on a connection Windows calls metered (from Windows 10 version 2004) | on, or off on a PC updated from 0.9.0 or 0.8.0 |", "| Keep logs | on |",
-        })
-        {
-            Assert.Contains(row, ItPage, StringComparison.Ordinal);
-        }
-        Assert.Contains("A bridge added later is not noticed.", readme, StringComparison.Ordinal);
-        Assert.Contains("it waits at least 3 minutes from when it stopped", readme, StringComparison.Ordinal);
-        Assert.Contains("The app cannot tell one person from another.", readme, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -199,83 +149,6 @@ public sealed class PjClaimsTests
     }
 
     [Fact]
-    public void AppDownloadsOnlyItsOwnUpdateAndOnlyAfterAClick()
-    {
-        // PRIVACY.md, the IT page and the notes: apart from the status page on this PC, the app asks GitHub for its list of releases, and downloads its own update
-        // once it is asked to. No installer or update library, no update code of one, and no other address asked for or other way to the network.
-        foreach (string projectFile in new[] { "src/PuddleJumper.App/PuddleJumper.App.csproj", "src/PuddleJumper.Core/PuddleJumper.Core.csproj" })
-        {
-            string project = Read(projectFile);
-            foreach (string library in new[] { "Velopack", "Squirrel", "NetSparkle", "AutoUpdater", "WixToolset" })
-            {
-                Assert.DoesNotContain(library, project, StringComparison.OrdinalIgnoreCase);
-            }
-        }
-        string separator = Path.DirectorySeparatorChar.ToString();
-        bool Built(string f) => !f.Contains(separator + "obj" + separator, StringComparison.Ordinal) && !f.Contains(separator + "bin" + separator, StringComparison.Ordinal);
-        string[] folders = ["src/PuddleJumper.App", "src/PuddleJumper.Core"];
-        string[] sources = [.. folders
-            .SelectMany(d => Directory.EnumerateFiles(Repo.File(d), "*.cs", SearchOption.AllDirectories)).Where(Built)];
-        // the addresses the code names: the three pages About opens in the browser when pressed (the legal FAQ), the status page on this PC and the unreachable
-        // addresses of a test configuration. The library makes GitHub's addresses from the owner's and the repository's name.
-        HashSet<string> named = new(StringComparer.Ordinal)
-        {
-            AboutWindow.SourceOnline, AboutWindow.LicenceOnline, SafetyAnswers.LegalFaq, "http://127.0.0.1:9/", "ws://127.0.0.1:9/",
-        };
-        Assert.Equal("https://github.com/sgc-labs/PuddleJumper/releases.atom", ReleaseCheck.Source.Feed.AbsoluteUri);
-        Assert.Equal(AboutWindow.SourceOnline + "/releases", RefusalFixes.DownloadPage);   // the page opened is fixed, never taken from the list
-        foreach (string file in sources)
-        {
-            string text = File.ReadAllText(file);
-            string code = string.Join('\n', text.Split('\n').Where(l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal)));   // a comment that quotes "https://" asks for nothing
-            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(code, "\"(?:https?|wss?)://[^\"]*\""))
-            {
-                string address = m.Value.Trim('"');
-                Assert.True(named.Contains(address) || address.StartsWith("http://127.0.0.1:{", StringComparison.Ordinal),
-                    $"{Path.GetFileName(file)} names {address}");
-            }
-            // only the status page's reader sends requests of its own
-            if (Path.GetFileName(file) != "SnowflakeProxy.cs")
-            {
-                foreach (string network in new[] { "HttpClient", "SocketsHttpHandler", "HttpMessageInvoker", "WebRequest", "WebClient", "TcpClient", "UdpClient", "ClientWebSocket", "new Socket(" })
-                {
-                    Assert.False(text.Contains(network, StringComparison.Ordinal), $"{Path.GetFileName(file)} names {network}");
-                }
-            }
-        }
-        // the library's one way to the network is its reader of releases, and what this app says of a release names no file, program or download
-        string[] shared = [.. Directory.EnumerateFiles(Repo.File("lib/sgc-shared/src"), "*.cs", SearchOption.AllDirectories).Where(Built)];
-        Assert.Equal(["ReleaseWeb.cs"], shared.Where(f => { string text = File.ReadAllText(f); return text.Contains("HttpClient", StringComparison.Ordinal) || text.Contains("SocketsHttp", StringComparison.Ordinal); }).Select(f => Path.GetFileName(f)!));
-        string check = Read("src/PuddleJumper.App/ReleaseCheck.cs");
-        foreach (string doing in new[] { "File.", "FileStream", "Process.Start", "ProcessStartInfo", "new Process", "msiexec", ".msi", "/releases/download" })
-        {
-            Assert.False(check.Contains(doing, StringComparison.Ordinal), $"ReleaseCheck.cs names {doing}");
-        }
-        // the download and the setup start only where a button is pressed: the line's and About's
-        foreach (string call in new[] { ".UpdateAsync()", ".InstallAsync()" })
-        {
-            Assert.Equal(["AboutWindow.xaml.cs", "UpdateNotice.cs"], shared.Concat(sources).Where(f => File.ReadAllText(f).Contains(call, StringComparison.Ordinal)).Select(f => Path.GetFileName(f)!).Order(StringComparer.Ordinal));
-        }
-        foreach (string file in sources.Where(f => f.Contains(separator + "PuddleJumper.App" + separator, StringComparison.Ordinal)))
-        {
-            // the clean-up of what the 0.8.0 beta left in a profile is named after that release's installer; it has no update code (checked below)
-            string text = File.ReadAllText(file).Replace("VelopackLeftovers", "", StringComparison.Ordinal).Replace("EarlierVelopackAppId", "", StringComparison.Ordinal);
-            foreach (string update in new[] { "Velopack", "UpdateManager", "GithubSource", "SimpleWebSource", "DownloadUpdatesAsync", "CheckForUpdates" })
-            {
-                Assert.False(text.Contains(update, StringComparison.Ordinal), $"{Path.GetFileName(file)} names {update}");
-            }
-        }
-        string cleanUp = Read("lib/sgc-shared/src/Sgc.Core/VelopackLeftovers.cs");
-        foreach (string update in new[] { "using Velopack", "UpdateManager", "GithubSource", "SimpleWebSource", "DownloadUpdatesAsync", "CheckForUpdates" }) { Assert.DoesNotContain(update, cleanUp, StringComparison.Ordinal); }
-        Assert.DoesNotContain("Velopack", Read("lib/sgc-shared/src/Sgc.Core/Sgc.Core.csproj"), StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("AppDownloadsOnlyItsOwnUpdateAndOnlyAfterAClick", Read("docs/release-puddle-jumper.md"), StringComparison.Ordinal);
-        Assert.Contains(ReleaseCheck.Source.Feed.AbsoluteUri, Read("PRIVACY.md"), StringComparison.Ordinal);
-        Assert.Contains(ReleaseCheck.Source.Feed.AbsoluteUri, Read("docs/for-it-departments.md"), StringComparison.Ordinal);
-        foreach (string host in new[] { "github.com", ReleaseSource.ApiHost, "release-assets.githubusercontent.com" }) { Assert.Contains($"| `{host}` | TCP 443 |", Read("docs/for-it-departments.md"), StringComparison.Ordinal); }
-        Assert.DoesNotContain("no update check", Read("PRIVACY.md"), StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
     public void NoticesTableMatchesTheGoModuleCount()
     {
         // the list is made from the program's build information; the table's count is written by hand
@@ -284,25 +157,6 @@ public sealed class PjClaimsTests
         string summed = System.Text.RegularExpressions.Regex.Match(notices, @"Snowflake proxy, Go and (\d+) Go modules").Groups[1].Value;
         Assert.NotEqual(string.Empty, listed);
         Assert.Equal(listed, summed);
-    }
-
-    [Fact]
-    public void ThePagesSayWhatTheLogsSwitchIsAndWhatItTurnsOff()
-    {
-        // this check lived in the shared library's PrivacySwitchTests until the split (sgc-labs/sgc-shared 3754a95) and was
-        // removed there with nothing in its place; it now names the switch as Settings shows it ("Keep logs"), not its earlier name
-        string readme = Flat(Readme);
-        Assert.Contains("Content=\"Keep logs\"", Read("src/PuddleJumper.App/SettingsWindow.xaml"), StringComparison.Ordinal);
-        Assert.True(new SnowflakeSettings(10, 2000, 0, 1, false, true).KeepLogs);   // on by default
-        Assert.Contains("**Keep logs** in Settings turns the logs off.", ItPage, StringComparison.Ordinal);
-        foreach (string file in new[] { @"data\snowflake.log`", "`snowflake.log.1`", @"data\crash.log`", "`crash.log.1`", @"support\support.log`" }) { Assert.Contains(file, ItPage, StringComparison.Ordinal); }
-        Assert.Contains("writes `KeepLogs=0` to `snowflake.conf` when it is off", readme, StringComparison.Ordinal);
-        Assert.Contains("KeepLogs=0", SnowflakeConf.Write(new SnowflakeSettings(10, 2000, 0, 1, false, true, KeepLogs: false)), StringComparison.Ordinal);
-        Assert.DoesNotContain("KeepLogs", SnowflakeConf.Write(new SnowflakeSettings(10, 2000, 0, 1, false, true)), StringComparison.Ordinal);
-        Assert.Contains("`" + SupportLogOption.Name + " " + SupportLogOption.Off + "`", readme, StringComparison.Ordinal);
-        Assert.Contains("**Keep logs** in Settings turns the logs and the note off.", Read("PRIVACY.md"), StringComparison.Ordinal);
-        Assert.DoesNotContain("There is no switch here yet", readme, StringComparison.Ordinal);
-        Assert.DoesNotContain("Keep logs to help fix problems", readme, StringComparison.Ordinal);
     }
 
     /// <summary>#250: four documents that did not match the code now say what it does.</summary>
@@ -321,40 +175,6 @@ public sealed class PjClaimsTests
         // the document quotes the progress window's no-break space as a plain one
         string putBack = ElevatedRunner.PutBack.Replace('\u00A0', ' ');
         Assert.Contains("\"" + putBack + "\"", design, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// #311: sharing pauses on a connection Windows marks as metered, and Windows often does not mark a phone's hotspot. So no page and no text of a window gives a
-    /// hotspot as an example of where it pauses: wherever one is named, the same line says to set that in Windows, or that it was not tried.
-    /// And the address a site sees is a Tor server's, said so ("a Tor address" can be read as the reader's own).
-    /// </summary>
-    [Fact]
-    public void NoPageOrWindowPromisesAPauseOnAPhonesHotspot()
-    {
-        string root = Path.GetFullPath(Repo.File("README.md") + "/..");
-        char s = Path.DirectorySeparatorChar;
-        bool Ours(string f) => !f.Contains($"{s}obj{s}", StringComparison.Ordinal) && !f.Contains($"{s}bin{s}", StringComparison.Ordinal) && !f.Contains($"{s}audit{s}", StringComparison.Ordinal);
-        List<string> files = [Path.Combine(root, "README.md"), Path.Combine(root, "PRIVACY.md"), Path.Combine(root, "SECURITY.md"), Path.Combine(root, "CHANGELOG.md"), Path.Combine(root, "CONTRIBUTING.md")];
-        files.AddRange(Directory.EnumerateFiles(Path.Combine(root, "docs"), "*.md", SearchOption.AllDirectories).Where(Ours));
-        foreach (string kind in (string[])["*.cs", "*.xaml", "*.md"]) { files.AddRange(Directory.EnumerateFiles(Path.Combine(root, "src"), kind, SearchOption.AllDirectories).Where(Ours)); }
-        List<string> wrong = [];
-        HashSet<string> named = new(StringComparer.Ordinal);
-        foreach (string file in files)
-        {
-            foreach (string line in File.ReadLines(file))
-            {
-                if (line.TrimStart().StartsWith("//", StringComparison.Ordinal)) { continue; }   // a comment is not read by a person who uses the app
-                if (line.Contains("hotspot", StringComparison.OrdinalIgnoreCase)) { named.Add(Path.GetRelativePath(root, file).Replace(s, '/')); }
-                if (PromisesAHotspot(line) || line.Contains("a Tor address", StringComparison.OrdinalIgnoreCase)) { wrong.Add(Path.GetRelativePath(root, file) + ": " + line.Trim()); }
-            }
-        }
-        Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong));
-        foreach (string page in (string[])["src/PuddleJumper.App/SettingsWindow.xaml.cs", "docs/design/puddle-jumper-design.md", "docs/proxy-host-facts.md"]) { Assert.Contains(page, named); }   // it reads the lines it is for
-
-        // the tip stands once, in the note behind the switch's "i"
-        Assert.StartsWith("Pauses when Windows calls the connection metered.", SettingsWindow.MeteredHelp, StringComparison.Ordinal);
-        Assert.EndsWith("For a phone's hotspot, set that in Windows' Wi-Fi settings.", SettingsWindow.MeteredHelp, StringComparison.Ordinal);
-        Assert.Contains("The sites they visit see a Tor server's address, not yours.", Read("README.md"), StringComparison.Ordinal);
     }
 
     private static bool PromisesAHotspot(string line) => line.Contains("hotspot", StringComparison.OrdinalIgnoreCase)

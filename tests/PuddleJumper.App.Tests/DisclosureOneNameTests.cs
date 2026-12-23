@@ -18,7 +18,7 @@ namespace PuddleJumper.App.Tests;
 /// element of its name, that element is the button that opens and closes it (and says whether it is open), it is the only element of that name that can take the keyboard, and Tab stops on
 /// it once. Before, the expander itself was a second element of the same name, a focusable group, so the name was read twice.
 /// </summary>
-public sealed class DisclosureOneNameTests
+public sealed partial class DisclosureOneNameTests
 {
     private static readonly SnowflakeReading Running = new()
     {
@@ -67,36 +67,4 @@ public sealed class DisclosureOneNameTests
         Assert.False(expander.IsExpanded);
         w.Close();
     }
-
-    [Fact]
-    public void LearnMoreInTheMainWindowIsOneButton() => Sta.Run(() =>
-    {
-        PjMain w = new();
-        w.Apply(Running with { ClientsNow = 0, BridgeOk = false, BridgeRetryAt = DateTimeOffset.Now.AddMinutes(20) }, DateTimeOffset.Now);
-        ShowAndOpenAndClose(w, w.ALearn, "Learn more");
-    });
-
-    [Fact]
-    public void PastMonthsInTheMainWindowIsOneButton() => Sta.Run(() =>
-    {
-        PjMain w = new();
-        w.Apply(Running with { PastMonths = [new PastMonth(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), 350, 12)] }, DateTimeOffset.Now);
-        w.APastCopy.IsTabStop = false;   // what it opens has a button of its own, which is a stop of its own: the header is what is asked about here
-        ShowAndOpenAndClose(w, w.APast, "Past months");
-    });
-
-    [Fact]
-    public void LegalAndWhatIsSharedInAboutIsOneButton() => Sta.Run(() =>
-    {
-        PjAbout w = new(_ => null, Path.GetTempPath(), () => true);
-        ShowAndOpenAndClose(w, w.ASmallPrint, "Legal");
-    });
-
-    [Fact]
-    public void LearnMoreInAQuestionIsOneButton() => Sta.Run(() =>
-    {
-        ConfirmCopy withMore = ConfirmCopies.All.First(c => !string.IsNullOrWhiteSpace(c.More));
-        ConfirmWindow w = new(PuddleJumper.App.MainWindow.AppName, withMore);
-        ShowAndOpenAndClose(w, w.AMore, "Learn more");
-    });
 }

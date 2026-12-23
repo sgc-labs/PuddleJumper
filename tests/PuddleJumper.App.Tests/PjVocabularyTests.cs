@@ -14,7 +14,7 @@ namespace PuddleJumper.App.Tests;
 /// the paragraph that says what Snowflake is. The update of the program names it too, and so may the changelog's lines behind About's What's new. Everywhere else the person is told about "sharing". Code, comments and the developer documents keep their
 /// own words; these tests read only what a person reads.
 /// </summary>
-public sealed class PjVocabularyTests
+public sealed partial class PjVocabularyTests
 {
     /// <summary>Every attribute of a window's XAML that a person or a screen reader reads (comments are not attributes).</summary>
     private static IEnumerable<(string File, string Value)> XamlTexts()
@@ -30,9 +30,7 @@ public sealed class PjVocabularyTests
     /// <summary>The sentences the code gives a person, from every place that holds one for the windows, the tray and the progress window.</summary>
     private static IEnumerable<string> Sentences()
     {
-        yield return AboutWindow.SnowflakeText;
-        yield return AboutWindow.Sentence;
-        foreach (SafetyAnswers.Answer answer in SafetyAnswers.All.Concat(SafetyAnswers.ForStandardAccount)) { yield return answer.Text; }
+        foreach (string sentence in AboutSentences().Concat(SettingsSentences())) { yield return sentence; }
         yield return SwitchNotes.StartHelp;
         yield return SwitchNotes.StopHelp;
         yield return SwitchNotes.PutRightHelp;
@@ -54,15 +52,7 @@ public sealed class PjVocabularyTests
         yield return AppUninstall.YesLabel;
         yield return AppUninstall.NoLabel;
         yield return PjShell.ClosedToTrayNote;
-        yield return SettingsWindow.LogsNoteText;
-        yield return SettingsWindow.DeleteLogsNoteText;
-        yield return SettingsWindow.SpeedNoteText;
-        yield return SettingsWindow.PermissionNotGiven;
-        yield return SettingsWindow.SpreadWithoutAmount;
-        yield return SettingsWindow.SpeedGuideText;
         yield return PuddleJumper.Core.SnowflakeSummary.AskAnAdministrator;
-        yield return SettingsWindow.StandardText;   // what a standard account reads in place of the buttons
-        yield return SettingsWindow.StandardSaveHelp;
         foreach (SnowflakeSummary standard in StandardAccountSummaries())
         {
             yield return standard.Headline;
@@ -77,11 +67,6 @@ public sealed class PjVocabularyTests
             yield return copy.Line;
             yield return copy.More;
         }
-        foreach (GeoIpState state in Enum.GetValues<GeoIpState>())
-        {
-            foreach (bool fixable in new[] { false, true }) { yield return SettingsWindow.CountryReason(new GeoIpReport(state, new DateTime(2026, 11, 13, 0, 0, 0, DateTimeKind.Utc), fixable)); }
-        }
-        yield return SettingsWindow.CountryReason(null);
         foreach (TrayCommand command in Enum.GetValues<TrayCommand>()) { yield return ShellTrayIcon.HelpFor(command); }
         foreach (ControlAction action in Enum.GetValues<ControlAction>())
         {
@@ -165,25 +150,6 @@ public sealed class PjVocabularyTests
         .. StandardAccountSummaries().Where(s => s.More.Contains("Snowflake", StringComparison.Ordinal)).Select(s => s.More),   // the same things said to a standard account
     ];
 
-    [Fact]
-    public void SnowflakeIsNamedOnlyInAllowedSentences()
-    {
-        // allowed: About (its small print: whose Snowflake is; the changelog's lines behind What's new), and what is said of the program itself
-        foreach ((string file, string value) in XamlTexts())
-        {
-            if (file is "AboutWindow.xaml" || OfTheProgram.Contains(value)) { continue; }
-            Assert.False(value.Contains("Snowflake", StringComparison.OrdinalIgnoreCase), $"{file}: \"{value}\"");
-        }
-        string[] allowed = [AboutWindow.SnowflakeText, .. OfTheProgram];
-        foreach (string sentence in Sentences())
-        {
-            // the speed limit's own name, as Windows shows it, is a name to look for, not the word in a sentence
-            string words = sentence.Replace(SnowflakeProxy.SpeedLimitName(SnowflakeProxy.ServiceName), string.Empty, StringComparison.Ordinal);
-            if (words.Contains("Snowflake", StringComparison.OrdinalIgnoreCase)) { Assert.Contains(sentence, allowed); }
-        }
-        Assert.Contains("Snowflake", AboutWindow.SnowflakeText, StringComparison.Ordinal);
-    }
-
     /// <summary>Everything a person or a screen reader reads in a window, shown or behind a closed disclosure: text, labels, accessible names and help.</summary>
     private static IEnumerable<string> WindowTexts(System.Windows.Window w)
     {
@@ -230,24 +196,4 @@ public sealed class PjVocabularyTests
         Assert.DoesNotContain("Snowflake", WhatsNew.Title, StringComparison.Ordinal);
         about.Close();
     });
-
-    [Fact]
-    public void AboutSaysWhatTheAppIs()
-    {
-        Assert.Equal("Lets people whose internet is censored connect through this PC.", AboutWindow.Sentence);
-        Assert.Equal("Puddle Jumper uses Snowflake, from the Tor Project, but is not made or endorsed by the Tor Project.", AboutWindow.SnowflakeText);
-    }
-
-    [Fact]
-    public void TheOneRemovalIsNamedAndQuiet()
-    {
-        string settings = File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml"));
-        int all = settings.IndexOf("Content=\"Remove Puddle Jumper…\"", StringComparison.Ordinal);
-        Assert.True(all > 0);
-        Assert.DoesNotContain("Remove sharing", settings, StringComparison.Ordinal);   // sharing is removed with the app, never on its own
-        Assert.EndsWith("Style=\"{DynamicResource Brand.Style.Button.QuietDanger}\" ", settings[..all], StringComparison.Ordinal);
-        int logs = settings.IndexOf("Content=\"Delete logs…\"", StringComparison.Ordinal);
-        Assert.True(logs > 0);
-        Assert.EndsWith("Style=\"{DynamicResource Brand.Style.Button.QuietDanger}\" ", settings[..logs], StringComparison.Ordinal);
-    }
 }
