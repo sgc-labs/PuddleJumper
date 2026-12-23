@@ -61,7 +61,6 @@ public partial class MainWindow : Window
         _status = status;
         News = news;
         BrandWindow.Prepare(this);   // a window with no application look (a test) wears one of its own
-        HeldEnter.PressesOnce(this);
         InitializeComponent();
         BrandWindow.ColourTitleBar(this, hideTitle: true);   // the band says the name, so the title bar's text is drawn in the bar's own colour (the window keeps its Title)
         AHeader.Mark = NewMark();

@@ -67,7 +67,6 @@ public partial class SettingsWindow : Window
         _signIn = signIn;
         _checkReleases = checkReleases;
         BrandWindow.Prepare(this);   // a window with no application look (a test) wears one of its own
-        HeldEnter.PressesOnce(this);
         InitializeComponent();
         BrandWindow.ColourTitleBar(this, hideTitle: false);   // no band, so the title bar shows the title: only its colours are the brand's
         Confirm = copy => ConfirmWindow.Ask(MainWindow.AppName, this, copy);

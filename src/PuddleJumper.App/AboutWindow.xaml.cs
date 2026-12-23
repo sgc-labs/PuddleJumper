@@ -77,7 +77,6 @@ public partial class AboutWindow : Window
     {
         News = news;
         BrandWindow.Prepare(this);   // a window with no application look (a test) wears one of its own
-        HeldEnter.PressesOnce(this);
         InitializeComponent();
         BrandWindow.ColourTitleBar(this, hideTitle: true);   // the banner says the name, so the title bar's text is drawn in its own colour (the window keeps its Title)
         _start = start;

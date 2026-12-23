@@ -11,7 +11,7 @@ using PjWindow = PuddleJumper.App.MainWindow;
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>Enter held down presses one button once, in every window of the app: the repeats of the key are passed over (<see cref="HeldEnter"/>).</summary>
+/// <summary>Enter held down presses one button once, in every window of the app: the repeats of the key are passed over (<c>BrandWindow.Prepare</c>).</summary>
 public sealed class HeldEnterTests
 {
     /// <summary>Sends one key-down as the keyboard does: the tunnelling half, then the bubbling half if nothing took it. True when it was taken.</summary>
@@ -55,7 +55,7 @@ public sealed class HeldEnterTests
     [InlineData("main")]
     [InlineData("about")]
     [InlineData("settings")]
-    public void EveryWindowPassesOverTheRepeatsOfEnterAndOfNothingElse(string name) => Sta.Run(() =>
+    public void EveryWindowPassesOverTheRepeatsOfEnterAndNotOfAKeyThatPressesNothing(string name) => Sta.Run(() =>
     {
         Window w = name switch
         {
