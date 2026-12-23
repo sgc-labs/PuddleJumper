@@ -19,7 +19,8 @@ namespace PuddleJumper.Core;
 /// <item><term>The same, with settings that are gone or damaged, or switched off (Start sharing only)</term><description>What can still be read of the settings
 /// is kept and the file written again (<see cref="SnowflakeConf.Salvage"/>), or sharing is switched on; then the update's steps. The totals are not touched.</description></item>
 /// <item><term>A data limit that may have been lost, in any of these</term><description>The stop says so (<see cref="ProxyStop.SettingsReset"/>) and the step is
-/// <see cref="ResetStep"/>: the app then starts nothing until the person has been told.</description></item>
+/// <see cref="ResetStep"/>: nothing starts sharing until the settings are saved. No run of this ends that wait (<see cref="SnowflakeSettingsChange"/> does): sharing
+/// that is made again goes on waiting. What was kept and cannot be read back counts as a lost limit too.</description></item>
 /// <item><term>Opening Settings where no account sees them (<see cref="OpenSettingsArgument"/>)</term><description>The update's steps and nothing else: the account
 /// is named if no other is. Nothing is set up, repaired or switched on, and another account's place is never taken: the run then fails with nothing changed.</description></item>
 /// <item><term>A service that is not provably Puddle Jumper's</term><description>Refused; nothing is changed.</description></item>
@@ -196,13 +197,23 @@ public sealed partial class SnowflakeInstall(
         await ClearService(ct).ConfigureAwait(false);
     }
 
-    /// <summary>What an earlier run kept and did not finish with, or null.</summary>
+    /// <summary>What an earlier run kept and did not finish with, or null. One that cannot be read is <see cref="KeptSharing.Damaged"/>, never null.</summary>
     private KeptSharing? SavedBefore() => KeptSharing.From(saved?.Read(root));
 
     private KeptSharing ToKeep(bool serviceThere)
     {
-        KeptSharing kept = SavedBefore() ?? Kept(serviceThere);
+        KeptSharing? before = SavedBefore();
+        KeptSharing kept = before is null or { Damaged: true } ? Kept(serviceThere) : before;
+        if (before is { Damaged: true } || SaysReset()) { kept = kept with { LimitLost = true }; }
         return kept.Reader is null ? kept with { Reader = ReaderNow(serviceThere) } : kept;
+    }
+
+    /// <summary>Whether a folder of ours holds a stop that waits for the settings to be saved. That wait goes on when sharing is made again, and so does one that may be there.</summary>
+    private bool SaysReset()
+    {
+        try { return FolderIsOurs() && ProxyStop.IsSettingsReset(stop.Read(root)); }
+        catch (Exception e) when (SafeFs.IsNotThere(e)) { return false; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException && !KeptSharing.IsHeld(e)) { return true; }
     }
 
     /// <summary>
@@ -237,14 +248,14 @@ public sealed partial class SnowflakeInstall(
 
     /// <summary>
     /// What can be kept of sharing that is made again. Only a folder that is safe and whose marker proves it is Puddle Jumper's is read.
-    /// With no folder, a service that was ever started by itself had settings, and they are lost; one whose making was cut short had none yet.
+    /// With no folder, a service that starts by itself or whose rules name somebody had settings, and they are lost; one whose making was cut short had none yet.
     /// </summary>
     /// <exception cref="IOException">Another program holds one of the files just now (<see cref="KeptSharing.IsHeld"/>).</exception>
     private KeptSharing Kept(bool serviceThere)
     {
         try
         {
-            if (!FolderIsOurs()) { return KeptSharing.Nothing(limitLost: serviceThere && !files.Exists(root) && StartTypeNow() is not "demand"); }
+            if (!FolderIsOurs()) { return KeptSharing.Nothing(limitLost: serviceThere && !files.Exists(root) && (StartTypeNow() is not "demand" || ReaderNow(serviceThere) is not null)); }
             bool unfinished = files.IsUnfinished(root);
             if (ReadConf() is not { } text) { return unfinished ? KeptSharing.Nothing(limitLost: false) : new KeptSharing(null, KeptRate(), LimitLost: true, KeptTotals()); }
             if (SnowflakeConf.TryParse(text, out SnowflakeSettings? sound, out _)) { return new KeptSharing(Listless(sound!), KeptRate(), LimitLost: false, KeptTotals()); }
@@ -291,8 +302,7 @@ public sealed partial class SnowflakeInstall(
     private async Task ClearLeftover(KeptSharing kept, CancellationToken ct)
     {
         await LeftoverCheck(ct).ConfigureAwait(false);
-        try { Save(kept); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // the folder above may be gone too: the set-up after this makes it, or says why not
+        Save(kept);   // or the service stays: with no record, it is all that says a data limit was lost
         await ClearService(ct).ConfigureAwait(false);
     }
 

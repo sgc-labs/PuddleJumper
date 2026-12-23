@@ -749,11 +749,14 @@ public sealed class SnowflakeInstallTests
     }
 
     [Theory]
-    [InlineData("delayed-auto", true)]   // it had been started, so it had settings
-    [InlineData("demand", false)]        // a making cut short before Windows was told to start it
-    public async Task WithItsFolderGoneSharingSaysTheSettingsWereResetOnlyWhereItHadSome(string startType, bool said)
+    [InlineData("delayed-auto", true, true)]    // it had been started, so it had settings
+    [InlineData("delayed-auto", false, true)]
+    [InlineData("demand", true, true)]          // the person switched it off
+    [InlineData("demand", false, false)]        // a making cut short before Windows was told to start it, or whom to let in
+    public async Task WithItsFolderGoneSharingSaysTheSettingsWereResetOnlyWhereItHadSome(string startType, bool named, bool said)
     {
         FakePc pc = await WithEarlierSetUpAsync("STOPPED");
+        if (!named) { pc.Sddl = FakePc.Original; }
         (pc.StartType, pc.FolderRoot, pc.Folder) = (startType, null, null);
         Assert.True((await RunAsync(pc)).Done);
         Assert.Equal(said ? ProxyStop.SettingsReset : ProxyStop.NoTime, pc.StopContent);
@@ -853,6 +856,8 @@ public sealed class SnowflakeInstallTests
     [InlineData("settings", false)]
     [InlineData("totals", false)]
     [InlineData("kept", false)]
+    [InlineData("stop", false)]
+    [InlineData("stop", true)]
     [InlineData("marker", false)]
     [InlineData("marker", true)]
     [InlineData("settings", true)]
@@ -934,6 +939,22 @@ public sealed class SnowflakeInstallTests
         Assert.True((await RunAsync(pc)).Done);
         Assert.Equal(ProxyStop.SettingsReset, pc.StopContent);
         Assert.Null(pc.SavedBeside);
+    }
+
+    /// <summary>The service is then all that says there was a data limit: it stays until that is written down.</summary>
+    [Fact]
+    public async Task AServiceWithNoFolderStaysUntilWhatWasLostIsSaved()
+    {
+        FakePc pc = await WithEarlierSetUpAsync("STOPPED");
+        (pc.FolderRoot, pc.Folder, pc.StartType, pc.FailSave) = (null, null, "delayed-auto", true);
+        pc.Log.Clear();
+        Assert.False((await RunAsync(pc)).Done);
+        Assert.NotNull(pc.ServiceState);
+        Assert.DoesNotContain("sc delete", pc.Log);
+        pc.FailSave = false;
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.True(pc.Log.LastIndexOf("kept save") < pc.Log.IndexOf("sc delete"));
+        Assert.Equal(ProxyStop.SettingsReset, pc.StopContent);
     }
 
     [Fact]
@@ -1066,9 +1087,10 @@ public sealed class SnowflakeInstallTests
         KeptSharing back = KeptSharing.From(kept.ToBytes())!;
         Assert.Equal((kept.Settings, 5, false), (back.Settings, back.RateMbit, back.LimitLost));
         Assert.Equal(MonthSoFar, back.Totals["state.json"]);
+        KeptSharing lost = KeptSharing.From((kept with { LimitLost = true }).ToBytes())!;
+        Assert.Equal((kept.Settings, true), (lost.Settings, lost.LimitLost));   // what else could be read is not lost with the limit
         Assert.Null(KeptSharing.From(null));
-        Assert.Null(KeptSharing.From([0, 0, 0]));
-        Assert.Null(KeptSharing.From(Encoding.ASCII.GetBytes("null")));
+        foreach (byte[] damaged in new byte[][] { [], [0, 0, 0], Encoding.ASCII.GetBytes("null") }) { Assert.True(KeptSharing.From(damaged) is { Damaged: true, LimitLost: true }); }
         KeptSharing odd = KeptSharing.From(Encoding.ASCII.GetBytes("{\"Settings\":\"not settings\"}"))!;
         Assert.True(odd.LimitLost);
         Assert.Null(odd.Settings);

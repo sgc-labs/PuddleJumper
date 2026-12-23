@@ -31,7 +31,7 @@ public sealed class SnowflakeSpeedLimitTests
         RunAsync(Setup(pc, home), [("userSid", FakePc.UserSid), ("capacity", 10), ("capGB", 0), ("capDay", 1), ("pauseOnBattery", false), .. rate is { } r ? new[] { ("rateMbit", (object)r) } : []]);
 
     private static SnowflakeSettingsChange Change(FakePc pc, bool home = false) =>
-        new(pc, pc, pc, pc, pc, Root, pc, Service, (_, _) => Task.CompletedTask, pc, program: pc, pinnedSha256: FakePc.ExeSha, home: () => home);
+        new(pc, pc, pc, pc, pc, Root, pc, pc, Service, (_, _) => Task.CompletedTask, pc, program: pc, pinnedSha256: FakePc.ExeSha, home: () => home);
 
     private static Task<ElevatedResult> SaveAsync(FakePc pc, int? rate, bool home = false, params (string Key, object Value)[] more) =>
         RunAsync(Change(pc, home), [("userSid", FakePc.UserSid), .. rate is { } r ? new[] { ("rateMbit", (object)r) } : [], .. more]);

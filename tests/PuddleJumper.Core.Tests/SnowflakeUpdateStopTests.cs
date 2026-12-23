@@ -8,7 +8,7 @@ namespace PuddleJumper.Core.Tests;
 
 /// <summary>
 /// Replacing the sharing program keeps the person's stop: a paused proxy has its stop file in place before the new program starts, so it comes up
-/// stopped and no pause has to be sent after it; a running one shares again; a failure leaves the file as it was found.
+/// stopped and no pause has to be sent after it; a running one shares again unless a stop is there, which nothing here ever ends; a failure leaves the file as it was found.
 /// </summary>
 public sealed class SnowflakeUpdateStopTests
 {
@@ -66,15 +66,40 @@ public sealed class SnowflakeUpdateStopTests
         Assert.Equal(["sc stop", "sc start"], Moves(pc));
     }
 
-    [Fact]
-    public async Task ARunningProxySharesAgainAndAFileLeftFromBeforeIsTakenAway()
+    public static TheoryData<string> Stops => ["", "1766223000\n", "stopped\n", "totals-lost\n", "settings-reset\n"];
+
+    /// <summary>The program before shared with it there; the new one comes up stopped.</summary>
+    [Theory]
+    [MemberData(nameof(Stops))]
+    public async Task AStopFoundBesideRunningSharingIsKeptWhateverItSays(string says)
     {
         FakePc pc = await WithOldProgramAsync("RUNNING");
-        pc.StopContent = Earlier;   // the program before shared with it there; the new one would come up stopped
+        byte[] there = Encoding.ASCII.GetBytes(says);
+        pc.StopContent = there;
         Assert.True((await RunAsync(pc)).Done);
-        Assert.Equal("RUNNING", pc.ServiceState);
-        Assert.Null(pc.StopContent);
-        Assert.Equal(["sc stop", "stop delete", "sc start"], Moves(pc));
+        Assert.Equal("PAUSED", pc.ServiceState);
+        Assert.Equal(there, pc.StopContent);
+        Assert.Equal(["sc stop", "sc start"], Moves(pc));
+    }
+
+    [Fact]
+    public async Task ASlowProgramWithAStopBesideItIsWaitedForUntilItShowsPaused()
+    {
+        FakePc pc = await WithOldProgramAsync("RUNNING");
+        (pc.StopContent, pc.StopShowsAfterQueries) = (ProxyStop.SettingsReset, 3);
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal("PAUSED", pc.ServiceState);
+        Assert.DoesNotContain("sc pause", pc.Log);
+    }
+
+    [Fact]
+    public async Task AFailureLeavesAStopSomebodyElseMadeMeanwhile()
+    {
+        FakePc pc = await WithOldProgramAsync("PAUSED");
+        pc.StopMadeMeanwhile = Earlier;
+        Assert.False((await RunAsync(pc)).Done);
+        Assert.Equal(Earlier, pc.StopContent);
+        Assert.DoesNotContain("stop delete", pc.Log);
     }
 
     [Fact]
@@ -146,7 +171,7 @@ public sealed class SnowflakeUpdateStopTests
     }
 
     [Fact]
-    public async Task AFailurePutsBackTheFileThisRunTookAway()
+    public async Task AFailurePutsBackRunningSharingWithTheFileStillThere()
     {
         FakePc pc = await WithOldProgramAsync("RUNNING");
         pc.StopContent = Earlier;
@@ -156,7 +181,7 @@ public sealed class SnowflakeUpdateStopTests
         Assert.Equal(ElevatedRunner.PutBack, r.Reason);
         Assert.Equal(OldProgram, pc.ProgramInUse);
         Assert.Equal(Earlier, pc.StopContent);
-        Assert.Equal("RUNNING", pc.ServiceState);
+        Assert.Equal("RUNNING", pc.ServiceState);   // as it was found: the old program shares with it there
     }
 
     [Fact]

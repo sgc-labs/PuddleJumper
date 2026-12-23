@@ -240,6 +240,21 @@ public sealed class SnowflakeWindowsTests
     }
 
     [ElevatedFact]
+    public void TheFolderWhatIsKeptGoesInIsMadeForAdministratorsWhenItIsGone()
+    {
+        string parent = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PuddleJumperTest-" + Guid.NewGuid().ToString("N"));
+        string root = Path.Combine(parent, "proxy");
+        try
+        {
+            ProxyKeptFile kept = new();
+            kept.Save(root, [1, 2, 3]);
+            Assert.Null(AdminOnly.Check(parent));
+            Assert.Equal([1, 2, 3], kept.Read(root));
+        }
+        finally { if (Directory.Exists(parent)) { Directory.Delete(parent, recursive: true); } }
+    }
+
+    [ElevatedFact]
     public void AParentFolderThatAnotherAccountOwnsIsNeverBuiltIn()
     {
         using TestFolder temp = new();

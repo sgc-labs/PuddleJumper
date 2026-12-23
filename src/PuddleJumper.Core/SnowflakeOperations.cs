@@ -175,7 +175,7 @@ public static class SnowflakeOperations
         IElevatedOperation[] operations =
         [
             PutSharingRight(appFolder, byTheInstaller: false),
-            new SnowflakeSettingsChange(sc, files, new ProxyConfFile(), new ProxyStatusReader(), new WindowsProxyRuntime(sc), root, records, limits: limits, logs: new KeptLogFiles(appFolder),
+            new SnowflakeSettingsChange(sc, files, new ProxyConfFile(), new ProxyStatusReader(), new WindowsProxyRuntime(sc), root, records, new ProxyStopFile(), limits: limits, logs: new KeptLogFiles(appFolder),
                 program: new ProxyProgramFiles(), pinnedSha256: PinnedExeSha256),
             new SnowflakeGeoIpUpdate(sc, files, new ProxyConfFile(), new ProxyLists(), geoIp, new WindowsProxyRuntime(sc), root, records),
         ];

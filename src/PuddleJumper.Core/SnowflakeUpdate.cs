@@ -23,7 +23,8 @@ namespace PuddleJumper.Core;
 /// runs only when the app and helper disagree.</para>
 /// <para>A paused proxy stays stopped through the swap: the program put in place keeps the person's stop in a file in its data folder
 /// (<see cref="IProxyStop"/>), which is made, while the service is stopped, before that program is started, so it comes up paused and
-/// shares nothing in between. A proxy that was running has a file left there from before taken away, so it shares again as it did.
+/// shares nothing in between. A file that is there is never taken away, so sharing that ran beside one comes up stopped: only the person's start, or after a
+/// settings reset only a save of the settings, ends a stop.
 /// An earlier program kept a pause only in memory; the one that goes back after a failure is started and then paused again, as before.</para>
 /// </summary>
 /// <param name="sc">The service manager: sc.exe for changes, Windows' own answers for reads.</param>
@@ -142,7 +143,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         private Work _work = Work.Nothing;
         private bool _lists, _exeMissing, _wasPaused, _stopTried, _startTried, _newWritten, _movedOld, _renaming, _movedNew, _confBad, _recoverStart, _answered, _restore, _blockMade;
         private bool _stopMade, _stopKept, _up;
-        private byte[]? _stopTaken, _stopFound, _confBeforeLimit;
+        private byte[]? _stopFound, _confBeforeLimit;
         private SpeedLimit? _limitTaken;
         private string _startType = "demand";
         private bool _bare;
@@ -497,9 +498,9 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
 
         /// <summary>
         /// Makes the stop file match how sharing was found, for a service this run stopped: paused, the file is there before the new program starts
-        /// (it says no time: an earlier program kept none); running, a file left from before is taken away, since the
-        /// earlier program shared with it there and the new one would not. A file that was not there at the check is a Stop pressed since: it is kept, and
-        /// sharing comes back stopped. A service found stopped is left with what it has.
+        /// (it says no time: an earlier program kept none). A file that is there is kept, whatever it says and however sharing was found, and the new
+        /// program comes up stopped: one that was not there at the check, or says something else, is a Stop pressed since, so that a failure leaves it stopped
+        /// too. A service found stopped is left with what it has.
         /// </summary>
         private Task Keep(CancellationToken ct)
         {
@@ -516,21 +517,17 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             if (there is null) { return Task.CompletedTask; }
             if (_stopFound is null || !there.AsSpan().SequenceEqual(_stopFound))
             {
-                _wasPaused = _stopKept = true;
-                return Task.CompletedTask;
+                _wasPaused = true;
             }
-            _stopTaken = there;
-            op.StopFile.Delete(op.Root);
+            _stopKept = true;
             return Task.CompletedTask;
         }
 
-        /// <summary>The file as it was found: one this run made is taken away, one it took away is put back.</summary>
+        /// <summary>A file this run made is taken away. One with anything else in it is somebody's stop, and stays.</summary>
         private Task UndoKeep(CancellationToken ct)
         {
-            if (_stopMade) { op.StopFile!.Delete(op.Root); }
-            if (_stopTaken is { } was && op.StopFile!.Read(op.Root) is null) { op.StopFile.Make(op.Root, was); }
+            if (_stopMade && op.StopFile!.Read(op.Root) is { } made && ProxyStop.TimeNotKnown.AsSpan().StartsWith(made)) { op.StopFile.Delete(op.Root); }   // its start only: a write cut short
             _stopMade = _stopKept = false;
-            _stopTaken = null;
             return Task.CompletedTask;
         }
 
@@ -551,7 +548,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             }
             string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
             _answered = state is "RUNNING" or "PAUSED";   // seen running with its page answering: only now is the old program not needed
-            if (!_wasPaused) { return; }
+            if (!_wasPaused && !_stopKept) { return; }
             // With the stop file there, the program pauses by itself a moment after it starts, and a pause sent meanwhile would be refused: wait for it.
             // Without the file, or if it does not show as paused in time, it is paused as before.
             if (_stopKept && await _service.ShowsPausedAsync(op.Service, ct).ConfigureAwait(false)) { return; }

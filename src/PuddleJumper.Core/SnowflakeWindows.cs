@@ -168,7 +168,9 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     internal ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay, Action<string> parentDecided) : this(delay) => _parentDecided = parentDecided;
 
     /// <inheritdoc />
-    public bool Exists(string root)
+    public bool Exists(string root) => IsThere(root);
+
+    private static bool IsThere(string root)
     {
         try
         {
@@ -237,6 +239,7 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         if (!IsEmptyFolderOfAnother(folder, only)) { return false; }
         try
         {
+            SafeFs.EnablePrivileges();
             using SafeNode above = SafeFs.OpenRoot(Path.GetDirectoryName(folder)!, directory: true);
             if (only is not null)
             {
@@ -271,6 +274,30 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         }
     }
 
+    /// <summary>
+    /// Makes the folder above the proxy's when it is not there, for administrators only. Returns true if it was made here.
+    /// It is decided now, not by what the setup saw earlier: a folder that is there must be admin-only (another account
+    /// may have made it since; the folders above it were checked by <see cref="ParentProblem"/> and only administrators can change them), and one that is not is made here, which fails if it appeared meanwhile.
+    /// It is looked for once: a second look could find a folder another account made between the two and skip both the check and the making.
+    /// </summary>
+    /// <param name="parent">The folder above.</param>
+    /// <param name="name">The name of the proxy's folder in it.</param>
+    internal static bool MakeParent(string parent, string name)
+    {
+        bool there = IsThere(parent);
+        string? reason = null;
+        if (there)
+        {
+            using SafeNode folder = SafeFs.OpenRoot(parent, directory: true);
+            reason = AdminOnly.CheckDescriptor(parent, SafeFs.GetSecurity(folder), parent: true);
+        }
+        if (reason is null && there) { return false; }
+        if (reason is not null && !ReplaceEmptyFolderOfAnother(parent, name)) { throw new UnsafePathException($"Refusing {parent}: {reason}"); }
+        SafeFs.EnablePrivileges();   // setting the owner of a new folder needs them
+        AdminOnly.CreateFolder(parent);   // fails if one has appeared since: it is never used
+        return true;
+    }
+
     /// <inheritdoc />
     public void Create(string root, string serviceSid, string? userSid, IReadOnlyDictionary<string, byte[]> files)
     {
@@ -282,23 +309,7 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         byte[] dataSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.DataSddl(serviceSid, userSid));
         byte[] fileSecurity = SafeFs.FromSddl("O:BAG:SY");   // only the owner is set (to administrators, not whoever runs this): the permissions are inherited from the folder
         SafeFs.EnablePrivileges();
-        bool parentMade = false;
-        // The folder above is decided now, not by what the setup saw earlier: a folder that is there must be admin-only (another account
-        // may have made it since; the folders above it were checked by <see cref="ParentProblem"/> and only administrators can change them), and one that is not is made here, which fails if it appeared meanwhile.
-        // It is looked for once: a second look could find a folder another account made between the two and skip both the check and the making.
-        bool parentThere = Exists(parent);
-        string? parentReason = null;
-        if (parentThere)
-        {
-            using SafeNode above = SafeFs.OpenRoot(parent, directory: true);
-            parentReason = AdminOnly.CheckDescriptor(parent, SafeFs.GetSecurity(above), parent: true);
-        }
-        if (parentReason is not null && !ReplaceEmptyFolderOfAnother(parent, name)) { throw new UnsafePathException($"Refusing {parent}: {parentReason}"); }
-        if (parentReason is not null || !parentThere)
-        {
-            AdminOnly.CreateFolder(parent);   // fails if one has appeared since: it is never used
-            parentMade = true;
-        }
+        bool parentMade = MakeParent(parent, name);
         _parentDecided?.Invoke(parent);
         SafeNode? made = null;
         try

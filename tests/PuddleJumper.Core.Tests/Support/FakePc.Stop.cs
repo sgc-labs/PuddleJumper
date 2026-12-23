@@ -11,7 +11,7 @@ internal sealed partial class FakePc : IProxyStop, IProxyTotals, IProxyKept
     /// <summary>The totals in the data folder, by file name; they go with the folder.</summary>
     public Dictionary<string, byte[]> Totals { get; set; } = [];
 
-    /// <summary>A file another program holds just now, so reading it fails: "settings", "totals" or "kept".</summary>
+    /// <summary>A file another program holds just now, so reading it fails: "settings", "totals", "kept" or "stop".</summary>
     public string? HeldFile { get; set; }
 
     private static IOException Held() => new("Cannot open it (error 32).", new System.ComponentModel.Win32Exception(32));   // as SafeFs says it
@@ -79,7 +79,13 @@ internal sealed partial class FakePc : IProxyStop, IProxyTotals, IProxyKept
         return StopShowsAfterQueries > 0 ? "RUNNING" : "PAUSED";
     }
 
-    byte[]? IProxyStop.Read(string root) => StopContent;
+    byte[]? IProxyStop.Read(string root) => HeldFile == "stop" ? throw Held() : StopContent;
+
+    /// <summary>A stop somebody makes between the look for one and the making: the name is taken, by this.</summary>
+    public byte[]? StopMadeMeanwhile { get; set; }
+
+    /// <summary>The stop cannot be cut to nothing.</summary>
+    public bool FailEndReset { get; set; }
 
     void IProxyStop.HoldForReset(string root)
     {
@@ -88,9 +94,17 @@ internal sealed partial class FakePc : IProxyStop, IProxyTotals, IProxyKept
         StopContent = ProxyStop.SettingsReset;
     }
 
+    void IProxyStop.EndReset(string root)
+    {
+        Log.Add("stop end");
+        if (FailEndReset) { throw new IOException("in use"); }
+        if (ProxyStop.IsSettingsReset(StopContent)) { StopContent = []; }
+    }
+
     void IProxyStop.Make(string root, byte[] content)
     {
         Log.Add("stop make");
+        if (StopMadeMeanwhile is { } theirs) { (StopContent, StopMadeMeanwhile) = (theirs, null); }
         if (StopContent is not null) { throw new IOException("already there"); }
         StopContent = FailStopMake ? [] : content;
         if (FailStopMake) { throw new IOException("disk full"); }

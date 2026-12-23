@@ -151,7 +151,7 @@ public sealed class SnowflakeLifecycleWindowsTests
             Assert.Null(AdminOnly.Check(Path.Combine(root, GeoIpLists.V4Name)));
             Assert.True(SnowflakeConf.TryParse(File.ReadAllText(Path.Combine(root, SnowflakeLayout.ConfName)), out SnowflakeSettings? written, out _) && written!.GeoIP && written.GeoIPv6);
 
-            SnowflakeSettingsChange settings = new(sc, files, new ProxyConfFile(), new ProxyStatusReader(statusKey), runtime, root, new RegistryServiceRecords(), service, limits: limits);
+            SnowflakeSettingsChange settings = new(sc, files, new ProxyConfFile(), new ProxyStatusReader(statusKey), runtime, root, new RegistryServiceRecords(), new ProxyStopFile(), service, limits: limits);
             ElevatedResult changed = await RunAsync(settings, said, ("userSid", "S-1-5-21-1-2-3-1001"), ("capacity", 4), ("rateMbit", 2));
             Assert.True(changed.Done, changed.Reason + " | " + string.Join("; ", said));
             Assert.Equal("RUNNING", await control.StateAsync(service, CancellationToken.None));

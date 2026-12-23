@@ -23,7 +23,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     public static string ExeSha => SnowflakeLayout.Sha256(ExeBytes);
 
     /// <summary>Everything asked of the PC, in order, as short words.</summary>
-    public List<string> Log { get; } = [];
+    public ActionLog Log { get; } = [];
 
     // ---- the service manager
     public string? ServiceState { get; set; }
@@ -173,6 +173,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
                 if (ServiceState is not null) { return Task.FromResult(new ScResult(1073, "exists")); }
                 ServiceState = "STOPPED";
                 ImagePath = args[3];
+                StartType = args[Array.IndexOf([.. args], "start=") + 1];
                 HasIdentity = false;
                 return Task.FromResult(new ScResult(0, "[SC] CreateService SUCCESS"));
             case "sidtype":

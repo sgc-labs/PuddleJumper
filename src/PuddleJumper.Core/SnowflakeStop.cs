@@ -9,7 +9,7 @@ namespace PuddleJumper.Core;
 /// <summary>
 /// The file in the proxy's data folder whose name is the person's stop: while it is there, the sharing program starts no proxy and tells Windows
 /// it is paused (snowflake\host\choice.go). The program makes it on a pause and deletes it on a continue. The helper makes or deletes it only while
-/// the service is stopped, so that a program put in place of an older one starts as the person left sharing.
+/// the service is stopped, so that a program put in place of an older one starts as the person left sharing. Only the word of a settings reset is cut while it may run.
 /// Tests can swap this out to avoid touching ProgramData.
 /// </summary>
 public interface IProxyStop
@@ -25,6 +25,12 @@ public interface IProxyStop
     /// the service is stopped.
     /// </summary>
     void HoldForReset(string root);
+
+    /// <summary>
+    /// Ends the wait after a settings reset: a file that says so is cut to nothing in its place, which is an ordinary stop. The name is there at every moment, so no
+    /// start of the program finds none and shares by itself. A file that says anything else, or none, is left as it is.
+    /// </summary>
+    void EndReset(string root);
 
     /// <summary>Deletes the file; nothing happens when there is none.</summary>
     void Delete(string root);
@@ -144,6 +150,38 @@ public sealed class ProxyStopFile : IProxyStop
             return false;
         }
         catch (Exception e) when (SafeFs.IsNotThere(e)) { return false; }
+    }
+
+    /// <inheritdoc />
+    public void EndReset(string root)
+    {
+        using SafeNode folder = AdminOnly.OpenChecked(root, directory: true);
+        using SafeNode data = SafeFs.OpenChild(folder, ProxyStop.DataFolder, directory: true);
+        CutInPlace(data);
+    }
+
+    /// <summary>Cuts a file that holds the word, and only such a one, to nothing. What is read and what is cut is one open file.</summary>
+    internal static void CutInPlace(SafeNode data)
+    {
+        SafeNode file;
+        try { file = SafeFs.OpenChild(data, ProxyStop.FileName, directory: false, SafeAccess.ReadWrite); }
+        catch (Exception e) when (SafeFs.IsNotThere(e)) { return; }
+        using (file)
+        {
+            if (!ProxyStop.IsSettingsReset(SafeFs.ReadHead(file, ProxyStop.MaxBytes))) { return; }
+            try { SafeFs.ReplaceAll(file, ProxyStop.NoTime); }
+            // Cut, and only its way to the disk failed: after a power cut the wait may be there again, which is safe. To fail here would put the old settings back with the wait over.
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                if (StillThere(file)) { throw; }
+            }
+        }
+    }
+
+    private static bool StillThere(SafeNode file)
+    {
+        try { return SafeFs.ReadHead(file, 1).Length != 0; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }   // not known: a save that stands beside a wait is safe, old settings with none are not
     }
 
     /// <inheritdoc />

@@ -13,11 +13,11 @@ namespace PuddleJumper.Core;
 /// </summary>
 public interface IProxyKept
 {
-    /// <summary>Writes the file whole, or leaves it as it was.</summary>
+    /// <summary>Writes the file whole, or leaves it as it was. The folder it goes in is made when it is not there.</summary>
     /// <exception cref="IOException">It could not be written.</exception>
     void Save(string root, byte[] content);
 
-    /// <summary>The file's content, or null when there is none that can be trusted.</summary>
+    /// <summary>The file's content; empty when it is there and cannot be read or trusted; null when there is none, or when others can change the folder it would be in.</summary>
     /// <exception cref="IOException">Another program holds it just now (<see cref="KeptSharing.IsHeld"/>).</exception>
     byte[]? Read(string root);
 
@@ -42,6 +42,7 @@ public sealed class ProxyKeptFile : IProxyKept
         ArgumentNullException.ThrowIfNull(content);
         if (content.Length > MaxBytes) { throw new IOException("Too much to keep."); }
         (string parent, string name) = Place(root);
+        _ = ProxyFolder.MakeParent(parent, name[..^Suffix.Length]);   // gone with the proxy's folder, when somebody deleted both
         using SafeNode folder = OpenParent(parent);
         SafeFs.EnablePrivileges();   // setting the owner of a new file needs them
         WriteThenRename.Replace(folder, name, content, SafeFs.FromSddl(FileSddl));
@@ -51,13 +52,21 @@ public sealed class ProxyKeptFile : IProxyKept
     public byte[]? Read(string root)
     {
         (string parent, string name) = Place(root);
-        try
+        SafeNode folder;
+        try { folder = OpenParent(parent); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException && !KeptSharing.IsHeld(e)) { return null; }   // no folder, or one where anybody could have put the file
+        using (folder)
         {
-            using SafeNode folder = OpenParent(parent);
-            using SafeNode file = SafeFs.OpenChild(folder, name, directory: false, SafeAccess.Read);
-            return AdminOnly.CheckDescriptor(name, SafeFs.GetSecurity(file)) is null ? SafeFs.ReadAll(file, MaxBytes) : null;
+            try
+            {
+                using SafeNode file = SafeFs.OpenChild(folder, name, directory: false, SafeAccess.Read);
+                return AdminOnly.CheckDescriptor(name, SafeFs.GetSecurity(file)) is null ? SafeFs.ReadAll(file, MaxBytes) : [];
+            }
+            catch (Exception e) when (SafeFs.IsNotThere(e)) { return null; }
+            // Its own rules let administrators in, so a refusal is another program's doing: an antivirus, or one that still has a file open that is deleted. Not a damaged file, for which sharing would be made again.
+            catch (Exception e) when (KeptSharing.IsDenied(e)) { throw KeptSharing.AsHeld(e); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException && !KeptSharing.IsHeld(e)) { return []; }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException && !KeptSharing.IsHeld(e)) { return null; }   // not there, or not one to trust
     }
 
     /// <inheritdoc />
@@ -102,7 +111,13 @@ internal sealed record KeptSharing(SnowflakeSettings? Settings, int? RateMbit, b
     internal static bool IsHeld(Exception e) =>
         e is IOException && (e.InnerException is Win32Exception inner ? inner.NativeErrorCode : e.HResult & 0xFFFF) is SharingViolation or LockViolation or LockBeingReleased;
 
-    private const int SharingViolation = 32, LockViolation = 33, LockBeingReleased = 742;   // Win32 error codes; the last is ERROR_OPLOCK_BREAK_IN_PROGRESS
+    /// <summary>Whether Windows refused to open the file.</summary>
+    internal static bool IsDenied(Exception e) => e is UnauthorizedAccessException || (e is IOException && (e.InnerException is Win32Exception inner ? inner.NativeErrorCode : e.HResult & 0xFFFF) == AccessDenied);
+
+    /// <summary>The same refusal, said as a file that is held just now (<see cref="IsHeld"/>).</summary>
+    internal static IOException AsHeld(Exception e) => new(e.Message, new Win32Exception(SharingViolation));
+
+    private const int AccessDenied = 5, SharingViolation = 32, LockViolation = 33, LockBeingReleased = 742;   // Win32 error codes; the last is ERROR_OPLOCK_BREAK_IN_PROGRESS
 
     /// <summary>Whether there is anything a failed run could lose.</summary>
     internal bool IsWorthSaving => Settings is not null || RateMbit != 0 || LimitLost || Totals.Count != 0 || Reader is not null;
@@ -110,20 +125,26 @@ internal sealed record KeptSharing(SnowflakeSettings? Settings, int? RateMbit, b
     internal byte[] ToBytes() =>
         JsonSerializer.SerializeToUtf8Bytes(new Saved(Settings is null ? null : SnowflakeConf.Write(Settings), RateMbit, LimitLost, new(Totals), Reader));
 
-    /// <summary>What the bytes hold, or null when they are not such a file. Settings that do not read back count as a lost limit.</summary>
+    /// <summary>There was such a file and it could not be read: nothing is known of what was kept, so a data limit may be lost with it.</summary>
+    internal bool Damaged { get; private init; }
+
+    private static KeptSharing NotRead => Nothing(limitLost: true) with { Damaged = true };
+
+    /// <summary>What the bytes hold, or null when there are none. Bytes that are not such a file are <see cref="Damaged"/>. Settings that do not read back count as a lost limit.</summary>
     internal static KeptSharing? From(byte[]? bytes)
     {
         if (bytes is null) { return null; }
         Saved? saved;
         try { saved = JsonSerializer.Deserialize<Saved>(bytes); }
-        catch (JsonException) { return null; }
-        if (saved is null) { return null; }
+        catch (JsonException) { return NotRead; }
+        if (saved?.Totals is null) { return NotRead; }   // they are always written, if only as none
         SnowflakeSettings? settings = null;
-        bool lost = saved.LimitLost || (saved.Settings is not null && !SnowflakeConf.TryParse(saved.Settings, out settings, out _));
+        bool read = saved.Settings is null || SnowflakeConf.TryParse(saved.Settings, out settings, out _);   // read also when the limit was lost: the rest is kept
+        bool lost = saved.LimitLost || !read;
         return new KeptSharing(settings, saved.RateMbit is { } rate ? Math.Clamp(rate, 0, SnowflakeProxy.MaxMbit) : null, lost, WithContent(saved.Totals),
             saved.Reader is { } reader && AppPeerRule.HasUserSidShape(reader) ? reader : null);
 
         // a file with nothing for its content is not one to put back
-        static Dictionary<string, byte[]> WithContent(Dictionary<string, byte[]>? totals) => (totals ?? []).Where(t => t.Value is not null).ToDictionary(StringComparer.Ordinal);
+        static Dictionary<string, byte[]> WithContent(Dictionary<string, byte[]> totals) => totals.Where(t => t.Value is not null).ToDictionary(StringComparer.Ordinal);
     }
 }

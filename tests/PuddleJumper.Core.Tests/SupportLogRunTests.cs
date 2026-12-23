@@ -147,7 +147,7 @@ public sealed class SupportLogRunTests
         [
             new SnowflakeSetup(pc, pc, pc, pc, pc, FakePc.ExeSha, root, "SgcSnowflake", delay: (_, _) => Task.CompletedTask, random: _ => 1, inventory: pc, limits: pc, geoIp: pc, blocks: blocks),
             new SnowflakeRemove(pc, pc, pc, root, "SgcSnowflake", (_, _) => Task.CompletedTask, limits: pc, blocks: blocks),
-            new SnowflakeSettingsChange(pc, pc, pc, pc, pc, root, pc, "SgcSnowflake", (_, _) => Task.CompletedTask, limits: pc, logs: pc),
+            new SnowflakeSettingsChange(pc, pc, pc, pc, pc, root, pc, pc, "SgcSnowflake", (_, _) => Task.CompletedTask, limits: pc, logs: pc),
             new SnowflakeGeoIpUpdate(pc, pc, pc, pc, pc, pc, root, pc, "SgcSnowflake", (_, _) => Task.CompletedTask),
             new SnowflakeUpdate(pc, pc, pc, pc, pc, FakePc.ExeSha, pc, pc, pc, root, "SgcSnowflake", (_, _) => Task.CompletedTask, blocks, limits: pc),   // with an earlier version's speed limit to move
             PutRight(new FakePc()),                                                                                        // no sharing
