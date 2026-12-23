@@ -81,6 +81,13 @@ internal sealed partial class FakePc : IProxyStop, IProxyTotals, IProxyKept
 
     byte[]? IProxyStop.Read(string root) => StopContent;
 
+    void IProxyStop.HoldForReset(string root)
+    {
+        Log.Add("stop hold");
+        if (ServiceState is not (null or "STOPPED")) { throw new InvalidOperationException("The word is written only while the service is stopped."); }
+        StopContent = ProxyStop.SettingsReset;
+    }
+
     void IProxyStop.Make(string root, byte[] content)
     {
         Log.Add("stop make");

@@ -105,6 +105,30 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         Swap,
     }
 
+    /// <summary>The program that comes with the app, once it is seen to be the pinned one.</summary>
+    internal byte[] Pinned()
+    {
+        byte[] bytes;
+        try { bytes = installed.Read(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new ElevatedRefusal(ElevatedWhy.ProgramNotAsBuilt); }   // missing, unreadable, or in a place others can change
+        return SnowflakeLayout.IsPinned(bytes, pinnedSha256) ? bytes : throw new ElevatedRefusal(ElevatedWhy.ProgramNotAsBuilt);
+    }
+
+    /// <summary>Whether the program in the proxy's folder is the pinned one.</summary>
+    internal bool HasPinned() => program.Read(root, SnowflakeLayout.ExeName) is { } now && SnowflakeLayout.IsPinned(now, pinnedSha256);
+
+    /// <summary>
+    /// Puts the pinned program in place at once, for a stopped service whose settings no program can start on (<see cref="SnowflakeInstall"/>'s reset). What was there
+    /// is not kept: with those settings it could not run either. A file left beside it is this update's to take away.
+    /// </summary>
+    internal void PutInPlace(byte[] pinned)
+    {
+        if (HasPinned()) { return; }
+        program.Write(root, SnowflakeLayout.NewExeName, pinned);
+        program.Rename(root, SnowflakeLayout.NewExeName, SnowflakeLayout.ExeName);
+        if (!HasPinned()) { throw new IOException("The new program is not in place."); }
+    }
+
     private sealed class Run(SnowflakeUpdate op, string? userSid, ForInstall? install = null)
     {
         private string? _reader = install is null ? userSid : null;
@@ -254,9 +278,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
 
         private Task Look(CancellationToken ct)
         {
-            try { _pinned = op.Installed.Read(); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new ElevatedRefusal(ElevatedWhy.ProgramNotAsBuilt); }   // missing, unreadable, or in a place others can change
-            if (!SnowflakeLayout.IsPinned(_pinned, op.PinnedSha256)) { throw new ElevatedRefusal(ElevatedWhy.ProgramNotAsBuilt); }
+            _pinned = op.Pinned();
             byte[]? inUse = op.Program.Read(op.Root, SnowflakeLayout.ExeName);
             bool leftovers = op.Program.Exists(op.Root, SnowflakeLayout.NewExeName) || op.Program.Exists(op.Root, SnowflakeLayout.OldExeName);
             _exeMissing = inUse is null;
@@ -627,8 +649,6 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
     private IProxyConf Conf => conf;
 
     private IProxyProgram Program => program;
-
-    private ISnowflakeExeSource Installed => installed;
 
     private string PinnedSha256 => pinnedSha256;
 

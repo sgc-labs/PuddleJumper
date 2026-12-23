@@ -20,6 +20,12 @@ public interface IProxyStop
     /// <summary>Makes the file with this content and reads it back. Fails when the name is taken: a file that is there is never written over.</summary>
     void Make(string root, byte[] content);
 
+    /// <summary>
+    /// Makes the file say that the settings were reset (<see cref="ProxyStop.SettingsReset"/>), over what is there: the name is there at every moment. Only while
+    /// the service is stopped.
+    /// </summary>
+    void HoldForReset(string root);
+
     /// <summary>Deletes the file; nothing happens when there is none.</summary>
     void Delete(string root);
 }
@@ -44,6 +50,9 @@ public static class ProxyStop
     /// program starts for nobody while the file says so: only emptying it in its place, once the settings are saved, makes it an ordinary stop.
     /// </summary>
     public static byte[] SettingsReset => Encoding.ASCII.GetBytes("settings-reset\n");
+
+    /// <summary>Whether this is the content of a stop that waits for the settings to be saved, read as the sharing program reads it: the word and nothing else.</summary>
+    public static bool IsSettingsReset(byte[]? content) => content is not null && content.AsSpan().SequenceEqual(SettingsReset);
 
     /// <summary>
     /// A stop the sharing program made itself (<c>lostText</c> there): with a data limit set, how much of it is used could not be read any more.
@@ -97,6 +106,44 @@ public sealed class ProxyStopFile : IProxyStop
         using SafeNode file = SafeFs.CreateChild(data, ProxyStop.FileName, directory: false, SafeFs.FromSddl(FileSddl));
         if (content.Length != 0) { SafeFs.ReplaceAll(file, content); }
         if (!SafeFs.ReadAll(file, ProxyStop.MaxBytes).AsSpan().SequenceEqual(content)) { throw new IOException("The stop was not written as given."); }
+    }
+
+    /// <inheritdoc />
+    public void HoldForReset(string root)
+    {
+        using (SafeNode folder = AdminOnly.OpenChecked(root, directory: true))
+        using (SafeNode data = SafeFs.OpenChild(folder, ProxyStop.DataFolder, directory: true))
+        {
+            if (HeldInPlace(data)) { return; }
+        }
+        Make(root, ProxyStop.SettingsReset);
+    }
+
+    /// <summary>
+    /// Writes the word over the file that is there; false when there is none. A link, an empty folder or another file's name, which only the service can have put there, is never
+    /// written through: the name goes, and there is none. A folder with something in it stays, and the run fails. No program can start meanwhile, since its settings are not whole yet.
+    /// </summary>
+    internal static bool HeldInPlace(SafeNode data)
+    {
+        // Windows answers for a folder, or a link to one, as for a file it will not open: it is told by its entry.
+        if (SafeFs.ListChildren(data).Any(e => string.Equals(e.Name, ProxyStop.FileName, StringComparison.OrdinalIgnoreCase) && (e.IsDirectory || e.IsLink)))
+        {
+            SafeFs.DeleteChild(data, ProxyStop.FileName);
+            return false;
+        }
+        try
+        {
+            using SafeNode file = SafeFs.OpenChild(data, ProxyStop.FileName, directory: false, SafeAccess.ReadWrite);
+            if (ProxyStop.IsSettingsReset(SafeFs.ReadHead(file, ProxyStop.MaxBytes))) { return true; }
+            SafeFs.ReplaceAll(file, ProxyStop.SettingsReset);
+            return ProxyStop.IsSettingsReset(SafeFs.ReadHead(file, ProxyStop.MaxBytes)) ? true : throw new IOException("The stop was not written as given.");
+        }
+        catch (UnsafePathException)
+        {
+            SafeFs.DeleteChild(data, ProxyStop.FileName);
+            return false;
+        }
+        catch (Exception e) when (SafeFs.IsNotThere(e)) { return false; }
     }
 
     /// <inheritdoc />

@@ -43,6 +43,8 @@ public sealed partial class SnowflakeInstall
     private sealed class Repair(SnowflakeInstall op, string? found, SnowflakeConf.Salvaged? some)
     {
         private readonly SnowflakeService _service = op.Control();
+        private readonly bool _reset = some is { LimitKnown: false };
+        private byte[] _pinned = [];
         private byte[]? _confWas;
         private string? _typeWas;
         private bool _wasUp;
@@ -53,12 +55,14 @@ public sealed partial class SnowflakeInstall
             if (!BusyIfHeld(op.ProvablyOurs)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (!BusyIfHeld(() => op.ReadConf() == found)) { throw new InvalidOperationException("The settings changed while they were being checked."); }
             _ = op.LookForBlock();   // or the settings would be changed for an update that then refuses
+            if (_reset) { _pinned = op.Update.Pinned(); }
             return Task.CompletedTask;
         }
 
         /// <summary>
-        /// Writes the settings again with what could be read. The word that a limit was lost goes first, so no run cut short after the file is written
-        /// leaves sharing that starts by itself with no limit. The new file is not taken away if a later step fails: it holds all the old one did.
+        /// Writes the settings again with what could be read. Where a limit was lost, the word that says so goes first, then the pinned program, which heeds it: an
+        /// earlier one may not, and would share with no limit on the new file. So however short the run is cut, and whatever fails after it, no settings a program can start on
+        /// stand beside another program. The new file is not taken away if a later step fails: it holds all the old one did.
         /// </summary>
         internal async Task WriteSettings(CancellationToken ct)
         {
@@ -67,22 +71,22 @@ public sealed partial class SnowflakeInstall
                 _wasUp = true;   // on settings it read before they were damaged
                 await _service.StopAsync(op.Service, ct).ConfigureAwait(false);
             }
-            if (!some!.LimitKnown)
+            if (_reset)
             {
-                op.StopFile.Delete(op.Root);
-                op.StopFile.Make(op.Root, ProxyStop.SettingsReset);
+                op.StopFile.HoldForReset(op.Root);
+                op.Update.PutInPlace(_pinned);
             }
-            SnowflakeSettings settings = some.PortKnown ? some.Settings : some.Settings with { MetricsPort = op.FreePort() };
+            SnowflakeSettings settings = some!.PortKnown ? some.Settings : some.Settings with { MetricsPort = op.FreePort() };
             op.Conf.Restore(op.Root, Encoding.ASCII.GetBytes(SnowflakeConf.Write(settings)));
         }
 
         /// <summary>
-        /// A service this stopped is started again; the stop, if there is one, keeps it from sharing. Windows starts no service that is switched off
+        /// A service this stopped is started again. After a reset only with the program that heeds the stop, which keeps it from sharing. Windows starts no service that is switched off
         /// (ERROR_SERVICE_DISABLED), though one may be switched off while it runs: such a one can be started for as long as the start takes.
         /// </summary>
         internal async Task UndoStop(CancellationToken ct)
         {
-            if (!_wasUp || await _service.StateAsync(op.Service, ct).ConfigureAwait(false) != "STOPPED") { return; }
+            if (!_wasUp || (_reset && !op.Update.HasPinned()) || await _service.StateAsync(op.Service, ct).ConfigureAwait(false) != "STOPPED") { return; }
             bool off = _service.Config(op.Service, ct)?.StartType == "disabled";
             if (off) { await _service.RunAsync(SnowflakeServiceCommands.StartType(op.Service, "demand"), "letting it start", ct).ConfigureAwait(false); }
             try { _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false); }
@@ -127,6 +131,8 @@ public sealed partial class SnowflakeInstall
             }
         }
     }
+
+    private SnowflakeUpdate Update => update;
 
     private SnowflakeService Control() => new(sc, delay);
 

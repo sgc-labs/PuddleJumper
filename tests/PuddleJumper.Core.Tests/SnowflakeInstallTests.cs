@@ -590,7 +590,8 @@ public sealed class SnowflakeInstallTests
         Assert.Equal(ProxyStop.SettingsReset, pc.StopContent);
         Assert.Equal(0, pc.Settings().CapGB);
         Assert.Contains(SnowflakeInstall.ResetStep, said);
-        Assert.True(pc.Log.IndexOf("stop make") < pc.Log.IndexOf("conf restore"));   // a run cut short in between has no settings to share with
+        int renamed = pc.Log.IndexOf($"program rename {SnowflakeLayout.NewExeName} {SnowflakeLayout.ExeName}");
+        Assert.True(pc.Log.IndexOf("stop hold") < renamed && renamed < pc.Log.IndexOf("conf restore"));   // a run cut short in between has no settings to share with
         Assert.Equal(MonthSoFar, pc.Totals["state.json"]);
         Assert.NotEqual("RUNNING", pc.ServiceState);
         Assert.DoesNotContain("sc delete", pc.Log);
@@ -598,14 +599,17 @@ public sealed class SnowflakeInstallTests
 
     /// <summary>
     /// The settings written again stay when a later step fails, so the person is never told that the changes were undone. Sharing that was on goes on again,
-    /// unless its limit was lost: the stop then keeps it from sharing.
+    /// unless its limit was lost: the stop then keeps it from sharing, and the program from before, which does not heed it, is gone.
     /// </summary>
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task AStepThatFailsAfterTheSettingsWereRepairedNeverSaysTheChangesWereUndone(bool limitKnown)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task AStepThatFailsAfterTheSettingsWereRepairedNeverSaysTheChangesWereUndone(bool limitKnown, bool oldProgram)
     {
         FakePc pc = await WithDamagedSettingsAsync(text => limitKnown ? text.Replace("Capacity=25", "Capacity=2\u00015", StringComparison.Ordinal) : "not settings", "RUNNING");
+        if (!oldProgram) { pc.Folder![SnowflakeLayout.ExeName] = FakePc.ExeBytes; }
         pc.StartType = "disabled";
         pc.FailsAfterStartingWithWindows = true;   // the step after the repair
         pc.Log.Clear();
@@ -615,8 +619,43 @@ public sealed class SnowflakeInstallTests
         Assert.Equal(ElevatedRunner.CouldNotFinish, r.Reason);
         Assert.Equal(limitKnown ? 50 : 0, pc.Settings().CapGB);
         Assert.Equal(limitKnown ? null : ProxyStop.SettingsReset, pc.StopContent);
-        Assert.Equal("RUNNING", pc.ServiceState);
+        Assert.Equal(limitKnown ? "RUNNING" : "PAUSED", pc.ServiceState);
+        Assert.Equal(limitKnown && oldProgram ? OldProgram : FakePc.ExeBytes, pc.ProgramInUse);
         Assert.Equal("disabled", pc.StartType);
+    }
+
+    /// <summary>
+    /// The program before 0.9.2 shares whatever the stop says. However short a repair that lost the limit is cut, it is never left beside settings it can start on.
+    /// </summary>
+    [Theory]
+    [InlineData("RUNNING")]
+    [InlineData("STOPPED")]
+    public async Task ARepairCutShortNeverLeavesTheEarlierProgramWithSettingsItCanShareOn(string state)
+    {
+        for (int cut = 1; cut <= 3; cut++)
+        {
+            FakePc pc = await WithDamagedSettingsAsync(_ => "not settings", state);
+            (pc.FailProgramWrite, pc.FailProgramRenameNumber, pc.ConfRestoreFails) = (cut == 1, cut == 2 ? pc.ProgramRenames + 1 : 0, cut == 3);
+            Assert.False((await RunAsync(pc)).Done);
+            Assert.NotEqual("RUNNING", pc.ServiceState);
+            Assert.Equal("not settings", Encoding.ASCII.GetString(pc.Folder![SnowflakeLayout.ConfName]));
+            Assert.Equal(ProxyStop.SettingsReset, pc.StopContent);
+            (pc.FailProgramWrite, pc.FailProgramRenameNumber, pc.ConfRestoreFails) = (false, 0, false);
+            Assert.True((await RunAsync(pc)).Done);          // the next run finishes it
+            Assert.Equal((FakePc.ExeBytes, 0), (pc.ProgramInUse, pc.Settings().CapGB));
+            Assert.Equal(ProxyStop.SettingsReset, pc.StopContent);
+            Assert.NotEqual("RUNNING", pc.ServiceState);
+        }
+    }
+
+    [Fact]
+    public async Task WhereTheLimitIsLostAProgramThatIsNotAsBuiltRefusesBeforeAnythingIsChanged()
+    {
+        FakePc pc = await WithDamagedSettingsAsync(_ => "not settings", "RUNNING");
+        pc.ExeUnreadable = true;
+        Assert.Equal(ElevatedWhy.ProgramNotAsBuilt, (await RunAsync(pc)).Why);
+        Assert.Equal(("RUNNING", OldProgram), (pc.ServiceState, pc.ProgramInUse));
+        Assert.Null(pc.StopContent);
     }
 
     [Fact]
