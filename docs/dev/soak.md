@@ -96,14 +96,17 @@ Not proven:
 
 ## Runs so far
 
-Three full runs, each 8 hours at 10 people, mixed, and each of another build. All were steady, with no restart and nothing off loopback.
+Four full runs, each 8 hours, mixed. None had a restart or anything off loopback. The three at 10 people were steady. At 50 people the checker said that the handles climb.
 
-| Run | Build | Connections | Through the relay | Private memory | Handles | Threads |
-|---|---|---|---|---|---|---|
-| 8 to 9 Dec 2026 (#112) | an earlier one | 3,726 | 1,443 MB | 94 to 95 MB | 364 to 376 | 29 to 30 |
-| 22 Dec 2026 (#278) | `1d962ee7` | 3,669 | 1,426 MB | 96 to 97 MB | 376 to 390 | 29 to 31 |
-| 23 to 24 Dec 2026 (#10) | `84990f99` | 3,702, of them 1,248 over IPv6 | 1,433 MB | 93 to 94 MB | 396 to 396 | 31 to 31 |
+| Run | Build | People | Connections | Through the relay | Private memory | Handles | Threads |
+|---|---|---|---|---|---|---|---|
+| 8 to 9 Dec 2026 (#112) | an earlier one | 10 | 3,726 | 1,443 MB | 94 to 95 MB | 364 to 376 | 29 to 30 |
+| 22 Dec 2026 (#278) | `1d962ee7` | 10 | 3,669 | 1,426 MB | 96 to 97 MB | 376 to 390 | 29 to 31 |
+| 23 to 24 Dec 2026 (#10) | `84990f99` | 10 | 3,702, of them 1,248 over IPv6 | 1,433 MB | 93 to 94 MB | 396 to 396 | 31 to 31 |
+| 24 Dec 2026 (#10) | `84990f99` | 50 | 16,679, of them 5,581 over IPv6 | 6,292 MB | 115 to 118 MB | 997 to 1,113 | 99 to 104 |
 
-Memory, handles and threads are the lowest reading of the second hour and of the last one. The last run is the first with people over IPv6. It went over midnight, and the two days' totals add up to the month's.
+Memory, handles and threads are the lowest reading of the second hour and of the last one. The run of 23 to 24 Dec is the first with people over IPv6. It went over midnight, and the two days' totals add up to the month's.
 
-Still to do (#10): days at 10 and at 50 people, and the quiet, silent and flapping profiles. In a 20-minute trial at 50 people, threads rose from 39 to 91. Go keeps the threads it starts, so this may be the first fill-up only. Look at it first in the long run.
+At 50 people the lowest handles of each hour were 912, 997, 1,017, 1,104, 1,106 and then 1,113 three times, although about 4,600 people connected between the first 1,113 and the last. Threads reached their most, 106, after 172 minutes. Beside the run at 10 people that is about 10 more handles for each further thread. So this looks like a filling up that ended and not a leak, but three equal hours do not prove it.
+
+Still to do (#10): 26 hours at 50 people, and the quiet, silent and flapping profiles. In the long run look at the handles first: they should stay level while the threads do.
