@@ -198,8 +198,8 @@ public partial class MainWindow : Window
         AAction.Visibility = _action == ControlAction.None ? Visibility.Hidden : Visibility.Visible;   // hidden, not collapsed: the footer keeps its height in every state, so nothing in it moves
         ACheckAgain.Visibility = _action == ControlAction.OpenSecurity ? Visibility.Visible : Visibility.Collapsed;
         // which of the two the footer has room for; an update has a line of its own in this window
-        StripNotice? updated = News.UpdatedNoteWanted && News.Updated is { } now ? NoticeStrip.Updated(now, added: News.Added is not null) : null;
-        bool changed = updated is not null && NoticeStrip.Pick(summary, update: null, updated).Notice == updated;
+        StripNotice? updated = News.UpdatedNoteWanted && News.Updated is { } now ? NoticeRules.Updated(now, added: News.Added is not null) : null;
+        bool changed = updated is not null && NoticeRules.Pick(summary, update: null, updated).Notice == updated;
         ShowPc(changed ? null : PcLine(summary));
         ShowChanged(changed);
         // ... but a footer with nothing in it (no button, no time, no note: there is nothing here for this account) is not drawn at all, rather than as an empty bar
@@ -837,7 +837,7 @@ public partial class MainWindow : Window
     private void FocusAfterItsButton() => _ = AAbout.Focus();
 
     /// <summary>Shows the note that Puddle Jumper was updated in the footer, in the time's place, from the first start after an update until it is put away.</summary>
-    /// <param name="show">Whether it is the one to show now (<see cref="NoticeStrip.Pick"/>).</param>
+    /// <param name="show">Whether it is the one to show now (<see cref="NoticeRules.Pick"/>).</param>
     private void ShowChanged(bool show)
     {
         bool hadFocus = AChanged.IsKeyboardFocusWithin;
@@ -845,7 +845,7 @@ public partial class MainWindow : Window
         AChanged.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         if (show)
         {
-            AChangedText.Text = NoticeStrip.Updated(News.Updated!, added: News.Added is not null).Text;
+            AChangedText.Text = NoticeRules.Updated(News.Updated!, added: News.Added is not null).Text;
             AChangedOpen.Visibility = News.Added is null ? Visibility.Collapsed : Visibility.Visible;   // a version that added nothing has no list to open
             ChangedSeen();
         }
@@ -897,7 +897,7 @@ public partial class MainWindow : Window
         APc.Visibility = notice is null ? Visibility.Collapsed : Visibility.Visible;
         APcText.Text = notice?.Text ?? string.Empty;
         APcText.Visibility = APcText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        NoticeButton? button = notice is null ? null : NoticeStrip.PcButton(notice.Action);
+        NoticeButton? button = notice is null ? null : NoticeRules.PcButton(notice.Action);
         if (button is not null) { APcOpen.Content = button.Label; }
         APcOpen.Visibility = button is null ? Visibility.Collapsed : Visibility.Visible;
         AutomationProperties.SetHelpText(APcOpen, button?.Help ?? string.Empty);
@@ -947,7 +947,7 @@ public partial class MainWindow : Window
     internal const string WindowsSecurityAddress = "ms-settings:windowsdefender";
 
     /// <summary>The button offered when an antivirus blocked Snowflake.</summary>
-    internal const string OpenSecurityLabel = NoticeStrip.OpenSecurityLabel;
+    internal const string OpenSecurityLabel = NoticeRules.OpenSecurityLabel;
 
     /// <summary>The second button while an antivirus blocked Snowflake.</summary>
     internal const string CheckAgainLabel = "Check again";

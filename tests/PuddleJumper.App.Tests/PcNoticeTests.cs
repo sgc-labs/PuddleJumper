@@ -110,7 +110,7 @@ public sealed class PcNoticeTests
                 Assert.False(w.APcText.IsVisible || w.AUpdated.IsVisible);
                 Assert.Equal(link, w.APcOpen.Content);
                 Assert.Equal(pc != Offline, w.ALearn.IsVisible);
-                Assert.Equal(pc == Offline ? string.Empty : NoticeStrip.RulesHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.APcOpen));   // never "turn it on": it is on
+                Assert.Equal(pc == Offline ? string.Empty : NoticeRules.RulesHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.APcOpen));   // never "turn it on": it is on
                 Click(w.APcOpen);
                 Assert.Equal([opens], opened);
             }

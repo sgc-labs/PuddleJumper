@@ -5,10 +5,10 @@ using Sgc.Core;
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>The app's update of itself among the window's other notices: the library's <see cref="UpdateNotice"/> at each of its steps, through <see cref="NoticeStrip"/>.</summary>
+/// <summary>The app's update of itself among the window's other notices: the library's <see cref="UpdateNotice"/> at each of its steps, through <see cref="NoticeRules"/>.</summary>
 public sealed class UpdateStepsTests
 {
-    private static readonly StripNotice Note = NoticeStrip.Updated(ReleaseVersion.TryParse("0.9.0", out ReleaseVersion? running) ? running! : throw new InvalidOperationException(), added: true);
+    private static readonly StripNotice Note = NoticeRules.Updated(ReleaseVersion.TryParse("0.9.0", out ReleaseVersion? running) ? running! : throw new InvalidOperationException(), added: true);
 
     /// <summary>A state with nothing to put right, one with a fix, and one that is a problem.</summary>
     private static readonly SnowflakeSummary Well = SnowflakeSummary.Stopped(null), Blocked = SnowflakeSummary.ProgramBlocked, Problem = SnowflakeSummary.NotStaying;
@@ -22,11 +22,11 @@ public sealed class UpdateStepsTests
             update.GoTo(step);
             using UpdateNotice notice = new(update.Update, () => { });
             NoticeWords? words = notice.Words;
-            StripNotice? strip = NoticeStrip.Update(words);
+            StripNotice? strip = NoticeRules.Update(words);
             Assert.Equal(step == UpdateStep.None, strip is null);
             if (words is null || strip is null)
             {
-                Assert.Equal(Note, NoticeStrip.Pick(Well, strip, Note).Notice);
+                Assert.Equal(Note, NoticeRules.Pick(Well, strip, Note).Notice);
                 continue;
             }
             Assert.Equal((words.Text, words.News, words.Progress, words.CanWait), (strip.Text, strip.News, strip.Progress, strip.CanWait));
@@ -34,10 +34,10 @@ public sealed class UpdateStepsTests
             Assert.Equal((words.Second?.Label, words.Second?.About, words.Second?.Help), (strip.Second?.Label, strip.Second?.About, strip.Second?.Help));
             bool offer = step is UpdateStep.Found or UpdateStep.PageOnly;
             Assert.Equal(offer, strip.CanWait);
-            Assert.Equal(strip, NoticeStrip.Pick(Well, strip, Note).Notice);   // before the note of the last update
+            Assert.Equal(strip, NoticeRules.Pick(Well, strip, Note).Notice);   // before the note of the last update
             foreach (SnowflakeSummary wrong in new[] { Blocked, Problem })     // one the person started is told all the same; an offer goes to Learn more
             {
-                WindowNotices said = NoticeStrip.Pick(wrong, strip, Note);
+                WindowNotices said = NoticeRules.Pick(wrong, strip, Note);
                 Assert.Equal((offer ? null : strip, offer ? strip.Text : string.Empty), (said.Notice, said.Waiting));
             }
         }
@@ -51,11 +51,11 @@ public sealed class UpdateStepsTests
         update.GoTo(UpdateStep.Found);
         using UpdateNotice notice = new(update.Update, () => { });
         PjUpdates.Settle();
-        Assert.Equal(NoticeAction.UpdateFirst, NoticeStrip.Update(notice.Words)!.First!.Does);
+        Assert.Equal(NoticeAction.UpdateFirst, NoticeRules.Update(notice.Words)!.First!.Does);
         notice.Press(notice.Words!.First!);
         Assert.True(Sta.Until(() => update.Update.Step == UpdateStep.Downloading));
         PjUpdates.Settle();
-        StripNotice down = NoticeStrip.Update(notice.Words)!;
+        StripNotice down = NoticeRules.Update(notice.Words)!;
         Assert.Equal((null, NoticeAction.UpdateSecond), (down.First, down.Second!.Does));
         notice.Press(notice.Words!.Second!);
         Assert.True(Sta.Until(() => update.Update.Step != UpdateStep.Downloading));

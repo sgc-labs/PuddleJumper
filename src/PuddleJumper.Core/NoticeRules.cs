@@ -74,7 +74,7 @@ public readonly record struct WindowNotices(StateFix? Fix, StripNotice? Notice, 
 /// The words and buttons of the fixes and the notices, and which one is shown when more than one is true. The words of an update are the library's
 /// (<see cref="UpdateNotice"/>). The main window of 0.9.x draws them in a line of their own; it takes the note after an update, and the buttons for Windows' pages, from here.
 /// </summary>
-public static class NoticeStrip
+public static class NoticeRules
 {
     /// <summary>What a screen reader says after the button while a rule blocks sharing.</summary>
     public const string RulesHelp = "Opens Windows Security. The rule is in Advanced settings.";

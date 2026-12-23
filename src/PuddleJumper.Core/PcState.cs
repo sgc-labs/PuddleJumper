@@ -51,7 +51,7 @@ public sealed record PcState
     public FirewallBlock Blocked { get; init; }
 }
 
-/// <summary>A notice about this PC (<see cref="NoticeStrip"/>).</summary>
+/// <summary>A notice about this PC (<see cref="NoticeRules"/>).</summary>
 /// <param name="Text">The words.</param>
 /// <param name="Action">What its one button opens.</param>
 public sealed record PcNotice(string Text, NoticeAction Action);

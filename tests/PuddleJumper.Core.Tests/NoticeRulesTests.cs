@@ -3,13 +3,13 @@
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>What the main window says beside its ordinary state: the fix and the notice, each one's words and buttons, and the one shown when more than one is true.</summary>
-public sealed class NoticeStripTests
+public sealed class NoticeRulesTests
 {
     private const string FirewallText = "Windows Firewall is off.", OfferText = "An offer.", UpdatedText = "Updated to 0.9.3.", NoNewPeople = "New people cannot connect just now.";
     private static readonly DateTimeOffset T0 = new(2026, 12, 23, 9, 0, 0, TimeSpan.Zero);
     private static readonly ReleaseVersion Running = Version("0.9.3");
     private static readonly PcState OfflinePc = new() { Offline = true }, RulePc = new() { Blocked = new("A rule", "A rule") }, WallPc = new() { Firewall = FirewallOff.Off };
-    private static readonly StripNotice Found = NoticeStrip.Update(new(OfferText, new("First", "it", "What it does."), new("Second", "it")) { CanWait = true })!;
+    private static readonly StripNotice Found = NoticeRules.Update(new(OfferText, new("First", "it", "What it does."), new("Second", "it")) { CanWait = true })!;
 
     private static readonly NoticeButton FirewallButton = new("Open firewall settings", string.Empty, "Opens Windows Security, where you can turn on Windows Firewall.", NoticeAction.FirewallSettings);
     private static readonly NoticeButton RuleButton = new("Open firewall settings", string.Empty, "Opens Windows Security. The rule is in Advanced settings.", NoticeAction.FirewallRules);
@@ -31,13 +31,13 @@ public sealed class NoticeStripTests
     /// </summary>
     private static StripNotice[] Steps() =>
     [
-        NoticeStrip.Update(new("A step to press.", new("First", "it"), new("Second", "it")))!,
-        NoticeStrip.Update(new("A step at 40%", null, new("Second", "it")) { News = "A step", Progress = 0.4 })!,
-        NoticeStrip.Update(new("A step."))!,
+        NoticeRules.Update(new("A step to press.", new("First", "it"), new("Second", "it")))!,
+        NoticeRules.Update(new("A step at 40%", null, new("Second", "it")) { News = "A step", Progress = 0.4 })!,
+        NoticeRules.Update(new("A step."))!,
     ];
 
     /// <summary>The two ways a new version is offered: the app can update itself, or only the page can be opened.</summary>
-    private static StripNotice[] Offers() => [Found, NoticeStrip.Update(new("The other offer.", new("First", "it")) { CanWait = true })!];
+    private static StripNotice[] Offers() => [Found, NoticeRules.Update(new("The other offer.", new("First", "it")) { CanWait = true })!];
 
     private static SnowflakeSummary StateOf(string name) => name switch
     {
@@ -72,11 +72,11 @@ public sealed class NoticeStripTests
     [Fact]
     public void EachNoticeHasItsWordsAndButtons()
     {
-        StripNotice updated = NoticeStrip.Updated(Running, added: true), wall = NoticeStrip.Pick(StateOf("firewall off"), null, null).Notice!, bare = NoticeStrip.Pick(StateOf("firewall off, nothing to press"), null, null).Notice!;
+        StripNotice updated = NoticeRules.Updated(Running, added: true), wall = NoticeRules.Pick(StateOf("firewall off"), null, null).Notice!, bare = NoticeRules.Pick(StateOf("firewall off, nothing to press"), null, null).Notice!;
         Assert.Equal((UpdatedText, true), (updated.Text, updated.CanWait));
         Assert.Equal(new NoticeButton("What's new", "version 0.9.3", string.Empty, NoticeAction.WhatsNew), updated.First);
         Assert.Equal(new NoticeButton("Hide", "version 0.9.3", string.Empty, NoticeAction.Hide), updated.Second);
-        Assert.Equal(updated with { First = null }, NoticeStrip.Updated(Running, added: false));   // nothing to read about: only the way out
+        Assert.Equal(updated with { First = null }, NoticeRules.Updated(Running, added: false));   // nothing to read about: only the way out
         Assert.Equal((FirewallText, FirewallButton, null), (wall.Text, wall.First, wall.Second));   // it stays for as long as it is true
         Assert.Equal((FirewallText, null, null), (bare.Text, bare.First, bare.Second));
     }
@@ -85,7 +85,7 @@ public sealed class NoticeStripTests
     [Fact]
     public void AnUpdateKeepsTheLibrarysWords()
     {
-        Assert.Null(NoticeStrip.Update(null));
+        Assert.Null(NoticeRules.Update(null));
         Assert.Equal((OfferText, OfferText, true, null), (Found.Text, Found.News, Found.CanWait, Found.Progress));
         Assert.Equal(new NoticeButton("First", "it", "What it does.", NoticeAction.UpdateFirst), Found.First);
         Assert.Equal(new NoticeButton("Second", "it", string.Empty, NoticeAction.UpdateSecond), Found.Second);
@@ -111,9 +111,9 @@ public sealed class NoticeStripTests
             ("antivirus", new("Blocked by your antivirus", SnowflakeSummary.ProgramBlocked.Line, SecurityButton)),
         })
         {
-            Assert.Equal(fix, NoticeStrip.Pick(StateOf(state), null, null).Fix);
+            Assert.Equal(fix, NoticeRules.Pick(StateOf(state), null, null).Fix);
         }
-        Assert.Equal(NetworkButton, NoticeStrip.Pick(State(OfflinePc, canApprove: false, broker: false), null, null).Fix!.Button);   // every account can open it
+        Assert.Equal(NetworkButton, NoticeRules.Pick(State(OfflinePc, canApprove: false, broker: false), null, null).Fix!.Button);   // every account can open it
     }
 
     // ---- which one ----
@@ -149,21 +149,21 @@ public sealed class NoticeStripTests
     public void OneFixAndOneNoticeAtMostInTheOrderThatIsFixed(string state, bool fix, string? alone, string? updated, bool offerShown)
     {
         SnowflakeSummary summary = StateOf(state);
-        foreach (StripNotice? note in new[] { null, NoticeStrip.Updated(Running, added: true), NoticeStrip.Updated(Running, added: false) })
+        foreach (StripNotice? note in new[] { null, NoticeRules.Updated(Running, added: true), NoticeRules.Updated(Running, added: false) })
         {
             string? without = note is null ? alone : updated;
-            WindowNotices plain = NoticeStrip.Pick(summary, null, note);
+            WindowNotices plain = NoticeRules.Pick(summary, null, note);
             Assert.Equal((fix, without, string.Empty), (plain.Fix is not null, plain.Notice?.Text, plain.Waiting));
             foreach (StripNotice offer in Offers())
             {
-                WindowNotices said = NoticeStrip.Pick(summary, offer, note);
+                WindowNotices said = NoticeRules.Pick(summary, offer, note);
                 Assert.Equal(plain.Fix, said.Fix);
                 Assert.Equal(offerShown ? offer.Text : alone, said.Notice?.Text);
                 Assert.Equal(offerShown ? string.Empty : offer.Text, said.Waiting);   // Learn more then names it
             }
             foreach (StripNotice step in Steps())
             {
-                WindowNotices said = NoticeStrip.Pick(summary, step, note);
+                WindowNotices said = NoticeRules.Pick(summary, step, note);
                 Assert.Equal((plain.Fix, step, string.Empty), (said.Fix, said.Notice, said.Waiting));
             }
         }
