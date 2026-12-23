@@ -93,7 +93,8 @@ public sealed class ProxyStatus
     private bool _startsSoon;
     private bool _serviceUp;
     private bool _changing;   // up only in that it is not stopped: between states, so not yet (or no longer) on
-    private bool _paused;     // up, and stopped by a person
+    private bool _paused;     // up, and stopped: by a person, or until one looks at what was lost
+    private bool _didNotStart;   // the sharing program did not take the last Start
     private bool _windowShowsWhatWindowsSaid;   // a stopped or a paused service, from Windows and not from a reading
     private bool _trayShowsWhatWindowsSaid;
     private bool _shownReading;
@@ -163,6 +164,7 @@ public sealed class ProxyStatus
             && (_pressing || (!_paused && now - _startPressed < StartGrace) || (_startPressed > DateTimeOffset.MinValue && _serviceUp && !_details.Closed && !_paused && now - _startPressed < StartPatience)));
         // Started, accepted, and still no answer once the grace is over: it did not stay on (unless Windows says it is up: "silent", below).
         bool gone = reading is null && !starting && _startPressed > DateTimeOffset.MinValue;
+        if (reading is { State: not ProxyState.PausedByUser } && !before) { _didNotStart = false; }
         if (reading is not null && !before)
         {
             _startPressed = DateTimeOffset.MinValue;
@@ -196,8 +198,11 @@ public sealed class ProxyStatus
         // Windows starts it shortly, and whether it then shares cannot be seen from this account: nothing is claimed.
         bool unseen = reading is null && startsSoon && _details.Closed && !paused && !starting && !notSetUp && !damaged && !missing && !off && !blocked;
         bool resetFirst = damaged && AccountCanApprove && _details is { NoIdentity: true, Stop.SettingsReset: true };   // a limit that was lost is still said first
+        // The sharing program did not take the last Start. Where the reason is known, the stop's own words say it.
+        bool refused = _didNotStart && !starting && (paused || reading is { State: ProxyState.PausedByUser }) && (reading?.Stop ?? _details.Stop) is not { SettingsReset: true };
         SnowflakeSummary summary = notSetUp ? SnowflakeSummary.ReadyToStart
             : starting ? SnowflakeSummary.StartingUp
+            : refused ? SnowflakeSummary.DidNotStart
             : resetFirst ? StoppedOrNew(_details.Stop)
             : damaged ? SnowflakeSummary.NeedsPuttingRight
             : missing ? (_program == SharingProgramState.NoCopy ? SnowflakeSummary.ProgramAndCopyMissing : SnowflakeSummary.ProgramMissing)
@@ -298,6 +303,7 @@ public sealed class ProxyStatus
         // The tray and the window have separate Start buttons, so two presses can overlap.
         // Keep the view from before the first press, and do not let the second's "not taken" end the first's "Starting up".
         _pressesWaiting++;
+        _didNotStart = false;
         if (_pressing) { return Current!; }
         _beforePress = Current;
         _pressing = true;
@@ -320,6 +326,20 @@ public sealed class ProxyStatus
         Changed?.Invoke(before);
     }
 
+    /// <summary>
+    /// Windows took a Start press and the sharing program did not (<see cref="ControlResult.DidNotStart"/>): said until the next press, or until the service does something
+    /// else. Call it after <see cref="NoteStartNotAccepted"/>. Nothing changes while another press is still waiting.
+    /// </summary>
+    /// <returns>What to show.</returns>
+    public ProxyView? NoteDidNotStart(DateTimeOffset at)
+    {
+        if (_pressing) { return Current; }
+        SnowflakeReading? stopped = Current?.Reading is { State: ProxyState.PausedByUser or ProxyState.PausedForLostTotals } reading ? reading : null;
+        if (stopped is null) { NotePaused(); }   // Windows said so last
+        _didNotStart = true;
+        return ShowCore(stopped, at, mayStartByItself: false);
+    }
+
     /// <summary>True while a Start press is waiting for Windows' answer (so it is "Starting up"), including another press when one was just turned away.</summary>
     public bool IsStartWaiting => _pressing;
 
@@ -337,6 +357,7 @@ public sealed class ProxyStatus
     {
         RememberStarted();
         StartsAccepted++;
+        _didNotStart = false;
         _pressing = false;
         _pressesWaiting = 0;
         _beforePress = null;
@@ -355,6 +376,7 @@ public sealed class ProxyStatus
     public void NoteNotInstalled()
     {
         _notInstalled = true;
+        _didNotStart = false;
         _details = ServiceDetails.None;
     }
 
@@ -430,6 +452,7 @@ public sealed class ProxyStatus
         _serviceUp = !stopped;
         _changing = false;
         _paused = false;
+        _didNotStart = false;
     }
 
     /// <summary>
@@ -442,13 +465,15 @@ public sealed class ProxyStatus
     }
 
     /// <summary>
-    /// Windows says the service is paused, which happens only when a person stops sharing.
-    /// Shows "Stopped" with Start sharing at once, until a reading, an accepted Start or another answer from Windows.
+    /// Windows says the service is paused: a person stopped sharing, or it waits until one looks at what was lost (<see cref="ServiceDetails.Stop"/> says which, where this
+    /// account can tell). Shows that at once, until a reading, an accepted Start or another answer from Windows.
     /// </summary>
     public void NotePaused()
     {
+        bool didNotStart = _didNotStart;
         NoteStopped(false);
         _paused = true;
+        _didNotStart = didNotStart;   // still where that Start left it
     }
 
     /// <summary>Windows would not start it: the service is switched off.</summary>
@@ -463,6 +488,7 @@ public sealed class ProxyStatus
     {
         RememberStopped();
         NotePaused();
+        _didNotStart = false;
         _details = _details with { Stop = _details.Closed || StopLasts is null ? null : StopLasts is true ? new StopFound(true, at) : new StopFound(false) };
     }
 

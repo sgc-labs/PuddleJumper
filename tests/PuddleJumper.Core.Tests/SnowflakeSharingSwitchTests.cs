@@ -12,7 +12,7 @@ namespace PuddleJumper.Core.Tests;
 public sealed class SnowflakeSharingSwitchTests
 {
     private const string Service = "SgcSnowflake";
-    private const int Stopped = 1, StartPending = 2, Running = 4, Paused = 7;
+    private const int Stopped = 1, StartPending = 2, Running = 4, ContinuePending = 5, Paused = 7;
 
     private static Task<ControlResult> StartAsync(Standin pc, CancellationToken cancel = default) =>
         SnowflakeServiceControl.SwitchSharingAsync(on: true, pc, pc.Send, Service, (_, _) => Task.CompletedTask, cancel);
@@ -112,12 +112,46 @@ public sealed class SnowflakeSharingSwitchTests
     }
 
     [Fact]
-    public async Task AContinueThatIsNotTakenLeavesItAFailure()
+    public async Task AContinueThatNeverMovesTheServiceIsAStartThatWasNotTaken()
     {
         Standin pc = new(Paused) { StopKept = true, ContinueIgnored = true };
-        Assert.Equal(ControlResult.Failed, await StartAsync(pc));
+        Assert.Equal(ControlResult.DidNotStart, await StartAsync(pc));
         Assert.Equal(["continue"], pc.Sent);   // sent once, not on every look
+        Assert.InRange(pc.Looks, SnowflakeServiceControl.LooksForContinue, SnowflakeServiceControl.LooksForContinue + 1);   // and not told from the first look, which can be from before it was taken
     }
+
+    [Theory]
+    [InlineData(Paused)]
+    [InlineData(Stopped)]   // as the PC starts, or after an update: it comes up stopped, and then turns the Continue down
+    public async Task AProgramThatGoesBackToPausedDidNotStart(int state)
+    {
+        Standin pc = new(state) { StopKept = true, LooksPendingAfterContinue = 2, ContinueTurnedDown = true };
+        Assert.Equal(ControlResult.DidNotStart, await StartAsync(pc));
+        Assert.Single(pc.Sent, "continue");
+        Assert.True(pc.StopKept);
+        Assert.InRange(pc.Looks, 1, 8);   // said as soon as it is known, not after half a minute
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(60)]   // 15 seconds on its way
+    public async Task ASlowStartIsWaitedForAndIsNotOneThatWasTurnedDown(int looks)
+    {
+        Standin pc = new(Paused) { StopKept = true, LooksPendingAfterContinue = looks };
+        Assert.Equal(ControlResult.Done, await StartAsync(pc));
+        Assert.Equal(Running, pc.State);
+    }
+
+    [Fact]
+    public async Task AStartStillOnItsWayAfterHalfAMinuteIsNeitherAFailureNorSharing()
+    {
+        Standin pc = new(Paused) { StopKept = true, LooksPendingAfterContinue = 1000 };
+        Assert.Equal(ControlResult.Changing, await StartAsync(pc));
+        Assert.Equal(SnowflakeServiceControl.SwitchSteps, pc.Looks);
+    }
+
+    [Fact]
+    public void AStartThatWasNotTakenNeverSaysToTryAgain() => Assert.Equal("Sharing did not start.", SnowflakeServiceControl.Sentence(ControlResult.DidNotStart, ControlAction.Start));
 
     [Fact]
     public async Task StopPausesARunningService()
@@ -274,6 +308,14 @@ public sealed class SnowflakeSharingSwitchTests
 
         public bool ContinueIgnored { get; init; }
 
+        /// <summary>How many looks show the service on its way after a Continue.</summary>
+        public int LooksPendingAfterContinue { get; init; }
+
+        /// <summary>The program goes back to Paused, as after a settings reset.</summary>
+        public bool ContinueTurnedDown { get; init; }
+
+        private int _pendingLooksLeft;
+
         /// <summary>How many looks show Running before a program that kept a stop shows Paused.</summary>
         public int LooksWhileRunningBeforePaused { get; init; }
 
@@ -301,6 +343,7 @@ public sealed class SnowflakeSharingSwitchTests
                     _runningLooksLeft = StopKept ? LooksWhileRunningBeforePaused : -1;
                 }
             }
+            else if (shown == ContinuePending && --_pendingLooksLeft <= 0) { State = ContinueTurnedDown ? Paused : Running; }
             else if (shown == Running && _runningLooksLeft > 0 && --_runningLooksLeft == 0)
             {
                 State = Paused;
@@ -326,7 +369,13 @@ public sealed class SnowflakeSharingSwitchTests
             if (_busyLeft > 0) { _busyLeft--; return 1061; }
             if (State is not (Running or Paused)) { return State == Stopped ? 1062 : 1061; }
             if (request == ServiceRequest.Pause) { StopKept = true; State = Paused; _runningLooksLeft = -1; }
-            else if (!ContinueIgnored) { StopKept = false; State = Running; _runningLooksLeft = -1; }
+            else if (!ContinueIgnored)
+            {
+                StopKept &= ContinueTurnedDown;
+                _runningLooksLeft = -1;
+                _pendingLooksLeft = LooksPendingAfterContinue;
+                State = LooksPendingAfterContinue > 0 ? ContinuePending : ContinueTurnedDown ? Paused : Running;
+            }
             return 0;
         }
     }

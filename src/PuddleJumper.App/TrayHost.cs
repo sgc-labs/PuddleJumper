@@ -107,8 +107,9 @@ internal sealed class TrayHost : ITrayHost
         {
             CancellationToken stop = _stop.Token;
             ControlResult result = await _parts.Control(offered, stop);
-            if (pressing && result == ControlResult.Done) { _status.NoteStartAccepted(_now()); }
+            if (pressing && result is ControlResult.Done or ControlResult.Changing) { _status.NoteStartAccepted(_now()); }
             else if (pressing) { _status.NoteStartNotAccepted(); }   // what was shown before the press comes back
+            if (result == ControlResult.DidNotStart) { _ = _status.NoteDidNotStart(_now()); }
             pressing = false;
             if (command == TrayCommand.Stop && result == ControlResult.Done) { _status.NoteStopDone(_now()); }   // a silent service then says "Stopped", until Windows says otherwise
             if (result == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }

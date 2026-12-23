@@ -774,6 +774,18 @@ public sealed class TrayHostTests
         Assert.Equal(2, rig.Controls.Count);
     }
 
+    [Fact]
+    public async Task AStartTheSharingProgramDoesNotTakeIsSaidByTheTrayToo()
+    {
+        using Rig rig = new Rig().Build();
+        _ = rig.Status.Observe(Running(ProxyState.PausedByUser), DateTimeOffset.Now);
+        rig.Read = _ => Task.FromResult<SnowflakeReading?>(Running(ProxyState.PausedByUser));
+        rig.Control = (_, _) => Task.FromResult(ControlResult.DidNotStart);
+        await rig.Host.RunAsync(TrayCommand.Start);
+        Assert.Equal("Sharing did not start.", Assert.Single(rig.Icon.Notes));
+        Assert.Equal(SnowflakeSummary.DidNotStart.Headline, rig.Status.Current!.Summary.Headline);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]   // cancelled from inside, not because Puddle Jumper is closing

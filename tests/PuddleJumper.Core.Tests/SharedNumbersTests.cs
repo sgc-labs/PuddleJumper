@@ -145,6 +145,45 @@ public sealed class SharedNumbersTests
     });
 
     [Fact]
+    public void WhySharingWaitsIsReadFromAValueOfItsOwn() => InAHive(hive =>
+    {
+        Assert.Null(SharingWaits.Read(hive, Service));   // no service
+        using RegistryKey key = hive.CreateSubKey(ServiceKeys.PathOf(Service) + '\\' + SharedNumbers.KeyName);
+        Assert.Null(SharingWaits.Read(hive, Service));   // nothing waits
+        key.SetValue(SharingWaits.ValueName, new[] { "version=1", "reason=settings-reset" });
+        Assert.Equal(new StopFound(true, SettingsReset: true), SharingWaits.Read(hive, Service));
+        key.SetValue(SharingWaits.ValueName, new[] { "version=1", "reason=totals-lost" });
+        Assert.Equal(new StopFound(true, TotalsLost: true), SharingWaits.Read(hive, Service));
+        key.SetValue(SharingWaits.ValueName, "version=1");   // another kind of value
+        Assert.Null(SharingWaits.Read(hive, Service));
+    });
+
+    [Theory]
+    [InlineData("version=2", "reason=settings-reset")]
+    [InlineData("version=1", "reason=other")]
+    [InlineData("version=1", "")]
+    [InlineData("reason=settings-reset", "version=1")]
+    [InlineData("version=1", "reason=settings-reset ")]
+    public void AReasonThisVersionDoesNotKnowIsNone(string first, string second)
+    {
+        Assert.Null(SharingWaits.Parse([first, second]));
+        Assert.Null(SharingWaits.Parse([first]));
+        Assert.Null(SharingWaits.Parse([first, second, "more"]));
+        Assert.Null(SharingWaits.Parse([]));
+    }
+
+    /// <summary>The words are the sharing program's own (<c>snowflake\host\waiting.go</c>).</summary>
+    [Fact]
+    public void TheProgramWritesTheseWords()
+    {
+        DirectoryInfo? d = new(AppContext.BaseDirectory);
+        while (d is not null && !File.Exists(Path.Combine(d.FullName, "PuddleJumper.sln"))) { d = d.Parent; }
+        string source = File.ReadAllText(Path.Combine(d!.FullName, "snowflake", "host", "waiting.go"));
+        foreach (string word in new[] { "settings-reset", "totals-lost", "version=", "reason=" }) { Assert.Contains(word, source, StringComparison.Ordinal); }
+        Assert.Contains("waitingValue = \"" + SharingWaits.ValueName + "\"", File.ReadAllText(Path.Combine(d.FullName, "snowflake", "host", "summary_windows.go")), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AValueOfAnotherKindIsNotRead() => InAHive(hive =>
     {
         Assert.False(SharedNumbers.HasAPlace(hive, Service));

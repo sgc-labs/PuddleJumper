@@ -256,6 +256,12 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     public static SnowflakeSummary NotStaying { get; } = new(SummaryLevel.Problem, "Did not stay on", "Press Start sharing to try again.") { More = SupportMore };
 
     /// <summary>
+    /// The sharing program did not take a Start (<see cref="ControlResult.DidNotStart"/>), and why is not known. Learn more is empty: the log file does not say it either.
+    /// It stays until the next press or until the service does something else.
+    /// </summary>
+    public static SnowflakeSummary DidNotStart { get; } = new(SummaryLevel.Problem, "Sharing did not start", "Puddle Jumper cannot tell why.");
+
+    /// <summary>
     /// The sharing program is gone, for example removed by an antivirus. Start sharing puts it back (<see cref="ControlAction.PutRight"/>).
     /// Allowing it again is done in the antivirus; in Windows Security it is Protection history (Microsoft Support, "Protection history in the Windows Security app").
     /// </summary>

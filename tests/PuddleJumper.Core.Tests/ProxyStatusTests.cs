@@ -291,6 +291,75 @@ public sealed class ProxyStatusTests
         Assert.Equal((SnowflakeSummary.TotalsWereLost.Headline, "Windows does not let this account start sharing.", ControlAction.None), (noRight.Summary.Headline, noRight.Summary.Line, noRight.Action));
     }
 
+    /// <summary>An account that may not open the folder has only Windows' word that the service is paused, and the reason every account may read.</summary>
+    [Fact]
+    public void AnAccountThatSeesNoNumbersIsToldWhySharingWaits()
+    {
+        foreach ((StopFound stop, SnowflakeSummary said) in new[] { (new StopFound(true, SettingsReset: true), SnowflakeSummary.SettingsWereReset), (new StopFound(true, TotalsLost: true), SnowflakeSummary.TotalsWereLost) })
+        {
+            ProxyStatus s = new() { HasShared = () => true };
+            s.NoteDetails(new ServiceDetails(Closed: true, Stop: stop));
+            s.NotePaused();
+            ProxyView v = s.Observe(null, T.AddSeconds(1), forWindow: true)!;
+            Assert.Equal((said.Headline, said.Line, true), (v.Summary.Headline, v.Summary.Line, v.Summary.HasNoSharingHere));
+            Assert.True(v.Summary.StartsInWindow);   // so the tray opens the window and starts nothing
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AStartTheProgramDidNotTakeIsSaidUntilTheNextPressOrAChange(bool numbers)
+    {
+        ProxyStatus s = new() { HasShared = () => true };
+        SnowflakeReading? stopped = numbers ? StoppedReading(new StopFound(true, T.AddDays(-1))) : null;
+        ProxyView Look(int seconds, SnowflakeReading? reading)
+        {
+            if (reading is null) { s.NoteDetails(new ServiceDetails(Closed: true)); s.NotePaused(); }
+            return s.Observe(reading, T.AddSeconds(seconds), forWindow: true) ?? s.Current!;
+        }
+        Assert.Equal("Stopped", Look(1, stopped).Summary.Headline);
+        Assert.Equal(SnowflakeSummary.StartingUp.Headline, s.NoteStartPressed(T.AddSeconds(2)).Summary.Headline);
+        s.NoteStartNotAccepted();
+        ProxyView v = s.NoteDidNotStart(T.AddSeconds(3))!;
+        Assert.Equal((SnowflakeSummary.DidNotStart.Headline, "Puddle Jumper cannot tell why.", ControlAction.Start), (v.Summary.Headline, v.Summary.Line, v.Action));
+        Assert.Equal(SnowflakeSummary.DidNotStart.Headline, Look(8, stopped).Summary.Headline);   // the next looks find the same
+        Assert.Equal(SnowflakeSummary.DidNotStart.Headline, Look(60, stopped).Summary.Headline);
+        Assert.Equal(SnowflakeSummary.StartingUp.Headline, s.NoteStartPressed(T.AddSeconds(70)).Summary.Headline);
+        s.NoteStartNotAccepted();
+        Assert.Equal("Stopped", Look(80, stopped).Summary.Headline);   // that press came to something else
+        _ = s.NoteDidNotStart(T.AddSeconds(81));
+        Assert.NotEqual(SnowflakeSummary.DidNotStart.Headline, Look(90, new SnowflakeReading { State = ProxyState.Running }).Summary.Headline);
+        Assert.Equal("Stopped", Look(100, stopped ?? StoppedReading(new StopFound(true, T.AddDays(-1)))).Summary.Headline);   // an ordinary stop, once it was running
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AfterASettingsResetTheReasonIsSaidAndNotThatItIsNotKnown(bool numbers)
+    {
+        StopFound reset = new(true, SettingsReset: true);
+        ProxyStatus s = new() { HasShared = () => true };
+        if (numbers) { _ = s.Show(StoppedReading(reset), T); }
+        else { s.NoteDetails(new ServiceDetails(Closed: true, Stop: reset)); s.NotePaused(); _ = s.Observe(null, T, forWindow: true); }
+        _ = s.NoteStartPressed(T.AddSeconds(1));
+        s.NoteStartNotAccepted();
+        Assert.Equal(SnowflakeSummary.SettingsWereReset.Headline, s.NoteDidNotStart(T.AddSeconds(2))!.Summary.Headline);
+    }
+
+    [Fact]
+    public void AStartTurnedDownWhileAnotherPressWaitsLeavesThatOneItsAnswer()
+    {
+        ProxyStatus s = new() { HasShared = () => true };
+        _ = s.Show(StoppedReading(new StopFound(true, T.AddDays(-1))), T);
+        _ = s.NoteStartPressed(T);
+        _ = s.NoteStartPressed(T);   // the tray's and the window's
+        s.NoteStartNotAccepted();
+        Assert.Equal(SnowflakeSummary.StartingUp.Headline, s.NoteDidNotStart(T)!.Summary.Headline);
+        s.NoteStartAccepted(T);
+        Assert.Equal(SnowflakeSummary.StartingUp.Headline, s.Show(null, T.AddSeconds(1)).Summary.Headline);
+    }
+
     [Fact]
     public void AStartPressedOverLostTotalsIsStartingUpAndKeepsTheNumbers()
     {

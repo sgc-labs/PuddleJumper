@@ -101,6 +101,36 @@ public sealed partial record SharedNumbers(DateTimeOffset Written, long DayConne
     }
 }
 
+/// <summary>
+/// Why sharing waits for a person, as every Windows account may read it (<c>snowflake\host\waiting.go</c>): a second value beside <see cref="SharedNumbers"/>. It is for
+/// the words only. Nothing may be decided by it, and it counts only while Windows says the service is paused, since a crash can leave an old one behind.
+/// </summary>
+internal static class SharingWaits
+{
+    internal const string ValueName = "Waiting";
+
+    private const string Version = "version=1", Reset = "reason=settings-reset", Lost = "reason=totals-lost";
+
+    /// <summary>The stop it stands for, or null when it says nothing or something this version does not know.</summary>
+    public static StopFound? Read() => Read(Registry.LocalMachine, SnowflakeProxy.ServiceName);
+
+    internal static StopFound? Read(RegistryKey hive, string service)
+    {
+        try
+        {
+            using RegistryKey? key = hive.OpenSubKey(ServiceKeys.PathOf(service) + '\\' + SharedNumbers.KeyName);
+            return key?.GetValue(ValueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames) is string[] lines ? Parse(lines) : null;
+        }
+        catch (Exception e) when (e is SecurityException or UnauthorizedAccessException or IOException) { return null; }
+    }
+
+    internal static StopFound? Parse(IReadOnlyList<string> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        return lines is [Version, Reset] ? new StopFound(true, SettingsReset: true) : lines is [Version, Lost] ? new StopFound(true, TotalsLost: true) : null;
+    }
+}
+
 /// <summary>Where Windows keeps a service.</summary>
 internal static partial class ServiceKeys
 {

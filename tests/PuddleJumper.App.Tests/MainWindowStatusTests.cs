@@ -235,6 +235,51 @@ public sealed class MainWindowStatusTests
         w.Close();
     });
 
+    /// <summary>Windows took the Start and the sharing program did not: the window says so, never "Try again", and keeps saying it until the next press.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AStartTheSharingProgramDoesNotTakeIsSaid(bool afterAReset) => Sta.Run(() =>
+    {
+        SnowflakeReading stopped = Reading(ProxyState.PausedByUser) with { Stop = afterAReset ? new StopFound(true, SettingsReset: true) : new StopFound(true, Taken.AddDays(-1)) };
+        (PjWindow w, _) = Stopped((_, _) => Task.FromResult(ControlResult.DidNotStart));
+        w.Read = _ => Task.FromResult<SnowflakeReading?>(stopped);
+        Poll(w);
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal(afterAReset ? "Settings were reset" : "Sharing did not start", w.AHero.Headline);
+        Assert.Equal(afterAReset ? "Sharing did not start." : "Puddle Jumper cannot tell why.", w.AHero.Line);   // where the reason is known, the note stands in its line for a moment
+        Assert.Equal(Visibility.Visible, w.AAction.Visibility);
+        Poll(w);
+        Assert.Equal(afterAReset ? "Settings were reset" : "Sharing did not start", w.AHero.Headline);
+        w.Close();
+    });
+
+    [Fact]
+    public void AStartStillOnItsWayStaysStartingUpWithNoWordOfAFailure() => Sta.Run(() =>
+    {
+        (PjWindow w, _) = Stopped((_, _) => Task.FromResult(ControlResult.Changing));
+        Poll(w);
+        w.Probe = _ => Task.FromResult(ControlResult.Changing);
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal((SnowflakeSummary.StartingUp.Headline, SnowflakeSummary.StartingUp.Line), (w.AHero.Headline, w.AHero.Line));
+        w.Close();
+    });
+
+    /// <summary>A helper's work that is done is not said to be undone, nor that sharing has started.</summary>
+    [Theory]
+    [InlineData(ControlResult.DidNotStart)]
+    [InlineData(ControlResult.Changing)]
+    public async Task AfterPuttingRightAStartThatWasNotTakenLeavesTheWorkDone(ControlResult start)
+    {
+        ElevatedOutcome outcome = await RefusalFixes.ThenStart(PutRightDone, _ => Task.FromResult(start), CancellationToken.None);
+        Assert.False(outcome.Result.Done);   // so the headline is "Sharing did not start"
+        Assert.StartsWith("Everything else is done.", outcome.Result.Reason, StringComparison.Ordinal);
+        Assert.DoesNotContain("ry again", outcome.Result.Reason, StringComparison.Ordinal);
+        Assert.Equal(outcome.Result.Reason, PjWindow.FailureLine(outcome.Result));   // short enough for the window's line, which would otherwise say "only part done"
+    }
+
     [Fact]
     public void AStartThatThrowsLeavesNoStartingUpBehind() => Sta.Run(() =>
     {

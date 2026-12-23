@@ -47,7 +47,7 @@ public sealed record StopFound(bool There, DateTimeOffset? Since = null, bool Se
 /// <param name="Closed">The settings are closed to this Windows account: it sees whether sharing is on, and no numbers but the hourly ones.</param>
 /// <param name="SwitchedOff">The service is switched off in Windows (start type Disabled).</param>
 /// <param name="StartsSoon">Windows starts it by itself shortly.</param>
-/// <param name="Stop">The person's stop, or null when this account cannot tell.</param>
+/// <param name="Stop">The stop, or null when this account cannot tell. Where the folder is closed to it, only why sharing waits for a person, if it does (<see cref="SharingWaits"/>).</param>
 /// <param name="SettingsDamaged">The service is stopped and its settings file is gone or is no settings file, so it cannot start.</param>
 /// <param name="NobodyNamed">No account sees the numbers and settings. Looked at only where they are closed to this one; false when Windows does not say.</param>
 /// <param name="NoIdentity">The service is stopped and has no identity of its own, so it cannot share (<see cref="ServiceConfig.HasIdentity"/>).</param>
@@ -73,7 +73,7 @@ public static partial class SnowflakeServiceControl
         return await Task.Run(() =>
         {
             bool closed = SnowflakeProxy.SettingsRefused();
-            return new ServiceDetails(closed, off, soon, closed ? null : StopFound.Read(), stopped && !closed && SnowflakeProxy.SettingsDamaged(), closed && NobodyNamed(() => WindowsServiceQuery.Rules(SnowflakeProxy.ServiceName)),
+            return new ServiceDetails(closed, off, soon, !closed ? StopFound.Read() : probed == ControlResult.Paused ? SharingWaits.Read() : null, stopped && !closed && SnowflakeProxy.SettingsDamaged(), closed && NobodyNamed(() => WindowsServiceQuery.Rules(SnowflakeProxy.ServiceName)),
                 bare, closed && probed == ControlResult.Done ? SharedNumbers.Read() : null, closed && probed == ControlResult.Done && !SharedNumbers.HasAPlace());
         }, cancel).ConfigureAwait(false);
     }

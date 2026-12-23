@@ -20,13 +20,23 @@ public static partial class SnowflakeServiceControl
     /// <summary>The longest a Start or a Stop waits for the service to get there: 30 seconds, the time Windows gives a service to start.</summary>
     internal const int SwitchSteps = 120;
 
+    /// <summary>
+    /// How many looks a service that Windows gave a Continue may still read as paused: it takes the request in a moment of its own, so the first looks can be from before
+    /// that. Five seconds. Once it has been seen on its way, Paused is its answer.
+    /// </summary>
+    internal const int LooksForContinue = 20;
+
     private const int StartPending = 2, StopPending = 3;   // SERVICE_START_PENDING, SERVICE_STOP_PENDING
+    private const int ContinuePending = 5;             // SERVICE_CONTINUE_PENDING
     private const int Disabled = 4;                    // SERVICE_DISABLED
     private const int ServiceDisabled = 1058;          // ERROR_SERVICE_DISABLED
     private const int AlreadyRunning = 1056;           // ERROR_SERVICE_ALREADY_RUNNING
     private const int CannotAcceptControl = 1061;      // ERROR_SERVICE_CANNOT_ACCEPT_CTRL: between states; asked again at the next look
 
-    /// <summary>Starts sharing: when this returns <see cref="ControlResult.Done"/>, Windows says the service is running and not paused.</summary>
+    /// <summary>
+    /// Starts sharing: when this returns <see cref="ControlResult.Done"/>, Windows says the service is running and not paused. <see cref="ControlResult.DidNotStart"/>
+    /// says that the sharing program did not take it, and <see cref="ControlResult.Changing"/> that it is still on its way after 30 seconds, on a very slow PC.
+    /// </summary>
     public static Task<ControlResult> StartSharingAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) =>
         SwitchSharingAsync(on: true, ThisPc, ServiceControlCalls.Send, service, Task.Delay, cancel);
 
@@ -79,8 +89,8 @@ public static partial class SnowflakeServiceControl
         ArgumentNullException.ThrowIfNull(send);
         ArgumentNullException.ThrowIfNull(delay);
         CheckName(service);
-        bool started = false, sent = false;
-        int runningSeen = 0;
+        bool started = false, sent = false, onItsWay = false;
+        int runningSeen = 0, pausedSeen = 0;
         for (int step = 0; step < SwitchSteps; step++)
         {
             cancel.ThrowIfCancellationRequested();
@@ -112,13 +122,16 @@ public static partial class SnowflakeServiceControl
                     break;
                 case PausedState when !on:
                     return ControlResult.Done;
+                case PausedState when sent:
+                    if (onItsWay || ++pausedSeen >= LooksForContinue) { return ControlResult.DidNotStart; }
+                    break;
                 case PausedState:
-                    if (!sent)
-                    {
-                        int continueError = await Task.Run(() => send(service, ServiceRequest.Continue), cancel).ConfigureAwait(false);
-                        if (continueError is not (0 or CannotAcceptControl)) { return ResultOf(continueError); }
-                        sent = continueError == 0;
-                    }
+                    int continueError = await Task.Run(() => send(service, ServiceRequest.Continue), cancel).ConfigureAwait(false);
+                    if (continueError is not (0 or CannotAcceptControl)) { return ResultOf(continueError); }
+                    sent = continueError == 0;
+                    break;
+                case ContinuePending when sent:
+                    onItsWay = true;
                     break;
                 case StartPending or StopPending:
                 default:
@@ -126,6 +139,6 @@ public static partial class SnowflakeServiceControl
             }
             await delay(SwitchStep, cancel).ConfigureAwait(false);
         }
-        return ControlResult.Failed;   // it did not get there in the time Windows gives a service to start
+        return onItsWay ? ControlResult.Changing : ControlResult.Failed;   // it did not get there in the time Windows gives a service to start
     }
 }

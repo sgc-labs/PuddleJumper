@@ -74,8 +74,21 @@ internal static class RefusalFixes
         if (start is null || !outcome.Result.Done) { return outcome; }
         if (settingsWereReset?.Invoke() == true) { return outcome with { Result = new ElevatedResult(false, SnowflakeSummary.SettingsWereResetSentence, Undone: false) }; }
         ControlResult result = await start(cancel);
-        return result == ControlResult.Done ? outcome : outcome with { Result = new ElevatedResult(false, SnowflakeServiceControl.Sentence(result, ControlAction.Start), Undone: false) };
+        return result switch
+        {
+            ControlResult.Done => outcome,
+            // the headline says that sharing did not start; the work before it is done, and trying again would not help
+            ControlResult.DidNotStart => outcome with { Result = new ElevatedResult(false, WorkDone, Undone: false) },
+            ControlResult.Changing => outcome with { Result = new ElevatedResult(false, StillOnItsWay, Undone: false) },
+            _ => outcome with { Result = new ElevatedResult(false, SnowflakeServiceControl.Sentence(result, ControlAction.Start), Undone: false) },
+        };
     }
+
+    /// <summary>Under "Sharing did not start", when all that the helper was asked to do is done.</summary>
+    internal const string WorkDone = "Everything else is done.";
+
+    /// <summary>The same, when Windows has taken the start and the service is still on its way after half a minute.</summary>
+    internal const string StillOnItsWay = "Everything else is done. It may still start.";
 
     /// <summary>How it ends after Start sharing.</summary>
     internal static ProgressHeadlines StartSharing { get; } = new("Sharing has started", "Sharing did not start");

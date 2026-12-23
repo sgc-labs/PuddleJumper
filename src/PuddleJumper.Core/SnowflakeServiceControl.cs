@@ -22,10 +22,13 @@ public enum ControlResult
     /// <summary>The service is not running.</summary>
     NotRunning,
 
-    /// <summary>A look only: the service is there and between states (starting, stopping, pausing), so it is neither stopped nor running.</summary>
+    /// <summary>
+    /// The service is there and between states (starting, stopping, pausing), so it is neither stopped nor running. From a look, or from a Start that Windows took
+    /// and that is still on its way after the time it is waited for.
+    /// </summary>
     Changing,
 
-    /// <summary>A look only: the service is there and paused, which Windows is told only when a person pauses it.</summary>
+    /// <summary>A look only: the service is there and paused. A person did that, or sharing waits until the settings are saved or the data count starts again (<see cref="StopFound"/>).</summary>
     Paused,
 
     /// <summary>The service does not take that in its current state (for example Continue when it is not paused).</summary>
@@ -48,6 +51,13 @@ public enum ControlResult
 
     /// <summary>The service is switched off in Windows (start type Disabled, ERROR_SERVICE_DISABLED): no press in the app can start it.</summary>
     SwitchedOff,
+
+    /// <summary>
+    /// Windows took a Start, and the service went back to Paused before it was ever running: the sharing program did not take it. It does so after a settings
+    /// reset, until the settings are saved, and when it cannot read the file that says why sharing is stopped (<c>startHeld</c> in snowflake\host\choice.go).
+    /// Trying again does not help.
+    /// </summary>
+    DidNotStart,
 }
 
 /// <summary>What the person can do with the proxy from its window, given what it is doing.</summary>
@@ -304,8 +314,13 @@ public static partial class SnowflakeServiceControl
         ControlResult.ProgramMissing => "Snowflake is missing from this PC.",
         ControlResult.ProgramBlocked => "Your antivirus stopped Snowflake from starting.",
         ControlResult.SwitchedOff => SnowflakeSummary.SwitchedOffLine,
+        ControlResult.DidNotStart => DidNotStartSentence,
+        ControlResult.Changing when action == ControlAction.Start => string.Empty,   // taken, and "Starting up" says it
         _ => "Puddle Jumper could not do that. Try again.",
     };
+
+    /// <summary>What a Start that the sharing program did not take is said as, beside whatever else is known.</summary>
+    public const string DidNotStartSentence = "Sharing did not start.";
 
     /// <summary>Windows' error number for a start, pause or continue (0 when it was accepted) as a result.</summary>
     internal static ControlResult ResultOf(int error) => error switch

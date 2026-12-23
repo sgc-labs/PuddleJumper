@@ -452,7 +452,7 @@ public partial class MainWindow : Window
     private async Task TakeAsync(ControlResult result, ControlAction action, Press press)
     {
         bool first = !_status.HasStarted();
-        if (action == ControlAction.Start && result == ControlResult.Done)
+        if (action == ControlAction.Start && result is ControlResult.Done or ControlResult.Changing)   // Changing: taken, and still on its way on a slow PC
         {
             press.Accepted();
             if (first) { _ = SignInStart.TurnOnAfterFirstStart(); }   // the app is in the tray after a restart too; Settings turns it off
@@ -466,12 +466,14 @@ public partial class MainWindow : Window
             case ControlResult.SwitchedOff: _status.NoteSwitchedOff(); break;
             case ControlResult.ProgramMissing: await LookAgainAtSharingAsync(); break;   // whether the one that comes with the app can be put back
             case ControlResult.ProgramBlocked: ShowProgramBlocked(); break;   // an antivirus would not let it run, and the window offers Windows Security
+            case ControlResult.DidNotStart when _status.NoteDidNotStart(Clock()) is { } view: ApplyView(view); break;   // said until the next press
             default: break;
         }
     }
 
-    /// <summary>Whether the hero itself says what a press came to, so that no note is needed: sharing missing, switched off, its program gone, or blocked.</summary>
+    /// <summary>Whether the hero itself says what a press came to, so that no note is needed: sharing missing, switched off, not started, its program gone, or blocked.</summary>
     private bool HeroSays(ControlResult result) => result is ControlResult.NotInstalled or ControlResult.SwitchedOff
+        || (result == ControlResult.DidNotStart && _shown?.Summary.Headline == SnowflakeSummary.DidNotStart.Headline)
         || (result == ControlResult.ProgramMissing && _status.IsProgramMissing)
         || (result == ControlResult.ProgramBlocked && _shown?.Action == ControlAction.OpenSecurity);
 
