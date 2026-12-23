@@ -144,15 +144,17 @@ public sealed class SharedNumbersTests
         Assert.Equal(44, SharedNumbers.Read(hive, Service, Now)!.MonthConnections);  // and the numbers are still there
     });
 
+    private static readonly string[] s_settingsReset = ["version=1", "reason=settings-reset"], s_totalsLost = ["version=1", "reason=totals-lost"];
+
     [Fact]
     public void WhySharingWaitsIsReadFromAValueOfItsOwn() => InAHive(hive =>
     {
         Assert.Null(SharingWaits.Read(hive, Service));   // no service
         using RegistryKey key = hive.CreateSubKey(ServiceKeys.PathOf(Service) + '\\' + SharedNumbers.KeyName);
         Assert.Null(SharingWaits.Read(hive, Service));   // nothing waits
-        key.SetValue(SharingWaits.ValueName, new[] { "version=1", "reason=settings-reset" });
+        key.SetValue(SharingWaits.ValueName, s_settingsReset);
         Assert.Equal(new StopFound(true, SettingsReset: true), SharingWaits.Read(hive, Service));
-        key.SetValue(SharingWaits.ValueName, new[] { "version=1", "reason=totals-lost" });
+        key.SetValue(SharingWaits.ValueName, s_totalsLost);
         Assert.Equal(new StopFound(true, TotalsLost: true), SharingWaits.Read(hive, Service));
         key.SetValue(SharingWaits.ValueName, "version=1");   // another kind of value
         Assert.Null(SharingWaits.Read(hive, Service));
