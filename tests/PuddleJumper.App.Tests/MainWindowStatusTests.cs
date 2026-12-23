@@ -1138,8 +1138,9 @@ public sealed class MainWindowStatusTests
     {
         Sta.UseDispatcherContext();
         Design.MainMockState state = Design.MainMockState.All.Single(s => s.Name == name);
-        foreach (bool before in new[] { true, false })   // the news can be there before the state, or come while it is on show
+        for (int turn = 0; turn < 2; turn++)
         {
+            bool before = turn == 0;   // the news can be there before the state, or come while it is on show
             UpdateStandIn update = PjUpdates.StandIn();
             if (before) { update.GoTo(UpdateStep.Found); }
             PjWindow w = Design.RealMainPicturesTests.Built(state, new ReleaseNews(update.Update));

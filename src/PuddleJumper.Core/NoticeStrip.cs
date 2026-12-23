@@ -22,22 +22,16 @@ public enum NoticeAction
     /// <summary>Opens Windows Security, to allow the sharing program again.</summary>
     WindowsSecurity,
 
-    /// <summary>Opens the download page in the browser.</summary>
-    DownloadPage,
-
-    /// <summary>Puts the notice of a new version away.</summary>
-    Later,
-
     /// <summary>Opens About at what this version added, and puts the notice after an update away.</summary>
     WhatsNew,
 
     /// <summary>Puts the notice after an update away.</summary>
     Hide,
 
-    /// <summary>The first press of the update that is under way: the library's update model says what it does at each step.</summary>
+    /// <summary>The first link of the app's update of itself: the library's <see cref="UpdateNotice"/> says what it does at each step.</summary>
     UpdateFirst,
 
-    /// <summary>The second press of that update.</summary>
+    /// <summary>The second link of that update.</summary>
     UpdateSecond,
 }
 
@@ -77,8 +71,8 @@ public sealed record StripNotice(string Text, NoticeButton? First = null, Notice
 public readonly record struct WindowNotices(StateFix? Fix, StripNotice? Notice, string Waiting);
 
 /// <summary>
-/// The words and buttons of the fixes and the notices, and which one is shown when more than one is true. The main window of 0.9.x draws a new version in a card with
-/// buttons of its own; it takes the card's sentence, the note after an update, and the buttons for Windows' pages, from here.
+/// The words and buttons of the fixes and the notices, and which one is shown when more than one is true. The words of an update are the library's
+/// (<see cref="UpdateNotice"/>). The main window of 0.9.x draws them in a line of their own; it takes the note after an update, and the buttons for Windows' pages, from here.
 /// </summary>
 public static class NoticeStrip
 {
@@ -101,13 +95,11 @@ public static class NoticeStrip
         _ => null,
     };
 
-    /// <summary>A newer version is out.</summary>
-    public static StripNotice NewVersion(ReleaseVersion version)
-    {
-        ArgumentNullException.ThrowIfNull(version);
-        string about = "version " + version.Text;
-        return new("Puddle Jumper " + version.Text + " is out.", new("Download page", about, "Opens the download page in your browser.", NoticeAction.DownloadPage), new("Later", about, string.Empty, NoticeAction.Later)) { CanWait = true };
-    }
+    /// <summary>The app's update of itself as a notice: the library's words at this step, unchanged, or null while there is nothing to say.</summary>
+    /// <param name="words">What <see cref="UpdateNotice.Words"/> gives now. A press goes back to it with its own link: <see cref="NoticeWords.First"/> or <see cref="NoticeWords.Second"/>.</param>
+    public static StripNotice? Update(NoticeWords? words) => words is null
+        ? null
+        : new(words.Text, Button(words.First, NoticeAction.UpdateFirst), Button(words.Second, NoticeAction.UpdateSecond)) { News = words.News, Progress = words.Progress, CanWait = words.CanWait };
 
     /// <summary>The first start after an update to this version.</summary>
     /// <param name="version">This version.</param>
@@ -139,4 +131,6 @@ public static class NoticeStrip
             : update ?? updated ?? firewall;
         return new(fix, shown, update is null || shown == update ? string.Empty : update.Text);
     }
+
+    private static NoticeButton? Button(NoticeLink? link, NoticeAction does) => link is null ? null : new(link.Label, link.About, link.Help, does);
 }

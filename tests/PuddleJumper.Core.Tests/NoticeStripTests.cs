@@ -5,11 +5,11 @@ namespace PuddleJumper.Core.Tests;
 /// <summary>What the main window says beside its ordinary state: the fix and the notice, each one's words and buttons, and the one shown when more than one is true.</summary>
 public sealed class NoticeStripTests
 {
-    private const string FirewallText = "Windows Firewall is off.", NewText = "Puddle Jumper 1.0.0 is out.", UpdatedText = "Updated to 0.9.3.", NoNewPeople = "New people cannot connect just now.";
+    private const string FirewallText = "Windows Firewall is off.", OfferText = "An offer.", UpdatedText = "Updated to 0.9.3.", NoNewPeople = "New people cannot connect just now.";
     private static readonly DateTimeOffset T0 = new(2026, 12, 23, 9, 0, 0, TimeSpan.Zero);
-    private static readonly ReleaseVersion New = Version("1.0.0"), Running = Version("0.9.3");
+    private static readonly ReleaseVersion Running = Version("0.9.3");
     private static readonly PcState OfflinePc = new() { Offline = true }, RulePc = new() { Blocked = new("A rule", "A rule") }, WallPc = new() { Firewall = FirewallOff.Off };
-    private static readonly StripNotice Found = NoticeStrip.NewVersion(New);
+    private static readonly StripNotice Found = NoticeStrip.Update(new(OfferText, new("First", "it", "What it does."), new("Second", "it")) { CanWait = true })!;
 
     private static readonly NoticeButton FirewallButton = new("Open firewall settings", string.Empty, "Opens Windows Security, where you can turn on Windows Firewall.", NoticeAction.FirewallSettings);
     private static readonly NoticeButton RuleButton = new("Open firewall settings", string.Empty, "Opens Windows Security. The rule is in Advanced settings.", NoticeAction.FirewallRules);
@@ -25,30 +25,19 @@ public sealed class NoticeStripTests
         return PcNotices.Apply(SnowflakeSummary.Of(reading, T0), reading, sharing: true, pc ?? PcState.None, canApprove);
     }
 
-    /// <summary>The steps of an update the person started, as the library's update model says them.</summary>
-    private static StripNotice[] Steps()
-    {
-        NoticeButton First(string label) => new(label, "version 1.0.0", string.Empty, NoticeAction.UpdateFirst);
-        NoticeButton later = new("Later", "version 1.0.0", string.Empty, NoticeAction.UpdateSecond), cancel = new("Cancel", "the download", string.Empty, NoticeAction.UpdateSecond);
-        return
-        [
-            new("Downloading version 1.0.0… 40%", null, cancel) { News = "Downloading version 1.0.0…", Progress = 0.4 },
-            new("Version 1.0.0 is ready to install.", First("Install"), later),
-            new("Opening setup…"),
-            new("The setup window is open."),
-            new("The download stopped.", First("Try again"), later),
-            new("Update not installed. It failed a check.", First("Try again"), later),
-            new("Not enough space on this PC.", First("Try again"), later),
-            new("The update did not start.", First("Download page"), later),
-        ];
-    }
+    /// <summary>
+    /// An update that cannot wait: one with a link to press, one that is counted and one with nothing to press. The library's own words at each step go through the same
+    /// conversion in <c>UpdateStepsTests</c>, beside the update they come from.
+    /// </summary>
+    private static StripNotice[] Steps() =>
+    [
+        NoticeStrip.Update(new("A step to press.", new("First", "it"), new("Second", "it")))!,
+        NoticeStrip.Update(new("A step at 40%", null, new("Second", "it")) { News = "A step", Progress = 0.4 })!,
+        NoticeStrip.Update(new("A step."))!,
+    ];
 
     /// <summary>The two ways a new version is offered: the app can update itself, or only the page can be opened.</summary>
-    private static StripNotice[] Offers() =>
-    [
-        new("Version 1.0.0 is out (59 MB).", new("Update", "version 1.0.0", string.Empty, NoticeAction.UpdateFirst), new("Later", "version 1.0.0", string.Empty, NoticeAction.UpdateSecond)) { CanWait = true },
-        Found,
-    ];
+    private static StripNotice[] Offers() => [Found, NoticeStrip.Update(new("The other offer.", new("First", "it")) { CanWait = true })!];
 
     private static SnowflakeSummary StateOf(string name) => name switch
     {
@@ -83,15 +72,26 @@ public sealed class NoticeStripTests
     [Fact]
     public void EachNoticeHasItsWordsAndButtons()
     {
-        StripNotice updated = NoticeStrip.Updated(Running), wall = NoticeStrip.Pick(StateOf("firewall off"), null, null).Notice!, bare = NoticeStrip.Pick(StateOf("firewall off, nothing to press"), null, null).Notice!;
-        Assert.Equal((NewText, NewText, true, null), (Found.Text, Found.News, Found.CanWait, Found.Progress));
-        Assert.Equal(new NoticeButton("Download page", "version 1.0.0", "Opens the download page in your browser.", NoticeAction.DownloadPage), Found.First);
-        Assert.Equal(new NoticeButton("Later", "version 1.0.0", string.Empty, NoticeAction.Later), Found.Second);
+        StripNotice updated = NoticeStrip.Updated(Running, added: true), wall = NoticeStrip.Pick(StateOf("firewall off"), null, null).Notice!, bare = NoticeStrip.Pick(StateOf("firewall off, nothing to press"), null, null).Notice!;
         Assert.Equal((UpdatedText, true), (updated.Text, updated.CanWait));
         Assert.Equal(new NoticeButton("What's new", "version 0.9.3", string.Empty, NoticeAction.WhatsNew), updated.First);
         Assert.Equal(new NoticeButton("Hide", "version 0.9.3", string.Empty, NoticeAction.Hide), updated.Second);
+        Assert.Equal(updated with { First = null }, NoticeStrip.Updated(Running, added: false));   // nothing to read about: only the way out
         Assert.Equal((FirewallText, FirewallButton, null), (wall.Text, wall.First, wall.Second));   // it stays for as long as it is true
         Assert.Equal((FirewallText, null, null), (bare.Text, bare.First, bare.Second));
+    }
+
+    /// <summary>An update says the library's words, with nothing of them changed or left out; its two links are told apart by what they do.</summary>
+    [Fact]
+    public void AnUpdateKeepsTheLibrarysWords()
+    {
+        Assert.Null(NoticeStrip.Update(null));
+        Assert.Equal((OfferText, OfferText, true, null), (Found.Text, Found.News, Found.CanWait, Found.Progress));
+        Assert.Equal(new NoticeButton("First", "it", "What it does.", NoticeAction.UpdateFirst), Found.First);
+        Assert.Equal(new NoticeButton("Second", "it", string.Empty, NoticeAction.UpdateSecond), Found.Second);
+        StripNotice counted = Steps()[1], bare = Steps()[2];
+        Assert.Equal(("A step at 40%", "A step", 0.4, false, null), (counted.Text, counted.News, counted.Progress, counted.CanWait, counted.First));
+        Assert.Equal((null, null), (bare.First, bare.Second));
     }
 
     /// <summary>The four states that can be put right on this PC, and the button where this account can.</summary>
@@ -149,7 +149,7 @@ public sealed class NoticeStripTests
     public void OneFixAndOneNoticeAtMostInTheOrderThatIsFixed(string state, bool fix, string? alone, string? updated, bool offerShown)
     {
         SnowflakeSummary summary = StateOf(state);
-        foreach (ReleaseVersion? note in new[] { null, Running })
+        foreach (StripNotice? note in new[] { null, NoticeStrip.Updated(Running, added: true), NoticeStrip.Updated(Running, added: false) })
         {
             string? without = note is null ? alone : updated;
             WindowNotices plain = NoticeStrip.Pick(summary, null, note);

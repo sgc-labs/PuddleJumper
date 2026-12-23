@@ -7,6 +7,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media.Imaging;
 using PuddleJumper.App.Tests.Design;
 using PuddleJumper.Core;
+using Sgc.Core;
 using Sgc.Shell;
 using Sgc.Shell.Design;
 
@@ -150,7 +151,7 @@ public sealed class PcNoticeTests
     public void TheUpdatedNoteWaits() => Sta.Run(() =>
     {
         Assert.True(ReleaseVersion.TryParse("0.9.3", out ReleaseVersion? v));
-        ReleaseNews news = new(v!) { Updated = WhatsNew.For("## [0.9.3] - 2030-01-01\n### Added\n- A line", v!) };
+        ReleaseNews news = new(UpdateStandIn.Nothing(ReleaseCheck.Source)) { Updated = v, Added = WhatsNew.For("## [0.9.3] - 2030-01-01\n### Added\n- A line", v!) };
         MainWindow w = On(Off, Helping, news: news);
         try
         {
@@ -170,7 +171,7 @@ public sealed class PcNoticeTests
     {
         Sta.UseDispatcherContext();
         Assert.True(ReleaseVersion.TryParse("0.9.3", out ReleaseVersion? v));
-        MainWindow w = On(Another, Helping, news: new(v!) { Updated = WhatsNew.For("## [0.9.3] - 2030-01-01\n### Added\n- A line", v!) });
+        MainWindow w = On(Another, Helping, news: new(UpdateStandIn.Nothing(ReleaseCheck.Source)) { Updated = v, Added = WhatsNew.For("## [0.9.3] - 2030-01-01\n### Added\n- A line", v!) });
         try
         {
             Looks.ShowOutOfSight(w);

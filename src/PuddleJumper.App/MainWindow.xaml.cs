@@ -197,7 +197,7 @@ public partial class MainWindow : Window
         bool actionHadFocus = AAction.IsKeyboardFocused;
         AAction.Visibility = _action == ControlAction.None ? Visibility.Hidden : Visibility.Visible;   // hidden, not collapsed: the footer keeps its height in every state, so nothing in it moves
         ACheckAgain.Visibility = _action == ControlAction.OpenSecurity ? Visibility.Visible : Visibility.Collapsed;
-        // which of the two the footer has room for; a newer version has a card of its own in this window
+        // which of the two the footer has room for; an update has a line of its own in this window
         StripNotice? updated = News.UpdatedNoteWanted && News.Updated is { } now ? NoticeStrip.Updated(now, added: News.Added is not null) : null;
         bool changed = updated is not null && NoticeStrip.Pick(summary, update: null, updated).Notice == updated;
         ShowPc(changed ? null : PcLine(summary));
