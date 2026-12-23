@@ -2,7 +2,8 @@
 // Copyright (C) 2026 SGC Labs contributors
 
 // Package testnet is the network the Snowflake host is tested on: a broker, a relay and a STUN
-// server on 127.0.0.1, and a WebRTC client (client.go) that talks to nothing else. The [verify]
+// server on 127.0.0.1 (STUN on [::1] too), and a WebRTC client (client.go) that talks to nothing
+// else. The [verify]
 // measurements (verify_test.go) and the soak harness (soak) share it. It is never part of
 // sgc-snowflake.exe: only tests and the soak program import it.
 package testnet
@@ -26,8 +27,11 @@ import (
 	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/common/messages"
 )
 
-// loopbackIP is the only address anything here listens on.
-var loopbackIP = net.IPv4(127, 0, 0, 1)
+// loopbackIP and loopbackIP6 are the only addresses anything here listens on.
+var (
+	loopbackIP  = net.IPv4(127, 0, 0, 1)
+	loopbackIP6 = net.IPv6loopback
+)
 
 // server is an HTTP server on 127.0.0.1 that can go down, taking its open connections with it,
 // and come back on the same port, as a network that comes and goes.
@@ -281,9 +285,9 @@ func (r *Relay) URL() string { return "ws://" + r.addr() + "/" }
 // ---- STUN ----
 
 // Stun answers STUN binding requests (RFC 8489) with the sender's own address, as the real
-// STUN servers do; on 127.0.0.1 that address is 127.0.0.1.
+// STUN servers do; on 127.0.0.1 that address is 127.0.0.1, and on [::1] it is ::1.
 type Stun struct {
-	conn *net.UDPConn
+	conn, conn6 *net.UDPConn
 
 	Answers atomic.Int64
 	Silent  atomic.Bool
@@ -302,23 +306,32 @@ func NewStun() (*Stun, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Stun{conn: conn}
-	go s.serve()
+	conn6, err := net.ListenUDP("udp6", &net.UDPAddr{IP: loopbackIP6})
+	if err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("IPv6 on this PC: %w", err)
+	}
+	s := &Stun{conn: conn, conn6: conn6}
+	go s.serve(conn)
+	go s.serve(conn6)
 	return s, nil
 }
 
-// URL is the STUN server's address as a WebRTC program takes it.
+// URL is the STUN server's two addresses as snowflake.conf takes them.
 func (s *Stun) URL() string {
-	return fmt.Sprintf("stun:127.0.0.1:%d", s.conn.LocalAddr().(*net.UDPAddr).Port)
+	return fmt.Sprintf("stun:127.0.0.1:%d,stun:[::1]:%d", s.conn.LocalAddr().(*net.UDPAddr).Port, s.conn6.LocalAddr().(*net.UDPAddr).Port)
 }
 
 // Close stops the server.
-func (s *Stun) Close() { s.conn.Close() }
+func (s *Stun) Close() {
+	s.conn.Close()
+	s.conn6.Close()
+}
 
-func (s *Stun) serve() {
+func (s *Stun) serve(conn *net.UDPConn) {
 	buf := make([]byte, 1500)
 	for {
-		n, from, err := s.conn.ReadFromUDP(buf)
+		n, from, err := conn.ReadFromUDP(buf)
 		if errors.Is(err, net.ErrClosed) {
 			return
 		}
@@ -326,28 +339,33 @@ func (s *Stun) serve() {
 			continue // an earlier answer to a port that has closed comes back as a read error
 		}
 		if a := stunAnswer(buf[:n], from); a != nil {
-			if _, err := s.conn.WriteToUDP(a, from); err == nil {
+			if _, err := conn.WriteToUDP(a, from); err == nil {
 				s.Answers.Add(1)
 			}
 		}
 	}
 }
 
-// stunAnswer is the answer to a binding request from an IPv4 address, or nil.
+// stunAnswer is the answer to a binding request, or nil.
 func stunAnswer(req []byte, from *net.UDPAddr) []byte {
-	ip := from.IP.To4()
+	family, ip := byte(1), from.IP.To4()
+	if ip == nil {
+		family, ip = 2, from.IP.To16()
+	}
 	if len(req) < 20 || ip == nil || binary.BigEndian.Uint16(req) != stunBindingRequest ||
 		binary.BigEndian.Uint32(req[4:]) != stunCookie {
 		return nil
 	}
-	a := make([]byte, 32)
+	a := make([]byte, 28+len(ip))
 	binary.BigEndian.PutUint16(a, stunBindingResponse)
-	binary.BigEndian.PutUint16(a[2:], 12) // the attribute's length
-	copy(a[4:20], req[4:20])              // the cookie and the transaction ID
+	binary.BigEndian.PutUint16(a[2:], uint16(8+len(ip))) // the attribute's length
+	copy(a[4:20], req[4:20])                             // the cookie and the transaction ID
 	binary.BigEndian.PutUint16(a[20:], stunXorMapped)
-	binary.BigEndian.PutUint16(a[22:], 8)
-	a[25] = 1 // IPv4
+	binary.BigEndian.PutUint16(a[22:], uint16(4+len(ip)))
+	a[25] = family
 	binary.BigEndian.PutUint16(a[26:], uint16(from.Port)^uint16(stunCookie>>16))
-	binary.BigEndian.PutUint32(a[28:], binary.BigEndian.Uint32(ip)^stunCookie)
+	for i := range ip {
+		a[28+i] = ip[i] ^ a[4+i] // the cookie, then for IPv6 the transaction ID
+	}
 	return a
 }

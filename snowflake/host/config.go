@@ -18,8 +18,9 @@ import (
 // outside printable ASCII and files over 4 KB.
 //
 // Broker, Relay, Stun and NatProbe are for tests only. They are accepted only with
-// TestRun=1, which then requires all four, and each must point at 127.0.0.1. So a proxy can
-// reach only the Tor Project's servers (upstream's defaults) or this PC.
+// TestRun=1, which then requires all four, and each must point at 127.0.0.1; Stun may name
+// [::1] as well, for people over IPv6. So a proxy can reach only the Tor Project's servers
+// (upstream's defaults) or this PC.
 
 const maxConfigSize = 4096
 
@@ -41,7 +42,7 @@ type Config struct {
 	TestRun  bool
 	Broker   string // test only: http://127.0.0.1:<port>/...
 	Relay    string // test only: ws://127.0.0.1:<port>/...
-	Stun     string // test only: stun:127.0.0.1:<port>
+	Stun     string // test only: stun:127.0.0.1:<port>, and with a comma stun:[::1]:<port> after it
 	NatProbe string // test only: http://127.0.0.1:<port>/...
 }
 
@@ -57,7 +58,7 @@ var (
 	// a Windows device name (CON, NUL, COM1...), which would open a device, not a file.
 	fileNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 	deviceName      = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$`)
-	stunPattern     = regexp.MustCompile(`^stun:127\.0\.0\.1:[1-9][0-9]{0,4}$`)
+	stunPattern     = regexp.MustCompile(`^stun:127\.0\.0\.1:[1-9][0-9]{0,4}(,stun:\[::1\]:[1-9][0-9]{0,4})?$`)
 )
 
 var testOnlyKeys = map[string]bool{"Broker": true, "Relay": true, "Stun": true, "NatProbe": true}
@@ -179,7 +180,7 @@ func (c *Config) set(key, value string) error {
 		return setLoopbackURL(&c.Relay, value, "ws", "wss")
 	case "Stun":
 		if !stunPattern.MatchString(value) {
-			return errors.New("must be stun:127.0.0.1:<port>")
+			return errors.New("must be stun:127.0.0.1:<port>, or that and ,stun:[::1]:<port>")
 		}
 		c.Stun = value
 		return nil

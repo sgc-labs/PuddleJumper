@@ -2,7 +2,7 @@
 
 A soak runs the sharing program (`sgc-snowflake.exe`) for days while people connect, send and leave, and says whether its memory, handles, threads or goroutines climb (issue #10). It covers the sharing program only, not the window or the tray.
 
-Everything it talks to is on this PC: a test broker, relay, STUN server and people, all on 127.0.0.1. The harness is `snowflake\host\soak`, started by `snowflake\soak.ps1`.
+Everything it talks to is on this PC: a test broker, relay, STUN server and people, all on 127.0.0.1 or `[::1]`. The harness is `snowflake\host\soak`, started by `snowflake\soak.ps1`.
 
 ## Run it
 
@@ -54,7 +54,7 @@ If the program ends by itself, the harness starts it again after the same delays
 | 0 | Nothing climbs |
 | 1 | Something climbs |
 | 2 | Too short to say, or a trial |
-| 3 | The run is not valid: the program ended without being asked, a connection left loopback, or there were too few readings or people |
+| 3 | The run is not valid: the program ended without being asked, a connection left loopback, or there were too few readings, people, or people over IPv6 |
 
 `check.txt` has the report. `samples.csv` has the readings, `events.csv` the phases and restarts, `connections.csv` and `network.json` the connections seen, and `program\data` the program's own logs. A number that could not be read is left empty, never 0.
 
@@ -77,7 +77,7 @@ A verdict needs six blocks, so seven hours with the default settings. A shorter 
 
 ## Nothing reaches the internet
 
-- **Addresses:** every test server and person uses 127.0.0.1 only. The program accepts test addresses only with `TestRun=1`, and only on 127.0.0.1. The addresses in people's offers are documentation addresses, and nothing is sent to them.
+- **Addresses:** every test server and person uses 127.0.0.1 or `[::1]` only. The program accepts test addresses only with `TestRun=1`, and only on 127.0.0.1, for STUN also on `[::1]`. The addresses in people's offers are documentation addresses, and nothing is sent to them.
 - **Container:** the harness and the program run in a Windows AppContainer with no capabilities, so Windows refuses every address but loopback. The harness proves this with a test connection before it starts, and stops if Windows allows it.
 - **Watch:** once a second it reads Windows' TCP tables from outside the container. Any row off loopback is a fault.
 
@@ -89,6 +89,7 @@ Not proven:
 
 ## Where it differs from a person's PC
 
+- One person in three comes over IPv6. The broker, the relay and the status page stay on IPv4.
 - The program is the same, checked against `SHA256SUMS`, but runs as you with `-console`, not as a Windows service.
 - Nothing is lost or delayed on loopback, and the test broker answers at once. The program sees more connections in a day than it would.
 - Not covered: a network check that gets an answer, a broker that answers with errors, a pause or a settings change with people connected, battery, and the data limit.

@@ -27,7 +27,7 @@ type Guard struct {
 	Ignored atomic.Int64 // packets received from an address that is not loopback
 }
 
-// guardedConn is a UDP socket on 127.0.0.1 that sends only to loopback.
+// guardedConn is a UDP socket on 127.0.0.1 or [::1] that sends only to loopback.
 type guardedConn struct {
 	*net.UDPConn
 	g *Guard
@@ -66,7 +66,7 @@ func (c *guardedConn) ReadFrom(p []byte) (int, net.Addr, error) {
 	}
 }
 
-// Client is a WebRTC client whose only socket is on 127.0.0.1.
+// Client is a WebRTC client whose only socket is on 127.0.0.1 or [::1].
 type Client struct {
 	pc     *webrtc.PeerConnection
 	dc     *webrtc.DataChannel
@@ -82,12 +82,16 @@ type Client struct {
 // connectionLine is the SDP's "c=" line. WebRTC takes addresses from the candidates and ignores
 // it; the proxy reads it for the client's address (the country count, and the client_ip it
 // tells the relay) when no candidate is public.
-var connectionLine = regexp.MustCompile(`(?m)^c=IN IP4 [^\r\n]*`)
+var connectionLine = regexp.MustCompile(`(?m)^c=IN IP[46] [^\r\n]*`)
 
 // NewClient makes a client and its offer. publicIP, if not "", is the address the offer claims
-// to come from (never contacted).
+// to come from (never contacted). An IPv6 one makes a client that uses IPv6 only.
 func NewClient(g *Guard, publicIP string) (*Client, string, error) {
-	sock, err := net.ListenUDP("udp4", &net.UDPAddr{IP: loopbackIP})
+	network, own, kind, line := "udp4", loopbackIP, webrtc.NetworkTypeUDP4, "c=IN IP4 "
+	if ip := net.ParseIP(publicIP); ip != nil && ip.To4() == nil {
+		network, own, kind, line = "udp6", loopbackIP6, webrtc.NetworkTypeUDP6, "c=IN IP6 "
+	}
+	sock, err := net.ListenUDP(network, &net.UDPAddr{IP: own})
 	if err != nil {
 		return nil, "", err
 	}
@@ -99,7 +103,7 @@ func NewClient(g *Guard, publicIP string) (*Client, string, error) {
 	c.mux = webrtc.NewICEUDPMux(quiet.NewLogger("ice"), &guardedConn{sock, g})
 	se := webrtc.SettingEngine{}
 	se.SetICEMulticastDNSMode(ice.MulticastDNSModeDisabled)
-	se.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeUDP4})
+	se.SetNetworkTypes([]webrtc.NetworkType{kind})
 	se.SetIncludeLoopbackCandidate(true)
 	se.SetIPFilter(func(ip net.IP) bool { return ip.IsLoopback() })
 	se.SetICEUDPMux(c.mux)
@@ -133,7 +137,7 @@ func NewClient(g *Guard, publicIP string) (*Client, string, error) {
 	}
 	d := *c.pc.LocalDescription()
 	if publicIP != "" {
-		d.SDP = connectionLine.ReplaceAllString(d.SDP, "c=IN IP4 "+publicIP)
+		d.SDP = connectionLine.ReplaceAllString(d.SDP, line+publicIP)
 	}
 	s, err := util.SerializeSessionDescription(&d)
 	if err != nil {

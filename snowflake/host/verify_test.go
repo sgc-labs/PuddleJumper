@@ -30,6 +30,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"runtime/pprof"
 	"strconv"
@@ -65,6 +66,7 @@ type fakeBroker struct {
 	*testnet.Broker
 	probeErr bool   // the NAT probe answers 503 instead of being a closed port
 	probeURL string // another NAT probe, when a test brings its own
+	stunURL  string // another STUN server, likewise
 }
 
 func newFakeBroker(t *testing.T) *fakeBroker {
@@ -86,6 +88,14 @@ func (b *fakeBroker) probe() string {
 		return b.URL() + "probe"
 	}
 	return "http://127.0.0.1:9/probe"
+}
+
+// stun is the STUN server: a closed port, unless the test brings one.
+func (b *fakeBroker) stun() string {
+	if b.stunURL != "" {
+		return b.stunURL
+	}
+	return "stun:127.0.0.1:9"
 }
 
 func newFakeRelay(t *testing.T) *testnet.Relay {
@@ -270,8 +280,8 @@ func startTestHost(t *testing.T, b *fakeBroker, r *testnet.Relay, capacity int, 
 	t.Helper()
 	dir := t.TempDir()
 	port := freePort(t)
-	conf := fmt.Sprintf("Capacity=%d\nMetricsPort=%d\nTestRun=1\nBroker=%s\nRelay=%s\nStun=stun:127.0.0.1:9\nNatProbe=%s\n",
-		capacity, port, b.URL(), r.URL(), b.probe())
+	conf := fmt.Sprintf("Capacity=%d\nMetricsPort=%d\nTestRun=1\nBroker=%s\nRelay=%s\nStun=%s\nNatProbe=%s\n",
+		capacity, port, b.URL(), r.URL(), b.stun(), b.probe())
 	path := filepath.Join(dir, "snowflake.conf")
 	if err := os.WriteFile(path, []byte(conf), 0o600); err != nil {
 		t.Fatal(err)
@@ -455,6 +465,76 @@ func TestVerifyClientCounting(t *testing.T) {
 }
 
 // ---- [verify] 2b: a larger limit drops nobody; a smaller one restarts at once (issue sgc-labs/PuddleJumper#51) ----
+
+// hostCandidate finds the addresses an answer offers.
+var hostCandidate = regexp.MustCompile(`candidate:[^ ]+ [0-9]+ [a-zA-Z]+ [0-9]+ ([^ ]+) [0-9]+ typ `)
+
+// People whose only address is an IPv6 one, and people whose only address is an IPv4 one, connect
+// through the same program, and what they send comes back. On a PC with a public IPv6 address the
+// program offers that too (the library leaves out private ones only); the person's guard then
+// refuses to send to it, and that is the only thing it may have to refuse.
+func TestVerifyPeopleOverBothFamilies(t *testing.T) {
+	needVerify(t)
+	b, r := newFakeBroker(t), newFakeRelay(t)
+	st, err := testnet.NewStun()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	b.stunURL = st.URL()
+	tr := startTestHost(t, b, r, 10, nil)
+	own := map[string]bool{}
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range addrs {
+		if n, ok := a.(*net.IPNet); ok {
+			own[n.IP.String()] = true
+		}
+	}
+	public := 0
+	var g testnet.Guard
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	for i, ip := range []string{"198.51.100.7", "2001:db8::7"} {
+		c, offer, err := testnet.NewClient(&g, ip)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.Close()
+		ans, err := b.Offer(ctx, offer)
+		if err != nil {
+			t.Fatalf("%s: %v", ip, err)
+		}
+		offered := hostCandidate.FindAllStringSubmatch(ans, -1)
+		if len(offered) == 0 {
+			t.Errorf("%s: no address found in the answer", ip)
+		}
+		for _, m := range offered {
+			a := net.ParseIP(m[1])
+			if a != nil && a.IsLoopback() {
+				continue
+			}
+			public++
+			if a == nil || !own[a.String()] {
+				t.Errorf("%s: the answer offers an address that is not this PC's", ip)
+			}
+		}
+		if err := c.Accept(ctx, ans); err != nil {
+			t.Fatalf("%s: %v", ip, err)
+		}
+		if err := c.Send([]byte("hello")); err != nil {
+			t.Fatalf("%s: %v", ip, err)
+		}
+		waitFor(t, ip+": an echo", 10*time.Second, func() bool { return c.Received.Load() > 0 })
+		waitFor(t, ip+": counted", 10*time.Second, func() bool { n, _ := tr.events.counts(1); return n == i+1 })
+	}
+	t.Logf("%d of this PC's own public addresses offered, %d packets to them refused", public, g.Refused.Load())
+	if g.Refused.Load() != 0 && public == 0 || g.Ignored.Load() != 0 {
+		t.Errorf("packets off loopback: %d refused with no such address offered, or %d ignored", g.Refused.Load(), g.Ignored.Load())
+	}
+}
 
 func TestVerifyPeopleLimitChange(t *testing.T) {
 	needVerify(t)

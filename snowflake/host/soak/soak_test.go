@@ -165,6 +165,26 @@ func TestReportTrialIsNotAVerdict(t *testing.T) {
 	}
 }
 
+// A run with hardly anyone over IPv6 shows only half of what it says. Too few connections to tell,
+// and a run from before the count, are let be.
+func TestLoadFaultsIPv6(t *testing.T) {
+	for _, profile := range []string{"mixed", phaseBusy, "flapping"} {
+		for _, c := range []struct {
+			all, six float64
+			want     int
+		}{{300, -1, 0}, {300, 0, 1}, {300, 29, 1}, {300, 30, 0}, {300, 100, 0}, {29, 0, 0}, {30, 0, 1}, {0, 0, 0}} {
+			v := map[string]float64{"private_bytes": 1, "goroutines": 1, "people": 10, "connected_total": c.all}
+			if c.six >= 0 {
+				v["connected6_total"] = c.six
+			}
+			got := loadFaults(settings{People: 10, Profile: profile}, []reading{{phase: phaseBusy, v: v}})
+			if len(got) != c.want {
+				t.Errorf("%s, %v of %v over IPv6: faults %q, want %d", profile, c.six, c.all, got, c.want)
+			}
+		}
+	}
+}
+
 func TestMannKendallAndTheilSen(t *testing.T) {
 	x := []float64{1, 2, 3, 4, 5, 6}
 	if z := mannKendallZ([]float64{1, 2, 3, 4, 5, 6}); math.Abs(z-2.63) > 0.01 {

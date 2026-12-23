@@ -36,7 +36,7 @@ The rest can wait until a question sends you there.
 | `power*.go`, `metered*.go` | Pause on battery, pause on a metered connection. |
 | `geolist.go` | Country lookup from the two GeoIP files, so a run does not load Tor's `geoip` package. |
 | `verify_test.go` | Measures what the unchanged library does across runs. Runs only when asked. |
-| `internal\testnet` | A fake broker, relay, STUN server and WebRTC client on 127.0.0.1. Not in the exe. |
+| `internal\testnet` | A fake broker, relay, STUN server and WebRTC client on 127.0.0.1 or `[::1]`. Not in the exe. |
 | `soak\` | Long-run driver. Docs in `docs\dev\soak.md`. Not in the exe. |
 | `testdata\` | Sample settings files for the tests. |
 
@@ -76,7 +76,7 @@ If `state.json` exists but cannot be read, `NewHost` returns an error and the se
 
 ## What it does not do
 
-- It does not talk to any broker, relay, STUN server or NAT probe except Tor's defaults. With `TestRun=1` the four can be changed, and then each must be on 127.0.0.1 (`config.go`; `startRun` in `host.go`).
+- It does not talk to any broker, relay, STUN server or NAT probe except Tor's defaults. With `TestRun=1` the four can be changed, and then each must be on 127.0.0.1, or for STUN also on `[::1]` (`config.go`; `startRun` in `host.go`).
 - It does not listen on anything but `127.0.0.1` (`metrics.go`, `tcp4`). It never calls upstream's own metrics server.
 - It does not write visitor addresses to the log. Output from the standard `log` package and from the library goes through Tor's `safelog` scrubber. A second pass then drops candidate lines and indented SDP text (`NewHost` in `host.go`, `logcap.go`). Output from the `pion` WebRTC library is captured and scrubbed the same way (`main.go`, `capturePionLog`). The status page has no addresses: connections are counted by country (`status.go`, `metrics.go`).
 - One gap: the newest crash in `crash.log` is written raw, as Go prints it, and scrubbed at the next start (`crashlog.go`). The file is readable only by Administrators, SYSTEM and the service (`crashacl_windows.go`).

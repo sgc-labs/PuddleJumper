@@ -38,7 +38,7 @@ type processMemoryCountersEx struct {
 // columns is the header of samples.csv. The checker reads columns by these names.
 var columns = []string{"utc", "seconds", "phase", "pid", "start", "state",
 	"private_bytes", "working_set", "handles", "threads", "goroutines", "heap_alloc", "heap_inuse", "heap_sys", "gc_count",
-	"people", "people_harness", "connected_total", "left_total", "vanished_total", "dropped_total", "ghosts_total",
+	"people", "people_harness", "connected_total", "connected6_total", "left_total", "vanished_total", "dropped_total", "ghosts_total",
 	"no_answer_total", "not_opened_total", "mute_total", "offer_errors_total",
 	"broker_polls", "relay_conns", "relay_bytes", "month_kb", "data_bytes", "guard_refused", "guard_ignored", "harness_go_sys_bytes", "error"}
 
@@ -188,6 +188,7 @@ func (r *recorder) sample() {
 	}
 	set("people_harness", d.n.now.Load())
 	set("connected_total", d.n.connected.Load())
+	set("connected6_total", d.n.connected6.Load())
 	set("left_total", d.n.left.Load())
 	set("vanished_total", d.n.vanished.Load())
 	set("dropped_total", d.n.droppedByProxy.Load())

@@ -121,6 +121,13 @@ func TestStunAnswer(t *testing.T) {
 	if !bytes.Equal(a, want) {
 		t.Errorf("got  %x\nwant %x", a, want)
 	}
+	from6 := &net.UDPAddr{IP: net.IPv6loopback, Port: 0x1234}
+	a = stunAnswer(req, from6)
+	want = []byte{1, 1, 0, 24, 0x21, 0x12, 0xa4, 0x42, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+		0, 0x20, 0, 20, 0, 2, 0x12 ^ 0x21, 0x34 ^ 0x12, 0x21, 0x12, 0xa4, 0x42, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 ^ 1}
+	if !bytes.Equal(a, want) {
+		t.Errorf("IPv6: got  %x\nwant %x", a, want)
+	}
 	if stunAnswer(req[:19], from) != nil || stunAnswer(make([]byte, 20), from) != nil {
 		t.Error("answered what is not a binding request")
 	}

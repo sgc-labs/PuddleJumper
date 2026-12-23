@@ -246,7 +246,7 @@ func (e *events) add(format string, a ...any) {
 // counts are the people's totals since the start.
 type counts struct {
 	now                                                atomic.Int64 // connected now
-	connected, noAnswer, notOpened, ghosts             atomic.Int64
+	connected, connected6, noAnswer, notOpened, ghosts atomic.Int64 // connected6: those over IPv6, also in connected
 	left, vanished, droppedByProxy, mute, offersFailed atomic.Int64
 }
 
@@ -427,7 +427,7 @@ type insideResult struct {
 }
 
 // writeConf writes the program's settings file: the shipped settings but for the test endpoints,
-// which the program itself refuses unless every one is on 127.0.0.1 (config.go).
+// which the program itself refuses unless every one is on this PC (config.go).
 func (d *driver) writeConf() (conf string, port int, err error) {
 	// below Windows' dynamic range, as the servers' ports, so that it is still free at a restart
 	for range 50 {
@@ -441,9 +441,6 @@ func (d *driver) writeConf() (conf string, port int, err error) {
 		if p, err := url.Parse(u); err != nil || p.Hostname() != "127.0.0.1" {
 			return "", 0, fmt.Errorf("%s is not on 127.0.0.1", u)
 		}
-	}
-	if !strings.HasPrefix(d.stun.URL(), "stun:127.0.0.1:") {
-		return "", 0, errors.New("STUN is not on 127.0.0.1")
 	}
 	text := fmt.Sprintf("Capacity=%d\nMetricsPort=%d\nCapGB=0\nCapDay=1\nPauseOnBattery=0\nEnabled=1\n", d.s.People, port)
 	if d.s.GeoIP {
@@ -484,10 +481,14 @@ func sleep(ctx context.Context, t time.Duration) bool {
 
 // visit is one connection: 8 in 100 ask and then never connect, 22 in 100 vanish without a word
 // and the rest leave politely; 1 in 10 of those connected sends nothing after the first message,
-// which the program ends after 30 s.
+// which the program ends after 30 s. 1 in 3 comes over IPv6.
 func (d *driver) visit(ctx context.Context, rng *rand.Rand) {
-	// a documentation address (RFC 5737), so that the country lookup and client_ip are used
+	// a documentation address (RFC 5737, RFC 3849), so that the country lookup and client_ip are used
 	ip := fmt.Sprintf("198.51.100.%d", 1+rng.IntN(250))
+	six := rng.IntN(3) == 0
+	if six {
+		ip = fmt.Sprintf("2001:db8::%x", 1+rng.IntN(250))
+	}
 	c, offer, err := testnet.NewClient(&d.guard, ip)
 	if err != nil {
 		d.n.offersFailed.Add(1)
@@ -514,6 +515,9 @@ func (d *driver) visit(ctx context.Context, rng *rand.Rand) {
 		return
 	}
 	d.n.connected.Add(1)
+	if six {
+		d.n.connected6.Add(1)
+	}
 	d.n.now.Add(1)
 	defer d.n.now.Add(-1)
 

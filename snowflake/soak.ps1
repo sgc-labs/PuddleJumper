@@ -9,7 +9,7 @@
 # - The program must match snowflake\SHA256SUMS, so the soak runs the bytes that ship.
 # - Runs as the signed-in user, never elevated, in a Windows AppContainer with no network
 #   capability; the program, the broker, the relay, STUN and the people are all inside it and on
-#   127.0.0.1. Writes only the results folder, .build\soak, and the container's registration,
+#   127.0.0.1 or [::1]. Writes only the results folder, .build\soak, and the container's registration,
 #   which it removes at the end.
 #
 # Usage:

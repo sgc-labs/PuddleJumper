@@ -78,6 +78,27 @@ func TestConfigCapSpread(t *testing.T) {
 	}
 }
 
+// The test STUN server may be on both of this PC's own addresses, and on no other.
+func TestConfigStunBothFamilies(t *testing.T) {
+	conf := func(stun string) []byte {
+		return []byte("MetricsPort=9981\nTestRun=1\nBroker=http://127.0.0.1:9/\nRelay=ws://127.0.0.1:9/\nStun=" + stun + "\nNatProbe=http://127.0.0.1:9/\n")
+	}
+	both := "stun:127.0.0.1:9,stun:[::1]:65535"
+	if c, err := ParseConfig(conf(both)); err != nil || c.Stun != both {
+		t.Fatalf("%q, %v", c.Stun, err)
+	}
+	for _, s := range []string{
+		"stun:[::1]:9", "stun:127.0.0.1:9,", "stun:127.0.0.1:9,stun:[::1]", "stun:127.0.0.1:9,stun:[::1]:0",
+		"stun:127.0.0.1:9,stun:[2001:db8::1]:9", "stun:127.0.0.1:9,stun:[::]:9", "stun:127.0.0.1:9,stun:[::1%1]:9",
+		"stun:127.0.0.1:9,stun:[::ffff:192.0.2.1]:9", "stun:192.0.2.1:9,stun:[::1]:9", "stun:127.0.0.1:9,turn:[::1]:9",
+		"stun:127.0.0.1:9,stun:[::1]:9,stun:192.0.2.1:9", "stun:127.0.0.1:9,stun:[::1]:9.example", "stun:127.0.0.1:9 ,stun:[::1]:9",
+	} {
+		if _, err := ParseConfig(conf(s)); err == nil {
+			t.Errorf("%s: accepted", s)
+		}
+	}
+}
+
 func TestConfigTestRun(t *testing.T) {
 	text := "MetricsPort=9981\nTestRun=1\nBroker=http://127.0.0.1:9/\nRelay=ws://127.0.0.1:9981/\nStun=stun:127.0.0.1:9\nNatProbe=http://127.0.0.1:9/probe\n"
 	c, err := ParseConfig([]byte(text))

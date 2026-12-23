@@ -20,6 +20,7 @@ with its defaults, except where noted:
   -capacity 0 (no limit)            Capacity from snowflake.conf, 0 to 200 (default 10)
   -broker, -relay, -stun,           upstream's defaults, always; snowflake.conf can change them
   -nat-probe-server                 only with TestRun=1, and only to 127.0.0.1
+                                    (STUN also to [::1])
   -summary-interval 1h              10 s, so traffic counts move every 10 s; the summary line
                                     is not printed, the host logs its own every hour
   -verbose false                    always verbose, into a filtered log capped at 2 x 1 MB

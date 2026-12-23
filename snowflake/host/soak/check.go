@@ -336,6 +336,14 @@ func loadFaults(s settings, rows []reading) (faults []string) {
 			faults = append(faults, fmt.Sprintf("the program had %.0f people at once while busy (the median), under half of %d", m, s.People))
 		}
 	}
+	// 1 in 3 people comes over IPv6 (drive.go), so under 1 in 10 of at least 30 is not chance: it
+	// never worked, or stopped early. Runs from before the count have no such column.
+	if len(rows) > 0 {
+		end := rows[len(rows)-1].v
+		if six, ok := end["connected6_total"]; ok && end["connected_total"] >= 30 && six*10 < end["connected_total"] {
+			faults = append(faults, fmt.Sprintf("only %.0f of %.0f connections were over IPv6", six, end["connected_total"]))
+		}
+	}
 	return faults
 }
 
@@ -355,8 +363,8 @@ func report(b *strings.Builder, s settings, rows []reading, o checkOptions) int 
 		return exitTooShort
 	}
 	end := rows[len(rows)-1].v
-	fmt.Fprintf(b, "Connections: %.0f opened, %.0f left, %.0f vanished, %.0f ended by the program, %.0f never connected on purpose, %.0f without an answer, %.0f that did not open, %.0f without anything coming back; %.1f MB through the relay.\n",
-		end["connected_total"], end["left_total"], end["vanished_total"], end["dropped_total"], end["ghosts_total"], end["no_answer_total"], end["not_opened_total"], end["mute_total"], end["relay_bytes"]/mb)
+	fmt.Fprintf(b, "Connections: %.0f opened (%.0f over IPv6), %.0f left, %.0f vanished, %.0f ended by the program, %.0f never connected on purpose, %.0f without an answer, %.0f that did not open, %.0f without anything coming back; %.1f MB through the relay.\n",
+		end["connected_total"], end["connected6_total"], end["left_total"], end["vanished_total"], end["dropped_total"], end["ghosts_total"], end["no_answer_total"], end["not_opened_total"], end["mute_total"], end["relay_bytes"]/mb)
 	byPhase := map[string][]float64{}
 	for _, r := range rows {
 		if p, ok := r.v["people"]; ok {
