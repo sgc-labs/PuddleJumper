@@ -43,9 +43,9 @@ public sealed class NewVersionPicturesTests
     {
         foreach (UpdateStep step in Enum.GetValues<UpdateStep>().Where(s => s != UpdateStep.None))
         {
+            using UpdateStandIn update = PjUpdates.StandIn();   // some steps leave a setup file that goes with it
             Draw(mode, step == UpdateStep.Found ? "main-new-version" : "main-new-version-" + step.ToString().ToLowerInvariant(), () =>
             {
-                UpdateStandIn update = PjUpdates.StandIn();
                 update.GoTo(step);
                 MainWindow w = new(new ProxyStatus(), new ReleaseNews(update.Update));
                 w.Apply(Helping, Taken);

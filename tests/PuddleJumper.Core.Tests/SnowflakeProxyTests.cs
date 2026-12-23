@@ -39,7 +39,7 @@ public sealed class SnowflakeProxyTests
     private static readonly int Me = Environment.ProcessId;
 
     /// <summary>A key file that is never there, so a test never reads this PC's real key.</summary>
-    private static readonly string NoKey = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Sgc-Core-Tests-" + Guid.NewGuid().ToString("N"), "status.key");
+    private static readonly string NoKey = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".sgc-tests", "nothing-" + Guid.NewGuid().ToString("N"), "status.key");
 
     private const string KeyA = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
     private const string KeyB = "ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100";
