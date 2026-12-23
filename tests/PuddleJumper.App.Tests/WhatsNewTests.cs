@@ -143,7 +143,7 @@ public sealed class WhatsNewTests
     }
 
     [Fact]
-    public void EveryUpdateIsShownWhateverItAdded()
+    public void AnUpdateIsShownWhateverItAdded()
     {
         Assert.Equal(UpdatedNote.Show, VersionSeen.Decide("0.9.1", V("0.9.3")));   // no entry of its own in the sample
         Assert.Equal(UpdatedNote.Nothing, VersionSeen.Decide("0.9.1", null));   // a build of its own

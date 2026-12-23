@@ -140,7 +140,6 @@ A separate network segment is the cautious place for such a PC.
 | `...\data\stopped` | there while sharing is stopped: it keeps sharing off after a restart. The sharing program makes it itself when a data limit is set and the totals were lost. After a settings reset, sharing cannot start until the settings are saved |
 | `...\data\snowflake.log`, `snowflake.log.1` | starts, stops, connections and errors, 1 MB each at most. Addresses are replaced with `[scrubbed]` |
 | `...\data\crash.log`, `crash.log.1` | crashes, about 1.3 MB at most together. The newest can hold addresses until the sharing program next starts |
-| `HKLM\SYSTEM\CurrentControlSet\Services\SgcSnowflake\Parameters`, value `Summary` | the day's and the month's connections and data, and whether the servers answered, for every account to read |
 | `C:\Program Files\PuddleJumper\current\support\support.log` | what the helper did, 32 KB at most, with no names, paths or addresses. Every account can read it |
 | `%LOCALAPPDATA%\SGC Labs\Puddle Jumper\windows.json` | where that person left the app's windows |
 | `%TEMP%\Puddle_Jumper_*.log` | setup's own logs, with the account name and the PC's name in them, in the Temp folder of the person who ran it |

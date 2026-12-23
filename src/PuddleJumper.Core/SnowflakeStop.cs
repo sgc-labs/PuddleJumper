@@ -41,7 +41,7 @@ public static class ProxyStop
 
     /// <summary>
     /// A stop made because the settings, a data limit among them, could not be read back: sharing waits for the person to look at them. The sharing
-    /// program reads it as a stop with no time, and deletes it when the person starts sharing.
+    /// program starts for nobody while the file says so: only emptying it in its place, once the settings are saved, makes it an ordinary stop.
     /// </summary>
     public static byte[] SettingsReset => Encoding.ASCII.GetBytes("settings-reset\n");
 
