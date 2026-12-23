@@ -245,7 +245,8 @@ public sealed class SnowflakeConfTests
             Assert.False(SnowflakeConf.Salvage(none.Replace("KeepLogs=", between + "KeepLogs=", StringComparison.Ordinal)).LimitKnown, between);
         }
         // whole lines gone, the speed limit's place among them: what is above the lost part is not the line that comes before that place
-        string[] lines = none.Split('\n');
+        // (with no data limit, so that the lost lines of one are not what makes it unknown)
+        string[] lines = SnowflakeConf.Write(Whole with { CapGB = 0, CapSpread = false, RateMbit = 0 }).Replace("MetricsPort=", "MetricsPort", StringComparison.Ordinal).Split('\n');
         int enabled = Array.FindIndex(lines, l => l.StartsWith("Enabled=", StringComparison.Ordinal)), keep = Array.FindIndex(lines, l => l.StartsWith("KeepLogs=", StringComparison.Ordinal));
         Assert.True(enabled > 0 && keep > enabled);
         Assert.False(SnowflakeConf.Salvage(string.Join('\n', lines.Where((_, i) => i < enabled || i >= keep))).LimitKnown);

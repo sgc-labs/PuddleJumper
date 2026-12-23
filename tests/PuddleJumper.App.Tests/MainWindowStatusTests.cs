@@ -1077,6 +1077,29 @@ public sealed class MainWindowStatusTests
     });
 
     [Fact]
+    public void CheckAgainLeavesTheKeyboardWhereThePersonPutItMeanwhile() => Sta.Run(() =>
+    {
+        TaskCompletionSource<SharingProgramState> look = new();
+        bool wait = false;
+        (PjWindow w, _) = Stopped((_, _) => Task.FromResult(ControlResult.ProgramBlocked));
+        w.ReadSharingProgram = _ => wait ? look.Task : Task.FromResult(SharingProgramState.UpToDate);
+        Poll(w);
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing && w.AHero.Headline == SnowflakeSummary.ProgramBlocked.Headline));
+        Looks.ShowOutOfSight(w);
+        Assert.True(w.ACheckAgain.Focus());
+        wait = true;
+        Click(w.ACheckAgain);
+        Assert.True(w.IsActing);
+        Assert.True(w.ASettings.Focus());
+        look.SetResult(SharingProgramState.UpToDate);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal(Visibility.Collapsed, w.ACheckAgain.Visibility);
+        Assert.Same(w.ASettings, Looks.Focused(w));
+        w.Close();
+    });
+
+    [Fact]
     public void CheckAgainSaysSoWhenTheAntivirusTookTheProgramAway() => Sta.Run(() =>
     {
         SharingProgramState state = SharingProgramState.UpToDate;

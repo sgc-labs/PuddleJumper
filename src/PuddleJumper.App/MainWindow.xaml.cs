@@ -61,6 +61,7 @@ public partial class MainWindow : Window
         _status = status;
         News = news;
         BrandWindow.Prepare(this);   // a window with no application look (a test) wears one of its own
+        HeldEnter.PressesOnce(this);
         InitializeComponent();
         BrandWindow.ColourTitleBar(this, hideTitle: true);   // the band says the name, so the title bar's text is drawn in the bar's own colour (the window keeps its Title)
         AHeader.Mark = NewMark();
@@ -1010,7 +1011,8 @@ public partial class MainWindow : Window
             if (!_closed.IsCancellationRequested)
             {
                 if (_shown is { } view) { ApplyView(view); }   // the buttons as the state now has them, enabled again
-                if (!ACheckAgain.IsVisible || !ACheckAgain.IsEnabled) { FocusAfterItsButton(); }
+                bool moved = FocusManager.GetFocusedElement(this) is UIElement { IsEnabled: true, IsVisible: true } now && now != this && now != AScroll && now != ACheckAgain;   // by the person, while it looked
+                if (!moved && !(ACheckAgain.IsVisible && ACheckAgain.Focus())) { FocusAfterItsButton(); }   // Windows took the keyboard off it while it was off
             }
         }
     }
