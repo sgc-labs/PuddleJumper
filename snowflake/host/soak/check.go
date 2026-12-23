@@ -276,6 +276,10 @@ func checkFolder(folder string, o checkOptions, w io.Writer) (int, error) {
 		fmt.Fprintf(&b, "\nContainer: %s.\nProgram: %d starts, %d recycles (code 3, as designed), %d unexpected ends, stopped when asked: %v.\n",
 			in.Contained, in.Starts, in.Recycles, in.Unexpected, in.StoppedWhenAsked)
 		fmt.Fprintf(&b, "The people's sockets: %d packets to another address refused, %d from one ignored.\n", in.GuardRefused, in.GuardIgnored)
+		if in.GuardRefusedIPv4+in.GuardRefusedIPv6 > 0 { // not in the runs before 24 Dec 2026
+			fmt.Fprintf(&b, "Of the refused: %d over IPv4, %d over IPv6; %d to one of this PC's own addresses.\n",
+				in.GuardRefusedIPv4, in.GuardRefusedIPv6, in.GuardRefusedOwn)
+		}
 		if in.Unexpected > 0 || !in.StoppedWhenAsked {
 			faults = append(faults, "the program ended when it was not asked to, or did not stop when it was (events.csv)")
 		}

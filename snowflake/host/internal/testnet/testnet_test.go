@@ -145,8 +145,24 @@ func TestGuard(t *testing.T) {
 	if _, err := c.WriteTo([]byte("x"), &net.UDPAddr{IP: net.IPv4(192, 0, 2, 1), Port: 9}); err == nil {
 		t.Error("sent to a documentation address")
 	}
-	if g.Refused.Load() != 1 {
-		t.Errorf("refused %d, want 1", g.Refused.Load())
+	if _, err := c.WriteTo([]byte("x"), &net.UDPAddr{IP: net.ParseIP("2001:db8::1"), Port: 9}); err == nil {
+		t.Error("sent to a documentation address over IPv6")
+	}
+	if g.Refused.Load() != 2 || g.RefusedIPv4.Load() != 1 || g.RefusedIPv6.Load() != 1 || g.RefusedOwn.Load() != 0 {
+		t.Errorf("refused %d, IPv4 %d, IPv6 %d, own %d, want 2, 1, 1, 0",
+			g.Refused.Load(), g.RefusedIPv4.Load(), g.RefusedIPv6.Load(), g.RefusedOwn.Load())
+	}
+	own, err := net.InterfaceAddrs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, o := range own {
+		if n, ok := o.(*net.IPNet); ok && !n.IP.IsLoopback() {
+			if _, err := c.WriteTo([]byte("x"), &net.UDPAddr{IP: n.IP, Port: 9}); err == nil || g.RefusedOwn.Load() != 1 {
+				t.Errorf("one of this PC's addresses: %v, counted %d times as its own, want 1", err, g.RefusedOwn.Load())
+			}
+			break
+		}
 	}
 	if _, err := c.WriteTo([]byte("x"), sock.LocalAddr()); err != nil {
 		t.Error(err)

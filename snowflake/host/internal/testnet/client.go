@@ -25,6 +25,34 @@ import (
 type Guard struct {
 	Refused atomic.Int64 // packets not sent, because their address was not loopback
 	Ignored atomic.Int64 // packets received from an address that is not loopback
+
+	// what the refused packets were for; no address is kept
+	RefusedIPv4, RefusedIPv6 atomic.Int64 // together Refused
+	RefusedOwn               atomic.Int64 // of both, those to one of this PC's own addresses
+}
+
+func (g *Guard) refuse(a net.Addr) {
+	g.Refused.Add(1)
+	u, ok := a.(*net.UDPAddr)
+	if !ok {
+		return
+	}
+	if u.IP.To4() != nil {
+		g.RefusedIPv4.Add(1)
+	} else {
+		g.RefusedIPv6.Add(1)
+	}
+	// asked each time: Windows changes the temporary IPv6 addresses during a long run
+	own, err := net.InterfaceAddrs()
+	if err != nil {
+		return
+	}
+	for _, o := range own {
+		if n, ok := o.(*net.IPNet); ok && n.IP.Equal(u.IP) {
+			g.RefusedOwn.Add(1)
+			return
+		}
+	}
 }
 
 // guardedConn is a UDP socket on 127.0.0.1 or [::1] that sends only to loopback.
@@ -42,7 +70,7 @@ func loopback(a net.Addr) bool {
 
 func (c *guardedConn) WriteTo(p []byte, a net.Addr) (int, error) {
 	if !loopback(a) {
-		c.g.Refused.Add(1)
+		c.g.refuse(a)
 		return 0, errNotLoopback
 	}
 	return c.UDPConn.WriteTo(p, a)

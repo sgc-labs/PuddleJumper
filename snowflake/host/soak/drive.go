@@ -405,6 +405,7 @@ func inside(args []string) error {
 	d.prog.mu.Lock()
 	res := insideResult{Contained: proof, Starts: d.prog.starts, Recycles: d.prog.recycles, Unexpected: d.prog.unexpected,
 		StoppedWhenAsked: ok, Connected: d.n.connected.Load(), GuardRefused: d.guard.Refused.Load(), GuardIgnored: d.guard.Ignored.Load(),
+		GuardRefusedIPv4: d.guard.RefusedIPv4.Load(), GuardRefusedIPv6: d.guard.RefusedIPv6.Load(), GuardRefusedOwn: d.guard.RefusedOwn.Load(),
 		Samples: rec.samples, SamplesFailed: rec.failed, Ran: time.Since(d.start).Round(time.Second).String()}
 	d.prog.mu.Unlock()
 	out, _ := json.MarshalIndent(res, "", "  ")
@@ -422,6 +423,9 @@ type insideResult struct {
 	Connected        int64  `json:"peopleConnected"`
 	GuardRefused     int64  `json:"clientPacketsRefused"`
 	GuardIgnored     int64  `json:"clientPacketsIgnored"`
+	GuardRefusedIPv4 int64  `json:"clientPacketsRefusedIPv4"`
+	GuardRefusedIPv6 int64  `json:"clientPacketsRefusedIPv6"`
+	GuardRefusedOwn  int64  `json:"clientPacketsRefusedOwn"` // of both, to one of this PC's addresses
 	Samples          int    `json:"samples"`
 	SamplesFailed    int    `json:"samplesFailed"`
 }
