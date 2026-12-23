@@ -228,10 +228,16 @@ public sealed class PuddleJumperMark
     }
 
     /// <summary>The cut lines behind each wing's leading edge in mark-mono.svg, in the ship's frame.</summary>
-    internal const string MonoCuts = "M-1 -10 L-23 -36 L-27 -36 L-5 -10 Z M-1 10 L-23 36 L-27 36 L-5 10 Z";
+    internal const string MonoCuts = PuddleJumperCraft.Cuts;
 
     /// <summary>How much larger than mark-mono.svg draws them the ring and the craft are, to fill the room the tile takes in the colour mark.</summary>
     internal const double OneColourScale = 1.55;
+
+    /// <summary>The craft in one colour: the wings and the fuselage, less the canopy and the cut lines.</summary>
+    private static CombinedGeometry MonoShip() => Frozen(new CombinedGeometry(
+        GeometryCombineMode.Exclude,
+        Frozen(new CombinedGeometry(GeometryCombineMode.Union, Geo(PuddleJumperCraft.Wings), Geo(PuddleJumperCraft.Hull))),
+        Frozen(new CombinedGeometry(GeometryCombineMode.Union, Geo(PuddleJumperCraft.Canopy), Geo(MonoCuts)))));
 
     /// <summary>The high contrast mark (mark-mono.svg): ring and craft only, in Brand.HeaderText by reference so they follow contrast theme changes.</summary>
     private static PuddleJumperMark OneColour()
@@ -246,10 +252,7 @@ public sealed class PuddleJumperMark
 
         Path ship = new()
         {
-            Data = Frozen(new CombinedGeometry(
-                GeometryCombineMode.Exclude,
-                Frozen(new CombinedGeometry(GeometryCombineMode.Union, Geo(ShipParts[1].Data), Geo(ShipParts[3].Data))),   // the wings and the fuselage
-                Frozen(new CombinedGeometry(GeometryCombineMode.Union, Geo(ShipParts[5].Data), Geo(MonoCuts))))),          // the canopy and the cut lines
+            Data = MonoShip(),
             RenderTransform = Placed(),
         };
         ship.SetResourceReference(Shape.FillProperty, "Brand.HeaderText");
@@ -267,6 +270,36 @@ public sealed class PuddleJumperMark
         Canvas root = NewCanvas();
         root.Children.Add(art);
         return new PuddleJumperMark(root, NewCanvas(), NewCanvas(), new Path(), null, null);   // no sky, gliding craft or glow: nothing moves
+    }
+
+    /// <summary>
+    /// The mark for the family's title bar: the ring and the craft with no tile and no stars, as large as they fit, frozen. In high contrast it is one colour, Windows' text
+    /// colour now. Made on the calling thread, so no window waits for another's.
+    /// </summary>
+    internal static ImageSource Image()
+    {
+        DrawingGroup art = new();
+        if (Contrast.IsHigh)
+        {
+            SolidColorBrush ink = new(SystemColors.WindowTextColor);
+            Pen line = new(ink, 6);
+            art.Children.Add(new GeometryDrawing(null, line, new EllipseGeometry(new Point(72.93, 161.07), 48, 13, new RotateTransform(45, 72.93, 161.07))));
+            art.Children.Add(new DrawingGroup { Transform = Placed(), Children = { new GeometryDrawing(ink, null, MonoShip()) } });
+        }
+        else
+        {
+            RotateTransform lean = new(45, 80, 154);
+            art.Children.Add(new GeometryDrawing(Brush("#338CED", .28), null, new EllipseGeometry(new Point(80, 154), 44.5, 14.5, lean)));
+            art.Children.Add(new GeometryDrawing(null, new Pen(Brush("#338CED"), 11), new EllipseGeometry(new Point(80, 154), 50, 20, lean)));
+            DrawingGroup ship = new() { Transform = Placed() };
+            foreach ((string data, string colour) in ShipParts) { ship.Children.Add(new GeometryDrawing(Brush(colour), null, Geo(data))); }
+            art.Children.Add(ship);
+        }
+        // a square about them, so the bar's 16 by 16 shows them in their own shape
+        Rect box = art.Bounds;
+        double side = Math.Max(box.Width, box.Height);
+        art.Children.Insert(0, new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new Rect(box.X - ((side - box.Width) / 2), box.Y - ((side - box.Height) / 2), side, side))));
+        return Frozen(new DrawingImage(art));
     }
 
     /// <summary>
@@ -343,12 +376,12 @@ public sealed class PuddleJumperMark
     /// </summary>
     internal static readonly (string Data, string Colour)[] ShipParts =
     [
-        ("M-44 -6 L-49 -5 Q-52 0 -49 5 L-44 6 Z", "#E76624"),
-        ("M6 -10 L-16 -36 L-28 -36 L-28 -10 Z M6 10 L-16 36 L-28 36 L-28 10 Z", "#F2F4F6"),
-        ("M6 -10 L-16 -36 L-23 -36 L-1 -10 Z M6 10 L-16 36 L-23 36 L-1 10 Z", "#6B737C"),
-        ("M56 0 Q42 -11 26 -12 L-42 -12 L-44 -10 L-44 10 L-42 12 L26 12 Q42 11 56 0 Z", "#F2F4F6"),
+        (PuddleJumperCraft.Engine, "#E76624"),
+        (PuddleJumperCraft.Wings, "#F2F4F6"),
+        (PuddleJumperCraft.Edges, "#6B737C"),
+        (PuddleJumperCraft.Hull, "#F2F4F6"),
         ("M-44 -8 L-38 -8 L-38 8 L-44 8 Z", "#6B737C"),
-        ("M36 0 Q34 -6.5 23 -6.5 Q12 -6.5 10 0 Q12 6.5 23 6.5 Q34 6.5 36 0 Z", "#24405E"),
+        (PuddleJumperCraft.Canopy, "#24405E"),
     ];
 
     /// <summary>The craft at rest: <see cref="ShipParts"/> turned -45 degrees and set at (139.4, 94.6), 84 units out along its path from the ring.</summary>

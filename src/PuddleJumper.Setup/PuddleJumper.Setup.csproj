@@ -51,8 +51,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- the app's own mark, the same file the app draws its band with, so the setup window's band is the app's -->
+    <!-- the app's own mark and craft, the same files the app draws them with, so the setup window's are the app's -->
     <Compile Include="..\PuddleJumper.App\PuddleJumperMark.cs" Link="PuddleJumperMark.cs" />
+    <Compile Include="..\PuddleJumper.App\PuddleJumperCraft.cs" Link="PuddleJumperCraft.cs" />
   </ItemGroup>
 
   <ItemGroup>
