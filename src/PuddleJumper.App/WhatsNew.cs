@@ -221,7 +221,7 @@ internal static class VersionSeen
     /// <summary>
     /// What to do at start. <paramref name="seen"/> is the value as read and <paramref name="running"/> this copy's version.
     /// Updated means the value names an older version, and nothing else does; the value of an account that was not signed in outlives a removal, and still says what that person saw last. With no value this may be a new install, the same version installed again, or an update from
-    /// 0.9.1 or older, which kept no value: they cannot be told apart, so none of them is called an update. Every update shows the note, also one that added nothing: it is how a person who pressed Install sees that it worked.
+    /// 0.9.1 or older, which kept no value: they cannot be told apart, so none of them is called an update. An update that added nothing shows the note too: it is how a person who pressed Install sees that it worked.
     /// </summary>
     internal static UpdatedNote Decide(string? seen, ReleaseVersion? running)
     {

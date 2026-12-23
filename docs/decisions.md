@@ -80,7 +80,7 @@ Puddle Jumper's own design and architecture decisions, newest first: what was de
 ## The app
 
 **What's new is read from the changelog built into the program, and offered once after an update** (22 Dec 2026, #266). `CHANGELOG.md` is a resource of the app, so About can never say something the changelog does not. About's closed **What's new** has the **Added** lines of the running version and a link to all changes. After an update the main window's footer says "Updated to 0.9.x.", with **What's new** and **Hide**, in the place of the time.
-- Every update has the note. What's new is in it, and in About, only when the version added something.
+- An update that added nothing has the note too. What's new is in it, and in About, only when the version added something.
 - The note is in the footer because the window does not grow (#282, #290): a card above the figures made it scroll. A problem keeps the footer to itself, and the note waits. It never takes the main button's place or the keyboard.
 - An update is told from a new install by `VersionSeen`, the last version the person has seen started, in `HKCU\Software\SGC Labs\Puddle Jumper`. With no such value nothing is shown: a new install, the same version installed again and an update from 0.9.1 or older look the same. A removal leaves the value of an account that is not signed in, so a newer version installed later counts as an update for that person: it is newer than the one they saw last.
 - The version is written once the note has been on screen, so a start in the tray keeps it for when the window is opened. An older version put back over a newer one shows nothing.
