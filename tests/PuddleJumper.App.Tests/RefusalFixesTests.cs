@@ -3,6 +3,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Windows;
 using Sgc.Core;
 using Sgc.Shell;
@@ -244,6 +245,35 @@ public sealed class RefusalFixesTests : IDisposable
             }
         }
     }
+
+    [Fact]
+    public void TheInstallerTestClosesOnlyTheWindowThatSaysTheSettingsAreSaved() => Sta.Run(() =>
+    {
+        // docs\audit\lifecycle.json names the window by its title: Settings has a Close of the same name, and so has the window that says the save failed
+        using var config = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Repo.File("docs/audit/lifecycle.json")));
+        string rule = Assert.Single(config.RootElement.GetProperty("sharing").GetProperty("rules").EnumerateArray().Select(r => r.GetString()!), r => r.Contains("AClose", StringComparison.Ordinal));
+        Match named = Regex.Match(rule, @"^in\[(.+?)\]:AClose=\^Close\$$");
+        Assert.True(named.Success, rule);
+        Regex title = new(named.Groups[1].Value, RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));   // as PowerShell's -match, which the test uses
+        // the change the test saves is the monthly limit
+        ProgressHeadlines limit = RefusalFixes.SaveHeadlinesFor(new Dictionary<string, System.Text.Json.JsonElement> { ["capGB"] = System.Text.Json.JsonSerializer.SerializeToElement(100) });
+        string Ended(ProgressHeadlines job, bool done)
+        {
+            ProgressWindow w = new(MainWindow.AppName) { Headlines = job };
+            Assert.DoesNotMatch(title, w.Title);   // still working
+            w.End(new ElevatedResult(done, done ? null : "It did not work.", Undone: !done));
+            string said = w.Title;
+            w.Close();
+            return said;
+        }
+        Assert.Matches(title, Ended(limit, done: true));
+        Assert.DoesNotMatch(title, Ended(limit, done: false));
+        Assert.All(RefusalFixes.AllHeadlines.Where(j => j != limit), j => { Assert.DoesNotMatch(title, Ended(j, done: true)); Assert.DoesNotMatch(title, Ended(j, done: false)); });
+        // and no window of the app has it from the start
+        string[] own = [.. Directory.EnumerateFiles(Repo.File("src/PuddleJumper.App"), "*Window.xaml").Select(f => Regex.Match(File.ReadAllText(f), "^ +Title=\"([^\"]+)\"", RegexOptions.Multiline).Groups[1].Value)];
+        Assert.Contains("Puddle Jumper settings", own);
+        Assert.All(own, t => { Assert.NotEmpty(t); Assert.DoesNotMatch(title, t); });
+    });
 
     [Fact]
     public void DeleteLogsEndsOnTheLogsOnlyWhenThatIsAllItDoes()

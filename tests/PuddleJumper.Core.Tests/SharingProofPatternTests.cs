@@ -31,14 +31,14 @@ public sealed class SharingProofPatternTests
     /// The test installs as the system, so no account sees the numbers yet, and an account that sees none is never told that sharing works.
     /// Settings names the account first, as it does for a person. The helper that does that on a new installation keeps no log, and a save with nothing changed
     /// starts no helper; so the monthly limit is turned on as well, and the helper that saves it writes the log the test asks for.
-    /// Close is meant for the window that says the save has ended; Settings closes with it.
+    /// Close is pressed only in the window that says the settings are saved (RefusalFixesTests holds its title); Settings closes with it.
     /// </summary>
     [Fact]
     public void TheAccountIsNamedInSettingsBeforeSharingIsStarted()
     {
         Assert.DoesNotMatch(Ready(), Said(SnowflakeSummary.SharingWithoutNumbers));
         Assert.DoesNotMatch(Ready(), Said(SnowflakeSummary.SharingWithoutNumbers with { Line = SnowflakeSummary.OpenSettingsLine }));
-        Assert.Equal(["ASettings=^Settings$", "on:ALimitMonth=^Limit data each month$", "ASave=^Save$", "AClose=^Close$", "AAction=^" + TrayModel.StartSharing + "$"],
+        Assert.Equal(["ASettings=^Settings$", "on:ALimitMonth=^Limit data each month$", "ASave=^Save$", "in[^Puddle Jumper: Settings are saved$]:AClose=^Close$", "AAction=^" + TrayModel.StartSharing + "$"],
             Sharing().GetProperty("rules").EnumerateArray().Select(r => r.GetString()!));
         Assert.Matches(Pattern("started", "before"), Said(SnowflakeSummary.ReadyToStart));
         string app = Path.Combine(RepoRoot.Path, "src", "PuddleJumper.App");
