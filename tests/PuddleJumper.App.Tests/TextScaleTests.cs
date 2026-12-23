@@ -46,6 +46,7 @@ public sealed partial class TextScaleTests
     internal static IEnumerable<(string Name, Func<Window> Make)> AllWindows()
     {
         yield return ("Main", () => ShownMain());
+        yield return ("Connections", () => ConnectionsScenes.With(ConnectionsScenes.Full));
         yield return ("Settings", () => new PjSettings(Now, 0));
         yield return ("About", () => new PjAbout(_ => null, System.IO.Path.GetTempPath(), () => true));
         yield return ("Progress", () => new ProgressWindow());

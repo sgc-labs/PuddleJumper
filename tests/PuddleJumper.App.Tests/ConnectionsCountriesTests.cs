@@ -3,12 +3,12 @@
 using System.Windows;
 using PuddleJumper.Core;
 using Sgc.TestSupport;
-using PjMain = PuddleJumper.App.MainWindow;
+using PjConnections = PuddleJumper.App.ConnectionsWindow;
 
 namespace PuddleJumper.App.Tests;
 
 /// <summary>The countries line in Puddle Jumper's main window: there only while the proxy counts by country and has something to say.</summary>
-public sealed class MainWindowCountriesTests
+public sealed class ConnectionsCountriesTests
 {
     private static SnowflakeReading Reading(params CountryCount[] countries) => new()
     {
@@ -19,13 +19,13 @@ public sealed class MainWindowCountriesTests
         Countries = countries,
     };
 
-    private static readonly CountryCount[] Some = [new("IR", 40), new("RU", 25), new("CN", 9), new("??", 2)];
+    private static readonly CountryCount[] Some = ConnectionsScenes.Countries;
 
     [Fact]
     public void CountsOffHideTheCountriesLine() => Sta.Run(() =>
     {
-        PjMain w = new();
-        w.Apply(Reading(Some), DateTimeOffset.Now);
+        PjConnections w = new();
+        _ = ConnectionsScenes.Show(w, Reading(Some), countsOn: false);
         Assert.Equal(Visibility.Collapsed, w.ACountries.Visibility);
         Assert.Equal(string.Empty, w.ACountries.Text);
         w.Close();
@@ -34,8 +34,8 @@ public sealed class MainWindowCountriesTests
     [Fact]
     public void CountsOnShowASentenceMatchingTheCounts() => Sta.Run(() =>
     {
-        PjMain w = new() { CountsOn = true };
-        w.Apply(Reading(Some), DateTimeOffset.Now);
+        PjConnections w = new();
+        _ = ConnectionsScenes.Show(w, Reading(Some));
         Assert.Equal(Visibility.Visible, w.ACountries.Visibility);
         Assert.Equal("Since sharing last started, connections have come from 3 countries: Iran, Russia and China. Some came from places that are not known.", w.ACountries.Text);
         w.Close();
@@ -44,12 +44,12 @@ public sealed class MainWindowCountriesTests
     [Fact]
     public void NoCountriesOrNoAnswerHidesTheLine() => Sta.Run(() =>
     {
-        PjMain w = new() { CountsOn = true };
-        w.Apply(Reading(), DateTimeOffset.Now);
+        PjConnections w = new();
+        _ = ConnectionsScenes.Show(w, Reading());
         Assert.Equal(Visibility.Collapsed, w.ACountries.Visibility);
-        w.Apply(Reading(Some), DateTimeOffset.Now);
+        _ = ConnectionsScenes.Show(w, Reading(Some));
         Assert.Equal(Visibility.Visible, w.ACountries.Visibility);
-        w.Apply(null, DateTimeOffset.Now);   // the proxy did not answer: nothing stale stays on screen
+        _ = ConnectionsScenes.Show(w, null);   // the proxy did not answer: nothing stale stays on screen
         Assert.Equal(Visibility.Collapsed, w.ACountries.Visibility);
         Assert.Equal(string.Empty, w.ACountries.Text);
         w.Close();

@@ -90,7 +90,7 @@ public sealed class MainWindowDesignedSizeTests(ITestOutputHelper output)
             w.Apply(new SnowflakeReading { State = ProxyState.Running, ClientsNow = 3, NatType = "unrestricted", BrokerOk = true, BridgeOk = true, Version = "0.9.0", DayConnections = 5, PeriodConnections = 41, DayKB = 350, PeriodKB = 4600 }, Taken);
             ShowAsDesigned(w, mode);
             Assert.Equal(w.Height, w.ActualHeight, 0.5);   // the designed size, not one a screen cut
-            Assert.True(w.AFigures.IsVisible && w.ALearn.IsVisible, "the two figures and Learn more are not both shown");
+            Assert.True(w.AFigures.IsVisible && w.AConnections.IsVisible && w.ALearn.IsVisible, "today's figure, Connections and Learn more are not all shown");
             double spare = w.AScroll.ViewportHeight - w.AScroll.ExtentHeight, frame = w.ActualHeight - ((FrameworkElement)w.Content).ActualHeight;
             output.WriteLine($"sharing, {mode}: the content is {w.AScroll.ExtentHeight:0.##} tall in a view {w.AScroll.ViewportHeight:0.##} tall, {spare:0.##} to spare in a frame {frame:0.##} tall");
             Assert.True(spare >= 0, $"sharing, {mode}: the content scrolls on this PC ({spare:0.##})");

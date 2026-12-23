@@ -31,6 +31,8 @@ public sealed class AppShellTests
 
         public void ShowAbout() => Calls.Add("about");
 
+        public void ShowConnections() => Calls.Add("connections");
+
         public void OpenSettings() => Calls.Add("settings");
 
         public void PutRight() => Calls.Add("put right");
@@ -276,6 +278,9 @@ public sealed class AppShellTests
         rig.Window.Calls.Clear();
         rig.Actions.Settings();
         Assert.Equal(["show", "activate", "settings"], rig.Window.Calls);
+        rig.Window.Calls.Clear();
+        rig.Actions.Connections!();
+        Assert.Equal(["show", "activate", "connections"], rig.Window.Calls);
         rig.Window.Calls.Clear();
         rig.Actions.PutRight!();
         Assert.Equal(["show", "activate", "put right"], rig.Window.Calls);   // the window first: Windows' question and the progress window belong over it

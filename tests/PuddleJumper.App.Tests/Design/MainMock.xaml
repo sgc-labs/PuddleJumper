@@ -27,10 +27,10 @@
         <StackPanel Margin="28,32,28,0">
             <d:StatusHero x:Name="AHero" Style="{StaticResource Brand.Style.Hero}" />
 
-            <UniformGrid x:Name="AFigures" Columns="2" Margin="0,28,0,0">
-                <d:StatTile x:Name="AToday" Style="{StaticResource Brand.Style.Stat}" Margin="0,0,6,0" />
-                <d:StatTile x:Name="ASince" Style="{StaticResource Brand.Style.Stat}" Margin="6,0,0,0" />
-            </UniformGrid>
+            <StackPanel x:Name="AFigures" Margin="0,16,0,0">
+                <d:StatTile x:Name="AToday" Style="{StaticResource Brand.Style.Stat}" />
+                <Button x:Name="AConnections" Content="Connections" Style="{StaticResource Brand.Style.Button.Link}" HorizontalAlignment="Center" Margin="0,12,0,0" />
+            </StackPanel>
 
             <Expander x:Name="ALearn" Header="Learn more" Style="{StaticResource Brand.Style.Disclosure}" Margin="0,14,0,0">
                 <TextBlock x:Name="ALearnText" Style="{StaticResource Brand.Style.Text.Secondary}" />

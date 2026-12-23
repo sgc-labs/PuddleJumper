@@ -181,7 +181,7 @@ Puddle Jumper is the thing that shares. Nothing says "the proxy" to a person.
 
 ### 11.1 Main window
 
-The band; the emblem, a headline of at most five words and one line; two tiles; Learn more; and a footer with the time of the reading and the one action.
+The band; the emblem, a headline of at most five words and one line; today's tile, with the link **Connections** under it; Learn more; and a footer with the time of the reading and the one action.
 
 The words of each state are in `SnowflakeSummary`. This is when each is said, where that is not plain:
 
@@ -220,7 +220,7 @@ The words of each state are in `SnowflakeSummary`. This is when each is said, wh
 
 **Windows Firewall is off.** is a notice beside the state, not a state: sharing is as well as it was, but the rule that keeps people off the home network does nothing. It is said while sharing is on and the firewall is off for every network this PC is on. An administrator gets Open firewall settings, and another account is told who can turn it on. Where another maker's firewall is on, or Windows does not say, there is no button and nobody is asked for anything. It waits while something is wrong with sharing itself.
 
-**The figures.** A tile says what it counts and for how long, so a number is never without its unit and never reads as people connected now. It counts connections, not people: one person can make several. Those open now are counted too, so a tile never shows fewer than "Helping 3 people". When one ends, the tiles can be one lower for up to 10 seconds. "This month" starts on the day the data limit does. A PC set up later says "since 5 Dec".
+**The figures.** A tile says what it counts and for how long, so a number is never without its unit and never reads as people connected now. It counts connections, not people: one person can make several. Those open now are counted too, so a tile never shows fewer than "Helping 3 people". When one ends, the tiles can be one lower for up to 10 seconds. Today's is here and in Connections, the month's only there. "This month" starts on the day the data limit does. A PC set up later says "since 5 Dec".
 
 **A standard account** is offered nothing that Windows would only refuse. Where a button needs an administrator there is none, and the line says so. The installer gives everyone signed in the right to start and stop sharing. Windows is asked whether this account has it (`MayControl`), and if it cannot answer the button stays.
 
@@ -230,7 +230,7 @@ The words of each state are in `SnowflakeSummary`. This is when each is said, wh
 
 **After an update** the footer says "Updated to 0.9.2." in the place of the time, with two links. **What's new**, there only when the version added something, opens About with its What's new open and the keyboard on its header. **Hide** only puts the note away. Both do so for good. Where Hide, Later, Check again or the firewall link is gone after its press, the keyboard goes to About, never to Start or Stop. A key held down presses one button, once (`BrandWindow.Prepare`). Nothing scrolls because of the note at the size the window opens at (`MainWindowDesignedSizeTests`). It waits while something is wrong with sharing, while Windows Firewall is off and this account can turn it on, and while the window is still checking, and is said to a screen reader once. What tells an update from a new install: `docs/decisions.md`, 22 Dec 2026.
 
-The emblem grows with the text to one and a half times its size and no more, so the figures start in view on a small screen.
+The emblem grows with the text to one and a half times its size and no more, so today's figure starts in view on a small screen.
 
 ### 11.2 Settings
 
@@ -249,6 +249,10 @@ Cards of switches and number boxes, then Privacy and Remove. The buttons **Close
 - **A permission that was not given** is said in the strip above the footer. It goes at the next edit, but never sooner than three seconds, so a screen reader can fetch it.
 
 Nothing here updates Snowflake: installing a newer Puddle Jumper does. How long a person being helped waits when sharing stops for that was measured with the real client: 9 to 13 seconds, with nothing lost (`tests/snowflake-handover`).
+
+### 11.3 Connections
+
+The numbers besides today's, out of the main window's way: the tiles for today and the month, the countries while they are counted, and **Past months**, closed, with **Copy past months**. The link to it is there only while there is something in it. Each look the main window makes brings it up to date while it is open. When sharing stops answering it says "No numbers to show just now." and keeps nothing old on show. Close, Enter and Esc close it. Its place is remembered like About's.
 
 ### 11.4 Progress
 

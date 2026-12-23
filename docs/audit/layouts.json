@@ -21,7 +21,6 @@
       "show": [
         "real-main-ready",
         "real-main-paused-metered-open",
-        "real-main-past-months",
         "real-main-stopped-225",
         "real-main-stopped-225-bottom",
         "real-main-warning"
@@ -30,6 +29,19 @@
         "real-main-*",
         "main-new-version",
         "main-states"
+      ]
+    },
+    {
+      "name": "Connections",
+      "show": [
+        "real-connections-everything",
+        "real-connections-past-months",
+        "real-connections-nothing",
+        "real-connections-past-months-225",
+        "real-connections-past-months-225-bottom"
+      ],
+      "states": [
+        "real-connections-*"
       ]
     },
     {

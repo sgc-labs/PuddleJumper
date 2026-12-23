@@ -45,6 +45,7 @@ public sealed partial class ScreenReaderTreeTests
     private static IEnumerable<(string Name, Func<Window> Make)> Windows()
     {
         yield return ("Main", ShownMain);
+        yield return ("Connections", () => ConnectionsScenes.With(ConnectionsScenes.Full));
         yield return ("Settings", Settings);
         yield return ("About", () => new PjAbout(_ => null, Path.GetTempPath(), () => true));
         yield return ("Progress", () =>

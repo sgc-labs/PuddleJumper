@@ -176,6 +176,7 @@ public sealed partial class PjVocabularyTests
         System.Windows.Window[] others =
         [
             new MainWindow(),
+            ConnectionsScenes.With(ConnectionsScenes.Full),
             new SettingsWindow(new SnowflakeSettings(10, 12345, 0, 1, true, true), 0),
             new ConfirmWindow(PuddleJumper.App.MainWindow.AppName, ConfirmWords.RemoveApp()),
             new Sgc.Shell.ProgressWindow("Puddle Jumper"),

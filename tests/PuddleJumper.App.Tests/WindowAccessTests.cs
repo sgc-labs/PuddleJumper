@@ -84,7 +84,7 @@ public sealed partial class WindowAccessTests
     {
         PjMain main = new(new ProxyStatus(), PjUpdates.Found());   // with the update's card, whose buttons have words only while it is there
         main.Apply(Running, DateTimeOffset.Now);
-        foreach (Window w in new Window[] { About(), Settings(), main })
+        foreach (Window w in new Window[] { About(), Settings(), main, ConnectionsScenes.With(ConnectionsScenes.Full) })
         {
             Control[] controls = [.. Looks.Walk(w).OfType<Control>().Where(c => c is ButtonBase or TextBoxBase && c.Visibility == Visibility.Visible)];
             Assert.NotEmpty(controls);
@@ -113,7 +113,7 @@ public sealed partial class WindowAccessTests
         PjSettings settings = Settings();
         settings.ReadCountries = (_, _) => Task.FromResult<GeoIpReport?>(new(GeoIpState.NotThere, null, true));   // so its button adds the list, which needs permission
         // a label says what its button does; a hint is there only for what the label leaves out, and it is a sentence
-        foreach (Window w in new Window[] { About(), settings, main, new ProgressWindow() })
+        foreach (Window w in new Window[] { About(), settings, main, ConnectionsScenes.With(ConnectionsScenes.Full), new ProgressWindow() })
         {
             Looks.ShowOutOfSight(w);
             List<string> names = [];
@@ -146,6 +146,7 @@ public sealed partial class WindowAccessTests
         Assert.Equal(AutomationHeadingLevel.Level1, AutomationProperties.GetHeadingLevel(Looks.Walk(settings).OfType<TextBlock>().First(t => t.Text == "Settings")));
         Assert.Equal("Puddle Jumper settings", settings.Title);
         Assert.Equal("Puddle Jumper", new PjMain().Title);
+        Assert.Equal("Connections", new PuddleJumper.App.ConnectionsWindow().Title);
         Assert.Equal("Working", new ProgressWindow().Title);
         about.Close();
         settings.Close();

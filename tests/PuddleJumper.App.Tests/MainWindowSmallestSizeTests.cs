@@ -44,14 +44,12 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
         PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero),
     };
 
-    /// <summary>The busiest the part of the window that must be whole gets: figures, the countries line, the new version's line with its links, and the footer's button; the longest headline is a warning's.</summary>
+    /// <summary>The busiest the part of the window that must be whole gets: today's figure, the way to Connections, the new version's line with its links, and the footer's button; the longest headline is a warning's.</summary>
     private static PjMain Busiest(bool warning, bool newVersion = true)
     {
         ReleaseNews news = newVersion ? PjUpdates.Found() : PjUpdates.None();
-        PjMain w = new(new ProxyStatus(), news) { CountsOn = true };
+        PjMain w = new(new ProxyStatus(), news);
         w.Apply(warning ? Running with { ClientsNow = 0, BrokerOk = false } : Running, Taken);
-        w.ACountries.Text = "Most connections came from Germany, the United States and Brazil.";
-        w.ACountries.Visibility = Visibility.Visible;
         return w;
     }
 
@@ -128,16 +126,16 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
             Assert.True(i.Left >= band.Left - 0.5 && i.Right <= band.Right + 0.5 && i.Top >= band.Top - 0.5 && i.Bottom <= band.Bottom + 0.5, $"{where}: the mark ({i}) is cut off by the band ({band})");
         }
 
-        output.WriteLine($"  band {Show(w.AHeader, w)}, hero {Show(w.AHero, w)}, today {Show(w.AToday, w)}, countries {Show(w.ACountries, w)}, update {Show(w.ARelease, w)}, footer {Show(w.AUpdated, w)}");
+        output.WriteLine($"  band {Show(w.AHeader, w)}, hero {Show(w.AHero, w)}, today {Show(w.AToday, w)}, connections {Show(w.AConnections, w)}, update {Show(w.ARelease, w)}, footer {Show(w.AUpdated, w)}");
 
-        // The minimum is as small as it is so that the window fits the shortest screens, so the figures scroll at it (the scrolling part holds the hero, the tiles and the countries and is a tab stop while it
+        // The minimum is as small as it is so that the window fits the shortest screens, so the figure scrolls at it (the scrolling part holds the hero, the tile and the way to Connections and is a tab stop while it
         // scrolls). In every state the part that scrolls shows at least one line of the headline (a sliver of a few pixels shows nothing), the hero starts in view, and every part that is no taller
         // than it is whole once scrolled to.
         double line = HeadlineLine(w);
-        Assert.True(view.Height >= line, $"{where}: the part that scrolls is {view.Height:0} tall, less than one line of the headline ({line:0}): the headline and the tiles are not shown");
+        Assert.True(view.Height >= line, $"{where}: the part that scrolls is {view.Height:0} tall, less than one line of the headline ({line:0}): the headline and the tile are not shown");
         Rect hero = Box(w.AHero, w);
         Assert.True(hero.Top + line <= view.Bottom + 0.5, $"{where}: the hero ({hero}) does not start in view of the part that scrolls ({view})");
-        foreach (FrameworkElement part in newVersion ? new FrameworkElement[] { w.AHero, w.ARelease, w.AToday, w.ASince, w.ACountries } : [w.AHero, w.AToday, w.ASince, w.ACountries])
+        foreach (FrameworkElement part in newVersion ? new FrameworkElement[] { w.AHero, w.ARelease, w.AToday, w.AConnections } : [w.AHero, w.AToday, w.AConnections])
         {
             Assert.True(part.IsVisible, $"{where}: {part.Name} is not shown");
             part.BringIntoView();
@@ -164,15 +162,12 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
         }
         w.AScroll.ScrollToTop();
         w.UpdateLayout();
-        foreach (TextBlock t in Visuals(w.AHero).Concat(Visuals(w.AToday)).Concat(Visuals(w.ASince)).OfType<TextBlock>().Where(t => t.IsVisible && t.Text.Length > 0))
+        foreach (TextBlock t in Visuals(w.AHero).Concat(Visuals(w.AToday)).OfType<TextBlock>().Where(t => t.IsVisible && t.Text.Length > 0))
         {
             Rect box = Box(t, w);
             Assert.True(box.Left >= view.Left - 0.5 && box.Right <= view.Right + 0.5, $"{where}: '{t.Text}' ({box}) runs off the side of the part that scrolls ({view})");
             Assert.True(t.ActualHeight >= t.FontSize, $"{where}: '{t.Text}' has no room");
         }
-        Rect today = Box(w.AToday, w);
-        Rect since = Box(w.ASince, w);
-        Assert.False(today.IntersectsWith(Inflate(since, -1)), $"{where}: the two tiles overlap");
 
         // the new version's line (while there is one) is in the part that scrolls, takes no room from it, and its words and links are whole once it is scrolled to (PuddleJumper#21)
         if (newVersion)

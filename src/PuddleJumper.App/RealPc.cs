@@ -76,7 +76,7 @@ internal enum RealPcSeam
     /// <summary>The last version the person has seen started, and whether the file of where the windows were is kept, read as the app starts (<see cref="VersionSeen"/>).</summary>
     VersionSeen,
 
-    /// <summary>The clipboard, written by "Copy" under Past months (<see cref="MainWindow.CopyToClipboard"/>).</summary>
+    /// <summary>The clipboard, written by "Copy" under Past months (<see cref="ConnectionsWindow.CopyToClipboard"/>).</summary>
     Clipboard,
 }
 

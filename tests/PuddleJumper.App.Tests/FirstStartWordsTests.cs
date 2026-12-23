@@ -64,9 +64,9 @@ public sealed class FirstStartWordsTests
         w.Close();
     });
 
-    /// <summary>The figures are of sharing that has not begun: the words take their place, and they come with the first Start.</summary>
+    /// <summary>The figure is of sharing that has not begun: the words take its place, and it comes with the first Start, as the way to Connections does.</summary>
     [Fact]
-    public void TheFiguresComeOnlyOnceSharingHasBegun() => Sta.Run(() =>
+    public void TheFigureComesOnlyOnceSharingHasBegun() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         PjWindow w = new(new ProxyStatus { HasShared = () => false });
@@ -75,11 +75,11 @@ public sealed class FirstStartWordsTests
         w.Apply(made, DateTimeOffset.Now);
         Assert.Equal(SnowflakeSummary.ReadyToStart.Headline, w.AHero.Headline);
         Assert.False(w.AToday.IsVisible);
-        Assert.False(w.ASince.IsVisible);
+        Assert.False(w.AConnections.IsVisible);
         w.Apply(made with { State = ProxyState.Running, NatType = "unrestricted", Stop = null }, DateTimeOffset.Now);
         Looks.Settle(w);
         Assert.True(w.AToday.IsVisible);
-        Assert.True(w.ASince.IsVisible);
+        Assert.True(w.AConnections.IsVisible);
         w.Close();
     });
 

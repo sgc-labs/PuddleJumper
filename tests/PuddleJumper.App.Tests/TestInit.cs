@@ -58,7 +58,7 @@ internal static class TestInit
         MainWindow.TestOpenDownloadPage = () => { };   // and no browser is opened
         MainWindow.TestOpenWindowsSecurity = () => true;   // nor Windows Security
         MainWindow.TestOpenPcSettings = _ => { };   // nor its Settings
-        MainWindow.TestCopyToClipboard = _ => true;   // nor the person's clipboard
+        ConnectionsWindow.TestCopyToClipboard = _ => true;   // nor the person's clipboard
         ReleaseCheck.TestUpdate = () => UpdateStandIn.Nothing(ReleaseCheck.Source);   // and the internet is never asked for the newest version, nor anything downloaded: nothing is found
         ReleaseChoice.TestRead = () => true;   // the person's choice to check is the one a new PC has, and is never written
         ReleaseChoice.TestWrite = _ => { };

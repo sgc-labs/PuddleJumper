@@ -138,6 +138,7 @@ public sealed partial class TextScaleLayoutTests
             using IDisposable look = PjLooks.Force(theme);
             string where = percent + "% text at " + (int)(scale * 100) + "% scaling, " + theme + ": ";
             CheckMain(where, scale, theme, workWidth, workHeight);
+            CheckConnections(where, scale, theme, workWidth, workHeight);
             CheckSettings(where, scale, theme, workWidth, workHeight);
             CheckAbout(where, scale, theme, workWidth, workHeight);
             CheckDialogs(where, scale, theme, workWidth, workHeight);

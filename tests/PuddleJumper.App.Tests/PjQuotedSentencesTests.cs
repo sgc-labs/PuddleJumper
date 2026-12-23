@@ -182,7 +182,7 @@ public sealed class PjQuotedSentencesTests
         }
         foreach (Type t in new[]
         {
-            typeof(MainWindow), typeof(SettingsWindow), typeof(AboutWindow), typeof(SupportReportFile), typeof(PjShell), typeof(AppUninstall), typeof(UpdatedWhileOpen),
+            typeof(MainWindow), typeof(ConnectionsWindow), typeof(SettingsWindow), typeof(AboutWindow), typeof(SupportReportFile), typeof(PjShell), typeof(AppUninstall), typeof(UpdatedWhileOpen),
             typeof(SafetyAnswers), typeof(TorOnPc), typeof(SwitchNotes), typeof(SnowflakeSummary), typeof(ElevatedLauncher), typeof(ElevatedRunner), typeof(ElevatedFlow), typeof(ElevatedProgressModel), typeof(TrayModel),
         })
         {
@@ -396,13 +396,13 @@ public sealed class PjQuotedSentencesTests
     }
 
     [Fact]
-    public void FirstShotAsksForTheHeadlineItsLineAndTwoFigures()
+    public void FirstShotAsksForTheHeadlineItsLineAndTodaysFigure()
     {
         SnowflakeReading helping = new() { State = ProxyState.Running, BrokerOk = true, BridgeOk = true, ClientsNow = 3 };
         Assert.Equal(SnowflakeSummary.HelpingLine, SnowflakeSummary.Of(helping).Line);
         string shot = LinesOf("docs/puddle-jumper-store-listing.md").Single(l => l.StartsWith("1. The main window", StringComparison.Ordinal));
         Assert.Contains("its line", shot, StringComparison.Ordinal);
-        Assert.Contains("the two figures", shot, StringComparison.Ordinal);
+        Assert.Contains("today's figure", shot, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -56,7 +56,7 @@ public sealed partial class WindowAccessTests
     });
 
     [Fact]
-    public void TheLogoHasANameAndTilesReadFigureFirst() => Sta.Run(() =>
+    public void TheLogoHasANameAndTodayReadsFigureFirst() => Sta.Run(() =>
     {
         PjMain w = new();
         w.Apply(Running, DateTimeOffset.Now);
@@ -64,7 +64,6 @@ public sealed partial class WindowAccessTests
         MarkView mark = Assert.IsType<MarkView>(w.AHeader.Mark);
         Assert.Equal("Puddle Jumper's logo", Peer(mark).GetName());
         Assert.Equal("8 connections today, 350 KB data used", Peer(w.AToday).GetName());   // 5 ended and the 3 connected now
-        Assert.Equal("44 connections this month, 4.6 MB data used", Peer(w.ASince).GetName());
         w.Close();
     });
 

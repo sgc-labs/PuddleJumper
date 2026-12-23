@@ -1,0 +1,56 @@
+<Window x:Class="PuddleJumper.App.ConnectionsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:Sgc.Shell;assembly=Sgc.Shell"
+        xmlns:d="clr-namespace:Sgc.Shell.Design;assembly=Sgc.Shell"
+        Title="Connections" Width="512" SizeToContent="Height" MinHeight="200"
+        Style="{DynamicResource Brand.Style.Window}"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize" shell:TextScale.Grows="True" shell:Placement.Remembers="connections"
+        FocusManager.FocusedElement="{Binding ElementName=AClose}">
+    <!-- Connections: the totals, where connections came from, and the months that are over. Its numbers stay up to date while it is open. The content scrolls; Close stays
+         in view, and Enter and Esc both press it. Styles are dynamic resources; BrandWindow.Prepare supplies them when a test builds the window without App.xaml. -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ScrollViewer x:Name="AScroll" Style="{DynamicResource Brand.Style.ScrollViewer}" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel Margin="28,24,28,20">
+                <!-- When there is nothing to show: sharing did not answer, or was never started. -->
+                <TextBlock x:Name="ANothing" Style="{DynamicResource Brand.Style.Text.Body}" Text="No numbers to show just now." TextAlignment="Center" TextWrapping="Wrap" />
+
+                <!-- The two tiles share their row heights, so their figures stand level when one name takes two lines. -->
+                <Grid x:Name="AFigures" Visibility="Collapsed" Grid.IsSharedSizeScope="True">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <d:StatTile x:Name="AToday" Grid.Column="0" Style="{DynamicResource Brand.Style.Stat}"
+                                AutomationProperties.HelpText="Open and finished connections. Data sent and received." />
+                    <d:StatTile x:Name="ASince" Grid.Column="2" Style="{DynamicResource Brand.Style.Stat}"
+                                AutomationProperties.HelpText="Open and finished connections. Data sent and received." />
+                </Grid>
+
+                <!-- Where connections came from: here only while counting by country is on and there is something to say, and not at all otherwise. -->
+                <TextBlock x:Name="ACountries" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="0,12,0,0" Visibility="Collapsed" />
+
+                <!-- The totals of the months that are over: closed until the person opens it, and not there before there is one. Its rows are made in code. -->
+                <d:Disclosure x:Name="APast" Header="Past months" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,12,0,0" HorizontalContentAlignment="Center" Visibility="Collapsed"
+                          AutomationProperties.Name="Past months">
+                    <StackPanel>
+                        <shell:EdgeRowList x:Name="APastRows" />
+                        <Button x:Name="APastCopy" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Copy past months" HorizontalAlignment="Center" Margin="0,8,0,0" Click="OnCopyPast" />
+                        <TextBlock x:Name="APastState" Style="{DynamicResource Brand.Style.Text.Secondary}" HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                </d:Disclosure>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Border Grid.Row="1" Style="{DynamicResource Brand.Style.FooterBar}">
+            <Button x:Name="AClose" Content="Close" Style="{DynamicResource Brand.Style.Button.Primary}" HorizontalAlignment="Right"
+                    IsDefault="True" IsCancel="True" />
+        </Border>
+    </Grid>
+</Window>

@@ -66,7 +66,7 @@ Utilities or Networking
 
 ## Screenshots to take from a real build
 
-1. The main window, dark, helping people, with the headline, its line and the two figures.
+1. The main window, dark, helping people, with the headline, its line and today's figure.
 2. The same, light.
 3. Settings.
 4. The tray icon and its menu.

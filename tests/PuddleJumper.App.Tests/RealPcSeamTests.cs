@@ -37,7 +37,7 @@ public sealed class RealPcSeamTests
         RealPcSeam.ReleaseFeed => ReleaseCheck.TestUpdate is not null,
         RealPcSeam.ReleaseChoice => ReleaseChoice.TestRead is not null && ReleaseChoice.TestWrite is not null,
         RealPcSeam.VersionSeen => VersionSeen.TestRead is not null && VersionSeen.TestWrite is not null,
-        RealPcSeam.Clipboard => MainWindow.TestCopyToClipboard is not null,
+        RealPcSeam.Clipboard => ConnectionsWindow.TestCopyToClipboard is not null,
         _ => throw new InvalidOperationException($"{seam} has no stand-in listed here: add it to TestInit and to this test."),
     };
 
@@ -93,7 +93,7 @@ public sealed class RealPcSeamTests
             main.OpenNewVersion();
             main.OpenDownloadPage();
             _ = main.OpenWindowsSecurity();
-            _ = main.CopyToClipboard("x");
+            _ = new ConnectionsWindow().CopyToClipboard("x");
             settings.OpenNewVersion();
             Dictionary<string, JsonElement> none = [];
             Assert.True(settings.RunSave(none).GetAwaiter().GetResult().Declined);

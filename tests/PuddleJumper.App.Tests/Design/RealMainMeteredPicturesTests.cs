@@ -12,26 +12,18 @@ using Sgc.Shell.Design;
 namespace PuddleJumper.App.Tests.Design;
 
 /// <summary>
-/// Three states of the real main window that the mock-up has no picture of: Past months open with months in it, paused because the connection is
-/// metered, and Settings with the shield. With <c>PJ_DESIGN_OUT</c> set they are written as <c>real-main-past-months-*.png</c>, <c>real-main-paused-metered-*.png</c>
+/// Two states of the real main window that the mock-up has no picture of: paused because the connection is
+/// metered, and Settings with the shield. With <c>PJ_DESIGN_OUT</c> set they are written as <c>real-main-paused-metered-*.png</c>
 /// and <c>real-main-settings-ask-*.png</c>.
 /// </summary>
-public sealed class RealMainPastAndMeteredPicturesTests
+public sealed class RealMainMeteredPicturesTests
 {
     private static DateTimeOffset Taken => new(new DateTime(2026, 12, 2, 10, 42, 0, DateTimeKind.Unspecified), TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 12, 2, 10, 42, 0)));
-
-    /// <summary>Two whole months and a first month that started part way through, newest first, as the proxy gives them.</summary>
-    private static readonly PastMonth[] Months =
-    [
-        new(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), 3_486_000, 52),
-        new(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 31), 12_900_000, 1_284),
-        new(new DateOnly(2026, 9, 15), new DateOnly(2026, 9, 30), 940_000, 218),
-    ];
 
     /// <summary>Learn more closed, then open.</summary>
     private static readonly bool[] ClosedThenOpen = [false, true];
 
-    private static SnowflakeReading Reading(ProxyState state, IReadOnlyList<PastMonth>? months = null) => new()
+    private static SnowflakeReading Reading(ProxyState state) => new()
     {
         State = state,
         NatType = "open",
@@ -42,7 +34,6 @@ public sealed class RealMainPastAndMeteredPicturesTests
         PeriodConnections = 41,
         PeriodKB = 4600,
         PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero),
-        PastMonths = months ?? [],
     };
 
     public static TheoryData<BrandMode, int> Sets => new()
@@ -98,30 +89,6 @@ public sealed class RealMainPastAndMeteredPicturesTests
         PictureChecks.AssertDrawnAndLegible(w, picture, file);
         if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-main-{file}.png"), Scenes.Backdrop(mode)); }
     }
-
-    [Theory]
-    [MemberData(nameof(Sets))]
-    public void PastMonthsOpenDrawsInEverySet(BrandMode mode, int text) => Sta.Run(() =>
-    {
-        CultureInfo before = CultureInfo.CurrentCulture;
-        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
-        try
-        {
-            using IDisposable size = TextScale.Force(text);
-            MainWindow w = Shown(Reading(ProxyState.Running, Months), mode, text, w => w.APast.IsExpanded = true);
-            Assert.Equal(Visibility.Visible, w.APast.Visibility);
-            Assert.True(w.APast.IsExpanded);
-            Assert.False(w.ALearn.IsExpanded);
-            Assert.Equal(Months.Length, w.APastRows.Children.Count);
-            Assert.True(w.APastCopy.IsVisible);
-            Draw(w, "past-months", mode, text);
-            w.Close();
-        }
-        finally
-        {
-            CultureInfo.CurrentCulture = before;
-        }
-    });
 
     [Theory]
     [MemberData(nameof(Sets))]

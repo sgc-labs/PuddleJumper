@@ -107,12 +107,11 @@ public sealed class RealMainPicturesTests
             Assert.Equal(mock.AUpdated.Text, w.AUpdated.Text);
             if (state.Figures)
             {
-                foreach ((StatTile real, StatTile drawn) in new[] { (w.AToday, mock.AToday), (w.ASince, mock.ASince) })
-                {
-                    Assert.Equal(drawn.Header, real.Header);
-                    Assert.Equal(drawn.Content, real.Content);
-                    Assert.Equal(drawn.Detail, real.Detail);
-                }
+                Assert.Equal(mock.AToday.Header, w.AToday.Header);
+                Assert.Equal(mock.AToday.Content, w.AToday.Content);
+                Assert.Equal(mock.AToday.Detail, w.AToday.Detail);
+                Assert.Equal(Visibility.Visible, w.AConnections.Visibility);
+                Assert.Equal(mock.AConnections.Content, w.AConnections.Content);
             }
             w.Close();
         }

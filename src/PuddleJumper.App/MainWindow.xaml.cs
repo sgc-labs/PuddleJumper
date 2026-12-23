@@ -70,6 +70,7 @@ public partial class MainWindow : Window
         OfferNewVersion = () => ConfirmWindow.Ask(AppName, this, ConfirmWords.OpenNewVersion);
         ShowSettings = ShowSettingsWindow;
         ShowAbout = ShowAboutWindow;
+        ShowConnections = OpenConnections;
         ProgressClosed = WhenProgressClosed;
         CancellationTokenSource cancel = new();
         _closed = cancel.Token;
@@ -187,11 +188,11 @@ public partial class MainWindow : Window
         // The lock-in (DESIGN_SYSTEM.md section 9.3): plays when sharing connects after this window showed it paused or not working,
         // never for the state the window opened on or was still checking, nor where sharing was on all along and only the servers' answer has become old. The hero plays it only when visible and Windows allows motion.
         if (JustConnected(before, summary)) { _ = AHero.LockIn(); }
-        ShowFigures(summary.StartsInWindow ? null : view.Figures);   // before the first Start there is nothing to count, and two zeros beside what to read first would only be in the way
-        ShowPast(reading?.PastMonths ?? []);
-        string countries = reading is null || !CountsOn ? string.Empty : CountryNames.Sentence(reading.Countries);   // nothing at all while the proxy does not count by country
-        ACountries.Text = countries;
-        ACountries.Visibility = countries.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        ConnectionNumbers numbers = ConnectionNumbers.Of(view, CountsOn);
+        ShowToday(numbers.Figures);
+        bool connectionsHadFocus = AConnections.IsKeyboardFocused;
+        AConnections.Visibility = numbers.Any ? Visibility.Visible : Visibility.Collapsed;
+        _connections?.Apply(numbers);
         // nothing to say it of where there are no numbers, and the time is when it was looked at, not when anything last changed
         AUpdated.Text = summary.HasNoSharingHere ? string.Empty : "Checked " + taken.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
         bool actionHadFocus = AAction.IsKeyboardFocused;
@@ -233,7 +234,7 @@ public partial class MainWindow : Window
             ActionButton.Shield(ASettings, _settingsAsk);
             AutomationProperties.SetHelpText(ASettings, _settingsAsk ? SwitchNotes.PutRightHelp : string.Empty);
         }
-        KeepFocus(actionHadFocus, settingsHadFocus);   // last: only once every button is there or gone is it known where the keyboard can go
+        KeepFocus(actionHadFocus, settingsHadFocus, connectionsHadFocus);   // last: only once every button is there or gone is it known where the keyboard can go
     }
 
     private bool _settingsAsk;
@@ -296,67 +297,15 @@ public partial class MainWindow : Window
         if (more.Length == 0) { ALearn.IsExpanded = false; }
     }
 
-    /// <summary>Shows the two figures, or nothing while there are none (the numbers of a proxy that did not answer would be a guess).</summary>
-    private void ShowFigures(IReadOnlyList<SnowflakeSummary.Figure>? figures)
+    /// <summary>Shows today's figure, or nothing while there is none (the numbers of a proxy that did not answer would be a guess).</summary>
+    private void ShowToday(IReadOnlyList<SnowflakeSummary.Figure>? figures)
     {
         AFigures.Visibility = figures is null ? Visibility.Collapsed : Visibility.Visible;
-        if (figures is null) { return; }
-        Fill(AToday, figures[0]);
-        Fill(ASince, figures[1]);
+        if (figures is not null) { Fill(AToday, figures[0]); }
     }
 
-    /// <summary>The months on show, so the rows are made again only when they are different ones: a person reading them is not disturbed by each look at the proxy.</summary>
-    private IReadOnlyList<PastMonth> _past = [];
-
-    /// <summary>Shows the finished months, newest first, or nothing when there are none.</summary>
-    private void ShowPast(IReadOnlyList<PastMonth> months)
-    {
-        APast.Visibility = months.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        if (months.Count == 0) { APast.IsExpanded = false; }
-        if (months.SequenceEqual(_past)) { return; }
-        _past = months;
-        APastRows.Children.Clear();
-        foreach (PastMonth month in months) { _ = APastRows.Children.Add(PastRow(month)); }
-        APastState.Text = string.Empty;   // what was copied is no longer what is on show
-        APastState.Visibility = Visibility.Collapsed;
-    }
-
-    private static EdgeRow PastRow(PastMonth month)
-    {
-        TextBlock title = new() { Text = month.Title };
-        title.SetResourceReference(StyleProperty, "Brand.Style.Text.Body");
-        TextBlock detail = new() { Text = month.Detail };
-        detail.SetResourceReference(StyleProperty, "Brand.Style.Text.Secondary");
-        return new EdgeRow { Gap = 12, Margin = new Thickness(0, 4, 0, 4), Children = { title, detail } };
-    }
-
-    /// <summary>Said when the past months are on the clipboard.</summary>
-    internal const string PastCopied = "Copied.";
-
-    /// <summary>Said when they are not: another program was using the clipboard.</summary>
-    internal const string PastNotCopied = "Could not copy. Try again.";
-
-    private void OnCopyPast(object sender, RoutedEventArgs e)
-    {
-        APastState.Visibility = Visibility.Visible;
-        LiveRegion.Say(APastState, CopyToClipboard(PastMonths.CopyText(_past)) ? PastCopied : PastNotCopied, always: true);   // again, if it is pressed again
-        APastState.UpdateLayout();   // it was not there a moment ago, and it is under the button, which may be at the foot of what is seen
-        APastState.BringIntoView();
-    }
-
-    /// <summary>Puts text on the clipboard; false when Windows would not (another program has it open). A test sets its own.</summary>
-    internal Func<string, bool> CopyToClipboard { get; set; } = text =>
-    {
-        if (TestCopyToClipboard is { } fake) { return fake(text); }
-        RealPc.Counts.Reached(RealPcSeam.Clipboard);
-        try { Clipboard.SetText(text); return true; }
-        catch (System.Runtime.InteropServices.ExternalException) { return false; }
-    };
-
-    /// <summary>Test override for <see cref="CopyToClipboard"/> in every window unless a test sets its own; null in the app.</summary>
-    internal static Func<string, bool>? TestCopyToClipboard { get; set; }
-
-    private static void Fill(StatTile tile, SnowflakeSummary.Figure figure)
+    /// <summary>Puts a figure into its tile, here and in Connections.</summary>
+    internal static void Fill(StatTile tile, SnowflakeSummary.Figure figure)
     {
         tile.Header = figure.Label;
         tile.Content = figure.Number;
@@ -365,12 +314,12 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Moves keyboard focus to the next button when the focused action button or Settings is hidden.
+    /// Moves keyboard focus to the next button when the focused action button, Settings or Connections is hidden.
     /// The first time an action is offered and nothing has focus, focuses it so Enter or Space does it.
     /// </summary>
-    private void KeepFocus(bool actionHadFocus, bool settingsHadFocus)
+    private void KeepFocus(bool actionHadFocus, bool settingsHadFocus, bool connectionsHadFocus)
     {
-        if ((actionHadFocus && !AAction.IsVisible) || (settingsHadFocus && !ASettings.IsVisible))
+        if ((actionHadFocus && !AAction.IsVisible) || (settingsHadFocus && !ASettings.IsVisible) || (connectionsHadFocus && !AConnections.IsVisible))
         {
             _ = (ASettings.IsVisible ? ASettings : AAbout).Focus();
             return;
@@ -837,6 +786,27 @@ public partial class MainWindow : Window
 
     private void OnAbout(object sender, RoutedEventArgs e) => ShowAbout();
 
+    private ConnectionsWindow? _connections;
+
+    /// <summary>Shows the Connections window; a test swaps it for one that opens nothing.</summary>
+    internal Action ShowConnections { get; set; } = null!;
+
+    private void OnConnections(object sender, RoutedEventArgs e) => ShowConnections();
+
+    private void OpenConnections()
+    {
+        if (_connections is { } open)
+        {
+            if (open.WindowState == WindowState.Minimized) { open.WindowState = WindowState.Normal; }
+            _ = open.Activate();   // already open: bring it forward, never a second
+            return;
+        }
+        _connections = new ConnectionsWindow { Owner = this };
+        if (_shown is { } view) { _connections.Apply(ConnectionNumbers.Of(view, CountsOn)); }
+        try { _ = ShowModal(_connections); }
+        finally { _connections = null; }
+    }
+
     /// <summary>
     /// Opens the download page in the browser: the "Needs an update" button, since only a newer version can read a state this one does not know.
     /// Same page and words as <see cref="RefusalFixes.InstallAgain"/>; a test swaps it.
@@ -1163,6 +1133,13 @@ public partial class MainWindow : Window
     {
         if (BringProgressForward()) { return; }
         ShowAbout();
+    }
+
+    /// <summary>Connections asked for from the tray: a run's progress window comes forward instead, as for About.</summary>
+    internal void ShowConnectionsFromTray()
+    {
+        if (BringProgressForward()) { return; }
+        ShowConnections();
     }
 
     internal void NoteNotInstalled() => _status.NoteNotInstalled();

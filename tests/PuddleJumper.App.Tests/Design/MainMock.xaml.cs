@@ -15,7 +15,7 @@ namespace PuddleJumper.App.Tests.Design;
 /// <param name="Headline">The state in a few words.</param>
 /// <param name="Line">One short line, or empty.</param>
 /// <param name="Action">The one button, or null for none.</param>
-/// <param name="Figures">Whether the two figures show (not before the first Start, nor where there is no reading).</param>
+/// <param name="Figures">Whether today's figure and the way to Connections show (not before the first Start, nor where there is no reading).</param>
 /// <param name="Learn">What the closed "Learn more" holds.</param>
 /// <param name="NoNumbers">Whether this Windows account sees no settings, and no numbers but the hourly ones: no Settings, and no time it was last looked at.</param>
 public sealed record MainMockState(string Name, SummaryLevel Level, string Headline, string Line, string? Action, bool Figures, string Learn, bool NoNumbers = false)
@@ -167,9 +167,6 @@ public partial class MainMock : UserControl
         bool none = state == MainMockState.Ready || state == MainMockState.Stopped;   // stopped before the month began, so nobody since
         AToday.Content = none ? "0" : state == MainMockState.Helping ? "8" : "5";
         AToday.Detail = none ? "0 KB data used" : "350 KB data used";
-        ASince.Header = "Connections this month";
-        ASince.Content = none ? "0" : state == MainMockState.Helping ? "44" : "41";
-        ASince.Detail = none ? "0 KB data used" : "4.6 MB data used";
         AUpdated.Text = state.NoNumbers ? string.Empty : "Checked 10:42 AM";   // when it was last looked at, in every state this account may see more of (figures or not)
         AAction.Visibility = state.Action is null ? Visibility.Hidden : Visibility.Visible;   // hidden as in the real window: the footer keeps its height
         AFooter.Visibility = state.Action is null && AUpdated.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;   // and no bar at all when it has nothing in it

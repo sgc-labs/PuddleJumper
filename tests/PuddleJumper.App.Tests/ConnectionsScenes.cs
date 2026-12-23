@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using PuddleJumper.Core;
+using PjConnections = PuddleJumper.App.ConnectionsWindow;
+
+namespace PuddleJumper.App.Tests;
+
+/// <summary>The Connections window as the app fills it: from a look at sharing, by the same rules.</summary>
+internal static class ConnectionsScenes
+{
+    /// <summary>A month that is over.</summary>
+    internal static readonly PastMonth November = new(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), 350, 12);
+
+    /// <summary>The first month of sharing, begun part of the way through.</summary>
+    internal static readonly PastMonth October = new(new DateOnly(2026, 10, 15), new DateOnly(2026, 10, 31), 4600, 1);
+
+    /// <summary>Where connections came from, one place not known.</summary>
+    internal static readonly CountryCount[] Countries = [new("IR", 40), new("RU", 25), new("CN", 9), new("??", 2)];
+
+    /// <summary>Everything the window can show at once: three people helped, two past months and the countries.</summary>
+    internal static readonly SnowflakeReading Full = new()
+    {
+        State = ProxyState.Running,
+        ClientsNow = 3,
+        NatType = "unrestricted",
+        BrokerOk = true,
+        BridgeOk = true,
+        DayConnections = 5,
+        PeriodConnections = 41,
+        DayKB = 350,
+        PeriodKB = 4600,
+        PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero),
+        PastMonths = [November, October],
+        Countries = Countries,
+    };
+
+    /// <summary>The window with a reading on show.</summary>
+    /// <param name="reading">The reading, or null for sharing that did not answer.</param>
+    /// <param name="countsOn">Whether the proxy counts by country.</param>
+    internal static PjConnections With(SnowflakeReading? reading, bool countsOn = true) => Show(new PjConnections(), reading, countsOn);
+
+    /// <summary>Shows a reading in a window that is already there.</summary>
+    internal static PjConnections Show(PjConnections w, SnowflakeReading? reading, bool countsOn = true)
+    {
+        w.Apply(ConnectionNumbers.Of(new ProxyStatus().Show(reading, DateTimeOffset.Now), countsOn));
+        return w;
+    }
+}

@@ -59,7 +59,8 @@ internal interface ITrayTimer : IDisposable
 /// <param name="About">Shows the main window, then the About window.</param>
 /// <param name="Exit">Closes Puddle Jumper.</param>
 /// <param name="PutRight">Shows the main window and starts sharing there where something has to be put right first, since Windows asks for permission.</param>
-internal sealed record TrayActions(Func<bool> WindowOpen, Action Open, Action Settings, Action About, Action Exit, Action? PutRight = null);
+/// <param name="Connections">Shows the main window, then the Connections window.</param>
+internal sealed record TrayActions(Func<bool> WindowOpen, Action Open, Action Settings, Action About, Action Exit, Action? PutRight = null, Action? Connections = null);
 
 /// <summary>What <see cref="TrayHost"/> reaches the outside through. <see cref="Real"/> is the real one; a test swaps each part.</summary>
 /// <param name="Icon">The icon in the tray.</param>

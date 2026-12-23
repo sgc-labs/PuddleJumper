@@ -28,11 +28,6 @@ public sealed partial class AccessibleNamesTests
         yield return ("main, ready", () => MainWith(Reading(ProxyState.Running)));
         yield return ("main, helping", () => MainWith(Reading(ProxyState.Running, people: 3)));
         yield return ("main, stricter network", () => MainWith(Reading(ProxyState.Running, nat: "moderate")));
-        yield return ("main, past months", () => MainWith(Reading(ProxyState.Running) with { PastMonths = [new PastMonth(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), 350, 12)] }, w =>
-        {
-            w.APast.IsExpanded = true;
-            w.APastCopy.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));   // and what it says when it has copied
-        }));
         yield return ("main, paused", () => MainWith(Reading(ProxyState.PausedByUser)));
         yield return ("main, warning", () => MainWith(Reading(ProxyState.Running, brokerOk: false)));
         yield return ("main, problem", () => MainWith(Reading(ProxyState.Error)));

@@ -180,6 +180,7 @@ public sealed partial class WindowLookTests
         Window[] windows =
         [
             main,
+            ConnectionsScenes.With(ConnectionsScenes.Full),
             new PjSettings(Now, 0),
             new PjAbout(_ => null, Path.GetTempPath(), () => true),
             new ConfirmWindow(PjMain.AppName, PuddleJumper.App.ConfirmWords.RemoveApp()),
@@ -232,10 +233,11 @@ public sealed partial class WindowLookTests
             PjSettings settings = Settings();
             PjMain main = Shown();
             main.ALearn.IsExpanded = true;   // what is behind Learn more is text too
-            main.APast.IsExpanded = true;
+            PuddleJumper.App.ConnectionsWindow connections = ConnectionsScenes.With(ConnectionsScenes.Full);
+            connections.APast.IsExpanded = true;
             settings.ASpeedInfo.IsChecked = true;   // and so is what is behind an "i"
             about.ASmallPrint.IsExpanded = true;   // and what is behind the small print
-            foreach (Window w in new Window[] { about, settings, main })
+            foreach (Window w in new Window[] { about, settings, main, connections })
             {
                 UseHighContrastColours(w);
                 Looks.ShowOutOfSight(w);
@@ -245,6 +247,7 @@ public sealed partial class WindowLookTests
                 (about, about.AWhat, about.ALegal),
                 (settings, settings.ALimitPeople, settings.ASpeedNote),
                 (main, Part(main, "AHeadline"), main.ADetails),
+                (connections, (FrameworkElement)((Panel)connections.APastRows.Children[0]).Children[0], connections.ACountries),
             ];
             foreach ((Window w, FrameworkElement primary, FrameworkElement secondary) in cases)
             {
@@ -261,6 +264,12 @@ public sealed partial class WindowLookTests
             about.Close();
             settings.Close();
             main.Close();
+
+            PuddleJumper.App.ConnectionsWindow connections = ConnectionsScenes.With(ConnectionsScenes.Full);
+            PjLooks.Dress(connections, theme);
+            connections.MaxHeight = height;
+            CheckFits(connections, where + " Connections", scale, theme, [connections.AClose], connections.AScroll);
+            connections.Close();
         }
     });
 
@@ -398,7 +407,9 @@ public sealed partial class WindowLookTests
             ProgressWindow progress = new();
             PjLooks.Dress(progress, theme);
             progress.End(new ElevatedResult(false, "The proxy could not be set up because Windows would not let the helper start, so nothing was changed.", Undone: true));
-            foreach (Window w in new Window[] { about, settings, main, progress })
+            PuddleJumper.App.ConnectionsWindow connections = ConnectionsScenes.With(ConnectionsScenes.Full);
+            PjLooks.Dress(connections, theme);
+            foreach (Window w in new Window[] { about, settings, main, connections, progress })
             {
                 Lengthen(w);
                 CheckNothingRunsOff(w, theme + " " + w.GetType().Name);

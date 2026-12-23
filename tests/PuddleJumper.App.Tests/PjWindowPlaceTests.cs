@@ -66,13 +66,13 @@ public sealed partial class PjWindowPlaceTests : IDisposable
     }
 
     [Fact]
-    public void OnlyMainSettingsAndAboutAreRemembered() => Sta.Run(() =>
+    public void OnlyTheAppsFourWindowsAreRemembered() => Sta.Run(() =>
     {
         Assert.Equal("main", Placement.GetRemembers(new PjMain()));
         Assert.Equal("about", Placement.GetRemembers(new PjAbout(_ => null, Path.GetTempPath(), () => true)));
         string[] remembered = [.. Directory.GetFiles(Repo.File("src/PuddleJumper.App"), "*Window.xaml")
             .Where(f => File.ReadAllText(f).Contains("Placement.Remembers=", StringComparison.Ordinal)).Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal)];
-        Assert.Equal(["AboutWindow.xaml", "MainWindow.xaml", "SettingsWindow.xaml"], remembered);
+        Assert.Equal(["AboutWindow.xaml", "ConnectionsWindow.xaml", "MainWindow.xaml", "SettingsWindow.xaml"], remembered);
     });
 
     [Fact]

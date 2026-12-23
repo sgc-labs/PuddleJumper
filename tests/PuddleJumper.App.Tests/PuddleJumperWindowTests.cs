@@ -357,7 +357,7 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
-    public void ARunningProxyShowsHelpingTheTwoTilesAndLearnMore() => Sta.Run(() =>
+    public void ARunningProxyShowsHelpingTodayAndLearnMore() => Sta.Run(() =>
     {
         var w = new PjWindow();
         w.Apply(Reading(), Taken);
@@ -365,13 +365,11 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal("Sharing is working.", w.AHero.Line);
         Assert.Equal(SummaryLevel.Good, w.AHero.Level);
         Assert.Equal(Visibility.Visible, w.AFigures.Visibility);
-        Assert.True(System.Windows.Controls.Grid.GetIsSharedSizeScope(w.AFigures), "the two tiles share their row heights, so their figures stand level");
         Assert.Equal("Connections today", w.AToday.Header);
         Assert.Equal("8", w.AToday.Content);                 // 5 ended and the 3 people connected now: never fewer than the headline
         Assert.Equal("350 KB data used", w.AToday.Detail);
         Assert.Equal("8 connections today, 350 KB data used", AutomationProperties.GetName(w.AToday));
-        Assert.Equal("Connections this month", w.ASince.Header);   // counting from the period start, which is the month
-        Assert.Equal("44", w.ASince.Content);
+        Assert.True(w.AConnections.Visibility == Visibility.Visible, "the way to the other numbers");
         Assert.Equal(Visibility.Visible, w.ALearn.Visibility);
         Assert.False(w.ALearn.IsExpanded);   // closed until the person opens it
         Assert.Equal(SnowflakeSummary.WorkingMore, w.ADetails.Text);
@@ -1346,7 +1344,7 @@ public sealed class PuddleJumperWindowTests
     public void TheLongestStateFitsAndTheRestScrolls() => Sta.Run(() =>
     {
         PjWindow w = new();
-        w.Apply(Reading() with { BrokerOk = false, ClientsNow = 0 }, Taken);   // a warning with its line, the two figures and the longest explanation
+        w.Apply(Reading() with { BrokerOk = false, ClientsNow = 0 }, Taken);   // a warning with its line, today's figure and the longest explanation
         Looks.ShowOutOfSight(w);   // at its usual size: a small real screen would hold it to less
         System.Windows.Controls.ScrollViewer scroll = w.AScroll;
         Point bottom = w.AFigures.TranslatePoint(new Point(0, w.AFigures.ActualHeight), scroll);

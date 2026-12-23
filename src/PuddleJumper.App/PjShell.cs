@@ -13,6 +13,9 @@ internal interface IMainWindowHost : IShellWindow
     /// <summary>Shows the About window over it, or brings forward the progress window a run has up over it.</summary>
     void ShowAbout();
 
+    /// <summary>Shows the Connections window over it, or brings forward the progress window a run has up over it.</summary>
+    void ShowConnections();
+
     /// <summary>Shows the settings over it (when a proxy is set up), or brings forward the progress window a run has up over it or over Settings.</summary>
     void OpenSettings();
 
@@ -62,7 +65,8 @@ internal static class PjShell
             () => shell.ShowWindowThen(w => w.OpenSettings()),
             () => shell.ShowWindowThen(w => w.ShowAbout()),
             shell.CloseApp,
-            () => shell.ShowWindowThen(w => w.PutRight()));   // Windows' permission question and the progress window belong over the window, not over nothing
+            () => shell.ShowWindowThen(w => w.PutRight()),   // Windows' permission question and the progress window belong over the window, not over nothing
+            () => shell.ShowWindowThen(w => w.ShowConnections()));
     }
 }
 
@@ -101,6 +105,9 @@ internal sealed class MainWindowHost : IMainWindowHost
 
     /// <inheritdoc />
     public void ShowAbout() => _window.ShowAboutFromTray();
+
+    /// <inheritdoc />
+    public void ShowConnections() => _window.ShowConnectionsFromTray();
 
     /// <inheritdoc />
     public void OpenSettings() => _ = _window.OpenSettingsAsync();

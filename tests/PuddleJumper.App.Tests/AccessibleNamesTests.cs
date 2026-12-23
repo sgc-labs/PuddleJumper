@@ -41,7 +41,7 @@ public sealed partial class AccessibleNamesTests
     };
 
     /// <summary>Every window the app builds, in every state it has: the name of the window with how it was made, and what makes it.</summary>
-    private static IEnumerable<(string Name, Func<Window> Make)> Windows() => [.. MainWindows(), .. SettingsWindows(), .. AboutWindows(), .. DialogWindows()];
+    private static IEnumerable<(string Name, Func<Window> Make)> Windows() => [.. MainWindows(), .. ConnectionsWindows(), .. SettingsWindows(), .. AboutWindows(), .. DialogWindows()];
 
     private static void Collect(string window, AutomationPeer? peer, string path, List<string> bad, ref int seen)
     {

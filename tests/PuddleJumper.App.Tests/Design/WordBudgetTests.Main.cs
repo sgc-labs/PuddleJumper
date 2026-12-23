@@ -62,7 +62,6 @@ public sealed partial class WordBudgetTests
     private static readonly Dictionary<string, SnowflakeReading?> RealStates = new()
     {
         ["ready"] = Counted(ProxyState.Running),
-        ["ready, past months"] = Counted(ProxyState.Running) with { PastMonths = [new PastMonth(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), 350, 12)] },   // closed, as it opens: its two words
         ["limited"] = Counted(ProxyState.Running, nat: "moderate"),
         ["helping"] = Counted(ProxyState.Running, people: 3),
         ["helping, limited"] = Counted(ProxyState.Running, nat: "moderate", people: 3),
@@ -131,7 +130,6 @@ public sealed partial class WordBudgetTests
     [InlineData("limited", 34)]
     [InlineData("helping", 32)]
     [InlineData("helping, limited", 36)]
-    [InlineData("ready, past months", 34)]
     [InlineData("stopped", 36)]
     [InlineData("warning", 35)]
     [InlineData("warning, helping", 35)]
