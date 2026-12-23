@@ -668,13 +668,56 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.DoesNotContain("please report", s.More, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
-    public void ADataLimitPauseNamesBothMidnightAndANewMonth()
+    private const string MonthUsed = "This month's data limit is used up.", ShareUsed = "Today's share of the data limit is used.", ALimit = "A data limit is reached.";
+
+    private static SnowflakeSummary AtTotals(string state, long monthKB, long dayKB, long capKB) => Summary(state,
+        "month_kb{dir=\"in\"} 1200", "month_kb{dir=\"in\"} 1000", "month_kb{dir=\"out\"} 3400", $"month_kb{{dir=\"out\"}} {monthKB - 1000}",
+        "day_kb{dir=\"in\"} 100", "day_kb{dir=\"in\"} 100", "day_kb{dir=\"out\"} 250", $"day_kb{{dir=\"out\"}} {dayKB - 100}",
+        "cap_kb 100000000", $"cap_kb {capKB}");
+
+    /// <summary>The host reports paused_cap for the month's limit and for a day's share of it, so the totals say which, as <c>CapHit</c> does (state.go).</summary>
+    [Theory]
+    [InlineData(1_200_000, 500, MonthUsed)]
+    [InlineData(1_000_000, 500, MonthUsed)]      // exactly the limit
+    [InlineData(1_000_000, 33_333, MonthUsed)]   // both: the month's holds past midnight
+    [InlineData(999_999, 33_333, ShareUsed)]     // exactly the share, a thirtieth rounded down
+    [InlineData(400_000, 40_000, ShareUsed)]
+    [InlineData(999_999, 33_332, ALimit)]        // neither: a new day, month or limit has just begun
+    public void ADataLimitPauseSaysWhichLimitItIsAndWhenItEnds(long monthKB, long dayKB, string line)
     {
-        // the host reports paused_cap for the month's limit and for a day's share of it ("Spread it across the month"), so the sentence is true of both
-        SnowflakeSummary s = Summary("paused_cap");
-        Assert.Equal("The data limit is used up.", s.Line);
-        Assert.Equal("It continues at midnight, or when the next month starts.", s.More);   // not tied to the spread: the month's limit can be the one used up with it on
+        Assert.Equal(33_333, SnowflakeSettings.DailyShareKB(1));
+        SnowflakeSummary s = AtTotals("paused_cap", monthKB, dayKB, 1_000_000);
+        Assert.Equal((SummaryLevel.Paused, "Paused for now", line), (s.Level, s.Headline, s.Line));
+        Assert.Equal(line switch
+        {
+            MonthUsed => "It continues when the next month starts.",
+            ShareUsed => "It continues at midnight.",
+            _ => "It continues at midnight, or when the next month starts.",
+        }, s.More);
+        Assert.InRange(s.Line.Split(' ').Length, 1, 8);
+    }
+
+    /// <summary>With the spread off the host pauses only for the month's limit: a day past a thirtieth of it is not a limit, before the pause or in it. The page does not carry the setting.</summary>
+    [Fact]
+    public void WithTheSpreadOffOnlyTheMonthsLimitIsNamed()
+    {
+        SnowflakeSummary running = AtTotals("running", 950_000, 900_000, 1_000_000);
+        Assert.DoesNotContain("limit", running.Headline + running.Line + running.More, StringComparison.OrdinalIgnoreCase);
+        SnowflakeSummary paused = AtTotals("paused_cap", 1_000_000, 950_000, 1_000_000);
+        Assert.Equal(MonthUsed, paused.Line);
+        Assert.DoesNotContain("midnight", paused.More, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void ADataLimitPauseWithoutTheTotalsNamesNeither()
+    {
+        SnowflakeSummary noTotals = Summary("paused_cap", "sgc_snowflake_month_kb", "x_month_kb", "sgc_snowflake_day_kb", "x_day_kb");
+        SnowflakeSummary noLimit = Summary("paused_cap", "sgc_snowflake_cap_kb 100000000", "x_cap_kb 1");
+        foreach (SnowflakeSummary s in new[] { noTotals, noLimit, AtTotals("paused_cap", 4600, 350, 0) })
+        {
+            Assert.Equal(ALimit, s.Line);
+            Assert.Equal("It continues at midnight, or when the next month starts.", s.More);
+        }
     }
 
     // ---- pause on a metered connection

@@ -47,11 +47,24 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     internal const string UnreachableLine = "People cannot reach this PC just now.";
 
     /// <summary>
-    /// Learn more for a pause at the data limit. The host reports the same state when the month's limit is used and when, with
-    /// "Spread it across the month" on, only the day's share is, so the app cannot tell which (<c>docs\proxy-host-facts.md</c>).
-    /// The text names both and ties neither to that setting: with it on, the month's limit can still be the one that is used up.
+    /// Learn more for a pause at a data limit when the reading does not say which one: true of the month's limit and of the day's share.
     /// </summary>
     internal const string PausedByCapMore = "It continues at midnight, or when the next month starts.";
+
+    /// <summary>
+    /// A pause at a data limit. The host reports one state for the month's limit and for the day's share of it ("Spread it across the month"), so
+    /// the totals beside it decide, in the order of <c>CapHit</c> in snowflake\host\state.go: the month first, then the day's thirtieth, rounded down.
+    /// Neither holds when the totals are missing or a new day or month has just begun: then the words are true of both. After a change in Settings the
+    /// host may report the old state beside the new limit for a moment, so the words can name the wrong one until the next reading.
+    /// </summary>
+    private static SnowflakeSummary PausedByCap(SnowflakeReading r)
+    {
+        const string headline = "Paused for now";
+        long share = r.CapKB / 30;
+        if (r.CapKB > 0 && r.PeriodKB >= r.CapKB) { return new(SummaryLevel.Paused, headline, "This month's data limit is used up.") { More = "It continues when the next month starts." }; }
+        if (share > 0 && r.DayKB >= share) { return new(SummaryLevel.Paused, headline, "Today's share of the data limit is used.") { More = "It continues at midnight." }; }
+        return new(SummaryLevel.Paused, headline, "A data limit is reached.") { More = PausedByCapMore };
+    }
 
     /// <summary>
     /// Learn more for a pause on a metered connection: when sharing continues, and where the choice is
@@ -271,7 +284,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
             ProxyState.PausedByUser => Stopped(reading.Stop),
             ProxyState.PausedOnBattery => new(SummaryLevel.Paused, "Paused on battery", "It continues when this PC is plugged in."),
             ProxyState.PausedOnMetered => new(SummaryLevel.Paused, "Paused", "This is a limited-data connection.") { More = PausedOnMeteredMore },
-            ProxyState.PausedByCap => new(SummaryLevel.Paused, "Paused for now", "The data limit is used up.") { More = PausedByCapMore },
+            ProxyState.PausedByCap => PausedByCap(reading),
             ProxyState.Off => SwitchedOff,
             ProxyState.Error => new(SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.")
             {

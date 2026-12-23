@@ -17,7 +17,7 @@ Source: `snowflake\host\*.go` (host.go, status.go, metrics.go, state.go, logcap.
 | paused_user | stopped by the person, through the service manager's pause; kept through a restart (below) |
 | paused_battery | on battery; continues by itself about 60 s after mains returns |
 | paused_metered | `PauseOnMetered=1` and Windows says the connection is metered; continues by itself (below) |
-| paused_cap | the data cap for the period is used; continues when the next period starts, or when the cap is raised |
+| paused_cap | the data cap for the period, or the day's share of it, is used; continues when the next period or day starts, or when the cap is raised |
 | off | `Enabled=0` in the conf; also shown for an instant at shutdown |
 | error | the run died; the host retries by itself after 5 minutes (`errorRetry`) inside the same process |
 
@@ -33,7 +33,7 @@ Source: `snowflake\host\*.go` (host.go, status.go, metrics.go, state.go, logcap.
 - `CapSpread=1` in `snowflake.conf` adds a daily allowance to the monthly cap. The value is 0 or 1. It is off unless given, and written only when on. The allowance is `DailyShareKB`: the cap in KB divided by 30, rounded down (`state.go`). A 100 GB cap gives 3,333,333 KB; a 1 GB cap gives 33,333 KB. Once the local day's traffic, in and out together, reaches it, the host pauses the proxy until local midnight. `sgc_snowflake_state` then says `paused_cap`, the same as for the month's cap. It does nothing while `CapGB=0`.
 - It uses the day totals the host always keeps (`sgc_snowflake_day_kb`). So nothing new is stored and no metric was added. The metrics page, and so the golden pages, are unchanged. Switching it on part-way through a day counts what that day has already carried. The model is the Tor Project's advice for a small allowance: a thirtieth a day, so the month is not used up in the first days.
 - The month's cap also holds on its own. Thirty days of the daily share are at most the cap. A 31-day period can use one more day's share, and then the month's cap is what ends it. When both are reached, the log names the month's cap.
-- The state is the same for both, so the app cannot tell a day from a month. It says both: "It continues at midnight, or when the next month starts." The older sentence, "continues by itself when a new period starts", was untrue of a day's share. A day's share ends at local midnight.
+- The state is the same for both. The app tells them apart by the totals on the same page: the month's total at the cap is the month's limit, otherwise the day's total at its thirtieth is the day's share. When neither holds (totals missing, or a new day or month just begun) it says both: "It continues at midnight, or when the next month starts." For a moment after a change in Settings the page can hold the old state and the new cap, so the wrong one can be named until the next reading. The older sentence, "continues by itself when a new period starts", was untrue of a day's share. A day's share ends at local midnight.
 - A proxy program built before this change refuses a `snowflake.conf` that has the line, as an unknown key. The host keeps its previous settings and says so in its log. The helper sees that the new file was not taken and puts the old one back. A proxy set up by an earlier build keeps that program until an install of a newer Puddle Jumper, or Start sharing, replaces it.
 
 ## Metered connections (`PauseOnMetered` in `snowflake.conf`, issue sgc-labs/PuddleJumper#23)
