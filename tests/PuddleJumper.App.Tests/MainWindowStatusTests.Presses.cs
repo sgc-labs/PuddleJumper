@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Windows;
+using System.Windows.Controls;
+using PuddleJumper.Core;
+using PjWindow = PuddleJumper.App.MainWindow;
+
+namespace PuddleJumper.App.Tests;
+
+/// <summary>What the window says after every answer to Start sharing and Stop sharing, and after a fault in the middle of one.</summary>
+public sealed partial class MainWindowStatusTests
+{
+    [Fact]
+    public void EveryPressInTheWindowEndsAsListed() => Sta.Run(() => PressCase.AssertAsListed("Presses.window.txt", PressInTheWindow));
+
+    private static List<string> PressInTheWindow(PressCase one)
+    {
+        Sta.UseDispatcherContext();
+        List<string> lines = [];
+        DateTimeOffset now = PressCase.Began;
+        bool pressed = false;
+        PjWindow w = null!;
+        w = new(new ProxyStatus { HasShared = () => true })
+        {
+            Clock = () => now,
+            Settle = TimeSpan.Zero,
+            Read = _ =>
+            {
+                if (pressed && lines.Count == 1) { lines.Add("at once: " + Shown(w)); }
+                return Task.FromResult(one.Reading(pressed));
+            },
+            Probe = _ => Task.FromResult(one.Service(pressed)),
+            Details = (_, _) => Task.FromResult(one.Details(pressed)),
+            ReadSharingProgram = _ => Task.FromResult(pressed ? one.Program : SharingProgramState.UpToDate),
+            RunAction = (_, _) => { pressed = true; return Task.FromResult(one.Result); },
+        };
+        Poll(w);
+        if (!one.Early)
+        {
+            now += ProxyStatus.SignInGrace + TimeSpan.FromSeconds(1);
+            Poll(w);
+        }
+        lines.Add("before: " + Shown(w));
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        lines.Add("after the look: " + Shown(w));
+        Poll(w);
+        lines.Add("a look later: " + Shown(w));
+        w.Close();
+        return lines;
+    }
+
+    private static string Shown(PjWindow w)
+    {
+        IEnumerable<Button> shown = new[] { w.AAction, w.ASecond }.Where(b => b.Visibility == Visibility.Visible);
+        string buttons = string.Join(", ", shown.Select(b => b.Content));
+        return $"{w.AHero.Headline} | {w.AHero.Line} | {(buttons.Length == 0 ? "no button" : buttons)}";
+    }
+
+    /// <summary>No "Starting up" is left behind by a press that Windows did not take: the tray draws from the same status.</summary>
+    [Theory]
+    [InlineData(PressFault.TheRequestThrows)]
+    [InlineData(PressFault.TheLookThrows)]
+    [InlineData(PressFault.ClosedDuringTheRequest)]
+    [InlineData(PressFault.ClosedDuringTheWait)]
+    public void AFaultInAStartInTheWindowTakesStartingUpBack(PressFault fault) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        ProxyStatus status = new() { HasShared = () => true };
+        bool pressed = false;
+        PjWindow w = null!;
+        w = new(status)
+        {
+            Clock = () => Taken,
+            Settle = fault == PressFault.ClosedDuringTheWait ? TimeSpan.FromHours(1) : TimeSpan.Zero,
+            Read = _ => LookAs<SnowflakeReading?>(null),
+            Probe = _ => LookAs(ControlResult.NotRunning),
+            RunAction = async (_, cancel) =>
+            {
+                pressed = true;
+                Assert.Equal("Starting up", status.Current!.Summary.Headline);
+                if (fault == PressFault.TheRequestThrows) { throw new InvalidOperationException("planted"); }
+                if (fault == PressFault.ClosedDuringTheRequest) { await Task.Delay(Timeout.Infinite, cancel); }
+                return ControlResult.Failed;
+            },
+        };
+        Poll(w);
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => pressed));
+        if (fault is PressFault.ClosedDuringTheRequest or PressFault.ClosedDuringTheWait) { w.Close(); }
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.NotEqual("Starting up", status.Current!.Summary.Headline);
+        Assert.Equal(ControlAction.Start, status.Current.Action);
+        w.Close();
+
+        Task<T> LookAs<T>(T found) =>
+            pressed && fault == PressFault.TheLookThrows ? throw new InvalidOperationException("planted") : Task.FromResult(found);
+    });
+}
+
+/// <summary>What goes wrong in the middle of a press.</summary>
+public enum PressFault
+{
+    TheRequestThrows,
+    TheLookThrows,
+    ClosedDuringTheRequest,
+    ClosedDuringTheWait,
+}

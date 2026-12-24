@@ -1,0 +1,378 @@
+Start Done, early, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Starting up | no choice | says nothing
+  after the look: Starting up | no choice | says nothing
+  a look later: Starting up | no choice | says nothing
+Start Done, early
+  not offered
+Start Done, later, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Starting up | no choice | says nothing
+  after the look: Starting up | no choice | says nothing
+  a look later: Starting up | no choice | says nothing
+Start Done, later
+  before: Not running | Start sharing | says nothing
+  at once: Starting up | no choice | says nothing
+  after the look: Starting up | no choice | says nothing
+  a look later: Starting up | no choice | says nothing
+Start NotAllowed, early, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Stopped | Start sharing | says Windows does not let this account do that.
+  after the look: Stopped | Start sharing | says Windows does not let this account do that.
+  a look later: Stopped | Start sharing | says Windows does not let this account do that.
+Start NotAllowed, early
+  not offered
+Start NotAllowed, later, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Stopped | Start sharing | says Windows does not let this account do that.
+  after the look: Stopped | Start sharing | says Windows does not let this account do that.
+  a look later: Stopped | Start sharing | says Windows does not let this account do that.
+Start NotAllowed, later
+  before: Not running | Start sharing | says nothing
+  at once: Not running | Start sharing | says Windows does not let this account do that.
+  after the look: Not running | Start sharing | says Windows does not let this account do that.
+  a look later: Not running | Start sharing | says Windows does not let this account do that.
+Start NotInstalled, early, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Stopped | Start sharing | says Sharing is missing from this PC.
+  after the look: Ready to start | no choice | says Sharing is missing from this PC.
+  a look later: Ready to start | no choice | says Sharing is missing from this PC.
+Start NotInstalled, early
+  not offered
+Start NotInstalled, later, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Stopped | Start sharing | says Sharing is missing from this PC.
+  after the look: Ready to start | no choice | says Sharing is missing from this PC.
+  a look later: Ready to start | no choice | says Sharing is missing from this PC.
+Start NotInstalled, later
+  before: Not running | Start sharing | says nothing
+  at once: Not running | Start sharing | says Sharing is missing from this PC.
+  after the look: Ready to start | no choice | says Sharing is missing from this PC.
+  a look later: Ready to start | no choice | says Sharing is missing from this PC.
+Start NotRunning, early, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Stopped | Start sharing | says Sharing is not running right now.
+  after the look: Stopped | Start sharing | says Sharing is not running right now.
+  a look later: Stopped | Start sharing | says Sharing is not running right now.
+Start NotRunning, early
+  not offered
+Start NotRunning, later, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Stopped | Start sharing | says Sharing is not running right now.
+  after the look: Stopped | Start sharing | says Sharing is not running right now.
+  a look later: Stopped | Start sharing | says Sharing is not running right now.
+Start NotRunning, later
+  before: Not running | Start sharing | says nothing
+  at once: Not running | Start sharing | says Sharing is not running right now.
+  after the look: Not running | Start sharing | says Sharing is not running right now.
+  a look later: Not running | Start sharing | says Sharing is not running right now.
+Start Changing, early, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Starting up | no choice | says nothing
+  after the look: Starting up | no choice | says nothing
+  a look later: Starting up | no choice | says nothing
+Start Changing, early
+  not offered
+Start Changing, later, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Starting up | no choice | says nothing
+  after the look: Starting up | no choice | says nothing
+  a look later: Starting up | no choice | says nothing
+Start Changing, later
+  before: Not running | Start sharing | says nothing
+  at once: Starting up | no choice | says nothing
+  after the look: Starting up | no choice | says nothing
+  a look later: Starting up | no choice | says nothing
+Start Paused, early, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Stopped | Start sharing | says Puddle Jumper could not do that. Try again.
+  after the look: Stopped | Start sharing | says Puddle Jumper could not do that. Try again.
+  a look later: Stopped | Start sharing | says Puddle Jumper could not do that. Try again.
+Start Paused, early
+  not offered
+Start Paused, later, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Stopped | Start sharing | says Puddle Jumper could not do that. Try again.
+  after the look: Stopped | Start sharing | says Puddle Jumper could not do that. Try again.
+  a look later: Stopped | Start sharing | says Puddle Jumper could not do that. Try again.
+Start Paused, later
+  before: Not running | Start sharing | says nothing
+  at once: Not running | Start sharing | says Puddle Jumper could not do that. Try again.
+  after the look: Not running | Start sharing | says Puddle Jumper could not do that. Try again.
+  a look later: Not running | Start sharing | says Puddle Jumper could not do that. Try again.
+Start Refused, early, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Stopped | Start sharing | says Sharing did not start. Try again shortly.
+  after the look: Stopped | Start sharing | says Sharing did not start. Try again shortly.
+  a look later: Stopped | Start sharing | says Sharing did not start. Try again shortly.
+Start Refused, early
+  not offered
+Start Refused, later, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Stopped | Start sharing | says Sharing did not start. Try again shortly.
+  after the look: Stopped | Start sharing | says Sharing did not start. Try again shortly.
+  a look later: Stopped | Start sharing | says Sharing did not start. Try again shortly.
+Start Refused, later
+  before: Not running | Start sharing | says nothing
+  at once: Not running | Start sharing | says Sharing did not start. Try again shortly.
+  after the look: Not running | Start sharing | says Sharing did not start. Try again shortly.
+  a look later: Not running | Start sharing | says Sharing did not start. Try again shortly.
+Start Failed, early, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Stopped | Start sharing | says Puddle Jumper could not do that. Try again.
+  after the look: Stopped | Start sharing | says Puddle Jumper could not do that. Try again.
+  a look later: Stopped | Start sharing | says Puddle Jumper could not do that. Try again.
+Start Failed, early
+  not offered
+Start Failed, later, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Stopped | Start sharing | says Puddle Jumper could not do that. Try again.
+  after the look: Stopped | Start sharing | says Puddle Jumper could not do that. Try again.
+  a look later: Stopped | Start sharing | says Puddle Jumper could not do that. Try again.
+Start Failed, later
+  before: Not running | Start sharing | says nothing
+  at once: Not running | Start sharing | says Puddle Jumper could not do that. Try again.
+  after the look: Not running | Start sharing | says Puddle Jumper could not do that. Try again.
+  a look later: Not running | Start sharing | says Puddle Jumper could not do that. Try again.
+Start ProgramMissing, early, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Stopped | Start sharing | says Snowflake is missing from this PC.
+  after the look: Stopped | Start sharing | says Snowflake is missing from this PC.
+  a look later: Stopped | Start sharing | says Snowflake is missing from this PC.
+Start ProgramMissing, early
+  not offered
+Start ProgramMissing, later, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Stopped | Start sharing | says Snowflake is missing from this PC.
+  after the look: Stopped | Start sharing | says Snowflake is missing from this PC.
+  a look later: Stopped | Start sharing | says Snowflake is missing from this PC.
+Start ProgramMissing, later
+  before: Not running | Start sharing | says nothing
+  at once: Not running | Start sharing | says Snowflake is missing from this PC.
+  after the look: Not running | Start sharing | says Snowflake is missing from this PC.
+  a look later: Not running | Start sharing | says Snowflake is missing from this PC.
+Start ProgramMissing (NeedsRepair), early, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Stopped | Start sharing | says Snowflake is missing from this PC.
+  after the look: Not running | Start sharing | says Snowflake is missing from this PC.
+  a look later: Not running | Start sharing | says Snowflake is missing from this PC.
+Start ProgramMissing (NeedsRepair), early
+  not offered
+Start ProgramMissing (NeedsRepair), later, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Stopped | Start sharing | says Snowflake is missing from this PC.
+  after the look: Not running | Start sharing | says Snowflake is missing from this PC.
+  a look later: Not running | Start sharing | says Snowflake is missing from this PC.
+Start ProgramMissing (NeedsRepair), later
+  before: Not running | Start sharing | says nothing
+  at once: Not running | Start sharing | says Snowflake is missing from this PC.
+  after the look: Not running | Start sharing | says Snowflake is missing from this PC.
+  a look later: Not running | Start sharing | says Snowflake is missing from this PC.
+Start ProgramMissing (NotSetUp), early, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Stopped | Start sharing | says Snowflake is missing from this PC.
+  after the look: Not running | Start sharing | says Snowflake is missing from this PC.
+  a look later: Not running | Start sharing | says Snowflake is missing from this PC.
+Start ProgramMissing (NotSetUp), early
+  not offered
+Start ProgramMissing (NotSetUp), later, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Stopped | Start sharing | says Snowflake is missing from this PC.
+  after the look: Not running | Start sharing | says Snowflake is missing from this PC.
+  a look later: Not running | Start sharing | says Snowflake is missing from this PC.
+Start ProgramMissing (NotSetUp), later
+  before: Not running | Start sharing | says nothing
+  at once: Not running | Start sharing | says Snowflake is missing from this PC.
+  after the look: Not running | Start sharing | says Snowflake is missing from this PC.
+  a look later: Not running | Start sharing | says Snowflake is missing from this PC.
+Start ProgramBlocked, early, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Stopped | Start sharing | says Your antivirus stopped Snowflake from starting.
+  after the look: Blocked by your antivirus | no choice | says Your antivirus stopped Snowflake from starting.
+  a look later: Blocked by your antivirus | no choice | says Your antivirus stopped Snowflake from starting.
+Start ProgramBlocked, early
+  not offered
+Start ProgramBlocked, later, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Stopped | Start sharing | says Your antivirus stopped Snowflake from starting.
+  after the look: Blocked by your antivirus | no choice | says Your antivirus stopped Snowflake from starting.
+  a look later: Blocked by your antivirus | no choice | says Your antivirus stopped Snowflake from starting.
+Start ProgramBlocked, later
+  before: Not running | Start sharing | says nothing
+  at once: Not running | Start sharing | says Your antivirus stopped Snowflake from starting.
+  after the look: Blocked by your antivirus | no choice | says Your antivirus stopped Snowflake from starting.
+  a look later: Blocked by your antivirus | no choice | says Your antivirus stopped Snowflake from starting.
+Start SwitchedOff, early, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Stopped | Start sharing | says Sharing is switched off on this PC.
+  after the look: Switched off | Start sharing | says Sharing is switched off on this PC.
+  a look later: Switched off | Start sharing | says Sharing is switched off on this PC.
+Start SwitchedOff, early
+  not offered
+Start SwitchedOff, later, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Stopped | Start sharing | says Sharing is switched off on this PC.
+  after the look: Switched off | Start sharing | says Sharing is switched off on this PC.
+  a look later: Switched off | Start sharing | says Sharing is switched off on this PC.
+Start SwitchedOff, later
+  before: Not running | Start sharing | says nothing
+  at once: Not running | Start sharing | says Sharing is switched off on this PC.
+  after the look: Switched off | Start sharing | says Sharing is switched off on this PC.
+  a look later: Switched off | Start sharing | says Sharing is switched off on this PC.
+Start DidNotStart, early, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Sharing did not start | Start sharing | says Sharing did not start.
+  after the look: Sharing did not start | Start sharing | says Sharing did not start.
+  a look later: Sharing did not start | Start sharing | says Sharing did not start.
+Start DidNotStart, early
+  not offered
+Start DidNotStart, later, stop on file
+  before: Stopped | Start sharing | says nothing
+  at once: Sharing did not start | Start sharing | says Sharing did not start.
+  after the look: Sharing did not start | Start sharing | says Sharing did not start.
+  a look later: Sharing did not start | Start sharing | says Sharing did not start.
+Start DidNotStart, later
+  before: Not running | Start sharing | says nothing
+  at once: Sharing did not start | Start sharing | says Sharing did not start.
+  after the look: Sharing did not start | Start sharing | says Sharing did not start.
+  a look later: Sharing did not start | Start sharing | says Sharing did not start.
+Stop Done, early
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  a look later: Stopped | Start sharing | says nothing
+Stop Done, later
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  a look later: Stopped | Start sharing | says nothing
+Stop NotAllowed, early
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Windows does not let this account do that.
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Windows does not let this account do that.
+  a look later: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Windows does not let this account do that.
+Stop NotAllowed, later
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Windows does not let this account do that.
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Windows does not let this account do that.
+  a look later: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Windows does not let this account do that.
+Stop NotInstalled, early
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing is missing from this PC.
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing is missing from this PC.
+  a look later: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing is missing from this PC.
+Stop NotInstalled, later
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing is missing from this PC.
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing is missing from this PC.
+  a look later: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing is missing from this PC.
+Stop NotRunning, early
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing is not running right now.
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing is not running right now.
+  a look later: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing is not running right now.
+Stop NotRunning, later
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing is not running right now.
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing is not running right now.
+  a look later: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing is not running right now.
+Stop Changing, early
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Puddle Jumper could not do that. Try again.
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Puddle Jumper could not do that. Try again.
+  a look later: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Puddle Jumper could not do that. Try again.
+Stop Changing, later
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Puddle Jumper could not do that. Try again.
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Puddle Jumper could not do that. Try again.
+  a look later: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Puddle Jumper could not do that. Try again.
+Stop Paused, early
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Puddle Jumper could not do that. Try again.
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Puddle Jumper could not do that. Try again.
+  a look later: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Puddle Jumper could not do that. Try again.
+Stop Paused, later
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Puddle Jumper could not do that. Try again.
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Puddle Jumper could not do that. Try again.
+  a look later: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Puddle Jumper could not do that. Try again.
+Stop Refused, early
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing was not stopped. Try again shortly.
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing was not stopped. Try again shortly.
+  a look later: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing was not stopped. Try again shortly.
+Stop Refused, later
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing was not stopped. Try again shortly.
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing was not stopped. Try again shortly.
+  a look later: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing was not stopped. Try again shortly.
+Stop Failed, early
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Puddle Jumper could not do that. Try again.
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Puddle Jumper could not do that. Try again.
+  a look later: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Puddle Jumper could not do that. Try again.
+Stop Failed, later
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Puddle Jumper could not do that. Try again.
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Puddle Jumper could not do that. Try again.
+  a look later: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Puddle Jumper could not do that. Try again.
+Stop ProgramMissing, early
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Snowflake is missing from this PC.
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Snowflake is missing from this PC.
+  a look later: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Snowflake is missing from this PC.
+Stop ProgramMissing, later
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Snowflake is missing from this PC.
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Snowflake is missing from this PC.
+  a look later: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Snowflake is missing from this PC.
+Stop ProgramMissing (NeedsRepair), early
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Snowflake is missing from this PC.
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Snowflake is missing from this PC.
+  a look later: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Snowflake is missing from this PC.
+Stop ProgramMissing (NeedsRepair), later
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Snowflake is missing from this PC.
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Snowflake is missing from this PC.
+  a look later: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Snowflake is missing from this PC.
+Stop ProgramMissing (NotSetUp), early
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Snowflake is missing from this PC.
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Snowflake is missing from this PC.
+  a look later: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Snowflake is missing from this PC.
+Stop ProgramMissing (NotSetUp), later
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Snowflake is missing from this PC.
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Snowflake is missing from this PC.
+  a look later: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Snowflake is missing from this PC.
+Stop ProgramBlocked, early
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Your antivirus stopped Snowflake from starting.
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Your antivirus stopped Snowflake from starting.
+  a look later: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Your antivirus stopped Snowflake from starting.
+Stop ProgramBlocked, later
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Your antivirus stopped Snowflake from starting.
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Your antivirus stopped Snowflake from starting.
+  a look later: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Your antivirus stopped Snowflake from starting.
+Stop SwitchedOff, early
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing is switched off on this PC.
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing is switched off on this PC.
+  a look later: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing is switched off on this PC.
+Stop SwitchedOff, later
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing is switched off on this PC.
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing is switched off on this PC.
+  a look later: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing is switched off on this PC.
+Stop DidNotStart, early
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Sharing did not start | Start sharing | says Sharing did not start.
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing did not start.
+  a look later: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing did not start.
+Stop DidNotStart, later
+  before: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says nothing
+  at once: Sharing did not start | Start sharing | says Sharing did not start.
+  after the look: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing did not start.
+  a look later: Helping 3 people now | Stop sharing, Connections, Close Puddle Jumper (sharing stays on) | says Sharing did not start.

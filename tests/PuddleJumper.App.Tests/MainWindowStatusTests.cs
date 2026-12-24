@@ -18,7 +18,7 @@ namespace PuddleJumper.App.Tests;
 /// right first (one press, one Windows prompt, then it starts), and the real reason a run of the helper did not finish, kept after the progress window is closed.
 /// </summary>
 [Trait("Screen", "Size")]   // also run on the runner's small screen emulated (tests\check.ps1, Sgc.TestSupport's ScreenLimits)
-public sealed class MainWindowStatusTests
+public sealed partial class MainWindowStatusTests
 {
     private static readonly DateTimeOffset Taken = new(2026, 12, 2, 9, 5, 7, TimeSpan.Zero);
 

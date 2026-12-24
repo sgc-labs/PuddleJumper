@@ -1,0 +1,420 @@
+Start Done, early, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Starting up | This can take a few minutes. | no button
+  after the look: Starting up | This can take a few minutes. | no button
+  a look later: Starting up | This can take a few minutes. | no button
+Start Done, early
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Starting up | This can take a few minutes. | no button
+  after the look: Starting up | This can take a few minutes. | no button
+  a look later: Starting up | This can take a few minutes. | no button
+Start Done, later, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Starting up | This can take a few minutes. | no button
+  after the look: Starting up | This can take a few minutes. | no button
+  a look later: Starting up | This can take a few minutes. | no button
+Start Done, later
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Starting up | This can take a few minutes. | no button
+  after the look: Starting up | This can take a few minutes. | no button
+  a look later: Starting up | This can take a few minutes. | no button
+Start NotAllowed, early, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Stopped | Windows does not let this account do that. | Start sharing
+  after the look: Stopped | Windows does not let this account do that. | Start sharing
+  a look later: Stopped | Windows does not let this account do that. | Start sharing
+Start NotAllowed, early
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Not running | Windows does not let this account do that. | Start sharing
+  after the look: Not running | Windows does not let this account do that. | Start sharing
+  a look later: Not running | Windows does not let this account do that. | Start sharing
+Start NotAllowed, later, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Stopped | Windows does not let this account do that. | Start sharing
+  after the look: Stopped | Windows does not let this account do that. | Start sharing
+  a look later: Stopped | Windows does not let this account do that. | Start sharing
+Start NotAllowed, later
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Not running | Windows does not let this account do that. | Start sharing
+  after the look: Not running | Windows does not let this account do that. | Start sharing
+  a look later: Not running | Windows does not let this account do that. | Start sharing
+Start NotInstalled, early, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  after the look: Ready to start | People whose internet is censored will connect through this PC. They can see its internet address. | Start sharing
+  a look later: Ready to start | People whose internet is censored will connect through this PC. They can see its internet address. | Start sharing
+Start NotInstalled, early
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Not running | Press Start sharing. | Start sharing
+  after the look: Ready to start | People whose internet is censored will connect through this PC. They can see its internet address. | Start sharing
+  a look later: Ready to start | People whose internet is censored will connect through this PC. They can see its internet address. | Start sharing
+Start NotInstalled, later, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  after the look: Ready to start | People whose internet is censored will connect through this PC. They can see its internet address. | Start sharing
+  a look later: Ready to start | People whose internet is censored will connect through this PC. They can see its internet address. | Start sharing
+Start NotInstalled, later
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Not running | Press Start sharing. | Start sharing
+  after the look: Ready to start | People whose internet is censored will connect through this PC. They can see its internet address. | Start sharing
+  a look later: Ready to start | People whose internet is censored will connect through this PC. They can see its internet address. | Start sharing
+Start NotRunning, early, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Stopped | Sharing is not running right now. | Start sharing
+  after the look: Stopped | Sharing is not running right now. | Start sharing
+  a look later: Stopped | Sharing is not running right now. | Start sharing
+Start NotRunning, early
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Not running | Sharing is not running right now. | Start sharing
+  after the look: Not running | Sharing is not running right now. | Start sharing
+  a look later: Not running | Sharing is not running right now. | Start sharing
+Start NotRunning, later, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Stopped | Sharing is not running right now. | Start sharing
+  after the look: Stopped | Sharing is not running right now. | Start sharing
+  a look later: Stopped | Sharing is not running right now. | Start sharing
+Start NotRunning, later
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Not running | Sharing is not running right now. | Start sharing
+  after the look: Not running | Sharing is not running right now. | Start sharing
+  a look later: Not running | Sharing is not running right now. | Start sharing
+Start Changing, early, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Starting up | This can take a few minutes. | no button
+  after the look: Starting up | This can take a few minutes. | no button
+  a look later: Starting up | This can take a few minutes. | no button
+Start Changing, early
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Starting up | This can take a few minutes. | no button
+  after the look: Starting up | This can take a few minutes. | no button
+  a look later: Starting up | This can take a few minutes. | no button
+Start Changing, later, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Starting up | This can take a few minutes. | no button
+  after the look: Starting up | This can take a few minutes. | no button
+  a look later: Starting up | This can take a few minutes. | no button
+Start Changing, later
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Starting up | This can take a few minutes. | no button
+  after the look: Starting up | This can take a few minutes. | no button
+  a look later: Starting up | This can take a few minutes. | no button
+Start Paused, early, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Stopped | Puddle Jumper could not do that. Try again. | Start sharing
+  after the look: Stopped | Puddle Jumper could not do that. Try again. | Start sharing
+  a look later: Stopped | Puddle Jumper could not do that. Try again. | Start sharing
+Start Paused, early
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Not running | Puddle Jumper could not do that. Try again. | Start sharing
+  after the look: Not running | Puddle Jumper could not do that. Try again. | Start sharing
+  a look later: Not running | Puddle Jumper could not do that. Try again. | Start sharing
+Start Paused, later, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Stopped | Puddle Jumper could not do that. Try again. | Start sharing
+  after the look: Stopped | Puddle Jumper could not do that. Try again. | Start sharing
+  a look later: Stopped | Puddle Jumper could not do that. Try again. | Start sharing
+Start Paused, later
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Not running | Puddle Jumper could not do that. Try again. | Start sharing
+  after the look: Not running | Puddle Jumper could not do that. Try again. | Start sharing
+  a look later: Not running | Puddle Jumper could not do that. Try again. | Start sharing
+Start Refused, early, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Stopped | Sharing did not start. Try again shortly. | Start sharing
+  after the look: Stopped | Sharing did not start. Try again shortly. | Start sharing
+  a look later: Stopped | Sharing did not start. Try again shortly. | Start sharing
+Start Refused, early
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Not running | Sharing did not start. Try again shortly. | Start sharing
+  after the look: Not running | Sharing did not start. Try again shortly. | Start sharing
+  a look later: Not running | Sharing did not start. Try again shortly. | Start sharing
+Start Refused, later, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Stopped | Sharing did not start. Try again shortly. | Start sharing
+  after the look: Stopped | Sharing did not start. Try again shortly. | Start sharing
+  a look later: Stopped | Sharing did not start. Try again shortly. | Start sharing
+Start Refused, later
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Not running | Sharing did not start. Try again shortly. | Start sharing
+  after the look: Not running | Sharing did not start. Try again shortly. | Start sharing
+  a look later: Not running | Sharing did not start. Try again shortly. | Start sharing
+Start Failed, early, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Stopped | Puddle Jumper could not do that. Try again. | Start sharing
+  after the look: Stopped | Puddle Jumper could not do that. Try again. | Start sharing
+  a look later: Stopped | Puddle Jumper could not do that. Try again. | Start sharing
+Start Failed, early
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Not running | Puddle Jumper could not do that. Try again. | Start sharing
+  after the look: Not running | Puddle Jumper could not do that. Try again. | Start sharing
+  a look later: Not running | Puddle Jumper could not do that. Try again. | Start sharing
+Start Failed, later, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Stopped | Puddle Jumper could not do that. Try again. | Start sharing
+  after the look: Stopped | Puddle Jumper could not do that. Try again. | Start sharing
+  a look later: Stopped | Puddle Jumper could not do that. Try again. | Start sharing
+Start Failed, later
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Not running | Puddle Jumper could not do that. Try again. | Start sharing
+  after the look: Not running | Puddle Jumper could not do that. Try again. | Start sharing
+  a look later: Not running | Puddle Jumper could not do that. Try again. | Start sharing
+Start ProgramMissing, early, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Stopped | Snowflake is missing from this PC. | Start sharing
+  after the look: Stopped | Snowflake is missing from this PC. | Start sharing
+  a look later: Stopped | Snowflake is missing from this PC. | Start sharing
+Start ProgramMissing, early
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Not running | Snowflake is missing from this PC. | Start sharing
+  after the look: Not running | Snowflake is missing from this PC. | Start sharing
+  a look later: Not running | Snowflake is missing from this PC. | Start sharing
+Start ProgramMissing, later, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Stopped | Snowflake is missing from this PC. | Start sharing
+  after the look: Stopped | Snowflake is missing from this PC. | Start sharing
+  a look later: Stopped | Snowflake is missing from this PC. | Start sharing
+Start ProgramMissing, later
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Not running | Snowflake is missing from this PC. | Start sharing
+  after the look: Not running | Snowflake is missing from this PC. | Start sharing
+  a look later: Not running | Snowflake is missing from this PC. | Start sharing
+Start ProgramMissing (NeedsRepair), early, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Not running | Snowflake is missing from this PC. | Start sharing
+  after the look: Not running | Snowflake is missing from this PC. | Start sharing
+  a look later: Not running | Snowflake is missing from this PC. | Start sharing
+Start ProgramMissing (NeedsRepair), early
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Not running | Snowflake is missing from this PC. | Start sharing
+  after the look: Not running | Snowflake is missing from this PC. | Start sharing
+  a look later: Not running | Snowflake is missing from this PC. | Start sharing
+Start ProgramMissing (NeedsRepair), later, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Not running | Snowflake is missing from this PC. | Start sharing
+  after the look: Not running | Snowflake is missing from this PC. | Start sharing
+  a look later: Not running | Snowflake is missing from this PC. | Start sharing
+Start ProgramMissing (NeedsRepair), later
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Not running | Snowflake is missing from this PC. | Start sharing
+  after the look: Not running | Snowflake is missing from this PC. | Start sharing
+  a look later: Not running | Snowflake is missing from this PC. | Start sharing
+Start ProgramMissing (NotSetUp), early, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Not running | Snowflake is missing from this PC. | Start sharing
+  after the look: Not running | Snowflake is missing from this PC. | Start sharing
+  a look later: Not running | Snowflake is missing from this PC. | Start sharing
+Start ProgramMissing (NotSetUp), early
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Not running | Snowflake is missing from this PC. | Start sharing
+  after the look: Not running | Snowflake is missing from this PC. | Start sharing
+  a look later: Not running | Snowflake is missing from this PC. | Start sharing
+Start ProgramMissing (NotSetUp), later, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Not running | Snowflake is missing from this PC. | Start sharing
+  after the look: Not running | Snowflake is missing from this PC. | Start sharing
+  a look later: Not running | Snowflake is missing from this PC. | Start sharing
+Start ProgramMissing (NotSetUp), later
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Not running | Snowflake is missing from this PC. | Start sharing
+  after the look: Not running | Snowflake is missing from this PC. | Start sharing
+  a look later: Not running | Snowflake is missing from this PC. | Start sharing
+Start ProgramBlocked, early, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Blocked by your antivirus | Allow sgc-snowflake.exe in your antivirus. | Open Windows Security, Check again
+  after the look: Blocked by your antivirus | Allow sgc-snowflake.exe in your antivirus. | Open Windows Security, Check again
+  a look later: Blocked by your antivirus | Allow sgc-snowflake.exe in your antivirus. | Open Windows Security, Check again
+Start ProgramBlocked, early
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Blocked by your antivirus | Allow sgc-snowflake.exe in your antivirus. | Open Windows Security, Check again
+  after the look: Blocked by your antivirus | Allow sgc-snowflake.exe in your antivirus. | Open Windows Security, Check again
+  a look later: Blocked by your antivirus | Allow sgc-snowflake.exe in your antivirus. | Open Windows Security, Check again
+Start ProgramBlocked, later, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Blocked by your antivirus | Allow sgc-snowflake.exe in your antivirus. | Open Windows Security, Check again
+  after the look: Blocked by your antivirus | Allow sgc-snowflake.exe in your antivirus. | Open Windows Security, Check again
+  a look later: Blocked by your antivirus | Allow sgc-snowflake.exe in your antivirus. | Open Windows Security, Check again
+Start ProgramBlocked, later
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Blocked by your antivirus | Allow sgc-snowflake.exe in your antivirus. | Open Windows Security, Check again
+  after the look: Blocked by your antivirus | Allow sgc-snowflake.exe in your antivirus. | Open Windows Security, Check again
+  a look later: Blocked by your antivirus | Allow sgc-snowflake.exe in your antivirus. | Open Windows Security, Check again
+Start SwitchedOff, early, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  after the look: Switched off | Nobody can connect through this PC. | Start sharing
+  a look later: Switched off | Nobody can connect through this PC. | Start sharing
+Start SwitchedOff, early
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Not running | Press Start sharing. | Start sharing
+  after the look: Switched off | Nobody can connect through this PC. | Start sharing
+  a look later: Switched off | Nobody can connect through this PC. | Start sharing
+Start SwitchedOff, later, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  after the look: Switched off | Nobody can connect through this PC. | Start sharing
+  a look later: Switched off | Nobody can connect through this PC. | Start sharing
+Start SwitchedOff, later
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Not running | Press Start sharing. | Start sharing
+  after the look: Switched off | Nobody can connect through this PC. | Start sharing
+  a look later: Switched off | Nobody can connect through this PC. | Start sharing
+Start DidNotStart, early, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Sharing did not start | Puddle Jumper cannot tell why. | Start sharing
+  after the look: Sharing did not start | Puddle Jumper cannot tell why. | Start sharing
+  a look later: Sharing did not start | Puddle Jumper cannot tell why. | Start sharing
+Start DidNotStart, early
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Sharing did not start | Puddle Jumper cannot tell why. | Start sharing
+  after the look: Sharing did not start | Puddle Jumper cannot tell why. | Start sharing
+  a look later: Sharing did not start | Puddle Jumper cannot tell why. | Start sharing
+Start DidNotStart, later, stop on file
+  before: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+  at once: Sharing did not start | Puddle Jumper cannot tell why. | Start sharing
+  after the look: Sharing did not start | Puddle Jumper cannot tell why. | Start sharing
+  a look later: Sharing did not start | Puddle Jumper cannot tell why. | Start sharing
+Start DidNotStart, later
+  before: Not running | Press Start sharing. | Start sharing
+  at once: Sharing did not start | Puddle Jumper cannot tell why. | Start sharing
+  after the look: Sharing did not start | Puddle Jumper cannot tell why. | Start sharing
+  a look later: Sharing did not start | Puddle Jumper cannot tell why. | Start sharing
+Stop Done, early
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Helping 3 people now | Sharing is working. | Stop sharing
+  after the look: Helping 3 people now | Sharing is working. | Stop sharing
+  a look later: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+Stop Done, later
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Helping 3 people now | Sharing is working. | Stop sharing
+  after the look: Helping 3 people now | Sharing is working. | Stop sharing
+  a look later: Stopped | Since 2 Dec. It stays off until you start it. | Start sharing
+Stop NotAllowed, early
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Helping 3 people now | Windows does not let this account do that. | Stop sharing
+  after the look: Helping 3 people now | Windows does not let this account do that. | Stop sharing
+  a look later: Helping 3 people now | Windows does not let this account do that. | Stop sharing
+Stop NotAllowed, later
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Helping 3 people now | Windows does not let this account do that. | Stop sharing
+  after the look: Helping 3 people now | Windows does not let this account do that. | Stop sharing
+  a look later: Helping 3 people now | Windows does not let this account do that. | Stop sharing
+Stop NotInstalled, early
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Helping 3 people now | Sharing is working. | Stop sharing
+  after the look: Helping 3 people now | Sharing is working. | Stop sharing
+  a look later: Helping 3 people now | Sharing is working. | Stop sharing
+Stop NotInstalled, later
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Helping 3 people now | Sharing is working. | Stop sharing
+  after the look: Helping 3 people now | Sharing is working. | Stop sharing
+  a look later: Helping 3 people now | Sharing is working. | Stop sharing
+Stop NotRunning, early
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Helping 3 people now | Sharing is not running right now. | Stop sharing
+  after the look: Helping 3 people now | Sharing is not running right now. | Stop sharing
+  a look later: Helping 3 people now | Sharing is not running right now. | Stop sharing
+Stop NotRunning, later
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Helping 3 people now | Sharing is not running right now. | Stop sharing
+  after the look: Helping 3 people now | Sharing is not running right now. | Stop sharing
+  a look later: Helping 3 people now | Sharing is not running right now. | Stop sharing
+Stop Changing, early
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Helping 3 people now | Puddle Jumper could not do that. Try again. | Stop sharing
+  after the look: Helping 3 people now | Puddle Jumper could not do that. Try again. | Stop sharing
+  a look later: Helping 3 people now | Puddle Jumper could not do that. Try again. | Stop sharing
+Stop Changing, later
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Helping 3 people now | Puddle Jumper could not do that. Try again. | Stop sharing
+  after the look: Helping 3 people now | Puddle Jumper could not do that. Try again. | Stop sharing
+  a look later: Helping 3 people now | Puddle Jumper could not do that. Try again. | Stop sharing
+Stop Paused, early
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Helping 3 people now | Puddle Jumper could not do that. Try again. | Stop sharing
+  after the look: Helping 3 people now | Puddle Jumper could not do that. Try again. | Stop sharing
+  a look later: Helping 3 people now | Puddle Jumper could not do that. Try again. | Stop sharing
+Stop Paused, later
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Helping 3 people now | Puddle Jumper could not do that. Try again. | Stop sharing
+  after the look: Helping 3 people now | Puddle Jumper could not do that. Try again. | Stop sharing
+  a look later: Helping 3 people now | Puddle Jumper could not do that. Try again. | Stop sharing
+Stop Refused, early
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Helping 3 people now | Sharing was not stopped. Try again shortly. | Stop sharing
+  after the look: Helping 3 people now | Sharing was not stopped. Try again shortly. | Stop sharing
+  a look later: Helping 3 people now | Sharing was not stopped. Try again shortly. | Stop sharing
+Stop Refused, later
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Helping 3 people now | Sharing was not stopped. Try again shortly. | Stop sharing
+  after the look: Helping 3 people now | Sharing was not stopped. Try again shortly. | Stop sharing
+  a look later: Helping 3 people now | Sharing was not stopped. Try again shortly. | Stop sharing
+Stop Failed, early
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Helping 3 people now | Puddle Jumper could not do that. Try again. | Stop sharing
+  after the look: Helping 3 people now | Puddle Jumper could not do that. Try again. | Stop sharing
+  a look later: Helping 3 people now | Puddle Jumper could not do that. Try again. | Stop sharing
+Stop Failed, later
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Helping 3 people now | Puddle Jumper could not do that. Try again. | Stop sharing
+  after the look: Helping 3 people now | Puddle Jumper could not do that. Try again. | Stop sharing
+  a look later: Helping 3 people now | Puddle Jumper could not do that. Try again. | Stop sharing
+Stop ProgramMissing, early
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Helping 3 people now | Snowflake is missing from this PC. | Stop sharing
+  after the look: Helping 3 people now | Snowflake is missing from this PC. | Stop sharing
+  a look later: Helping 3 people now | Snowflake is missing from this PC. | Stop sharing
+Stop ProgramMissing, later
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Helping 3 people now | Snowflake is missing from this PC. | Stop sharing
+  after the look: Helping 3 people now | Snowflake is missing from this PC. | Stop sharing
+  a look later: Helping 3 people now | Snowflake is missing from this PC. | Stop sharing
+Stop ProgramMissing (NeedsRepair), early
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Helping 3 people now | Snowflake is missing from this PC. | Stop sharing
+  after the look: Helping 3 people now | Snowflake is missing from this PC. | Stop sharing
+  a look later: Helping 3 people now | Snowflake is missing from this PC. | Stop sharing
+Stop ProgramMissing (NeedsRepair), later
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Helping 3 people now | Snowflake is missing from this PC. | Stop sharing
+  after the look: Helping 3 people now | Snowflake is missing from this PC. | Stop sharing
+  a look later: Helping 3 people now | Snowflake is missing from this PC. | Stop sharing
+Stop ProgramMissing (NotSetUp), early
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Helping 3 people now | Snowflake is missing from this PC. | Stop sharing
+  after the look: Helping 3 people now | Snowflake is missing from this PC. | Stop sharing
+  a look later: Helping 3 people now | Snowflake is missing from this PC. | Stop sharing
+Stop ProgramMissing (NotSetUp), later
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Helping 3 people now | Snowflake is missing from this PC. | Stop sharing
+  after the look: Helping 3 people now | Snowflake is missing from this PC. | Stop sharing
+  a look later: Helping 3 people now | Snowflake is missing from this PC. | Stop sharing
+Stop ProgramBlocked, early
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Helping 3 people now | Your antivirus stopped Snowflake from starting. | Stop sharing
+  after the look: Helping 3 people now | Your antivirus stopped Snowflake from starting. | Stop sharing
+  a look later: Helping 3 people now | Your antivirus stopped Snowflake from starting. | Stop sharing
+Stop ProgramBlocked, later
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Helping 3 people now | Your antivirus stopped Snowflake from starting. | Stop sharing
+  after the look: Helping 3 people now | Your antivirus stopped Snowflake from starting. | Stop sharing
+  a look later: Helping 3 people now | Your antivirus stopped Snowflake from starting. | Stop sharing
+Stop SwitchedOff, early
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Helping 3 people now | Sharing is working. | Stop sharing
+  after the look: Helping 3 people now | Sharing is working. | Stop sharing
+  a look later: Helping 3 people now | Sharing is working. | Stop sharing
+Stop SwitchedOff, later
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Helping 3 people now | Sharing is working. | Stop sharing
+  after the look: Helping 3 people now | Sharing is working. | Stop sharing
+  a look later: Helping 3 people now | Sharing is working. | Stop sharing
+Stop DidNotStart, early
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Sharing did not start | Puddle Jumper cannot tell why. | Start sharing
+  after the look: Helping 3 people now | Sharing did not start. | Stop sharing
+  a look later: Helping 3 people now | Sharing did not start. | Stop sharing
+Stop DidNotStart, later
+  before: Helping 3 people now | Sharing is working. | Stop sharing
+  at once: Sharing did not start | Puddle Jumper cannot tell why. | Start sharing
+  after the look: Helping 3 people now | Sharing did not start. | Stop sharing
+  a look later: Helping 3 people now | Sharing did not start. | Stop sharing

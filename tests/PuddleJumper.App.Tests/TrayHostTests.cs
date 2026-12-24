@@ -13,7 +13,7 @@ namespace PuddleJumper.App.Tests;
 /// Start-with-Windows choices, the guarded Start and Stop, notifications, asking the proxy only while the window is
 /// closed, drawing the icons again when high contrast or the theme changes, and its end.
 /// </summary>
-public sealed class TrayHostTests
+public sealed partial class TrayHostTests
 {
     private static SnowflakeReading Running(ProxyState state = ProxyState.Running) => new()
     {
