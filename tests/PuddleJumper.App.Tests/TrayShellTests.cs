@@ -69,6 +69,7 @@ public sealed class TrayShellTests
         // Without this, an icon added and never given its words would have no tooltip, so no name for a screen reader, with every other test still passing.
         using ShellTrayIcon icon = new();
         List<string> atTheAdd = [];
+        (icon.Keeper.Taskbar, icon.Keeper.Answers, icon.InTray) = (() => 7, _ => true, _ => true);
         icon.AddToTray = _ => atTheAdd.Add(icon.AppliedToolTip);   // the add itself is not done: no icon goes into the real tray
         icon.SetToolTip("Puddle Jumper - Checking…");
         icon.SetToolTip("Puddle Jumper - Sharing, with a warning");
@@ -244,7 +245,10 @@ public sealed class TrayShellTests
     public void TheCardTakesThePlaceOfWindowsNote() => Sta.Run(() =>
     {
         using ShellTrayIcon icon = new();
-        icon.AddToTray = _ => Assert.Null(icon.Taskbar.TrayToolTip);   // with a card and no words the package adds the icon under the name "ToolTip"
+        nint bar = 7;
+        List<bool> cards = [];
+        (icon.Keeper.Taskbar, icon.Keeper.Answers, icon.InTray) = (() => bar, _ => true, _ => true);
+        icon.AddToTray = _ => cards.Add(icon.Taskbar.TrayToolTip is not null);   // with a card and no words the package adds the icon under the name "ToolTip"
         icon.SetToolTip("Puddle Jumper - Stopped");
         icon.SetState("Stopped", SummaryLevel.Paused, null);
         icon.Show();
@@ -258,6 +262,11 @@ public sealed class TrayShellTests
         Assert.Equal("Sharing", ((TrayCard)holder.Content).State);   // it follows while it shows
         icon.Taskbar.RaiseEvent(new RoutedEventArgs(TaskbarIcon.PreviewTrayContextMenuOpenEvent));
         Assert.False(holder.IsOpen);
+        bar = 8;
+        icon.Show();   // again, in a new taskbar
+        Assert.Equal([false, false], cards);
+        Assert.True(icon.IsThere);
+        Assert.Same(holder, icon.Taskbar.TrayToolTip);
     });
 
     /// <summary>Windows 10 tells of Enter and Space with a message of its own, Enter twice; Windows 11 with the mouse's.</summary>

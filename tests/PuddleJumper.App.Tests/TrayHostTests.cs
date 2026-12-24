@@ -38,6 +38,10 @@ public sealed class TrayHostTests
 
         public event Action? Clicked;
 
+        public event Action? Missing { add { } remove { } }
+
+        public bool IsThere => true;
+
         public IReadOnlyList<TrayMenuItem> Menu => Menus[^1];
 
         public string[] MenuText => [.. Menu.Select(i => i.Text)];

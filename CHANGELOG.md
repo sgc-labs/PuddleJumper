@@ -23,6 +23,7 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 
 ### Fixed
 
+- No window opened when Windows had no taskbar yet
 - Sharing could stay idle for hours after the internet came back
 - Sharing could hang while it checked the network
 - A damaged totals file could let a month go over its data limit

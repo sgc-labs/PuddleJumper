@@ -20,7 +20,13 @@ internal interface ITrayIcon : IDisposable
     /// <summary>Raised when the person clicks the icon.</summary>
     event Action? Clicked;
 
-    /// <summary>Puts the icon in the tray.</summary>
+    /// <summary>Raised when the icon has been missing for some time (<see cref="TrayIconKeeper.Missing"/>).</summary>
+    event Action? Missing;
+
+    /// <summary>Whether the icon is in the tray.</summary>
+    bool IsThere { get; }
+
+    /// <summary>Puts the icon in the tray, or keeps trying while Windows does not take it.</summary>
     void Show();
 
     /// <summary>Sets the words shown when the pointer rests on the icon.</summary>
@@ -123,12 +129,15 @@ internal sealed class ShellTrayIcon : ITrayIcon
     private readonly TaskbarIcon _icon = new();
     private readonly IDisposable _following;
     private readonly TrayKeys _keys;
+    private readonly TrayIconKeeper _keeper;
     private readonly ToolTip _card;
     private Action<TrayCommand> _choose = _ => { };
 
     /// <summary>Wires the click and menu events, and has the menu follow Windows' light, dark and high contrast looks.</summary>
     internal ShellTrayIcon()
     {
+        _keeper = new TrayIconKeeper(Add, () => InTray(_icon), e => Log("no tray icon yet: " + e.Message));
+        _icon.TrayIcon.MessageWindow.TaskbarCreated += (_, _) => _keeper.Put();   // the library says nothing when it cannot add it again
         // Windows 10 tells of the keys on the icon with messages of their own, Windows 11 with the mouse's: one press acts once
         _keys = new TrayKeys(() => Clicked?.Invoke(), () => _icon.TrayIcon.Id, _icon.ShowContextMenu, () => _icon.ContextMenu);
         _icon.TrayLeftMouseUp += (_, _) => _keys.Click();
@@ -250,8 +259,6 @@ internal sealed class ShellTrayIcon : ITrayIcon
     /// </summary>
     private string _tip = string.Empty;
 
-    private bool _added;
-
     /// <summary>The tooltip as the tray library holds it now: empty until the icon is in the tray, then the words last set.</summary>
     internal string AppliedToolTip => _icon.ToolTipText ?? string.Empty;
 
@@ -296,13 +303,42 @@ internal sealed class ShellTrayIcon : ITrayIcon
     /// <summary>Adds the icon to the tray. A test swaps it to check the order of add and tooltip without a real tray icon.</summary>
     internal Action<TaskbarIcon> AddToTray { get; set; } = icon => icon.ForceCreate(enablesEfficiencyMode: false);
 
+    /// <summary>Whether the icon is in the tray. A test swaps it with <see cref="AddToTray"/>.</summary>
+    internal Func<TaskbarIcon, bool> InTray { get; set; } = icon => icon.IsCreated;
+
+    /// <summary>What puts the icon in the tray and keeps it there.</summary>
+    internal TrayIconKeeper Keeper => _keeper;
+
+    /// <summary>The app's log. A test reads what is written.</summary>
+    internal Action<string> Log { get; set; } = EarlierBetaLeftovers.TraceLine;
+
+    /// <inheritdoc />
+    public event Action? Missing
+    {
+        add => _keeper.Missing += value;
+        remove => _keeper.Missing -= value;
+    }
+
+    /// <inheritdoc />
+    public bool IsThere => _keeper.IsThere;
+
     /// <inheritdoc />
     public void Show()
     {
+        if (!_icon.TrayIcon.MessageWindow.IsCreated) { _icon.TrayIcon.MessageWindow.Create(); }   // it hears of a new taskbar, also before the first add
         _icon.TrayIcon.UseStandardTooltip = false;   // the card is shown instead; the words stay the icon's name
+        _keeper.Put();
+    }
+
+    private void Add()
+    {
+        _ = _icon.TrayIcon.TryRemove();         // the library would do nothing for an icon it added to a taskbar that is gone
+        _icon.TrayIcon.UpdateToolTip(string.Empty);
+        _ = _icon.UpdateIcon(_icon.Icon);       // it can still hold a picture that was deleted
+        _icon.TrayToolTip = null;               // with a card and no words the package would name the icon "ToolTip"
         AddToTray(_icon);
-        _added = true;
         _icon.ToolTipText = _tip;   // after the add, never in it
+        _icon.TrayIcon.UpdateToolTip(_tip);   // the same words again do not reach Windows by the property
         _icon.TrayToolTip = _card;   // after the words: with a card and no words the package would put in words of its own
     }
 
@@ -310,7 +346,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
     public void SetToolTip(string text)
     {
         _tip = text;
-        if (_added) { _icon.ToolTipText = text; }
+        if (IsThere) { _icon.ToolTipText = text; }   // the add gives it the words it has by then
     }
 
     /// <inheritdoc />
@@ -401,11 +437,17 @@ internal sealed class ShellTrayIcon : ITrayIcon
         && menu.Items.OfType<MenuItem>().Zip(items).All(p => p.First.Tag is TrayCommand c && c == p.Second.Command && AutomationProperties.GetName(p.First) == p.Second.Text);
 
     /// <inheritdoc />
-    public void Notify(string title, string text) => _icon.ShowNotification(title, text, NotificationIcon.None);
+    public void Notify(string title, string text)
+    {
+        if (!IsThere) { return; }
+        try { _icon.ShowNotification(title, text, NotificationIcon.None); }
+        catch (InvalidOperationException e) { Log("no notification: " + e.Message); }
+    }
 
     /// <inheritdoc />
     public void Dispose()
     {
+        _keeper.Dispose();
         _following.Dispose();
         _settle.Stop();
         _card.IsOpen = false;

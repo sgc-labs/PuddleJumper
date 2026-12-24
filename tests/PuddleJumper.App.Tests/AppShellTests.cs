@@ -53,6 +53,10 @@ public sealed class AppShellTests
         public int Refreshed;
         public bool Disposed;
 
+        public event Action? Missing { add { } remove { } }
+
+        public bool IsThere => true;
+
         public void Say(string text) => Said.Add(text);
 
         public void RefreshLook() => Refreshed++;

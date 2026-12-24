@@ -51,6 +51,16 @@ internal sealed class TrayHost : ITrayHost
         _ = AskAsync();
     }
 
+    /// <inheritdoc />
+    public event Action? Missing
+    {
+        add => _parts.Icon.Missing += value;
+        remove => _parts.Icon.Missing -= value;
+    }
+
+    /// <inheritdoc />
+    public bool IsThere => _parts.Icon.IsThere;
+
     /// <summary>The kinds of icon drawn and kept so far (one per badge seen, none included, until the look changes).</summary>
     internal int CachedIcons => _icons.Count;
 
