@@ -7,9 +7,10 @@ The main package is 18,958 lines of Go: 6,459 of program and 12,499 of tests (ev
 ## Where to start reading
 
 1. `main.go`: flags, service or console mode, exit codes.
-2. `host.go`: `Host.Run`, `reconcile`, `startRun`, `stopRun`. Almost everything else is called from here.
-3. `config.go`: the settings file.
-4. `state.go`: the traffic totals and the data cap.
+2. `host.go`: `Host.Run`, `tick`, `reconcile`. Almost everything else is called from here.
+3. `proxyrun.go`: `startRun`, `runEvent`, `stopRun`.
+4. `config.go`: the settings file.
+5. `state.go`: the traffic totals and the data cap.
 
 The rest can wait until a question sends you there.
 
@@ -23,7 +24,7 @@ The rest can wait until a question sends you there.
 | `commands.go` | Stop, continue and reload, and the saved choice at a start. |
 | `pauses.go` | Battery, metered connection, data cap, and totals that cannot be saved. |
 | `statuspage.go` | Serves the status page, and tries again when its port is taken. |
-| `service_windows.go` | Maps service manager commands (stop, pause, continue, parameter change) to `Host.Control`, and answers a pause or continue once the host has saved it (`Host.Ask`). |
+| `service_windows.go` | The Windows service. `serviceRun` is one start of it: its loop passes stop, pause, continue and parameter change on to the host, and answers a pause or continue once the host has tried to save it (`Host.Ask`). |
 | `choice.go` | The person's stop, kept through a restart: the file `data\stopped`. After a settings reset it holds sharing until the settings are saved. |
 | `config.go` | Parses `snowflake.conf` and checks every value. |
 | `state.go` | `Ledger`: totals in and out, the day and month periods, the data cap. |
@@ -53,7 +54,7 @@ The rest can wait until a question sends you there.
 
 ## A run's life
 
-`Host.Run` is the only goroutine that decides anything. It waits on three things: a command (`Control`), an event from the running proxy, and a ten-second tick. After each one it calls `reconcile`.
+`Host.Run` is the only goroutine that decides anything. It waits on three things: a command (`Control`, `Ask`), an event from the running proxy, and a ten-second tick. After each one it calls `reconcile`.
 
 `reconcile` asks `desired`: the proxy should run when `Enabled` is on and nothing has paused it. Six things can pause it: the person (Stop sharing, which is the service manager's pause, kept through a restart by `choice.go`, and after a settings reset not ended by a Continue until the settings are saved), totals that were lost while a data cap is set (kept the same way, until a person starts sharing), the battery, a metered connection, the data cap, and totals that could not be saved for five minutes while a data cap is set. If a run exists and is no longer wanted, `stopRun` stops it. If none exists and one is wanted, and the restart gap is over, `startRun` builds a fresh `SnowflakeProxy` and calls its `Start` in a goroutine. When `Start` returns, the controller gets an event.
 
@@ -71,7 +72,7 @@ The rest can wait until a question sends you there.
 
 ## Settings and status
 
-`snowflake.conf` sits beside the exe. It is `Key=Value`, at most 4096 bytes, printable ASCII. Unknown keys, repeated keys and out-of-range values are refused, and `MetricsPort` is required (`config.go`, `ParseConfig`). The host reads it at start and when the service manager sends a parameter change (`reload` in `host.go`). A bad file on reload is refused and the old settings stay. `MetricsPort`, `TestRun` and the test endpoints change only at the next start. The host never writes the file; `Config.Format` exists for the tests.
+`snowflake.conf` sits beside the exe. It is `Key=Value`, at most 4096 bytes, printable ASCII. Unknown keys, repeated keys and out-of-range values are refused, and `MetricsPort` is required (`config.go`, `ParseConfig`). The host reads it at start and when the service manager sends a parameter change (`reload` in `commands.go`). A bad file on reload is refused and the old settings stay. `MetricsPort`, `TestRun` and the test endpoints change only at the next start. The host never writes the file; `Config.Format` exists for the tests.
 
 The status page is Prometheus text on `127.0.0.1:<MetricsPort>`, at `/metrics` (`metrics.go`, `listenMetrics`). It accepts a request only when its `Host` header is `127.0.0.1:<port>` or `localhost:<port>` and it carries the key in `data\status.key` as `Authorization: Bearer <key>` (`statuskey.go`). The key is new at each start. If another program holds the port, or the key cannot be saved, the host runs without the page and starts it once both are in place (`serveStatus`). A page that stops by itself is served again. `docs\proxy-host-facts.md` lists the states and series.
 
@@ -83,13 +84,13 @@ The host writes two registry values for the other accounts on the PC (`summary.g
 - `crash.log`, `crash.log.1`: crash output: `crash.log` is moved aside as `crash.log.1` past 256 KB, and scrubbing keeps the last 1 MB of each, so about 1.3 MB at most together.
 - `status.key`: the status page's key, written at each start (`saveStatusKey`, through a temporary file and a rename).
 
-If `state.json` exists but cannot be read, `NewHost` returns an error and the service exits, so Windows restarts it. Starting with empty totals would reset the data cap (`state.go`, `loadLedgerPatiently`, `errStateUnread`). If it can be read but not used, the totals start at zero, and with a data cap set sharing waits for a person (`pauseForLost` in `host.go`).
+If `state.json` exists but cannot be read, `NewHost` returns an error and the service exits, so Windows restarts it. Starting with empty totals would reset the data cap (`statefile.go`, `loadLedgerPatiently`, `errStateUnread`). If it can be read but not used, the totals start at zero, and with a data cap set sharing waits for a person (`pauseForLost` in `commands.go`).
 
 ## What it does not do
 
-- It does not talk to any broker, relay, STUN server or NAT probe except Tor's defaults. With `TestRun=1` the four can be changed, and then each must be on 127.0.0.1, or for STUN also on `[::1]` (`config.go`; `startRun` in `host.go`).
+- It does not talk to any broker, relay, STUN server or NAT probe except Tor's defaults. With `TestRun=1` the four can be changed, and then each must be on 127.0.0.1, or for STUN also on `[::1]` (`config.go`; `startRun` in `proxyrun.go`).
 - It does not listen on anything but `127.0.0.1` (`metrics.go`, `tcp4`). It never calls upstream's own metrics server.
-- It does not write visitor addresses to the log. Output from the standard `log` package and from the library goes through Tor's `safelog` scrubber. A second pass then drops candidate lines and indented SDP text (`NewHost` in `host.go`, `logcap.go`). Output from the `pion` WebRTC library is captured and scrubbed the same way (`main.go`, `capturePionLog`). The status page has no addresses: connections are counted by country (`status.go`, `metrics.go`).
+- It does not write visitor addresses to the log. Output from the standard `log` package and from the library goes through Tor's `safelog` scrubber. A second pass then drops candidate lines and indented SDP text (`openLog` in `host.go`, `logcap.go`). Output from the `pion` WebRTC library is captured and scrubbed the same way (`main.go`, `capturePionLog`). The status page has no addresses: connections are counted by country (`status.go`, `metrics.go`).
 - One gap: the newest crash in `crash.log` is written raw, as Go prints it, and scrubbed at the next start (`crashlog.go`). The file is readable only by Administrators, SYSTEM and the service (`crashacl_windows.go`).
 - It does not start on a `state.json` it cannot read, as above.
 
@@ -99,7 +100,6 @@ If `state.json` exists but cannot be read, `NewHost` returns an error and the se
 - **Log sniffing.** `logSink.sniff` (`logcap.go`) learns the broker and bridge state from the start of the library's log messages. A library update can change those messages without a compile error. `UPSTREAM.txt` says to check them on every update.
 - **Recycle logic** is in two places: `tick` and `reconcile` both call `recycleIfDue`.
 - **`hostVersion`** (`host.go`) is a plain string, unrelated to the app's version. It shows as `sgc_snowflake_info{version}`.
-- **Comments** in `host.go`, `state.go` and a few other files are long and carry history. Where the comment and the code disagree, trust the code.
 
 ## Build and test
 

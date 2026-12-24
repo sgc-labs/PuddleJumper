@@ -11,10 +11,9 @@ Upstream: the Tor Project's Snowflake
 What is used: the package proxy/lib (and the packages it uses), unchanged, as a Go module
 dependency pinned by go.mod and go.sum. Nothing from upstream is copied into this folder.
 
-What is replaced: upstream's proxy/main.go, the command-line program. This folder's main.go,
-service_windows.go, config.go, host.go, metrics.go, status.go, state.go, power*.go and
-logcap.go take its place (GPL-3.0-or-later). They set the library up as upstream's main does
-with its defaults, except where noted:
+What is replaced: upstream's proxy/main.go, the command-line program. This folder's main.go
+and the files beside it take its place (GPL-3.0-or-later). They set the library up (startRun in
+proxyrun.go) as upstream's main does with its defaults, except where noted:
 
   upstream flag                     the host
   -capacity 0 (no limit)            Capacity from snowflake.conf, 0 to 200 (default 10)

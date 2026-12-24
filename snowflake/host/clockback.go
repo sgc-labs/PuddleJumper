@@ -13,7 +13,7 @@ import (
 // until its wrong date comes. Once it is put right, the totals follow it back. A clock that is behind looks
 // the same but must give nothing back: only one that was ahead has skipped dates before, and at least as many
 // as it goes back. In every doubt nothing is followed and the limit holds.
-// See docs/snowflake-host-design-notes.md, "A clock that was ahead".
+// See docs/snowflake-host-design-notes.md, "Data cap and totals", at the clock that was ahead.
 
 // clockWait is longer than the 26 hours between the farthest time zones, which any account may choose.
 const clockWait = 48 * time.Hour

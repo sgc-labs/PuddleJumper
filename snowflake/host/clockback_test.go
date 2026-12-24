@@ -13,11 +13,9 @@ import (
 	"time"
 )
 
-// A clock that was ahead or is behind (clockback.go; PuddleJumper#318). The totals count IPv4 and
-// IPv6 together, so there is one case for both.
+// A clock that was ahead or is behind (clockback.go). The totals count IPv4 and IPv6 together, so there is one case for both.
 
-// clockPC is a PC with a data limit of 1 GB from the 1st, whose clock says what the test says. With
-// restart, the service starts again before each reading.
+// clockPC is a PC with a data limit of 1 GB from the 1st. With restart, the service starts again before each reading.
 type clockPC struct {
 	t       *testing.T
 	path    string
@@ -74,8 +72,7 @@ func bothWays(t *testing.T, f func(t *testing.T, restart bool)) {
 	t.Run("restarted", func(t *testing.T) { f(t, true) })
 }
 
-// A clock set ahead and put right holds a used limit to the end of the real month and no longer, and
-// what the real month had before counts too.
+// The used limit holds to the end of the real month and no longer, and what that month had before counts too.
 func TestAClockThatWasAheadHoldsTheLimitForTheRealMonthOnly(t *testing.T) {
 	for name, ahead := range map[string]time.Time{
 		"one month":  time.Date(2026, 7, 10, 12, 0, 0, 0, time.Local),
@@ -116,7 +113,7 @@ func TestAClockThatWasAheadHoldsTheLimitForTheRealMonthOnly(t *testing.T) {
 	}
 }
 
-// Put right at the end of a month: the next month has what was shared in it, not zero and not the lot.
+// The next month has what was shared in it, not zero and not the lot.
 func TestAClockPutRightJustBeforeTheMonthEnds(t *testing.T) {
 	bothWays(t, func(t *testing.T, restart bool) {
 		p := newClockPC(t, june(20, 8), restart)
@@ -368,8 +365,7 @@ func TestASecondJumpAheadCountsFromTheRightDate(t *testing.T) {
 	})
 }
 
-// What was shared after a month began is in its count, also when only state.json could be written
-// before the service started again.
+// What was shared after a month began is in its count, also when only state.json was written before a restart.
 func TestTheNewMonthHasWhatItsDaysLost(t *testing.T) {
 	for name, first := range map[string]int64{"with traffic before the file was held": 50_000, "with none": 0} {
 		t.Run(name, func(t *testing.T) {
@@ -386,7 +382,8 @@ func TestTheNewMonthHasWhatItsDaysLost(t *testing.T) {
 			if s, _ := p.l.Snapshot(june(31, 11)); s.DayInKB+s.DayOutKB != 300_000 {
 				t.Fatalf("today: %+v", s)
 			}
-			wantPast(t, p.l, june(31, 11), PastMonth{From: "2026-06-20", To: "2026-06-30", InKB: 300_000 + first, Conn: 1 + min(first, 1) + 1})
+			wantPast(t, p.l, june(31, 11),
+				PastMonth{From: "2026-06-20", To: "2026-06-30", InKB: 300_000 + first, Conn: 1 + min(first, 1) + 1})
 		})
 	}
 }
@@ -413,8 +410,7 @@ func TestAWaitThatLacksAPartStartsAnew(t *testing.T) {
 	}
 }
 
-// The person's time zone is no clock that was ahead: the farthest two are 26 hours apart, and every
-// account may change it.
+// The farthest two time zones are 26 hours apart, and every account may change the zone.
 func TestTheTimeZoneGivesNothingBack(t *testing.T) {
 	first, last := time.FixedZone("first", 14*3600), time.FixedZone("last", -12*3600)
 	utc := func(m time.Month, d, h, min int) time.Time { return time.Date(2026, m, d, h, min, 0, 0, time.UTC) }
@@ -518,7 +514,10 @@ func TestDyingWhileTheTotalsFollowTheClock(t *testing.T) {
 		}
 		check(t, p)
 	})
-	for name, old := range map[string][]string{"before the other two": {pastName, daysName}, "before the last": {daysName}} {
+	for name, old := range map[string][]string{
+		"before the other two": {pastName, daysName},
+		"before the last":      {daysName},
+	} {
 		t.Run(name, func(t *testing.T) {
 			p := aheadAndBack(t)
 			var paths []string
@@ -558,8 +557,7 @@ func TestNothingIsFollowedWithoutTheOtherFiles(t *testing.T) {
 	}
 }
 
-// A past-days.json that stayed behind state.json, because another account held it open, brings no old
-// wait back: the day has moved since.
+// A past-days.json that stayed behind state.json brings no old wait back: the day has moved since.
 func TestAnOldFileOfDaysIsNoWait(t *testing.T) {
 	first, last := time.FixedZone("first", 14*3600), time.FixedZone("last", -12*3600)
 	utc := func(m time.Month, d, h int) time.Time { return time.Date(2026, m, d, h, 0, 0, 0, time.UTC) }
@@ -584,8 +582,7 @@ func TestAnOldFileOfDaysIsNoWait(t *testing.T) {
 	}
 }
 
-// A month that was over before the jump stays over, also when a new CapDay has moved the running one
-// to begin before that month's end.
+// It stays over also when a new CapDay has moved the running month to begin before that one's end.
 func TestAMonthThatWasOverStaysOver(t *testing.T) {
 	bothWays(t, func(t *testing.T, restart bool) {
 		p := newClockPC(t, time.Date(2026, 5, 20, 8, 0, 0, 0, time.Local), restart)
@@ -643,8 +640,7 @@ func TestAnOldSkipDoesNotComeBack(t *testing.T) {
 	}
 }
 
-// A clock that is behind gives nothing of the limit back, while it is or once it is right again, when
-// it is behind by more than was skipped, from before the skip, or for less than two days.
+// A clock behind by more than was skipped, from before the skip or for less than two days gives nothing of the limit back.
 func TestAClockThatIsBehindKeepsTheLimit(t *testing.T) {
 	battery := time.Date(2020, 1, 30, 0, 0, 0, 0, time.Local)
 	every := func(from time.Time, step time.Duration, n int) (at []time.Time) {
@@ -657,9 +653,11 @@ func TestAClockThatIsBehindKeepsTheLimit(t *testing.T) {
 		off  int // days the PC was off before
 		back []time.Time
 	}{
-		"an empty clock battery, for a week":                 {0, every(battery, 12*time.Hour, 14)},
-		"an empty battery after three weeks off":             {21, every(battery, 12*time.Hour, 14)},
-		"an empty battery that starts again and again":       {21, []time.Time{battery, battery.Add(time.Hour), battery, battery.Add(3 * time.Hour), battery}},
+		"an empty clock battery, for a week":     {0, every(battery, 12*time.Hour, 14)},
+		"an empty battery after three weeks off": {21, every(battery, 12*time.Hour, 14)},
+		"an empty battery that starts again and again": {21, []time.Time{
+			battery, battery.Add(time.Hour), battery, battery.Add(3 * time.Hour), battery,
+		}},
 		"a day behind, with nothing skipped":                 {0, every(june(23, 9), 12*time.Hour, 3)},
 		"further back than the PC was off":                   {5, every(june(10, 9), 24*time.Hour, 6)},
 		"as far back as the PC was off, for almost two days": {21, every(june(20, 1), time.Hour, 48)},
@@ -687,8 +685,7 @@ func TestAClockThatIsBehindKeepsTheLimit(t *testing.T) {
 	}
 }
 
-// The known gap (the design notes): back by no more than the PC was off, for two days and into the month
-// before, is taken for a clock that was ahead, and the month starts at zero once more.
+// A known gap (the design notes): this is taken for a clock that was ahead, and the month starts at zero once more.
 func TestAClockBehindByLessThanThePCWasOffIsFollowed(t *testing.T) {
 	bothWays(t, func(t *testing.T, restart bool) {
 		p := newClockPC(t, june(1, 8), restart)
@@ -782,7 +779,6 @@ func TestASkipThatCannotBeTrueIsLeftOut(t *testing.T) {
 	}
 }
 
-// The log says it once, in one line, when the totals follow the clock.
 func TestTheLogSaysThatTheTotalsFollowTheClock(t *testing.T) {
 	out := logTo(t)
 	now := june(5, 8)
@@ -790,7 +786,10 @@ func TestTheLogSaysThatTheTotalsFollowTheClock(t *testing.T) {
 	h.now = func() time.Time { return now }
 	path := filepath.Join(t.TempDir(), "state.json")
 	h.ledger = mustLoad(t, path, now, 1)
-	for _, now = range []time.Time{time.Date(2026, 9, 9, 12, 0, 0, 0, time.Local), june(5, 9), june(6, 9), june(7, 8), june(7, 9), june(7, 10)} {
+	for _, now = range []time.Time{
+		time.Date(2026, 9, 9, 12, 0, 0, 0, time.Local),
+		june(5, 9), june(6, 9), june(7, 8), june(7, 9), june(7, 10),
+	} {
 		h.checkCap(now)
 	}
 	if n := strings.Count(out.String(), "the clock was ahead and has been put right"); n != 1 {

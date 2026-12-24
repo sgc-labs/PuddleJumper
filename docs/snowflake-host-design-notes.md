@@ -1,6 +1,6 @@
 # Snowflake host design notes
 
-Longer explanations for rules in `snowflake/host`. Each section is named in a short comment next to the code it describes. The sections are in the order of the files they come from.
+Longer explanations for rules in `snowflake/host`. Most sections are named in a short comment next to the code they describe. The sections are in the order of the files they come from.
 
 ## Counting bridge traffic
 
@@ -15,7 +15,26 @@ The library also opens the bridge connection with nobody there. This is its chec
 
 noteCheck tells the check from a person's connection by the address asked for. If a connection taken for a check carries more than a check does, checkConn counts it after all. So a mistake can only leave out checkMost bytes. It never leaves out a person's use of the data cap.
 
+The library adds `client_ip` to the address for a person's connection (connectToRelay), but not for the check. The dialer's Proxy function is the one place that sees the whole address, so the host looks there. For a check it returns a proxy address with a scheme of the host's own, `sgc-bridge-check`. The dialer registered for that scheme goes straight to the bridge and only marks the connection as a check. A check that goes through a real proxy is not marked, so it counts.
+
 The counts are taken at each traffic report (relayTraffic), and also when no run is left and when the host stops, so nothing is left uncounted.
+
+## The person's stop
+
+Stop sharing is kept as the file `data\stopped` (choice.go). Its name is the state; what is in it says only when or why.
+
+**Who can change it.** Whoever can write the file or send the service's controls. Only the service, administrators and SYSTEM can write in the data folder. The one account that may see sharing's numbers can read it. A start, a pause and a continue are for administrators, SYSTEM, that account and everyone signed in at the PC. A program that runs as none of these can neither stop sharing nor start it again.
+
+**Every doubt is read as stopped:** a name that is there and is not a file, a file that cannot be read, a folder that cannot be asked. Sharing against a person's stop is the failure that matters. A host that stays stopped by mistake shows it on its status page.
+
+**How it is written:**
+
+- The file is made under its own name, not beside it and renamed. An empty file can be made even on a full disk, and writing a stop never takes the name away.
+- When a person's stop cannot be flushed to the disk, the file stays, and the next try writes and flushes it again.
+- A file that is there takes a new time only when the stop is a new one: an earlier start may not have been able to delete it. Otherwise it keeps its time. The word for a settings reset is never written over.
+- A time that could not be written is no error, because the name is there. One cut short leaves its first digits, which read as a time long past. So a time before 2026 counts as not known.
+
+A stopped host starts no run, and only a run connects to anything but this PC, over IPv4 or IPv6. So the stop needs no rule for either of them.
 
 ## Crash log
 
@@ -27,9 +46,15 @@ The runtime writes the panic's own text. That text can hold a client's or a rela
 
 So the host scrubs `crash.log` and `crash.log.1` when it starts. It uses the same scrubber as its log (`safelog.Scrub`). It does this with logging on or off. It scrubs before it sends crash output to the file and before any run starts. Nothing in the host reads the file.
 
+Only the end of a long file is kept (Size, below). The first line of that part may have lost its start, and with it a piece of an address that the scrubber would then miss. So everything up to the first whole line is dropped, and all of it when there is no line break.
+
 ### Access list
 
-Until the host starts again, the newest crash sits raw on disk. So the two files are not readable the way the rest of the data folder is. Each file is made with its own access list (`crashacl_windows.go`). Only Administrators, SYSTEM and the service can open it.
+Until the host starts again, the newest crash sits raw on disk. So the two files are not readable the way the rest of the data folder is. Each file is made with its own access list (`crashacl_windows.go`). Only Administrators, SYSTEM and the service can open it. The account that may read the data folder cannot.
+
+The list is protected, so nothing is inherited from the folder. The service can read, write and delete the file, but not change its list. Windows lets a file's owner change its list unless the list limits OWNER RIGHTS (S-1-3-4), so that entry allows the owner only to read it.
+
+"The service" is its own SID in the process's token: S-1-5-80 and five numbers, the same one as in the data folder's list. S-1-5-80-0 means all services and does not count. A program run by a developer or a test has no such SID, so its user stands in.
 
 Nothing in Puddle Jumper reads these files. The app's log clean-up deletes them through its elevated helper.
 
@@ -102,6 +127,34 @@ A run that cannot be stopped, a first check that never ends and connections left
 
 **A stop that cannot be kept.** When the file of the stop cannot be written and the program ends by itself as well, the next process would share against it. So the service ends cleanly instead, says so in the event log, and stays stopped until somebody starts it or Windows starts again. Nothing covers a crash at that moment: the file is tried again at every tick, so it takes both faults within the same ten seconds, or a disk that refuses for longer.
 
+**A start that could not be saved** does not hold the end back, as a stop does: ending is how a stuck run is got rid of. The next process may then come up stopped, which is the safe way round, and the person starts sharing again.
+
+**A settings reload at that moment.** Every signed-in account may send one, so the host's queue of commands can be filled on purpose. The service therefore never waits for a place in it once the host has ended. It ignores the controls that Windows leaves for a service to define, which every signed-in account can send too.
+
+**Error answers.** 200 of them (maxHTTPErrors) are about 17 minutes of a broker that fails every poll, at one poll in 5 seconds.
+
+**An error before the log is open** goes to Windows' event log, under the name the service manager gave. So a test service's errors never appear under the real one's name.
+
+## Looking up the broker's name
+
+The lookup asks for the broker's name as it is, never with a company's own ending added (DNS_QUERY_TREAT_AS_FQDN, brokername_windows.go). No test covers that: it takes a PC with such an ending.
+
+## Log lines the host reads
+
+Only the first line of a log call can change what the status page says of the broker and the bridge (logcap.go, `logSink.Write`). Later lines can repeat what a client or the network sent, as an error about bad input does. If they counted, a stranger could set the state.
+
+## Requests to the status page
+
+The page is on 127.0.0.1, and a web page in the person's browser can point a name of its own there. Its requests then carry that name as their Host, so they are refused. A wrong Host and a missing key get the same answer, before the method and the path are looked at. So a request without the key learns nothing about the page (metrics.go, `metricsHandler`).
+
+## The numbers every account may see
+
+Every account can read when the registry key was last changed. So the numbers are written on the hour and at no other time: a write at a start or a wake would tell everybody when that was (summary.go). The first look after either only notes the hour. So does one after the clock was set back by hours.
+
+An hour that comes twice, at the end of summer time or with the clock put back a little, is written once at most. If it had only been noted, it is left out. Go reads the time zone once, so after a change of zone the hours are the old zone's until the program starts again.
+
+The value is in the service's Parameters key because that is where Windows has a service keep its own data. Windows deletes the key with the service (Microsoft Learn, DeleteService). The right to set values in a key is also the one to delete them (Microsoft Learn, RegDeleteValueW).
+
 ## A network that comes back
 
 The library checks the NAT type and the relay when a run starts, and asks the broker for people only while the relay's last check worked. A check that fails is repeated late: the relay's after 5 minutes, then twice as long each time, up to a day; the NAT type's after a day (proxy/lib, v2.15.5: Start). So a run that started, or was checked, without a network could sit idle for hours after the network was back. Neither wait can be cut short from outside. A fresh run does both checks at once.
@@ -143,7 +196,7 @@ The entries live in a file of their own beside state.json: past-months.json (pas
 
 The file also holds the first day counted in the running period (from). This is the period's first day, or the day the totals were first made if that is later. A new CapDay moves the period's start but keeps its traffic (setCapDay), and the first day stays what it was. This way an entry's days are the ones its traffic was counted on, and no two entries share a day. The file records which period that first day is for, by the period's start and CapDay. If state.json has a different period (because an older host ended periods in between), the first day is not used.
 
-Save takes what both files are to hold at one moment, and writes past-months.json before state.json. If the host dies between the two writes, state.json still has the period that was already entered, and the next start ends it again. An entry made from the same period start is that same entry: it keeps the larger counts instead of being made twice. Writing in the other order would lose the month. A new CapDay is saved at once (host.go), because it changes the period start. If past-months.json cannot be written, state.json is still written, since the data cap counts on it, and each Save tries again.
+Save takes what both files are to hold at one moment, and writes past-months.json before state.json. If the host dies between the two writes, state.json still has the period that was already entered, and the next start ends it again. An entry made from the same period start is that same entry: it keeps the larger counts instead of being made twice. Writing in the other order would lose the month. A new CapDay is saved at once (commands.go, reload), because it changes the period start. If past-months.json cannot be written, state.json is still written, since the data cap counts on it, and each Save tries again.
 
 A file that is there but cannot be read (for example, another program has it open) is not written over. Each Save tries to read it first, then adds the months that ended meanwhile. A file written by a newer host is left as it is. A damaged file is replaced, and the host says so.
 
@@ -153,7 +206,7 @@ A change of time zone does not end the running month (see state.go). If two entr
 
 The app shows the last 30 days as a chart, so each day's totals are kept as one entry: its date, KB in and out together, and connections. They are in past-days.json (daysName), apart from state.json for the reason the months are.
 
-**Traffic is entered under the date the clock shows, when it is counted.** The entry is not taken from state.json's day when that day ends, because that day does not follow the clock back at once. After a clock was set ahead by mistake and put right, state.json stays at the wrong day for two days at least (see "A clock that was ahead"), and everything meanwhile counts as that one day. The chart goes on at the right dates instead. "Today" on the page is state.json's, so it is wrong for as long.
+**Traffic is entered under the date the clock shows, when it is counted.** The entry is not taken from state.json's day when that day ends, because that day does not follow the clock back at once. After a clock was set ahead by mistake and put right, state.json stays at the wrong day for two days at least (see "Data cap and totals", at the clock that was ahead), and everything meanwhile counts as that one day. The chart goes on at the right dates instead. "Today" on the page is state.json's, so it is wrong for as long.
 
 **Old days are deleted only after an hour.** A clock years ahead makes every day too old. Days that are too old are hidden at once, but they are deleted only when they have been too old for an hour (daysWait) of one run of the service. The hour is measured by Go's monotonic clock, which setting the PC's clock does not move, and which goes on while the PC sleeps. A clock that stays wrong for longer costs the days that are too old by it. Days dated after today, counted while the clock was ahead, are hidden until their date is past, and then shown with what was counted under it. A service that never runs for an hour deletes nothing by date, so the file also has a most (daysMost). The first day after today goes, or else the oldest: whether the clock was ahead before or is behind now, that is not a day the chart needs.
 
@@ -183,15 +236,23 @@ Six blocks are needed. With the shipped settings a verdict therefore takes seven
 
 A process started again during the run is judged from the first whole cycle that begins an hour or more after its first reading.
 
+## Handles over many runs
+
+`TestVerifyRestartCycles` (verify_test.go) starts and stops the library many times and asks whether each run leaves something behind. A leaked socket, event, thread or file adds at least one handle a run.
+
+The handle count also rises in steps without a leak. Go keeps every OS thread it starts, each with a few handles, and some handles are made once and kept. The count at the end cannot tell such a step from a leak. So the bar is on the trend, the least-squares slope over the measured runs: under 0.5 a run, halfway between no leak and the smallest one. With at most 50 runs in a process (maxRunsPerProcess), a trend under the bar adds fewer than 25 handles before the host starts afresh.
+
+The library itself leaves one goroutine a run, its bytes logger. So the bar for goroutines is 1.5 a run, halfway to a second one.
+
 ## Speed limit
 
 Windows' own limit (a QoS policy) is not there on every edition, needs an administrator, and holds only what a program sends. The host can hold back what it relays by itself, the same everywhere (ratelimit.go).
 
 **Where.** On the connections the library dials to the bridge, where the host already counts the traffic. Everything relayed passes there once, in both directions, and leaves the PC once: to the bridge, or on to the person. So one budget for both directions limits what the PC sends, which is the scarce side of most home connections. What it receives is the same data on its other side, so it is limited too. The library itself is unchanged.
 
-**How.** Each piece takes the next place in one line, measured in bytes, and passes once the line has moved that far. First come, first served, with at most one piece of each person's waiting in each direction. A person who asks for much therefore waits like everybody else. Unused budget is kept for 50 ms, or 16 KB where that is more, so a quiet hour is not followed by a burst. Reading more slowly from the bridge makes TCP slow the bridge down. Writing more slowly to it holds back the person's data channel in the same way.
+**How.** Each piece takes the next place in one line, measured in bytes, and passes once the line has moved that far. First come, first served, with at most one piece of each person's waiting in each direction. A person who asks for much therefore waits like everybody else. Unused budget is kept for 50 ms, or 16 KB where that is more, so a quiet hour is not followed by a burst. A wait that ends early keeps its place, so the others may wait once for a piece that never went. Reading more slowly from the bridge makes TCP slow the bridge down. Writing more slowly to it holds back the person's data channel in the same way.
 
-**What counts.** The bytes to and from the bridge, and an allowance for the headers the network adds: 150 bytes for each started 1200. That covers a full packet to a person over IPv6, and a little more over IPv4, whose headers are 20 bytes shorter. Data alone therefore stays below the limit. Tests with real connections on this PC, over IPv4 and IPv6, plain and TLS, moved between 85 % and 91 % of the limit as data at 1, 10 and 100 Mbit/s.
+**What counts.** The bytes to and from the bridge, and an allowance for the headers the network adds: 150 bytes for each started 1200. That covers a full packet to a person over IPv6, and a little more over IPv4, whose headers are 20 bytes shorter. Over IPv6 the headers are 113 bytes (IP 40, UDP 8, DTLS 37, SCTP 28), and the rest is for the receipts. Data alone therefore stays below the limit. Tests with real connections on this PC, over IPv4 and IPv6, plain and TLS, moved between 85 % and 91 % of the limit as data at 1, 10 and 100 Mbit/s.
 
 The allowance fits ordinary packets. The bridge's data is counted as it arrives, inside TLS, where the program cannot see how many messages it holds, and each message goes to the person with headers of its own. Measured on loopback with real WebRTC, what left the PC was within 3 % of the limit for messages of 300 bytes and more, 1.3 times it at 60 bytes and 3 times it at 10 bytes. Only a bridge can send streams of such small messages, and the program connects only to the bridges the Tor Project's library allows.
 
