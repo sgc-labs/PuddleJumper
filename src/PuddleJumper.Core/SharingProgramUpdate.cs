@@ -87,12 +87,20 @@ public static class SharingProgramUpdate
     /// Whether another account or program can change sharing's folder or the one above it, by the helper's own rule: the helper then
     /// refuses every run. False for a folder this account cannot look at, and for an empty one, which a set-up replaces.
     /// </summary>
-    public static bool IsOpenToOthers(string proxyRoot)
+    public static bool IsOpenToOthers(string proxyRoot) => IsOpenToOthers(proxyRoot, RightsOf);
+
+    internal static bool IsOpenToOthers(string proxyRoot, Func<string, byte[]> rightsOf)
     {
         ArgumentNullException.ThrowIfNull(proxyRoot);
         if (!HasSomethingInIt(proxyRoot)) { return false; }
-        if (OthersCanChange(proxyRoot, parent: false)) { return true; }
-        return Path.GetDirectoryName(proxyRoot) is { } above && OthersCanChange(above, parent: true);
+        if (OthersCanChange(proxyRoot, parent: false, rightsOf)) { return true; }
+        return Path.GetDirectoryName(proxyRoot) is { } above && OthersCanChange(above, parent: true, rightsOf);
+    }
+
+    private static byte[] RightsOf(string folder)
+    {
+        using SafeNode node = SafeFs.OpenRoot(folder, directory: true);
+        return SafeFs.GetSecurity(node);
     }
 
     private static bool HasSomethingInIt(string folder)
@@ -102,13 +110,9 @@ public static class SharingProgramUpdate
     }
 
     /// <summary>Each folder is looked at on its own: the one above sharing's is closed to this account on a PC that is as it should be, which stops a look down the path.</summary>
-    internal static bool OthersCanChange(string folder, bool parent)
+    internal static bool OthersCanChange(string folder, bool parent, Func<string, byte[]>? rightsOf = null)
     {
-        try
-        {
-            using SafeNode node = SafeFs.OpenRoot(folder, directory: true);
-            return AdminOnly.CheckDescriptor(folder, SafeFs.GetSecurity(node), parent) is not null;
-        }
+        try { return AdminOnly.CheckDescriptor(folder, (rightsOf ?? RightsOf)(folder), parent) is not null; }
         catch (UnsafePathException) { return true; }   // a link, which the helper refuses too
         catch (Exception e) when (e is not OutOfMemoryException) { return false; }   // not known: as if it had not been looked at
     }

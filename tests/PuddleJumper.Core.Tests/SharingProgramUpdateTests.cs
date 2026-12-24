@@ -249,6 +249,65 @@ public sealed class SharingProgramUpdateTests
         Assert.NotNull(AdminOnly.CheckDescriptor("folder", SafeFs.FromSddl(sddl + "(A;;0x2;;;BU)"), parent: false));
     }
 
+    private const string OpenedToUsers = "(A;;FA;;;BU)";
+
+    /// <summary>What a set-up gives the folder above, for every version.</summary>
+    private const string Above = AdminOnly.FolderSddl;
+
+    /// <summary>The rights 0.9.0 gave, then those since 0.9.1, which name a person, or nobody since 0.9.2.</summary>
+    private static string[] RightsByVersion
+    {
+        get
+        {
+            string service = ServiceIdentity.Sid("SgcSnowflake"), nobody = SnowflakeLayoutRights.RootSddl(service, null);
+            return [nobody + "(A;OICI;0x1200a9;;;BU)", SnowflakeLayoutRights.RootSddl(service, Me), nobody];
+        }
+    }
+
+    [Fact]
+    public void NoRightsAReleaseGaveAreCalledOpen()
+    {
+        foreach (string rights in RightsByVersion) { Assert.False(IsOpen(rights, Above), rights); }
+    }
+
+    [Fact]
+    public void OneFolderThatOthersCanChangeIsEnough()
+    {
+        foreach (string rights in RightsByVersion)
+        {
+            Assert.True(IsOpen(rights, Above + OpenedToUsers), "only the one above: " + rights);
+            Assert.True(IsOpen(rights + OpenedToUsers, Above), "only sharing's own: " + rights);
+        }
+    }
+
+    [Fact]
+    public void AFolderAboveThatIsClosedToThisAccountHidesNothing()
+    {
+        foreach (string rights in RightsByVersion)
+        {
+            Assert.False(IsOpen(rights, new UnauthorizedAccessException()), rights);
+            Assert.True(IsOpen(rights + OpenedToUsers, new UnauthorizedAccessException()), rights);
+        }
+    }
+
+    [Fact]
+    public void ALinkInPlaceOfEitherFolderIsCalledOpen()
+    {
+        string rights = RightsByVersion[1];
+        Assert.True(IsOpen(rights, new UnsafePathException("a link")));
+        Assert.True(IsOpen(new UnsafePathException("a link"), Above));
+    }
+
+    /// <summary>The whole check, on rights given as text or on what looking at the folder throws.</summary>
+    private static bool IsOpen(object own, object above)
+    {
+        using TestFolder root = new();
+        _ = Program(root, SnowflakeLayout.ExeName, Current);
+        return SharingProgramUpdate.IsOpenToOthers(root.Path, folder => Rights(folder == root.Path ? own : above));
+
+        static byte[] Rights(object of) => of is string sddl ? SafeFs.FromSddl(sddl) : throw (Exception)of;
+    }
+
     /// <summary>The folders a set-up makes, looked at as the app does; then with only the one above opened.</summary>
     [ElevatedFact]
     public void TheFoldersOfASetUpAreNotOpenUntilTheOneAboveIs()
