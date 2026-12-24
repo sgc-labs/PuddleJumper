@@ -66,7 +66,7 @@ public static class ReleaseInspector
         {
             report.Add($"  {file.Name}  {file.Length:N0} bytes");
         }
-        string setupName = PackFacts.SetupName(version), setup = Path.Combine(outputDir, setupName);
+        string setupName = PackFacts.SetupName(version), setup = Path.Join(outputDir, setupName);
         foreach (string other in Directory.EnumerateFileSystemEntries(outputDir).Select(Path.GetFileName).OfType<string>().Where(n => !n.Equals(setupName, StringComparison.OrdinalIgnoreCase)))
         {
             problems.Add($"{other} is in the release folder: only {setupName} is published (one download, DESIGN_SYSTEM.md section 10).");
@@ -92,12 +92,12 @@ public static class ReleaseInspector
             problems.Add($"{setupName} could not be read back: {failed}");
             return new Inspection(report, problems);
         }
-        string manifest = Path.Combine(readBackDir, ReadBackWindowFolder, "manifest.xml");
+        string manifest = Path.Join(readBackDir, ReadBackWindowFolder, "manifest.xml");
         if (!File.Exists(manifest)) { problems.Add($"{setupName} has no Burn manifest: it is not a setup program WiX made."); }
         else { InspectManifest(XDocument.Load(manifest), version, report, problems); }
-        InspectWindow(Path.Combine(readBackDir, ReadBackWindowFolder), version, report, problems);
+        InspectWindow(Path.Join(readBackDir, ReadBackWindowFolder), version, report, problems);
 
-        string msiPath = Path.Combine(readBackDir, ReadBackPackageFolder, PackFacts.MsiName(version));
+        string msiPath = Path.Join(readBackDir, ReadBackPackageFolder, PackFacts.MsiName(version));
         if (File.Exists(msiPath))
         {
             report.Add($"The MSI inside: {PackFacts.MsiName(version)}, SHA-256 {Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(msiPath)))}");
@@ -105,7 +105,7 @@ public static class ReleaseInspector
             if (publishDir is not null)
             {
                 ArgumentNullException.ThrowIfNull(takeOutFiles);
-                string files = Path.Combine(readBackDir, ReadBackFilesFolder);
+                string files = Path.Join(readBackDir, ReadBackFilesFolder);
                 Directory.CreateDirectory(files);
                 if (takeOutFiles(msiPath, files) is { } notOut) { problems.Add($"The MSI's files could not be taken out to compare: {notOut}"); }
                 else { CompareWithPublish(files, publishDir, report, problems); }
@@ -208,7 +208,7 @@ public static class ReleaseInspector
 
     private static void InspectWindow(string folder, string version, List<string> report, List<string> problems)
     {
-        string window = Path.Combine(folder, PackFacts.SetupWindow);
+        string window = Path.Join(folder, PackFacts.SetupWindow);
         if (!File.Exists(window))
         {
             problems.Add($"The setup program does not carry {PackFacts.SetupWindow}.");
@@ -243,11 +243,11 @@ public static class ReleaseInspector
         string[] extra = [.. files.Except(SetupWindowFiles, StringComparer.OrdinalIgnoreCase).Except(BurnFiles, StringComparer.OrdinalIgnoreCase)];
         Expect(missing.Length == 0, $"The setup window is missing {string.Join(", ", missing)}.", problems);
         Expect(extra.Length == 0, $"The setup window carries files it does not run with: {string.Join(", ", extra)}.", problems);
-        string window = Path.Combine(folder, PackFacts.SetupWindow);
+        string window = Path.Join(folder, PackFacts.SetupWindow);
         if (!File.Exists(window)) { return; }
         string framework = PackPlan.TargetFrameworkOf(window);
         Expect(framework == ".NETFramework,Version=v4.8", $"{PackFacts.SetupWindow} is built for '{framework}', not .NET Framework 4.8.", problems);
-        string config = Path.Combine(folder, PackFacts.SetupWindow + ".config");
+        string config = Path.Join(folder, PackFacts.SetupWindow + ".config");
         XElement[] runtimes = [];
         try
         {

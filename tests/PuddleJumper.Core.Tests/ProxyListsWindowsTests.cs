@@ -108,7 +108,7 @@ public sealed class ProxyListsWindowsTests
     {
         using TestFolder temp = new();
         string real = temp.MakeDirectory("real");
-        File.WriteAllBytes(Path.Combine(real, "geoip"), GeoIpTestLists.Make(false, Made));
+        File.WriteAllBytes(Path.Join(real, "geoip"), GeoIpTestLists.Make(false, Made));
         string link = temp.Combine("link");
         Host.MakeJunction(link, real);
         ProxyLists lists = new();
@@ -116,7 +116,7 @@ public sealed class ProxyListsWindowsTests
         _ = Assert.Throws<UnsafePathException>(() => lists.ReadHead(link, GeoIpLists.V4Name, 100));
         _ = Assert.Throws<UnsafePathException>(() => lists.Write(link, GeoIpLists.V4Name, [1]));
         _ = Assert.Throws<UnsafePathException>(() => lists.Delete(link, GeoIpLists.V4Name));
-        Assert.Equal(GeoIpTestLists.Make(false, Made), File.ReadAllBytes(Path.Combine(real, "geoip")));
+        Assert.Equal(GeoIpTestLists.Make(false, Made), File.ReadAllBytes(Path.Join(real, "geoip")));
     }
 
     [SymlinkFact]
@@ -135,15 +135,15 @@ public sealed class ProxyListsWindowsTests
     public void AListMadeOrReplacedIsAdminOnly()
     {
         using TestFolder temp = new();
-        string folder = Path.Combine(AdminParent(temp), "proxy");
+        string folder = Path.Join(AdminParent(temp), "proxy");
         AdminOnly.CreateFolder(folder);
         byte[] list = GeoIpTestLists.Make(true, Made);
         new ProxyLists().Write(folder, GeoIpLists.V6Name, list);
-        Assert.Equal(list, File.ReadAllBytes(Path.Combine(folder, "geoip6")));
-        Assert.Null(AdminOnly.Check(Path.Combine(folder, "geoip6")));
+        Assert.Equal(list, File.ReadAllBytes(Path.Join(folder, "geoip6")));
+        Assert.Null(AdminOnly.Check(Path.Join(folder, "geoip6")));
         new ProxyLists().Write(folder, GeoIpLists.V6Name, list[..200_000]);   // and replaced when it is there
-        Assert.Equal(200_000, new FileInfo(Path.Combine(folder, "geoip6")).Length);
-        Assert.Null(AdminOnly.Check(Path.Combine(folder, "geoip6")));   // still administrator-only after the replace
+        Assert.Equal(200_000, new FileInfo(Path.Join(folder, "geoip6")).Length);
+        Assert.Null(AdminOnly.Check(Path.Join(folder, "geoip6")));   // still administrator-only after the replace
     }
 
     [ElevatedFact]
@@ -151,10 +151,10 @@ public sealed class ProxyListsWindowsTests
     {
         // the bytes alone would pass for a file the proxy can no longer open
         using TestFolder temp = new();
-        string root = Path.Combine(AdminParent(temp), "proxy");
+        string root = Path.Join(AdminParent(temp), "proxy");
         byte[] first = GeoIpTestLists.Make(true, Made);
         new ProxyFolder(delay: (_, _) => Task.CompletedTask).Create(root, ServiceSid, FakePc.UserSid, new Dictionary<string, byte[]> { ["geoip6"] = first });
-        string list = Path.Combine(root, "geoip6");
+        string list = Path.Join(root, "geoip6");
         string daclBefore = ReplacedFileRights.Dacl(list);
         Assert.Contains(ServiceSid, daclBefore, StringComparison.Ordinal);
         byte[] second = first[..200_000];
@@ -179,13 +179,13 @@ public sealed class ProxyListsWindowsTests
     {
         using TestFolder temp = new();
         AdminOnlyFileReader reader = new();
-        Assert.Null(reader.Read(Path.Combine(Environment.SystemDirectory, "not-there-geoip")));
-        Assert.Null(reader.Read(Path.Combine(Environment.SystemDirectory, "not-there-folder", "geoip")));
+        Assert.Null(reader.Read(Path.Join(Environment.SystemDirectory, "not-there-geoip")));
+        Assert.Null(reader.Read(Path.Join(Environment.SystemDirectory, "not-there-folder", "geoip")));
         // below a folder others can change nothing is looked for, so whether it is there is not told either
         _ = Assert.Throws<UnsafePathException>(() => reader.Read(temp.Combine("geoip")));
         _ = Assert.Throws<UnsafePathException>(() => reader.Read(temp.Combine("nowhere", "geoip")));
         // refused from the path's text alone, before anything is looked for
-        _ = Assert.Throws<UnsafePathException>(() => reader.Read(@"\\?\" + Path.Combine(Environment.SystemDirectory, "not-there-geoip")));
+        _ = Assert.Throws<UnsafePathException>(() => reader.Read(@"\\?\" + Path.Join(Environment.SystemDirectory, "not-there-geoip")));
         File.WriteAllBytes(temp.Combine("geoip"), GeoIpTestLists.Make(false, Made));   // in the person's own folder: not admin-only
         _ = Assert.Throws<UnsafePathException>(() => reader.Read(temp.Combine("geoip")));
         _ = Assert.ThrowsAny<ArgumentException>(() => reader.Read(string.Empty));
@@ -195,11 +195,11 @@ public sealed class ProxyListsWindowsTests
     public async Task AnAdminOnlyFileIsReadAndAPathThroughALinkIsNot()
     {
         // under the real ProgramData, as the real folder is: the whole chain above the file must be admin-only, and the profile's folders are not
-        string folder = Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "ChappaaiTest-" + Guid.NewGuid().ToString("N")[..8]);
+        string folder = Path.Join(MachineFolders.Get(MachineFolder.ProgramData), "ChappaaiTest-" + Guid.NewGuid().ToString("N")[..8]);
         AdminOnly.CreateFolder(folder);
         try
         {
-            string path = Path.Combine(folder, "geoip");
+            string path = Path.Join(folder, "geoip");
             SafeFs.EnablePrivileges();
             using (SafeNode parent = SafeFs.OpenRoot(folder, directory: true))
             using (SafeNode file = SafeFs.CreateChild(parent, "geoip", directory: false, SafeFs.FromSddl("O:BAG:SY")))
@@ -210,7 +210,7 @@ public sealed class ProxyListsWindowsTests
             using TestFolder temp = new();
             string link = temp.Combine("link");
             Host.MakeJunction(link, folder);
-            _ = Assert.ThrowsAny<IOException>(() => new AdminOnlyFileReader().Read(Path.Combine(link, "geoip")));   // the folder above is the person's own, and a link
+            _ = Assert.ThrowsAny<IOException>(() => new AdminOnlyFileReader().Read(Path.Join(link, "geoip")));   // the folder above is the person's own, and a link
         }
         finally
         {

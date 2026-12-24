@@ -21,7 +21,7 @@ public static partial class DefenderScan
 
     /// <summary>Windows PowerShell's arguments that scan <paramref name="path"/>. The path ends without a separator: <c>\"</c> would be read as a quote.</summary>
     public static IReadOnlyList<string> Arguments(string repoRoot, string path, string record) =>
-        ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(repoRoot, ScriptPath), "-Path", Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)), "-Out", record];
+        ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", Path.Join(repoRoot, ScriptPath), "-Path", Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)), "-Out", record];
 
     /// <summary>Scans one file or folder. What stops the pack, each as one plain sentence; empty only for a clean scan.</summary>
     /// <param name="what">What it is, as the packer says it.</param>

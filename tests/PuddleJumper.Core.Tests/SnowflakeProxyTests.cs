@@ -39,7 +39,7 @@ public sealed class SnowflakeProxyTests
     private static readonly int Me = Environment.ProcessId;
 
     /// <summary>A key file that is never there, so a test never reads this PC's real key.</summary>
-    private static readonly string NoKey = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".sgc-tests", "nothing-" + Guid.NewGuid().ToString("N"), "status.key");
+    private static readonly string NoKey = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".sgc-tests", "nothing-" + Guid.NewGuid().ToString("N"), "status.key");
 
     private const string KeyA = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
     private const string KeyB = "ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100";
@@ -91,7 +91,7 @@ public sealed class SnowflakeProxyTests
     [Fact]
     public void TheKeyIsInTheProxysDataFolder()
     {
-        Assert.Equal(Path.Combine(SnowflakeProxy.RootPath, "data", "status.key"), SnowflakeProxy.StatusKeyPath);
+        Assert.Equal(Path.Join(SnowflakeProxy.RootPath, "data", "status.key"), SnowflakeProxy.StatusKeyPath);
     }
 
     [Fact]
@@ -133,8 +133,8 @@ public sealed class SnowflakeProxyTests
     [Fact]
     public void TheKeyIsReadFromTheDataFolderOfTheProxy()
     {
-        string root = Path.Combine("D:", "Elsewhere", "Snowflake");
-        Assert.Equal(Path.Combine(root, "data", "status.key"), SnowflakeProxy.StatusKeyIn(root));
+        string root = Path.Join("D:", "Elsewhere", "Snowflake");
+        Assert.Equal(Path.Join(root, "data", "status.key"), SnowflakeProxy.StatusKeyIn(root));
         Assert.Equal(SnowflakeProxy.StatusKeyIn(SnowflakeProxy.RootPath), SnowflakeProxy.StatusKeyPath);
     }
 
@@ -290,7 +290,7 @@ public sealed class SnowflakeProxyTests
     [Fact]
     public void TheSettingsFileIsUnderProgramData()
     {
-        Assert.Equal(Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "SGC Labs", "Snowflake", "snowflake.conf"), SnowflakeProxy.ConfPath);
+        Assert.Equal(Path.Join(MachineFolders.Get(MachineFolder.ProgramData), "SGC Labs", "Snowflake", "snowflake.conf"), SnowflakeProxy.ConfPath);
     }
 
     [Fact]

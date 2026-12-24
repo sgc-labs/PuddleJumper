@@ -30,7 +30,7 @@ public static class TrialPack
     public static IReadOnlyList<string> OutputProblems(PackRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        string releases = Path.GetFullPath(Path.Combine(request.RepoRoot, "dist", "PuddleJumper", "releases"));
+        string releases = Path.GetFullPath(Path.Join(request.RepoRoot, "dist", "PuddleJumper", "releases"));
         return (Path.TrimEndingDirectorySeparator(Path.GetFullPath(request.OutputDir)) + Path.DirectorySeparatorChar).StartsWith(releases + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
             ? [$"A trial never goes in the folder of the releases: {request.OutputDir}."] : [];
     }
@@ -45,7 +45,7 @@ public static class TrialPack
         if (Refused(problems)) { return 2; }
         if (Directory.Exists(request.WorkDir)) { Directory.Delete(request.WorkDir, recursive: true); }
         Directory.CreateDirectory(request.WorkDir);
-        File.WriteAllText(Path.Combine(request.WorkDir, PackPlan.WorkMarker), "PjPack's work folder: emptied at each pack.");
+        File.WriteAllText(Path.Join(request.WorkDir, PackPlan.WorkMarker), "PjPack's work folder: emptied at each pack.");
         try { return Make(request, tools, name); }
         finally
         {
@@ -62,14 +62,14 @@ public static class TrialPack
             int exit = tools.Build(step);
             if (exit != 0) { _ = Refused([$"building {step.What} ended with code {exit}."]); return 2; }
         }
-        string built = Path.Combine(PackPlan.BundleDir(request), name);
+        string built = Path.Join(PackPlan.BundleDir(request), name);
         if (!File.Exists(built)) { _ = Refused([$"the build made no {name}."]); return 2; }
         if (Refused(PackPlan.PublishProblems(request))) { return 2; }
 
         // looked at under a release's name, in a folder of its own: the one thing wrong with it must be that it is a trial
-        string look = Path.Combine(request.WorkDir, "trial");
+        string look = Path.Join(request.WorkDir, "trial");
         Directory.CreateDirectory(look);
-        File.Copy(built, Path.Combine(look, name));
+        File.Copy(built, Path.Join(look, name));
         Inspection found = tools.LookAt(look);
         foreach (string line in found.Report) { Console.WriteLine(line); }
         if (Refused([.. found.Problems.Where(p => p != PackFacts.TrialRefusal(name))])) { return 2; }
@@ -79,8 +79,8 @@ public static class TrialPack
             return 2;
         }
         Directory.CreateDirectory(request.OutputDir);
-        string put = Path.Combine(request.OutputDir, PackFacts.TrialSetupName(request.Version));
-        File.Move(Path.Combine(look, name), put);
+        string put = Path.Join(request.OutputDir, PackFacts.TrialSetupName(request.Version));
+        File.Move(Path.Join(look, name), put);
         Console.WriteLine($"Put {Path.GetFileName(put)} in {request.OutputDir}: a trial. Microsoft Defender did not scan it, and it is never released.");
         return 0;
     }

@@ -105,7 +105,7 @@ public sealed class SnowflakeWindowsTests
 
         foreach (string name in new[] { "crash.log", ".crash-1.tmp" })
         {
-            string path = Path.Combine(data, name);
+            string path = Path.Join(data, name);
             MakeWithOwnList(path, me);
             FileSecurity made = new FileInfo(path).GetAccessControl();
             Assert.True(made.AreAccessRulesProtected);
@@ -119,7 +119,7 @@ public sealed class SnowflakeWindowsTests
 
         // Without that entry Windows refuses, which is what a PC set up by 0.9.0 showed.
         string before = DataFolderFor(temp, "before", SnowflakeLayoutRights.DataSddl(ServiceSid, "S-1-5-21-1-2-3-1001").Replace($"(A;OIIO;WD;;;{ServiceSid})", string.Empty, StringComparison.Ordinal), me);
-        _ = Assert.Throws<UnauthorizedAccessException>(() => MakeWithOwnList(Path.Combine(before, "crash.log"), me));
+        _ = Assert.Throws<UnauthorizedAccessException>(() => MakeWithOwnList(Path.Join(before, "crash.log"), me));
     }
 
     // what 0.9.0 gave the data folder, word for word, and what a file made there took from it. An update must mend both.
@@ -133,7 +133,7 @@ public sealed class SnowflakeWindowsTests
         string me = identity.User!.Value;
         // The last entry is for this folder alone and no file takes it: it lets the test change the list afterwards, as the administrator's helper does.
         string data = DataFolderFor(temp, "data", $"{DataSddlOf090}(A;;WD;;;{me})", me);
-        string crash = Path.Combine(data, "crash.log");
+        string crash = Path.Join(data, "crash.log");
         _ = Assert.Throws<UnauthorizedAccessException>(() => MakeWithOwnList(crash, me));
 
         SetList(data, SnowflakeLayoutRights.DataSddl(ServiceSid, "S-1-5-21-1-2-3-1001"), me);
@@ -176,13 +176,13 @@ public sealed class SnowflakeWindowsTests
     public async Task AFolderIsMadeAdminOnlyWithItsFilesAndRemovedWhole()
     {
         using TestFolder temp = new();
-        string root = Path.Combine(AdminParent(temp), "proxy");
+        string root = Path.Join(AdminParent(temp), "proxy");
         ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
         folder.Create(root, ServiceSid, FakePc.UserSid, Files);
         Assert.Null(AdminOnly.Check(root));
         Assert.Equal(SnowflakeLayout.Marker("SgcSnowflake", new DateTime(2026, 12, 2, 0, 0, 0, DateTimeKind.Utc), new string('a', 64)), folder.ReadMarker(root));
-        Assert.True(Directory.Exists(Path.Combine(root, "data")));
-        foreach ((string name, byte[] bytes) in Files) { Assert.Equal(bytes, File.ReadAllBytes(Path.Combine(root, name))); }
+        Assert.True(Directory.Exists(Path.Join(root, "data")));
+        foreach ((string name, byte[] bytes) in Files) { Assert.Equal(bytes, File.ReadAllBytes(Path.Join(root, name))); }
         using (SafeNode node = SafeFs.OpenRoot(root, directory: true))
         {
             Assert.Equal(SnowflakeLayoutRights.RootSddl(ServiceSid, FakePc.UserSid), SafeFs.ToSddl(SafeFs.GetSecurity(node)));
@@ -196,7 +196,7 @@ public sealed class SnowflakeWindowsTests
     public void WhatIsKeptIsNeitherWrittenToNorReadFromAFolderOthersCanChange()
     {
         using TestFolder temp = new();
-        string root = Path.Combine(temp.MakeDirectory("theirs"), "proxy");
+        string root = Path.Join(temp.MakeDirectory("theirs"), "proxy");
         ProxyKeptFile kept = new();
         _ = Assert.ThrowsAny<IOException>(() => kept.Save(root, [1, 2, 3]));
         Assert.Empty(Directory.GetFileSystemEntries(Path.GetDirectoryName(root)!));
@@ -210,9 +210,9 @@ public sealed class SnowflakeWindowsTests
     {
         using TestFolder temp = new();
         string root = temp.MakeDirectory("theirs"), data = temp.MakeDirectory("theirs", ProxyStop.DataFolder);
-        File.WriteAllBytes(Path.Combine(root, SnowflakeLayout.ConfName), [1]);
-        File.WriteAllBytes(Path.Combine(data, ProxyStop.FileName), [1]);
-        File.WriteAllBytes(Path.Combine(data, "state.json"), [1]);
+        File.WriteAllBytes(Path.Join(root, SnowflakeLayout.ConfName), [1]);
+        File.WriteAllBytes(Path.Join(data, ProxyStop.FileName), [1]);
+        File.WriteAllBytes(Path.Join(data, "state.json"), [1]);
         _ = Assert.Throws<UnsafePathException>(() => new ProxyConfFile().Read(root));
         _ = Assert.Throws<UnsafePathException>(() => new ProxyStopFile().Read(root));
         Assert.Empty(new ProxyTotalsFiles().Read(root));
@@ -221,8 +221,8 @@ public sealed class SnowflakeWindowsTests
     [ElevatedFact]
     public void WhatIsKeptIsReplacedWholeReadBackAndTakenAway()
     {
-        string parent = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PuddleJumperTest-" + Guid.NewGuid().ToString("N"));
-        string root = Path.Combine(parent, "proxy");
+        string parent = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PuddleJumperTest-" + Guid.NewGuid().ToString("N"));
+        string root = Path.Join(parent, "proxy");
         AdminOnly.CreateFolder(parent);
         try
         {
@@ -243,8 +243,8 @@ public sealed class SnowflakeWindowsTests
     [ElevatedFact]
     public void TheFolderWhatIsKeptGoesInIsMadeForAdministratorsWhenItIsGone()
     {
-        string parent = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PuddleJumperTest-" + Guid.NewGuid().ToString("N"));
-        string root = Path.Combine(parent, "proxy");
+        string parent = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PuddleJumperTest-" + Guid.NewGuid().ToString("N"));
+        string root = Path.Join(parent, "proxy");
         try
         {
             ProxyKeptFile kept = new();
@@ -261,7 +261,7 @@ public sealed class SnowflakeWindowsTests
         using TestFolder temp = new();
         string parent = temp.MakeDirectory("theirs");   // the user's own: not admin-only
         ProxyFolder folder = new();
-        _ = Assert.Throws<UnsafePathException>(() => folder.Create(Path.Combine(parent, "proxy"), ServiceSid, FakePc.UserSid, Files));
+        _ = Assert.Throws<UnsafePathException>(() => folder.Create(Path.Join(parent, "proxy"), ServiceSid, FakePc.UserSid, Files));
         Assert.Empty(Directory.GetFileSystemEntries(parent));
     }
 
@@ -295,7 +295,7 @@ public sealed class SnowflakeWindowsTests
             Assert.NotNull(AdminOnly.Check(p));
             swaps++;
         });
-        UnsafePathException e = Assert.Throws<UnsafePathException>(() => folder.Create(Path.Combine(parent, "Snowflake"), ServiceSid, FakePc.UserSid, Files));
+        UnsafePathException e = Assert.Throws<UnsafePathException>(() => folder.Create(Path.Join(parent, "Snowflake"), ServiceSid, FakePc.UserSid, Files));
         Assert.Equal(1, swaps);
         Assert.StartsWith($"Refusing {parent}:", e.Message, StringComparison.Ordinal);
         Assert.True(Directory.Exists(parent));
@@ -306,19 +306,19 @@ public sealed class SnowflakeWindowsTests
     public void AFolderThatIsThereAlreadyIsNeverUsedOrDeleted()
     {
         using TestFolder temp = new();
-        string there = Path.Combine(AdminParent(temp), "proxy");
+        string there = Path.Join(AdminParent(temp), "proxy");
         _ = Directory.CreateDirectory(there);
-        File.WriteAllText(Path.Combine(there, "theirs.txt"), "theirs");
+        File.WriteAllText(Path.Join(there, "theirs.txt"), "theirs");
         ProxyFolder folder = new();
         Assert.ThrowsAny<IOException>(() => folder.Create(there, ServiceSid, FakePc.UserSid, Files));
-        Assert.True(File.Exists(Path.Combine(there, "theirs.txt")));
+        Assert.True(File.Exists(Path.Join(there, "theirs.txt")));
     }
 
     [ElevatedFact]
     public void AFolderWhoseFileCannotBeWrittenIsRemovedAgainWhole()
     {
         using TestFolder temp = new();
-        string root = Path.Combine(AdminParent(temp), "proxy");
+        string root = Path.Join(AdminParent(temp), "proxy");
         Dictionary<string, byte[]> bad = new(Files) { ["a\\b"] = [1] };   // not a plain name
         ProxyFolder folder = new();
         Assert.ThrowsAny<Exception>(() => folder.Create(root, ServiceSid, FakePc.UserSid, bad));
@@ -329,7 +329,7 @@ public sealed class SnowflakeWindowsTests
     public void AMarkerOverFourKilobytesIsNotOne()
     {
         using TestFolder temp = new();
-        string root = Path.Combine(AdminParent(temp), "proxy");
+        string root = Path.Join(AdminParent(temp), "proxy");
         ProxyFolder folder = new();
         folder.Create(root, ServiceSid, FakePc.UserSid, new Dictionary<string, byte[]> { [SnowflakeLayout.MarkerName] = new byte[5000] });
         Assert.Null(folder.ReadMarker(root));
@@ -340,13 +340,13 @@ public sealed class SnowflakeWindowsTests
     {
         using TestFolder temp = new();
         string parent = temp.MakeDirectory("SGC Labs");   // the user's own folder: not admin-only, so not the helper's to take away
-        string root = Path.Combine(parent, "Snowflake");
+        string root = Path.Join(parent, "Snowflake");
         ProxyFolder folder = new();
         Assert.True(folder.ParentExists(root));
         Assert.False(folder.RemoveEmptyParent(root));
         Assert.True(Directory.Exists(parent));
-        Assert.False(folder.ParentExists(Path.Combine(temp.Combine("nothing"), "Snowflake")));
-        Assert.False(folder.RemoveEmptyParent(Path.Combine(temp.Combine("nothing"), "Snowflake")));   // not there: nothing to do, no error
+        Assert.False(folder.ParentExists(Path.Join(temp.Combine("nothing"), "Snowflake")));
+        Assert.False(folder.RemoveEmptyParent(Path.Join(temp.Combine("nothing"), "Snowflake")));   // not there: nothing to do, no error
     }
 
     [ElevatedFact]
@@ -354,8 +354,8 @@ public sealed class SnowflakeWindowsTests
     {
         using TestFolder temp = new();
         string above = AdminParent(temp);
-        string parent = Path.Combine(above, "SGC Labs");
-        string root = Path.Combine(parent, "Snowflake");
+        string parent = Path.Join(above, "SGC Labs");
+        string root = Path.Join(parent, "Snowflake");
         ProxyFolder folder = new();
         Assert.False(folder.ParentExists(root));
         Dictionary<string, byte[]> bad = new(Files) { ["a\\b"] = [1] };   // the folder is made, then a file cannot be: the whole is put back
@@ -376,14 +376,14 @@ public sealed class SnowflakeWindowsTests
     public async Task AParentHoldingSomethingElseIsNotRemoved()
     {
         using TestFolder temp = new();
-        string parent = Path.Combine(AdminParent(temp), "SGC Labs");
-        string root = Path.Combine(parent, "Snowflake");
+        string parent = Path.Join(AdminParent(temp), "SGC Labs");
+        string root = Path.Join(parent, "Snowflake");
         ProxyFolder folder = new();
         folder.Create(root, ServiceSid, FakePc.UserSid, Files);
-        AdminOnly.CreateFolder(Path.Combine(parent, "Other"));   // something else of SGC Labs lives beside it
+        AdminOnly.CreateFolder(Path.Join(parent, "Other"));   // something else of SGC Labs lives beside it
         await folder.RemoveAsync(root, CancellationToken.None);
         Assert.False(folder.RemoveEmptyParent(root));
-        Assert.True(Directory.Exists(Path.Combine(parent, "Other")));
+        Assert.True(Directory.Exists(Path.Join(parent, "Other")));
     }
 
     [Fact]
@@ -407,16 +407,16 @@ public sealed class SnowflakeWindowsTests
     public async Task ARemovalCutShortLeavesTheMarker()
     {
         using TestFolder temp = new();
-        string root = Path.Combine(AdminParent(temp), "proxy");
+        string root = Path.Join(AdminParent(temp), "proxy");
         ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
         folder.Create(root, ServiceSid, FakePc.UserSid, Files);
         Assert.True(string.CompareOrdinal(SnowflakeLayout.MarkerName, SnowflakeLayout.ExeName) < 0);   // listed first, so only the order of the removal keeps it
-        using (FileStream held = new(Path.Combine(root, SnowflakeLayout.ExeName), FileMode.Open, FileAccess.Read, FileShare.Read))   // a program still running holds its file like this
+        using (FileStream held = new(Path.Join(root, SnowflakeLayout.ExeName), FileMode.Open, FileAccess.Read, FileShare.Read))   // a program still running holds its file like this
         {
             _ = await Assert.ThrowsAnyAsync<IOException>(() => folder.RemoveAsync(root, CancellationToken.None));
         }
         Assert.NotNull(folder.ReadMarker(root));
-        Assert.False(Directory.Exists(Path.Combine(root, "data")));
+        Assert.False(Directory.Exists(Path.Join(root, "data")));
         await folder.RemoveAsync(root, CancellationToken.None);
         Assert.False(Directory.Exists(root));
     }
@@ -425,10 +425,10 @@ public sealed class SnowflakeWindowsTests
     private static string Laid(TestFolder temp)
     {
         string root = temp.MakeDirectory("proxy");
-        _ = Directory.CreateDirectory(Path.Combine(root, "data", "deeper"));
+        _ = Directory.CreateDirectory(Path.Join(root, "data", "deeper"));
         foreach (string file in new[] { SnowflakeLayout.MarkerName, SnowflakeLayout.ExeName, SnowflakeLayout.ConfName, @"data\a.log", @"data\state.json", @"data\z.log", @"data\deeper\one", @"data\deeper\two" })
         {
-            File.WriteAllText(Path.Combine(root, file), file);
+            File.WriteAllText(Path.Join(root, file), file);
         }
         return root;
     }
@@ -447,7 +447,7 @@ public sealed class SnowflakeWindowsTests
         string root = Laid(temp);
         int waits = 0;
         ProxyFolder folder = new(delay: (_, _) => { waits++; return Task.CompletedTask; });
-        using (new FileStream(Path.Combine(root, held), FileMode.Open, FileAccess.Read, FileShare.Read))
+        using (new FileStream(Path.Join(root, held), FileMode.Open, FileAccess.Read, FileShare.Read))
         {
             IOException e = await Assert.ThrowsAnyAsync<IOException>(() => folder.RemoveAsync(root, CancellationToken.None));
             Assert.IsNotType<UnsafePathException>(e);
@@ -468,13 +468,13 @@ public sealed class SnowflakeWindowsTests
         using TestFolder temp = new();
         string root = Laid(temp);
         ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
-        using (Process standing = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/d /c echo in& set /p wait=")
-            { WorkingDirectory = Path.Combine(root, held), UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true })!)
+        using (Process standing = Process.Start(new ProcessStartInfo(Path.Join(Environment.SystemDirectory, "cmd.exe"), "/d /c echo in& set /p wait=")
+            { WorkingDirectory = Path.Join(root, held), UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true })!)
         {
             Assert.Equal("in", await standing.StandardOutput.ReadLineAsync());
             _ = await Assert.ThrowsAnyAsync<IOException>(() => folder.RemoveAsync(root, CancellationToken.None));
             Assert.Equal(new[] { SnowflakeLayout.MarkerName }, FilesIn(root));
-            Assert.True(Directory.Exists(Path.Combine(root, held)));
+            Assert.True(Directory.Exists(Path.Join(root, held)));
             standing.StandardInput.Close();
             await standing.WaitForExitAsync();
         }
@@ -487,15 +487,15 @@ public sealed class SnowflakeWindowsTests
     {
         using TestFolder temp = new();
         string root = Laid(temp), target = temp.MakeDirectory("target");
-        File.WriteAllText(Path.Combine(target, "kept"), "kept");
-        Host.MakeJunction(Path.Combine(root, "link"), target);
-        Host.MakeJunction(Path.Combine(root, "data", "link"), target);
-        string deep = Path.Combine([root, "data", .. Enumerable.Repeat("in", 12)]);
+        File.WriteAllText(Path.Join(target, "kept"), "kept");
+        Host.MakeJunction(Path.Join(root, "link"), target);
+        Host.MakeJunction(Path.Join(root, "data", "link"), target);
+        string deep = Path.Join([root, "data", .. Enumerable.Repeat("in", 12)]);
         _ = Directory.CreateDirectory(deep);
-        File.WriteAllText(Path.Combine(deep, "bottom"), "x");
+        File.WriteAllText(Path.Join(deep, "bottom"), "x");
         ProxyFolder.RemoveNow(root);
         Assert.False(Directory.Exists(root));
-        Assert.True(File.Exists(Path.Combine(target, "kept")));
+        Assert.True(File.Exists(Path.Join(target, "kept")));
     }
 
     /// <summary>A folder that has become a link is not waited for, and is told of before a file that is only held, whichever comes first.</summary>
@@ -505,17 +505,17 @@ public sealed class SnowflakeWindowsTests
     public void ALinkInAFoldersPlaceIsToldOfBeforeAHeldFile(string held)
     {
         using TestFolder temp = new();
-        string root = Laid(temp), data = Path.Combine(root, "data"), target = temp.MakeDirectory("target");
-        File.WriteAllText(Path.Combine(target, "kept"), "kept");
-        File.WriteAllText(Path.Combine(root, held), "held");
-        using FileStream holds = new(Path.Combine(root, held), FileMode.Open, FileAccess.Read, FileShare.Read);
+        string root = Laid(temp), data = Path.Join(root, "data"), target = temp.MakeDirectory("target");
+        File.WriteAllText(Path.Join(target, "kept"), "kept");
+        File.WriteAllText(Path.Join(root, held), "held");
+        using FileStream holds = new(Path.Join(root, held), FileMode.Open, FileAccess.Read, FileShare.Read);
         _ = Assert.Throws<UnsafePathException>(() => ProxyFolder.RemoveNow(root, name =>
         {
             if (name != "data") { return; }
             Directory.Delete(data, recursive: true);
             Host.MakeJunction(data, target);
         }));
-        Assert.True(File.Exists(Path.Combine(target, "kept")));
+        Assert.True(File.Exists(Path.Join(target, "kept")));
     }
 
     /// <summary>A file, or a folder, that is gone by the time it is its turn does not end the removal.</summary>
@@ -526,7 +526,7 @@ public sealed class SnowflakeWindowsTests
     public void WhatIsGoneMeanwhileDoesNotKeepTheRest(string gone)
     {
         using TestFolder temp = new();
-        string root = Laid(temp), path = Path.Combine(root, gone);
+        string root = Laid(temp), path = Path.Join(root, gone);
         int taken = 0;
         ProxyFolder.RemoveNow(root, name =>
         {
@@ -543,7 +543,7 @@ public sealed class SnowflakeWindowsTests
     [ElevatedFact]
     public async Task AnUnreadableMarkerStopsTheRemoval()
     {
-        string root = Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "PuddleJumperTest-" + Guid.NewGuid().ToString("N")[..8], "Snowflake");   // the whole chain admin-only, as the real folder's is
+        string root = Path.Join(MachineFolders.Get(MachineFolder.ProgramData), "PuddleJumperTest-" + Guid.NewGuid().ToString("N")[..8], "Snowflake");   // the whole chain admin-only, as the real folder's is
         ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
         try
         {
@@ -554,8 +554,8 @@ public sealed class SnowflakeWindowsTests
             ElevatedResult r = await ElevatedRunner.RunAsync(remove, new ElevatedRequest(SnowflakeRemove.OperationName, FakePc.NoArguments, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
             Assert.False(r.Done);
             Assert.Equal(ElevatedWhy.NotThisProxy, r.Why);
-            Assert.True(File.Exists(Path.Combine(root, SnowflakeLayout.MarkerName)));
-            Assert.True(File.Exists(Path.Combine(root, SnowflakeLayout.ExeName)));
+            Assert.True(File.Exists(Path.Join(root, SnowflakeLayout.MarkerName)));
+            Assert.True(File.Exists(Path.Join(root, SnowflakeLayout.ExeName)));
         }
         finally
         {
@@ -577,19 +577,19 @@ public sealed class SnowflakeWindowsTests
     }
 
     private static string UnderProgramData() =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PuddleJumperTest-" + Guid.NewGuid().ToString("N")[..12]);
+        Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PuddleJumperTest-" + Guid.NewGuid().ToString("N")[..12]);
 
     [ElevatedFact]
     public void ClosingDataDropsUsersButKeepsCustomFiles()
     {
         using TestFolder temp = new();
-        DirectoryInfo data = Directory.CreateDirectory(Path.Combine(temp.Path, "data"));
+        DirectoryInfo data = Directory.CreateDirectory(Path.Join(temp.Path, "data"));
         DirectorySecurity old = new();
         old.SetSecurityDescriptorSddlForm($"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;{Me})(A;OICI;0x1200a9;;;BU)", AccessControlSections.Access);
         data.SetAccessControl(old);
-        FileInfo totals = new(Path.Combine(data.FullName, "state.json"));
+        FileInfo totals = new(Path.Join(data.FullName, "state.json"));
         File.WriteAllText(totals.FullName, "{}");
-        FileInfo own = new(Path.Combine(data.FullName, "crash.log"));
+        FileInfo own = new(Path.Join(data.FullName, "crash.log"));
         File.WriteAllText(own.FullName, "x");
         FileSecurity kept = new();
         kept.SetSecurityDescriptorSddlForm($"D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;{Me})", AccessControlSections.Access);
@@ -609,7 +609,7 @@ public sealed class SnowflakeWindowsTests
     {
         using TestFolder temp = new();
         string data = DataFolderFor(temp, "data", DataSddlOf090, ServiceSid);
-        FileInfo totals = new(Path.Combine(data, "state.json"));
+        FileInfo totals = new(Path.Join(data, "state.json"));
         File.WriteAllText(totals.FullName, "{}");
         Assert.False(MayChangeTheList(new DirectoryInfo(data).GetAccessControl()));
         Assert.False(MayChangeTheList(totals.GetAccessControl()));
@@ -624,7 +624,7 @@ public sealed class SnowflakeWindowsTests
         Assert.Equal("{}", File.ReadAllText(totals.FullName));
 
         // A file made after the update takes the same entry from the folder.
-        FileInfo later = new(Path.Combine(data, "later.json"));
+        FileInfo later = new(Path.Join(data, "later.json"));
         File.WriteAllText(later.FullName, "{}");
         Assert.True(MayChangeTheList(later.GetAccessControl()));
 
@@ -644,10 +644,10 @@ public sealed class SnowflakeWindowsTests
         of090.SetSecurityDescriptorSddlForm($"D:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;{ServiceSid})(A;OICI;0x1200a9;;;BU)", AccessControlSections.Access);
         root.SetAccessControl(of090);
         _ = DataFolderFor(temp, "data", DataSddlOf090, ServiceSid);
-        FileInfo conf = new(Path.Combine(root.FullName, SnowflakeLayout.ConfName));
+        FileInfo conf = new(Path.Join(root.FullName, SnowflakeLayout.ConfName));
         File.WriteAllText(conf.FullName, "port 12345");
         Assert.Contains(Users, Who(conf.GetAccessControl()));
-        FileInfo own = new(Path.Combine(root.FullName, "own.txt"));
+        FileInfo own = new(Path.Join(root.FullName, "own.txt"));
         File.WriteAllText(own.FullName, "x");
         FileSecurity kept = new();
         kept.SetSecurityDescriptorSddlForm("D:P(A;;FA;;;SY)(A;;FA;;;BA)", AccessControlSections.Access);
@@ -678,10 +678,10 @@ public sealed class SnowflakeWindowsTests
             open.SetSecurityDescriptorSddlForm($"D:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;{ServiceSid})(A;OICI;0x1200a9;;;BU)", AccessControlSections.Access);
             root.SetAccessControl(open);
             DirectoryInfo data = new(DataFolderFor(temp, "data", DataSddlOf090, ServiceSid));
-            FileInfo totals = new(Path.Combine(data.FullName, "state.json")), conf = new(Path.Combine(root.FullName, SnowflakeLayout.ConfName));
+            FileInfo totals = new(Path.Join(data.FullName, "state.json")), conf = new(Path.Join(root.FullName, SnowflakeLayout.ConfName));
             File.WriteAllText(totals.FullName, "{}");
             File.WriteAllText(conf.FullName, "port 12345");
-            FileInfo later = new(Path.Combine(data.FullName, "z.json"));   // after the one that fails, in the same folder
+            FileInfo later = new(Path.Join(data.FullName, "z.json"));   // after the one that fails, in the same folder
             File.WriteAllText(later.FullName, "{}");
 
             void Fail(string name) { if (name == fails) { throw new IOException("failed at " + name); } }
@@ -701,7 +701,7 @@ public sealed class SnowflakeWindowsTests
     public void AfterFiveFailuresNoMoreFilesAreTried()
     {
         using TestFolder temp = new();
-        foreach (int i in Enumerable.Range(1, 9)) { File.WriteAllText(Path.Combine(temp.Path, $"{i}.txt"), "x"); }
+        foreach (int i in Enumerable.Range(1, 9)) { File.WriteAllText(Path.Join(temp.Path, $"{i}.txt"), "x"); }
         List<string> tried = [];
         int changed = 0;
         _ = Assert.Throws<IOException>(() => ProxyFolder.ProtectFolders(temp.Path, ServiceSid, Me, () => changed++, name =>
@@ -720,10 +720,10 @@ public sealed class SnowflakeWindowsTests
     public void FoldersThatAreAsASetUpMakesThemAreNotChanged()
     {
         using TestFolder temp = new();
-        string root = Path.Combine(AdminParent(temp), "Snowflake");
+        string root = Path.Join(AdminParent(temp), "Snowflake");
         ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
         folder.Create(root, ServiceSid, Me, Files);
-        File.WriteAllText(Path.Combine(root, "data", "state.json"), "{}");
+        File.WriteAllText(Path.Join(root, "data", "state.json"), "{}");
         Assert.Equal(0, Changed(Me));
         Assert.True(Changed(null) >= 3);   // both folders and each file in them
         Assert.Equal(0, Changed(null));
@@ -796,7 +796,7 @@ public sealed class SnowflakeWindowsTests
     {
         // Every account may add folders to ProgramData, so one can take the name the proxy's folder above needs.
         string squatted = UnderProgramData();
-        string root = Path.Combine(squatted, "Snowflake");
+        string root = Path.Join(squatted, "Snowflake");
         ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
         try
         {
@@ -804,16 +804,16 @@ public sealed class SnowflakeWindowsTests
             Assert.Null(folder.ParentProblem(root));   // empty and not a link: it can be replaced
             folder.Create(root, ServiceSid, FakePc.UserSid, Files);
             Assert.Null(AdminOnly.Check(squatted));   // the folder is now an administrator-only one, made at once with its permissions
-            Assert.Equal(Files[SnowflakeLayout.MarkerName], File.ReadAllBytes(Path.Combine(root, SnowflakeLayout.MarkerName)));
+            Assert.Equal(Files[SnowflakeLayout.MarkerName], File.ReadAllBytes(Path.Join(root, SnowflakeLayout.MarkerName)));
             await folder.RemoveAsync(root, CancellationToken.None);
             Assert.True(folder.RemoveEmptyParent(root));
             Assert.False(Directory.Exists(squatted));
 
             MakeAsAnother(squatted, squatted);
-            File.WriteAllText(Path.Combine(squatted, "theirs.txt"), "theirs");
+            File.WriteAllText(Path.Join(squatted, "theirs.txt"), "theirs");
             Assert.NotNull(folder.ParentProblem(root));   // anything in it, and it is theirs: never touched
             _ = Assert.Throws<UnsafePathException>(() => folder.Create(root, ServiceSid, FakePc.UserSid, Files));
-            Assert.True(File.Exists(Path.Combine(squatted, "theirs.txt")));
+            Assert.True(File.Exists(Path.Join(squatted, "theirs.txt")));
             Assert.False(Directory.Exists(root));
         }
         finally
@@ -826,7 +826,7 @@ public sealed class SnowflakeWindowsTests
     public async Task AnEmptyFolderAnotherAccountMadeUnderTheProxysOwnNameIsReplacedButOneWithAnythingInItIsNot()
     {
         string squatted = UnderProgramData();
-        string root = Path.Combine(squatted, "Snowflake");
+        string root = Path.Join(squatted, "Snowflake");
         ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
         try
         {
@@ -841,11 +841,11 @@ public sealed class SnowflakeWindowsTests
             Assert.True(folder.RemoveEmptyParent(root));
 
             MakeAsAnother(root, squatted);
-            File.WriteAllText(Path.Combine(root, "theirs.txt"), "theirs");
+            File.WriteAllText(Path.Join(root, "theirs.txt"), "theirs");
             Assert.False(folder.LeftEmptyByAnother(root));
             Assert.NotNull(folder.ParentProblem(root));
             _ = Assert.Throws<UnsafePathException>(() => folder.Create(root, ServiceSid, FakePc.UserSid, Files));
-            Assert.True(File.Exists(Path.Combine(root, "theirs.txt")));
+            Assert.True(File.Exists(Path.Join(root, "theirs.txt")));
         }
         finally
         {
@@ -858,12 +858,12 @@ public sealed class SnowflakeWindowsTests
     {
         using TestFolder temp = new();
         string above = AdminParent(temp);
-        string target = Path.Combine(above, "target");
+        string target = Path.Join(above, "target");
         AdminOnly.CreateFolder(target);
-        string link = Path.Combine(above, "SGC Labs");
+        string link = Path.Join(above, "SGC Labs");
         _ = Directory.CreateSymbolicLink(link, target);
         ProxyFolder folder = new();
-        Assert.False(folder.RemoveEmptyParent(Path.Combine(link, "Snowflake")));
+        Assert.False(folder.RemoveEmptyParent(Path.Join(link, "Snowflake")));
         Assert.True(Directory.Exists(link));
         Assert.True(Directory.Exists(target));
         Directory.Delete(link);   // the link, not what it points to

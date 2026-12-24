@@ -175,7 +175,7 @@ public static partial class PackPlan
     public const string WorkMarker = "pjpack-work.txt";
 
     private static bool IsDefaultWorkDir(PackRequest request) => string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(request.WorkDir)),
-        Path.GetFullPath(Path.Combine(request.RepoRoot, "dist", "PuddleJumper", "pack-work")), StringComparison.OrdinalIgnoreCase);
+        Path.GetFullPath(Path.Join(request.RepoRoot, "dist", "PuddleJumper", "pack-work")), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Everything that stops a pack, each as one plain sentence; empty when it may go ahead. Nothing is changed.</summary>
     public static IReadOnlyList<string> Problems(PackRequest request) => [.. RequestProblems(request), .. PublishProblems(request)];
@@ -188,7 +188,7 @@ public static partial class PackPlan
         if (VersionProblem(request.Version) is { } version) { problems.Add(version); }
         foreach (string repoFile in new[] { PackFacts.PackageProject, PackFacts.BundleProject, PackFacts.SetupWindowProject, PackFacts.IconPath, @"installer\Package.wxs", @"installer\Bundle.wxs" })
         {
-            if (!File.Exists(Path.Combine(request.RepoRoot, repoFile))) { problems.Add($"{repoFile} is not in the repository."); }
+            if (!File.Exists(Path.Join(request.RepoRoot, repoFile))) { problems.Add($"{repoFile} is not in the repository."); }
         }
         if (Directory.Exists(request.OutputDir) && Directory.EnumerateFileSystemEntries(request.OutputDir).Any())
         {
@@ -211,7 +211,7 @@ public static partial class PackPlan
     {
         ArgumentNullException.ThrowIfNull(request);
         return Directory.Exists(request.WorkDir) && Directory.EnumerateFileSystemEntries(request.WorkDir).Any()
-            && !File.Exists(Path.Combine(request.WorkDir, WorkMarker)) && !IsDefaultWorkDir(request)
+            && !File.Exists(Path.Join(request.WorkDir, WorkMarker)) && !IsDefaultWorkDir(request)
             ? $"The work folder holds files this program did not make: {request.WorkDir}. It is emptied before the pack, so give a folder that is empty or not there yet."
             : null;
     }
@@ -228,7 +228,7 @@ public static partial class PackPlan
         }
         foreach (string file in PackFacts.LayoutFiles.Except(PackFacts.RuntimeLayoutFiles, StringComparer.OrdinalIgnoreCase))   // those, RuntimeLayoutProblems requires
         {
-            string path = Path.Combine(request.PublishDir, file);
+            string path = Path.Join(request.PublishDir, file);
             if (!File.Exists(path)) { problems.Add($"The publish folder has no {file}."); }
         }
         problems.AddRange(RuntimeLayoutProblems(request.PublishDir));
@@ -243,7 +243,7 @@ public static partial class PackPlan
                 problems.Add($"{relative} has no version information of ours ({PackFacts.Authors}, {PackFacts.Title}, a description and a version): build it with them (#99).");
             }
         }
-        string app = Path.Combine(request.PublishDir, PackFacts.MainExe);
+        string app = Path.Join(request.PublishDir, PackFacts.MainExe);
         if (File.Exists(app) && FileVersionOf(app) is { } built && !BuiltAs(built, request.Version))
         {
             problems.Add($"{PackFacts.MainExe} was built as version {built}, not {request.Version}: publish again, or pack the version it was built as.");
@@ -284,7 +284,7 @@ public static partial class PackPlan
     {
         ArgumentNullException.ThrowIfNull(publishDir);
         List<string> problems = [];
-        foreach (string file in PackFacts.RuntimeLayoutFiles.Where(f => !File.Exists(Path.Combine(publishDir, f))))
+        foreach (string file in PackFacts.RuntimeLayoutFiles.Where(f => !File.Exists(Path.Join(publishDir, f))))
         {
             problems.Add($"The publish folder has no {file}.");
         }
@@ -293,9 +293,9 @@ public static partial class PackPlan
         bool listsRead = true;
         foreach (string program in PackFacts.DotNetPrograms)
         {
-            string settings = Path.Combine(publishDir, program + ".runtimeconfig.json");
+            string settings = Path.Join(publishDir, program + ".runtimeconfig.json");
             if (File.Exists(settings)) { problems.AddRange(RuntimeSettingsProblems(settings)); }
-            string list = program + ".deps.json", listPath = Path.Combine(publishDir, list);
+            string list = program + ".deps.json", listPath = Path.Join(publishDir, list);
             if (!File.Exists(listPath)) { listsRead = false; continue; }
             HashSet<string> named;
             try { named = NamedBy(listPath); }
@@ -412,25 +412,25 @@ public static partial class PackPlan
         names.Length <= most ? string.Join(", ", names) : string.Join(", ", names.Take(most)) + $" and {names.Length - most} more";
 
     /// <summary>Where the MSI is built.</summary>
-    public static string MsiDir(PackRequest request) => Path.Combine(Need(request).WorkDir, "msi");
+    public static string MsiDir(PackRequest request) => Path.Join(Need(request).WorkDir, "msi");
 
     /// <summary>Where the setup window is published.</summary>
-    public static string SetupWindowDir(PackRequest request) => Path.Combine(Need(request).WorkDir, "setup-window");
+    public static string SetupWindowDir(PackRequest request) => Path.Join(Need(request).WorkDir, "setup-window");
 
     /// <summary>Where the setup program is built.</summary>
-    public static string BundleDir(PackRequest request) => Path.Combine(Need(request).WorkDir, "setup");
+    public static string BundleDir(PackRequest request) => Path.Join(Need(request).WorkDir, "setup");
 
     /// <summary>
     /// Where each WiX project keeps its intermediate files for this pack (<c>BaseIntermediateOutputPath</c>), never the project's own <c>obj</c>: WiX's
     /// incremental build does not count the published files as inputs, so an <c>obj</c> left by an earlier pack gave back that pack's MSI.
     /// </summary>
-    public static string IntermediateDir(PackRequest request, string project) => Path.Combine(Need(request).WorkDir, "obj", project) + Path.DirectorySeparatorChar;
+    public static string IntermediateDir(PackRequest request, string project) => Path.Join(Need(request).WorkDir, "obj", project) + Path.DirectorySeparatorChar;
 
     /// <summary>Where Microsoft Defender's records of this pack go.</summary>
-    public static string ScanDir(PackRequest request) => Path.Combine(Need(request).WorkDir, "defender");
+    public static string ScanDir(PackRequest request) => Path.Join(Need(request).WorkDir, "defender");
 
     /// <summary>Where the built setup program is read back (<c>wix burn extract</c>).</summary>
-    public static string ReadBackDir(PackRequest request) => Path.Combine(Need(request).WorkDir, "read-back");
+    public static string ReadBackDir(PackRequest request) => Path.Join(Need(request).WorkDir, "read-back");
 
     /// <summary>
     /// The three commands that make the setup program, in order: the MSI from the publish folder, the setup window, then the setup program carrying both.
@@ -445,20 +445,20 @@ public static partial class PackPlan
         [
             new PackStep($"the MSI, {PackFacts.MsiName(request.Version)}",
             [
-                "build", Path.Combine(root, PackFacts.PackageProject), "-c", "Release", "--nologo", "--disable-build-servers", "--no-incremental",
+                "build", Path.Join(root, PackFacts.PackageProject), "-c", "Release", "--nologo", "--disable-build-servers", "--no-incremental",
                 "-p:BaseIntermediateOutputPath=" + IntermediateDir(request, "msi"), "-p:RestoreLockedMode=true",
                 "-p:PjVersion=" + request.Version, "-p:PjPublish=" + request.PublishDir, "-o", MsiDir(request),
             ]),
             new PackStep($"the setup window, {PackFacts.SetupWindow}",
             [
-                "publish", Path.Combine(root, PackFacts.SetupWindowProject), "-c", "Release", "-f", PackFacts.SetupWindowFramework, "--nologo", "--disable-build-servers", "-p:RestoreLockedMode=true",
-                "-p:PjVersion=" + request.Version, "-p:ReleasePublish=true", "-p:UseArtifactsOutput=true", "-p:ArtifactsPath=" + Path.Combine(request.WorkDir, "artifacts"), "-o", SetupWindowDir(request),
+                "publish", Path.Join(root, PackFacts.SetupWindowProject), "-c", "Release", "-f", PackFacts.SetupWindowFramework, "--nologo", "--disable-build-servers", "-p:RestoreLockedMode=true",
+                "-p:PjVersion=" + request.Version, "-p:ReleasePublish=true", "-p:UseArtifactsOutput=true", "-p:ArtifactsPath=" + Path.Join(request.WorkDir, "artifacts"), "-o", SetupWindowDir(request),
             ]),
             new PackStep($"the setup program, {PackFacts.SetupName(request.Version)}",
             [
-                "build", Path.Combine(root, PackFacts.BundleProject), "-c", "Release", "--nologo", "--disable-build-servers", "--no-incremental",
+                "build", Path.Join(root, PackFacts.BundleProject), "-c", "Release", "--nologo", "--disable-build-servers", "--no-incremental",
                 "-p:BaseIntermediateOutputPath=" + IntermediateDir(request, "setup"),
-                "-p:PjVersion=" + request.Version, "-p:PjMsi=" + Path.Combine(MsiDir(request), PackFacts.MsiName(request.Version)), "-p:PjSetup=" + SetupWindowDir(request), "-o", BundleDir(request),
+                "-p:PjVersion=" + request.Version, "-p:PjMsi=" + Path.Join(MsiDir(request), PackFacts.MsiName(request.Version)), "-p:PjSetup=" + SetupWindowDir(request), "-o", BundleDir(request),
             ]),
         ];
     }

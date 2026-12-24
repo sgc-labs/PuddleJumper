@@ -47,7 +47,7 @@ public sealed class SnowflakeUpdateWindowsTests
     {
         using TestFolder temp = new();
         string exe = temp.Combine(SnowflakeLayout.ExeName);
-        File.WriteAllBytes(exe, File.ReadAllBytes(Path.Combine(Environment.SystemDirectory, "ping.exe")));
+        File.WriteAllBytes(exe, File.ReadAllBytes(Path.Join(Environment.SystemDirectory, "ping.exe")));
         ProxyProgramFiles files = new();
         Assert.False(files.IsInUse(temp.Path, SnowflakeLayout.OldExeName));   // not there
         Assert.False(files.IsInUse(temp.Path, SnowflakeLayout.ExeName));
@@ -126,7 +126,7 @@ public sealed class SnowflakeUpdateWindowsTests
 
     // ---- as an administrator, in an administrators-only place
 
-    private static string NewRoot() => Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "ChappaaiTest-" + Guid.NewGuid().ToString("N")[..8], "Snowflake");
+    private static string NewRoot() => Path.Join(MachineFolders.Get(MachineFolder.ProgramData), "ChappaaiTest-" + Guid.NewGuid().ToString("N")[..8], "Snowflake");
 
     private static async Task RemoveAsync(string root)
     {
@@ -149,7 +149,7 @@ public sealed class SnowflakeUpdateWindowsTests
             ServiceState = "RUNNING",
             ImagePath = SnowflakeLayout.ImagePath(root),
             Sddl = ServiceSddl.WithUser(FakePc.Original, FakePc.UserSid, grant: true, ServiceSddl.StartStopPauseRights),
-            ProgramInUseOverride = () => File.Exists(Path.Combine(root, SnowflakeLayout.ExeName)) ? File.ReadAllBytes(Path.Combine(root, SnowflakeLayout.ExeName)) : null,
+            ProgramInUseOverride = () => File.Exists(Path.Join(root, SnowflakeLayout.ExeName)) ? File.ReadAllBytes(Path.Join(root, SnowflakeLayout.ExeName)) : null,
         };
     }
 
@@ -171,13 +171,13 @@ public sealed class SnowflakeUpdateWindowsTests
             _ = ProxyAt(root, new Dictionary<string, byte[]> { [SnowflakeLayout.ExeName] = OldProgram });
             ProxyProgramFiles files = new();
             files.Write(root, SnowflakeLayout.NewExeName, FakePc.ExeBytes);
-            Assert.Equal(FakePc.ExeBytes, File.ReadAllBytes(Path.Combine(root, SnowflakeLayout.NewExeName)));
-            Assert.Null(AdminOnly.Check(Path.Combine(root, SnowflakeLayout.NewExeName)));
+            Assert.Equal(FakePc.ExeBytes, File.ReadAllBytes(Path.Join(root, SnowflakeLayout.NewExeName)));
+            Assert.Null(AdminOnly.Check(Path.Join(root, SnowflakeLayout.NewExeName)));
             byte[] longer = [.. FakePc.ExeBytes, .. new byte[5000]];
             files.Write(root, SnowflakeLayout.NewExeName, FakePc.ExeBytes);   // there already: replaced, and cut to the new length
             files.Write(root, SnowflakeLayout.NewExeName, longer);
             files.Write(root, SnowflakeLayout.NewExeName, FakePc.ExeBytes);
-            Assert.Equal(FakePc.ExeBytes.Length, new FileInfo(Path.Combine(root, SnowflakeLayout.NewExeName)).Length);
+            Assert.Equal(FakePc.ExeBytes.Length, new FileInfo(Path.Join(root, SnowflakeLayout.NewExeName)).Length);
         }
         finally
         {
@@ -192,15 +192,15 @@ public sealed class SnowflakeUpdateWindowsTests
         try
         {
             FakePc pc = ProxyAt(root, new Dictionary<string, byte[]> { [SnowflakeLayout.ExeName] = OldProgram });
-            byte[] conf = File.ReadAllBytes(Path.Combine(root, SnowflakeLayout.ConfName));
-            byte[] marker = File.ReadAllBytes(Path.Combine(root, SnowflakeLayout.MarkerName));
+            byte[] conf = File.ReadAllBytes(Path.Join(root, SnowflakeLayout.ConfName));
+            byte[] marker = File.ReadAllBytes(Path.Join(root, SnowflakeLayout.MarkerName));
             ElevatedResult r = await UpdateAsync(pc, root);
             Assert.True(r.Done, r.Reason);
-            Assert.Equal(FakePc.ExeBytes, File.ReadAllBytes(Path.Combine(root, SnowflakeLayout.ExeName)));
-            Assert.Equal(conf, File.ReadAllBytes(Path.Combine(root, SnowflakeLayout.ConfName)));
-            Assert.Equal(marker, File.ReadAllBytes(Path.Combine(root, SnowflakeLayout.MarkerName)));
+            Assert.Equal(FakePc.ExeBytes, File.ReadAllBytes(Path.Join(root, SnowflakeLayout.ExeName)));
+            Assert.Equal(conf, File.ReadAllBytes(Path.Join(root, SnowflakeLayout.ConfName)));
+            Assert.Equal(marker, File.ReadAllBytes(Path.Join(root, SnowflakeLayout.MarkerName)));
             Assert.Equal([SnowflakeLayout.ConfName, SnowflakeLayout.MarkerName, SnowflakeLayout.ExeName], FilesIn(root).OrderBy(n => n == SnowflakeLayout.ExeName ? 2 : n == SnowflakeLayout.MarkerName ? 1 : 0).ToList());
-            Assert.Null(AdminOnly.Check(Path.Combine(root, SnowflakeLayout.ExeName)));   // the program is still the administrators' alone
+            Assert.Null(AdminOnly.Check(Path.Join(root, SnowflakeLayout.ExeName)));   // the program is still the administrators' alone
             Assert.Null(AdminOnly.Check(root));
             Assert.Equal(1, pc.Log.Count(l => l == "sc stop"));
             Assert.Equal(1, pc.Log.Count(l => l == "sc start"));
@@ -222,7 +222,7 @@ public sealed class SnowflakeUpdateWindowsTests
             ElevatedResult r = await UpdateAsync(pc, root);
             Assert.False(r.Done);
             Assert.Equal(ElevatedRunner.PutBack, r.Reason);
-            Assert.Equal(OldProgram, File.ReadAllBytes(Path.Combine(root, SnowflakeLayout.ExeName)));
+            Assert.Equal(OldProgram, File.ReadAllBytes(Path.Join(root, SnowflakeLayout.ExeName)));
             Assert.DoesNotContain(FilesIn(root), n => n.EndsWith(".new", StringComparison.Ordinal) || n.EndsWith(".old", StringComparison.Ordinal));
             Assert.Equal("RUNNING", pc.ServiceState);
             Assert.Equal(2, pc.Log.Count(l => l == "sc start"));
@@ -243,7 +243,7 @@ public sealed class SnowflakeUpdateWindowsTests
             pc.ServiceState = "STOPPED";
             ElevatedResult r = await UpdateAsync(pc, root);
             Assert.True(r.Done, r.Reason);
-            Assert.Equal(FakePc.ExeBytes, File.ReadAllBytes(Path.Combine(root, SnowflakeLayout.ExeName)));
+            Assert.Equal(FakePc.ExeBytes, File.ReadAllBytes(Path.Join(root, SnowflakeLayout.ExeName)));
             Assert.DoesNotContain(FilesIn(root), n => n.EndsWith(".new", StringComparison.Ordinal) || n.EndsWith(".old", StringComparison.Ordinal));
             Assert.Equal("RUNNING", pc.ServiceState);   // that run had stopped a running service and sharing is on: it is started, and has answered
         }
@@ -262,7 +262,7 @@ public sealed class SnowflakeUpdateWindowsTests
             FakePc pc = ProxyAt(root, new Dictionary<string, byte[]> { [SnowflakeLayout.ExeName] = FakePc.ExeBytes, [SnowflakeLayout.OldExeName] = OldProgram });
             Assert.True((await UpdateAsync(pc, root)).Done);
             Assert.DoesNotContain(FilesIn(root), n => n.EndsWith(".old", StringComparison.Ordinal));
-            Assert.Equal(FakePc.ExeBytes, File.ReadAllBytes(Path.Combine(root, SnowflakeLayout.ExeName)));
+            Assert.Equal(FakePc.ExeBytes, File.ReadAllBytes(Path.Join(root, SnowflakeLayout.ExeName)));
             Assert.DoesNotContain("sc stop", pc.Log);
         }
         finally

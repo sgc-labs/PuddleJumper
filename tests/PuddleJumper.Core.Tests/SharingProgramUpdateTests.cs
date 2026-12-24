@@ -91,7 +91,7 @@ public sealed class SharingProgramUpdateTests
         try { Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(proxy, Pin)); }
         finally { _ = closed.RemoveAccessRule(deny); info.SetAccessControl(closed); }
         Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(proxy, Pin));
-        Assert.Equal(SharingProgramState.NotSetUp, SharingProgramUpdate.Check(Path.Combine(proxy, "none", "here"), Pin));
+        Assert.Equal(SharingProgramState.NotSetUp, SharingProgramUpdate.Check(Path.Join(proxy, "none", "here"), Pin));
     }
 
     [Fact]
@@ -212,7 +212,7 @@ public sealed class SharingProgramUpdateTests
     {
         using TestFolder root = new();   // in the person's own folder, so not only administrators can change it
         Assert.False(SharingProgramUpdate.IsOpenToOthers(root.Path));
-        Assert.False(SharingProgramUpdate.IsOpenToOthers(Path.Combine(root.Path, "gone")));
+        Assert.False(SharingProgramUpdate.IsOpenToOthers(Path.Join(root.Path, "gone")));
         _ = Program(root, SnowflakeLayout.ExeName, Current);
         Assert.True(SharingProgramUpdate.IsOpenToOthers(root.Path));
     }
@@ -221,7 +221,7 @@ public sealed class SharingProgramUpdateTests
     public void AFolderReachedThroughALinkIsOpenAsTheHelperRefusesItToo()
     {
         using TestFolder temp = new();
-        string folder = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), link = Path.Combine(temp.Path, "link");
+        string folder = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), link = Path.Join(temp.Path, "link");
         Assert.False(SharingProgramUpdate.OthersCanChange(folder, parent: false));
         Host.MakeJunction(link, folder);
         Assert.True(SharingProgramUpdate.OthersCanChange(link, parent: false));
@@ -313,10 +313,10 @@ public sealed class SharingProgramUpdateTests
     public void TheFoldersOfASetUpAreNotOpenUntilTheOneAboveIs()
     {
         using TestFolder temp = new();
-        string above = Path.Combine(temp.Path, "above"), root = Path.Combine(above, "Snowflake");
+        string above = Path.Join(temp.Path, "above"), root = Path.Join(above, "Snowflake");
         AdminOnly.CreateFolder(above);
         AdminOnly.CreateFolder(root);
-        File.WriteAllText(Path.Combine(root, "x"), "x");
+        File.WriteAllText(Path.Join(root, "x"), "x");
         Assert.False(SharingProgramUpdate.IsOpenToOthers(root));
         SetRights(above, "D:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;;FA;;;BU)");
         Assert.True(SharingProgramUpdate.IsOpenToOthers(root));

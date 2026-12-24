@@ -43,12 +43,12 @@ public static class Program
         }
         string? root = FindRoot();
         if (root is null) { return Usage("No solution (*.sln) was found above the current folder: run this from inside the repository."); }
-        try { version ??= PackPlan.VersionFromProps(File.ReadAllText(Path.Combine(root, "Directory.Build.props"))); }
+        try { version ??= PackPlan.VersionFromProps(File.ReadAllText(Path.Join(root, "Directory.Build.props"))); }
         catch (System.Xml.XmlException e) { return Usage($"Directory.Build.props is not valid XML ({e.Message}): fix it or give --version."); }
         if (version is null) { return Usage("The version is not in Directory.Build.props: give --version."); }
-        string dist = Path.Combine(root, "dist", "PuddleJumper");
-        PackRequest request = new(version, Path.GetFullPath(publish ?? Path.Combine(dist, "publish")), Path.GetFullPath(output ?? Path.Combine(dist, command == "trial" ? "trial" : "releases")),
-            Path.GetFullPath(work ?? Path.Combine(dist, "pack-work")), root);
+        string dist = Path.Join(root, "dist", "PuddleJumper");
+        PackRequest request = new(version, Path.GetFullPath(publish ?? Path.Join(dist, "publish")), Path.GetFullPath(output ?? Path.Join(dist, command == "trial" ? "trial" : "releases")),
+            Path.GetFullPath(work ?? Path.Join(dist, "pack-work")), root);
         if (command == "trial")
         {
             return TrialPack.Run(request, new TrialPack.TrialTools(step => Run(DotnetExe(), step.Arguments, request.RepoRoot, echo: true).Exit,
@@ -68,7 +68,7 @@ public static class Program
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(tools);
-        string put = Path.Combine(request.OutputDir, PackFacts.SetupName(request.Version));
+        string put = Path.Join(request.OutputDir, PackFacts.SetupName(request.Version));
         bool ours = false, packed = false;   // whether this pack put the setup program out, and whether it may stay
         try
         {
@@ -104,7 +104,7 @@ public static class Program
         if (!Directory.Exists(request.PublishDir)) { _ = Refused(PackPlan.PublishProblems(request)); return false; }
         if (Directory.Exists(request.WorkDir)) { Directory.Delete(request.WorkDir, recursive: true); }
         Directory.CreateDirectory(request.WorkDir);
-        File.WriteAllText(Path.Combine(request.WorkDir, PackPlan.WorkMarker), "PjPack's work folder: emptied at each pack.");
+        File.WriteAllText(Path.Join(request.WorkDir, PackPlan.WorkMarker), "PjPack's work folder: emptied at each pack.");
         Directory.CreateDirectory(PackPlan.ScanDir(request));
         // before the files are looked at one by one: a program Defender blocks cannot be read, and would be called one without our version information (#272)
         IReadOnlyDictionary<string, string?> scanned = DefenderScan.Fingerprints(request.PublishDir);
@@ -120,7 +120,7 @@ public static class Program
                 return false;
             }
         }
-        string built = Path.Combine(PackPlan.BundleDir(request), PackFacts.SetupName(request.Version));
+        string built = Path.Join(PackPlan.BundleDir(request), PackFacts.SetupName(request.Version));
         if (!File.Exists(built))
         {
             Console.Error.WriteLine($"Not packed: the build made no {PackFacts.SetupName(request.Version)}.");
@@ -158,11 +158,11 @@ public static class Program
     private static IReadOnlyList<string> Scanned(PackRequest request, PackTools tools, string what, string path, string name)
     {
         Console.WriteLine($"Microsoft Defender is scanning {what}.");
-        return DefenderScan.Problems(what, path, Path.Combine(PackPlan.ScanDir(request), name + ".txt"), tools.Scan);
+        return DefenderScan.Problems(what, path, Path.Join(PackPlan.ScanDir(request), name + ".txt"), tools.Scan);
     }
 
     private static Func<string, string, int> Scan(PackRequest request) => (path, record) =>
-        Run(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"), DefenderScan.Arguments(request.RepoRoot, path, record), request.RepoRoot, echo: true).Exit;
+        Run(Path.Join(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"), DefenderScan.Arguments(request.RepoRoot, path, record), request.RepoRoot, echo: true).Exit;
 
     private static int Inspect(PackRequest request, bool compare)
     {
@@ -176,7 +176,7 @@ public static class Program
             return 2;
         }
         Directory.CreateDirectory(request.WorkDir);
-        File.WriteAllText(Path.Combine(request.WorkDir, PackPlan.WorkMarker), "PjPack's work folder: emptied at each pack.");
+        File.WriteAllText(Path.Join(request.WorkDir, PackPlan.WorkMarker), "PjPack's work folder: emptied at each pack.");
         Inspection result;
         try
         {
@@ -201,7 +201,7 @@ public static class Program
     /// </summary>
     private static string? TakeOutFiles(string msi, string into)
     {
-        ProcessStartInfo start = new(Path.Combine(Environment.SystemDirectory, "msiexec.exe"))
+        ProcessStartInfo start = new(Path.Join(Environment.SystemDirectory, "msiexec.exe"))
         {
             UseShellExecute = false,
             CreateNoWindow = true,
@@ -262,7 +262,7 @@ public static class Program
     {
         string? host = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH");
         if (host is not null && File.Exists(host)) { return host; }
-        string user = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "dotnet", "dotnet.exe");
+        string user = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "dotnet", "dotnet.exe");
         return File.Exists(user) ? user : "dotnet";
     }
 
@@ -294,8 +294,8 @@ public static class WixTool
     {
         ArgumentNullException.ThrowIfNull(userProfile);
         ArgumentNullException.ThrowIfNull(exists);
-        string packages = string.IsNullOrEmpty(nugetPackages) ? Path.Combine(userProfile, ".nuget", "packages") : nugetPackages;
-        string wix = Path.Combine(packages, "wixtoolset.sdk", PackFacts.WixVersion, "tools", "net472", "x64", "wix.exe");
+        string packages = string.IsNullOrEmpty(nugetPackages) ? Path.Join(userProfile, ".nuget", "packages") : nugetPackages;
+        string wix = Path.Join(packages, "wixtoolset.sdk", PackFacts.WixVersion, "tools", "net472", "x64", "wix.exe");
         return exists(wix) ? wix : null;
     }
 
@@ -304,5 +304,5 @@ public static class WixTool
     /// <see cref="ReleaseInspector.ReadBackPackageFolder"/>. WiX v7 asks for its licence to be accepted on every run (accepted 9 Dec 2026).
     /// </summary>
     public static IReadOnlyList<string> ReadBackArguments(string setup, string into) =>
-        ["burn", "extract", setup, "-o", into, "-oba", Path.Combine(into, ReleaseInspector.ReadBackWindowFolder), "-acceptEula", "wix7"];
+        ["burn", "extract", setup, "-o", into, "-oba", Path.Join(into, ReleaseInspector.ReadBackWindowFolder), "-acceptEula", "wix7"];
 }

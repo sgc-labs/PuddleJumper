@@ -50,7 +50,7 @@ public sealed class ElevatedHelperHardeningTests
         using TestFolder folder = new();
         Assert.Throws<UnsafePathException>(() => HelperLock.TryTake(folder.Path, _ => "the folder can be changed by Users", elevated: false));
         Assert.Throws<UnsafePathException>(() => HelperLock.TryTake(folder.Path));   // the real check: a folder in the profile is no administrator-only place
-        Assert.False(Directory.Exists(Path.Combine(folder.Path, SupportLogStore.FolderName)));   // nothing was made in a folder that failed the check
+        Assert.False(Directory.Exists(Path.Join(folder.Path, SupportLogStore.FolderName)));   // nothing was made in a folder that failed the check
     }
 
     [Fact]
@@ -175,12 +175,12 @@ public sealed class ElevatedHelperHardeningTests
         using TestFolder folder = new();
         string install = folder.Combine("install");
         AdminOnly.CreateFolder(install);
-        MakeFile(Path.Combine(install, "a.dll"));
-        MakeFolder(Path.Combine(install, "sub"));
-        MakeFile(Path.Combine(install, "sub", "b.dll"));
+        MakeFile(Path.Join(install, "a.dll"));
+        MakeFolder(Path.Join(install, "sub"));
+        MakeFile(Path.Join(install, "sub", "b.dll"));
         string? clean = AdminOnly.CheckTree(install);
         Assert.True(clean is null, clean);
-        FileInfo loose = new(Path.Combine(install, "sub", "b.dll"));
+        FileInfo loose = new(Path.Join(install, "sub", "b.dll"));
         FileSecurity security = loose.GetAccessControl();
         security.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null), FileSystemRights.Modify, AccessControlType.Allow));
         loose.SetAccessControl(security);
@@ -193,14 +193,14 @@ public sealed class ElevatedHelperHardeningTests
         using TestFolder folder = new();
         string install = folder.Combine("install");
         AdminOnly.CreateFolder(install);
-        Host.MakeJunction(Path.Combine(install, "link"), Environment.SystemDirectory);
+        Host.MakeJunction(Path.Join(install, "link"), Environment.SystemDirectory);
         string? linked = AdminOnly.CheckTree(install);
         Assert.True(linked is not null && linked.Contains("is a link", StringComparison.Ordinal), linked);
-        Directory.Delete(Path.Combine(install, "link"));
+        Directory.Delete(Path.Join(install, "link"));
         string deep = install;
         for (int i = 0; i < AdminOnly.TreeMostDepth + 2; i++)
         {
-            deep = Path.Combine(deep, "d");
+            deep = Path.Join(deep, "d");
             MakeFolder(deep);
         }
         string? tooDeep = AdminOnly.CheckTree(install);
@@ -211,7 +211,7 @@ public sealed class ElevatedHelperHardeningTests
 
     private static string StateOf(string privilege, bool withoutPrivileges)
     {
-        ProcessStartInfo start = new(Path.Combine(Environment.SystemDirectory, "whoami.exe")) { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true };
+        ProcessStartInfo start = new(Path.Join(Environment.SystemDirectory, "whoami.exe")) { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true };
         foreach (string a in new[] { "/priv", "/fo", "csv", "/nh" }) { start.ArgumentList.Add(a); }
         using Process process = (withoutPrivileges ? ScExe.StartWithoutPrivileges(start) : Process.Start(start))!;
         string text = process.StandardOutput.ReadToEnd();

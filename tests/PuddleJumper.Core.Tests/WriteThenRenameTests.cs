@@ -55,7 +55,7 @@ public sealed class WriteThenRenameTests
 
     private static void Put(string folder, Dictionary<string, byte[]> files)
     {
-        foreach ((string name, byte[] bytes) in files) { File.WriteAllBytes(Path.Combine(folder, name), bytes); }
+        foreach ((string name, byte[] bytes) in files) { File.WriteAllBytes(Path.Join(folder, name), bytes); }
     }
 
     // ---- a cut at each step
@@ -402,9 +402,9 @@ public sealed class WriteThenRenameTests
         using TestFolder temp = new();
         string parent = temp.Combine("admin");
         AdminOnly.CreateFolder(parent);
-        string root = Path.Combine(parent, "proxy");
+        string root = Path.Join(parent, "proxy");
         new ProxyFolder(delay: (_, _) => Task.CompletedTask).Create(root, ServiceSid, FakePc.UserSid, new Dictionary<string, byte[]> { [SnowflakeLayout.ConfName] = Old });
-        string conf = Path.Combine(root, SnowflakeLayout.ConfName);
+        string conf = Path.Join(root, SnowflakeLayout.ConfName);
         string daclBefore = ReplacedFileRights.Dacl(conf);
         Assert.Contains(ServiceSid, daclBefore, StringComparison.Ordinal);   // the starting point is a file the service can read
         new ProxyConfFile().Write(root, New);
