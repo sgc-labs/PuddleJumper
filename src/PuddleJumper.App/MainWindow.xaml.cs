@@ -17,7 +17,9 @@ using Sgc.Shell.Design;
 
 namespace PuddleJumper.App;
 
-/// <summary>The main window: the state in a picture and words, its one action, and today's figure. It polls the local proxy only while on screen.</summary>
+/// <summary>
+/// The main window: the state in a picture and words, its one action, and today's figure. It polls the local proxy only while on screen.
+/// </summary>
 public partial class MainWindow : Window, IPressOwner
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
@@ -430,7 +432,8 @@ public partial class MainWindow : Window, IPressOwner
             ControlResult? started = null;
             ElevatedOutcome outcome = await RunPutRight(async cancel =>
             {
-                _ = _status.NoteProgram(SharingProgramState.UpToDate);   // its folder may now be closed to this account, and then no later look would say so
+                // its folder may now be closed to this account, and then no later look would say so
+                _ = _status.NoteProgram(SharingProgramState.UpToDate);
                 _status.NoteSettings(new ElevatedResult(true, null, Undone: false));
                 _presses.Starting();
                 ControlResult result = await RunAction(ControlAction.Start, cancel);
@@ -495,7 +498,9 @@ public partial class MainWindow : Window, IPressOwner
         if (first) { _ = SignInStart.TurnOnAfterFirstStart(); }   // so the app is in the tray after a restart too
     }
 
-    /// <summary>One press at a time. Nothing <paramref name="work"/> throws goes unhandled, and the keyboard stays on the window's button.</summary>
+    /// <summary>
+    /// One press at a time. Nothing <paramref name="work"/> throws goes unhandled, and the keyboard stays on the window's button.
+    /// </summary>
     private async Task PressAsync(Func<Task> work, Action<Exception> failed)
     {
         _acting = true;

@@ -150,7 +150,7 @@ public sealed record SharingFacts
     /// <summary>The service's start type, or null when Windows did not say it.</summary>
     public ServiceConfig? Config { get; init; }
 
-    /// <summary>The newest Windows error of a Start or a Stop that the app has no words for, or null when there was none since it was opened.</summary>
+    /// <summary>The newest Windows error of a Start or a Stop, since the app was opened, that it has no words for.</summary>
     internal UnknownServiceError? UnknownError { get; init; }
 
     /// <summary>What Windows Firewall says about the home network rule, or null if it could not be asked.</summary>

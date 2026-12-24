@@ -113,7 +113,7 @@ public static class SharingProgramUpdate
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
-    /// <summary>Each folder is looked at on its own: the one above sharing's is closed to this account on a PC that is as it should be, which stops a look down the path.</summary>
+    /// <summary>Each folder on its own: the one above sharing's is closed to this account, which stops a look down the path.</summary>
     internal static bool OthersCanChange(string folder, bool parent, Func<string, byte[]>? rightsOf = null)
     {
         try { return AdminOnly.CheckDescriptor(folder, (rightsOf ?? RightsOf)(folder), parent) is not null; }

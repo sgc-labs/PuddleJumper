@@ -62,7 +62,7 @@ internal interface ITrayTimer : IDisposable
 /// permission.</param>
 internal sealed record TrayActions(Func<bool> WindowOpen, Action Open, Action Settings, Action About, Action Exit, Action? PutRight = null, Action? Connections = null);
 
-/// <summary>What <see cref="TrayHost"/> reaches the outside through. <see cref="Real"/> is the real one; a test swaps each part.</summary>
+/// <summary>What <see cref="TrayHost"/> reaches the outside through. A test swaps each part.</summary>
 /// <param name="Look">What the icon has to be drawn for now.</param>
 /// <param name="MakeIcon">Draws the icon for a level, or with no badge for none (still checking).</param>
 /// <param name="Settle">How long to wait after a menu choice before asking the proxy what it did.</param>
@@ -248,7 +248,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
     /// <summary>The tests raise events on it.</summary>
     internal TaskbarIcon Taskbar => _icon;
 
-    /// <summary>Held until the icon is in the tray. Windows 11 keeps the words of the add in the icon's name for good, so they are the app's name and no state.</summary>
+    /// <summary>Held until the icon is in the tray: Windows 11 keeps the words of the add in the icon's name for good.</summary>
     private string _tip = string.Empty;
 
     /// <summary>Empty until the icon is in the tray.</summary>

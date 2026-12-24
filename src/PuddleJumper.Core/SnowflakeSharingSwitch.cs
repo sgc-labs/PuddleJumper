@@ -90,15 +90,16 @@ public static partial class SnowflakeServiceControl
         _ => throw new ArgumentOutOfRangeException(nameof(action)),
     };
 
-    /// <summary>The newest error a Start or a Stop got from Windows that has no result of its own, since the app was opened. For the log file.</summary>
+    /// <summary>The newest error a Start or a Stop got from Windows that has no result of its own. For the log file.</summary>
     internal static UnknownServiceError? LastUnknownError => s_lastUnknownError;
 
     private static volatile UnknownServiceError? s_lastUnknownError;
 
     private static void Remember(ServiceRequest? tried, int error) => s_lastUnknownError = new UnknownServiceError(tried, error, DateTime.UtcNow);
 
-    /// <summary><see cref="StartSharingAsync"/> and <see cref="StopSharingAsync"/> with the service manager, the sender and the wait given (for the tests).</summary>
-    /// <param name="unknown">Told what was tried (null: reading the state) and Windows' error, when that error has no result of its own.</param>
+    /// <summary>For the tests: with the service manager, the sender and the wait given.</summary>
+    /// <param name="unknown">Told what was tried (null: reading the state) and Windows' error, when that error has no result of its
+    /// own.</param>
     internal static async Task<ControlResult> SwitchSharingAsync(
         bool on, IServiceQuery query, Func<string, ServiceRequest, int> send, string service, Func<TimeSpan, CancellationToken, Task> delay, CancellationToken cancel,
         Action<ServiceRequest?, int>? unknown = null)
@@ -128,7 +129,8 @@ public static partial class SnowflakeServiceControl
                 case StoppedState:
                     ServiceRequest start = on ? ServiceRequest.Start : ServiceRequest.StartStopped;
                     int startError = await Task.Run(() => send(service, start), cancel).ConfigureAwait(false);
-                    if (startError == ServiceDisabled) { return ControlResult.SwitchedOff; }   // switched off in Windows: nothing shares, nothing here starts it, and no stop is kept
+                    // switched off in Windows: nothing shares, nothing here starts it, and no stop is kept
+                    if (startError == ServiceDisabled) { return ControlResult.SwitchedOff; }
                     if (startError is not (0 or AlreadyRunning)) { return Answer(start, startError); }
                     started = true;
                     break;

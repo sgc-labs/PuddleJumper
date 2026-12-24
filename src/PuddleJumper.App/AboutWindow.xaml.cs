@@ -276,7 +276,8 @@ public partial class AboutWindow : Window
     {
         if (Opens(info) || (info.FileName != online && Opens(Page(online)))) { ShowResult(null); return; }
         ShowResult(AProblem);   // shown before it is said: a screen reader does not see a hidden line
-        LiveRegion.Say(AProblem, DidNotOpenText + "\n" + online, always: true);   // on its own line an address does not break after its slashes
+        // on its own line an address does not break after its slashes
+        LiveRegion.Say(AProblem, DidNotOpenText + "\n" + online, always: true);
         InView(AProblemRow);
     }
 

@@ -36,7 +36,10 @@ internal static class SharingProgramReader
         return Task.Run(() => SharingProgramUpdate.IsOpenToOthers(SnowflakeProxy.RootPath));
     }
 
-    /// <summary>Whether sharing's folder and program are on disk, without reading the program. Unknown while tests read a fake program instead of the PC.</summary>
+    /// <summary>
+    /// Whether sharing's folder and program are on disk, without reading the program. Unknown while tests read a fake program instead of
+    /// the PC.
+    /// </summary>
     internal static SharingProgramPresence Presence()
     {
         if (TestReader is not null) { return SharingProgramPresence.Unknown; }

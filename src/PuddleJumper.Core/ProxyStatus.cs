@@ -262,9 +262,9 @@ public sealed class ProxyStatus
     };
 
     /// <summary>
-    /// The view as this account gets it: nothing that needs an administrator for a standard one, no Start or Stop without Windows' right to them. For an administrator Start becomes
-    /// <see cref="ControlAction.PutRight"/> where a plain start would leave an earlier sharing program or damaged settings in place, or no right for this account. That no
-    /// account may read the numbers is no reason to ask: sharing works without them.
+    /// The view as this account gets it: nothing that needs an administrator for a standard one, no Start or Stop without Windows' right to
+    /// them. For an administrator Start becomes <see cref="ControlAction.PutRight"/> where a plain start would leave an earlier sharing
+    /// program or damaged settings in place, or no right for this account.
     /// </summary>
     private ProxyView Offered(SnowflakeReading? reading, SnowflakeSummary summary, ControlAction action, DateTimeOffset now)
     {
@@ -272,7 +272,8 @@ public sealed class ProxyStatus
         {
             bool old = _settingsDamaged
                 || _program is SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair or SharingProgramState.Different
-                || (_details.Closed && summary.Headline == SnowflakeSummary.NotStaying.Headline);   // nothing here can say that its settings are damaged, and the helper mends them
+                // nothing here can say that its settings are damaged, and the helper mends them
+                || (_details.Closed && summary.Headline == SnowflakeSummary.NotStaying.Headline);
             if (action == ControlAction.Start && (old || !MayControl())) { action = ControlAction.PutRight; }
             else if (action == ControlAction.Stop && !MayControl()) { return new(reading, summary.WithoutTheButtons(), ControlAction.None, now); }
             return new(reading, summary, action, now);
