@@ -83,7 +83,7 @@ public sealed class TrayIconRefusedTests
     [NoTaskbarFact]
     public void TheIconComesWithItsTooltipWhenWindowsMakesTheTaskbar() => Sta.Run(() =>
     {
-        using ShellTrayIcon icon = new() { Log = _ => { } };
+        using ShellTrayIcon icon = new() { TipIsTheNameAlone = false, Log = _ => { } };
         icon.SetToolTip("Puddle Jumper - Checking…");
         icon.Show();
         Assert.False(icon.IsThere);

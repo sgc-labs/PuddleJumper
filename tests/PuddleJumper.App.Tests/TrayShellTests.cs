@@ -64,7 +64,7 @@ public sealed class TrayShellTests
     [Fact]
     public void ShowAddsTheIconThenGivesItTheLatestTooltip() => Sta.Run(() =>
     {
-        using ShellTrayIcon icon = new();
+        using ShellTrayIcon icon = new() { TipIsTheNameAlone = false };
         List<string> atTheAdd = [];
         (icon.Keeper.Taskbar, icon.Keeper.Answers, icon.InTray) = (() => 7, _ => true, _ => true);
         icon.AddToTray = _ => atTheAdd.Add(icon.Taskbar.TrayIcon.ToolTip);   // the add itself is not done: no icon goes into the real tray
@@ -239,11 +239,24 @@ public sealed class TrayShellTests
         Assert.Null(icon.CardNow().Figures);
     });
 
+    [Fact]
+    public void OnWindows11TheTipNeverHasAState() => Sta.Run(() =>
+    {
+        using ShellTrayIcon icon = new() { TipIsTheNameAlone = true };
+        (icon.Keeper.Taskbar, icon.Keeper.Answers, icon.InTray) = (() => 7, _ => true, _ => true);
+        icon.AddToTray = _ => { };
+        icon.SetToolTip("Puddle Jumper - Stopped");
+        icon.Show();
+        Assert.Equal("Puddle Jumper", icon.AppliedToolTip);
+        icon.SetToolTip("Puddle Jumper - Sharing");
+        Assert.Equal("Puddle Jumper", icon.AppliedToolTip);
+    });
+
     /// <summary>The card comes where Windows' own note was, made as it opens, and goes when the menu comes. Windows' name for the icon stays its words.</summary>
     [Fact]
     public void TheCardTakesThePlaceOfWindowsNote() => Sta.Run(() =>
     {
-        using ShellTrayIcon icon = new();
+        using ShellTrayIcon icon = new() { TipIsTheNameAlone = false };
         nint bar = 7;
         List<bool> windowsTip = [];
         (icon.Keeper.Taskbar, icon.Keeper.Answers, icon.InTray) = (() => bar, _ => true, _ => true);

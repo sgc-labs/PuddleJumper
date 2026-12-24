@@ -243,6 +243,9 @@ internal sealed class ShellTrayIcon : ITrayIcon
     /// <summary>The tests raise events on it.</summary>
     internal TaskbarIcon Taskbar => _icon;
 
+    /// <summary>Windows 11 names the icon by its tip when it is added or moved, and never again: a state would grow old there.</summary>
+    internal bool TipIsTheNameAlone { get; init; } = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
+
     /// <summary>Held until the icon is in the tray: Windows 11 keeps the words of the add in the icon's name for good.</summary>
     private string _tip = string.Empty;
 
@@ -330,7 +333,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
     /// <inheritdoc />
     public void SetToolTip(string text)
     {
-        _tip = text;
+        _tip = TipIsTheNameAlone ? MainWindow.AppName : text;
         if (!IsThere) { return; }   // the add gives it the words it has by then
         try { _icon.ToolTipText = text; }
         catch (InvalidOperationException) { PutAgain(); }
