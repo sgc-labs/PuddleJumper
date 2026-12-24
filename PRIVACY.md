@@ -52,18 +52,18 @@ It keeps no list of the people you help. It counts connections by country only w
 - A log file you saved.
 - Setup's own logs in your Temp folder. You can delete them.
 - What went to Windows' own event log.
-- Another account's choices, if that account is not signed in at the time.
+- Another account's choices, and its entry that opens Puddle Jumper at sign-in, if that account is not signed in at the time.
 - Where other accounts left the windows. Yours stays too if an IT tool, the built-in Administrator account or an administrator prompt removes Puddle Jumper, or if User Account Control is turned off. That is `windows.json`, and a setup file if an update was cut short. You can delete both.
 
 Both also leave sharing that another SGC Labs program set up. **That sharing can keep running.**
 
 If Windows cannot stop or remove Puddle Jumper's own sharing, the removal fails and Puddle Jumper stays: run it again. Sharing from 0.9.0 or older that was never updated can stay, and nothing says so.
 
-If the rest of sharing could not all be removed, some of this can stay, and nothing says so:
+If something else could not be removed, the removal still finishes, and some of this can stay:
 
-- The folder `C:\ProgramData\SGC Labs\Snowflake`, with settings, totals and logs.
-- The file `Snowflake.kept` beside it, with settings and totals.
-- The speed limit, the firewall rule and the event log's entry for sharing.
+- The folder `C:\ProgramData\SGC Labs\Snowflake`, with settings, totals and logs, or only the files another program held open. Also `Snowflake.kept` beside it, with settings and totals. Setup's last page and its log name what is there.
+- The speed limit, the firewall rule and the event log's entry for sharing. Nothing says so.
+- What each signed-in person chose, and the entry that opens Puddle Jumper at sign-in. Nothing says so.
 
 To clear it, install Puddle Jumper again, then remove it again. If the folder is still there, an administrator can delete it.
 
