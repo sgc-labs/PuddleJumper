@@ -746,6 +746,17 @@ public sealed class SnowflakeWindowsTests
         Assert.False(ProxyFolder.SameRights(made, SafeFs.FromSddl(sddl.Replace("D:P(", "D:(", StringComparison.Ordinal))));
     }
 
+    /// <summary>As Windows makes one: without the mark in a folder a set-up made, or every failed run would say that repairs were kept.</summary>
+    [Fact]
+    public void ANewFileWithoutTheInheritedMarkHasTheSameRights()
+    {
+        string marked = SnowflakeLayoutRights.DataFileDacl(ServiceSid, Me), made = marked.Replace("D:AI(", "D:(", StringComparison.Ordinal);
+        Assert.NotEqual(marked, made);
+        Assert.True(ProxyFolder.SameRights(SafeFs.FromSddl("O:BAG:SY" + made), SafeFs.FromSddl("O:BAG:SY" + marked)));
+        string open = made + "(A;ID;FA;;;BU)";
+        Assert.False(ProxyFolder.SameRights(SafeFs.FromSddl("O:BAG:SY" + open), SafeFs.FromSddl("O:BAG:SY" + marked)));
+    }
+
     private static string Me => System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
 
     private const string Users = "S-1-5-32-545";   // the group of every account on the PC
