@@ -861,7 +861,7 @@ public sealed partial class SettingsWindowTests
     {
         SettingsWindow w = Make(new Probe());
         Assert.DoesNotContain("bytes", w.AMonthNote.Text, StringComparison.Ordinal);   // what 1 GB is stays in the README
-        Assert.Contains("Only data used for sharing, sent and received.", w.AMonthNote.Text, StringComparison.Ordinal);   // both sides of the relay count
+        Assert.Contains("Data passed on, both ways. Your provider counts more.", w.AMonthNote.Text, StringComparison.Ordinal);   // both sides of the relay count
         Assert.Equal("Limit data each month, in gigabytes", System.Windows.Automation.AutomationProperties.GetName(w.AGB));
         Assert.Equal("A whole number of gigabytes, from 1 to 999999.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AGB));   // what it counts and the bytes are behind the "i" (what, not why)
         w.Close();

@@ -125,7 +125,7 @@
                             <d:StateMark Style="{DynamicResource Brand.Style.StateMark}" Level="Problem" Margin="0,0,8,0" VerticalAlignment="Top" />
                             <TextBlock x:Name="AGBErrorText" Grid.Column="1" Style="{DynamicResource Brand.Style.Text.FieldError}" AutomationProperties.LiveSetting="Assertive" />
                         </Grid>
-                        <TextBlock x:Name="AMonthNote" Text="Only data used for sharing, sent and received." Style="{DynamicResource Brand.Style.Text.Secondary}"
+                        <TextBlock x:Name="AMonthNote" Text="Data passed on, both ways. Your provider counts more." Style="{DynamicResource Brand.Style.Text.Secondary}"
                                    Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         <Grid Margin="20,0,20,4">
                             <Grid.ColumnDefinitions>

@@ -49,7 +49,7 @@
                             <d:InfoGlyphButton x:Name="AMonthInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About the monthly limit" />
                         </StackPanel>
                     </shell:EdgeRow>
-                    <TextBlock Text="Only data used for sharing, sent and received." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
+                    <TextBlock Text="Data passed on, both ways. Your provider counts more." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
                                Visibility="{Binding IsChecked, ElementName=AMonthInfo, Converter={StaticResource AShow}}" />
                     <shell:EdgeRow Style="{StaticResource ARow}" Margin="76,0,20,12">
                         <TextBlock Text="Count months from day" Style="{StaticResource Brand.Style.Text.Body}" Padding="0,8" />
