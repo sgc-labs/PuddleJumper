@@ -417,6 +417,9 @@ public sealed class ProxyStatus
     /// <summary>Until a reading arrives or Start is accepted.</summary>
     public bool IsProgramMissing => _program is SharingProgramState.Missing or SharingProgramState.NoCopy;
 
+    /// <summary>No folder or no program: the service cannot start by itself, so the first minutes have nothing to wait for.</summary>
+    public bool HasNothingToStart => _program is SharingProgramState.NotSetUp or SharingProgramState.NeedsRepair;
+
     /// <summary>The service is there, stopped, without its folder.</summary>
     public bool IsLeftBehind => _program == SharingProgramState.NotSetUp && _stopped && !_notInstalled;
 

@@ -71,7 +71,10 @@ public sealed class SharingPresses(ProxyStatus status, IPressOwner owner, PressP
             case ControlResult.Done: status.NoteStopDone(parts.Now()); break;   // a service that does not answer then says "Stopped"
             case ControlResult.NotInstalled: status.NoteNotInstalled(); break;
             case ControlResult.SwitchedOff: status.NoteSwitchedOff(); break;
-            case ControlResult.ProgramMissing: await parts.LookAtProgram(); break;   // Start sharing then puts it back
+            case ControlResult.ProgramMissing:
+                await parts.LookAtProgram();   // Start sharing then puts it back
+                if (status.HasNothingToStart) { status.NoteStopped(true); }
+                break;
             case ControlResult.ProgramBlocked: _ = status.NoteProgramBlocked(true); break;
             case ControlResult.DidNotStart:
                 if (status.NoteDidNotStart(parts.Now()) is { } view) { owner.Show(view); }   // until the next press

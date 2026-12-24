@@ -57,6 +57,33 @@ public sealed partial class MainWindowStatusTests
         return $"{w.AHero.Headline} | {w.AHero.Line} | {(buttons.Length == 0 ? "no button" : buttons)}";
     }
 
+    /// <summary>Nothing there can start by itself, so the first minutes' "Checking" has nothing to wait for; as in the tray.</summary>
+    [Theory]
+    [InlineData(SharingProgramState.NeedsRepair)]
+    [InlineData(SharingProgramState.NotSetUp)]
+    public void AStartThatFindsNoProgramSaysNotRunningInTheFirstMinutesToo(SharingProgramState found) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        SnowflakeReading? answer = Reading(ProxyState.PausedByUser);
+        ProxyStatus status = new() { HasShared = () => true };
+        PjWindow w = new(status)
+        {
+            Clock = () => Taken,
+            Settle = TimeSpan.Zero,
+            Read = _ => Task.FromResult<SnowflakeReading?>(answer),
+            Probe = _ => Task.FromResult(ControlResult.Failed),   // what Windows says of the service is not known
+            ReadSharingProgram = _ => Task.FromResult(answer is null ? found : SharingProgramState.UpToDate),
+            RunAction = (_, _) => { answer = null; return Task.FromResult(ControlResult.ProgramMissing); },
+        };
+        Poll(w);
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Poll(w);
+        Assert.True(status.IsStopped);
+        Assert.Equal("Not running", w.AHero.Headline);
+        w.Close();
+    });
+
     /// <summary>No "Starting up" is left behind by a press that Windows did not take: the tray draws from the same status.</summary>
     [Theory]
     [InlineData(PressFault.TheRequestThrows)]
