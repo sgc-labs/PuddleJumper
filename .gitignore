@@ -114,7 +114,7 @@ obj/
 /.claude/commands/*
 !/.claude/commands/release-gate.md
 
-# the shared library, a git submodule (docs/repo-split-plan.md)
+# the shared library, a git submodule
 # and this repository's README
 !/README.md
 !/SECURITY.md

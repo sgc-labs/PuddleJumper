@@ -99,20 +99,12 @@ public sealed class SnowflakeOperationsTests
     }
 
     [Fact]
-    public void ThePinnedHashIsTheOneChappaaiScriptsPin()
+    public void ThePinnedHashIsTheOneTheBuildChecks()
     {
         // the pin the build checks the proxy program against (snowflake\SHA256SUMS, which is this repository's)
         string sums = File.ReadAllText(Path.Combine(RepoRoot.Path, "snowflake", "SHA256SUMS"));
         Match pin = Regex.Match(sums, @"(?m)^([0-9a-f]{64})\s+\*?sgc-snowflake\.exe\s*$");
         Assert.True(pin.Success);
         Assert.Equal(SnowflakeOperations.PinnedExeSha256, pin.Groups[1].Value);
-        // and the PowerShell setup's (Chappa'ai's script: only where it is in the checkout, which it is not once the apps are split)
-        string scriptFile = Path.Combine(RepoRoot.Path, "tools", "ChappaaiSnowflake.ps1");
-        if (File.Exists(scriptFile))
-        {
-            Match m = Regex.Match(File.ReadAllText(scriptFile), @"\$script:SnowflakeSha256 = '([0-9a-f]{64})'");
-            Assert.True(m.Success);
-            Assert.Equal(SnowflakeOperations.PinnedExeSha256, m.Groups[1].Value);
-        }
     }
 }

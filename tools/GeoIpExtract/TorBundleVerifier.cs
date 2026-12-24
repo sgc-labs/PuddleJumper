@@ -14,9 +14,8 @@ namespace GeoIpExtract;
 public sealed record VerifyOutcome(bool Ok, string Message, string Sha256 = "");
 
 /// <summary>
-/// Checks a Tor Expert Bundle that was downloaded by hand, with no network and no other program: the same checks as
-/// <c>tools\ChappaaiTorDownload.ps1</c>, made with the same OpenPGP code (<c>tools\SgcPgp.cs</c>), not with GnuPG. In this order, stopping
-/// at the first that fails:
+/// Checks a Tor Expert Bundle that was downloaded by hand, with no network and no other program. The signatures are checked
+/// with the library's OpenPGP code, not with GnuPG. In this order, stopping at the first that fails:
 /// the key file is the Tor Browser Developers key (pinned by fingerprint); the checksum list's signature is good, by that key; the bundle's
 /// signature is good, by that key; the checksum list names exactly this bundle's file name, once, with this file's SHA-256 (so a validly
 /// signed bundle of another release, or another architecture, is refused); both signatures are not over 90 days old; and the release is not
@@ -28,7 +27,7 @@ public static partial class TorBundleVerifier
     /// <summary>The Tor Browser Developers (signing key) primary key's fingerprint: the only key whose signature is accepted.</summary>
     public const string PinnedFingerprint = "EF6E286DDA85EA2A4BA7DE684E2C6E8793298290";
 
-    /// <summary>A signature older than this is refused (the same limit as <c>ChappaaiTorDownload.ps1</c>): a stale mirror or a replayed old release.</summary>
+    /// <summary>A signature older than this is refused: a stale mirror or a replayed old release.</summary>
     public const int MaxSignatureAgeDays = 90;
 
     /// <summary>The name Tor gives each release's signed list of file hashes (its <c>.asc</c> is the signature).</summary>

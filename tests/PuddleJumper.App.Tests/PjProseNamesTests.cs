@@ -10,35 +10,28 @@ namespace PuddleJumper.App.Tests;
 /// the real ones are read from the program (<see cref="PjUiNames"/>, no window is shown) and the documents are read the way they quote names (<see cref="UiNameScan"/>).
 /// What a document marks as pressed (after "press", "choose" or "tick", as "the button X", in a column of buttons, in a sketch) is held to the buttons, switches and menu entries only
 /// (<see cref="PjUiNames.Buttons"/>); the other conventions (a step of Settings &gt; X, "X in Settings", a bold name with words added or taken away) are held to every name, headings and titles too.
-/// A document that is listed and missing fails, except the files under <c>tools</c>, which a repository of one app may not have.
+/// A document that is listed and missing fails.
 /// </summary>
 public sealed class PjProseNamesTests
 {
     /// <param name="Path">The document, from the repository's root.</param>
     /// <param name="Shared">Whether the document is about something else as well: only its sentences that say Puddle Jumper are looked at.</param>
-    /// <param name="Optional">Whether the repository of the one app may not have it (a file under <c>tools</c>).</param>
-    /// <param name="ChappaaiOwn">Whether it is Chappa'ai's file (its front page or manual): looked at only where Chappa'ai is (<c>Chappaai.ps1</c>), since the app's own repository after the split has its own front page and no manual.</param>
-    private sealed record Document(string Path, bool Shared, bool Optional, bool ChappaaiOwn = false);
-
-    /// <summary>Whether this checkout holds Chappa'ai as well (the one repository before the split).</summary>
-    private static bool ChappaaiIsHere => File.Exists(Repo.File("Chappaai.ps1"));
+    private sealed record Document(string Path, bool Shared);
 
     /// <summary>The documents a person or a reviewer reads about Puddle Jumper.</summary>
     private static IEnumerable<Document> Documents()
     {
-        yield return new("README.md", true, false, ChappaaiOwn: true);   // the repository's front page is Chappa'ai's: only its sentences about Puddle Jumper
-        yield return new("README.txt", true, false, ChappaaiOwn: true);   // Chappa'ai's manual, which has a part on Puddle Jumper
-        yield return new("PRIVACY.md", false, false);
-        yield return new("src/PuddleJumper.App/README.md", false, false);
-        yield return new("docs/design/puddle-jumper-design.md", false, false);
-        yield return new("docs/puddle-jumper-store-listing.md", false, false);
-        yield return new("docs/elevated-operations.md", false, false);
-        yield return new("docs/packaging-puddle-jumper.md", false, false);
-        yield return new("docs/geoip-lists.md", false, false);
-        yield return new("docs/for-it-departments.md", false, false);
-        yield return new("docs/release-puddle-jumper.md", false, false);
-        yield return new("tools/split-pages/PuddleJumper/README.md", false, true);   // becomes the front page of the app's own repository
-        foreach (string notes in ReleaseNotes()) { yield return new(notes, false, false); }
+        yield return new("README.md", false);
+        yield return new("PRIVACY.md", false);
+        yield return new("src/PuddleJumper.App/README.md", false);
+        yield return new("docs/design/puddle-jumper-design.md", false);
+        yield return new("docs/puddle-jumper-store-listing.md", false);
+        yield return new("docs/elevated-operations.md", false);
+        yield return new("docs/packaging-puddle-jumper.md", false);
+        yield return new("docs/geoip-lists.md", false);
+        yield return new("docs/for-it-departments.md", false);
+        yield return new("docs/release-puddle-jumper.md", false);
+        foreach (string notes in ReleaseNotes()) { yield return new(notes, false); }
     }
 
     /// <summary>The release notes of Puddle Jumper in <c>docs</c> (<c>release-notes-puddle-jumper-*.md</c>), from the folder as it is: none is named here, so the next version's file is read when it is added.</summary>
@@ -85,31 +78,14 @@ public sealed class PjProseNamesTests
         Assert.All(Retired, r => Assert.Contains(hits, h => h.File == r.File && h.Name == r.Name && h.Line == r.Line));
     }
 
-    /// <summary>The listed documents that are not there and are not optional.</summary>
-    private static string[] MissingRequired(IEnumerable<Document> documents, Func<string, bool> exists, bool chappaaiIsHere) =>
-        [.. documents.Where(d => !d.Optional && (chappaaiIsHere || !d.ChappaaiOwn) && !exists(d.Path)).Select(d => d.Path)];
-
-    /// <summary>The listed documents this checkout has to look at: Chappa'ai's only where Chappa'ai is.</summary>
-    private static IEnumerable<Document> Here() => Documents().Where(d => ChappaaiIsHere || !d.ChappaaiOwn);
-
-    [Fact]
-    public void MissingDocumentsAreReportedUnlessUnderTools()
-    {
-        Document[] listed = [new("a.md", false, false), new("tools/b.md", false, true), new("c.md", true, false), new("README.txt", true, false, ChappaaiOwn: true)];
-        Assert.Equal(["a.md", "c.md", "README.txt"], MissingRequired(listed, _ => false, chappaaiIsHere: true));
-        Assert.Equal(["a.md", "c.md"], MissingRequired(listed, _ => false, chappaaiIsHere: false));
-        Assert.Empty(MissingRequired(listed, _ => true, chappaaiIsHere: true));
-        Assert.All(Documents().Where(d => d.ChappaaiOwn), d => Assert.False(d.Optional));
-        Assert.All(Documents().Where(d => d.Optional), d => Assert.StartsWith("tools/", d.Path, StringComparison.Ordinal));
-        Assert.All(Documents().Where(d => d.Path.StartsWith("tools/", StringComparison.Ordinal)), d => Assert.True(d.Optional));
-    }
+    private static string[] Missing() => [.. Documents().Where(d => !File.Exists(Repo.File(d.Path))).Select(d => d.Path)];
 
     private static List<UiNameScan.Hit> HitsInTheDocuments()
     {
-        string[] missing = MissingRequired(Documents(), p => File.Exists(Repo.File(p)), ChappaaiIsHere);
+        string[] missing = Missing();
         Assert.True(missing.Length == 0, "These documents are not there (a renamed or removed document is to be taken out of Documents() here, on purpose):\n" + string.Join("\n", missing));
         List<UiNameScan.Hit> hits = [];
-        foreach (Document d in Here().Where(d => File.Exists(Repo.File(d.Path))))
+        foreach (Document d in Documents())
         {
             hits.AddRange(UiNameScan.Scan(d.Path, File.ReadAllText(Repo.File(d.Path)), PjUiNames.Real, d.Shared, PjUiNames.Buttons).Hits);
         }
@@ -119,7 +95,7 @@ public sealed class PjProseNamesTests
     [Fact]
     public void ListedDocumentsAndReleaseNotesExist()
     {
-        string[] missing = MissingRequired(Documents(), p => File.Exists(Repo.File(p)), ChappaaiIsHere);
+        string[] missing = Missing();
         Assert.True(missing.Length == 0, "These documents are not there:\n" + string.Join("\n", missing));
         Assert.True(ReleaseNotes().Count > 0, "docs has no release-notes-puddle-jumper-*.md: the notes of the version are the document a person reads first");
         Assert.True(Directory.Exists(Repo.File("docs")), "docs is not there");
@@ -149,7 +125,6 @@ public sealed class PjProseNamesTests
         Dictionary<string, int> least = new()
         {
             ["README.md"] = 1,
-            ["README.txt"] = 1,
             ["PRIVACY.md"] = 5,
             ["src/PuddleJumper.App/README.md"] = 1,   // 25 until the page's account of every window went
             ["docs/design/puddle-jumper-design.md"] = 26,   // 38 until the page stopped listing every word of the windows; 27 until a newer version was a line with links, not a card
@@ -159,13 +134,11 @@ public sealed class PjProseNamesTests
             ["docs/geoip-lists.md"] = 2,   // 3 until the page was shortened: it names the two buttons once each
             ["docs/for-it-departments.md"] = 4,
             ["docs/release-puddle-jumper.md"] = 1,
-            ["tools/split-pages/PuddleJumper/README.md"] = 1,
         };
         string[] release = [.. ReleaseNotes()];
         string[] noFloor = [.. Documents().Select(d => d.Path).Where(p => !least.ContainsKey(p) && !release.Contains(p))];
         Assert.True(noFloor.Length == 0, "These documents have no floor in this test:\n" + string.Join("\n", noFloor));
-        // after the split README.md is the app's own front page (tools/split-pages/PuddleJumper/README.md, which has its own floor), so Chappa'ai's floors apply only where Chappa'ai is
-        foreach (Document d in Here().Where(d => least.ContainsKey(d.Path) && File.Exists(Repo.File(d.Path))))
+        foreach (Document d in Documents().Where(d => least.ContainsKey(d.Path)))
         {
             UiNameScan.Result result = UiNameScan.Scan(d.Path, File.ReadAllText(Repo.File(d.Path)), PjUiNames.Real, d.Shared, PjUiNames.Buttons);
             Assert.True(result.Checked >= least[d.Path], $"{d.Path}: only {result.Checked} names were looked up, expected at least {least[d.Path]}: the scan has stopped seeing the way the document quotes names");

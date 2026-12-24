@@ -116,12 +116,11 @@ public sealed partial class PjClaimsTests
     {
         string[] files =
         [
-            "src/PuddleJumper.App/README.md", "assets/logo-pj/README.md", "assets/logo-malp/README.md", "assets/logo-chappaai/README.md",
-            "tests/Test-Chappaai.ps1", "tests/Run-ElevatedTests.ps1", "docs/proxy-host-facts.md",
+            "src/PuddleJumper.App/README.md", "assets/logo-pj/README.md",
+            "tests/Run-ElevatedTests.ps1", "docs/proxy-host-facts.md",
         ];
         foreach (string file in files)
         {
-            if (!File.Exists(Repo.File(file))) { continue; }
             Assert.DoesNotContain("Stargate", Read(file), StringComparison.OrdinalIgnoreCase);
         }
         foreach (string source in Directory.EnumerateFiles(Repo.File("src/PuddleJumper.App"), "*.*", SearchOption.AllDirectories)
