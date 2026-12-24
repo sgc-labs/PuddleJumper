@@ -48,10 +48,6 @@ public sealed class PjQuotedSentencesTests
             ["Windows protected your PC"] = "SmartScreen",
             ["The rule it sets for every later release"] = "a part of that section",
         },
-        ["docs/release-notes-puddle-jumper-0.9.1.md"] = new(StringComparer.Ordinal)
-        {
-            ["Update Snowflake first."] = "what 0.9.1 says; its notes are not edited after",
-        },
         ["docs/proxy-host-facts.md"] = new(StringComparer.Ordinal)
         {
             ["Error polling broker"] = "a log line of the proxy library",

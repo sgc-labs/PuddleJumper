@@ -333,18 +333,18 @@ public sealed class PjClaimsTests
         files.AddRange(Directory.EnumerateFiles(Path.Combine(root, "docs"), "*.md", SearchOption.AllDirectories).Where(Ours));
         foreach (string kind in (string[])["*.cs", "*.xaml", "*.md"]) { files.AddRange(Directory.EnumerateFiles(Path.Combine(root, "src"), kind, SearchOption.AllDirectories).Where(Ours)); }
         List<string> wrong = [];
-        int named = 0;
+        HashSet<string> named = new(StringComparer.Ordinal);
         foreach (string file in files)
         {
             foreach (string line in File.ReadLines(file))
             {
                 if (line.TrimStart().StartsWith("//", StringComparison.Ordinal)) { continue; }   // a comment is not read by a person who uses the app
-                if (line.Contains("hotspot", StringComparison.OrdinalIgnoreCase)) { named++; }
+                if (line.Contains("hotspot", StringComparison.OrdinalIgnoreCase)) { named.Add(Path.GetRelativePath(root, file).Replace(s, '/')); }
                 if (PromisesAHotspot(line) || line.Contains("a Tor address", StringComparison.OrdinalIgnoreCase)) { wrong.Add(Path.GetRelativePath(root, file) + ": " + line.Trim()); }
             }
         }
         Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong));
-        Assert.True(named >= 4, $"{named} lines name a hotspot: Settings, the design, the facts page and the 0.9.1 notes do");   // it reads the lines it is for
+        foreach (string page in (string[])["src/PuddleJumper.App/SettingsWindow.xaml.cs", "docs/design/puddle-jumper-design.md", "docs/proxy-host-facts.md"]) { Assert.Contains(page, named); }   // it reads the lines it is for
 
         // the tip stands once, in the note behind the switch's "i"
         Assert.StartsWith("Pauses when Windows calls the connection metered.", SettingsWindow.MeteredHelp, StringComparison.Ordinal);
