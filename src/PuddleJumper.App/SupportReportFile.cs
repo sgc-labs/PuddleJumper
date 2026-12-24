@@ -8,8 +8,9 @@ using Sgc.Core;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Saves a text log file: the helper's masked log, then what Windows and the sharing program report (<see cref="PuddleJumper.Core.SharingRecord"/>). Nothing is sent.
-/// Needs no administrator rights: both parts hold only words from fixed lists, and the log is read only when its folder is writable by administrators alone.
+/// Saves a text log file: the helper's masked log, then what Windows and the sharing program report
+/// (<see cref="PuddleJumper.Core.SharingRecord"/>). Nothing is sent. Needs no administrator rights. Both parts hold only words from fixed
+/// lists, and the log is read only when its folder is writable by administrators alone.
 /// </summary>
 internal static class SupportReportFile
 {
@@ -22,9 +23,10 @@ internal static class SupportReportFile
     /// <summary>Said when the helper recorded nothing and logs are turned off in Settings. With logs on there is always a file to save.</summary>
     internal const string NothingBecauseOff = "Nothing to save. Logs are turned off in Settings.";
 
-    /// <summary>Said when the file was written. Keep this text true to the file: it holds only what
-    /// <see cref="SupportReport"/> and <see cref="PuddleJumper.Core.SharingRecord"/> write, and nothing else of the PC
-    /// (no folders, account or computer names, or addresses). Nothing was sent.</summary>
+    /// <summary>
+    /// Said when the file was written. Keep this text true to the file: it holds only what <see cref="SupportReport"/> and
+    /// <see cref="PuddleJumper.Core.SharingRecord"/> write.
+    /// </summary>
     internal const string Saved = "Saved. It says what was done and when, and how sharing has run. It has no folders, account or computer names, or addresses.";
 
     /// <summary>Said when the file could not be written where the person chose.</summary>
@@ -34,8 +36,8 @@ internal static class SupportReportFile
     internal const string SuggestedName = "Puddle Jumper log file.txt";
 
     /// <summary>
-    /// Opens the save box in Documents rather than the program's folder in Program Files, where a standard user may not save.
-    /// Null if Windows gives no Documents folder; the box then chooses.
+    /// Opens the save box in Documents rather than the program's folder in Program Files, where a standard user may not save. Null if
+    /// Windows gives no Documents folder; the box then chooses.
     /// </summary>
     internal static string? StartFolder(string documents) => string.IsNullOrWhiteSpace(documents) ? null : documents;
 
@@ -46,8 +48,8 @@ internal static class SupportReportFile
     internal const string NoHelperLog = "There is no log to read of what the helper that makes changes on this PC did.";
 
     /// <summary>
-    /// The helper's report followed by the sharing program's part. A new install's helper has recorded nothing, and an ordinary Start or Stop does not use it:
-    /// the sharing program's part is still made then. Null only when the helper has nothing to report and logs are turned off.
+    /// The helper's report followed by the sharing program's part, which is made even when the helper has recorded nothing, as on a new
+    /// install. Null only when the helper has nothing to report and logs are turned off.
     /// </summary>
     /// <param name="logsOff">Whether logs are turned off in Settings; asked only when the helper has nothing to report.</param>
     /// <param name="check">Folder trust check; tests may replace it.</param>

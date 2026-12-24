@@ -6,9 +6,9 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Puddle Jumper's confirmations, in the shape set by docs\design\puddle-jumper-design.md section 11.6: a question, one line saying
-/// what happens, "Learn more" for the detail, and two buttons that say what they do. Anything a person must know before agreeing goes on the line.
-/// Settings and the main window pass a <see cref="ConfirmCopy"/> to the dialog, so tests check the exact words shown, button labels included.
+/// Puddle Jumper's confirmations, in the shape set by docs\design\puddle-jumper-design.md section 11.6: a question, one line saying what
+/// happens, "Learn more" for the detail, and two buttons that say what they do. Anything a person must know before agreeing goes on the
+/// line.
 /// </summary>
 internal static class ConfirmWords
 {
@@ -44,12 +44,13 @@ internal static class ConfirmWords
         Removes: true, AsksForPermission: true);
 
     /// <summary>
-    /// Asks before deleting the logs. The line says what goes, that it is for good, what is spared (the totals)
-    /// and what else gets saved, because the person must know these before agreeing.
+    /// Asks before deleting the logs. The line says what goes, that it is for good, what is spared (the totals) and what else gets saved.
     /// </summary>
-    /// <param name="keep">Label of the button that keeps the logs. When logs are being turned off, "Keep what is there" says the save still goes ahead.</param>
+    /// <param name="keep">Label of the button that keeps the logs. When logs are being turned off, "Keep what is there" says the save still
+    /// goes ahead.</param>
     /// <param name="savesOthers">True when the window's other changes are saved with the delete. The line says so, not Learn more.</param>
-    /// <param name="turnsOff">True when Save was pressed with logs turned off. That change is saved whichever button is pressed, and the line says so.</param>
+    /// <param name="turnsOff">True when Save was pressed with logs turned off. That change is saved whichever button is pressed, and the
+    /// line says so.</param>
     internal static ConfirmCopy DeleteLogs(string keep, bool savesOthers = false, bool turnsOff = false) => new(
         "Delete the logs?",
         "They are deleted for good. Your totals are kept." + (savesOthers ? " Your other changes are saved too." : "") + (turnsOff ? " Turning logs off is saved either way." : ""),
@@ -93,16 +94,15 @@ internal static class ConfirmWords
     }
 
     /// <summary>
-    /// Confirm lowering the number of people at once. <paramref name="warning"/> says what the change does
-    /// and is shown whole as the line (it is <c>SnowflakeSettingsForm.Warning</c>).
-    /// <paramref name="no"/> is the text of the button that does not save.
+    /// Confirm lowering the number of people at once. <paramref name="warning"/> says what the change does and is shown whole as the line
+    /// (it is <c>SnowflakeSettingsForm.Warning</c>). <paramref name="no"/> is the text of the button that does not save.
     /// </summary>
     internal static ConfirmCopy SaveDisconnects(string warning, string no) => new("Lower how many people at once?", warning, string.Empty, "Save the change", no, GoesAheadIsMain: true, AsksForPermission: true);
 
     /// <summary>
-    /// Confirm starting sharing while Tor is on this PC. The heading says what was found (<see cref="TorOnPc.Headline"/>), not a question:
-    /// the reason comes first and the two buttons carry the choice. The warning (<see cref="TorOnPc.Warning"/>) is the line, shown whole and never cut.
-    /// <paramref name="asksForPermission"/> is true when the yes goes straight to Windows' permission prompt (<see cref="ControlAction.PutRight"/>).
+    /// Confirm starting sharing while Tor is on this PC. The heading says what was found (<see cref="TorOnPc.Headline"/>), not a question.
+    /// The warning (<see cref="TorOnPc.Warning"/>) is the line, shown whole and never cut. <paramref name="asksForPermission"/> is true
+    /// when the yes goes straight to Windows' permission prompt (<see cref="ControlAction.PutRight"/>).
     /// </summary>
     internal static ConfirmCopy TorOnThisPc(string warning, bool asksForPermission = false)
     {

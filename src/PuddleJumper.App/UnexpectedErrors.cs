@@ -15,8 +15,8 @@ internal enum ErrorSource
 }
 
 /// <summary>
-/// Allows one notice per time window, so the tray reports a problem once an hour rather than on every failed poll.
-/// The clock is passed in so tests can skip ahead. Safe to call from any thread.
+/// Allows one notice per time window, so the tray reports a problem once an hour rather than on every failed poll. Safe to call from any
+/// thread.
 /// </summary>
 internal sealed class NoticeLimit
 {
@@ -36,7 +36,7 @@ internal sealed class NoticeLimit
         DateTimeOffset now = _clock();
         lock (_gate)
         {
-            // A clock that was put back would otherwise keep the next notice waiting for as long as it was put back: start again from now.
+            // after a clock is put back the next notice would wait for as long as it was put back: start again from now
             if (_last is { } last && now >= last && now - last < _every) { return false; }
             _last = now;
             return true;
@@ -45,12 +45,11 @@ internal sealed class NoticeLimit
 }
 
 /// <summary>
-/// The last resort: an error nobody expected must not end Puddle Jumper, because the tray icon is how the person knows the
-/// proxy is being looked after and the proxy's helper runs unseen. A bug in a timer's callback or in the rest of an async method is
-/// caught here, counted, and said once an hour in a tray notification in plain words. The error's own text and stack are never read, so
-/// they can reach no message and no file; only <see cref="ErrorSource"/> and a count are kept. (The support log is written only by the
-/// elevated helper, in a folder only administrators can change, so the app has nowhere it may write one: see lib\sgc-shared\docs\elevated-helper.md.)
-/// Installed only by the running app (<see cref="Install"/>), never in a test host, so a test still sees its own failures.
+/// The last resort: an error nobody expected must not end Puddle Jumper, because the tray icon is how the person knows the proxy is being
+/// looked after. A bug in a timer's callback or in the rest of an async method is caught here, counted, and said once an hour in a tray
+/// notification. The error's own text and stack are never read, so they can reach no message and no file; only <see cref="ErrorSource"/>
+/// and a count are kept. Installed only by the running app (<see cref="Install"/>), never in a test host, so a test still sees its own
+/// failures.
 /// </summary>
 internal sealed class UnexpectedErrors : IDisposable
 {

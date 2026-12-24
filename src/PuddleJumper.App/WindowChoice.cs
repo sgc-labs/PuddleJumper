@@ -8,8 +8,8 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// The person's two choices about the app's own windows, in Settings' "Window" section: the theme, and whether they stay in front. Kept for the person, so saving needs no permission.
-/// Absent until chosen: a choice put back to what a new PC has leaves no value behind.
+/// The person's two choices about the app's own windows, in Settings' "Window" section: the theme, and whether they stay in front. Kept for
+/// the person, so saving needs no permission. A choice put back to what a new PC has leaves no value behind.
 /// </summary>
 internal static class WindowChoice
 {

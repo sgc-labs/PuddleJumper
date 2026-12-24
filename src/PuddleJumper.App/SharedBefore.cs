@@ -7,8 +7,9 @@ using PuddleJumper.Core;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Whether this Windows account has started sharing before (<see cref="ProxyStatus.HasStarted"/>), or only stopped it (<see cref="ProxyStatus.HasShared"/>
-/// is either), kept with the person's other choices. A removal of the app takes it away with them (<see cref="SnowflakeOperations.UninstallRemoval"/>).
+/// Whether this Windows account has started sharing before (<see cref="ProxyStatus.HasStarted"/>), or only stopped it
+/// (<see cref="ProxyStatus.HasShared"/> is either), kept with the person's other choices. A removal of the app takes it away with them
+/// (<see cref="SnowflakeOperations.UninstallRemoval"/>).
 /// </summary>
 internal static class SharedBefore
 {

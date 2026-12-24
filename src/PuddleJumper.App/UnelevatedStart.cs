@@ -50,17 +50,14 @@ internal interface IUnelevatedStarter
 }
 
 /// <summary>
-/// The earlier MSI's last page had "Launch Puddle Jumper" ticked, and an install started from an elevated prompt (an administrator
-/// starting the installer elevated, or a deployment tool) started the program with the installer's own full token, measured in a VM
-/// (TokenElevationType 2, high integrity). The setup window now hands that start to the desktop's shell (sgc-shared's <c>UnelevatedShell</c>), but a
-/// copy can still be started elevated another way, from an elevated prompt or a tool that runs elevated. The window and the tray menu would then run with administrator rights they never need: the
-/// helper (<c>PuddleJumper.Elevated</c>) is the only part meant to have them. So, first thing at start (before the one-copy lock and any window), a
-/// program whose token is a full administrator token starts itself again through the desktop's shell, which gives the person's own token,
-/// and ends. When that cannot be done it carries on and says so once: <see cref="RestartFailedNote"/> when the restart failed, and
-/// <see cref="StillElevatedNote"/> when a copy that was already started again is still elevated. A token with no limited half (elevation type 1:
-/// UAC off, or the built-in Administrator) carries on and says nothing: that is how Windows runs that account, there is no normal-rights half of it to
-/// start again with, and the app never moves itself to another account. That includes a copy someone starts as the built-in Administrator while another
-/// account is signed in.
+/// The helper (<c>PuddleJumper.Elevated</c>) is the only part meant to have administrator rights, but the app can be started from an
+/// elevated prompt or by a tool that runs elevated. So, first thing at start (before the one-copy lock and any window), a program whose
+/// token is a full administrator token starts itself again through the desktop's shell, which gives the person's own token, and ends. When
+/// that cannot be done it carries on and says so once: <see cref="RestartFailedNote"/> when the restart failed, and
+/// <see cref="StillElevatedNote"/> when a copy that was already started again is still elevated.
+/// <para>A token with no limited half (elevation type 1: UAC off, or the built-in Administrator) carries on and says nothing: there is no
+/// normal-rights half of that account to start again with, and the app never moves itself to another account. That includes a copy someone
+/// starts as the built-in Administrator while another account is signed in.</para>
 /// </summary>
 internal static class UnelevatedStart
 {
@@ -68,15 +65,14 @@ internal static class UnelevatedStart
     internal const string RestartedMarker = "--restarted-unelevated";
 
     /// <summary>
-    /// Shown once when the restart was wanted but failed: no desktop to ask, the shell refused or failed,
-    /// or there was no full path to this program. The Start menu belongs to the desktop, so a copy
-    /// opened from it gets the person's own rights.
+    /// Shown once when the restart was wanted but failed: no desktop to ask, the shell refused or failed, or there was no full path to this
+    /// program. The Start menu belongs to the desktop, so a copy opened from it gets the person's own rights.
     /// </summary>
     internal const string RestartFailedNote = "Puddle Jumper has administrator rights. Close it from the tray, then open it from the Start menu.";
 
     /// <summary>
-    /// Told once when a restarted copy is still elevated (the desktop itself is elevated), or the elevation type is not 1 or 2.
-    /// It gives no advice: opening from the Start menu would give the same rights again.
+    /// Told once when a restarted copy is still elevated (the desktop itself is elevated), or the elevation type is not 1 or 2. It gives no
+    /// advice: opening from the Start menu would give the same rights again.
     /// </summary>
     internal const string StillElevatedNote = "Puddle Jumper has administrator rights and could not start again without them.";
 
@@ -124,8 +120,8 @@ internal static class UnelevatedStart
                     try { started = starter.TryStart(program, CommandLine([.. args, RestartedMarker]), folder); }
                     catch (Exception e) when (e is not OutOfMemoryException)
                     {
-                        // No shell, or the shell refused: COM errors and late-binding exceptions alike.
-                        // Nothing may escape, because this runs before anything can report an unexpected error.
+                        // No shell, or the shell refused: COM errors and late-binding exceptions alike. Nothing may escape, because this
+                        // runs before anything can report an unexpected error.
                         started = false;
                     }
                 }
@@ -165,9 +161,10 @@ internal static class UnelevatedStart
 }
 
 /// <summary>
-/// Asks the desktop's Explorer to start the program (sgc-shared's <c>UnelevatedShell.ThroughDesktop</c>), so it gets the person's unelevated token.
-/// A start handed over but not answered within <c>UnelevatedShell.Wait</c> counts as started, so this copy ends: staying could leave a second,
-/// elevated copy that the one-copy lock may not keep out. If the new copy never opens, the person opens it from the Start menu.
+/// Asks the desktop's Explorer to start the program (sgc-shared's <c>UnelevatedShell.ThroughDesktop</c>), so it gets the person's
+/// unelevated token. A start handed over but not answered within <c>UnelevatedShell.Wait</c> counts as started, so this copy ends: staying
+/// could leave a second, elevated copy that the one-copy lock may not keep out. If the new copy never opens, the person opens it from the
+/// Start menu.
 /// </summary>
 internal sealed class DesktopShellStarter : IUnelevatedStarter
 {

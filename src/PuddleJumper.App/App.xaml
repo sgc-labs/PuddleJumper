@@ -5,8 +5,8 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <!-- the family's look: its styles and the light tokens. BrandTheme.Follow (App.xaml.cs) swaps the tokens for the dark set
-                     or Windows' own colours when Windows' theme or high contrast changes -->
+                <!-- the styles and the light tokens; BrandTheme.Follow (App.xaml.cs) swaps the tokens for the dark set or Windows' own
+                     colours -->
                 <ResourceDictionary Source="pack://application:,,,/Sgc.Shell;component/Design/Brand.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>

@@ -37,9 +37,9 @@ internal enum UninstallStart
 internal sealed record UninstallNotice(string Statement, string Text, string? Fix);
 
 /// <summary>
-/// Removes Puddle Jumper, sharing included, by asking the setup program's cached copy to uninstall it.
-/// Only a single match in the admin-only Package Cache is started. Anything else opens Windows' Installed apps page.
-/// More: docs/csharp-design-notes.md, "Uninstalling through the setup".
+/// Removes Puddle Jumper, sharing included, by asking the setup program's cached copy to uninstall it. Only a single match in the
+/// admin-only Package Cache is started. Anything else opens Windows' Installed apps page. More: docs/csharp-design-notes.md, "Uninstalling
+/// through the setup".
 /// </summary>
 internal static partial class AppUninstall
 {
@@ -66,7 +66,10 @@ internal static partial class AppUninstall
     internal static readonly UninstallNotice CouldNotStart = new("Puddle Jumper was not removed",
         "Nothing was changed. Uninstall it from Windows' list of installed apps.", OpenInstalledAppsLabel);
 
-    /// <summary>What the person is told when Windows' list of installed apps itself did not open: no button, since that list is what failed, so the line names the way there by Start's search.</summary>
+    /// <summary>
+    /// What the person is told when Windows' list of installed apps itself did not open: no button, so the line names the way there by
+    /// Start's search.
+    /// </summary>
     internal static readonly UninstallNotice ListDidNotOpen = new("Puddle Jumper was not removed",
         "Search Start for Add or remove programs, then uninstall it there.", null);
 
@@ -79,9 +82,9 @@ internal static partial class AppUninstall
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), File.Exists);
 
     /// <summary>
-    /// The plan for a copy running from <paramref name="appDir"/>. <paramref name="cachedSetups"/> gives the setup programs
-    /// Windows keeps for the entries with an upgrade code, <paramref name="programData"/> is the ProgramData folder,
-    /// and <paramref name="exists"/> says whether a file is there.
+    /// The plan for a copy running from <paramref name="appDir"/>. <paramref name="cachedSetups"/> gives the setup programs Windows keeps
+    /// for the entries with an upgrade code, <paramref name="programData"/> is the ProgramData folder, and <paramref name="exists"/> says
+    /// whether a file is there.
     /// </summary>
     internal static AppUninstallPlan? Plan(string appDir, string programFiles, Func<string, IReadOnlyList<string>> cachedSetups, string programData, Func<string, bool> exists)
     {
@@ -100,8 +103,8 @@ internal static partial class AppUninstall
     }
 
     /// <summary>
-    /// True for an .exe directly inside one entry folder of ProgramData\Package Cache. Only administrators can change that folder,
-    /// and a removal starts a setup from nowhere else, because the setup's elevated part runs as an administrator.
+    /// True for an .exe directly inside one entry folder of ProgramData\Package Cache. Only administrators can change that folder, and the
+    /// setup's elevated part runs as an administrator, so a removal starts a setup from nowhere else.
     /// </summary>
     internal static bool IsCachedSetup(string? path, string programData)
     {
@@ -126,14 +129,11 @@ internal static partial class AppUninstall
     internal static ProcessStartInfo SetupRemoval(string setupPath, string programData)
     {
         if (!IsCachedSetup(setupPath, programData)) { throw new ArgumentException("Not the setup program Windows keeps.", nameof(setupPath)); }
-        // Starts with this copy's rights (the person's own, unless it said it cannot start again without administrator rights), never "runas":
-        // WiX's engine asks Windows for elevation itself, only for its elevated part. So the setup's .NET window runs as the person, and
-        // settings from their account (HKCU\Environment variables, such as a profiler) never reach a .NET program running as an administrator.
-        // A "no" to Windows' question shows on the setup's own page, which a passive run keeps open; a start Windows refuses is Failed.
-        // "/passive": the person already said yes here, so the setup does not ask again. "/norestart": the setup never restarts the PC.
-        // "/startedbyapp": somebody is there, so a last page that names files left behind stays open.
-        // The app exits right after starting this so its own files are not held, and the setup carries on.
-        // A cancelled removal leaves the app installed.
+        // Never "runas": WiX's engine asks Windows for elevation itself, only for its elevated part. So the setup's .NET window has this
+        // copy's rights, and settings from the person's account (HKCU\Environment variables, such as a profiler) never reach a .NET program
+        // running as an administrator. A "no" to Windows' question shows on the setup's own page, which a passive run keeps open.
+        // "/passive": the person already said yes here. "/norestart": the setup never restarts the PC. "/startedbyapp": somebody is there,
+        // so a last page that names files left behind stays open. The app exits right after this so its own files are not held.
         return new ProcessStartInfo(setupPath, "/uninstall /passive /norestart /startedbyapp") { UseShellExecute = true };
     }
 
@@ -150,8 +150,7 @@ internal static partial class AppUninstall
             if (started is null && setup) { return UninstallStart.Failed; }   // a page opened by Windows' shell may give no process, a program always does
             return setup ? UninstallStart.Started : UninstallStart.OpenedInstalledApps;
         }
-        // No ERROR_CANCELLED (1223) here: the setup starts without "runas", and its own page reports a refused elevation.
-        // Any start Windows refuses is Failed, which offers the Installed apps button.
+        // No ERROR_CANCELLED (1223) here: the setup's own page reports a refused elevation.
         catch (Exception e) when (e is Win32Exception or InvalidOperationException or FileNotFoundException)
         {
             return UninstallStart.Failed;
@@ -165,9 +164,8 @@ internal static partial class AppUninstall
         private const int MaxEntries = 8;   // one is expected; more means something is wrong, and that is read as "not sure"
 
         /// <summary>
-        /// The <c>BundleCachePath</c> of every entry whose <c>BundleUpgradeCode</c> holds <paramref name="upgradeCode"/>.
-        /// Burn writes a per-machine setup's entry in HKLM, so this covers everyone on the PC.
-        /// Reads both registry views, because 64-bit and 32-bit setups write to different ones.
+        /// The <c>BundleCachePath</c> of every entry whose <c>BundleUpgradeCode</c> holds <paramref name="upgradeCode"/>. Burn writes a
+        /// per-machine setup's entry in HKLM, in the 64-bit or the 32-bit view depending on the setup, so both are read.
         /// </summary>
         internal static List<string> CachedSetups(string upgradeCode)
         {

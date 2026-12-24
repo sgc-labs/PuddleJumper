@@ -6,11 +6,9 @@ using System.Runtime.InteropServices;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Whether Windows reports a battery, so "Pause on battery" is shown only where it can matter.
-/// A desktop PC has none. Hiding the choice leaves the saved setting as it is, so a drive
-/// moved to a laptop still pauses on battery. A UPS reported as a battery counts, and pausing on it is right.
-/// <c>GetSystemPowerStatus</c> reports this in <c>BatteryFlag</c>: 128 is "no system battery", 255 is "unknown".
-/// The choice is hidden only for a clear "no battery"; it is shown when the answer is unknown or the call fails.
+/// Whether Windows reports a battery, so "Pause on battery" is shown only where it can matter. Hiding the choice leaves the saved setting
+/// as it is, so a drive moved to a laptop still pauses on battery. A UPS reported as a battery counts, and pausing on it is right. In
+/// <c>GetSystemPowerStatus</c>'s <c>BatteryFlag</c>, 128 is "no system battery" and 255 is "unknown".
 /// </summary>
 internal static class BatteryPresence
 {
@@ -21,8 +19,8 @@ internal static class BatteryPresence
     internal const byte StatusUnknown = 255;
 
     /// <summary>
-    /// Hidden only when the "no system battery" bit is set. Shown if the call failed or the flag is 255
-    /// (unknown), since 255 also has that bit set.
+    /// Hidden only when the "no system battery" bit is set. Shown if the call failed or the flag is 255 (unknown), which also has that bit
+    /// set.
     /// </summary>
     internal static bool IsShown(bool callWorked, byte batteryFlag) =>
         !callWorked || batteryFlag == StatusUnknown || (batteryFlag & NoSystemBattery) == 0;
@@ -34,8 +32,8 @@ internal static class BatteryPresence
     internal static bool Reported() => Reader is { } fake ? fake() : Read(AskWindows);
 
     /// <summary>
-    /// Whether the choice is shown, using <paramref name="ask"/> (<see cref="AskWindows"/> in the app, a fake in tests).
-    /// A native-call error counts as "could not say", so the choice is shown.
+    /// Whether the choice is shown, using <paramref name="ask"/> (<see cref="AskWindows"/> in the app). A native-call error counts as
+    /// "could not say", so the choice is shown.
     /// </summary>
     internal static bool Read(Func<(bool Worked, byte BatteryFlag)> ask)
     {

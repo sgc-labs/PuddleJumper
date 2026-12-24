@@ -3,9 +3,8 @@
 namespace PuddleJumper.App;
 
 /// <summary>
-/// A beginner's questions before sharing, answered in About under "Is it safe for me?" and word for word in the README
-/// (<c>PjSafetyAnswersTests</c> keeps them the same). About can be opened before the first start and at any time after.
-/// More: docs/csharp-design-notes.md, "Sources of the safety answers".
+/// A beginner's questions before sharing, answered in About under "Is it safe for me?" and word for word in the README. More:
+/// docs/csharp-design-notes.md, "Sources of the safety answers".
 /// </summary>
 internal static class SafetyAnswers
 {
@@ -73,6 +72,9 @@ internal static class SwitchNotes
     /// <summary>What Start does where something has to be put right first.</summary>
     internal const string PutRightHelp = "Windows asks for your permission.";
 
-    /// <summary>What Stop does: the run is ended, so anyone connected is dropped. For how long is what the window says once it is stopped: an earlier sharing program forgets a stop at a restart.</summary>
+    /// <summary>
+    /// What Stop does: the run is ended, so anyone connected is dropped. For how long is what the window says once it is stopped: an
+    /// earlier sharing program forgets a stop at a restart.
+    /// </summary>
     internal const string StopHelp = "Nobody can connect until it starts again.";
 }

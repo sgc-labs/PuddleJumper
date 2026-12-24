@@ -10,7 +10,7 @@
     <None Include="..\..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Include="..\..\LICENSE-EXCEPTION.md" Link="LICENSE-EXCEPTION.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
-    <!-- the tray marks' pixel maps, as drawn: assets\logo-pj\tray-spec.md. Embedded (no pack: address) so they load with or without an Application. -->
+    <!-- the tray marks' pixel maps (assets\logo-pj\tray-spec.md), embedded with no pack: address, so they load without an Application -->
     <EmbeddedResource Include="..\..\assets\logo-pj\src\map-16.txt" LogicalName="PuddleJumper.maps.map-16.txt" />
     <EmbeddedResource Include="..\..\assets\logo-pj\src\map-20.txt" LogicalName="PuddleJumper.maps.map-20.txt" />
     <EmbeddedResource Include="..\..\assets\logo-pj\src\map-24.txt" LogicalName="PuddleJumper.maps.map-24.txt" />
@@ -20,15 +20,15 @@
     <EmbeddedResource Include="..\..\assets\logo-pj\src\map-mono-16.txt" LogicalName="PuddleJumper.maps.map-mono-16.txt" />
     <EmbeddedResource Include="..\..\assets\logo-pj\src\map-mono-20.txt" LogicalName="PuddleJumper.maps.map-mono-20.txt" />
     <EmbeddedResource Include="..\..\assets\logo-pj\src\map-mono-24.txt" LogicalName="PuddleJumper.maps.map-mono-24.txt" />
-    <!-- what changed in each version: About's "What's new" and the main window's note after an update (WhatsNew.cs) -->
+    <!-- for About's "What's new" and the main window's note after an update (WhatsNew.cs) -->
     <EmbeddedResource Include="..\..\CHANGELOG.md" LogicalName="CHANGELOG.md" />
   </ItemGroup>
 
-  <!-- Tor's country lists are copied by ..\PuddleJumper.Publish.targets, imported below: the one place that owns them (build output and publish layout) -->
+  <!-- Tor's country lists are copied by ..\PuddleJumper.Publish.targets, imported below -->
 
   <ItemGroup>
     <InternalsVisibleTo Include="PuddleJumper.App.Tests" />
-    <!-- the developer tool that measures the About window's CPU forces its mark still or moving through the internal constructor -->
+    <!-- the tool that measures the About window's CPU forces its mark still or moving through the internal constructor -->
     <InternalsVisibleTo Include="PjAboutCpu" />
   </ItemGroup>
 
@@ -39,19 +39,23 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
-    <!-- WPF's generated Main (App.xaml) is not the entry: Program.Main is, so a copy started with administrator rights starts again as the person before anything else -->
+    <!-- Program.Main is the entry, not WPF's generated one, so a copy started with administrator rights starts again as the person before
+         anything else -->
     <StartupObject>PuddleJumper.App.Program</StartupObject>
-    <!-- what Explorer's Properties and Task Manager show for the program; its product name, Puddle Jumper, is Directory.Build.props', as for every program of the app -->
+    <!-- what Explorer's Properties and Task Manager show; the product name is in Directory.Build.props -->
     <AssemblyTitle>Puddle Jumper</AssemblyTitle>
     <!-- the program's icon in Explorer, and its windows' in Alt+Tab and the taskbar -->
     <ApplicationIcon>..\..\assets\logo-pj\PuddleJumper.ico</ApplicationIcon>
-    <!-- asInvoker, Windows 10 and 11, and per-monitor DPI awareness (the one file src\app.manifest of the shared library, shared with Chappa'ai and MALP): the SDK's default manifest declares none, which makes WPF system-DPI aware only -->
+    <!-- asInvoker, Windows 10 and 11, and per-monitor DPI awareness: the SDK's default manifest declares none, which makes WPF system-DPI
+         aware only -->
     <ApplicationManifest>$(SgcRoot)src\app.manifest</ApplicationManifest>
-    <!-- The runtime does not read DOTNET_STARTUP_HOOKS for this program (the helper has the same line, Sgc.Elevated.props). The installer's own hooks no longer start it (PjPack), but a start with administrator rights by the person, or by a program of theirs, could still name one. The profiler and DOTNET_GCPath variables are not closed by this. -->
+    <!-- The runtime does not read DOTNET_STARTUP_HOOKS for this program (the helper has the same line, Sgc.Elevated.props): a start with
+         administrator rights by the person, or by a program of theirs, could name one. The profiler and DOTNET_GCPath variables are not
+         closed by this. -->
     <StartupHookSupport>false</StartupHookSupport>
   </PropertyGroup>
 
-  <!-- what an installer ships, made by `dotnet publish -c Release -p:ReleasePublish=true` (docs\packaging-puddle-jumper.md); a plain build is not affected -->
+  <!-- what an installer ships (docs\packaging-puddle-jumper.md); a plain build is not affected -->
   <Import Project="$(SgcRoot)src\Release.Publish.props" />
   <Import Project="..\PuddleJumper.Publish.targets" />
 

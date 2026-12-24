@@ -11,14 +11,14 @@ namespace PuddleJumper.App;
 internal static class SignInStart
 {
     /// <summary>
-    /// Registry value under <see cref="ReleaseChoice.KeyPath"/> holding the last choice: 1 on, 0 off, absent until chosen.
-    /// The Run entry alone cannot tell "never chosen" from "turned off". Setup reads this to show the choice.
+    /// Registry value under <see cref="ReleaseChoice.KeyPath"/> holding the last choice: 1 on, 0 off, absent until chosen. The Run entry
+    /// alone cannot tell "never chosen" from "turned off". Setup reads this to show the choice.
     /// </summary>
     internal const string ValueName = SnowflakeOperations.StartAtSignInName;
 
     /// <summary>
-    /// Arguments that make the program save the choice and exit without showing a window.
-    /// First-install setup passes one of them, running as the user (sgc-shared's <c>SetupChoice</c>).
+    /// Arguments that make the program save the choice and exit without showing a window. First-install setup passes one of them, running
+    /// as the user (sgc-shared's <c>SetupChoice</c>).
     /// </summary>
     internal const string OnArgument = "--start-at-sign-in=on", OffArgument = "--start-at-sign-in=off";
 
@@ -52,9 +52,9 @@ internal static class SignInStart
     }
 
     /// <summary>
-    /// Turns it on once this account has started sharing for the first time, so the tray icon shows sharing status after a restart.
-    /// Leaves it alone if this copy does not offer the choice, it is already on, or the user turned it off (in setup, Settings or Windows' Startup apps).
-    /// If Windows refuses the write it stays off; sharing starts either way.
+    /// Turns it on once this account has started sharing for the first time, so the tray icon shows sharing status after a restart. Leaves
+    /// it alone if this copy does not offer the choice, it is already on, or the user turned it off (in setup, Settings or Windows' Startup
+    /// apps). If Windows refuses the write it stays off; sharing starts either way.
     /// </summary>
     /// <returns>True when it was turned on here.</returns>
     internal static bool TurnOnAfterFirstStart() => !Refused() && TurnOnAfterFirstStart(Read, Write);

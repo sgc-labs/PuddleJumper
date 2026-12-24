@@ -16,11 +16,12 @@ using Sgc.Shell.Design;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// The craft of assets\logo-pj\mark.svg by itself, for the picture at the top of the main window and of setup (<see cref="RingPicture.Craft"/>): about 100 long, its nose to
-/// the right and its middle at 0,0. On its way it wears the mark's own colours, dark on a light sky; standing beside the ring it is grey, with no glow; in high contrast it is
-/// Windows' text colour with its canopy and wing lines cut out.
+/// The craft of assets\logo-pj\mark.svg by itself, for the picture at the top of the main window and of setup
+/// (<see cref="RingPicture.Craft"/>): about 100 long, its nose to the right and its middle at 0,0. On its way it wears the mark's own
+/// colours, dark on a light sky; standing beside the ring it is grey, with no glow; in high contrast it is Windows' text colour with its
+/// canopy and wing lines cut out.
 /// </summary>
-/// <remarks>It needs nothing else of the app and builds for .NET Framework 4.8 too: setup's window draws the same craft.</remarks>
+/// <remarks>It builds for .NET Framework 4.8 too: setup's window draws the same craft.</remarks>
 internal static class PuddleJumperCraft
 {
     /// <summary>The parts' shapes, as in mark.svg, in the ship's own frame.</summary>

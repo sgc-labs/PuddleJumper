@@ -7,7 +7,10 @@ using Sgc.Shell;
 
 namespace PuddleJumper.App;
 
-/// <summary>The main window as the family's <see cref="AppShell{TWindow}"/> and Puddle Jumper's tray use it, so the app's start and end can be tested with no real window.</summary>
+/// <summary>
+/// The main window as the family's <see cref="AppShell{TWindow}"/> and Puddle Jumper's tray use it, so the app's start and end can be
+/// tested without one.
+/// </summary>
 internal interface IMainWindowHost : IShellWindow
 {
     /// <summary>Shows the About window over it, or brings forward the progress window a run has up over it.</summary>
@@ -20,15 +23,15 @@ internal interface IMainWindowHost : IShellWindow
     void OpenSettings();
 
     /// <summary>
-    /// Starts sharing where something has to be put right first (<see cref="ControlAction.PutRight"/>). Windows asks for permission, with the progress window over that prompt.
-    /// If a run's progress window is still up, brings that forward and starts nothing.
+    /// Starts sharing where something has to be put right first (<see cref="ControlAction.PutRight"/>). Windows asks for permission, with
+    /// the progress window over that prompt. If a run's progress window is still up, brings that forward and starts nothing.
     /// </summary>
     void PutRight();
 }
 
 /// <summary>
-/// Puddle Jumper's part of the shared <see cref="AppShell{TWindow}"/>: its closed-to-tray note and its tray menu entries.
-/// Each entry brings the main window forward before opening anything over it.
+/// Puddle Jumper's part of the shared <see cref="AppShell{TWindow}"/>: its closed-to-tray note and its tray menu entries. Each entry brings
+/// the main window forward before opening anything over it.
 /// </summary>
 internal static class PjShell
 {

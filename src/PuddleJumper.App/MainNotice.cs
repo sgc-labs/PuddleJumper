@@ -6,8 +6,8 @@ using Sgc.Core;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// The one notice the main window's strip shows: the first of <see cref="NoticeRules.Pick"/> that is true now, of an update of the app, Windows Firewall being off, and
-/// the note after an update. It follows the update by itself and is told each state the window shows.
+/// The one notice the main window's strip shows: the first of <see cref="NoticeRules.Pick"/> that is true now. It follows the update by
+/// itself and is told each state the window shows.
 /// </summary>
 internal sealed class MainNotice : INotice, IDisposable
 {

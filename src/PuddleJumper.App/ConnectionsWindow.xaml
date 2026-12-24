@@ -8,9 +8,9 @@
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanMinimize" shell:TextScale.Grows="True" shell:TextScale.Column="True"
         shell:Placement.Remembers="connections" shell:WindowSnap.Snaps="True"
         FocusManager.FocusedElement="{Binding ElementName=AClose}">
-    <!-- Connections (docs\design\puddle-jumper-design.md section 11.3): the totals, where connections came from, the last 30 days, and the months that are over. Its numbers stay up
-         to date while it is open. It is as tall as what it holds, up to what fits the smallest screen; then the page scrolls. Close stays in view, and Enter and Esc both press it.
-         Styles are dynamic resources; BrandWindow.Prepare supplies them when a test builds the window without App.xaml. -->
+    <!-- Connections (docs\design\puddle-jumper-design.md section 11.3). Its numbers stay up to date while it is open. It is as tall as what
+         it holds, up to what fits the smallest screen; then the page scrolls. Close stays in view, and Enter and Esc both press it. Styles
+         are dynamic resources; BrandWindow.Prepare supplies them when a test builds the window without App.xaml. -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
@@ -21,7 +21,8 @@
             <StackPanel Margin="28,24">
                 <TextBlock Style="{DynamicResource Brand.Style.Text.Title}" Text="Connections" d:Heading.Level="1" Margin="0,0,0,16" />
 
-                <!-- When there is nothing to show: sharing did not answer, was never started, or its numbers are closed to this account. -->
+                <!-- When there is nothing to show: sharing did not answer, was never started, or its numbers are closed to this
+                     account. -->
                 <TextBlock x:Name="ANothing" Style="{DynamicResource Brand.Style.Text.Body}" TextWrapping="Wrap" />
 
                 <!-- The two tiles share their row heights, so their figures stand level when one name takes two lines. -->
@@ -38,13 +39,13 @@
                     <TextBlock Style="{DynamicResource Brand.Style.Text.Secondary}" Text="One person can connect more than once." TextWrapping="Wrap" Margin="0,12,0,0" />
                 </StackPanel>
 
-                <!-- Where connections came from: here only while counting by country is on and there is something to say, and not at all otherwise. -->
+                <!-- Only while counting by country is on and there is something to say. -->
                 <TextBlock x:Name="ACountries" Style="{DynamicResource Brand.Style.Text.Secondary}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" />
 
-                <!-- Day by day, today among them; not there for an account that sees only the hourly numbers. -->
+                <!-- Not there for an account that sees only the hourly numbers. -->
                 <d:DayChart x:Name="ADays" Margin="0,24,0,0" Visibility="Collapsed" />
 
-                <!-- The totals of the months that are over, and not there before there is one. Its rows are made in code. -->
+                <!-- Not there before a month is over. Its rows are made in code. -->
                 <StackPanel x:Name="APast" Margin="0,24,0,0" Visibility="Collapsed">
                     <TextBlock Style="{DynamicResource Brand.Style.Text.Subtitle}" Text="Past months" d:Heading.Level="2" Margin="0,0,0,8" />
                     <shell:EdgeRowList x:Name="APastRows" />

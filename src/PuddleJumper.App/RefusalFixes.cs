@@ -14,8 +14,8 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// The fix offered when a copy runs from a folder the person can change: the installed copy if this PC has one,
-/// otherwise the installer's download page. The install path, Program Files\PuddleJumper\current\, follows <c>installer\Package.wxs</c>.
+/// The fix offered when a copy runs from a folder the person can change: the installed copy if this PC has one, otherwise the installer's
+/// download page. The install path, Program Files\PuddleJumper\current\, follows <c>installer\Package.wxs</c>.
 /// </summary>
 internal static class RefusalFixes
 {
@@ -29,17 +29,20 @@ internal static class RefusalFixes
     internal const string DownloadPage = AboutWindow.SourceOnline + "/releases";
 
     /// <summary>
-    /// What the person is told when the installed copy could not be started. The copy that says it stays open, and the Start menu would only bring that one forward, so it is
-    /// closed first; closing its window alone leaves it in the tray.
+    /// What the person is told when the installed copy could not be started. The copy that says it stays open, and the Start menu would
+    /// only bring that one forward, so it is closed first; closing its window alone leaves it in the tray.
     /// </summary>
     internal const string CouldNotOpen = "Puddle Jumper could not open the installed copy. Close Puddle Jumper in the tray menu, then open it from the Start menu.";
 
     /// <summary>
-    /// Runs one helper operation behind the progress window, offering a fix if the helper is refused. Every button that needs the helper goes through here.
-    /// The window ends by naming the job: <paramref name="headlines"/>, or the ones for the operation (<see cref="HeadlinesFor"/>).
+    /// Runs one helper operation behind the progress window, offering a fix if the helper is refused. Every button that needs the helper
+    /// goes through here. The window ends by naming the job: <paramref name="headlines"/>, or the ones for the operation
+    /// (<see cref="HeadlinesFor"/>).
     /// </summary>
-    /// <param name="start">Starts sharing once the helper is done, behind the same progress window, which then ends by what the start came to; or null.</param>
-    /// <param name="settingsWereReset">Whether the settings were reset before this run and nobody has saved them since: then nothing is started, whatever the run does.</param>
+    /// <param name="start">Starts sharing once the helper is done, behind the same progress window, which then ends by what the start came
+    /// to; or null.</param>
+    /// <param name="settingsWereReset">Whether the settings were reset before this run and nobody has saved them since: then nothing is
+    /// started, whatever the run does.</param>
     internal static async Task<ElevatedOutcome> RunWithProgress(Window owner, string helper, string operation, IReadOnlyDictionary<string, JsonElement> args, CancellationToken cancel, ProgressHeadlines? headlines = null, Func<CancellationToken, Task<ControlResult>>? start = null, bool settingsWereReset = false)
     {
         if (TestRun is { } fake) { return await ThenStart(await fake(operation, args), start, cancel, () => settingsWereReset); }
@@ -52,7 +55,10 @@ internal static class RefusalFixes
             cancel, MainWindow.AppName, Apply, headlines ?? HeadlinesFor(operation));
     }
 
-    /// <summary>Passes the helper's progress on, and remembers whether it had to reset the settings (<see cref="SnowflakeInstall.ResetStep"/>). Heard from the helper itself, so it is known on an account that cannot read sharing's folder.</summary>
+    /// <summary>
+    /// Passes the helper's progress on, and remembers whether it had to reset the settings (<see cref="SnowflakeInstall.ResetStep"/>).
+    /// Heard from the helper, so it is known on an account that cannot read sharing's folder.
+    /// </summary>
     internal sealed class SettingsResetWatch(Action<ElevatedProgress> next)
     {
         /// <summary>True once the step was announced.</summary>
@@ -66,8 +72,9 @@ internal static class RefusalFixes
     }
 
     /// <summary>
-    /// The outcome of a helper run that is followed by a start of sharing: what the start came to, when the helper is done and Windows did not take the start.
-    /// Settings that had to be reset may have held a data limit, so nothing is started then: the person is told instead.
+    /// The outcome of a helper run that is followed by a start of sharing: what the start came to, when the helper is done and Windows did
+    /// not take the start. Settings that had to be reset may have held a data limit, so nothing is started then: the person is told
+    /// instead.
     /// </summary>
     internal static async Task<ElevatedOutcome> ThenStart(ElevatedOutcome outcome, Func<CancellationToken, Task<ControlResult>>? start, CancellationToken cancel, Func<bool>? settingsWereReset = null)
     {
@@ -103,7 +110,10 @@ internal static class RefusalFixes
     /// <summary>How it ends after Save in Settings.</summary>
     internal static ProgressHeadlines Saved { get; } = new("Settings are saved", "Settings were not saved");
 
-    /// <summary>How it ends after Delete logs, when deleting them is all the save does. They go one at a time and are not put back, so a run that fails may have deleted some.</summary>
+    /// <summary>
+    /// How it ends after Delete logs, when deleting them is all the save does. They go one at a time and are not put back, so a run that
+    /// fails may have deleted some.
+    /// </summary>
     internal static ProgressHeadlines LogsDeleted { get; } = new("The logs are deleted", "Not all logs were deleted");
 
     /// <summary>How it ends after adding or updating the list of countries.</summary>
@@ -143,8 +153,8 @@ internal static class RefusalFixes
         Find(refusedHelper, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), AdminOnly.CheckInstall);
 
     /// <summary>
-    /// The installed copy if it is not the refused copy and <paramref name="check"/> finds its folder admin-only (returns null);
-    /// otherwise the download page.
+    /// The installed copy if it is not the refused copy and <paramref name="check"/> finds its folder admin-only (returns null); otherwise
+    /// the download page.
     /// </summary>
     internal static ElevatedFix? Find(string refusedHelper, string programFiles, Func<string, string?> check)
     {
@@ -185,16 +195,15 @@ internal static class RefusalFixes
     }
 
     /// <summary>
-    /// Starts the installed copy by its full path, in its own folder, as the person (through <c>UnelevatedShell</c>),
-    /// so it never gets administrator rights, even from an elevated copy.
-    /// A timed-out shell start counts as started, since the copy may still open.
+    /// Starts the installed copy by its full path, in its own folder, as the person (through <c>UnelevatedShell</c>), so it never gets
+    /// administrator rights, even from an elevated copy. A timed-out shell start counts as started, since the copy may still open.
     /// </summary>
     internal static bool StartInstalledCopy(string app) =>
         Sgc.Core.UnelevatedShell.Open(app).Outcome is Sgc.Core.ShellStartOutcome.Started or Sgc.Core.ShellStartOutcome.TimedOut;
 
     /// <summary>
-    /// Does <paramref name="then"/> once the progress window a run left on screen (saying how it ended) is closed, or at once when there is none. The window it belongs
-    /// to is held until then: it does not close, and a control's Focus() would bring it over the progress window, where Enter would start the run again.
+    /// Does <paramref name="then"/> once the progress window a run left on screen is closed, or at once when there is none. The window it
+    /// belongs to is held until then: a control's Focus() would bring it over the progress window, where Enter would start the run again.
     /// </summary>
     /// <param name="owner">The window the run was started from.</param>
     /// <param name="then">What to do.</param>

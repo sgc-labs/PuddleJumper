@@ -3,9 +3,8 @@
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Each place where a window asks the PC a question or changes it. Every real reach is counted.
-/// Tests must never reach one, because the PC's answers change what a window shows. TestInit gives each
-/// place a stand-in, and the test run fails if any count is above zero.
+/// Each place where a window asks the PC a question or changes it. Every real reach is counted. Tests must never reach one, because the
+/// PC's answers change what a window shows.
 /// </summary>
 internal enum RealPcSeam
 {
@@ -67,7 +66,10 @@ internal enum RealPcSeam
     /// <summary>Windows' own page for a notice about this PC (<see cref="MainWindow.OpenPcSettings"/>).</summary>
     PcSettings,
 
-    /// <summary>GitHub, the only place the app itself asks on the internet: the release list, after start, about daily and from About, and a newer version's setup once the person asks for it (<see cref="ReleaseCheck.NewUpdate"/>).</summary>
+    /// <summary>
+    /// GitHub, the only place the app itself asks on the internet: the release list, after start, about daily and from About, and a newer
+    /// version's setup once the person asks for it (<see cref="ReleaseCheck.NewUpdate"/>).
+    /// </summary>
     ReleaseFeed,
 
     /// <summary>The user's choice to check for new versions. Settings reads and writes it; each timed check reads it (<see cref="ReleaseChoice"/>).</summary>

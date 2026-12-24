@@ -1,33 +1,30 @@
 <Project>
 
-  <!-- Puddle Jumper's install layout, made by one command (sgc-labs/sgc-shared#6; docs\packaging-puddle-jumper.md):
+  <!-- Puddle Jumper's install layout, made by one command (docs\packaging-puddle-jumper.md):
          dotnet publish src\PuddleJumper.App -c Release -p:ReleasePublish=true
-       The publish folder is what an installer puts, as it is, in the folder the program is installed to. That folder must be one only
-       administrators can change (Program Files): the app starts the helper from beside itself, and both the app (ElevatedLauncher) and the
-       helper (ElevatedEntry) refuse to go on when the folder or any folder above it can be changed by anyone else.
+       An installer puts the publish folder, as it is, where only administrators can change it (Program Files): the app and the helper
+       refuse to go on when the folder or any folder above it can be changed by anyone else.
 
-         <install folder>\
-           PuddleJumper.App.exe          the app; it and the helper share one copy of .NET, loose files beside them (SgcSharedRuntimeLayout in
-                                         Release.Publish.props), each with its own .deps.json and .runtimeconfig.json
-           PuddleJumper.Elevated.exe     the elevated launcher (src\Sgc.Launcher): the app starts it from here by this name, and it
-                                         starts the helper beside it with a clean environment
-           PuddleJumper.Elevated.Helper.exe           the elevated helper, on the same copy of .NET
-           snowflake\sgc-snowflake.exe             the one proxy program this version may install (SHA-256 pinned: snowflake\SHA256SUMS
-                                                      and SnowflakeOperations.PinnedExeSha256)
-           snowflake\THIRD-PARTY-NOTICES.txt          its licences, which must go with it
-           snowflake\LICENSE-snowflake.txt            the proxy library's licence
-           snowflake\geoip, snowflake\geoip6,         Tor's country lists and their notice, only when assets\geoip holds an approved pair
-           snowflake\geoip-NOTICE.txt                 and the proxy program is in the layout (all copied by this file, below)
-           LICENSE, LICENSE-EXCEPTION.md              the GPL and its extra permission for Microsoft's .NET files (copied by PuddleJumper.App.csproj)
-           THIRD-PARTY-NOTICES.md                     everyone else's licences (copied by PuddleJumper.App.csproj)
-           THIRD-PARTY-NOTICES-dotnet.txt             the licences inside .NET's runtime, from the runtime pack the program was published with
+         PuddleJumper.App.exe                 the app; it and the helper share one copy of .NET (Release.Publish.props)
+         PuddleJumper.Elevated.exe            the elevated launcher (src\Sgc.Launcher): the app starts it by this name, and it starts
+                                              the helper beside it with a clean environment
+         PuddleJumper.Elevated.Helper.exe     the elevated helper
+         snowflake\sgc-snowflake.exe          the one proxy program this version may install, pinned by its SHA-256
+                                              (snowflake\SHA256SUMS and SnowflakeOperations.PinnedExeSha256)
+         snowflake\THIRD-PARTY-NOTICES.txt    its licences, which must go with it
+         snowflake\LICENSE-snowflake.txt      the proxy library's licence
+         snowflake\geoip, geoip6 and          Tor's country lists and their notice, only when assets\geoip holds an approved pair
+           geoip-NOTICE.txt                   and the proxy program is in the layout
+         LICENSE, LICENSE-EXCEPTION.md        the GPL and its extra permission for Microsoft's .NET files
+         THIRD-PARTY-NOTICES.md               everyone else's licences (all three copied by PuddleJumper.App.csproj)
+         THIRD-PARTY-NOTICES-dotnet.txt       the licences inside .NET's runtime, from the runtime pack the program was published with
 
-       Nothing is downloaded: the proxy program is the one snowflake\build.ps1 built and the hash check below proves it is that one.
-       Every check below stops the publish with the reason; none is skipped quietly. Properties a test (or a release script) may set:
-         PjRequireSnowflake=false   publish a layout without the proxy program (a build machine that has not built it), with a warning
-         PjSnowflakeExe, PjSnowflakeSums, PjSnowflakeNotices, PjSnowflakeLicence   where those files are (defaults below)
-         PjGeoIpFolder   a copy of assets\geoip to take the country lists from
-         SgcLauncherForTests, with SgcLauncherExe and SgcLauncherSums   a test's own elevated launcher, from the command line only (Launcher.targets) -->
+       Nothing is downloaded: snowflake\build.ps1 built the proxy program, and the hash check below proves it is that one.
+       Properties a test or a release script may set:
+         PjRequireSnowflake=false             a layout without the proxy program, with a warning
+         PjSnowflakeExe, PjSnowflakeSums, PjSnowflakeNotices, PjSnowflakeLicence     where those files are
+         PjGeoIpFolder                        a copy of assets\geoip to take the country lists from
+         SgcLauncherForTests, with SgcLauncherExe and SgcLauncherSums     a test's own elevated launcher, from the command line only -->
   <PropertyGroup>
     <PjSnowflakeFolder>$(MSBuildThisFileDirectory)..\snowflake\</PjSnowflakeFolder>
     <PjSnowflakeExe Condition="'$(PjSnowflakeExe)' == ''">$(PjSnowflakeFolder)sgc-snowflake.exe</PjSnowflakeExe>
@@ -35,7 +32,7 @@
     <PjSnowflakeLicence Condition="'$(PjSnowflakeLicence)' == ''">$(PjSnowflakeFolder)LICENSE-snowflake.txt</PjSnowflakeLicence>
     <PjSnowflakeSums Condition="'$(PjSnowflakeSums)' == ''">$(PjSnowflakeFolder)SHA256SUMS</PjSnowflakeSums>
     <PjRequireSnowflake Condition="'$(PjRequireSnowflake)' == ''">true</PjRequireSnowflake>
-    <!-- a name of its own: a property given on the command line cannot be set again here, and one without the last \ named no list and shipped none -->
+    <!-- a name of its own: a property given on the command line cannot be set again here -->
     <_PjGeoIpPinned>$(MSBuildThisFileDirectory)..\assets\geoip\</_PjGeoIpPinned>
     <_PjGeoIpDir>$(_PjGeoIpPinned)</_PjGeoIpDir>
     <_PjGeoIpDir Condition="'$(PjGeoIpFolder)' != ''">$([MSBuild]::EnsureTrailingSlash('$(PjGeoIpFolder)'))</_PjGeoIpDir>
@@ -43,11 +40,10 @@
     <PjHelperProject>$(MSBuildThisFileDirectory)PuddleJumper.Elevated\PuddleJumper.Elevated.csproj</PjHelperProject>
   </PropertyGroup>
 
-  <!-- Tor's country lists: the one place that copies them, into the build output and the publish layout alike (snowflake\geoip, snowflake\geoip6 and
-       snowflake\geoip-NOTICE.txt, where the helper looks; docs\geoip-lists.md). Copied only when the folder holds the whole pair with its sums file.
-       GeoIpShippingTests fails a set that is half there, and a release publish checks it (PJ0009 to PJ0011, PJ0014 and PJ0015 below).
-       PuddleJumper.Core embeds the pin from assets\geoip, so a folder given in its place must hold that very pair and its notice.
-       A release layout made without the proxy program carries none of it: the lists are data nothing reads without the program. -->
+  <!-- Tor's country lists, copied here only, into the build output and the publish layout alike (snowflake\, where the helper looks;
+       docs\geoip-lists.md), and only when the folder holds the whole pair with its sums file. PuddleJumper.Core embeds the pin from
+       assets\geoip, so a folder given in its place must hold that very pair and its notice (PJ0009 to PJ0011, PJ0014 and PJ0015 below).
+       Nothing reads the lists without the proxy program, so a release layout made without it carries none. -->
   <PropertyGroup>
     <_PjShipGeoIp>false</_PjShipGeoIp>
     <_PjShipGeoIp Condition="Exists('$(_PjGeoIpDir)geoip') And Exists('$(_PjGeoIpDir)geoip6') And Exists('$(_PjGeoIpDir)SHA256SUMS')">true</_PjShipGeoIp>
@@ -61,12 +57,13 @@
 
   <Import Project="$(SgcRoot)src\Sgc.Launcher\Launcher.targets" />
 
-  <!-- the helper is built in the same pass as the app (so its packages are restored with the app's), and its output is not an app reference -->
+  <!-- built in the same pass as the app, so its packages are restored with the app's; its output is not an app reference -->
   <ItemGroup Condition="'$(ReleasePublish)' == 'true'">
     <ProjectReference Include="$(PjHelperProject)" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
-  <!-- Before anything is built (or, with "no build", before anything is published): is everything that goes in the layout there, and is it the exact files that were approved? -->
+  <!-- Before anything is built (or, with "no build", published): is everything that goes in the layout there, and is it the approved
+       files? -->
   <Target Name="PjCheckLayoutInputs" BeforeTargets="BeforeBuild;PrepareForPublish" DependsOnTargets="SgcCheckLauncher" Condition="'$(ReleasePublish)' == 'true'">
     <PropertyGroup>
       <_PjHaveExe>false</_PjHaveExe>
@@ -104,7 +101,7 @@
     <Error Condition="'$(_PjHaveExe)' == 'true' And !Exists('$(PjSnowflakeLicence)')" Code="PJ0008"
            Text="The proxy library's licence is not there: $(PjSnowflakeLicence)." />
 
-    <!-- Tor's country lists: both or neither, and exactly the pair named in assets\geoip\SHA256SUMS (a pair is chosen by putting it there) -->
+    <!-- Tor's country lists: both or neither, and exactly the pair named in assets\geoip\SHA256SUMS -->
     <PropertyGroup>
       <_PjHaveGeoIp4>false</_PjHaveGeoIp4>
       <_PjHaveGeoIp4 Condition="Exists('$(_PjGeoIpDir)geoip')">true</_PjHaveGeoIp4>
@@ -156,7 +153,7 @@
            Text="The country lists in $(_PjGeoIpDir) are not the pair in assets\geoip with its notice, which is the one the app accepts." />
   </Target>
 
-  <!-- The helper, published into a folder of its own, where SgcPlaceLauncher (Launcher.targets) then puts the launcher in front of it -->
+  <!-- The helper, published into a folder of its own, where SgcPlaceLauncher (Launcher.targets) puts the launcher in front of it -->
   <Target Name="PjPublishHelper">
     <PropertyGroup>
       <_PjHelperStage>$([MSBuild]::EnsureTrailingSlash($([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)helper-publish'))))</_PjHelperStage>
@@ -167,32 +164,31 @@
     <MSBuild Projects="$(PjHelperProject)" Targets="Publish" Properties="PublishDir=$(_PjHelperStage)" />
   </Target>
 
-  <!-- After the app is published: the helper and its launcher beside it, the proxy program in snowflake\ (the lists arrive with the app's own files: see the item group above) -->
+  <!-- After the app is published: the helper and its launcher beside it, and the proxy program in snowflake\ -->
   <Target Name="PjPublishLayout" AfterTargets="Publish" DependsOnTargets="PjPublishHelper;SgcPlaceLauncher" Condition="'$(ReleasePublish)' == 'true'">
     <PropertyGroup>
       <_PjPublishDir>$([MSBuild]::EnsureTrailingSlash('$(PublishDir)'))</_PjPublishDir>
     </PropertyGroup>
-    <!-- the app's own files again, whatever is there: .NET's publish keeps a file in the folder that is newer than the one it would put there -->
+    <!-- .NET's publish keeps a file in the folder that is newer than the one it would put there, so the app's own files are copied
+         again -->
     <Copy SourceFiles="@(ResolvedFileToPublish)" DestinationFiles="@(ResolvedFileToPublish->'$(_PjPublishDir)%(RelativePath)')" />
     <ItemGroup>
       <_PjHelperFile Include="$(_PjHelperStage)**" />
       <_PjHelperFile><From>%(FullPath)</From></_PjHelperFile>
-      <!-- Which files both have is told by what this publish of the app puts there, not by what is in the folder: a second publish into it finds the helper's
-           own files of the first, and those are replaced. -->
+      <!-- Which files both have is told by what this publish of the app puts there: a second publish into the folder finds the helper's own
+           files of the first, and those are replaced. -->
       <_PjAppName Include="@(ResolvedFileToPublish->'%(RelativePath)')" />
       <_PjHelperName Include="@(_PjHelperFile->'%(RecursiveDir)%(Filename)%(Extension)')" />
       <_PjHelperNew Include="@(_PjHelperName)" Exclude="@(_PjAppName)" />
       <_PjHelperShared Include="@(_PjHelperName)" Exclude="@(_PjHelperNew)" />
-      <!-- The one runtime both share: WPF's runtime pack carries its own WindowsBase.dll and System.CodeDom.dll, and the app's copies stay.
-           System.CodeDom.dll is the same library at the same version as the helper's (System.Management's package), from the same .NET release, only
-           precompiled; WindowsBase.dll is one nothing the helper runs references. PublishLayoutTests.TheTwoFilesTheHelperTakesFromWpfAreSafeForIt checks both.
-           Every other file both have must still be the same file. -->
+      <!-- WPF's runtime pack carries its own WindowsBase.dll and System.CodeDom.dll, and the app's copies stay. System.CodeDom.dll is the
+           same library at the same version as the helper's, only precompiled; WindowsBase.dll is one nothing the helper runs references.
+           Every other file both have must be the same file. -->
       <_PjHelperShared Remove="@(_PjHelperShared)" Condition="'%(Filename)%(Extension)' == 'WindowsBase.dll' Or '%(Filename)%(Extension)' == 'System.CodeDom.dll'" />
     </ItemGroup>
     <Error Condition="'@(_PjAppName)' == '' Or '@(_PjHelperShared)' == ''" Code="PJ0016"
            Text="What the app itself publishes could not be told from the helper's files, so they cannot be compared." />
     <Copy SourceFiles="@(_PjHelperNew->'%(From)')" DestinationFiles="@(_PjHelperNew->'$(_PjPublishDir)%(Identity)')" />
-    <!-- the app and the helper carry the same runtime, so a file both have (one of the runtime's own native files) must be the same file: never one that replaces the other's -->
     <ItemGroup>
       <_PjAppShared Include="@(_PjHelperShared->'$(_PjPublishDir)%(Identity)')" />
     </ItemGroup>
@@ -209,7 +205,7 @@
     <Error Condition="'$(_PjSharedA)' != '$(_PjSharedB)'" Code="PJ0012"
            Text="The app and its helper both ship a file of the same name that is not the same file, so one would run the other's. Files: @(_PjHelperShared->'%(Filename)%(Extension)', ', ')" />
 
-    <!-- the licences of what is inside the runtime must go with it (THIRD-PARTY-NOTICES.md says so): the runtime pack the program was published with has them -->
+    <!-- the licences of what is inside the runtime must go with it: the runtime pack the program was published with has them -->
     <ItemGroup>
       <_PjNetPack Include="@(ResolvedRuntimePack)" Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'" />
     </ItemGroup>

@@ -4,7 +4,10 @@ using System.IO;
 
 namespace PuddleJumper.App;
 
-/// <summary>One of the choices in Settings that are the person's own: saved without permission, before anything Windows asks about, and put back when that save does not go through.</summary>
+/// <summary>
+/// A choice in Settings that is the person's own: saved without permission, before anything Windows asks about, and put back when that save
+/// does not go through.
+/// </summary>
 internal abstract class OwnChoice(string name)
 {
     /// <summary>The choice as a sentence names it: "Windows would not save the theme choice."</summary>

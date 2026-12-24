@@ -7,8 +7,8 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Asked before a window changes anything through the elevated helper: has the program file been replaced since this copy started?
-/// An upgrade while the app is open removes the helper from its folder, so the old copy cannot change anything and should open the new one.
+/// Asked before a window changes anything through the elevated helper: has the program file been replaced since this copy started? An
+/// upgrade while the app is open removes the helper from its folder, so the old copy cannot change anything and should open the new one.
 /// </summary>
 internal interface IProgramReplaced
 {
@@ -37,7 +37,9 @@ internal static class ThisProgram
     private static readonly Lock s_lock = new();
     private static ReplacedProgramCheck? s_check;
 
-    /// <summary>Takes note of the program file as it is now. The app calls it first thing when it starts; calling it again starts the noting afresh (the tests).</summary>
+    /// <summary>
+    /// Takes note of the program file as it is now. The app calls it first thing when it starts; calling it again starts the noting afresh.
+    /// </summary>
     internal static void Remember()
     {
         ReplacedProgramCheck check = new(RunningProgram.RememberThisProgram());
@@ -51,9 +53,8 @@ internal static class ThisProgram
     internal static IProgramReplaced Check => Choose(TestCheck, () => RealPc.Counts.Reached(RealPcSeam.ProgramCheck));
 
     /// <summary>
-    /// Returns <paramref name="standIn"/> if set, else calls <paramref name="reached"/> and returns the real check.
-    /// If nothing was remembered at start-up (a window in a test host), the program is remembered on first use.
-    /// Kept apart from <see cref="Check"/> so a test can see which check it gets without a count.
+    /// Returns <paramref name="standIn"/> if set, else calls <paramref name="reached"/> and returns the real check. If nothing was
+    /// remembered at start-up (a window in a test host), the program is remembered on first use.
     /// </summary>
     internal static IProgramReplaced Choose(IProgramReplaced? standIn, Action reached)
     {
