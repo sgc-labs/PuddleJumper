@@ -46,6 +46,7 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 - One thing a removal could not take could leave the rest behind too
 - A held Enter key could press more than one button
 - A press on the main window's button could be lost while Settings opened
+- The tray menu did not answer the keyboard after a right click
 - "Updated to" could show after the same version was installed again
 - About could open higher than where it was left
 

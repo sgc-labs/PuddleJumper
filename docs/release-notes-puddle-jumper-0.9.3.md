@@ -14,6 +14,7 @@ Puddle Jumper lets people in countries that censor the internet reach the Tor ne
 - A smaller main window, and Connections in a window of its own, with the last 30 days as bars
 - Windows line up when you drop them near each other, and a title bar button sends one to a corner
 - In Settings, choose light or dark, and whether the windows stay on top
+- The tray menu answers the keyboard after a right click
 - Every account on the PC sees the numbers for today and this month while sharing is on
 - The speed limit works on Windows Home, and holds what is received too
 - Messages when this PC is offline, or when Windows Firewall or a filter blocks sharing
@@ -88,6 +89,7 @@ An update puts it in place of the old one, so sharing that is on stops for a mom
 | Connections, and the last 30 days as bars | `ConnectionsWindow.xaml.cs`; the design page, section 11 (#282) |
 | Windows line up; the title bar button | the library's `WindowSnap.cs`, `MoveWindowButton.cs` and `WindowCorner.cs` |
 | Theme and staying on top | `SettingsWindow.xaml` (`ATheme`, `AOnTop`) |
+| The tray menu answers the keyboard | the library's `TrayKeys.cs` (sgc-shared#302); tried on Windows 10 and 11, with 0.9.2 and with this version |
 | GitHub sees the address when Update is pressed | `PRIVACY.md`; the same page for IT departments, on addresses |
 | Every account sees the numbers for today and this month while sharing is on | `snowflake\host\summary.go`; `SharedNumbers.cs` (#293) |
 | The speed limit works on Windows Home, holds both ways, and is a guide | `snowflake\host\ratelimit.go`; `docs\snowflake-host-design-notes.md` (#94) |
