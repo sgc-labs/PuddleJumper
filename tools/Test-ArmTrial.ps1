@@ -201,6 +201,7 @@ delegate bool Each(IntPtr window, IntPtr data);
 [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr window, uint message, IntPtr w, IntPtr l);
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
 [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
+[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr more);
 [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
 [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT point);
 [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window, uint which);
@@ -267,8 +268,8 @@ $noDesktop = ''
 try { if ([ArmTrial.N]::GetShellWindow() -eq [IntPtr]::Zero) { $noDesktop = 'this session has no Windows desktop' } else { $null = Save-Picture 0 0 200 200 '' } } catch { $noDesktop = "this session's screen cannot be seen: $($_.Exception.Message)" }
 
 # GitHub's Arm machine can start with Windows' first sign-in page over the desktop (actions/runner-images#15364).
-function Get-Front {
-    $w = [ArmTrial.N]::At([int]([ArmTrial.N]::GetSystemMetrics(0) / 2), [int]([ArmTrial.N]::GetSystemMetrics(1) / 2))
+function Get-Front([int]$X = [ArmTrial.N]::GetSystemMetrics(0) / 2, [int]$Y = [ArmTrial.N]::GetSystemMetrics(1) / 2) {
+    $w = [ArmTrial.N]::At($X, $Y)
     $id = [uint32]0; [void][ArmTrial.N]::GetWindowThreadProcessId($w, [ref]$id)
     [pscustomobject]@{ Window = $w; Id = $id; Name = [string](Get-Process -Id $id -ErrorAction SilentlyContinue).Name }
 }
@@ -284,6 +285,13 @@ function Open-Desktop {
     if (-not (Wait-PageGone 20)) { $how = 'ended'; Stop-Process -Id $front.Id -Force -ErrorAction SilentlyContinue; [void](Wait-PageGone 20) }
     for ($i = 0; $i -lt 60 -and -not [ArmTrial.N]::TakesIcon(); $i++) { Start-Sleep -Seconds 1 }
     "The desktop at the start: $before. Windows' first sign-in page was $how. After that: $(Get-DesktopWord)."
+}
+# The Start menu lies above every window, one kept on top too. The Windows key closes it, whichever window has the keyboard.
+function Close-StartMenu([int]$X, [int]$Y) {
+    for ($i = 0; $i -lt 5 -and (Get-Front $X $Y).Name -cin 'StartMenuExperienceHost', 'SearchHost'; $i++) {
+        [ArmTrial.N]::keybd_event(0x5B, 0, 1, [UIntPtr]::Zero); [ArmTrial.N]::keybd_event(0x5B, 0, 3, [UIntPtr]::Zero)
+        Start-Sleep -Seconds 2
+    }
 }
 if (-not $noDesktop) { $notes.Add($(try { Open-Desktop } catch { "The desktop was not read: $($_.Exception.Message)" })); Say $notes[-1] }
 
@@ -366,7 +374,9 @@ if (Test-Passed 'install') {
         $w = $open.window
         # above every other window, so that the picture is of it
         [void][ArmTrial.N]::SetWindowPos($w.Handle, [IntPtr](-1), 0, 0, 0, 0, 0x13); Start-Sleep -Seconds 1
-        if ([ArmTrial.N]::At($w.Left + [int]($w.Width / 2), $w.Top + [int]($w.Height / 2)) -ne $w.Handle) { return New-ArmResult 'not tried' "the window opened and says '$($s.status)', but another covers it, so no picture was taken" }
+        $x = $w.Left + [int]($w.Width / 2); $y = $w.Top + [int]($w.Height / 2)
+        Close-StartMenu $x $y
+        if ([ArmTrial.N]::At($x, $y) -ne $w.Handle) { return New-ArmResult 'not tried' "the window opened and says '$($s.status)', but '$((Get-Front $x $y).Name)' covers it, so no picture was taken" }
         $colours = Save-Picture $w.Left $w.Top $w.Width $w.Height (Join-Path $Out 'main-window.png')
         [void][ArmTrial.N]::SetWindowPos($w.Handle, [IntPtr](-2), 0, 0, 0, 0, 0x13)
         if (-not @(Get-AppProcess).Count) { return New-ArmResult 'fail' 'the app ended after its window opened' }
