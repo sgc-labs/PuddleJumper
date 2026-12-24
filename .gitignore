@@ -110,12 +110,8 @@ obj/
 
 !/.claude/
 /.claude/*
-!/.claude/agents/
-/.claude/agents/*
-!/.claude/agents/strict-reviewer.md
 !/.claude/commands/
 /.claude/commands/*
-!/.claude/commands/quality-loop.md
 !/.claude/commands/release-gate.md
 
 # the shared library, a git submodule (docs/repo-split-plan.md)
