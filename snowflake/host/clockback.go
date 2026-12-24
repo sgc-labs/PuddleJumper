@@ -26,6 +26,9 @@ import (
 // after a day the date could still be behind by that alone.
 const clockWait = 48 * time.Hour
 
+// clockWaitLeft is what is still to come of it after dates were missing: over the same 26 hours.
+const clockWaitLeft = 27 * time.Hour
+
 // clockSkip is the largest skip of dates since a period last began without one.
 type clockSkip struct {
 	From string `json:"from"` // local date: the last day before it
@@ -36,6 +39,26 @@ type clockSkip struct {
 	// Day is state.json's day at that time. A day that has moved since says that the clock was not
 	// behind all the while, also when this file is older than state.json and does not say so
 	Day string `json:"day,omitempty"`
+	// Seen is the date at the last look while it is behind, and WaitFrom is from when the wait counts:
+	// BackSince, or later when dates were missing in between
+	Seen     string `json:"seen,omitempty"`
+	WaitFrom int64  `json:"waitFrom,omitempty"`
+}
+
+// noWait ends the wait, if there is one, and says whether there was.
+func (s *clockSkip) noWait() bool {
+	was := s.BackSince != 0
+	s.BackSince, s.Day, s.Seen, s.WaitFrom = 0, "", "", 0
+	return was
+}
+
+// afterGap takes the dates since Seen out of the wait: the PC was off, or this date is a second wrong
+// one. Then clockWaitLeft is still to come, whatever was waited before.
+func (s *clockSkip) afterGap(now time.Time) {
+	from := time.Unix(s.WaitFrom, 0)
+	seen, _ := time.ParseInLocation(dayLayout, s.Seen, now.Location())
+	waited := max(0, min(seen.AddDate(0, 0, 1).Sub(from), now.Sub(from), clockWait-clockWaitLeft))
+	s.WaitFrom = now.Add(-waited).Unix()
 }
 
 // daysApart is how many days the date b is after the date a.
@@ -63,6 +86,13 @@ func (s *clockSkip) ok(day string) bool {
 // noteSkip is told each time the day moves forward. Caller holds mu.
 func (l *Ledger) noteSkip(from, to string, newPeriod bool) {
 	n := daysApart(from, to)
+	if s := l.skip; s != nil && s.BackSince != 0 {
+		// from is a wrong date here, or the clock was behind. Only a new month is worth the doubt
+		if n > 1 && newPeriod && isDay(s.Seen) && s.Seen < from {
+			from, n = s.Seen, daysApart(s.Seen, to)
+		}
+		l.daysDirty = s.noWait() || l.daysDirty
+	}
 	switch {
 	case n > 1 && !beforeProgram(from) && (l.skip == nil || n >= daysApart(l.skip.From, l.skip.To)):
 		l.skip = &clockSkip{From: from, To: to}
@@ -87,26 +117,35 @@ func (l *Ledger) followBack(now time.Time) {
 	}
 	today := now.Format(dayLayout)
 	behind := daysApart(today, l.t.Day)
-	// a day more: the two dates of a skip say how long it was to a day
-	if behind <= 0 || behind > daysApart(s.From, s.To)+1 || today < s.From {
-		if s.BackSince != 0 {
-			s.BackSince, s.Day, l.daysDirty = 0, "", true
-		}
+	if behind < 0 { // noteSkip is next, and needs Seen
 		return
 	}
-	if s.BackSince == 0 || now.Unix() < s.BackSince || s.Day != l.t.Day {
-		s.BackSince, s.Day, l.daysDirty = now.Unix(), l.t.Day, true
+	// a day more: the two dates of a skip say how long it was to a day
+	if behind == 0 || behind > daysApart(s.From, s.To)+1 || today < s.From {
+		l.daysDirty = s.noWait() || l.daysDirty
+		return
+	}
+	if s.BackSince == 0 || s.WaitFrom < s.BackSince || now.Unix() < s.WaitFrom || s.Day != l.t.Day || !isDay(s.Seen) {
+		s.BackSince, s.WaitFrom, s.Day, s.Seen, l.daysDirty = now.Unix(), now.Unix(), l.t.Day, today, true
+		l.daysOwn = max(l.daysOwn, l.t.Day) // for lostDays
+		return
+	}
+	if s.Seen != today {
+		if daysApart(s.Seen, today) > 1 {
+			s.afterGap(now)
+		}
+		s.Seen, l.daysDirty = today, true
+	}
+	if now.Sub(time.Unix(s.WaitFrom, 0)) < clockWait {
 		return
 	}
 	since := time.Unix(s.BackSince, 0).In(now.Location())
-	if now.Sub(since) < clockWait {
-		return
-	}
 	// what is needed for the count is in the other two files: without them it would be too low. Beside
 	// a state.json that is to stay, nothing would keep what is taken out of them
 	if l.kept() || l.pastUnread || l.pastKeep || errors.Is(l.daysErr, errPastUnread) || errors.Is(l.daysErr, errPastNewer) {
 		return
 	}
+	lost := l.lostDays(since.Format(dayLayout), today)
 	// the month in which the clock was put right gets everything, and one that has begun since is
 	// then taken out of it by its days
 	if right := PeriodStart(since, l.t.CapDay); right.Before(periodDay(l.t.PeriodStart, l.t.CapDay, now.Location())) {
@@ -114,16 +153,23 @@ func (l *Ledger) followBack(now time.Time) {
 		l.from = l.firstDay(now.Location())
 		l.takeBack(max(right.Format(dayLayout), s.From))
 		if start := PeriodStart(now, l.t.CapDay); start.After(right) {
-			l.beginAgain(start, today)
+			l.beginAgain(start, today, lost)
 		}
 	}
 	l.t.Day = today
 	d := l.countedOn(today, today)
-	l.t.DayInKB, l.t.DayOutKB = l.bothWays(d.KB)
+	l.t.DayInKB, l.t.DayOutKB = l.bothWays(d.KB + lost)
 	l.t.DayConn = min(d.Conn, l.t.MonthConn)
 	l.carryIn, l.carryOut = 0, 0
 	l.skip, l.followed, l.stateFirst = nil, true, true
 	l.dirty, l.pastDirty, l.daysDirty = true, true, true
+}
+
+// lostDays is what state.json counted since the clock was put right and the days do not have: a
+// past-days.json that could not be written, and then a restart. Other wrong dates make it too much. It is
+// too little by what one of these days had before the clock went wrong. Caller holds mu.
+func (l *Ledger) lostDays(since, today string) int64 {
+	return max(0, l.stateDay().KB-l.countedOn(l.t.Day, l.t.Day).KB-l.countedOn(since, today).KB)
 }
 
 // takeBack adds to the running month every past month that ends on or after first: the one the jump
@@ -143,11 +189,11 @@ func (l *Ledger) takeBack(first string) {
 }
 
 // beginAgain ends the running month and begins the one that starts at start, with what its days up to
-// today have. The month that ends keeps the rest. Caller holds mu.
-func (l *Ledger) beginAgain(start time.Time, today string) {
+// today have, and with what was lost of them. The month that ends keeps the rest. Caller holds mu.
+func (l *Ledger) beginAgain(start time.Time, today string, lost int64) {
 	first := start.Format(dayLayout)
 	d := l.countedOn(first, today)
-	in, out := l.bothWays(d.KB)
+	in, out := l.bothWays(d.KB + lost)
 	conn := min(d.Conn, l.t.MonthConn)
 	l.t.MonthInKB, l.t.MonthOutKB, l.t.MonthConn = l.t.MonthInKB-in, l.t.MonthOutKB-out, l.t.MonthConn-conn
 	l.endPeriod(start.Location())

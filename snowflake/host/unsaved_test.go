@@ -164,7 +164,8 @@ func TestTotalsThatCannotBeSavedWithoutALimit(t *testing.T) {
 	}
 }
 
-// Past months or days that cannot be written are no reason to wait: the limit does not use them.
+// Past months or days that cannot be written are no reason to wait: the limit is counted in
+// state.json, and so is what the days lack when the totals follow the clock (lostDays).
 func TestOnlyTheTotalsThemselvesAreWaitedFor(t *testing.T) {
 	logTo(t)
 	h, state, on := unsavedHost(t, true)

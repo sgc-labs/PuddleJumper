@@ -92,6 +92,7 @@ func TestAClockThatWasAheadHoldsTheLimitForTheRealMonthOnly(t *testing.T) {
 				p.want(ahead.Add(2*24*time.Hour), true, ahead.Format("2006-01")+"-01", ahead.AddDate(0, 0, 2).Format(dayLayout), 1_000_000)
 				p.at(june(7, 10), 0) // put right
 				p.want(june(7, 11), true, ahead.Format("2006-01")+"-01", ahead.AddDate(0, 0, 2).Format(dayLayout), 1_000_000)
+				p.at(june(8, 10), 0)
 				p.at(june(9, 9), 0) // not two whole days yet
 				p.want(june(9, 9), true, ahead.Format("2006-01")+"-01", ahead.AddDate(0, 0, 2).Format(dayLayout), 1_000_000)
 				p.at(june(9, 10), 0)
@@ -138,6 +139,7 @@ func TestADayThatWasAheadFollows(t *testing.T) {
 		p.at(june(5, 9), 10_000)
 		p.at(june(25, 8), 40_000) // over a thirtieth of 1 GB
 		p.at(june(5, 10), 0)
+		p.at(june(6, 10), 0)
 		p.at(june(7, 9), 5_000)
 		p.l.SetSpread(true)
 		if p.l.CapHit(june(7, 9)) != CapDay {
@@ -165,6 +167,7 @@ func TestEveryWrongMonthComesBack(t *testing.T) {
 		p.at(at(8, 31), 300_000)
 		p.at(at(9, 3), 100_000) // off on the first two days of the month
 		p.at(june(8, 9), 0)
+		p.at(june(9, 9), 0)
 		p.at(june(10, 9), 0)
 		p.want(june(10, 9), false, "2026-06-01", "2026-06-10", 700_000)
 		p.at(at(9, 1), 0) // the real one: nothing of the wrong ones is left in it
@@ -180,9 +183,153 @@ func TestEveryWrongMonthComesBack(t *testing.T) {
 		p.l.SetCap(wrong, 1, 20)
 		p.at(wrong.Add(time.Hour), 0)
 		p.at(june(27, 9), 0)
+		p.at(june(28, 9), 0)
 		p.at(june(29, 9), 0)
 		p.want(june(29, 9), false, "2026-06-20", "2026-06-29", 950_000)
 	})
+}
+
+// A second wrong date during the wait is no time that has passed, and the wait starts anew.
+func TestASecondWrongDateDoesNotEndTheWait(t *testing.T) {
+	september := time.Date(2026, 9, 9, 10, 0, 0, 0, time.Local)
+	for name, second := range map[string]time.Time{
+		"in a later month":  time.Date(2026, 7, 20, 11, 0, 0, 0, time.Local),
+		"in the same month": june(20, 11),
+		"two days on":       june(7, 11),
+	} {
+		t.Run(name, func(t *testing.T) {
+			bothWays(t, func(t *testing.T, restart bool) {
+				p := newClockPC(t, june(1, 9), restart)
+				p.at(june(5, 9), 900_000)
+				p.at(september, 20_000)
+				p.at(june(5, 10), 0)
+				p.at(second, 1_000)
+				p.want(second, false, "2026-09-01", "2026-09-09", 21_000)
+				p.at(june(5, 12), 0)
+				p.at(june(6, 12), 0)
+				p.at(june(7, 11), 0)
+				p.want(june(7, 11), false, "2026-09-01", "2026-09-09", 21_000)
+				p.at(june(7, 12), 0)
+				p.want(june(7, 12), false, "2026-06-01", "2026-06-07", 921_000)
+			})
+		})
+	}
+}
+
+// A second wrong date at the end of the wait is not followed for a day, however long it was before.
+func TestASecondWrongDateLateInTheWait(t *testing.T) {
+	bothWays(t, func(t *testing.T, restart bool) {
+		p := newClockPC(t, june(1, 9), restart)
+		p.at(june(5, 9), 900_000)
+		p.at(time.Date(2026, 9, 9, 10, 0, 0, 0, time.Local), 20_000)
+		p.at(june(5, 10), 0)
+		p.at(june(6, 10), 0)
+		p.at(june(7, 9), 0) // 47 hours
+		for h := 0; h < 24; h += 5 {
+			p.at(time.Date(2026, 7, 20, 11+h, 0, 0, 0, time.Local), 0)
+		}
+		p.at(june(8, 7), 0)
+		p.at(june(9, 7), 0)
+		p.want(june(10, 6), false, "2026-09-01", "2026-09-09", 20_000)
+		p.at(june(10, 7), 0)
+		p.want(june(10, 7), false, "2026-06-01", "2026-06-10", 920_000)
+	})
+}
+
+// A PC that is on at weekends only has its totals follow too, and the month before keeps its own.
+func TestAPCThatIsOnAtWeekendsFollows(t *testing.T) {
+	bothWays(t, func(t *testing.T, restart bool) {
+		p := newClockPC(t, june(1, 9), restart)
+		p.at(june(26, 9), 100_000)
+		p.at(time.Date(2026, 9, 9, 10, 0, 0, 0, time.Local), 900_000)
+		p.at(june(27, 10), 0) // put right on a Saturday
+		p.at(june(28, 20), 0)
+		p.at(june(34, 10), 200_000) // 4 July
+		p.at(june(35, 12), 0)
+		p.want(june(35, 12), true, "2026-09-01", "2026-09-09", 1_100_000)
+		p.at(june(35, 13), 0)
+		p.want(june(35, 13), false, "2026-07-01", "2026-07-05", 200_000)
+		if s, _ := p.l.Snapshot(june(35, 13)); s.DayInKB+s.DayOutKB != 0 {
+			t.Fatalf("today: %+v", s)
+		}
+		wantPast(t, p.l, june(35, 13), PastMonth{From: "2026-06-01", To: "2026-06-30", InKB: 1_000_000, Conn: 2})
+	})
+}
+
+// A clock that was behind before the PC was off makes the days off no longer.
+func TestDaysOffAreNotCountedFromAClockThatWasBehind(t *testing.T) {
+	bothWays(t, func(t *testing.T, restart bool) {
+		p := newClockPC(t, june(1, 8), restart)
+		for d := 1; d <= 24; d++ {
+			p.at(june(d, 9), 0)
+		}
+		p.at(june(35, 9), 0) // 5 July
+		p.at(june(36, 9), 1_000_000)
+		p.at(june(26, 9), 0) // behind
+		p.at(june(55, 9), 0) // 25 July, right again
+		for d := 27; d <= 30; d++ {
+			p.at(june(d, 9), 0)
+		}
+		p.at(june(57, 9), 0)
+		p.want(june(57, 9), true, "2026-07-01", "2026-07-27", 1_000_000)
+	})
+}
+
+// A second jump ahead during the wait counts from the right date, not from the first wrong one.
+func TestASecondJumpAheadCountsFromTheRightDate(t *testing.T) {
+	bothWays(t, func(t *testing.T, restart bool) {
+		p := newClockPC(t, june(1, 9), restart)
+		p.at(june(5, 9), 100_000)
+		p.at(time.Date(2026, 9, 9, 10, 0, 0, 0, time.Local), 20_000)
+		p.at(june(5, 10), 3_000)
+		p.at(june(6, 9), 0)
+		october := time.Date(2026, 10, 20, 10, 0, 0, 0, time.Local)
+		p.at(october, 1_000_000)
+		p.want(october, true, "2026-10-01", "2026-10-20", 1_000_000)
+		p.at(june(6, 10), 0)
+		p.at(june(7, 10), 0)
+		p.want(june(8, 9), true, "2026-10-01", "2026-10-20", 1_000_000)
+		p.at(june(8, 10), 0)
+		p.want(june(8, 10), true, "2026-06-01", "2026-06-08", 1_123_000)
+		p.at(june(31, 9), 0)
+		p.want(june(31, 9), false, "2026-07-01", "2026-07-01", 0)
+	})
+}
+
+// What was shared after a month began is in its count, also when only state.json could be written
+// before the service started again.
+func TestTheNewMonthHasWhatItsDaysLost(t *testing.T) {
+	for name, first := range map[string]int64{"with traffic before the file was held": 50_000, "with none": 0} {
+		t.Run(name, func(t *testing.T) {
+			p := newClockPC(t, june(20, 8), false)
+			p.at(time.Date(2026, 9, 9, 12, 0, 0, 0, time.Local), 300_000)
+			p.at(june(29, 10), first)
+			p.at(june(30, 10), 0)
+			old := contents(t, DaysPath(p.path))[0]
+			p.at(june(31, 9), 200_000) // 1 July
+			put(t, DaysPath(p.path), old)
+			p.load(june(31, 9))
+			p.at(june(31, 10), 100_000)
+			p.want(june(31, 11), false, "2026-07-01", "2026-07-01", 300_000)
+			if s, _ := p.l.Snapshot(june(31, 11)); s.DayInKB+s.DayOutKB != 300_000 {
+				t.Fatalf("today: %+v", s)
+			}
+			wantPast(t, p.l, june(31, 11), PastMonth{From: "2026-06-20", To: "2026-06-30", InKB: 300_000 + first, Conn: 1 + min(first, 1) + 1})
+		})
+	}
+}
+
+// A wait in the file without the date of its last look starts anew.
+func TestAWaitWithoutItsLastDateStartsAnew(t *testing.T) {
+	p := aheadAndBack(t)
+	text := contents(t, DaysPath(p.path))[0]
+	without := strings.Replace(text, `"seen": "2026-06-08"`, `"seen": ""`, 1)
+	if without == text {
+		t.Fatalf("this test says nothing: %s", text)
+	}
+	put(t, DaysPath(p.path), without)
+	p.load(june(9, 11))
+	p.want(june(9, 11), false, "2026-09-01", "2026-09-09", 910_000)
 }
 
 // The person's time zone is no clock that was ahead: the farthest two are 26 hours apart, and every
@@ -229,6 +376,7 @@ func aheadAndBack(t *testing.T) *clockPC {
 	p.at(june(5, 9), 50_000)
 	p.at(time.Date(2026, 9, 9, 12, 0, 0, 0, time.Local), 900_000)
 	p.at(june(7, 10), 10_000)
+	p.at(june(8, 10), 0)
 	return p
 }
 
@@ -370,6 +518,7 @@ func TestAMonthThatWasOverStaysOver(t *testing.T) {
 		p.at(june(24, 9), 10_000)
 		p.at(time.Date(2026, 9, 9, 9, 0, 0, 0, time.Local), 5_000)
 		p.at(june(25, 9), 0)
+		p.at(june(26, 9), 0)
 		p.at(june(27, 9), 0)
 		// the 20th to the 24th, and what stands under the wrong date
 		p.want(june(27, 9), false, "2026-06-01", "2026-06-27", 55_000)
@@ -413,8 +562,8 @@ func TestAnOldSkipDoesNotComeBack(t *testing.T) {
 	}
 }
 
-// A clock that is behind gives nothing of the limit back, while it is or once it is right again:
-// however long it lasts, whatever the PC skipped before, and with months ending by the wrong clock.
+// A clock that is behind gives nothing of the limit back, while it is or once it is right again, when
+// it is behind by more than was skipped, from before the skip, or for less than two days.
 func TestAClockThatIsBehindKeepsTheLimit(t *testing.T) {
 	battery := time.Date(2020, 1, 30, 0, 0, 0, 0, time.Local)
 	every := func(from time.Time, step time.Duration, n int) (at []time.Time) {
@@ -427,12 +576,12 @@ func TestAClockThatIsBehindKeepsTheLimit(t *testing.T) {
 		off  int // days the PC was off before
 		back []time.Time
 	}{
-		"an empty clock battery, for a week":                  {0, every(battery, 12*time.Hour, 14)},
-		"an empty battery after three weeks off":              {21, every(battery, 12*time.Hour, 14)},
-		"an empty battery that starts again and again":        {21, []time.Time{battery, battery.Add(time.Hour), battery, battery.Add(3 * time.Hour), battery}},
-		"a day behind, for three days":                        {0, every(june(23, 9), 12*time.Hour, 3)},
-		"further back than the PC was off":                    {5, every(june(10, 9), 24*time.Hour, 6)},
-		"as far back as the PC was off, for a day and a half": {21, every(june(20, 1), time.Hour, 36)},
+		"an empty clock battery, for a week":                 {0, every(battery, 12*time.Hour, 14)},
+		"an empty battery after three weeks off":             {21, every(battery, 12*time.Hour, 14)},
+		"an empty battery that starts again and again":       {21, []time.Time{battery, battery.Add(time.Hour), battery, battery.Add(3 * time.Hour), battery}},
+		"a day behind, with nothing skipped":                 {0, every(june(23, 9), 12*time.Hour, 3)},
+		"further back than the PC was off":                   {5, every(june(10, 9), 24*time.Hour, 6)},
+		"as far back as the PC was off, for almost two days": {21, every(june(20, 1), time.Hour, 48)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			bothWays(t, func(t *testing.T, restart bool) {
@@ -455,6 +604,40 @@ func TestAClockThatIsBehindKeepsTheLimit(t *testing.T) {
 			})
 		})
 	}
+}
+
+// The known gap (the design notes): back by no more than the PC was off, for two days and into the month
+// before, is taken for a clock that was ahead, and the month starts at zero once more.
+func TestAClockBehindByLessThanThePCWasOffIsFollowed(t *testing.T) {
+	bothWays(t, func(t *testing.T, restart bool) {
+		p := newClockPC(t, june(1, 8), restart)
+		for d := 1; d <= 24; d++ {
+			p.at(june(d, 9), 0)
+		}
+		p.at(june(35, 9), 1_000_000) // 5 July
+		for d := 27; d <= 29; d++ {
+			p.at(june(d, 10), 0)
+		}
+		p.want(june(29, 11), true, "2026-06-01", "2026-06-29", 1_000_000)
+		p.at(june(37, 9), 0)
+		p.want(june(37, 9), false, "2026-07-01", "2026-07-07", 0)
+	})
+}
+
+// Days off count for as many days as they were, also when the clock goes back to a date after them.
+func TestAClockBehindByMoreThanThePCWasOffIsNotFollowed(t *testing.T) {
+	bothWays(t, func(t *testing.T, restart bool) {
+		p := newClockPC(t, june(1, 8), restart)
+		for d := 1; d <= 30; d++ {
+			if d <= 10 || d >= 14 {
+				p.at(june(d, 9), 10_000)
+			}
+		}
+		for d := 16; d <= 20; d++ {
+			p.at(june(d, 9), 0)
+			p.want(june(d, 9), false, "2026-06-01", "2026-06-30", 270_000)
+		}
+	})
 }
 
 // A month that begins in its turn says that the clock is right: an old skip counts no more.
@@ -526,7 +709,7 @@ func TestTheLogSaysThatTheTotalsFollowTheClock(t *testing.T) {
 	h.now = func() time.Time { return now }
 	path := filepath.Join(t.TempDir(), "state.json")
 	h.ledger = mustLoad(t, path, now, 1)
-	for _, now = range []time.Time{time.Date(2026, 9, 9, 12, 0, 0, 0, time.Local), june(5, 9), june(7, 8), june(7, 9), june(7, 10)} {
+	for _, now = range []time.Time{time.Date(2026, 9, 9, 12, 0, 0, 0, time.Local), june(5, 9), june(6, 9), june(7, 8), june(7, 9), june(7, 10)} {
 		h.checkCap(now)
 	}
 	if n := strings.Count(out.String(), "the clock was ahead and has been put right"); n != 1 {
