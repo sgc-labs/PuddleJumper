@@ -18,6 +18,8 @@ It runs a Snowflake proxy in the background, so you don't need to keep a browser
 
 Puddle Jumper is a pre-release. It is not made, endorsed or supported by the Tor Project.
 
+One person makes this app, and AI writes most of the code.
+
 ## Install
 
 1. Download `PuddleJumperSetup-<version>.exe` from the newest [release](https://github.com/sgc-labs/PuddleJumper/releases) and run it.
