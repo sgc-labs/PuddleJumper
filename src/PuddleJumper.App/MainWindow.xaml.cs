@@ -426,7 +426,11 @@ public partial class MainWindow : Window, IPressOwner
                 await _presses.TakeAsync(answer, ControlAction.Start);
                 AfterTaken(answer, ControlAction.Start);
             }
-            else { await LookAgainAtSharingAsync(); }   // a run cut short may have changed what is there
+            else
+            {
+                _presses.End();   // before the looks, or it would take back what they show
+                await LookAgainAtSharingAsync();   // a run cut short may have changed what is there
+            }
             _status.NoteSettings(outcome.Result);
             NoteHowItEnded(outcome);
             _probedAt = DateTimeOffset.MinValue;

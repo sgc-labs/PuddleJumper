@@ -113,6 +113,25 @@ public sealed partial class MainWindowStatusTests
         w.Close();
     });
 
+    /// <summary>A start that throws inside the elevated run has no answer: what the look after it finds stays on show.</summary>
+    [Fact]
+    public void AStartThatThrowsInsideTheRunDoesNotHideWhatTheLookFinds() => Sta.Run(() =>
+    {
+        bool shares = false;
+        PjWindow w = ToPutRight(() => SharingProgramState.NeedsRepair, async (start, cancel) =>
+        {
+            try { _ = await start(cancel); }
+            catch (InvalidOperationException) { shares = true; }
+            return Failed("It did not finish.", undone: false);
+        });
+        w.Read = _ => Task.FromResult(shares ? Reading() : null);
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.True(shares);
+        Assert.Equal("Stop sharing", w.AAction.Content);
+        w.Close();
+    });
+
     /// <summary>No "Starting up" is left behind by a press that Windows did not take: the tray draws from the same status.</summary>
     [Theory]
     [InlineData(PressFault.TheRequestThrows)]
