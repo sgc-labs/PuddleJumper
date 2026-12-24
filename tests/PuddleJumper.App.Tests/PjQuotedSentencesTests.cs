@@ -52,13 +52,9 @@ public sealed class PjQuotedSentencesTests
         ["docs/proxy-host-facts.md"] = new(StringComparer.Ordinal)
         {
             ["Error polling broker"] = "a log line of the proxy library",
-            ["Timed out waiting for client to open data channel."] = "a log line of the proxy library",
-            ["no GeoIP files set: countries show as ??"] = "a log line of the host",
-            ["the GeoIP files could not be read, countries show as ??"] = "a log line of the host",
-            ["unknown key"] = "an error of the host",
             ["N connections finished, X traffic"] = "wording that must not be used",
             ["works with everyone"] = "wording that must not be used",
-            ["continues by itself when a new period starts"] = "the older sentence, named as untrue",
+            ["A clock that was ahead"] = "a section of the design notes",
         },
         ["docs/puddle-jumper-store-listing.md"] = new(StringComparer.Ordinal)
         {
