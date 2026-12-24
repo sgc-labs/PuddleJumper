@@ -811,8 +811,6 @@ public partial class SettingsWindow : Window
     /// <summary>Opens the installed copy and ends this one.</summary>
     internal Action OpenNewVersion { get; set; } = UpdatedWhileOpen.OpenNew;
 
-    internal const string UpdatedWhileOpenText = UpdatedWhileOpen.Sentence;
-
     /// <summary>
     /// When this copy was replaced, everything that changes or runs something is turned off and the keyboard goes to the notice's button.
     /// </summary>

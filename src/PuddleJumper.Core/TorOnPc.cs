@@ -127,17 +127,6 @@ public static partial class TorOnPc
     public const string FoundAfterAllWarning = "This may be a Tor bridge. A bridge's address should stay secret, and everyone you help can see this PC's address. If you are not sure, do not share here. Nothing was changed.";
 
     /// <summary>
-    /// What a yes to <paramref name="warning"/> covers (<see cref="TorYes"/>); <see cref="TorYes.None"/> for
-    /// <see cref="CouldNotCheckWarning"/>, null, or any other text.
-    /// </summary>
-    public static TorYes YesTo(string? warning) => warning switch
-    {
-        BridgeWarning => TorYes.Bridge,
-        UnreadableWarning or FoundAfterAllWarning => TorYes.NotChecked,
-        _ => TorYes.None,
-    };
-
-    /// <summary>
     /// The heading over <paramref name="warning"/>: what was found. A bridge's settings count whether its service runs or is stopped, so
     /// the bridge's heading says the PC has one, not that it runs one.
     /// </summary>

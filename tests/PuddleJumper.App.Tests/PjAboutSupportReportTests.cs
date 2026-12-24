@@ -461,7 +461,7 @@ public sealed class PjAboutSupportReportTests
             string help = AutomationProperties.GetHelpText(w.AReport);
             Assert.Contains("Nothing is sent.", help, StringComparison.Ordinal);   // what the file holds is said when it is saved (SupportReportFile.Saved)
             Assert.Contains("Nothing is sent", help, StringComparison.Ordinal);
-            Assert.Equal(SupportReportFile.WhatItIs, help);
+            Assert.Equal("A text file for someone helping you. Nothing is sent.", help);
             Assert.Equal(PjAbout.ReportLine, w.AReportAbout.Text);
             Assert.DoesNotContain("support report", w.AReport.Content + help + w.AReportAbout.Text, StringComparison.OrdinalIgnoreCase);
             w.AReport.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
@@ -525,7 +525,6 @@ public sealed class PjAboutSupportReportTests
         // The report holds when each thing was done (UTC) and the kind of failure, never a name, folder or address: see SupportReportTests in Sgc.Core.Tests (the shared library keeps those).
         Assert.Contains("what was done and when", PuddleJumper.App.SupportReportFile.Saved, StringComparison.Ordinal);
         Assert.Contains("how sharing has run", PuddleJumper.App.SupportReportFile.Saved, StringComparison.Ordinal);   // SharingRecordTests in the Core tests
-        Assert.EndsWith("Nothing is sent.", PuddleJumper.App.SupportReportFile.WhatItIs, StringComparison.Ordinal);
         Assert.StartsWith("Nothing is sent by itself.", PjAbout.ReportLine, StringComparison.Ordinal);   // on show under the button, before and after
         Assert.Contains("no folders, account or computer names, or addresses", PuddleJumper.App.SupportReportFile.Saved, StringComparison.Ordinal);
         Assert.DoesNotContain("Stargate", PuddleJumper.App.SupportReportFile.Saved + PuddleJumper.App.SupportReportFile.NoHelperLog + PuddleJumper.App.SupportReportFile.NotSaved, StringComparison.OrdinalIgnoreCase);

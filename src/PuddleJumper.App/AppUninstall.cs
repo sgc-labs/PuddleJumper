@@ -10,7 +10,7 @@ namespace PuddleJumper.App;
 /// <summary>How Puddle Jumper will take itself off this PC.</summary>
 internal enum UninstallKind
 {
-    /// <summary>Windows Installer is asked to remove this app's own package, by the package's code.</summary>
+    /// <summary>The app's own setup program, as Windows keeps it, is asked to uninstall.</summary>
     Package,
 
     /// <summary>

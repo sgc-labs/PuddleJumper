@@ -75,7 +75,7 @@ public sealed class RealAboutProgressTests
         Assert.Equal(drawnPrint, realPrint);
         // and the answers behind "Is it safe for me?", with the legal FAQ's button in the same place
         Assert.Equal(mock.ASafe.Header, w.ASafe.Header);
-        Assert.Equal(SafetyAnswers.Header, w.ASafe.Header);
+        Assert.Equal("Is it safe for me?", w.ASafe.Header);
         Assert.Equal(w.Answers, mock.AAnswers.Children.OfType<TextBlock>().Select(t => t.Text).Chunk(2).Select(pair => string.Join(' ', pair)));
         Assert.Equal(mock.AAnswers.Children.IndexOf(mock.ALegalFaq), w.AAnswers.Children.IndexOf(w.ALegalFaq));
         Assert.Equal(mock.ALegalFaq.Content, w.ALegalFaq.Content);

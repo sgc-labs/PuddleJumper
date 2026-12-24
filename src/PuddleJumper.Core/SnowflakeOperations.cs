@@ -30,8 +30,9 @@ public static class SnowflakeOperations
     ];
 
     /// <summary>
-    /// Every sgc-snowflake.exe an earlier build shipped. Only these are called older ("a newer version is ready"); any other file that is
-    /// not <see cref="PinnedExeSha256"/> is a different version. Add the old pin here when the pin changes.
+    /// Every sgc-snowflake.exe an earlier build was built with. Only these are called older ("a newer version is ready"); any other file
+    /// that is not <see cref="PinnedExeSha256"/> is a different version. When the pin changes, add the old pin here, or to the list above
+    /// when that program reads the <c>PauseOnMetered</c> line.
     /// </summary>
     public static IReadOnlyList<string> EarlierExeSha256 { get; } =
     [
@@ -55,17 +56,7 @@ public static class SnowflakeOperations
         "fae124a776d411ac7d899cafa4c21b968218db94fbbd66620fc3441738e16ef4",
         "91695a2b59131b90f125fa870c0c99dc4b5f6ffe2dcc65b0362ee56149251791",
         "d36535cc72205ea70fa25d396ede937444591dbf6668652745fbbbe2edf13fb9",
-        "7cbab3f3459134db29cce2d581b170c848d8bbf9ed337d6554758819e3ce257d",
-        "e7919e6254ed14c7f7d86ffc0437414d4bc937bb8247726195705b6fa6bdef3a",
-        "a424f49abfd074d4193823a65ac0deb06bb0f756e6db381f8053e318ce5ac0ab",
-        "913d6a807fd1679afda28688751bd207307ff4558040265a11b45e4f115c9b23",
-        "d9d6c89c014d492bd3d3ca00e1b5595d2d84bbee5e903b81ed0da6d225993c73",
-        "8d978aa3d3bf7fbf7fe75f9eaeac7c0c29c63f992681f969e3d29ed74d10d103",
-        "8b517c92887f58bb80310baa2e654b7976f7c763e0faee4bebc771ac3def2023",
-        "1d962ee7fc1883cf421d50402866a3aab74f510b34385c4310d1b03f9e9ebaa7",
-        "ce7ce12ac1c2d3f0bae89f53dc3094bf351a12bd42e6baa8eb4e2486401cf272",
-        "84990f9999a3eeb52af0fba75268819759acbb45385c6df9f45e19ec743eb8b0",
-        "d118a64777049f7a9f67a662f47ed78187bb474ffbc7acdd96fa8039aa6fa74a",
+        .. EarlierMeteredExeSha256,
     ];
 
     /// <summary>

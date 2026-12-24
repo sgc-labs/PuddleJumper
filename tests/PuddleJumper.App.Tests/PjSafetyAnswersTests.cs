@@ -109,9 +109,8 @@ public sealed class PjSafetyAnswersTests
     public void AboutShowsAnswersFoldedUnderTheirQuestions() => Sta.Run(() =>
     {
         PjAbout w = new(_ => null, Path.GetTempPath(), () => true);
-        Assert.Equal(SafetyAnswers.Header, w.ASafe.Header);
-        Assert.Equal(SafetyAnswers.HeaderName, System.Windows.Automation.AutomationProperties.GetName(w.ASafe));   // the header without its question mark
-        Assert.Equal(SafetyAnswers.Header, SafetyAnswers.HeaderName + "?");
+        Assert.Equal("Is it safe for me?", w.ASafe.Header);
+        Assert.Equal("Is it safe for me", System.Windows.Automation.AutomationProperties.GetName(w.ASafe));   // the header without its question mark
         Assert.False(w.ASafe.IsExpanded);   // closed: About's words on show stay few
         Assert.Equal(SafetyAnswers.All.Select(a => a.Text), w.Answers);
         TextBlock[] lines = [.. w.AAnswers.Children.OfType<TextBlock>()];
@@ -127,8 +126,8 @@ public sealed class PjSafetyAnswersTests
         // the legal FAQ's button straight under the answer about the law
         int legal = w.AAnswers.Children.IndexOf(lines[(SafetyAnswers.All.ToList().IndexOf(SafetyAnswers.Legal) * 2) + 1]);
         Assert.Same(w.ALegalFaq, w.AAnswers.Children[legal + 1]);
-        Assert.Equal(SafetyAnswers.LegalFaqButton, w.ALegalFaq.Content);
-        Assert.Equal(SafetyAnswers.LegalFaqHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.ALegalFaq));
+        Assert.Equal("Open the legal FAQ", w.ALegalFaq.Content);
+        Assert.Equal("Opens in your browser.", System.Windows.Automation.AutomationProperties.GetHelpText(w.ALegalFaq));
         // it sits above the small print
         StackPanel body = (StackPanel)w.ASafe.Parent;
         Assert.True(body.Children.IndexOf(w.ASafe) < body.Children.IndexOf(w.ASmallPrint));

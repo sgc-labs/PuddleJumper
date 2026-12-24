@@ -64,12 +64,10 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
     /// <item>The person's stop is put in the data folder (<paramref name="stop"/>) before the service is told to start with Windows and
     /// before it is first started, so the program comes up stopped until Start sharing is pressed.</item>
     /// <item><paramref name="readerSid"/> is the one account that may read the folders, or null for none.</item>
-    /// <item>With <paramref name="everyone"/>, everyone signed in at the PC may start, pause and continue the service
+    /// <item>Everyone signed in at the PC may start, pause and continue the service
     /// (<see cref="ServiceSddl.EveryoneRule"/>).</item>
     /// <item>Tor on the PC does not refuse it: nothing is shared yet, and the app asks about a bridge when Start sharing is pressed.
     /// Another Snowflake proxy, or services that cannot be read, still do.</item>
-    /// <item>With <paramref name="startNow"/> false the service is left not running; Windows starts it, stopped, when the PC next
-    /// starts.</item>
     /// <item><paramref name="keep"/> and <paramref name="keepRateMbit"/> are the settings and the speed limit of a folder of ours whose
     /// service is gone, used in place of the starting ones (the port is chosen again). The speed limit is an earlier version's in Windows,
     /// 0 for none; the lower of it and the settings' own is used. Null is one Windows did not tell: it is left as it is.</item>
@@ -81,7 +79,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
     /// passed.</item>
     /// </list>
     /// </summary>
-    internal IReadOnlyList<ElevatedStep> PlanForInstall(string? readerSid, IProxyStop stop, bool everyone, bool startNow = true, SnowflakeSettings? keep = null, int? keepRateMbit = 0,
+    internal IReadOnlyList<ElevatedStep> PlanForInstall(string? readerSid, IProxyStop stop, SnowflakeSettings? keep = null, int? keepRateMbit = 0,
         byte[]? stopContent = null, Action? putTotals = null, WhileMadeAgain? again = null, ElevatedStep? clearService = null)
     {
         ArgumentNullException.ThrowIfNull(stop);
@@ -90,11 +88,11 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         settings = settings with { RateMbit = OldSpeedLimit.Lower(settings.RateMbit, Math.Clamp(keepRateMbit ?? 0, 0, SnowflakeProxy.MaxMbit)) };
         _ = SnowflakeConf.Write(settings);
         _ = SnowflakeServiceCommands.Create(service, DisplayName, SnowflakeLayout.ImagePath(root));
-        return new Run(this, readerSid, settings, bridgeAccepted: false, notCheckedAccepted: false, new ForInstall(stop, everyone, startNow, stopContent ?? ProxyStop.NoTime, putTotals, again, LeavesLimit: keepRateMbit is null, clearService)).Steps();
+        return new Run(this, readerSid, settings, bridgeAccepted: false, notCheckedAccepted: false, new ForInstall(stop, stopContent ?? ProxyStop.NoTime, putTotals, again, LeavesLimit: keepRateMbit is null, clearService)).Steps();
     }
 
     /// <summary>What a set-up by the setup program does differently (<see cref="PlanForInstall"/>).</summary>
-    private sealed record ForInstall(IProxyStop Stop, bool Everyone, bool StartNow, byte[] StopContent, Action? PutTotals, WhileMadeAgain? Again, bool LeavesLimit, ElevatedStep? ClearService);
+    private sealed record ForInstall(IProxyStop Stop, byte[] StopContent, Action? PutTotals, WhileMadeAgain? Again, bool LeavesLimit, ElevatedStep? ClearService);
 
     /// <summary>What was kept of sharing that is made again, outside its folder while that is cleared.</summary>
     /// <param name="Save">Writes it; done again it writes the same.</param>
@@ -386,7 +384,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
                 updated = ServiceSddl.WithUser(updated, userSid, grant: true, ServiceSddl.StartStopPauseRights);
                 added.Add($"(A;;{ServiceSddl.StartStopPauseRights};;;{ServiceSddl.Trustee(userSid)})");
             }
-            if (install is { Everyone: true })
+            if (install is not null)
             {
                 updated = ServiceSddl.WithEveryone(updated, grant: true);
                 added.Add(ServiceSddl.EveryoneRule);
@@ -428,7 +426,6 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             // Never set to start by itself without the stop.
             if (install is not null && install.Stop.Read(setup.Root) is null) { throw new InvalidOperationException("The stop is not in place."); }
             await _service.RunAsync(SnowflakeServiceCommands.DelayedStart(setup.Service), "starting it with Windows", ct).ConfigureAwait(false);
-            if (install is { StartNow: false }) { return; }
             // a refusal shows as the proxy not answering
             _ = await setup.Sc.RunAsync(SnowflakeServiceCommands.Start(setup.Service), ct).ConfigureAwait(false);
             string why = await setup.Runtime.WaitUpAsync(setup.Service, _port, StartLimit, ct).ConfigureAwait(false);

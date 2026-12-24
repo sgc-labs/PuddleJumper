@@ -116,7 +116,7 @@ public sealed class SnowflakeInstallTests
         Assert.True((await RunAsync(pc)).Done);
         Assert.Equal(FakePc.UserSid, pc.FolderReaderSid);
         Assert.Contains(ReaderRule, pc.Sddl, StringComparison.Ordinal);
-        Assert.Equal(SnowflakeInstall.EveryoneMayStartAndStop, pc.Sddl.Contains(ServiceSddl.EveryoneRule, StringComparison.Ordinal));
+        Assert.Contains(ServiceSddl.EveryoneRule, pc.Sddl, StringComparison.Ordinal);
         Assert.Equal([FakePc.UserSid], ServiceSddl.PeopleGranted(pc.Sddl));   // the group's rule is never counted as a person
     }
 
@@ -298,7 +298,7 @@ public sealed class SnowflakeInstallTests
         Assert.Equal((Root, ServiceIdentity.Sid(Service), (string?)FakePc.UserSid), pc.FoldersProtected);
         Assert.Equal([FakePc.UserSid], ServiceSddl.PeopleGranted(pc.Sddl));
         Assert.DoesNotContain(Other, pc.Sddl, StringComparison.Ordinal);
-        Assert.Equal(SnowflakeInstall.EveryoneMayStartAndStop, pc.Sddl.Contains(ServiceSddl.EveryoneRule, StringComparison.Ordinal));
+        Assert.Contains(ServiceSddl.EveryoneRule, pc.Sddl, StringComparison.Ordinal);
     }
 
     [Fact]

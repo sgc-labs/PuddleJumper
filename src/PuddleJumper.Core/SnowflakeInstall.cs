@@ -60,18 +60,6 @@ public sealed partial class SnowflakeInstall(
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = "snowflake-install";
 
-    /// <summary>
-    /// Whether everyone signed in at the PC may start and stop sharing (<see cref="ServiceSddl.EveryoneRule"/> on the service). No account
-    /// but the one reader ever gets a rule on the folders.
-    /// </summary>
-    public const bool EveryoneMayStartAndStop = true;
-
-    /// <summary>
-    /// Whether a new set-up is started, stopped, when it is made (so the program is seen to run and to stay stopped), or left for Windows
-    /// to start, stopped, when the PC next starts.
-    /// </summary>
-    public const bool StartedWhenMade = true;
-
     /// <summary>The step that takes away a service of ours whose folder is gone.</summary>
     internal const string LeftoverStep = "Clearing the sharing left in Windows";
 
@@ -111,7 +99,7 @@ public sealed partial class SnowflakeInstall(
         _ = SnowflakeServiceCommands.Create(service, "x", SnowflakeLayout.ImagePath(root));   // throws for a name that is not plain
 
         // its checks refuse sharing that is not there or not ours
-        if (openSettings) { return update.PlanForInstall(account, EveryoneMayStartAndStop, records, onlyIfNobodyElse: true); }
+        if (openSettings) { return update.PlanForInstall(account, records, onlyIfNobodyElse: true); }
         try { return PlanFor(account); }
         // Nothing is cleared while a file that would be kept is held: read as gone, it would be lost.
         catch (IOException e) when (KeptSharing.IsHeld(e)) { return [new(OursStep, _ => throw new ElevatedRefusal(ElevatedWhy.FileInUse), Checks: true)]; }
@@ -135,7 +123,7 @@ public sealed partial class SnowflakeInstall(
                 .. MadeAgain(account, kept, new(LeftoverStep, ct => ClearForRemake(kept, ct), Irreversible: true)),
             ];
         }
-        if (folder) { return [.. byTheInstaller ? [] : Repairs(), .. update.PlanForInstall(byTheInstaller ? null : account, EveryoneMayStartAndStop, records)]; }
+        if (folder) { return [.. byTheInstaller ? [] : Repairs(), .. update.PlanForInstall(byTheInstaller ? null : account, records)]; }
         if (!records.ProvesPuddleJumper(service)) { return [new(OursStep, NotOurs, Checks: true)]; }
         KeptSharing left = ToKeep(serviceThere: true);
         return
@@ -153,7 +141,7 @@ public sealed partial class SnowflakeInstall(
     /// </summary>
     private IEnumerable<ElevatedStep> MadeAgain(string? account, KeptSharing kept, ElevatedStep? clear = null)
     {
-        IReadOnlyList<ElevatedStep> steps = setup.PlanForInstall(kept.Reader ?? account, stop, EveryoneMayStartAndStop, StartedWhenMade, kept.Settings, kept.RateMbit,
+        IReadOnlyList<ElevatedStep> steps = setup.PlanForInstall(kept.Reader ?? account, stop, kept.Settings, kept.RateMbit,
             kept.LimitLost ? ProxyStop.SettingsReset : null, kept.Totals.Count == 0 ? null : () => totals!.Put(root, kept.Totals),
             saved is null ? null : new SnowflakeSetup.WhileMadeAgain(() => Save(kept), () => saved.Forget(root)), clear);
         // A folder of ours that is cleared does not come back either: what is kept of it waits for the next run.

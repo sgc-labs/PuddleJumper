@@ -75,23 +75,22 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
     /// <paramref name="candidateSid"/> becomes that person (null: nobody), and is then the only person in the rules. With
     /// <paramref name="onlyIfNobodyElse"/>, any other person there, or no <paramref name="candidateSid"/>, ends the run before anything is
     /// changed.</item>
-    /// <item>With <paramref name="everyone"/>, everyone signed in at the PC may start, pause and continue the service; without it that rule
-    /// is taken away.</item>
+    /// <item>Everyone signed in at the PC may start, pause and continue the service (<see cref="ServiceSddl.EveryoneRule"/>).</item>
     /// <item>A service from before the record existed gets its record, and one Windows put back without its identity gets that and all that
     /// goes with it.</item>
     /// <item>A service that is not running is never started, even one a cut-short run left with its program missing: the program is put
     /// back and Start sharing starts it.</item>
     /// </list>
     /// </summary>
-    internal IReadOnlyList<ElevatedStep> PlanForInstall(string? candidateSid, bool everyone, IServiceRecords? records, bool onlyIfNobodyElse = false)
+    internal IReadOnlyList<ElevatedStep> PlanForInstall(string? candidateSid, IServiceRecords? records, bool onlyIfNobodyElse = false)
     {
         if (candidateSid is not null) { _ = ServiceSddl.Trustee(candidateSid); }   // throws for anything but a local or domain account
         _ = SnowflakeServiceCommands.Create(service, "x", SnowflakeLayout.ImagePath(root));
         _ = SnowflakeLayout.IsPinned([], pinnedSha256);
-        return new Run(this, candidateSid, new ForInstall(everyone, records, onlyIfNobodyElse)).Steps();
+        return new Run(this, candidateSid, new ForInstall(records, onlyIfNobodyElse)).Steps();
     }
 
-    private sealed record ForInstall(bool Everyone, IServiceRecords? Records, bool OnlyIfNobodyElse);
+    private sealed record ForInstall(IServiceRecords? Records, bool OnlyIfNobodyElse);
 
     private enum Work
     {
@@ -248,7 +247,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
 
         /// <summary>
         /// Writes the service's rules as this version sets them: the reader's rule and no other person's, and the rule for everyone signed
-        /// in, there or not as asked. Also gives a service from before the record existed its record. Rules that are already so are not
+        /// in. Also gives a service from before the record existed its record. Rules that are already so are not
         /// written again.
         /// </summary>
         private async Task Who(CancellationToken ct)
@@ -289,13 +288,13 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             }
             string? readerRule = _reader is null ? null : $"(A;;{ServiceSddl.StartStopPauseRights};;;{ServiceSddl.Trustee(_reader)})";
             if (readerRule is not null && !updated.Contains(readerRule, StringComparison.Ordinal)) { updated = ServiceSddl.WithUser(updated, _reader!, grant: true, ServiceSddl.StartStopPauseRights); }
-            updated = ServiceSddl.WithEveryone(updated, install.Everyone);
+            updated = ServiceSddl.WithEveryone(updated, grant: true);
             // nothing to write, nothing to put back
             if (string.Equals(updated, _rulesBefore, StringComparison.Ordinal)) { _rulesBefore = null; return; }
             await _service.RunAsync(SnowflakeServiceCommands.SdSet(op.Service, updated), "setting the service's permissions", ct).ConfigureAwait(false);
             ScResult after = await op.Sc.RunAsync(SnowflakeServiceCommands.SdShow(op.Service), ct).ConfigureAwait(false);
             bool everyoneThere = after.Ok && after.Output.Contains(ServiceSddl.EveryoneRule, StringComparison.Ordinal);
-            if (!after.Ok || everyoneThere != install.Everyone || (readerRule is not null && !after.Output.Contains(readerRule, StringComparison.Ordinal)))
+            if (!after.Ok || !everyoneThere || (readerRule is not null && !after.Output.Contains(readerRule, StringComparison.Ordinal)))
             {
                 throw new InvalidOperationException("The service's permissions were not recorded.");
             }

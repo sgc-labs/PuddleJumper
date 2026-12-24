@@ -142,17 +142,6 @@ public sealed class TorOnPcTests
     }
 
     [Fact]
-    public void AYesCoversOnlyWhatItsWarningSaid()
-    {
-        Assert.Equal(TorYes.Bridge, TorOnPc.YesTo(TorOnPc.BridgeWarning));
-        Assert.Equal(TorYes.NotChecked, TorOnPc.YesTo(TorOnPc.UnreadableWarning));      // never a yes to a bridge
-        Assert.Equal(TorYes.NotChecked, TorOnPc.YesTo(TorOnPc.FoundAfterAllWarning));
-        Assert.Equal(TorYes.None, TorOnPc.YesTo(TorOnPc.CouldNotCheckWarning));         // never a yes to Tor being here
-        Assert.Equal(TorYes.None, TorOnPc.YesTo(null));
-        Assert.Equal(TorYes.None, TorOnPc.YesTo("something else"));
-    }
-
-    [Fact]
     public void EveryPortOptionOfTorsCounts()
     {
         Assert.Equal([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], TorOnPc.Ports("ORPort 1\nDirPort 2\nExtORPort 3\nSocksPort 4\nHTTPTunnelPort 5\nControlPort 6\nMetricsPort 7\nTransPort 8\nNATDPort 9\nDNSPort 10"));

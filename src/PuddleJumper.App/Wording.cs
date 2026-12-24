@@ -8,17 +8,6 @@ namespace PuddleJumper.App;
 /// </summary>
 internal static class SafetyAnswers
 {
-    /// <summary>
-    /// Header of the About disclosure that holds the answers; the same words as its <c>Header</c> in <c>AboutWindow.xaml</c>.
-    /// </summary>
-    internal const string Header = "Is it safe for me?";
-
-    /// <summary>
-    /// Accessible name for the disclosure: the header without the question mark, since no name in the app ends like a sentence
-    /// (<c>AccessibleNamesTests</c>).
-    /// </summary>
-    internal const string HeaderName = "Is it safe for me";
-
     /// <summary>One question, shown in bold, and its answer.</summary>
     internal sealed record Answer(string Question, string Reply)
     {
@@ -26,7 +15,7 @@ internal static class SafetyAnswers
         internal string Text => Question + " " + Reply;
     }
 
-    /// <summary>The question about the law, after which About offers <see cref="LegalFaqButton"/>.</summary>
+    /// <summary>The question about the law, after which About offers the legal FAQ.</summary>
     internal static Answer Legal { get; } = new("Is it legal where I live?", "Puddle Jumper cannot tell you: laws differ by country. The Tor Project's legal FAQ covers United States law only. It is not legal advice.");
 
     /// <summary>The answers, top to bottom, as an account that can approve gets them; the README gives the same.</summary>
@@ -60,12 +49,6 @@ internal static class SafetyAnswers
 
     /// <summary>The Tor Project's page the answer about the law points to.</summary>
     internal const string LegalFaq = "https://community.torproject.org/relay/community-resources/eff-tor-legal-faq/";
-
-    /// <summary>The button under that answer (the same words are its <c>Content</c> in <c>AboutWindow.xaml</c>).</summary>
-    internal const string LegalFaqButton = "Open the legal FAQ";
-
-    /// <summary>What a screen reader says the button does.</summary>
-    internal const string LegalFaqHelp = "Opens in your browser.";
 }
 
 /// <summary>

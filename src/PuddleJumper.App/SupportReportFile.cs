@@ -18,12 +18,6 @@ internal static class SupportReportFile
     internal const string ButtonLabel = "Save a log file";
 
     /// <summary>
-    /// The button's help text in About: what the file is and that nothing is sent (it is true: the file is only written where the person
-    /// chooses).
-    /// </summary>
-    internal const string WhatItIs = "A text file for someone helping you. Nothing is sent.";
-
-    /// <summary>
     /// Said when the helper recorded nothing and logs are turned off in Settings. With logs on there is always a file to save.
     /// </summary>
     internal const string NothingBecauseOff = "Nothing to save. Logs are turned off in Settings.";
