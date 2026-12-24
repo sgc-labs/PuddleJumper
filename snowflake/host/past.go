@@ -14,24 +14,21 @@ import (
 	"time"
 )
 
-// The months that have ended: when a cap period ends, its totals are kept as one entry in
-// past-months.json (pastName), beside state.json, so the app can show what was shared over time. The
-// file also holds the first day counted in the running period. Save writes it before state.json.
+// The cap periods that have ended, kept in past-months.json beside state.json. The file also holds the
+// first day counted in the running period.
 // See docs/snowflake-host-design-notes.md, "Past months file".
 
-// pastName is the file beside state.json that holds the months that have ended.
 const pastName = "past-months.json"
 
 const (
 	pastVersion  = 1
 	pastMost     = 24
 	pastMaxSize  = 64 * 1024
-	pastMaxCount = 1 << 53 // the largest count an entry holds, so that adding two never overflows
+	pastMaxCount = 1 << 53 // adding two never overflows
 	dayLayout    = "2006-01-02"
 )
 
-// errPastUnread is a file of past months or days that is there and could not be read; errPastNewer
-// is one that a newer host wrote. readKept puts "the past months" or "the past days" before them.
+// A file that gives one of these stays as it is. readKept puts what the file holds before them.
 var (
 	errPastUnread = errors.New("could not be read")
 	errPastNewer  = errors.New("were written by a newer version, and stay as they are")
@@ -39,9 +36,9 @@ var (
 
 // PastMonth is what was shared in one cap period that has ended.
 type PastMonth struct {
-	PeriodStart int64  `json:"periodStart"` // unix seconds: the period start it was counted with
-	From        string `json:"from"`        // local date, YYYY-MM-DD: the first day counted
-	To          string `json:"to"`          // local date: the period's last day
+	PeriodStart int64  `json:"periodStart"` // unix seconds
+	From        string `json:"from"`        // the first day counted, YYYY-MM-DD
+	To          string `json:"to"`          // the period's last day
 	InKB        int64  `json:"inKB"`
 	OutKB       int64  `json:"outKB"`
 	Conn        int64  `json:"connections"`
@@ -50,18 +47,15 @@ type PastMonth struct {
 // pastRecord is what past-months.json holds.
 type pastRecord struct {
 	Version     int         `json:"version"`
-	PeriodStart int64       `json:"periodStart"` // the period that is running, as state.json has it
+	PeriodStart int64       `json:"periodStart"` // the running period's, as in state.json
 	CapDay      int         `json:"capDay"`
 	From        string      `json:"from"`   // the first day counted in it
 	Months      []PastMonth `json:"months"` // oldest first
 }
 
-// PastPath is the file of past months that goes with the state.json at statePath.
 func PastPath(statePath string) string { return filepath.Join(filepath.Dir(statePath), pastName) }
 
-// readKept reads a file beside state.json that holds what is over (what names it in errors) into v:
-// found is false when there is none. The errors errPastUnread and errPastNewer are the ones that
-// leave the file as it is.
+// readKept reads a file beside state.json into v; what names it in errors. found is false without one.
 func readKept(path, what string, version int, v any) (found bool, err error) {
 	f, err := os.Open(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -92,8 +86,7 @@ func readKept(path, what string, version int, v any) (found bool, err error) {
 	return true, nil
 }
 
-// readPast reads past-months.json. A missing file is no months and no error; one that cannot be
-// used is no months and an error that says so (readKept), for the host to log.
+// readPast reads past-months.json. A missing file is no months and no error.
 func readPast(path string) (pastRecord, error) {
 	var r pastRecord
 	found, err := readKept(path, "past months", pastVersion, &r)
@@ -106,7 +99,7 @@ func readPast(path string) (pastRecord, error) {
 	seen := map[[2]string]bool{}
 	for _, m := range r.Months {
 		days := [2]string{m.From, m.To}
-		// the days are the labels on the metrics page, where a pair given twice would fail the whole page
+		// the days are labels on the metrics page, where a pair given twice fails the whole page
 		if seen[days] || m.PeriodStart <= 0 || !isDay(m.From) || !isDay(m.To) || m.From > m.To ||
 			min(m.InKB, m.OutKB, m.Conn) < 0 || max(m.InKB, m.OutKB, m.Conn) > pastMaxCount {
 			return pastRecord{}, errors.New("the file of past months has values out of range")
@@ -122,14 +115,13 @@ func isDay(s string) bool {
 	return err == nil && dayPattern.MatchString(s)
 }
 
-// periodDay is local midnight on the first day of the period that has this start, in loc, even
-// when the start was counted in another time zone (up to a day and a half away).
+// periodDay is local midnight on the period's first day, in loc. The start may have been counted in
+// another time zone, up to a day and a half away.
 func periodDay(start int64, capDay int, loc *time.Location) time.Time {
 	return PeriodStart(time.Unix(start, 0).In(loc).Add(36*time.Hour), capDay)
 }
 
-// firstDay is the first day counted in the running period when no file says it: the period's
-// first day, or the day the totals were first made if that is later. Caller holds mu.
+// firstDay is the first day counted in the running period when no file says it. Caller holds mu.
 func (l *Ledger) firstDay(loc *time.Location) string {
 	first := periodDay(l.t.PeriodStart, l.t.CapDay, loc).Format(dayLayout)
 	if l.since > 0 {
@@ -140,9 +132,8 @@ func (l *Ledger) firstDay(loc *time.Location) string {
 	return first
 }
 
-// setPast takes what readPast gave, for the totals the ledger has: at start, before they are
-// rolled forward, and again at a Save once a file that could not be read then can be. Months that
-// ended meanwhile are added to the file's. Caller holds mu, or is the only one to have the ledger.
+// setPast takes what readPast gave: at the start, or at a Save once the file can be read. Months that
+// ended meanwhile are added. Caller holds mu, or is the only one to have the ledger.
 func (l *Ledger) setPast(r pastRecord, err error, loc *time.Location) {
 	l.pastUnread, l.pastKeep = errors.Is(err, errPastUnread), errors.Is(err, errPastNewer)
 	l.pastDirty = true
@@ -164,8 +155,7 @@ func (l *Ledger) setPast(r pastRecord, err error, loc *time.Location) {
 	l.from, l.pastDirty = r.From, len(ended) > 0
 }
 
-// endPeriod keeps the running period's totals as a past month. Called by roll before it starts
-// the next period. Caller holds mu.
+// endPeriod keeps the running period's totals as a past month. Caller holds mu.
 func (l *Ledger) endPeriod(loc *time.Location) {
 	if l.t.MonthInKB == 0 && l.t.MonthOutKB == 0 && l.t.MonthConn == 0 {
 		return
@@ -179,13 +169,12 @@ func (l *Ledger) endPeriod(loc *time.Location) {
 	l.enter(m)
 }
 
-// enter puts m among the months that have ended. Caller holds mu, or is the only one to have the
-// ledger.
+// enter puts m among the months that have ended. Caller as for setPast.
 func (l *Ledger) enter(m PastMonth) {
 	m.InKB, m.OutKB, m.Conn = min(m.InKB, pastMaxCount), min(m.OutKB, pastMaxCount), min(m.Conn, pastMaxCount)
 	for i := range l.past {
 		p := &l.past[i]
-		if p.PeriodStart == m.PeriodStart { // already entered, and state.json was not written after it
+		if p.PeriodStart == m.PeriodStart { // entered before, but state.json was not written after it
 			p.InKB, p.OutKB, p.Conn = max(p.InKB, m.InKB), max(p.OutKB, m.OutKB), max(p.Conn, m.Conn)
 			return
 		}
@@ -201,24 +190,22 @@ func (l *Ledger) enter(m PastMonth) {
 	}
 }
 
-// Past returns the months that are over, oldest first.
+// Past returns the months whose last day is over, oldest first.
 func (l *Ledger) Past(now time.Time) []PastMonth {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.roll(now)
 	var over []PastMonth
 	for _, m := range l.past {
-		if m.To < l.t.Day { // YYYY-MM-DD strings compare in date order
+		if m.To < l.t.Day {
 			over = append(over, m)
 		}
 	}
 	return over
 }
 
-// readPastAgain tries once more to read a file of past months that could not be read before.
-// While it still cannot be read nothing changes, and that is not a failed save: nothing is
-// written to it meanwhile (pastData), and the host has said so once (PuddleJumper#273). Once it
-// can be read, what the reading said is kept for the host to log (TakePastNote).
+// readPastAgain tries once more to read a file that could not be read. If it still cannot be, that is
+// not a failed save: nothing is written to it (pastData), and the host has said so once.
 func (l *Ledger) readPastAgain(statePath string) {
 	l.mu.Lock()
 	unread := l.pastUnread
@@ -236,15 +223,14 @@ func (l *Ledger) readPastAgain(statePath string) {
 	l.mu.Unlock()
 }
 
-// PastUnread says whether the file of past months is there and cannot be read yet.
 func (l *Ledger) PastUnread() bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.pastUnread
 }
 
-// TakePastNote gives, once, what happened when a file of past months that could not be read was
-// read at last: ok is false when there is nothing new; err is nil when the months were taken.
+// TakePastNote gives, once, the outcome when a file that could not be read was read at last. ok is
+// false when there is nothing new.
 func (l *Ledger) TakePastNote() (err error, ok bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -253,13 +239,18 @@ func (l *Ledger) TakePastNote() (err error, ok bool) {
 	return err, ok
 }
 
-// pastData is what past-months.json is to hold, or nil when it is not to be written: nothing
-// changed, or the file there is to stay as it is. Caller holds mu.
+// pastData is what past-months.json is to hold, or nil when it is not to be written. Caller holds mu.
 func (l *Ledger) pastData() ([]byte, error) {
 	if !l.pastDirty || l.pastUnread || l.pastKeep {
 		return nil, nil
 	}
-	r := pastRecord{Version: pastVersion, PeriodStart: l.t.PeriodStart, CapDay: l.t.CapDay, From: l.from, Months: append([]PastMonth{}, l.past...)}
+	r := pastRecord{
+		Version:     pastVersion,
+		PeriodStart: l.t.PeriodStart,
+		CapDay:      l.t.CapDay,
+		From:        l.from,
+		Months:      append([]PastMonth{}, l.past...),
+	}
 	data, err := json.MarshalIndent(r, "", "  ")
 	if err != nil {
 		return nil, err
@@ -268,7 +259,6 @@ func (l *Ledger) pastData() ([]byte, error) {
 	return append(data, '\n'), nil
 }
 
-// writePast writes past-months.json, when there is something to write.
 func (l *Ledger) writePast(statePath string, data []byte) error {
 	if data == nil {
 		return nil

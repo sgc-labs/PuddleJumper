@@ -16,22 +16,16 @@ import (
 	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/ptutil/safelog"
 )
 
-// Log path for everything the library and the host print:
-//
-//	log -> safelog.LogScrubber (addresses become [scrubbed]) -> logSink -> cappedFile
-//
-// logSink reads a few fixed prefixes to track whether the broker and bridge answer (the
-// library has no events for those). It then writes a filtered copy without SDP dumps,
-// indented continuation lines or pion candidate lines. cappedFile keeps at most two files
-// of maxLogSize: snowflake.log and snowflake.log.1.
+// Everything the library and the host print goes through safelog.LogScrubber, where addresses become
+// [scrubbed], then logSink, then cappedFile. logSink also reads a few fixed prefixes to learn whether
+// the broker and the bridge answer, as the library has no events for those.
 
 const (
-	maxLogSize    = 1 << 20 // 1 MB
+	maxLogSize    = 1 << 20
 	maxLogLineLen = 1000
 )
 
-// cappedFile is an append-only file that, before passing max bytes, is renamed to
-// <path>.1 (replacing the older one) and started again.
+// cappedFile is a log of at most max bytes. A full one becomes <path>.1, in place of the older one.
 type cappedFile struct {
 	mu     sync.Mutex
 	path   string
@@ -39,7 +33,7 @@ type cappedFile struct {
 	f      *os.File
 	size   int64
 	closed bool
-	off    bool // keeping nothing (KeepLogs=0): no file is open, and what is written goes nowhere
+	off    bool // KeepLogs=0: no file is open, and writes go nowhere
 }
 
 func openCappedFile(path string, max int64) (*cappedFile, error) {
@@ -50,10 +44,8 @@ func openCappedFile(path string, max int64) (*cappedFile, error) {
 	return c, nil
 }
 
-// newCappedFile is openCappedFile for a log that may be switched off: when it is, nothing
-// is created or opened, so a folder that holds no log stays so. One that cannot be opened now
-// (a folder has its name, another program holds it) comes back with the error and is opened by
-// the first write that can: what is written before that is lost, and sharing goes on.
+// newCappedFile opens nothing when keep is off. A file that cannot be opened now comes back with the
+// error, and the first write that can opens it: a missing log must not stop sharing.
 func newCappedFile(path string, max int64, keep bool) (*cappedFile, error) {
 	if !keep {
 		return &cappedFile{path: path, max: max, off: true}, nil
@@ -65,15 +57,14 @@ func newCappedFile(path string, max int64, keep bool) (*cappedFile, error) {
 	return c, err
 }
 
-// setKeep switches the log off (the file is closed at once, so it can be deleted, and what is
-// written afterwards goes nowhere) or on again (the file is opened by the next write, and
-// adds to what is there).
+// setKeep switches the log off or on. Off closes the file at once, so that it can be deleted. On, the
+// next write opens it.
 func (c *cappedFile) setKeep(keep bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.off = !keep
 	if !keep && c.f != nil {
-		_ = c.f.Close() // the log is off: there is nowhere to say it
+		_ = c.f.Close() // there is nowhere to say it
 		c.f = nil
 	}
 }
@@ -93,7 +84,7 @@ func (c *cappedFile) open() error {
 
 func (c *cappedFile) rotate() error {
 	if c.f != nil {
-		_ = c.f.Close() // the log goes on in a new file all the same
+		_ = c.f.Close() // the log goes on in a new file
 		c.f = nil
 	}
 	if err := os.Rename(c.path, c.path+".1"); err != nil && !os.IsNotExist(err) {
@@ -115,7 +106,7 @@ func (c *cappedFile) Write(p []byte) (int, error) {
 		p = p[:c.max]
 	}
 	if c.f == nil {
-		if err := c.open(); err != nil { // after being switched off, or a rotation that could not reopen
+		if err := c.open(); err != nil {
 			return 0, err
 		}
 	}
@@ -141,13 +132,12 @@ func (c *cappedFile) Close() error {
 	return err
 }
 
-// laterLineIndent starts every line of a message after its first, in the file.
+// laterLineIndent starts every line of a message after its first.
 const laterLineIndent = "  "
 
 var logTimestamp = regexp.MustCompile(`^[0-9]{4}/[0-9]{2}/[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2} `)
 
-// Lines left out of the file: the headers of multi-line SDP dumps (their bodies are
-// indented and dropped as continuation lines) and pion's candidate chatter.
+// dropPrefixes are the headers of multi-line SDP dumps, whose indented bodies Write drops.
 var dropPrefixes = []string{
 	"Answer:", "Received offer from broker:", "Probetest offer:", "Probetest answer:",
 }
@@ -160,11 +150,8 @@ type logSink struct {
 	now func() time.Time
 }
 
-// Write takes the text of one log call, which the scrubber passes on whole. Only the first
-// line feeds the broker and bridge state. Later lines may carry client or network text
-// (pion repeats bad SDP input in its errors), so they never count and are written
-// indented. Puddle Jumper's troubleshooting record counts only lines that start with a
-// time, so such text cannot pass for one of the host's own lines.
+// Write takes the text of one log call. Lines after the first may carry client or network text, so they
+// are indented, not to pass for the host's own, and never change the state.
 func (s *logSink) Write(p []byte) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -172,7 +159,7 @@ func (s *logSink) Write(p []byte) (int, error) {
 	for i, line := range strings.Split(string(p), "\n") {
 		line = strings.TrimRight(line, "\r")
 		if line == "" || line[0] == '\t' || line[0] == ' ' {
-			continue // continuation of a multi-line message (SDP bodies)
+			continue // the body of an SDP dump
 		}
 		msg := logTimestamp.ReplaceAllString(line, "")
 		if s.st != nil && i == 0 {
@@ -181,8 +168,7 @@ func (s *logSink) Write(p []byte) (int, error) {
 		if dropLine(msg) {
 			continue
 		}
-		// the scrubber already ran; this second pass costs little and covers any writer
-		// that reached the sink some other way
+		// again, for a writer that reached the sink without the scrubber
 		line = string(safelog.Scrub([]byte(line)))
 		if len(line) > maxLogLineLen {
 			line = line[:maxLogLineLen] + "..."
@@ -210,16 +196,18 @@ func dropLine(msg string) bool {
 	return strings.Contains(msg, "Removed candidate") || strings.Contains(msg, "a=candidate")
 }
 
-// The whole lines upstream's proxy/lib (v2.15.5) prints when the broker or the NAT probe
-// answers with an HTTP status other than 200 (SignalingServer.Post's error, wrapped by
-// runSession, the answer path, Start's NAT check and the periodic NAT retest). Each can
-// leave a connection open in the library (host.go). They are matched whole, from start to end, so a
-// line that only quotes this text (an error repeating a client's input) is not counted.
+// What upstream's proxy/lib (v2.15.5) prints for an HTTP status other than 200, which can leave a
+// connection open in it (host.go). Matched whole: a line that quotes a client's input must not count.
 var httpErrorLines = []*regexp.Regexp{
 	regexp.MustCompile(`^Error polling broker: remote returned status code [0-9]{3}$`),
-	regexp.MustCompile(`^error sending answer to client through broker: error sending answer to broker: remote returned status code [0-9]{3}$`),
-	regexp.MustCompile(`^Error checking NAT type: an error occurred during connectivity evaluation with (strict|moderate) connectivity helper: Error polling probe: remote returned status code [0-9]{3}$`),
-	regexp.MustCompile(`^Periodic probetest failed: an error occurred during connectivity evaluation with (strict|moderate) connectivity helper: Error polling probe: remote returned status code [0-9]{3}, retaining current NAT type: [a-z]+$`),
+	regexp.MustCompile(`^error sending answer to client through broker: ` +
+		`error sending answer to broker: remote returned status code [0-9]{3}$`),
+	regexp.MustCompile(`^Error checking NAT type: an error occurred during connectivity evaluation ` +
+		`with (strict|moderate) connectivity helper: ` +
+		`Error polling probe: remote returned status code [0-9]{3}$`),
+	regexp.MustCompile(`^Periodic probetest failed: an error occurred during connectivity evaluation ` +
+		`with (strict|moderate) connectivity helper: ` +
+		`Error polling probe: remote returned status code [0-9]{3}, retaining current NAT type: [a-z]+$`),
 }
 
 func isHTTPErrorLine(msg string) bool {

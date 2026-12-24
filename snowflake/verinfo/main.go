@@ -1,15 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 
-// Command verinfo writes the Windows version information of sgc-snowflake.exe (issue
-// sgc-labs/PuddleJumper#99) as a resource object, rsrc_windows_amd64.syso, that go build links
-// into the program in snowflake\host. snowflake\build.ps1 runs it before each of its two builds
-// and deletes the file after; nothing else uses it.
+// Command verinfo writes the Windows version information of sgc-snowflake.exe as a resource object,
+// which go build links into the program. snowflake\build.ps1 runs it before each build.
 //
-// The version is the program's own, not Puddle Jumper's, so that the pinned hash does not change
-// at every release: the Tor Project's Snowflake version from host\go.mod, then the host's own
-// hostVersion from host\host.go as a fourth number. The output holds nothing from the clock:
-// tc-hib/winres writes every time stamp as zero and sorts what it writes.
+// The version is the program's own, not Puddle Jumper's, so that the pinned hash does not change at
+// every release. Nothing in the output comes from the clock.
 package main
 
 import (
@@ -31,8 +27,8 @@ const (
 	objectName     = "rsrc_windows_amd64.syso"
 )
 
-// The strings Windows shows in the program's Properties and in Task Manager. The other
-// programs of Puddle Jumper give the same company, product and copyright (Directory.Build.props).
+// Windows shows these in the program's Properties and in Task Manager. Company, product and copyright
+// are the same as in Directory.Build.props.
 var details = [][2]string{
 	{version.CompanyName, "SGC Labs"},
 	{version.ProductName, "Puddle Jumper"},
@@ -47,7 +43,7 @@ var (
 	hostLine     = regexp.MustCompile(`(?m)^\s*hostVersion\s*=\s*"(\d{1,5})"`)
 )
 
-// versions reads the Snowflake version from go.mod and hostVersion from host.go, in hostDir.
+// versions reads the Snowflake version from go.mod and hostVersion from host.go.
 func versions(hostDir string) (product, file string, err error) {
 	mod, err := os.ReadFile(filepath.Join(hostDir, "go.mod"))
 	if err != nil {
@@ -75,7 +71,6 @@ func versions(hostDir string) (product, file string, err error) {
 	return product, product + "." + string(hv[0][1]), nil
 }
 
-// object makes the resource object's bytes.
 func object(product, file string) ([]byte, error) {
 	vi := version.Info{}
 	for _, d := range details {

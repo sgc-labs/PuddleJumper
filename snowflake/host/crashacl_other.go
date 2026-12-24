@@ -7,7 +7,7 @@ package main
 
 import "os"
 
-// Elsewhere (a developer's build) a crash log is the owner's alone; see crashacl_windows.go.
+// In a developer's build a crash log is its owner's alone.
 
 func openPrivate(path string) (*os.File, error) {
 	return os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)

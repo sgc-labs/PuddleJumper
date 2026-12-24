@@ -17,11 +17,9 @@ const dnsNoSuchName = windows.Errno(9003)
 // dnsFreeRecordList is DnsFreeRecordList (DNS_FREE_TYPE, windns.h): the whole list at once.
 const dnsFreeRecordList = 1
 
-// dnsTreatAsFQDN is DNS_QUERY_TREAT_AS_FQDN (windns.h): only this name, and never the same with
-// a company's own ending after it. No test covers it: that takes a PC with such an ending.
+// dnsTreatAsFQDN is DNS_QUERY_TREAT_AS_FQDN (windns.h): never the name with a company's own ending.
 const dnsTreatAsFQDN = 0x1000
 
-// lookUpBroker asks Windows for the broker's IPv4 and IPv6 addresses.
 func lookUpBroker() nameAnswer {
 	return lookUp(brokerName(), dnsAddresses)
 }
@@ -39,9 +37,8 @@ func lookUp(name string, ask func(name string, qtype uint16) ([]netip.Addr, erro
 	return judgeName(all, sure)
 }
 
-// dnsAddresses asks through DnsQuery, not Go's resolver: that one uses getaddrinfo, which leaves
-// 0.0.0.0 and :: out and reports "no data", and those are what most filters answer. Both ask the
-// same Windows service, with its cache and the hosts file.
+// dnsAddresses asks through DnsQuery. Go's resolver uses getaddrinfo, which leaves out 0.0.0.0 and ::,
+// and those are what most filters answer.
 func dnsAddresses(name string, qtype uint16) ([]netip.Addr, error) {
 	var list *windows.DNSRecord
 	err := windows.DnsQuery(name, qtype, dnsTreatAsFQDN, nil, &list, nil)
@@ -63,7 +60,7 @@ func dnsAddresses(name string, qtype uint16) ([]netip.Addr, error) {
 		if int(r.Length) != size {
 			continue
 		}
-		// the address as it is sent, first byte first (DNS_A_DATA, DNS_AAAA_DATA)
+		// in network byte order (DNS_A_DATA, DNS_AAAA_DATA)
 		if a, ok := netip.AddrFromSlice(unsafe.Slice((*byte)(unsafe.Pointer(&r.Data[0])), size)); ok {
 			addrs = append(addrs, a)
 		}

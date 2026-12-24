@@ -10,25 +10,20 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-// summaryValue is the value's name in the service's Parameters key, which is where Windows has a
-// service keep its own data (Microsoft Learn, "Tutorial: Create a Windows service app" and
-// "HKLM\SYSTEM\CurrentControlSet\Services Registry Tree"). Set-up makes the key and lets this
-// service alone, by its own identity, set values in it; every account may read it, and Windows
-// removes it with the service. Nothing in the key decides anything: the service never reads it,
-// and no other program should trust it for more than numbers to show.
+// summaryValue is in the service's Parameters key, where Windows has a service keep its own data. Every
+// account may read it. The service never does, and nothing may decide by it.
 const summaryValue = "Summary"
 
-// waitingValue is the name of the value beside it that says why sharing waits (waiting.go). The
-// right to set values in the key is also the one to delete them (Microsoft Learn, RegDeleteValueW).
+// waitingValue says why sharing waits (waiting.go). The right to set values is also the one to delete
+// them.
 const waitingValue = "Waiting"
 
 func summaryKey(service string) string {
 	return `SYSTEM\CurrentControlSet\Services\` + service + `\Parameters`
 }
 
-// registrySummary writes the lines to the value in the key at path under root, in one call, so a
-// reader sees the old lines or the new ones. The key is never made here: without it, as after an
-// older set-up, the write fails and the host goes on.
+// registrySummary writes the lines in one call, so a reader sees the old ones or the new ones. Without
+// the key, which only set-up makes, the write fails.
 func registrySummary(root registry.Key, path string) func(lines []string) error {
 	return func(lines []string) error {
 		k, err := registry.OpenKey(root, path, registry.SET_VALUE)
@@ -40,8 +35,7 @@ func registrySummary(root registry.Key, path string) func(lines []string) error 
 	}
 }
 
-// registryWaiting is registrySummary for the reason; no lines delete the value. One that is not
-// there, or whose key is not, is as good as deleted.
+// registryWaiting is registrySummary for the reason; no lines delete the value.
 func registryWaiting(root registry.Key, path string) func(lines []string) error {
 	return func(lines []string) error {
 		k, err := registry.OpenKey(root, path, registry.SET_VALUE)

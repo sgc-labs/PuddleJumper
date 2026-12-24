@@ -9,13 +9,11 @@ import (
 	"strings"
 )
 
-// leftoverNames are the first parts of the passing names the host writes its files under before each
-// takes its own (writeReplacing, writeReplace); all end in .tmp.
+// leftoverNames begin the names of the temporary files (writeReplacing, writeReplace). All end in .tmp.
 var leftoverNames = []string{".state-", ".totals-since-", ".past-months-", ".past-days-", ".status-key-", ".crash-"}
 
-// clearLeftovers deletes the passing files that a host which ended in the middle of a write left in
-// the data folder. Call it before anything is written there. One that cannot be deleted does no harm
-// and waits for the next start.
+// clearLeftovers deletes the temporary files of a host that ended in the middle of a write. Call it
+// before anything is written to the folder.
 func clearLeftovers(dataDir string) {
 	files, err := os.ReadDir(dataDir)
 	if err != nil {

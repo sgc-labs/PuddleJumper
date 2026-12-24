@@ -15,18 +15,15 @@ import (
 	"golang.org/x/net/proxy"
 )
 
-// The data cap counts both sides of what the PC relays for people: the WebRTC side and the
-// WebSocket side to the Tor bridge. This file counts the bridge side on the connection the
-// library dials to the bridge, and leaves out the library's bridge reachability check.
+// The data cap counts both sides of what the PC relays. This file counts the side to the Tor bridge, on
+// the connections the library dials, and leaves out the library's check that the bridge can be reached.
 // See docs/snowflake-host-design-notes.md, "Counting bridge traffic".
 
-// bridgeCounter holds the bytes read from and written to the bridge since they were last
-// taken.
+// bridgeCounter holds the bytes read from and written to the bridge since the last take.
 type bridgeCounter struct {
 	in, out atomic.Int64
 }
 
-// take returns what was counted since the last take, and starts again from zero.
 func (c *bridgeCounter) take() (in, out int64) {
 	return c.in.Swap(0), c.out.Swap(0)
 }
@@ -36,30 +33,27 @@ var bridgeBytes bridgeCounter
 
 var countBridgeOnce sync.Once
 
-// countBridgeTraffic makes the library's WebSocket dialer count what it moves, and
-// hold it to the speed limit (ratelimit.go). It is called
-// once, before any run starts (NewHost).
+// countBridgeTraffic counts and limits what the library's dialer moves. Call it before any run starts.
 func countBridgeTraffic() {
 	countBridgeOnce.Do(func() {
 		countDialer(websocket.DefaultDialer, &bridgeBytes, bridgeLimit)
 	})
 }
 
-// countDialer makes d count what its connections move into c and hold it to l, the library's
-// checks left out.
 func countDialer(d *websocket.Dialer, c *bridgeCounter, l *rateLimiter) {
 	d.Proxy = noteCheck(d.Proxy)
 	d.NetDialContext = countingDial(c, l, (&net.Dialer{}).DialContext)
 }
 
-// checkMost is the most a connection taken for the library's check may carry, both ways
-// together, and still be left out. A check is a TLS and a WebSocket handshake, about 7 KB.
+// checkMost is the most a connection taken for the library's check may carry, both ways together, and not
+// count. A check is a TLS and a WebSocket handshake, about 7 KB.
 const checkMost = 32 << 10
 
-// checkScheme is the scheme of checkProxy. No address the library dials has it.
+// checkScheme is one that no address the library dials has.
 const checkScheme = "sgc-bridge-check"
 
-// checkProxy is not a proxy: it is how noteCheck tells the dial that it is the library's check.
+// checkProxy is not a proxy. gorilla looks its scheme up in golang.org/x/net/proxy, which gives
+// checkDialer: that is how noteCheck tells the dial that it is the library's check.
 var checkProxy = &url.URL{Scheme: checkScheme}
 
 func init() {
@@ -68,10 +62,9 @@ func init() {
 	})
 }
 
-// checkKey marks the context of the check's dial for countingDial.
 type checkKey struct{}
 
-// checkDialer dials straight to the address it is given, with the context marked.
+// checkDialer dials straight to the address, with the context marked for countingDial.
 type checkDialer struct{ forward proxy.Dialer }
 
 func (d checkDialer) Dial(network, addr string) (net.Conn, error) {
@@ -85,13 +78,8 @@ func (d checkDialer) DialContext(ctx context.Context, network, addr string) (net
 	return d.forward.Dial(network, addr) // not marked: the connection counts
 }
 
-// noteCheck wraps a dialer's Proxy function, the one place that sees the requested address,
-// and marks the dials of the library's check. The library adds client_ip to a person's bridge
-// URL (connectToRelay); the check has none. A person whose address WebRTC did not supply has
-// none either, so checkConn is what keeps their data counted.
-//
-// gorilla passes Proxy's result to golang.org/x/net/proxy, which looks up its scheme among
-// registered dialers. A check that goes through a real proxy is not marked, so it counts.
+// noteCheck takes a dial without client_ip in its URL for the library's check. A person whose address
+// WebRTC did not supply has none either, so checkConn is what keeps their data counted.
 func noteCheck(next func(*http.Request) (*url.URL, error)) func(*http.Request) (*url.URL, error) {
 	return func(req *http.Request) (*url.URL, error) {
 		if next != nil {
@@ -106,9 +94,12 @@ func noteCheck(next func(*http.Request) (*url.URL, error)) func(*http.Request) (
 	}
 }
 
-// countingDial wraps dial so that every connection it makes counts its bytes into c and
-// waits for l, those of the library's check only once they are more than a check's.
-func countingDial(c *bridgeCounter, l *rateLimiter, dial func(ctx context.Context, network, addr string) (net.Conn, error)) func(ctx context.Context, network, addr string) (net.Conn, error) {
+// countingDial makes the connections of dial count into c and wait for l.
+func countingDial(
+	c *bridgeCounter,
+	l *rateLimiter,
+	dial func(ctx context.Context, network, addr string) (net.Conn, error),
+) func(ctx context.Context, network, addr string) (net.Conn, error) {
 	return func(ctx context.Context, network, addr string) (net.Conn, error) {
 		conn, err := dial(ctx, network, addr)
 		if err != nil {
@@ -146,9 +137,8 @@ func (cc *countingConn) Write(p []byte) (int, error) {
 	return n, err
 }
 
-// checkConn is a connection taken for the library's check. It keeps its bytes to itself until
-// they are more than checkMost; then it was no check, and all of them count, as does the rest,
-// which the speed limit holds too.
+// checkConn is a connection taken for the library's check. Past checkMost it was none: all it moved
+// counts, and the speed limit holds the rest.
 type checkConn struct {
 	*heldConn
 	c *bridgeCounter
@@ -198,17 +188,8 @@ func (cc *checkConn) add(in, out int64) bool {
 	return cc.counts
 }
 
-// relayTraffic turns one traffic report into the bytes this PC received and sent.
-// toPeopleKB and fromPeopleKB come from the library's report, in KB: InboundBytes is data
-// sent to people, OutboundBytes is data they sent. bridgeIn and bridgeOut are the bridge
-// connection's bytes over the same period. Bridge data goes out to people, and people's
-// data goes out to the bridge, so:
-//
-//	received = from people + from bridge
-//	sent     = to people + to bridge
-//
-// Each people-side figure is at least the bridge bytes of the same data. Negative values
-// count as zero.
+// relayTraffic turns one traffic report into the bytes this PC received and sent. What comes from the
+// bridge goes to people, and the other way round. The report rounds down, so the bridge's count is the least.
 func relayTraffic(toPeopleKB, fromPeopleKB, bridgeIn, bridgeOut int64) (in, out int64) {
 	toPeople := max(max(toPeopleKB, 0)*1000, max(bridgeIn, 0))
 	fromPeople := max(max(fromPeopleKB, 0)*1000, max(bridgeOut, 0))

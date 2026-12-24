@@ -15,27 +15,20 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// Crash logs get their own access list, not the data folder's (see crashlog.go).
-// Administrators and SYSTEM get full control. The service gets read, write and delete.
-// No one else gets access, not even the account that set sharing up, which can read the data folder.
-// The list is protected, so nothing is inherited from the folder. OWNER RIGHTS limits
-// the file's owner to reading the list.
-//
-// "The service" is its own service SID (S-1-5-80- plus five numbers), which
-// sc sidtype unrestricted puts in the token. The data folder's list uses the same SID.
-// Run as a plain program (tests, a developer), the token has no such SID, so the
-// token's user is used instead.
+// A crash log holds raw text until the next start, so it gets a protected access list of its own:
+// Administrators and SYSTEM in full, the service to read, write and delete, and no one else, not even
+// the account that may read the data folder. OWNER RIGHTS keeps the file's owner from changing the list.
+// The service is known by its own SID in the token. Without one (tests, a developer) the user stands in.
 
 const (
 	sidAdministrators = "S-1-5-32-544"
 	sidSystem         = "S-1-5-18"
 	sidOwnerRights    = "S-1-3-4"
-	// the data folder's rights for the service (SnowflakeSetupPieces.DataSddl): read, write
-	// and delete, but not changing the access list
+	// read, write and delete, but not changing the access list, as the service has in the data folder
 	crashSelfRights = "0x1301bf"
 )
 
-// crashSelf is the SID (or SIDs) that stands for this process in a crash log's list.
+// crashSelf is the SIDs that stand for this process in a crash log's list.
 var crashSelf = sync.OnceValues(func() ([]string, error) {
 	tok, err := windows.OpenCurrentProcessToken()
 	if err != nil {
@@ -63,7 +56,6 @@ var crashSelf = sync.OnceValues(func() ([]string, error) {
 	return sids, nil
 })
 
-// privateAttributes gives the security attributes a new crash log is created with.
 func privateAttributes() (*windows.SecurityAttributes, error) {
 	self, err := crashSelf()
 	if err != nil {
@@ -84,14 +76,12 @@ func privateAttributes() (*windows.SecurityAttributes, error) {
 	return sa, nil
 }
 
-// openPrivate opens path for appending, creating it with the crash logs' own list if it is
-// not there. An existing file keeps the list it has (see crashlog.go, openCrashLog).
+// openPrivate opens path for appending. A file that is there keeps the list it has (openCrashLog).
 func openPrivate(path string) (*os.File, error) {
 	return createWith(path, windows.FILE_APPEND_DATA|windows.SYNCHRONIZE, windows.OPEN_ALWAYS)
 }
 
-// createPrivateNew creates path, which must not exist, for writing, with the crash logs'
-// own list.
+// createPrivateNew creates path, which must not exist.
 func createPrivateNew(path string) (*os.File, error) {
 	f, err := createWith(path, windows.GENERIC_WRITE, windows.CREATE_NEW)
 	if errors.Is(err, windows.ERROR_FILE_EXISTS) {
@@ -117,8 +107,7 @@ func createWith(path string, access, disposition uint32) (*os.File, error) {
 	return os.NewFile(uintptr(h), path), nil
 }
 
-// isPrivate says whether the file at path has a protected list that names no one but
-// Administrators, SYSTEM, this process (crashSelf) and OWNER RIGHTS.
+// isPrivate says whether path has a protected list that lets in only the accounts of privateAttributes.
 func isPrivate(path string) (bool, error) {
 	self, err := crashSelf()
 	if err != nil {
@@ -143,7 +132,7 @@ func isPrivate(path string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if dacl == nil { // no list at all: everyone may
+	if dacl == nil { // no list: everyone may
 		return false, nil
 	}
 	for i := uint16(0); i < dacl.AceCount; i++ {
@@ -153,7 +142,7 @@ func isPrivate(path string) (bool, error) {
 		}
 		switch ace.Header.AceType {
 		case windows.ACCESS_DENIED_ACE_TYPE:
-			continue // takes away only
+			continue // only takes away
 		case windows.ACCESS_ALLOWED_ACE_TYPE:
 		default:
 			return false, nil

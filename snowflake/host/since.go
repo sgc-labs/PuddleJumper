@@ -12,14 +12,13 @@ import (
 	"time"
 )
 
-// sinceName is the file beside state.json that says when the totals were first made (see the
-// top of this file).
+// sinceName is the file beside state.json that says when the totals were first made.
+// See docs/snowflake-host-design-notes.md, "When counting began".
 const sinceName = "totals-since.json"
 
 const sinceVersion = 1
 
-// sinceRecord is what totals-since.json holds: when the totals were first made, and the
-// CapDay, the period's start and the day they had then.
+// sinceRecord is what totals-since.json holds: the time, and what the totals had then.
 type sinceRecord struct {
 	Version     int    `json:"version"`
 	Created     int64  `json:"created"`     // unix seconds
@@ -28,14 +27,10 @@ type sinceRecord struct {
 	Day         string `json:"day"`         // local date, YYYY-MM-DD
 }
 
-// SincePath is the since-file that goes with the state.json at statePath.
 func SincePath(statePath string) string { return filepath.Join(filepath.Dir(statePath), sinceName) }
 
-// readSince returns the time in the since-file at path if the totals t, as read from
-// state.json, can be the ones it describes; 0 otherwise (see the top of this file). The time
-// may be later than now: Since holds it back until the clock has passed it. drop says the
-// file is there and is never to be used, so it is to be deleted: it is not the one for these
-// totals. One that cannot be read now (another program has it open, say) stays for the next start.
+// readSince returns the time in the since-file, or 0 when it gives none for the totals t. drop says
+// that the file is of other totals and must go; one that cannot be read or is malformed stays.
 func readSince(path string, t Totals, now time.Time) (since int64, drop bool) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -60,8 +55,7 @@ func readSince(path string, t Totals, now time.Time) (since int64, drop bool) {
 	return r.Created, false
 }
 
-// sinceDay says whether the since-file r is well formed, and returns the day it names, in
-// loc.
+// sinceDay checks the values of r and returns the day it names, in loc.
 func sinceDay(r sinceRecord, loc *time.Location) (time.Time, bool) {
 	if r.Version != sinceVersion || r.Created <= 0 || r.CapDay < 1 || r.CapDay > 28 || r.PeriodStart <= 0 ||
 		r.PeriodStart > r.Created || r.Created-r.PeriodStart > 32*24*3600 || !dayPattern.MatchString(r.Day) {
@@ -71,17 +65,14 @@ func sinceDay(r sinceRecord, loc *time.Location) (time.Time, bool) {
 	return day, err == nil
 }
 
-// sinceMatches says whether the totals t can be the ones the well-formed since-file r, made
-// on day, describes: t's day is not before r's, and t's period starts no earlier than the
-// period, for t's CapDay, that holds r's day. The starts are compared by their day, as t's may
-// have been counted in another time zone.
+// sinceMatches says whether t can be the totals that r was made for, carried on since. The starts are
+// compared by their day, as t's may have been counted in another time zone.
 func sinceMatches(r sinceRecord, day time.Time, t Totals) bool {
-	// YYYY-MM-DD strings compare in date order
 	return t.Day >= r.Day && !periodDay(t.PeriodStart, t.CapDay, day.Location()).Before(PeriodStart(day, t.CapDay))
 }
 
-// Since is when the totals were first made (unix seconds), or 0 when that is not known, or
-// while the clock at its last reading is before it.
+// Since is when the totals were first made (unix seconds), or 0 when that is not known or still to
+// come by the PC's clock.
 func (l *Ledger) Since() int64 {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -91,17 +82,13 @@ func (l *Ledger) Since() int64 {
 	return l.since
 }
 
-// RecordSince, for totals this ledger made, writes state.json and then the since-file, so
-// a since-file never describes totals not on disk. It deletes the old since-file first, so
-// if a later step fails the next start gives no time rather than a wrong one. If that
-// delete fails, nothing is written and each Save retries it before writing state.json.
-// It does nothing for totals read from state.json, while a state.json is there that is to stay
-// (kept), or once it has succeeded.
+// RecordSince writes state.json and then the since-file, for totals that this ledger made. The old
+// since-file goes first, so that a step that fails leaves no time rather than a wrong one.
 func (l *Ledger) RecordSince(statePath string) error {
 	l.mu.Lock()
 	made := l.made
 	if made != nil && l.kept() {
-		l.dropSince = l.bad // of the damaged totals: it goes with them, once they may be put aside
+		l.dropSince = l.bad // it is of the damaged totals, and goes with them
 		made = nil
 	}
 	l.mu.Unlock()

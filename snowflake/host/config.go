@@ -12,38 +12,32 @@ import (
 	"strings"
 )
 
-// snowflake.conf is the host's only input besides -config, because the service's command
-// line is fixed. Every value is checked: a number by its range, a switch as 0 or 1, a file name by
-// its pattern, a test address by its host. The parser refuses unknown keys, repeated keys, bytes
-// outside printable ASCII and files over 4 KB.
-//
-// Broker, Relay, Stun and NatProbe are for tests only. They are accepted only with
-// TestRun=1, which then requires all four, and each must point at 127.0.0.1; Stun may name
-// [::1] as well, for people over IPv6. So a proxy can reach only the Tor Project's servers
-// (upstream's defaults) or this PC.
+// snowflake.conf holds the host's settings. Every value is checked, and an unknown or repeated key is
+// refused. Broker, Relay, Stun and NatProbe are for tests only: they need TestRun=1 and must point at
+// this PC, so a proxy can reach only the Tor Project's servers or this PC.
 
 const maxConfigSize = 4096
 
 // Config is the parsed snowflake.conf.
 type Config struct {
-	Capacity       uint   // people at once; 0 = no limit (upstream's default)
-	MetricsPort    int    // loopback port for the metrics page
-	CapGB          int64  // monthly data cap, in and out together; 0 = none
-	CapDay         int    // day of the month the cap starts again (1 to 28)
-	CapSpread      bool   // also stop for the rest of the day at a thirtieth of the cap (see DailyShareKB); only with CapGB > 0
-	RateMbit       int    // the most the PC sends for people, in Mbit/s (ratelimit.go); 0 = no limit
-	PauseOnBattery bool   // pause while the PC runs on battery
-	PauseOnMetered bool   // pause while Windows says the connection is metered (metered.go); off unless the file says so
-	GeoIP          string // file name beside the conf, or "" for none
+	Capacity       uint  // people at once; 0 = no limit
+	MetricsPort    int   // on 127.0.0.1
+	CapGB          int64 // a month, in and out together; 0 = none
+	CapDay         int   // the day the month starts again, 1 to 28
+	CapSpread      bool  // also stop for the day at DailyShareKB
+	RateMbit       int   // the most the PC sends for people; 0 = no limit
+	PauseOnBattery bool
+	PauseOnMetered bool   // while Windows says that the connection is metered
+	GeoIP          string // file name beside the conf, "" for none
 	GeoIPv6        string
 	Enabled        bool
-	KeepLogs       bool // write snowflake.log and crash.log; false sends both nowhere (state.json, the totals, is always kept)
+	KeepLogs       bool // snowflake.log and crash.log; state.json is always kept
 
 	TestRun  bool
-	Broker   string // test only: http://127.0.0.1:<port>/...
-	Relay    string // test only: ws://127.0.0.1:<port>/...
-	Stun     string // test only: stun:127.0.0.1:<port>, and with a comma stun:[::1]:<port> after it
-	NatProbe string // test only: http://127.0.0.1:<port>/...
+	Broker   string // http://127.0.0.1:<port>/...
+	Relay    string // ws://127.0.0.1:<port>/...
+	Stun     string // stun:127.0.0.1:<port>, and ,stun:[::1]:<port> after it for IPv6
+	NatProbe string // http://127.0.0.1:<port>/...
 }
 
 func defaultConfig() Config {
@@ -54,8 +48,7 @@ var (
 	keyPattern  = regexp.MustCompile(`^[A-Za-z0-9]{1,32}$`)
 	uintPattern = regexp.MustCompile(`^(0|[1-9][0-9]{0,8})$`)
 	boolPattern = regexp.MustCompile(`^[01]$`)
-	// A plain file name in the conf's own folder: no separators, no drive, no "..", and not
-	// a Windows device name (CON, NUL, COM1...), which would open a device, not a file.
+	// a plain file name in the conf's own folder; a Windows device name would open a device, not a file
 	fileNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 	deviceName      = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$`)
 	stunPattern     = regexp.MustCompile(`^stun:127\.0\.0\.1:[1-9][0-9]{0,4}(,stun:\[::1\]:[1-9][0-9]{0,4})?$`)
@@ -63,7 +56,6 @@ var (
 
 var testOnlyKeys = map[string]bool{"Broker": true, "Relay": true, "Stun": true, "NatProbe": true}
 
-// ParseConfig parses the bytes of snowflake.conf.
 func ParseConfig(data []byte) (Config, error) {
 	c := defaultConfig()
 	if len(data) > maxConfigSize {
@@ -220,7 +212,7 @@ func setLoopbackURL(dst *string, value string, schemes ...string) error {
 	return fmt.Errorf("must start with %s://", schemes[0])
 }
 
-// Format writes c back as snowflake.conf text (used by the tests).
+// Format writes c back as snowflake.conf text. Only the tests use it.
 func (c Config) Format() string {
 	b := func(v bool) int {
 		if v {
@@ -231,13 +223,13 @@ func (c Config) Format() string {
 	var s strings.Builder
 	fmt.Fprintf(&s, "Capacity=%d\nMetricsPort=%d\nCapGB=%d\nCapDay=%d\nPauseOnBattery=%d\nEnabled=%d\n",
 		c.Capacity, c.MetricsPort, c.CapGB, c.CapDay, b(c.PauseOnBattery), b(c.Enabled))
-	if c.CapSpread { // written only when on, as Puddle Jumper writes it, so a file without it stays as it was
+	if c.CapSpread { // only when on, as Puddle Jumper writes it
 		s.WriteString("CapSpread=1\n")
 	}
-	if c.PauseOnMetered { // the same: written only when on, so a file from before it stays as it was
+	if c.PauseOnMetered {
 		s.WriteString("PauseOnMetered=1\n")
 	}
-	if c.RateMbit > 0 { // the same
+	if c.RateMbit > 0 {
 		fmt.Fprintf(&s, "RateMbit=%d\n", c.RateMbit)
 	}
 	if c.GeoIP != "" {

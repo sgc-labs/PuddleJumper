@@ -17,12 +17,10 @@ import (
 	"strconv"
 )
 
-// countryList holds the IPv4 and IPv6 country lists as compact arrays. It gives the same
-// answers as the Tor Project's geoip package, which this host used before, in far less memory.
-// The proxy library calls it through its GeoIP interface. The host loads it in geoIP().
-// See docs/snowflake-host-design-notes.md, "Compact country lists".
+// countryList holds the country lists as compact arrays. It answers exactly as the Tor Project's geoip
+// package does, in far less memory. See docs/snowflake-host-design-notes.md, "Compact country lists".
 type countryList struct {
-	names []string // distinct country texts; the arrays hold indexes into it
+	names []string // the CC arrays hold indexes into it
 
 	v4Lo, v4Hi []uint32
 	v4CC       []uint16
@@ -31,8 +29,6 @@ type countryList struct {
 	v6CC       []uint16
 }
 
-// loadCountryLists reads the IPv4 list and then the IPv6 list. Any failure returns an error and
-// no list.
 func loadCountryLists(v4Path, v6Path string) (*countryList, error) {
 	l := &countryList{}
 	idx := map[string]uint16{}
@@ -73,9 +69,7 @@ func loadCountryLists(v4Path, v6Path string) (*countryList, error) {
 	return l, nil
 }
 
-// compact copies each array into one of exactly its length: the growing appends of the load
-// leave up to a quarter of each array spare, and the old copies are garbage for the one
-// collection the caller runs after the load.
+// compact drops the spare room that the growing appends left, up to a quarter of each array.
 func (l *countryList) compact() {
 	l.v4Lo = append(make([]uint32, 0, len(l.v4Lo)), l.v4Lo...)
 	l.v4Hi = append(make([]uint32, 0, len(l.v4Hi)), l.v4Hi...)
@@ -86,7 +80,7 @@ func (l *countryList) compact() {
 }
 
 func (l *countryList) countryIndex(idx map[string]uint16, cc []byte) (uint16, error) {
-	if i, ok := idx[string(cc)]; ok { // no allocation: the compiler special-cases map[string(b)]
+	if i, ok := idx[string(cc)]; ok { // no allocation: the compiler special-cases this
 		return i, nil
 	}
 	if len(l.names) >= 1<<16 {
@@ -99,7 +93,6 @@ func (l *countryList) countryIndex(idx map[string]uint16, cc []byte) (uint16, er
 	return i, nil
 }
 
-// parseV4Number is strconv.ParseUint(s, 10, 32), the old package's parse.
 func parseV4Number(b []byte) (uint32, error) {
 	n, err := strconv.ParseUint(string(b), 10, 32)
 	if err != nil {
@@ -108,7 +101,7 @@ func parseV4Number(b []byte) (uint32, error) {
 	return uint32(n), nil
 }
 
-// loadCountryFile reads one list line by line and hands each data line's three fields to add.
+// loadCountryFile hands each data line's three fields to add, which must not keep them.
 func loadCountryFile(path string, add func(lo, hi, cc []byte) error) error {
 	f, err := os.Open(path)
 	if err != nil {
@@ -152,8 +145,7 @@ func loadCountryFile(path string, add func(lo, hi, cc []byte) error) error {
 	return nil
 }
 
-// GetCountryByAddr returns the country of an address and whether the lists had it. It is the
-// proxy library's GeoIP interface.
+// GetCountryByAddr is the proxy library's GeoIP interface.
 func (l *countryList) GetCountryByAddr(ip net.IP) (string, bool) {
 	if v4 := ip.To4(); v4 != nil {
 		k := uint32(v4[0])<<24 | uint32(v4[1])<<16 | uint32(v4[2])<<8 | uint32(v4[3])
@@ -165,8 +157,7 @@ func (l *countryList) GetCountryByAddr(ip net.IP) (string, bool) {
 	}
 	k := ip.To16()
 	if k == nil {
-		// the old package compared nil with every range: less than any 16-byte address, so
-		// never inside one
+		// not an address: in no range, as in the geoip package
 		return "", false
 	}
 	i := sort.Search(len(l.v6Hi), func(i int) bool { return bytes.Compare(k, l.v6Hi[i][:]) <= 0 })

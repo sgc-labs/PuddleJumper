@@ -52,7 +52,13 @@ func TestOnlyOneUpstreamLineAndOneHostVersionAreTaken(t *testing.T) {
 	for _, c := range []struct {
 		upstream, host string
 		ok             bool
-	}{{"2.15.65535", "65535", true}, {"2.15.65536", "7", false}, {"65536.15.4", "7", false}, {"2.99999.4", "7", false}, {"2.15.4", "65536", false}} {
+	}{
+		{"2.15.65535", "65535", true},
+		{"2.15.65536", "7", false},
+		{"65536.15.4", "7", false},
+		{"2.99999.4", "7", false},
+		{"2.15.4", "65536", false},
+	} {
 		write("go.mod", "\t"+upstreamModule+" v"+c.upstream+"\n")
 		write("host.go", "hostVersion = \""+c.host+"\"\n")
 		if p, f, err := versions(dir); (err == nil) != c.ok || (c.ok && (p != c.upstream || f != p+"."+c.host)) {
@@ -61,7 +67,7 @@ func TestOnlyOneUpstreamLineAndOneHostVersionAreTaken(t *testing.T) {
 	}
 }
 
-// the file version is built up, so no four-number literal appears (the repository's personal-data check reads one as an address)
+// Built up, because the repository's personal-data check reads a four-number literal as an address.
 const testProduct, testFile = "2.15.4", testProduct + ".1"
 
 func TestTheObjectIsTheSameEveryTimeAndSaysWhatItShould(t *testing.T) {
