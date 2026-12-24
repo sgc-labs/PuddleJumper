@@ -99,8 +99,8 @@ internal static class RefusalFixes
     /// <summary>How it ends after Save in Settings.</summary>
     internal static ProgressHeadlines Saved { get; } = new("Settings are saved", "Settings were not saved");
 
-    /// <summary>How it ends after Delete logs, when deleting them is all the save does.</summary>
-    internal static ProgressHeadlines LogsDeleted { get; } = new("The logs are deleted", "The logs were not deleted");
+    /// <summary>How it ends after Delete logs, when deleting them is all the save does. They go one at a time and are not put back, so a run that fails may have deleted some.</summary>
+    internal static ProgressHeadlines LogsDeleted { get; } = new("The logs are deleted", "Not all logs were deleted");
 
     /// <summary>How it ends after adding or updating the list of countries.</summary>
     internal static ProgressHeadlines Countries { get; } = new("The list of countries is updated", "The list of countries was not updated");
