@@ -223,6 +223,14 @@ public sealed partial class WindowAccessTests
         Assert.Equal("Not helping right now", peer.GetItemStatus());   // a real pause has the words for a pause again
         w.Apply(null, DateTimeOffset.Now);
         Assert.Equal("Not working", peer.GetItemStatus());
+        // "Working, with a warning" only of sharing that is
+        w.Apply(Running with { BrokerOk = false }, DateTimeOffset.Now);
+        Assert.Equal((SummaryLevel.Warning, "Working, with a warning"), (w.AHero.Level, peer.GetItemStatus()));
+        foreach (SnowflakeSummary said in new[] { SnowflakeSummary.OnButSilent, SnowflakeSummary.SettingsWereReset, SnowflakeSummary.TotalsWereLost })
+        {
+            w.ApplyView(new ProxyView(null, said, ControlAction.None, DateTimeOffset.Now));
+            Assert.Equal((SummaryLevel.Warning, said.Headline), (w.AHero.Level, peer.GetItemStatus()));
+        }
         w.Close();
     });
 

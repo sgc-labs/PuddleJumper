@@ -39,14 +39,15 @@ internal static class RefusalFixes
     /// The window ends by naming the job: <paramref name="headlines"/>, or the ones for the operation (<see cref="HeadlinesFor"/>).
     /// </summary>
     /// <param name="start">Starts sharing once the helper is done, behind the same progress window, which then ends by what the start came to; or null.</param>
-    internal static async Task<ElevatedOutcome> RunWithProgress(Window owner, string helper, string operation, IReadOnlyDictionary<string, JsonElement> args, CancellationToken cancel, ProgressHeadlines? headlines = null, Func<CancellationToken, Task<ControlResult>>? start = null)
+    /// <param name="settingsWereReset">Whether the settings were reset before this run and nobody has saved them since: then nothing is started, whatever the run does.</param>
+    internal static async Task<ElevatedOutcome> RunWithProgress(Window owner, string helper, string operation, IReadOnlyDictionary<string, JsonElement> args, CancellationToken cancel, ProgressHeadlines? headlines = null, Func<CancellationToken, Task<ControlResult>>? start = null, bool settingsWereReset = false)
     {
-        if (TestRun is { } fake) { return await ThenStart(await fake(operation, args), start, cancel); }
+        if (TestRun is { } fake) { return await ThenStart(await fake(operation, args), start, cancel, () => settingsWereReset); }
         RealPc.Counts.Reached(RealPcSeam.ElevatedHelper);   // the real one asks Windows for permission and starts the helper: a test never gets here
         return await ElevatedFlow.RunAsync(owner, async (progress, c) =>
         {
             SettingsResetWatch watch = new(progress);
-            return await ThenStart(await ElevatedLauncher.RunAsync(helper, operation, args, new RunAsHelperStarter(KeepsSupportLog(args)), watch.Report, c, findFix: Find, installAgain: InstallAgain), start, c, () => watch.Seen);
+            return await ThenStart(await ElevatedLauncher.RunAsync(helper, operation, args, new RunAsHelperStarter(KeepsSupportLog(args)), watch.Report, c, findFix: Find, installAgain: InstallAgain), start, c, () => settingsWereReset || watch.Seen);
         },
             cancel, MainWindow.AppName, Apply, headlines ?? HeadlinesFor(operation));
     }
@@ -79,7 +80,7 @@ internal static class RefusalFixes
             ControlResult.Done => outcome,
             // the headline says that sharing did not start; the work before it is done, and trying again would not help
             ControlResult.DidNotStart => outcome with { Result = new ElevatedResult(false, WorkDone, Undone: false) },
-            ControlResult.Changing => outcome with { Result = new ElevatedResult(false, StillOnItsWay, Undone: false) },
+            ControlResult.Changing => outcome with { Note = StillOnItsWay, Headline = NotStartedYet },   // neither started nor failed: the main window says "Starting up"
             _ => outcome with { Result = new ElevatedResult(false, SnowflakeServiceControl.Sentence(result, ControlAction.Start), Undone: false) },
         };
     }
@@ -89,6 +90,9 @@ internal static class RefusalFixes
 
     /// <summary>The same, when Windows has taken the start and the service is still on its way after half a minute.</summary>
     internal const string StillOnItsWay = "Everything else is done. It may still start.";
+
+    /// <summary>The headline over <see cref="StillOnItsWay"/>.</summary>
+    internal const string NotStartedYet = "Sharing has not started yet";
 
     /// <summary>How it ends after Start sharing.</summary>
     internal static ProgressHeadlines StartSharing { get; } = new("Sharing has started", "Sharing did not start");

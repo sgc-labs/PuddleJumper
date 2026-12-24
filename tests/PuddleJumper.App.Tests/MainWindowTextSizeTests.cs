@@ -41,7 +41,7 @@ public sealed class MainWindowTextSizeTests(ITestOutputHelper output)
         PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero),
     };
 
-    /// <summary>A state with the longest headline or the most to say, with a new version's strip or without. While something is wrong with sharing itself the strip waits.</summary>
+    /// <summary>A state with the longest headline or the most to say, with a new version's strip or without.</summary>
     private static PjMain Busiest(bool warning, bool newVersion = true)
     {
         ReleaseNews news = newVersion ? PjUpdates.Found() : PjUpdates.None();
@@ -241,10 +241,8 @@ public sealed class MainWindowTextSizeTests(ITestOutputHelper output)
 
     /// <summary>With a new version's strip (PuddleJumper#21), which takes its room from the picture.</summary>
     [Theory]
-    [InlineData(100)]
-    [InlineData(150)]
-    [InlineData(225)]
-    public void EveryTextSizeIsWholeWithANewVersion(int percent) => Sta.Run(() => OnTheSmallScreen(percent, warning: false, newVersion: true));
+    [MemberData(nameof(Sizes))]
+    public void EveryTextSizeIsWholeWithANewVersion(int percent, bool warning) => Sta.Run(() => OnTheSmallScreen(percent, warning, newVersion: true));
 
     [Fact]
     public void TheWindowDrawnAt225And100InThreeThemes() => Sta.Run(() =>

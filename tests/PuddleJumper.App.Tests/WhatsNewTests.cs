@@ -375,10 +375,13 @@ public sealed class WhatsNewTests
             w.ShowModal = window => { shown = (PjAbout)window; window.Close(); return true; };
             w.Apply(Sharing, Now);
             Looks.ShowOutOfSight(w);   // About is owned by the main window, which must have been shown
+            Assert.True(w.AStrip.Line.First.Focus());
             Click(w.AStrip.Line.First);
             Assert.NotNull(shown);
             Assert.True(shown.OpensWhatsNew);
             Assert.Empty(w.Notice());
+            Looks.Settle(w);
+            Assert.Same(w.AAbout, Looks.Focused(w));   // the note is gone: where What's new still is, not on Stop sharing
             Assert.Equal([V("0.9.2")], written);
         }
         finally

@@ -92,7 +92,7 @@ public sealed partial class TextScaleLayoutTests
         Assert.True(figure.Right < settings.Left && settings.Right < about.Left, $"the bar is not in its order: {figure}, {settings}, {about}");
         Assert.True(middle > figure.Top && middle < figure.Bottom && middle > about.Top && middle < about.Bottom, $"the bar is not one row: {figure}, {settings}, {about}");
         Assert.True(action.Bottom < figure.Top, "the button is not over the bar");
-        Assert.Equal(Frame(w).ActualWidth - 28, action.Right, 0.5);   // the window's margin
+        Assert.Equal(Frame(w).ActualWidth - w.BorderThickness.Right - 28, action.Right, 0.5);   // the window's margin, inside the edge that high contrast draws
         w.Close();
     }));
 

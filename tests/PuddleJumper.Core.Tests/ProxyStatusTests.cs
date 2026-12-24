@@ -252,13 +252,17 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void SettingsThatWereResetAreSaidBeforeAServiceIsPutRight()
+    public void AServiceThatNeedsPuttingRightIsSaidBeforeAResetSoTheWordsAndTheButtonAgree()
     {
         ProxyStatus s = new() { HasShared = () => true };
         s.NoteDetails(new ServiceDetails(Stop: new StopFound(true, null, SettingsReset: true), NoIdentity: true));
         s.NoteStopped(true);
         ProxyView v = s.Observe(null, T.AddSeconds(1), forWindow: true)!;
-        Assert.Equal((SnowflakeSummary.SettingsWereReset.Line, ControlAction.PutRight, false), (v.Summary.Line, v.Action, v.Summary.HasNoSharingHere));   // so Settings is there to check them in
+        Assert.Equal((SnowflakeSummary.NeedsPuttingRight.Line, ControlAction.PutRight), (v.Summary.Line, v.Action));
+        Assert.True(s.WaitsForSettings);   // so that press starts nothing
+        s.NoteDetails(new ServiceDetails(Stop: new StopFound(true, null, SettingsReset: true)));   // put right
+        v = s.Observe(null, T.AddSeconds(2), forWindow: true)!;
+        Assert.Equal((SnowflakeSummary.SettingsWereReset.Line, ControlAction.OpenSettings, false), (v.Summary.Line, v.Action, v.Summary.HasNoSharingHere));   // and Settings is there to check them in
     }
 
     [Fact]

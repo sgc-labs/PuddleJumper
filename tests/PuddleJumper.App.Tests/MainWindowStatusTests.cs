@@ -269,12 +269,17 @@ public sealed class MainWindowStatusTests
     });
 
     /// <summary>A helper's work that is done is not said to be undone, nor that sharing has started.</summary>
-    [Theory]
-    [InlineData(ControlResult.DidNotStart)]
-    [InlineData(ControlResult.Changing)]
-    public async Task AfterPuttingRightAStartThatWasNotTakenLeavesTheWorkDone(ControlResult start)
+    [Fact]
+    public async Task AfterPuttingRightAStartThatIsStillOnItsWayIsNeitherStartedNorFailed()
     {
-        ElevatedOutcome outcome = await RefusalFixes.ThenStart(PutRightDone, _ => Task.FromResult(start), CancellationToken.None);
+        ElevatedOutcome outcome = await RefusalFixes.ThenStart(PutRightDone, _ => Task.FromResult(ControlResult.Changing), CancellationToken.None);
+        Assert.Equal((true, "Sharing has not started yet", "Everything else is done. It may still start."), (outcome.Result.Done, outcome.Headline, outcome.Note));
+    }
+
+    [Fact]
+    public async Task AfterPuttingRightAStartThatWasNotTakenLeavesTheWorkDone()
+    {
+        ElevatedOutcome outcome = await RefusalFixes.ThenStart(PutRightDone, _ => Task.FromResult(ControlResult.DidNotStart), CancellationToken.None);
         Assert.False(outcome.Result.Done);   // so the headline is "Sharing did not start"
         Assert.StartsWith("Everything else is done.", outcome.Result.Reason, StringComparison.Ordinal);
         Assert.DoesNotContain("ry again", outcome.Result.Reason, StringComparison.Ordinal);
@@ -687,6 +692,47 @@ public sealed class MainWindowStatusTests
         w.Close();
     });
 
+    /// <summary>Settings that cannot be read are put right by the helper, which a plain start never asks: the Start sharing that the sentence names goes through it.</summary>
+    [Theory]
+    [InlineData(ElevatedWhy.SettingsNotUsable, true)]
+    [InlineData(ElevatedWhy.Busy, false)]
+    public void AfterSettingsThatCannotBeUsedStartSharingPutsThemRight(ElevatedWhy why, bool putsRight) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        bool stopped = false;
+        PjWindow w = Unnamed(() => new ElevatedOutcome(new ElevatedResult(false, "It could not go ahead.", Undone: true, why), Declined: false), []);
+        DateTimeOffset now = Taken;
+        w.Clock = () => now;
+        w.ReadSharingProgram = _ => Task.FromResult(SharingProgramState.Unknown);   // its folder is closed to this account
+        w.Probe = _ => Task.FromResult(stopped ? ControlResult.NotRunning : ControlResult.Done);
+        Poll(w);
+        Wait(w.OpenSettingsAsync());
+        stopped = true;
+        now += TimeSpan.FromHours(1);   // past the first minutes, and Windows is asked again
+        Poll(w);
+        Assert.Equal("Start sharing", w.AAction.Content);
+        Assert.Equal(putsRight ? SwitchNotes.PutRightHelp : SwitchNotes.StartHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
+        w.Close();
+    });
+
+    /// <summary>An administrator who may not read the settings is shown, after a reset, the ones the reset leaves.</summary>
+    [Fact]
+    public void AfterAResetSettingsNobodyCanReadAreTheOnesTheResetLeaves() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        SnowflakeSettings? shown = null;
+        PjWindow w = Unnamed(() => throw new InvalidOperationException("the helper is not needed"), [], nobody: false);
+        w.Details = (_, _) => Task.FromResult(new ServiceDetails(Closed: true, Stop: new StopFound(true, null, SettingsReset: true)));
+        w.Probe = _ => Task.FromResult(ControlResult.NotRunning);
+        w.ReadSettings = () => null;
+        w.ShowSettings = (settings, _) => shown = settings;
+        Poll(w);
+        Assert.Equal(PjWindow.OpenSettingsLabel, w.AAction.Content);
+        Wait(w.OpenSettingsAsync());
+        Assert.Equal(SnowflakeSetup.StartingSettings, shown);
+        w.Close();
+    });
+
     [Fact]
     public void TheProgressWindowOfARunThatWorkedGivesWayToSettings() => Sta.Run(() =>
     {
@@ -711,9 +757,11 @@ public sealed class MainWindowStatusTests
     });
 
     [Theory]
-    [InlineData(ElevatedWhy.None, false)]
-    [InlineData(ElevatedWhy.Busy, true)]   // worth another try
-    public void SettingsTheHelperCouldNotOpenAreNoLongerOffered(ElevatedWhy why, bool offered) => Sta.Run(() =>
+    [InlineData(ElevatedWhy.AnotherAccountHasSettings, false)]
+    [InlineData(ElevatedWhy.None, true)]   // the others are worth another try
+    [InlineData(ElevatedWhy.Busy, true)]
+    [InlineData(ElevatedWhy.SettingsNotUsable, true)]
+    public void OnlySettingsThatAnotherAccountHasAreNoLongerOffered(ElevatedWhy why, bool offered) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         List<string> did = [];
@@ -837,6 +885,7 @@ public sealed class MainWindowStatusTests
         foreach (ElevatedWhy why in ElevatedReasons.All) { data.Add(ElevatedReasons.Say(why), true); }
         data.Add(ElevatedRunner.NotUnderstood, true);
         data.Add(ElevatedRunner.PutBack, true);
+        data.Add(ElevatedRunner.PutBackButRepairs, false);
         data.Add(ElevatedRunner.Stopped, true);
         data.Add(ElevatedRunner.NotAllPutBack, false);
         data.Add(ElevatedRunner.StoppedNotAllPutBack, false);
@@ -849,8 +898,10 @@ public sealed class MainWindowStatusTests
         data.Add(ElevatedLauncher.UnsupportedAccount, true);        // refused before Windows asks
         data.Add(ElevatedLauncher.RefusedAfterApproval, true);      // the helper ended before it was asked anything
         data.Add(ElevatedLauncher.DidNotStart, true);
-        data.Add(ElevatedLauncher.NoAnswer, true);
+        data.Add(ElevatedLauncher.CouldNotStart, true);
+        data.Add(ElevatedLauncher.ApprovedByAnother, true);
         data.Add(ElevatedLauncher.NotTheHelper, true);
+        data.Add(ElevatedLauncher.FileGone, true);
         data.Add(ElevatedLauncher.LostTouch, false);
         data.Add(ElevatedFlow.DidNotFinish, false);
         return data;
@@ -1106,7 +1157,7 @@ public sealed class MainWindowStatusTests
     {
         // Windows answered ERROR_VIRUS_INFECTED
         int opened = 0;
-        (PjWindow w, _) = Stopped((_, _) => Task.FromResult(ControlResult.ProgramBlocked));
+        (PjWindow w, Action<TimeSpan> pass) = Stopped((_, _) => Task.FromResult(ControlResult.ProgramBlocked));
         bool opens = false;
         w.OpenWindowsSecurity = () => { opened++; return opens; };
         Poll(w);
@@ -1128,6 +1179,10 @@ public sealed class MainWindowStatusTests
         Assert.Equal((PjWindow.CheckAgainLabel, PjWindow.OpenSecurityLabel), (w.AAction.Content, w.ASecond.Content));   // and the look comes next
         Poll(w);
         Assert.Equal(PjWindow.CheckAgainLabel, w.AAction.Content);   // the next look at sharing leaves it so
+        pass(PjWindow.SecondPress - TimeSpan.FromMilliseconds(1));
+        Click(w.AAction);   // the second half of a double click on Open Windows Security, which stood here
+        Assert.Equal((false, PjWindow.CheckAgainLabel, "Allow it under history or quarantine."), (w.IsActing, w.AAction.Content, w.AHero.Line));
+        pass(TimeSpan.FromMilliseconds(1));
         Click(w.AAction);
         Assert.True(Sta.Until(() => !w.IsActing));
         Assert.Equal("Start sharing", w.AAction.Content);   // for once it is allowed

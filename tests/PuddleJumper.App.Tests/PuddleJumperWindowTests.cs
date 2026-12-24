@@ -1127,9 +1127,11 @@ public sealed class PuddleJumperWindowTests
         Assert.True(w.IsActing);
         Task asked = w.OpenSettingsAsync();           // chosen in the tray while Stop is working
         Assert.True(asked.IsCompleted);
-        Assert.Equal(0, shown);
+        Assert.Equal((0, PjWindow.StillWorking), (shown, w.AHero.Line));   // and the press is answered
         held.SetResult(ControlResult.Done);
         Assert.True(Sta.Until(() => !w.IsActing));
+        w.Apply(Reading(), Taken);
+        Assert.NotEqual(PjWindow.StillWorking, w.AHero.Line);   // it goes with the look that follows the press
         w.Close();
     });
 

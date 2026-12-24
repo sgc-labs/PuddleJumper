@@ -63,7 +63,7 @@ public partial class MainWindow : Window
         MainNotice notice = new(News, () => OpenDownloadPage(), Do);   // let go of as the window closes
         _notice = notice;   // before anything is shown: Learn more asks it what waits
         InitializeComponent();
-        WindowBar.Give(this, PuddleJumperMark.Image);
+        WindowBar.Give(this, PuddleJumperMark.Image, over: BarOver.Picture);
         APicture.Craft = PuddleJumperCraft.Draw;
         AutomationProperties.SetAutomationId(AHero.Statement!, nameof(AHero));   // the installer test finds the statement by it
         AskYesNo = AskInWindow;
@@ -225,7 +225,8 @@ public partial class MainWindow : Window
         // not the ring's words ("Not helping right now"), which would be a claim.
         AHero.Checking = summary.IsLooking;
         // Nor are they known to be true of sharing that is on and tells this account no more: the headline is all that is known.
-        AHero.Status = summary.IsLooking ? CheckingStatus : summary.IsOnElsewhere ? summary.Headline : string.Empty;
+        bool working = _shown?.Reading is { State: ProxyState.Running };   // "Working, with a warning" is said only of sharing that is
+        AHero.Status = summary.IsLooking ? CheckingStatus : summary.IsOnElsewhere || (summary.Level == SummaryLevel.Warning && !working) ? summary.Headline : string.Empty;
         if (quiet) { AHero.SetLineQuietly(line); }
         else { AHero.Line = line; }
         AHero.Headline = summary.Headline;   // last: the hero tells a screen reader about each change, and the headline is what it should end on
@@ -398,7 +399,11 @@ public partial class MainWindow : Window
         {
             case ControlAction.GetUpdate: OpenDownloadPage(); return;
             case ControlAction.OpenSecurity: OpenSecurityPressed(); return;
-            case ControlAction.CheckAgain: await CheckAgainAsync(); return;
+            case ControlAction.CheckAgain:
+                TimeSpan since = Clock() - _securityOpened;
+                if (since >= TimeSpan.Zero && since < SecondPress) { return; }   // the second half of a double click on Open Windows Security
+                await CheckAgainAsync();
+                return;
             case ControlAction.OpenSettings: await OpenSettingsAsync(); return;
             case ControlAction.PutRight: await PutRightAsync(); return;
             default: await SwitchAsync(offer.Does); return;
@@ -584,7 +589,7 @@ public partial class MainWindow : Window
     private Task<ElevatedOutcome> PutRightWithHelper(Func<CancellationToken, Task<ControlResult>> start, CancellationToken cancel)
     {
         string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
-        return RefusalFixes.RunWithProgress(this, helper, SnowflakeInstall.OperationName, PutRightArguments(RealPc.UserSid()), cancel, RefusalFixes.StartSharing, start);
+        return RefusalFixes.RunWithProgress(this, helper, SnowflakeInstall.OperationName, PutRightArguments(RealPc.UserSid()), cancel, RefusalFixes.StartSharing, start, _status.WaitsForSettings);
     }
 
     /// <summary>What the helper is told: the account the app runs as, which sees the numbers if no account does yet.</summary>
@@ -659,12 +664,13 @@ public partial class MainWindow : Window
     /// <summary>
     /// Opens Settings from the window or the tray menu, never twice and not while a button press is working; brings a run's progress window forward instead when one is up.
     /// Settings is offered only where there are settings this account may see, by the tray menu's rule (<see cref="SettingsOffered"/>).
-    /// When nothing is known yet (the tray just showed the window at sign-in), it asks once and waits, and says "Still working" if it is still checking.
+    /// When nothing is known yet (the tray just showed the window at sign-in), it asks once and waits. "Still working" answers it while a look or a press runs.
     /// Where there are none, the window says how sharing is and offers its own button.
     /// </summary>
     internal async Task OpenSettingsAsync()
     {
-        if (BringProgressForward() || _acting || _settingsOpen || _settingsComing) { return; }
+        if (BringProgressForward() || _settingsOpen || _settingsComing) { return; }
+        if (_acting) { Note(StillWorking); return; }   // sharing is starting or stopping, which can change what Settings shows
         if (!SettingsOffered(out bool unknown))
         {
             if (!unknown) { return; }
@@ -726,7 +732,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>The settings to open the window with; after a reset an administrator who may not read them gets the ones a reset leaves, to check and save.</summary>
-    private SnowflakeSettings? SettingsToShow() => ReadSettings() ?? (NewestView()?.Action == ControlAction.OpenSettings ? SnowflakeSettings.Default(SnowflakePorts.Lowest) : null);
+    private SnowflakeSettings? SettingsToShow() => ReadSettings() ?? (NewestView()?.Action == ControlAction.OpenSettings ? SnowflakeSetup.StartingSettings : null);
 
     /// <summary>
     /// Whether Settings is offered, by the tray's rule (<see cref="TrayModel.Of"/>): a set-up proxy, past the first look.
@@ -763,7 +769,11 @@ public partial class MainWindow : Window
             helper = Helper.Answered;
             opened = outcome.Result.Done;
             if (opened) { CloseEndedProgress(); }   // Settings itself says that it worked
-            else if (!outcome.Declined && outcome.Result.Why == ElevatedWhy.None) { _status.NoteSettingsRefused(); }   // one with a reason (busy) is worth another try
+            else if (!outcome.Declined)
+            {
+                if (outcome.Result.Why == ElevatedWhy.AnotherAccountHasSettings) { _status.NoteSettingsRefused(); }   // the one answer that asking again cannot change
+                else if (outcome.Result.Why == ElevatedWhy.SettingsNotUsable) { _status.NoteProgram(SharingProgramState.Different); }   // so that Start sharing goes through the helper, which repairs them
+            }
             NoteHowItEnded(outcome);
             _probedAt = DateTimeOffset.MinValue;
             await AskAsync(waitIfBusy: true);
@@ -923,7 +933,11 @@ public partial class MainWindow : Window
         switch (action)
         {
             case NoticeAction.Hide: PutAwayUpdatedNote(); break;
-            case NoticeAction.WhatsNew: PutAwayUpdatedNote(); OpenAbout(showNews: true); break;
+            case NoticeAction.WhatsNew:
+                if (AStrip.IsKeyboardFocusWithin) { _ = AAbout.Focus(); }   // or it would land on Stop sharing when About closes
+                PutAwayUpdatedNote();
+                OpenAbout(showNews: true);
+                break;
             case NoticeAction.WindowsSecurity: OpenSecurityPressed(); break;
             case NoticeAction.FirewallSettings or NoticeAction.FirewallRules or NoticeAction.NetworkSettings:
                 _status.Pc?.Soon(Clock());   // the PC is looked at more often for a while, so what is said goes soon after the setting is changed
@@ -995,8 +1009,14 @@ public partial class MainWindow : Window
     private void OpenSecurityPressed()
     {
         if (!OpenWindowsSecurity()) { Note(SecurityNotOpened); return; }
+        _securityOpened = Clock();
         if (_status.NoteSecurityOpened() && _shown is { Reading: null } && !_asking) { ApplyView(_status.Show(null, Clock())); }
     }
+
+    private DateTimeOffset _securityOpened = DateTimeOffset.MinValue;
+
+    /// <summary>How long after a button took another's place a press is still the one before's (<c>DESIGN_SYSTEM.md</c> section 6).</summary>
+    internal static readonly TimeSpan SecondPress = TimeSpan.FromMilliseconds(500);
 
     /// <summary>What the window says when Windows Security did not open.</summary>
     internal const string SecurityNotOpened = "Windows Security did not open. Try again.";

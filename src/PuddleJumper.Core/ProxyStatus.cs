@@ -198,14 +198,12 @@ public sealed class ProxyStatus
         bool silent = reading is null && _serviceUp && !_changing && !paused && !starting && !notSetUp && !damaged && !missing && !blocked;
         // Windows starts it shortly, and whether it then shares cannot be seen from this account: nothing is claimed.
         bool unseen = reading is null && startsSoon && _details.Closed && !paused && !starting && !notSetUp && !damaged && !missing && !off && !blocked;
-        bool resetFirst = damaged && AccountCanApprove && _details is { NoIdentity: true, Stop.SettingsReset: true };   // a limit that was lost is still said first
         // The sharing program did not take the last Start. Where the reason is known, the stop's own words say it.
         bool refused = _didNotStart && !starting && (paused || reading is { State: ProxyState.PausedByUser }) && (reading?.Stop ?? _details.Stop) is not { SettingsReset: true };
         SnowflakeSummary summary = notSetUp ? SnowflakeSummary.ReadyToStart
             : starting ? SnowflakeSummary.StartingUp
             : refused ? SnowflakeSummary.DidNotStart
-            : resetFirst ? StoppedOrNew(_details.Stop)
-            : damaged ? SnowflakeSummary.NeedsPuttingRight
+            : damaged ? SnowflakeSummary.NeedsPuttingRight   // before a reset, which is said next: the button cannot start sharing then
             : missing ? (_program == SharingProgramState.NoCopy ? SnowflakeSummary.ProgramAndCopyMissing : SnowflakeSummary.ProgramMissing)
             : off ? SnowflakeSummary.SwitchedOff
             : blocked ? (_securityOpened ? SnowflakeSummary.ProgramBlockedOpened : SnowflakeSummary.ProgramBlocked)
@@ -219,7 +217,7 @@ public sealed class ProxyStatus
             : reading is { State: ProxyState.PausedForLostTotals } ? StoppedOrNew(new StopFound(true, TotalsLost: true))
             : SnowflakeSummary.Of(reading, now);
         // After a settings reset nothing but a save lets sharing start again, whichever account asks.
-        bool reset = !damaged && summary.Headline == SnowflakeSummary.SettingsWereReset.Headline;
+        bool reset = summary.Headline == SnowflakeSummary.SettingsWereReset.Headline;
         // A silent service may still be sharing, so Stop stays on offer: it is never wrong, and it is the one way to be sure it is not sharing.
         ControlAction action = starting || unseen ? ControlAction.None
             : notSetUp || damaged || off ? ControlAction.PutRight
@@ -232,7 +230,7 @@ public sealed class ProxyStatus
         ProxyView view = Offered(reading, summary, action, now);
         bool settingsAsk = AccountCanBeNamed && !_settingsRefused && _details is { Closed: true, NobodyNamed: true } && !notSetUp && !damaged && !missing && !off;   // where something has to be put right, Start sharing comes first
         // After a reset any administrator may open Settings and save, so it is there whoever is named for sharing.
-        if (reading is null && (notSetUp || (damaged && !resetFirst) || _details.Closed) && !unseen && view.Action != ControlAction.OpenSettings) { view = view with { Summary = view.Summary with { HasNoSharingHere = true, SettingsAskFirst = settingsAsk } }; }   // last: the words for this account are found by the state's own summary
+        if (reading is null && (notSetUp || damaged || _details.Closed) && !unseen && view.Action != ControlAction.OpenSettings) { view = view with { Summary = view.Summary with { HasNoSharingHere = true, SettingsAskFirst = settingsAsk } }; }   // last: the words for this account are found by the state's own summary
         if (_details.NoPlaceForNumbers && view.Summary.More == SnowflakeSummary.HourlyMore) { view = view with { Summary = view.Summary with { More = SnowflakeSummary.NeverNumbersMore } }; }
         if (view.Summary is { SettingsAskFirst: true, More: SnowflakeSummary.HourlyMore or SnowflakeSummary.NeverNumbersMore }) { view = view with { Summary = view.Summary with { More = SnowflakeSummary.OpenSettingsMore } }; }
         // The hourly numbers, only while sharing is on: a stop would leave them standing for an hour or two and then take them away.
@@ -353,6 +351,9 @@ public sealed class ProxyStatus
 
     /// <summary>True while Windows has said the service is up (starting, running or paused) and nothing has answered or been pressed since.</summary>
     public bool IsServiceUp => _serviceUp;
+
+    /// <summary>Whether the settings were reset and nobody has saved them since, as the last look found it: nothing is shared before that.</summary>
+    public bool WaitsForSettings => _details.Stop is { SettingsReset: true };
 
     /// <summary>Whether <paramref name="now"/> is still within <see cref="SignInGrace"/> of the first thing this was told or asked.</summary>
     public bool InSignInGrace(DateTimeOffset now) => _began is not { } began || now - began < SignInGrace;
