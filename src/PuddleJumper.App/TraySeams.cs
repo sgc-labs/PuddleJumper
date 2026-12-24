@@ -115,14 +115,11 @@ internal sealed class ShellTrayIcon : ITrayIcon
     private readonly TaskbarIcon _icon = new();
     private readonly IDisposable _following;
     private readonly TrayKeys _keys;
-    private readonly TrayTip _tipOwner;
     private readonly TrayIconKeeper _keeper;
     private readonly ToolTip _card;
     private Action<TrayCommand> _choose = _ => { };
 
-    internal ShellTrayIcon() : this(TrayTip.OnWindows11) { }
-
-    internal ShellTrayIcon(bool windows11)
+    internal ShellTrayIcon()
     {
         _keeper = new TrayIconKeeper(Add, () => InTray(_icon), e => Log("no tray icon yet: " + e.Message));
         _icon.TrayIcon.MessageWindow.TaskbarCreated += (_, _) => PutAgain();   // the library says nothing when it cannot add it again
@@ -141,8 +138,6 @@ internal sealed class ShellTrayIcon : ITrayIcon
             if (_waiting is { } entries) { Apply(entries, force: true); }
         };
         _card = NewCard();
-        _tipOwner = new TrayTip(() => _icon.TrayIcon.Id, () => _card.IsOpen, SendTip, windows11);
-        _icon.TrayMouseMove += (_, _) => _tipOwner.PointerMoved();
         _icon.PreviewTrayToolTipOpen += (_, _) =>
         {
             _card.Content = CardNow();   // so it has the words, numbers and colours of that moment
@@ -317,6 +312,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
     {
         // it hears of a new taskbar, also before the first add
         if (!_icon.TrayIcon.MessageWindow.IsCreated) { _icon.TrayIcon.MessageWindow.Create(); }
+        _icon.TrayIcon.UseStandardTooltip = false;   // the card is shown instead; the words stay the icon's name
         _keeper.Put();
     }
 
@@ -324,31 +320,19 @@ internal sealed class ShellTrayIcon : ITrayIcon
     {
         _ = _icon.TrayIcon.TryRemove();         // the library would do nothing for an icon it added to a taskbar that is gone
         _icon.TrayToolTip = _card;              // first, as it puts other words in: with none yet, the package's "ToolTip"
-        _icon.TrayIcon.UseStandardTooltip = false;
         _icon.TrayIcon.UpdateToolTip(MainWindow.AppName);
         _ = _icon.UpdateIcon(_icon.Icon);       // it can still hold a picture that was deleted
         AddToTray(_icon);
-        GiveTip();   // after the add, never in it
-    }
-
-    private void GiveTip()
-    {
-        _icon.TrayIcon.UseStandardTooltip = _tipOwner.IsWindowsOwn;
-        _icon.ToolTipText = _tip;
+        _icon.ToolTipText = _tip;   // after the add, never in it
         _icon.TrayIcon.UpdateToolTip(_tip);   // the same words again do not reach Windows by the property
     }
 
     /// <inheritdoc />
     public void SetToolTip(string text)
     {
-        _tip = _tipOwner.WordsOf(text, MainWindow.AppName);
-        SendTip();
-    }
-
-    private void SendTip()
-    {
+        _tip = text;
         if (!IsThere) { return; }   // the add gives it the words it has by then
-        try { GiveTip(); }
+        try { _icon.ToolTipText = text; }
         catch (InvalidOperationException) { PutAgain(); }
     }
 
@@ -463,7 +447,6 @@ internal sealed class ShellTrayIcon : ITrayIcon
     public void Dispose()
     {
         _keeper.Dispose();
-        _tipOwner.Dispose();
         _following.Dispose();
         _settle.Stop();
         _card.IsOpen = false;
