@@ -135,7 +135,11 @@ internal sealed class ShellTrayIcon : ITrayIcon
             if (_waiting is { } entries) { Apply(entries, force: true); }
         };
         _card = NewCard();
-        _icon.PreviewTrayToolTipOpen += (_, _) => _card.Content = CardNow();   // so it has the words, numbers and colours of that moment
+        _icon.PreviewTrayToolTipOpen += (_, _) =>
+        {
+            _card.Content = CardNow();   // so it has the words, numbers and colours of that moment
+            TrayCardPlace.ClearOf(_icon.TrayIcon.Id, _card);
+        };
         // Queued after the application's own follower, which was started first and has put the new set in by then.
         _following = BrandTheme.FollowWhile(null, RefreshLook);
         _lookedAt = LookNow(BrandTheme.Current);

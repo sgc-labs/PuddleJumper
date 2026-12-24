@@ -254,8 +254,10 @@ public sealed class TrayShellTests
         Assert.False(icon.Taskbar.TrayIcon.UseStandardTooltip);
         Assert.Equal("Puddle Jumper - Stopped", icon.AppliedToolTip);
         ToolTip holder = Assert.IsType<ToolTip>(icon.Taskbar.TrayToolTip);
+        holder.Placement = PlacementMode.Custom;
         icon.Taskbar.RaiseEvent(new RoutedEventArgs(TaskbarIcon.PreviewTrayToolTipOpenEvent));
         Assert.Equal("Stopped", Assert.IsType<TrayCard>(holder.Content).State);
+        Assert.Equal(PlacementMode.Mouse, holder.Placement);   // its place is looked up each time; Windows does not know this icon
         holder.IsOpen = true;
         icon.SetState("Sharing", SummaryLevel.Good, null);
         Assert.Equal("Sharing", ((TrayCard)holder.Content).State);   // it follows while it shows
