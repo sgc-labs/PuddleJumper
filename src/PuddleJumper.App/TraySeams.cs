@@ -137,7 +137,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
     internal ShellTrayIcon()
     {
         _keeper = new TrayIconKeeper(Add, () => InTray(_icon), e => Log("no tray icon yet: " + e.Message));
-        _icon.TrayIcon.MessageWindow.TaskbarCreated += (_, _) => _keeper.Put();   // the library says nothing when it cannot add it again
+        _icon.TrayIcon.MessageWindow.TaskbarCreated += (_, _) => PutAgain();   // the library has added it with its tooltip, or failed and said nothing
         // Windows 10 tells of the keys on the icon with messages of their own, Windows 11 with the mouse's: one press acts once
         _keys = new TrayKeys(() => Clicked?.Invoke(), () => _icon.TrayIcon.Id, _icon.ShowContextMenu, () => _icon.ContextMenu);
         _icon.TrayLeftMouseUp += (_, _) => _keys.Click();
@@ -333,9 +333,9 @@ internal sealed class ShellTrayIcon : ITrayIcon
     private void Add()
     {
         _ = _icon.TrayIcon.TryRemove();         // the library would do nothing for an icon it added to a taskbar that is gone
+        _icon.TrayToolTip = null;               // first, as it puts the words back; with a card and no words the package would name the icon "ToolTip"
         _icon.TrayIcon.UpdateToolTip(string.Empty);
         _ = _icon.UpdateIcon(_icon.Icon);       // it can still hold a picture that was deleted
-        _icon.TrayToolTip = null;               // with a card and no words the package would name the icon "ToolTip"
         AddToTray(_icon);
         _icon.ToolTipText = _tip;   // after the add, never in it
         _icon.TrayIcon.UpdateToolTip(_tip);   // the same words again do not reach Windows by the property
@@ -346,12 +346,25 @@ internal sealed class ShellTrayIcon : ITrayIcon
     public void SetToolTip(string text)
     {
         _tip = text;
-        if (IsThere) { _icon.ToolTipText = text; }   // the add gives it the words it has by then
+        if (!IsThere) { return; }   // the add gives it the words it has by then
+        try { _icon.ToolTipText = text; }
+        catch (InvalidOperationException) { PutAgain(); }
+    }
+
+    /// <summary>Takes the icon away and adds it as it is now, or keeps trying.</summary>
+    private void PutAgain()
+    {
+        _ = _icon.TrayIcon.TryRemove();
+        _keeper.Put();
     }
 
     /// <inheritdoc />
     /// <remarks>Stores a copy: the library disposes its old icon when given a new one, and the caller sets the same icons again.</remarks>
-    public void SetIcon(System.Drawing.Icon icon) => _icon.Icon = (System.Drawing.Icon)icon.Clone();
+    public void SetIcon(System.Drawing.Icon icon)
+    {
+        _icon.Icon = (System.Drawing.Icon)icon.Clone();
+        if (IsThere && !_icon.UpdateIcon(_icon.Icon)) { PutAgain(); }   // the property does not say when Windows refuses
+    }
 
     /// <inheritdoc />
     public void SetMenu(IReadOnlyList<TrayMenuItem> items, Action<TrayCommand> choose)

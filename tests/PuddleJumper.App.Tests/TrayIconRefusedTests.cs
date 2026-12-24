@@ -95,6 +95,43 @@ public sealed class TrayIconRefusedTests
         Assert.Equal("Puddle Jumper - Sharing", icon.Taskbar.TrayIcon.ToolTip);
     });
 
+    [Fact]
+    public void ARefusedTooltipOrPictureIsSentAgain() => Sta.Run(() =>
+    {
+        if (Native.FindWindowW(Taskbar.Name, null) != 0) { return; }
+        using ShellTrayIcon icon = new() { Log = _ => { } };
+        using Taskbar bar = new();
+        icon.Show();
+        Assert.True(icon.IsThere);
+        foreach (Action change in new Action[] { () => icon.SetToolTip("Puddle Jumper - Sharing"), () => icon.SetIcon(System.Drawing.SystemIcons.Information) })
+        {
+            bar.Refuses = true;
+            change();
+            Assert.False(icon.IsThere);          // so it is tried again
+            bar.Refuses = false;
+            icon.Show();
+            Assert.True(icon.IsThere);
+            Assert.NotNull(icon.Taskbar.TrayToolTip);   // and pointing at it shows the card
+        }
+        Assert.Equal("Puddle Jumper - Sharing", icon.Taskbar.TrayIcon.ToolTip);
+    });
+
+    [Fact]
+    public void TheIconIsAddedWithNoTooltipAlsoWhenTheSameTaskbarAsksForIt() => Sta.Run(() =>
+    {
+        if (Native.FindWindowW(Taskbar.Name, null) != 0) { return; }
+        List<string> atTheAdd = [];
+        using ShellTrayIcon icon = new() { Log = _ => { } };
+        icon.AddToTray = i => { atTheAdd.Add(i.TrayIcon.ToolTip); i.ForceCreate(enablesEfficiencyMode: false); };
+        icon.SetToolTip("Puddle Jumper - Sharing");
+        using Taskbar bar = new();
+        icon.Show();
+        _ = Native.SendMessageW(icon.Taskbar.TrayIcon.MessageWindow.Handle, Native.RegisterWindowMessageW("TaskbarCreated"), 0, 0);
+        Assert.Equal(["", ""], atTheAdd);         // Windows 10 asks when the scaling changes; a screen reader would say the words twice
+        Assert.True(icon.IsThere);
+        Assert.Equal("Puddle Jumper - Sharing", icon.Taskbar.TrayIcon.ToolTip);
+    });
+
     /// <summary>A window that answers Shell_NotifyIcon as Windows' taskbar does.</summary>
     private sealed class Taskbar : IDisposable
     {
@@ -110,7 +147,7 @@ public sealed class TrayIconRefusedTests
             {
                 if (message != CopyData) { return Native.DefWindowProcW(window, message, w, l); }
                 Asked++;
-                return 1;
+                return Refuses ? 0 : 1;
             };
             Native.WndClass type = new() { Proc = Marshal.GetFunctionPointerForDelegate(_proc), Name = Name };
             Assert.NotEqual(0, Native.RegisterClassW(ref type));
@@ -119,6 +156,8 @@ public sealed class TrayIconRefusedTests
         }
 
         internal int Asked { get; private set; }
+
+        internal bool Refuses { get; set; }
 
         public void Dispose()
         {
