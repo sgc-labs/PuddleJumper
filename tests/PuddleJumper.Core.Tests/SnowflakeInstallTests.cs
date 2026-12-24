@@ -778,6 +778,30 @@ public sealed class SnowflakeInstallTests
         Assert.Null(pc.SavedBeside);
     }
 
+    /// <summary>Sharing was removed, so nobody is the person who was there before: the numbers and settings are for whoever sets it up now.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AfterARemovalWhoeverSetsSharingUpSeesItsNumbers(bool byTheInstaller)
+    {
+        FakePc pc = await AfterARemovalAsync();
+        Assert.Equal(FakePc.UserSid, pc.FolderReaderSid);   // the folder still names the person who removed it
+        Assert.True((await RunAsync(pc, Other, byTheInstaller: byTheInstaller)).Done);
+        Assert.Equal(Other, pc.FolderReaderSid);
+        Assert.DoesNotContain(FakePc.UserSid, pc.Sddl, StringComparison.Ordinal);
+    }
+
+    /// <summary>A stop that waits for the settings to be saved is of sharing nobody removed: the person stays.</summary>
+    [Fact]
+    public async Task WithAResetWaitingInTheFolderThePersonAlreadyThereStaysTheReader()
+    {
+        FakePc pc = await AfterARemovalAsync();
+        pc.StopContent = ProxyStop.SettingsReset;
+        Assert.True((await RunAsync(pc, Other)).Done);
+        Assert.Equal(ProxyStop.SettingsReset, pc.StopContent);
+        OnlyTheFirstPersonSees(pc);
+    }
+
     /// <summary>A removal takes the program first. With it still there the settings went some other way, and so may a data limit have.</summary>
     [Theory]
     [InlineData(SnowflakeLayout.ExeName)]

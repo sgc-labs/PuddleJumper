@@ -205,6 +205,7 @@ public sealed partial class SnowflakeInstall(
         KeptSharing? before = SavedBefore();
         KeptSharing kept = before is null or { Damaged: true } ? Kept(serviceThere) : before;
         if (before is { Damaged: true } || SaysReset()) { kept = kept with { LimitLost = true }; }
+        if (kept.Removed && !kept.LimitLost) { return kept; }   // nobody is there any more: the account that sets it up now is the reader
         return kept.Reader is null ? kept with { Reader = ReaderNow(serviceThere) } : kept;
     }
 
@@ -258,7 +259,12 @@ public sealed partial class SnowflakeInstall(
         {
             if (!FolderIsOurs()) { return KeptSharing.Nothing(limitLost: serviceThere && (!files.Exists(root) || files.LeftEmptyByAnother(root)) && (StartTypeNow() is not "demand" || ReaderNow(serviceThere) is not null)); }
             bool unfinished = files.IsUnfinished(root);
-            if (ReadConf() is not { } text) { return unfinished || (!serviceThere && !update.HasProgram()) ? KeptSharing.Nothing(limitLost: false) : new KeptSharing(null, KeptRate(), LimitLost: true, KeptTotals()); }
+            if (ReadConf() is not { } text)
+            {
+                return unfinished ? KeptSharing.Nothing(limitLost: false)
+                    : !serviceThere && !update.HasProgram() ? KeptSharing.NothingAfterARemoval
+                    : new KeptSharing(null, KeptRate(), LimitLost: true, KeptTotals());
+            }
             if (SnowflakeConf.TryParse(text, out SnowflakeSettings? sound, out _)) { return new KeptSharing(Listless(sound!), KeptRate(), LimitLost: false, KeptTotals()); }
             SnowflakeConf.Salvaged some = SnowflakeConf.Salvage(text);
             return new KeptSharing(Listless(some.Settings), KeptRate(), !some.LimitKnown, KeptTotals());

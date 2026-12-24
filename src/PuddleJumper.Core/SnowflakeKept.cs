@@ -128,6 +128,11 @@ internal sealed record KeptSharing(SnowflakeSettings? Settings, int? RateMbit, b
     /// <summary>There was such a file and it could not be read: nothing is known of what was kept, so a data limit may be lost with it.</summary>
     internal bool Damaged { get; private init; }
 
+    /// <summary>What is there is only what a removal could not delete: nothing of it counts, the person its rules name included.</summary>
+    internal bool Removed { get; private init; }
+
+    internal static KeptSharing NothingAfterARemoval => Nothing(limitLost: false) with { Removed = true };
+
     private static KeptSharing NotRead => Nothing(limitLost: true) with { Damaged = true };
 
     /// <summary>What the bytes hold, or null when there are none. Bytes that are not such a file are <see cref="Damaged"/>. Settings that do not read back count as a lost limit.</summary>
