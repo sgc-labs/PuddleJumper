@@ -22,8 +22,7 @@ const (
 	StateError         = "error"
 )
 
-// The library's bridge check backs off like this after failures (task.ExpBackoff in
-// proxy/lib Start: 5 min, doubling, at most 24 h).
+// The library's own waits after a failed bridge check (task.ExpBackoff in proxy/lib, Start): doubling, up to a day.
 const (
 	bridgeRetryMin = 5 * time.Minute
 	bridgeRetryMax = 24 * time.Hour
@@ -43,20 +42,19 @@ type Status struct {
 	bridgeFails   int
 	bridgeBad     time.Time // the first of the failed checks in a row
 	bridgeRetryAt time.Time
-	connected     int64  // this proxy run: EventOnProxyClientConnected
-	over          int64  // this proxy run: EventOnProxyConnectionOver
-	unopened      int64  // this proxy run: people matched with it whose connection did not open (EventOnProxyConnectionFailed), in a row since the last one that did (PJ#85)
+	connected     int64  // this proxy run
+	over          int64  // this proxy run
+	unopened      int64  // people matched whose connection did not open, in a row since the last one that did
 	starts        int64  // proxy runs started in this process
 	httpErrors    int64  // "remote returned status code" lines in this process
-	settings      string // SHA-256 (hex) of the settings file in use; "" before one is read
+	settings      string // SHA-256 (hex) of the settings file in use
 	cost          string // Windows' last answer about the connection's cost (metered.go)
 	choiceSaved   bool   // the person's stop or start is in the data folder (choice.go)
 	stoppedSince  int64  // when the person stopped sharing (unix seconds, 0 not known or not stopped)
-	totalsUnsaved bool   // the last save of the totals failed, or the file there is to stay (saveTotals)
+	totalsUnsaved bool   // the last save of the totals failed, or the file there is to stay
 }
 
-// natUnknown is what the library reports when a run's NAT check failed (nat.NATUnknown), and what
-// is shown before the first check.
+// natUnknown is the library's word for a NAT check that failed (nat.NATUnknown). It is shown before the first check too.
 const natUnknown = "unknown"
 
 func newStatus() *Status {
@@ -71,7 +69,7 @@ type StatusView struct {
 	BrokerLastOK  time.Time
 	NameBlocked   bool
 	BridgeOK      int
-	ServerDown    time.Time // when a server that has failed twice or more in a row first did; zero for none
+	ServerDown    time.Time // the first failure of a server that has failed twice or more in a row, zero for none
 	BridgeRetryAt time.Time
 	Clients       int64
 	Unopened      int64
@@ -87,9 +85,22 @@ type StatusView struct {
 func (s *Status) View() StatusView {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	v := StatusView{State: s.state, NAT: s.nat, BrokerOK: s.brokerOK, BrokerLastOK: s.brokerLastOK, NameBlocked: s.nameBlocked,
-		BridgeOK: s.bridgeOK, BridgeRetryAt: s.bridgeRetryAt, Starts: s.starts, HTTPErrors: s.httpErrors, Settings: s.settings, Cost: s.cost,
-		ChoiceSaved: s.choiceSaved, StoppedSince: s.stoppedSince, TotalsUnsaved: s.totalsUnsaved}
+	v := StatusView{
+		State:         s.state,
+		NAT:           s.nat,
+		BrokerOK:      s.brokerOK,
+		BrokerLastOK:  s.brokerLastOK,
+		NameBlocked:   s.nameBlocked,
+		BridgeOK:      s.bridgeOK,
+		BridgeRetryAt: s.bridgeRetryAt,
+		Starts:        s.starts,
+		HTTPErrors:    s.httpErrors,
+		Settings:      s.settings,
+		Cost:          s.cost,
+		ChoiceSaved:   s.choiceSaved,
+		StoppedSince:  s.stoppedSince,
+		TotalsUnsaved: s.totalsUnsaved,
+	}
 	if s.bridgeFails > 1 {
 		v.ServerDown = s.bridgeBad
 	} else if s.brokerFails > 1 {
@@ -102,14 +113,12 @@ func (s *Status) View() StatusView {
 	return v
 }
 
-// setChoice records whether the person's stop or start is saved, and when they stopped.
 func (s *Status) setChoice(saved bool, since int64) {
 	s.mu.Lock()
 	s.choiceSaved, s.stoppedSince = saved, since
 	s.mu.Unlock()
 }
 
-// setTotalsSaved records whether the totals are in the data folder.
 func (s *Status) setTotalsSaved(saved bool) {
 	s.mu.Lock()
 	s.totalsUnsaved = !saved
@@ -132,17 +141,14 @@ func (s *Status) newRun() {
 	s.mu.Unlock()
 }
 
-// clientsNow is the number of people connected to the current run, whatever the state (View
-// shows it only while running or starting).
+// clientsNow counts in every state, View only while running or starting.
 func (s *Status) clientsNow() int64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return max(0, s.connected-s.over)
 }
 
-// clearClients sets people now to 0 when a run is stopped or ends by itself: its clients
-// are being dropped, and their close events are no longer counted. It returns how many there
-// were.
+// clearClients returns how many people were connected.
 func (s *Status) clearClients() int64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -173,18 +179,14 @@ func (s *Status) clientEvent(connected bool) {
 	s.mu.Lock()
 	if connected {
 		s.connected++
-		s.unopened = 0 // someone could reach this proxy: the run of failures is over
+		s.unopened = 0 // someone could reach this proxy
 	} else {
 		s.over++
 	}
 	s.mu.Unlock()
 }
 
-// connectionFailed counts a person matched with this proxy whose connection did not open in
-// time: the library's "Timed out waiting for client to open data channel" (PJ#85). A run of
-// them with none opening is what a network that blocks the connections sharing needs looks
-// like (outbound UDP blocked: every match times out). A stricter home router alone sees some
-// too, so the app warns only after several in a row.
+// connectionFailed counts a matched person whose connection did not open. Many in a row is what blocked outbound UDP looks like.
 func (s *Status) connectionFailed() {
 	s.mu.Lock()
 	s.unopened++
@@ -211,8 +213,7 @@ func (s *Status) brokerResult(ok bool, now time.Time) {
 	}
 }
 
-// setNameBlocked records what the lookups of the broker's name say (brokername.go). A poll that
-// has worked since lastOK, the last good one they knew of, counts for more.
+// setNameBlocked gives way to a poll that has worked since lastOK, the last good one the lookups knew of.
 func (s *Status) setNameBlocked(blocked bool, lastOK time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

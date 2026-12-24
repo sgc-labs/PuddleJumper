@@ -33,9 +33,7 @@ func (h *Host) checkPower(now time.Time, force bool) {
 	}
 }
 
-// checkConnection asks Windows about the connection, at start, at a reload and at every tick (the
-// call takes well under a millisecond, so no tick skips it): how it is charged (checkMetered),
-// and whether there is a network at all (checkNetwork).
+// checkConnection asks Windows at every tick: the call takes well under a millisecond.
 func (h *Host) checkConnection(now time.Time) {
 	read := h.readHint
 	if read == nil {
@@ -46,15 +44,13 @@ func (h *Host) checkConnection(now time.Time) {
 	h.checkNetwork(now, hint, err)
 }
 
-// checkMetered pauses or resumes as metered.go says. With PauseOnMetered off the cost is not
-// looked at, and the page says "unchecked".
 func (h *Host) checkMetered(now time.Time, hint connectionHint, err error) {
 	cost := CostUnchecked
 	if h.cfg.PauseOnMetered {
 		cost = costOf(hint, err)
 	}
 	if cost != h.cost && cost != CostUnchecked {
-		// each new answer once, not every reading: the answer is what a person asks about later
+		// each new answer once, not every reading
 		switch cost {
 		case CostUnknown:
 			log.Printf("host: Windows does not say whether this connection is metered: sharing carries on")
@@ -82,12 +78,11 @@ func (h *Host) checkMetered(now time.Time, hint connectionHint, err error) {
 	}
 }
 
-// checkUnsaved has sharing wait while the totals cannot be saved and a data cap is set (unsavedMost).
-// The save is tried again each minute, and sharing goes on by itself once it works.
+// checkUnsaved has sharing wait while a data cap is set and the totals cannot be saved (unsavedMost).
 func (h *Host) checkUnsaved(now time.Time) {
-	// by Go's own clock: a PC's clock that is set forward makes no five minutes of one failed save
+	// by Go's own clock: a PC's clock that is set forward must not count as five minutes
 	h.unsavedPaused = h.cfg.CapGB > 0 && !h.unsavedSince.IsZero() && now.Sub(h.unsavedSince) >= unsavedMost
-	// what was not said for the limit is said at a later look, so the last line is true
+	// what the limit held back is said at a later look, so the last line is true
 	if h.unsavedPaused == h.waitSaid || !h.waitLines.ok(now) {
 		return
 	}
@@ -109,11 +104,12 @@ func (h *Host) checkCap(now time.Time) {
 	if h.capPaused != was {
 		switch {
 		case hit == CapDay:
-			log.Printf("host: the day's share of the data cap (a thirtieth of %d GB) is used; paused until %s", h.cfg.CapGB,
-				NextDayStart(now).Format("2006-01-02 15:04"))
+			log.Printf("host: the day's share of the data cap (a thirtieth of %d GB) is used; paused until %s",
+				h.cfg.CapGB, NextDayStart(now).Format("2006-01-02 15:04"))
 		case hit == CapMonth:
 			t, _ := h.ledger.Snapshot(now)
-			log.Printf("host: data cap of %d GB reached; paused until %s", h.cfg.CapGB,
+			log.Printf("host: data cap of %d GB reached; paused until %s",
+				h.cfg.CapGB,
 				NextPeriodStart(time.Unix(t.PeriodStart, 0).In(now.Location()), h.cfg.CapDay).Format("2006-01-02 15:04"))
 		default:
 			log.Printf("host: the data cap period or day started again (or the cap changed): resuming")

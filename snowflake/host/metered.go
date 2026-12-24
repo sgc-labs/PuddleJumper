@@ -5,22 +5,13 @@ package main
 
 import "time"
 
-// meteredSettle is how long answers must stay not metered before the proxy resumes.
-// With PauseOnMetered=1 the host asks Windows for the connection cost
-// (GetNetworkConnectivityHint, metered_windows.go) every tick (tickEvery, 10 s).
-// A metered answer (Fixed or Variable cost, or roaming) pauses the proxy at once.
-// Unmetered and unknown answers count towards resuming, as after battery, so the proxy
-// resumes 60 to 70 s after Windows stops saying metered. Unknown counts so that a PC that
-// cannot tell is never kept paused. It covers no cost given, a failed call, or a Windows
-// without the call. Windows also returns cost 0 with no error to a token whose groups are
-// all deny-only. A no-network answer keeps the current state and restarts the wait, so the
-// gap while rejoining a phone's hotspot does not count as time unmetered.
+// meteredSettle is how long answers must stay not metered before the proxy resumes. An unknown one counts as not metered,
+// so that a PC that cannot tell is never kept paused.
 const meteredSettle = 60 * time.Second
 
-// The answers, as sgc_snowflake_connection_cost{cost} shows them. CostUnchecked is shown
-// while PauseOnMetered is off.
+// The answers, as sgc_snowflake_connection_cost{cost} shows them.
 const (
-	CostUnchecked = "unchecked"
+	CostUnchecked = "unchecked" // PauseOnMetered is off
 	CostUnmetered = "unmetered"
 	CostMetered   = "metered"
 	CostNoNetwork = "no_network"
@@ -46,7 +37,6 @@ const (
 	costVariable = 3 // NetworkConnectivityCostHintVariable: charged by the amount used
 )
 
-// costOf turns one reading into an answer.
 func costOf(h connectionHint, err error) string {
 	switch {
 	case err != nil:
@@ -66,14 +56,13 @@ type meteredDebounce struct {
 	freeFrom time.Time
 }
 
-// Update takes one answer and returns whether the proxy should be paused for a metered
-// connection. now should carry Go's monotonic clock (time.Now does).
+// Update needs a now with Go's monotonic clock, so that setting the PC's clock does not change the wait.
 func (d *meteredDebounce) Update(now time.Time, cost string) bool {
 	switch cost {
 	case CostMetered:
 		d.paused, d.freeFrom = true, time.Time{}
 		return true
-	case CostNoNetwork:
+	case CostNoNetwork: // the gap while a PC joins a phone's hotspot again is not time unmetered
 		d.freeFrom = time.Time{}
 		return d.paused
 	}
@@ -89,5 +78,4 @@ func (d *meteredDebounce) Update(now time.Time, cost string) bool {
 	return d.paused
 }
 
-// Reset forgets the state (pause on a metered connection was switched off).
 func (d *meteredDebounce) Reset() { *d = meteredDebounce{} }

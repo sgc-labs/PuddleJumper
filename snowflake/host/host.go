@@ -22,11 +22,6 @@ import (
 	sf "gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/proxy/lib"
 )
 
-// The host: one controller goroutine owns the proxy's life. It starts a proxy run (a fresh
-// sf.SnowflakeProxy with a fresh event dispatcher) when the proxy should run, and stops it
-// for a user pause, battery, a metered connection, the data cap or "off". Everything else (metrics, totals,
-// state.json, the log) lives for the whole process.
-
 const (
 	hostVersion     = "7"
 	upstreamModule  = "gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2"
@@ -36,40 +31,27 @@ const (
 	saveEvery       = time.Minute
 	hourlySummary   = time.Hour
 
-	// restartGap is the least time between the last run's Start returning and a new run
-	// starting. A client session from a stopped run can finish later and hand its capacity
-	// token to the next run, and with Capacity > 0 the library then panics. A session lasts
-	// at most about 130 s; 180 s leaves 50 s spare.
+	// A late session of a stopped run hands its token to the next run, and the library can then panic.
 	// See docs/snowflake-host-design-notes.md, "Gap between runs".
 	restartGap = 180 * time.Second
-	// A stopped run leaves a little behind (see the [verify] notes in UPSTREAM.txt): after
-	// this many runs in one process the host exits with code 3 instead of starting another,
-	// and the service manager's restart action starts a clean process.
+	// A stopped run leaves a little behind (UPSTREAM.txt), so after this many the host exits for a clean process.
 	maxRunsPerProcess = 50
-	// The library can leave an HTTP connection open for each non-200 answer from the broker
-	// or the NAT probe: SignalingServer.Post does not close the body, and over HTTP/1.1 a reply
-	// with a body keeps its connection (see UPSTREAM.txt, TestVerifyHTTPErrorConnections). Each
-	// such answer logs "remote returned status code". After this many the host exits with code 3
-	// so the service manager starts a clean process. 200 is about 17 minutes of a broker that
-	// fails every poll.
+	// The library can leave a connection open for each answer that is not a 200 (UPSTREAM.txt).
 	maxHTTPErrors = 200
 	// If a stopped run has not returned after this long, the host exits with code 3.
 	stuckStop = 5 * time.Minute
-	// If a run has not finished its first NAT check after this long, the host exits with code
-	// 3: the run can neither share nor be stopped before that, and the library's check has
-	// steps with no time limit of their own. A check that ends by itself takes at most about
-	// 200 s. See docs/snowflake-host-design-notes.md, "The first NAT check".
+	// A run cannot be stopped before its first NAT check ends, and that check has steps with no time limit.
+	// See docs/snowflake-host-design-notes.md, "The first NAT check".
 	stuckStart = 10 * time.Minute
-	// After a run fails to start (an error from the library), wait this long before retrying.
+	// The wait after a run that ended with an error or by itself.
 	errorRetry = 5 * time.Minute
-	// With a data cap set, sharing waits once the totals could not be saved for this long. The next
-	// process would count from the last save, so what is shared meanwhile could be shared twice.
+	// With a data cap, sharing waits once saving has failed for this long: a new process counts from the last save.
 	unsavedMost = 5 * time.Minute
 
-	exitRecycle = 3
+	exitRecycle = 3 // Windows then starts a clean process
 )
 
-// Host is the controller and the process-wide parts.
+// Host is the controller: the goroutine in Run owns the proxy's life, and the rest lives as long as the process.
 type Host struct {
 	confPath string
 	dataDir  string
@@ -81,40 +63,35 @@ type Host struct {
 
 	ctl chan string
 	ask chan ctlAsk
-	// told when the host itself finds that sharing is not stopped, after a start that took
-	// it as stopped (rereadChoice): the service loop has told Windows Paused
+	// told when sharing turns out not to be stopped, after Windows was told Paused (rereadChoice)
 	changed chan struct{}
 	runEv   chan runEvent
 
 	logFile *cappedFile
-	// onKeepLogs, when set, is told each time a reload switches logging off or on, so the
-	// crash log follows the log (main.go); the log file itself is switched here
+	// told when a reload switches logging off or on, so that the crash log follows (main.go)
 	onKeepLogs func(keep bool)
 	srv        *http.Server
 	srvDone    chan struct{}
 	srvStop    chan struct{}
-	// statusKey is this run's key for the status page (statuskey.go): made at start, never logged
+	// this run's key for the status page (statuskey.go), never logged
 	statusKey string
 
 	geo    sf.GeoIP
 	geoKey string
 
-	// controller-owned
-	gen        int
-	cur        *proxyRun
-	retiring   []*proxyRun
-	userPaused bool
-	// the person's Stop sharing, kept through a restart (choice.go): when they stopped (unix
-	// seconds, 0 not known or not stopped), whether the data folder says what userPaused says,
-	// and what the log last said about saving it ("" for saved)
-	stoppedSince  int64
-	freshStop     bool // a stop made in this process whose time is not in the file yet
-	stopAnew      bool // the last stop was made while sharing was started (writeStoppedAnew)
-	totalsLost    bool // stopped because the totals were lost with a data limit set (choice.go)
-	choiceUnread  bool // stopped only because the file could not be asked about at the start
-	choiceSaved   bool
-	choiceSaid    string
-	choiceAgain   bool // say a failure that still stands once more (sayAgain)
+	// owned by the controller
+	gen           int
+	cur           *proxyRun
+	retiring      []*proxyRun
+	userPaused    bool
+	stoppedSince  int64  // when the person stopped (unix seconds), 0 for not known or not stopped
+	freshStop     bool   // a stop made in this process whose time is not in the file yet
+	stopAnew      bool   // the last stop was made while sharing was started (writeStoppedAnew)
+	totalsLost    bool   // stopped because the totals were lost with a data cap set
+	choiceUnread  bool   // stopped only because the file could not be asked about at the start
+	choiceSaved   bool   // the data folder says what userPaused says
+	choiceSaid    string // what the log last said about saving it, "" for saved
+	choiceAgain   bool   // say a failure that still stands once more (sayAgain)
 	choiceLines   sayLimit
 	heldLines     sayLimit // a Continue that does not end the stop (startHeld)
 	batteryPaused bool
@@ -127,7 +104,7 @@ type Host struct {
 	cost          string // the last answer about the connection's cost (metered.go)
 	network       networkWatch
 	name          nameWatch
-	askName       func() nameAnswer // looks the broker's name up (brokername.go); nil without a service
+	askName       func() nameAnswer // looks the broker's name up, nil without a service
 	notBefore     time.Time
 	restartWanted bool
 	lastErr       error
@@ -137,20 +114,18 @@ type Host struct {
 	lastSave      time.Time
 	lastSummary   time.Time
 	lastTick      time.Time
-	// the numbers every account on this PC may see (summary.go): nil without a service
+	// the numbers every account on this PC may see (summary.go), nil without a service
 	putSummary  func(lines []string) error
 	summaryHour int64     // the hour last looked at, 0 before the first look
 	summaryLook time.Time // when that was
 	summarySaid bool      // the log has said that they cannot be written
-	// why sharing waits, for the same accounts (waiting.go): nil without a service. The lines are
-	// the value's text, none to remove it
+	// why sharing waits, for the same accounts (waiting.go), nil without a service; no lines removes it
 	putWaiting   func(lines []string) error
 	waiting      string // the reason last given to it ("" for none)
 	waitingShown bool   // and that worked
 	waitingSaid  bool   // the log has said that it did not
 	waitingLines sayLimit
-	// what the log last said about saving the totals ("" for a save that worked): said once,
-	// until it changes (saveTotals, PuddleJumper#273)
+	// what the log last said about saving the totals, "" for a save that worked
 	saveSaid  string
 	saveAgain bool // say a failure that still stands once more (sayAgain)
 	saveLines sayLimit
@@ -177,7 +152,6 @@ const (
 	evExited
 )
 
-// upstreamVersion is the proxy library's version, read from the build information.
 func upstreamVersion() string {
 	if bi, ok := debug.ReadBuildInfo(); ok {
 		for _, d := range bi.Deps {
@@ -189,9 +163,7 @@ func upstreamVersion() string {
 	return "unknown"
 }
 
-// readConfigFile reads and parses the conf, refusing anything over the size limit. It also
-// returns the SHA-256 of the bytes read (lower-case hex), which the metrics page shows once
-// the host uses them, so a tool that wrote the file can tell they were taken.
+// readConfigFile also returns the file's SHA-256: the status page shows it, so whoever wrote the file sees it was taken.
 func readConfigFile(path string) (Config, string, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -207,15 +179,26 @@ func readConfigFile(path string) (Config, string, error) {
 	return cfg, hex.EncodeToString(sum[:]), err
 }
 
-// NewHost reads the conf, opens the log, loads the totals and starts the metrics server.
-// console, if not nil, also receives the filtered log.
+// NewHost starts the status page, but not the proxy. console, if not nil, gets the log too.
 func NewHost(confPath string, console io.Writer) (*Host, error) {
 	cfg, sum, err := readConfigFile(confPath)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", confPath, err)
 	}
-	h := &Host{confPath: confPath, cfg: cfg, status: newStatus(), now: time.Now,
-		ctl: make(chan string, 16), ask: make(chan ctlAsk, 16), changed: make(chan struct{}, 1), runEv: make(chan runEvent, 16), gap: restartGap, startMost: stuckStart, maxRuns: maxRunsPerProcess, tickEvery: tickEvery}
+	h := &Host{
+		confPath:  confPath,
+		cfg:       cfg,
+		status:    newStatus(),
+		now:       time.Now,
+		ctl:       make(chan string, 16),
+		ask:       make(chan ctlAsk, 16),
+		changed:   make(chan struct{}, 1),
+		runEv:     make(chan runEvent, 16),
+		gap:       restartGap,
+		startMost: stuckStart,
+		maxRuns:   maxRunsPerProcess,
+		tickEvery: tickEvery,
+	}
 	h.status.setSettings(sum)
 	countBridgeTraffic() // before any run dials the bridge
 	bridgeLimit.Set(cfg.RateMbit)
@@ -228,7 +211,8 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	h.logFile, logErr = newCappedFile(filepath.Join(h.dataDir, "snowflake.log"), maxLogSize, cfg.KeepLogs)
 	var out io.Writer = h.logFile
 	if console != nil {
-		out = io.MultiWriter(console, h.logFile) // a log that cannot be opened must not keep the lines from the terminal
+		// the terminal first: a log that cannot be opened must not keep the lines from it
+		out = io.MultiWriter(console, h.logFile)
 	}
 	log.SetFlags(log.LstdFlags | log.LUTC)
 	log.SetOutput(&safelog.LogScrubber{Output: &logSink{out: out, st: h.status}})
@@ -239,8 +223,7 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	now := h.now()
 	h.ledger, err = loadLedgerPatiently(h.statePath(), now, cfg.CapGB, cfg.CapDay, time.Sleep)
 	if errors.Is(err, errStateUnread) {
-		// Starting at zero would write over the totals and start the data limit again. The
-		// service ends instead, and Windows starts it again a minute later.
+		// Starting at zero would write over the totals and start the data cap again. Windows starts the service again.
 		log.Printf("host: %v", err)
 		h.logFile.Close()
 		return nil, err
@@ -248,21 +231,28 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	if err != nil {
 		log.Printf("host: %v", err)
 	}
-	if h.ledger.Lost() && (cfg.CapGB > 0 || stopSays(h.dataDir, resetText)) { // a reset can take the limit too
-		h.pauseForLost() // before the damaged file is put aside: until then every start finds it
+	// A settings reset can take the cap too. The damaged file stays until the stop is saved, so that every start finds it.
+	if h.ledger.Lost() && (cfg.CapGB > 0 || stopSays(h.dataDir, resetText)) {
+		h.pauseForLost()
 	} else {
 		h.ledger.LetGo()
 	}
 	h.status.setTotalsSaved(!h.ledger.Kept())
 	if err := h.ledger.RecordSince(h.statePath()); err != nil {
-		h.saveTotals(false) // once more, and it says why, on the page too
+		h.saveTotals(false) // tries again, and logs why
 	}
 	h.ledger.SetSpread(cfg.CapSpread)
 	h.upstream = sf.NewMetrics()
-	hc := &hostCollector{status: h.status, ledger: h.ledger, now: h.now, version: hostVersion, commit: upstreamCommit, up: upstreamVersion()}
+	hc := &hostCollector{
+		status:  h.status,
+		ledger:  h.ledger,
+		now:     h.now,
+		version: hostVersion,
+		commit:  upstreamCommit,
+		up:      upstreamVersion(),
+	}
 	reg := newMetricsRegistry(h.upstream, hc, cfg.TestRun)
-	// Any program on the PC can take the port first. Sharing does not depend on the page,
-	// so it starts without it and takes the port when it is free.
+	// Any program on the PC can take the port first. Sharing does not need the page, so it starts without it.
 	ln, lnErr := listenMetrics(cfg.MetricsPort)
 	h.statusKey = newStatusKey()
 	h.srv = newMetricsServer(metricsHandler(reg, cfg.MetricsPort, h.statusKey))
@@ -272,7 +262,7 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	if cfg.TestRun {
 		test = "; TEST RUN: broker, relay, STUN and NAT probe on this PC's loopback address"
 	}
-	// worded without the address: the scrubber would hide the port with it
+	// no address in this line: the scrubber would hide the port with it
 	log.Printf("host: SGC Labs Snowflake host %s, proxy library %s (%s), metrics on the loopback address, port %d%s",
 		hostVersion, hc.up, upstreamCommit[:8], cfg.MetricsPort, test)
 	if lnErr != nil {
@@ -285,7 +275,7 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 
 func (h *Host) statePath() string { return filepath.Join(h.dataDir, "state.json") }
 
-// Run is the controller loop. It returns the process exit code.
+// Run returns the exit code of the process once the host has ended.
 func (h *Host) Run() int {
 	tick := time.NewTicker(h.tickEvery)
 	defer tick.Stop()
@@ -318,7 +308,7 @@ func (h *Host) Run() int {
 func (h *Host) tick() {
 	now := h.now()
 	if r := h.cur; r != nil && !h.lastTick.IsZero() && elapsed(h.lastTick, now) > networkSlept {
-		r.startedAt, r.stoppedAt = now, now // the PC slept: recycleIfDue counts from here again
+		r.startedAt, r.stoppedAt = now, now // the PC slept: recycleIfDue counts anew
 	}
 	h.lastTick = now
 	if now.Sub(h.lastPower) >= powerPoll {
@@ -341,7 +331,7 @@ func (h *Host) tick() {
 		v := h.status.View()
 		log.Printf("host: in the last hour %d connections ended, in %d KB, out %d KB; people now %d; NAT type %s; %s",
 			h.hourConn.Swap(0), h.hourIn.Swap(0)/1000, h.hourOut.Swap(0)/1000, v.Clients, v.NAT, v.State)
-		// each hour: the one line a lasting failure got would otherwise roll out of the capped log
+		// the one line a lasting failure got would otherwise roll out of the capped log
 		h.sayAgain()
 		if h.ledger.PastUnread() {
 			log.Printf("host: the past months still cannot be read: their file is left as it is")
@@ -350,7 +340,7 @@ func (h *Host) tick() {
 			log.Printf("host: the past days still cannot be read: their file is left as it is")
 		}
 	}
-	// a stopped run's last traffic report comes within one summary interval; then let it go
+	// a stopped run's last traffic report comes within one summary interval
 	keep := h.retiring[:0]
 	for _, r := range h.retiring {
 		if now.Sub(r.stoppedAt) < 2*summaryInterval {
@@ -368,27 +358,17 @@ func (h *Host) tick() {
 		h.saveChoice()
 	}
 	h.showWaiting()
-	// While the person has stopped sharing, a recycle waits until they continue: nothing runs
-	// meanwhile, so nothing more is left behind, and a stop that could not be saved
-	// (saveChoice) is not lost to a new process. A start that could not be saved does not
-	// hold a recycle back, which is how a run that is stuck ends: the next process may then
-	// start stopped, the safe way round, and the person starts sharing again.
-	// Totals that are only in memory wait for a save in the same way, once nothing runs.
+	// A recycle waits while the person has stopped sharing, or while the totals are only in memory and nothing runs:
+	// a new process would not know of a stop or of totals that could not be saved.
 	if !h.userPaused && !(h.unsavedPaused && h.cur == nil) {
 		h.recycleIfDue(now)
 	}
 }
 
-// saveTotals saves the totals, the past months and the last days (Ledger.Save) and logs what came
-// of it only when that differs from the last time: a save that fails every minute is one line, not
-// 1,440 a day pushing the start and stop lines out of the capped log, and the save that works again
-// is said too (a few lines an hour at most: sayLimit). A file of past months or days that is there
-// and cannot be read is not a failed save (nothing is written to it meanwhile): NewHost said so
-// once, in the reading's own words, and what comes of reading it at last is said once here
-// (PuddleJumper#273).
+// saveTotals logs a result only when it differs from the last, so a save that fails each minute does not fill the capped log.
 func (h *Host) saveTotals(force bool) {
 	wasUnread, _ := h.ledger.DaysUnread()
-	// totals whose making could not be recorded at the start (NewHost): it does nothing for others
+	// does nothing once it has worked
 	sinceErr := h.ledger.RecordSince(h.statePath())
 	pastErr, err := h.ledger.save(h.statePath(), force)
 	h.status.setTotalsSaved(err == nil && !h.ledger.Kept())
@@ -486,7 +466,6 @@ func (h *Host) state() string {
 
 func (h *Host) shutdown() {
 	// Save first: at a system shutdown Windows may end the process during the wait below.
-	// The run's last traffic report may come during the wait; the save after it adds that.
 	h.countBridgeLeft(h.now())
 	h.saveTotals(true)
 	if !h.choiceSaved && !h.choiceUnread {
@@ -510,9 +489,7 @@ func (h *Host) shutdown() {
 			}
 		}
 	}
-	// the process ends here: no report will come for the connections that ended with the run
-	// (or are still pending from an earlier one), so they are counted now and saved with the
-	// totals (PJ#241)
+	// no traffic report will come any more, so the connections that wait for one are counted now
 	h.keepPending(h.cur)
 	for _, r := range h.retiring {
 		h.keepPending(r)

@@ -13,7 +13,7 @@ import (
 
 var procGetSystemPowerStatus = windows.NewLazySystemDLL("kernel32.dll").NewProc("GetSystemPowerStatus")
 
-// SYSTEM_POWER_STATUS
+// systemPowerStatus is SYSTEM_POWER_STATUS.
 type systemPowerStatus struct {
 	ACLineStatus        byte
 	BatteryFlag         byte
@@ -23,8 +23,7 @@ type systemPowerStatus struct {
 	BatteryFullLifeTime uint32
 }
 
-// readPower says whether the PC runs on battery now (ACLineStatus 0: offline). An unknown
-// status (255) or a failed call counts as mains, so the proxy is never paused by mistake.
+// readPower counts an unknown status (255) or a failed call as mains, so the proxy is never paused by mistake.
 func readPower() (onBattery bool, err error) {
 	var s systemPowerStatus
 	r, _, e := procGetSystemPowerStatus.Call(uintptr(unsafe.Pointer(&s)))

@@ -27,7 +27,7 @@ type proxyRun struct {
 	stoppable bool
 	stopped   bool
 	stoppedAt time.Time
-	capacity  uint // the people at once this run was started with (0: no limit); the library cannot change it while it runs
+	capacity  uint // people at once it started with (0: no limit), fixed while it runs
 }
 
 type runEvent struct {
@@ -36,21 +36,18 @@ type runEvent struct {
 	err  error
 }
 
-// runListener receives one run's events. It must not block (the dispatcher holds its lock
-// while calling it).
+// runListener receives one run's events. It must not block: the dispatcher holds its lock while calling it.
 type runListener struct {
 	h       *Host
 	gen     int
 	mu      sync.Mutex
-	stopped bool // the run was told to stop: its client events no longer count
-	retired bool // its last traffic report has arrived: nothing more counts
-	// pending: this run's share of the ledger's connections that ended but are not in a
-	// report yet (PJ#83); given back when the run is retired, so a report that never came
-	// cannot leave it in the counts
+	stopped bool // told to stop, or ended by itself: its client events no longer count
+	retired bool // nothing more counts
+	// connections that ended but are in no traffic report yet; retire gives them back, as the report may never come
 	pending int64
 }
 
-// retire ends the run's counting and takes back what it still had pending. Caller holds mu.
+// retire ends the run's counting and takes back what is pending. The caller holds mu.
 func (l *runListener) retire() {
 	if l.retired {
 		return
@@ -80,22 +77,18 @@ func (l *runListener) OnNewSnowflakeEvent(e event.SnowflakeEvent) {
 		if h.onClientEvent != nil {
 			h.onClientEvent(l.gen, connected)
 		}
-		// counted under the listener's lock, so an event cannot land after detach has
-		// set people now to 0
+		// under the lock, so that no event lands after detach has set people now to 0
 		l.mu.Lock()
 		if !l.stopped && !l.retired {
 			h.status.clientEvent(connected)
 			if !connected {
-				// in neither people now nor a report until the next report: counted here
-				// so today's count does not dip (PJ#83)
+				// counted here until a report has it, so that today's count does not dip
 				h.ledger.Ended(1)
 				l.pending++
 			}
 		}
 		l.mu.Unlock()
 	case event.EventOnProxyConnectionFailed:
-		// a person matched with this run whose connection did not open (PJ#85); a run told to
-		// stop no longer counts, as for the client events above
 		l.mu.Lock()
 		if !l.stopped && !l.retired {
 			h.status.connectionFailed()
@@ -109,8 +102,7 @@ func (l *runListener) OnNewSnowflakeEvent(e event.SnowflakeEvent) {
 		}
 		if ev.InboundUnit == "KB" && ev.OutboundUnit == "KB" {
 			conns := int64(ev.ConnectionCount)
-			// both sides of what this PC moved: the people's (the report) and the bridge's
-			// (bridgecount.go)
+			// the report has only the people's side: the bridge's is counted apart (bridgecount.go)
 			bIn, bOut := bridgeBytes.take()
 			in, out := relayTraffic(ev.InboundBytes, ev.OutboundBytes, bIn, bOut)
 			h.ledger.AddBytes(h.now(), in, out, conns)
@@ -122,7 +114,7 @@ func (l *runListener) OnNewSnowflakeEvent(e event.SnowflakeEvent) {
 			h.hourConn.Add(conns)
 		}
 		if stopped {
-			// the report after the stop carries the run's last traffic; nothing follows
+			// the report after the stop is the run's last
 			l.retire()
 		}
 	}
@@ -144,7 +136,7 @@ func (h *Host) runEvent(ev runEvent) {
 			if h.onRunStoppable != nil {
 				h.onRunStoppable(r.gen, r.proxy)
 			}
-			// if it is not wanted by now, reconcile, which follows every event, stops it
+			// if it is not wanted by now, the reconcile after this event stops it
 		}
 	case evExited:
 		if h.onRunExit != nil {
@@ -168,9 +160,8 @@ func (h *Host) runEvent(ev runEvent) {
 	}
 }
 
-// recycleIfDue exits with code 3, so the service manager starts a clean process, when a run's
-// first NAT check never ends, a stopped run never returned, or the library has left too many
-// connections open.
+// recycleIfDue ends the process with code 3 when the library is stuck or has left too many connections open:
+// only a clean process gets rid of either.
 func (h *Host) recycleIfDue(now time.Time) {
 	if r := h.cur; r != nil && r.stopped && now.Sub(r.stoppedAt) > stuckStop {
 		log.Printf("host: the proxy has not stopped after %v; exiting so the service starts again cleanly", stuckStop)
@@ -183,20 +174,18 @@ func (h *Host) recycleIfDue(now time.Time) {
 		return
 	}
 	if n := h.status.View().HTTPErrors; n >= maxHTTPErrors {
-		log.Printf("host: %d error answers from the broker or the NAT probe have left as many connections open; exiting so the service starts again cleanly", n)
+		log.Printf("host: %d error answers from the broker or the NAT probe have left as many connections open; "+
+			"exiting so the service starts again cleanly", n)
 		h.exitCode, h.quit = exitRecycle, true
 	}
 }
 
-// smallerLimit reports whether a run with the people-at-once limit next would let fewer people in
-// than one with inForce (0 is no limit).
+// smallerLimit compares two limits on people at once, where 0 is no limit.
 func smallerLimit(next, inForce uint) bool {
 	return next != 0 && (inForce == 0 || next < inForce)
 }
 
-// checkLimit asks for a new run when the people-at-once setting differs from the current run's.
-// A smaller limit restarts the run at once. A larger one, or no limit, waits until nobody is
-// connected. It acts only on a run that can already be stopped.
+// checkLimit restarts the run for a smaller limit at once, and for a larger one only when nobody is connected.
 // See docs/snowflake-host-design-notes.md, "Changing people at once".
 func (h *Host) checkLimit() {
 	r := h.cur
@@ -227,15 +216,11 @@ func (h *Host) geoIP() sf.GeoIP {
 	dir := filepath.Dir(h.confPath)
 	g, err := loadCountryLists(filepath.Join(dir, h.cfg.GeoIP), filepath.Join(dir, h.cfg.GeoIPv6))
 	if err != nil {
-		// the key stays unset, so the next run tries again (a list being replaced, say)
+		// the key stays unset, so the next run tries again
 		log.Printf("host: the GeoIP files could not be read, countries show as ??: %v", err)
 		return nil
 	}
-	// The load leaves about 90 MB of garbage (the lines read and the arrays that grew) that
-	// Go would keep for itself for minutes, so a PC that shares for nobody would show a
-	// program several times the size of its 14 MB of lists. Give that memory back to Windows
-	// once, now. Nothing else is changed about the collector: its default suits a program
-	// that is busy, and the lists are about 14 MB, so a collection is cheap either way.
+	// Loading leaves about 90 MB of garbage that Go would keep for minutes.
 	// See docs/snowflake-host-design-notes.md, "Compact country lists".
 	debug.FreeOSMemory()
 	h.geoKey, h.geo = key, g
@@ -245,9 +230,9 @@ func (h *Host) geoIP() sf.GeoIP {
 func (h *Host) startRun() {
 	cfg := h.cfg
 	h.gen++
-	h.restartWanted = false // this run starts with the settings in force now
+	h.restartWanted = false // this run takes the settings in force now
 	if h.network.settled(h.now()) {
-		h.network.away = false // and does its checks with the network there
+		h.network.away = false // this run does its checks with the network there
 	}
 	h.name.seen = false // a block that an earlier run saw (brokername.go)
 	h.status.newRun()
@@ -293,10 +278,8 @@ func capacityText(c uint) string {
 	return fmt.Sprint(c)
 }
 
-// stopRun stops a run. The library's Stop closes a channel that Start makes after it
-// begins, so a run is stopped only once it has reported its NAT type (Start has made the
-// channel by then). Until then this does nothing, and nothing is noted either: reconcile asks
-// again after every event, so a stop taken back meanwhile is forgotten.
+// stopRun does nothing until the run's first NAT check is over: the library's Stop closes a channel that Start makes
+// only after it. reconcile asks again after every event.
 func (h *Host) stopRun(r *proxyRun) {
 	if r.stopped || !r.stoppable {
 		return
@@ -311,24 +294,19 @@ func (h *Host) stopRun(r *proxyRun) {
 	log.Printf("host: stopping the proxy (run %d)", r.gen)
 }
 
-// detach stops counting a run's client events and sets people now to 0: once a run is told
-// to stop, or ends by itself, its clients are being dropped. Without this the metrics page
-// would show them as connected until the next run starts (restartGap later).
+// detach stops counting a run's clients and sets people now to 0: they are being dropped.
 func (h *Host) detach(r *proxyRun) {
 	r.lis.mu.Lock()
 	r.lis.stopped = true
 	if n := h.status.clearClients(); n > 0 && !r.lis.retired {
-		// the people dropped end now: their connections stay in the counts until the
-		// run's last report counts them (PJ#83)
+		// they stay in the counts until the run's last report has them
 		h.ledger.Ended(n)
 		r.lis.pending += n
 	}
 	r.lis.mu.Unlock()
 }
 
-// keepPending counts a run's pending connections (those that ended, or were dropped by the
-// stop, and are not in a traffic report) into the totals and retires the run. Only for the
-// shutdown: while the host runs, a run that never reports gives its pending back (retire).
+// keepPending puts a run's pending connections into the totals. Only for the shutdown: otherwise retire gives them back.
 func (h *Host) keepPending(r *proxyRun) {
 	if r == nil || r.lis == nil {
 		return
@@ -340,8 +318,7 @@ func (h *Host) keepPending(r *proxyRun) {
 	r.lis.mu.Unlock()
 }
 
-// countBridgeLeft counts the bridge's bytes that no traffic report took (bridgecount.go):
-// those of a run that stopped without a last report, or of the moments after it.
+// countBridgeLeft counts the bridge's bytes that no traffic report took: a run can stop without a last one.
 func (h *Host) countBridgeLeft(now time.Time) {
 	bIn, bOut := bridgeBytes.take()
 	if bIn == 0 && bOut == 0 {

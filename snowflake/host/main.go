@@ -1,18 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 
-// sgc-snowflake runs the Tor Project's Snowflake proxy library as a Windows service for
-// Puddle Jumper. The library (proxy/lib, BSD-3-Clause) is used unchanged as a module. This
-// program replaces only upstream's proxy/main.go (see UPSTREAM.txt). What it does instead:
-// it runs as a service or as a console program, reads a strict config file instead of
-// flags, serves a metrics page on 127.0.0.1 only, caps its log, applies the data cap, and
-// pauses on battery and on a metered connection.
+// sgc-snowflake runs the Tor Project's Snowflake proxy library, unchanged, as a Windows service for Puddle Jumper.
+// It replaces only upstream's proxy/main.go (see UPSTREAM.txt).
 //
 //	sgc-snowflake.exe [-config <path>]            run by the service manager
-//	sgc-snowflake.exe -console [-config <path>]   run in a terminal (tests, debugging)
-//
-// In console mode, type pause, continue, reload or stop to do what the matching service
-// control does. Ctrl+C stops.
+//	sgc-snowflake.exe -console [-config <path>]   run in a terminal: type pause, continue, reload or stop
 package main
 
 import (
@@ -57,11 +50,7 @@ func main() {
 	os.Exit(runConsole(path))
 }
 
-// startHost is NewHost for the service and the console program. It also keeps crash
-// output in data\crash.log (crashlog.go), scrubbing the addresses already in it first,
-// and sends pion's own log lines into the host's log, where addresses are scrubbed: pion
-// writes them to standard error, which in a terminal shows them unscrubbed and in a
-// service goes nowhere. The tests call NewHost.
+// startHost is NewHost with the crash log, and with pion's log lines, which a terminal would otherwise show unscrubbed.
 func startHost(path string, console io.Writer) (*Host, error) {
 	h, err := NewHost(path, console)
 	if err != nil {
@@ -82,8 +71,7 @@ func startHost(path string, console io.Writer) (*Host, error) {
 	return h, nil
 }
 
-// capturePionLog replaces os.Stderr with a pipe whose lines go to the log. pion's default
-// logger takes os.Stderr when each peer connection is made, which is after this.
+// capturePionLog comes before any run: pion's default logger takes os.Stderr when a peer connection is made.
 func capturePionLog() error {
 	r, w, err := os.Pipe()
 	if err != nil {
@@ -94,8 +82,7 @@ func capturePionLog() error {
 	return nil
 }
 
-// forwardLines passes each line of r to emit, cut to maxLogLineLen, until r ends. It keeps
-// reading whatever the lines hold, so a writer to the pipe is never blocked by it.
+// forwardLines cuts a line to maxLogLineLen but reads all of it, so a writer to the pipe is never blocked.
 func forwardLines(r io.Reader, emit func(string)) {
 	br := bufio.NewReaderSize(r, 4096)
 	for {

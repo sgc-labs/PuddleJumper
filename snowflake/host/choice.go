@@ -13,86 +13,43 @@ import (
 	"time"
 )
 
-// The person's Stop sharing outlasts the process (PuddleJumper#278).
-//
-// The choice is one file in the data folder, stopped. That the name is there is the whole
-// state: sharing is stopped. What is in it is only when (unix seconds), and may be nothing.
-// The host makes it when the person pauses (the service's Pause control, or the start
-// argument below) and deletes it when they continue (the Continue control), unless it holds the
-// helper's word (resetText). It reads it as it starts, before any run: a host that finds it starts
-// stopped and stays so. A Continue reads it again.
-//
-// The host makes the file itself in one case (PuddleJumper#317): the totals were lost (state.go)
-// while a data limit is set. Nobody can then say how much of the month's limit is used, so sharing
-// waits for the person, through every restart, until they start it, once. The file then holds the
-// word lostText in place of a time. An older host and the app's helper read that as a stop with no
-// time, so going back to an older version stays stopped, and removing sharing removes this file as
-// before.
-//
-// The app's helper makes it with a word of its own, resetText, when the settings could not be read
-// back: sharing would then run without the limits the person had set. That stop is not ended by a
-// Continue. This host neither deletes the file nor writes over it while it says so (startHeld), and
-// reads it at each Continue. The helper ends it, once somebody who may has saved the settings, by
-// making the file an empty one, which is an ordinary stop: the next Continue starts sharing, with no
-// restart of the service. So this program must not be released without that helper.
-//
-// Who can change it is who can change the file or send those controls. The data folder lets
-// only this service, administrators and SYSTEM write; the one account that may see sharing's
-// numbers can read it, and nobody else can. The controls and a start are for administrators,
-// SYSTEM, that account and everyone signed in at the PC (the app's ServiceSddl). So a program
-// that runs as none of these can neither stop sharing for good nor start it again.
-//
-// Every doubt is read as stopped: a name that is there and is not a file, a file that cannot
-// be read, a folder that cannot be asked. A host that shares when the person said stop is the
-// failure that matters; one that stays stopped says so on its status page and waits for them.
-//
-// IPv4 and IPv6 are the same here: a stopped host starts no proxy run, and a run is the only
-// thing in this program that connects to anywhere but this PC, over either (the status page
-// listens on the IPv4 loopback address only). So there is no address family to treat apart
-// (TestAStoppedHostStartsNoRun).
+// The person's Stop sharing outlasts the process as one file in the data folder. That its name is there is the whole
+// state: sharing is stopped. In it is when that was, or a word for why (lostText, resetText), or nothing.
+// Every doubt is read as stopped: a host that shares when the person said stop is the failure that matters.
 
-// stoppedName is the file's name in the data folder. The app and its elevated helper know it
-// too (the helper makes it before an update starts a host that should come up stopped).
+// stoppedName is known to the app and its elevated helper too.
 const stoppedName = "stopped"
 
-// startStoppedArg is the one start argument the service takes: the person stopped sharing
-// while the service was not running, so there was nothing to pause. It can only turn sharing
-// off; any other argument is ignored.
+// startStoppedArg says that the person stopped sharing while the service was not running. It can only turn sharing off.
 const startStoppedArg = "stopped"
 
-// lostText is what the file holds when the host made it because the totals were lost.
+// lostText is in a file that the host made because the totals were lost.
 const lostText = "totals-lost\n"
 
-// resetText is what the app's helper puts in the file when the settings could not be read back.
+// resetText is the app helper's, for settings that could not be read back. Only the helper ends that stop, not a Continue.
 const resetText = "settings-reset\n"
 
 var errSettingsReset = errors.New("the settings were reset and have not been saved since")
 
-// maxStoppedSize is more than a time in seconds needs; a longer file's time is not read.
+// maxStoppedSize is more than a time needs. A longer file's time is not read.
 const maxStoppedSize = 32
 
-// stoppedFloor is 1 January 2026 (UTC), before this program could keep a stop. An earlier time
-// in the file is not a time: a write cut short leaves the first digits of one, which read as
-// a year long past.
+// stoppedFloor is 1 January 2026 (UTC), before any stop was kept: an earlier time is what a write cut short left of one.
 const stoppedFloor = 1767225600
 
-// dataDirOf is the data folder of the host whose settings file is confPath.
 func dataDirOf(confPath string) string { return filepath.Join(filepath.Dir(confPath), "data") }
 
 func stoppedPath(dataDir string) string { return filepath.Join(dataDir, stoppedName) }
 
-// lstat asks Windows about the name, openStopped makes or opens the file, and fsync has Windows
-// write a file to the disk (the tests put a refusal in their place). Lstat, not Stat: a link that leads nowhere is still a name
-// that is there.
+// The tests replace these. Lstat, not Stat: a link that leads nowhere is still a name that is there.
 var (
 	lstat       = os.Lstat
 	openStopped = os.OpenFile
 	fsync       = func(f *os.File) error { return f.Sync() }
 )
 
-// readStopped says whether the person stopped sharing, and when (unix seconds; 0 when the
-// file does not say, or says a time before 2026 or later than now). err is why it, or whether it
-// says that the totals were lost, could not be told for certain; stopped is true then.
+// readStopped says whether the person stopped sharing, and when (unix seconds, 0 for not known).
+// An error means that it could not tell for certain; stopped is true then.
 func readStopped(dataDir string, now time.Time) (stopped bool, since int64, err error) {
 	path := stoppedPath(dataDir)
 	fi, err := lstat(path)
@@ -119,11 +76,9 @@ func readStopped(dataDir string, now time.Time) (stopped bool, since int64, err 
 	return true, n, nil
 }
 
-// stoppedForLost says whether the file that is there holds lostText.
 func stoppedForLost(dataDir string) bool { return stopSays(dataDir, lostText) }
 
-// stopSays says whether the file that is there holds this text. One that cannot be read is a stop
-// all the same (readStopped); only the reason is not known then.
+// stopSays is false for a file that cannot be read: that is a stop all the same (readStopped), for a reason not known.
 func stopSays(dataDir, text string) bool {
 	path := stoppedPath(dataDir)
 	fi, err := lstat(path)
@@ -134,8 +89,7 @@ func stopSays(dataDir, text string) bool {
 	return err == nil && string(data) == text
 }
 
-// startHeld says why a start may not end the stop in the data folder: it says that the settings were
-// reset, or it cannot be asked about or read, so that it may say so. nil is an ordinary stop, or none.
+// startHeld says why a start may not end the stop: the settings were reset, or the file may say so and cannot be read.
 func startHeld(dataDir string) error {
 	path := stoppedPath(dataDir)
 	fi, err := lstat(path)
@@ -161,26 +115,13 @@ func startHeld(dataDir string) error {
 	return nil
 }
 
-// writeStopped makes the file, if it is not there, and has Windows write it to the disk
-// before it returns. The file is made under its own name, not written beside and renamed:
-// the name is the state, and an empty file is made even on a full disk. Nothing here ever
-// takes the name away: a file that could not be written to the disk stays, and the error
-// says so, so that the next try has it written.
-//
-// The time goes into a file this call makes, and into one that is there when fresh is true:
-// a stop the person has just made, over a file an earlier start could not delete or an
-// earlier try could not have written to the disk. Otherwise a file that is there is left as
-// it is, with its time: the name is there, which is the state. So is a name that is not a
-// file, and a file that cannot be opened to take a new time. A time that could not be
-// written is not an error: one cut short reads as not known (stoppedFloor). A file that says the
-// totals were lost keeps saying so: a stop on top of it changes nothing until sharing is started. One
-// that says the settings were reset is never written over, by any of these (writeStop).
+// writeStopped makes the file under its own name, not beside it and renamed: an empty one can be made even on a full disk.
+// With fresh, a file that is there takes the new time, unless it says that the totals were lost.
 func writeStopped(dataDir string, since int64, fresh bool) error {
 	return writeStop(dataDir, stopTime(since), fresh && !stoppedForLost(dataDir))
 }
 
-// writeStoppedAnew is writeStopped for a stop made while sharing was started: whatever a file that
-// could not be deleted at that start says is over.
+// writeStoppedAnew is for a stop made while sharing was started: what a file left behind says of lost totals is over.
 func writeStoppedAnew(dataDir string, since int64, fresh bool) error {
 	return writeStop(dataDir, stopTime(since), fresh)
 }
@@ -194,9 +135,7 @@ func stopTime(since int64) string {
 
 var errLostNotKept = errors.New("why sharing waits could not be written")
 
-// writeStoppedLost is writeStopped for totals that were lost, over a stop of the person's too: that
-// one stands as well, and what they are to know first is this. Here the word matters, not only the
-// name: without it the damaged file must stay, so an error says that it is not there.
+// writeStoppedLost needs the word in the file, not only the name: the damaged totals file has to stay until it is there.
 func writeStoppedLost(dataDir string) error {
 	if stoppedForLost(dataDir) {
 		return nil
@@ -215,6 +154,7 @@ func writeStop(dataDir, text string, fresh bool) error {
 	flags := os.O_WRONLY | os.O_CREATE | os.O_EXCL
 	there := false
 	if fi, err := lstat(path); err == nil {
+		// a file that says the settings were reset is never written over
 		if !fresh || !fi.Mode().IsRegular() || startHeld(dataDir) != nil {
 			return nil
 		}
@@ -223,11 +163,11 @@ func writeStop(dataDir, text string, fresh bool) error {
 	f, err := openStopped(path, flags, 0o640)
 	if err != nil {
 		if there {
-			return nil
+			return nil // the name is there, which is the state
 		}
 		return err
 	}
-	f.WriteString(text)
+	f.WriteString(text) // no error to report: a time cut short reads as not known (stoppedFloor)
 	err = fsync(f)
 	if cerr := f.Close(); err == nil {
 		err = cerr
@@ -235,8 +175,7 @@ func writeStop(dataDir, text string, fresh bool) error {
 	return err
 }
 
-// clearStopped deletes the file. One that is not there is not an error. One that a start may not end
-// stays, and the error says why.
+// clearStopped fails on a file that a start may not end (startHeld). One that is not there is no error.
 func clearStopped(dataDir string) error {
 	if err := startHeld(dataDir); err != nil {
 		return err
