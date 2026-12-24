@@ -79,7 +79,7 @@ public sealed partial class MainWindowStatusTests
         {
             w.Apply(Reading(state), Taken);
             Looks.Settle(w);
-            Assert.True(height == w.ActualHeight, $"{state}: the window is {w.ActualHeight} high, not {height}");
+            Assert.Equal((state, height), (state, w.ActualHeight));
             Assert.True((bar, button) == (Box(w.ABar, w), Box(w.AButtons, w)), $"{state}: the button or the bar moved");
         }
         w.Apply(null, Taken);   // and when nothing could be read

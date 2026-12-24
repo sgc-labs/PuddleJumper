@@ -657,7 +657,7 @@ public partial class MainWindow : Window, IPressOwner
             if (!unknown) { return; }
             try { await AskAsync(waitIfBusy: true); }
             catch (OperationCanceledException) { return; }
-            if (_acting || _settingsOpen || _closed.IsCancellationRequested || BringProgressForward()) { return; }
+            if (TakenWhileAsking()) { return; }
             if (!SettingsOffered(out unknown))
             {
                 if (unknown) { Note(StillWorking); }

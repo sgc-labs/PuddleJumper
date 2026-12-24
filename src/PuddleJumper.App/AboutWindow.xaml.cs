@@ -84,10 +84,13 @@ public partial class AboutWindow : Window
         _start = start;
         _programDir = programDir;
         _prefersStill = prefersStill;
-        // as the main window's: cancelled once, when the window closes, and left to the collector after
         CancellationTokenSource closing = new();
         _closing = closing.Token;
-        _close = closing.Cancel;
+        _close = () =>
+        {
+            closing.Cancel();
+            closing.Dispose();
+        };
         _updateChanged = (_, _) => ShowNewer();
         UpdateNotice notice = new(News.Update, OpenDownloadPage);   // before the window's own handler, which reads its words
         (_notice, _noticeDone) = (notice, notice.Dispose);

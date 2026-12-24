@@ -178,7 +178,7 @@ internal sealed class TrayHost : ITrayHost, IPressOwner
             try { reading = await _parts.Read(stop); }
             catch (OperationCanceledException) { return; }
             catch (Exception) { /* counts as no reading */ }
-            if (_disposed) { return; }
+            if (stop.IsCancellationRequested) { return; }
             // if it stops answering, whether it is still there is a new question
             if (reading is not null) { _knownThere = _stoppedInGrace = false; }
             // or "Did not stay on" could be said of one that runs
@@ -214,9 +214,9 @@ internal sealed class TrayHost : ITrayHost, IPressOwner
                     _stoppedInGrace = _status.InSignInGrace(_now());
                     // it was said to be up and is not
                     if (_status.IsServiceUp || details.SwitchedOff || details.NoIdentity || details.Stop is { There: true }) { _status.NoteStopped(true, details.StartsSoon); }
-                    await LookAtProgramAsync(_stop.Token);   // stopped may be a program that is gone
+                    await LookAtProgramAsync(stop);   // stopped may be a program that is gone
                 }
-                if (_disposed) { return; }
+                if (stop.IsCancellationRequested) { return; }
                 // A firm answer (stopped, or no right to ask) ends the probing until something makes it a new question, so the service
                 // manager is not asked every 30 seconds about a service that stays stopped. A failed probe is asked again at the usual
                 // pace, and so is a service that is up and silent, stopped by a person, or closed to this account: no reading will ever say

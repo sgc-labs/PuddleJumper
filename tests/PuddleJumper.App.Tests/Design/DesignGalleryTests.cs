@@ -75,7 +75,8 @@ public sealed partial class DesignGalleryTests
         ContextMenu menu = icon.Menu!;
         System.Windows.Media.Imaging.RenderTargetBitmap first = Shot(menu);
         Assert.Equal(model.Menu.Count, menu.Items.OfType<MenuItem>().Count());
-        Assert.True(menu.ActualWidth > 100 && menu.ActualHeight > 30 * model.Menu.Count, $"the menu is not laid out ({menu.ActualWidth}x{menu.ActualHeight})");
+        bool laidOut = menu.ActualWidth > 100 && menu.ActualHeight > 30.0 * model.Menu.Count;
+        Assert.True(laidOut, $"the menu is not laid out ({menu.ActualWidth}x{menu.ActualHeight})");
         return (first, Shot(icon.CardNow()));
 
         System.Windows.Media.Imaging.RenderTargetBitmap Shot(Control part)
