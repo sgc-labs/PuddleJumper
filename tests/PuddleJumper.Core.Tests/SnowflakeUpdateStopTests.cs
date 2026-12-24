@@ -102,6 +102,50 @@ public sealed class SnowflakeUpdateStopTests
         Assert.DoesNotContain("stop delete", pc.Log);
     }
 
+    /// <summary>Any account may start sharing that was found stopped. What it starts before the swap is the earlier program: it is started again, with the new one.</summary>
+    [Theory]
+    [InlineData("RUNNING", 0)]
+    [InlineData("RUNNING", 3)]   // the start was still going on
+    [InlineData("PAUSED", 0)]
+    public async Task SharingSomebodyStartsJustBeforeTheSwapRunsTheNewProgram(string becomes, int queries)
+    {
+        FakePc pc = await WithOldProgramAsync("STOPPED");
+        pc.ProgramMoving = () => { if (queries > 0) { pc.StartedElsewhere(queries, becomes); } else { pc.ServiceState = becomes; } };
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal(becomes == "PAUSED" ? ["stop make", "sc stop", "sc start"] : ["sc stop", "sc start"], Moves(pc));   // the stop is written before the new program starts
+        Assert.Equal((becomes, FakePc.ExeBytes), (pc.ServiceState, pc.ProgramInUse));
+        Assert.DoesNotContain(SnowflakeLayout.OldExeName, pc.Folder!.Keys);
+    }
+
+    [Fact]
+    public async Task AStopPressedBetweenTheLookAndTheStartStays()
+    {
+        FakePc pc = await WithOldProgramAsync("STOPPED");
+        pc.ProgramMoving = pc.StartedThenPaused;
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal(["stop make", "sc stop", "sc start"], Moves(pc));
+        Assert.Equal(("PAUSED", FakePc.ExeBytes), (pc.ServiceState, pc.ProgramInUse));
+    }
+
+    [Fact]
+    public async Task SharingSomebodyStartedIsLeftOnWithTheEarlierProgramWhenTheNewOneDoesNotStart()
+    {
+        FakePc pc = await WithOldProgramAsync("STOPPED");
+        pc.BrokenProgram = FakePc.ExeBytes;
+        pc.ProgramMoving = () => pc.ServiceState = "RUNNING";
+        Assert.False((await RunAsync(pc)).Done);
+        Assert.Equal(("RUNNING", OldProgram), (pc.ServiceState, pc.ProgramInUse));
+    }
+
+    [Fact]
+    public async Task SharingNobodyStartsStaysStopped()
+    {
+        FakePc pc = await WithOldProgramAsync("STOPPED");
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal(("STOPPED", FakePc.ExeBytes), (pc.ServiceState, pc.ProgramInUse));
+        Assert.Empty(Moves(pc));
+    }
+
     [Fact]
     public async Task ARunningProxyWithNoFileIsLeftWithNone()
     {

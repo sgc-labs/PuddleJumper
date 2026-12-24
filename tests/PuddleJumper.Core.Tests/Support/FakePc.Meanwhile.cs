@@ -14,6 +14,12 @@ internal sealed partial class FakePc
     /// <summary>Run as the program is about to be asked to read its settings again.</summary>
     public Action? Asking { get; set; }
 
+    /// <summary>Run once, as the program in use is about to be moved aside for the new one.</summary>
+    public Action? ProgramMoving { get; set; }
+
+    /// <summary>Somebody starts sharing, and presses Stop after one look at the service.</summary>
+    public void StartedThenPaused() => (ServiceState, _pauseQueriesLeft) = ("RUNNING", 2);
+
     /// <summary>Another program has the port of the sharing program's status page, so nothing answers there.</summary>
     public bool NoPage { get; set; }
 

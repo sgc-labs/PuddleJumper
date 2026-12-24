@@ -536,12 +536,31 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             return Task.CompletedTask;
         }
 
+        /// <summary>Looked at after the swap and not before it: from the swap on, a start is one of the new program, so nothing is missed in between.</summary>
+        private async Task TakeStartedAsync(CancellationToken ct)
+        {
+            if (_work != Work.Swap || _stopTried || _restore) { return; }   // stopped by this run, or no earlier program that could have been started
+            if (await SettledAsync(ct).ConfigureAwait(false) is not { } state || state == "STOPPED") { return; }
+            _wasPaused = state == "PAUSED";
+            _stopTried = true;   // it was on: a failure from here on leaves it on
+            if (op.StopFile is not null) { await Keep(ct).ConfigureAwait(false); }
+        }
+
         private async Task Start(CancellationToken ct)
         {
+            await TakeStartedAsync(ct).ConfigureAwait(false);
             if (!Stopping && !_recoverStart) { return; }
             _startTried = true;
             // An account that may start the service can have started the earlier program between the stop and the swap: it is stopped again, so what runs is the new one.
-            if (await _service.StateAsync(op.Service, ct).ConfigureAwait(false) is not (null or "STOPPED")) { await _service.StopAsync(op.Service, ct).ConfigureAwait(false); }
+            if (await _service.StateAsync(op.Service, ct).ConfigureAwait(false) is { } up && up != "STOPPED")
+            {
+                if (up == "PAUSED" && !_wasPaused)
+                {
+                    _wasPaused = true;   // somebody pressed Stop meanwhile, and that stays
+                    if (op.StopFile is not null) { await Keep(ct).ConfigureAwait(false); }
+                }
+                await _service.StopAsync(op.Service, ct).ConfigureAwait(false);
+            }
             _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);   // a refusal shows as the proxy not answering
             string why = await op.Runtime.WaitUpAsync(op.Service, _current.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false);
             if (why.Length != 0)

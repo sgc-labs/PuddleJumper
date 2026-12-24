@@ -47,6 +47,7 @@ internal sealed partial class FakePc : IProxyProgram
 
     public void Rename(string root, string from, string newName, bool replace = true)
     {
+        if (from == SnowflakeLayout.ExeName && ProgramMoving is { } moving) { ProgramMoving = null; moving(); }
         ProgramRenames++;
         Log.Add($"program rename {from} {newName}");
         if (ProgramRenames == FailProgramRenameNumber) { throw new IOException("in use"); }
