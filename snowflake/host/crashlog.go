@@ -81,8 +81,8 @@ func openCrashLog(path string) error {
 		return errors.Join(scrubErr, err)
 	}
 	// SetCrashOutput keeps its own duplicate of the handle, so f can be closed here
-	defer f.Close()
-	return errors.Join(scrubErr, debug.SetCrashOutput(f, debug.CrashOptions{}))
+	err = debug.SetCrashOutput(f, debug.CrashOptions{})
+	return errors.Join(scrubErr, err, f.Close())
 }
 
 // scrubCrashLog replaces the addresses in the crash log at path with [scrubbed], through a

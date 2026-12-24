@@ -5,6 +5,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"os"
 	"regexp"
@@ -72,7 +73,7 @@ func (c *cappedFile) setKeep(keep bool) {
 	defer c.mu.Unlock()
 	c.off = !keep
 	if !keep && c.f != nil {
-		c.f.Close()
+		_ = c.f.Close() // the log is off: there is nowhere to say it
 		c.f = nil
 	}
 }
@@ -84,8 +85,7 @@ func (c *cappedFile) open() error {
 	}
 	st, err := f.Stat()
 	if err != nil {
-		f.Close()
-		return err
+		return errors.Join(err, f.Close())
 	}
 	c.f, c.size = f, st.Size()
 	return nil
@@ -93,7 +93,7 @@ func (c *cappedFile) open() error {
 
 func (c *cappedFile) rotate() error {
 	if c.f != nil {
-		c.f.Close()
+		_ = c.f.Close() // the log goes on in a new file all the same
 		c.f = nil
 	}
 	if err := os.Rename(c.path, c.path+".1"); err != nil && !os.IsNotExist(err) {

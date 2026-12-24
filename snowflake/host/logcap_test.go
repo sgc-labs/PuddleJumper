@@ -69,6 +69,25 @@ func TestCappedFileRotates(t *testing.T) {
 	}
 }
 
+func TestCappedFileGoesOnAfterAFailedClose(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "s.log")
+	c, err := openCappedFile(path, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if _, err := c.Write([]byte("12345678")); err != nil {
+		t.Fatal(err)
+	}
+	c.f.Close() // so that the rotation's own fails
+	if _, err := c.Write([]byte("next")); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "next" {
+		t.Fatalf("%q %v", data, err)
+	}
+}
+
 // A log that is switched off creates no file, writes nothing, and lets go of the file it had at
 // once (so the file can be deleted while the host runs); switched on again, it adds to what is
 // there. What the sink learns about the broker and the bridge does not depend on it.
