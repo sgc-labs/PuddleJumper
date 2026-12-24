@@ -99,6 +99,19 @@ public sealed class WorkflowSecurityTests
         Assert.DoesNotContain("secrets.", text, StringComparison.Ordinal);
     }
 
+    /// <summary>GitHub's own files carry the licence lines too, as comments (#334).</summary>
+    [Fact]
+    public void EveryFileForGitHubNamesItsLicence()
+    {
+        string[] files = Directory.GetFiles(Path.Combine(RepoRoot.Path, ".github"), "*", SearchOption.AllDirectories);
+        Assert.True(files.Length >= 10, $"{files.Length} files found");
+        foreach (string file in files)
+        {
+            string[] top = [.. File.ReadLines(file).Take(3)];
+            Assert.True(top.Contains("# SPDX-License-Identifier: GPL-3.0-or-later") && top.Contains("# Copyright (C) 2026 SGC Labs contributors"), Path.GetFileName(file));
+        }
+    }
+
     [Fact]
     public void MergeJobWaitsForBuildAndIsDependabotOnly() => Assert.Empty(WorkflowRules.MergeJobProblems(Read("build.yml"), DependabotGuard));
 

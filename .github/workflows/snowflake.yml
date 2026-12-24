@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 SGC Labs contributors
 # Builds SGC Labs' Snowflake host (snowflake\host) on GitHub's Windows machines and fails unless
 # two builds give the same bytes and those bytes match snowflake\SHA256SUMS.
 # snowflake\build.ps1 does all of it: it downloads Go 1.27.5 from go.dev (which sends it on
