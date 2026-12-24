@@ -257,7 +257,7 @@ public sealed class PuddleJumperTrayIconTests
     [Fact]
     public void ThePixelMapsMatchTheLogoFolder()
     {
-        // what the program carries is what is in the logo folder, which tray-spec.md's maps are copied from
+        // what the program carries is what is in the logo folder
         (string Prefix, TrayMarkLook Look)[] looks = [("map-", PjTray.Marks.Dark), ("map-", PjTray.Marks.Light), ("map-mono-", PjTray.Marks.HighContrast)];
         string[] suffixes = ["", "-light", string.Empty];
         for (int k = 0; k < looks.Length; k++)
@@ -397,8 +397,8 @@ public sealed class PuddleJumperTrayIconTests
     });
 
     /// <summary>
-    /// The small maps as redrawn for issue #80, row for row. A map changed in the logo folder fails here until this is changed with it
-    /// (and tray-spec.md's copy), so the three readings the redraw removed cannot come back unseen.
+    /// The small maps as redrawn for issue #80, row for row. A map changed in the logo folder fails here until this is changed with it,
+    /// so the three readings the redraw removed cannot come back unseen.
     /// </summary>
     private static readonly Dictionary<string, string[]> RedrawnMaps = new()
     {
