@@ -112,7 +112,7 @@ internal sealed class TrayHost : ITrayHost, IPressOwner
         try
         {
             if (offered == ControlAction.Start && await FolderIsOpenAsync()) { Say(ElevatedReasons.OnShow(ElevatedWhy.FolderNotSafe)); }
-            else
+            else if (_status.Current?.Action == offered)   // still, after the look at the folder
             {
                 await _presses.PressAsync(offered);
                 SayThatItComesBack();

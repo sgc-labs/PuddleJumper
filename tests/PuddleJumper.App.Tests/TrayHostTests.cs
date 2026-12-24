@@ -444,6 +444,21 @@ public sealed partial class TrayHostTests
         Assert.Equal([ControlAction.Start], rig.Controls);
     }
 
+    /// <summary>Sharing may begin while the folder is looked at, and then there is nothing left to start.</summary>
+    [Fact]
+    public async Task AStartThatNoLongerFitsAfterTheLookAtTheFolderIsNotAsked()
+    {
+        using Rig rig = new();
+        rig.IsFolderOpen = () =>
+        {
+            _ = rig.Status.Show(Running(), rig.Clock);
+            return Task.FromResult(false);
+        };
+        _ = rig.Build();
+        await rig.Host.RunAsync(TrayCommand.Start);
+        Assert.Empty(rig.Controls);
+    }
+
     /// <summary>A service Windows put back without its identity cannot start, and will not by itself: the tray says so in the first minutes too, and its Start puts that right.</summary>
     [Fact]
     public async Task AServiceThatCannotShareAsItIsIsPutRightFromTheTray()
