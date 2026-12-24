@@ -25,7 +25,7 @@ Other people's data, encrypted. It goes to the Tor Project's Snowflake server an
 | What | Where |
 |---|---|
 | Your settings, and the totals of connections and data, with each month's for the last 24 months and each day's for the last 30 days | `ProgramData\SGC Labs\Snowflake` |
-| The connections and data of today and this month, and whether the Tor Project's servers answered, for every account on the PC to read. The last ones written stay until sharing is removed | sharing's own part of the Windows registry |
+| The connections and data of today and this month, and whether the Tor Project's servers answered when last checked, written once an hour for every account on the PC to read. The last ones written stay until sharing is removed | sharing's own part of the Windows registry |
 | When you last stopped sharing, until you start it again | the same folder |
 | A log, about 2 MB at most, with addresses removed | the same folder |
 | A log of crashes, in two files that are about 1.3 MB at most together. The newest crash can hold internet addresses, yours or other people's, until the sharing program next starts | the same folder |
@@ -37,9 +37,9 @@ Other people's data, encrypted. It goes to the Tor Project's Snowflake server an
 | A log file, only if you press **Save a log file** in About | where you choose |
 | Setup's own logs, with your Windows account name and this PC's name in them | your Temp folder, in files whose names start with `Puddle_Jumper_` |
 
-Every account on the PC can see whether sharing is on, how many connections there were and how much was passed on, today and this month. They can also see whether the Tor Project's servers answered when last checked, updated once an hour. When sharing waits because the settings were reset or the data count was lost, they can see which. Only administrators and at most one other Windows account can see the other numbers and the settings.
+Every account can also see whether sharing is on. When it waits because the settings were reset or the data count was lost, they can see which. Only administrators and at most one other Windows account can see the other numbers and the settings.
 
-A day older than that is no longer shown. It is deleted once sharing's Windows service has run for an hour without a break, even if sharing is stopped.
+Days older than 30 days are no longer shown. They are deleted once sharing's Windows service has run for an hour without a break, even if sharing is stopped.
 
 It keeps no list of the people you help. It counts connections by country only while sharing runs, and never writes that count to disk.
 

@@ -136,7 +136,7 @@ A separate network segment is the cautious place for such a PC.
 | `...\sgc-setup.txt`, `sgc-snowflake.exe`, `geoip`, `geoip6` | which app set it up, the program and the country lists |
 | `...\data\state.json`, `totals-since.json`, `past-months.json`, `past-days.json` | totals of connections and data, with up to 24 past months and the last 30 days, by date, and the two dates of the last large jump of the date, as when the PC was off for days |
 | `...\data\state.json.bad` | a totals file that was damaged, kept aside. The next one replaces it |
-| `HKLM\SYSTEM\CurrentControlSet\Services\SgcSnowflake\Parameters`, value `Summary` | the day's and the month's connections and data, and whether the servers answered, for every account to read |
+| `HKLM\SYSTEM\CurrentControlSet\Services\SgcSnowflake\Parameters`, value `Summary` | the day's and the month's connections and data, and whether the Tor Project's servers answered, written once an hour for every account to read |
 | the same key, value `Waiting` | there only while sharing waits after a settings reset or lost totals: which of the two, for every account to read |
 | `...\data\status.key` | the status page's key |
 | `...\data\stopped` | there while sharing is stopped: it keeps sharing off after a restart. The sharing program makes it itself when a data limit is set and the totals were lost. After a settings reset, sharing cannot start until the settings are saved |
@@ -147,7 +147,7 @@ A separate network segment is the cautious place for such a PC.
 | `%LOCALAPPDATA%\SGC Labs\Puddle Jumper\Updates` | a new version's setup file, until soon after the update |
 | `%TEMP%\Puddle_Jumper_*.log` | setup's own logs, with the account name and the PC's name in them, in the Temp folder of the person who ran it |
 
-- Administrators, the service and the one account that sees the numbers can read the files in `ProgramData`. Every account can see whether it is sharing. The service's own registry key also shows them, once an hour, the connections and the data passed on, today and this month, and whether the Tor Project's servers answered. While sharing waits after a settings reset or lost totals, the key says which. The crash logs are for administrators and the service only. Only administrators, and the service in `data`, can change any of them.
+- Administrators, the service and the one account that sees the numbers can read the files in `ProgramData`. Every account can see whether it is sharing, and the two registry values above. The crash logs are for administrators and the service only. Only administrators, and the service in `data`, can change any of them.
 - On a PC set up by 0.9.0 or earlier, every signed-in user can read these files until Puddle Jumper is updated.
 - There is no list of the people helped. Their addresses, and the counts by country, are only in memory, apart from the crash log above.
 - **Keep logs** in Settings turns the logs off. The event log stays on. The logs are limited by size, not age, and nothing is sent anywhere.
@@ -210,7 +210,7 @@ To update, run the newer setup program. It replaces the sharing program too, and
 | Pause on a connection Windows calls metered (from Windows 10 version 2004) | on, or off on a PC updated from 0.9.0 or 0.8.0 |
 | Keep logs | on |
 
-Each change needs an administrator; starting and stopping does not. The speed limit covers the data passed on for people, sent and received, over IPv4 and IPv6. It is a guide: many very small messages can go past it. You cannot set or lock these from outside the PC.
+Each change needs an administrator. The speed limit covers the data passed on for people, sent and received, over IPv4 and IPv6. It is a guide: many very small messages can go past it. You cannot set or lock these from outside the PC.
 
 ## How to block it
 
@@ -228,4 +228,4 @@ SmartScreen warns about the download ("Windows protected your PC"). Smart App Co
 - **Hashes:** each release has `SHA256SUMS.txt`, with the setup program and the programs inside it. The sharing program is built twice, and both builds must match `snowflake/SHA256SUMS`. Setup itself has not been shown to be reproducible.
 - **Security problems:** in private, as [SECURITY.md](../SECURITY.md) says. The aim is an answer within a week.
 - **Support:** public issues, with no promised time and no contract. Until 1.0.0 only the newest release is supported.
-- **Accessibility:** automated tests check names, tab order and keys. High contrast and text at 225% were looked at. Narrator has been tried in two places only, NVDA and JAWS not at all. There is no VPAT.
+- **Accessibility:** automated tests check names, tab order and keys. High contrast and text at 225% were looked at. Versions 0.9.1 and 0.9.2 were tried with NVDA on Windows 11, Narrator only in a few places, and JAWS not at all. There is no VPAT.

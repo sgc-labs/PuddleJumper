@@ -1,6 +1,6 @@
 # The Puddle Jumper app
 
-The window, the tray icon, Settings and About. What the app does is in the [front page](../../README.md), and what it shares and keeps in [PRIVACY.md](../../PRIVACY.md).
+The main window, Connections, Settings, About and the tray icon. What the app does is in the [front page](../../README.md), and what it shares and keeps in [PRIVACY.md](../../PRIVACY.md).
 
 ## The parts
 
@@ -32,7 +32,7 @@ The window, the tray icon, Settings and About. What the app does is in the [fron
 - The app looks for Tor on this PC the first time you press **Start sharing** on your account. A bridge added later is not noticed.
 - It does not look for a VPN, or for the Snowflake browser extension. Its limits cover only its own sharing.
 - **Keep logs** writes `KeepLogs=0` to `snowflake.conf` when it is off, and the helper is started with `--support-log off`.
-- Settings shows no Countries card for now (#249). The code and its tests stay.
+- Settings hides its Countries card for now (#249).
 
 ## Read more
 

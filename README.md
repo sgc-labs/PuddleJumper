@@ -35,7 +35,7 @@ It works on 64-bit Windows 10 and Windows 11, on an Intel or AMD processor. Inst
 ## Features
 
 - Shares in the background and carries on after a restart. **Stop sharing** keeps it off until you start it again
-- Lets every account on the PC start and stop sharing, and while it is on, see the numbers for today and this month. At most one account sees the rest, and the settings
+- Every account on the PC can start and stop sharing, and see today's and this month's numbers while it is on. At most one account sees the rest, and the settings
 - Shows how many people you are helping and how much data it has used
 - Limits people at once, data each month and speed. There is no data limit until you set one
 - Pauses on battery or a limited-data connection
@@ -60,7 +60,7 @@ To report a problem, [open a public issue](https://github.com/sgc-labs/PuddleJum
 
 If you like Puddle Jumper, a star helps other people find it.
 
-[PRIVACY.md](PRIVACY.md) lists what it shares, keeps and contacts. For IT departments, there is [a page of its own](docs/for-it-departments.md).
+[PRIVACY.md](PRIVACY.md) lists what it shares, keeps and contacts. IT departments have [their own page](docs/for-it-departments.md).
 
 ## Build it
 

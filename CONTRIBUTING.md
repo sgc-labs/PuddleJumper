@@ -1,12 +1,12 @@
 # Contributing
 
-- **Start with an issue**, so we can agree on the change before you spend time on it.
-- **Write for people who are not technical:** plain words, and a button for every fix.
-- **Every window works** with a keyboard, a screen reader, high contrast and large text. [The shared review checklist](https://github.com/sgc-labs/sgc-shared/blob/main/docs/review-checklist.md) has the full list.
-- **Add a test** that fails without your change. `tests\check.ps1` runs the checks, and the build treats warnings as errors.
-- **Keep personal details out** of code, tests and issues: names, addresses, IP addresses, keys and paths. The check catches some of them, not all.
-- **Shared code** in `lib/sgc-shared` is changed in [its own repository](https://github.com/sgc-labs/sgc-shared).
-- **Security problems** go through [SECURITY.md](SECURITY.md), not a public issue.
+- Open an issue first, so we can agree on the change before you spend time on it.
+- The app is for people who are not technical: use plain words, and give every fix a button.
+- Every window has to work with a keyboard, a screen reader, high contrast and large text. The full list is in [the shared review checklist](https://github.com/sgc-labs/sgc-shared/blob/main/docs/review-checklist.md).
+- Add a test that fails without your change. `tests\check.ps1` runs the checks, and the build treats warnings as errors.
+- Keep names, addresses, IP addresses, keys and paths out of code, tests and issues. The check catches some of them, not all.
+- `lib/sgc-shared` is changed in [its own repository](https://github.com/sgc-labs/sgc-shared).
+- Security problems go through [SECURITY.md](SECURITY.md), not a public issue.
 
 Your change comes in under GPL-3.0-or-later, like the rest. There is nothing to sign. Start each new code file with the two licence lines the others have.
 
