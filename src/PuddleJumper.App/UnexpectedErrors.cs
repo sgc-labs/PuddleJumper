@@ -4,7 +4,9 @@ using System.Windows.Threading;
 
 namespace PuddleJumper.App;
 
-/// <summary>Where an unexpected error came from. A closed list: nothing about the error itself is kept, only which of these it was.</summary>
+/// <summary>
+/// Where an unexpected error came from. A closed list: nothing about the error itself is kept, only which of these it was.
+/// </summary>
 internal enum ErrorSource
 {
     /// <summary>A callback on the window's thread: a timer tick, a button, or the rest of an async method that was started there.</summary>
@@ -30,7 +32,9 @@ internal sealed class NoticeLimit
     /// <param name="clock">The time now; the real one is <see cref="DateTimeOffset.UtcNow"/>.</param>
     internal NoticeLimit(TimeSpan every, Func<DateTimeOffset> clock) => (_every, _clock) = (every, clock);
 
-    /// <summary>Asks for the next notice. True (and the time is noted) when enough time has passed since the last one, or there was none.</summary>
+    /// <summary>
+    /// Asks for the next notice. True (and the time is noted) when enough time has passed since the last one, or there was none.
+    /// </summary>
     internal bool TryTake()
     {
         DateTimeOffset now = _clock();
@@ -65,7 +69,10 @@ internal sealed class UnexpectedErrors : IDisposable
     private readonly List<Action> _undo = [];
     private volatile bool _disposed;
 
-    /// <summary>Shows <see cref="Notice"/> through <paramref name="say"/> as often as <paramref name="limit"/> allows. <paramref name="say"/> may be called from any thread.</summary>
+    /// <summary>
+    /// Shows <see cref="Notice"/> through <paramref name="say"/> as often as <paramref name="limit"/> allows. <paramref name="say"/> may be
+    /// called from any thread.
+    /// </summary>
     internal UnexpectedErrors(Action<string> say, NoticeLimit limit) => (_say, _limit) = (say, limit);
 
     /// <summary>The errors caught so far, of every kind.</summary>
@@ -74,7 +81,10 @@ internal sealed class UnexpectedErrors : IDisposable
     /// <summary>The errors caught so far from one place.</summary>
     internal int CountOf(ErrorSource source) => Volatile.Read(ref _counts[(int)source]);
 
-    /// <summary>Starts catching errors on the window's thread and in unobserved tasks. Calls to <paramref name="say"/> are moved to the window's thread.</summary>
+    /// <summary>
+    /// Starts catching errors on the window's thread and in unobserved tasks. Calls to <paramref name="say"/> are moved to the window's
+    /// thread.
+    /// </summary>
     internal static UnexpectedErrors Install(Dispatcher window, Action<string> say)
     {
         UnexpectedErrors guard = new(text => _ = window.BeginInvoke(() => say(text)), new NoticeLimit(NoticeEvery, () => DateTimeOffset.UtcNow));
@@ -83,7 +93,9 @@ internal sealed class UnexpectedErrors : IDisposable
         return guard;
     }
 
-    /// <summary>Catches what escapes a callback on <paramref name="window"/>'s thread (an <c>async</c> lambda's too) and lets that thread carry on.</summary>
+    /// <summary>
+    /// Catches what escapes a callback on <paramref name="window"/>'s thread (an <c>async</c> lambda's too) and lets that thread carry on.
+    /// </summary>
     internal void WatchWindow(Dispatcher window)
     {
         window.UnhandledException += OnWindowError;
@@ -97,7 +109,9 @@ internal sealed class UnexpectedErrors : IDisposable
         _undo.Add(() => TaskScheduler.UnobservedTaskException -= OnTaskError);
     }
 
-    /// <summary>Counts an error and, if an hour has passed since the last notice, says so. Never throws: it runs where nothing else could catch it.</summary>
+    /// <summary>
+    /// Counts an error and, if an hour has passed since the last notice, says so. Never throws: it runs where nothing else could catch it.
+    /// </summary>
     internal void Note(ErrorSource source)
     {
         _ = Interlocked.Increment(ref _counts[(int)source]);

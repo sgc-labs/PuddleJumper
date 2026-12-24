@@ -101,18 +101,23 @@ public sealed class SnowflakeSettingsForm
     public bool AfterReset { get; set; }
 
     /// <summary>
-    /// True after a save that was not wholly put back: the sharing program may hold settings the file no longer has, so a save is sent even when nothing differs,
-    /// and the helper compares the two.
+    /// True after a save that was not wholly put back: the sharing program may hold settings the file no longer has, so a save is sent even
+    /// when nothing differs, and the helper compares the two.
     /// </summary>
     public bool SendsAlways { get; set; }
 
     /// <summary>Whether a save after a reset sends the metered choice: only to a sharing program that reads it.</summary>
     public bool SendsMetered { get; set; } = true;
 
-    /// <summary>Whether a save after a reset sends the speed limit: only to a sharing program that reads it, and only when the limit in force could be read.</summary>
+    /// <summary>
+    /// Whether a save after a reset sends the speed limit: only to a sharing program that reads it, and only when the limit in force could
+    /// be read.
+    /// </summary>
     public bool SendsSpeed { get; set; } = true;
 
-    /// <summary>What is wrong with the number of people, or null. A number behind a switch that is off is never a problem, here and below.</summary>
+    /// <summary>
+    /// What is wrong with the number of people, or null. A number behind a switch that is off is never a problem, here and below.
+    /// </summary>
     public string? PeopleProblem => LimitPeople && People is < 1 or > 200 ? "Type a number from 1 to 200." : null;
 
     /// <summary>What is wrong with the monthly amount, or null.</summary>
@@ -153,7 +158,10 @@ public sealed class SnowflakeSettingsForm
         return all;
     }
 
-    /// <summary>Only the settings that differ from the ones in use, in the helper's argument names; null when nothing differs or the choices have a problem.</summary>
+    /// <summary>
+    /// Only the settings that differ from the ones in use, in the helper's argument names; null when nothing differs or the choices have a
+    /// problem.
+    /// </summary>
     public IReadOnlyDictionary<string, JsonElement>? Edits()
     {
         if (Problem is not null) { return null; }
@@ -162,9 +170,11 @@ public sealed class SnowflakeSettingsForm
         int gb = LimitMonth ? MonthGB : 0;
         if (capacity != _original.Capacity) { changes["capacity"] = JsonSerializer.SerializeToElement(capacity); }
         if (gb != _original.CapGB) { changes["capGB"] = JsonSerializer.SerializeToElement(gb); }
-        int day = LimitMonth ? MonthStartsOnDay : _original.CapDay;   // with the monthly limit off its box is greyed out: what is in it is not a choice
+        // with the monthly limit off its box is greyed out: what is in it is not a choice
+        int day = LimitMonth ? MonthStartsOnDay : _original.CapDay;
         if (day != _original.CapDay) { changes["capDay"] = JsonSerializer.SerializeToElement(day); }
-        bool spread = LimitMonth ? SpreadMonth : _original.CapSpread;   // like the day: with the limit off its box is greyed out, so it is not a choice
+        // like the day: with the limit off its box is greyed out, so it is not a choice
+        bool spread = LimitMonth ? SpreadMonth : _original.CapSpread;
         if (spread != _original.CapSpread) { changes["capSpread"] = JsonSerializer.SerializeToElement(spread); }
         if (PauseOnBattery != _original.PauseOnBattery) { changes["pauseOnBattery"] = JsonSerializer.SerializeToElement(PauseOnBattery); }
         if (PauseOnMetered != _original.PauseOnMetered) { changes["pauseOnMetered"] = JsonSerializer.SerializeToElement(PauseOnMetered); }
@@ -173,7 +183,8 @@ public sealed class SnowflakeSettingsForm
         if (KeepLogs != _original.KeepLogs) { changes["keepLogs"] = JsonSerializer.SerializeToElement(KeepLogs); }
         if (DeleteKept && !KeepLogs)
         {
-            changes["keepLogs"] = JsonSerializer.SerializeToElement(false);   // the helper deletes only for a proxy that keeps none, and says so in the same request
+            // the helper deletes only for a proxy that keeps none, and says so in the same request
+            changes["keepLogs"] = JsonSerializer.SerializeToElement(false);
             changes["deleteLogs"] = JsonSerializer.SerializeToElement(true);
         }
         return changes.Count == 0 ? null : changes;
@@ -195,6 +206,9 @@ public sealed class SnowflakeSettingsForm
     /// </summary>
     public bool LowersPeopleLimit => !AfterReset && Edits() is { } c && c.ContainsKey("capacity") && SmallerLimit(LimitPeople ? People : 0, _original.Capacity);
 
-    /// <summary>Whether a limit of <paramref name="next"/> people lets fewer in than <paramref name="saved"/> (0 is no limit); the host's own test is the same (<c>smallerLimit</c>, host.go).</summary>
+    /// <summary>
+    /// Whether a limit of <paramref name="next"/> people lets fewer in than <paramref name="saved"/> (0 is no limit); the host's own test
+    /// is the same (<c>smallerLimit</c>, host.go).
+    /// </summary>
     private static bool SmallerLimit(int next, int saved) => next != 0 && (saved == 0 || next < saved);
 }

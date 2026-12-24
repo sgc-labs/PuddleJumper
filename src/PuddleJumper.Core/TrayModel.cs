@@ -16,7 +16,9 @@ public enum TrayCommand
     /// <summary>Stop sharing, so that it stays stopped.</summary>
     Stop,
 
-    /// <summary>Start sharing where something has to be put right first: the main window does it, since Windows asks for permission.</summary>
+    /// <summary>
+    /// Start sharing where something has to be put right first: the main window does it, since Windows asks for permission.
+    /// </summary>
     PutRight,
 
     /// <summary>Show the main window and then the Connections window (only while there are numbers to show).</summary>
@@ -71,7 +73,9 @@ public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyLis
     /// <summary>What Close says otherwise.</summary>
     public const string Close = "Close Puddle Jumper";
 
-    /// <summary>The tray's model for a view of the proxy: Close says sharing stays on only when a reading shows it running or starting.</summary>
+    /// <summary>
+    /// The tray's model for a view of the proxy: Close says sharing stays on only when a reading shows it running or starting.
+    /// </summary>
     public static TrayModel Of(ProxyView view)
     {
         ArgumentNullException.ThrowIfNull(view);
@@ -84,7 +88,8 @@ public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyLis
     }
 
     /// <summary>The tray's model for a summary and the action the person can take.</summary>
-    /// <param name="sharingOn">True only when a reading shows sharing running or starting, so the Close entry never claims more than is known.</param>
+    /// <param name="sharingOn">True only when a reading shows sharing running or starting, so the Close entry never claims more than is
+    /// known.</param>
     /// <param name="counted">Whether there are numbers for the Connections window to show.</param>
     public static TrayModel Of(SnowflakeSummary summary, ControlAction action, bool sharingOn = false, bool counted = false)
     {
@@ -92,7 +97,8 @@ public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyLis
         List<TrayMenuItem> menu = [new("Open Puddle Jumper", TrayCommand.Open)];
         switch (action)
         {
-            case ControlAction.Start or ControlAction.PutRight when summary.StartsInWindow: break;   // what it means is said in the window, beside its button
+            // what it means is said in the window, beside its button
+            case ControlAction.Start or ControlAction.PutRight when summary.StartsInWindow: break;
             case ControlAction.Start: menu.Add(new(StartSharing, TrayCommand.Start)); break;
             case ControlAction.PutRight: menu.Add(new(StartSharing, TrayCommand.PutRight)); break;
             case ControlAction.Stop: menu.Add(new(StopSharing, TrayCommand.Stop)); break;

@@ -20,7 +20,10 @@ namespace PuddleJumper.Setup;
 /// </summary>
 internal static class SharingLeftovers
 {
-    /// <summary>Sharing's folder, as PuddleJumper.Core's SnowflakeProxy.RootPath, and the file beside it, as its ProxyKeptFile (RemovalTruthTests checks they match).</summary>
+    /// <summary>
+    /// Sharing's folder, as PuddleJumper.Core's SnowflakeProxy.RootPath, and the file beside it, as its ProxyKeptFile (RemovalTruthTests
+    /// checks they match).
+    /// </summary>
     internal static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SGC Labs", "Snowflake");
 
     /// <summary>What goes after the folder's name for the settings and totals an update keeps.</summary>

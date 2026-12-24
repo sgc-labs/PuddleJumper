@@ -11,8 +11,8 @@ public static class SnowflakeOperations
     public const string PinnedExeSha256 = "34186ec996a9e75e61911152ff68253569cd5e51d0a3e022f1ea93e31a8fe977";
 
     /// <summary>
-    /// Earlier programs that read the <c>PauseOnMetered</c> line. When the pin changes and the old program reads that line, add the old pin here in the same commit, or a settings
-    /// change would silently turn the pause off.
+    /// Earlier programs that read the <c>PauseOnMetered</c> line. When the pin changes and the old program reads that line, add the old pin
+    /// here in the same commit, or a settings change would silently turn the pause off.
     /// </summary>
     public static IReadOnlyList<string> EarlierMeteredExeSha256 { get; } =
     [
@@ -30,8 +30,8 @@ public static class SnowflakeOperations
     ];
 
     /// <summary>
-    /// Every sgc-snowflake.exe an earlier build shipped. Only these are called older ("a newer version is ready"); any other file that is not <see cref="PinnedExeSha256"/> is a
-    /// different version. Add the old pin here when the pin changes.
+    /// Every sgc-snowflake.exe an earlier build shipped. Only these are called older ("a newer version is ready"); any other file that is
+    /// not <see cref="PinnedExeSha256"/> is a different version. Add the old pin here when the pin changes.
     /// </summary>
     public static IReadOnlyList<string> EarlierExeSha256 { get; } =
     [
@@ -69,8 +69,8 @@ public static class SnowflakeOperations
     ];
 
     /// <summary>
-    /// From the embedded manifest <c>assets\geoip\SHA256SUMS</c>, or null if none: the bundled country lists are never used then, and the app says country counts are off. Change
-    /// the manifest, the lists and THIRD-PARTY-NOTICES.md together.
+    /// From the embedded manifest <c>assets\geoip\SHA256SUMS</c>, or null if none: the bundled country lists are never used then, and the
+    /// app says country counts are off. Change the manifest, the lists and THIRD-PARTY-NOTICES.md together.
     /// </summary>
     public static GeoIpPin? BundledGeoIpPin => GeoIpManifest.Bundled;
 
@@ -95,8 +95,9 @@ public static class SnowflakeOperations
     }
 
     /// <summary>
-    /// For the setup program, and for the app's Start sharing behind Windows' prompt. The country lists are the ones the app ships, never a Tor relay's. The setup program's run,
-    /// which nobody approves, also opens no torrc and no other proxy's settings (<see cref="RegistryOnlyInventory"/>), and never names a reader for sharing that is already there.
+    /// For the setup program, and for the app's Start sharing behind Windows' prompt. The country lists are the ones the app ships, never a
+    /// Tor relay's. The setup program's run, which nobody approves, also opens no torrc and no other proxy's settings
+    /// (<see cref="RegistryOnlyInventory"/>), and never names a reader for sharing that is already there.
     /// </summary>
     /// <param name="appFolder">The folder the helper runs from, already checked admin-only.</param>
     public static SnowflakeInstall PutSharingRight(string appFolder, bool byTheInstaller)
@@ -116,17 +117,18 @@ public static class SnowflakeOperations
     }
 
     /// <summary>
-    /// After Windows Installer has installed or updated the app: sharing is put right and left as it was, or left stopped when it is new. Only <c>--ready-for-install</c> reaches it,
-    /// never the pipe. The support log is written only if logs are not turned off.
+    /// After Windows Installer has installed or updated the app: sharing is put right and left as it was, or left stopped when it is new.
+    /// Only <c>--ready-for-install</c> reaches it, never the pipe. The support log is written only if logs are not turned off.
     /// </summary>
     public static ElevatedInstallJob InstallReady { get; } = new(
         folder => PutSharingRight(folder, byTheInstaller: true),
         () => SnowflakeLogChoice.KeepingSafely(SnowflakeProxy.ConfPath));
 
     /// <summary>
-    /// When Windows Installer removes the app: sharing is taken away whole (<see cref="SnowflakeRemove"/>), with bounded waits so uninstall is not held up. Only
-    /// <c>--remove-for-uninstall</c> reaches it, never the pipe. Nobody is asked and no account is named, so whose sharing it is is not asked either; only a proxy proved Puddle
-    /// Jumper's is removed, and a service with no folder is left too. The support log is written only if logs are not turned off.
+    /// When Windows Installer removes the app: sharing is taken away whole (<see cref="SnowflakeRemove"/>), with bounded waits so uninstall
+    /// is not held up. Only <c>--remove-for-uninstall</c> reaches it, never the pipe. Nobody is asked and no account is named, so whose
+    /// sharing it is is not asked either; only a proxy proved Puddle Jumper's is removed, and a service with no folder is left too. The
+    /// support log is written only if logs are not turned off.
     /// </summary>
     public static ElevatedUninstallJob UninstallRemoval { get; } = new(
         delay => new SnowflakeRemove(new WindowsServiceManager(), new RegistryEventSources(), new ProxyFolder(delay), SnowflakeProxy.RootPath, delay: delay, limits: new WindowsSpeedLimits(), blocks: new WindowsHomeNetworkBlocks(), records: new RegistryServiceRecords(), saved: new ProxyKeptFile()),
@@ -139,8 +141,9 @@ public static class SnowflakeOperations
     public const string StartEntryName = "PuddleJumper";
 
     /// <summary>
-    /// The key, under a person's own part of the registry, that keeps what they chose. A removal by the installer takes the values away (sgc-shared's <see cref="PersonalValues"/>),
-    /// from the accounts signed in at the time: a value added here must be in <see cref="UninstallRemoval"/> too.
+    /// The key, under a person's own part of the registry, that keeps what they chose. A removal by the installer takes the values away
+    /// (sgc-shared's <see cref="PersonalValues"/>), from the accounts signed in at the time: a value added here must be in
+    /// <see cref="UninstallRemoval"/> too.
     /// </summary>
     public const string PersonalKeyPath = @"Software\SGC Labs\Puddle Jumper";
 

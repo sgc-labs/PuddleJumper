@@ -58,7 +58,8 @@ internal interface ITrayTimer : IDisposable
 
 /// <summary>What the tray asks the app to do when the person picks a menu entry.</summary>
 /// <param name="WindowOpen">Whether the main window is open; then the window asks the proxy, not the tray.</param>
-/// <param name="PutRight">Start sharing where something has to be put right first: in the main window, since Windows asks for permission.</param>
+/// <param name="PutRight">Start sharing where something has to be put right first: in the main window, since Windows asks for
+/// permission.</param>
 internal sealed record TrayActions(Func<bool> WindowOpen, Action Open, Action Settings, Action About, Action Exit, Action? PutRight = null, Action? Connections = null);
 
 /// <summary>What <see cref="TrayHost"/> reaches the outside through. <see cref="Real"/> is the real one; a test swaps each part.</summary>
@@ -66,8 +67,10 @@ internal sealed record TrayActions(Func<bool> WindowOpen, Action Open, Action Se
 /// <param name="MakeIcon">Draws the icon for a level, or with no badge for none (still checking).</param>
 /// <param name="Settle">How long to wait after a menu choice before asking the proxy what it did.</param>
 /// <param name="Now">The clock the tray's readings are stamped with (null: the real one).</param>
-/// <param name="Probe">Asks Windows about sharing's service (null: never asked); only while nothing answers, at most every <see cref="ProbeInterval"/>.</param>
-/// <param name="Program">Looks at sharing's program file (null: never looked at), when Windows says sharing is stopped or could not find the program.</param>
+/// <param name="Probe">Asks Windows about sharing's service (null: never asked); only while nothing answers, at most every
+/// <see cref="ProbeInterval"/>.</param>
+/// <param name="Program">Looks at sharing's program file (null: never looked at), when Windows says sharing is stopped or could not find
+/// the program.</param>
 /// <param name="Details">What more there is to know about the service in the state <paramref name="Probe"/> found (null: nothing).</param>
 /// <param name="IsFolderOpen">Whether others can change sharing's folder (null: never looked at), at each Start.</param>
 internal sealed record TrayParts(
@@ -133,8 +136,8 @@ internal sealed class ShellTrayIcon : ITrayIcon
         {
             if (!_keys.MenuOpens()) { e.Handled = true; return; }   // the same press again
             _card!.IsOpen = false;
-            // A new right-click means the last menu is gone, even if its Closed event never came (IsOpen stuck true). Waiting entries go in now, or a stale menu would keep the
-            // first ones for good.
+            // A new right-click means the last menu is gone, even if its Closed event never came (IsOpen stuck true). Waiting entries go in
+            // now, or a stale menu would keep the first ones for good.
             if (_waiting is { } entries) { Apply(entries, force: true); }
         };
         _card = NewCard();
@@ -156,7 +159,9 @@ internal sealed class ShellTrayIcon : ITrayIcon
 
     private static Look LookNow(BrandMode mode) => new(mode, BrandTheme.Sample(), BrandTheme.TokenSetIn(Application.Current?.Resources));
 
-    /// <summary>The app's own follower checks again one second after a report and may reload its set, so the menu looks after that.</summary>
+    /// <summary>
+    /// The app's own follower checks again one second after a report and may reload its set, so the menu looks after that.
+    /// </summary>
     internal static readonly TimeSpan SettleAfter = TimeSpan.FromMilliseconds(1500);
 
     private Look _lookedAt;
@@ -165,8 +170,9 @@ internal sealed class ShellTrayIcon : ITrayIcon
     internal int Restyles { get; private set; }
 
     /// <summary>
-    /// The menu lives in its own popup, so the app's colour swap never reaches it: only putting its styles on again rebuilds the brushes its template uses. Reports that change
-    /// nothing are skipped, since that can make an open menu flicker. It looks once more after <see cref="SettleAfter"/>, in case the app reloads its tokens late.
+    /// The menu lives in its own popup, so the app's colour swap never reaches it: only putting its styles on again rebuilds the brushes
+    /// its template uses. Reports that change nothing are skipped, since that can make an open menu flicker. It looks once more after
+    /// <see cref="SettleAfter"/>, in case the app reloads its tokens late.
     /// </summary>
     internal void RefreshLook(BrandMode mode)
     {
@@ -184,7 +190,8 @@ internal sealed class ShellTrayIcon : ITrayIcon
         if (_icon.ContextMenu is not { } menu) { return; }
         Restyles++;
         Restyle(menu, MenuStyle);
-        if (menu.Items.OfType<TrayState>().FirstOrDefault() is { } row) { menu.Items[menu.Items.IndexOf(row)] = StateRow(); }   // a new row has the new colours
+        // a new row has the new colours
+        if (menu.Items.OfType<TrayState>().FirstOrDefault() is { } row) { menu.Items[menu.Items.IndexOf(row)] = StateRow(); }
         foreach (FrameworkElement entry in menu.Items.OfType<FrameworkElement>())
         {
             if (entry is not TrayState) { Restyle(entry, entry is Separator ? SeparatorStyle : ItemStyle); }
@@ -253,7 +260,8 @@ internal sealed class ShellTrayIcon : ITrayIcon
     public void SetState(string words, SummaryLevel? level, IReadOnlyList<TrayNumber>? today, string title = "Today")
     {
         _state = (words, level, today, title);
-        if (_icon.ContextMenu?.Items.OfType<TrayState>().FirstOrDefault() is { } row) { Say(row); }   // also in a menu that is open: only words change
+        // also in a menu that is open: only words change
+        if (_icon.ContextMenu?.Items.OfType<TrayState>().FirstOrDefault() is { } row) { Say(row); }
         if (_card.IsOpen) { _card.Content = CardNow(); }
     }
 
@@ -307,7 +315,8 @@ internal sealed class ShellTrayIcon : ITrayIcon
     /// <inheritdoc />
     public void Show()
     {
-        if (!_icon.TrayIcon.MessageWindow.IsCreated) { _icon.TrayIcon.MessageWindow.Create(); }   // it hears of a new taskbar, also before the first add
+        // it hears of a new taskbar, also before the first add
+        if (!_icon.TrayIcon.MessageWindow.IsCreated) { _icon.TrayIcon.MessageWindow.Create(); }
         _keeper.Put();
     }
 
@@ -379,7 +388,8 @@ internal sealed class ShellTrayIcon : ITrayIcon
             }
             if (shown.IsOpen && !force)
             {
-                // Swapping an open menu would pull it from under the person: the newest entries go in when it closes. The first reading, soon after start, changes them.
+                // Swapping an open menu would pull it from under the person: the newest entries go in when it closes. The first reading,
+                // soon after start, changes them.
                 _waiting = items;
                 shown.Closed -= OnShownClosed;
                 shown.Closed += OnShownClosed;
@@ -401,7 +411,8 @@ internal sealed class ShellTrayIcon : ITrayIcon
         {
             if (item.Command == TrayCommand.Exit && menu.Items.Count > 0) { _ = menu.Items.Add(NewSeparator()); }
             MenuItem entry = new() { Header = Labelled(item), Tag = item.Command };
-            if (item.Command == TrayCommand.Open) { entry.FontWeight = FontWeights.SemiBold; }   // what a click on the icon does, as Windows marks it
+            // what a click on the icon does, as Windows marks it
+            if (item.Command == TrayCommand.Open) { entry.FontWeight = FontWeights.SemiBold; }
             AutomationProperties.SetName(entry, item.Text);
             entry.SetResourceReference(FrameworkElement.StyleProperty, ItemStyle);
             AutomationProperties.SetHelpText(entry, HelpFor(item.Command));

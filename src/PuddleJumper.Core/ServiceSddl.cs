@@ -46,18 +46,23 @@ public static partial class ServiceSddl
         return m.Groups["pre"].Value + "D:" + m.Groups["flags"].Value + string.Concat(kept) + m.Groups["rest"].Value;
     }
 
-    /// <summary>The account as Windows writes it in SDDL: this PC's built-in Administrator (RID 500) is LA, its Guest LG, any other account its SID.</summary>
+    /// <summary>
+    /// The account as Windows writes it in SDDL: this PC's built-in Administrator (RID 500) is LA, its Guest LG, any other account its SID.
+    /// </summary>
     public static string Trustee(string userSid)
     {
         RequireUser(userSid);
         return new RawSecurityDescriptor("O:" + userSid).GetSddlForm(AccessControlSections.Owner)[2..];
     }
 
-    /// <summary>Removes every rule for the account from the service's SDDL and, if <paramref name="grant"/> is true, adds one back.</summary>
+    /// <summary>
+    /// Removes every rule for the account from the service's SDDL and, if <paramref name="grant"/> is true, adds one back.
+    /// </summary>
     /// <param name="sddl">The current SDDL, as printed by <c>sc sdshow</c>.</param>
     /// <param name="userSid">SID of a local or domain user account.</param>
     /// <param name="rights"><see cref="StartStopRights"/> or <see cref="StartStopPauseRights"/>.</param>
-    /// <exception cref="ArgumentException">The SID is not a user account, the SDDL is not a service SDDL, or the rights are not allowed.</exception>
+    /// <exception cref="ArgumentException">The SID is not a user account, the SDDL is not a service SDDL, or the rights are not
+    /// allowed.</exception>
     public static string WithUser(string sddl, string userSid, bool grant, string rights = StartStopRights)
     {
         ArgumentNullException.ThrowIfNull(sddl);
@@ -106,7 +111,8 @@ public static partial class ServiceSddl
     }
 
     /// <summary>
-    /// The account's SID from the way Windows writes it in a rule (<see cref="Trustee"/>: a SID, or LA or LG for this PC's built-in accounts).
+    /// The account's SID from the way Windows writes it in a rule (<see cref="Trustee"/>: a SID, or LA or LG for this PC's built-in
+    /// accounts).
     /// </summary>
     /// <exception cref="ArgumentException">It is not a local or domain user account.</exception>
     public static string SidOf(string trustee)

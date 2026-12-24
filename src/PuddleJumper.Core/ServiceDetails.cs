@@ -8,7 +8,8 @@ namespace PuddleJumper.Core;
 
 /// <summary>What the file that keeps a stop says (<see cref="ProxyStop.FileName"/>).</summary>
 /// <param name="There">Whether there is one: the stop then lasts, whatever restarts.</param>
-/// <param name="Since">When the person stopped sharing, or null when it does not say (the setup program's own stop, before the first Start).</param>
+/// <param name="Since">When the person stopped sharing, or null when it does not say (the setup program's own stop, before the first
+/// Start).</param>
 /// <param name="SettingsReset">The settings could not be read back and were set again (<see cref="ProxyStop.SettingsReset"/>).</param>
 /// <param name="TimeNotKnown">A person's stop whose time nobody wrote down (<see cref="ProxyStop.TimeNotKnown"/>).</param>
 /// <param name="TotalsLost">Nobody stopped it: how much of the data limit is used was lost (<see cref="ProxyStop.TotalsLost"/>).</param>
@@ -40,20 +41,27 @@ public sealed record StopFound(bool There, DateTimeOffset? Since = null, bool Se
     internal static DateTimeOffset? TimeIn(byte[] content)
     {
         ArgumentNullException.ThrowIfNull(content);
-        if (!long.TryParse(Encoding.ASCII.GetString(content).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out long seconds) || seconds is < 1_767_225_600 or > 253_402_300_799) { return null; }   // before 2026 or past the year 9999: the sharing program takes neither for a time (stoppedFloor)
+        // before 2026 or past the year 9999: the sharing program takes neither for a time (stoppedFloor)
+        if (!long.TryParse(Encoding.ASCII.GetString(content).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out long seconds) || seconds is < 1_767_225_600 or > 253_402_300_799) { return null; }
         DateTimeOffset at = DateTimeOffset.FromUnixTimeSeconds(seconds);
         return at <= DateTimeOffset.UtcNow ? at : null;   // the clock was ahead then
     }
 }
 
-/// <summary>What Windows and sharing's folder say about a service that is there, beside its state, when the status page gives no reading.</summary>
-/// <param name="Closed">The settings are closed to this Windows account: it sees whether sharing is on, and no numbers but the hourly ones.</param>
+/// <summary>
+/// What Windows and sharing's folder say about a service that is there, beside its state, when the status page gives no reading.
+/// </summary>
+/// <param name="Closed">The settings are closed to this Windows account: it sees whether sharing is on, and no numbers but the hourly
+/// ones.</param>
 /// <param name="SwitchedOff">The service is switched off in Windows (start type Disabled).</param>
 /// <param name="StartsSoon">Windows starts it by itself shortly.</param>
-/// <param name="Stop">The stop, or null when this account cannot tell. Where the folder is closed to it, only why sharing waits for a person, if it does (<see cref="SharingWaits"/>).</param>
+/// <param name="Stop">The stop, or null when this account cannot tell. Where the folder is closed to it, only why sharing waits for a
+/// person, if it does (<see cref="SharingWaits"/>).</param>
 /// <param name="SettingsDamaged">The service is stopped and its settings file is gone or is no settings file, so it cannot start.</param>
-/// <param name="NobodyNamed">No account sees the numbers and settings. Looked at only where they are closed to this one; false when Windows does not say.</param>
-/// <param name="NoIdentity">The service is stopped and has no identity of its own, so it cannot share (<see cref="ServiceConfig.HasIdentity"/>).</param>
+/// <param name="NobodyNamed">No account sees the numbers and settings. Looked at only where they are closed to this one; false when Windows
+/// does not say.</param>
+/// <param name="NoIdentity">The service is stopped and has no identity of its own, so it cannot share
+/// (<see cref="ServiceConfig.HasIdentity"/>).</param>
 /// <param name="Numbers">The hourly numbers, read only where the folder is closed to this account and the service is on.</param>
 /// <param name="NoPlaceForNumbers">There is no key for the hourly numbers, so none will come. Looked at only where they are read.</param>
 public sealed record ServiceDetails(bool Closed = false, bool SwitchedOff = false, bool StartsSoon = false, StopFound? Stop = null, bool SettingsDamaged = false, bool NobodyNamed = false, bool NoIdentity = false, SharedNumbers? Numbers = null,
@@ -65,7 +73,10 @@ public sealed record ServiceDetails(bool Closed = false, bool SwitchedOff = fals
 
 public static partial class SnowflakeServiceControl
 {
-    /// <summary>What more there is to know about the service after a look (<see cref="ProbeAsync(string, CancellationToken)"/>) found it in this state. Nothing for one that is not there.</summary>
+    /// <summary>
+    /// What more there is to know about the service after a look (<see cref="ProbeAsync(string, CancellationToken)"/>) found it in this
+    /// state. Nothing for one that is not there.
+    /// </summary>
     public static async Task<ServiceDetails> DetailsAsync(ControlResult probed, CancellationToken cancel = default)
     {
         if (probed is not (ControlResult.Done or ControlResult.Paused or ControlResult.NotRunning or ControlResult.Changing)) { return ServiceDetails.None; }

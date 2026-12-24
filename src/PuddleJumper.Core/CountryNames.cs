@@ -17,7 +17,9 @@ public readonly record struct CountryCount(string Code, long Connections);
 /// </summary>
 public static class CountryNames
 {
-    /// <summary>What the proxy's counter says when the country is not known: the lists were not there, or the address is in none of their ranges.</summary>
+    /// <summary>
+    /// What the proxy's counter says when the country is not known: the lists were not there, or the address is in none of their ranges.
+    /// </summary>
     public const string Unknown = "??";
 
     /// <summary>What the person reads for <see cref="Unknown"/>.</summary>
@@ -47,7 +49,10 @@ public static class CountryNames
     /// <summary>Every code that has a name.</summary>
     public static IReadOnlyCollection<string> Codes => Names.Keys;
 
-    /// <summary>The name for a code (with "the" where English says it), or the code itself when there is no name; <see cref="UnknownText"/> for <see cref="Unknown"/>.</summary>
+    /// <summary>
+    /// The name for a code (with "the" where English says it), or the code itself when there is no name; <see cref="UnknownText"/> for
+    /// <see cref="Unknown"/>.
+    /// </summary>
     public static string Name(string code)
     {
         ArgumentNullException.ThrowIfNull(code);

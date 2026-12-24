@@ -35,7 +35,8 @@ public sealed partial class WindowsSpeedLimits : ISpeedLimits
         ManagementScope scope = Connect();
         using ManagementClass cls = new(scope, new ManagementPath(Class), null);
         using ManagementObject made = cls.CreateInstance();
-        made["InstanceID"] = "{" + Guid.NewGuid().ToString().ToUpperInvariant() + "}\\" + name + "\\" + LocalStore;   // Windows replaces the store's part
+        // Windows replaces the store's part
+        made["InstanceID"] = "{" + Guid.NewGuid().ToString().ToUpperInvariant() + "}\\" + name + "\\" + LocalStore;
         made["Name"] = name;
         made["ElementName"] = name;
         made["AppPathNameMatchCondition"] = exePath;
@@ -63,7 +64,8 @@ public sealed partial class WindowsSpeedLimits : ISpeedLimits
     {
         CheckName(name);
         ManagementScope scope = Connect();
-        using ManagementObjectSearcher searcher = new(scope, new ObjectQuery($"SELECT * FROM {Class} WHERE Name = '{name}'"));   // the name is a checked plain name: nothing to escape
+        // the name is a checked plain name: nothing to escape
+        using ManagementObjectSearcher searcher = new(scope, new ObjectQuery($"SELECT * FROM {Class} WHERE Name = '{name}'"));
         ManagementObject? found = null;
         using ManagementObjectCollection all = searcher.Get();
         foreach (ManagementBaseObject candidate in all)

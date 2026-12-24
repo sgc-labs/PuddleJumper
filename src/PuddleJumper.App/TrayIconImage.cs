@@ -41,12 +41,14 @@ internal static class TrayIconImage
             ['U'] = Color.FromArgb(0x47, 0x33, 0x8C, 0xED),     // its surface: the blue at 28%
             ['W'] = Color.FromRgb(0xF2, 0xF4, 0xF6),            // the craft's body and wings
             ['L'] = Color.FromRgb(0x6B, 0x73, 0x7C),            // slate: the leading edge of each wing
-            ['C'] = Color.FromRgb(0x24, 0x40, 0x5E),            // its canopy, dark glass (the light taskbar's maps draw the canopy in the ring's blue instead)
+            // its canopy, dark glass (the light taskbar's maps draw the canopy in the ring's blue instead)
+            ['C'] = Color.FromRgb(0x24, 0x40, 0x5E),
             ['E'] = Color.FromRgb(0xE7, 0x66, 0x24),            // its engine glow: the only orange in the mark
         };
         Dictionary<char, Color> light = new(dark);
         _ = light.Remove('W');
-        _ = light.Remove('C');                                  // the canopy is 1.25:1 on the light craft: a C in a light map must fail, not show an invisible canopy
+        // the canopy is 1.25:1 on the light craft: a C in a light map must fail, not show an invisible canopy
+        _ = light.Remove('C');
         light['D'] = Color.FromRgb(0x2B, 0x30, 0x37);           // the craft on a light taskbar
         Dictionary<char, Color> mono = new() { ['#'] = Colors.Black };   // the painter uses the system's text colour
         return new TrayMarkSet(

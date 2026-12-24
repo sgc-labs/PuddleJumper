@@ -21,7 +21,9 @@ public static partial class GeoIpManifest
 
     private static readonly Lazy<GeoIpPin?> Built = new(() => FromResource(typeof(GeoIpManifest).Assembly));
 
-    /// <summary>The pair this build was made with, or null when it carries none (no manifest was embedded, or it is not one this code accepts).</summary>
+    /// <summary>
+    /// The pair this build was made with, or null when it carries none (no manifest was embedded, or it is not one this code accepts).
+    /// </summary>
     public static GeoIpPin? Bundled => Built.Value;
 
     /// <summary>The manifest for these two lists, as it is written to the file (LF line ends, a final one).</summary>

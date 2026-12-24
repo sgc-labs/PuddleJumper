@@ -81,7 +81,8 @@ internal sealed class GeoIpRefresh(IProxyConf conf, IProxyLists lists, IGeoIpSou
     {
         if (!SetFlags) { return; }
         _wroteConf = true;
-        conf.Write(root, Encoding.ASCII.GetBytes(SnowflakeConf.Write(_current with { GeoIP = true, GeoIPv6 = true })));   // ASCII, no byte-order mark: the proxy refuses one
+        // ASCII, no byte-order mark: the proxy refuses one
+        conf.Write(root, Encoding.ASCII.GetBytes(SnowflakeConf.Write(_current with { GeoIP = true, GeoIPv6 = true })));
     }
 
     /// <summary>Puts the settings file back as it was.</summary>

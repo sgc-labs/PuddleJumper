@@ -7,7 +7,9 @@ using Sgc.Core;
 
 namespace PuddleJumper.Core;
 
-/// <summary>What a Snowflake proxy's folder says about who may do what (from tools\Snowflake-Setup.ps1), as security descriptor text.</summary>
+/// <summary>
+/// What a Snowflake proxy's folder says about who may do what (from tools\Snowflake-Setup.ps1), as security descriptor text.
+/// </summary>
 public static partial class SnowflakeLayoutRights
 {
     private const string ReadRights = "0x1200a9", ChangeRights = "0x1301bf";
@@ -23,7 +25,9 @@ public static partial class SnowflakeLayoutRights
         return $"O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;{ReadRights};;;{serviceSid}){Reader("OICI", userSid)}";
     }
 
-    /// <summary>The one person's account that a folder's permissions name (<see cref="RootSddl"/>), or null when they name none or several.</summary>
+    /// <summary>
+    /// The one person's account that a folder's permissions name (<see cref="RootSddl"/>), or null when they name none or several.
+    /// </summary>
     public static string? ReaderIn(byte[] descriptor)
     {
         RawAcl? rules = new RawSecurityDescriptor(descriptor, 0).DiscretionaryAcl;
@@ -35,7 +39,10 @@ public static partial class SnowflakeLayoutRights
     /// <summary>The one person's read rule, or nothing when there is no such person.</summary>
     private static string Reader(string flags, string? userSid) => userSid is null ? string.Empty : $"(A;{flags};{ReadRights};;;{ServiceSddl.Trustee(userSid)})";
 
-    /// <summary>The permissions a file in the proxy's folder has from it (<see cref="RootSddl"/>), for a file that was there before the folder's were changed.</summary>
+    /// <summary>
+    /// The permissions a file in the proxy's folder has from it (<see cref="RootSddl"/>), for a file that was there before the folder's
+    /// were changed.
+    /// </summary>
     public static string RootFileDacl(string serviceSid, string? userSid)
     {
         RequireServiceSid(serviceSid);
@@ -55,7 +62,10 @@ public static partial class SnowflakeLayoutRights
         return $"O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;{ChangeRights};;;{serviceSid})(A;OIIO;WD;;;{serviceSid}){Reader("OICI", userSid)}(A;OICI;RC;;;OW)";
     }
 
-    /// <summary>The permissions a file in the data folder has from it (<see cref="DataSddl"/>), for a file that was there before the folder's were changed.</summary>
+    /// <summary>
+    /// The permissions a file in the data folder has from it (<see cref="DataSddl"/>), for a file that was there before the folder's were
+    /// changed.
+    /// </summary>
     public static string DataFileDacl(string serviceSid, string? userSid)
     {
         RequireServiceSid(serviceSid);

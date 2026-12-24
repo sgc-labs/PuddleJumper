@@ -12,14 +12,21 @@ namespace PuddleJumper.Core;
 /// </summary>
 public interface IKeptLogs
 {
-    /// <summary>Deletes the proxy's log files and leftover crash-log temp files from the data folder under <paramref name="root"/>. Throws <see cref="IOException"/> if one cannot be deleted; no files is fine.</summary>
+    /// <summary>
+    /// Deletes the proxy's log files and leftover crash-log temp files from the data folder under <paramref name="root"/>. Throws
+    /// <see cref="IOException"/> if one cannot be deleted; no files is fine.
+    /// </summary>
     Task DeleteProxyLogsAsync(string root, CancellationToken cancel);
 
-    /// <summary>Deletes the helper's support log. Throws <see cref="IOException"/> when it cannot be deleted. Not being there is not a failure.</summary>
+    /// <summary>
+    /// Deletes the helper's support log. Throws <see cref="IOException"/> when it cannot be deleted. Not being there is not a failure.
+    /// </summary>
     void DeleteSupportLog();
 }
 
-/// <summary>Deletes logs through handles that never follow a link, because the proxy's service account can change the data folder.</summary>
+/// <summary>
+/// Deletes logs through handles that never follow a link, because the proxy's service account can change the data folder.
+/// </summary>
 /// <param name="helperFolder">The helper's own folder, already checked. The support log is in it.</param>
 /// <param name="delay">Wait between tries; tests replace it.</param>
 public sealed partial class KeptLogFiles(string helperFolder, Func<TimeSpan, CancellationToken, Task>? delay = null) : IKeptLogs
@@ -40,7 +47,8 @@ public sealed partial class KeptLogFiles(string helperFolder, Func<TimeSpan, Can
                 DeleteProxyLogsNow(root);
                 return;
             }
-            catch (IOException e) when (attempt < Tries && e is not UnsafePathException)   // the proxy lets go of a log a moment after it is told, and a file in use is deleted later
+            // the proxy lets go of a log a moment after it is told, and a file in use is deleted later
+            catch (IOException e) when (attempt < Tries && e is not UnsafePathException)
             {
                 await _delay(TimeSpan.FromSeconds(1), cancel).ConfigureAwait(false);
             }
@@ -61,7 +69,8 @@ public sealed partial class KeptLogFiles(string helperFolder, Func<TimeSpan, Can
                 if (entry.IsDirectory || !IsProxyLog(entry.Name)) { continue; }
                 listed?.Invoke(entry.Name);
                 try { SafeFs.DeleteChild(data, entry.Name); }
-                catch (Exception e) when (SafeFs.IsNotThere(e)) { }   // renamed or deleted since the list was made: the others are still to go
+                // renamed or deleted since the list was made: the others are still to go
+                catch (Exception e) when (SafeFs.IsNotThere(e)) { }
             }
         }
         catch (Exception e) when (SafeFs.IsNotThere(e))
@@ -131,7 +140,8 @@ public static class SnowflakeLogChoice
         try
         {
             FileInfo file = new(confPath);
-            if (!file.Exists) { return SnowflakeProxy.SettingsRefused(confPath) ? Choice.Unknown : Choice.NoProxy; }   // a folder closed to this account hides the file too
+            // a folder closed to this account hides the file too
+            if (!file.Exists) { return SnowflakeProxy.SettingsRefused(confPath) ? Choice.Unknown : Choice.NoProxy; }
             if (file.Length > SnowflakeConf.MaxBytes) { return Choice.Unknown; }
             if (!SnowflakeConf.TryParse(File.ReadAllText(file.FullName), out SnowflakeSettings? settings, out _)) { return Choice.Unknown; }
             return settings!.KeepLogs ? Choice.On : Choice.Off;

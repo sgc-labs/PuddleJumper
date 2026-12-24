@@ -13,7 +13,9 @@ namespace PuddleJumper.App;
 /// </summary>
 internal static class EarlierBetaLeftovers
 {
-    /// <summary>The 0.8.0 beta's id: the name of its folder in %LOCALAPPDATA% and of its log (<c>SetupWording.Facts.EarlierVelopackAppId</c>).</summary>
+    /// <summary>
+    /// The 0.8.0 beta's id: the name of its folder in %LOCALAPPDATA% and of its log (<c>SetupWording.Facts.EarlierVelopackAppId</c>).
+    /// </summary>
     internal const string BetaAppId = "PuddleJumper";
 
     /// <summary>

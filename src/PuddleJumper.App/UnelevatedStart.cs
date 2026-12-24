@@ -15,11 +15,17 @@ internal enum StartDecision
     /// <summary>Start the program again as the person, through the desktop's own shell, and end this copy.</summary>
     Restart,
 
-    /// <summary>Carry on, and say once that the program is running with administrator rights and could not start again without them (<see cref="UnelevatedStart.StillElevatedNote"/>).</summary>
+    /// <summary>
+    /// Carry on, and say once that the program is running with administrator rights and could not start again without them
+    /// (<see cref="UnelevatedStart.StillElevatedNote"/>).
+    /// </summary>
     SayStillElevated,
 }
 
-/// <summary>What the start of the program ended up doing (<see cref="UnelevatedStart.Resolve"/>), once the restart, if one was wanted, has been tried.</summary>
+/// <summary>
+/// What the start of the program ended up doing (<see cref="UnelevatedStart.Resolve"/>), once the restart, if one was wanted, has been
+/// tried.
+/// </summary>
 internal enum StartOutcome
 {
     CarryOn,
@@ -27,15 +33,22 @@ internal enum StartOutcome
     /// <summary>The program was started again as the person: this copy must end at once, before any window, tray icon or lock.</summary>
     Ended,
 
-    /// <summary>The restart was wanted but could not be done: carry on, and say once how to start the program without administrator rights (<see cref="UnelevatedStart.RestartFailedNote"/>).</summary>
+    /// <summary>
+    /// The restart was wanted but could not be done: carry on, and say once how to start the program without administrator rights
+    /// (<see cref="UnelevatedStart.RestartFailedNote"/>).
+    /// </summary>
     SayRestartFailed,
 
-    /// <summary>Carry on, and say once that the program is running with administrator rights and could not start again without them (<see cref="UnelevatedStart.StillElevatedNote"/>).</summary>
+    /// <summary>
+    /// Carry on, and say once that the program is running with administrator rights and could not start again without them
+    /// (<see cref="UnelevatedStart.StillElevatedNote"/>).
+    /// </summary>
     SayStillElevated,
 }
 
 /// <summary>The token's elevation type and flag, which is all the decision needs.</summary>
-/// <param name="ElevationType">TokenElevationType: 1 default (no split token: UAC off, the built-in Administrator, or a standard account), 2 full (an administrator's elevated half), 3 limited.</param>
+/// <param name="ElevationType">TokenElevationType: 1 default (no split token: UAC off, the built-in Administrator, or a standard account),
+/// 2 full (an administrator's elevated half), 3 limited.</param>
 /// <param name="Elevated">TokenIsElevated: whether the token has administrator rights now.</param>
 internal readonly record struct TokenFacts(int ElevationType, bool Elevated);
 
@@ -61,7 +74,10 @@ internal interface IUnelevatedStarter
 /// </summary>
 internal static class UnelevatedStart
 {
-    /// <summary>The argument the restarted copy is given. A copy that has it and is still elevated (Explorer itself is elevated) does not restart again.</summary>
+    /// <summary>
+    /// The argument the restarted copy is given. A copy that has it and is still elevated (Explorer itself is elevated) does not restart
+    /// again.
+    /// </summary>
     internal const string RestartedMarker = "--restarted-unelevated";
 
     /// <summary>
@@ -78,13 +94,18 @@ internal static class UnelevatedStart
 
     private const int TypeDefault = 1, TypeFull = 2;
 
-    /// <summary>The rule alone, on the token's elevation type and flag and whether <see cref="RestartedMarker"/> is among the arguments.</summary>
+    /// <summary>
+    /// The rule alone, on the token's elevation type and flag and whether <see cref="RestartedMarker"/> is among the arguments.
+    /// </summary>
     internal static StartDecision Decide(int elevationType, bool elevated, bool markerPresent)
     {
         if (!elevated) { return StartDecision.CarryOn; }
-        if (elevationType == TypeFull) { return markerPresent ? StartDecision.SayStillElevated : StartDecision.Restart; }   // a copy already restarted once never does it again
-        if (elevationType == TypeDefault) { return StartDecision.CarryOn; }   // UAC off or the built-in Administrator: every program runs this way, nothing to restart into and nothing to advise
-        return StartDecision.SayStillElevated;   // elevated with any other type (3 is never elevated; 0 or 4 are not Windows' values): never silent, and no restart on a guess
+        // a copy already restarted once never does it again
+        if (elevationType == TypeFull) { return markerPresent ? StartDecision.SayStillElevated : StartDecision.Restart; }
+        // UAC off or the built-in Administrator: every program runs this way, nothing to restart into and nothing to advise
+        if (elevationType == TypeDefault) { return StartDecision.CarryOn; }
+        // elevated with any other type (3 is never elevated; 0 or 4 are not Windows' values): never silent, and no restart on a guess
+        return StartDecision.SayStillElevated;
     }
 
     /// <summary>The note the person is told once for <paramref name="outcome"/>, or null when there is nothing to say.</summary>
@@ -102,7 +123,9 @@ internal static class UnelevatedStart
         return args.Contains(RestartedMarker, StringComparer.OrdinalIgnoreCase);
     }
 
-    /// <summary>Decides, and on a restart starts the program again through <paramref name="starter"/> with the same arguments plus the marker.</summary>
+    /// <summary>
+    /// Decides, and on a restart starts the program again through <paramref name="starter"/> with the same arguments plus the marker.
+    /// </summary>
     /// <param name="token">Null when Windows would not say; the program then carries on.</param>
     /// <param name="program">This program's full path; empty means no restart is possible.</param>
     internal static StartOutcome Resolve(IReadOnlyList<string> args, TokenFacts? token, IUnelevatedStarter starter, string program)
@@ -133,7 +156,9 @@ internal static class UnelevatedStart
         }
     }
 
-    /// <summary>The arguments as one command line after the program's name, each quoted the way Windows' command line parsing reads them back.</summary>
+    /// <summary>
+    /// The arguments as one command line after the program's name, each quoted the way Windows' command line parsing reads them back.
+    /// </summary>
     internal static string CommandLine(IEnumerable<string> args)
     {
         ArgumentNullException.ThrowIfNull(args);
@@ -155,7 +180,10 @@ internal static class UnelevatedStart
         return quoted.Append('\\', backslashes * 2).Append('"').ToString();
     }
 
-    /// <summary>The token of this process, or null when Windows would not say (never throws): the family's one reader, sgc-shared's <c>ProcessToken</c>.</summary>
+    /// <summary>
+    /// The token of this process, or null when Windows would not say (never throws): the family's one reader, sgc-shared's
+    /// <c>ProcessToken</c>.
+    /// </summary>
     internal static TokenFacts? ReadToken() =>
         ProcessToken.OfThisProcess() is { } token ? new TokenFacts(token.ElevationType, token.Elevated) : null;
 }

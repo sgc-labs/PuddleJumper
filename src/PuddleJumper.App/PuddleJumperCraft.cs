@@ -31,13 +31,17 @@ internal static class PuddleJumperCraft
         Hull = "M56 0 Q42 -11 26 -12 L-42 -12 L-44 -10 L-44 10 L-42 12 L26 12 Q42 11 56 0 Z",
         Canopy = "M36 0 Q34 -6.5 23 -6.5 Q12 -6.5 10 0 Q12 6.5 23 6.5 Q34 6.5 36 0 Z";
 
-    /// <summary>The cut lines behind each wing's leading edge in mark-mono.svg, which stand for the edges where there is one colour.</summary>
+    /// <summary>
+    /// The cut lines behind each wing's leading edge in mark-mono.svg, which stand for the edges where there is one colour.
+    /// </summary>
     internal const string Cuts = "M-1 -10 L-23 -36 L-27 -36 L-5 -10 Z M-1 10 L-23 36 L-27 36 L-5 10 Z";
 
     /// <summary>The colours of one look, as RRGGBB; no edges where it stands parked.</summary>
     internal readonly record struct Paint(uint Body, uint? Edges, uint Canopy, uint Engine);
 
-    /// <summary>The colours on a light sky or a dark one, on its way or parked (DESIGN_SYSTEM.md section 2.5: the craft's colours are its app's).</summary>
+    /// <summary>
+    /// The colours on a light sky or a dark one, on its way or parked (DESIGN_SYSTEM.md section 2.5: the craft's colours are its app's).
+    /// </summary>
     internal static Paint For(BrandMode mode, bool flying) => (mode == BrandMode.Dark, flying) switch
     {
         (false, true) => new(0x1E2227, 0x6B737C, 0x338CED, 0xE76624),
@@ -70,7 +74,8 @@ internal static class PuddleJumperCraft
         return craft;
     }
 
-    private static void Add(DrawingGroup to, Brush fill, string shape) => to.Children.Add(new GeometryDrawing(fill.CloneCurrentValue(), null, Geometry.Parse(shape)));   // the colour as it is now: in high contrast the ink and the page are Windows' own live colours, which cannot be frozen
+    // the colour as it is now: in high contrast the ink and the page are Windows' own live colours, which cannot be frozen
+    private static void Add(DrawingGroup to, Brush fill, string shape) => to.Children.Add(new GeometryDrawing(fill.CloneCurrentValue(), null, Geometry.Parse(shape)));
 
     private static SolidColorBrush Brush(uint rgb) => new(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
 }

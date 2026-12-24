@@ -11,7 +11,10 @@ public sealed record ProgramFileFacts(long Length, DateTime LastWriteUtc, string
 /// <summary>Looks at a program's file (replaceable in tests, so the detector can be driven through every case).</summary>
 public interface IProgramFileReader
 {
-    /// <summary>The facts of the file at <paramref name="path"/>, or null when there is no such file. Throws when it cannot be looked at (no permission, the disk went away).</summary>
+    /// <summary>
+    /// The facts of the file at <paramref name="path"/>, or null when there is no such file. Throws when it cannot be looked at (no
+    /// permission, the disk went away).
+    /// </summary>
     ProgramFileFacts? Read(string path);
 }
 
@@ -73,10 +76,16 @@ public sealed class RunningProgram
     /// <summary>The path the program was started from, as given.</summary>
     public string Path { get; }
 
-    /// <summary>What the file was at the start, or null when it could not be looked at then (every check then says <see cref="ProgramFileState.Unknown"/>).</summary>
+    /// <summary>
+    /// What the file was at the start, or null when it could not be looked at then (every check then says
+    /// <see cref="ProgramFileState.Unknown"/>).
+    /// </summary>
     public ProgramFileFacts? AtStart => _atStart;
 
-    /// <summary>Records the file at <paramref name="path"/> as it is now. Never throws: an unreadable path gives a detector that always says Unknown.</summary>
+    /// <summary>
+    /// Records the file at <paramref name="path"/> as it is now. Never throws: an unreadable path gives a detector that always says
+    /// Unknown.
+    /// </summary>
     public static RunningProgram Remember(string? path, IProgramFileReader? reader = null)
     {
         reader ??= new DiskProgramFileReader();

@@ -46,7 +46,9 @@ public static partial class SnowflakeLayout
         return $"service={service}\r\nkind=snowflake\r\n{SetUpByPuddleJumperLine}\r\nset up={setUpUtc.ToUniversalTime():yyyy-MM-dd HH:mm} UTC by Puddle Jumper\r\nhost-sha256-at-setup={hostSha256}\r\n";
     }
 
-    /// <summary>True when marker text names exactly this service and says it is a Snowflake proxy's folder (and is not over 4 KB).</summary>
+    /// <summary>
+    /// True when marker text names exactly this service and says it is a Snowflake proxy's folder (and is not over 4 KB).
+    /// </summary>
     public static bool MarkerIsFor(string? text, string service)
     {
         RequireService(service);

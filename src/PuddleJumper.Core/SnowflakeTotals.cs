@@ -12,7 +12,8 @@ namespace PuddleJumper.Core;
 public interface IProxyTotals
 {
     /// <summary>File name to content, for each that is there and can be read. Empty when there are none.</summary>
-    /// <exception cref="IOException">Another program holds one just now (<see cref="KeptSharing.IsHeld"/>): left out, it would be lost.</exception>
+    /// <exception cref="IOException">Another program holds one just now (<see cref="KeptSharing.IsHeld"/>): left out, it would be
+    /// lost.</exception>
     IReadOnlyDictionary<string, byte[]> Read(string root);
 
     /// <summary>Puts them in the data folder of a proxy that has not run yet. One whose name is taken is left as it is.</summary>
@@ -22,12 +23,17 @@ public interface IProxyTotals
 /// <summary>The totals in the proxy's real data folder, by handles that follow no link, as <see cref="ProxyStopFile"/> does.</summary>
 public sealed class ProxyTotalsFiles : IProxyTotals
 {
-    /// <summary>The files and the most bytes the sharing program reads of each (statePath, sinceName, pastName and daysName in snowflake\host).</summary>
+    /// <summary>
+    /// The files and the most bytes the sharing program reads of each (statePath, sinceName, pastName and daysName in snowflake\host).
+    /// </summary>
     internal static readonly IReadOnlyList<(string Name, int Most)> Names = [("state.json", 64 * 1024), ("totals-since.json", 4 * 1024), ("past-months.json", 64 * 1024), ("past-days.json", 64 * 1024)];
 
     private const string FileSddl = "O:BAG:SY";
 
-    /// <summary>Opens the folder the totals are read in: only one that nobody but administrators can change, all the way up. A test swaps it, as its own folder is not one.</summary>
+    /// <summary>
+    /// Opens the folder the totals are read in: only one that nobody but administrators can change, all the way up. A test swaps it, as its
+    /// own folder is not one.
+    /// </summary>
     internal Func<string, SafeNode> OpenToRead { get; init; } = root => AdminOnly.OpenChecked(root, directory: true);
 
     /// <inheritdoc />
@@ -43,9 +49,11 @@ public sealed class ProxyTotalsFiles : IProxyTotals
                 try
                 {
                     using SafeNode file = SafeFs.OpenChild(data, name, directory: false, SafeAccess.Read);
-                    found[name] = SafeFs.ReadHead(file, most);   // one that is too long comes over cut, so the sharing program still finds it damaged, not missing
+                    // one that is too long comes over cut, so the sharing program still finds it damaged, not missing
+                    found[name] = SafeFs.ReadHead(file, most);
                 }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException && !KeptSharing.IsHeld(e)) { }   // not there, or not one to carry over
+                // not there, or not one to carry over
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException && !KeptSharing.IsHeld(e)) { }
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException && !KeptSharing.IsHeld(e)) { }

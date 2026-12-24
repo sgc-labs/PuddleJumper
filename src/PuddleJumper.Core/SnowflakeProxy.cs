@@ -37,10 +37,14 @@ public static class SnowflakeProxy
         return old.Counts(old.Find());
     }
 
-    /// <summary>The speed limit in force when the program holds one and Windows may still hold an old one: the lower, where 0 is none.</summary>
+    /// <summary>
+    /// The speed limit in force when the program holds one and Windows may still hold an old one: the lower, where 0 is none.
+    /// </summary>
     public static int SpeedInForce(int programMbit, int oldMbit) => OldSpeedLimit.Lower(programMbit, oldMbit);
 
-    /// <summary>The firewall rule name that keeps a service's program off the home network. Each service has its own, like the speed limit.</summary>
+    /// <summary>
+    /// The firewall rule name that keeps a service's program off the home network. Each service has its own, like the speed limit.
+    /// </summary>
     public static string HomeNetworkBlockName(string service) => "SgcLabs-" + service + "-HomeNetwork";
 
     /// <summary>
@@ -63,7 +67,8 @@ public static class SnowflakeProxy
         UseCookies = false,
         ConnectTimeout = TimeSpan.FromSeconds(2),
         ConnectCallback = (context, cancel) => ConnectToOwnAsync(context, processId, cancel),
-        PooledConnectionLifetime = TimeSpan.Zero,   // each fetch its own connection, checked as it is made: never one kept from an earlier fetch
+        // each fetch its own connection, checked as it is made: never one kept from an earlier fetch
+        PooledConnectionLifetime = TimeSpan.Zero,
     })
     {
         Timeout = TimeSpan.FromSeconds(4),
@@ -81,7 +86,9 @@ public static class SnowflakeProxy
     /// </summary>
     public static string StatusKeyPath => StatusKeyIn(RootPath);
 
-    /// <summary>Where the proxy whose folder is <paramref name="root"/> (the folder of its snowflake.conf) saves its status page's key.</summary>
+    /// <summary>
+    /// Where the proxy whose folder is <paramref name="root"/> (the folder of its snowflake.conf) saves its status page's key.
+    /// </summary>
     public static string StatusKeyIn(string root) => Path.Combine(root, "data", "status.key");
 
     /// <summary>A key's length: 32 random bytes written as lower-case hex.</summary>
@@ -186,7 +193,8 @@ public static class SnowflakeProxy
         }
         catch (Exception)
         {
-            return false;   // the folder is not there or closed, or the file is held just now: read every few seconds, so the next look tells
+            // the folder is not there or closed, or the file is held just now: read every few seconds, so the next look tells
+            return false;
         }
     }
 
@@ -252,7 +260,8 @@ public static class SnowflakeProxy
             await socket.ConnectAsync(new IPEndPoint(IPAddress.Loopback, port), cancel).ConfigureAwait(false);
             int localPort = ((IPEndPoint)socket.LocalEndPoint!).Port;
             int server = 0;
-            for (int look = 0; look < 4 && server == 0; look++)   // Windows lists the connection as soon as it is made; a short wait covers a slow table
+            // Windows lists the connection as soon as it is made; a short wait covers a slow table
+            for (int look = 0; look < 4 && server == 0; look++)
             {
                 if (look > 0) { await Task.Delay(25, cancel).ConfigureAwait(false); }
                 try { server = ProxyListeners.ServerOf(port, localPort); }
@@ -287,7 +296,10 @@ public static class SnowflakeProxy
     private static (int Port, int ProcessId)? OwnPort() =>
         ReadInstalledPort() is { } port && ServicesProcess(port, new WindowsServiceQuery().Status, ProxyListeners.Read) is { } pid ? (port, pid) : null;
 
-    /// <summary>The service's process when it is what takes connections to <paramref name="port"/> on 127.0.0.1, else null. Windows not saying counts as no.</summary>
+    /// <summary>
+    /// The service's process when it is what takes connections to <paramref name="port"/> on 127.0.0.1, else null. Windows not saying
+    /// counts as no.
+    /// </summary>
     internal static int? ServicesProcess(int port, Func<string, ServiceStatus?> status, Func<IReadOnlyList<TcpListenerEntry>> listeners)
     {
         try

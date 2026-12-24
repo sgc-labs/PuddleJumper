@@ -17,7 +17,9 @@ public interface IProxyStop
     /// <summary>The file's content (at most <see cref="ProxyStop.MaxBytes"/>), or null when there is none.</summary>
     byte[]? Read(string root);
 
-    /// <summary>Makes the file with this content and reads it back. Fails when the name is taken: a file that is there is never written over.</summary>
+    /// <summary>
+    /// Makes the file with this content and reads it back. Fails when the name is taken: a file that is there is never written over.
+    /// </summary>
     void Make(string root, byte[] content);
 
     /// <summary>
@@ -188,7 +190,8 @@ public sealed class ProxyStopFile : IProxyStop
     private static bool StillThere(SafeNode file)
     {
         try { return SafeFs.ReadHead(file, 1).Length != 0; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }   // not known: a save that stands beside a wait is safe, old settings with none are not
+        // not known: a save that stands beside a wait is safe, old settings with none are not
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
     /// <inheritdoc />

@@ -42,7 +42,9 @@ public partial class AboutWindow : Window
     /// <summary>GitHub's forms for this repository: a problem, or a security problem in private.</summary>
     internal const string ReportOnline = SourceOnline + "/issues/new/choose";
 
-    /// <summary>Under Save a log file and Report a problem, and true of both: the file is only written, and the other button only opens a page.</summary>
+    /// <summary>
+    /// Under Save a log file and Report a problem, and true of both: the file is only written, and the other button only opens a page.
+    /// </summary>
     internal const string ReportLine = "Nothing is sent by itself. Reports are public.";
 
     /// <summary>Opened when the file is not beside the program.</summary>
@@ -64,7 +66,8 @@ public partial class AboutWindow : Window
     /// <param name="news">Shared with the main window and the tray.</param>
     internal AboutWindow(ReleaseNews news) : this(AsThePerson.Start, AppContext.BaseDirectory, PuddleJumperMark.PrefersStill, news) { }
 
-    /// <param name="start">Opens a file or address: <see cref="AsThePerson.Start"/> outside the tests, so never with administrator rights.</param>
+    /// <param name="start">Opens a file or address: <see cref="AsThePerson.Start"/> outside the tests, so never with administrator
+    /// rights.</param>
     /// <param name="programDir">Where LICENSE would be.</param>
     internal AboutWindow(Func<ProcessStartInfo, Process?> start, string programDir) : this(start, programDir, PuddleJumperMark.PrefersStill) { }
 
@@ -81,6 +84,7 @@ public partial class AboutWindow : Window
         _start = start;
         _programDir = programDir;
         _prefersStill = prefersStill;
+        // as the main window's: cancelled once, when the window closes, and left to the collector after
         CancellationTokenSource closing = new();
         _closing = closing.Token;
         _close = closing.Cancel;
@@ -93,7 +97,8 @@ public partial class AboutWindow : Window
         _tierChanged = (_, _) => RefreshMotion();
         _seen = BrandMotion.WatchSeen(this, UpdateMotion);   // the mark moves only while someone can see it
         AVersion.Text = "Version " + VersionOf(typeof(AboutWindow).Assembly);
-        AWhat.Text = Sentence.Replace(LastOfTheSentence, LastOfTheSentence.Replace(' ', '\u00A0'), StringComparison.Ordinal);   // the line breaks before it, not one word from the end
+        // the line breaks before it, not one word from the end
+        AWhat.Text = Sentence.Replace(LastOfTheSentence, LastOfTheSentence.Replace(' ', '\u00A0'), StringComparison.Ordinal);
         AutomationProperties.SetName(AWhat, Sentence);
         AReportAbout.Text = ReportLine;
         ALegal.Text = LegalText;
@@ -151,8 +156,9 @@ public partial class AboutWindow : Window
     internal bool OpensWhatsNew { get; init; }
 
     /// <summary>
-    /// Opens "What's new" with the keyboard on its header; nothing when the window has no entry. The keyboard goes there first: that scrolls the header into view, which
-    /// after the opening would undo the disclosure's own scroll to what it opened (sgc-shared's ScrollAccess.RevealWhenOpened).
+    /// Opens "What's new" with the keyboard on its header; nothing when the window has no entry. The keyboard goes there first: that
+    /// scrolls the header into view, which after the opening would undo the disclosure's own scroll to what it opened (sgc-shared's
+    /// ScrollAccess.RevealWhenOpened).
     /// </summary>
     internal void OpenWhatsNew()
     {
@@ -172,7 +178,10 @@ public partial class AboutWindow : Window
     /// <summary>From shown until closed.</summary>
     internal bool IsWatchingMotionSettings => _watching;
 
-    /// <summary>Only when the mark would look different, so a moving one does not restart its cycle. In high contrast it is still whatever the animation settings say.</summary>
+    /// <summary>
+    /// Only when the mark would look different, so a moving one does not restart its cycle. In high contrast it is still whatever the
+    /// animation settings say.
+    /// </summary>
     internal void RefreshMotion()
     {
         if (!_watching || Mark is null) { return; }
@@ -245,7 +254,10 @@ public partial class AboutWindow : Window
         return plus < 0 ? version : version[..plus];
     }
 
-    /// <summary>Opens <paramref name="file"/> if it is beside the program (Notepad, for a file with no extension), else <paramref name="online"/> in the browser.</summary>
+    /// <summary>
+    /// Opens <paramref name="file"/> if it is beside the program (Notepad, for a file with no extension), else <paramref name="online"/> in
+    /// the browser.
+    /// </summary>
     internal static ProcessStartInfo StartFor(string programDir, string file, string online)
     {
         string path = Path.Combine(programDir, file);
@@ -299,7 +311,10 @@ public partial class AboutWindow : Window
     /// <summary>Windows' own save box: the path chosen, or null when the person cancels.</summary>
     internal Func<string, string?>? ChooseFile { get; set; }
 
-    /// <summary>Why a folder may not be trusted to hold the helper's log, or null; when not set, <see cref="Sgc.Core.AdminOnly.CheckChain"/> decides.</summary>
+    /// <summary>
+    /// Why a folder may not be trusted to hold the helper's log, or null; when not set, <see cref="Sgc.Core.AdminOnly.CheckChain"/>
+    /// decides.
+    /// </summary>
     internal Func<string, string?>? LogCheck { get; set; }
 
     /// <summary>With logs off nothing is saved unless the helper has something recorded.</summary>
@@ -342,7 +357,10 @@ public partial class AboutWindow : Window
         }
     }
 
-    /// <summary>Asks nothing when there is nothing to report. Closed meanwhile, the window says nothing more, but a file the person chose is still written.</summary>
+    /// <summary>
+    /// Asks nothing when there is nothing to report. Closed meanwhile, the window says nothing more, but a file the person chose is still
+    /// written.
+    /// </summary>
     internal async Task SaveReportAsync()
     {
         AReport.IsEnabled = false;
@@ -378,7 +396,8 @@ public partial class AboutWindow : Window
     {
         Microsoft.Win32.SaveFileDialog box = SaveBox(suggested, Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
         bool? chosen;
-        using (ModalOwner.Hold(this)) { chosen = (ShowSaveBox ?? (b => b.ShowDialog(this)))(box); }   // About, and what is under it, are off while the box is up, for a screen reader too
+        // About, and what is under it, are off while the box is up, for a screen reader too
+        using (ModalOwner.Hold(this)) { chosen = (ShowSaveBox ?? (b => b.ShowDialog(this)))(box); }
         return chosen == true ? box.FileName : null;
     }
 
@@ -399,7 +418,8 @@ public partial class AboutWindow : Window
 
     internal void ShowReportState(string sentence)
     {
-        // Shown before it is said: a screen reader skips a collapsed block, and WPF raises no live-region change for a Text change by itself.
+        // Shown before it is said: a screen reader skips a collapsed block, and WPF raises no live-region change for a Text change by
+        // itself.
         ShowResult(AReportState);
         LiveRegion.Say(AReportState, sentence, always: true);
         InView(AReportState);
@@ -442,7 +462,8 @@ public partial class AboutWindow : Window
     private string? _toldOfUpdate;           // what was last said of it under the button; null when the line there is not of the update
 
     /// <summary>
-    /// Swaps the check button for the one for the newer version, or back. Keyboard focus on the check moves with it, so a screen reader reads the new button.
+    /// Swaps the check button for the one for the newer version, or back. Keyboard focus on the check moves with it, so a screen reader
+    /// reads the new button.
     /// </summary>
     private void ShowNewer()
     {
@@ -456,7 +477,8 @@ public partial class AboutWindow : Window
             AutomationProperties.SetHelpText(AGetNew, OnlyThePage ? GetVersionHelp : step == UpdateStep.Ready ? InstallHelp : UpdateHelp);
             AOpenPage.Visibility = AOpenNew.Visibility = Visibility.Collapsed;
         }
-        AGetNew.IsEnabled = step is not (UpdateStep.Downloading or UpdateStep.SetupStarting or UpdateStep.SetupOpen);   // on its way already
+        // on its way already
+        AGetNew.IsEnabled = step is not (UpdateStep.Downloading or UpdateStep.SetupStarting or UpdateStep.SetupOpen);
         (newer is null ? ACheckNew : AGetNew).Visibility = Visibility.Visible;   // shown before it takes the focus, so it can
         (newer is null ? AGetNew : ACheckNew).Visibility = Visibility.Collapsed;
         ShowCancel(step == UpdateStep.Downloading ? _notice.Words?.Second : null);
@@ -488,7 +510,10 @@ public partial class AboutWindow : Window
         ActionButton.Dress(AClose, removes: false, givesWay: updateLeads || AOpenNew.Visibility == Visibility.Visible);
     }
 
-    /// <summary>How far the update is, under its button; nothing while it only waits for the press. A screen reader hears each step once, and no percentages.</summary>
+    /// <summary>
+    /// How far the update is, under its button; nothing while it only waits for the press. A screen reader hears each step once, and no
+    /// percentages.
+    /// </summary>
     private void ShowProgress(UpdateStep step)
     {
         NoticeWords? words = step is UpdateStep.None or UpdateStep.Found or UpdateStep.PageOnly ? null : _notice.Words;
@@ -565,8 +590,8 @@ public partial class AboutWindow : Window
     }
 
     /// <summary>
-    /// Not when the person moved the keyboard while it asked, which can take ten seconds: then false. Where About scrolls, Windows itself moves it from the pressed button to the
-    /// scrolling area: that is not the person's doing.
+    /// Not when the person moved the keyboard while it asked, which can take ten seconds: then false. Where About scrolls, Windows itself
+    /// moves it from the pressed button to the scrolling area: that is not the person's doing.
     /// </summary>
     private bool FocusUnlessMoved(Button to)
     {
@@ -584,7 +609,9 @@ public partial class AboutWindow : Window
         LiveRegion.Say(ANewState, sentence, always: true);
     }
 
-    /// <summary>Starts the update, whose steps are then said under the button. A copy that cannot update itself opens the download page.</summary>
+    /// <summary>
+    /// Starts the update, whose steps are then said under the button. A copy that cannot update itself opens the download page.
+    /// </summary>
     private void OnGetNew(object sender, RoutedEventArgs e)
     {
         if (OnlyThePage) { OpenDownloadPage(); return; }

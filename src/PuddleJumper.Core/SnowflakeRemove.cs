@@ -59,7 +59,8 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
         public IReadOnlyList<ElevatedStep> Steps() =>
         [
             new("Checking your computer", Check, Checks: true),
-            new("Stopping sharing and removing it from Windows", RemoveService, Irreversible: true),   // the one step that ends the run when it fails
+            // the one step that ends the run when it fails
+            new("Stopping sharing and removing it from Windows", RemoveService, Irreversible: true),
             new("Removing its files", RemoveFolder, Irreversible: true, GoesOn: true),
             .. remove.Blocks is not null ? (ElevatedStep[])[new("Removing the sharing program's home network rule", RemoveBlock, Irreversible: true, GoesOn: true)] : [],
             new("Removing its record of what happens", RemoveSource, Irreversible: true, GoesOn: true),
@@ -111,7 +112,8 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
                 string? image = _service.Config(remove.Service, ct)?.ImagePath;
                 if (!string.Equals(image, SnowflakeLayout.ImagePath(remove.Root), StringComparison.Ordinal) || remove.Records?.NamesAnother(remove.Service) == true) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             }
-            // With no folder and no service there is no proxy to protect, so leftovers (an event log source, a speed limit) are still removed.
+            // With no folder and no service there is no proxy to protect, so leftovers (an event log source, a speed limit) are still
+            // removed.
             bool serviceProvenOurs = _hasService && RecordSaysOurs;
             if ((_hasRoot || _hasService) && !provenOurs && !serviceProvenOurs) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
         }
@@ -154,7 +156,8 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
             try { remove.Saved?.Forget(remove.Root); }
             catch (UnsafePathException) { }   // the folder it would be in is another account's
             catch (Exception e) { left ??= e; }
-            _ = remove.Files.RemoveEmptyParent(remove.Root);   // the folder above is taken away too when nothing else is in it (a setup that was cut short may have left it empty)
+            // the folder above is taken away too when nothing else is in it (a setup that was cut short may have left it empty)
+            _ = remove.Files.RemoveEmptyParent(remove.Root);
             if (left is not null) { ExceptionDispatchInfo.Throw(left); }
         }
     }

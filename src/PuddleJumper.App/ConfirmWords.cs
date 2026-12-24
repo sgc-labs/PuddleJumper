@@ -12,7 +12,9 @@ namespace PuddleJumper.App;
 /// </summary>
 internal static class ConfirmWords
 {
-    /// <summary>The "no" button's label while a person turns logs off and says they keep the logs: the save of everything else still goes ahead.</summary>
+    /// <summary>
+    /// The "no" button's label while a person turns logs off and says they keep the logs: the save of everything else still goes ahead.
+    /// </summary>
     internal const string KeepWhatIsThere = "Keep what is there";
 
     /// <summary>The "no" button of the button that deletes the logs: nothing is saved.</summary>
@@ -34,7 +36,8 @@ internal static class ConfirmWords
     internal const string TorNo = "Do not share";
 
     /// <summary>Remove Puddle Jumper, sharing included, by its own setup program, which asks nothing more itself.</summary>
-    /// <param name="helping">Sharing is running, or the app could not tell (<c>MainWindow.HelpingNow</c>): only then does the line say that anyone moves.</param>
+    /// <param name="helping">Sharing is running, or the app could not tell (<c>MainWindow.HelpingNow</c>): only then does the line say that
+    /// anyone moves.</param>
     internal static ConfirmCopy RemoveApp(bool helping = true) => new(
         "Remove Puddle Jumper from this PC?",
         "Sharing stops for good, and its settings, logs and totals are deleted." + (helping ? " Anyone using it is moved to another volunteer's computer." : string.Empty),

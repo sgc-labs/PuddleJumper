@@ -8,10 +8,15 @@ namespace PuddleJumper.App;
 /// </summary>
 internal static class SafetyAnswers
 {
-    /// <summary>Header of the About disclosure that holds the answers; the same words as its <c>Header</c> in <c>AboutWindow.xaml</c>.</summary>
+    /// <summary>
+    /// Header of the About disclosure that holds the answers; the same words as its <c>Header</c> in <c>AboutWindow.xaml</c>.
+    /// </summary>
     internal const string Header = "Is it safe for me?";
 
-    /// <summary>Accessible name for the disclosure: the header without the question mark, since no name in the app ends like a sentence (<c>AccessibleNamesTests</c>).</summary>
+    /// <summary>
+    /// Accessible name for the disclosure: the header without the question mark, since no name in the app ends like a sentence
+    /// (<c>AccessibleNamesTests</c>).
+    /// </summary>
     internal const string HeaderName = "Is it safe for me";
 
     /// <summary>One question, shown in bold, and its answer.</summary>
@@ -63,7 +68,10 @@ internal static class SafetyAnswers
     internal const string LegalFaqHelp = "Opens in your browser.";
 }
 
-/// <summary>What Start sharing and Stop sharing do, in the words the button and the tray give a screen reader (the facts: <c>docs\proxy-host-facts.md</c>).</summary>
+/// <summary>
+/// What Start sharing and Stop sharing do, in the words the button and the tray give a screen reader (the facts:
+/// <c>docs\proxy-host-facts.md</c>).
+/// </summary>
 internal static class SwitchNotes
 {
     /// <summary>What Start does: a new run waits at least 3 minutes after the last one stopped, so it may not start at once.</summary>

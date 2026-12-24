@@ -52,7 +52,10 @@ public static class ProxyListeners
     /// <exception cref="Win32Exception">Windows would not say.</exception>
     public static int ServerOf(int port, int localPort) => ServerOf(Table(AfInet, TableOwnerPidConnections, ParseConnectionsV4), port, localPort);
 
-    /// <summary>As <see cref="ServerOf(int, int)"/>, from rows already read. Two rows for the one connection (which Windows never gives) are no answer.</summary>
+    /// <summary>
+    /// As <see cref="ServerOf(int, int)"/>, from rows already read. Two rows for the one connection (which Windows never gives) are no
+    /// answer.
+    /// </summary>
     public static int ServerOf(IEnumerable<TcpConnectionEntry> connections, int port, int localPort)
     {
         ArgumentNullException.ThrowIfNull(connections);
@@ -60,7 +63,10 @@ public static class ProxyListeners
         return ends.Length == 1 ? ends[0].ProcessId : 0;
     }
 
-    /// <summary>The rows of an IPv4 <c>MIB_TCPTABLE_OWNER_PID</c> of connections: the same six numbers as <see cref="ParseV4"/>, with the remote end kept.</summary>
+    /// <summary>
+    /// The rows of an IPv4 <c>MIB_TCPTABLE_OWNER_PID</c> of connections: the same six numbers as <see cref="ParseV4"/>, with the remote end
+    /// kept.
+    /// </summary>
     internal static IReadOnlyList<TcpConnectionEntry> ParseConnectionsV4(byte[] table)
     {
         ArgumentNullException.ThrowIfNull(table);
@@ -74,7 +80,10 @@ public static class ProxyListeners
         return rows;
     }
 
-    /// <summary>The rows of an IPv4 <c>MIB_TCPTABLE_OWNER_PID</c>: a count, then per row the state, local address, local port, remote address, remote port and owning process (six 32-bit numbers).</summary>
+    /// <summary>
+    /// The rows of an IPv4 <c>MIB_TCPTABLE_OWNER_PID</c>: a count, then per row the state, local address, local port, remote address,
+    /// remote port and owning process (six 32-bit numbers).
+    /// </summary>
     internal static IReadOnlyList<TcpListenerEntry> ParseV4(byte[] table)
     {
         ArgumentNullException.ThrowIfNull(table);
@@ -88,7 +97,10 @@ public static class ProxyListeners
         return rows;
     }
 
-    /// <summary>The rows of an IPv6 <c>MIB_TCP6TABLE_OWNER_PID</c>: a count, then per row the local address (16 bytes), its scope, the local port, the remote address (16 bytes), its scope, the remote port, the state and the owning process.</summary>
+    /// <summary>
+    /// The rows of an IPv6 <c>MIB_TCP6TABLE_OWNER_PID</c>: a count, then per row the local address (16 bytes), its scope, the local port,
+    /// the remote address (16 bytes), its scope, the remote port, the state and the owning process.
+    /// </summary>
     internal static IReadOnlyList<TcpListenerEntry> ParseV6(byte[] table)
     {
         ArgumentNullException.ThrowIfNull(table);
@@ -109,7 +121,8 @@ public static class ProxyListeners
         return count < 0 || (long)count * rowBytes + 4 > table.Length ? throw new InvalidDataException("The TCP table is shorter than it says.") : count;
     }
 
-    private static int Port(byte[] table, int at) => (table[at] << 8) | table[at + 1];   // the port is in network order, in the low 16 bits of a 32-bit number
+    // the port is in network order, in the low 16 bits of a 32-bit number
+    private static int Port(byte[] table, int at) => (table[at] << 8) | table[at + 1];
 
     private static List<T> Table<T>(int family, int tableClass, Func<byte[], IReadOnlyList<T>> parse)
     {

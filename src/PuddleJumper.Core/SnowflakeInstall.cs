@@ -78,7 +78,9 @@ public sealed partial class SnowflakeInstall(
     /// <summary>The step that writes damaged settings again with everything that could be read, the data limit among it.</summary>
     public const string RepairStep = "Repairing the settings";
 
-    /// <summary>The step of a run that could not read the data limit back. The app looks for it: sharing is then not started by the same press.</summary>
+    /// <summary>
+    /// The step of a run that could not read the data limit back. The app looks for it: sharing is then not started by the same press.
+    /// </summary>
     public const string ResetStep = "Resetting the settings";
 
     /// <summary>The step that switches on sharing that was switched off in Windows or in its settings.</summary>
@@ -103,11 +105,13 @@ public sealed partial class SnowflakeInstall(
         if (openSettings && (byTheInstaller || !ElevatedArgs.Bool(args, OpenSettingsArgument) || !args.ContainsKey("userSid"))) { throw new ArgumentException("Not a request to open the settings.", nameof(args)); }
         string? account = args.ContainsKey("userSid") ? ElevatedArgs.Text(args, "userSid") : null;
         if (account is not null) { _ = ServiceSddl.Trustee(account); }   // throws for anything but a local or domain account
-        // Under administrator protection the account that approved is a separate one Windows keeps, not the person's: it is never made the reader.
+        // Under administrator protection the account that approved is a separate one Windows keeps, not the person's: it is never made the
+        // reader.
         if ((administratorProtectionOn ?? WindowsElevation.AdministratorProtectionOn)()) { account = null; }
         _ = SnowflakeServiceCommands.Create(service, "x", SnowflakeLayout.ImagePath(root));   // throws for a name that is not plain
 
-        if (openSettings) { return update.PlanForInstall(account, EveryoneMayStartAndStop, records, onlyIfNobodyElse: true); }   // its checks refuse sharing that is not there or not ours
+        // its checks refuse sharing that is not there or not ours
+        if (openSettings) { return update.PlanForInstall(account, EveryoneMayStartAndStop, records, onlyIfNobodyElse: true); }
         try { return PlanFor(account); }
         // Nothing is cleared while a file that would be kept is held: read as gone, it would be lost.
         catch (IOException e) when (KeptSharing.IsHeld(e)) { return [new(OursStep, _ => throw new ElevatedRefusal(ElevatedWhy.FileInUse), Checks: true)]; }
@@ -126,7 +130,8 @@ public sealed partial class SnowflakeInstall(
             return
             [
                 new(OursStep, RemakeCheck, Checks: true),
-                // The set-up clears the folder; a run cut short between the two leaves a folder of ours with no service, which the next run sets up again.
+                // The set-up clears the folder; a run cut short between the two leaves a folder of ours with no service, which the next run
+                // sets up again.
                 .. MadeAgain(account, kept, new(LeftoverStep, ct => ClearForRemake(kept, ct), Irreversible: true)),
             ];
         }
@@ -136,7 +141,8 @@ public sealed partial class SnowflakeInstall(
         return
         [
             new(OursStep, LeftoverCheck, Checks: true),
-            .. MadeAgain(account, left, new(LeftoverStep, ct => ClearLeftover(left, ct), Irreversible: true)),   // a service with no folder could not run, and the set-up after it makes a whole one
+            // a service with no folder could not run, and the set-up after it makes a whole one
+            .. MadeAgain(account, left, new(LeftoverStep, ct => ClearLeftover(left, ct), Irreversible: true)),
         ];
     }
 
@@ -186,7 +192,9 @@ public sealed partial class SnowflakeInstall(
         return Task.CompletedTask;
     }
 
-    /// <summary>A look at sharing in a step's own check: a file another program holds just then is worth another try, as it is for the plan.</summary>
+    /// <summary>
+    /// A look at sharing in a step's own check: a file another program holds just then is worth another try, as it is for the plan.
+    /// </summary>
     private static bool InUseIfHeld(Func<bool> look)
     {
         try { return look(); }
@@ -200,7 +208,9 @@ public sealed partial class SnowflakeInstall(
         await ClearService(ct).ConfigureAwait(false);
     }
 
-    /// <summary>What an earlier run kept and did not finish with, or null. One that cannot be read is <see cref="KeptSharing.Damaged"/>, never null.</summary>
+    /// <summary>
+    /// What an earlier run kept and did not finish with, or null. One that cannot be read is <see cref="KeptSharing.Damaged"/>, never null.
+    /// </summary>
     private KeptSharing? SavedBefore() => KeptSharing.From(saved?.Read(root));
 
     private KeptSharing ToKeep(bool serviceThere)
@@ -281,7 +291,8 @@ public sealed partial class SnowflakeInstall(
             return KeptSharing.Nothing(limitLost: true);   // there, and it could not be read
         }
 
-        static SnowflakeSettings Listless(SnowflakeSettings s) => s with { GeoIP = false, GeoIPv6 = false };   // the lists are found again by the set-up
+        // the lists are found again by the set-up
+        static SnowflakeSettings Listless(SnowflakeSettings s) => s with { GeoIP = false, GeoIPv6 = false };
     }
 
     private IReadOnlyDictionary<string, byte[]> KeptTotals() => totals?.Read(root) ?? new Dictionary<string, byte[]>();
@@ -304,7 +315,9 @@ public sealed partial class SnowflakeInstall(
 
     private static Task NotOurs(CancellationToken ct) => throw new ElevatedRefusal(ElevatedWhy.NotThisProxy);
 
-    /// <summary>Looked at again as the plan saw it: a service that carries the record and runs the sharing program, with no folder.</summary>
+    /// <summary>
+    /// Looked at again as the plan saw it: a service that carries the record and runs the sharing program, with no folder.
+    /// </summary>
     private Task LeftoverCheck(CancellationToken ct)
     {
         if (sc.Status(service) is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }

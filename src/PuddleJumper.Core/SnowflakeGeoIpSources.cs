@@ -83,7 +83,8 @@ public sealed class RelayGeoIpSource(IPcInventory inventory, IGeoIpFileReader re
     private static string? NamedPath(TorService tor, string option)
     {
         if (tor.Text is null || tor.Torrc.Length == 0 || !Path.IsPathFullyQualified(tor.Torrc)) { return null; }
-        string value = Torrc.Read(tor.Text, out _).LastOrDefault(l => l.Is(option)).Value ?? string.Empty;   // the last one counts, as in tor
+        // the last one counts, as in tor
+        string value = Torrc.Read(tor.Text, out _).LastOrDefault(l => l.Is(option)).Value ?? string.Empty;
         if (value.Length == 0) { return null; }
         string full = Path.IsPathRooted(value) ? value : Path.Combine(Path.GetDirectoryName(tor.Torrc)!, value);
         return Path.IsPathFullyQualified(full) ? full : null;

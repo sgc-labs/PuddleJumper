@@ -40,7 +40,8 @@ public sealed partial class WindowsHomeNetworkBlocks : IHomeNetworkBlocks
         ArgumentException.ThrowIfNullOrEmpty(exePath);
         if (!Path.IsPathFullyQualified(exePath) || exePath.StartsWith(@"\\", StringComparison.Ordinal) || !string.Equals(Path.GetFullPath(exePath), exePath, StringComparison.Ordinal))
         {
-            throw new ArgumentException("The program's path is not a plain full path on this PC.", nameof(exePath));   // no UNC or \\?\ path, no '..', no '/'
+            // no UNC or \\?\ path, no '..', no '/'
+            throw new ArgumentException("The program's path is not a plain full path on this PC.", nameof(exePath));
         }
         using Store store = new();
         if (Find(store, name) is not null) { throw new InvalidOperationException("A home network block of this name exists already."); }
@@ -71,7 +72,8 @@ public sealed partial class WindowsHomeNetworkBlocks : IHomeNetworkBlocks
     {
         CheckName(name);
         using Store store = new();
-        for (int i = 0; i < 16 && Find(store, name) is not null; i++) { store.Rules.Remove(name); }   // a rule of the same name made twice goes too; bounded, so a store that will not let go never hangs the helper
+        // a rule of the same name made twice goes too; bounded, so a store that will not let go never hangs the helper
+        for (int i = 0; i < 16 && Find(store, name) is not null; i++) { store.Rules.Remove(name); }
     }
 
     private static string? Find(Store store, string name)
@@ -80,7 +82,8 @@ public sealed partial class WindowsHomeNetworkBlocks : IHomeNetworkBlocks
         try
         {
             try { rule = store.Rules.Item(name); }
-            catch (Exception e) when (e.HResult == NotFound) { return null; }   // late-bound COM turns the error code into FileNotFoundException, not a COMException
+            // late-bound COM turns the error code into FileNotFoundException, not a COMException
+            catch (Exception e) when (e.HResult == NotFound) { return null; }
             string? app = (string?)((dynamic)rule!).ApplicationName;
             // A rule with no program applies to every program, so it exists but is not ours. A rule saved from the Windows Firewall window
             // may spell the folder as %ProgramData%, which the helper's own environment does not have
@@ -89,7 +92,8 @@ public sealed partial class WindowsHomeNetworkBlocks : IHomeNetworkBlocks
         }
         catch (System.ComponentModel.Win32Exception e)
         {
-            throw new IOException("The program of a Windows Firewall rule could not be read.", e);   // a firewall failure (IsFirewallFailure), as a read that fails
+            // a firewall failure (IsFirewallFailure), as a read that fails
+            throw new IOException("The program of a Windows Firewall rule could not be read.", e);
         }
         finally
         {
@@ -119,7 +123,10 @@ public sealed partial class WindowsHomeNetworkBlocks : IHomeNetworkBlocks
         }
     }
 
-    /// <summary>Reads the state from a firewall policy (real or test). A part Windows does not answer with S_OK (or S_FALSE meaning "some") is left unread.</summary>
+    /// <summary>
+    /// Reads the state from a firewall policy (real or test). A part Windows does not answer with S_OK (or S_FALSE meaning "some") is left
+    /// unread.
+    /// </summary>
     internal static FirewallState ReadState(IFirewallPolicy policy)
     {
         ArgumentNullException.ThrowIfNull(policy);
@@ -130,13 +137,15 @@ public sealed partial class WindowsHomeNetworkBlocks : IHomeNetworkBlocks
             current = (FirewallProfiles)bits & (FirewallProfiles.Domain | FirewallProfiles.Private | FirewallProfiles.Public);
             foreach (FirewallProfiles one in new[] { FirewallProfiles.Domain, FirewallProfiles.Private, FirewallProfiles.Public })
             {
-                // one kind at a time: FirewallEnabled takes only one, and CurrentProfileTypes can hold several (Microsoft Learn, INetFwPolicy2::get_FirewallEnabled)
+                // one kind at a time: FirewallEnabled takes only one, and CurrentProfileTypes can hold several (Microsoft Learn,
+                // INetFwPolicy2::get_FirewallEnabled)
                 if ((current & one) == 0 || policy.FirewallEnabled((int)one, out bool enabled) != 0) { continue; }
                 if (enabled) { on |= one; } else { off |= one; }
             }
         }
         int hr = policy.LocalPolicyModifyState(out int state);
-        LocalRulesUse rules = hr is not (0 or 1) ? LocalRulesUse.NotRead : (state, hr == 0) switch   // S_FALSE (1): it holds on some of the networks, not all
+        // S_FALSE (1): it holds on some of the networks, not all
+        LocalRulesUse rules = hr is not (0 or 1) ? LocalRulesUse.NotRead : (state, hr == 0) switch
         {
             (0, true) => LocalRulesUse.Used,
             (0, false) => LocalRulesUse.UsedOnSome,
@@ -240,6 +249,7 @@ public sealed partial class WindowsHomeNetworkBlocks : IHomeNetworkBlocks
         if (!PlainName().IsMatch(name)) { throw new ArgumentException($"Not a plain rule name: '{name}'.", nameof(name)); }
     }
 
-    [GeneratedRegex("^SgcLabs-[A-Za-z][A-Za-z0-9_-]{0,63}(-HomeNetwork)?\\z", RegexOptions.CultureInvariant)]   // a service's name, as the speed limit's, and the rule's own end
+    // a service's name, as the speed limit's, and the rule's own end
+    [GeneratedRegex("^SgcLabs-[A-Za-z][A-Za-z0-9_-]{0,63}(-HomeNetwork)?\\z", RegexOptions.CultureInvariant)]
     private static partial Regex PlainName();
 }

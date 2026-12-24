@@ -34,13 +34,18 @@ public enum LocalRulesUse
     /// <summary>NET_FW_MODIFY_STATE_OK with S_FALSE: on some of the networks, not all.</summary>
     UsedOnSome,
 
-    /// <summary>NET_FW_MODIFY_STATE_GP_OVERRIDE: group policy controls the profile, so a rule made on this PC does not take effect.</summary>
+    /// <summary>
+    /// NET_FW_MODIFY_STATE_GP_OVERRIDE: group policy controls the profile, so a rule made on this PC does not take effect.
+    /// </summary>
     IgnoredByPolicy,
 
     /// <summary>NET_FW_MODIFY_STATE_GP_OVERRIDE with S_FALSE: on some of the networks.</summary>
     IgnoredByPolicyOnSome,
 
-    /// <summary>NET_FW_MODIFY_STATE_INBOUND_BLOCKED: unsolicited inbound traffic is blocked. Windows does not say whether rules made on this PC are used.</summary>
+    /// <summary>
+    /// NET_FW_MODIFY_STATE_INBOUND_BLOCKED: unsolicited inbound traffic is blocked. Windows does not say whether rules made on this PC are
+    /// used.
+    /// </summary>
     InboundBlocked,
 
     /// <summary>NET_FW_MODIFY_STATE_INBOUND_BLOCKED with S_FALSE: on some of the networks.</summary>
@@ -56,10 +61,15 @@ public enum LocalRulesUse
 /// </summary>
 public sealed record FirewallState
 {
-    /// <summary>The kinds of network the PC is on now (CurrentProfileTypes, which can hold more than one), or null when it could not be read.</summary>
+    /// <summary>
+    /// The kinds of network the PC is on now (CurrentProfileTypes, which can hold more than one), or null when it could not be read.
+    /// </summary>
     public FirewallProfiles? Current { get; init; }
 
-    /// <summary>Those of <see cref="Current"/> for which Windows Firewall's setting on this PC is on (FirewallEnabled, which reads the PC's own setting: a group policy can override it).</summary>
+    /// <summary>
+    /// Those of <see cref="Current"/> for which Windows Firewall's setting on this PC is on (FirewallEnabled, which reads the PC's own
+    /// setting: a group policy can override it).
+    /// </summary>
     public FirewallProfiles On { get; init; }
 
     /// <summary>Those for which it is off. A kind in <see cref="Current"/> and in neither could not be read.</summary>
@@ -69,7 +79,10 @@ public sealed record FirewallState
     public LocalRulesUse LocalRules { get; init; }
 }
 
-/// <summary>The three things read from Windows Firewall's policy, each giving Windows' HRESULT (S_FALSE kept), so a test can stand in for Windows Firewall.</summary>
+/// <summary>
+/// The three things read from Windows Firewall's policy, each giving Windows' HRESULT (S_FALSE kept), so a test can stand in for Windows
+/// Firewall.
+/// </summary>
 internal interface IFirewallPolicy
 {
     int CurrentProfileTypes(out int profiles);

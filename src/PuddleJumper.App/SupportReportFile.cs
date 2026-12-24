@@ -17,10 +17,15 @@ internal static class SupportReportFile
     /// <summary>The label on the button in About, and the title of the save box.</summary>
     internal const string ButtonLabel = "Save a log file";
 
-    /// <summary>The button's help text in About: what the file is and that nothing is sent (it is true: the file is only written where the person chooses).</summary>
+    /// <summary>
+    /// The button's help text in About: what the file is and that nothing is sent (it is true: the file is only written where the person
+    /// chooses).
+    /// </summary>
     internal const string WhatItIs = "A text file for someone helping you. Nothing is sent.";
 
-    /// <summary>Said when the helper recorded nothing and logs are turned off in Settings. With logs on there is always a file to save.</summary>
+    /// <summary>
+    /// Said when the helper recorded nothing and logs are turned off in Settings. With logs on there is always a file to save.
+    /// </summary>
     internal const string NothingBecauseOff = "Nothing to save. Logs are turned off in Settings.";
 
     /// <summary>
@@ -44,7 +49,9 @@ internal static class SupportReportFile
     /// <summary>The app's name as the report prints it.</summary>
     internal const string AppName = "Puddle Jumper";
 
-    /// <summary>In the file in place of the helper's part, when there is no log of the helper's, it could not be read safely, or it holds no run.</summary>
+    /// <summary>
+    /// In the file in place of the helper's part, when there is no log of the helper's, it could not be read safely, or it holds no run.
+    /// </summary>
     internal const string NoHelperLog = "There is no log to read of what the helper that makes changes on this PC did.";
 
     /// <summary>

@@ -16,7 +16,9 @@ namespace PuddleJumper.Core;
 /// <summary>The Application event log sources in the real registry. Needs an elevated process to change anything.</summary>
 public sealed partial class RegistryEventSources : IEventSources
 {
-    /// <summary>The registry value that marks an event source as Snowflake's, since eventcreate.exe makes sources that look alike.</summary>
+    /// <summary>
+    /// The registry value that marks an event source as Snowflake's, since eventcreate.exe makes sources that look alike.
+    /// </summary>
     public const string MarkName = "SgcKind", MarkValue = "snowflake";
 
     private const string KeyBase = @"SYSTEM\CurrentControlSet\Services\EventLog\Application\";
@@ -28,7 +30,9 @@ public sealed partial class RegistryEventSources : IEventSources
     {
     }
 
-    /// <summary>For tests: a key of the test's own in place of the machine's, and a call between making a source's key and writing in it.</summary>
+    /// <summary>
+    /// For tests: a key of the test's own in place of the machine's, and a call between making a source's key and writing in it.
+    /// </summary>
     internal RegistryEventSources(RegistryKey hive, Action? made = null)
     {
         _hive = hive;
@@ -40,7 +44,8 @@ public sealed partial class RegistryEventSources : IEventSources
     {
         using RegistryKey? key = _hive.OpenSubKey(KeyFor(name));
         if (key is null) { return EventSourceKind.None; }
-        if (key.ValueCount == 0 && key.SubKeyCount == 0) { return EventSourceKind.Own; }   // no source: what a making cut short before its first write left
+        // no source: what a making cut short before its first write left
+        if (key.ValueCount == 0 && key.SubKeyCount == 0) { return EventSourceKind.Own; }
         string file = key.GetValue("EventMessageFile", string.Empty, RegistryValueOptions.DoNotExpandEnvironmentNames) as string ?? string.Empty;
         string mark = key.GetValue(MarkName, string.Empty) as string ?? string.Empty;
         // The mark decides; the message file may be missing only on a source whose making was cut short (the mark is written first).
@@ -50,7 +55,8 @@ public sealed partial class RegistryEventSources : IEventSources
     /// <inheritdoc />
     public void Create(string name)
     {
-        if (KindOf(name) != EventSourceKind.None) { throw new IOException("An event log source of this name exists already."); }   // never adopt one that is there
+        // never adopt one that is there
+        if (KindOf(name) != EventSourceKind.None) { throw new IOException("An event log source of this name exists already."); }
         using RegistryKey key = _hive.CreateSubKey(KeyFor(name), writable: true);
         try
         {
@@ -89,7 +95,10 @@ public sealed partial class RegistryEventSources : IEventSources
     private static partial Regex EventCreateFile();
 }
 
-/// <summary>The record that Puddle Jumper made a service, as a value on the service's own key in the real registry. Writing needs an elevated process.</summary>
+/// <summary>
+/// The record that Puddle Jumper made a service, as a value on the service's own key in the real registry. Writing needs an elevated
+/// process.
+/// </summary>
 public sealed partial class RegistryServiceRecords : IServiceRecords
 {
     /// <summary>The value's name and what it holds: the same app name the folder's marker carries in its app line.</summary>
@@ -183,7 +192,8 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return !SafeFs.IsNotThere(e);   // a link, a file or a folder that cannot be opened is there: the checks that follow say what is wrong with it
+            // a link, a file or a folder that cannot be opened is there: the checks that follow say what is wrong with it
+            return !SafeFs.IsNotThere(e);
         }
     }
 
@@ -195,10 +205,12 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         if (Exists(parent))
         {
             string? problem = AdminOnly.CheckChain(parent);
-            return problem is not null && IsEmptyFolderOfAnother(parent, Path.GetFileName(root)) ? null : problem;   // a folder some other account made first and left empty is replaced (Create)
+            // a folder some other account made first and left empty is replaced (Create)
+            return problem is not null && IsEmptyFolderOfAnother(parent, Path.GetFileName(root)) ? null : problem;
         }
         string? above = Path.GetDirectoryName(parent);
-        // The folder above (ProgramData) is a parent: it lets every account add folders, which the strict rule for the folder itself would refuse.
+        // The folder above (ProgramData) is a parent: it lets every account add folders, which the strict rule for the folder itself would
+        // refuse.
         return above is not null && Exists(above) ? AdminOnly.CheckParentChain(above) : $"{parent} cannot be made.";
     }
 
@@ -311,7 +323,8 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         string name = Path.GetFileName(full);
         byte[] rootSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.RootSddl(serviceSid, userSid));
         byte[] dataSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.DataSddl(serviceSid, userSid));
-        byte[] fileSecurity = SafeFs.FromSddl("O:BAG:SY");   // only the owner is set (to administrators, not whoever runs this): the permissions are inherited from the folder
+        // only the owner is set (to administrators, not whoever runs this): the permissions are inherited from the folder
+        byte[] fileSecurity = SafeFs.FromSddl("O:BAG:SY");
         SafeFs.EnablePrivileges();
         bool parentMade = MakeParent(parent, name);
         _parentDecided?.Invoke(parent);
@@ -367,7 +380,9 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         return SafeFs.ListChildren(data).All(e => string.Equals(e.Name, ProxyStop.FileName, StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <summary>How many failures <see cref="ProtectFolders(string, string, string?)"/> goes past before it leaves the files that are left.</summary>
+    /// <summary>
+    /// How many failures <see cref="ProtectFolders(string, string, string?)"/> goes past before it leaves the files that are left.
+    /// </summary>
     private const int FailuresGonePast = 5;
 
     /// <inheritdoc />
@@ -412,7 +427,8 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
             foreach (SafeEntry entry in entries)
             {
                 if (failures >= FailuresGonePast) { return; }
-                if (entry.IsDirectory || entry.IsLink) { continue; }   // the data folder has its own; the program makes no other folder or link
+                // the data folder has its own; the program makes no other folder or link
+                if (entry.IsDirectory || entry.IsLink) { continue; }
                 Try(entry.Name, () =>
                 {
                     try
@@ -421,7 +437,8 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
                         using SafeNode file = SafeFs.OpenChild(node, entry.Name, directory: false, SafeAccess.SetSecurity);
                         if (WithFolderRights(SafeFs.GetSecurity(file), fileRights) is { } wanted) { Set(file, wanted); }
                     }
-                    catch (Exception e) when (SafeFs.IsNotThere(e)) { }   // gone since the list (the program writes its totals, and the app its settings, through a temporary file)
+                    // gone since the list (the program writes its totals, and the app its settings, through a temporary file)
+                    catch (Exception e) when (SafeFs.IsNotThere(e)) { }
                 });
             }
         }
@@ -490,7 +507,8 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         {
             using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
             using SafeNode marker = SafeFs.OpenChild(folder, SnowflakeLayout.MarkerName, directory: false, SafeAccess.Read);
-            if (AdminOnly.CheckDescriptor("the marker", SafeFs.GetSecurity(marker)) is not null) { return null; }   // a marker someone else could write never decides what is removed
+            // a marker someone else could write never decides what is removed
+            if (AdminOnly.CheckDescriptor("the marker", SafeFs.GetSecurity(marker)) is not null) { return null; }
             return Encoding.ASCII.GetString(SafeFs.ReadAll(marker, SnowflakeLayout.MaxMarkerBytes));
         }
         catch (Exception e) when (KeptSharing.IsDenied(e)) { throw KeptSharing.AsHeld(e); }   // as in ProxyKeptFile.Read
@@ -510,9 +528,11 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
                 RemoveNow(root);
                 return;
             }
-            catch (IOException e) when (attempt < DeleteTries && e is not UnsafePathException)   // a link or an odd node is not going to go away by waiting
+            // a link or an odd node is not going to go away by waiting
+            catch (IOException e) when (attempt < DeleteTries && e is not UnsafePathException)
             {
-                await _delay(TimeSpan.FromSeconds(2), cancel).ConfigureAwait(false);   // the proxy lets go of its files a moment after it stops
+                // the proxy lets go of its files a moment after it stops
+                await _delay(TimeSpan.FromSeconds(2), cancel).ConfigureAwait(false);
             }
         }
     }
@@ -545,7 +565,10 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         }
     }
 
-    /// <summary>How deep the folder is walked file by file; below, <see cref="SafeFs.DeleteTree"/> stops at the first held file but overflows at no depth.</summary>
+    /// <summary>
+    /// How deep the folder is walked file by file; below, <see cref="SafeFs.DeleteTree"/> stops at the first held file but overflows at no
+    /// depth.
+    /// </summary>
     private const int MostFoldersDeep = 8;
 
     /// <summary>One go at the folder. What cannot be deleted keeps only the marker, and is thrown at the end.</summary>
@@ -555,7 +578,8 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     {
         try
         {
-            // Not opened to be deleted until it is empty: that is refused while another program has the folder itself open, and would keep all that is in it.
+            // Not opened to be deleted until it is empty: that is refused while another program has the folder itself open, and would keep
+            // all that is in it.
             using (SafeNode folder = SafeFs.OpenRoot(root, directory: true))
             {
                 if (RemoveEach(folder, 0, listed) is { } left) { ExceptionDispatchInfo.Throw(left); }
@@ -567,8 +591,8 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     }
 
     /// <summary>
-    /// Deletes what is in a folder, each thing by itself; at <paramref name="depth"/> 0 the marker is left. Null when all of it went, else the failure to tell of:
-    /// a link or an odd node before a file that waiting may free.
+    /// Deletes what is in a folder, each thing by itself; at <paramref name="depth"/> 0 the marker is left. Null when all of it went, else
+    /// the failure to tell of: a link or an odd node before a file that waiting may free.
     /// </summary>
     private static Exception? RemoveEach(SafeNode folder, int depth, Action<string>? listed)
     {
@@ -614,7 +638,8 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
 /// <summary>Reads the real PC's ports and waits for the proxy's status page.</summary>
 /// <param name="sc">The service manager, used to see the service run.</param>
 /// <param name="delay">Waits a second between checks; tests replace it.</param>
-/// <param name="statusKeyPath">The status page's key of the proxy being waited for: by default the installed proxy's (<see cref="SnowflakeProxy.StatusKeyPath"/>).</param>
+/// <param name="statusKeyPath">The status page's key of the proxy being waited for: by default the installed proxy's
+/// (<see cref="SnowflakeProxy.StatusKeyPath"/>).</param>
 public sealed partial class WindowsProxyRuntime(IServiceManager sc, Func<TimeSpan, CancellationToken, Task>? delay = null, string? statusKeyPath = null) : IProxyRuntime
 {
     private readonly string _statusKeyPath = statusKeyPath ?? SnowflakeProxy.StatusKeyPath;
@@ -867,8 +892,9 @@ public sealed class WindowsPcInventory : IPcInventory
             _ => null,
         };
         if (sid is null || profileOf(sid) is not { } profile || !Path.IsPathFullyQualified(profile)) { return null; }
-        // A 32-bit tor run as the system finds its profile below SysWOW64 (Microsoft Learn, "File System Redirector").
-        // Not seen: one whose profile there has no roaming app data, and so reads a file in its current folder, a Windows folder only administrators can change.
+        // A 32-bit tor run as the system finds its profile below SysWOW64 (Microsoft Learn, "File System Redirector"). Not seen: one whose
+        // profile there has no roaming app data, and so reads a file in its current folder, a Windows folder only administrators can
+        // change.
         string[] profiles = [profile, profile.Replace(@"\System32\", @"\SysWOW64\", StringComparison.OrdinalIgnoreCase)];
         bool told = IsThere(Path.Combine(profile, "AppData", "Roaming"), directory: true) == true;
         foreach (string one in profiles.Distinct(StringComparer.OrdinalIgnoreCase))
@@ -898,7 +924,8 @@ public sealed class WindowsPcInventory : IPcInventory
             using RegistryKey? key = Registry.LocalMachine.OpenSubKey(ServicesKey + @"\" + service);
             return key?.GetValue("ObjectName") as string;
         }
-        catch (Exception e) when (e is SecurityException or UnauthorizedAccessException or IOException) { return "?"; }   // not null, which is the system's own account
+        // not null, which is the system's own account
+        catch (Exception e) when (e is SecurityException or UnauthorizedAccessException or IOException) { return "?"; }
     }
 
     private static string? ProfileOf(string sid)

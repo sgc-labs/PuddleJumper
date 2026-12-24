@@ -21,7 +21,8 @@ public static class Torrc
     private const char Quote = '"', Escape = '\\', Comment = '#', LineEnd = '\n';
 
     /// <summary>The lines of <paramref name="text"/> in order.</summary>
-    /// <param name="whole">False when a quoted value is not one tor takes. Tor refuses such a file; the lines before it are still given.</param>
+    /// <param name="whole">False when a quoted value is not one tor takes. Tor refuses such a file; the lines before it are still
+    /// given.</param>
     public static IReadOnlyList<TorrcLine> Read(string text, out bool whole)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -81,7 +82,9 @@ public static class Torrc
         return carriedOn ? Joined(all[start..end]) : all[start..end];
     }
 
-    /// <summary>A value carried on, in one piece. Its end was trimmed first, as tor does, so a backslash before nothing but space stays in it.</summary>
+    /// <summary>
+    /// A value carried on, in one piece. Its end was trimmed first, as tor does, so a backslash before nothing but space stays in it.
+    /// </summary>
     private static string Joined(string value)
     {
         StringBuilder joined = new();
@@ -99,7 +102,10 @@ public static class Torrc
         return joined.ToString();
     }
 
-    /// <summary>A quoted value, or null for one tor refuses: not closed on its line, an escape it does not know, or something after it that is not a comment.</summary>
+    /// <summary>
+    /// A quoted value, or null for one tor refuses: not closed on its line, an escape it does not know, or something after it that is not a
+    /// comment.
+    /// </summary>
     private static string? Quoted(string all, ref int at)
     {
         using MemoryStream value = new();   // an escape gives one byte, and tor's texts are UTF-8

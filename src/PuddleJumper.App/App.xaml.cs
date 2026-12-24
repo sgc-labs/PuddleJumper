@@ -9,8 +9,9 @@ using Sgc.Shell.Design;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Puddle Jumper lives in the tray: closing the window hides it, and Close in the tray menu ends the app. The proxy is its own Windows service and carries on as it was.
-/// Start and exit are <see cref="AppShell{TWindow}"/>'s; this class supplies the real window, tray and lock.
+/// Puddle Jumper lives in the tray: closing the window hides it, and Close in the tray menu ends the app. The proxy is its own Windows
+/// service and carries on as it was. Start and exit are <see cref="AppShell{TWindow}"/>'s; this class supplies the real window, tray and
+/// lock.
 /// </summary>
 public partial class App : Application, IDisposable
 {
@@ -52,9 +53,10 @@ public partial class App : Application, IDisposable
         ReleaseNews news = _news = new();
         string exe = Environment.ProcessPath ?? string.Empty;
         StartWithWindows startup = new(SnowflakeOperations.StartEntryName);   // the name the installer's removal takes away
-        bool ownsSignIn = SignInEntry.Owns(exe, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));   // only the installed copy
-        // Clears the 0.8.0 beta's small per-user copy, never as SYSTEM or administrator. Before the window and tray icon, so a failure there cannot leave it undone. A second
-        // copy, which only wakes the first, starts it too: running twice is safe.
+        // only the installed copy
+        bool ownsSignIn = SignInEntry.Owns(exe, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
+        // Clears the 0.8.0 beta's small per-user copy, never as SYSTEM or administrator. Before the window and tray icon, so a failure
+        // there cannot leave it undone. A second copy, which only wakes the first, starts it too: running twice is safe.
         EarlierBetaLeftovers.Start(ownsSignIn, VelopackLeftovers.RemoveForThisPerson, EarlierBetaLeftovers.TraceLine);
         // What an update left goes the same way, once the setup that may still be at work there has ended.
         _ = UpdateLeftovers.Start(ownsSignIn, new UpdateFolder(ReleaseCheck.Source).RemoveLeftovers, Task.Delay, EarlierBetaLeftovers.TraceLine, _ending.Token);
@@ -91,7 +93,10 @@ public partial class App : Application, IDisposable
         return "Puddle Jumper " + newer.Text + " is ready: open Puddle Jumper to install it.";
     }
 
-    /// <summary>Opens the installed copy at the full path <paramref name="app"/> and ends this one. If it cannot start, this copy carries on and tells the person.</summary>
+    /// <summary>
+    /// Opens the installed copy at the full path <paramref name="app"/> and ends this one. If it cannot start, this copy carries on and
+    /// tells the person.
+    /// </summary>
     internal static bool HandOver(string app)
     {
         if (Current is not App { _shell: { } shell }) { return false; }
@@ -101,7 +106,8 @@ public partial class App : Application, IDisposable
     }
 
     /// <summary>
-    /// Runs <paramref name="startOther"/> and ends this program if the other one started. The one-copy lock is released first and taken back if the start fails.
+    /// Runs <paramref name="startOther"/> and ends this program if the other one started. The one-copy lock is released first and taken
+    /// back if the start fails.
     /// </summary>
     internal static bool EndWith(Func<bool> startOther) => Current is App { _shell: { } shell } && shell.HandOver(startOther);
 

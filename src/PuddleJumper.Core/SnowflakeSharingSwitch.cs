@@ -16,7 +16,9 @@ public static partial class SnowflakeServiceControl
     /// <summary>How often the service is asked for its state while a Start or a Stop is going on.</summary>
     internal static readonly TimeSpan SwitchStep = TimeSpan.FromMilliseconds(250);
 
-    /// <summary>The longest a Start or a Stop waits for the service to get there: 30 seconds, the time Windows gives a service to start.</summary>
+    /// <summary>
+    /// The longest a Start or a Stop waits for the service to get there: 30 seconds, the time Windows gives a service to start.
+    /// </summary>
     internal const int SwitchSteps = 120;
 
     /// <summary>
@@ -48,14 +50,19 @@ public static partial class SnowflakeServiceControl
     public static Task<ControlResult> StopSharingAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) =>
         SwitchSharingAsync(on: false, ThisPc, ServiceControlCalls.Send, service, Task.Delay, cancel, Remember);
 
-    /// <summary>Whether the service is switched off in Windows (start type Disabled), so that no press here can start it. False when Windows will not say.</summary>
+    /// <summary>
+    /// Whether the service is switched off in Windows (start type Disabled), so that no press here can start it. False when Windows will
+    /// not say.
+    /// </summary>
     public static Task<bool> IsSwitchedOffAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) =>
         IsSwitchedOffAsync(ThisPc, service, cancel);
 
     internal static Task<bool> IsSwitchedOffAsync(IServiceQuery query, string service, CancellationToken cancel, TimeSpan? wait = null) =>
         IsKeptAsync(query, service, c => c.StartCode == Disabled, wait, cancel);
 
-    /// <summary>Whether Windows says the service has no identity of its own (<see cref="ServiceConfig.HasIdentity"/>). False when it does not say.</summary>
+    /// <summary>
+    /// Whether Windows says the service has no identity of its own (<see cref="ServiceConfig.HasIdentity"/>). False when it does not say.
+    /// </summary>
     internal static Task<bool> HasNoIdentityAsync(IServiceQuery query, string service, CancellationToken cancel, TimeSpan? wait = null) =>
         IsKeptAsync(query, service, c => !c.HasIdentity, wait, cancel);
 
@@ -72,7 +79,9 @@ public static partial class SnowflakeServiceControl
         }
     }
 
-    /// <summary>What a press of Start sharing or Stop sharing does: <see cref="StartSharingAsync"/> or <see cref="StopSharingAsync"/>.</summary>
+    /// <summary>
+    /// What a press of Start sharing or Stop sharing does: <see cref="StartSharingAsync"/> or <see cref="StopSharingAsync"/>.
+    /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">Any other action: nothing is done.</exception>
     public static Task<ControlResult> SwitchAsync(ControlAction action, CancellationToken cancel = default) => action switch
     {
@@ -155,6 +164,7 @@ public static partial class SnowflakeServiceControl
             }
             await delay(SwitchStep, cancel).ConfigureAwait(false);
         }
-        return onItsWay ? ControlResult.Changing : ControlResult.Failed;   // it did not get there in the time Windows gives a service to start
+        // it did not get there in the time Windows gives a service to start
+        return onItsWay ? ControlResult.Changing : ControlResult.Failed;
     }
 }

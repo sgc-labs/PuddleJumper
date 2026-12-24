@@ -57,7 +57,10 @@ internal static class WindowChoice
         }
     }
 
-    /// <summary>Keeps the theme and puts it to work in every open window. Throws what the registry throws when Windows refuses, and then nothing changes on screen.</summary>
+    /// <summary>
+    /// Keeps the theme and puts it to work in every open window. Throws what the registry throws when Windows refuses, and then nothing
+    /// changes on screen.
+    /// </summary>
     internal static void WriteTheme(ThemeChoice theme)
     {
         Write(ThemeName, (int)theme);

@@ -12,7 +12,10 @@ internal enum ServiceRequest
     Pause,
     Continue,
 
-    /// <summary>Start, with the one argument the sharing program takes: it comes up stopped and keeps that (the person's Stop sharing while it was not running).</summary>
+    /// <summary>
+    /// Start, with the one argument the sharing program takes: it comes up stopped and keeps that (the person's Stop sharing while it was
+    /// not running).
+    /// </summary>
     StartStopped,
 }
 
@@ -35,10 +38,16 @@ internal static class ServiceControlCalls
     private const int ControlContinue = 3;              // SERVICE_CONTROL_CONTINUE
     private const int StatusBytes = 28;                 // SERVICE_STATUS: seven 32-bit numbers
 
-    /// <summary>The start argument of <see cref="ServiceRequest.StartStopped"/>: the sharing program's <c>startStoppedArg</c> (snowflake/host/choice.go). It takes no other.</summary>
+    /// <summary>
+    /// The start argument of <see cref="ServiceRequest.StartStopped"/>: the sharing program's <c>startStoppedArg</c>
+    /// (snowflake/host/choice.go). It takes no other.
+    /// </summary>
     internal const string StartStoppedArgument = "stopped";
 
-    /// <summary>Sends the request. Returns 0 if Windows accepted it, else the Windows error number (see <see cref="SnowflakeServiceControl.ResultOf"/>).</summary>
+    /// <summary>
+    /// Sends the request. Returns 0 if Windows accepted it, else the Windows error number (see
+    /// <see cref="SnowflakeServiceControl.ResultOf"/>).
+    /// </summary>
     internal static int Send(string service, ServiceRequest request)
     {
         ArgumentNullException.ThrowIfNull(service);

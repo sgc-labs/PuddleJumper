@@ -79,9 +79,11 @@ public static class SharingProgramUpdate
     /// <summary>Reads the state on a background thread, since hashing a large file is slow.</summary>
     /// <param name="proxyRoot">The proxy's folder.</param>
     /// <param name="pinnedSha256">SHA-256 of the program this version comes with.</param>
-    /// <param name="installedExe">The bundled program; it must be the pinned one for an update to be offered. Null means do not look.</param>
+    /// <param name="installedExe">The bundled program; it must be the pinned one for an update to be offered. Null means do not
+    /// look.</param>
     /// <param name="cancel">Stops the reading; the result is then <see cref="SharingProgramState.Unknown"/>.</param>
-    /// <param name="earlierSha256">Hashes of programs earlier versions came with. A match gives <see cref="SharingProgramState.UpdateReady"/>; any other program gives <see cref="SharingProgramState.Different"/>.</param>
+    /// <param name="earlierSha256">Hashes of programs earlier versions came with. A match gives
+    /// <see cref="SharingProgramState.UpdateReady"/>; any other program gives <see cref="SharingProgramState.Different"/>.</param>
     public static Task<SharingProgramState> CheckAsync(string proxyRoot, string pinnedSha256, string? installedExe = null, IReadOnlyCollection<string>? earlierSha256 = null, CancellationToken cancel = default) =>
         Task.Run(() => Check(proxyRoot, pinnedSha256, installedExe, earlierSha256, cancel), CancellationToken.None);
 
@@ -120,8 +122,10 @@ public static class SharingProgramUpdate
     }
 
     /// <summary>Reads files, so do not call it on a window's thread.</summary>
-    /// <param name="installedExe">The bundled program; it must be the pinned one for an update to be offered. Null means do not look.</param>
-    /// <param name="earlierSha256">Hashes of programs earlier versions came with. A match gives <see cref="SharingProgramState.UpdateReady"/>; any other program gives <see cref="SharingProgramState.Different"/>.</param>
+    /// <param name="installedExe">The bundled program; it must be the pinned one for an update to be offered. Null means do not
+    /// look.</param>
+    /// <param name="earlierSha256">Hashes of programs earlier versions came with. A match gives
+    /// <see cref="SharingProgramState.UpdateReady"/>; any other program gives <see cref="SharingProgramState.Different"/>.</param>
     /// <param name="cancel">If cancelled, the result is <see cref="SharingProgramState.Unknown"/>.</param>
     public static SharingProgramState Check(string proxyRoot, string pinnedSha256, string? installedExe = null, IReadOnlyCollection<string>? earlierSha256 = null, CancellationToken cancel = default)
     {
@@ -138,7 +142,8 @@ public static class SharingProgramUpdate
             string? inUse = Hash(program, cancel);
             if (inUse is null)
             {
-                if (Path.Exists(program)) { return SharingProgramState.Unknown; }   // there, but not a file this app may read: nothing is offered
+                // there, but not a file this app may read: nothing is offered
+                if (Path.Exists(program)) { return SharingProgramState.Unknown; }
                 string old = Path.Combine(proxyRoot, SnowflakeLayout.OldExeName);
                 if (!Path.Exists(old))
                 {

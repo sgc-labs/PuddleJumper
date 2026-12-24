@@ -22,9 +22,11 @@ public partial class MainWindow : Window, IPressOwner
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan NoteDuration = TimeSpan.FromSeconds(10);
-    private static readonly TimeSpan FailureNoteDuration = TimeSpan.FromMinutes(1);   // long enough to read once the progress window is closed
+    // long enough to read once the progress window is closed
+    private static readonly TimeSpan FailureNoteDuration = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan ProbeInterval = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan ProbeWhileStopped = TimeSpan.FromSeconds(4);   // "Not running" must not outlast a service that has begun to start
+    // "Not running" must not outlast a service that has begun to start
+    private static readonly TimeSpan ProbeWhileStopped = TimeSpan.FromSeconds(4);
     private static readonly TimeSpan CountsEvery = TimeSpan.FromSeconds(60);
 
     private readonly DispatcherTimer _timer = new() { Interval = PollInterval };
@@ -101,7 +103,9 @@ public partial class MainWindow : Window, IPressOwner
     private ProxyView? _shown;
     private bool _wasWatching;
 
-    /// <summary>Refuses to close while a progress window is up over this window or Settings: it would take that run's result with it.</summary>
+    /// <summary>
+    /// Refuses to close while a progress window is up over this window or Settings: it would take that run's result with it.
+    /// </summary>
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
         ArgumentNullException.ThrowIfNull(e);
@@ -123,8 +127,8 @@ public partial class MainWindow : Window, IPressOwner
     }
 
     /// <summary>
-    /// Brings a helper run's progress window forward; true when one is up. The tray's Start sharing, Settings and About are not held off by that window, so each calls this
-    /// first: a second run would ask Windows' question twice.
+    /// Brings a helper run's progress window forward; true when one is up. The tray's Start sharing, Settings and About are not held off by
+    /// that window, so each calls this first: a second run would ask Windows' question twice.
     /// </summary>
     internal bool BringProgressForward()
     {
@@ -200,7 +204,9 @@ public partial class MainWindow : Window, IPressOwner
         }
     };
 
-    /// <summary>For every window a test makes, unless it sets its own. The other Test hooks here work the same way; all are null in the app.</summary>
+    /// <summary>
+    /// For every window a test makes, unless it sets its own. The other Test hooks here work the same way; all are null in the app.
+    /// </summary>
     internal static Func<bool>? TestReadCountsOn { get; set; }
 
     private DateTimeOffset _countsAt = DateTimeOffset.MinValue;
@@ -213,7 +219,8 @@ public partial class MainWindow : Window, IPressOwner
         AHero.Level = summary.Level;
         // A screen reader hears "Checking" and not the ring's "Not helping right now", which would be a claim.
         AHero.Checking = summary.IsLooking;
-        bool working = _shown?.Reading is { State: ProxyState.Running };   // "Working, with a warning" is said only when the numbers show that it runs
+        // "Working, with a warning" is said only when the numbers show that it runs
+        bool working = _shown?.Reading is { State: ProxyState.Running };
         AHero.Status = summary.IsLooking ? CheckingStatus : summary.IsOnElsewhere || (summary.Level == SummaryLevel.Warning && !working) ? summary.Headline : string.Empty;
         if (quiet) { AHero.SetLineQuietly(line); }
         else { AHero.Line = line; }
@@ -224,7 +231,9 @@ public partial class MainWindow : Window, IPressOwner
 
     private string _why = string.Empty;
 
-    /// <summary>What Learn more opens: a note's reason, the state's own, and a new version the strip leaves out while something is wrong.</summary>
+    /// <summary>
+    /// What Learn more opens: a note's reason, the state's own, and a new version the strip leaves out while something is wrong.
+    /// </summary>
     private void ShowMore()
     {
         SnowflakeSummary summary = _shown?.Summary ?? SnowflakeSummary.Looking;
@@ -237,13 +246,15 @@ public partial class MainWindow : Window, IPressOwner
     internal const string FromAbout = "Get it from About.";
 
     /// <summary>
-    /// The craft comes through while people are helped, stands by the lit ring while nobody has come yet, and by the dark ring otherwise. The first time people come
-    /// through after sharing was off is the one signature moment (DESIGN_SYSTEM.md section 9.3); later changes only fade.
+    /// The craft comes through while people are helped, stands by the lit ring while nobody has come yet, and by the dark ring otherwise.
+    /// The first time people come through after sharing was off is the one signature moment (DESIGN_SYSTEM.md section 9.3); later changes
+    /// only fade.
     /// </summary>
     private void ShowPicture(ProxyView? before, ProxyView now)
     {
         RingState state = PictureOf(now);
-        if (!now.Summary.IsLooking && now.Reading is not { State: ProxyState.Running }) { APicture.Signature = true; }   // off, not only a server that does not answer
+        // off, not only a server that does not answer
+        if (!now.Summary.IsLooking && now.Reading is not { State: ProxyState.Running }) { APicture.Signature = true; }
         if (before is null or { Summary.IsLooking: true })
         {
             APicture.Put(state);
@@ -278,8 +289,8 @@ public partial class MainWindow : Window, IPressOwner
     }
 
     /// <summary>
-    /// Keeps the keyboard somewhere useful when what it was on is gone: the button, or the statement while there is none. The first button there is takes it from the
-    /// statement, so Enter or Space presses it.
+    /// Keeps the keyboard somewhere useful when what it was on is gone: the button, or the statement while there is none. The first button
+    /// there is takes it from the statement, so Enter or Space presses it.
     /// </summary>
     private void KeepFocus(bool actionHadFocus, bool settingsHadFocus)
     {
@@ -310,7 +321,9 @@ public partial class MainWindow : Window, IPressOwner
 
     private Offer? _main, _second;
 
-    /// <summary>The fix leads and Stop sharing stands before it. Once Windows Security was opened, Check again takes its place in the lead.</summary>
+    /// <summary>
+    /// The fix leads and Stop sharing stands before it. Once Windows Security was opened, Check again takes its place in the lead.
+    /// </summary>
     private static (Offer? Main, Offer? Second) Offers(ProxyView? view)
     {
         if (view is null) { return (null, null); }
@@ -336,7 +349,10 @@ public partial class MainWindow : Window, IPressOwner
         };
     }
 
-    /// <summary>One button leads (<c>DESIGN_SYSTEM.md</c> section 5), except Stop sharing alone, which is outlined: stopping is never the loudest thing here.</summary>
+    /// <summary>
+    /// One button leads (<c>DESIGN_SYSTEM.md</c> section 5), except Stop sharing alone, which is outlined: stopping is never the loudest
+    /// thing here.
+    /// </summary>
     private void ShowButtons()
     {
         (_main, _second) = Offers(_shown);
@@ -374,7 +390,8 @@ public partial class MainWindow : Window, IPressOwner
             case ControlAction.OpenSecurity: OpenSecurityPressed(); return;
             case ControlAction.CheckAgain:
                 TimeSpan since = Clock() - _securityOpened;
-                if (since >= TimeSpan.Zero && since < SecondPress) { return; }   // the second half of a double click on Open Windows Security
+                // the second half of a double click on Open Windows Security
+                if (since >= TimeSpan.Zero && since < SecondPress) { return; }
                 await CheckAgainAsync();
                 return;
             case ControlAction.OpenSettings: await OpenSettingsAsync(); return;
@@ -398,8 +415,8 @@ public partial class MainWindow : Window, IPressOwner
     }, _ => Note(SnowflakeServiceControl.Sentence(ControlResult.Failed)));
 
     /// <summary>
-    /// Start sharing where something has to be put right first: the helper does that behind Windows' permission question, then sharing is started as usual. A no, or a run
-    /// that fails, starts nothing.
+    /// Start sharing where something has to be put right first: the helper does that behind Windows' permission question, then sharing is
+    /// started as usual. A no, or a run that fails, starts nothing.
     /// </summary>
     private async Task PutRightAsync()
     {
@@ -504,7 +521,8 @@ public partial class MainWindow : Window, IPressOwner
                 AAction.IsEnabled = ASecond.IsEnabled = true;
                 hadFocus |= AHero.Statement is { IsKeyboardFocused: true };
                 AHero.Alone = _main is null;
-                if (hadFocus) { RefusalFixes.FocusAfterProgress(this, () => _main is null ? AHero.Statement! : AAction); }   // a disabled button loses the keyboard
+                // a disabled button loses the keyboard
+                if (hadFocus) { RefusalFixes.FocusAfterProgress(this, () => _main is null ? AHero.Statement! : AAction); }
             }
         }
     }
@@ -515,7 +533,9 @@ public partial class MainWindow : Window, IPressOwner
         || (result == ControlResult.ProgramMissing && _status.IsProgramMissing)
         || (result == ControlResult.ProgramBlocked && _shown?.Action == ControlAction.OpenSecurity);
 
-    /// <summary>Asks about Tor the first time this account starts sharing; true when there is no Tor here, or the person says yes.</summary>
+    /// <summary>
+    /// Asks about Tor the first time this account starts sharing; true when there is no Tor here, or the person says yes.
+    /// </summary>
     private async Task<bool> TorAgreedAsync(bool asksForPermission)
     {
         if (_status.HasStarted()) { return true; }
@@ -533,8 +553,8 @@ public partial class MainWindow : Window, IPressOwner
     internal Action OpenNewVersion { get; set; } = UpdatedWhileOpen.OpenNew;
 
     /// <summary>
-    /// True when an upgrade replaced this copy while it was open: it cannot start the helper, so nothing is started and Windows' question is not shown for nothing. A check that
-    /// fails counts as not replaced.
+    /// True when an upgrade replaced this copy while it was open: it cannot start the helper, so nothing is started and Windows' question
+    /// is not shown for nothing. A check that fails counts as not replaced.
     /// </summary>
     private async Task<bool> StopIfReplacedAsync()
     {
@@ -571,7 +591,10 @@ public partial class MainWindow : Window, IPressOwner
 
     internal static Func<string?>? TestCheckTor { get; set; }
 
-    /// <summary>The warning for the Tor services found, or null. Services that cannot be read give <see cref="TorOnPc.CouldNotCheckWarning"/>, not null.</summary>
+    /// <summary>
+    /// The warning for the Tor services found, or null. Services that cannot be read give <see cref="TorOnPc.CouldNotCheckWarning"/>, not
+    /// null.
+    /// </summary>
     internal static string? CheckTorOn(Func<IReadOnlyList<TorService>> services)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -616,8 +639,8 @@ public partial class MainWindow : Window, IPressOwner
     private bool TakenWhileAsking() => _acting || _settingsOpen || _closed.IsCancellationRequested || BringProgressForward();
 
     /// <summary>
-    /// Opens Settings from the window or the tray menu. When nothing is known yet (the tray just showed the window at sign-in) it asks once and waits. Where this account
-    /// has no settings to see (<see cref="SettingsOffered"/>), the window says how sharing is.
+    /// Opens Settings from the window or the tray menu. When nothing is known yet (the tray just showed the window at sign-in) it asks once
+    /// and waits. Where this account has no settings to see (<see cref="SettingsOffered"/>), the window says how sharing is.
     /// </summary>
     internal async Task OpenSettingsAsync()
     {
@@ -637,7 +660,8 @@ public partial class MainWindow : Window, IPressOwner
             }
         }
         if (NewestView()?.Summary.SettingsAskFirst == true && !await OpenToThisAccountAsync()) { return; }
-        if (_settingsOpen || _about is not null || (onScreen && !IsVisible)) { return; }   // gone on to About or to the tray while it waited: nothing opens by itself
+        // gone on to About or to the tray while it waited: nothing opens by itself
+        if (_settingsOpen || _about is not null || (onScreen && !IsVisible)) { return; }
         try
         {
             if (SettingsToShow() is not { } current)
@@ -659,15 +683,20 @@ public partial class MainWindow : Window, IPressOwner
         }
     }
 
-    /// <summary>Until when Windows is asked at every poll whether the wait after a reset is over: sharing ends it some seconds after the save.</summary>
+    /// <summary>
+    /// Until when Windows is asked at every poll whether the wait after a reset is over: sharing ends it some seconds after the save.
+    /// </summary>
     private DateTimeOffset _resetEndsBy;
 
     private bool ResetMayHaveEnded => Clock() < _resetEndsBy && NewestView()?.Action == ControlAction.OpenSettings;
 
-    /// <summary>Windows can take seconds to answer. Longer than <see cref="SpeedWait"/> counts as not readable, as Save waits for it after a reset.</summary>
+    /// <summary>
+    /// Windows can take seconds to answer. Longer than <see cref="SpeedWait"/> counts as not readable, as Save waits for it after a reset.
+    /// </summary>
     private async Task<int?> SpeedInForceAsync(SnowflakeSettings current)
     {
-        try { return await Task.Run(ReadSpeedMbit).WaitAsync(SpeedWait) is { } old ? SnowflakeProxy.SpeedInForce(current.RateMbit, old) : null; }   // while both apply the lower holds
+        // while both apply the lower holds
+        try { return await Task.Run(ReadSpeedMbit).WaitAsync(SpeedWait) is { } old ? SnowflakeProxy.SpeedInForce(current.RateMbit, old) : null; }
         catch (TimeoutException) { return null; }
     }
 
@@ -676,7 +705,10 @@ public partial class MainWindow : Window, IPressOwner
     /// <summary>After a reset, an administrator who may not read the settings gets the ones a reset leaves, to check and save.</summary>
     private SnowflakeSettings? SettingsToShow() => ReadSettings() ?? (NewestView()?.Action == ControlAction.OpenSettings ? SnowflakeSetup.StartingSettings : null);
 
-    /// <summary>Whether Settings is offered, by the tray's rule (<see cref="TrayModel.Of"/>), from the newer of this window's view and the shared one: a window the tray just showed has not looked yet.</summary>
+    /// <summary>
+    /// Whether Settings is offered, by the tray's rule (<see cref="TrayModel.Of"/>), from the newer of this window's view and the shared
+    /// one: a window the tray just showed has not looked yet.
+    /// </summary>
     /// <param name="unknown">True until the first look, which may change the answer.</param>
     private bool SettingsOffered(out bool unknown)
     {
@@ -691,7 +723,10 @@ public partial class MainWindow : Window, IPressOwner
         return _shown is { } mine && (shared is null || mine.Taken >= shared.Taken) ? mine : shared;
     }
 
-    /// <summary>Where no account sees the numbers and settings, the helper opens them to the one that approves Windows' question. It never takes another account's place.</summary>
+    /// <summary>
+    /// Where no account sees the numbers and settings, the helper opens them to the one that approves Windows' question. It never takes
+    /// another account's place.
+    /// </summary>
     /// <returns>True when Settings can be opened now. If not, the window says why.</returns>
     private async Task<bool> OpenToThisAccountAsync()
     {
@@ -761,7 +796,10 @@ public partial class MainWindow : Window, IPressOwner
         }
     }
 
-    /// <summary>What an earlier version's Windows speed limit still holds sharing to (<see cref="SnowflakeProxy.OldSpeedMbit"/>), or null when it cannot be read.</summary>
+    /// <summary>
+    /// What an earlier version's Windows speed limit still holds sharing to (<see cref="SnowflakeProxy.OldSpeedMbit"/>), or null when it
+    /// cannot be read.
+    /// </summary>
     internal Func<int?> ReadSpeedMbit { get; set; } = () =>
     {
         if (TestReadSpeedMbit is { } fake) { return fake(); }
@@ -799,7 +837,8 @@ public partial class MainWindow : Window, IPressOwner
             return;
         }
         _connections = new ConnectionsWindow { Owner = this };
-        if (NewestView() is { } view) { _connections.Apply(ConnectionNumbers.Of(view, CountsOn)); }   // from the tray this window may never have looked
+        // from the tray this window may never have looked
+        if (NewestView() is { } view) { _connections.Apply(ConnectionNumbers.Of(view, CountsOn)); }
         try { _ = ShowModal(_connections); }
         finally { _connections = null; }
     }
@@ -821,7 +860,9 @@ public partial class MainWindow : Window, IPressOwner
     /// <summary>Shared with the timed check, the tray and About.</summary>
     internal ReleaseNews News { get; }
 
-    /// <summary>To the button, or to the statement while there is none. A key still held down does not press it (<see cref="BrandWindow.Prepare"/>).</summary>
+    /// <summary>
+    /// To the button, or to the statement while there is none. A key still held down does not press it (<see cref="BrandWindow.Prepare"/>).
+    /// </summary>
     private void FocusAfterItsButton()
     {
         AHero.Alone = _main is null || !AAction.IsEnabled;   // a button that is working takes no keyboard
@@ -863,12 +904,15 @@ public partial class MainWindow : Window, IPressOwner
     /// <summary>The network page of Windows' Settings (Microsoft Learn, "Launch Windows Settings").</summary>
     internal const string NetworkSettingsAddress = "ms-settings:network-status";
 
-    /// <summary>Opens Windows' own page for a notice. When nothing opens nothing more is said: the words on show say what to change.</summary>
+    /// <summary>
+    /// Opens Windows' own page for a notice. When nothing opens nothing more is said: the words on show say what to change.
+    /// </summary>
     internal Action<NoticeAction> OpenPcSettings { get; set; } = action =>
     {
         if (TestOpenPcSettings is { } fake) { fake(action); return; }
         RealPc.Counts.Reached(RealPcSeam.PcSettings);
-        if (action != NoticeAction.NetworkSettings) { _ = Task.Run(ElevatedFix.FirewallSettings.OpenAsThePerson); return; }   // off the window's thread, as it asks
+        // off the window's thread, as it asks
+        if (action != NoticeAction.NetworkSettings) { _ = Task.Run(ElevatedFix.FirewallSettings.OpenAsThePerson); return; }
         try { _ = AsThePerson.Start(new ProcessStartInfo(NetworkSettingsAddress) { UseShellExecute = true }); }
         catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { }
     };
@@ -876,8 +920,8 @@ public partial class MainWindow : Window, IPressOwner
     internal static Action<NoticeAction>? TestOpenPcSettings { get; set; }
 
     /// <summary>
-    /// Windows Security, where a file an antivirus stopped can be allowed (Microsoft Learn, "Launch the Windows Settings app"). It names the antivirus in use. No documented
-    /// address opens its list of stopped files, so the words say where that is.
+    /// Windows Security, where a file an antivirus stopped can be allowed (Microsoft Learn, "Launch the Windows Settings app"). It names
+    /// the antivirus in use. No documented address opens its list of stopped files, so the words say where that is.
     /// </summary>
     internal const string WindowsSecurityAddress = "ms-settings:windowsdefender";
 
@@ -892,7 +936,8 @@ public partial class MainWindow : Window, IPressOwner
         RealPc.Counts.Reached(RealPcSeam.WindowsSecurity);
         try
         {
-            _ = AsThePerson.Start(new ProcessStartInfo(WindowsSecurityAddress) { UseShellExecute = true });   // never with administrator rights a copy may carry on with
+            // never with administrator rights a copy may carry on with
+            _ = AsThePerson.Start(new ProcessStartInfo(WindowsSecurityAddress) { UseShellExecute = true });
             return true;
         }
         catch (InvalidOperationException) { return false; }   // nothing on this PC handles the address
@@ -910,12 +955,16 @@ public partial class MainWindow : Window, IPressOwner
 
     private DateTimeOffset _securityOpened = DateTimeOffset.MinValue;
 
-    /// <summary>How long after a button took another's place a press is still the one before's (<c>DESIGN_SYSTEM.md</c> section 6).</summary>
+    /// <summary>
+    /// How long after a button took another's place a press is still the one before's (<c>DESIGN_SYSTEM.md</c> section 6).
+    /// </summary>
     internal static readonly TimeSpan SecondPress = TimeSpan.FromMilliseconds(500);
 
     internal const string SecurityNotOpened = "Windows Security did not open. Try again.";
 
-    /// <summary>Forgets the block and looks again. A program the antivirus took away is then said to be missing; otherwise Start sharing is offered.</summary>
+    /// <summary>
+    /// Forgets the block and looks again. A program the antivirus took away is then said to be missing; otherwise Start sharing is offered.
+    /// </summary>
     private async Task CheckAgainAsync()
     {
         _acting = true;
@@ -940,7 +989,8 @@ public partial class MainWindow : Window, IPressOwner
             if (!_closed.IsCancellationRequested)
             {
                 if (_shown is { } view) { ApplyView(view); }
-                bool moved = FocusManager.GetFocusedElement(this) is UIElement { IsEnabled: true, IsVisible: true } now && now != this && now != AScroll && now != AAction && now != ASecond;   // by the person, while it looked
+                // by the person, while it looked
+                bool moved = FocusManager.GetFocusedElement(this) is UIElement { IsEnabled: true, IsVisible: true } now && now != this && now != AScroll && now != AAction && now != ASecond;
                 if (!moved) { FocusAfterItsButton(); }   // Windows took the keyboard off it while it was disabled
             }
         }
@@ -983,7 +1033,8 @@ public partial class MainWindow : Window, IPressOwner
         window.ReadSpeed = speed;
         window.NotTheSavedOnes = ReferenceEquals(current, SnowflakeSetup.StartingSettings);
         if (!_status.AccountCanApprove) { window.ForStandardAccount(); }   // Remove included
-        if (NewestView()?.Action == ControlAction.OpenSettings) { window.AfterReset(); }   // sharing waits for this save, also with nothing changed
+        // sharing waits for this save, also with nothing changed
+        if (NewestView()?.Action == ControlAction.OpenSettings) { window.AfterReset(); }
         window.ShowCost(_shown?.Reading?.ConnectionCost ?? ConnectionCost.NotReported);
         window.HelpingNow = HelpingNow;   // sharing can pause or continue while it is open
         window.HelperEnded = _status.NoteSettings;
@@ -991,16 +1042,18 @@ public partial class MainWindow : Window, IPressOwner
     }
 
     /// <summary>
-    /// Whether removing sharing now would move anyone to another volunteer's computer. Sharing that has not answered yet, or is starting while Windows says its service is up,
-    /// may be helping someone, so the question still says so.
+    /// Whether removing sharing now would move anyone to another volunteer's computer. Sharing that has not answered yet, or is starting
+    /// while Windows says its service is up, may be helping someone, so the question still says so.
     /// </summary>
     internal bool HelpingNow() => _shown switch
     {
         { Reading: { } reading } => reading.State == ProxyState.Running,
         { Summary.IsOnElsewhere: true } => true,   // whether or not its servers answered an hour ago
         { Summary: { } known } when known.Headline == SnowflakeSummary.NotAnsweringYet.Headline => true,
-        { Summary.Level: SummaryLevel.Problem } or { Action: ControlAction.Start or ControlAction.PutRight or ControlAction.OpenSettings } => false,   // Windows says it is stopped, missing or blocked
-        { Summary: { Level: SummaryLevel.Paused, IsLooking: false } known } => known.Headline == SnowflakeSummary.StartingUp.Headline && _status.IsServiceUp,   // stopped with no button for this account, or starting
+        // Windows says it is stopped, missing or blocked
+        { Summary.Level: SummaryLevel.Problem } or { Action: ControlAction.Start or ControlAction.PutRight or ControlAction.OpenSettings } => false,
+        // stopped with no button for this account, or starting
+        { Summary: { Level: SummaryLevel.Paused, IsLooking: false } known } => known.Headline == SnowflakeSummary.StartingUp.Headline && _status.IsServiceUp,
         _ => true,
     };
 
@@ -1013,7 +1066,8 @@ public partial class MainWindow : Window, IPressOwner
     internal const string SettingsNotOpened = "Settings did not open. Try again.";
 
     /// <summary>
-    /// Every note a press can leave in the hero's line. Each is held to the line's eight words, except the refused start, which says in full what to do; a test counts them.
+    /// Every note a press can leave in the hero's line. Each is held to the line's eight words, except the refused start, which says in
+    /// full what to do; a test counts them.
     /// </summary>
     internal static IEnumerable<string> AllNotes =>
         Enum.GetValues<ControlResult>().SelectMany(r => Enum.GetValues<ControlAction>().Select(a => SnowflakeServiceControl.Sentence(r, a))).Where(s => s.Length > 0).Distinct().Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, SecurityNotOpened, ElevatedProgressModel.NothingChangedLine, ElevatedProgressModel.PartDoneLine]);
@@ -1052,8 +1106,8 @@ public partial class MainWindow : Window, IPressOwner
     internal void NoteNotInstalled() => _status.NoteNotInstalled();
 
     /// <summary>
-    /// Leaves how a helper run ended in the hero's line, so it is still there after the progress window closes: nothing when it worked, else a short true sentence
-    /// (<see cref="FailureLine"/>). The whole reason is on the progress window.
+    /// Leaves how a helper run ended in the hero's line, so it is still there after the progress window closes: nothing when it worked,
+    /// else a short true sentence (<see cref="FailureLine"/>). The whole reason is on the progress window.
     /// </summary>
     private void NoteHowItEnded(ElevatedOutcome outcome)
     {
@@ -1063,7 +1117,8 @@ public partial class MainWindow : Window, IPressOwner
         {
             string line = FailureLine(outcome.Result);
             string reason = outcome.Result.Reason?.Trim() ?? string.Empty;
-            // The full reason is longer than the line, so it goes behind Learn more. The note's minute starts when the progress window closes, not when the run ended.
+            // The full reason is longer than the line, so it goes behind Learn more. The note's minute starts when the progress window
+            // closes, not when the run ended.
             Note(line, Timeout.InfiniteTimeSpan, reason == line ? string.Empty : reason);
             int kept = _noteNumber;
             Task closed;
@@ -1077,7 +1132,9 @@ public partial class MainWindow : Window, IPressOwner
     /// <summary><see cref="DateTimeOffset.MaxValue"/> while the note waits for the progress window to close.</summary>
     internal DateTimeOffset NoteUntil => _noteUntil;
 
-    /// <summary>Note number <paramref name="kept"/> stays for <see cref="FailureNoteDuration"/> from now, unless another has taken its place.</summary>
+    /// <summary>
+    /// Note number <paramref name="kept"/> stays for <see cref="FailureNoteDuration"/> from now, unless another has taken its place.
+    /// </summary>
     private void KeepFailureFor(int kept)
     {
         if (kept == _noteNumber && _note.Length > 0) { _noteUntil = Clock() + FailureNoteDuration; }
@@ -1095,7 +1152,9 @@ public partial class MainWindow : Window, IPressOwner
         return closed.Task;
     }
 
-    /// <summary>The progress window's line if it fits (<see cref="HeroLineWords"/>), else "Nothing was changed." or "It may be only part done."</summary>
+    /// <summary>
+    /// The progress window's line if it fits (<see cref="HeroLineWords"/>), else "Nothing was changed." or "It may be only part done."
+    /// </summary>
     internal static string FailureLine(ElevatedResult result) => ElevatedProgressModel.FailureLine(result, HeroLineWords);
 
     /// <summary>The design's rule, counted by <c>WordBudgetTests</c>.</summary>
@@ -1114,7 +1173,10 @@ public partial class MainWindow : Window, IPressOwner
         Answered,
     }
 
-    /// <summary>"Nothing was changed" only if the helper was never asked; after that it may be only part done. The exception's own text is never shown or kept.</summary>
+    /// <summary>
+    /// "Nothing was changed" only if the helper was never asked; after that it may be only part done. The exception's own text is never
+    /// shown or kept.
+    /// </summary>
     private void NoteFailedBefore(Helper helper)
     {
         if (helper == Helper.Answered) { return; }
@@ -1127,8 +1189,8 @@ public partial class MainWindow : Window, IPressOwner
     internal const string CheckingStatus = "Checking";
 
     /// <summary>
-    /// Shows <paramref name="text"/> in place of the state's line (empty clears it) and <paramref name="why"/> behind Learn more. It stays ten seconds;
-    /// <see cref="Timeout.InfiniteTimeSpan"/> keeps it until it is given a time.
+    /// Shows <paramref name="text"/> in place of the state's line (empty clears it) and <paramref name="why"/> behind Learn more. It stays
+    /// ten seconds; <see cref="Timeout.InfiniteTimeSpan"/> keeps it until it is given a time.
     /// </summary>
     internal void Note(string text, TimeSpan? keep = null, string why = "")
     {
@@ -1190,19 +1252,25 @@ public partial class MainWindow : Window, IPressOwner
         _ = CheckSharingAsync();   // an update brings a newer sharing program with it
     }
 
-    /// <summary>With the ellipsis the design gives a button that asks a question first. Its name for a screen reader stays without.</summary>
+    /// <summary>
+    /// With the ellipsis the design gives a button that asks a question first. Its name for a screen reader stays without.
+    /// </summary>
     internal static string AsksFirst(string words) => words + ProgressLine.Ellipsis;
 
     private Task? _sharingCheck;
     private SharingProgramPresence _presenceAtLook = SharingProgramPresence.Unknown;
 
-    /// <summary>Whether sharing's folder and program are on disk. It does not read the program, so it is cheap enough for every poll.</summary>
+    /// <summary>
+    /// Whether sharing's folder and program are on disk. It does not read the program, so it is cheap enough for every poll.
+    /// </summary>
     internal Func<SharingProgramPresence> ProgramPresence { get; set; } = SharingProgramReader.Presence;
 
     /// <summary>Whether the sharing program in use is the one that comes with this version.</summary>
     internal Func<CancellationToken, Task<SharingProgramState>> ReadSharingProgram { get; set; } = SharingProgramReader.ReadAsync;
 
-    /// <summary>Joins a look already under way. What it finds decides what Start sharing has to do first (<see cref="ProxyStatus.NoteProgram"/>).</summary>
+    /// <summary>
+    /// Joins a look already under way. What it finds decides what Start sharing has to do first (<see cref="ProxyStatus.NoteProgram"/>).
+    /// </summary>
     internal Task CheckSharingAsync() => _sharingCheck is { IsCompleted: false } running ? running : _sharingCheck = LookAtSharingAsync();
 
     /// <summary>Never joins a look under way: that one may predate a change such as a finished update.</summary>
@@ -1220,14 +1288,16 @@ public partial class MainWindow : Window, IPressOwner
         catch (Exception e) when (e is not OutOfMemoryException) { state = SharingProgramState.Unknown; }
         if (_closed.IsCancellationRequested) { return; }
         if (!_status.NoteProgram(state) || _shown is not { } shown || _asking) { return; }
-        // With no numbers on show the first minutes' patience still holds: a program that is as it should be is no reason to say that sharing cannot be checked.
+        // With no numbers on show the first minutes' patience still holds: a program that is as it should be is no reason to say that
+        // sharing cannot be checked.
         ProxyView? view = shown.Reading is null ? _status.Observe(null, Clock(), forWindow: true) : _status.Show(shown.Reading, shown.Taken);
         if (view is not null) { ApplyView(view); }
     }
 
     /// <summary>
-    /// Notes what Windows says about the service when the proxy gave no reading. Stopped or paused offers Start sharing at once; one that is starting keeps the grace period.
-    /// A delayed-start service reads as stopped until its delay ends, so the window asks again at every poll meanwhile.
+    /// Notes what Windows says about the service when the proxy gave no reading. Stopped or paused offers Start sharing at once; one that
+    /// is starting keeps the grace period. A delayed-start service reads as stopped until its delay ends, so the window asks again at every
+    /// poll meanwhile.
     /// </summary>
     private async Task NoteWhatWindowsSays(ControlResult probed)
     {
@@ -1271,7 +1341,8 @@ public partial class MainWindow : Window, IPressOwner
 
     private async Task AskAsync(bool waitIfBusy = false)
     {
-        for (int i = 0; waitIfBusy && _asking && i < 40; i++) { await Task.Delay(100, _closed); }   // a poll already under way is older than the change
+        // a poll already under way is older than the change
+        for (int i = 0; waitIfBusy && _asking && i < 40; i++) { await Task.Delay(100, _closed); }
         if (_asking) { return; }
         _asking = true;
         try
@@ -1294,7 +1365,8 @@ public partial class MainWindow : Window, IPressOwner
                 catch (OperationCanceledException) { return; }
                 catch (Exception) { CountsOn = false; }
             }
-            ProxyView? view = _status.Observe(reading, Clock(), forWindow: true);   // null: one missed poll after a good one, or still in the first minutes
+            // null: one missed poll after a good one, or still in the first minutes
+            ProxyView? view = _status.Observe(reading, Clock(), forWindow: true);
             if (view is not null) { ApplyView(view); }
         }
         finally

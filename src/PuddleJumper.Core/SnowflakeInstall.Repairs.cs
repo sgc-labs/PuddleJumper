@@ -21,7 +21,8 @@ public sealed partial class SnowflakeInstall
             if (!ProvablyOurs()) { return []; }   // the update's own check says why
             found = ReadConf();
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return []; }   // there, and held just now: not settings that are gone
+        // there, and held just now: not settings that are gone
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return []; }
         bool sound = SnowflakeConf.TryParse(found, out SnowflakeSettings? settings, out _);
         SnowflakeConf.Salvaged? some = sound ? null : SnowflakeConf.Salvage(found);
         settings ??= some!.Settings;

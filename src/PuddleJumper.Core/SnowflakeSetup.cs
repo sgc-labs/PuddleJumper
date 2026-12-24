@@ -31,10 +31,14 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
 
     private const string DisplayName = "SGC Labs Snowflake proxy";
 
-    /// <summary>The step that makes the home network block. The update reuses this text for proxies set up before the block existed.</summary>
+    /// <summary>
+    /// The step that makes the home network block. The update reuses this text for proxies set up before the block existed.
+    /// </summary>
     internal const string BlockStep = "Keeping it off your home network";
 
-    /// <summary>The step that takes away a folder of ours left by a set-up or removal cut short. On most set-ups there is none, and it does nothing.</summary>
+    /// <summary>
+    /// The step that takes away a folder of ours left by a set-up or removal cut short. On most set-ups there is none, and it does nothing.
+    /// </summary>
     internal const string ClearStep = "Clearing what was left from before, if needed";
 
     /// <summary>The step that names who may start and stop sharing, in a set-up the setup program runs.</summary>
@@ -136,7 +140,8 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             new("Adding sharing to Windows", MakeService, UndoService),
             new("Adding its record of what happens", MakeSource, UndoSource),
             new("Putting its files in their own folder", MakeFolder, UndoFolder),
-            // Before anyone but an administrator may start the service: a start from here on comes up stopped. The folder's undo takes the file with it.
+            // Before anyone but an administrator may start the service: a start from here on comes up stopped. The folder's undo takes the
+            // file with it.
             .. install is not null ? (ElevatedStep[])[new(StoppedStep, LeaveStopped)] : [],
             .. setup.Blocks is not null ? (ElevatedStep[])[new(BlockStep, MakeBlock, UndoBlock)] : [],
             // The setup program's service starts first, as the system, and gets its rules last: until the program is seen stopped, only an
@@ -167,7 +172,8 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             _clearSource = install is not null && source == EventSourceKind.Own;
             if (source != EventSourceKind.None && !_clearSource) { throw new ElevatedRefusal(ElevatedWhy.NameInUse); }
             if (setup.Files.ParentProblem(setup.Root) is not null) { throw new ElevatedRefusal(Unsafe()); }
-            _parentExisted = setup.Files.ParentExists(setup.Root);   // a folder above the proxy's that this setup makes is taken away again if the setup fails
+            // a folder above the proxy's that this setup makes is taken away again if the setup fails
+            _parentExisted = setup.Files.ParentExists(setup.Root);
             // A home network block for this program, left by an interrupted removal, is made again. One with that name for another program
             // is not ours to replace.
             string? blocked = setup.LookForBlock();
@@ -175,7 +181,8 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             _blockLeft = blocked is not null;
             _emptyFolderLeft = HasEmptyFolderLeft();
             try { _exe = setup.Exe.Read(); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new ElevatedRefusal(ElevatedWhy.ProgramNotAsBuilt); }   // missing, unreadable, or in a place others can change (UnsafePathException is an IOException)
+            // missing, unreadable, or in a place others can change (UnsafePathException is an IOException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new ElevatedRefusal(ElevatedWhy.ProgramNotAsBuilt); }
             if (!SnowflakeLayout.IsPinned(_exe, setup.PinnedSha256)) { throw new ElevatedRefusal(ElevatedWhy.ProgramNotAsBuilt); }
             CheckBesideThisPc(out List<int> taken);
             _port = SnowflakePorts.Pick([.. setup.Runtime.ListeningPorts(), .. taken], setup.Runtime.ReservedPorts(), setup.Random);
@@ -208,7 +215,8 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             IReadOnlyList<string> proxies;
             IReadOnlyList<int> proxyPorts;
             try { (tors, proxies, proxyPorts) = (pc.TorServices(), pc.SnowflakeServices(), pc.SnowflakePorts()); }
-            catch (UnauthorizedAccessException) { throw new ElevatedRefusal(ElevatedWhy.CouldNotCheckPc); }   // WindowsPcInventory's one failure for a services key, list or value it could not read
+            // WindowsPcInventory's one failure for a services key, list or value it could not read
+            catch (UnauthorizedAccessException) { throw new ElevatedRefusal(ElevatedWhy.CouldNotCheckPc); }
             // torWarningAccepted covers the bridge warning (any Tor); torNotCheckedAccepted covers Tor whose settings could not be checked,
             // never a bridge we can see. Without the matching yes, the refusal says what was found so the app can ask again. A set-up by
             // the setup program shares nothing until Start sharing is pressed, and the app asks then: Tor does not refuse it.
@@ -264,17 +272,21 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         {
             await _service.RunAsync(SnowflakeServiceCommands.Create(setup.Service, DisplayName, SnowflakeLayout.ImagePath(setup.Root)), "creating the service", ct).ConfigureAwait(false);
             _serviceMade = true;
-            setup.Records?.Write(setup.Service);   // next, so a set-up cut short from here on leaves a service the removal from Windows' list knows as ours
+            // next, so a set-up cut short from here on leaves a service the removal from Windows' list knows as ours
+            setup.Records?.Write(setup.Service);
             await _service.MakeOursAsync(setup.Service, ct).ConfigureAwait(false);
-            _serviceSid = ServiceIdentity.Sid(setup.Service);   // worked out as Windows does, not read from sc showsid, whose label Windows translates
-            _ = setup.Numbers?.Make(setup.Service);   // without it only the numbers for the other accounts are missing, so the set-up goes on; it goes with the service
+            // worked out as Windows does, not read from sc showsid, whose label Windows translates
+            _serviceSid = ServiceIdentity.Sid(setup.Service);
+            // without it only the numbers for the other accounts are missing, so the set-up goes on; it goes with the service
+            _ = setup.Numbers?.Make(setup.Service);
         }
 
         private Task UndoService(CancellationToken ct) => _serviceMade ? _service.DeleteAsync(setup.Service, ct) : Task.CompletedTask;
 
         private Task MakeSource(CancellationToken ct)
         {
-            _sourceMade = true;   // before the call: a source left half-made by a failure is this tool's (it carries the mark first) and the undo must remove it
+            // before the call: a source left half-made by a failure is this tool's (it carries the mark first) and the undo must remove it
+            _sourceMade = true;
             setup.Events.Create(setup.Service);
             return Task.CompletedTask;
         }
@@ -310,7 +322,8 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             // With no service nothing can start what is in the folder, and the next run keeps it.
             if (_notSaved) { throw new IOException("What was kept could not be written again."); }
             if (_folderMade) { await setup.Files.RemoveAsync(setup.Root, ct).ConfigureAwait(false); }
-            if (!_parentExisted) { _ = setup.Files.RemoveEmptyParent(setup.Root); }   // the folder above, if this setup made it and nothing else is in it
+            // the folder above, if this setup made it and nothing else is in it
+            if (!_parentExisted) { _ = setup.Files.RemoveEmptyParent(setup.Root); }
         }
 
         /// <summary>
@@ -412,10 +425,12 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             // Set to start with Windows only now that the folder is there with its program. Until here a set-up cut short (power, a
             // restart) would leave Windows to start a program that is not there yet, and any account could make the folders above it and
             // put one there.
-            if (install is not null && install.Stop.Read(setup.Root) is null) { throw new InvalidOperationException("The stop is not in place."); }   // never set to start by itself without it
+            // Never set to start by itself without the stop.
+            if (install is not null && install.Stop.Read(setup.Root) is null) { throw new InvalidOperationException("The stop is not in place."); }
             await _service.RunAsync(SnowflakeServiceCommands.DelayedStart(setup.Service), "starting it with Windows", ct).ConfigureAwait(false);
             if (install is { StartNow: false }) { return; }
-            _ = await setup.Sc.RunAsync(SnowflakeServiceCommands.Start(setup.Service), ct).ConfigureAwait(false);   // a refusal shows as the proxy not answering
+            // a refusal shows as the proxy not answering
+            _ = await setup.Sc.RunAsync(SnowflakeServiceCommands.Start(setup.Service), ct).ConfigureAwait(false);
             string why = await setup.Runtime.WaitUpAsync(setup.Service, _port, StartLimit, ct).ConfigureAwait(false);
             if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start: {why}."); }
             // It must also show as stopped: one that shares here would share with nobody having pressed Start.
@@ -441,7 +456,8 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             {
                 _notSaved = true;
                 try { install!.Again!.Save(); _notSaved = false; }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // the rest is still undone, but the folder stays
+                // the rest is still undone, but the folder stays
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             }
             await UndoStart(ct).ConfigureAwait(false);
         }

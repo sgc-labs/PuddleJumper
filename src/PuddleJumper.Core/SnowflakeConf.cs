@@ -69,9 +69,11 @@ public static partial class SnowflakeConf
             text.Append(key).Append('=').Append(values[i]).Append("\r\n");
         }
         if (s.CapSpread) { text.Append("CapSpread=1\r\n"); }   // only when on, as the proxy's own Format writes it
-        if (s.PauseOnMetered) { text.Append("PauseOnMetered=1\r\n"); }   // the same: a conf from before the setting is the file it always was
+        // the same: a conf from before the setting is the file it always was
+        if (s.PauseOnMetered) { text.Append("PauseOnMetered=1\r\n"); }
         if (s.RateMbit is < 0 or > SnowflakeProxy.MaxMbit) { throw new ArgumentException($"{RateKey}: {s.RateMbit} is not a whole number from 0 to {SnowflakeProxy.MaxMbit}."); }
-        if (s.RateMbit > 0) { text.Append(RateKey).Append('=').Append(s.RateMbit).Append("\r\n"); }   // the same: an earlier program refuses the line
+        // the same: an earlier program refuses the line
+        if (s.RateMbit > 0) { text.Append(RateKey).Append('=').Append(s.RateMbit).Append("\r\n"); }
         if (s.GeoIP) { text.Append("GeoIP=geoip\r\n"); }
         if (s.GeoIPv6) { text.Append("GeoIPv6=geoip6\r\n"); }
         if (!s.KeepLogs) { text.Append("KeepLogs=0\r\n"); }   // written only when off: a conf that keeps logs is the file it always was
@@ -135,8 +137,10 @@ public static partial class SnowflakeConf
     }
 
     /// <summary>What can still be read of a settings file that is not one, for <see cref="Salvage"/>.</summary>
-    /// <param name="Settings">Every setting whose line is whole and in range; the starting one for any other. Its port is the lowest one when <paramref name="PortKnown"/> is false.</param>
-    /// <param name="LimitKnown">Whether the monthly data limit, its day and its spreading, and the speed limit, are what the person set. False when any of them may be lost.</param>
+    /// <param name="Settings">Every setting whose line is whole and in range; the starting one for any other. Its port is the lowest one
+    /// when <paramref name="PortKnown"/> is false.</param>
+    /// <param name="LimitKnown">Whether the monthly data limit, its day and its spreading, and the speed limit, are what the person set.
+    /// False when any of them may be lost.</param>
     /// <param name="PortKnown">Whether the status page's port could be read.</param>
     public sealed record Salvaged(SnowflakeSettings Settings, bool LimitKnown, bool PortKnown);
 
@@ -152,8 +156,11 @@ public static partial class SnowflakeConf
         SnowflakeSettings start = SnowflakeSetup.StartingSettings;
         string all = text is null || text.Length > MaxBytes ? string.Empty : text;
         string[] lines = all.Split('\n');
-        bool whole = lines[^1].Length == 0 && all.Length != 0;   // Write ends every line, so what follows the last line end is a line cut short
-        bool noRate = false;   // the line before the speed limit's place and the one after it are both there with nothing between: none was written, unless the whole line went from a file damaged elsewhere too
+        // Write ends every line, so what follows the last line end is a line cut short
+        bool whole = lines[^1].Length == 0 && all.Length != 0;
+        // the line before the speed limit's place and the one after it are both there with nothing between: none was written, unless the
+        // whole line went from a file damaged elsewhere too
+        bool noRate = false;
         string above = string.Empty;
         Dictionary<string, string?> seen = new(StringComparer.Ordinal);
         foreach (string line in lines[..^1].Select(l => l.TrimEnd('\r')))
@@ -175,7 +182,8 @@ public static partial class SnowflakeConf
         bool? Flag(string key) => seen.GetValueOrDefault(key) switch { "1" => true, "0" => false, _ => seen.ContainsKey(key) || !whole ? null : false };
         int? cap = Number("CapGB"), day = Number("CapDay"), port = Number("MetricsPort");
         bool? spread = Flag("CapSpread");
-        int? rate = seen.GetValueOrDefault(RateKey) is { } said ? InRange(said, 0, SnowflakeProxy.MaxMbit) : seen.ContainsKey(RateKey) || !(whole || noRate) ? null : 0;   // written only when there is a limit, as the flags are when on
+        // written only when there is a limit, as the flags are when on
+        int? rate = seen.GetValueOrDefault(RateKey) is { } said ? InRange(said, 0, SnowflakeProxy.MaxMbit) : seen.ContainsKey(RateKey) || !(whole || noRate) ? null : 0;
         return new Salvaged(
             start with
             {
@@ -190,7 +198,8 @@ public static partial class SnowflakeConf
                 GeoIP = seen.GetValueOrDefault("GeoIP") == "geoip",
                 GeoIPv6 = seen.GetValueOrDefault("GeoIPv6") == "geoip6",
                 KeepLogs = seen.GetValueOrDefault("KeepLogs") != "0",
-                TestRun = seen.GetValueOrDefault("TestRun") == "1" || TestEndpoints.Any(e => seen.ContainsKey(e.Key)),   // only a test proxy has those lines
+                // only a test proxy has those lines
+                TestRun = seen.GetValueOrDefault("TestRun") == "1" || TestEndpoints.Any(e => seen.ContainsKey(e.Key)),
                 RateMbit = rate ?? 0,
             },
             LimitKnown: rate is not null && (cap == 0 || (cap is not null && day is not null && spread is not null)),

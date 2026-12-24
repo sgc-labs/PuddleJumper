@@ -24,13 +24,18 @@ internal enum SharingOnThisPc
     /// <summary>There is no sharing service: Puddle Jumper is not installed, or its last step could not put sharing in.</summary>
     None,
 
-    /// <summary>The service is there and shares nothing: a person stopped it, it was never started, it is switched off, or it did not start.</summary>
+    /// <summary>
+    /// The service is there and shares nothing: a person stopped it, it was never started, it is switched off, or it did not start.
+    /// </summary>
     Stopped,
 
     /// <summary>The service is running or starting.</summary>
     Running,
 
-    /// <summary>The service is there with no record that Puddle Jumper made it: another app's, which the removal leaves, or an early Puddle Jumper's.</summary>
+    /// <summary>
+    /// The service is there with no record that Puddle Jumper made it: another app's, which the removal leaves, or an early Puddle
+    /// Jumper's.
+    /// </summary>
     NotKnownOurs,
 }
 
@@ -45,7 +50,9 @@ internal static class SharingService
     /// <summary>The service's name, as PuddleJumper.Core's SnowflakeProxy.ServiceName (RemovalTruthTests checks they match).</summary>
     internal const string Name = "SgcSnowflake";
 
-    /// <summary>The record on the service's key, as PuddleJumper.Core's RegistryServiceRecords (RemovalTruthTests checks they match).</summary>
+    /// <summary>
+    /// The record on the service's key, as PuddleJumper.Core's RegistryServiceRecords (RemovalTruthTests checks they match).
+    /// </summary>
     internal const string RecordName = "SgcApp", RecordValue = "PuddleJumper";
 
     private const uint ScManagerConnect = 0x0001;

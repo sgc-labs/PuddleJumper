@@ -165,7 +165,10 @@ public sealed record SharingFacts
     /// <summary>The log's counts, when it was read.</summary>
     public SharingLog? Log { get; init; }
 
-    /// <summary>Crash records (crash.log, crash.log.1) with something in them, when logs are kept and the folder could be listed; null when it could not be.</summary>
+    /// <summary>
+    /// Crash records (crash.log, crash.log.1) with something in them, when logs are kept and the folder could be listed; null when it could
+    /// not be.
+    /// </summary>
     public int? CrashRecords { get; init; }
 
     /// <summary>When the newest crash record last changed.</summary>
@@ -288,7 +291,8 @@ public static partial class SharingRecord
             using SafeNode data = SafeFs.OpenChild(folder, "data", directory: true);
             int count = 0;
             DateTime? newest = null;
-            foreach (FileInfo file in new DirectoryInfo(Path.Combine(root, "data")).EnumerateFiles())   // sizes and times from the folder's list: no file is opened
+            // sizes and times from the folder's list: no file is opened
+            foreach (FileInfo file in new DirectoryInfo(Path.Combine(root, "data")).EnumerateFiles())
             {
                 if (file.Name is not ("crash.log" or "crash.log.1") || (file.Attributes & FileAttributes.ReparsePoint) != 0 || file.Length == 0) { continue; }
                 count++;
@@ -308,7 +312,9 @@ public static partial class SharingRecord
 #pragma warning restore CA1031
     }
 
-    /// <summary>Counts the fixed lines of the log before the newest one (<paramref name="older"/>, snowflake.log.1) and the newest (snowflake.log).</summary>
+    /// <summary>
+    /// Counts the fixed lines of the log before the newest one (<paramref name="older"/>, snowflake.log.1) and the newest (snowflake.log).
+    /// </summary>
     internal static SharingLog Count(byte[]? older, byte[]? newer)
     {
         List<(HostEvent Event, DateTime At)> events = [];
@@ -357,7 +363,9 @@ public static partial class SharingRecord
         };
     }
 
-    /// <summary>The fixed line a message is, or null for any other line (pion's, the library's, the hourly summary, an error's own text).</summary>
+    /// <summary>
+    /// The fixed line a message is, or null for any other line (pion's, the library's, the hourly summary, an error's own text).
+    /// </summary>
     internal static HostEvent? Read(string message) => message switch
     {
         "host: paused" => HostEvent.Paused,

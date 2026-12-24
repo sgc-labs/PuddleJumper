@@ -9,8 +9,8 @@ using Sgc.Core;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// The lines of a version's Added part in <c>CHANGELOG.md</c>, which is built into the program. A line keeps the file's <c>**bold**</c>; code marks go, and a link keeps
-/// only its words. The rest of the entry is on the page About links to.
+/// The lines of a version's Added part in <c>CHANGELOG.md</c>, which is built into the program. A line keeps the file's <c>**bold**</c>;
+/// code marks go, and a link keeps only its words. The rest of the entry is on the page About links to.
 /// </summary>
 internal sealed partial class WhatsNew
 {
@@ -109,7 +109,10 @@ internal enum UpdatedNote
     /// <summary>The version seen is this one already.</summary>
     Nothing,
 
-    /// <summary>No note: a new install, an update from 0.9.1 or older (which kept no value), a value that is not a version, or a version older than the one seen.</summary>
+    /// <summary>
+    /// No note: a new install, an update from 0.9.1 or older (which kept no value), a value that is not a version, or a version older than
+    /// the one seen.
+    /// </summary>
     Remember,
 
     /// <summary>This version is remembered once the note has been on screen.</summary>
@@ -117,8 +120,9 @@ internal enum UpdatedNote
 }
 
 /// <summary>
-/// The last version whose start a person has seen, kept as HKEY_CURRENT_USER\Software\SGC Labs\Puddle Jumper, VersionSeen (a string such as 0.9.2). It tells a start
-/// after an update from the first one after a new install. A removal by the installer takes it away with the person's other values.
+/// The last version whose start a person has seen, kept as HKEY_CURRENT_USER\Software\SGC Labs\Puddle Jumper, VersionSeen (a string such as
+/// 0.9.2). It tells a start after an update from the first one after a new install. A removal by the installer takes it away with the
+/// person's other values.
 /// </summary>
 internal static class VersionSeen
 {
@@ -130,9 +134,11 @@ internal static class VersionSeen
 
     internal static Action<ReleaseVersion>? TestWrite { get; set; }
 
-    /// <summary>Decides whether the main window shows the note that Puddle Jumper was updated, and remembers this version at once when it does not.</summary>
-    /// <param name="mayWrite">False in a copy that could not start again without administrator rights: it could be led to write in another account's part of the registry
-    /// (Program.Main refuses setup's choices there for the same reason).</param>
+    /// <summary>
+    /// Decides whether the main window shows the note that Puddle Jumper was updated, and remembers this version at once when it does not.
+    /// </summary>
+    /// <param name="mayWrite">False in a copy that could not start again without administrator rights: it could be led to write in another
+    /// account's part of the registry (Program.Main refuses setup's choices there for the same reason).</param>
     internal static void AtStart(ReleaseNews news, bool mayWrite) => AtStart(news, mayWrite, ReleaseCheck.Running, WhatsNew.Running);
 
     internal static void AtStart(ReleaseNews news, bool mayWrite, ReleaseVersion? running, WhatsNew? entry)
@@ -160,7 +166,10 @@ internal static class VersionSeen
         }
     }
 
-    /// <summary>The value as it was written; null when there is none. A refusal by Windows is thrown (<see cref="AtStart(ReleaseNews, bool)"/> takes it).</summary>
+    /// <summary>
+    /// The value as it was written; null when there is none. A refusal by Windows is thrown (<see cref="AtStart(ReleaseNews, bool)"/> takes
+    /// it).
+    /// </summary>
     internal static string? Read()
     {
         if (TestRead is { } fake) { return fake(); }
@@ -202,9 +211,9 @@ internal static class VersionSeen
     }
 
     /// <summary>
-    /// An update is a value that names an older version, and nothing else. With no value this may be a new install, the same version installed again, or an update from 0.9.1
-    /// or older: they cannot be told apart. The value of an account that was not signed in outlives a removal. An update that added nothing shows the note too: it is how a
-    /// person who pressed Install sees that it worked.
+    /// An update is a value that names an older version, and nothing else. With no value this may be a new install, the same version
+    /// installed again, or an update from 0.9.1 or older: they cannot be told apart. The value of an account that was not signed in
+    /// outlives a removal. An update that added nothing shows the note too: it is how a person who pressed Install sees that it worked.
     /// </summary>
     internal static UpdatedNote Decide(string? seen, ReleaseVersion? running)
     {

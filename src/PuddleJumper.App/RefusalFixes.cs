@@ -25,7 +25,9 @@ internal static class RefusalFixes
     /// <summary>The app, inside that folder, as the installer lays it out (the Start menu entry runs it).</summary>
     internal const string InstalledApp = @"current\PuddleJumper.App.exe";
 
-    /// <summary>Where the installer is downloaded from: the releases of the project's own page (the same place the About window's source link goes).</summary>
+    /// <summary>
+    /// Where the installer is downloaded from: the releases of the project's own page (the same place the About window's source link goes).
+    /// </summary>
     internal const string DownloadPage = AboutWindow.SourceOnline + "/releases";
 
     /// <summary>
@@ -46,7 +48,8 @@ internal static class RefusalFixes
     internal static async Task<ElevatedOutcome> RunWithProgress(Window owner, string helper, string operation, IReadOnlyDictionary<string, JsonElement> args, CancellationToken cancel, ProgressHeadlines? headlines = null, Func<CancellationToken, Task<ControlResult>>? start = null, bool settingsWereReset = false)
     {
         if (TestRun is { } fake) { return await ThenStart(await fake(operation, args), start, cancel, () => settingsWereReset); }
-        RealPc.Counts.Reached(RealPcSeam.ElevatedHelper);   // the real one asks Windows for permission and starts the helper: a test never gets here
+        // the real one asks Windows for permission and starts the helper: a test never gets here
+        RealPc.Counts.Reached(RealPcSeam.ElevatedHelper);
         return await ElevatedFlow.RunAsync(owner, async (progress, c) =>
         {
             SettingsResetWatch watch = new(progress);
@@ -87,7 +90,8 @@ internal static class RefusalFixes
             ControlResult.Done => outcome,
             // the headline says that sharing did not start; the work before it is done, and trying again would not help
             ControlResult.DidNotStart => outcome with { Result = new ElevatedResult(false, WorkDone, Undone: false) },
-            ControlResult.Changing => outcome with { Note = StillOnItsWay, Headline = NotStartedYet },   // neither started nor failed: the main window says "Starting up"
+            // neither started nor failed: the main window says "Starting up"
+            ControlResult.Changing => outcome with { Note = StillOnItsWay, Headline = NotStartedYet },
             _ => outcome with { Result = new ElevatedResult(false, SnowflakeServiceControl.Sentence(result, ControlAction.Start), Undone: false) },
         };
     }
@@ -122,7 +126,9 @@ internal static class RefusalFixes
     /// <summary>Every job's headlines, for the tests that hold them to the wording rules.</summary>
     internal static IReadOnlyList<ProgressHeadlines> AllHeadlines { get; } = [StartSharing, OpenSettings, Saved, LogsDeleted, Countries];
 
-    /// <summary>The headlines for a save in Settings: deleting the logs, when that is all it does (logs turned off with them), else a save.</summary>
+    /// <summary>
+    /// The headlines for a save in Settings: deleting the logs, when that is all it does (logs turned off with them), else a save.
+    /// </summary>
     internal static ProgressHeadlines SaveHeadlinesFor(IReadOnlyDictionary<string, JsonElement> changes) =>
         changes.ContainsKey("deleteLogs") && changes.Keys.All(k => k is "deleteLogs" or "keepLogs") ? LogsDeleted : Saved;
 
@@ -148,7 +154,10 @@ internal static class RefusalFixes
     internal static bool KeepsSupportLog(IReadOnlyDictionary<string, JsonElement> args) =>
         SnowflakeLogChoice.KeepsSupportLog(args, SnowflakeLogChoice.Keeping(SnowflakeProxy.ConfPath));
 
-    /// <summary>The fix for a refused copy, looking in this PC's Program Files and checking the install as the launcher does. Runs off the window's thread.</summary>
+    /// <summary>
+    /// The fix for a refused copy, looking in this PC's Program Files and checking the install as the launcher does. Runs off the window's
+    /// thread.
+    /// </summary>
     internal static ElevatedFix? Find(string refusedHelper) =>
         Find(refusedHelper, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), AdminOnly.CheckInstall);
 
@@ -165,8 +174,10 @@ internal static class RefusalFixes
         {
             string root = Path.Combine(programFiles, InstallFolderName);
             string app = Path.Combine(root, InstalledApp);
-            string helper = Path.Combine(root, "current", Path.GetFileName(refusedHelper));   // the same program, as the installer lays it out
-            bool isThisCopy = string.Equals(Path.GetFullPath(helper), Path.GetFullPath(refusedHelper), StringComparison.OrdinalIgnoreCase);   // an installed copy that was itself refused is no help
+            // the same program, as the installer lays it out
+            string helper = Path.Combine(root, "current", Path.GetFileName(refusedHelper));
+            // an installed copy that was itself refused is no help
+            bool isThisCopy = string.Equals(Path.GetFullPath(helper), Path.GetFullPath(refusedHelper), StringComparison.OrdinalIgnoreCase);
             bool usable = !isThisCopy && File.Exists(app) && File.Exists(helper) && check(app) is null;
             return usable ? new ElevatedFix(ElevatedFixKind.OpenInstalledCopy, app) : download;
         }
@@ -176,10 +187,15 @@ internal static class RefusalFixes
         }
     }
 
-    /// <summary>What the fix's button does, in the real app (the installed copy replaces this one; the download page opens in the browser).</summary>
+    /// <summary>
+    /// What the fix's button does, in the real app (the installed copy replaces this one; the download page opens in the browser).
+    /// </summary>
     internal static void Apply(ElevatedFix fix) => Apply(fix, App.HandOver, AsThePerson.Start);
 
-    /// <summary>What the fix's button does; <paramref name="handOver"/> starts the installed copy and ends this one, <paramref name="start"/> opens an address.</summary>
+    /// <summary>
+    /// What the fix's button does; <paramref name="handOver"/> starts the installed copy and ends this one, <paramref name="start"/> opens
+    /// an address.
+    /// </summary>
     internal static void Apply(ElevatedFix fix, Func<string, bool> handOver, Func<ProcessStartInfo, Process?> start)
     {
         ArgumentNullException.ThrowIfNull(fix);
@@ -190,7 +206,8 @@ internal static class RefusalFixes
             _ = handOver(fix.Target);
             return;
         }
-        try { using Process? _ = start(new ProcessStartInfo(fix.Target) { UseShellExecute = true }); }   // the handle is let go at once: the browser carries on without it
+        // the handle is let go at once: the browser carries on without it
+        try { using Process? _ = start(new ProcessStartInfo(fix.Target) { UseShellExecute = true }); }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException) { /* no browser to open it in: the page's address is on the About window */ }
     }
 
@@ -213,16 +230,21 @@ internal static class RefusalFixes
         ArgumentNullException.ThrowIfNull(then);
         ProgressWindow? open = owner.OwnedWindows.OfType<ProgressWindow>().LastOrDefault(p => p.IsVisible);
         if (open is null) { then(); return; }
-        open.Closed += (_, _) => owner.Dispatcher.BeginInvoke(DispatcherPriority.Input, then);   // after the window's own Closed handler has let the owner go
+        // after the window's own Closed handler has let the owner go
+        open.Closed += (_, _) => owner.Dispatcher.BeginInvoke(DispatcherPriority.Input, then);
     }
 
-    /// <summary>Focuses a control of <paramref name="owner"/> after a run. <paramref name="target"/> is picked at that moment, since the screen may have changed.</summary>
+    /// <summary>
+    /// Focuses a control of <paramref name="owner"/> after a run. <paramref name="target"/> is picked at that moment, since the screen may
+    /// have changed.
+    /// </summary>
     internal static void FocusAfterProgress(Window owner, Func<UIElement> target) => AfterProgress(owner, () => FocusIn(owner, target));
 
     private static void FocusIn(Window owner, Func<UIElement> target)
     {
         if (!owner.IsVisible || ModalOwner.IsHeld(owner) || target() is not { IsVisible: true, IsEnabled: true } element) { return; }
         if (owner.IsActive) { _ = element.Focus(); }
-        else if (!ReferenceEquals(element, owner)) { FocusManager.SetFocusedElement(owner, element); }   // never brings an inactive window forward: the control has the keyboard when it is next in front
+        // never brings an inactive window forward: the control has the keyboard when it is next in front
+        else if (!ReferenceEquals(element, owner)) { FocusManager.SetFocusedElement(owner, element); }
     }
 }

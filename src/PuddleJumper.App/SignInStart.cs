@@ -7,7 +7,10 @@ using Sgc.Core;
 
 namespace PuddleJumper.App;
 
-/// <summary>The "Open Puddle Jumper when I sign in to Windows" setting: a per-user Run entry, which needs no admin rights. Only the installed copy offers it.</summary>
+/// <summary>
+/// The "Open Puddle Jumper when I sign in to Windows" setting: a per-user Run entry, which needs no admin rights. Only the installed copy
+/// offers it.
+/// </summary>
 internal static class SignInStart
 {
     /// <summary>
@@ -22,7 +25,10 @@ internal static class SignInStart
     /// </summary>
     internal const string OnArgument = "--start-at-sign-in=on", OffArgument = "--start-at-sign-in=off";
 
-    /// <summary>The choice <paramref name="args"/> ask to be saved (<see cref="OnArgument"/>, <see cref="OffArgument"/>), or null when they ask for none.</summary>
+    /// <summary>
+    /// The choice <paramref name="args"/> ask to be saved (<see cref="OnArgument"/>, <see cref="OffArgument"/>), or null when they ask for
+    /// none.
+    /// </summary>
     internal static bool? Asked(IReadOnlyList<string> args)
     {
         ArgumentNullException.ThrowIfNull(args);
@@ -66,14 +72,19 @@ internal static class SignInStart
         return Refused(Registry.CurrentUser);
     }
 
-    /// <summary>Whether Windows' Startup apps switch is off for Puddle Jumper: the first byte of its value is odd (as sgc-shared's <see cref="StartWithWindows"/> reads it).</summary>
+    /// <summary>
+    /// Whether Windows' Startup apps switch is off for Puddle Jumper: the first byte of its value is odd (as sgc-shared's
+    /// <see cref="StartWithWindows"/> reads it).
+    /// </summary>
     private static bool SwitchedOffInWindows(RegistryKey user)
     {
         using RegistryKey? approved = user.OpenSubKey(StartWithWindows.ApprovedKeyPath);
         return approved?.GetValue(SnowflakeOperations.StartEntryName) is byte[] { Length: > 0 } flags && (flags[0] & 1) == 1;
     }
 
-    /// <summary>Whether the user turned it off, here or in Windows' Startup apps. An unreadable choice counts as off, so nothing gets turned on.</summary>
+    /// <summary>
+    /// Whether the user turned it off, here or in Windows' Startup apps. An unreadable choice counts as off, so nothing gets turned on.
+    /// </summary>
     internal static bool Refused(RegistryKey user)
     {
         ArgumentNullException.ThrowIfNull(user);
@@ -117,7 +128,8 @@ internal static class SignInStart
     /// <param name="user">The person's own part of the registry.</param>
     /// <param name="on">The choice.</param>
     /// <param name="entry">Turns the Run entry on or off.</param>
-    /// <param name="was">Whether it was on: it is turned back on or off when the choice cannot be kept. An off chosen in Windows' Startup apps comes back as no entry.</param>
+    /// <param name="was">Whether it was on: it is turned back on or off when the choice cannot be kept. An off chosen in Windows' Startup
+    /// apps comes back as no entry.</param>
     internal static void Write(RegistryKey user, bool on, Action<bool> entry, bool was)
     {
         ArgumentNullException.ThrowIfNull(user);

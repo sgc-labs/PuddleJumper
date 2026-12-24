@@ -23,7 +23,9 @@ internal enum RealPcSeam
     /// <summary>The main window's look at the proxy's lists of countries (<see cref="MainWindow.ReadCountsOn"/>).</summary>
     CountsOn,
 
-    /// <summary>Settings' look at the lists of countries, the shipped ones and the proxy's (<see cref="SettingsWindow.ReadCountries"/>).</summary>
+    /// <summary>
+    /// Settings' look at the lists of countries, the shipped ones and the proxy's (<see cref="SettingsWindow.ReadCountries"/>).
+    /// </summary>
     CountryLists,
 
     /// <summary>Settings starting the removal of Puddle Jumper (<see cref="SettingsWindow.StartUninstall"/>).</summary>
@@ -32,32 +34,46 @@ internal enum RealPcSeam
     /// <summary>The sharing program installed here (<see cref="SharingProgramReader"/>).</summary>
     SharingProgram,
 
-    /// <summary>The elevated helper, started through Windows' permission prompt by Start sharing (where something has to be put right first),
-    /// Save, Delete logs or the country lists (<see cref="RefusalFixes.RunWithProgress"/>).</summary>
+    /// <summary>
+    /// The elevated helper, started through Windows' permission prompt by Start sharing (where something has to be put right first), Save,
+    /// Delete logs or the country lists (<see cref="RefusalFixes.RunWithProgress"/>).
+    /// </summary>
     ElevatedHelper,
 
     /// <summary>Who is signed in to Windows (<see cref="RealPc.UserSid"/>), which the helper is told it acts for.</summary>
     UserAccount,
 
-    /// <summary>Starting the installed copy of the program, the "Open the new version" button (<see cref="UpdatedWhileOpen.OpenNew"/>).</summary>
+    /// <summary>
+    /// Starting the installed copy of the program, the "Open the new version" button (<see cref="UpdatedWhileOpen.OpenNew"/>).
+    /// </summary>
     OpenInstalledCopy,
 
     /// <summary>The proxy's settings file in the program data folder (<see cref="MainWindow.ReadSettings"/>).</summary>
     SettingsFile,
 
-    /// <summary>The speed limit Windows holds for the proxy (<see cref="MainWindow.ReadSpeedMbit"/>, Windows' management interface).</summary>
+    /// <summary>
+    /// The speed limit Windows holds for the proxy (<see cref="MainWindow.ReadSpeedMbit"/>, Windows' management interface).
+    /// </summary>
     SpeedLimit,
 
-    /// <summary>The Tor services on this PC, read from the registry and Tor's settings before the first Start (<see cref="MainWindow.CheckTor"/>).</summary>
+    /// <summary>
+    /// The Tor services on this PC, read from the registry and Tor's settings before the first Start (<see cref="MainWindow.CheckTor"/>).
+    /// </summary>
     TorServices,
 
-    /// <summary>The Windows edition, read from the registry as Settings opens (<see cref="RealPc.HomeEdition"/>): Windows Home never applies a speed limit an earlier version made.</summary>
+    /// <summary>
+    /// The Windows edition, read from the registry as Settings opens (<see cref="RealPc.HomeEdition"/>): Windows Home never applies a speed
+    /// limit an earlier version made.
+    /// </summary>
     WindowsEdition,
 
     /// <summary>The Run entry that starts Puddle Jumper at sign-in, read and written by Settings (<see cref="SignInStart"/>).</summary>
     SignInStart,
 
-    /// <summary>The page Puddle Jumper is downloaded from, opened in the browser by the button "Cannot check sharing" offers (<see cref="MainWindow.OpenDownloadPage"/>).</summary>
+    /// <summary>
+    /// The page Puddle Jumper is downloaded from, opened in the browser by the button "Cannot check sharing" offers
+    /// (<see cref="MainWindow.OpenDownloadPage"/>).
+    /// </summary>
     DownloadPage,
 
     /// <summary>Windows Security, opened from "Blocked by your antivirus" (<see cref="MainWindow.OpenWindowsSecurity"/>).</summary>
@@ -72,20 +88,30 @@ internal enum RealPcSeam
     /// </summary>
     ReleaseFeed,
 
-    /// <summary>The user's choice to check for new versions. Settings reads and writes it; each timed check reads it (<see cref="ReleaseChoice"/>).</summary>
+    /// <summary>
+    /// The user's choice to check for new versions. Settings reads and writes it; each timed check reads it (<see cref="ReleaseChoice"/>).
+    /// </summary>
     ReleaseChoice,
 
-    /// <summary>The person's theme and whether the windows stay in front, read as the app starts and written by Settings (<see cref="WindowChoice"/>).</summary>
+    /// <summary>
+    /// The person's theme and whether the windows stay in front, read as the app starts and written by Settings
+    /// (<see cref="WindowChoice"/>).
+    /// </summary>
     WindowChoice,
 
-    /// <summary>The last version the person has seen started, and whether the file of where the windows were is kept, read as the app starts (<see cref="VersionSeen"/>).</summary>
+    /// <summary>
+    /// The last version the person has seen started, and whether the file of where the windows were is kept, read as the app starts
+    /// (<see cref="VersionSeen"/>).
+    /// </summary>
     VersionSeen,
 
     /// <summary>The clipboard, written by "Copy" under Past months (<see cref="ConnectionsWindow.CopyToClipboard"/>).</summary>
     Clipboard,
 }
 
-/// <summary>How many times each <see cref="RealPcSeam"/> was reached; one instance counts for the whole program (<see cref="RealPc"/>).</summary>
+/// <summary>
+/// How many times each <see cref="RealPcSeam"/> was reached; one instance counts for the whole program (<see cref="RealPc"/>).
+/// </summary>
 internal sealed class RealPcCounts
 {
     private readonly int[] _counts = new int[Enum.GetValues<RealPcSeam>().Length];
@@ -109,7 +135,10 @@ internal static class RealPc
     /// <summary>What every window a test builds gets from <see cref="UserSid"/>; null in the app.</summary>
     internal static Func<string>? TestUserSid { get; set; }
 
-    /// <summary>The account that is signed in to Windows, the one the helper is told it acts for (and the only account it accepts); empty when Windows does not say.</summary>
+    /// <summary>
+    /// The account that is signed in to Windows, the one the helper is told it acts for (and the only account it accepts); empty when
+    /// Windows does not say.
+    /// </summary>
     internal static string UserSid()
     {
         if (TestUserSid is { } fake) { return fake(); }
@@ -121,7 +150,10 @@ internal static class RealPc
     /// <summary>Test stand-in for <see cref="HomeEdition"/>; null in the app.</summary>
     internal static Func<bool>? TestHomeEdition { get; set; }
 
-    /// <summary>True on Windows Home, which keeps a speed limit an earlier version made and never applies it; false otherwise or when Windows does not say.</summary>
+    /// <summary>
+    /// True on Windows Home, which keeps a speed limit an earlier version made and never applies it; false otherwise or when Windows does
+    /// not say.
+    /// </summary>
     internal static bool HomeEdition()
     {
         if (TestHomeEdition is { } fake) { return fake(); }

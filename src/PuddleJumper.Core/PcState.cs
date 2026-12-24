@@ -30,7 +30,10 @@ public enum FailingTraffic
     Udp,
 }
 
-/// <summary>The Windows Firewall rules that stop the sharing program sending, wherever it goes: the name of the first for each kind of traffic, or null where none does.</summary>
+/// <summary>
+/// The Windows Firewall rules that stop the sharing program sending, wherever it goes: the name of the first for each kind of traffic, or
+/// null where none does.
+/// </summary>
 public readonly record struct FirewallBlock(string? Tcp, string? Udp);
 
 /// <summary>What Windows says about this PC that bears on sharing. Each is set only when it is certain.</summary>
@@ -90,7 +93,8 @@ public static class PcNotices
     /// <param name="reading">The reading it is of, or null where this account sees no numbers.</param>
     /// <param name="sharing">Sharing is on, as far as anyone can tell.</param>
     /// <param name="pc">What Windows says about this PC.</param>
-    /// <param name="canApprove">Whether this account can change the firewall: one that cannot is given no button for it, and is told who can.</param>
+    /// <param name="canApprove">Whether this account can change the firewall: one that cannot is given no button for it, and is told who
+    /// can.</param>
     public static SnowflakeSummary Apply(SnowflakeSummary summary, SnowflakeReading? reading, bool sharing, PcState pc, bool canApprove)
     {
         ArgumentNullException.ThrowIfNull(summary);
@@ -113,11 +117,13 @@ public static class PcNotices
             _ => summary,
         };
 
-        string Who(string more) => canApprove ? more : more + " " + SnowflakeSummary.AskAnAdministrator;   // there is something to put right, and not by this account
+        // there is something to put right, and not by this account
+        string Who(string more) => canApprove ? more : more + " " + SnowflakeSummary.AskAnAdministrator;
 
         SnowflakeSummary Off(string more, NoticeAction action) => summary with
         {
-            More = summary.More.Length == 0 ? more : failing == FailingTraffic.None ? more + "\r\n\r\n" + summary.More : summary.More + "\r\n\r\n" + more,   // what is wrong comes first
+            // what is wrong comes first
+            More = summary.More.Length == 0 ? more : failing == FailingTraffic.None ? more + "\r\n\r\n" + summary.More : summary.More + "\r\n\r\n" + more,
             About = failing == FailingTraffic.None ? "the firewall" : summary.About,
             Notice = new(FirewallOffText, action),
         };

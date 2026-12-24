@@ -12,7 +12,9 @@ namespace PuddleJumper.Core;
 /// <param name="Connections">Client connections that ended.</param>
 public sealed record PastMonth(DateOnly From, DateOnly To, long KB, long Connections)
 {
-    /// <summary>The month's name when the days are exactly one calendar month ("November 2026"), otherwise the days ("15 Nov to 14 Dec 2026").</summary>
+    /// <summary>
+    /// The month's name when the days are exactly one calendar month ("November 2026"), otherwise the days ("15 Nov to 14 Dec 2026").
+    /// </summary>
     public string Title
     {
         get

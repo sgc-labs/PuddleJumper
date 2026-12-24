@@ -15,7 +15,9 @@ namespace PuddleJumper.Core;
 internal sealed record FirewallRule(string Name, bool Enabled, int Direction, int Action, int Profiles, int Protocol, string? Program, string? Service,
     string? RemoteAddresses, string? LocalAddresses, string? RemotePorts, string? LocalPorts, string? InterfaceTypes, bool OnlySome = false);
 
-/// <summary>What Windows Firewall really does for one kind of network, with every policy counted in (MSFT_NetFirewallProfile, the active store).</summary>
+/// <summary>
+/// What Windows Firewall really does for one kind of network, with every policy counted in (MSFT_NetFirewallProfile, the active store).
+/// </summary>
 internal readonly record struct ActiveProfile(bool? On, bool? UsesLocalRules);
 
 /// <summary>
@@ -69,7 +71,10 @@ public static class WindowsPcState
 
     private static readonly KeptFirewallAnswer Kept = new(() => Environment.TickCount64);
 
-    /// <summary>What blocks sharing, by rules read just now: a rule read before is named only while it is there, as the person may have just taken it away.</summary>
+    /// <summary>
+    /// What blocks sharing, by rules read just now: a rule read before is named only while it is there, as the person may have just taken
+    /// it away.
+    /// </summary>
     /// <param name="rulesForNow">The rules, read again whatever is kept when asked to; and whether they are ones read before.</param>
     /// <param name="blockedOf"><see cref="BlockedOf"/> for this PC.</param>
     internal static FirewallBlock BlockedNow(Func<bool, (IReadOnlyList<FirewallRule> Rules, bool Kept)> rulesForNow, Func<Func<IEnumerable<FirewallRule>>, FirewallBlock> blockedOf)
@@ -139,21 +144,26 @@ public static class WindowsPcState
             {
                 using (profile)
                 {
-                    if (profile["InstanceID"] is string id && id.EndsWith("|" + kind, StringComparison.OrdinalIgnoreCase)) { return new(Told(profile["Enabled"]), Told(profile["AllowLocalFirewallRules"])); }   // "MSFT|FW|FirewallProfile|Private", in every language
+                    // "MSFT|FW|FirewallProfile|Private", in every language
+                    if (profile["InstanceID"] is string id && id.EndsWith("|" + kind, StringComparison.OrdinalIgnoreCase)) { return new(Told(profile["Enabled"]), Told(profile["AllowLocalFirewallRules"])); }
                 }
             }
         }
         catch (Exception e) when (e is ManagementException or COMException or UnauthorizedAccessException) { }
         return default;
 
-        static bool? Told(object? value) => value is ushort n ? n switch { 0 => false, 1 => true, _ => null } : null;   // GpoBoolean: 2 is "not configured"
+        // GpoBoolean: 2 is "not configured"
+        static bool? Told(object? value) => value is ushort n ? n switch { 0 => false, 1 => true, _ => null } : null;
     }
 
     private static readonly Lock RulesGate = new();
     private static IReadOnlyList<FirewallRule> _rules = [];
     private static long _rulesUntil = long.MinValue;
 
-    /// <summary>The rules that block something going out, kept for five minutes: there can be a thousand rules, and reading them takes half a second.</summary>
+    /// <summary>
+    /// The rules that block something going out, kept for five minutes: there can be a thousand rules, and reading them takes half a
+    /// second.
+    /// </summary>
     /// <param name="again">Reads them now, whatever is kept.</param>
     /// <returns>The rules, and whether they are ones read before. What could not be read is not kept: the next look tries again.</returns>
     private static (IReadOnlyList<FirewallRule> Rules, bool Kept) RulesForNow(bool again)
@@ -209,7 +219,8 @@ public static class WindowsPcState
         object? list = null;
         try
         {
-            list = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("17072F7B-9ABE-4A74-A261-1EB76B55107A"), throwOnError: true)!)!;   // WSCProductList
+            // WSCProductList
+            list = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("17072F7B-9ABE-4A74-A261-1EB76B55107A"), throwOnError: true)!)!;
             IWSCProductList products = (IWSCProductList)list;
             if (products.Initialize(Firewall) != 0 || products.GetCount(out int count) != 0) { return null; }
             List<(int State, string? Path)> found = [];
@@ -233,7 +244,9 @@ public static class WindowsPcState
         }
     }
 
-    /// <summary>Whether one of these registered firewalls (its state, 0 for on, and what opens its settings) is on and is not Windows' own.</summary>
+    /// <summary>
+    /// Whether one of these registered firewalls (its state, 0 for on, and what opens its settings) is on and is not Windows' own.
+    /// </summary>
     internal static bool IsAnother(IEnumerable<(int State, string? Path)> firewalls) =>
         firewalls.Any(f => f.State == 0 && !string.IsNullOrWhiteSpace(f.Path) && !f.Path.TrimEnd().EndsWith("firewall.cpl", StringComparison.OrdinalIgnoreCase));
 
@@ -257,7 +270,8 @@ public static class WindowsPcState
     internal static bool IsOffline(Way v4, Way v6, int connectivity, ProxyUse proxy) =>
         v4 == Way.None && v6 == Way.None && (connectivity == NoConnection || (connectivity == LocalOnly && proxy == ProxyUse.None)) && proxy != ProxyUse.SetOrNotKnown;
 
-    private const int NotTold = 0, NoConnection = 1, LocalOnly = 2;   // NL_NETWORK_CONNECTIVITY_LEVEL_HINT (nldef.h); 0 also for a moment as Windows starts
+    // NL_NETWORK_CONNECTIVITY_LEVEL_HINT (nldef.h); 0 also for a moment as Windows starts
+    private const int NotTold = 0, NoConnection = 1, LocalOnly = 2;
 
     /// <summary>How Windows is set to use a proxy.</summary>
     internal enum ProxyUse
@@ -271,22 +285,27 @@ public static class WindowsPcState
         None,
     }
 
-    /// <summary>Reads the settings for this person (WinINet's) and for the PC (WinHTTP's). Only the settings: nothing is looked for on the network.</summary>
+    /// <summary>
+    /// Reads the settings for this person (WinINet's) and for the PC (WinHTTP's). Only the settings: nothing is looked for on the network.
+    /// </summary>
     internal static ProxyUse Proxy()
     {
         NativeMethods.PersonsProxy person = default;
         NativeMethods.PcsProxy pc = default;
         try
         {
-            if (!NativeMethods.WinHttpGetDefaultProxyConfiguration(out pc) || pc.Access == 3) { return ProxyUse.SetOrNotKnown; }   // WINHTTP_ACCESS_TYPE_NAMED_PROXY
-            if (!NativeMethods.WinHttpGetIEProxyConfigForCurrentUser(out person)) { return Marshal.GetLastPInvokeError() == 2 ? ProxyUse.None : ProxyUse.SetOrNotKnown; }   // ERROR_FILE_NOT_FOUND: this person has no such settings
+            // WINHTTP_ACCESS_TYPE_NAMED_PROXY
+            if (!NativeMethods.WinHttpGetDefaultProxyConfiguration(out pc) || pc.Access == 3) { return ProxyUse.SetOrNotKnown; }
+            // ERROR_FILE_NOT_FOUND: this person has no such settings
+            if (!NativeMethods.WinHttpGetIEProxyConfigForCurrentUser(out person)) { return Marshal.GetLastPInvokeError() == 2 ? ProxyUse.None : ProxyUse.SetOrNotKnown; }
             if (Any(person.Script) || Any(person.Proxy)) { return ProxyUse.SetOrNotKnown; }
             return person.LooksForOne != 0 ? ProxyUse.LookedFor : ProxyUse.None;
         }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { return ProxyUse.SetOrNotKnown; }
         finally
         {
-            foreach (IntPtr text in new[] { person.Script, person.Proxy, person.Bypass, pc.Proxy, pc.Bypass }) { Marshal.FreeHGlobal(text); }   // GlobalAlloc's, and freeing none is nothing
+            // GlobalAlloc's, and freeing none is nothing
+            foreach (IntPtr text in new[] { person.Script, person.Proxy, person.Bypass, pc.Proxy, pc.Bypass }) { Marshal.FreeHGlobal(text); }
         }
 
         static bool Any(IntPtr text) => !string.IsNullOrWhiteSpace(Marshal.PtrToStringUni(text));
@@ -304,7 +323,8 @@ public static class WindowsPcState
             return NativeMethods.GetBestInterfaceEx(address, out _) switch
             {
                 0 => Way.There,
-                1231 or 1232 or 1168 or 50 => Way.None,   // ERROR_NETWORK_UNREACHABLE, ERROR_HOST_UNREACHABLE, ERROR_NOT_FOUND; ERROR_NOT_SUPPORTED: this PC has no such family
+                // ERROR_NETWORK_UNREACHABLE, ERROR_HOST_UNREACHABLE, ERROR_NOT_FOUND; ERROR_NOT_SUPPORTED: this PC has no such family
+                1231 or 1232 or 1168 or 50 => Way.None,
                 _ => Way.NotKnown,
             };
         }

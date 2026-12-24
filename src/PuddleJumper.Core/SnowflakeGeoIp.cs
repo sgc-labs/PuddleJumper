@@ -158,14 +158,17 @@ public static class GeoIpLists
         return ranges < LeastRanges ? "has too few ranges to be a country list" : null;
     }
 
-    /// <summary>Like <c>Problem</c>, but for the first bytes of a list only (its header and first range). Returns null when they look fine.</summary>
+    /// <summary>
+    /// Like <c>Problem</c>, but for the first bytes of a list only (its header and first range). Returns null when they look fine.
+    /// </summary>
     public static string? HeadProblem(ReadOnlySpan<byte> head, bool v6)
     {
         ReadOnlySpan<byte> rest = head;
         while (rest.Length > 0)
         {
             int end = rest.IndexOf((byte)'\n');
-            if (end < 0) { return "does not start with a range and a country"; }   // a first range cut off by the end of the head cannot be judged
+            // a first range cut off by the end of the head cannot be judged
+            if (end < 0) { return "does not start with a range and a country"; }
             ReadOnlySpan<byte> line = rest[..end];
             rest = rest[(end + 1)..];
             if (line.Length > 0 && line[^1] == (byte)'\r') { line = line[..^1]; }
@@ -214,7 +217,9 @@ public static class GeoIpLists
 
     private static bool IsCountryByte(byte b) => b is (>= (byte)'A' and <= (byte)'Z') or (byte)'?';
 
-    /// <summary>A whole number of at most 10 digits that fits 32 bits, with no sign, space or leading zero (the proxy reads it with ParseUint).</summary>
+    /// <summary>
+    /// A whole number of at most 10 digits that fits 32 bits, with no sign, space or leading zero (the proxy reads it with ParseUint).
+    /// </summary>
     private static bool TryNumber4(ReadOnlySpan<byte> text, out UInt128 value)
     {
         value = 0;
@@ -336,5 +341,6 @@ public sealed record GeoIpReport(GeoIpState State, DateTime? Generated, bool Fix
         return Of(settings, four, six, available, nowUtc);
     }
 
-    private static string Date(DateTime when) => when.ToString("d MMM yyyy", CultureInfo.CurrentCulture);   // the PC's language, as the totals use
+    // the PC's language, as the totals use
+    private static string Date(DateTime when) => when.ToString("d MMM yyyy", CultureInfo.CurrentCulture);
 }

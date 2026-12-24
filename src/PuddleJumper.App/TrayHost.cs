@@ -8,8 +8,9 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// The tray icon. It follows the same <see cref="ProxyStatus"/> as the window. While the window is closed it asks the proxy itself; while it is open, the window's faster
-/// polling feeds that status. What a menu choice came to is said in a notification, since the window may be hidden.
+/// The tray icon. It follows the same <see cref="ProxyStatus"/> as the window. While the window is closed it asks the proxy itself; while
+/// it is open, the window's faster polling feeds that status. What a menu choice came to is said in a notification, since the window may be
+/// hidden.
 /// </summary>
 internal sealed class TrayHost : ITrayHost, IPressOwner
 {
@@ -100,14 +101,17 @@ internal sealed class TrayHost : ITrayHost, IPressOwner
             case TrayCommand.About: Do(_actions.About); return;
             case TrayCommand.Exit: Do(_actions.Exit); return;
             case TrayCommand.PutRight:
-                // The window has the progress window and asks Windows. A menu that was open while sharing changed offers it no more: nothing then.
+                // The window has the progress window and asks Windows. A menu that was open while sharing changed offers it no more:
+                // nothing then.
                 if (_status.Current?.Action == ControlAction.PutRight && _actions.PutRight is { } putRight) { Do(putRight); }
                 return;
         }
-        if (command == TrayCommand.Start && _status.Current is { StartsInWindow: true }) { Do(_actions.Open); return; }   // the window asks about Tor first
+        // the window asks about Tor first
+        if (command == TrayCommand.Start && _status.Current is { StartsInWindow: true }) { Do(_actions.Open); return; }
         // A menu that was open while the proxy changed may offer what no longer fits.
         ControlAction offered = command == TrayCommand.Start ? ControlAction.Start : ControlAction.Stop;
-        if (_acting || _status.Current?.Action != offered) { return; }   // not inside the try: a press turned away must not free the one still working
+        // not inside the try: a press turned away must not free the one still working
+        if (_acting || _status.Current?.Action != offered) { return; }
         _acting = true;
         try
         {
@@ -159,7 +163,8 @@ internal sealed class TrayHost : ITrayHost, IPressOwner
     private async Task<bool> FolderIsOpenAsync() => _status.AccountCanApprove && _parts.IsFolderOpen is { } look && await look();
 
     /// <summary>Asks the proxy once, unless an ask is already under way.</summary>
-    /// <param name="waitIfBusy">True after a press: an ask under way is older than the change, so it is waited for, 4 seconds at most, and the proxy is asked again.</param>
+    /// <param name="waitIfBusy">True after a press: an ask under way is older than the change, so it is waited for, 4 seconds at most, and
+    /// the proxy is asked again.</param>
     internal async Task AskAsync(bool waitIfBusy = false)
     {
         for (int i = 0; waitIfBusy && _asking && !_disposed && i < 40; i++) { await Task.Delay(100, _stop.Token); }
@@ -174,9 +179,12 @@ internal sealed class TrayHost : ITrayHost, IPressOwner
             catch (OperationCanceledException) { return; }
             catch (Exception) { /* counts as no reading */ }
             if (_disposed) { return; }
-            if (reading is not null) { _knownThere = _stoppedInGrace = false; }   // if it stops answering, whether it is still there is a new question
-            if (_startsSeen != _status.StartsAccepted) { _startsSeen = _status.StartsAccepted; _knownThere = false; _probedAt = DateTimeOffset.MinValue; }   // or "Did not stay on" could be said of one that runs
-            if (_stoppedInGrace && !_status.InSignInGrace(_now())) { _stoppedInGrace = _knownThere = false; }   // or "Start sharing" could be offered for one that has started since
+            // if it stops answering, whether it is still there is a new question
+            if (reading is not null) { _knownThere = _stoppedInGrace = false; }
+            // or "Did not stay on" could be said of one that runs
+            if (_startsSeen != _status.StartsAccepted) { _startsSeen = _status.StartsAccepted; _knownThere = false; _probedAt = DateTimeOffset.MinValue; }
+            // or "Start sharing" could be offered for one that has started since
+            if (_stoppedInGrace && !_status.InSignInGrace(_now())) { _stoppedInGrace = _knownThere = false; }
             // A service said to be up is still probed: it may stop at any time, and only Windows can tell.
             if (reading is null && !_status.IsNotInstalled && (!_knownThere || _status.IsServiceUp) && _parts.Probe is { } probe && _now() - _probedAt >= TrayParts.ProbeInterval)
             {
@@ -194,22 +202,25 @@ internal sealed class TrayHost : ITrayHost, IPressOwner
                 }
                 if (stop.IsCancellationRequested) { return; }
                 if (probed is ControlResult.Done or ControlResult.Paused or ControlResult.NotRunning or ControlResult.Changing) { _status.NoteDetails(details); }
-                // A service set to start after Windows looks stopped for its first minutes, so the tray keeps showing "Checking" then rather than offer a Start it may not need. One a
-                // person stopped, or that is switched off, does not start by itself.
+                // A service set to start after Windows looks stopped for its first minutes, so the tray keeps showing "Checking" then
+                // rather than offer a Start it may not need. One a person stopped, or that is switched off, does not start by itself.
                 if (probed == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
-                else if (probed == ControlResult.Done) { _status.NoteStopped(false); }   // up and silent: its status cannot be read, which is not "Not running"
+                // up and silent: its status cannot be read, which is not "Not running"
+                else if (probed == ControlResult.Done) { _status.NoteStopped(false); }
                 else if (probed == ControlResult.Changing) { _status.NoteChanging(); }
                 else if (probed == ControlResult.Paused) { _status.NotePaused(); }
                 else if (probed == ControlResult.NotRunning)
                 {
                     _stoppedInGrace = _status.InSignInGrace(_now());
-                    if (_status.IsServiceUp || details.SwitchedOff || details.NoIdentity || details.Stop is { There: true }) { _status.NoteStopped(true, details.StartsSoon); }   // it was said to be up and is not
+                    // it was said to be up and is not
+                    if (_status.IsServiceUp || details.SwitchedOff || details.NoIdentity || details.Stop is { There: true }) { _status.NoteStopped(true, details.StartsSoon); }
                     await LookAtProgramAsync(_stop.Token);   // stopped may be a program that is gone
                 }
                 if (_disposed) { return; }
-                // A firm answer (stopped, or no right to ask) ends the probing until something makes it a new question, so the service manager is not asked every 30 seconds about a
-                // service that stays stopped. A failed probe is asked again at the usual pace, and so is a service that is up and silent, stopped by a person, or closed to this account:
-                // no reading will ever say that it has started.
+                // A firm answer (stopped, or no right to ask) ends the probing until something makes it a new question, so the service
+                // manager is not asked every 30 seconds about a service that stays stopped. A failed probe is asked again at the usual
+                // pace, and so is a service that is up and silent, stopped by a person, or closed to this account: no reading will ever say
+                // that it has started.
                 _knownThere = probed is not (ControlResult.Failed or ControlResult.Done or ControlResult.Changing or ControlResult.Paused) && !details.Closed;
             }
             _ = _status.Observe(reading, _now());   // raises Changed, which draws it

@@ -14,7 +14,10 @@ internal static class FirewallService
     /// <summary>Its name ("Windows Defender Firewall" in the list of services; Microsoft Learn, "Windows Firewall").</summary>
     internal const string Name = "MpsSvc";
 
-    /// <summary>True only when Windows says that the service is stopped, or that there is none. One that is starting, or that Windows does not tell of, is not called stopped.</summary>
+    /// <summary>
+    /// True only when Windows says that the service is stopped, or that there is none. One that is starting, or that Windows does not tell
+    /// of, is not called stopped.
+    /// </summary>
     internal static bool IsStopped(IServiceQuery services)
     {
         try { return services.Status(Name) is null or { State: 1 }; }

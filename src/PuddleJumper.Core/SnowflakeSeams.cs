@@ -45,7 +45,9 @@ public interface IServiceRecords
     /// <summary>True only when the service's key carries the record; false when it does not, or cannot be read.</summary>
     bool ProvesPuddleJumper(string service);
 
-    /// <summary>True when the service's key carries a record that says something else: another app claims the service, whatever its folder says.</summary>
+    /// <summary>
+    /// True when the service's key carries a record that says something else: another app claims the service, whatever its folder says.
+    /// </summary>
     bool NamesAnother(string service);
 }
 
@@ -58,7 +60,9 @@ public interface IProxyFiles
     /// <summary>Why the folder the proxy's folder goes in is not safe (or does not exist), or null.</summary>
     string? ParentProblem(string root);
 
-    /// <summary>True when the proxy's folder is there but is an empty one that other accounts can change, which <see cref="Create"/> replaces.</summary>
+    /// <summary>
+    /// True when the proxy's folder is there but is an empty one that other accounts can change, which <see cref="Create"/> replaces.
+    /// </summary>
     bool LeftEmptyByAnother(string root);
 
     /// <summary>
@@ -77,7 +81,9 @@ public interface IProxyFiles
     /// <param name="changed">Called for each one whose permissions were others.</param>
     void ProtectFolders(string root, string serviceSid, string? userSid, Action? changed = null);
 
-    /// <summary>The one person's account the folder's own permissions name, or null when they name none or several. Asked only of a folder of ours.</summary>
+    /// <summary>
+    /// The one person's account the folder's own permissions name, or null when they name none or several. Asked only of a folder of ours.
+    /// </summary>
     /// <exception cref="IOException">They could not be read: whom they name is not known.</exception>
     /// <exception cref="UnauthorizedAccessException">The same.</exception>
     string? ReaderOf(string root);
@@ -121,7 +127,9 @@ public interface IProxyFiles
     /// <summary>True when the folder the proxy's folder goes in (<c>ProgramData\SGC Labs</c>) exists now.</summary>
     bool ParentExists(string root);
 
-    /// <summary>True when that folder is there, others can change it, and every folder above it is as it should be: deleting it is what helps.</summary>
+    /// <summary>
+    /// True when that folder is there, others can change it, and every folder above it is as it should be: deleting it is what helps.
+    /// </summary>
     bool ParentAloneIsUnsafe(string root);
 
     /// <summary>
@@ -140,7 +148,10 @@ public interface IProxyRuntime
     /// <summary>The port ranges Windows keeps for itself.</summary>
     IReadOnlyList<(int From, int To)> ReservedPorts();
 
-    /// <summary>Waits until the service's own process answers on its status page; the empty string when it does, otherwise the last problem in a plain sentence.</summary>
+    /// <summary>
+    /// Waits until the service's own process answers on its status page; the empty string when it does, otherwise the last problem in a
+    /// plain sentence.
+    /// </summary>
     Task<string> WaitUpAsync(string service, int port, TimeSpan limit, CancellationToken cancel);
 
     /// <summary>

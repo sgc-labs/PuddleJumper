@@ -19,7 +19,9 @@ internal interface IMainWindowHost : IShellWindow
     /// <summary>Shows the Connections window over it, or brings forward the progress window a run has up over it.</summary>
     void ShowConnections();
 
-    /// <summary>Shows the settings over it (when a proxy is set up), or brings forward the progress window a run has up over it or over Settings.</summary>
+    /// <summary>
+    /// Shows the settings over it (when a proxy is set up), or brings forward the progress window a run has up over it or over Settings.
+    /// </summary>
     void OpenSettings();
 
     /// <summary>
@@ -38,12 +40,16 @@ internal static class PjShell
     /// <summary>What the person is told the first time the window is closed to the tray.</summary>
     internal const string ClosedToTrayNote = "Still here, by the clock or under its arrow: right-click it or press Shift+F10 to close.";
 
-    /// <summary>The name of the app's one-copy lock (<see cref="SingleInstance"/>); the setup asks the copy holding it to close by the same name (<c>SetupWording.Facts.OneCopyName</c>).</summary>
+    /// <summary>
+    /// The name of the app's one-copy lock (<see cref="SingleInstance"/>); the setup asks the copy holding it to close by the same name
+    /// (<c>SetupWording.Facts.OneCopyName</c>).
+    /// </summary>
     internal const string OneCopyName = "SGCLabs.PuddleJumper";
 
     /// <summary>Builds the shell's parts. createTray makes the tray icon from its menu's entries.</summary>
-    /// <param name="acquireSingleInstance">Takes the one-copy lock; returns null when another copy has it. Its callbacks show the window (a second copy asked)
-    /// and close the app as Close in the tray menu does (the setup asked, just before it replaces or removes the program).</param>
+    /// <param name="acquireSingleInstance">Takes the one-copy lock; returns null when another copy has it. Its callbacks show the window (a
+    /// second copy asked) and close the app as Close in the tray menu does (the setup asked, just before it replaces or removes the
+    /// program).</param>
     /// <param name="createWindow">Makes the main window without showing it.</param>
     /// <param name="watchLook">Calls back when Windows' theme, high contrast or scaling may have changed.</param>
     /// <param name="refreshStartup">If start-with-Windows is on, points it at this program.</param>
@@ -68,7 +74,8 @@ internal static class PjShell
             () => shell.ShowWindowThen(w => w.OpenSettings()),
             () => shell.ShowWindowThen(w => w.ShowAbout()),
             shell.CloseApp,
-            () => shell.ShowWindowThen(w => w.PutRight()),   // Windows' permission question and the progress window belong over the window, not over nothing
+            // Windows' permission question and the progress window belong over the window, not over nothing
+            () => shell.ShowWindowThen(w => w.PutRight()),
             () => shell.ShowWindowThen(w => w.ShowConnections()));
     }
 }

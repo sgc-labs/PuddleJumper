@@ -47,7 +47,10 @@ internal sealed record ConnectionNumbers(IReadOnlyList<SnowflakeSummary.Figure>?
             view.Summary.IsOnElsewhere ? NotHere : NoneNow);
     }
 
-    /// <summary>The finished days and today, which counts who is connected now. Null when nothing was counted on any of them and there are other numbers on show: the chart would say "Nothing counted yet." beside them.</summary>
+    /// <summary>
+    /// The finished days and today, which counts who is connected now. Null when nothing was counted on any of them and there are other
+    /// numbers on show: the chart would say "Nothing counted yet." beside them.
+    /// </summary>
     private static List<DayCount>? DaysOf(SnowflakeReading reading, DateTime today)
     {
         long open = reading.State == ProxyState.Running ? Math.Max(0, reading.ClientsNow) : 0;
@@ -101,11 +104,14 @@ public partial class ConnectionsWindow : Window
         ADays.Visibility = days is null ? Visibility.Collapsed : Visibility.Visible;
         if (days is null || days.SequenceEqual(_days)) { return; }
         _days = days;
-        ADays.Margin = days.Any(day => day.Counted) ? new Thickness(0, 24, 0, 0) : new Thickness(0, 8, 0, 0);   // "Nothing counted yet." belongs to the lines above it
+        // "Nothing counted yet." belongs to the lines above it
+        ADays.Margin = days.Any(day => day.Counted) ? new Thickness(0, 24, 0, 0) : new Thickness(0, 8, 0, 0);
         ADays.Show(days, days[days.Count - 1].Day);
     }
 
-    /// <summary>The months on show. Their rows are made again only for other months, so a person reading them is not disturbed by each look.</summary>
+    /// <summary>
+    /// The months on show. Their rows are made again only for other months, so a person reading them is not disturbed by each look.
+    /// </summary>
     private IReadOnlyList<PastMonth> _past = [];
 
     private void ShowPast(IReadOnlyList<PastMonth> months)

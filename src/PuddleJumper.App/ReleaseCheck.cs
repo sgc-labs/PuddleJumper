@@ -8,8 +8,8 @@ using Sgc.Core;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Where Puddle Jumper's releases are, which version this copy is, and whether it may update itself (<see cref="AppUpdate"/>). A copy that may not says a newer version
-/// is out and opens the download page (<see cref="RefusalFixes.DownloadPage"/>).
+/// Where Puddle Jumper's releases are, which version this copy is, and whether it may update itself (<see cref="AppUpdate"/>). A copy that
+/// may not says a newer version is out and opens the download page (<see cref="RefusalFixes.DownloadPage"/>).
 /// </summary>
 internal static class ReleaseCheck
 {
@@ -46,8 +46,8 @@ internal static class ReleaseChoice
     private const string FamilyPath = @"Software\SGC Labs";
 
     /// <summary>
-    /// Save the choice and exit without showing anything. A setup running with other rights starts the program with these as the person, because it never writes to the
-    /// person's registry itself (sgc-shared's <c>SetupChoice</c>).
+    /// Save the choice and exit without showing anything. A setup running with other rights starts the program with these as the person,
+    /// because it never writes to the person's registry itself (sgc-shared's <c>SetupChoice</c>).
     /// </summary>
     internal const string OnArgument = "--check-for-new-versions=on", OffArgument = "--check-for-new-versions=off";
 
@@ -119,7 +119,8 @@ internal static class ReleaseChoice
             DeleteIfEmpty(user, KeyPath);
             DeleteIfEmpty(user, FamilyPath);   // shared with the family's other apps
         }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException or InvalidOperationException) { }   // InvalidOperation: another app put something in it just now
+        // InvalidOperation: another app put something in it just now
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException or InvalidOperationException) { }
     }
 
     private static void DeleteIfEmpty(RegistryKey user, string path)
@@ -157,7 +158,10 @@ internal sealed class ReleaseNews : IDisposable
     /// <summary>Raised once for each newer version found, and when a downloaded one waits for the person's Install.</summary>
     internal event EventHandler? Found;
 
-    /// <summary>This copy's version when this start is the first after an update to it (<see cref="VersionSeen.Decide"/>), else null. Set once, before any window is made.</summary>
+    /// <summary>
+    /// This copy's version when this start is the first after an update to it (<see cref="VersionSeen.Decide"/>), else null. Set once,
+    /// before any window is made.
+    /// </summary>
     internal ReleaseVersion? Updated { get; set; }
 
     /// <summary>What the version updated to added; null when it added nothing to tell.</summary>
@@ -168,7 +172,9 @@ internal sealed class ReleaseNews : IDisposable
     /// <summary>For as long as the app runs.</summary>
     internal void PutAwayUpdatedNote() => _updatedPutAway = true;
 
-    /// <summary>The note was on screen: this version is remembered, so the next start does not show it again. It stays until it is put away.</summary>
+    /// <summary>
+    /// The note was on screen: this version is remembered, so the next start does not show it again. It stays until it is put away.
+    /// </summary>
     internal bool UpdatedNoteSeen()
     {
         if (Updated is not { } updated || _updatedSeen) { return false; }
@@ -177,7 +183,9 @@ internal sealed class ReleaseNews : IDisposable
         return true;
     }
 
-    /// <summary>False in a copy that could not start again without administrator rights (<see cref="VersionSeen.AtStart(ReleaseNews, bool)"/>).</summary>
+    /// <summary>
+    /// False in a copy that could not start again without administrator rights (<see cref="VersionSeen.AtStart(ReleaseNews, bool)"/>).
+    /// </summary>
     internal bool RemembersSeen { get; set; } = true;
 
     private void OnUpdateChanged(object? sender, EventArgs e)
@@ -204,8 +212,8 @@ internal sealed class ReleaseNews : IDisposable
 }
 
 /// <summary>
-/// Removes what an update left in the person's folder (<see cref="UpdateFolder"/>) at each start of the installed copy. The setup that installed this copy may still hold its
-/// file then, so it is tried again every ten minutes, for an hour.
+/// Removes what an update left in the person's folder (<see cref="UpdateFolder"/>) at each start of the installed copy. The setup that
+/// installed this copy may still hold its file then, so it is tried again every ten minutes, for an hour.
 /// </summary>
 internal static class UpdateLeftovers
 {
@@ -236,8 +244,9 @@ internal static class UpdateLeftovers
 }
 
 /// <summary>
-/// Checks for a new version at random times, so installed copies do not all ask at once and one PC's checks do not fall at the same hour: first 5 minutes to 6 hours
-/// after each start, then every 20 to 28 hours. The person's choice is read before each check. A failed check is silent.
+/// Checks for a new version at random times, so installed copies do not all ask at once and one PC's checks do not fall at the same hour:
+/// first 5 minutes to 6 hours after each start, then every 20 to 28 hours. The person's choice is read before each check. A failed check is
+/// silent.
 /// </summary>
 internal sealed class ReleaseWatch : IDisposable
 {

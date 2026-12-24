@@ -34,7 +34,10 @@ internal sealed class ReplaceHooks
     /// <summary>Waits between two tries of the rename (the real wait when null).</summary>
     public Action<TimeSpan>? Wait { get; init; }
 
-    /// <summary>The new file while it is open, from <see cref="ReplaceStep.Made"/> to just before <see cref="ReplaceStep.Renamed"/>: nobody else can open it then, a test included.</summary>
+    /// <summary>
+    /// The new file while it is open, from <see cref="ReplaceStep.Made"/> to just before <see cref="ReplaceStep.Renamed"/>: nobody else can
+    /// open it then, a test included.
+    /// </summary>
     public SafeNode? File { get; internal set; }
 }
 
@@ -117,7 +120,8 @@ internal static class WriteThenRename
                 SafeFs.RenameChild(folder, file, from, to, replace: true);
                 return;
             }
-            catch (IOException e) when (tries < RenameTries && e.InnerException is Win32Exception { NativeErrorCode: 5 or 32 })   // access denied, or in use: a reader has the old file open. Not SafeFs.StillHeld: that has waited its second already
+            // access denied, or in use: a reader has the old file open. Not SafeFs.StillHeld: that has waited its second already
+            catch (IOException e) when (tries < RenameTries && e.InnerException is Win32Exception { NativeErrorCode: 5 or 32 })
             {
                 if (hooks?.Wait is { } wait) { wait(RenameWait); }
                 else { Thread.Sleep(RenameWait); }

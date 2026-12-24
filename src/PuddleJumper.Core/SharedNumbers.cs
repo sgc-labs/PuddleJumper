@@ -39,7 +39,9 @@ public sealed partial record SharedNumbers(DateTimeOffset Written, long DayConne
     /// <summary>The text is nine short lines at most: anything much longer is not it.</summary>
     internal const int MaxChars = 4096;
 
-    /// <summary>How old they may be. They are written each hour, so older ones are from sharing that has not run for a while, or a PC that slept.</summary>
+    /// <summary>
+    /// How old they may be. They are written each hour, so older ones are from sharing that has not run for a while, or a PC that slept.
+    /// </summary>
     internal static readonly TimeSpan MaxAge = TimeSpan.FromHours(2);
 
     private const string Servers = "servers";
@@ -160,7 +162,10 @@ public interface ISharedNumbersKey
     bool IsThere(string service);
 }
 
-/// <summary>The key in the real registry. Needs an elevated process. Windows removes it with the service: DeleteService deletes the service's key and its subkeys.</summary>
+/// <summary>
+/// The key in the real registry. Needs an elevated process. Windows removes it with the service: DeleteService deletes the service's key
+/// and its subkeys.
+/// </summary>
 public sealed class RegistrySharedNumbersKey : ISharedNumbersKey
 {
     private const int OpenLink = 0x8;   // REG_OPTION_OPEN_LINK: a link is opened itself, not what it points to
@@ -198,7 +203,8 @@ public sealed class RegistrySharedNumbersKey : ISharedNumbersKey
             using (handle)
             {
                 using RegistryKey key = RegistryKey.FromHandle(handle);
-                if (key.GetValueNames().Contains(LinkValue, StringComparer.OrdinalIgnoreCase)) { return false; }   // a link: the rights would be another key's
+                // a link: the rights would be another key's
+                if (key.GetValueNames().Contains(LinkValue, StringComparer.OrdinalIgnoreCase)) { return false; }
                 key.SetAccessControl(rights);   // each time, whoever made it: only administrators can have
                 return true;
             }

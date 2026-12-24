@@ -134,12 +134,15 @@ public sealed class SnowflakeGeoIpUpdate(IServiceManager sc, IProxyFiles files, 
             }
         }
 
-        /// <summary>After a start that could not be confirmed: a proxy that was paused is left paused, or else stopped, and the failure says which.</summary>
+        /// <summary>
+        /// After a start that could not be confirmed: a proxy that was paused is left paused, or else stopped, and the failure says which.
+        /// </summary>
         private async Task<string> HeldAsync(CancellationToken ct)
         {
             if (!_wasPaused) { return string.Empty; }
             try { return await _service.HoldPausedAsync(op.Service, ct).ConfigureAwait(false) ? " It was left paused." : " It was left stopped."; }
-            catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or TimeoutException) { return " It could not be left paused."; }   // the reason before it stays first
+            // the reason before it stays first
+            catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or TimeoutException) { return " It could not be left paused."; }
         }
 
         private Task Save(CancellationToken ct)
@@ -170,7 +173,8 @@ public sealed class SnowflakeGeoIpUpdate(IServiceManager sc, IProxyFiles files, 
         {
             if (!_stopTried) { return; }
             _startTried = true;
-            _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);   // a refusal shows as the proxy not answering
+            // a refusal shows as the proxy not answering
+            _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);
             string why = await op.Runtime.WaitUpAsync(op.Service, _current.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false);
             if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start: {why}."); }
             if (_wasPaused) { await _service.PauseAgainAsync(op.Service, ct).ConfigureAwait(false); }

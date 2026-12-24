@@ -25,7 +25,9 @@ internal static class BatteryPresence
     internal static bool IsShown(bool callWorked, byte batteryFlag) =>
         !callWorked || batteryFlag == StatusUnknown || (batteryFlag & NoSystemBattery) == 0;
 
-    /// <summary>For the tests: what answers instead of Windows (they must not depend on the PC they run on); null in the running app.</summary>
+    /// <summary>
+    /// For the tests: what answers instead of Windows (they must not depend on the PC they run on); null in the running app.
+    /// </summary>
     internal static Func<bool>? Reader { get; set; }
 
     /// <summary>Whether Windows reports a battery, or could not say (true then); read each time, since a PC can gain or lose one.</summary>

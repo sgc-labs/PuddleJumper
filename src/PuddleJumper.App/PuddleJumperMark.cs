@@ -39,7 +39,9 @@ public sealed class PuddleJumperMark
     /// </summary>
     public const int FrameRate = 20;
 
-    /// <summary>The far side of the ring's plane (mark.svg's pj-far): a craft behind the plane is hidden, never over the ring's near half.</summary>
+    /// <summary>
+    /// The far side of the ring's plane (mark.svg's pj-far): a craft behind the plane is hidden, never over the ring's near half.
+    /// </summary>
     internal const string FarSide = "M-40 34 L200 274 L340 -106 Z";
 
     /// <summary>The width and height of the mark's grid, as in mark.svg.</summary>
@@ -116,7 +118,9 @@ public sealed class PuddleJumperMark
     /// <summary>The 12 s cycle of the craft and the glow, or null when still.</summary>
     internal ParallelTimeline? Cycle { get; }
 
-    /// <summary>True when Windows' animation effects are off, over Remote Desktop, or without hardware drawing: the mark is then still.</summary>
+    /// <summary>
+    /// True when Windows' animation effects are off, over Remote Desktop, or without hardware drawing: the mark is then still.
+    /// </summary>
     public static bool PrefersStill() => MotionPreference.PrefersStill();
 
     /// <summary>Builds the mark, moving or still. In high contrast it is the one-colour mark, which is always still.</summary>
@@ -228,7 +232,9 @@ public sealed class PuddleJumperMark
     /// <summary>The cut lines behind each wing's leading edge in mark-mono.svg, in the ship's frame.</summary>
     internal const string MonoCuts = PuddleJumperCraft.Cuts;
 
-    /// <summary>How much larger than mark-mono.svg draws them the ring and the craft are, to fill the room the tile takes in the colour mark.</summary>
+    /// <summary>
+    /// How much larger than mark-mono.svg draws them the ring and the craft are, to fill the room the tile takes in the colour mark.
+    /// </summary>
     internal const double OneColourScale = 1.55;
 
     /// <summary>The craft in one colour: the wings and the fuselage, less the canopy and the cut lines.</summary>
@@ -237,7 +243,9 @@ public sealed class PuddleJumperMark
         Frozen(new CombinedGeometry(GeometryCombineMode.Union, Geo(PuddleJumperCraft.Wings), Geo(PuddleJumperCraft.Hull))),
         Frozen(new CombinedGeometry(GeometryCombineMode.Union, Geo(PuddleJumperCraft.Canopy), Geo(MonoCuts)))));
 
-    /// <summary>The high contrast mark (mark-mono.svg): ring and craft only, in Brand.HeaderText by reference so they follow contrast theme changes.</summary>
+    /// <summary>
+    /// The high contrast mark (mark-mono.svg): ring and craft only, in Brand.HeaderText by reference so they follow contrast theme changes.
+    /// </summary>
     private static PuddleJumperMark OneColour()
     {
         Path ring = new()
@@ -267,7 +275,8 @@ public sealed class PuddleJumperMark
 
         Canvas root = NewCanvas();
         root.Children.Add(art);
-        return new PuddleJumperMark(root, NewCanvas(), NewCanvas(), new Path(), null, null);   // no sky, gliding craft or glow: nothing moves
+        // no sky, gliding craft or glow: nothing moves
+        return new PuddleJumperMark(root, NewCanvas(), NewCanvas(), new Path(), null, null);
     }
 
     /// <summary>
@@ -353,7 +362,9 @@ public sealed class PuddleJumperMark
         return e;
     }
 
-    /// <summary>The ring: an ellipse about (80, 154), its long axis turned 45 degrees, filled (its surface) or as a stroke (the ring itself).</summary>
+    /// <summary>
+    /// The ring: an ellipse about (80, 154), its long axis turned 45 degrees, filled (its surface) or as a stroke (the ring itself).
+    /// </summary>
     private static Path Ring(double rx, double ry, Brush? fill, Brush? stroke, double width)
     {
         Path p = new()
@@ -381,7 +392,9 @@ public sealed class PuddleJumperMark
         (PuddleJumperCraft.Canopy, "#24405E"),
     ];
 
-    /// <summary>The craft at rest: <see cref="ShipParts"/> turned -45 degrees and set at (139.4, 94.6), 84 units out along its path from the ring.</summary>
+    /// <summary>
+    /// The craft at rest: <see cref="ShipParts"/> turned -45 degrees and set at (139.4, 94.6), 84 units out along its path from the ring.
+    /// </summary>
     private static Canvas Hull()
     {
         Canvas c = NewCanvas();
@@ -408,7 +421,10 @@ public sealed class PuddleJumperMark
         return b;
     }
 
-    /// <summary>A colour from '#RRGGBB', parsed as one number so the same code builds for the app (.NET 11) and the setup window (.NET Framework 4.8).</summary>
+    /// <summary>
+    /// A colour from '#RRGGBB', parsed as one number so the same code builds for the app (.NET 11) and the setup window (.NET Framework
+    /// 4.8).
+    /// </summary>
     internal static Color Hex(string hex)
     {
         uint rgb = Convert.ToUInt32(hex.Substring(1, 6), 16);   // base 16 is culture-free; no span form, so the same call builds for both

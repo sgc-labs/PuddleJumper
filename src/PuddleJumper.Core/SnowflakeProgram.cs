@@ -17,13 +17,22 @@ public interface IProxyProgram
     /// <summary>True when there is a file of this name.</summary>
     bool Exists(string root, string name);
 
-    /// <summary>True while a program has the file open so that it cannot be written. A program that runs always has its own, by whatever name it was moved to.</summary>
+    /// <summary>
+    /// True while a program has the file open so that it cannot be written. A program that runs always has its own, by whatever name it was
+    /// moved to.
+    /// </summary>
     bool IsInUse(string root, string name);
 
-    /// <summary>Writes the file with the folder's permissions, or replaces its content, then reads it back to check. Only the new name is written; the running program is never changed in place.</summary>
+    /// <summary>
+    /// Writes the file with the folder's permissions, or replaces its content, then reads it back to check. Only the new name is written;
+    /// the running program is never changed in place.
+    /// </summary>
     void Write(string root, string name, byte[] bytes);
 
-    /// <summary>Renames a file to another of the three names in one step, replacing the file that has that name (if any), or with <paramref name="replace"/> false failing when there is one.</summary>
+    /// <summary>
+    /// Renames a file to another of the three names in one step, replacing the file that has that name (if any), or with
+    /// <paramref name="replace"/> false failing when there is one.
+    /// </summary>
     void Rename(string root, string from, string newName, bool replace = true);
 
     /// <summary>Deletes the file; nothing happens when there is none.</summary>
@@ -39,7 +48,8 @@ public sealed class ProxyProgramFiles : IProxyProgram
     /// <summary>The most bytes the program may have.</summary>
     public const int MaxBytes = 64 * 1024 * 1024;
 
-    // Only the owner is set (to administrators, not whoever runs this): the permissions are inherited from the folder, as setup's own files are.
+    // Only the owner is set (to administrators, not whoever runs this): the permissions are inherited from the folder, as setup's own files
+    // are.
     private const string FileSddl = "O:BAG:SY";
 
     /// <inheritdoc />

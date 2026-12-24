@@ -7,8 +7,9 @@
         Style="{DynamicResource Brand.Style.Window}" ResizeMode="CanMinimize"
         WindowStartupLocation="CenterScreen" shell:TextScale.Grows="True" shell:TextScale.Column="True" shell:Placement.Remembers="main" shell:WindowSnap.Snaps="True"
         shell:AppLook.KeepsOnTop="True">
-    <!-- docs\design\puddle-jumper-design.md section 11.1. A notice and Learn more take their room from the picture, so the button and the bar stay where they are in every state.
-    The installer test finds the statement, the button and Settings by their names (docs\audit\lifecycle.json). -->
+    <!-- docs\design\puddle-jumper-design.md section 11.1. A notice and Learn more take their room from the picture, so the button and the
+         bar stay where they are in every state. The installer test finds the statement, the button and Settings by their names
+         (docs\audit\lifecycle.json). -->
     <Grid>
         <!-- In the order on the screen, which is the order the keyboard and a screen reader go. -->
         <Grid.RowDefinitions>

@@ -13,11 +13,16 @@ internal enum UninstallKind
     /// <summary>Windows Installer is asked to remove this app's own package, by the package's code.</summary>
     Package,
 
-    /// <summary>The package could not be found for certain: Windows' Installed apps page is opened and the person presses Uninstall.</summary>
+    /// <summary>
+    /// The package could not be found for certain: Windows' Installed apps page is opened and the person presses Uninstall.
+    /// </summary>
     InstalledAppsPage,
 }
 
-/// <summary>What Remove Puddle Jumper will do (<paramref name="SetupPath"/>, the app's own setup program as Windows keeps it, is set only for <see cref="UninstallKind.Package"/>).</summary>
+/// <summary>
+/// What Remove Puddle Jumper will do (<paramref name="SetupPath"/>, the app's own setup program as Windows keeps it, is set only for
+/// <see cref="UninstallKind.Package"/>).
+/// </summary>
 internal sealed record AppUninstallPlan(UninstallKind Kind, string? SetupPath);
 
 /// <summary>What starting the removal of the app came to.</summary>
@@ -33,7 +38,9 @@ internal enum UninstallStart
     Failed,
 }
 
-/// <summary>Shown when the person has something left to do to remove the app. Fix is the label of the button that fixes it, or null.</summary>
+/// <summary>
+/// Shown when the person has something left to do to remove the app. Fix is the label of the button that fixes it, or null.
+/// </summary>
 internal sealed record UninstallNotice(string Statement, string Text, string? Fix);
 
 /// <summary>
@@ -43,7 +50,10 @@ internal sealed record UninstallNotice(string Statement, string Text, string? Fi
 /// </summary>
 internal static partial class AppUninstall
 {
-    /// <summary>The setup program's upgrade code, the same in every version (<c>installer\Bundle.wxs</c>; PjSetupWordingTests holds the two together).</summary>
+    /// <summary>
+    /// The setup program's upgrade code, the same in every version (<c>installer\Bundle.wxs</c>; PjSetupWordingTests holds the two
+    /// together).
+    /// </summary>
     internal const string BundleUpgradeCode = "{52886EC8-B836-4757-A111-2FD85949E850}";
 
     /// <summary>Windows' own page for removing apps (Installed apps on Windows 11, Apps and features on Windows 10).</summary>
@@ -58,11 +68,17 @@ internal static partial class AppUninstall
     /// <summary>The button that opens Windows' list of installed apps (<see cref="InstalledAppsAddress"/>).</summary>
     internal const string OpenInstalledAppsLabel = "Open installed apps";
 
-    /// <summary>Shown after the Installed apps page opens. The person presses Uninstall in Windows' own window, so the app stays open to show these words.</summary>
+    /// <summary>
+    /// Shown after the Installed apps page opens. The person presses Uninstall in Windows' own window, so the app stays open to show these
+    /// words.
+    /// </summary>
     internal static readonly UninstallNotice PressUninstall = new("One more step",
         "Find Puddle Jumper in Windows' list of installed apps, then uninstall it there.", null);
 
-    /// <summary>What the person is told when the setup program's removal could not be started, with the button that opens Windows' list of installed apps.</summary>
+    /// <summary>
+    /// What the person is told when the setup program's removal could not be started, with the button that opens Windows' list of installed
+    /// apps.
+    /// </summary>
     internal static readonly UninstallNotice CouldNotStart = new("Puddle Jumper was not removed",
         "Nothing was changed. Uninstall it from Windows' list of installed apps.", OpenInstalledAppsLabel);
 
@@ -76,7 +92,10 @@ internal static partial class AppUninstall
     /// <summary>Every notice shown, for the tests that hold them to the wording rules.</summary>
     internal static IReadOnlyList<UninstallNotice> AllNotices { get; } = [PressUninstall, CouldNotStart, ListDidNotOpen];
 
-    /// <summary>What the button does for this copy, or null when this is not the installed copy (an unzipped download or a build folder has nothing to uninstall).</summary>
+    /// <summary>
+    /// What the button does for this copy, or null when this is not the installed copy (an unzipped download or a build folder has nothing
+    /// to uninstall).
+    /// </summary>
     internal static AppUninstallPlan? PlanForThisCopy() =>
         Plan(AppContext.BaseDirectory, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), SetupRegistrations.CachedSetups,
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), File.Exists);
@@ -111,13 +130,17 @@ internal static partial class AppUninstall
         if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(programData) || !Path.IsPathFullyQualified(path) || !Path.IsPathFullyQualified(programData)) { return false; }
         if (path.IndexOfAny(['"', '\0']) >= 0 || !path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) { return false; }
         string full = Path.GetFullPath(path);
-        if (!string.Equals(full, path, StringComparison.OrdinalIgnoreCase)) { return false; }   // no ".." and no short names: the path is what it says
+        // no ".." and no short names: the path is what it says
+        if (!string.Equals(full, path, StringComparison.OrdinalIgnoreCase)) { return false; }
         string cache = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(programData, "Package Cache"))) + Path.DirectorySeparatorChar;
         if (!full.StartsWith(cache, StringComparison.OrdinalIgnoreCase)) { return false; }
-        return full[cache.Length..].Split(Path.DirectorySeparatorChar) is [{ Length: > 0 }, { Length: > 4 }];   // one entry folder, then the program
+        // one entry folder, then the program
+        return full[cache.Length..].Split(Path.DirectorySeparatorChar) is [{ Length: > 0 }, { Length: > 4 }];
     }
 
-    /// <summary>True when <paramref name="appDir"/> is the folder the installer puts the app in (<c>Program Files\PuddleJumper\current</c>).</summary>
+    /// <summary>
+    /// True when <paramref name="appDir"/> is the folder the installer puts the app in (<c>Program Files\PuddleJumper\current</c>).
+    /// </summary>
     internal static bool IsInstalledCopy(string appDir, string programFiles)
     {
         if (string.IsNullOrEmpty(appDir) || string.IsNullOrEmpty(programFiles) || !Path.IsPathFullyQualified(appDir) || !Path.IsPathFullyQualified(programFiles)) { return false; }
@@ -125,7 +148,9 @@ internal static partial class AppUninstall
         return string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(appDir)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(installed)), StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>Starts the cached setup with /uninstall, with the person's own rights. The setup's engine asks for elevation itself.</summary>
+    /// <summary>
+    /// Starts the cached setup with /uninstall, with the person's own rights. The setup's engine asks for elevation itself.
+    /// </summary>
     internal static ProcessStartInfo SetupRemoval(string setupPath, string programData)
     {
         if (!IsCachedSetup(setupPath, programData)) { throw new ArgumentException("Not the setup program Windows keeps.", nameof(setupPath)); }
@@ -137,7 +162,9 @@ internal static partial class AppUninstall
         return new ProcessStartInfo(setupPath, "/uninstall /passive /norestart /startedbyapp") { UseShellExecute = true };
     }
 
-    /// <summary>Starts what the plan says. <paramref name="start"/> is <see cref="Process.Start(ProcessStartInfo)"/> outside the tests.</summary>
+    /// <summary>
+    /// Starts what the plan says. <paramref name="start"/> is <see cref="Process.Start(ProcessStartInfo)"/> outside the tests.
+    /// </summary>
     internal static UninstallStart Start(AppUninstallPlan plan, string programData, Func<ProcessStartInfo, Process?> start)
     {
         ArgumentNullException.ThrowIfNull(plan);
@@ -147,7 +174,8 @@ internal static partial class AppUninstall
         try
         {
             using Process? started = start(info);
-            if (started is null && setup) { return UninstallStart.Failed; }   // a page opened by Windows' shell may give no process, a program always does
+            // a page opened by Windows' shell may give no process, a program always does
+            if (started is null && setup) { return UninstallStart.Failed; }
             return setup ? UninstallStart.Started : UninstallStart.OpenedInstalledApps;
         }
         // No ERROR_CANCELLED (1223) here: the setup's own page reports a refused elevation.

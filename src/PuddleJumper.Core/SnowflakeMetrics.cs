@@ -48,7 +48,9 @@ public enum ProxyState
 /// </summary>
 public enum ConnectionCost
 {
-    /// <summary>The page does not say: a proxy program from before the setting, which would also refuse a settings file that has it.</summary>
+    /// <summary>
+    /// The page does not say: a proxy program from before the setting, which would also refuse a settings file that has it.
+    /// </summary>
     NotReported,
 
     /// <summary>The setting is off, so the cost is not looked at.</summary>
@@ -91,7 +93,10 @@ public sealed record SnowflakeReading
     /// <summary>People connected through the proxy now.</summary>
     public long ClientsNow { get; init; }
 
-    /// <summary>While <see cref="State"/> is <see cref="ProxyState.PausedByUser"/>: the person's stop as kept on file, or null when it could not be read.</summary>
+    /// <summary>
+    /// While <see cref="State"/> is <see cref="ProxyState.PausedByUser"/>: the person's stop as kept on file, or null when it could not be
+    /// read.
+    /// </summary>
     public StopFound? Stop { get; init; }
 
     /// <summary>
@@ -186,10 +191,15 @@ public sealed record SnowflakeReading
     /// </summary>
     public IReadOnlyList<PastDay> PastDays { get; init; } = [];
 
-    /// <summary>What Windows last said about how this PC's connection is charged, or <see cref="ConnectionCost.NotReported"/> when the page does not say.</summary>
+    /// <summary>
+    /// What Windows last said about how this PC's connection is charged, or <see cref="ConnectionCost.NotReported"/> when the page does not
+    /// say.
+    /// </summary>
     public ConnectionCost ConnectionCost { get; init; }
 
-    /// <summary>SHA-256 of the settings file the host last read and accepted (64 lowercase hex digits). Empty when the page has none.</summary>
+    /// <summary>
+    /// SHA-256 of the settings file the host last read and accepted (64 lowercase hex digits). Empty when the page has none.
+    /// </summary>
     public string SettingsSha256 { get; init; } = string.Empty;
 }
 
@@ -232,7 +242,8 @@ public static partial class SnowflakeMetrics
             if (!TrySplit(line, out string name, out Dictionary<string, string> labels, out double value)) { continue; }
             if (country)
             {
-                // the library's counter of ended connections by country: one line each, the label a two-character code (anything else is skipped)
+                // the library's counter of ended connections by country: one line each, the label a two-character code (anything else is
+                // skipped)
                 if (name == CountryCounter && value >= 1 && labels.TryGetValue("country", out string? code) && CountryCode().IsMatch(code) && (countries.Count < MaxCountries || countries.ContainsKey(code.ToUpperInvariant())))
                 {
                     string key = code.ToUpperInvariant();

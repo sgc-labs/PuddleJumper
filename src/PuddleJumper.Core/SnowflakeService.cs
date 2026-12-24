@@ -39,7 +39,8 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
             : throw new TimeoutException($"Windows did not answer about {name} within {_readLimit.TotalSeconds:0} seconds.");
 
     /// <summary>The service's state (RUNNING, STOPPED...) or null when there is no such service.</summary>
-    /// <exception cref="InvalidOperationException">Windows would not say (for example access denied), or gave an undocumented state.</exception>
+    /// <exception cref="InvalidOperationException">Windows would not say (for example access denied), or gave an undocumented
+    /// state.</exception>
     /// <exception cref="TimeoutException">Windows did not answer in time.</exception>
     public Task<string?> StateAsync(string name, CancellationToken cancel)
     {
@@ -59,7 +60,8 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
         string checkedName = SnowflakeServiceCommands.CheckedName(name);
         try { return Task.FromResult(Limited(() => sc.Status(checkedName), name, cancel)?.ProcessId ?? 0); }
         catch (Win32Exception) { return Task.FromResult(0); }
-        catch (Exception e) when (e is InvalidOperationException or TimeoutException) { return Task.FromResult(0); }   // Windows did not say
+        // Windows did not say
+        catch (Exception e) when (e is InvalidOperationException or TimeoutException) { return Task.FromResult(0); }
     }
 
     /// <summary>
@@ -82,7 +84,8 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     /// and continue it (<see cref="ServiceSddl"/>) names nobody, so it is not this one.
     /// </summary>
     /// <exception cref="ArgumentException"><paramref name="userSid"/> is not a user account.</exception>
-    /// <exception cref="ElevatedRefusal">It is not: it names one other account Windows knows, or it does not say whose it is (sc.exe could not show the list, or it names nobody, several, or an account that is gone).</exception>
+    /// <exception cref="ElevatedRefusal">It is not: it names one other account Windows knows, or it does not say whose it is (sc.exe could
+    /// not show the list, or it names nobody, several, or an account that is gone).</exception>
     public async Task RequireThePersonsAsync(string name, string userSid, CancellationToken cancel)
     {
         string rule = $"(A;;{ServiceSddl.StartStopPauseRights};;;{ServiceSddl.Trustee(userSid)})";
@@ -94,7 +97,10 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
         throw new ElevatedRefusal(IsAnotherPersons(people, userSid) ? ElevatedWhy.AnotherAccountHasSettings : ElevatedWhy.NotThisProxy);
     }
 
-    /// <summary>True when exactly one account is named, it is not <paramref name="userSid"/>, and Windows still knows it: only then is there one to sign in to.</summary>
+    /// <summary>
+    /// True when exactly one account is named, it is not <paramref name="userSid"/>, and Windows still knows it: only then is there one to
+    /// sign in to.
+    /// </summary>
     public bool IsAnotherPersons(IReadOnlyList<string> people, string userSid) =>
         people is [string one] && !string.Equals(one, userSid, StringComparison.OrdinalIgnoreCase) && sc.KnowsAccount(one);
 
@@ -117,7 +123,8 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
         await RunAsync(SnowflakeServiceCommands.Privs(name), "limiting the service's privileges", cancel).ConfigureAwait(false);
         await RunAsync(SnowflakeServiceCommands.FailureActions(name), "setting a restart for when sharing stops", cancel).ConfigureAwait(false);
         await RunAsync(SnowflakeServiceCommands.FailureFlag(name), "restarting it after sharing ends by itself", cancel).ConfigureAwait(false);
-        await RunAsync(SnowflakeServiceCommands.SidType(name), "giving the service its own identity", cancel).ConfigureAwait(false);   // last: a run cut short here is seen by the next one
+        // last: a run cut short here is seen by the next one
+        await RunAsync(SnowflakeServiceCommands.SidType(name), "giving the service its own identity", cancel).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -185,7 +192,8 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     {
         string? state;
         try { state = await StateAsync(name, cancel).ConfigureAwait(false); }
-        catch (Exception e) when (e is InvalidOperationException or TimeoutException) { state = "UNKNOWN"; }   // Windows would not say: it is told to stop
+        // Windows would not say: it is told to stop
+        catch (Exception e) when (e is InvalidOperationException or TimeoutException) { state = "UNKNOWN"; }
         if (state is null or "STOPPED") { return false; }
         if (state == "PAUSED") { return true; }
         if (state == "RUNNING")
@@ -209,11 +217,12 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     }
 
     /// <summary>
-    /// <see cref="DeleteAsync"/> for a removal: it ends with the service gone or never to run again. Everyone signed in may start it, so it is switched off before it is
-    /// stopped, and stopped again once it is marked for deletion.
+    /// <see cref="DeleteAsync"/> for a removal: it ends with the service gone or never to run again. Everyone signed in may start it, so it
+    /// is switched off before it is stopped, and stopped again once it is marked for deletion.
     /// </summary>
     /// <param name="name">The service.</param>
-    /// <param name="backIfItStays">True to have it start as it did before when it stays: where the app may stay too. Otherwise it stays switched off.</param>
+    /// <param name="backIfItStays">True to have it start as it did before when it stays: where the app may stay too. Otherwise it stays
+    /// switched off.</param>
     /// <param name="cancel">Ends the waits.</param>
     /// <exception cref="InvalidOperationException">It would not stop, could not be deleted, or Windows would not say.</exception>
     public async Task DeleteForGoodAsync(string name, bool backIfItStays, CancellationToken cancel)

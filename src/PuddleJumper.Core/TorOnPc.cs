@@ -4,12 +4,16 @@ using System.Text.RegularExpressions;
 
 namespace PuddleJumper.Core;
 
-/// <summary>A Windows service that runs tor.exe, with its torrc path, the torrc text (null if missing or not fully read) and its tor.exe path.</summary>
+/// <summary>
+/// A Windows service that runs tor.exe, with its torrc path, the torrc text (null if missing or not fully read) and its tor.exe path.
+/// </summary>
 /// <param name="Torrc">The torrc path from the service's command line, or empty.</param>
 /// <param name="Exe">The tor.exe path from the service's command line, or empty if it could not be found.</param>
-/// <param name="AdminOnlyTorrc">True when only administrators can change the torrc the text was read from, and every folder above it. A file it names is used only then.</param>
-/// <param name="SaysMore">True when the service's command line gives tor more than a torrc (<see cref="TorOnPc.SaysMore"/>), or tor has a file of defaults
-/// or may have one (<see cref="WindowsPcInventory.DefaultsAreThere"/>), so the torrc alone does not say what tor is.</param>
+/// <param name="AdminOnlyTorrc">True when only administrators can change the torrc the text was read from, and every folder above it. A
+/// file it names is used only then.</param>
+/// <param name="SaysMore">True when the service's command line gives tor more than a torrc (<see cref="TorOnPc.SaysMore"/>), or tor has a
+/// file of defaults or may have one (<see cref="WindowsPcInventory.DefaultsAreThere"/>), so the torrc alone does not say what tor
+/// is.</param>
 public sealed record TorService(string Name, string Torrc, string? Text, string Exe = "", bool AdminOnlyTorrc = false, bool SaysMore = false);
 
 /// <summary>
@@ -21,7 +25,10 @@ public enum TorYes
     /// <summary>No warning about Tor being here was shown, or the person said yes to <see cref="TorOnPc.CouldNotCheckWarning"/>.</summary>
     None,
 
-    /// <summary>A yes to <see cref="TorOnPc.UnreadableWarning"/> or <see cref="TorOnPc.FoundAfterAllWarning"/>: sent to the setup as <c>torNotCheckedAccepted</c>.</summary>
+    /// <summary>
+    /// A yes to <see cref="TorOnPc.UnreadableWarning"/> or <see cref="TorOnPc.FoundAfterAllWarning"/>: sent to the setup as
+    /// <c>torNotCheckedAccepted</c>.
+    /// </summary>
     NotChecked,
 
     /// <summary>A yes to <see cref="TorOnPc.BridgeWarning"/>: sent to the setup as <c>torWarningAccepted</c>.</summary>
@@ -79,7 +86,8 @@ public static partial class TorOnPc
     public static string? Warning(IEnumerable<TorService> services) => YesNeeded(services) switch
     {
         TorYes.Bridge => BridgeWarning,
-        // "Unknown" is also a torrc that was read but includes others, which are not followed: "fully checked" keeps the sentence true of that too.
+        // "Unknown" is also a torrc that was read but includes others, which are not followed: "fully checked" keeps the sentence true of
+        // that too.
         TorYes.NotChecked => UnreadableWarning,
         _ => null,
     };
@@ -96,7 +104,9 @@ public static partial class TorOnPc
         return kinds.Contains("unknown") ? TorYes.NotChecked : TorYes.None;
     }
 
-    /// <summary>The warning for Tor set up as a bridge, shown when the app or the helper (<c>ElevatedWhy.TorBridgeFound</c>) finds one.</summary>
+    /// <summary>
+    /// The warning for Tor set up as a bridge, shown when the app or the helper (<c>ElevatedWhy.TorBridgeFound</c>) finds one.
+    /// </summary>
     public const string BridgeWarning = "A bridge's address should stay secret, and everyone you help can see this PC's address. We recommend you do not share here.";
 
     /// <summary>The warning for Tor whose settings could not be read or fully checked: Tor is known to be here.</summary>
@@ -116,7 +126,10 @@ public static partial class TorOnPc
     /// </summary>
     public const string FoundAfterAllWarning = "This may be a Tor bridge. A bridge's address should stay secret, and everyone you help can see this PC's address. If you are not sure, do not share here. Nothing was changed.";
 
-    /// <summary>What a yes to <paramref name="warning"/> covers (<see cref="TorYes"/>); <see cref="TorYes.None"/> for <see cref="CouldNotCheckWarning"/>, null, or any other text.</summary>
+    /// <summary>
+    /// What a yes to <paramref name="warning"/> covers (<see cref="TorYes"/>); <see cref="TorYes.None"/> for
+    /// <see cref="CouldNotCheckWarning"/>, null, or any other text.
+    /// </summary>
     public static TorYes YesTo(string? warning) => warning switch
     {
         BridgeWarning => TorYes.Bridge,
@@ -154,7 +167,9 @@ public static partial class TorOnPc
         return whole && said.TrueForAll(v => v == "0") && !lines.Any(l => l.Is("%include")) ? string.Empty : "unknown";
     }
 
-    /// <summary>Tor still takes the start of an option's name for the first option that begins with it; from "BridgeRel" on that is this one.</summary>
+    /// <summary>
+    /// Tor still takes the start of an option's name for the first option that begins with it; from "BridgeRel" on that is this one.
+    /// </summary>
     private static bool IsBridgeRelay(TorrcLine line) =>
         line.Option.Length >= "BridgeRel".Length && "BridgeRelay".StartsWith(line.Option, StringComparison.OrdinalIgnoreCase);
 
@@ -200,7 +215,8 @@ public static partial class TorOnPc
     [GeneratedRegex(@"^\s*(.+?\.exe)(?=\s|\z)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex BareExe();
 
-    [GeneratedRegex("(?:^|\\s)\"?-f\"?\\s+(?:\"([^\"]+)\"|(\\S+))", RegexOptions.CultureInvariant)]   // tor looks at the case: "-F" is not "-f"
+    // tor looks at the case: "-F" is not "-f"
+    [GeneratedRegex("(?:^|\\s)\"?-f\"?\\s+(?:\"([^\"]+)\"|(\\S+))", RegexOptions.CultureInvariant)]
     private static partial Regex TorrcArg();
 
     [GeneratedRegex("(?:^|\\s)\"?--?nt-service\"?(?=\\s|\\z)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]

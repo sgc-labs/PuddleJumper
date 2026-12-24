@@ -39,7 +39,8 @@ public sealed class AdminOnlyFileReader : IGeoIpFileReader
 /// </summary>
 public sealed class ProxyLists : IProxyLists
 {
-    // Only the owner is set (to administrators, not whoever runs this): the permissions are inherited from the folder, as setup's own files are.
+    // Only the owner is set (to administrators, not whoever runs this): the permissions are inherited from the folder, as setup's own files
+    // are.
     private const string FileSddl = "O:BAG:SY";
 
     /// <inheritdoc />

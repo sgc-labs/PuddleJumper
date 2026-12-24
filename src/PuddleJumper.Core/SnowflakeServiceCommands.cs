@@ -35,7 +35,10 @@ public static partial class SnowflakeServiceCommands
     /// <summary>Windows restarts it after a minute, twice, then after five minutes; the counter resets after a day.</summary>
     public static string[] FailureActions(string name) => ["failure", Name(name), "reset=", "86400", "actions=", "restart/60000/restart/60000/restart/300000"];
 
-    /// <summary>Also restart it when the proxy ends itself cleanly with code 3 (it starts a fresh process every 50 runs, or after 200 error answers).</summary>
+    /// <summary>
+    /// Also restart it when the proxy ends itself cleanly with code 3 (it starts a fresh process every 50 runs, or after 200 error
+    /// answers).
+    /// </summary>
     public static string[] FailureFlag(string name) => ["failureflag", Name(name), "1"];
 
     /// <summary>Starts with Windows, after a short delay.</summary>
@@ -59,14 +62,18 @@ public static partial class SnowflakeServiceCommands
     /// <summary>Deletes the service (it goes when it is stopped and nothing holds it open).</summary>
     public static string[] Delete(string name) => ["delete", Name(name)];
 
-    /// <summary>Asks a running or paused service to read its settings again (its ParamChange control); a stopped one reads them when it starts.</summary>
+    /// <summary>
+    /// Asks a running or paused service to read its settings again (its ParamChange control); a stopped one reads them when it starts.
+    /// </summary>
     public static string[] ParamChange(string name) => ["control", Name(name), "paramchange"];
 
     /// <summary>Sets how the service starts: auto, delayed-auto, demand or disabled.</summary>
     public static string[] StartType(string name, string type) =>
         type is "auto" or "delayed-auto" or "demand" or "disabled" ? ["config", Name(name), "start=", type] : throw new ArgumentException($"Not a start type: {type}", nameof(type));
 
-    /// <summary>The name, when it is a plain service name; throws otherwise. Reads through <see cref="IServiceQuery"/> are held to the same names.</summary>
+    /// <summary>
+    /// The name, when it is a plain service name; throws otherwise. Reads through <see cref="IServiceQuery"/> are held to the same names.
+    /// </summary>
     internal static string CheckedName(string name) => Name(name);
 
     private static string Name(string name)

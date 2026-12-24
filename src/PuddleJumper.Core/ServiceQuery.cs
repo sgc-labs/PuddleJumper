@@ -12,11 +12,14 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>A service's state and process ID, as numbers so nothing depends on the PC's language.</summary>
-/// <param name="State">Windows state number: 1 stopped, 2 start pending, 3 stop pending, 4 running, 5 continue pending, 6 pause pending, 7 paused.</param>
+/// <param name="State">Windows state number: 1 stopped, 2 start pending, 3 stop pending, 4 running, 5 continue pending, 6 pause pending, 7
+/// paused.</param>
 /// <param name="ProcessId">The service's process ID, or 0 when it has none.</param>
 public sealed record ServiceStatus(int State, int ProcessId)
 {
-    /// <summary>The state as sc.exe names it (RUNNING, STOPPED, PAUSED, START_PENDING...), or null for a number Windows does not document.</summary>
+    /// <summary>
+    /// The state as sc.exe names it (RUNNING, STOPPED, PAUSED, START_PENDING...), or null for a number Windows does not document.
+    /// </summary>
     public string? StateName => State switch
     {
         1 => "STOPPED",
@@ -42,7 +45,9 @@ public sealed record ServiceConfig(string ImagePath, int StartCode, bool Delayed
     /// </summary>
     public bool HasIdentity { get; init; } = true;
 
-    /// <summary>The start type as <c>sc config start=</c> takes it (auto, delayed-auto, demand, disabled), or null for a type this does not know.</summary>
+    /// <summary>
+    /// The start type as <c>sc config start=</c> takes it (auto, delayed-auto, demand, disabled), or null for a type this does not know.
+    /// </summary>
     public string? StartType => StartCode switch
     {
         2 => Delayed ? "delayed-auto" : "auto",
@@ -74,7 +79,8 @@ public interface IServiceManager : IScRunner, IServiceQuery
 }
 
 /// <summary>
-/// The real service manager: changes go through System32's sc.exe (judged by exit code), reads go through <see cref="WindowsServiceQuery"/>.
+/// The real service manager: changes go through System32's sc.exe (judged by exit code), reads go through
+/// <see cref="WindowsServiceQuery"/>.
 /// </summary>
 public sealed class WindowsServiceManager : IServiceManager
 {
@@ -262,7 +268,9 @@ public sealed class WindowsServiceQuery : IServiceQuery
     }
 }
 
-/// <summary>A service's own identity (its service SID), worked out the way Windows does, so it needs no sc.exe and no translated label.</summary>
+/// <summary>
+/// A service's own identity (its service SID), worked out the way Windows does, so it needs no sc.exe and no translated label.
+/// </summary>
 public static class ServiceIdentity
 {
     /// <summary>

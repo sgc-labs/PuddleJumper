@@ -12,7 +12,10 @@ namespace PuddleJumper.App;
 /// </summary>
 internal interface IProgramReplaced
 {
-    /// <summary>True when the program this copy started from is known to have been replaced (false for "not sure"). Never on the caller's thread, never throws.</summary>
+    /// <summary>
+    /// True when the program this copy started from is known to have been replaced (false for "not sure"). Never on the caller's thread,
+    /// never throws.
+    /// </summary>
     Task<bool> HasBeenReplacedAsync();
 }
 
@@ -27,7 +30,8 @@ internal sealed class ReplacedProgramCheck(RunningProgram program) : IProgramRep
     public Task<bool> HasBeenReplacedAsync() => Task.Run(() =>
     {
         try { return program.HasBeenReplaced(); }
-        catch (Exception e) when (e is not OutOfMemoryException) { return false; }   // not sure is not "replaced": never a guess that sends the person away
+        // not sure is not "replaced": never a guess that sends the person away
+        catch (Exception e) when (e is not OutOfMemoryException) { return false; }
     });
 }
 
@@ -77,7 +81,9 @@ internal static class UpdatedWhileOpen
     /// <summary>The button that goes with it.</summary>
     internal const string Button = "Open the new version";
 
-    /// <summary>Default stand-in for starting the installed copy, used by every window a test builds unless the test sets its own. Null in the app.</summary>
+    /// <summary>
+    /// Default stand-in for starting the installed copy, used by every window a test builds unless the test sets its own. Null in the app.
+    /// </summary>
     internal static Action? TestOpenNew { get; set; }
 
     /// <summary>Opens the installed copy and ends this one; says by itself when the installed copy could not be started.</summary>
@@ -87,6 +93,7 @@ internal static class UpdatedWhileOpen
         RealPc.Counts.Reached(RealPcSeam.OpenInstalledCopy);
         string app = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), RefusalFixes.InstallFolderName, RefusalFixes.InstalledApp);
         if (!File.Exists(app)) { ConfirmWindow.Tell(MainWindow.AppName, null, RefusalFixes.CouldNotOpen); return; }
-        _ = App.HandOver(app);   // says by itself when the installed copy could not be started; the same path as this program's, now the new version's file
+        // says by itself when the installed copy could not be started; the same path as this program's, now the new version's file
+        _ = App.HandOver(app);
     }
 }

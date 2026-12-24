@@ -40,7 +40,9 @@ public static class GeoIpCheck
         }
     }
 
-    /// <summary>Builds the report for the proxy installed on this PC, using the same source as the helper in <paramref name="appFolder"/>.</summary>
+    /// <summary>
+    /// Builds the report for the proxy installed on this PC, using the same source as the helper in <paramref name="appFolder"/>.
+    /// </summary>
     public static Task<GeoIpReport?> ForThisPcAsync(SnowflakeSettings? settings, string appFolder, CancellationToken cancel) =>
         ReadAsync(settings, new ProxyLists(), SnowflakeOperations.GeoIpSource(appFolder, new WindowsPcInventory()), SnowflakeProxy.RootPath, DateTime.UtcNow, cancel);
 

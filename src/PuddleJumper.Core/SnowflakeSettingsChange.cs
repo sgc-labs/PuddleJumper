@@ -291,7 +291,8 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             ScResult asked = await op.Sc.RunAsync(SnowflakeServiceCommands.ParamChange(op.Service), ct).ConfigureAwait(false);
             if (!asked.Ok)
             {
-                if (await SettledAsync(ct).ConfigureAwait(false) is null or "STOPPED") { return; }   // it ended meanwhile: the next start reads the old ones
+                // it ended meanwhile: the next start reads the old ones
+                if (await SettledAsync(ct).ConfigureAwait(false) is null or "STOPPED") { return; }
                 throw new InvalidOperationException($"asking Puddle Jumper to read its old settings again failed (sc.exe said {asked.ExitCode}).");
             }
             int pid = await _service.ProcessIdAsync(op.Service, ct).ConfigureAwait(false);
@@ -376,7 +377,8 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
                 await _service.StopAsync(op.Service, ct).ConfigureAwait(false);   // off: stopped, and it no longer starts with Windows
                 return;
             }
-            if (_running && (_changed || _endsWait || await HasOthersAsync(ct).ConfigureAwait(false)))   // a wait ends only on settings the program is seen to have
+            // a wait ends only on settings the program is seen to have
+            if (_running && (_changed || _endsWait || await HasOthersAsync(ct).ConfigureAwait(false)))
             {
                 // settled, as a program that starts held by a stop is up for a moment before it is paused
                 if (await SettledAsync(ct).ConfigureAwait(false) is not ("RUNNING" or "PAUSED")) { throw new InvalidOperationException("Puddle Jumper is no longer running."); }
@@ -386,7 +388,8 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
                 await HandOverLimitAsync(ct).ConfigureAwait(false);
             }
             else if (_running) { await HandOverLimitAsync(ct).ConfigureAwait(false); }
-            else if (!_running && changes.Enabled == true && (!_endsWait || op.ProgramIsPinned()))   // another program may not heed the stop, and would share
+            // another program may not heed the stop, and would share
+            else if (!_running && changes.Enabled == true && (!_endsWait || op.ProgramIsPinned()))
             {
                 _startedByUs = true;   // before the call: a start that fails after Windows started the service is stopped again, as it was
                 _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);
@@ -396,7 +399,10 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             }
         }
 
-        /// <summary>Whether the program's page shows other settings than the file: the undo of an earlier save did not reach it. A page that names none says nothing.</summary>
+        /// <summary>
+        /// Whether the program's page shows other settings than the file: the undo of an earlier save did not reach it. A page that names
+        /// none says nothing.
+        /// </summary>
         private async Task<bool> HasOthersAsync(CancellationToken ct) =>
             await op.Status.ReadAsync(_current.MetricsPort, _pid, ct).ConfigureAwait(false) is { SettingsSha256.Length: > 0 } page
             && !string.Equals(page.SettingsSha256, SnowflakeLayout.Sha256(Saved), StringComparison.Ordinal);
@@ -438,12 +444,15 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             }
         }
 
-        /// <summary>After a start that could not be confirmed: a proxy that was paused is left paused, or else stopped, and the failure says which.</summary>
+        /// <summary>
+        /// After a start that could not be confirmed: a proxy that was paused is left paused, or else stopped, and the failure says which.
+        /// </summary>
         private async Task<string> HeldAsync(bool wasPaused, CancellationToken ct)
         {
             if (!wasPaused) { return string.Empty; }
             try { return await _service.HoldPausedAsync(op.Service, ct).ConfigureAwait(false) ? " It was left paused." : " It was left stopped."; }
-            catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or TimeoutException) { return " It could not be left paused."; }   // the reason before it stays first
+            // the reason before it stays first
+            catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or TimeoutException) { return " It could not be left paused."; }
         }
 
         /// <summary>
@@ -461,7 +470,8 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
                 SnowflakeReading? reading = await op.Status.ReadAsync(settings.MetricsPort, pid, ct).ConfigureAwait(false);
                 answered |= reading is not null;
                 if (reading is null || !string.Equals(reading.SettingsSha256, wantSha, StringComparison.Ordinal)) { continue; }
-                if (_new.CapGB != _current.CapGB && reading.CapKB != (long)settings.CapGB * 1_000_000) { continue; }   // KB means 1000 bytes (docs/proxy-host-facts.md)
+                // KB means 1000 bytes (docs/proxy-host-facts.md)
+                if (_new.CapGB != _current.CapGB && reading.CapKB != (long)settings.CapGB * 1_000_000) { continue; }
                 return true;
             }
             return answered ? false : null;
@@ -498,7 +508,8 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
         if (program is null || pinnedSha256 is null) { return false; }
         try { return program.Read(root, SnowflakeLayout.ExeName) is { } installed
             && (SnowflakeLayout.IsPinned(installed, pinnedSha256) || earlier.Any(sha => SnowflakeLayout.IsPinned(installed, sha))); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }   // a program that cannot be read is not known to be it
+        // a program that cannot be read is not known to be it
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
     private Task WaitAsync(TimeSpan time, CancellationToken cancel) => (delay ?? Task.Delay)(time, cancel);
@@ -514,7 +525,8 @@ public sealed class ProxyConfFile : IProxyConf
 {
     private const int MaxBytes = 8192;
 
-    // Only the owner is set (to administrators, not whoever runs this): the permissions are inherited from the folder, as setup's own files are.
+    // Only the owner is set (to administrators, not whoever runs this): the permissions are inherited from the folder, as setup's own files
+    // are.
     private const string FileSddl = "O:BAG:SY";
 
     /// <inheritdoc />
@@ -547,7 +559,8 @@ public sealed class ProxyConfFile : IProxyConf
 }
 
 /// <summary>The proxy's status page on 127.0.0.1.</summary>
-/// <param name="statusKeyPath">The status page's key of the proxy being read: by default the installed proxy's (<see cref="SnowflakeProxy.StatusKeyPath"/>).</param>
+/// <param name="statusKeyPath">The status page's key of the proxy being read: by default the installed proxy's
+/// (<see cref="SnowflakeProxy.StatusKeyPath"/>).</param>
 public sealed class ProxyStatusReader(string? statusKeyPath = null) : IProxyStatus
 {
     private readonly string _statusKeyPath = statusKeyPath ?? SnowflakeProxy.StatusKeyPath;
@@ -558,6 +571,7 @@ public sealed class ProxyStatusReader(string? statusKeyPath = null) : IProxyStat
         string? problem;
         try { problem = ProxyListeners.Problem(ProxyListeners.Read(), port, processId); }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidDataException) { problem = "Windows would not say what listens on its port"; }
-        return problem is null ? SnowflakeProxy.FetchAsync(port, processId, _statusKeyPath, SnowflakeProxy.FetchLimit, cancel) : Task.FromResult<SnowflakeReading?>(null);   // not the proxy's own page: not believed
+        // not the proxy's own page: not believed
+        return problem is null ? SnowflakeProxy.FetchAsync(port, processId, _statusKeyPath, SnowflakeProxy.FetchLimit, cancel) : Task.FromResult<SnowflakeReading?>(null);
     }
 }

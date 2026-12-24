@@ -15,8 +15,12 @@ internal static class SignInEntry
     /// <summary>The installed program's file name.</summary>
     internal const string ProgramName = "PuddleJumper.App.exe";
 
-    /// <summary>True when <paramref name="exePath"/> is the installed program, so this copy may offer the choice and keep the entry pointing at itself.</summary>
-    /// <param name="exePath">The program this copy runs as (<see cref="Environment.ProcessPath"/>; a copy run through dotnet.exe gives that one).</param>
+    /// <summary>
+    /// True when <paramref name="exePath"/> is the installed program, so this copy may offer the choice and keep the entry pointing at
+    /// itself.
+    /// </summary>
+    /// <param name="exePath">The program this copy runs as (<see cref="Environment.ProcessPath"/>; a copy run through dotnet.exe gives that
+    /// one).</param>
     /// <param name="programFiles">Windows' Program Files folder.</param>
     internal static bool Owns(string? exePath, string? programFiles)
     {

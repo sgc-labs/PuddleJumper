@@ -28,7 +28,9 @@ public enum NoticeAction
     /// <summary>Puts the notice after an update away.</summary>
     Hide,
 
-    /// <summary>The first link of the app's update of itself: the library's <see cref="UpdateNotice"/> says what it does at each step.</summary>
+    /// <summary>
+    /// The first link of the app's update of itself: the library's <see cref="UpdateNotice"/> says what it does at each step.
+    /// </summary>
     UpdateFirst,
 
     /// <summary>The second link of that update.</summary>
@@ -37,15 +39,19 @@ public enum NoticeAction
 
 /// <summary>A notice's button.</summary>
 /// <param name="Label">Its words.</param>
-/// <param name="About">What it is about, for a screen reader, which can meet the button without its sentence; empty where the label says it.</param>
+/// <param name="About">What it is about, for a screen reader, which can meet the button without its sentence; empty where the label says
+/// it.</param>
 /// <param name="Help">What the press does, where the label does not say it; empty otherwise.</param>
 /// <param name="Does">What the press does.</param>
 public sealed record NoticeButton(string Label, string About, string Help, NoticeAction Does);
 
-/// <summary>What the window itself says when sharing is stopped or hindered by something the person, or whoever looks after the PC, can put right.</summary>
+/// <summary>
+/// What the window itself says when sharing is stopped or hindered by something the person, or whoever looks after the PC, can put right.
+/// </summary>
 /// <param name="Headline">What is wrong.</param>
 /// <param name="Sentence">What it means, or what to do.</param>
-/// <param name="Button">Opens the place to put it right; null where this account cannot, or where the place is not known. Learn more then says who can.</param>
+/// <param name="Button">Opens the place to put it right; null where this account cannot, or where the place is not known. Learn more then
+/// says who can.</param>
 public sealed record StateFix(string Headline, string Sentence, NoticeButton? Button);
 
 /// <summary>What the main window's one line for notices says: a sentence and at most two buttons.</summary>
@@ -95,8 +101,11 @@ public static class NoticeRules
         _ => null,
     };
 
-    /// <summary>The app's update of itself as a notice: the library's words at this step, unchanged, or null while there is nothing to say.</summary>
-    /// <param name="words">What <see cref="UpdateNotice.Words"/> gives now. A press goes back to it with its own link: <see cref="NoticeWords.First"/> or <see cref="NoticeWords.Second"/>.</param>
+    /// <summary>
+    /// The app's update of itself as a notice: the library's words at this step, unchanged, or null while there is nothing to say.
+    /// </summary>
+    /// <param name="words">What <see cref="UpdateNotice.Words"/> gives now. A press goes back to it with its own link:
+    /// <see cref="NoticeWords.First"/> or <see cref="NoticeWords.Second"/>.</param>
     public static StripNotice? Update(NoticeWords? words) => words is null
         ? null
         : new(words.Text, Button(words.First, NoticeAction.UpdateFirst), Button(words.Second, NoticeAction.UpdateSecond)) { News = words.News, Progress = words.Progress, CanWait = words.CanWait };
