@@ -2,7 +2,7 @@
 
 `snowflake\host` builds `sgc-snowflake.exe`, a Windows service that runs a Tor Snowflake proxy. The proxy itself is the Tor Project's `proxy/lib` package, v2.15.5 (commit `2a60d8d2`), used as a module dependency and not changed. Nothing from it is copied into this repository. `go.mod` and `go.sum` pin it. The host replaces only upstream's `proxy/main.go`: it starts and stops the library, reads the settings, counts traffic, keeps a log and serves a status page. `UPSTREAM.txt` lists which upstream flags map to what.
 
-The main package is 18,655 lines of Go: 6,165 of program and 12,490 of tests (every line of the `.go` files directly in `snowflake/host`, blank lines and comments included; `internal` and `soak` not counted). The Tor Project did not make this program. It is Windows-only; a few `_other.go` files stub the Windows calls so the portable parts build and test elsewhere.
+The main package is 18,658 lines of Go: 6,168 of program and 12,490 of tests (every line of the `.go` files directly in `snowflake/host`, blank lines and comments included; `internal` and `soak` not counted). The Tor Project did not make this program. It is Windows-only; a few `_other.go` files stub the Windows calls so the portable parts build and test elsewhere.
 
 ## Where to start reading
 

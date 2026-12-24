@@ -19,6 +19,9 @@ const badSuffix = ".bad"
 
 const maxStateSize = 64 * 1024
 
+// errNoState comes only from opening the file: a read that fails must never pass for a first start.
+var errNoState = errors.New("no state file yet")
+
 // errStateUnread: state.json is there but could not be read, so it must not be written over.
 var errStateUnread = errors.New("state file could not be read")
 
@@ -56,7 +59,7 @@ func LoadLedger(path string, now time.Time, capGB int64, capDay int) (*Ledger, e
 func loadTotals(path string, now time.Time, capGB int64, capDay int) (*Ledger, error) {
 	l := NewLedger(now, capGB, capDay)
 	data, err := readStateFile(path)
-	if errors.Is(err, os.ErrNotExist) {
+	if err == errNoState {
 		return l, nil
 	}
 	if err != nil {
@@ -85,7 +88,7 @@ func loadTotals(path string, now time.Time, capGB int64, capDay int) (*Ledger, e
 func readStateFile(path string) ([]byte, error) {
 	f, err := os.Open(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, err
+		return nil, errNoState
 	}
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", errStateUnread, err)
@@ -166,8 +169,8 @@ func (l *Ledger) putAside(path string) error {
 	return nil
 }
 
-// Save writes the files that have changed, and state.json always with force. What fails is tried
-// again at the next Save.
+// Save writes the files that have changed. With force it also writes a state.json that has not, unless the file on
+// disk must stay as it is. What fails is tried again at the next Save.
 func (l *Ledger) Save(path string, force bool) error {
 	pastErr, err := l.save(path, force)
 	return errors.Join(pastErr, err)

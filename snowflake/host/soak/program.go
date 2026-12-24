@@ -112,7 +112,7 @@ func (p *program) wait(cmd *exec.Cmd, h windows.Handle, done chan struct{}) {
 }
 
 // The service's failure actions (SnowflakeServiceCommands.FailureActions): restart after 1, 1, then 5 minutes; the count
-// resets after a day. With failureflag 1 every exit code but 0 counts, the designed recycle (code 3) included.
+// resets after a day without a failure. With failureflag 1 every exit code but 0 counts, the designed recycle (code 3) included.
 var (
 	restartDelays = []time.Duration{time.Minute, time.Minute, 5 * time.Minute}
 	failuresReset = 24 * time.Hour

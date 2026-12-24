@@ -19,7 +19,7 @@ import (
 )
 
 // A second check that nothing leaves the PC: each second it reads Windows' TCP tables for the container's processes
-// and notes rows that are not loopback. It can miss a short TCP connection, and UDP sockets are only counted.
+// and counts the rows that are not loopback. It can miss a short TCP connection, and UDP sockets are only counted.
 
 var (
 	iphlpapi                = windows.NewLazySystemDLL("iphlpapi.dll")

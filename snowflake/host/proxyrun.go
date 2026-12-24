@@ -287,8 +287,8 @@ func capacityText(c uint) string {
 	return fmt.Sprint(c)
 }
 
-// stopRun does nothing until the run's first NAT check is over: the library's Stop closes a channel that Start makes
-// only after it. reconcile asks again after every event.
+// stopRun does nothing until the run's first NAT check is over: the library's Stop closes a channel that Start makes,
+// and only the check's end proves that it is there. reconcile asks again after every event.
 func (h *Host) stopRun(r *proxyRun) {
 	if r.stopped || !r.stoppable {
 		return
