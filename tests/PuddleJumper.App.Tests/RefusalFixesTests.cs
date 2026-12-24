@@ -157,6 +157,7 @@ public sealed class RefusalFixesTests : IDisposable
         Assert.True(RefusalFixes.CouldNotOpen.Length <= 200 && !RefusalFixes.CouldNotOpen.Contains((char)92));   // short and no path
         Assert.Contains("Start menu", RefusalFixes.CouldNotOpen, StringComparison.Ordinal);   // true: the installer makes one Start menu entry (docs\packaging-puddle-jumper.md)
         Assert.DoesNotContain("helper", RefusalFixes.CouldNotOpen, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(TrayModel.Close + " in the tray menu, then", RefusalFixes.CouldNotOpen, StringComparison.Ordinal);   // this copy is still open, and the Start menu would only show it again
     }
 
     [Fact]

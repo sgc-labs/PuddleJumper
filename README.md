@@ -38,8 +38,8 @@ It works on 64-bit Windows 10 and Windows 11, on an Intel or AMD processor. Inst
 - Lets every account on the PC start and stop sharing, and while it is on, see the numbers for today and this month. At most one account sees the rest, and the settings
 - Shows how many people you are helping and how much data it has used
 - Limits people at once, data each month and speed. There is no data limit until you set one
-- Pauses on battery or a metered connection
-- Keeps the people you help off your home network with a Windows Firewall rule
+- Pauses on battery or a limited-data connection
+- Keeps the people you help off your home network with a Windows Firewall rule, [with some exceptions](docs/for-it-departments.md#the-local-network)
 - Tells you when a new version is out
 
 It runs the Tor Project's own Snowflake library, unchanged. The sharing program does not browse or open your files.

@@ -28,8 +28,11 @@ internal static class RefusalFixes
     /// <summary>Where the installer is downloaded from: the releases of the project's own page (the same place the About window's source link goes).</summary>
     internal const string DownloadPage = AboutWindow.SourceOnline + "/releases";
 
-    /// <summary>What the person is told when the installed copy could not be started.</summary>
-    internal const string CouldNotOpen = "Puddle Jumper could not open the installed copy. Open it from the Start menu instead.";
+    /// <summary>
+    /// What the person is told when the installed copy could not be started. The copy that says it stays open, and the Start menu would only bring that one forward, so it is
+    /// closed first; closing its window alone leaves it in the tray.
+    /// </summary>
+    internal const string CouldNotOpen = "Puddle Jumper could not open the installed copy. Close Puddle Jumper in the tray menu, then open it from the Start menu.";
 
     /// <summary>
     /// Runs one helper operation behind the progress window, offering a fix if the helper is refused. Every button that needs the helper goes through here.
