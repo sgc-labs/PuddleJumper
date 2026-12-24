@@ -11,7 +11,7 @@ using Sgc.Shell.Design;
 namespace PuddleJumper.App.Tests.Design;
 
 /// <summary>
-/// The real main window the way a person gets it, and its record in the tests (the mock-up; <c>docs\design\main-states-*.png</c> is drawn from this real window since #121): in
+/// The real main window the way a person gets it, and its record in the tests (the mock-up): in
 /// every state the real window says what the mock-up says, so the record is true (the first review of the redesign found "Updated 10:42" in them where the real
 /// window said something else). With <c>PJ_DESIGN_OUT</c> set the real window's own pictures are written as <c>real-main-*.png</c>.
 /// </summary>

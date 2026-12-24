@@ -13,8 +13,7 @@ namespace PuddleJumper.App.Tests.Design;
 
 /// <summary>
 /// The About window and the progress window the way a person gets them, not only as mock-ups: held to the design's word budget, to the mock-up's
-/// own words, and drawn in the three colour sets. With <c>PJ_DESIGN_OUT</c> set the pictures are written as PNGs (the gallery's way), so what the real
-/// windows look like can be put beside <c>docs\design\dialogs-*.png</c>.
+/// own words, and drawn in the three colour sets. With <c>PJ_DESIGN_OUT</c> set the pictures are written as PNGs (the gallery's way).
 /// </summary>
 public sealed class RealAboutProgressTests
 {
@@ -410,8 +409,7 @@ public sealed class RealAboutProgressTests
     });
 
     /// <summary>
-    /// The kept pictures <c>docs\design\dialogs-*.png</c>: the same six cells in the same order as the gallery's mock-up sheet, but each is the
-    /// real window, with made-up data only. Set <c>PJ_DESIGN_OUT</c> to write them.
+    /// The real windows besides the main one, on one sheet, with made-up data only. Set <c>PJ_DESIGN_OUT</c> to write it.
     /// </summary>
     [Theory]
     [MemberData(nameof(Modes))]

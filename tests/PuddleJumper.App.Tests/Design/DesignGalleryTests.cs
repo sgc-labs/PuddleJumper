@@ -11,8 +11,8 @@ namespace PuddleJumper.App.Tests.Design;
 
 /// <summary>
 /// The design gallery: every component, and the real windows and the real tray menu, drawn in light, dark and high contrast, at
-/// 100% and, when pictures are written, at 150%. With <c>PJ_DESIGN_OUT</c> set to a folder the pictures are written there as PNGs (docs\design\ holds
-/// the kept ones); otherwise the tests only check that every picture draws. The mock-ups stay as the tests' record of what each window says
+/// 100% and, when pictures are written, at 150%. With <c>PJ_DESIGN_OUT</c> set to a folder the pictures are written there as PNGs;
+/// otherwise the tests only check that every picture draws. The mock-ups stay as the tests' record of what each window says
 /// (<see cref="RealMainPicturesTests"/>), but no picture is drawn from them: every window in a picture is the real one. The gallery is a test, never part of the app.
 /// </summary>
 public sealed partial class DesignGalleryTests
