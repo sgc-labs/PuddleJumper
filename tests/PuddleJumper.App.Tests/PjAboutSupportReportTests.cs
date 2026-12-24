@@ -328,6 +328,32 @@ public sealed class PjAboutSupportReportTests
         finally { Directory.Delete(dir, recursive: true); }
     });
 
+    /// <summary>A screen reader says the button as the keyboard comes back to it, and would cut short a sentence that came before.</summary>
+    [Theory]
+    [InlineData("saved", "Saved.")]
+    [InlineData("not saved", "The log file could not be saved there.")]
+    [InlineData("nothing to save", "Nothing to save.")]
+    public void TheResultIsSaidOnceTheKeyboardIsBackOnTheButton(string result, string begins) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        string dir = NewFolder();
+        try
+        {
+            if (result != "nothing to save") { PlaceLog(dir, Log); }
+            PjAbout w = Window(dir, _ => result == "saved" ? Path.Combine(dir, "mine.txt") : Path.Combine(dir, "no-such-folder", "mine.txt"), logsOff: result == "nothing to save");
+            Looks.ShowOutOfSight(w);
+            List<string> order = [];
+            w.AReport.IsEnabledChanged += (_, _) => { if (w.AReport.IsEnabled) { order.Add("the button is back"); } };
+            using (LiveRegion.Watch(told => { if (told == w.AReportState) { order.Add(w.AReportState.Text); } })) { Finish(w.SaveReportAsync()); }
+            Assert.Equal(2, order.Count);
+            Assert.Equal("the button is back", order[0]);
+            Assert.StartsWith(begins, order[1], StringComparison.Ordinal);
+            Assert.Same(w.AReport, Looks.Focused(w));
+            w.Close();
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    });
+
     [Fact]
     public void AFailedWriteIsToldAsASentence() => Sta.Run(() =>
     {

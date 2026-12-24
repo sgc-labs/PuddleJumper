@@ -339,21 +339,20 @@ public partial class AboutWindow : Window
     {
         AReport.IsEnabled = false;   // not twice at once
         ShowResult(null);   // what the last press came to is not left up beside the next
+        string cameTo;
         try
         {
             string version = VersionOf(typeof(AboutWindow).Assembly);
             DateTime now = UtcNow();
             string? report = await Task.Run(() => SupportReportFile.Make(_programDir, version, now, LogsAreOff, LogCheck, SharingPart));
             if (_closing.IsCancellationRequested) { return; }
-            if (report is null)
+            if (report is null) { cameTo = SupportReportFile.NothingBecauseOff; }
+            else
             {
-                ShowReportState(SupportReportFile.NothingBecauseOff);
-                return;
+                string? path = (ChooseFile ?? ChooseWithSaveBox)(SupportReportFile.SuggestedName);
+                if (path is null) { return; }   // they cancelled: nothing to say
+                cameTo = await Task.Run(() => SupportReportFile.Write(path, report));
             }
-            string? path = (ChooseFile ?? ChooseWithSaveBox)(SupportReportFile.SuggestedName);
-            if (path is null) { return; }   // they cancelled: nothing to say
-            string cameTo = await Task.Run(() => SupportReportFile.Write(path, report));
-            if (!_closing.IsCancellationRequested) { ShowReportState(cameTo); }
         }
         finally
         {
@@ -363,6 +362,8 @@ public partial class AboutWindow : Window
                 _ = AReport.Focus();   // keyboard focus stays on the button that was pressed
             }
         }
+        // Said last: a screen reader that says the button as the keyboard comes back to it would cut short a sentence that came before.
+        if (!_closing.IsCancellationRequested) { ShowReportState(cameTo); }
     }
 
     private string? ChooseWithSaveBox(string suggested)
