@@ -1,6 +1,6 @@
 # Puddle Jumper 0.9.2 (pre-release): release notes
 
-**Released 24 Dec 2026** as a pre-release. Everything between the two rules below is the text of the release page. Everything outside the rules is for whoever publishes it.
+Released 24 Dec 2026. The text between the two rules is the release page. The source of each sentence is in [an earlier version of this file](https://github.com/sgc-labs/PuddleJumper/blob/04dc34e96328acae03ee9ebcbf8853c252d630f4/docs/release-notes-puddle-jumper-0.9.2.md).
 
 ---
 
@@ -62,28 +62,3 @@ From 0.9.0 or the 0.8.0 beta, pausing on a metered connection stays off until yo
 Made by SGC Labs. Free software (GPL-3.0-or-later). Not made or endorsed by the Tor Project.
 
 ---
-
-## The sharing program
-
-It is the same Snowflake library as in 0.9.1, 2.15.4, unchanged. What is ours around it changed, so its own version is build 6 (it was 5):
-
-- A stop is kept in a file in its data folder, so sharing that was stopped starts stopped after a restart.
-- A save that keeps failing is written in its log once an hour at most, not every minute.
-
-An update puts it in place of the old one, so sharing that is on stops for a moment and anyone connected moves to another volunteer's computer.
-
-## For the person publishing: where each new or changed sentence comes from
-
-| Sentence or fact | Source |
-|---|---|
-| Installing gets sharing ready, and nothing is shared before Start sharing | `installer\Package.wxs`; `SnowflakeInstall`; `SnowflakeSetup.LeaveStopped` (#278) |
-| A stop lasts through a restart | `snowflake\host\choice.go` |
-| Every account can start and stop; at most one sees the numbers and settings | `ServiceSddl.EveryoneRule`; `SnowflakeLayoutRights` |
-| An update takes sharing along, and leaves it on or stopped, or stopped when it was removed | `SnowflakeUpdate.PlanForInstall`; `docs\packaging-puddle-jumper.md`, on an upgrade and the sharing program |
-| Removing asks once | `AppUninstall`; `installer\Package.wxs` |
-| What's new; Report a problem | `WhatsNew.cs`; `AboutWindow.xaml` (#308) |
-| Pausing on a metered connection stays off after an update from 0.9.0 | A settings file without the key never pauses (`docs\proxy-host-facts.md`, on metered connections) |
-| A Microsoft Entra account can't change the settings | `docs\for-it-departments.md`; `AppPeerRule.HasUserSidShape` |
-| The library is unchanged; build 6 | `snowflake\host\go.mod`; `hostVersion` in `snowflake\host\host.go` |
-| The security flaw in earlier versions | The security advisory GHSA-698x-rp5h-xprm |
-| Where it was tested | 0.9.1's sources, and 0.9.2's installer test, which passed on the published setup program in both virtual machines |
