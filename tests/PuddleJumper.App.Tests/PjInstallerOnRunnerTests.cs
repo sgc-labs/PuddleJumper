@@ -193,6 +193,16 @@ public sealed class PjInstallerOnRunnerTests : IDisposable
         Assert.Contains("if ($logged) { $why += @(Get-HelperLogProblem ", script, StringComparison.Ordinal);
     }
 
+    /// <summary>The release before this one leaves sharing as this one does; its helper's log is its own and is not judged. After every other step nothing runs.</summary>
+    [Fact]
+    public void TheReleaseBeforeIsHeldToWhatAnInstallLeaves()
+    {
+        string script = File.ReadAllText(Repo.File("tools/Test-InstallerOnRunner.ps1")).ReplaceLineEndings("\n");
+        Assert.Contains("if ($step.Expect -in 'installed', 'previous', 'upgraded') { $why += @(Get-SharingLeftProblem $expect $facts) }\n        elseif ($facts.running) {", script, StringComparison.Ordinal);
+        string[] judged = Judge("Get-RunnerPlan | Where-Object { $_.Expect -in 'installed', 'previous', 'upgraded' } | ForEach-Object { $_.Name }", new { });
+        Assert.Equal(["install-quiet", "repair-quiet", "previous-install", "upgrade-quiet"], judged);
+    }
+
     /// <summary>"No log" and "no settings" mean something only where the app keeps them.</summary>
     [Fact]
     public void TheLogAndTheSettingsAreLookedForWhereTheAppKeepsThem()

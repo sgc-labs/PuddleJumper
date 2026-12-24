@@ -180,7 +180,8 @@ foreach ($step in @(Get-RunnerPlan)) {
         $judged = Get-LifecycleStepResult $step $about $config $vmDir $env:COMPUTERNAME
         if ($judged.result -ne 'pass') { $why += [string]$judged.why }
         $logged = $expect -ceq 'ready' -and $step.Expect -in 'installed', 'upgraded'   # a step that leaves sharing ready: the helper's log is judged too
-        if ($step.Expect -in 'installed', 'upgraded') { $why += @(Get-SharingLeftProblem $expect $facts) }
+        # the release before this one too: since 0.9.2 an install gets sharing ready
+        if ($step.Expect -in 'installed', 'previous', 'upgraded') { $why += @(Get-SharingLeftProblem $expect $facts) }
         elseif ($facts.running) { $why += "$sharingProgram is running" }
         if ($logged) { $why += @(Get-HelperLogProblem $step.Category $start $facts) }
         if ($step.Category -eq 'repair') { $why += @(Get-RepairProblem $was $facts) }
