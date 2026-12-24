@@ -1578,4 +1578,25 @@ public sealed class SnowflakeInstallTests
         Assert.DoesNotContain("sc create", pc.Log);
         _ = new Win32Exception(5);
     }
+
+    /// <summary>A set-up that fails while its service will not stop: it says that not everything went back, nothing it left starts with Windows, and the next run puts it right.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ASetUpThatFailsAndCannotStopItsServiceIsPutRightByTheNextRun(bool madeAgain)
+    {
+        FakePc pc = madeAgain ? await ToBeMadeAgainAsync() : new();
+        string answers = pc.Answer;
+        (pc.Answer, pc.FailRemoveFolder) = ("it did not answer", !madeAgain);   // an older folder has to go first, so there the new one goes too
+        pc.FailCommand = "stop";
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.Equal(madeAgain ? ElevatedRunner.CouldNotFinish : ElevatedRunner.NotAllPutBack, r.Reason);   // with the old folder gone the next press finishes it
+        Assert.NotNull(pc.ServiceState);
+        Assert.Equal("demand", pc.StartType);
+        (pc.Answer, pc.FailRemoveFolder) = (answers, false);
+        pc.FailCommand = null;
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
+    }
 }
