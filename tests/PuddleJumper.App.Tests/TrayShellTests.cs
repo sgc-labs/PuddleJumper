@@ -64,7 +64,7 @@ public sealed class TrayShellTests
     [Fact]
     public void ShowAddsTheIconThenGivesItTheLatestTooltip() => Sta.Run(() =>
     {
-        using ShellTrayIcon icon = new();
+        using ShellTrayIcon icon = new(windows11: false);
         List<string> atTheAdd = [];
         (icon.Keeper.Taskbar, icon.Keeper.Answers, icon.InTray) = (() => 7, _ => true, _ => true);
         icon.AddToTray = _ => atTheAdd.Add(icon.Taskbar.TrayIcon.ToolTip);   // the add itself is not done: no icon goes into the real tray
@@ -243,7 +243,7 @@ public sealed class TrayShellTests
     [Fact]
     public void TheCardTakesThePlaceOfWindowsNote() => Sta.Run(() =>
     {
-        using ShellTrayIcon icon = new();
+        using ShellTrayIcon icon = new(windows11: false);
         nint bar = 7;
         List<bool> windowsTip = [];
         (icon.Keeper.Taskbar, icon.Keeper.Answers, icon.InTray) = (() => bar, _ => true, _ => true);
@@ -268,6 +268,24 @@ public sealed class TrayShellTests
         Assert.Equal([false, false], windowsTip);
         Assert.True(icon.IsThere);
         Assert.Same(holder, icon.Taskbar.TrayToolTip);
+    });
+
+    /// <summary>Windows 11 names the icon by the words of the add, and by the tip only while Windows may show it.</summary>
+    [Fact]
+    public void OnWindows11TheTipIsWindowsOwnUntilThePointerComes() => Sta.Run(() =>
+    {
+        using ShellTrayIcon icon = new(windows11: true);
+        List<(string, bool)> atTheAdd = [];
+        (icon.Keeper.Taskbar, icon.Keeper.Answers, icon.InTray) = (() => 7, _ => true, _ => true);
+        icon.AddToTray = i => atTheAdd.Add((i.TrayIcon.ToolTip, i.TrayIcon.UseStandardTooltip));
+        icon.SetToolTip("Puddle Jumper - Stopped");
+        icon.Show();
+        Assert.Equal([("Puddle Jumper", false)], atTheAdd);
+        Assert.Equal(("Stopped", true), (icon.AppliedToolTip, icon.Taskbar.TrayIcon.UseStandardTooltip));
+        icon.Taskbar.RaiseEvent(new RoutedEventArgs(TaskbarIcon.TrayMouseMoveEvent));
+        Assert.False(icon.Taskbar.TrayIcon.UseStandardTooltip);   // the card's turn
+        icon.SetToolTip("Puddle Jumper - Sharing");
+        Assert.Equal(("Sharing", false), (icon.AppliedToolTip, icon.Taskbar.TrayIcon.UseStandardTooltip));
     });
 
     /// <summary>Windows 10 tells of Enter and Space with a message of its own, Enter twice; Windows 11 with the mouse's.</summary>
