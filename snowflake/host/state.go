@@ -149,7 +149,7 @@ func NextPeriodStart(start time.Time, capDay int) time.Time {
 
 func NewLedger(now time.Time, capGB int64, capDay int) *Ledger {
 	l := &Ledger{capKB: capGB * 1000000}
-	l.t = Totals{Version: stateVersion, CapDay: capDay, PeriodStart: PeriodStart(now, capDay).Unix(), Day: now.Format("2006-01-02")}
+	l.t = Totals{Version: stateVersion, CapDay: capDay, PeriodStart: PeriodStart(now, capDay).Unix(), Day: now.Format(dayLayout)}
 	l.since, l.seen = now.Unix(), now.Unix()
 	l.made = &sinceRecord{Version: sinceVersion, Created: l.since, CapDay: l.t.CapDay, PeriodStart: l.t.PeriodStart, Day: l.t.Day}
 	l.from, l.pastDirty = l.t.Day, true
@@ -180,7 +180,7 @@ func (l *Ledger) roll(now time.Time) {
 		l.pastDirty = true
 	}
 	// YYYY-MM-DD strings compare in date order
-	if day := now.Format("2006-01-02"); day > l.t.Day {
+	if day := now.Format(dayLayout); day > l.t.Day {
 		l.noteSkip(l.t.Day, day, newPeriod)
 		l.t.DayInKB, l.t.DayOutKB, l.t.DayConn = 0, 0, 0
 		l.t.Day = day
@@ -251,7 +251,7 @@ func (l *Ledger) setCapDay(now time.Time, capDay int) {
 	// never before the period that holds the last day counted: a clock that is behind would otherwise
 	// release the cap once it is put right
 	last := time.Unix(l.t.PeriodStart, 0).In(now.Location())
-	if d, err := time.ParseInLocation("2006-01-02", l.t.Day, now.Location()); err == nil && d.After(last) {
+	if d, err := time.ParseInLocation(dayLayout, l.t.Day, now.Location()); err == nil && d.After(last) {
 		last = d
 	}
 	if floor := PeriodStart(last, capDay); start.Before(floor) {

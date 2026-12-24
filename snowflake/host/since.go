@@ -61,7 +61,7 @@ func sinceDay(r sinceRecord, loc *time.Location) (time.Time, bool) {
 		r.PeriodStart > r.Created || r.Created-r.PeriodStart > 32*24*3600 || !dayPattern.MatchString(r.Day) {
 		return time.Time{}, false
 	}
-	day, err := time.ParseInLocation("2006-01-02", r.Day, loc)
+	day, err := time.ParseInLocation(dayLayout, r.Day, loc)
 	return day, err == nil
 }
 
