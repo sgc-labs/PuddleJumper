@@ -15,8 +15,8 @@ using System.IO;
 namespace PuddleJumper.Setup;
 
 /// <summary>
-/// What a removal left of sharing on this PC. The app's helper deletes it, and Windows Installer hears nothing of what the helper could not do, so the setup looks for itself.
-/// Only whether the names are there: whose they are is written inside, where an ordinary account may not look.
+/// What a removal left of sharing on this PC. Windows Installer hears nothing of what the app's helper could not delete, so the setup looks
+/// for itself. Only whether the names are there: whose they are is written inside, where an ordinary account may not look.
 /// </summary>
 internal static class SharingLeftovers
 {
@@ -32,8 +32,8 @@ internal static class SharingLeftovers
     /// <summary>The same, for a folder of a test's.</summary>
     internal static IReadOnlyList<string> Read(string folder) => [.. new[] { folder, folder + KeptSuffix }.Where(IsThere)];
 
-    // The folder above is for administrators only, so for an ordinary account Directory.Exists says no to what is there. Asked for its attributes, Windows refuses what is there and
-    // finds nothing where nothing is. Anything else it says is no proof, so nothing is said of it.
+    // The folder above is for administrators only, so for an ordinary account Directory.Exists says no to what is there. Asked for its
+    // attributes, Windows refuses what is there and finds nothing where nothing is. Anything else it says is no proof.
     private static bool IsThere(string path)
     {
         try

@@ -7,12 +7,14 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// Takes away the Snowflake proxy Puddle Jumper set up, while Windows Installer removes the app (<see cref="SnowflakeOperations.UninstallRemoval"/>, reached only through
-/// <c>--remove-for-uninstall</c>, never the pipe): its service, its event log source, its speed limit, its home network block and its folder, each only if it is this proxy's.
-/// Nobody is asked and no account is named, so whose sharing it is is not asked either; only what is proved Puddle Jumper's is removed: by the folder's marker, or, for a
-/// set-up cut short before its folder was made, by the record set-up writes on the service. Sharing Chappa'ai set up is left as it is. Whose the service and
-/// the folder are is checked before anything is removed, and each thing beside them as its turn comes; when the folder is gone already (a removal cut short) what is left is still taken away.
-/// When the service cannot go, nothing else is touched: with its folder gone, any account could give it another program. After it, one thing that stays keeps nothing else.
+/// Takes away the Snowflake proxy Puddle Jumper set up, while Windows Installer removes the app
+/// (<see cref="SnowflakeOperations.UninstallRemoval"/>, reached only through <c>--remove-for-uninstall</c>, never the pipe): its service,
+/// its event log source, its speed limit, its home network block and its folder. Nobody is asked and no account is named, so only what is
+/// proved Puddle Jumper's is removed: by the folder's marker, or, for a set-up cut short before its folder was made, by the record set-up
+/// writes on the service. Sharing Chappa'ai set up is left as it is. Whose the service and the folder are is checked before anything is
+/// removed, and each thing beside them as its turn comes; when the folder is gone already (a removal cut short) what is left is still taken
+/// away. When the service cannot go, nothing else is touched: with its folder gone, any account could give it another program. After it,
+/// one thing that stays keeps nothing else.
 /// </summary>
 /// <param name="sc">The service manager: sc.exe for changes, Windows' own answers for reads.</param>
 /// <param name="events">The event log sources.</param>
@@ -22,9 +24,8 @@ namespace PuddleJumper.Core;
 /// <param name="delay">Waits (replaceable in tests).</param>
 /// <param name="limits">The PC's speed limits, or null to leave them.</param>
 /// <param name="blocks">The PC's home network blocks, or null to leave them.</param>
-/// <param name="records">
-/// The record set-up writes on the service it makes (<see cref="IServiceRecords"/>), which also counts as proof; null to accept only the marker.
-/// </param>
+/// <param name="records"> The record set-up writes on the service it makes (<see cref="IServiceRecords"/>), which also counts as proof;
+/// null to accept only the marker. </param>
 /// <param name="saved">What a set-up that failed kept beside the folder, taken away with it; null to leave it.</param>
 public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IProxyFiles files, string root, string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null,
     IHomeNetworkBlocks? blocks = null, IServiceRecords? records = null, IProxyKept? saved = null) : IRemovalOperation
@@ -96,10 +97,10 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
             if (_hasRoot)
             {
                 if (remove.Files.FolderProblem(remove.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
-                // Chappa'ai sets up a proxy with the same service, folder and kind, so only the marker's app line tells them apart.
-                // A folder is removed only when its marker proves it is Puddle Jumper's, or when it holds nothing at all: a setup cut short
-                // before its marker leaves it empty, and a removal takes the marker last. A marker that is there but cannot be read
-                // (too big, or others can write it) is not empty, so it is left as it is.
+                // Chappa'ai sets up a proxy with the same service, folder and kind, so only the marker's app line tells them apart. A
+                // folder with nothing at all in it goes too: a setup cut short before its marker leaves it empty, and a removal takes the
+                // marker last. A marker that cannot be read (too big, or others can write it) is not an empty folder, so it is left as it
+                // is.
                 string? marker = await MarkerAsync(ct).ConfigureAwait(false);
                 provenOurs = SnowflakeLayout.MarkerProvesPuddleJumper(marker, remove.Service);
                 if (!provenOurs && !(marker is null && remove.Files.IsEmpty(remove.Root))) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
