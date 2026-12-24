@@ -203,13 +203,18 @@ public sealed partial class SettingsWindowTests
         Sta.UseDispatcherContext();
         foreach (bool first in (ReadOnlySpan<bool>)[true, false])
         {
-            SettingsWindow w = Make(new Probe());
+            Probe p = new();
+            SettingsWindow w = Make(p);
             if (first) { w.ForStandardAccount(); w.AfterReset(); }
             else { w.AfterReset(); w.ForStandardAccount(); }
             Looks.ShowOutOfSight(w);
             Assert.False(w.AReset.IsVisible);
             Assert.Same(w.ATheme, Looks.Focused(w));
-            w.Close();
+            w.AOnTop.IsChecked = w.AOnTop.IsChecked != true;
+            Click(w.ASave);
+            Assert.True(Sta.Until(() => p.Closed));
+            Assert.Single(p.OnTopWrites);
+            Assert.Empty(p.Saved);
         }
     });
 

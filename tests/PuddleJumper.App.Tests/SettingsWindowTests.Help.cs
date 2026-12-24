@@ -3,6 +3,7 @@
 using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using Sgc.Core;
 using Sgc.Shell;
 
 namespace PuddleJumper.App.Tests;
@@ -45,6 +46,87 @@ public sealed partial class SettingsWindowTests
         Assert.Same(w.ATheme, Looks.Focused(w));
         Assert.Equal(string.Join(" ", w.AStandardNote.Text.Split((char[])[(char)13, (char)10], StringSplitOptions.RemoveEmptyEntries)), Help(w.ATheme));
         Assert.Equal(string.Empty, Help(w.AKeepLogs));   // it has no button that deletes logs
+        w.Close();
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CloseIsOffWhileASaveIsUnderWayAndBackAfterOneThatFails(bool throws) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        SettingsWindow w = SharingRead(Make(new Probe(), Now with { CapGB = 100 }, speed: 8));
+        TaskCompletionSource<ElevatedOutcome> answer = new();
+        w.RunSave = _ => answer.Task;
+        Looks.ShowOutOfSight(w);
+        w.AGB.Text = "200";
+        Assert.True(w.AClose.IsEnabled);
+        Click(w.ASave);
+        Assert.True(Sta.Until(() => w.IsBusy && !w.ASave.IsEnabled));
+        Assert.False(w.AClose.IsEnabled);
+        if (throws) { answer.SetException(new InvalidOperationException()); }
+        else { answer.SetResult(new ElevatedOutcome(new ElevatedResult(false, "It did not work.", Undone: true), Declined: false)); }
+        Assert.True(Sta.Until(() => !w.IsBusy));
+        Assert.True(w.AClose.IsEnabled);
+        w.Close();
+    });
+
+    /// <summary>The progress window still holds Settings, all of it off, when a save that failed is over: what can be used after that is not read from what is off then.</summary>
+    [Fact]
+    public void TheBoxesCanBeUsedAfterASaveThatFailed() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        SettingsWindow w = SharingRead(Make(new Probe(), Now with { CapGB = 100 }, speed: 8));
+        UIElement all = (UIElement)w.Content;
+        w.RunSave = _ =>
+        {
+            all.IsEnabled = false;
+            return Task.FromResult(new ElevatedOutcome(new ElevatedResult(false, "It did not work.", Undone: true), Declined: false));
+        };
+        Looks.ShowOutOfSight(w);
+        System.Windows.Media.Brush[] Inks() => [w.AThemeLabel.Foreground, w.ADayLabel.Foreground, w.AGBUnit.Foreground, w.ASpeedUnit.Foreground];
+        System.Windows.Media.Brush[] before = Inks();
+        w.AGB.Text = "200";
+        Click(w.ASave);
+        Assert.True(Sta.Until(() => !w.IsBusy && w.AProblem.Visibility == Visibility.Visible));
+        all.IsEnabled = true;
+        Assert.True(w.ASpeed.IsEnabled);
+        Assert.Equal(before, Inks());
+        w.Close();
+    });
+
+    [Fact]
+    public void TheSameWrongNumberTypedAgainIsSaidAgain() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        SettingsWindow w = Make(new Probe(), Now with { CapGB = 100 });
+        Looks.ShowOutOfSight(w);
+        List<UIElement> said = [];
+        using (LiveRegion.Watch(said))
+        {
+            foreach (string typed in (ReadOnlySpan<string>)["0", "5", "0"]) { w.AGB.Text = typed; }
+        }
+        Assert.Equal(2, said.Count(e => e == w.AGBErrorText));
+        w.Close();
+    });
+
+    /// <summary>Save looks first whether this copy was replaced; a number made wrong during that look is said, and the window does not close as if there were nothing to save.</summary>
+    [Fact]
+    public void ANumberMadeWrongWhileSaveLooksKeepsTheWindowOpen() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new();
+        SettingsWindow w = Make(p, Now with { CapGB = 100 });
+        Looks.ShowOutOfSight(w);
+        w.AGB.Text = "200";
+        p.Version.Hold = new();
+        Click(w.ASave);
+        w.AGB.Text = string.Empty;
+        p.Version.Hold.SetResult(false);
+        Assert.True(Sta.Until(() => !w.IsBusy && Looks.Focused(w) == w.AGB));
+        Assert.False(p.Closed);
+        Assert.Empty(p.Saved);
+        Assert.Equal(Visibility.Visible, w.AGBError.Visibility);
         w.Close();
     });
 

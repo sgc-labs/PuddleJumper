@@ -197,6 +197,7 @@ public partial class SettingsWindow : Window
         Sync();
         ShowMetered();
         AReset.Visibility = Visibility.Collapsed;   // it asks for a save this account cannot make
+        _form.AfterReset = false;
         FocusManager.SetFocusedElement(this, ATheme);   // the first thing that can be changed
     }
 
@@ -448,18 +449,23 @@ public partial class SettingsWindow : Window
 
     private static string HelperPath => System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
 
+    private bool PeopleOn => !_standard && !_replaced && ALimitPeople.IsChecked == true;
+
+    private bool MonthOn => !_standard && !_replaced && ALimitMonth.IsChecked == true;
+
+    private bool SpeedOn => !_standard && !_replaced && SpeedUsable && ALimitSpeed.IsChecked == true;
+
     private void Sync()
     {
-        APeople.IsEnabled = ALimitPeople.IsChecked == true;
-        AGB.IsEnabled = ALimitMonth.IsChecked == true;
-        ADay.IsEnabled = ALimitMonth.IsChecked == true;
-        ASpread.IsEnabled = ALimitMonth.IsChecked == true;
+        // Never worked out from what IsEnabled says: while another window holds this one, that is false for all of it.
+        APeople.IsEnabled = PeopleOn;
+        AGB.IsEnabled = ADay.IsEnabled = ASpread.IsEnabled = MonthOn;
         ShowSpreadNote();
         ADeleteLogs.IsEnabled = !_busy && !_replaced && !SaveWaits && AKeepLogs.IsChecked != true;   // deleting is for logs that are off: while they are kept Puddle Jumper is writing them
         ADeleteLogsNote.Visibility = AKeepLogs.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         if (_standard || _replaced)
         {
-            ALimitPeople.IsEnabled = APeople.IsEnabled = ALimitMonth.IsEnabled = AGB.IsEnabled = ADay.IsEnabled = ASpread.IsEnabled = false;
+            ALimitPeople.IsEnabled = ALimitMonth.IsEnabled = false;
             APause.IsEnabled = AKeepLogs.IsEnabled = false;
             ADeleteLogsNote.Visibility = Visibility.Collapsed;   // there is no button for it to explain
         }
@@ -469,10 +475,10 @@ public partial class SettingsWindow : Window
             ATheme.IsEnabled = AOnTop.IsEnabled = ASignIn.IsEnabled = ACheckReleases.IsEnabled = AMetered.IsEnabled = false;
             ASave.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = false;
         }
-        AThemeLabel.SetResourceReference(TextBlock.ForegroundProperty, ATheme.IsEnabled ? "Brand.Text" : "Brand.TextDisabled");
-        ADayLabel.SetResourceReference(TextBlock.ForegroundProperty, ADay.IsEnabled ? "Brand.Text" : "Brand.TextDisabled");   // the box's own words are greyed with it, as a switch's are
-        APeopleUnit.SetResourceReference(TextBlock.ForegroundProperty, APeople.IsEnabled ? "Brand.TextSecondary" : "Brand.TextDisabled");   // and so is each box's unit
-        AGBUnit.SetResourceReference(TextBlock.ForegroundProperty, AGB.IsEnabled ? "Brand.TextSecondary" : "Brand.TextDisabled");
+        AThemeLabel.SetResourceReference(TextBlock.ForegroundProperty, !_replaced ? "Brand.Text" : "Brand.TextDisabled");
+        ADayLabel.SetResourceReference(TextBlock.ForegroundProperty, MonthOn ? "Brand.Text" : "Brand.TextDisabled");   // the box's own words are greyed with it, as a switch's are
+        APeopleUnit.SetResourceReference(TextBlock.ForegroundProperty, PeopleOn ? "Brand.TextSecondary" : "Brand.TextDisabled");   // and so is each box's unit
+        AGBUnit.SetResourceReference(TextBlock.ForegroundProperty, MonthOn ? "Brand.TextSecondary" : "Brand.TextDisabled");
         ShowSpeed();
         _ = ShowFieldErrors();   // a switch turned off takes its box's problem with it; one turned on may bring one
     }
@@ -564,8 +570,8 @@ public partial class SettingsWindow : Window
             ASpeed.Text = _speedWas.Mbit;
         }
         ALimitSpeed.IsEnabled = usable && !_standard && !_replaced;
-        ASpeed.IsEnabled = ALimitSpeed.IsEnabled && ALimitSpeed.IsChecked == true;
-        ASpeedUnit.SetResourceReference(TextBlock.ForegroundProperty, ASpeed.IsEnabled ? "Brand.TextSecondary" : "Brand.TextDisabled");
+        ASpeed.IsEnabled = SpeedOn;
+        ASpeedUnit.SetResourceReference(TextBlock.ForegroundProperty, SpeedOn ? "Brand.TextSecondary" : "Brand.TextDisabled");
         string note = _speedKnown ? ProgramNote : _speedComes ? string.Empty : SpeedUnknownText;
         ASpeedUnknown.Text = note;
         ASpeedUnknown.Visibility = note.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -650,13 +656,13 @@ public partial class SettingsWindow : Window
     {
         bool looks = !_standard && !_replaced && !ReadFormQuietly();
         TextBox? first = null;
-        foreach ((TextBox box, FrameworkElement row, TextBlock text, string? problem) in new (TextBox, FrameworkElement, TextBlock, string?)[]
+        foreach ((TextBox box, bool on, FrameworkElement row, TextBlock text, string? problem) in new (TextBox, bool, FrameworkElement, TextBlock, string?)[]
         {
-            (APeople, APeopleError, APeopleErrorText, _form.PeopleProblem), (AGB, AGBError, AGBErrorText, _form.MonthProblem),
-            (ADay, ADayError, ADayErrorText, _form.DayProblem), (ASpeed, ASpeedError, ASpeedErrorText, _form.SpeedProblem),
+            (APeople, PeopleOn, APeopleError, APeopleErrorText, _form.PeopleProblem), (AGB, MonthOn, AGBError, AGBErrorText, _form.MonthProblem),
+            (ADay, MonthOn, ADayError, ADayErrorText, _form.DayProblem), (ASpeed, SpeedOn, ASpeedError, ASpeedErrorText, _form.SpeedProblem),
         })
         {
-            bool here = looks && problem is not null && box.IsEnabled;
+            bool here = looks && problem is not null && on;
             InputError.SetHasError(box, here);
             AutomationProperties.SetHelpText(box, here ? CannotSaveYet + " " + problem : _boxHelp[box]);
             bool opening = here && row.Visibility != Visibility.Visible;
@@ -667,7 +673,7 @@ public partial class SettingsWindow : Window
                 row.BringIntoView();   // a person typing at the bottom of the choices sees what is wrong with the number they are typing
             }
             if (!here) { continue; }
-            LiveRegion.Say(text, problem!, always: announce && first is null);
+            LiveRegion.Say(text, problem!, always: opening || (announce && first is null));
             first ??= box;
         }
         _invalid = first is not null;
@@ -879,6 +885,7 @@ public partial class SettingsWindow : Window
     {
         if (_busy || SaveWaits || (!_standard && !ReadForm())) { return; }   // a standard account's form is left as read: only its own choices are saved
         if ((deleteKept || _form.Changes() is not null) && await StopIfReplacedAsync()) { return; }   // nothing to change, nothing to stop for
+        if (!_standard && !ReadForm()) { return; }   // the boxes could be changed during that look
         _form.DeleteKept = false;
         if (deleteKept)
         {
@@ -1102,6 +1109,7 @@ public partial class SettingsWindow : Window
         _ifThrown = new ElevatedResult(false, ElevatedRunner.CouldNotGoAhead, Undone: true);
         IInputElement? had = FocusManager.GetFocusedElement(this);   // a disabled button loses the keyboard; it is given back after
         ASave.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = ADeleteLogs.IsEnabled = false;
+        AClose.IsEnabled = false;   // a change that is starting is not dropped by a press meant for one that is done; the title bar still closes the window
         ClearStatus();   // what was said about the last try is not about this one
         try { await work(); }
         catch (OperationCanceledException)
@@ -1127,7 +1135,7 @@ public partial class SettingsWindow : Window
             _busy = false;
             if (!_closed.IsCancellationRequested)
             {
-                ASave.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = true;
+                ASave.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = AClose.IsEnabled = true;
                 Sync();   // the button that deletes logs is on only while logs are off
                 // the button that was pressed, or Save when it is gone (the update was done), or the new version's button: the keyboard stays in the window
                 RefusalFixes.FocusAfterProgress(this, () => had is UIElement { IsVisible: true, IsEnabled: true } element ? element : _replaced ? AOpenNew : ASave);
