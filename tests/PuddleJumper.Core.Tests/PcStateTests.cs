@@ -40,6 +40,42 @@ public sealed class PcStateTests
         Assert.Equal(FirewallOff.No, WindowsPcState.OffOf(Wall(Two, off: Two), p => new(p == Home, true), () => false));
     }
 
+    /// <summary>A firewall that stays off is not looked into every half minute: the two slow questions are asked again after five minutes, or once Windows' quick answer changes.</summary>
+    [Fact]
+    public void AFirewallThatStaysOffIsAskedAboutNowAndThen()
+    {
+        long clock = 1000;
+        int asked = 0;
+        bool? on = false, another = true;
+        KeptFirewallAnswer kept = new(() => clock);
+        FirewallOff Look(FirewallState? wall) => kept.Of(wall, _ => { asked++; return new(on, true); }, () => another);
+        FirewallState off = Wall(off: FirewallProfiles.Private);
+
+        Assert.Equal(FirewallOff.AnotherIsOn, Look(off));
+        clock += 299_999;
+        another = false;
+        Assert.Equal((FirewallOff.AnotherIsOn, 1), (Look(Wall(off: FirewallProfiles.Private)), asked));   // the same answer, read again
+        clock += 1;
+        Assert.Equal((FirewallOff.Off, 2), (Look(off), asked));
+        Assert.Equal((FirewallOff.No, 2), (Look(Wall()), asked));                        // turned on: seen at the next look, with nothing slow asked
+        Assert.Equal((FirewallOff.Off, 3), (Look(off), asked));
+        Assert.Equal(FirewallOff.Off, Look(Wall(FirewallProfiles.Public, off: FirewallProfiles.Public)));   // another network
+        Assert.Equal(4, asked);
+
+        // an answer Windows did not give in full is not kept: its Security Center starts a while after Windows
+        another = null;
+        Assert.Equal((FirewallOff.OffAndNoMoreKnown, 5), (Look(off), asked));
+        another = true;
+        Assert.Equal((FirewallOff.AnotherIsOn, 6), (Look(off), asked));
+        clock += 300_000;
+        on = null;
+        Assert.Equal((FirewallOff.No, 7), (Look(off), asked));
+        on = true;                                                                       // a policy turns it on: that is an answer
+        Assert.Equal((FirewallOff.No, 8), (Look(off), asked));
+        Assert.Equal((FirewallOff.No, 8), (Look(off), asked));
+        Assert.Equal((FirewallOff.No, 8), (Look(null), asked));
+    }
+
     /// <summary>Windows' own firewall is told by its settings program, not by its name, which Windows translates.</summary>
     [Fact]
     public void OnlyAnotherMakersFirewallThatIsOnCountsAsAnother()
@@ -170,14 +206,18 @@ public sealed class PcStateTests
     public void ThisPcIsReadWithoutAnAdministrator()
     {
         Assert.NotEmpty(WindowsPcState.Rules(all: true));                                          // every Windows has firewall rules
-        Assert.NotNull(WindowsPcState.Active(FirewallProfiles.Public).On);
+        ActiveProfile inForce = WindowsPcState.Active(FirewallProfiles.Public);
+        Assert.NotNull(inForce.On);
+        Assert.NotNull(inForce.UsesLocalRules);                   // the setting itself is usually "not configured", which would never name a rule: what is in force says yes or no
         Assert.Equal(WindowsPcState.Way.There, WindowsPcState.Route(System.Net.IPAddress.Loopback));
         if (new WindowsServiceQuery().Status("wscsvc") is { State: 4 }) { Assert.NotNull(WindowsPcState.AnotherFirewallIsOn()); }   // Windows Server has no Security Center
         PcState calm = WindowsPcState.Read(failing: false);
         Assert.False(calm.Offline);                               // looked for only while sharing is failing
         Assert.Equal(default, calm.Blocked);
         Assert.True(Enum.IsDefined(WindowsPcState.Proxy()));
-        Assert.NotNull(WindowsPcState.Read(failing: true));
+        PcState failing = WindowsPcState.Read(failing: true);
+        Assert.Equal(calm.Firewall, failing.Firewall);            // the reason is looked for besides
+        Assert.True(!failing.Offline || failing.Blocked == default);   // no rule is looked for on a PC with no network
     }
 
     // ---- what is said ----
@@ -206,7 +246,14 @@ public sealed class PcStateTests
             Assert.Equal(new PcNotice("Windows Firewall is off.", NoticeAction.FirewallSettings), said.Notice);
             bool failing = PcNotices.Failing(r) != FailingTraffic.None;
             Assert.Equal(failing ? plain.More + "\r\n\r\n" + PcNotices.FirewallOffMore : PcNotices.FirewallOffMore + "\r\n\r\n" + plain.More, said.More);   // what is wrong comes first
-            Assert.Equal(new PcNotice("Windows Firewall is off.", NoticeAction.None), Say(r, off, canApprove: false).Notice);   // turning it on needs an administrator
+            SnowflakeSummary standard = Say(r, off, canApprove: false);   // turning it on needs an administrator: no button, and who can
+            Assert.Equal(new PcNotice("Windows Firewall is off.", NoticeAction.None), standard.Notice);
+            Assert.Contains(PcNotices.FirewallOffMore + " " + SnowflakeSummary.AskAnAdministrator, standard.More, StringComparison.Ordinal);
+            Assert.DoesNotContain(SnowflakeSummary.AskAnAdministrator, said.More, StringComparison.Ordinal);
+            foreach (FirewallOff nothingToDo in new[] { FirewallOff.AnotherIsOn, FirewallOff.OffAndNoMoreKnown })
+            {
+                Assert.DoesNotContain(SnowflakeSummary.AskAnAdministrator, Say(r, new() { Firewall = nothingToDo }, canApprove: false).More, StringComparison.Ordinal);   // it may be meant to be so
+            }
             Assert.Equal(new PcNotice("Windows Firewall is off.", NoticeAction.None), Say(r, new() { Firewall = FirewallOff.OffAndNoMoreKnown }).Notice);   // it may be another firewall that is meant to be on
             SnowflakeSummary calm = Say(r, another);
             Assert.Equal(new PcNotice("Windows Firewall is off.", NoticeAction.None), calm.Notice);   // on purpose, and Windows' page has nothing to turn on
@@ -242,6 +289,7 @@ public sealed class PcStateTests
             Assert.Equal((NoticeAction.FirewallRules, null), (said.Fix, said.Notice));
             SnowflakeSummary other = Say(r, pc, canApprove: false);
             Assert.Equal((said.Headline, NoticeAction.None, null), (other.Headline, other.Fix, other.Notice));   // still something to put right, by somebody else
+            Assert.Equal(said.More + " " + SnowflakeSummary.AskAnAdministrator, other.More);
         }
         foreach ((SnowflakeReading r, PcState pc) in new[] { (Reading(broker: false), udp), (Reading(unopened: 6), tcp), (Reading(unopened: 5), udp), (Reading(), tcp), (Reading(people: 1, broker: false), tcp) })
         {

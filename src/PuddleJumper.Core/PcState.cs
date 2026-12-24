@@ -92,7 +92,7 @@ public static class PcNotices
     /// <param name="reading">The reading it is of, or null where this account sees no numbers.</param>
     /// <param name="sharing">Sharing is on, as far as anyone can tell.</param>
     /// <param name="pc">What Windows says about this PC.</param>
-    /// <param name="canApprove">Whether this account can change the firewall: one that cannot is given no button for it.</param>
+    /// <param name="canApprove">Whether this account can change the firewall: one that cannot is given no button for it, and is told who can.</param>
     public static SnowflakeSummary Apply(SnowflakeSummary summary, SnowflakeReading? reading, bool sharing, PcState pc, bool canApprove)
     {
         ArgumentNullException.ThrowIfNull(summary);
@@ -105,15 +105,17 @@ public static class PcNotices
         }
         if (failing switch { FailingTraffic.Tcp => pc.Blocked.Tcp, FailingTraffic.Udp => pc.Blocked.Udp, _ => null } is { } rule)
         {
-            return summary with { Headline = BlockedHeadline, Line = SnowflakeSummary.NoNewPeople, More = BlockedMore(rule), Fix = canApprove ? NoticeAction.FirewallRules : NoticeAction.None };
+            return summary with { Headline = BlockedHeadline, Line = SnowflakeSummary.NoNewPeople, More = Who(BlockedMore(rule)), Fix = canApprove ? NoticeAction.FirewallRules : NoticeAction.None };
         }
         return pc.Firewall switch
         {
-            FirewallOff.Off => Off(FirewallOffMore, canApprove ? NoticeAction.FirewallSettings : NoticeAction.None),
+            FirewallOff.Off => Off(Who(FirewallOffMore), canApprove ? NoticeAction.FirewallSettings : NoticeAction.None),
             FirewallOff.OffAndNoMoreKnown => Off(FirewallOffMore, NoticeAction.None),
             FirewallOff.AnotherIsOn => Off(AnotherFirewallMore, NoticeAction.None),
             _ => summary,
         };
+
+        string Who(string more) => canApprove ? more : more + " " + SnowflakeSummary.AskAnAdministrator;   // there is something to put right, and not by this account
 
         SnowflakeSummary Off(string more, NoticeAction action) => summary with
         {

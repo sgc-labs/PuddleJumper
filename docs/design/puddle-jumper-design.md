@@ -205,6 +205,8 @@ The words of each state are in `SnowflakeSummary`. This is when each is said, wh
 | Snowflake is missing | the program is not at its name. Start sharing puts it back from Puddle Jumper's copy, or, with no copy, the person installs again | Start sharing, or Open the download page |
 | Blocked by your antivirus | Windows answered a start with "virus infected". A missing program comes first | Open Windows Security, and Check again |
 | Connections are failing | the last 6 people in a row could not connect, the Tor Project's servers answer, and nobody is connected | Stop sharing |
+| This PC is offline | sharing is on, a Tor Project server does not answer, nobody is connected, and Windows has no way out over IPv4 and none over IPv6. A web filter alone never makes it say so. It comes before a rule | Stop sharing, and Open network settings |
+| Blocked by Windows Firewall | nobody is connected, and a rule made on this PC stops the kind of traffic that is failing, for the sharing program or for every program, on every network this PC is on. Learn more names the rule. An account that cannot change it gets no link, and Learn more says who can | Stop sharing, and Open firewall settings |
 | Something went wrong | a run could not start. Nobody is connected in it | Stop sharing |
 | Needs an update | this version does not know the state it was told | Open the download page |
 
@@ -215,6 +217,8 @@ The words of each state are in `SnowflakeSummary`. This is when each is said, wh
 **A stricter router is a note, not a warning.** The dot stays the working one. The note is left out of the warnings, since it says that nothing needs changing.
 
 **While sharing works,** Learn more says `Stop sharing while a VPN is connected. Press Start sharing afterwards.` The app does not look for a VPN, so it says this to everyone. Then: "Your firewall may show addresses you do not know. Many are people you are helping." "Many", not "all": the servers sharing uses are among them.
+
+**Windows Firewall is off.** is a notice beside the state, not a state: sharing is as well as it was, but the rule that keeps people off the home network does nothing. It is said while sharing is on and the firewall is off for every network this PC is on. An administrator gets Open firewall settings, and another account is told who can turn it on. Where another maker's firewall is on, or Windows does not say, there is no button and nobody is asked for anything.
 
 **The figures.** A tile says what it counts and for how long, so a number is never without its unit and never reads as people connected now. It counts connections, not people: one person can make several. Those open now are counted too, so a tile never shows fewer than "Helping 3 people". When one ends, the tiles can be one lower for up to 10 seconds. "This month" starts on the day the data limit does. A PC set up later says "since 5 Dec".
 

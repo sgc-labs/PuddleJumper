@@ -19,6 +19,36 @@ internal sealed record FirewallRule(string Name, bool Enabled, int Direction, in
 internal readonly record struct ActiveProfile(bool? On, bool? UsesLocalRules);
 
 /// <summary>
+/// Keeps the answer of <see cref="WindowsPcState.OffOf"/> for five minutes. Behind it are two slow questions, and a firewall that is off, for another maker's say, stays off: they would be
+/// asked at every look. An answer is kept only while Windows' quick one is the same, so a firewall that is turned on again is seen at the next look, and only when every question was answered.
+/// </summary>
+/// <param name="clock">Milliseconds that only go forward.</param>
+internal sealed class KeptFirewallAnswer(Func<long> clock)
+{
+    private const long KeptFor = 5 * 60 * 1000;
+
+    private readonly Lock _gate = new();
+    private FirewallState? _wall;
+    private FirewallOff _answer;
+    private long _until = long.MinValue;
+
+    public FirewallOff Of(FirewallState? wall, Func<FirewallProfiles, ActiveProfile> active, Func<bool?> another)
+    {
+        lock (_gate)
+        {
+            if (clock() < _until && wall == _wall) { return _answer; }
+            bool told = true;
+            _answer = WindowsPcState.OffOf(
+                wall,
+                kind => { ActiveProfile inForce = active(kind); told &= inForce.On is not null; return inForce; },
+                () => { bool? on = another(); told &= on is not null; return on; });
+            (_wall, _until) = (wall, told ? clock() + KeptFor : long.MinValue);
+            return _answer;
+        }
+    }
+}
+
+/// <summary>
 /// Reads <see cref="PcState"/> from Windows. It needs no administrator, changes nothing and sends nothing. What Windows does not say, or does not say for certain, is left out.
 /// </summary>
 public static class WindowsPcState
@@ -30,12 +60,14 @@ public static class WindowsPcState
     public static PcState Read(bool failing)
     {
         FirewallState? wall = WindowsHomeNetworkBlocks.ReadState();
-        FirewallOff off = OffOf(wall, Active, AnotherFirewallIsOn);
+        FirewallOff off = Kept.Of(wall, Active, AnotherFirewallIsOn);
         if (!failing) { return new PcState { Firewall = off }; }
         // addresses kept for documentation (RFC 5737, RFC 3849): only the way there is looked up
         if (IsOffline(Route(IPAddress.Parse("203.0.113.1")), Route(IPAddress.Parse("2001:db8::1")), Connectivity(), Proxy())) { return new PcState { Offline = true, Firewall = off }; }
         return new PcState { Firewall = off, Blocked = BlockedNow(RulesForNow, rules => BlockedOf(wall, Active, rules, Path.Combine(SnowflakeProxy.RootPath, SnowflakeLayout.ExeName), SnowflakeProxy.ServiceName)) };
     }
+
+    private static readonly KeptFirewallAnswer Kept = new(() => Environment.TickCount64);
 
     /// <summary>What blocks sharing, by rules read just now: a rule read before is named only while it is there, as the person may have just taken it away.</summary>
     /// <param name="rulesForNow">The rules, read again whatever is kept when asked to; and whether they are ones read before.</param>
