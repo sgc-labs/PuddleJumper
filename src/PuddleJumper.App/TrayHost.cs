@@ -139,13 +139,15 @@ internal sealed class TrayHost : ITrayHost
     {
         if (_asking || _disposed) { return; }
         _asking = true;
+        // cancelled by Dispose, so it answers "gone?" after each await
+        CancellationToken stop = _stop.Token;
         try
         {
             SnowflakeReading? reading = null;
-            try { reading = await _parts.Read(_stop.Token); }
+            try { reading = await _parts.Read(stop); }
             catch (OperationCanceledException) { return; }
             catch (Exception) { /* a poll that fails in some unexpected way is no reading */ }
-            if (_disposed) { return; }
+            if (stop.IsCancellationRequested) { return; }
             if (reading is not null) { _knownThere = _stoppedInGrace = false; }   // it answered: if it stops answering, whether it is still there is a new question
             if (_startsSeen != _status.StartsAccepted) { _startsSeen = _status.StartsAccepted; _knownThere = false; _probedAt = DateTimeOffset.MinValue; }   // or "Did not stay on" could be said of one that runs
             if (_stoppedInGrace && !_status.InSignInGrace(_now())) { _stoppedInGrace = _knownThere = false; }   // or "Start sharing" could be offered for one that has started since
@@ -155,17 +157,17 @@ internal sealed class TrayHost : ITrayHost
             {
                 _probedAt = _now();   // no answer: is it that sharing is not set up on this PC at all?
                 ControlResult probed = ControlResult.Failed;
-                try { probed = await probe(_stop.Token); }
+                try { probed = await probe(stop); }
                 catch (OperationCanceledException) { return; }
                 catch (Exception) { /* not told: it stays as it was */ }
                 ServiceDetails details = ServiceDetails.None;
                 if (_parts.Details is { } more)
                 {
-                    try { details = await more(probed, _stop.Token); }
+                    try { details = await more(probed, stop); }
                     catch (OperationCanceledException) { return; }
                     catch (Exception) { /* nothing more is known */ }
                 }
-                if (_disposed) { return; }
+                if (stop.IsCancellationRequested) { return; }
                 if (probed is ControlResult.Done or ControlResult.Paused or ControlResult.NotRunning or ControlResult.Changing) { _status.NoteDetails(details); }
                 // Only "not installed" is reported from a stopped service. A service set to start after Windows looks stopped for its first minutes,
                 // so the tray keeps showing "Checking" then rather than offer a Start it may not need. One a person stopped, or that is switched off, does not start by itself.
@@ -177,9 +179,9 @@ internal sealed class TrayHost : ITrayHost
                 {
                     _stoppedInGrace = _status.InSignInGrace(_now());
                     if (_status.IsServiceUp || details.SwitchedOff || details.NoIdentity || details.Stop is { There: true }) { _status.NoteStopped(true, details.StartsSoon); }   // it was said to be up and is not: that must not stay said
-                    await LookAtProgramAsync(_stop.Token);   // stopped may be a program that is gone; asked as seldom as the probe itself
+                    await LookAtProgramAsync(stop);   // stopped may be a program that is gone; asked as seldom as the probe itself
                 }
-                if (_disposed) { return; }
+                if (stop.IsCancellationRequested) { return; }
                 // Once Windows gives a firm answer (stopped, or no right to ask), stop probing until something makes it a new question:
                 // a reading comes and goes, a Start is accepted, the first minutes end, or the service is said to be up. This avoids asking
                 // the service manager every 30 seconds for a service that stays stopped. Removing sharing through Puddle Jumper says

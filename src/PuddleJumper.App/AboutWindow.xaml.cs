@@ -75,9 +75,13 @@ public partial class AboutWindow : Window
         _start = start;
         _programDir = programDir;
         _prefersStill = prefersStill;
-        CancellationTokenSource closing = new();   // as the main window's: cancelled once, when the window closes, and left to the collector after
+        CancellationTokenSource closing = new();
         _closing = closing.Token;
-        _close = closing.Cancel;
+        _close = () =>
+        {
+            closing.Cancel();
+            closing.Dispose();
+        };
         _found = (_, _) => ShowNewer();
         _news.Found += _found;
         _motionChanged = OnSystemParameterChanged;

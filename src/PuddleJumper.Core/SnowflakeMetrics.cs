@@ -325,7 +325,7 @@ public static partial class SnowflakeMetrics
         values.TryGetValue(name, out double v) ? (v <= 0 ? 0 : v >= long.MaxValue ? long.MaxValue : (long)v) : 0;
 
     private static bool? Flag(Dictionary<string, double> values, string name) =>
-        values.TryGetValue(name, out double v) ? (v >= 1 ? true : v == 0 ? false : null) : null;
+        values.TryGetValue(name, out double v) ? v switch { >= 1 => true, 0 => false, _ => null } : null;
 
     private static DateTimeOffset? Time(Dictionary<string, double> values, string name) =>
         values.TryGetValue(name, out double v) && v > 0 && v < 253402300799 ? DateTimeOffset.FromUnixTimeSeconds((long)v) : null;

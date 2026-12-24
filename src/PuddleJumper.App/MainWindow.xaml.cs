@@ -624,6 +624,9 @@ public partial class MainWindow : Window
 
     private async void OnSettings(object sender, RoutedEventArgs e) => await OpenSettingsAsync();
 
+    // another press or the tray may have got in while Settings waited for an answer
+    private bool TakenWhileAsking() => _acting || _settingsOpen || _closed.IsCancellationRequested || BringProgressForward();
+
     /// <summary>
     /// Opens Settings from the window or the tray menu, never twice and not while a button press is working; brings a run's progress window forward instead when one is up.
     /// Settings is offered only where there are settings this account may see, by the tray menu's rule (<see cref="SettingsOffered"/>).
@@ -638,7 +641,7 @@ public partial class MainWindow : Window
             if (!unknown) { return; }
             try { await AskAsync(waitIfBusy: true); }
             catch (OperationCanceledException) { return; }   // the window was closed while it waited
-            if (_acting || _settingsOpen || _closed.IsCancellationRequested || BringProgressForward()) { return; }
+            if (TakenWhileAsking()) { return; }
             if (!SettingsOffered(out unknown))
             {
                 if (unknown) { Note(StillWorking); }

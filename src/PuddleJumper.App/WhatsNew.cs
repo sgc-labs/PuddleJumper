@@ -177,8 +177,9 @@ internal static class VersionSeen
             case UpdatedNote.Show:
                 news.Updated = entry;
                 break;
-            case UpdatedNote.Remember when running is not null && mayWrite:
-                Write(running);
+            case UpdatedNote.Remember when mayWrite:
+                // Decide never says Remember without a version
+                Write(running!);
                 break;
             default:
                 break;
