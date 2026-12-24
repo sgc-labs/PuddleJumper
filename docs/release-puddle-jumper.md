@@ -44,7 +44,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\Run-ElevatedTests.ps1
 ## 3. Freeze the words
 
 - **The notes** (`docs\release-notes-puddle-jumper-<version>.md`) and the listing (`docs\puddle-jumper-store-listing.md`): read every line again against the commit to be tagged. Take a `[to check]` mark out only when its check was done. A second reader checks each claim.
-- **`CHANGELOG.md`**: one line of about twelve words for each change a person can see, with no second sentence and no reason why, under **Added**, **Changed** and **Fixed**, newest version first. **Highlights** only for a big change. The entry goes in before the audit, and the date once it is published (`ChangelogTests`). The app shows a version's **Added** lines in About, and offers them after an update.
+- **`CHANGELOG.md`**: one line of about twelve words for each change a person can see, with no second sentence and no reason why, under **Added**, **Changed**, **Fixed** and **Security** (published advisories only), newest version first. **Highlights** only for a big change. The entry goes in before the audit, and the date once it is published (`ChangelogTests`). The app shows a version's **Added** lines in About, and offers them after an update.
 - **`PRIVACY.md`** must name everything the app and the proxy program contact. The app itself asks only GitHub: for its list of releases, for a newer release's hashes, and for its own update when someone presses Update; `AppDownloadsOnlyItsOwnUpdateAndOnlyAfterAClick` fails if another is added.
 - **The country lists**: `geoip-freshness.yml` checks their age every month. `docs\geoip-lists.md` says how to take a newer pair.
 
@@ -117,7 +117,7 @@ Never restart a real Tor bridge or relay for these checks.
 powershell -NoProfile -ExecutionPolicy Bypass -Command "& .\tools\Get-ReleaseSums.ps1 -Setup dist\PuddleJumper\releases\PuddleJumperSetup-0.9.3.exe -Also LICENSE,THIRD-PARTY-NOTICES.md -Out dist\PuddleJumper\SHA256SUMS.txt"
 ```
 
-The script takes each file out of the setup program itself, without installing it, so the list is of what the setup program puts on a PC:
+The list is of the files taken out of the setup program itself:
 
 - the setup program;
 - the five programs in it: `PuddleJumper.App.exe`, `PuddleJumper.Elevated.exe`, `PuddleJumper.Elevated.Helper.exe`, `sgc-snowflake.exe` and `PuddleJumper.Setup.exe`;
@@ -135,7 +135,7 @@ The setup program's value goes into the copy of the text that is published (step
 
 **Before the tag:** every file is made, Defender has checked the setup program and all that came out of it (step 10), the gate has passed (step 9), and the page's text is ready (below).
 
-**Between the tag and the publish:** only what needs the files GitHub gives back. They are compared with `SHA256SUMS.txt`, and step 12 is done with them.
+**Between the tag and the publish:** only what needs the files GitHub gives back.
 
 From the moment the tag is pushed, GitHub's feed lists it, and every copy since 0.9.1 can say that version is out. Nobody can move or delete the tag. So go from the tag to the published release in one sitting; if that fails, the way out is the next version.
 
@@ -179,12 +179,11 @@ The table goes in #3. For each company that flags a file, a false-positive repor
 
 ## 13. After the release
 
-**Every public page, in the same piece of work.** A public page describes what is on the Releases page, not unreleased work. Read each again: `README.md` (version, file name, the Windows it works on, how to update), `src\PuddleJumper.App\README.md`, `SECURITY.md`, `CONTRIBUTING.md`, `THIRD-PARTY-NOTICES.md`, `docs\for-it-departments.md`, the shared library's `README.md` and notices, and the organisation's profile page. The 0.8.0 beta's page stays as published: its line "To update, install the next version over this one." is still true.
+**Every public page, in the same piece of work.** A public page describes what is on the Releases page, not unreleased work. Read each again: `README.md` (version, file name, the Windows it works on, how to update), `src\PuddleJumper.App\README.md`, `SECURITY.md`, `CONTRIBUTING.md`, `THIRD-PARTY-NOTICES.md`, `docs\for-it-departments.md`, the shared library's `README.md` and notices, and the organisation's profile page. The pages of older releases stay as published.
 
 **Signing**, once SignPath accepts the project. It needs a build made by GitHub Actions, so the release workflow and its attestations come with it.
-- The order is WiX's: the setup window and the MSI are signed before the setup program is built. Then its engine is taken out (`wix burn detach`), signed and put back (`wix burn reattach`), and the whole setup program is signed last. Whether SignPath signs a WiX setup program is to ask with the application (#110).
-- With the programs go our own `PuddleJumper.App.dll`, `PuddleJumper.Core.dll`, `PuddleJumper.Elevated.dll`, `Sgc.Core.dll`, `Sgc.Shell.dll` and the setup window's `Sgc.Setup.dll`, and the tray icon library's `H.NotifyIcon.dll`, `H.NotifyIcon.Wpf.dll` and `H.GeneratedIcons.System.Drawing.dll`. Microsoft's files are signed already.
-- The app, the launcher and the helper are not signed until #13 is decided (`lib\sgc-shared\docs\elevated-helper.md`, "Gaps that remain").
+- The order, and what is not to be signed yet, are in the packaging page, "Signing".
+- These libraries are signed: our own `PuddleJumper.App.dll`, `PuddleJumper.Core.dll`, `PuddleJumper.Elevated.dll`, `Sgc.Core.dll`, `Sgc.Shell.dll` and the setup window's `Sgc.Setup.dll`, and the tray icon library's `H.NotifyIcon.dll`, `H.NotifyIcon.Wpf.dll` and `H.GeneratedIcons.System.Drawing.dll`. Microsoft's files are signed already.
 
 **Where it is listed.** GitHub Releases only until 1.0.0. Then winget, AlternativeTo and the awesome-tor list, each saying the app is not made or endorsed by the Tor Project. Not the Microsoft Store: the app runs a Windows service. The text is `docs\puddle-jumper-store-listing.md`. Before the winget request, in the Windows 11 virtual machine, `winget install --manifest <folder>` and `winget uninstall --id SGCLabs.PuddleJumper --silent` must both exit 0 and leave nothing (#9).
 

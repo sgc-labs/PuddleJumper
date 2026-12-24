@@ -43,8 +43,7 @@ public sealed class PjQuotedSentencesTests
     {
         ["docs/release-puddle-jumper.md"] = new(StringComparer.Ordinal)
         {
-            ["Gaps that remain"] = "a section of the helper page",
-            ["To update, install the next version over this one."] = "the 0.8.0 beta page's words, as published",
+            ["Signing"] = "a section of the packaging page",
             ["Skipped"] = "what the test runner writes",
             ["Windows protected your PC"] = "SmartScreen",
             ["The rule it sets for every later release"] = "a part of that section",

@@ -19,14 +19,12 @@ dotnet run -c Release --project tools\PjPack -- pack
 - The publish needs the `win-x64` runtime pack in the NuGet cache, and otherwise downloads nothing.
 - `tests\check.ps1 -Publish` runs the publish and what it made. `-Pack` also packs and checks. Both clean up.
 
-`ReleasePublish=true` is the one switch. Without it a build is as it always was. With it (`src\Release.Publish.props`, `src\PuddleJumper.Publish.targets`):
+`ReleasePublish=true` is the one switch. With it (`src\Release.Publish.props`, `src\PuddleJumper.Publish.targets`):
 
-- **One copy of .NET,** in the install folder, shared by the app and the helper (#130). The helper runs as administrator, so it must not load .NET from anywhere the person's account names. Its settings name the copy beside it and no other.
+- **One copy of .NET,** in the install folder, shared by the app and the helper (#130). The helper runs as administrator, so its settings name the copy beside it and no other.
 - **Nothing is unpacked at start,** and `createdump.exe` is left out.
 - **Not trimmed.** WPF cannot be. The helper could, but a trimmed one that failed would be found by the person, until a run with administrator rights (`tests\Run-ElevatedTests.ps1`) proves it.
 - **Not ReadyToRun.** It needs a compiler that is not in the SDK. The first start is a little slower.
-
-On 9 Dec 2026 the install was 272 files and 189 MB, and the setup program 61.1 MB.
 
 ## The install layout
 
@@ -73,17 +71,16 @@ Each has a plain message, and `PublishLayoutTests` tries each on the real publis
 
 **Microsoft Defender scans what is packed** (#276). `PjPack` runs the release's own check, `tools\Test-Defender.ps1`, on the publish folder, then on the setup program it built, then on everything taken out of that. Only a clean scan lets the pack go on (`DefenderScan`, `PjPackDefenderTests`).
 
-- A detection stops it, with the threat, the file and the version of Defender's security intelligence.
-- So does a scan that could not be made: Defender off, passive or not set as on a home PC, definitions that did not update, or no answer in 15 minutes. A PC without Defender, or without the internet, cannot pack.
+- A detection stops it. So does a scan that could not be made: Defender off, passive or not set as on a home PC, definitions that did not update, or no answer in 15 minutes. A PC without Defender, or without the internet, cannot pack.
 - The script holds every file open during the scan, so none can be changed or taken away. A file Defender cannot open, or an empty folder, stops the pack, since Defender would call it clean.
-- The SHA-256 of the published files and the setup program is taken before their scans. One that changed by the end stops the pack.
+- A published file or setup program that changed during the scan stops the pack.
 - It adds no exclusion, changes no Defender setting and restores nothing from quarantine. It does update the security intelligence.
 
 A clean scan is Defender's word on that day, on this PC. `tools\Get-ReleaseSums.ps1` scans the finished files again before a release.
 
-**A trial is never a release (#310).** `PjPack trial` builds and inspects as `pack` does and scans nothing. It is for a test on a PC without Microsoft Defender, such as GitHub's Windows machine. It makes `PuddleJumperSetup-<version>-trial.exe` in `dist\PuddleJumper\trial`, whose copyright line, shown in the file's properties, begins "Trial build, not for release". By the name, or by that line in a file that was renamed, `PjPack inspect`, `tools\Get-ReleaseSums.ps1`, the release gate and the installer test of a release refuse it (`PjPackTrialTests`; the last two in sgc-shared).
+**A trial is never a release (#310).** `PjPack trial` builds and inspects as `pack` does and scans nothing. It is for a test on a PC without Microsoft Defender, such as GitHub's Windows machine. It makes `PuddleJumperSetup-<version>-trial.exe` in `dist\PuddleJumper\trial`, whose copyright line begins "Trial build, not for release". By the name or by that line, `PjPack inspect`, `tools\Get-ReleaseSums.ps1`, the release gate and the installer test of a release refuse it (`PjPackTrialTests`; the last two in sgc-shared).
 
-**The installer is tested on GitHub's Windows machine (#310)** when the installer, the setup window, the elevated helper or the sharing program changes on `main` or in a pull request, and by hand before a release (`.github\workflows\installer.yml`). It installs silently, repairs with the app's program deleted first, removes, installs the last published release, updates it and removes it. After each step `tools\Test-InstallerOnRunner.ps1` takes what is on the PC with the shared library's guest script and judges it by the rules of the installer test of a release. `docs\audit\installer-on-runner.json` says what installing leaves of sharing. Nothing is shared from there: the sharing program is blocked from every address before the first step, and the run stops if that is not confirmed. It does not take the place of the test machines (`docs\installer-lifecycle.md` in the library) and writes no lifecycle record. It cannot show Windows' permission prompt, Windows 10 or 11, the setup window, a standard account or real sharing.
+**The installer is tested on GitHub's Windows machine (#310)** when the installer, the setup window, the elevated helper or the sharing program changes on `main` or in a pull request, and by hand before a release (`.github\workflows\installer.yml`). It installs silently, repairs with the app's program deleted first, removes, installs the last published release, updates it and removes it. After each step `tools\Test-InstallerOnRunner.ps1` judges what is on the PC by the rules of the installer test of a release; `docs\audit\installer-on-runner.json` says what installing leaves of sharing. Nothing is shared from there: the sharing program is blocked from every address before the first step, and the run stops if that is not confirmed. It does not take the place of the test machines (`docs\installer-lifecycle.md` in the library) and writes no lifecycle record. It cannot show Windows' permission prompt, Windows 10 or 11, the setup window, a standard account or real sharing.
 
 ## The parts of the installer
 
@@ -143,7 +140,7 @@ What the helper then does (`SnowflakeInstall`):
 - With Puddle Jumper's sharing there, it puts in this version's program when it differs. Sharing that is on stops for a moment, and the people connected move to another volunteer once. Settings and totals are kept. If the new program does not start, the old one is put back.
 - Sharing that is not provably Puddle Jumper's is left as it is.
 
-So an update also moves the people being helped in a quiet install that asks nobody. The setup window says so before it starts.
+So a quiet update, which asks nobody, moves the people being helped too. The setup window says so before it starts.
 
 **The rule it sets for every later release.** An update can leave the old sharing program in use. Until a press of **Start sharing** replaces it, the new app writes the old program's settings file and reads its status page, and that program refuses a settings file with a key it does not know. So a release that adds a setting must keep Save working against the previous program.
 
@@ -184,22 +181,22 @@ So an update also moves the people being helped in a quiet install that asks nob
 - About's links and Windows' list of apps are opened through Explorer too, so a browser never gets those rights.
 - The setup window opens the app the same way.
 
-The app starts an update only when a person presses **Update**. An update needs administrator rights, and an app that asks by itself would teach people to say yes. The setup program is also what the release gate tests.
+The app starts an update only when a person presses **Update**. An update needs administrator rights, and an app that asks by itself would teach people to say yes.
 
 ## Signing
 
 Nothing is signed yet. When it is:
 
-- **The app, the launcher and the helper are not signed until #13 is decided.** A program running as the person can ask Windows to run a signed file of ours as administrator, and the prompt would show our name while that program decides what runs. The app and the helper are .NET programs, which load what the person's variables name before any code of ours runs. The launcher is a native program, and now refuses a folder that others can change (sgc-labs/sgc-shared#141). For the app, the choice is to accept and document it, or to put a native program in front. See "Gaps that remain" in `lib\sgc-shared\docs\elevated-helper.md`.
+- **The app, the launcher and the helper are not signed until #13 is decided.** A program running as the person can ask Windows to run a signed file of ours as administrator, and the prompt would show our name while that program decides what runs. See "Gaps that remain" in `lib\sgc-shared\docs\elevated-helper.md`.
 - **Our own libraries** are signed too: `PuddleJumper.App.dll`, `PuddleJumper.Core.dll`, `PuddleJumper.Elevated.dll`, `Sgc.Core.dll` and `Sgc.Shell.dll`.
 - **The tray icon library** is not signed by its makers, so we sign its three files: `H.NotifyIcon.dll`, `H.NotifyIcon.Wpf.dll` and `H.GeneratedIcons.System.Drawing.dll`. Everything else beside the programs is signed by Microsoft (checked on 9 Dec 2026).
 - **The setup window** (with `Sgc.Setup.dll` and `Sgc.Shell.dll`) and the MSI are signed before the setup program is built around them.
 - **The setup program** is signed last. WiX's engine is taken out (`wix burn detach`), signed and put back (`wix burn reattach`) first. This has not been tried. Whether SignPath signs a WiX setup program is still to ask (#110).
 - **`sgc-snowflake.exe` is best left unsigned.** Setup accepts only the bytes that `PinnedExeSha256` names, and a signature changes them.
 
-Not checked: whether Smart App Control stops the unsigned `sgc-snowflake.exe`, or a signed launcher in front of an unsigned helper. If it stops the service, the answer is another design and not a weaker check. Either the helper checks the signature and the unsigned hash, or the pin becomes the hash of the signed file.
+Not checked: whether Smart App Control stops the unsigned `sgc-snowflake.exe`, or a signed launcher in front of an unsigned helper. If it stops the service, the answer is another design and not a weaker check: the helper checks the signature and the unsigned hash, or the pin becomes the hash of the signed file.
 
-Until then, Windows' permission question shows the file name `PuddleJumper.Elevated.exe` and "Publisher: Unknown". It does not use the description in the file's properties.
+Until then, Windows' permission question shows the file name `PuddleJumper.Elevated.exe` and "Publisher: Unknown".
 
 ## Steps to publish
 
@@ -247,13 +244,9 @@ Before each release, on Windows 10 and Windows 11, recorded as the lifecycle rec
 - A "no" to Windows' permission question.
 - While sharing is really helping people.
 
-## What the virtual machine run showed
-
-From before the setup program: the 0.8.0 beta's MSI on Windows 11, offline (#31, #25). Installing, making sharing ready, settings and saving a record worked. An upgrade and a repair kept sharing and skipped the removal step. A removal, from Windows' list of apps and quietly as the system, left nothing. A copy in Downloads was refused.
-
 ## Not done
 
 - Nothing is signed.
-- There is no release workflow on GitHub.
+- There is no release workflow on GitHub: a release is built on a PC.
 - The button **Open the installed copy**, offered to a copy run from Downloads, was tested with a stand-in and not on a real install.
 - The time the folder check takes on a real install has not been measured.
