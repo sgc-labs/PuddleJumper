@@ -6,8 +6,11 @@ Puddle Jumper counts the people it helps by country, using the Tor Project's two
 
 - `assets\geoip` holds four files, written together by `tools\GeoIpExtract`: the two lists, `SHA256SUMS` (the pin) and `NOTICE.txt` (where they came from).
 - The build puts the pin inside `PuddleJumper.Core`. `src\PuddleJumper.Publish.targets` is the only place that copies the lists into the install.
-- Installing Puddle Jumper puts the lists in the sharing program's folder, and an update puts newer ones in. The helper does it. It uses the install's pair only when both files match the pin and only administrators can change the folder. It uses no network.
-- `snowflake-geoip` adds or updates the lists for sharing that is already set up. A person would press **Add the list of countries** or **Update the list of countries** in Settings, but Settings hides that part for now (#249). For that button, the lists of a relay on the same PC are tried first.
+- Installing Puddle Jumper puts the lists in the sharing program's folder, and an update that replaces the sharing program puts newer ones in. The helper does it. It uses the install's pair only when both files match the pin and only administrators can change the folder. It uses no network.
+- `snowflake-geoip` adds or updates the lists for sharing that is already set up. A person would press **Add the list of countries** or **Update the list of countries** in Settings, but Settings hides that part for now (#249). For that button, the lists of a Tor relay on the same PC are tried first, and only when administrators alone can change them, every folder above them and the relay's settings file.
+- Every list is checked before it is written, whatever it came from (`GeoIpLists.Problem`): its size, its lines and the order of its ranges. A blank line is refused, because the sharing program's reader crashes on one.
+- The sharing program reads the lists only when it starts. So a newer pair stops it for a moment, and the people connected at that moment move to another volunteer. The app says so before it asks.
+- Without the lists sharing works the same, and every person counts as `??`.
 
 The pin catches a damaged or mixed-up install. It does not guard against someone who can change the installed program, since the pin is in there too.
 
@@ -75,4 +78,4 @@ These are data files, not code. Puddle Jumper copies them, unchanged, into the p
 
 - `--verify` has run only on made-up keys and bundles. At the first real refresh, compare its answer with GnuPG once.
 - The tool does not look for a newer release or ask a second mirror. A person does.
-- That a real run loads the lists and counts a country was not measured (`lib\sgc-shared\docs\elevated-helper.md`, "Country lists").
+- That a real run loads the lists and counts a country was not measured. The program's log has a line only when the lists are missing or could not be read.

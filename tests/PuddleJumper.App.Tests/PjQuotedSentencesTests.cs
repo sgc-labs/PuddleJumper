@@ -29,13 +29,14 @@ public sealed class PjQuotedSentencesTests
         "docs/release-puddle-jumper.md",
         "docs/proxy-host-facts.md",
         "docs/puddle-jumper-store-listing.md",
+        "docs/elevated-operations.md",
         "lib/sgc-shared/docs/elevated-helper.md",
         .. Directory.EnumerateFiles(Repo.File("docs"), "release-notes-puddle-jumper-*.md").Select(f => "docs/" + Path.GetFileName(f)).Order(StringComparer.Ordinal),
     ];
 
     /// <summary>
     /// Quoted texts that are not Puddle Jumper's words, with whose they are, for each document that quotes them: the same words quoted in another document must still be
-    /// the app's (a short entry such as "put back" or "proxy" would otherwise let any later stale quote of it pass anywhere). One that its document no longer quotes is to
+    /// the app's (a short entry such as "check" or "proxy" would otherwise let any later stale quote of it pass anywhere). One that its document no longer quotes is to
     /// be taken out (a test says so).
     /// </summary>
     private static readonly Dictionary<string, Dictionary<string, string>> NotTheApps = new(StringComparer.Ordinal)
@@ -69,43 +70,21 @@ public sealed class PjQuotedSentencesTests
         },
         ["lib/sgc-shared/docs/elevated-helper.md"] = new(StringComparer.Ordinal)
         {
-            ["Firewall and network protection"] = "a page of Windows Security",
-            ["Windows Firewall tools"] = "a page on Microsoft Learn",
-            ["not all put back"] = "what a result of the helper's says, in short",
-            ["What the virtual machine run showed"] = "a section of the packaging page",
-            ["Still to run in the virtual machines"] = "a list in the packaging page",
-            ["Uninstall and the proxy"] = "a section of the packaging page",
-            ["Removal by the installer"] = "a section of the helper page",
-            ["Getting ready at the install"] = "a section of the helper page",
-            ["Putting sharing right"] = "a section of the helper page",
-            ["Speed limits"] = "a point in the helper page",
+            ["Gaps that remain"] = "a section of the helper page",
+            ["One helper at a time"] = "a section of the helper page",
             ["Commit Custom Actions"] = "a page of Microsoft Learn",
-            ["UserSID property"] = "a page of Microsoft Learn",
             ["check"] = "what a step of the package is marked with",
             ["ignore"] = "the same",
-            ["the user running the installation"] = "that page's words",
-            ["Gaps that remain"] = "a section of the helper page",
-            ["The launcher"] = "a section of the helper page",
-            ["Time limits"] = "a section of the helper page",
-            ["the helper goes on without this program"] = "a comment in the launcher's code (main.go)",
-            ["An update keeps the support log"] = "a decision in docs/decisions.md",
             ["try again"] = "words a refusal after approval leaves out",
+        },
+        ["docs/elevated-operations.md"] = new(StringComparer.Ordinal)
+        {
+            ["Setting up, and putting right"] = "a section of that page",
+            ["Removal"] = "a section of that page",
+            ["Support log"] = "a section of the helper page",
             ["An upgrade and the sharing program"] = "a section of the packaging page",
-            ["Country lists"] = "a section of the facts page",
-            ["Tor's country lists"] = "a section of the notices file",
-            ["did not answer"] = "what a person saw before a fix",
-            ["Windows' permission step did not finish, so nothing was changed. Try again."] = "what a person saw in a test run, before the wording changed",
-            ["put back"] = "what the code could wrongly say before a fix",
-            ["no program of the person's can pass itself off"] = "a claim that was corrected",
-            ["removing is resumable"] = "a claim that was corrected",
-            ["something else"] = "what the vocabulary writes for a value off its list",
-            ["not valid"] = "what the message reader says, in short",
-            ["Ended: a check refused to go ahead, so nothing was changed"] = "a line of the log file, put together from parts (SupportReport)",
-            ["Why:"] = "the label of a line in the log file (SupportReport)",
-            ["a reason this version does not know"] = "what the log file says for a reason off its list (SupportReport)",
-            ["continue whatever it returns"] = "a flag of Windows Installer's",
-            ["no log"] = "what a missing settings file counts as",
-            ["i"] = "the small button of a setting",
+            ["Uninstall and the proxy"] = "a section of the packaging page",
+            ["Still to run in the virtual machines"] = "a list in the packaging page",
         },
     };
 
@@ -277,9 +256,9 @@ public sealed class PjQuotedSentencesTests
     [Fact]
     public void AnEntryIsSomeoneElsesOnlyInTheDocumentThatQuotesIt()
     {
-        // short words such as "put back" or "proxy" are listed for the one place that quotes them; the same words quoted in another document must still be the app's
-        Assert.True(Listed(new("lib/sgc-shared/docs/elevated-helper.md", 1, "put back")));
-        Assert.False(Listed(new("docs/release-notes-puddle-jumper-0.9.0.md", 1, "put back")));
+        // short words such as "check" or "proxy" are listed for the one place that quotes them; the same words quoted in another document must still be the app's
+        Assert.True(Listed(new("lib/sgc-shared/docs/elevated-helper.md", 1, "check")));
+        Assert.False(Listed(new("docs/release-notes-puddle-jumper-0.9.0.md", 1, "check")));
         Assert.True(Listed(new("docs/puddle-jumper-store-listing.md", 1, "proxy")));
         Assert.False(Listed(new("docs/proxy-host-facts.md", 1, "proxy")));
         Assert.True(Listed(new("docs/release-puddle-jumper.md", 1, "Windows protected your PC")));
@@ -374,7 +353,7 @@ public sealed class PjQuotedSentencesTests
         // A check that refuses for a reason on the list gives that reason's own sentence (ElevatedRunner.RunAsync); "It could not go ahead" is only for a check
         // with no listed reason. The country lists' check refuses with lists-missing (SnowflakeGeoIpUpdateTests.ASourceWithNoListsTouchesNothing).
         string[] page = LinesOf("lib/sgc-shared/docs/elevated-helper.md");
-        string geoip = page.Single(l => l.StartsWith("- `snowflake-geoip`:", StringComparison.Ordinal));   // the operations list
+        string geoip = LinesOf("docs/elevated-operations.md").Single(l => l.StartsWith("- `snowflake-geoip`:", StringComparison.Ordinal));   // the operations list
         Assert.Contains("`" + ElevatedReasons.NameOf(ElevatedWhy.ListsMissing) + "`", geoip, StringComparison.Ordinal);
         Assert.DoesNotContain(nameof(ElevatedRunner.CouldNotGoAhead), geoip, StringComparison.Ordinal);
         string[] mentions = [.. page.Where(l => l.Contains(nameof(ElevatedRunner) + "." + nameof(ElevatedRunner.CouldNotGoAhead), StringComparison.Ordinal))];   // the runner's sentence; the support log's outcome word of the same name is not it
