@@ -17,6 +17,8 @@ import (
 // badSuffix is added to a damaged state.json's name when it is put aside.
 const badSuffix = ".bad"
 
+const maxStateSize = 64 * 1024
+
 // errStateUnread: state.json is there but could not be read, so it must not be written over.
 var errStateUnread = errors.New("state file could not be read")
 
@@ -53,52 +55,18 @@ func LoadLedger(path string, now time.Time, capGB int64, capDay int) (*Ledger, e
 // loadTotals reads state.json as it is: not yet moved to capDay or rolled forward.
 func loadTotals(path string, now time.Time, capGB int64, capDay int) (*Ledger, error) {
 	l := NewLedger(now, capGB, capDay)
-	f, err := os.Open(path)
+	data, err := readStateFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return l, nil
 	}
 	if err != nil {
-		return l, fmt.Errorf("%w: %w", errStateUnread, err)
+		return l, err
 	}
-	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, 64*1024+1))
+	t, fromV1, err := parseTotals(data, now.Location(), capDay)
 	if err != nil {
-		return l, fmt.Errorf("%w: %w", errStateUnread, err)
+		return l, err
 	}
-	if len(data) > 64*1024 {
-		return l, errors.New("state file is too large, totals start at zero")
-	}
-	var head struct {
-		Version int `json:"version"`
-	}
-	if json.Unmarshal(data, &head) == nil && head.Version > stateVersion {
-		return l, errStateNewer
-	}
-	var t Totals
-	fromV1 := false
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&t); err != nil {
-		return l, fmt.Errorf("state file is corrupt, totals start at zero: %w", err)
-	}
-	if t.Version == 1 && t.CapDay == 0 && t.PeriodStart > 0 {
-		// version 1 had no capDay: its period started at local midnight on that day
-		t.CapDay = time.Unix(t.PeriodStart, 0).In(now.Location()).Day()
-		if t.CapDay > 28 { // the time zone has changed since
-			t.CapDay = capDay
-		}
-		t.Version = stateVersion
-		fromV1 = true
-		l.dirty = true
-	}
-	if t.Version != stateVersion || t.CapDay < 1 || t.CapDay > 28 || t.PeriodStart <= 0 ||
-		!periodIsDay(t.PeriodStart) || !isDay(t.Day) ||
-		min(t.MonthInKB, t.MonthOutKB, t.MonthConn, t.DayInKB, t.DayOutKB, t.DayConn) < 0 ||
-		max(t.MonthInKB, t.MonthOutKB, t.MonthConn, t.DayInKB, t.DayOutKB, t.DayConn) > pastMaxCount {
-		l.dirty = false
-		return l, errors.New("state file has values out of range, totals start at zero")
-	}
-	l.t = t
+	l.t, l.dirty = t, fromV1
 	l.since, l.made = 0, nil
 	if fromV1 { // older than any since-file
 		l.dropSince = true
@@ -112,6 +80,59 @@ func loadTotals(path string, now time.Time, capGB int64, capDay int) (*Ledger, e
 		}
 	}
 	return l, nil
+}
+
+func readStateFile(path string) ([]byte, error) {
+	f, err := os.Open(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", errStateUnread, err)
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, maxStateSize+1))
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", errStateUnread, err)
+	}
+	if len(data) > maxStateSize {
+		return nil, errors.New("state file is too large, totals start at zero")
+	}
+	return data, nil
+}
+
+func parseTotals(data []byte, zone *time.Location, capDay int) (t Totals, fromV1 bool, err error) {
+	var head struct {
+		Version int `json:"version"`
+	}
+	if json.Unmarshal(data, &head) == nil && head.Version > stateVersion {
+		return t, false, errStateNewer
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&t); err != nil {
+		return t, false, fmt.Errorf("state file is corrupt, totals start at zero: %w", err)
+	}
+	if t.Version == 1 && t.CapDay == 0 && t.PeriodStart > 0 {
+		// version 1 had no capDay: its period started at local midnight on that day
+		t.CapDay = time.Unix(t.PeriodStart, 0).In(zone).Day()
+		if t.CapDay > 28 { // the time zone has changed since
+			t.CapDay = capDay
+		}
+		t.Version = stateVersion
+		fromV1 = true
+	}
+	if !t.inRange() {
+		return t, false, errors.New("state file has values out of range, totals start at zero")
+	}
+	return t, fromV1, nil
+}
+
+func (t *Totals) inRange() bool {
+	return t.Version == stateVersion && t.CapDay >= 1 && t.CapDay <= 28 && t.PeriodStart > 0 &&
+		periodIsDay(t.PeriodStart) && isDay(t.Day) &&
+		min(t.MonthInKB, t.MonthOutKB, t.MonthConn, t.DayInKB, t.DayOutKB, t.DayConn) >= 0 &&
+		max(t.MonthInKB, t.MonthOutKB, t.MonthConn, t.DayInKB, t.DayOutKB, t.DayConn) <= pastMaxCount
 }
 
 // Lost says whether state.json was there at the start and its totals could not be used.

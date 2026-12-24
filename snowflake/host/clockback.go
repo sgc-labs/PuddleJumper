@@ -111,25 +111,36 @@ func (l *Ledger) noteSkip(from, to string, newPeriod bool) {
 
 // followBack takes the month and the day back to a clock that was put right. Caller holds mu.
 func (l *Ledger) followBack(now time.Time) {
-	s := l.skip
-	if s == nil {
+	today := now.Format(dayLayout)
+	if l.skip == nil || !l.waited(now, today) {
 		return
 	}
-	today := now.Format(dayLayout)
+	// without the other two files the count would be too low, and beside a state.json that must stay
+	// nothing would keep what is taken out of them
+	if l.kept() || l.pastUnread || l.pastKeep || errors.Is(l.daysErr, errPastUnread) || errors.Is(l.daysErr, errPastNewer) {
+		return
+	}
+	l.moveBack(now, today)
+}
+
+// waited begins, goes on with or ends the wait, and says whether it is over with the clock still behind.
+// Caller holds mu.
+func (l *Ledger) waited(now time.Time, today string) bool {
+	s := l.skip
 	behind := daysApart(today, l.t.Day)
 	if behind < 0 { // noteSkip is next and needs Seen
-		return
+		return false
 	}
 	// one more, as two dates give a length to a day only
 	if behind == 0 || behind > daysApart(s.From, s.To)+1 || today < s.From {
 		l.daysDirty = s.noWait() || l.daysDirty
-		return
+		return false
 	}
 	if s.BackSince == 0 || s.WaitFrom < s.BackSince || now.Unix() < s.WaitFrom || s.Day != l.t.Day || !isDay(s.Seen) {
-		s.noWait()
-		s.BackSince, s.WaitFrom, s.Day, s.Seen, l.daysDirty = now.Unix(), now.Unix(), l.t.Day, today, true
+		*s = clockSkip{From: s.From, To: s.To, BackSince: now.Unix(), WaitFrom: now.Unix(), Day: l.t.Day, Seen: today}
+		l.daysDirty = true
 		l.daysOwn = max(l.daysOwn, l.t.Day) // for lostDays
-		return
+		return false
 	}
 	if s.Seen != today {
 		if daysApart(s.Seen, today) > 1 {
@@ -137,15 +148,13 @@ func (l *Ledger) followBack(now time.Time) {
 		}
 		s.Seen, l.daysDirty = today, true
 	}
-	if now.Sub(time.Unix(s.WaitFrom, 0)) < clockWait {
-		return
-	}
+	return now.Sub(time.Unix(s.WaitFrom, 0)) >= clockWait
+}
+
+// moveBack makes the totals those of today. Caller holds mu.
+func (l *Ledger) moveBack(now time.Time, today string) {
+	s := l.skip
 	since := time.Unix(s.BackSince, 0).In(now.Location())
-	// without the other two files the count would be too low, and beside a state.json that must stay
-	// nothing would keep what is taken out of them
-	if l.kept() || l.pastUnread || l.pastKeep || errors.Is(l.daysErr, errPastUnread) || errors.Is(l.daysErr, errPastNewer) {
-		return
-	}
 	lost := l.lostDays(since.Format(dayLayout), today)
 	// the month in which the clock was put right gets everything, less what the days of a newer one have
 	if right := PeriodStart(since, l.t.CapDay); right.Before(periodDay(l.t.PeriodStart, l.t.CapDay, now.Location())) {

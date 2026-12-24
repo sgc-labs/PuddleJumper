@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"crypto/sha1"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -54,7 +55,7 @@ func loadCountryLists(v4Path, v6Path string) (*countryList, error) {
 		a := net.ParseIP(string(lo)).To16()
 		b := net.ParseIP(string(hi)).To16()
 		if a == nil || b == nil {
-			return fmt.Errorf("")
+			return errors.New("not an address")
 		}
 		c, err := l.countryIndex(idx, cc)
 		if err != nil {

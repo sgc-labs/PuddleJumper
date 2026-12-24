@@ -156,11 +156,7 @@ func (c *hostCollector) Collect(ch chan<- prometheus.Metric) {
 	gauge(descNAT, 1, v.NAT)
 	gauge(descBrokerOK, float64(v.BrokerOK))
 	gauge(descBrokerLast, unixOrZero(v.BrokerLastOK))
-	nameBlocked := 0.0
-	if v.NameBlocked {
-		nameBlocked = 1
-	}
-	gauge(descNameBlocked, nameBlocked)
+	gauge(descNameBlocked, oneIf(v.NameBlocked))
 	gauge(descBridgeOK, float64(v.BridgeOK))
 	gauge(descBridgeRetry, unixOrZero(v.BridgeRetryAt))
 	gauge(descState, 1, v.State)
@@ -190,19 +186,18 @@ func (c *hostCollector) Collect(ch chan<- prometheus.Metric) {
 	if v.Settings != "" {
 		gauge(descSettings, 1, v.Settings)
 	}
-	saved := 0.0
-	if v.ChoiceSaved {
-		saved = 1
-	}
-	gauge(descChoiceSaved, saved)
-	totals := 1.0
-	if v.TotalsUnsaved {
-		totals = 0
-	}
-	gauge(descTotalsSaved, totals)
+	gauge(descChoiceSaved, oneIf(v.ChoiceSaved))
+	gauge(descTotalsSaved, oneIf(!v.TotalsUnsaved))
 	if v.StoppedSince > 0 {
 		gauge(descStoppedAt, float64(v.StoppedSince))
 	}
+}
+
+func oneIf(yes bool) float64 {
+	if yes {
+		return 1
+	}
+	return 0
 }
 
 // newMetricsRegistry adds Go's own series and the process's in a test run, for docs/dev/soak.md.
