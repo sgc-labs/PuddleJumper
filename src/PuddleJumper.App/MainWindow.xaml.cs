@@ -678,6 +678,7 @@ public partial class MainWindow : Window
                 speed = await Task.Run(ReadSpeedMbit);   // Windows' management interface can take seconds: never on the window's thread, and the window's button works meanwhile
                 while (_acting || ProgressIsUp(this)) { await Task.Delay(AfterAPress, _closed); }   // Settings, asked for first, opens once that press is done and its result window is closed
                 if (_closed.IsCancellationRequested || (onScreen && !IsVisible)) { return; }   // closed to the tray meanwhile: nothing opens by itself
+                if (_about is not null) { return; }   // the person went on to About: never a second window beside it
                 if (_noteNumber != notes && _note.Length > 0) { return; }   // what that press came to is on show: Settings would cover it
                 if (!SettingsOffered(out bool checking))
                 {

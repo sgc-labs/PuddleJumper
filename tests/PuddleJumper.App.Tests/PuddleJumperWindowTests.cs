@@ -1252,6 +1252,29 @@ public sealed class PuddleJumperWindowTests
         w.Close();
     });
 
+    /// <summary>The window's other buttons work too while Settings is on its way: About opened meanwhile stays alone.</summary>
+    [Fact]
+    public void SettingsOnItsWayDoesNotOpenBesideAbout() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        using ManualResetEventSlim read = new();
+        int shown = 0, abouts = 0;
+        (PjWindow w, Task asked) = SettingsOnItsWay(read, () => shown++, _ => ControlResult.Done);
+        w.ShowModal = _ =>
+        {
+            abouts++;
+            read.Set();                                                // About is open from here until this returns
+            Assert.True(Sta.Until(() => asked.IsCompleted));
+            return true;
+        };
+        w.ShowAbout();
+        Assert.Equal((1, 0), (abouts, shown));
+        Task again = w.OpenSettingsAsync();                            // About is closed: asked for again, it opens
+        Assert.True(Sta.Until(() => again.IsCompleted));
+        Assert.Equal(1, shown);
+        w.Close();
+    });
+
     [Fact]
     public void SettingsOnItsWaySaysStillWorkingWhenTheWindowIsCheckingAgain() => Sta.Run(() =>
     {
