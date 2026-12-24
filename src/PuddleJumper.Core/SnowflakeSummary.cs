@@ -63,15 +63,27 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>A data limit is set, and the totals could not be saved for some minutes (<see cref="ProxyState.PausedUntilSaved"/>). Each reason is one the sharing program meets (state.go).</summary>
     internal const string PausedUntilSavedMore = "The data limit needs that count. The disk may be full, or another program may be using the file.";
 
+    internal const string RaiseTheLimitLine = "Raise the data limit to go on sooner.";
+
+    /// <summary>The PC's date was ahead when the month began, or is behind now. It cannot be told which.</summary>
+    internal const string LaterMonthMore = "The month was counted from a date still to come. Check this PC's date.";
+
+    /// <summary>A change of time zone moves a month's start by up to a day.</summary>
+    private static bool IsStillToCome(DateTimeOffset? monthStart, DateTimeOffset now) => monthStart > now.AddDays(1);
+
     /// <summary>
     /// A pause at a data limit. The host reports one state for the month's limit and for the day's share of it ("Spread it across the month"), so
     /// the totals beside it decide, in the order of <c>CapHit</c> in snowflake\host\state.go: the month first, then the day's thirtieth, rounded down.
     /// Neither holds when the totals are missing or a new day or month has just begun: then the words are true of both. After a change in Settings the
     /// host may report the old state beside the new limit for a moment, so the words can name the wrong one until the next reading.
     /// </summary>
-    private static SnowflakeSummary PausedByCap(SnowflakeReading r)
+    private static SnowflakeSummary PausedByCap(SnowflakeReading r, DateTimeOffset now)
     {
         const string headline = "Data limit reached", limit = "the data limit";
+        if (IsStillToCome(r.PeriodStart, now))
+        {
+            return new(SummaryLevel.Paused, headline, RaiseTheLimitLine) { More = LaterMonthMore, About = limit };
+        }
         long share = r.CapKB / 30;
         if (r.CapKB > 0 && r.PeriodKB >= r.CapKB) { return new(SummaryLevel.Paused, headline, "Sharing continues when the next month starts.") { More = "This month's data limit is used up.", About = limit }; }
         if (share > 0 && r.DayKB >= share) { return new(SummaryLevel.Paused, headline, "Sharing continues at midnight.") { More = "Today's share of the data limit is used.", About = limit }; }
@@ -365,6 +377,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         if (Headline is "Not running" or "Did not stay on" or "Stopped") { return this with { Line = NoRightLine, More = string.Empty }; }
         if (Headline == ReadyToStart.Headline) { return this with { Headline = "Not sharing yet", Line = NoRightLine }; }
         if (Headline == TotalsWereLost.Headline) { return this with { Line = NoRightToShareLine }; }
+        if (Line == RaiseTheLimitLine) { return this with { Line = "An administrator has to raise the data limit." }; }
         return this with { More = string.Join("\r\n\r\n", More.Split("\r\n\r\n").Where(part => part != VpnMore)) };
     }
 
@@ -380,7 +393,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
             ProxyState.PausedByUser => Stopped(reading.Stop),
             ProxyState.PausedOnBattery => new(SummaryLevel.Paused, "Paused on battery", "It continues when this PC is plugged in."),
             ProxyState.PausedOnMetered => new(SummaryLevel.Paused, "Paused", "This is a limited-data connection.") { More = PausedOnMeteredMore },
-            ProxyState.PausedByCap => PausedByCap(reading),
+            ProxyState.PausedByCap => PausedByCap(reading, now ?? DateTimeOffset.Now),
             ProxyState.PausedForLostTotals => TotalsWereLost,
             ProxyState.PausedUntilSaved => new(SummaryLevel.Warning, "Data count not saved", "Sharing continues once it can be saved.") { More = PausedUntilSavedMore, About = "the data count" },
             ProxyState.Off => SwitchedOff,

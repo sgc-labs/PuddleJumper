@@ -221,7 +221,7 @@ The words of each state are in `SnowflakeSummary`. This is when each is said, wh
 | This PC is offline | sharing is on, a Tor Project server does not answer, nobody is connected, and Windows has no way out over IPv4 and none over IPv6. A web filter alone never makes it say so, and it is never said where a proxy is set. It comes before a rule | Stop sharing, and Open network settings |
 | Blocked by Windows Firewall | nobody is connected, and a rule made on this PC stops the kind of traffic that is failing, for the sharing program or for every program, on every network this PC is on. Learn more names the rule. An account that cannot change it gets no link, and Learn more says who can | Stop sharing, and Open firewall settings |
 | No new connections | people are connected, and a Tor Project server did not answer or its name is blocked. The line says how many are being helped | Stop sharing |
-| Data limit reached | the month's limit or the day's share of it is used. The line says when sharing goes on, and Learn more which of the two it was | Stop sharing |
+| Data limit reached | the month's limit or the day's share of it is used. The line says when sharing goes on, and Learn more which of the two it was. In a month still to come (the PC's date was or is wrong) it says to raise the limit | Stop sharing |
 | Something went wrong | a run could not start. Nobody is connected in it | Stop sharing |
 | Cannot check sharing, with a newer version to get | this version does not know the state it was told, so it may still be on | Open the download page |
 

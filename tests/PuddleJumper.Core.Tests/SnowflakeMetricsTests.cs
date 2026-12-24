@@ -736,6 +736,35 @@ public sealed class SnowflakeMetricsTests : IDisposable
         }, s.Line);
     }
 
+    [Theory]
+    [InlineData(1_200_000, 500)]
+    [InlineData(400_000, 40_000)]
+    [InlineData(999_999, 33_332)]
+    public void ADataLimitPauseInAMonthStillToComeNamesNoDayItEnds(long monthKB, long dayKB)
+    {
+        SnowflakeReading reading = LimitReached(monthKB, dayKB);
+        DateTimeOffset monthStart = reading.PeriodStart!.Value;
+        SnowflakeSummary s = SnowflakeSummary.Of(reading, monthStart.AddDays(-40));
+        Assert.Equal("Raise the data limit to go on sooner.", s.Line);
+        Assert.Equal("The month was counted from a date still to come. Check this PC's date.", s.More);
+        Assert.Equal("the data limit", s.About);
+        Assert.Equal("An administrator has to raise the data limit.", s.WithoutTheButtons().Line);
+    }
+
+    [Fact]
+    public void AMonthThatStartsWithinADayIsAChangeOfTimeZone()
+    {
+        SnowflakeReading reading = LimitReached(1_200_000, 500);
+        SnowflakeSummary s = SnowflakeSummary.Of(reading, reading.PeriodStart!.Value.AddHours(-23));
+        Assert.Equal(MonthUsed, s.More);
+    }
+
+    private static SnowflakeReading LimitReached(long monthKB, long dayKB)
+    {
+        SnowflakeReading reading = SnowflakeMetrics.Parse(With("paused_cap"));
+        return reading with { PeriodKB = monthKB, DayKB = dayKB, CapKB = 1_000_000 };
+    }
+
     /// <summary>With the spread off the host pauses only for the month's limit: a day past a thirtieth of it is not a limit, before the pause or in it. The page does not carry the setting.</summary>
     [Fact]
     public void WithTheSpreadOffOnlyTheMonthsLimitIsNamed()
