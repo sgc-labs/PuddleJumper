@@ -206,6 +206,21 @@ public sealed class SharingRecordTests
     }
 
     [Theory]
+    [InlineData(ServiceRequest.Start, "Starting it")]
+    [InlineData(ServiceRequest.StartStopped, "Starting it without sharing")]
+    [InlineData(ServiceRequest.Pause, "Pausing it")]
+    [InlineData(ServiceRequest.Continue, "Continuing it")]
+    [InlineData(null, "Reading its state for a Start or a Stop")]
+    public void AWindowsErrorTheAppHasNoWordsForIsInTheRecord(object? tried, string said)
+    {
+        UnknownServiceError unknown = new((ServiceRequest?)tried, 1053, new DateTime(2026, 12, 13, 7, 0, 0, DateTimeKind.Utc));
+        SharingFacts facts = new() { WindowsSaid = true, Status = new ServiceStatus(1, 0), LogState = SharingLogState.NoLog };
+        Assert.DoesNotContain("Windows error", SharingRecord.Section(facts), StringComparison.Ordinal);
+        string text = SharingRecord.Section(facts with { UnknownError = unknown });
+        Assert.Contains($"\r\n  {said} failed with Windows error 1053, 13 Dec 2026 07:00 UTC.\r\n\r\nWindows Firewall:", text, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData(2, false, "Windows starts it when Windows starts.")]
     [InlineData(2, true, "Windows starts it a short while after Windows starts.")]
     [InlineData(3, false, "Windows starts it only when asked to.")]

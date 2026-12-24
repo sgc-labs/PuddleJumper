@@ -38,7 +38,7 @@ public static partial class SnowflakeServiceControl
     /// says that the sharing program did not take it, and <see cref="ControlResult.Changing"/> that it is still on its way after 30 seconds, on a very slow PC.
     /// </summary>
     public static Task<ControlResult> StartSharingAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) =>
-        SwitchSharingAsync(on: true, ThisPc, ServiceControlCalls.Send, service, Task.Delay, cancel);
+        SwitchSharingAsync(on: true, ThisPc, ServiceControlCalls.Send, service, Task.Delay, cancel, Remember);
 
     /// <summary>
     /// Stops sharing so that it stays stopped: when this returns <see cref="ControlResult.Done"/>, Windows says the service is paused.
@@ -46,7 +46,7 @@ public static partial class SnowflakeServiceControl
     /// stop is kept either, so whoever switches it on again in Windows decides what it does.
     /// </summary>
     public static Task<ControlResult> StopSharingAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) =>
-        SwitchSharingAsync(on: false, ThisPc, ServiceControlCalls.Send, service, Task.Delay, cancel);
+        SwitchSharingAsync(on: false, ThisPc, ServiceControlCalls.Send, service, Task.Delay, cancel, Remember);
 
     /// <summary>Whether the service is switched off in Windows (start type Disabled), so that no press here can start it. False when Windows will not say.</summary>
     public static Task<bool> IsSwitchedOffAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) =>
@@ -81,37 +81,53 @@ public static partial class SnowflakeServiceControl
         _ => throw new ArgumentOutOfRangeException(nameof(action)),
     };
 
+    /// <summary>The newest error a Start or a Stop got from Windows that has no result of its own, since the app was opened. For the log file.</summary>
+    internal static UnknownServiceError? LastUnknownError => s_lastUnknownError;
+
+    private static volatile UnknownServiceError? s_lastUnknownError;
+
+    private static void Remember(ServiceRequest? tried, int error) => s_lastUnknownError = new UnknownServiceError(tried, error, DateTime.UtcNow);
+
     /// <summary><see cref="StartSharingAsync"/> and <see cref="StopSharingAsync"/> with the service manager, the sender and the wait given (for the tests).</summary>
+    /// <param name="unknown">Told what was tried (null: reading the state) and Windows' error, when that error has no result of its own.</param>
     internal static async Task<ControlResult> SwitchSharingAsync(
-        bool on, IServiceQuery query, Func<string, ServiceRequest, int> send, string service, Func<TimeSpan, CancellationToken, Task> delay, CancellationToken cancel)
+        bool on, IServiceQuery query, Func<string, ServiceRequest, int> send, string service, Func<TimeSpan, CancellationToken, Task> delay, CancellationToken cancel,
+        Action<ServiceRequest?, int>? unknown = null)
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(send);
         ArgumentNullException.ThrowIfNull(delay);
         CheckName(service);
+        ControlResult Answer(ServiceRequest? tried, int error)
+        {
+            ControlResult result = ResultOf(error);
+            if (result == ControlResult.Failed) { unknown?.Invoke(tried, error); }
+            return result;
+        }
         bool started = false, sent = false, onItsWay = false;
         int runningSeen = 0, pausedSeen = 0;
         for (int step = 0; step < SwitchSteps; step++)
         {
             cancel.ThrowIfCancellationRequested();
             (ServiceStatus? status, int? error) = await Task.Run(() => Read(query, service), cancel).ConfigureAwait(false);
-            if (error is { } refused) { return ResultOf(refused); }
+            if (error is { } refused) { return Answer(null, refused); }
             if (status is null) { return ControlResult.NotInstalled; }
             switch (status.State)
             {
                 case StoppedState when started:
                     return ControlResult.Failed;   // it started and ended again
                 case StoppedState:
-                    int startError = await Task.Run(() => send(service, on ? ServiceRequest.Start : ServiceRequest.StartStopped), cancel).ConfigureAwait(false);
+                    ServiceRequest start = on ? ServiceRequest.Start : ServiceRequest.StartStopped;
+                    int startError = await Task.Run(() => send(service, start), cancel).ConfigureAwait(false);
                     if (startError == ServiceDisabled) { return ControlResult.SwitchedOff; }   // switched off in Windows: nothing shares, nothing here starts it, and no stop is kept
-                    if (startError is not (0 or AlreadyRunning)) { return ResultOf(startError); }
+                    if (startError is not (0 or AlreadyRunning)) { return Answer(start, startError); }
                     started = true;
                     break;
                 case RunningState when !on:
                     if (!sent)
                     {
                         int pauseError = await Task.Run(() => send(service, ServiceRequest.Pause), cancel).ConfigureAwait(false);
-                        if (pauseError is not (0 or CannotAcceptControl)) { return ResultOf(pauseError); }
+                        if (pauseError is not (0 or CannotAcceptControl)) { return Answer(ServiceRequest.Pause, pauseError); }
                         sent = pauseError == 0;
                     }
                     break;
@@ -127,7 +143,7 @@ public static partial class SnowflakeServiceControl
                     break;
                 case PausedState:
                     int continueError = await Task.Run(() => send(service, ServiceRequest.Continue), cancel).ConfigureAwait(false);
-                    if (continueError is not (0 or CannotAcceptControl)) { return ResultOf(continueError); }
+                    if (continueError is not (0 or CannotAcceptControl)) { return Answer(ServiceRequest.Continue, continueError); }
                     sent = continueError == 0;
                     break;
                 case ContinuePending when sent:

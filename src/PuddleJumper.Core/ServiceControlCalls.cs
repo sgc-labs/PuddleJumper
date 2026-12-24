@@ -16,6 +16,11 @@ internal enum ServiceRequest
     StartStopped,
 }
 
+/// <summary>An error of Windows that <see cref="SnowflakeServiceControl.ResultOf"/> has no result for.</summary>
+/// <param name="Tried">Null: reading the service's state.</param>
+/// <param name="At">In UTC.</param>
+internal sealed record UnknownServiceError(ServiceRequest? Tried, int Error, DateTime At);
+
 /// <summary>
 /// Starts, pauses and continues a Windows service by calling the service manager directly, like <see cref="WindowsServiceQuery"/> does for status.
 /// No child process is run, and failures come back as Windows error numbers. Each call opens the service with only the right it needs

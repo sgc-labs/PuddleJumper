@@ -145,6 +145,9 @@ public sealed record SharingFacts
     /// <summary>The service's start type, or null when Windows did not say it.</summary>
     public ServiceConfig? Config { get; init; }
 
+    /// <summary>The newest Windows error of a Start or a Stop that the app has no words for, or null when there was none since it was opened.</summary>
+    internal UnknownServiceError? UnknownError { get; init; }
+
     /// <summary>What Windows Firewall says about the home network rule, or null if it could not be asked.</summary>
     public FirewallState? Firewall { get; init; }
 
@@ -180,7 +183,10 @@ public static partial class SharingRecord
     private const string DateFormat = "d MMM yyyy HH:mm";
 
     /// <summary>The record's part about the sharing program on this PC.</summary>
-    public static string ThisPc() => Section(Gather(new WindowsServiceQuery(), SnowflakeProxy.ServiceName, SnowflakeProxy.RootPath, SnowflakeProxy.ConfPath, ReadPage, WindowsHomeNetworkBlocks.ReadState));
+    public static string ThisPc() => Section(Gather(new WindowsServiceQuery(), SnowflakeProxy.ServiceName, SnowflakeProxy.RootPath, SnowflakeProxy.ConfPath, ReadPage, WindowsHomeNetworkBlocks.ReadState) with
+    {
+        UnknownError = SnowflakeServiceControl.LastUnknownError,
+    });
 
     private static SnowflakeReading? ReadPage() => SnowflakeProxy.ReadAsync().GetAwaiter().GetResult();
 
@@ -393,6 +399,7 @@ public static partial class SharingRecord
             Line($"  It is {Say(facts.Status)}.");
             Line(facts.Config is null ? "  Windows did not say when it starts it." : $"  {StartSentence(facts.Config)}");
         }
+        if (facts.UnknownError is { } unknown) { Line($"  {Say(unknown)}"); }
         Line();
         Line("Windows Firewall:");
         FirewallLines(facts.Firewall, Line);
@@ -518,6 +525,20 @@ public static partial class SharingRecord
         7 => "paused",
         _ => "in a state this version does not know",
     };
+
+    /// <summary>What a Start or a Stop tried, with Windows' error number.</summary>
+    internal static string Say(UnknownServiceError unknown)
+    {
+        string tried = unknown.Tried switch
+        {
+            ServiceRequest.Start => "Starting it",
+            ServiceRequest.StartStopped => "Starting it without sharing",
+            ServiceRequest.Pause => "Pausing it",
+            ServiceRequest.Continue => "Continuing it",
+            _ => "Reading its state for a Start or a Stop",
+        };
+        return $"{tried} failed with Windows error {unknown.Error.ToString(CultureInfo.InvariantCulture)}, {Time(unknown.At)}.";
+    }
 
     /// <summary>When Windows starts the service, from its start type.</summary>
     internal static string StartSentence(ServiceConfig config) => config.StartType switch

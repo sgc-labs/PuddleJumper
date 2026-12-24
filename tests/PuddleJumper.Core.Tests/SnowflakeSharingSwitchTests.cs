@@ -67,6 +67,31 @@ public sealed class SnowflakeSharingSwitchTests
         Assert.False(pc.StopKept);
     }
 
+    [Theory]
+    [InlineData(true, Stopped, ServiceRequest.Start)]
+    [InlineData(false, Stopped, ServiceRequest.StartStopped)]
+    [InlineData(true, Paused, ServiceRequest.Continue)]
+    [InlineData(false, Running, ServiceRequest.Pause)]
+    [InlineData(true, 0, null)]
+    [InlineData(false, 0, null)]
+    public async Task AnErrorWithNoResultOfItsOwnIsToldWithWhatWasTried(bool on, int state, object? tried)
+    {
+        async Task<(ControlResult Result, List<(object?, int)> Told)> Press(int error)
+        {
+            Standin pc = new(state == 0 ? Running : state) { StartError = error, ControlError = error, StatusError = state == 0 ? error : 0 };
+            List<(object?, int)> told = [];
+            ControlResult result = await SnowflakeServiceControl.SwitchSharingAsync(
+                on, pc, pc.Send, Service, (_, _) => Task.CompletedTask, CancellationToken.None, (request, number) => told.Add((request, number)));
+            return (result, told);
+        }
+        (ControlResult result, List<(object?, int)> told) = await Press(1053);
+        Assert.Equal(ControlResult.Failed, result);
+        Assert.Equal([(tried, 1053)], told);
+        (result, told) = await Press(5);
+        Assert.Equal(ControlResult.NotAllowed, result);   // the window says this one
+        Assert.Empty(told);
+    }
+
     [Fact]
     public async Task StartSaysWhenTheServiceIsSwitchedOffInWindows()
     {
