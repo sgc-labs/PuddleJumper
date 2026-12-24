@@ -91,13 +91,13 @@ With that setup program installed. `docs\dev\manual-checks.md` has the full list
 - **High contrast switched while running**: the tray icon changes to its one-colour version without a restart. Read each window in it too: main, Settings, About, progress, and the question window with any of its questions, such as "Lower how many people at once?".
 - **A real sign-in start**: after the first Start sharing, "Open Puddle Jumper when I sign in to Windows" is on in Settings. Sign out and in: only the tray icon shows. Turn it off, and nothing starts.
 - **Screen reader**: the main window's headline and line are heard when they change, and that switch is heard as on or off.
-- **A standard Windows account**: Start sharing and Stop sharing work, and Windows asks nothing. Where part of sharing is missing, there is no button, and the window says "An administrator has to start sharing."
+- **A standard Windows account**: Start sharing and Stop sharing work, and Windows asks nothing. Where part of sharing is missing, there is no button, and the window says "An administrator of this PC has to start it."
 
 ## 8. Share for real
 
 From the installed copy. The words are the main window's (`SnowflakeSummary`).
 
-1. Press Start sharing. If this PC has a Tor bridge, or Tor that cannot be read, the question about Tor comes first. "Starting up" turns to "Sharing" within a few minutes, and to "Helping N people" when someone connects.
+1. Press Start sharing. If this PC has a Tor bridge, or Tor that cannot be read, the question about Tor comes first. "Starting up" turns to "Sharing" within a few minutes, and to "Helping N people now" when someone connects.
 2. On a stricter router both show "Your network limits who you can help.", with "Most home routers do this. You can still help some people, and nothing needs changing." under Learn more. An open network, and one not tested yet, show no such line. In every case the sentence about a VPN follows under Learn more. Read it at a larger text size too.
 3. Stop sharing: the window says "Stopped". Start sharing: it helps again after the 3 minutes the host keeps between runs.
 4. In Settings, lower people at once: a question comes first. Raise it while someone is connected: no question, and they stay connected. Then try the monthly limit, pausing on battery, and a speed limit. The sharing program holds the speed limit itself, and many very small messages can go past it, so no page may promise an exact speed. On a PC updated with a limit set, `Get-NetQosPolicy -Name SgcLabs-SgcSnowflake` finds nothing afterwards, and Settings still shows the limit (on Windows Home: no limit).

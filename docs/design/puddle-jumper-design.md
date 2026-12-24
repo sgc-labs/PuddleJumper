@@ -149,7 +149,7 @@ The family's rules are in DESIGN_SYSTEM section 9. There are two loops: the pict
 
 ## 8. Icons
 
-Segoe Fluent Icons where Windows has it, Segoe MDL2 Assets otherwise, for the info glyph and the disclosure's chevron. The state shapes are drawn as vectors, so they never depend on a font. No icon stands alone: its control has a name.
+The library's own, drawn as vectors (DESIGN_SYSTEM.md section 7), so they never depend on a font: the info glyph, the disclosure's chevron and the state shapes. No icon stands alone: its control has a name.
 
 ## 9. Components
 
@@ -181,7 +181,11 @@ Puddle Jumper is the thing that shares. Nothing says "the proxy" to a person.
 
 ### 11.1 Main window
 
-The band; the emblem, a headline of at most five words and one line; today's tile, with the link **Connections** under it; Learn more; and a footer with the time of the reading and the one action.
+420 by 376, and it cannot be resized: it grows with Windows' text size and on nothing else. From the top: the family's title bar; a strip while there is a notice; the picture; the statement, of a headline of at most five words and one line, with **Learn more** after the line; the button; and the bar, with today's figure, **Settings** and **About**. That is also the order the keyboard and a screen reader go.
+
+**The picture** says what the statement says, in shapes, so a screen reader does not meet it. The ring is lit while sharing works, and the craft comes through it while people are being helped. In every other state the ring is dark. The first people after sharing was off are the app's one signature moment (DESIGN_SYSTEM.md section 9.3). What the window opens on is there at once.
+
+**Nothing moves.** A notice, and the text Learn more opens in place, take their room from the picture. The button and the bar stay where they are in every state, and with no button its room is kept (`MainWindowDesignedSizeTests`). At large text the picture gives way before a word does, and the statement scrolls last (`MainWindowTextSizeTests`).
 
 The words of each state are in `SnowflakeSummary`. This is when each is said, where that is not plain:
 
@@ -189,48 +193,51 @@ The words of each state are in `SnowflakeSummary`. This is when each is said, wh
 |---|---|---|
 | Ready to start | this account has never started or stopped sharing | Start sharing |
 | Not sharing yet | the same, on a standard account where something must be put in place first | none |
-| Sharing is on, or Stopped, on another account | sharing's folder is closed to this account, so only what Windows says of the service is known, and the connections and data the service writes down once an hour. Sharing may have paused itself, so it is drawn as paused, never green, and the line, also in the tray, says "It may be paused." With the hourly numbers it says "It may be paused. Numbers up to 14:00." over the two figures, or "The server was not answering at 14:00." where the Tor Project's servers had not answered at that hour; there are none before the first are written, or when they are over two hours old. Settings is there, with the shield, only for an administrator while no account sees them; without the hourly numbers the line then says "It may be paused. Settings shows the numbers." |
+| Sharing is on, or Stopped, on another account | sharing's folder is closed to this account, so only what Windows says of the service is known, and the connections and data the service writes down once an hour. Sharing may have paused itself, so it is drawn as paused, never green, and the line, also in the tray, says "It may be paused." With the hourly numbers Learn more says "Numbers up to 14:00.", and the line says "The server was not answering at 14:00." where the Tor Project's servers had not answered at that hour; there are none before the first are written, or when they are over two hours old. Settings is there, with the shield, only for an administrator while no account sees them, and **Open Settings** stands beside the line then |
 | Checking… | nothing has answered, for the first three minutes after Puddle Jumper started. It is counted on the clock, not in misses: the tray asks every 30 seconds and the window every 5 | none |
 | Sharing is not ready yet | an open window has had no answer for 15 seconds. The tray stays at Checking | Start sharing |
 | Starting up | from the press itself, for 30 seconds, and up to three minutes while Windows says it is starting. Stop sharing is there once sharing itself says it is starting | none |
-| Starting soon | the service is stopped, starts a while after Windows does, and Windows started less than five minutes ago | Start sharing now |
+| Starting soon | the service is stopped, starts a while after Windows does, and Windows started less than five minutes ago | Start sharing |
 | Not running | Windows says the service is there and stopped. In the first three minutes Learn more says sharing may start by itself | Start sharing |
 | Did not stay on | a start was accepted, and then Windows says it stopped, or nothing answers for three minutes | Start sharing |
 | Cannot check sharing | Windows says the service runs, and its status page does not answer | Stop sharing |
+| Sharing did not start | a start was refused and nothing says why. It gives way to the next state that is known | Start sharing |
 | Stopped, with no line | it cannot be told whether the stop lasts through a restart | Start sharing |
 | Stopped until this PC restarts | an earlier sharing program is still in use, which keeps no stop | Start sharing |
-| Settings were reset | the settings were damaged, so the data limit could not be read back. The tray offers no Start sharing. Another account does not see this | Start sharing |
+| Settings were reset | the settings were damaged, so the data limit could not be read back. The tray offers no Start sharing. Every account is told, and any administrator may open Settings and save. A limit may be gone, so sharing starts only once the settings are saved | Open Settings |
 | The data count was lost | a data limit was set, and how much of it is used is not known any more: the file with the totals was damaged, or a newer version wrote it. The tray offers no Start sharing: it opens the window, where Learn more says that this month can go over the limit | Start sharing |
 | Switched off | the service is disabled in Windows, or sharing's settings say it is off | Start sharing |
 | Snowflake is missing | the program is not at its name. Start sharing puts it back from Puddle Jumper's copy, or, with no copy, the person installs again | Start sharing, or Open the download page |
-| Blocked by your antivirus | Windows answered a start with "virus infected". A missing program comes first | Open Windows Security, and Check again |
+| Blocked by your antivirus | Windows answered a start with "virus infected". A missing program comes first | Check again and Open Windows Security. Once Windows Security was opened the line says where to look in it, and Check again is the main one |
 | Connections are failing | the last 6 people in a row could not connect, the Tor Project's servers answer, and nobody is connected | Stop sharing |
 | This PC is offline | sharing is on, a Tor Project server does not answer, nobody is connected, and Windows has no way out over IPv4 and none over IPv6. A web filter alone never makes it say so, and it is never said where a proxy is set. It comes before a rule | Stop sharing, and Open network settings |
 | Blocked by Windows Firewall | nobody is connected, and a rule made on this PC stops the kind of traffic that is failing, for the sharing program or for every program, on every network this PC is on. Learn more names the rule. An account that cannot change it gets no link, and Learn more says who can | Stop sharing, and Open firewall settings |
+| No new connections | people are connected, and a Tor Project server did not answer or its name is blocked. The line says how many are being helped | Stop sharing |
+| Data limit reached | the month's limit or the day's share of it is used. The line says when sharing goes on, and Learn more which of the two it was | Stop sharing |
 | Something went wrong | a run could not start. Nobody is connected in it | Stop sharing |
-| Needs an update | this version does not know the state it was told | Open the download page |
+| Cannot check sharing, with a newer version to get | this version does not know the state it was told, so it may still be on | Open the download page |
 
 **Connections are failing.** With outbound UDP blocked, every match failed (4 of 4 in a test machine) while the window said that sharing was ready. A stricter home router alone sees some fail (2 of 6 one evening). Six in a row is about 9 minutes on a blocked network, and rare on one that works. The app cannot tell what blocks the connections, so it names what may, and not how to unblock it.
 
 **Something went wrong has no "Try now".** The sharing program waits five minutes after such a run, and only a new process clears the wait. That needs the service stopped and started, which the people signed in may not do, so a button would need Windows' permission. Stop sharing is offered, as the only way to switch it off.
 
-**A stricter router is a note, not a warning.** The dot stays the working one. The note is left out of the warnings, since it says that nothing needs changing.
+**A stricter router is a note, not a warning.** The ring stays lit. The note is left out of the warnings, since it says that nothing needs changing.
 
 **While sharing works,** Learn more says `Stop sharing while a VPN is connected. Press Start sharing afterwards.` The app does not look for a VPN, so it says this to everyone. Then: "Your firewall may show addresses you do not know. Many are people you are helping." "Many", not "all": the servers sharing uses are among them.
 
 **Windows Firewall is off.** is a notice beside the state, not a state: sharing is as well as it was, but the rule that keeps people off the home network does nothing. It is said while sharing is on and the firewall is off for every network this PC is on. An administrator gets Open firewall settings, and another account is told who can turn it on. Where another maker's firewall is on, or Windows does not say, there is no button and nobody is asked for anything. It waits while something is wrong with sharing itself.
 
-**The figures.** A tile says what it counts and for how long, so a number is never without its unit and never reads as people connected now. It counts connections, not people: one person can make several. Those open now are counted too, so a tile never shows fewer than "Helping 3 people". When one ends, the tiles can be one lower for up to 10 seconds. Today's is here and in Connections, the month's only there. "This month" starts on the day the data limit does. A PC set up later says "since 5 Dec".
+**The figures.** Today's connections are in the bar, and pressing them opens Connections, which has the data and the month as well, and the time it was looked at. A figure says what it counts and for how long, so a number is never without its unit and never reads as people connected now. It counts connections, not people: one person can make several. Those open now are counted too, so a figure never shows fewer than "Helping 3 people now". When one ends, it can be one lower for up to 10 seconds. "This month" starts on the day the data limit does. A PC set up later says "since 5 Dec".
 
 **A standard account** is offered nothing that Windows would only refuse. Where a button needs an administrator there is none, and the line says so. The installer gives everyone signed in the right to start and stop sharing. Windows is asked whether this account has it (`MayControl`), and if it cannot answer the button stays.
 
 **After a press.** A note goes when the state it was about changes. When a run of the helper did not finish, its whole reason is behind Learn more for a minute after the progress window closes. The line says "Nothing was changed." only when that is certain, and "It may be only part done." otherwise.
 
-**A newer version** is one line with links in the part that scrolls, there only when the check found one. The button at the bottom stays the main one. The links are **Update**, then **Install** if the window was not in front when the download ended, or **Try again**. **Later** is beside it, and **Cancel** while it downloads. A copy that cannot update itself gets **Download page**. The states and words are in the library's `UpdateNotice`. The check runs at a random time 5 minutes to 6 hours after each start, then every 20 to 28 hours. It reads GitHub's releases feed and, when a newer version is out, that release's details, with nothing that identifies the PC. The page it opens is fixed and never read from the feed. A check that fails shows nothing. Why the feed: `docs/decisions.md`, 15 Dec 2026.
+**One notice at a time** is in the strip, the first that is true (`NoticeRules.Pick`): an update the person started; Windows Firewall off, with a button to turn it on; a newer version; what an update brought; Windows Firewall off with nothing to press. All but the first wait while the state is not known yet or something is wrong with sharing. Learn more says then that a newer version is out.
 
-**After an update** the footer says "Updated to 0.9.2." in the place of the time, with two links. **What's new**, there only when the version added something, opens About with its What's new open and the keyboard on its header. **Hide** only puts the note away. Both do so for good. Where Hide, Later, Check again or the firewall link is gone after its press, the keyboard goes to About, never to Start or Stop. A key held down presses one button, once (`BrandWindow.Prepare`). Nothing scrolls because of the note at the size the window opens at (`MainWindowDesignedSizeTests`). It waits while something is wrong with sharing, while Windows Firewall is off and this account can turn it on, and while the window is still checking, and is said to a screen reader once. What tells an update from a new install: `docs/decisions.md`, 22 Dec 2026.
+**A newer version** is one line with links, there only when the check found one. The button under the statement stays the main one. The links are **Update**, then **Install** if the window was not in front when the download ended, or **Try again**. **Later** is beside it, and **Cancel** while it downloads. A copy that cannot update itself gets **Download page**. The states and words are in the library's `UpdateNotice`. The check runs at a random time 5 minutes to 6 hours after each start, then every 20 to 28 hours. It reads GitHub's releases feed and, when a newer version is out, that release's details, with nothing that identifies the PC. The page it opens is fixed and never read from the feed. A check that fails shows nothing. Why the feed: `docs/decisions.md`, 15 Dec 2026.
 
-The emblem grows with the text to one and a half times its size and no more, so today's figure starts in view on a small screen.
+**After an update** the strip says "Updated to 0.9.2.", with two links. **What's new**, there only when the version added something, opens About with its What's new open and the keyboard on its header. **Hide** only puts the note away. Both do so for good. Where a link or a button is gone after its press, the keyboard goes to the main button, or to the statement while there is none. A key held down presses one button, once (`BrandWindow.Prepare`). It waits while something is wrong with sharing, while Windows Firewall is off and this account can turn it on, and while the window is still checking, and is said to a screen reader once. What tells an update from a new install: `docs/decisions.md`, 22 Dec 2026.
 
 ### 11.2 Settings
 
@@ -256,7 +263,7 @@ Nothing here updates Snowflake: installing a newer Puddle Jumper does. How long 
 
 ### 11.3 Connections
 
-The numbers besides today's, out of the main window's way: the tiles for today and the month, the countries while they are counted, and **Past months**, closed, with **Copy past months**. The link to it is there only while there is something in it. Each look the main window makes brings it up to date while it is open. When sharing stops answering it says "No numbers to show just now." and keeps nothing old on show. Close, Enter and Esc close it. Its place is remembered like About's.
+The numbers besides today's, out of the main window's way: the tiles for today and the month, the countries while they are counted, and **Past months**, closed, with **Copy past months**. The link to it is there only while there is something in it. Each look the main window makes brings it up to date while it is open. When sharing stops answering it says "No numbers to show just now." and keeps nothing old on show. Close, Enter and Esc close it. Its place is remembered like About's. Its footer says when the numbers were looked at.
 
 ### 11.4 Progress
 
