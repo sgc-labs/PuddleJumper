@@ -107,6 +107,6 @@ Four full runs, each 8 hours, mixed. None had a restart or anything off loopback
 
 Memory, handles and threads are the lowest reading of the second hour and of the last one. The run of 23 to 24 Dec is the first with people over IPv6. It went over midnight, and the two days' totals add up to the month's.
 
-At 50 people the lowest handles of each hour were 912, 997, 1,017, 1,104, 1,106 and then 1,113 three times, although about 4,600 people connected between the first 1,113 and the last. Threads reached their most, 106, after 172 minutes. Beside the run at 10 people that is about 10 more handles for each further thread. So this looks like a filling up that ended and not a leak, but three equal hours do not prove it.
+At 50 people the lowest handles of each hour were 912, 997, 1,017, 1,104, 1,106 and then 1,113 three times, although about 4,600 people connected between the first 1,113 and the last. Threads reached their most, 106, after 172 minutes. Beside the run at 10 people that is about 10 more handles for each further thread. So this looks like a filling up that ended and not a leak. That is a reading, not proved. Handles that rise while the threads stay level would prove it wrong.
 
-Still to do (#10): 26 hours at 50 people, and the quiet, silent and flapping profiles. In the long run look at the handles first: they should stay level while the threads do.
+Still to do (#10): 26 hours at 50 people, and the quiet, silent and flapping profiles. In the long run look at the handles first.
