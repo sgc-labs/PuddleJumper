@@ -78,7 +78,7 @@ The app runs as the signed-in person. For each change it starts a helper, `Puddl
 - A standard account can start and stop sharing, and nothing more. If something must be put right first, the app says an administrator has to start it.
 - It accepts only local, Microsoft and Active Directory accounts. Microsoft Entra work or school accounts are refused, and so is every change while Windows' Administrator protection is on.
 
-**A known gap:** another program running as the same person can start the helper itself, with .NET options that load that program's own code once the person approves the prompt. While nothing is signed, that gives it nothing it could not get by asking for a prompt of its own (issue 13).
+**A known gap:** another program running as the same person can start the helper itself, with .NET options that load that program's own code once the person approves the prompt. While nothing is signed, that gives it nothing it could not get by asking for a prompt of its own ([issue 13](https://github.com/sgc-labs/PuddleJumper/issues/13)).
 
 ## Network
 

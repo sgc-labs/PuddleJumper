@@ -70,6 +70,9 @@ On Windows, with the .NET SDK named in `global.json`:
 git clone --recurse-submodules https://github.com/sgc-labs/PuddleJumper.git
 ```
 ```powershell
+cd PuddleJumper
+```
+```powershell
 dotnet build PuddleJumper.sln -c Release
 ```
 
