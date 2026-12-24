@@ -26,7 +26,7 @@ if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Recurse -Force
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $env:PJ_DESIGN_OUT = $out
 try {
-    & $dotnet test (Join-Path $repo 'tests/PuddleJumper.App.Tests') -c Release --filter 'FullyQualifiedName~PuddleJumper.App.Tests.Design.|FullyQualifiedName~MainWindowSmallestSizeTests.SmallestWindowDrawnAt225And100InThreeThemes|FullyQualifiedName~SettingsWindowSmallestSizeTests.ThePicturesAtItsSmallestAt225PercentAreDrawn' --nologo -v q
+    & $dotnet test (Join-Path $repo 'tests/PuddleJumper.App.Tests') -c Release --filter 'FullyQualifiedName~PuddleJumper.App.Tests.Design.|FullyQualifiedName~MainWindowTextSizeTests.TheWindowDrawnAt225And100InThreeThemes|FullyQualifiedName~SettingsWindowSmallestSizeTests.ThePicturesAtItsSmallestAt225PercentAreDrawn' --nologo -v q
     $code = $LASTEXITCODE
 } finally { Remove-Item Env:\PJ_DESIGN_OUT -ErrorAction SilentlyContinue }
 if ($code -eq 0) {
