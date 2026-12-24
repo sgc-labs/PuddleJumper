@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.Xml.Linq;
 
 namespace PuddleJumper.App.Tests;
 
@@ -14,6 +15,18 @@ public sealed class BuildOutputTests
 
     [Fact]
     public void BuildRecordsWhetherItWasMapped() => OwnBuildOutput.AssertTheBuildRecordsWhetherItWasMapped();
+
+    [Fact]
+    public void OnlyDependabotWorksThePackagesOutAgain()
+    {
+        XElement props = XDocument.Load(Repo.File("Directory.Build.props")).Root!;
+        string When(string name) => (string?)props.Descendants(name).Single().Parent!.Attribute("Condition") ?? "";
+
+        Assert.Equal("'$(MSBuildProjectExtension)' == '.csproj'", When("RestorePackagesWithLockFile"));
+        Assert.Equal("'$(MSBuildProjectExtension)' == '.csproj' And '$(GITHUB_ACTIONS)' == 'true' And '$(DEPENDABOT)' != 'true'", When("RestoreLockedMode"));
+        // it overrides locked mode (NU1512)
+        Assert.Equal("'$(MSBuildProjectExtension)' == '.csproj' And '$(DEPENDABOT)' == 'true'", When("RestoreForceEvaluate"));
+    }
 
     // Release, and Debug when GITHUB_ACTIONS is true
     [MappedBuildFact]

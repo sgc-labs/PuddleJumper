@@ -65,6 +65,10 @@
   <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj' And '$(GITHUB_ACTIONS)' == 'true' And '$(DEPENDABOT)' != 'true'">
     <RestoreLockedMode>true</RestoreLockedMode>
   </PropertyGroup>
+  <!-- its Linux SDK asks for packages Windows' part of .NET already holds, which a lock file written on Windows leaves out -->
+  <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj' And '$(DEPENDABOT)' == 'true'">
+    <RestoreForceEvaluate>true</RestoreForceEvaluate>
+  </PropertyGroup>
   <!-- The app and the helper are published for win-x64 (-p:ReleasePublish=true sets the RuntimeIdentifier, src\Release.Publish.props). Every
        restore of them also resolves for win-x64, so a plain restore and a publish give the same lock file and a publish never rewrites it. -->
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'PuddleJumper.App' Or '$(MSBuildProjectName)' == 'PuddleJumper.Elevated'">
