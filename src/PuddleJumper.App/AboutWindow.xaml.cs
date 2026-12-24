@@ -121,7 +121,7 @@ public partial class AboutWindow : Window
             TextBlock question = DialogLook.Line(this, "Brand.Style.Text.Subtitle", answer.Question, top: AAnswers.Children.Count == 0 ? 4 : 12);
             Heading.SetLevel(question, 2);
             _ = AAnswers.Children.Add(question);
-            _ = AAnswers.Children.Add(DialogLook.Line(this, "Brand.Style.Text.Secondary", answer.Reply, top: 2));
+            _ = AAnswers.Children.Add(DialogLook.Line(this, "Brand.Style.Text.Secondary", answer.Reply, top: 4));
             if (answer == SafetyAnswers.Legal) { _ = AAnswers.Children.Add(ALegalFaq); }
         }
     }

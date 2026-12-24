@@ -41,26 +41,34 @@ public sealed partial class PjWindowScreenTests
     });
 
     [Fact]
-    public void AboutPutLowBeforeItIsShownOpensThere() => Sta.Run(() =>
+    public void AboutLeftLowOpensThereAgain() => Sta.Run(() =>
     {
         // the row for an error is empty until there is one: when its Visibility came from a binding it took room until that was looked up, so the window was too tall
-        // for the place it was given, and was moved up (sgc-labs/sgc-shared#272)
+        // for its place, and was moved up (sgc-labs/sgc-shared#272)
         Rect area = Screen(1366, 3000);
+        string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "pj-about-" + Guid.NewGuid().ToString("N"));
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => area);
-        PjAbout About(double top) => new(_ => null, System.IO.Path.GetTempPath(), () => true) { WindowStartupLocation = WindowStartupLocation.Manual, Left = area.Left + 100, Top = area.Top + top, ShowActivated = false };
-        PjAbout first = About(0);
-        first.Show();
-        first.UpdateLayout();
+        using IDisposable places = Placement.UseFile(System.IO.Path.Combine(folder, "windows.json"), _ => new Placement.PixelRect(-100_000, -100_000, 100_000, 100_000));
+        PjAbout Open()
+        {
+            PjAbout about = new(_ => null, System.IO.Path.GetTempPath(), () => true) { WindowStartupLocation = WindowStartupLocation.Manual, Left = area.Left + 100, Top = area.Top, ShowActivated = false };
+            about.Show();
+            about.UpdateLayout();
+            return about;
+        }
+        PjAbout first = Open();
         double height = first.ActualHeight;
+        first.Top = area.Top + 30;
         first.Close();
+        Assert.True(Placement.FinishSaving());
 
-        area = Screen(1366, height + 40);
-        PjAbout low = About(30);   // 10 to spare below it
-        low.Show();
-        low.UpdateLayout();
+        area = Screen(1366, height + 40);   // 10 to spare below it
+        PjAbout low = Open();
         Assert.Equal(height, low.ActualHeight, 0.5);
         Assert.Equal(area.Top + 30, low.Top, 0.5);
         low.Close();
+        Assert.True(Placement.FinishSaving());
+        System.IO.Directory.Delete(folder, recursive: true);
     });
 
     [Fact]
