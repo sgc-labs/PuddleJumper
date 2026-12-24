@@ -56,11 +56,7 @@ public sealed class RealMainMeteredPicturesTests
         using IDisposable high = Contrast.Force(mode == BrandMode.HighContrast);
         MainWindow w = new(status ?? new ProxyStatus());
         if (text > 100) { w.MaxHeight = 720; }
-        else
-        {
-            w.MaxHeight = double.PositiveInfinity;
-            w.SizeToContent = SizeToContent.Height;
-        }
+        else { w.MaxHeight = double.PositiveInfinity; }
         w.Apply(reading, Taken);
         before(w);
         if (mode == BrandMode.HighContrast)
@@ -101,12 +97,12 @@ public sealed class RealMainMeteredPicturesTests
             using IDisposable size = TextScale.Force(text);
             foreach (bool open in ClosedThenOpen)
             {
-                MainWindow w = Shown(Reading(ProxyState.PausedOnMetered), mode, text, w => w.ALearn.IsExpanded = open);
+                MainWindow w = Shown(Reading(ProxyState.PausedOnMetered), mode, text, w => w.AHero.IsOpen = open);
                 Assert.Equal(SummaryLevel.Paused, w.AHero.Level);
                 Assert.Equal("Paused", w.AHero.Headline);
                 Assert.Equal("This is a limited-data connection.", w.AHero.Line);
-                Assert.Contains("switch off Pause on a limited-data connection in Settings", w.ADetails.Text, StringComparison.Ordinal);
-                Assert.Equal(open, w.ALearn.IsExpanded);
+                Assert.Contains("switch off Pause on a limited-data connection in Settings", w.AHero.Details, StringComparison.Ordinal);
+                Assert.Equal(open, w.AHero.IsOpen);
                 Draw(w, open ? "paused-metered-open" : "paused-metered", mode, text);
                 w.Close();
             }
@@ -128,9 +124,9 @@ public sealed class RealMainMeteredPicturesTests
         MainWindow w = Shown(null, mode, text, _ => { }, status);
         Assert.Equal("Sharing is on", w.AHero.Headline);
         Assert.Equal(SummaryLevel.Paused, w.AHero.Level);
-        Assert.Equal("It may be paused. Settings shows the numbers.", w.AHero.Line);
+        Assert.Equal(("It may be paused.", "Open Settings"), (w.AHero.Line, w.AHero.Fix));
         Assert.True(w.ASettings.IsVisible);
-        Assert.NotNull(w.ASettings.ContentTemplate);
+        Assert.True(w.ABar.SettingsAsks);
         Draw(w, "settings-ask", mode, text);
         w.Close();
     });

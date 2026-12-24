@@ -177,7 +177,7 @@ public sealed class TrayHostTests
         Assert.Equal(["Open Puddle Jumper", "About Puddle Jumper", "Close Puddle Jumper"], rig.Icon.MenuText);   // no Settings yet: nothing is known about whether anything is set up, and the window has no Settings button then either
         Assert.Null(Assert.Single(rig.Made).Level);   // no badge: neither the ring of paused nor the diamond of a problem
         first.SetResult(Running());
-        Assert.Equal("Puddle Jumper - Helping 2 people", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - Helping 2 people now", rig.Icon.ToolTips[^1]);
         Assert.Contains("Stop sharing", rig.Icon.MenuText);
     }
 
@@ -217,7 +217,7 @@ public sealed class TrayHostTests
         rig.Read = _ => Task.FromResult<SnowflakeReading?>(Running());
         rig.Clock = rig.Clock.AddSeconds(30);
         await rig.Host.AskAsync();
-        Assert.Equal("Puddle Jumper - Helping 2 people", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - Helping 2 people now", rig.Icon.ToolTips[^1]);
         Assert.DoesNotContain(rig.Icon.ToolTips, t => t.Contains("Not running", StringComparison.Ordinal));
     }
 
@@ -228,7 +228,7 @@ public sealed class TrayHostTests
         Assert.Equal("Puddle Jumper - Checking", rig.Icon.ToolTips[^1]);
         rig.Read = _ => Task.FromResult<SnowflakeReading?>(Running());
         await rig.Host.AskAsync();
-        Assert.Equal("Puddle Jumper - Helping 2 people", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - Helping 2 people now", rig.Icon.ToolTips[^1]);
         Assert.DoesNotContain(rig.Icon.ToolTips, t => t.Contains("Not running", StringComparison.Ordinal));
     }
 
@@ -276,7 +276,7 @@ public sealed class TrayHostTests
         Assert.Equal(1, rig.ProgramLooks);   // looked at as seldom as Windows is asked
         rig.Read = _ => Task.FromResult<SnowflakeReading?>(Running());   // put back from the window
         await rig.Host.AskAsync();
-        Assert.Equal("Puddle Jumper - Helping 2 people", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - Helping 2 people now", rig.Icon.ToolTips[^1]);
         Assert.False(rig.Status.IsProgramMissing);
     }
 
@@ -639,7 +639,7 @@ public sealed class TrayHostTests
     {
         using Rig rig = new Rig().Build();
         _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
-        Assert.Equal("Puddle Jumper - Helping 2 people", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - Helping 2 people now", rig.Icon.ToolTips[^1]);
         Assert.Contains("Stop sharing", rig.Icon.MenuText);
         Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
         Assert.Equal(SummaryLevel.Good, rig.Made[^1].Level);
@@ -841,7 +841,7 @@ public sealed class TrayHostTests
         held.SetResult(Running());
         await rig.Host.AskAsync();   // the answer has been drawn; a new ask goes ahead
         Assert.Equal(2, rig.ReadTokens.Count);
-        Assert.Contains("Puddle Jumper - Helping 2 people", rig.Icon.ToolTips[^1], StringComparison.Ordinal);
+        Assert.Contains("Puddle Jumper - Helping 2 people now", rig.Icon.ToolTips[^1], StringComparison.Ordinal);
     }
 
     /// <summary>An ask from before a press may answer with what was true before it: the press waits for it and asks again.</summary>

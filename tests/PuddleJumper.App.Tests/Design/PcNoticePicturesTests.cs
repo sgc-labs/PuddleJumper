@@ -61,9 +61,9 @@ public sealed class PcNoticePicturesTests
             PjLooks.Dress(w, mode);
             Looks.ShowOutOfSight(w);
             w.MaxHeight = Scenes.LaptopWorkHeight;
-            w.ALearn.IsExpanded = what is "another-firewall" or "blocked" or "name-blocked";
+            w.AHero.IsOpen = what is "another-firewall" or "blocked" or "name-blocked";
             Looks.Settle(w);
-            Assert.Equal(what != "name-blocked", w.APc.IsVisible);   // no button: what blocks it is not known
+            Assert.Equal(what != "name-blocked", (w.ShowsFirewall() || w.ASecond.IsVisible));   // no button: what blocks it is not known
             string file = $"pc-{what}{(text > 100 ? $"-{text}" : string.Empty)}-{Scenes.Slug(mode)}";
             foreach (double scale in Scenes.Scales)
             {

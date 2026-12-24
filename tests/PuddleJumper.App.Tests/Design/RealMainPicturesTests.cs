@@ -85,34 +85,26 @@ public sealed class RealMainPicturesTests
 
     [Theory]
     [MemberData(nameof(States))]
-    public void RealWindowSaysWhatTheMockUpSays(string name) => Sta.Run(() =>
+    public void TheWindowSaysTheAgreedWords(string name) => Sta.Run(() =>
     {
         CultureInfo before = CultureInfo.CurrentCulture;
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");   // the pictures are of a 12-hour clock
         try
         {
             MainMockState state = MainMockState.All.Single(s => s.Name == name);
-            MainMock mock = new(state);
             MainWindow w = Built(state);
             Looks.ShowOutOfSight(w);
             Assert.Equal(state.Level, w.AHero.Level);
             Assert.Equal(state.Headline, w.AHero.Headline);
             Assert.Equal(state.Line, w.AHero.Line);
-            Assert.Equal(state.Learn, w.ADetails.Text);
-            Assert.False(w.ALearn.IsExpanded);
-            Assert.Equal(mock.ASettings.Visibility, w.ASettings.Visibility);
-            Assert.Equal(mock.AFigures.Visibility, w.AFigures.Visibility);
-            Assert.Equal(mock.AAction.Visibility, w.AAction.Visibility);
-            if (state.Action is not null) { Assert.Equal(mock.AAction.Content, w.AAction.Content); }
-            Assert.Equal(mock.AUpdated.Text, w.AUpdated.Text);
-            if (state.Figures)
-            {
-                Assert.Equal(mock.AToday.Header, w.AToday.Header);
-                Assert.Equal(mock.AToday.Content, w.AToday.Content);
-                Assert.Equal(mock.AToday.Detail, w.AToday.Detail);
-                Assert.Equal(Visibility.Visible, w.AConnections.Visibility);
-                Assert.Equal(mock.AConnections.Content, w.AConnections.Content);
-            }
+            Assert.Equal(state.Learn, w.AHero.Details);
+            Assert.False(w.AHero.IsOpen);
+            Assert.Equal(state.Picture, w.APicture.State);
+            Assert.Equal(!state.NoSettings, w.ASettings.IsVisible);
+            Assert.True(w.AAbout.IsVisible);
+            Assert.Equal(state.Action, w.AAction.IsVisible ? w.AAction.Content : null);
+            Assert.Equal(state.Second, w.ASecond.IsVisible ? w.ASecond.Content : null);
+            Assert.Equal(state.Today, w.AFigure.IsVisible ? w.ABar.Figure : null);
             w.Close();
         }
         finally
@@ -219,22 +211,6 @@ public sealed class RealMainPicturesTests
             if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-main-{file}.png"), Scenes.Backdrop(mode)); }
             w.Close();
         }
-    });
-
-    /// <summary>The window never grows for the first Start: what a person agrees to is on show there, and it is still no taller than the window while it shares.</summary>
-    [Theory]
-    [MemberData(nameof(Modes))]
-    public void TheFirstStartIsNoTallerThanSharing(BrandMode mode) => Sta.Run(() =>
-    {
-        double Tall(MainMockState state)
-        {
-            MainWindow w = Shown(state, mode);
-            double height = Looks.Walk(w).OfType<System.Windows.Controls.ScrollViewer>().Max(s => s.ExtentHeight);   // what the window has to show, whatever the window's own height
-            w.Close();
-            return height;
-        }
-        double first = Tall(MainMockState.ReadyToStart), sharing = Tall(MainMockState.Helping);
-        Assert.True(first > 0 && first <= sharing, $"{mode}: the first Start needs {first:0}, sharing {sharing:0}");
     });
 
     [Fact]

@@ -281,7 +281,7 @@ public sealed class PuddleJumperMark
         DrawingGroup art = new();
         if (Contrast.IsHigh)
         {
-            SolidColorBrush ink = new(SystemColors.WindowTextColor);
+            SolidColorBrush ink = new(Contrast.Text);
             Pen line = new(ink, 6);
             art.Children.Add(new GeometryDrawing(null, line, new EllipseGeometry(new Point(72.93, 161.07), 48, 13, new RotateTransform(45, 72.93, 161.07))));
             art.Children.Add(new DrawingGroup { Transform = Placed(), Children = { new GeometryDrawing(ink, null, MonoShip()) } });

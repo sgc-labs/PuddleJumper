@@ -233,7 +233,7 @@ public sealed partial class WindowLookTests
             PjAbout about = About();
             PjSettings settings = Settings();
             PjMain main = Shown();
-            main.ALearn.IsExpanded = true;   // what is behind Learn more is text too
+            main.AHero.IsOpen = true;   // what is behind Learn more is text too
             PuddleJumper.App.ConnectionsWindow connections = ConnectionsScenes.With(ConnectionsScenes.Full);
             connections.APast.IsExpanded = true;
             settings.ASpeedInfo.IsChecked = true;   // and so is what is behind an "i"
@@ -247,7 +247,7 @@ public sealed partial class WindowLookTests
             [
                 (about, about.AWhat, about.ALegal),
                 (settings, settings.ALimitPeople, settings.ASpeedNote),
-                (main, Part(main, "AHeadline"), main.ADetails),
+                (main, Part(main, "AHeadline"), Part(main, "ADetails")),
                 (connections, (FrameworkElement)((Panel)connections.APastRows.Children[0]).Children[0], connections.ACountries),
             ];
             foreach ((Window w, FrameworkElement primary, FrameworkElement secondary) in cases)
@@ -298,7 +298,7 @@ public sealed partial class WindowLookTests
             Assert.True(box.Bottom <= client.Height + 0.5 && box.Top >= 0, where + ": " + b.Name + " is off the window (" + box + " in " + client + ")");   // never cut off by the screen
             Assert.True(px.NotBackground(Design.Scenes.Backdrop(theme), (int)(box.X * scale), (int)(box.Y * scale), (int)(box.Right * scale), (int)(box.Bottom * scale)) > 20, where + ": " + b.Name + " is not drawn");
         }
-        foreach (TextBlock t in Looks.Walk(w).OfType<TextBlock>().Where(t => t.IsVisible && t.Text.Length > 0))
+        foreach (TextBlock t in Looks.Walk(w).OfType<TextBlock>().Where(t => t.IsVisible && t.AllText().Length > 0))
         {
             Rect box = t.TransformToAncestor(w).TransformBounds(new Rect(t.RenderSize));
             Assert.True(box.Left >= -0.5 && box.Right <= client.Width + 0.5, where + ": '" + t.Text + "' runs off the side (" + box + " in " + client + ")");
@@ -405,7 +405,6 @@ public sealed partial class WindowLookTests
             settings.Say(SettingsScenes.ProblemSaid, isProblem: true);
             PjMain main = Shown();
             PjLooks.Dress(main, theme);
-            main.Width = main.MinWidth;   // the narrowest the window can be
             ProgressWindow progress = new();
             PjLooks.Dress(progress, theme);
             progress.End(new ElevatedResult(false, "The proxy could not be set up because Windows would not let the helper start, so nothing was changed.", Undone: true));

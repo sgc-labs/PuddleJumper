@@ -17,7 +17,7 @@ public sealed partial class AccessibleNamesTests
         PjMain w = new();
         if (reading is null) { w.NoteNotInstalled(); }
         w.Apply(reading, DateTimeOffset.Now);
-        w.ALearn.IsExpanded = true;
+        w.AHero.IsOpen = true;
         more?.Invoke(w);
         return w;
     }

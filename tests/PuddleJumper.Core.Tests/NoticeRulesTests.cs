@@ -13,7 +13,7 @@ public sealed class NoticeRulesTests
 
     private static readonly NoticeButton FirewallButton = new("Open firewall settings", string.Empty, "Opens Windows Security, where you can turn on Windows Firewall.", NoticeAction.FirewallSettings);
     private static readonly NoticeButton RuleButton = new("Open firewall settings", string.Empty, "Opens Windows Security. The rule is in Advanced settings.", NoticeAction.FirewallRules);
-    private static readonly NoticeButton NetworkButton = new("Open network settings", string.Empty, string.Empty, NoticeAction.NetworkSettings);
+    private static readonly NoticeButton NetworkButton = new("Open network settings", string.Empty, "Opens Windows Settings.", NoticeAction.NetworkSettings);
     private static readonly NoticeButton SecurityButton = new("Open Windows Security", string.Empty, string.Empty, NoticeAction.WindowsSecurity);
 
     private static ReleaseVersion Version(string text) => ReleaseVersion.TryParse(text, out ReleaseVersion? version) ? version! : throw new ArgumentException(text);

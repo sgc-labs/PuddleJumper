@@ -45,30 +45,28 @@ public sealed class MainWindowStatusTests
         main.Close();
     });
     /// <summary>
-    /// Issue 12: "the window's height changes between states (a state without a second line is shorter)". The window has a fixed height (no SizeToContent), the headline and line sit in the
-    /// part that scrolls and the footer is fixed to the bottom, so no state moves the window or its footer: a state with less to say leaves room, it does not shrink the window. Checked on the
-    /// real window, for every state the sharing program can be in.
+    /// Issue 12: "the window's height changes between states (a state without a second line is shorter)". The window has a fixed height (no SizeToContent), and the button and the bar are
+    /// fixed to its bottom, so no state moves them: a state with less to say leaves room to the picture. Checked on the real window, for every state the sharing program can be in.
     /// </summary>
     [Fact]
     public void LearnMoreIsCentredUnderTheCentredHero() => Sta.Run(() =>
     {
-        // DESIGN_SYSTEM section 13 #8, #119: a left-aligned Learn more under a centred headline read as belonging to nothing
+        // #119: a left-aligned Learn more under a centred headline read as belonging to nothing. The line and its links are one row, centred under the headline
         Sta.UseDispatcherContext();
         PjWindow w = new();
         Looks.ShowOutOfSight(w);
         w.Apply(Reading(ProxyState.Error), Taken);   // a state with something to explain
         Looks.Settle(w);
-        Assert.Equal(Visibility.Visible, w.ALearn.Visibility);
-        // the control stretches so its text can open full width without moving it; its header, what a person sees and clicks, is centred
-        FrameworkElement header = (FrameworkElement)w.ALearn.Template.FindName("AHeader", w.ALearn);
-        double Centre(FrameworkElement e) => e.TranslatePoint(new System.Windows.Point(e.ActualWidth / 2, 0), w).X;
-        Assert.InRange(Centre(header) - Centre(w.AHero), -1, 1);
-        Assert.True(header.ActualWidth < w.AHero.ActualWidth, "Learn more's header is as wide as its words, not stretched across the window");
+        Assert.NotEmpty(w.AHero.About);
+        FrameworkElement line = (FrameworkElement)w.AHero.Template.FindName("ALine", w.AHero), more = (FrameworkElement)w.AHero.Template.FindName("AMore", w.AHero);
+        Rect words = Box(line, w), link = Box(more, w), hero = Box(w.AHero, w);
+        Assert.InRange(((words.Left + link.Right) / 2) - ((hero.Left + hero.Right) / 2), -1.5, 1.5);
+        Assert.True(link.Left >= words.Right + 15.5 && link.Top < words.Bottom, $"Learn more is not beside the line it explains ({words}, {link})");
         w.Close();
     });
 
     [Fact]
-    public void WindowHeightAndFooterHoldInEveryState() => Sta.Run(() =>
+    public void TheWindowsHeightTheButtonAndTheBarHoldInEveryState() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         PjWindow w = new();
@@ -76,18 +74,18 @@ public sealed class MainWindowStatusTests
         w.Apply(Reading(ProxyState.Running), Taken);
         Looks.Settle(w);
         double height = w.ActualHeight;
-        double footerTop = w.AUpdated.TranslatePoint(new System.Windows.Point(0, 0), w).Y;
+        Rect bar = Box(w.ABar, w), button = Box(w.AButtons, w);
         foreach (ProxyState state in Enum.GetValues<ProxyState>())
         {
             w.Apply(Reading(state), Taken);
             Looks.Settle(w);
-            double top = w.AUpdated.TranslatePoint(new System.Windows.Point(0, 0), w).Y;
-            Assert.Equal((state, height, footerTop), (state, w.ActualHeight, top));
+            Assert.True(height == w.ActualHeight, $"{state}: the window is {w.ActualHeight} high, not {height}");
+            Assert.True((bar, button) == (Box(w.ABar, w), Box(w.AButtons, w)), $"{state}: the button or the bar moved");
         }
         w.Apply(null, Taken);   // and when nothing could be read
         Looks.Settle(w);
         Assert.Equal(height, w.ActualHeight);
-        Assert.Equal(footerTop, w.AUpdated.TranslatePoint(new System.Windows.Point(0, 0), w).Y);
+        Assert.Equal((bar, button), (Box(w.ABar, w), Box(w.AButtons, w)));
         w.Close();
     });
 
@@ -145,11 +143,11 @@ public sealed class MainWindowStatusTests
     [Fact]
     public void NeedsAnUpdateButtonOpensTheDownloadPage() => Sta.Run(() =>
     {
-        // DESIGN_SYSTEM section 12: "Needs an update" is a problem, so it has the button that fixes it: the page the newer version is downloaded from, as the refused-permission fix opens
+        // DESIGN_SYSTEM section 12: a state this version does not know has the button that fixes it: the page the newer version is downloaded from, as the refused-permission fix opens
         int opened = 0;
         var w = new PjWindow { OpenDownloadPage = () => opened++ };
         w.Apply(Reading(ProxyState.Unknown), Taken);
-        Assert.Equal("Needs an update", w.AHero.Headline);
+        Assert.Equal(("Cannot check sharing", "It may still be on. Update Puddle Jumper to see."), (w.AHero.Headline, w.AHero.Line));
         Assert.Equal(Visibility.Visible, w.AAction.Visibility);
         Assert.Equal("Open the download page", w.AAction.Content);
         Assert.Equal(RefusalFixes.InstallAgain.ButtonText, w.AAction.Content);
@@ -243,8 +241,11 @@ public sealed class MainWindowStatusTests
     {
         SnowflakeReading stopped = Reading(ProxyState.PausedByUser) with { Stop = afterAReset ? new StopFound(true, SettingsReset: true) : new StopFound(true, Taken.AddDays(-1)) };
         (PjWindow w, _) = Stopped((_, _) => Task.FromResult(ControlResult.DidNotStart));
-        w.Read = _ => Task.FromResult<SnowflakeReading?>(stopped);
+        SnowflakeReading known = Reading(ProxyState.PausedByUser) with { Stop = new StopFound(true, Taken.AddDays(-1)) };
+        w.Read = _ => Task.FromResult<SnowflakeReading?>(known);   // the reset is not known yet, or there would be no Start to press
         Poll(w);
+        Assert.Equal("Start sharing", w.AAction.Content);
+        known = stopped;
         Click(w.AAction);
         Assert.True(Sta.Until(() => !w.IsActing));
         Assert.Equal(afterAReset ? "Settings were reset" : "Sharing did not start", w.AHero.Headline);
@@ -463,9 +464,16 @@ public sealed class MainWindowStatusTests
         Assert.True(Sta.Until(() => !w.IsActing));
         Assert.NotNull(stop);
         w.ApplyView(new ProxyStatus { HasShared = () => true }.Show(new SnowflakeReading { State = ProxyState.PausedByUser, Stop = stop }, Taken));
-        Assert.Equal(("Settings were reset", "Check them in Settings, then start sharing."), (w.AHero.Headline, w.AHero.Line));
-        Assert.Equal("Start sharing", w.AAction.Content);
+        Assert.Equal(("Settings were reset", "Sharing waits until they are saved."), (w.AHero.Headline, w.AHero.Line));
+        Assert.Equal("Open Settings", w.AAction.Content);   // the one button there is: a Start would not be taken
+        Assert.Equal(Visibility.Collapsed, w.ASecond.Visibility);
         Assert.Equal(Visibility.Visible, w.ASettings.Visibility);
+        int asked = 0;
+        w.ReadSettings = () => SnowflakeSettings.Default(20000);
+        w.ReadSpeedMbit = () => 0;
+        w.ShowSettings = (_, _) => asked++;
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => asked == 1));
         w.Close();
     });
 
@@ -492,8 +500,8 @@ public sealed class MainWindowStatusTests
         {
             int runs = 0;
             PjWindow w = ToPutRight(() => state, (_, _) => { runs++; return Task.FromResult(PutRightDone); }, new ProxyStatus { AccountCanApprove = false });
-            Assert.Equal("An administrator has to start sharing.", w.AHero.Line);
-            Assert.Contains(SnowflakeSummary.AskAnAdministrator, w.ADetails.Text, StringComparison.Ordinal);
+            Assert.Equal("An administrator of this PC has to start it.", w.AHero.Line);
+            Assert.Contains(SnowflakeSummary.AskAnAdministrator, w.AHero.Details, StringComparison.Ordinal);
             Assert.Equal(Visibility.Hidden, w.AAction.Visibility);
             Click(w.AAction);
             Wait(w.PollAsync());
@@ -514,7 +522,7 @@ public sealed class MainWindowStatusTests
         };
         w.Apply(Reading(), Taken);
         Wait(w.CheckSharingAsync());
-        Assert.Equal("Helping 3 people", w.AHero.Headline);
+        Assert.Equal("Helping 3 people now", w.AHero.Headline);
         Assert.Equal("Stop sharing", w.AAction.Content);
         Assert.Null(w.AAction.ContentTemplate);
         w.Close();
@@ -541,8 +549,8 @@ public sealed class MainWindowStatusTests
         Poll(w);
         Assert.Equal("Ready to start", w.AHero.Headline);
         Assert.Equal("People whose internet is censored will connect through this PC. They can see its internet address.", w.AHero.Line);
-        Assert.Equal(SnowflakeSummary.ReadyToStart.More, w.ADetails.Text);
-        Assert.Equal(Visibility.Visible, w.ALearn.Visibility);
+        Assert.Equal(SnowflakeSummary.ReadyToStart.More, w.AHero.Details);
+        Assert.NotEmpty(w.AHero.About);
         Assert.Equal("Start sharing", w.AAction.Content);
         Assert.Null(w.AAction.ContentTemplate);
         Click(w.AAction);
@@ -585,7 +593,7 @@ public sealed class MainWindowStatusTests
         Poll(w);
         Assert.Equal("Sharing is on", w.AHero.Headline);
         Assert.Equal("It may be paused.", w.AHero.Line);
-        Assert.Equal(Visibility.Collapsed, w.AFigures.Visibility);
+        Assert.Empty(w.ABar.Figure);
         Assert.Equal(Visibility.Collapsed, w.ASettings.Visibility);
         Wait(w.OpenSettingsAsync());
         Assert.Equal("Stop sharing", w.AAction.Content);
@@ -621,18 +629,19 @@ public sealed class MainWindowStatusTests
             RunAction = (_, _) => { now = ControlResult.Paused; return Task.FromResult(ControlResult.Done); },
         };
         Poll(w);
-        Assert.Equal(Visibility.Collapsed, w.AFigures.Visibility);
+        Assert.Empty(w.ABar.Figure);
         hourly = new SharedNumbers(Taken, 5, 350, DateOnly.FromDateTime(Taken.LocalDateTime), 41, 4600);
         clock += TimeSpan.FromSeconds(31);   // Windows is asked again every half minute
         Poll(w);
         Assert.Equal("Sharing is on", w.AHero.Headline);
-        Assert.StartsWith("It may be paused. Numbers up to ", w.AHero.Line, StringComparison.Ordinal);
-        Assert.Equal(Visibility.Visible, w.AFigures.Visibility);
+        Assert.Equal("It may be paused.", w.AHero.Line);
+        Assert.StartsWith("Numbers up to ", w.AHero.Details, StringComparison.Ordinal);
+        Assert.NotEmpty(w.ABar.Figure);
         Assert.Equal(Visibility.Collapsed, w.ASettings.Visibility);
         Click(w.AAction);
         Assert.True(Sta.Until(() => !w.IsActing));
         Assert.Equal("Stopped", w.AHero.Headline);
-        Assert.Equal(Visibility.Collapsed, w.AFigures.Visibility);
+        Assert.Empty(w.ABar.Figure);
         w.Close();
     });
 
@@ -664,15 +673,17 @@ public sealed class MainWindowStatusTests
         Poll(w);
         Assert.Equal("Sharing is on", w.AHero.Headline);
         Assert.Equal(Visibility.Visible, w.ASettings.Visibility);
-        Assert.Equal("Settings", w.ASettings.Content);
-        Assert.NotNull(w.ASettings.ContentTemplate);   // the shield: this press ends in Windows' prompt
+        Button fix = (Button)w.AHero.Template.FindName("AFix", w.AHero);
+        Assert.Equal(("Open Settings", Visibility.Visible), (w.AHero.Fix, fix.Visibility));   // beside the line it answers
+        Assert.NotNull(fix.ContentTemplate);   // the shield: this press ends in Windows' prompt
+        Assert.True(w.ABar.SettingsAsks);      // and so does the bar's
         Assert.Equal("Windows asks for your permission.", System.Windows.Automation.AutomationProperties.GetHelpText(w.ASettings));
         Wait(w.OpenSettingsAsync());
         Assert.Equal(["asked", "read", "shown"], did);
         Poll(w);
         Assert.Equal(Visibility.Visible, w.ASettings.Visibility);
-        Assert.Null(w.ASettings.ContentTemplate);
-        Assert.Equal(Visibility.Visible, w.AFigures.Visibility);   // and the numbers are there
+        Assert.Equal((Visibility.Collapsed, false), (fix.Visibility, w.ABar.SettingsAsks));
+        Assert.NotEmpty(w.ABar.Figure);   // and the numbers are there
         Wait(w.OpenSettingsAsync());
         Assert.Equal(["asked", "read", "shown", "read", "shown"], did);   // never asked again
         w.Close();
@@ -747,6 +758,78 @@ public sealed class MainWindowStatusTests
         w.Close();
     });
 
+    /// <summary>After a reset any administrator may end the wait, also one who may not read the settings: the button opens them, and nothing is asked before they are saved.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AfterAResetEveryAdministratorsButtonOpensSettings(bool nobodyNamed) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        List<string> did = [];
+        PjWindow w = Unnamed(() => throw new InvalidOperationException("nothing is asked before Save"), did, nobody: nobodyNamed);
+        w.Probe = _ => Task.FromResult(ControlResult.Paused);
+        w.Details = (_, _) => Task.FromResult(new ServiceDetails(Closed: true, NobodyNamed: nobodyNamed, Stop: new StopFound(true, SettingsReset: true)));
+        w.ReadSettings = () => null;
+        SnowflakeSettings? shown = null;
+        w.ShowSettings = (settings, _) => shown = settings;
+        Poll(w);
+        Assert.Equal(("Settings were reset", PjWindow.OpenSettingsLabel), (w.AHero.Headline, w.AAction.Content));
+        Assert.Equal((string.Empty, false), (w.AHero.Fix, w.ABar.SettingsAsks));   // one way in, and no shield where Windows does not ask
+        Assert.Equal(Visibility.Visible, w.ASettings.Visibility);
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => shown is not null));
+        Assert.Equal(0, shown!.CapGB);
+        w.Close();
+    });
+
+    /// <summary>What was counted is still there to see while sharing waits for a person, and so is the way to the past months.</summary>
+    [Fact]
+    public void AfterAResetOrALostCountTheFigureStays() => Sta.Run(() =>
+    {
+        PjWindow w = new(new ProxyStatus { HasShared = () => true });
+        foreach (SnowflakeReading waits in new[] { Reading(ProxyState.PausedByUser) with { Stop = new StopFound(true, SettingsReset: true) }, Reading(ProxyState.PausedForLostTotals) })
+        {
+            w.Apply(waits, Taken);
+            Assert.NotEmpty(w.ABar.Figure);
+        }
+        w.Close();
+    });
+
+    /// <summary>"Starting up" has no button until sharing answers: the keyboard waits on the statement and goes on to the button when it comes, never to nothing.</summary>
+    [Fact]
+    public void AfterASlowStartTheKeyboardWaitsOnTheStatementAndGoesToTheButton() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        (PjWindow w, _) = Stopped((_, _) => Task.FromResult(ControlResult.Done));
+        Looks.ShowOutOfSight(w);
+        Poll(w);
+        Assert.True(w.AAction.Focus());
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Looks.Settle(w);
+        Assert.Equal(("Starting up", false), (w.AHero.Headline, w.AAction.IsVisible));
+        Assert.Same(w.AHero.Statement, Looks.Focused(w));
+        w.Apply(Reading(ProxyState.Running), DateTimeOffset.Now);
+        Looks.Settle(w);
+        Assert.Equal("Stop sharing", w.AAction.Content);
+        Assert.Same(w.AAction, Looks.Focused(w));
+        Assert.False(w.AHero.Alone);
+        w.Close();
+    });
+
+    /// <summary>Back from the tray the statement is a stop for the keyboard only while there is no button.</summary>
+    [Fact]
+    public void BackOnScreenTheStatementIsNoStopBesideAButton() => Sta.Run(() =>
+    {
+        (PjWindow w, _) = Stopped((_, _) => Task.FromResult(ControlResult.Done));
+        Looks.ShowOutOfSight(w);
+        Poll(w);
+        w.Hide();
+        w.Show();
+        Assert.False(w.AHero.Alone);
+        w.Close();
+    });
+
     // ---- the reason a run of the helper did not finish is kept in the main window ----
 
     /// <summary>Every sentence a Start sharing that did not finish can come back with: the helper's refusals, the runner's and the launcher's.</summary>
@@ -791,10 +874,10 @@ public sealed class MainWindowStatusTests
         progress.End(Failed(reason, undone).Result);   // what the progress window said of the same run
         string consequence = undone ? ElevatedProgressModel.NothingChangedLine : ElevatedProgressModel.PartDoneLine;
         Assert.Equal(Words(progress.OnShow) <= 8 ? progress.OnShow : consequence, w.AHero.Line);   // the same line, or what is true of the PC when the line holds fewer words than that
-        Assert.Equal(Visibility.Visible, w.ALearn.Visibility);
-        if (w.AHero.Line == reason) { Assert.DoesNotContain(reason, w.ADetails.Text, StringComparison.Ordinal); }   // a reason short enough to be the line is not said twice
-        else { Assert.StartsWith(reason, w.ADetails.Text, StringComparison.Ordinal); }   // the whole reason, first, where the person can read it again
-        Assert.Contains(SnowflakeSummary.ReadyToStart.More, w.ADetails.Text, StringComparison.Ordinal);   // and what Learn more says of the state is still there
+        Assert.NotEmpty(w.AHero.About);
+        if (w.AHero.Line == reason) { Assert.DoesNotContain(reason, w.AHero.Details, StringComparison.Ordinal); }   // a reason short enough to be the line is not said twice
+        else { Assert.StartsWith(reason, w.AHero.Details, StringComparison.Ordinal); }   // the whole reason, first, where the person can read it again
+        Assert.Contains(SnowflakeSummary.ReadyToStart.More, w.AHero.Details, StringComparison.Ordinal);   // and what Learn more says of the state is still there
         w.Close();
     });
 
@@ -810,15 +893,15 @@ public sealed class MainWindowStatusTests
         Assert.Equal(ElevatedProgressModel.NothingChangedLine, w.AHero.Line);
         w.Apply(null, DateTimeOffset.Now.AddMinutes(5));                                      // read for five minutes on the progress window
         Assert.Equal(ElevatedProgressModel.NothingChangedLine, w.AHero.Line);                 // and still here
-        Assert.StartsWith(reason, w.ADetails.Text, StringComparison.Ordinal);
+        Assert.StartsWith(reason, w.AHero.Details, StringComparison.Ordinal);
         closed.SetResult();
         Assert.True(Sta.Until(() => w.NoteUntil != DateTimeOffset.MaxValue));            // the window hears of it on its own thread, and the minute starts
         w.Apply(null, DateTimeOffset.Now.AddSeconds(40));
         Assert.Equal(ElevatedProgressModel.NothingChangedLine, w.AHero.Line);                 // a minute from the close, so it can be read again
-        Assert.StartsWith(reason, w.ADetails.Text, StringComparison.Ordinal);
+        Assert.StartsWith(reason, w.AHero.Details, StringComparison.Ordinal);
         w.Apply(null, DateTimeOffset.Now.AddMinutes(2));
         Assert.Equal(SnowflakeSummary.NeedsPuttingRight.Line, w.AHero.Line);             // then the state's own line
-        Assert.DoesNotContain(reason, w.ADetails.Text, StringComparison.Ordinal);        // and Learn more is the state's own again
+        Assert.DoesNotContain(reason, w.AHero.Details, StringComparison.Ordinal);        // and Learn more is the state's own again
         w.Close();
     });
 
@@ -840,12 +923,12 @@ public sealed class MainWindowStatusTests
         closed.SetResult();
         Assert.True(Sta.Until(() => w.NoteUntil != DateTimeOffset.MaxValue));
         w.Apply(null, DateTimeOffset.Now.AddSeconds(40));
-        Assert.StartsWith(reason, w.ADetails.Text, StringComparison.Ordinal);               // a minute from the close: the whole reason, with the way to the record in it
+        Assert.StartsWith(reason, w.AHero.Details, StringComparison.Ordinal);               // a minute from the close: the whole reason, with the way to the record in it
         w.Apply(null, DateTimeOffset.Now.AddMinutes(2));
-        Assert.DoesNotContain(reason, w.ADetails.Text, StringComparison.Ordinal);           // then it is gone from the window, as before
+        Assert.DoesNotContain(reason, w.AHero.Details, StringComparison.Ordinal);           // then it is gone from the window, as before
         Assert.Equal(Visibility.Visible, w.AAbout.Visibility);                               // and About, where the record is saved, is one press away
         Assert.True(w.AAbout.IsEnabled);
-        Assert.Equal("About", w.AAbout.Content);
+        Assert.Equal("About", System.Windows.Automation.AutomationProperties.GetName(w.AAbout));
         string about = System.IO.File.ReadAllText(Repo.File("src/PuddleJumper.App/AboutWindow.xaml"));
         Assert.Contains("Content=\"" + PuddleJumper.App.SupportReportFile.ButtonLabel + "\"", about, StringComparison.Ordinal);
         w.Close();
@@ -859,10 +942,10 @@ public sealed class MainWindowStatusTests
         w.ProgressClosed = () => new TaskCompletionSource().Task;
         Click(w.AAction);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.StartsWith(reason, w.ADetails.Text, StringComparison.Ordinal);
+        Assert.StartsWith(reason, w.AHero.Details, StringComparison.Ordinal);
         w.Apply(Reading(), DateTimeOffset.Now);                                           // sharing came back on by itself
-        Assert.Equal("Helping 3 people", w.AHero.Headline);
-        Assert.DoesNotContain(reason, w.ADetails.Text, StringComparison.Ordinal);
+        Assert.Equal("Helping 3 people now", w.AHero.Headline);
+        Assert.DoesNotContain(reason, w.AHero.Details, StringComparison.Ordinal);
         w.Close();
     });
 
@@ -1038,43 +1121,43 @@ public sealed class MainWindowStatusTests
         Assert.Equal(SummaryLevel.Problem, w.AHero.Level);
         Click(w.AAction);
         Assert.Equal(1, opened);
-        Assert.Equal(SnowflakeSummary.ProgramBlocked.Headline, w.AHero.Headline);   // it did not open: what to do stays on show
+        Assert.Equal((SnowflakeSummary.ProgramBlocked.Headline, "Windows Security did not open. Try again."), (w.AHero.Headline, w.AHero.Line));   // what to do stays on show, behind Learn more too
         Assert.Equal(PjWindow.OpenSecurityLabel, w.AAction.Content);
         opens = true;
         Click(w.AAction);
         Assert.Equal(2, opened);
+        Assert.Equal((SnowflakeSummary.ProgramBlocked.Headline, "Allow it in Protection history."), (w.AHero.Headline, w.AHero.Line));   // where in it, now that it is open
+        Assert.Equal((PjWindow.CheckAgainLabel, PjWindow.OpenSecurityLabel), (w.AAction.Content, w.ASecond.Content));   // and the look comes next
+        Poll(w);
+        Assert.Equal(PjWindow.CheckAgainLabel, w.AAction.Content);   // the next look at sharing leaves it so
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing));
         Assert.Equal("Start sharing", w.AAction.Content);   // for once it is allowed
         Assert.NotEqual(SnowflakeSummary.ProgramBlocked.Headline, w.AHero.Headline);
         Assert.Equal("ms-settings:windowsdefender", PjWindow.WindowsSecurityAddress);
         w.Close();
     });
 
+    /// <summary>Where this account can start nothing the button's place stays, the keyboard has the statement to stand on, and About is there.</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void AFooterWithNothingInItIsNotDrawn(bool approves) => Sta.Run(() =>
+    public void WithoutAButtonItsPlaceIsKeptAndTheKeyboardStartsOnTheStatement(bool approves) => Sta.Run(() =>
     {
-        // no button and no time (a standard account where an administrator has to start it): the bar would be empty
         var w = new PjWindow(new ProxyStatus { AccountCanApprove = approves });
         Looks.ShowOutOfSight(w);
         w.NoteNotInstalled();
         w.Apply(null, Taken);
         Looks.Settle(w);
-        Assert.Equal(string.Empty, w.AUpdated.Text);
-        if (approves)
-        {
-            Assert.Equal(Visibility.Visible, w.AFooter.Visibility);   // an administrator can start it: the bar has its button
-            Assert.True(w.AAction.IsVisible);
-        }
-        else
-        {
-            Assert.Equal(Visibility.Collapsed, w.AFooter.Visibility);
-            Assert.Equal(0, w.AFooter.ActualHeight);
-        }
-        w.Apply(Reading(ProxyState.Running), Taken);   // and it comes back when the state has a button
+        Rect place = Box(w.AButtons, w);
+        Assert.Equal(approves, w.AAction.IsVisible);
+        Assert.Equal(!approves, w.AHero.Alone);
+        Assert.Equal(approves, !Looks.TabStops(w).Contains(w.AHero.Statement!));
+        Assert.True(w.AAbout.IsVisible && !w.ASettings.IsVisible && !w.AFigure.IsVisible);
+        w.Apply(Reading(ProxyState.Running), Taken);   // and the button comes to the same place
         Looks.Settle(w);
-        Assert.Equal(Visibility.Visible, w.AFooter.Visibility);
-        Assert.True(w.AFooter.ActualHeight > 0);
+        Assert.Equal(place, Box(w.AButtons, w));
+        Assert.True(w.AAction.IsVisible);
         w.Close();
     });
 
@@ -1087,12 +1170,12 @@ public sealed class MainWindowStatusTests
         Looks.Settle(w);
         Assert.Contains(SnowflakeLayout.ExeName, w.AHero.Line, StringComparison.Ordinal);   // the file to allow is on the page, not only behind Learn more
         Assert.Equal(PjWindow.OpenSecurityLabel, w.AAction.Content);
-        Assert.Equal(Visibility.Visible, w.ACheckAgain.Visibility);
-        Assert.Equal(PjWindow.CheckAgainLabel, w.ACheckAgain.Content);
-        Assert.True(w.ACheckAgain.IsVisible);
+        Assert.Equal(Visibility.Visible, w.ASecond.Visibility);
+        Assert.Equal(PjWindow.CheckAgainLabel, w.ASecond.Content);
+        Assert.True(w.ASecond.IsVisible);
         w.ApplyView(new ProxyView(null, SnowflakeSummary.Of(null), ControlAction.Start, Taken));   // any other state has no such button
         Looks.Settle(w);
-        Assert.Equal(Visibility.Collapsed, w.ACheckAgain.Visibility);
+        Assert.Equal(Visibility.Collapsed, w.ASecond.Visibility);
         w.Close();
     });
 
@@ -1106,17 +1189,17 @@ public sealed class MainWindowStatusTests
         Poll(w);
         Click(w.AAction);
         Assert.True(Sta.Until(() => !w.IsActing && w.AHero.Headline == SnowflakeSummary.ProgramBlocked.Headline));
-        Assert.Equal(Visibility.Visible, w.ACheckAgain.Visibility);
+        Assert.Equal(Visibility.Visible, w.ASecond.Visibility);
         int readsBefore = reads, looksBefore = looks;
         Looks.ShowOutOfSight(w);
-        Assert.True(w.ACheckAgain.Focus());
-        Click(w.ACheckAgain);
+        Assert.True(w.ASecond.Focus());
+        Click(w.ASecond);
         Assert.True(Sta.Until(() => !w.IsActing && w.AHero.Headline != SnowflakeSummary.ProgramBlocked.Headline));
         Assert.True(looks > looksBefore);   // it looked at the program again
         Assert.True(reads > readsBefore);   // and at what sharing says
         Assert.Equal("Start sharing", w.AAction.Content);   // for the person to try once more
-        Assert.Equal(Visibility.Collapsed, w.ACheckAgain.Visibility);
-        Assert.Same(w.AAbout, Looks.Focused(w));   // not Start: Enter held down on Check again would press it
+        Assert.Equal(Visibility.Collapsed, w.ASecond.Visibility);
+        Assert.Same(w.AAction, Looks.Focused(w));   // a key still held down on Check again does not press it (HeldEnterTests)
         Assert.True(w.AAction.IsEnabled);
         w.Close();
     });
@@ -1132,14 +1215,14 @@ public sealed class MainWindowStatusTests
         Click(w.AAction);
         Assert.True(Sta.Until(() => !w.IsActing && w.AHero.Headline == SnowflakeSummary.ProgramBlocked.Headline));
         Looks.ShowOutOfSight(w);
-        Assert.True(w.ACheckAgain.Focus());
+        Assert.True(w.ASecond.Focus());
         wait = true;
-        Click(w.ACheckAgain);
+        Click(w.ASecond);
         Assert.True(w.IsActing);
         Assert.True(w.ASettings.Focus());
         look.SetResult(SharingProgramState.UpToDate);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal(Visibility.Collapsed, w.ACheckAgain.Visibility);
+        Assert.Equal(Visibility.Collapsed, w.ASecond.Visibility);
         Assert.Same(w.ASettings, Looks.Focused(w));
         w.Close();
     });
@@ -1154,9 +1237,9 @@ public sealed class MainWindowStatusTests
         Click(w.AAction);
         Assert.True(Sta.Until(() => !w.IsActing && w.AHero.Headline == SnowflakeSummary.ProgramBlocked.Headline));
         state = SharingProgramState.Missing;   // quarantined while the window was open
-        Click(w.ACheckAgain);
+        Click(w.ASecond);
         Assert.True(Sta.Until(() => !w.IsActing && w.AHero.Headline == SnowflakeSummary.ProgramMissing.Headline));
-        Assert.Equal(Visibility.Collapsed, w.ACheckAgain.Visibility);
+        Assert.Equal(Visibility.Collapsed, w.ASecond.Visibility);
         w.Close();
     });
 
@@ -1173,24 +1256,24 @@ public sealed class MainWindowStatusTests
     }
 
     [Fact]
-    public void StopSharingLeadsWhileANewVersionIsOutAndAfterItIsPutAway() => Sta.Run(() =>
+    public void StopSharingKeepsItsPlaceWhileANewVersionIsOutAndAfterItIsPutAway() => Sta.Run(() =>
     {
-        // DESIGN_SYSTEM.md section 5: one main button. A newer version is told in a line with links, so Stop sharing leads throughout
+        // DESIGN_SYSTEM.md section 5: a waiting update is a link in the strip and never takes the button's place; Stop sharing alone is outlined
         PjWindow w = WithNews(() => Reading());
-        Style main = (Style)w.FindResource("Brand.Style.Button.Primary"), link = (Style)w.FindResource("Brand.Style.Button.Link");
+        Style main = (Style)w.FindResource("Brand.Style.Button.Secondary"), link = (Style)w.FindResource("Brand.Style.Button.Link");
         try
         {
             for (int i = 0; i < 2; i++)   // a new reading keeps it so
             {
                 w.Apply(Reading(), Taken);
                 Assert.Same(main, w.AAction.Style);
-                Assert.Same(link, w.ARelease.First.Style);
-                Assert.Same(link, w.ARelease.Second.Style);
+                Assert.Same(link, w.AStrip.Line.First.Style);
+                Assert.Same(link, w.AStrip.Line.Second.Style);
             }
             PjUpdates.Settle();
-            Click(w.ARelease.Second);
+            Click(w.AStrip.Line.Second);
             Assert.Same(main, w.AAction.Style);
-            Assert.Equal(Visibility.Collapsed, w.ARelease.Visibility);
+            Assert.Empty(w.Notice());
         }
         finally
         {
@@ -1202,29 +1285,29 @@ public sealed class MainWindowStatusTests
     public void WithTheNewVersionLineTheButtonFollowsTheStateAndTheKeyboardKeepsItsPlace() => Sta.Run(() =>
     {
         PjWindow w = WithNews(() => Reading());
-        Style main = (Style)w.FindResource("Brand.Style.Button.Primary");
+        Style main = (Style)w.FindResource("Brand.Style.Button.Primary"), quiet = (Style)w.FindResource("Brand.Style.Button.Secondary");
         try
         {
             w.Apply(Reading(), Taken);
             Looks.ShowOutOfSight(w);
-            FocusManager.SetFocusedElement(w, w.ARelease.First);
+            FocusManager.SetFocusedElement(w, w.AStrip.Line.First);
             List<object> says = [];
             int seconds = 0;
-            foreach (ProxyState state in new[] { ProxyState.Running, ProxyState.Unknown, ProxyState.Error, ProxyState.Running })
+            foreach (ProxyState state in new[] { ProxyState.Running, ProxyState.PausedByUser, ProxyState.PausedOnBattery, ProxyState.Running })
             {
                 w.Apply(Reading(state), Taken.AddSeconds(seconds += 10));
-                Assert.True(w.ARelease.IsVisible);
-                Assert.Same(main, w.AAction.Style);
-                Assert.True(w.ARelease.First.IsFocused, $"{state}: the keyboard is not on the line's first link any more");
+                Assert.True(w.ShowsVersion());
+                Assert.Same(state == ProxyState.PausedByUser ? main : quiet, w.AAction.Style);   // Start is blue, Stop is outlined
+                Assert.True(w.AStrip.Line.First.IsFocused, $"{state}: the keyboard is not on the line's first link any more");
                 says.Add(w.AAction.Content);
             }
             Assert.NotEqual(says[0], says[1]);
             Assert.Equal(says[0], says[3]);
-            FocusManager.SetFocusedElement(w, w.ARelease.Second);
+            FocusManager.SetFocusedElement(w, w.AStrip.Line.Second);
             PjUpdates.Settle();
-            Click(w.ARelease.Second);
-            Assert.Equal(Visibility.Collapsed, w.ARelease.Visibility);
-            Assert.True(w.AAbout.IsFocused, "the keyboard is not on About");   // never on Stop sharing, where an Enter still held down would press it
+            Click(w.AStrip.Line.Second);
+            Assert.Empty(w.Notice());
+            Assert.True(w.AAction.IsFocused, "the keyboard is not on the button");   // an Enter still held down does not press it (HeldEnterTests)
         }
         finally
         {
@@ -1249,27 +1332,18 @@ public sealed class MainWindowStatusTests
             Looks.ShowOutOfSight(w);
             if (!before) { update.GoTo(UpdateStep.Found); }
             w.UpdateLayout();
-            Assert.True(w.ARelease.IsVisible);
+            Assert.Equal(!w.AHero.Checking && state.Level != SummaryLevel.Problem, w.ShowsVersion());   // what is wrong is read first and alone
             object main = w.FindResource(ActionButton.MainStyleKey);
             Button[] shown = [.. Looks.Walk(w).OfType<Button>().Where(b => b.IsVisible && b.Content is string)];
             Button[] lead = [.. shown.Where(b => ReferenceEquals(b.Style, main))];
-            if (state == Design.MainMockState.NeedsAdministrator) { Assert.Empty(lead); }   // this account can start nothing, and the line has links only
+            if (state.Action is null or "Stop sharing") { Assert.Empty(lead); }   // nothing to press, or Stop sharing alone, which is outlined
             else { Assert.Same(w.AAction, Assert.Single(lead)); }
             Assert.Equal(shown.Length, shown.Select(b => (string)b.Content).Distinct().Count());
             w.Close();
         }
     });
 
-    private static Rect Box(FrameworkElement e, Window w) => e.TransformToAncestor((Visual)w.Content).TransformBounds(new Rect(e.RenderSize));
-
-    private static bool InsideScroller(DependencyObject e)
-    {
-        for (DependencyObject? p = VisualTreeHelper.GetParent(e); p is not null; p = VisualTreeHelper.GetParent(p))
-        {
-            if (p is ScrollViewer) { return true; }
-        }
-        return false;
-    }
+    private static Rect Box(FrameworkElement e, Window w) => e.TransformToAncestor((Visual)VisualTreeHelper.GetChild(w, 0)).TransformBounds(new Rect(e.RenderSize));
 
     [Theory]
     [InlineData(100, BrandMode.Light)]
@@ -1278,45 +1352,39 @@ public sealed class MainWindowStatusTests
     [InlineData(225, BrandMode.Dark)]
     [InlineData(100, BrandMode.HighContrast)]
     [InlineData(225, BrandMode.HighContrast)]
-    public void TheNewVersionLineScrollsWholeUnderHeadlineAtEveryTextSize(int percent, BrandMode theme) => Sta.Run(() =>
+    public void TheNewVersionStripIsWholeAndMetBeforeTheStateAtEveryTextSize(int percent, BrandMode theme) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(percent);
         using IDisposable look = PjLooks.Force(theme);
         PjWindow w = WithNews(() => Reading());
         PjLooks.Dress(w, theme);
-        w.Height = 480;   // a small window (PuddleJumper#21: the line is inside the part that scrolls, so it never takes the room the headline needs)
         Looks.ShowOutOfSight(w);
         Assert.True(Sta.Until(() => w.AAction.IsVisible));
         Looks.Settle(w);
         string where = percent + "% " + theme + ": ";
-        Size client = ((FrameworkElement)w.Content).RenderSize;
-        Assert.True(InsideScroller(w.ARelease) && InsideScroller(w.ARelease.First), where + "the line is not in the part that scrolls");
-        Assert.True(Box(w.AHero, w).Bottom <= Box(w.ARelease, w).Top + 0.5, where + "the line is not under the headline");
-        w.ARelease.BringIntoView();
-        w.UpdateLayout();
-        Rect view = Box(w.AScroll, w);
-        foreach (FrameworkElement e in new FrameworkElement[] { w.ARelease, w.ARelease.Text, w.ARelease.First })
+        Size client = ((FrameworkElement)VisualTreeHelper.GetChild(w, 0)).RenderSize;
+        Rect strip = Box(w.AStrip, w);
+        Assert.True(strip.Top >= Box(WindowBar.GetBar(w)!, w).Bottom - 0.5 && strip.Bottom <= Box(w.ARoom, w).Top + 0.5, where + "the strip is not between the title bar and the picture");
+        foreach (FrameworkElement e in new FrameworkElement[] { w.AStrip.Line.Text, w.AStrip.Line.First, w.AStrip.Line.Second })
         {
             Rect box = Box(e, w);
-            Assert.True(box.Left >= -0.5 && box.Right <= client.Width + 0.5 && box.Top >= view.Top - 0.5 && box.Bottom <= view.Bottom + 0.5, where + e.Name + " is cut off once scrolled to (" + box + " in " + view + ")");
+            Assert.True(box.Left >= -0.5 && box.Right <= client.Width + 0.5 && box.Top >= strip.Top - 0.5 && box.Bottom <= strip.Bottom + 0.5, where + e.Name + " is cut off (" + box + " in " + strip + ")");
         }
-        Assert.True(view.Bottom <= Box(w.AUpdated, w).Top + 0.5, where + "the part that scrolls is not over the footer");
-        Assert.True(w.ARelease.Text.ActualHeight >= w.ARelease.Text.FontSize, where + "the words are squeezed to nothing");
-        Assert.Contains(w.ARelease.First, Looks.TabStops(w).OfType<Button>());           // the keyboard can reach it
+        Assert.True(w.AStrip.Line.Text.ActualHeight >= w.AStrip.Line.Text.FontSize, where + "the words are squeezed to nothing");
+        Assert.Contains(w.AStrip.Line.First, Looks.TabStops(w).OfType<Button>());           // the keyboard can reach it
         List<IInputElement> order = Looks.TabStops(w);
-        // the keyboard goes in the order the window shows: the band's buttons, the line's links, Learn more's own control, then the footer's button (it used to come after Learn more,
-        // below the scrolling part). The headline is not a tab stop, and Learn more is a container whose header takes the keyboard, so that is the stop inside it.
-        Assert.Equal(Visibility.Visible, w.ALearn.Visibility);
-        Assert.Equal(Visibility.Visible, w.AAction.Visibility);
-        int learn = order.FindIndex(e => e is DependencyObject d && (d == w.ALearn || w.ALearn.IsAncestorOf(d)));
-        int[] at = [order.IndexOf(w.AAbout), order.IndexOf(w.ARelease.First), learn, order.IndexOf(w.AAction)];
-        Assert.True(at[0] >= 0 && at[0] < at[1] && at[1] < at[2] && at[2] < at[3], where + "the tab order is not the band, the line's link, Learn more, the footer's button (places " + string.Join(", ", at) + ")");
+        // the keyboard goes in the order the window shows: the strip's links, Learn more, the button, then the bar, and the title bar's own button last
+        Assert.NotEmpty(w.AHero.About);
+        int start = order.IndexOf(w.AStrip.Line.First);
+        order = [.. order.Skip(start), .. order.Take(start)];   // from the strip on: the walk begins where the keyboard is, on the button
+        int[] at = [order.IndexOf(w.AStrip.Line.First), order.IndexOf((IInputElement)w.AHero.Template.FindName("AMore", w.AHero)), order.IndexOf(w.AAction), order.IndexOf(w.AFigure), order.IndexOf(w.ASettings), order.IndexOf(w.AAbout)];
+        Assert.True(at[0] >= 0 && at.SequenceEqual(at.Order()) && at.Distinct().Count() == at.Length, where + "the tab order is not the strip, Learn more, the button, the figure, Settings, About (places " + string.Join(", ", at) + ")");
         w.Close();
     });
 
     /// <summary>
-    /// PuddleJumper#21: at the window's own size (512 x 580 at 100% text, bigger with bigger text) a person who opens it sees the note of a newer version without scrolling, in the state that is running and in the one with a warning (the
-    /// headline that takes most room). The line is under the headline in the part that scrolls, so this is what holds that it is not below the fold at the normal size.
+    /// PuddleJumper#21: at the window's own size (420 x 376 at 100% text, bigger with bigger text) a person who opens it sees the note of a newer version without scrolling, in the state that is running and in the one with a warning (the
+    /// headline that takes most room), and the button and the bar under it too.
     /// </summary>
     [Theory]
     [InlineData(100, false)]
@@ -1332,12 +1400,10 @@ public sealed class MainWindowStatusTests
         Assert.True(Sta.Until(() => w.AAction.IsVisible));
         Looks.Settle(w);
         string where = percent + "% " + (warning ? "warning" : "running") + ": ";
-        if (percent == 100) { Assert.Equal(512, w.ActualWidth, 0.5); Assert.Equal(580, w.ActualHeight, 0.5); }   // the window's own size; with bigger text it opens bigger
-        w.AScroll.ScrollToTop();
-        w.UpdateLayout();
-        Rect view = Box(w.AScroll, w);
-        Rect line = Box(w.ARelease, w);
-        Assert.True(line.Top >= view.Top - 0.5 && line.Bottom <= view.Bottom + 0.5, where + $"the window is {w.ActualWidth:0}x{w.ActualHeight:0}, the new version line " + line + " is not in view of the part that scrolls " + view + " before any scrolling");
+        if (percent == 100) { Assert.Equal(420, w.ActualWidth, 0.5); Assert.Equal(376, w.ActualHeight, 0.5); }   // the window's own size; with bigger text it opens bigger
+        Rect client = new(((FrameworkElement)VisualTreeHelper.GetChild(w, 0)).RenderSize), line = Box(w.AStrip, w);
+        Assert.True(w.ShowsVersion() && line.Height > 0 && client.Contains(line), where + $"the window is {w.ActualWidth:0}x{w.ActualHeight:0}, the new version's strip is at {line}");
+        Assert.True(w.AScroll.ScrollableHeight < 1, where + $"what the window says scrolls by {w.AScroll.ScrollableHeight:0.0}");
         w.Close();
     }));
 }

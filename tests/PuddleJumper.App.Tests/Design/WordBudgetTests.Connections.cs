@@ -11,10 +11,10 @@ public sealed partial class WordBudgetTests
 {
     /// <summary>What is on show as it opens, Past months closed.</summary>
     [Theory]
-    [InlineData("figures", 18)]
-    [InlineData("figures, past months", 20)]
-    [InlineData("everything", 34)]
-    [InlineData("nothing", 6)]
+    [InlineData("figures", 19)]
+    [InlineData("figures, past months", 21)]
+    [InlineData("everything", 43)]
+    [InlineData("nothing", 10)]
     public void RealConnectionsFitsBudgetInEveryCulture(string state, int budget) => Sta.Run(() =>
     {
         System.Globalization.CultureInfo before = System.Globalization.CultureInfo.CurrentCulture;

@@ -77,10 +77,10 @@ public sealed class ConnectionsWindowTests
         };
         Looks.ShowOutOfSight(main);   // an owner has to have been shown
         main.Apply(ConnectionsScenes.Full, DateTimeOffset.Now);
-        Press(main.AConnections);
+        Press(main.AFigure);
         Assert.Same(main, Assert.Single(opened).Owner ?? main);
         main.Apply(ConnectionsScenes.Full, DateTimeOffset.Now);   // closed: nothing is written to it any more
-        Press(main.AConnections);
+        Press(main.AFigure);
         Assert.Equal(2, opened.Count);   // and it can be opened again
         main.Close();
     });
@@ -105,28 +105,30 @@ public sealed class ConnectionsWindowTests
     });
 
     [Fact]
-    public void TheLinkIsThereOnlyWhileThereIsSomethingToShow() => Sta.Run(() =>
+    public void TheFigureThatOpensItIsThereOnlyWhileThereIsSomethingToShow() => Sta.Run(() =>
     {
         PjMain main = new();
-        Assert.Equal(Visibility.Collapsed, main.AConnections.Visibility);
+        Assert.Equal(Visibility.Collapsed, main.AFigure.Visibility);
         main.Apply(ConnectionsScenes.Full, DateTimeOffset.Now);
-        Assert.Equal(Visibility.Visible, main.AConnections.Visibility);
-        Assert.Equal("Connections", main.AConnections.Content);
+        Assert.Equal(Visibility.Visible, main.AFigure.Visibility);
+        Assert.Equal(("8 connections today", "Opens Connections."), (System.Windows.Automation.AutomationProperties.GetName(main.AFigure), System.Windows.Automation.AutomationProperties.GetHelpText(main.AFigure)));
+        main.Apply(ConnectionsScenes.Full with { ClientsNow = 0, DayConnections = 1 }, DateTimeOffset.Now);
+        Assert.Equal("1 connection today", System.Windows.Automation.AutomationProperties.GetName(main.AFigure));
         main.Apply(null, DateTimeOffset.Now);
-        Assert.Equal(Visibility.Collapsed, main.AConnections.Visibility);
+        Assert.Equal(Visibility.Collapsed, main.AFigure.Visibility);
         main.Close();
     });
 
     [Fact]
-    public void TheKeyboardMovesOnWhenTheLinkGoes() => Sta.Run(() =>
+    public void TheKeyboardMovesOnWhenTheFigureGoes() => Sta.Run(() =>
     {
         PjMain main = new();
         Looks.ShowOutOfSight(main);
         main.Apply(ConnectionsScenes.Full, DateTimeOffset.Now);
         Looks.Settle(main);
-        Assert.True(main.AConnections.Focus());
+        Assert.True(main.AFigure.Focus());
         main.Apply(null, DateTimeOffset.Now);
-        Assert.False(main.AConnections.IsKeyboardFocused);
+        Assert.False(main.AFigure.IsKeyboardFocused);
         Assert.True(main.ASettings.IsKeyboardFocused || main.AAbout.IsKeyboardFocused, "the keyboard is nowhere");
         main.Close();
     });

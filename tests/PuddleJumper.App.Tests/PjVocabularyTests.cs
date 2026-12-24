@@ -34,7 +34,9 @@ public sealed partial class PjVocabularyTests
         yield return SwitchNotes.StartHelp;
         yield return SwitchNotes.StopHelp;
         yield return SwitchNotes.PutRightHelp;
-        yield return MainWindow.StartNowLabel;
+        yield return MainWindow.OpenSettingsLabel;
+        yield return MainWindow.SecurityNotOpened;
+        yield return MainWindow.FromAbout;
         foreach (ConfirmCopy copy in ConfirmCopies.All)
         {
             yield return copy.Question;
@@ -157,7 +159,7 @@ public sealed partial class PjVocabularyTests
         {
             switch (d)
             {
-                case System.Windows.Controls.TextBlock t: yield return t.Text; break;
+                case System.Windows.Controls.TextBlock t: yield return t.AllText(); break;
                 case System.Windows.Controls.TextBox b: yield return b.Text; break;
                 case System.Windows.Controls.ContentControl { Content: string s }: yield return s; break;
                 case Sgc.Shell.Design.StatusHero h: yield return h.Headline; yield return h.Line; break;

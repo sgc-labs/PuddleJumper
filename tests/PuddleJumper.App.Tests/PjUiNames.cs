@@ -86,7 +86,12 @@ internal static class PjUiNames
         Add(UpdatedWhileOpen.Button, pressed: true);
         Add(MainWindow.OpenSecurityLabel, pressed: true);
         Add(MainWindow.CheckAgainLabel, pressed: true);
-        Add(MainWindow.StartNowLabel, pressed: true);   // the main window's Start sharing, while Windows is about to start it anyway
+        // the bar's links and the state line's are the family's; the notices' come from the code
+        foreach (string link in new[] { "Settings", "About", "Learn more", "Show less" }) { Add(link, pressed: true); }
+        Assert.True(ReleaseVersion.TryParse("1.0.0", out ReleaseVersion? any));
+        StripNotice updated = NoticeRules.Updated(any!, added: true);
+        foreach (NoticeButton? button in new[] { updated.First, updated.Second }.Concat(Enum.GetValues<NoticeAction>().Select(NoticeRules.PcButton))) { if (button is not null) { Add(button.Label, pressed: true); } }
+        Add(MainWindow.OpenSettingsLabel, pressed: true);   // the main window, after a settings reset and beside numbers this account may open
         Add(TrayModel.StartSharing, pressed: true);   // the window's button and the tray's entry
         Add(TrayModel.StopSharing, pressed: true);
         Add(TrayModel.Close, pressed: true);   // the tray's Close, which says so while sharing is on
@@ -111,20 +116,7 @@ internal static class PjUiNames
 
         // the tray menu's entries and the main window's one action are literals in a switch: read from the source, and the test checks that they were found
         foreach (Match m in Regex.Matches(File.ReadAllText(Path.Combine(Repo.Src("PuddleJumper.Core"), "TrayModel.cs")), @"new\(""([^""]+)"", TrayCommand\.", RegexOptions.CultureInvariant)) { Add(m.Groups[1].Value, pressed: true); }
-        // (the action's Content is the button's text; the SetName switch next to it is what a screen reader says for the button, and the HelpText one is a sentence: neither is the button's text)
-        string main = File.ReadAllText(Path.Combine(Repo.Src("PuddleJumper.App"), "MainWindow.xaml.cs"));
-        foreach (Match m in Regex.Matches(SwitchBody(main, "AAction.Content = _action switch"), @"(?:ControlAction\.\w+|_) => ""([^""]+)""", RegexOptions.CultureInvariant)) { Add(m.Groups[1].Value, pressed: true); }
-        foreach (Match m in Regex.Matches(SwitchBody(main, "AutomationProperties.SetName(AAction, _action switch"), @"(?:ControlAction\.\w+|_) => ""([^""]+)""", RegexOptions.CultureInvariant)) { Add(m.Groups[1].Value); }
         return (names, buttons);
-    }
-
-    /// <summary>The text of a <c>switch</c> expression that starts with the given text, up to its closing <c>}</c> (these switches hold no braces of their own); empty text fails the test that the names were found.</summary>
-    private static string SwitchBody(string source, string start)
-    {
-        int at = source.IndexOf(start, StringComparison.Ordinal);
-        if (at < 0) { return string.Empty; }
-        int end = source.IndexOf('}', at);
-        return end < 0 ? string.Empty : source[at..end];
     }
 
     /// <summary>Confirmations the real call sites build with an argument, so <c>ConfirmCopies.All</c> (one per call site) may not hold each of their words.</summary>

@@ -581,7 +581,7 @@ public sealed class ReleaseCheckTests
     // --- the main window's line and the tray ---
 
     // the line keeps a size and its unit, and its last two words, together
-    private static string Said(PjWindow w) => w.ARelease.Text.Text.Replace('\u00A0', ' ');
+    private static string Said(PjWindow w) => w.AStrip.Line.Text.Text.Replace('\u00A0', ' ');
 
     [Fact]
     public void TheMainWindowShowsTheLineOnceANewerVersionIsFound() => Sta.Run(() =>
@@ -591,14 +591,15 @@ public sealed class ReleaseCheckTests
         PjWindow w = new(new ProxyStatus(), news) { OpenDownloadPage = () => Assert.Fail("the page was opened") };
         try
         {
-            Assert.Equal(Visibility.Collapsed, w.ARelease.Visibility);
+            w.Apply(new SnowflakeReading { State = ProxyState.Running, ClientsNow = 3, BrokerOk = true, BridgeOk = true }, DateTimeOffset.Now);   // while nothing is known of sharing, or something is wrong, it waits
+            Assert.Equal(Visibility.Collapsed, w.AStrip.Visibility);
             _ = update.Check();
-            Assert.Equal(Visibility.Visible, w.ARelease.Visibility);
+            Assert.Equal(Visibility.Visible, w.AStrip.Visibility);
             Assert.Equal("Version 0.9.1 is out (59 MB).", Said(w));
-            Assert.Equal("Update", w.ARelease.First.Content);
+            Assert.Equal("Update", w.AStrip.Line.First.Content);
             Assert.Equal(0, update.Downloads);   // only on the person's click
             PjUpdates.Settle();
-            Click(w.ARelease.First);
+            Click(w.AStrip.Line.First);
             Assert.True(Sta.Until(() => update.Downloads == 1));
         }
         finally
@@ -622,10 +623,11 @@ public sealed class ReleaseCheckTests
         PjWindow w = new(new ProxyStatus(), news) { OpenDownloadPage = () => opened++ };
         try
         {
+            w.Apply(new SnowflakeReading { State = ProxyState.Running, ClientsNow = 3, BrokerOk = true, BridgeOk = true }, DateTimeOffset.Now);   // while nothing is known of sharing, or something is wrong, it waits
             Assert.Equal("Version 0.9.1 is out.", Said(w));
-            Assert.Equal("Download page", w.ARelease.First.Content);
+            Assert.Equal("Download page", w.AStrip.Line.First.Content);
             PjUpdates.Settle();
-            Click(w.ARelease.First);
+            Click(w.AStrip.Line.First);
             Assert.Equal((1, 0), (opened, update.Downloads));
         }
         finally
@@ -643,11 +645,12 @@ public sealed class ReleaseCheckTests
         PjWindow w = new(new ProxyStatus(), news);
         try
         {
+            w.Apply(new SnowflakeReading { State = ProxyState.Running, ClientsNow = 3, BrokerOk = true, BridgeOk = true }, DateTimeOffset.Now);   // while nothing is known of sharing, or something is wrong, it waits
             Looks.ShowOutOfSight(w);
-            FocusManager.SetFocusedElement(w, w.ARelease.Second);
+            FocusManager.SetFocusedElement(w, w.AStrip.Line.Second);
             PjUpdates.Settle();
-            Click(w.ARelease.Second);
-            Assert.Same(w.AAbout, Looks.Focused(w));
+            Click(w.AStrip.Line.Second);
+            Assert.Same(w.AAction, Looks.Focused(w));   // the window's button; the library passes over the repeats of a key that is still held (NoticeLineTests)
         }
         finally
         {
@@ -664,10 +667,11 @@ public sealed class ReleaseCheckTests
         PjWindow w = new(new ProxyStatus(), news);
         try
         {
-            Assert.Equal("Later", w.ARelease.Second.Content);
+            w.Apply(new SnowflakeReading { State = ProxyState.Running, ClientsNow = 3, BrokerOk = true, BridgeOk = true }, DateTimeOffset.Now);   // while nothing is known of sharing, or something is wrong, it waits
+            Assert.Equal("Later", w.AStrip.Line.Second.Content);
             PjUpdates.Settle();
-            Click(w.ARelease.Second);
-            Assert.Equal(Visibility.Collapsed, w.ARelease.Visibility);
+            Click(w.AStrip.Line.Second);
+            Assert.Equal(Visibility.Collapsed, w.AStrip.Visibility);
             Assert.Equal(V("0.9.1"), news.Update.Version);   // About still knows it
         }
         finally
@@ -677,10 +681,11 @@ public sealed class ReleaseCheckTests
         PjWindow again = new(new ProxyStatus(), news);
         try
         {
-            Assert.Equal(Visibility.Collapsed, again.ARelease.Visibility);   // a window opened later keeps it away
+            again.Apply(new SnowflakeReading { State = ProxyState.Running, ClientsNow = 3, BrokerOk = true, BridgeOk = true }, DateTimeOffset.Now);
+            Assert.Equal(Visibility.Collapsed, again.AStrip.Visibility);   // a window opened later keeps it away
             update.Newest = "0.9.2";
             _ = update.Check();
-            Assert.Equal(Visibility.Visible, again.ARelease.Visibility);
+            Assert.Equal(Visibility.Visible, again.AStrip.Visibility);
             Assert.Equal("Version 0.9.2 is out (59 MB).", Said(again));
         }
         finally

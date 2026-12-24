@@ -85,10 +85,16 @@ public enum ControlAction
     GetUpdate,
 
     /// <summary>
-    /// Open Windows Security, where the person can allow the program that an antivirus blocked.
-    /// Pressing it also brings Start back for once it is allowed. The tray offers it through Open.
+    /// Open Windows Security, where the person can allow the program that an antivirus blocked. The window has Check again beside it.
+    /// The tray offers it through Open.
     /// </summary>
     OpenSecurity,
+
+    /// <summary>Look again whether the program is allowed, once Windows Security was opened. The window has Open Windows Security beside it. The tray offers it through Open.</summary>
+    CheckAgain,
+
+    /// <summary>Open Settings: after a settings reset sharing starts only once they are saved. The tray offers it through Open, and by its own Settings.</summary>
+    OpenSettings,
 }
 
 /// <summary>
@@ -110,7 +116,7 @@ public static partial class SnowflakeServiceControl
         ProxyState.PausedOnBattery or ProxyState.PausedOnMetered or ProxyState.PausedByCap or ProxyState.PausedUntilSaved => ControlAction.Stop,   // it goes on by itself, so stopping it is still a choice to make
         ProxyState.PausedByUser or ProxyState.PausedForLostTotals => ControlAction.Start,
         ProxyState.Off => ControlAction.PutRight,
-        _ => ControlAction.GetUpdate,   // every state SnowflakeSummary.Of calls "Needs an update"
+        _ => ControlAction.GetUpdate,   // every state this version does not know
     };
 
     /// <summary>

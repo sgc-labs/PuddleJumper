@@ -341,9 +341,9 @@ public sealed class PjQuotedSentencesTests
     [Theory]
     [InlineData("Starting up")]
     [InlineData("Waiting for someone to connect.")]
-    [InlineData("Helping N people")]
-    [InlineData("Helping 3 people")]
-    [InlineData("Helping 1 person")]
+    [InlineData("Helping N people now")]
+    [InlineData("Helping 3 people now")]
+    [InlineData("Helping 1 person now")]
     [InlineData("Not running")]
     [InlineData("Ready to start")]
     [InlineData("Sharing is switched off on this PC.")]
@@ -382,7 +382,7 @@ public sealed class PjQuotedSentencesTests
     [Fact]
     public void DocsPromiseAButtonOnlyWhenThereIsOne()
     {
-        // sharing's own pauses and Something went wrong offer Stop sharing, Needs an update the download page
+        // sharing's own pauses and Something went wrong offer Stop sharing, Cannot check sharing the download page
         ProxyState[] none = [.. Enum.GetValues<ProxyState>().Where(s => SnowflakeServiceControl.ActionFor(new SnowflakeReading { State = s }) == ControlAction.None)];
         Assert.Empty(none);
         string listing = File.ReadAllText(Repo.File("docs/puddle-jumper-store-listing.md"));

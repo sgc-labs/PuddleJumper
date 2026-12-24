@@ -47,7 +47,7 @@ public sealed partial class PjSetupWordingTests
         { SetupStep.Failed, SetupJob.Install, SetupRefusal.None, 26 },   // the reason line says the job was stopped before it finished (+3, #279)
         { SetupStep.Failed, SetupJob.Update, SetupRefusal.None, 27 },
         { SetupStep.Failed, SetupJob.Repair, SetupRefusal.None, 24 },
-        { SetupStep.Failed, SetupJob.Remove, SetupRefusal.None, 27 },   // says that settings and totals may be deleted (+5, #278)
+        { SetupStep.Failed, SetupJob.Remove, SetupRefusal.None, 30 },   // says that settings and totals may be deleted (+5, #278)
         { SetupStep.Cancelled, SetupJob.Install, SetupRefusal.None, 8 },
         { SetupStep.Cancelled, SetupJob.Remove, SetupRefusal.None, 8 },   // before its package began: nothing was changed
         { SetupStep.Refused, SetupJob.Install, SetupRefusal.NewerInstalled, 12 },
@@ -78,10 +78,10 @@ public sealed partial class PjSetupWordingTests
     {
         { SetupStep.Cancelled, SetupJob.Update, 18 },
         { SetupStep.Cancelled, SetupJob.Repair, 18 },
-        { SetupStep.Failed, SetupJob.Update, 27 },   // the reason line says the job was stopped before it finished (+3, #279)
-        { SetupStep.Failed, SetupJob.Repair, 27 },
+        { SetupStep.Failed, SetupJob.Update, 28 },   // the reason line says the job was stopped before it finished (+3, #279)
+        { SetupStep.Failed, SetupJob.Repair, 28 },
         { SetupStep.Cancelled, SetupJob.Remove, 20 },   // says that settings and totals may be deleted (+1, and +5 below, #278)
-        { SetupStep.Failed, SetupJob.Remove, 30 },
+        { SetupStep.Failed, SetupJob.Remove, 33 },
     };
 
     [Theory]

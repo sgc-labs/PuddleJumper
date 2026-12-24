@@ -13,7 +13,7 @@ public sealed partial class PjClaimsTests
     {
         var w = new PuddleJumper.App.MainWindow();
         w.Apply(new SnowflakeReading { State = ProxyState.Running, BrokerOk = true, BridgeOk = true, NatType = "open" }, DateTimeOffset.Now);
-        Assert.Contains(SnowflakeSummary.VpnMore, w.ADetails.Text, StringComparison.Ordinal);
+        Assert.Contains(SnowflakeSummary.VpnMore, w.AHero.Details, StringComparison.Ordinal);
         Assert.DoesNotContain("VPN", w.AHero.Headline + w.AHero.Line, StringComparison.Ordinal);
         w.Close();
         Assert.Contains(SnowflakeSummary.VpnMore, Flat(Read("docs/design/puddle-jumper-design.md")), StringComparison.Ordinal);
@@ -28,11 +28,11 @@ public sealed partial class PjClaimsTests
         foreach (int people in (int[])[0, 3])
         {
             w.Apply(new SnowflakeReading { State = ProxyState.Running, BrokerOk = true, BridgeOk = true, NatType = "open", ClientsNow = people }, DateTimeOffset.Now);
-            Assert.Contains(SnowflakeSummary.AddressesMore, w.ADetails.Text, StringComparison.Ordinal);   // the screen reader reads ADetails.Text, so it reads the same words
+            Assert.Contains(SnowflakeSummary.AddressesMore, w.AHero.Details, StringComparison.Ordinal);   // what is shown and what a screen reader reads are one text
             Assert.DoesNotContain("firewall", w.AHero.Headline + w.AHero.Line, StringComparison.Ordinal);   // behind Learn more, not on show (the word budget)
         }
         w.Apply(new SnowflakeReading { State = ProxyState.PausedByUser, BrokerOk = true, BridgeOk = true }, DateTimeOffset.Now);
-        Assert.DoesNotContain("firewall", w.ADetails.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("firewall", w.AHero.Details, StringComparison.Ordinal);
         w.Close();
     });
 

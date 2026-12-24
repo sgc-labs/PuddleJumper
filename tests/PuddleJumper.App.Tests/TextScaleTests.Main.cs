@@ -3,6 +3,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using Sgc.Shell;
+using Sgc.Shell.Design;
 using PjMain = PuddleJumper.App.MainWindow;
 
 namespace PuddleJumper.App.Tests;
@@ -23,14 +24,15 @@ public sealed partial class TextScaleTests
         {
             PjMain w = ShownMain();
             Looks.ShowOutOfSight(w);
-            TextBlock headline = (TextBlock)w.AHero.Template.FindName("AHeadline", w.AHero);   // the hero draws its headline in its own template
-            Assert.Equal(28, headline.FontSize);
+            StatusHero statement = (StatusHero)w.AHero.Statement!;
+            TextBlock headline = (TextBlock)statement.Template.FindName("AHeadline", statement);   // the statement draws its headline in its own template
+            double plain = headline.FontSize;
             TextScale.Reader = () => 150;
             TextScale.Refresh();   // what Windows' message, or its registry key changing, does
-            Assert.True(Sta.Until(() => Math.Abs(headline.FontSize - 42) < 0.01), "the headline did not follow: " + headline.FontSize);
+            Assert.True(Sta.Until(() => Math.Abs(headline.FontSize - (plain * 1.5)) < 0.01), "the headline did not follow: " + headline.FontSize);
             TextScale.Reader = () => 100;
             TextScale.Refresh();
-            Assert.True(Sta.Until(() => Math.Abs(headline.FontSize - 28) < 0.01), "the headline did not come back: " + headline.FontSize);
+            Assert.True(Sta.Until(() => Math.Abs(headline.FontSize - plain) < 0.01), "the headline did not come back: " + headline.FontSize);
             w.Close();
         }
         finally
@@ -44,34 +46,30 @@ public sealed partial class TextScaleTests
 
     [Theory]
     [InlineData(1920, 1032)]   // a big screen: the window grows as asked
-    [InlineData(1024, 728)]    // a small one: it is held to 92% of the usable area, and still comes back to 580
+    [InlineData(1024, 600)]    // a small one: it is held to 92% of the usable area, and still comes back to 376
     public void AWindowGrowsWithTheTextButNeverPastTheScreenAndComesBack(double screenWidth, double screenHeight) => Sta.Run(() =>
     {
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-10000, -10000, screenWidth, screenHeight));   // the answer does not depend on the PC the test runs on
-        double most = screenWidth * 0.92;
         double tall = screenHeight * 0.92;
         PjMain plain = ShownMain();
-        Assert.Equal(512, plain.Width, 0.5);   // the designed size (PuddleJumper#279), held to the screen
-        Assert.Equal(580, plain.Height, 0.5);
-        Assert.Equal(400, plain.MinHeight);
+        Assert.Equal(420, plain.Width, 0.5);   // the designed size
+        Assert.Equal(376, plain.Height, 0.5);
         plain.Close();
 
         using (TextScale.Force(225))
         {
             PjMain big = ShownMain();
-            Assert.Equal(Math.Min(512 * 1.625, most), big.Width, 0.5);
-            Assert.Equal(Math.Min(580 * 1.625, tall), big.Height, 0.5);
-            Assert.Equal(Math.Min(400 * 1.625, most), big.MinWidth, 0.5);   // the narrowest it can be made grows with the text too, never past the screen
-            Assert.True(big.MinHeight > 400);
+            double wide = big.Width;
+            Assert.True(wide > 420 * 1.45, "the window is only " + wide + " wide");
+            Assert.Equal(Math.Min(376 * 1.625, tall), big.Height, 0.5);
             // and it follows a change while open
             using (TextScale.Force(100))
             {
-                Assert.Equal(512, big.Width, 0.5);
-                Assert.Equal(580, big.Height, 0.5);
-                Assert.Equal(400, big.MinWidth, 0.5);
-                Assert.Equal(400, big.MinHeight, 0.5);
+                Assert.Equal(420, big.Width, 0.5);
+                Assert.Equal(376, big.Height, 0.5);
             }
-            Assert.Equal(Math.Min(580 * 1.625, tall), big.Height, 0.5);   // and bigger again
+            Assert.Equal(wide, big.Width, 0.5);   // and bigger again
+            Assert.Equal(Math.Min(376 * 1.625, tall), big.Height, 0.5);
             big.Close();
         }
     });

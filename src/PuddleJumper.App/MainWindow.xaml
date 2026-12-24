@@ -3,90 +3,39 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:Sgc.Shell;assembly=Sgc.Shell"
         xmlns:d="clr-namespace:Sgc.Shell.Design;assembly=Sgc.Shell"
-        Title="Puddle Jumper" Width="512" Height="580" MinWidth="400" MinHeight="400"
-        Style="{DynamicResource Brand.Style.Window}"
-        WindowStartupLocation="CenterScreen" shell:TextScale.Grows="True" shell:Placement.Remembers="main">
-    <!-- The main window (docs\design\puddle-jumper-design.md section 11.1): the band, one calm statement, today's figure, and everything that
-         explains behind a closed Learn more, with the one action always in view in the footer. Every style is a dynamic resource: the application holds the
-         family's look (App.xaml), and a window built without one (a test) is given it by BrandWindow.Prepare. -->
+        Title="Puddle Jumper" Width="420" Height="376"
+        Style="{DynamicResource Brand.Style.Window}" ResizeMode="CanMinimize"
+        WindowStartupLocation="CenterScreen" shell:TextScale.Grows="True" shell:TextScale.Column="True" shell:Placement.Remembers="main" shell:WindowSnap.Snaps="True">
+    <!-- The main window (docs\design\puddle-jumper-design.md section 11.1): under the family's title bar the notice strip while there is a notice, the picture, one
+         statement with one line, the action, and the bar with today's figure, Settings and About. A notice and Learn more take their room from the picture, so the button
+         and the bar stay where they are in every state. The installer test finds the statement, the button and Settings by their names (docs\audit\lifecycle.json). -->
     <Grid>
+        <!-- Written in the order on the screen, which is the order the keyboard and a screen reader go. -->
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- The band: the app's mark (set in code), its name, Settings (only where there are settings this account may see) and About at the end. -->
-        <d:BrandHeader x:Name="AHeader" Grid.Row="0" Style="{DynamicResource Brand.Style.Header}" Title="Puddle Jumper">
-            <d:BrandHeader.Actions>
-                <!-- 8 apart across and, once they wrap at a big text size or a narrow window, down, as every other row of buttons (DESIGN_SYSTEM.md section 4); the panel's own -8 takes the last row's 8 back, so on one line the band is as tall as its buttons -->
-                <WrapPanel Orientation="Horizontal" Margin="0,0,0,-8">
-                    <Button x:Name="ASettings" Content="Settings" Style="{DynamicResource Brand.Style.Button.Header}" Margin="0,0,8,8" Visibility="Collapsed" Click="OnSettings" />
-                    <Button x:Name="AAbout" Content="About" Style="{DynamicResource Brand.Style.Button.Header}" Margin="0,0,0,8" Click="OnAbout" />
-                </WrapPanel>
-            </d:BrandHeader.Actions>
-        </d:BrandHeader>
+        <d:NoticeStrip x:Name="AStrip" Grid.Row="0" />
 
-        <!-- What it says scrolls if the window is small or the text is big, so nothing is ever cut off. While it scrolls the keyboard can reach it
-             (Tab, then the arrow and Page keys). 12 under the last row, as above Learn more: sharing then fits at the window's own size with room to spare in high contrast too,
-             whose 2 wide edge takes 4 off the height (MainWindowDesignedSizeTests). -->
-        <ScrollViewer x:Name="AScroll" Grid.Row="1" Style="{DynamicResource Brand.Style.ScrollViewer}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-            <StackPanel Margin="28,24,28,12">
-                <!-- The state as a shape as well as a colour (circle: working, ring: not helping right now, triangle: warning, diamond: not working), a headline
-                     and at most one short line; a screen reader is told the headline, the line and the level, and again when they change. -->
-                <d:StatusHero x:Name="AHero" Style="{DynamicResource Brand.Style.Hero}" />
+        <d:PictureRoom x:Name="ARoom" Grid.Row="1" GivesWay="{Binding IsOpen, ElementName=AHero}">
+            <!-- The state in shapes; the words under it say the same, so a screen reader does not meet it. -->
+            <d:RingPicture x:Name="APicture" RingX="104" RingSize="40" />
+            <!-- What it says scrolls if the text is big, so nothing is ever cut off. While it scrolls the keyboard can reach it (Tab, then the arrow and Page keys). -->
+            <ScrollViewer x:Name="AScroll" Style="{DynamicResource Brand.Style.ScrollViewer}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <d:StateLine x:Name="AHero" Margin="28,8,28,0" FixPressed="OnSettings" FixHelp="Shows the numbers on this account." />
+            </ScrollViewer>
+        </d:PictureRoom>
 
-                <!-- A newer Puddle Jumper is out: one line with its links, there only once the timed check or About's button found one. Nothing is downloaded before the person
-                     presses Update. Its words and what a press does are the library's UpdateNotice. -->
-                <shell:NoticeLine x:Name="ARelease" Margin="0,16,0,0" />
+        <!-- The button that puts right what the state says, or Start or Stop sharing, stands at the end and has the room; a second one stands before it. Their looks and words are set
+             in code with each state. While there is no button the room is kept, so nothing moves when it comes. -->
+        <d:ButtonPair x:Name="AButtons" Grid.Row="2" LastLeads="True" Margin="28,8,28,16">
+            <Button x:Name="ASecond" Style="{DynamicResource Brand.Style.Button.Secondary}" Visibility="Collapsed" Click="OnSecond" />
+            <Button x:Name="AAction" Style="{DynamicResource Brand.Style.Button.Primary}" Visibility="Hidden" Click="OnAction" />
+        </d:ButtonPair>
 
-                <!-- Today's figure; the others are in Connections. -->
-                <Grid x:Name="AFigures" Margin="0,16,0,0" Visibility="Collapsed">
-                    <d:StatTile x:Name="AToday" Style="{DynamicResource Brand.Style.Stat}"
-                                AutomationProperties.HelpText="Open and finished connections. Data sent and received." />
-                </Grid>
-
-                <!-- The rest of the numbers have a window of their own: there only while there is something in it. -->
-                <Button x:Name="AConnections" Content="Connections" Style="{DynamicResource Brand.Style.Button.Link}" HorizontalAlignment="Center" Margin="0,12,0,0" Visibility="Collapsed" Click="OnConnections"
-                        AutomationProperties.HelpText="Opens a window with more numbers." />
-
-                <!-- Everything that explains: closed until the person opens it, and not there when there is nothing to explain. Centred under the centred hero, as About's small print is under its banner. -->
-                <d:Disclosure x:Name="ALearn" Header="Learn more" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,12,0,0" HorizontalContentAlignment="Center" Visibility="Collapsed"
-                          AutomationProperties.Name="Learn more">
-                    <TextBlock x:Name="ADetails" Style="{DynamicResource Brand.Style.Text.Secondary}" />
-                </d:Disclosure>
-            </StackPanel>
-        </ScrollViewer>
-
-        <!-- When it was looked at, and the one action the state offers: on one line while they fit; when a longer label or bigger text leaves no room the
-             button goes on the line below, still at the end, and wraps: nothing runs off the window. -->
-        <Border x:Name="AFooter" Grid.Row="2" Style="{DynamicResource Brand.Style.FooterBar}">
-            <shell:EdgeRow Gap="8">
-                <Grid VerticalAlignment="Center">
-                    <!-- The first start after an update: here, in the time's place, so what the window says keeps its room and
-                         nothing scrolls. What's new, there when the version added something, opens About with its list open; Hide puts the note away for good. Said once, without taking the keyboard. -->
-                    <WrapPanel x:Name="AChanged" Visibility="Collapsed">
-                        <TextBlock x:Name="AChangedText" Style="{DynamicResource Brand.Style.Text.Caption}" VerticalAlignment="Center" Margin="0,0,16,0"
-                                   AutomationProperties.LiveSetting="Polite" />
-                        <Button x:Name="AChangedOpen" Style="{DynamicResource Brand.Style.Button.Link}" Content="What's new" Margin="0,0,16,0" Click="OnChangedOpen"
-                                AutomationProperties.HelpText="Opens About, at what this version added." />
-                        <Button x:Name="AChangedHide" Style="{DynamicResource Brand.Style.Button.Link}" Content="Hide" Click="OnChangedHide"
-                                AutomationProperties.Name="Hide, for what's new" AutomationProperties.HelpText="Puts this note away for good." />
-                    </WrapPanel>
-                    <!-- What this PC's own settings do to sharing (PcNotices): in the time's place too, before the note above, for as long as it is true. One link at most; where the
-                         headline says it, the link alone. Said once, without taking the keyboard. -->
-                    <WrapPanel x:Name="APc" Visibility="Collapsed">
-                        <TextBlock x:Name="APcText" Style="{DynamicResource Brand.Style.Text.Caption}" VerticalAlignment="Center" Margin="0,0,16,0"
-                                   AutomationProperties.LiveSetting="Polite" />
-                        <Button x:Name="APcOpen" Style="{DynamicResource Brand.Style.Button.Link}" Content="Open firewall settings" Click="OnPcOpen" />
-                    </WrapPanel>
-                    <TextBlock x:Name="AUpdated" Style="{DynamicResource Brand.Style.Text.Caption}" VerticalAlignment="Center" />
-                </Grid>
-                <!-- Only while an antivirus has blocked the sharing program: looks at sharing again once it is allowed. -->
-                <Button x:Name="ACheckAgain" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Check again" Visibility="Collapsed" Click="OnCheckAgain" />
-                <!-- Its look is set in code with each state; it is always the main one. -->
-                <Button x:Name="AAction" Style="{DynamicResource Brand.Style.Button.Primary}" Visibility="Hidden" Click="OnAction" />
-            </shell:EdgeRow>
-        </Border>
+        <d:BottomBar x:Name="ABar" Grid.Row="3" FigureHelp="Opens Connections." HasSettings="False" FigurePressed="OnConnections" SettingsPressed="OnSettings" AboutPressed="OnAbout" />
     </Grid>
 </Window>

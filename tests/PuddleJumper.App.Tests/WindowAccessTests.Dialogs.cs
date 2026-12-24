@@ -48,6 +48,9 @@ public sealed partial class WindowAccessTests
         ProgressWindow w = new();
         List<UIElement> said = [];
         using IDisposable watch = LiveRegion.Watch(said);
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => said.Count > 0));   // as it opens it says what it is doing, once
+        said.Clear();
         w.Step(new ElevatedProgress(1, 4, "Making the proxy's folder"));
         Assert.Empty(said);                                                // not open yet: nobody would hear it
         Looks.ShowOutOfSight(w);

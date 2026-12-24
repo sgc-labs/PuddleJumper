@@ -49,7 +49,7 @@ public sealed class NewVersionPicturesTests
                 update.GoTo(step);
                 MainWindow w = new(new ProxyStatus(), new ReleaseNews(update.Update));
                 w.Apply(Helping, Taken);
-                Assert.Equal(Visibility.Visible, w.ARelease.Visibility);
+                Assert.Equal(Visibility.Visible, w.AStrip.Visibility);
                 return w;
             });
         }
@@ -127,7 +127,7 @@ public sealed class NewVersionPicturesTests
         w.UpdateLayout();
         foreach (double scale in Scenes.Scales)
         {
-            RenderTargetBitmap shot = Scenes.ShotOf(w, scale);
+            BitmapSource shot = Looks.Picture(w, scale, Scenes.Backdrop(mode));   // the whole window, its title bar too
             Assert.True(shot.PixelWidth > 100 && shot.PixelHeight > 100, name);
             if (Scenes.OutFolder is { } folder) { Scenes.Save(shot, Path.Combine(folder, $"{name}-{Scenes.Slug(mode)}{Scenes.At(scale)}.png")); }
         }

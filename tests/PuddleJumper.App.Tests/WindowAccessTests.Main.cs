@@ -24,12 +24,15 @@ public sealed partial class WindowAccessTests
     {
         PjMain w = new();
         w.Apply(Running, DateTimeOffset.Now);
-        Assert.Equal("Helping 3 people. " + SnowflakeSummary.HelpingLine, Peer(w.AHero).GetName());
-        Assert.Equal("Working", Peer(w.AHero).GetItemStatus());   // the shape is a picture: the level is said in words
-        Assert.Empty(Peer(w.AHero).GetChildren() ?? []);
+        Assert.Equal("Helping 3 people now. " + SnowflakeSummary.HelpingLine, Peer(w.AHero.Statement!).GetName());
+        Assert.Equal("AHero", Peer(w.AHero.Statement!).GetAutomationId());   // the installer test finds the state by it (docs/audit/lifecycle.json)
+        Assert.Equal(("ASettings", "Settings"), (Peer(w.ASettings).GetAutomationId(), Peer(w.ASettings).GetName()));   // and it opens Settings, then presses the button, by theirs
+        Assert.Equal("AAction", Peer(w.AAction).GetAutomationId());
+        Assert.Equal("Working", Peer(w.AHero.Statement!).GetItemStatus());   // the shape is a picture: the level is said in words
+        Assert.Empty(Peer(w.AHero.Statement!).GetChildren() ?? []);
         w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);
-        Assert.Equal("Stopped. It stays off until you start it.", Peer(w.AHero).GetName());
-        Assert.Equal("Not helping right now", Peer(w.AHero).GetItemStatus());
+        Assert.Equal("Stopped. It stays off until you start it.", Peer(w.AHero.Statement!).GetName());
+        Assert.Equal("Not helping right now", Peer(w.AHero.Statement!).GetItemStatus());
         w.Close();
     });
 
@@ -42,28 +45,24 @@ public sealed partial class WindowAccessTests
         ProxyView silent = new(null, SnowflakeSummary.WithNumbers(SnowflakeSummary.SharingWithoutNumbers, numbers), ControlAction.Stop, DateTimeOffset.Now);
         ProxyView old = silent with { Summary = SnowflakeSummary.SharingWithoutNumbers };
         w.ApplyView(silent);
-        Assert.Equal("Sharing is on", Peer(w.AHero).GetItemStatus());
+        Assert.Equal("Sharing is on", Peer(w.AHero.Statement!).GetItemStatus());
         Assert.True(w.HelpingNow());   // a removal still warns
         w.ApplyView(old);
-        Assert.Equal("Sharing is on", Peer(w.AHero).GetItemStatus());
+        Assert.Equal("Sharing is on", Peer(w.AHero.Statement!).GetItemStatus());
 
-        // it may be paused, so it is never shown as having just connected; nor is an account that is let see the numbers of sharing that was on already
-        Assert.False(PjMain.JustConnected(old with { Summary = SnowflakeSummary.SwitchedOff }, old.Summary));
-        SnowflakeSummary good = new(SummaryLevel.Good, "Sharing", "Waiting for someone to connect.");
-        Assert.False(PjMain.JustConnected(old, good));
-        Assert.True(PjMain.JustConnected(old with { Summary = SnowflakeSummary.SwitchedOff }, good));
+        Assert.Equal(RingState.Off, w.APicture.State);   // it may be paused, so the ring is never lit for it
         w.Close();
     });
 
     [Fact]
-    public void TheLogoHasANameAndTodayReadsFigureFirst() => Sta.Run(() =>
+    public void TodayReadsFigureFirstAndThePictureIsNotMet() => Sta.Run(() =>
     {
         PjMain w = new();
         w.Apply(Running, DateTimeOffset.Now);
         w.Apply(Running with { DayConnections = 5, DayKB = 350, PeriodConnections = 41, PeriodKB = 4600 }, DateTimeOffset.Now);
-        MarkView mark = Assert.IsType<MarkView>(w.AHeader.Mark);
-        Assert.Equal("Puddle Jumper's logo", Peer(mark).GetName());
-        Assert.Equal("8 connections today, 350 KB data used", Peer(w.AToday).GetName());   // 5 ended and the 3 connected now
+        Assert.Equal("8 connections today", Peer(w.AFigure).GetName());   // 5 ended and the 3 connected now
+        Looks.ShowOutOfSight(w);
+        Assert.DoesNotContain(Looks.ControlView(w), p => p is UIElementAutomationPeer { Owner: RingPicture });   // the words under it say the same
         w.Close();
     });
 
@@ -85,16 +84,16 @@ public sealed partial class WindowAccessTests
     });
 
     [Fact]
-    public void TabFromSettingsGoesAboutLearnMoreThenStopOrStart() => Sta.Run(() =>
+    public void TabGoesLearnMoreTheButtonThenTheBar() => Sta.Run(() =>
     {
         PjMain w = new() { Probe = _ => Task.FromResult(ControlResult.NotAllowed) };   // shown, it asks Windows about sharing and learns nothing
         w.Apply(Running, DateTimeOffset.Now);
         Looks.ShowOutOfSight(w);
-        w.ASettings.Focus();
-        Assert.Equal(["About", "Learn more", "Stop sharing"], TabOrder(w).Where(NotTheScrollArea).Take(3));   // the band's links, then what is behind Learn more, then the footer's one action
+        ((UIElement)w.AHero.Template.FindName("AMore", w.AHero)).Focus();
+        Assert.Equal(["Stop sharing", "3 connections today", "Settings", "About"], TabOrder(w).Where(NotTheScrollArea).Take(4));   // the button under the words, then the bar
         w.Apply(null, DateTimeOffset.Now);                                             // no reading: still an explanation to open, and the action is Start
         w.ASettings.Focus();
-        Assert.Equal(["About", "Learn more", "Start sharing"], TabOrder(w).Where(NotTheScrollArea).Take(3));
+        Assert.Equal(["About", "Move window", "Learn more about the problem", "Start sharing"], TabOrder(w).Where(NotTheScrollArea).Take(4));   // round the end of the window
         w.Close();
     });
 
@@ -103,7 +102,7 @@ public sealed partial class WindowAccessTests
     {
         PjMain w = new();
         Looks.ShowOutOfSight(w);
-        Assert.Null(Looks.Focused(w));                       // before any answer there is nothing to act on
+        Assert.Same(w.AHero.Statement, Looks.Focused(w));    // before any answer there is nothing to press: it starts on what the window says
         w.Apply(Running, DateTimeOffset.Now);
         Assert.Same(w.AAction, Looks.Focused(w));            // the button that acts has it: Space or Enter does it
         w.ASettings.Focus();
@@ -123,7 +122,7 @@ public sealed partial class WindowAccessTests
         w.NoteStartAccepted(DateTimeOffset.Now);
         w.Apply(null, DateTimeOffset.Now);
         Assert.False(w.AAction.IsVisible);
-        Assert.Same(w.ASettings, Looks.Focused(w));
+        Assert.Same(w.AHero.Statement, Looks.Focused(w));
         w.Close();
     });
 
@@ -140,7 +139,7 @@ public sealed partial class WindowAccessTests
         w.ApplyView(new ProxyView(null, SnowflakeSummary.StartingUp with { HasNoSharingHere = true }, ControlAction.None, DateTimeOffset.Now));
         Assert.False(w.AAction.IsVisible);
         Assert.False(w.ASettings.IsVisible);
-        Assert.Same(w.AAbout, Looks.Focused(w));
+        Assert.Same(w.AAction.IsVisible ? w.AAction : w.AHero.Statement, Looks.Focused(w));
         w.Close();
     });
 
@@ -153,13 +152,13 @@ public sealed partial class WindowAccessTests
         PjMain w = new();
         Looks.ShowOutOfSight(w);   // a hero that is not on screen says nothing
         Settle();                  // what showing the window itself said is over before the watching starts
-        Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(w.AHero));
-        AutomationPeer peer = Peer(w.AHero);   // a screen reader has asked about it
+        Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(w.AHero.Statement!));
+        AutomationPeer peer = Peer(w.AHero.Statement!);   // a screen reader has asked about it
         List<UIElement> said = [];
         using IDisposable watch = LiveRegion.Watch(said);
         w.Apply(Running, DateTimeOffset.Now);
         Assert.True(Sta.Until(() => said.Count == 1), Said(said));   // the level, the line and the headline are set one after the other: one announcement, not three
-        Assert.Same(w.AHero, said[0]);
+        Assert.Same(w.AHero.Statement, said[0]);
         Assert.False(Sta.Until(() => said.Count > 1, TimeSpan.FromMilliseconds(200)), Said(said));   // and nothing else in the window spoke
         string first = peer.GetName();
         w.Apply(Running, DateTimeOffset.Now.AddSeconds(5));          // the same statement, a new poll: the same words, and nothing said
@@ -184,15 +183,15 @@ public sealed partial class WindowAccessTests
         {
             // a new state sets the level, the line and the headline one after the other: one announcement once they are all in, not three
             w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);
-            Assert.True(Sta.Until(() => heard.Contains(w.AHero)), "a new state was not announced");
+            Assert.True(Sta.Until(() => heard.Contains(w.AHero.Statement!)), "a new state was not announced");
             Settle();
-            Assert.Equal(1, heard.Count(e => ReferenceEquals(e, w.AHero)));
+            Assert.Equal(1, heard.Count(e => ReferenceEquals(e, w.AHero.Statement)));
             heard.Clear();
             w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now.AddSeconds(30));   // the next poll says the same
             Settle();
-            Assert.DoesNotContain(w.AHero, heard);
+            Assert.DoesNotContain(w.AHero.Statement!, heard);
             w.Apply(Running, DateTimeOffset.Now);                                                           // and back: told again
-            Assert.True(Sta.Until(() => heard.Contains(w.AHero)));
+            Assert.True(Sta.Until(() => heard.Contains(w.AHero.Statement!)));
         }
         w.Close();
     });
@@ -216,7 +215,7 @@ public sealed partial class WindowAccessTests
     public void WhileCheckingTheHeroIsNamedWithoutADoubledStopAndItsStatusIsCheckingNotAClaimAboutHelping() => Sta.Run(() =>
     {
         PjMain w = new();
-        AutomationPeer peer = Peer(w.AHero);
+        AutomationPeer peer = Peer(w.AHero.Statement!);
         Assert.Equal("Checking…", peer.GetName());
         Assert.Equal("Checking", peer.GetItemStatus());   // nothing is known yet: not "Not helping right now", which says something about sharing
         Assert.NotEqual(StatusHero.LevelName(SummaryLevel.Paused), peer.GetItemStatus());
@@ -239,16 +238,16 @@ public sealed partial class WindowAccessTests
         using (LiveRegion.Watch(heard))
         {
             w.Note(SnowflakeServiceControl.Sentence(ControlResult.Failed));
-            Assert.True(Sta.Until(() => heard.Contains(w.AHero)), "what the press came to was not announced");
+            Assert.True(Sta.Until(() => heard.Contains(w.AHero.Statement!)), "what the press came to was not announced");
             Settle();
             heard.Clear();
             Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Failed), w.AHero.Line);
             w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now.AddSeconds(11));   // the ten seconds are over, the state is the same
             Settle();
             Assert.Equal("It stays off until you start it.", w.AHero.Line);   // the line is the state's again...
-            Assert.DoesNotContain(w.AHero, heard);                          // ...and nobody is read the whole statement a second time
+            Assert.DoesNotContain(w.AHero.Statement!, heard);                          // ...and nobody is read the whole statement a second time
             w.Apply(Running, DateTimeOffset.Now.AddSeconds(16));            // a real change is still announced
-            Assert.True(Sta.Until(() => heard.Contains(w.AHero)));
+            Assert.True(Sta.Until(() => heard.Contains(w.AHero.Statement!)));
         }
         w.Close();
     });
@@ -285,8 +284,8 @@ public sealed partial class WindowAccessTests
         w.Apply(Running with { State = ProxyState.Off }, DateTimeOffset.Now.AddSeconds(5));
         Assert.Equal("Use the Windows account that first started sharing.", w.AHero.Line);   // the same state: the reason stays for the minute
         w.Apply(Running, DateTimeOffset.Now.AddSeconds(10));                           // the person fixed it, and sharing is back
-        Assert.Equal(SnowflakeSummary.HelpingLine, w.AHero.Line);                      // the reason is not said over "Helping 3 people"
-        Assert.DoesNotContain("Use the Windows account", Peer(w.AHero).GetName(), StringComparison.Ordinal);
+        Assert.Equal(SnowflakeSummary.HelpingLine, w.AHero.Line);                      // the reason is not said over "Helping 3 people now"
+        Assert.DoesNotContain("Use the Windows account", Peer(w.AHero.Statement!).GetName(), StringComparison.Ordinal);
         w.Apply(Running with { State = ProxyState.Off }, DateTimeOffset.Now.AddSeconds(15));
         Assert.Equal(SnowflakeSummary.SwitchedOff.Line, w.AHero.Line);                 // and it does not come back with the old state
         w.Close();
@@ -300,7 +299,7 @@ public sealed partial class WindowAccessTests
         w.Apply(Running, DateTimeOffset.Now);
         Click(w.AAction);
         Assert.True(Sta.Until(() => w.AHero.Line == SnowflakeServiceControl.Sentence(ControlResult.Failed)));   // in the hero, which is the live region
-        Assert.Contains(SnowflakeServiceControl.Sentence(ControlResult.Failed), Peer(w.AHero).GetName(), StringComparison.Ordinal);
+        Assert.Contains(SnowflakeServiceControl.Sentence(ControlResult.Failed), Peer(w.AHero.Statement!).GetName(), StringComparison.Ordinal);
         w.Close();
     });
 }

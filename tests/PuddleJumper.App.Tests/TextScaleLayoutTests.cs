@@ -89,7 +89,7 @@ public sealed partial class TextScaleLayoutTests
         foreach (ButtonBase b in Visuals(w).OfType<ButtonBase>().Where(b => b.IsVisible))
         {
             Rect outer = Box(b, w);
-            foreach (TextBlock t in Visuals(b).OfType<TextBlock>().Where(t => t.IsVisible && t.Text.Length > 0))
+            foreach (TextBlock t in Visuals(b).OfType<TextBlock>().Where(t => t.IsVisible && t.AllText().Length > 0))
             {
                 Rect inner = Box(t, w);
                 Assert.True(inner.Left >= outer.Left - 0.5 && inner.Right <= outer.Right + 0.5 && inner.Top >= outer.Top - 0.5 && inner.Bottom <= outer.Bottom + 0.5,
@@ -98,7 +98,7 @@ public sealed partial class TextScaleLayoutTests
         }
 
         // a sentence that wraps has all its lines, and a scrolling area is on the keyboard's way exactly when it scrolls
-        foreach (TextBlock t in Visuals(w).OfType<TextBlock>().Where(t => t.IsVisible && t.TextWrapping == TextWrapping.Wrap && t.Text.Length > 0))
+        foreach (TextBlock t in Visuals(w).OfType<TextBlock>().Where(t => t.IsVisible && t.TextWrapping == TextWrapping.Wrap && t.AllText().Length > 0))
         {
             Assert.True(t.ActualHeight >= t.FontSize, where + ": '" + t.Text + "' has no room");
         }

@@ -88,7 +88,7 @@ public sealed class SnowflakeServiceControlTests
     [InlineData(ProxyState.PausedForLostTotals, ControlAction.Start)]   // nothing but a press ends it
     [InlineData(ProxyState.Off, ControlAction.PutRight)]   // off in its settings: only the helper can switch it on
     [InlineData(ProxyState.Error, ControlAction.Stop)]   // it is on and tries again by itself
-    [InlineData(ProxyState.Unknown, ControlAction.GetUpdate)]   // "Needs an update": the download page has the newer version
+    [InlineData(ProxyState.Unknown, ControlAction.GetUpdate)]   // "Cannot check sharing": the download page has the newer version
     [InlineData((ProxyState)99, ControlAction.GetUpdate)]
     public void TheActionOfferedFollowsTheState(ProxyState state, ControlAction expected)
     {

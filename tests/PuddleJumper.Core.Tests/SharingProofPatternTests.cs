@@ -38,12 +38,12 @@ public sealed class SharingProofPatternTests
     {
         Assert.DoesNotMatch(Ready(), Said(SnowflakeSummary.SharingWithoutNumbers));
         Assert.DoesNotMatch(Ready(), Said(SnowflakeSummary.WithNumbers(SnowflakeSummary.SharingWithoutNumbers, new SharedNumbers(DateTimeOffset.UtcNow, 8, 350, new DateOnly(2026, 12, 1), 44, 4600) { ServersAnswered = false })));
-        Assert.DoesNotMatch(Ready(), Said(SnowflakeSummary.SharingWithoutNumbers with { Line = SnowflakeSummary.OpenSettingsLine }));
+        Assert.DoesNotMatch(Ready(), Said(SnowflakeSummary.SharingWithoutNumbers));
         Assert.Equal(["ASettings=^Settings$", "on:ALimitMonth=^Limit data each month$", "ASave=^Save$", "in[^Puddle Jumper: Settings are saved$]:AClose=^Close$", "AAction=^" + TrayModel.StartSharing + "$"],
             Sharing().GetProperty("rules").EnumerateArray().Select(r => r.GetString()!));
         Assert.Matches(Pattern("started", "before"), Said(SnowflakeSummary.ReadyToStart));
         string app = Path.Combine(RepoRoot.Path, "src", "PuddleJumper.App");
-        Assert.Contains("x:Name=\"ASettings\" Content=\"Settings\"", File.ReadAllText(Path.Combine(app, "MainWindow.xaml")), StringComparison.Ordinal);
+        Assert.Matches("x:Name=\"ASettings\"[^>]* AutomationProperties.Name=\"Settings\"", File.ReadAllText(Path.Combine(RepoRoot.Library, "src", "Sgc.Shell", "Design", "BrandParts.xaml")));
         string settings = File.ReadAllText(Path.Combine(app, "SettingsWindow.xaml"));
         Assert.Matches("x:Name=\"ASave\"[^>]* Content=\"Save\"", settings);
         Assert.Matches("<CheckBox x:Name=\"ALimitMonth\"[^>]* Content=\"Limit data each month\"", settings);

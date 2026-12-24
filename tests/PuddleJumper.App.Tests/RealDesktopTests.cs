@@ -207,7 +207,7 @@ public sealed class RealDesktopTests
             if (name == "main-running")
             {
                 say(tag + " main-running: hero level = " + ((PjMain)w).AHero.Level + ", Contrast.IsHigh = " + Contrast.IsHigh);
-                say(tag + " main-running: secondary text opacity = " + ((PjMain)w).AUpdated.Opacity.ToString(CultureInfo.InvariantCulture));
+                say(tag + " main-running: secondary text opacity = " + ((PjMain)w).AHero.Opacity.ToString(CultureInfo.InvariantCulture));
             }
             w.Close();
         }

@@ -26,7 +26,7 @@ public sealed partial class WordBudgetTests
         void Walk(DependencyObject node)
         {
             if (node is UIElement { Visibility: not Visibility.Visible }) { return; }
-            string? text = node switch { TextBlock t => t.Text, TextBox b => b.Text, AccessText a => a.Text, _ => null };
+            string? text = node switch { TextBlock t => t.AllText(), TextBox b => b.Text, _ => null };
             if (text is not null) { total += text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Count(w => w.Any(char.IsLetterOrDigit)); }
             if (node is Visual)
             {

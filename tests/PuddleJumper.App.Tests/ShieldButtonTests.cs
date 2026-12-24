@@ -62,6 +62,7 @@ public sealed class ShieldButtonTests
     [Fact]
     public void TheYesOfEachQuestionThatAsksWearsTheShieldAndTheWayOutNeverDoes() => Sta.Run(() =>
     {
+        static bool Wears(System.Windows.Controls.Button button) => Design.DrawnTree.Below(button).OfType<UacShieldMark>().Any();   // what is drawn: a label with an access key has a template too
         foreach ((string name, ConfirmCopy copy, bool asks) in Questions().Select(row => ((string)row[0], (ConfirmCopy)row[1], (bool)row[2])))
         {
             ConfirmWindow w = new("Puddle Jumper", copy);

@@ -49,8 +49,11 @@
         </ScrollViewer>
 
         <Border Grid.Row="1" Style="{DynamicResource Brand.Style.FooterBar}">
-            <Button x:Name="AClose" Content="Close" Style="{DynamicResource Brand.Style.Button.Primary}" HorizontalAlignment="Right"
-                    IsDefault="True" IsCancel="True" />
+            <shell:EdgeRow Gap="8">
+                <!-- when the numbers were looked at -->
+                <TextBlock x:Name="AChecked" Style="{DynamicResource Brand.Style.Text.Caption}" VerticalAlignment="Center" />
+                <Button x:Name="AClose" Content="Close" Style="{DynamicResource Brand.Style.Button.Primary}" IsDefault="True" IsCancel="True" />
+            </shell:EdgeRow>
         </Border>
     </Grid>
 </Window>

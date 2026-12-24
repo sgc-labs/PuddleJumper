@@ -81,7 +81,7 @@ public sealed partial class PjSmallestWindowsTests(ITestOutputHelper output)
             Assert.True(track.ActualHeight > 40, $"{where}: the bar's track is {track.ActualHeight:0.#} long");
             Assert.True(bar.ActualWidth >= 12 && track.ActualWidth >= 6, $"{where}: the bar is {bar.ActualWidth:0.#} wide, its track {track.ActualWidth:0.#}");
         }
-        foreach (TextBlock t in Looks.Walk(w).OfType<TextBlock>().Where(t => t.IsVisible && t.Text.Length > 0 && !InsideScroller(t)))
+        foreach (TextBlock t in Looks.Walk(w).OfType<TextBlock>().Where(t => t.IsVisible && t.AllText().Length > 0 && !InsideScroller(t)))
         {
             Rect box = Box(t, w);
             Assert.True(box.Left >= -0.5 && box.Right <= client.Width + 0.5 && box.Top >= -0.5 && box.Bottom <= client.Height + 0.5, $"{where}: '{t.Text}' ({box}) is cut off outside the body ({client})");

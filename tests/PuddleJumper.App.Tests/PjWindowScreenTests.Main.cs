@@ -45,18 +45,20 @@ public sealed partial class PjWindowScreenTests
     [Theory]
     [InlineData(1920, 1032, 100, false)]   // everything of the Good state fits, with room to spare
     [InlineData(1920, 1032, 225, false)]   // the window grows with the text and still holds all of it
-    [InlineData(1024, 600, 225, true)]     // a small screen holds the window to 92% of its height: about 250 units are out of view
-    [InlineData(1024, 400, 100, true)]     // and so does a very small one, at the normal text size
+    [InlineData(1024, 600, 225, true)]     // with Learn more open, a small screen at the largest text
+    [InlineData(1024, 300, 100, true)]     // and a very small one, at the normal text size
     public void ScrollBarAndTabStopOnlyWhenContentIsHidden(int width, int height, int percent, bool outOfView) => Sta.Run(() =>
     {
         Rect area = Screen(width, height);
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => area);
         using IDisposable text = TextScale.Force(percent);
         PjMain w = ShownMain(area);
+        w.AHero.IsOpen = outOfView;
+        w.UpdateLayout();
         ScrollViewer scroll = w.AScroll;
         double hidden = scroll.ExtentHeight - scroll.ViewportHeight;   // worked out from what is drawn, not from the property the rule reads
         Assert.True(w.ActualHeight <= area.Height + 0.5, $"{w.ActualHeight} tall on a screen {area.Height} tall");
-        if (outOfView) { Assert.True(hidden > 100, $"{hidden} units out of view: the test is only worth something if a lot is"); }
+        if (outOfView) { Assert.True(hidden > 20, $"{hidden} units out of view: the test is only worth something if a lot is"); }
         else { Assert.True(hidden <= ScrollAccess.ScrollTolerance, $"{hidden} units are out of view, so a bar would be for something"); }
         Assert.Equal(outOfView, scroll.IsTabStop);
         Assert.Equal(outOfView, scroll.Focusable);

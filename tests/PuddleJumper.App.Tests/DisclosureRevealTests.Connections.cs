@@ -12,8 +12,7 @@ namespace PuddleJumper.App.Tests;
 
 public sealed partial class DisclosureRevealTests
 {
-    /// <summary>Both hold the window with its months closed and are too short for it with them open, at 100% text too.</summary>
-    private static readonly double[] ShortScreens = [430.0, 400.0];
+    private static readonly double[] s_taller = [0, 30];   // the screen, over the window as it opens
 
     [Theory]
     [MemberData(nameof(Cases))]
@@ -21,13 +20,10 @@ public sealed partial class DisclosureRevealTests
     {
         using IDisposable look = PjLooks.Force(theme);
         using IDisposable size = TextScale.Force(percent);
-        foreach (double screenHeight in ShortScreens)
+        foreach (double taller in s_taller)
         {
             PjConnections w = ConnectionsScenes.With(ConnectionsScenes.Full);
-            PjLooks.Dress(w, theme);
-            w.MaxHeight = screenHeight;
-            Looks.ShowOutOfSight(w);
-            Looks.Settle(w);
+            OnASmallScreen(w, theme, taller);
             Check($"Past months, {percent}% text, {theme}, keyboard on the header {keyboardOnHeader}, window {w.ActualHeight:0}", w, w.AScroll, w.APast, (FrameworkElement)w.APast.Content, keyboardOnHeader);
             w.Close();
         }

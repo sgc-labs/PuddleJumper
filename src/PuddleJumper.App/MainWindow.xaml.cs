@@ -18,8 +18,7 @@ using Sgc.Shell.Design;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// The main window: what Puddle Jumper is doing, the people helped and the data sent and received for them,
-/// with the details behind Learn more and the state's one action in the footer. It polls the local proxy every few seconds while on screen, and not while minimised or hidden.
+/// The main window: what Puddle Jumper is doing, in a picture and in words, the state's one action, and today's figure, which leads to the others. It polls the local proxy every few seconds while on screen, and not while minimised or hidden.
 /// </summary>
 public partial class MainWindow : Window
 {
@@ -61,9 +60,12 @@ public partial class MainWindow : Window
         _status = status;
         News = news;
         BrandWindow.Prepare(this);   // a window with no application look (a test) wears one of its own
+        MainNotice notice = new(News, () => OpenDownloadPage(), Do);   // let go of as the window closes
+        _notice = notice;   // before anything is shown: Learn more asks it what waits
         InitializeComponent();
-        BrandWindow.ColourTitleBar(this, hideTitle: true);   // the band says the name, so the title bar's text is drawn in the bar's own colour (the window keeps its Title)
-        AHeader.Mark = NewMark();
+        WindowBar.Give(this, PuddleJumperMark.Image);
+        APicture.Craft = PuddleJumperCraft.Draw;
+        AutomationProperties.SetAutomationId(AHero.Statement!, nameof(AHero));   // the installer test finds the statement by it
         AskYesNo = AskInWindow;
         RunPutRight = PutRightWithHelper;
         RunOpenSettings = OpenSettingsWithHelper;
@@ -74,28 +76,27 @@ public partial class MainWindow : Window
         ProgressClosed = WhenProgressClosed;
         CancellationTokenSource cancel = new();
         _closed = cancel.Token;
-        ScrollAccess.KeyboardReachable(AScroll, "What Puddle Jumper is doing, scrolling text");
+        ScrollAccess.KeyboardReachable(AScroll, "Status, scrolling text");
         ShowSummary(SnowflakeSummary.Looking, SnowflakeSummary.Looking.Line);   // until the first answer it is looking, not "not running"
         _timer.Tick += async (_, _) => await AskAsync();
-        IsVisibleChanged += (_, _) => { Resume(); ChangedSeen(); SayPc(); };
+        IsVisibleChanged += (_, _) => { Resume(); NoteSeen(); };
         StateChanged += (_, _) => Resume();
-        _look = (_, e) => { if (Contrast.IsHighContrastSetting(e)) { _ = Dispatcher.InvokeAsync(RefreshLook); } };
-        ARelease.KeyboardLeft += (_, _) => FocusAfterItsButton();
-        UpdateNotice release = new(News.Update, () => OpenDownloadPage());
-        ARelease.Follow(release);   // one found before the window was made is on show from the start
-        DressButtons();
+        _notice.Changed += (_, _) => { ShowMore(); NoteSeen(); };
+        AStrip.KeyboardLeft += (_, _) => FocusAfterItsButton();
+        AStrip.Follow(_notice);
+        ShowButtons();
+        Loaded += (_, _) => KeepFocus(actionHadFocus: false, settingsHadFocus: false);
         Closed += (_, _) =>
         {
-            ARelease.Follow(null);
-            release.Dispose();   // a download goes on without the window
+            AStrip.Follow(null);
+            notice.Dispose();   // a download goes on without the window
             _timer.Stop();
-            SystemParameters.StaticPropertyChanged -= _look;
             cancel.Cancel();
             cancel.Dispose();
         };
     }
 
-    private readonly System.ComponentModel.PropertyChangedEventHandler _look;
+    private readonly MainNotice _notice;
     private bool _focused;
     private ProxyView? _shown;
     private bool _wasWatching;   // the window was on screen, then hidden or minimised
@@ -138,32 +139,19 @@ public partial class MainWindow : Window
         return true;
     }
 
-    /// <inheritdoc />
-    protected override void OnSourceInitialized(EventArgs e)
-    {
-        base.OnSourceInitialized(e);
-        SystemParameters.StaticPropertyChanged += _look;   // high contrast switched on or off while it is open: the title bar and the mark follow at once
-    }
+    /// <summary>The bar's Settings and About, which are there once the bar is drawn; for the keyboard, and for a test.</summary>
+    internal Button ASettings => BarLink("ASettings");
 
-    /// <summary>Draws what Windows' high contrast changes again (it was switched on or off): the title bar, and the mark.</summary>
-    internal void RefreshLook()
-    {
-        BrandWindow.ColourTitleBar(this, hideTitle: true);   // high contrast gets Windows' own title bar, and the brand's title bar comes back with it
-        AHeader.Mark = NewMark();
-    }
+    /// <inheritdoc cref="ASettings" />
+    internal Button AAbout => BarLink("AAbout");
 
-    /// <summary>The app's own mark for the band: the picture of the logo, still (the one in About is the one that moves), named for a screen reader.</summary>
-    internal static MarkView NewMark()
+    /// <summary>Today's figure in the bar, which opens Connections.</summary>
+    internal Button AFigure => BarLink("AFigure");
+
+    private Button BarLink(string name)
     {
-        MarkView mark = new()
-        {
-            Width = 36,
-            Height = 36,
-            Child = PuddleJumperMark.Create(still: true).Root,
-            Stretch = Stretch.Uniform,
-        };
-        AutomationProperties.SetName(mark, "Puddle Jumper's logo");
-        return mark;
+        _ = ABar.ApplyTemplate();
+        return (Button)ABar.Template.FindName(name, ABar);
     }
 
     /// <summary>Shows a reading (or, when null, that the proxy did not answer). The time is when it was taken.</summary>
@@ -185,59 +173,21 @@ public partial class MainWindow : Window
         // The line going back to the state's own, with the state itself unchanged, is not news: the screen reader was told the note, and the state before it.
         bool quiet = noteEnded && AHero.Level == summary.Level && AHero.Headline == summary.Headline;
         ShowSummary(summary, noted ? _note : summary.Line, quiet, noted ? _noteMore : string.Empty);
-        // The lock-in (DESIGN_SYSTEM.md section 9.3): plays when sharing connects after this window showed it paused or not working,
-        // never for the state the window opened on or was still checking, nor where sharing was on all along and only the servers' answer has become old. The hero plays it only when visible and Windows allows motion.
-        if (JustConnected(before, summary)) { _ = AHero.LockIn(); }
+        ShowPicture(before, view);
         ConnectionNumbers numbers = ConnectionNumbers.Of(view, CountsOn);
-        ShowToday(numbers.Figures);
-        bool connectionsHadFocus = AConnections.IsKeyboardFocused;
-        AConnections.Visibility = numbers.Any ? Visibility.Visible : Visibility.Collapsed;
+        ShowToday(numbers);
         _connections?.Apply(numbers);
-        // nothing to say it of where there are no numbers, and the time is when it was looked at, not when anything last changed
-        AUpdated.Text = summary.HasNoSharingHere ? string.Empty : "Checked " + taken.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
-        bool actionHadFocus = AAction.IsKeyboardFocused;
-        AAction.Visibility = _action == ControlAction.None ? Visibility.Hidden : Visibility.Visible;   // hidden, not collapsed: the footer keeps its height in every state, so nothing in it moves
-        ACheckAgain.Visibility = _action == ControlAction.OpenSecurity ? Visibility.Visible : Visibility.Collapsed;
-        // which of the two the footer has room for; an update has a line of its own in this window
-        StripNotice? updated = News.UpdatedNoteWanted && News.Updated is { } now ? NoticeRules.Updated(now, added: News.Added is not null) : null;
-        bool changed = updated is not null && NoticeRules.Pick(summary, update: null, updated).Notice == updated;
-        ShowPc(changed ? null : PcLine(summary));
-        ShowChanged(changed);
-        // ... but a footer with nothing in it (no button, no time, no note: there is nothing here for this account) is not drawn at all, rather than as an empty bar
-        AFooter.Visibility = _action == ControlAction.None && AUpdated.Text.Length == 0 && AChanged.Visibility != Visibility.Visible && PcLine(summary) is null ? Visibility.Collapsed : Visibility.Visible;
-        ACheckAgain.IsEnabled = !_acting;
-        string start = summary.Headline == SnowflakeSummary.StartingSoon.Headline ? StartNowLabel : TrayModel.StartSharing;   // Windows starts it shortly anyway: the button says it does not wait
-        string label = _action switch
-        {
-            ControlAction.Stop => TrayModel.StopSharing,
-            ControlAction.GetUpdate => RefusalFixes.InstallAgain.ButtonText,
-            ControlAction.OpenSecurity => OpenSecurityLabel,
-            _ => start,
-        };
-        AAction.Content = label;
-        AutomationProperties.SetName(AAction, label);
-        AutomationProperties.SetHelpText(AAction, _action switch
-        {
-            ControlAction.Stop => SwitchNotes.StopHelp,
-            ControlAction.PutRight => SwitchNotes.PutRightHelp,
-            ControlAction.GetUpdate => DownloadPageHelp,
-            ControlAction.OpenSecurity => string.Empty,   // its label says it
-            _ => SwitchNotes.StartHelp,
-        });
-        DressButtons();
-        AAction.IsEnabled = !_acting;
+        _notice.Follow(summary);
+        bool actionHadFocus = AAction.IsKeyboardFocused || ASecond.IsKeyboardFocused;
+        ShowButtons();
         bool settingsHadFocus = ASettings.IsKeyboardFocused;
-        ASettings.Visibility = summary.OffersSettings ? Visibility.Visible : Visibility.Collapsed;   // nothing to change before it is set up, nor while it is still checking whether it is (the tray's menu has no Settings then either)
-        if (_settingsAsk != summary.SettingsAskFirst)
-        {
-            _settingsAsk = summary.SettingsAskFirst;
-            ActionButton.Shield(ASettings, _settingsAsk);
-            AutomationProperties.SetHelpText(ASettings, _settingsAsk ? SwitchNotes.PutRightHelp : string.Empty);
-        }
-        KeepFocus(actionHadFocus, settingsHadFocus, connectionsHadFocus);   // last: only once every button is there or gone is it known where the keyboard can go
+        ABar.HasSettings = summary.OffersSettings;   // nothing to change before it is set up, nor while it is still checking whether it is (the tray's menu has no Settings then either)
+        AHero.Fix = summary.SettingsAskFirst ? OpenSettingsLabel : string.Empty;   // beside the line that says there is more to see
+        ActionButton.Shield((Button)AHero.Template.FindName("AFix", AHero), summary.SettingsAskFirst);
+        ABar.SettingsAsks = summary.SettingsAskFirst;
+        AutomationProperties.SetHelpText(ASettings, summary.SettingsAskFirst ? SwitchNotes.PutRightHelp : string.Empty);
+        KeepFocus(actionHadFocus, settingsHadFocus);   // last: only once every button is there or gone is it known where the keyboard can go
     }
-
-    private bool _settingsAsk;
 
     /// <summary>
     /// True while the proxy counts connections by country (it has a country list it can read); countries are shown only then.
@@ -266,10 +216,6 @@ public partial class MainWindow : Window
 
     private DateTimeOffset _countsAt = DateTimeOffset.MinValue;
 
-    /// <summary>Whether sharing went from paused or not working, as this window showed it, to working.</summary>
-    internal static bool JustConnected(ProxyView? before, SnowflakeSummary now) =>
-        now.Level == SummaryLevel.Good && before is { Summary: { IsLooking: false, IsOnElsewhere: false, Level: SummaryLevel.Paused or SummaryLevel.Problem } };
-
     /// <summary>Shows the state in the hero and behind Learn more.</summary>
     /// <param name="line">The summary's own line, or a note on a button press.</param>
     /// <param name="quiet">True when the line only returns to the state's own, so a screen reader is not told again.</param>
@@ -285,23 +231,61 @@ public partial class MainWindow : Window
         if (quiet) { AHero.SetLineQuietly(line); }
         else { AHero.Line = line; }
         AHero.Headline = summary.Headline;   // last: the hero tells a screen reader about each change, and the headline is what it should end on
-        ShowMore(summary, why);
+        _why = why;
+        ShowMore();
     }
 
-    /// <summary>What is behind Learn more: the state's reason and what to do about it, after what a note adds (<paramref name="why"/>), closed until the person opens it.</summary>
-    private void ShowMore(SnowflakeSummary summary, string why)
+    private string _why = string.Empty;   // what a note adds to Learn more while it stays
+
+    /// <summary>
+    /// What Learn more opens: what a note adds, the state's reason and what to do about it, and a new version that the strip does not say while something is wrong. It stays
+    /// open while there is something to say.
+    /// </summary>
+    private void ShowMore()
     {
-        string more = why.Length == 0 ? summary.More : summary.More.Length == 0 ? why : why + Environment.NewLine + Environment.NewLine + summary.More;
-        ADetails.Text = more;
-        ALearn.Visibility = more.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        if (more.Length == 0) { ALearn.IsExpanded = false; }
+        SnowflakeSummary summary = _shown?.Summary ?? SnowflakeSummary.Looking;
+        string waiting = _notice.Waiting.Length == 0 || summary.IsLooking ? string.Empty : _notice.Waiting + " " + FromAbout;
+        string more = string.Join(Environment.NewLine + Environment.NewLine, new[] { _why, summary.More, waiting }.Where(part => part.Length > 0));
+        AHero.About = more.Length == 0 ? string.Empty : summary.About;
+        AHero.Details = more;
     }
 
-    /// <summary>Shows today's figure, or nothing while there is none (the numbers of a proxy that did not answer would be a guess).</summary>
-    private void ShowToday(IReadOnlyList<SnowflakeSummary.Figure>? figures)
+    /// <summary>Where a new version is while the strip does not offer it.</summary>
+    internal const string FromAbout = "Get it from About.";
+
+    /// <summary>
+    /// The picture of the state: the craft comes through while people are helped, stands by the lit ring while nobody has come yet, and by the dark ring in every other state,
+    /// offline and blocked among them. What the window opened on is there at once. The first time people come through after sharing was off is the app's one signature
+    /// moment (DESIGN_SYSTEM.md section 9.3); people who come and go after that only fade.
+    /// </summary>
+    private void ShowPicture(ProxyView? before, ProxyView now)
     {
-        AFigures.Visibility = figures is null ? Visibility.Collapsed : Visibility.Visible;
-        if (figures is not null) { Fill(AToday, figures[0]); }
+        RingState state = PictureOf(now);
+        if (!now.Summary.IsLooking && now.Reading is not { State: ProxyState.Running }) { APicture.Signature = true; }   // off, not only a server that does not answer
+        if (before is null or { Summary.IsLooking: true })
+        {
+            APicture.Put(state);
+            if (state != RingState.Off) { APicture.Signature = false; }   // it was on before the window looked
+            return;
+        }
+        APicture.State = state;
+        if (state == RingState.On) { APicture.Signature = false; }
+    }
+
+    /// <summary>What the picture shows for a state.</summary>
+    internal static RingState PictureOf(ProxyView view)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        if (view.Reading is not { State: ProxyState.Running } reading || view.Summary.Fix is not null) { return RingState.Off; }
+        return reading.ClientsNow > 0 ? RingState.On : view.Summary.Level == SummaryLevel.Good ? RingState.Lit : RingState.Off;
+    }
+
+    /// <summary>Shows today's figure in the bar, or none while there is none (the numbers of a proxy that did not answer would be a guess).</summary>
+    private void ShowToday(ConnectionNumbers numbers)
+    {
+        string number = numbers.Figures?[0].Number ?? string.Empty;
+        ABar.FigureWords = number == "1" ? "connection today" : "connections today";
+        ABar.Figure = number;
     }
 
     /// <summary>Puts a figure into its tile, here and in Connections.</summary>
@@ -314,31 +298,112 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Moves keyboard focus to the next button when the focused action button, Settings or Connections is hidden.
-    /// The first time an action is offered and nothing has focus, focuses it so Enter or Space does it.
+    /// Keeps the keyboard somewhere useful when what it was on is gone: on the button, or on the statement while there is no button. The first time there is a button,
+    /// and the keyboard is on the statement or nowhere, it goes to the button, so Enter or Space presses it.
     /// </summary>
-    private void KeepFocus(bool actionHadFocus, bool settingsHadFocus, bool connectionsHadFocus)
+    private void KeepFocus(bool actionHadFocus, bool settingsHadFocus)
     {
-        if ((actionHadFocus && !AAction.IsVisible) || (settingsHadFocus && !ASettings.IsVisible) || (connectionsHadFocus && !AConnections.IsVisible))
+        bool onStatement = AHero.Statement is { IsKeyboardFocused: true }, ready = _main is not null && AAction.IsEnabled;
+        AHero.Alone = _main is null || (onStatement && !ready);   // not from what is drawn: a window coming back on screen is asked before its parts are visible
+        if (onStatement && ready)
         {
-            _ = (ASettings.IsVisible ? ASettings : AAbout).Focus();
+            _focused = true;
+            _ = AAction.Focus();
             return;
         }
-        if (_focused || !AAction.IsVisible || !AAction.IsEnabled) { return; }
+        if ((actionHadFocus && _main is null) || (settingsHadFocus && !ASettings.IsVisible))
+        {
+            FocusAfterItsButton();
+            return;
+        }
+        if (AHero.Alone && FocusManager.GetFocusedElement(this) is null) { _ = AHero.Statement?.Focus(); }   // with nothing to press yet, the keyboard starts on what the window says
+        if (_focused || !ready || !AAction.IsVisible) { return; }
         _focused = true;   // once: never take the focus from where the person has since put it
         if (Keyboard.FocusedElement is null || Keyboard.FocusedElement == this) { _ = AAction.Focus(); }
     }
 
-    private async void OnAction(object sender, RoutedEventArgs e)
+    /// <summary>A button of the window: its words, what a screen reader adds, and what a press does.</summary>
+    /// <param name="Label">The words, which are its name too.</param>
+    /// <param name="Help">What the press does, where the words do not say it.</param>
+    /// <param name="Does">What the press does, or <see cref="ControlAction.None"/> where it opens a page of Windows'.</param>
+    /// <param name="Page">That page.</param>
+    private sealed record Offer(string Label, string Help, ControlAction Does, NoticeAction Page = NoticeAction.None);
+
+    private Offer? _main, _second;
+
+    /// <summary>
+    /// The state's buttons. Where the state needs something put right in Windows, the button for that leads and Stop sharing stands before it. Windows Security and Check
+    /// again change places once Windows Security was opened.
+    /// </summary>
+    private static (Offer? Main, Offer? Second) Offers(ProxyView? view)
     {
-        ControlAction action = _action;
-        if (_acting || action == ControlAction.None) { return; }
-        switch (action)
+        if (view is null) { return (null, null); }
+        Offer? main = Of(view.Action);
+        return view.Action switch
+        {
+            ControlAction.OpenSecurity => (main, Of(ControlAction.CheckAgain)),
+            ControlAction.CheckAgain => (main, Of(ControlAction.OpenSecurity)),
+            _ when view.Summary.Fix is { } page && page != NoticeAction.WindowsSecurity && NoticeRules.PcButton(page) is { } button => (new(button.Label, button.Help, ControlAction.None, page), main),
+            _ => (main, null),
+        };
+
+        static Offer? Of(ControlAction action) => action switch
+        {
+            ControlAction.None => null,
+            ControlAction.Stop => new(TrayModel.StopSharing, SwitchNotes.StopHelp, action),
+            ControlAction.PutRight => new(TrayModel.StartSharing, SwitchNotes.PutRightHelp, action),
+            ControlAction.GetUpdate => new(RefusalFixes.InstallAgain.ButtonText, DownloadPageHelp, action),
+            ControlAction.OpenSecurity => new(OpenSecurityLabel, string.Empty, action),
+            ControlAction.CheckAgain => new(CheckAgainLabel, string.Empty, action),
+            ControlAction.OpenSettings => new(OpenSettingsLabel, string.Empty, action),
+            _ => new(TrayModel.StartSharing, SwitchNotes.StartHelp, action),
+        };
+    }
+
+    /// <summary>
+    /// Shows the state's buttons. One leads (<c>DESIGN_SYSTEM.md</c> section 5), but for Stop sharing alone, which is outlined: stopping is never the loudest thing here. The
+    /// button's place is kept while there is none.
+    /// </summary>
+    private void ShowButtons()
+    {
+        (_main, _second) = Offers(_shown);
+        if (_main is { } main)
+        {
+            Put(AAction, main);
+            ActionButton.Dress(AAction, removes: false, asksForPermission: main.Does == ControlAction.PutRight, givesWay: main.Does == ControlAction.Stop);
+        }
+        if (_second is { } second) { Put(ASecond, second); }
+        AAction.IsEnabled = ASecond.IsEnabled = !_acting;
+        AAction.Visibility = _main is null ? Visibility.Hidden : Visibility.Visible;
+        ASecond.Visibility = _second is null ? Visibility.Collapsed : Visibility.Visible;
+
+        static void Put(Button button, Offer offer)
+        {
+            button.Content = offer.Label;
+            AutomationProperties.SetName(button, offer.Label);
+            AutomationProperties.SetHelpText(button, offer.Help);
+        }
+    }
+
+    /// <summary>The button and the link that open Settings.</summary>
+    internal const string OpenSettingsLabel = "Open Settings";
+
+    private async void OnAction(object sender, RoutedEventArgs e) => await PressedAsync(_main);
+
+    private async void OnSecond(object sender, RoutedEventArgs e) => await PressedAsync(_second);
+
+    private async Task PressedAsync(Offer? offer)
+    {
+        if (_acting || offer is null) { return; }
+        if (offer.Page != NoticeAction.None) { Do(offer.Page); return; }
+        switch (offer.Does)
         {
             case ControlAction.GetUpdate: OpenDownloadPage(); return;
             case ControlAction.OpenSecurity: OpenSecurityPressed(); return;
+            case ControlAction.CheckAgain: await CheckAgainAsync(); return;
+            case ControlAction.OpenSettings: await OpenSettingsAsync(); return;
             case ControlAction.PutRight: await PutRightAsync(); return;
-            default: await SwitchAsync(action); return;
+            default: await SwitchAsync(offer.Does); return;
         }
     }
 
@@ -355,6 +420,7 @@ public partial class MainWindow : Window
         Note(HeroSays(result) ? string.Empty : SnowflakeServiceControl.Sentence(result, action));
         await Task.Delay(Settle, _closed);   // the service takes a moment to change what its page says
         await AskAsync(waitIfBusy: true);
+        if (result == ControlResult.DidNotStart && _note.Length == 0 && !HeroSays(result)) { Note(SnowflakeServiceControl.Sentence(result, action)); }   // the look gave the reason, as a new state, and took the note with the old one: it stands in the new state's line first
     }, _ => Note(SnowflakeServiceControl.Sentence(ControlResult.Failed)));
 
     /// <summary>
@@ -422,8 +488,8 @@ public partial class MainWindow : Window
     private async Task PressAsync(Func<Press, Task> work, Action<Exception> failed)
     {
         _acting = true;
-        bool hadFocus = AAction.IsKeyboardFocused;
-        AAction.IsEnabled = false;
+        bool hadFocus = AAction.IsKeyboardFocused || ASecond.IsKeyboardFocused;
+        AAction.IsEnabled = ASecond.IsEnabled = false;
         _presses++;
         Press press = new(this);
         try { await work(press); }
@@ -442,8 +508,10 @@ public partial class MainWindow : Window
             _acting = false;
             if (!_closed.IsCancellationRequested)
             {
-                AAction.IsEnabled = true;
-                if (hadFocus) { RefusalFixes.FocusAfterProgress(this, () => AAction.IsVisible ? AAction : this); }   // a disabled button loses the keyboard focus; keep it somewhere, once a progress window is closed
+                AAction.IsEnabled = ASecond.IsEnabled = true;
+                hadFocus |= AHero.Statement is { IsKeyboardFocused: true };
+                AHero.Alone = _main is null;
+                if (hadFocus) { RefusalFixes.FocusAfterProgress(this, () => _main is null ? AHero.Statement! : AAction); }   // a disabled button loses the keyboard focus: it goes to the button there is now, or to the statement, once a progress window is closed
             }
         }
     }
@@ -585,7 +653,7 @@ public partial class MainWindow : Window
     /// <summary>See <see cref="TestProbe"/>.</summary>
     internal static Func<CancellationToken, Task<SnowflakeReading?>>? TestRead { get; set; }
 
-    private async void OnSettings(object sender, RoutedEventArgs e) => await OpenSettingsAsync();
+    private async void OnSettings(object? sender, EventArgs e) => await OpenSettingsAsync();
 
     // another press or the tray may have got in while Settings waited for an answer
     private bool TakenWhileAsking() => _acting || _settingsOpen || _closed.IsCancellationRequested || BringProgressForward();
@@ -614,7 +682,7 @@ public partial class MainWindow : Window
         if (NewestView()?.Summary.SettingsAskFirst == true && !await OpenToThisAccountAsync()) { return; }
         try
         {
-            SnowflakeSettings? current = ReadSettings();
+            SnowflakeSettings? current = SettingsToShow();
             if (current is null)
             {
                 Note(SettingsUnreadable, why: SettingsUnreadableWhy);
@@ -638,7 +706,7 @@ public partial class MainWindow : Window
                 }
             }
             finally { _settingsComing = false; }
-            if (_presses != presses && (current = ReadSettings()) is null)   // a press made meanwhile, also one that is done already, may have changed them
+            if (_presses != presses && (current = SettingsToShow()) is null)   // a press made meanwhile, also one that is done already, may have changed them
             {
                 Note(SettingsUnreadable, why: SettingsUnreadableWhy);
                 return;
@@ -658,6 +726,9 @@ public partial class MainWindow : Window
             Note(SettingsNotOpened);   // never an unhandled exception from a button
         }
     }
+
+    /// <summary>The settings to open the window with; after a reset an administrator who may not read them gets the ones a reset leaves, to check and save.</summary>
+    private SnowflakeSettings? SettingsToShow() => ReadSettings() ?? (NewestView()?.Action == ControlAction.OpenSettings ? SnowflakeSettings.Default(SnowflakePorts.Lowest) : null);
 
     /// <summary>
     /// Whether Settings is offered, by the tray's rule (<see cref="TrayModel.Of"/>): a set-up proxy, past the first look.
@@ -786,14 +857,14 @@ public partial class MainWindow : Window
     /// <summary>Shows the About window; a test swaps it.</summary>
     internal Action ShowAbout { get; set; } = null!;
 
-    private void OnAbout(object sender, RoutedEventArgs e) => ShowAbout();
+    private void OnAbout(object? sender, EventArgs e) => ShowAbout();
 
     private ConnectionsWindow? _connections;
 
     /// <summary>Shows the Connections window; a test swaps it for one that opens nothing.</summary>
     internal Action ShowConnections { get; set; } = null!;
 
-    private void OnConnections(object sender, RoutedEventArgs e) => ShowConnections();
+    private void OnConnections(object? sender, EventArgs e) => ShowConnections();
 
     private void OpenConnections()
     {
@@ -810,7 +881,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Opens the download page in the browser: the "Needs an update" button, since only a newer version can read a state this one does not know.
+    /// Opens the download page in the browser: the button of a state this version does not know, since only a newer version can read a state this one does not know.
     /// Same page and words as <see cref="RefusalFixes.InstallAgain"/>; a test swaps it.
     /// </summary>
     internal Action OpenDownloadPage { get; set; } = OpenTheDownloadPage;
@@ -833,101 +904,47 @@ public partial class MainWindow : Window
     internal ReleaseNews News { get; }
 
     /// <summary>
-    /// Where the keyboard goes when the button it was on goes: About. Never Start or Stop, since Enter held down presses again and again, and the person pressed
-    /// something else.
+    /// Where the keyboard goes when what it was on goes: to the button, or to the statement while there is none. A key that is still held down does not press it: the
+    /// library passes over the repeats (<see cref="BrandWindow.Prepare"/>).
     /// </summary>
-    private void FocusAfterItsButton() => _ = AAbout.Focus();
-
-    /// <summary>Shows the note that Puddle Jumper was updated in the footer, in the time's place, from the first start after an update until it is put away.</summary>
-    /// <param name="show">Whether it is the one to show now (<see cref="NoticeRules.Pick"/>).</param>
-    private void ShowChanged(bool show)
+    private void FocusAfterItsButton()
     {
-        bool hadFocus = AChanged.IsKeyboardFocusWithin;
-        AUpdated.Visibility = show || APc.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
-        AChanged.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        if (show)
+        AHero.Alone = _main is null || !AAction.IsEnabled;   // a button that is working takes no keyboard: it waits on the statement and goes on to the button after
+        _ = AAction is { IsVisible: true, IsEnabled: true } ? AAction.Focus() : AHero.Statement?.Focus();
+    }
+
+    /// <summary>Once the note after an update has been in a window on screen, the version is remembered, so the next start does not show it again.</summary>
+    private void NoteSeen()
+    {
+        if (IsVisible && _notice.IsUpdatedNote) { _ = News.UpdatedNoteSeen(); }
+    }
+
+    /// <summary>What a link of the strip or a button of the state does that is not sharing's, nor the update's own.</summary>
+    private void Do(NoticeAction action)
+    {
+        switch (action)
         {
-            AChangedText.Text = NoticeRules.Updated(News.Updated!, added: News.Added is not null).Text;
-            AChangedOpen.Visibility = News.Added is null ? Visibility.Collapsed : Visibility.Visible;   // a version that added nothing has no list to open
-            ChangedSeen();
+            case NoticeAction.Hide: PutAwayUpdatedNote(); break;
+            case NoticeAction.WhatsNew: PutAwayUpdatedNote(); OpenAbout(showNews: true); break;
+            case NoticeAction.WindowsSecurity: OpenSecurityPressed(); break;
+            case NoticeAction.FirewallSettings or NoticeAction.FirewallRules or NoticeAction.NetworkSettings:
+                _status.Pc?.Soon(Clock());   // the PC is looked at more often for a while, so what is said goes soon after the setting is changed
+                OpenPcSettings(action);
+                break;
+            default: break;
         }
-        else if (hadFocus) { FocusAfterItsButton(); }
     }
 
-    /// <summary>
-    /// Once the note has been in a window on screen, the version is remembered, so the next start does not show it again. The first time, the note's line is said
-    /// to a screen reader, once the window is drawn: a window made before it is shown, as at a start at sign-in, has nothing on screen to say it from.
-    /// </summary>
-    private void ChangedSeen()
-    {
-        if (!IsVisible || AChanged.Visibility != Visibility.Visible) { return; }
-        if (!News.UpdatedNoteSeen()) { return; }   // seen, and said, before
-        _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { if (IsVisible && AChanged.Visibility == Visibility.Visible) { LiveRegion.Announce(AChangedText); } });
-    }
-
-    /// <summary>Hide: the note goes away for good.</summary>
-    private void OnChangedHide(object sender, RoutedEventArgs e) => PutAwayChanged();
-
-    /// <summary>What's new: the note goes away for good, and About opens with what this version added open and in view.</summary>
-    private void OnChangedOpen(object sender, RoutedEventArgs e)
-    {
-        PutAwayChanged();
-        OpenAbout(showNews: true);
-    }
-
-    private void PutAwayChanged()
+    /// <summary>The note after an update goes away for good.</summary>
+    private void PutAwayUpdatedNote()
     {
         _ = News.UpdatedNoteSeen();
         News.PutAwayUpdatedNote();
-        ShowPc(_shown is null ? null : PcLine(_shown.Summary));   // one that waited for the note
-        ShowChanged(show: false);
-        AFooter.Visibility = _pcNotice is null && _action == ControlAction.None && AUpdated.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        _notice.Look();
     }
-
-    private PcNotice? _pcNotice;
-
-    /// <summary>What the footer has room for: the button alone where the headline says what is wrong, or else the notice about this PC.</summary>
-    private static PcNotice? PcLine(SnowflakeSummary summary) =>
-        summary.Fix is NoticeAction.NetworkSettings or NoticeAction.FirewallRules ? new(string.Empty, summary.Fix.Value) : summary.Notice;
-
-    /// <summary>Shows a notice about this PC in the footer, in the time's place, or takes it away.</summary>
-    private void ShowPc(PcNotice? notice)
-    {
-        if (Equals(notice, _pcNotice)) { return; }
-        bool hadFocus = APcOpen.IsKeyboardFocused;
-        _pcNotice = notice;
-        APc.Visibility = notice is null ? Visibility.Collapsed : Visibility.Visible;
-        APcText.Text = notice?.Text ?? string.Empty;
-        APcText.Visibility = APcText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        NoticeButton? button = notice is null ? null : NoticeRules.PcButton(notice.Action);
-        if (button is not null) { APcOpen.Content = button.Label; }
-        APcOpen.Visibility = button is null ? Visibility.Collapsed : Visibility.Visible;
-        AutomationProperties.SetHelpText(APcOpen, button?.Help ?? string.Empty);
-        if (hadFocus && !APcOpen.IsVisible) { FocusAfterItsButton(); }
-        if (APcText.Text.Length == 0) { _pcSaid = string.Empty; }
-        SayPc();
-    }
-
-    private string _pcSaid = string.Empty;
-
-    /// <summary>Says the notice's words to a screen reader, once, as soon as they are on screen: a window in the tray has nothing on screen to say them from.</summary>
-    private void SayPc() => _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
-    {
-        if (!IsVisible || !APcText.IsVisible || APcText.Text == _pcSaid) { return; }
-        _pcSaid = APcText.Text;
-        LiveRegion.Announce(APcText);
-    });
 
     /// <summary>The network page of Windows' Settings (Microsoft Learn, "Launch Windows Settings").</summary>
     internal const string NetworkSettingsAddress = "ms-settings:network-status";
-
-    /// <summary>Opens the page, and looks at the PC more often for a while, so the notice goes soon after the setting is changed.</summary>
-    private void OnPcOpen(object sender, RoutedEventArgs e)
-    {
-        if (_pcNotice is not { Action: not NoticeAction.None } notice) { return; }
-        _status.Pc?.Soon(Clock());
-        OpenPcSettings(notice.Action);
-    }
 
     /// <summary>Opens Windows' own page for a notice; a test sets its own. When nothing opens, nothing more is said: the words on show say what to change.</summary>
     internal Action<NoticeAction> OpenPcSettings { get; set; } = action =>
@@ -976,22 +993,24 @@ public partial class MainWindow : Window
         if (_status.NoteProgramBlocked(true) && _shown is { Reading: null } && !_asking) { ApplyView(_status.Show(null, Clock())); }
     }
 
-    /// <summary>Opens Windows Security and offers Start again for once Snowflake is allowed. If it does not open, the advice stays on show.</summary>
+    /// <summary>Opens Windows Security; Check again then leads, and the line says where to allow it. If it does not open, the window says so and the advice stays on show.</summary>
     private void OpenSecurityPressed()
     {
-        if (!OpenWindowsSecurity()) { return; }
-        if (_status.NoteProgramBlocked(false) && _shown is { Reading: null } && !_asking) { ApplyView(_status.Show(null, Clock())); }
+        if (!OpenWindowsSecurity()) { Note(SecurityNotOpened); return; }
+        if (_status.NoteSecurityOpened() && _shown is { Reading: null } && !_asking) { ApplyView(_status.Show(null, Clock())); }
     }
+
+    /// <summary>What the window says when Windows Security did not open.</summary>
+    internal const string SecurityNotOpened = "Windows Security did not open. Try again.";
 
     /// <summary>
     /// Check again, after an antivirus blocked Snowflake: forgets the block and looks at sharing as it is now. A program the antivirus took away is then
     /// said to be missing; otherwise Start sharing is offered, and a start that is blocked again says so again.
     /// </summary>
-    private async void OnCheckAgain(object sender, RoutedEventArgs e)
+    private async Task CheckAgainAsync()
     {
-        if (_acting) { return; }
         _acting = true;
-        ACheckAgain.IsEnabled = AAction.IsEnabled = false;
+        ASecond.IsEnabled = AAction.IsEnabled = false;
         try
         {
             _ = _status.NoteProgramBlocked(false);
@@ -1012,8 +1031,8 @@ public partial class MainWindow : Window
             if (!_closed.IsCancellationRequested)
             {
                 if (_shown is { } view) { ApplyView(view); }   // the buttons as the state now has them, enabled again
-                bool moved = FocusManager.GetFocusedElement(this) is UIElement { IsEnabled: true, IsVisible: true } now && now != this && now != AScroll && now != ACheckAgain;   // by the person, while it looked
-                if (!moved && !(ACheckAgain.IsVisible && ACheckAgain.Focus())) { FocusAfterItsButton(); }   // Windows took the keyboard off it while it was off
+                bool moved = FocusManager.GetFocusedElement(this) is UIElement { IsEnabled: true, IsVisible: true } now && now != this && now != AScroll && now != AAction && now != ASecond;   // by the person, while it looked
+                if (!moved) { FocusAfterItsButton(); }   // Windows took the keyboard off it while it was off
             }
         }
     }
@@ -1071,7 +1090,7 @@ public partial class MainWindow : Window
         { Reading: { } reading } => reading.State == ProxyState.Running,
         { Summary.IsOnElsewhere: true } => true,   // on, whether or not its servers answered an hour ago
         { Summary: { } known } when known.Headline == SnowflakeSummary.NotAnsweringYet.Headline => true,   // it has not answered, and nothing says it is off
-        { Summary.Level: SummaryLevel.Problem } or { Action: ControlAction.Start or ControlAction.PutRight } => false,   // no status page, and Windows says it is stopped, missing or blocked
+        { Summary.Level: SummaryLevel.Problem } or { Action: ControlAction.Start or ControlAction.PutRight or ControlAction.OpenSettings } => false,   // no status page, and Windows says it is stopped, missing or blocked
         { Summary: { Level: SummaryLevel.Paused, IsLooking: false } known } => known.Headline == SnowflakeSummary.StartingUp.Headline && _status.IsServiceUp,   // stopped, on an account with no button for it, or starting; one Windows says is up may be sharing already
         _ => true,
     };
@@ -1093,7 +1112,7 @@ public partial class MainWindow : Window
     /// A note takes the line's place for a few seconds, so each is held to the line's eight words (all but the refused start, which says in full what to do); a test counts them in every state.
     /// </summary>
     internal static IEnumerable<string> AllNotes =>
-        Enum.GetValues<ControlResult>().SelectMany(r => Enum.GetValues<ControlAction>().Select(a => SnowflakeServiceControl.Sentence(r, a))).Where(s => s.Length > 0).Distinct().Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, ElevatedProgressModel.NothingChangedLine, ElevatedProgressModel.PartDoneLine]);
+        Enum.GetValues<ControlResult>().SelectMany(r => Enum.GetValues<ControlAction>().Select(a => SnowflakeServiceControl.Sentence(r, a))).Where(s => s.Length > 0).Distinct().Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, SecurityNotOpened, ElevatedProgressModel.NothingChangedLine, ElevatedProgressModel.PartDoneLine]);
 
     /// <summary>Notes that Windows accepted a Start at <paramref name="at"/>, as a press does when Windows says so (a test calls it without a press).</summary>
     internal void NoteStartAccepted(DateTimeOffset at) => StartAccepted(at);
@@ -1246,7 +1265,8 @@ public partial class MainWindow : Window
         _noteUntil = text.Length == 0 ? DateTimeOffset.MinValue : keep == Timeout.InfiniteTimeSpan ? DateTimeOffset.MaxValue : Clock() + (keep ?? NoteDuration);
         _noteLevel = AHero.Level;   // what it was said about: it goes when this changes
         _noteAction = _action;
-        ShowMore(_shown?.Summary ?? SnowflakeSummary.Looking, _noteMore);   // the reason behind Learn more at once too (or gone with the note), with the state that is on show
+        _why = _noteMore;
+        ShowMore();   // the reason behind Learn more at once too (or gone with the note), with the state that is on show
         if (text.Length == 0) { return; }
         AHero.Line = text;   // shown at once, not at the next reading, and the hero tells a screen reader
         AHero.AnnounceAgain();   // ...even if it is the very same words as before: a second try that fails for the same reason is still news
@@ -1299,9 +1319,6 @@ public partial class MainWindow : Window
         _ = CheckSharingAsync();   // each time the window comes on screen: an update of Puddle Jumper brings a newer sharing program with it
     }
 
-    /// <summary>Start's label while Windows is about to start sharing by itself (<see cref="SnowflakeSummary.StartingSoon"/>).</summary>
-    internal const string StartNowLabel = "Start sharing now";
-
     /// <summary>A button's words when pressing it asks a question first: with the ellipsis the design gives such a button. Its name for a screen reader stays without.</summary>
     internal static string AsksFirst(string words) => words + ProgressLine.Ellipsis;
 
@@ -1335,14 +1352,6 @@ public partial class MainWindow : Window
         // With no numbers on show the first minutes' patience still holds: a program that is as it should be is no reason to say that sharing cannot be checked.
         ProxyView? view = shown.Reading is null ? _status.Observe(null, Clock(), forWindow: true) : _status.Show(shown.Reading, shown.Taken);
         if (view is not null) { ApplyView(view); }
-    }
-
-    /// <summary>
-    /// One main button in the window (<c>DESIGN_SYSTEM.md</c> section 5): the footer action. A newer version's line has links, which never lead.
-    /// </summary>
-    private void DressButtons()
-    {
-        ActionButton.Dress(AAction, removes: false, asksForPermission: _action == ControlAction.PutRight);
     }
 
     /// <summary>

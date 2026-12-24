@@ -199,8 +199,8 @@ public sealed class SnowflakeMetricsTests : IDisposable
     public void RunningWithPeopleSaysHowMany()
     {
         SnowflakeSummary s = Summary("running");
-        Assert.Equal((SummaryLevel.Good, "Helping 3 people", SnowflakeSummary.HelpingLine), (s.Level, s.Headline, s.Line));
-        Assert.Equal("Helping 1 person", Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients 1").Headline);
+        Assert.Equal((SummaryLevel.Good, "Helping 3 people now", SnowflakeSummary.HelpingLine), (s.Level, s.Headline, s.Line));
+        Assert.Equal("Helping 1 person now", Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients 1").Headline);
     }
 
     [Fact]
@@ -225,7 +225,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients " + people.ToString(CultureInfo.InvariantCulture), "type=\"open\"", $"type=\"{type}\"");
         Assert.Equal(SummaryLevel.Good, s.Level);
-        Assert.Equal(people == 0 ? "Sharing" : "Helping 3 people", s.Headline);
+        Assert.Equal(people == 0 ? "Sharing" : "Helping 3 people now", s.Headline);
         Assert.Equal("Your network limits who you can help.", s.Line);
         Assert.Equal(StricterRouter + "\r\n\r\n" + SnowflakeSummary.WorkingMore, s.More);
         Assert.InRange(s.Line.Split(' ').Length, 1, 8);
@@ -327,7 +327,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         // the warning with people connected builds its Learn more on its own (no advice to check the connection)
         SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients 2", "type=\"open\"", "type=\"moderate\"", "sgc_snowflake_broker_ok 1", "sgc_snowflake_broker_ok 0");
-        Assert.Equal((SummaryLevel.Warning, "Helping 2 people"), (s.Level, s.Headline));
+        Assert.Equal((SummaryLevel.Warning, "No new connections", "Helping 2 people now."), (s.Level, s.Headline, s.Line));
         Assert.DoesNotContain("nothing needs changing", s.More, StringComparison.Ordinal);
     }
 
@@ -385,7 +385,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.StartsWith("The last 6 people could not connect.", s.More, StringComparison.Ordinal);
         Assert.DoesNotContain("nothing needs changing", s.More, StringComparison.Ordinal);   // the stricter-router sentence would contradict the warning, even when the network tested strict
         Assert.EndsWith("A firewall, an antivirus, a VPN or the network may be blocking them.", s.More, StringComparison.Ordinal);
-        Assert.Equal("Helping 1 person", Unopened(6, people: 1).Headline);   // someone did reach it
+        Assert.Equal("Helping 1 person now", Unopened(6, people: 1).Headline);   // someone did reach it
         Assert.Equal("New people cannot connect just now.", Unopened(9, broker: "0").Line);   // a server that did not answer is said first
         Assert.InRange(SnowflakeSummary.UnreachableLine.Split(' ').Length, 1, 8);
     }
@@ -414,7 +414,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
             Assert.Equal("The Tor Project's server is blocked for this PC. A web filter, an antivirus or your internet provider can do this.", s.More);
             Assert.Equal(NoticeAction.None, s.Fix);   // what blocks it is not known, so no button is offered
             SnowflakeSummary helping = Summary("running", Broker, line + "1");
-            Assert.Equal((SummaryLevel.Warning, "Helping 3 people", s.Line, s.More), (helping.Level, helping.Headline, helping.Line, helping.More));
+            Assert.Equal((SummaryLevel.Warning, "No new connections", "Helping 3 people now.", s.More), (helping.Level, helping.Headline, helping.Line, helping.More));
             Assert.Null(helping.Fix);   // people are connected
             // 0 is not an all-clear, and an older program has no such line: both say what was said before
             foreach (string none in new[] { line + "0", line + "-1", Broker[..^1] + ok }) { Assert.Equal(Summary("running", "sgc_snowflake_clients 3", Nobody, Broker, Broker[..^1] + ok), Summary("running", "sgc_snowflake_clients 3", Nobody, Broker, none)); }
@@ -455,8 +455,8 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         SnowflakeSummary s = Summary("running", "sgc_snowflake_broker_ok 1", "sgc_snowflake_broker_ok 0");
         Assert.Equal(SummaryLevel.Warning, s.Level);
-        Assert.Equal("Helping 3 people", s.Headline);
-        Assert.Equal("New people cannot connect just now.", s.Line);
+        Assert.Equal("No new connections", s.Headline);
+        Assert.Equal("Helping 3 people now.", s.Line);
         Assert.DoesNotContain("internet connection", s.More, StringComparison.Ordinal);   // people are connected, so this PC is online: no advice to check it
         Assert.Equal(SummaryLevel.Warning, Summary("running", "sgc_snowflake_bridge_ok 1", "sgc_snowflake_bridge_ok 0").Level);
     }
@@ -478,6 +478,8 @@ public sealed class SnowflakeMetricsTests : IDisposable
             }
         }
     }
+
+    private static readonly string[] s_longer = [EitherEnds, "It may still be on. Update Puddle Jumper to see.", SnowflakeSummary.AdministratorLine];
 
     private const string MeteredLine = "This is a limited-data connection.";
 
@@ -509,8 +511,8 @@ public sealed class SnowflakeMetricsTests : IDisposable
         foreach (SnowflakeSummary s in all)
         {
             Assert.InRange(s.Headline.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 1, 5);
-            // the metered pause says why and what comes next: the one line over eight
-            if (s.Line != MeteredLine) { Assert.InRange(s.Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 0, 8); }
+            // the few agreed lines over eight say who has to do what, or when it goes on
+            if (!s_longer.Contains(s.Line)) { Assert.InRange(s.Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 0, 8); }
             Assert.False(s.Headline.EndsWith('.'), s.Headline);   // a headline is not a sentence
         }
     }
@@ -520,12 +522,12 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [InlineData("paused_user", SummaryLevel.Paused, "Stopped")]   // its line is checked on its own below
     [InlineData("paused_battery", SummaryLevel.Paused, "Paused on battery")]
     [InlineData("paused_metered", SummaryLevel.Paused, "Paused")]
-    [InlineData("paused_cap", SummaryLevel.Paused, "Paused for now")]
+    [InlineData("paused_cap", SummaryLevel.Paused, "Data limit reached")]
     [InlineData("paused_unsaved", SummaryLevel.Warning, "Data count not saved")]
     [InlineData("paused_totals", SummaryLevel.Warning, "The data count was lost")]   // never that the limit is reached
     [InlineData("off", SummaryLevel.Paused, "Switched off")]
     [InlineData("error", SummaryLevel.Problem, "Something went wrong")]
-    [InlineData("something_new", SummaryLevel.Problem, "Needs an update")]
+    [InlineData("something_new", SummaryLevel.Warning, "Cannot check sharing")]   // it may well be on: no fault is known
     public void EveryOtherStateHasItsSentence(string state, SummaryLevel level, string headline)
     {
         SnowflakeSummary s = Summary(state);
@@ -540,7 +542,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         // seen on a real PC 20 minutes after Set up: "Helping 2 people" beside "0 connections"
         SnowflakeReading open = new() { State = ProxyState.Running, ClientsNow = 2, DayConnections = 0, PeriodConnections = 0, DayKB = 8400 };
         Assert.All(SnowflakeSummary.Figures(open), f => Assert.Equal("2", f.Number));
-        Assert.Equal("Helping 2 people", SnowflakeSummary.Of(open).Headline);
+        Assert.Equal("Helping 2 people now", SnowflakeSummary.Of(open).Headline);
         // one ends: the proxy counts it, and it is no longer connected, so the figures stay at 2
         SnowflakeReading oneEnded = open with { ClientsNow = 1, DayConnections = 1, PeriodConnections = 1 };
         Assert.All(SnowflakeSummary.Figures(oneEnded), f => Assert.Equal("2", f.Number));
@@ -689,7 +691,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     public void ASwitchedOffProxyHasAButtonAndSaysSo()
     {
         SnowflakeSummary s = Summary("off");
-        Assert.Equal("Sharing is switched off on this PC.", s.Line);
+        Assert.Equal("Nobody can connect through this PC.", s.Line);
         Assert.Empty(s.More);   // the button wears the shield
         Assert.Equal(ControlAction.PutRight, SnowflakeServiceControl.ActionFor(SnowflakeMetrics.Parse(With("off"))));   // Start sharing, with the shield
         Assert.Equal(ControlAction.Stop, SnowflakeServiceControl.ActionFor(SnowflakeMetrics.Parse(With("running"))));
@@ -704,7 +706,9 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.DoesNotContain("please report", s.More, StringComparison.OrdinalIgnoreCase);
     }
 
-    private const string MonthUsed = "This month's data limit is used up.", ShareUsed = "Today's share of the data limit is used.", ALimit = "A data limit is reached.";
+    private const string MonthUsed = "This month's data limit is used up.", ShareUsed = "Today's share of the data limit is used.";
+
+    private const string EitherEnds = "Sharing continues at midnight, or when the next month starts.";
 
     private static SnowflakeSummary AtTotals(string state, long monthKB, long dayKB, long capKB) => Summary(state,
         "month_kb{dir=\"in\"} 1200", "month_kb{dir=\"in\"} 1000", "month_kb{dir=\"out\"} 3400", $"month_kb{{dir=\"out\"}} {monthKB - 1000}",
@@ -718,19 +722,18 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [InlineData(1_000_000, 33_333, MonthUsed)]   // both: the month's holds past midnight
     [InlineData(999_999, 33_333, ShareUsed)]     // exactly the share, a thirtieth rounded down
     [InlineData(400_000, 40_000, ShareUsed)]
-    [InlineData(999_999, 33_332, ALimit)]        // neither: a new day, month or limit has just begun
-    public void ADataLimitPauseSaysWhichLimitItIsAndWhenItEnds(long monthKB, long dayKB, string line)
+    [InlineData(999_999, 33_332, "")]            // neither: a new day, month or limit has just begun
+    public void ADataLimitPauseSaysWhichLimitItIsAndWhenItEnds(long monthKB, long dayKB, string which)
     {
         Assert.Equal(33_333, SnowflakeSettings.DailyShareKB(1));
         SnowflakeSummary s = AtTotals("paused_cap", monthKB, dayKB, 1_000_000);
-        Assert.Equal((SummaryLevel.Paused, "Paused for now", line), (s.Level, s.Headline, s.Line));
-        Assert.Equal(line switch
+        Assert.Equal((SummaryLevel.Paused, "Data limit reached", which), (s.Level, s.Headline, s.More));
+        Assert.Equal(which switch
         {
-            MonthUsed => "It continues when the next month starts.",
-            ShareUsed => "It continues at midnight.",
-            _ => "It continues at midnight, or when the next month starts.",
-        }, s.More);
-        Assert.InRange(s.Line.Split(' ').Length, 1, 8);
+            MonthUsed => "Sharing continues when the next month starts.",
+            ShareUsed => "Sharing continues at midnight.",
+            _ => EitherEnds,
+        }, s.Line);
     }
 
     /// <summary>With the spread off the host pauses only for the month's limit: a day past a thirtieth of it is not a limit, before the pause or in it. The page does not carry the setting.</summary>
@@ -738,10 +741,11 @@ public sealed class SnowflakeMetricsTests : IDisposable
     public void WithTheSpreadOffOnlyTheMonthsLimitIsNamed()
     {
         SnowflakeSummary running = AtTotals("running", 950_000, 900_000, 1_000_000);
-        Assert.DoesNotContain("limit", running.Headline + running.Line + running.More, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("limit", running.Headline + running.Line, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(SnowflakeSummary.WorkingMore, running.More);
         SnowflakeSummary paused = AtTotals("paused_cap", 1_000_000, 950_000, 1_000_000);
-        Assert.Equal(MonthUsed, paused.Line);
-        Assert.DoesNotContain("midnight", paused.More, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(MonthUsed, paused.More);
+        Assert.DoesNotContain("midnight", paused.Line, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -751,8 +755,8 @@ public sealed class SnowflakeMetricsTests : IDisposable
         SnowflakeSummary noLimit = Summary("paused_cap", "sgc_snowflake_cap_kb 100000000", "x_cap_kb 1");
         foreach (SnowflakeSummary s in new[] { noTotals, noLimit, AtTotals("paused_cap", 4600, 350, 0) })
         {
-            Assert.Equal(ALimit, s.Line);
-            Assert.Equal("It continues at midnight, or when the next month starts.", s.More);
+            Assert.Equal(EitherEnds, s.Line);
+            Assert.Empty(s.More);
         }
     }
 

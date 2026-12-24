@@ -5,6 +5,7 @@ using System.Windows.Automation.Peers;
 using Microsoft.Win32;
 using PuddleJumper.Core;
 using Sgc.Shell;
+using Sgc.Shell.Design;
 using PjWindow = PuddleJumper.App.MainWindow;
 
 namespace PuddleJumper.App.Tests;
@@ -36,7 +37,7 @@ public sealed class FirstStartWordsTests
         Assert.Contains("They can see its internet address.", w.AHero.Line, StringComparison.Ordinal);                                  // and what they see
         Assert.True(w.AAction.IsVisible);
         Assert.Equal("Start sharing", w.AAction.Content);
-        string heard = UIElementAutomationPeer.CreatePeerForElement(w.AHero).GetName();
+        string heard = UIElementAutomationPeer.CreatePeerForElement(w.AHero.Statement!).GetName();
         Assert.Contains(SnowflakeSummary.FirstStartLine, heard, StringComparison.Ordinal);   // a screen reader is told it with the state, before it comes to the button
         w.Close();
     });
@@ -45,9 +46,9 @@ public sealed class FirstStartWordsTests
     public void LearnMoreHoldsEveryOtherFactWorthRefusing() => Sta.Run(() =>
     {
         PjWindow w = ReadyToStart();
-        Assert.Equal(Visibility.Visible, w.ALearn.Visibility);
-        Assert.False(w.ALearn.IsExpanded);
-        string more = w.ADetails.Text;
+        Assert.NotEmpty(w.AHero.About);
+        Assert.False(w.AHero.IsOpen);
+        string more = w.AHero.Details;
         Assert.Contains("Tor Project's servers see the address too", more, StringComparison.Ordinal);   // who else learns the address
         Assert.Contains("Google", more, StringComparison.Ordinal);
         Assert.Contains("BlackBerry", more, StringComparison.Ordinal);
@@ -64,9 +65,9 @@ public sealed class FirstStartWordsTests
         w.Close();
     });
 
-    /// <summary>The figure is of sharing that has not begun: the words take its place, and it comes with the first Start, as the way to Connections does.</summary>
+    /// <summary>The figure is of sharing that has not begun: it comes with the first Start, and it is the way to Connections.</summary>
     [Fact]
-    public void TheFigureComesOnlyOnceSharingHasBegun() => Sta.Run(() =>
+    public void TheFigureAndTheLitRingComeOnlyOnceSharingHasBegun() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         PjWindow w = new(new ProxyStatus { HasShared = () => false });
@@ -74,12 +75,12 @@ public sealed class FirstStartWordsTests
         SnowflakeReading made = new() { State = ProxyState.PausedByUser, BrokerOk = true, BridgeOk = true, Stop = new StopFound(true, null) };   // as the setup program leaves it
         w.Apply(made, DateTimeOffset.Now);
         Assert.Equal(SnowflakeSummary.ReadyToStart.Headline, w.AHero.Headline);
-        Assert.False(w.AToday.IsVisible);
-        Assert.False(w.AConnections.IsVisible);
+        Assert.False(w.AFigure.IsVisible);
+        Assert.Equal(RingState.Off, w.APicture.State);
         w.Apply(made with { State = ProxyState.Running, NatType = "unrestricted", Stop = null }, DateTimeOffset.Now);
         Looks.Settle(w);
-        Assert.True(w.AToday.IsVisible);
-        Assert.True(w.AConnections.IsVisible);
+        Assert.True(w.AFigure.IsVisible);
+        Assert.Equal(RingState.Lit, w.APicture.State);   // sharing, and nobody has come yet
         w.Close();
     });
 

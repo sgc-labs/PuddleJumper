@@ -12,32 +12,7 @@ namespace PuddleJumper.App.Tests.Design;
 
 public sealed partial class WordBudgetTests
 {
-    // the budget of each window: what is on show when it opens (docs\design\puddle-jumper-design.md, "Word budget")
-    [Theory]
-    [InlineData("ready to start", 30)]   // who connects and what they see, on show before the first Start
-    [InlineData("needs administrator", 14)]
-    [InlineData("sharing, no numbers", 16)]
-    [InlineData("stopped, no numbers", 13)]
-    [InlineData("needs putting right", 12)]
-    [InlineData("switched off", 18)]
-    [InlineData("settings reset", 19)]
-    [InlineData("totals lost", 23)]
-    [InlineData("ready", 32)]
-    [InlineData("limited", 34)]
-    [InlineData("helping", 32)]
-    [InlineData("stopped", 36)]
-    [InlineData("warning", 35)]
-    [InlineData("problem", 35)]
-    [InlineData("program missing", 19)]
-    [InlineData("program and copy missing", 20)]
-    [InlineData("program blocked", 27)]   // 23 until the line named the file and Check again came beside the button, 25 until it said whose file it is (#279)
-    public void TheMainWindowStaysWithinItsBudgetInEveryState(string state, int budget) => Sta.Run(() =>
-    {
-        MainMockState mock = MainMockState.All.Single(s => s.Name == state);
-        int words = Shown(BrandMode.Light, new MainMock(mock));
-        Assert.True(words <= budget, $"{state}: {words} words, budget {budget}");
-        Assert.True(words >= 8, $"{state}: {words} words is too few to be the window");   // the count must see the text, or the budget means nothing
-    });
+    // the budget of the main window: what is on show when it opens (docs\design\puddle-jumper-design.md, "Word budget")
 
     /// <summary>The moment every real reading was taken at (the same everywhere, so a count never depends on this PC's clock or time zone).</summary>
     private static readonly DateTimeOffset Taken = new(2026, 12, 2, 10, 42, 0, TimeSpan.Zero);
@@ -99,7 +74,7 @@ public sealed partial class WordBudgetTests
             FrameworkElement content = (FrameworkElement)w.Content;
             int shown = Words(content);
             int line = w.AHero.Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;   // the line on show, a note's or the state's own
-            w.ALearn.IsExpanded = true;
+            w.AHero.IsOpen = true;
             w.UpdateLayout();
             int all = Words(content);
             w.Close();
@@ -116,53 +91,53 @@ public sealed partial class WordBudgetTests
     // What is on show in the real window, counted with a 12-hour clock (the time says "AM" or "PM": a word the mock-up's "10:42" has not) and a start date
     // for the period ("Connections this month"), which is what a person normally sees.
     [Theory]
-    [InlineData("checking", 4)]
-    [InlineData("not answering yet", 21)]
-    [InlineData("ready to start", 30)]   // who connects and what they see, on show before the first Start
-    [InlineData("needs administrator", 14)]
-    [InlineData("sharing, no numbers", 16)]
-    [InlineData("stopped, no numbers", 13)]
-    [InlineData("needs putting right", 12)]
-    [InlineData("switched off", 18)]
-    [InlineData("settings reset", 19)]
-    [InlineData("totals lost", 23)]
-    [InlineData("ready", 32)]
-    [InlineData("limited", 34)]
-    [InlineData("helping", 32)]
-    [InlineData("helping, limited", 36)]
-    [InlineData("stopped", 36)]
-    [InlineData("warning", 35)]
-    [InlineData("warning, helping", 35)]
-    [InlineData("warning, limited", 35)]
-    [InlineData("warning, tries again", 35)]
-    [InlineData("warning, unreachable", 36)]
-    [InlineData("problem", 35)]
-    [InlineData("program missing", 19)]
-    [InlineData("program and copy missing", 20)]
-    [InlineData("program blocked", 27)]
+    [InlineData("checking", 3)]
+    [InlineData("not answering yet", 16)]
+    [InlineData("ready to start", 25)]   // who connects and what they see, on show before the first Start
+    [InlineData("needs administrator", 15)]
+    [InlineData("sharing, no numbers", 12)]
+    [InlineData("stopped, no numbers", 11)]
+    [InlineData("needs putting right", 10)]
+    [InlineData("switched off", 12)]
+    [InlineData("settings reset", 15)]
+    [InlineData("totals lost", 18)]
+    [InlineData("ready", 15)]
+    [InlineData("limited", 17)]
+    [InlineData("helping", 16)]
+    [InlineData("helping, limited", 20)]
+    [InlineData("stopped", 18)]
+    [InlineData("warning", 18)]
+    [InlineData("warning, helping", 16)]
+    [InlineData("warning, limited", 18)]
+    [InlineData("warning, tries again", 18)]
+    [InlineData("warning, unreachable", 19)]
+    [InlineData("problem", 18)]
+    [InlineData("program missing", 14)]
+    [InlineData("program and copy missing", 15)]
+    [InlineData("program blocked", 18)]
     public void RealMainWindowFitsBudgetInEveryCulture(string state, int budget) => Sta.Run(() =>
     {
         foreach (string culture in Cultures)
         {
             (int shown, _, _) = RealMain(state, culture);
             Assert.True(shown <= budget, $"{state} ({culture}): {shown} words on show in the real window, budget {budget}");
-            Assert.True(shown >= (state == "checking" ? 4 : 8), $"{state} ({culture}): {shown} words is too few to be the window");
+            Assert.True(shown >= (state == "checking" ? 2 : 8), $"{state} ({culture}): {shown} words is too few to be the window");
         }
     });
 
     [Theory]
-    [InlineData("ready to start", 5, 63)]   // every other fact a person might refuse over; +13: that Puddle Jumper opens at sign-in from now on (#278)
-    [InlineData("sharing, no numbers", 5, 17)]   // +8: that numbers are not shown came here from the line on show (#278)
+    [InlineData("ready to start", 5, 62)]   // every other fact a person might refuse over; +13: that Puddle Jumper opens at sign-in from now on (#278)
+    [InlineData("sharing, no numbers", 5, 40)]   // +8: that numbers are not shown came here from the line on show (#278)
     [InlineData("stopped, no numbers", 0, 0)]
     [InlineData("needs putting right", 0, 0)]
     [InlineData("switched off", 0, 0)]
-    [InlineData("needs administrator", 5, 29)]
-    [InlineData("settings reset", 0, 0)]
+    [InlineData("needs administrator", 5, 13)]
+    [InlineData("settings reset", 5, 16)]
     [InlineData("totals lost", 5, 34)]
-    [InlineData("ready", 5, 26)]
-    [InlineData("limited", 5, 41)]
-    [InlineData("helping", 5, 26)]
-    [InlineData("helping, limited", 5, 41)]
+    [InlineData("ready", 5, 41)]
+    [InlineData("limited", 5, 56)]
+    [InlineData("helping", 5, 41)]
+    [InlineData("helping, limited", 5, 56)]
     [InlineData("stopped", 0, 0)]
     [InlineData("warning", 5, 28)]
     [InlineData("warning, helping", 5, 12)]
@@ -170,9 +145,9 @@ public sealed partial class WordBudgetTests
     [InlineData("warning, tries again", 5, 35)]
     [InlineData("warning, unreachable", 5, 20)]
     [InlineData("problem", 5, 10)]
-    [InlineData("program missing", 5, 21)]
-    [InlineData("program and copy missing", 5, 18)]
-    [InlineData("program blocked", 5, 25)]
+    [InlineData("program missing", 5, 15)]
+    [InlineData("program and copy missing", 5, 15)]
+    [InlineData("program blocked", 5, 31)]
     public void TheExplanationIsBehindLearnMoreAndIsNotAnEssay(string state, int least, int most) => Sta.Run(() =>
     {
         (_, int behind, _) = RealMain(state);
@@ -187,8 +162,8 @@ public sealed partial class WordBudgetTests
     {
         Dictionary<string, int> budget = new()
         {
-            ["ready to start"] = 30, ["ready"] = 32, ["limited"] = 34, ["helping"] = 32, ["helping, limited"] = 36, ["stopped"] = 36,
-            ["warning"] = 35, ["warning, helping"] = 35, ["warning, limited"] = 35, ["warning, tries again"] = 35, ["warning, unreachable"] = 36, ["problem"] = 35,
+            ["ready to start"] = 25, ["ready"] = 15, ["limited"] = 17, ["helping"] = 16, ["helping, limited"] = 20, ["stopped"] = 18,
+            ["warning"] = 18, ["warning, helping"] = 16, ["warning, limited"] = 18, ["warning, tries again"] = 18, ["warning, unreachable"] = 19, ["problem"] = 18,
         };
         IReadOnlyList<string> notes = [.. MainWindow.AllNotes];
         Assert.True(notes.Count >= 8, "the notes were not found");   // five service answers worth a note, and the window's own three

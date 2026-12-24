@@ -17,7 +17,7 @@ public sealed class ProxyStatusTests
     public void AGoodReadingGivesItsSummaryAndAction()
     {
         ProxyView v = new ProxyStatus().Show(Running(), T);
-        Assert.Equal("Helping 1 person", v.Summary.Headline);
+        Assert.Equal("Helping 1 person now", v.Summary.Headline);
         Assert.Equal(ControlAction.Stop, v.Action);
         Assert.Equal(T, v.Taken);
     }
@@ -125,7 +125,7 @@ public sealed class ProxyStatusTests
 
         ProxyView standard = Standard(p => { p.NoteStopped(true); _ = p.NoteProgram(state); }).Show(null, T);
         Assert.Equal(ControlAction.None, standard.Action);
-        Assert.Equal("An administrator has to start sharing.", standard.Summary.Line);
+        Assert.Equal("An administrator of this PC has to start it.", standard.Summary.Line);
         Assert.EndsWith(SnowflakeSummary.AskAnAdministrator, standard.Summary.More, StringComparison.Ordinal);
 
         s.NoteNotInstalled();   // the service has gone too
@@ -157,7 +157,7 @@ public sealed class ProxyStatusTests
         ProxyStatus s = new() { HasShared = () => false };   // a time on the stop is a person's: never "Ready to start"
         ProxyView v = s.Show(StoppedReading(new StopFound(true, StoppedAt)), T);
         Assert.Equal("Stopped", v.Summary.Headline);
-        Assert.StartsWith("Stopped since ", v.Summary.Line, StringComparison.Ordinal);
+        Assert.StartsWith("Since ", v.Summary.Line, StringComparison.Ordinal);
         Assert.Contains(StoppedAt.ToLocalTime().Day.ToString(System.Globalization.CultureInfo.InvariantCulture), v.Summary.Line, StringComparison.Ordinal);
         Assert.EndsWith(". It stays off until you start it.", v.Summary.Line, StringComparison.Ordinal);
         Assert.Equal(ControlAction.Start, v.Action);
@@ -195,7 +195,7 @@ public sealed class ProxyStatusTests
         ProxyStatus s = new();
         _ = s.NoteProgram(state);
         ProxyView running = s.Show(Running(), T);
-        Assert.Equal((ControlAction.Stop, "Helping 1 person"), (running.Action, running.Summary.Headline));
+        Assert.Equal((ControlAction.Stop, "Helping 1 person now"), (running.Action, running.Summary.Headline));
         Assert.Equal(ControlAction.PutRight, s.Show(StoppedReading(new StopFound(true)), T).Action);
         _ = s.NoteProgram(SharingProgramState.UpToDate);
         Assert.Equal(ControlAction.Start, s.Show(StoppedReading(new StopFound(true)), T).Action);
@@ -266,7 +266,7 @@ public sealed class ProxyStatusTests
     {
         StopFound reset = new(true, null, SettingsReset: true);
         ProxyView v = new ProxyStatus { HasShared = () => true }.Show(StoppedReading(reset), T);
-        Assert.Equal((SnowflakeSummary.SettingsWereReset, ControlAction.Start), (v.Summary, v.Action));
+        Assert.Equal((SnowflakeSummary.SettingsWereReset, ControlAction.OpenSettings), (v.Summary, v.Action));
         Assert.True(v.Summary.StartsInWindow);   // the tray opens the window, where the line is
         SnowflakeSummary first = new ProxyStatus { HasShared = () => false }.Show(StoppedReading(reset), T).Summary;
         Assert.Equal(SnowflakeSummary.SettingsWereReset.Line, first.Line);
@@ -301,7 +301,9 @@ public sealed class ProxyStatusTests
             s.NoteDetails(new ServiceDetails(Closed: true, Stop: stop));
             s.NotePaused();
             ProxyView v = s.Observe(null, T.AddSeconds(1), forWindow: true)!;
-            Assert.Equal((said.Headline, said.Line, true), (v.Summary.Headline, v.Summary.Line, v.Summary.HasNoSharingHere));
+            bool reset = stop.SettingsReset;
+            Assert.Equal((said.Headline, said.Line, reset ? ControlAction.OpenSettings : ControlAction.Start), (v.Summary.Headline, v.Summary.Line, v.Action));
+            Assert.Equal((reset, false), (v.Summary.OffersSettings, v.Summary.SettingsAskFirst));   // any administrator may end a reset, whoever is named for sharing
             Assert.True(v.Summary.StartsInWindow);   // so the tray opens the window and starts nothing
         }
     }
@@ -491,7 +493,7 @@ public sealed class ProxyStatusTests
     }
 
     [Theory]
-    [InlineData(SharingProgramState.UpToDate, "Stopped since ")]
+    [InlineData(SharingProgramState.UpToDate, "Since ")]
     [InlineData(SharingProgramState.UpdateReady, "Stopped until this PC restarts.")]   // the earlier program forgets it at a restart
     public void AStopJustPressedSaysAtOnceWhetherItLasts(SharingProgramState program, string line)
     {
@@ -523,7 +525,7 @@ public sealed class ProxyStatusTests
         Assert.Equal(["started", "stopped"], remembered);
         ProxyView v = s.Show(null, T.AddSeconds(1));
         Assert.Equal("Stopped", v.Summary.Headline);
-        Assert.StartsWith("Stopped since ", v.Summary.Line, StringComparison.Ordinal);
+        Assert.StartsWith("Since ", v.Summary.Line, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -619,8 +621,9 @@ public sealed class ProxyStatusTests
         Assert.Equal("Starting soon", s.Headline);
         Assert.True(s.Headline.Split(' ').Length <= 5);
         Assert.True(s.Line.Split(' ').Length <= 8);
-        Assert.Equal("Windows will start sharing soon.", s.Line);
-        Assert.Empty(s.More);   // the button says the rest: "Start sharing now" (PuddleJumperWindowTests)
+        Assert.Equal("You can also start it now.", s.Line);
+        Assert.Equal("Windows will start sharing soon.", s.WithoutTheButtons().Line);   // true where there is nothing to press
+        Assert.Empty(s.More);
     }
 
     [Fact]
@@ -695,7 +698,7 @@ public sealed class ProxyStatusTests
     {
         ProxyStatus s = new();
         Assert.Null(s.Observe(null, T));
-        Assert.Equal("Helping 1 person", s.Observe(Running(), T.AddSeconds(100))!.Summary.Headline);
+        Assert.Equal("Helping 1 person now", s.Observe(Running(), T.AddSeconds(100))!.Summary.Headline);
         Assert.Null(s.Observe(null, T.AddSeconds(105)));                                       // the one tolerated miss
         Assert.Equal("Not running", s.Observe(null, T.AddSeconds(110))!.Summary.Headline);   // and the grace is not given back: it ran, and it stopped
     }
@@ -728,7 +731,7 @@ public sealed class ProxyStatusTests
         Assert.Equal("Not running", s.Observe(null, T.AddMinutes(3))!.Summary.Headline);   // three minutes on, and no answer: now it can say so
         Assert.Equal(ControlAction.Start, s.Current!.Action);
         s.ShowLooking(T.AddMinutes(3));
-        Assert.Equal("Helping 1 person", s.Observe(Running(), T.AddMinutes(3).AddSeconds(1))!.Summary.Headline);
+        Assert.Equal("Helping 1 person now", s.Observe(Running(), T.AddMinutes(3).AddSeconds(1))!.Summary.Headline);
     }
 
     [Fact]
@@ -737,7 +740,7 @@ public sealed class ProxyStatusTests
         ProxyStatus s = new();
         Assert.NotNull(s.Observe(Running(), T));
         Assert.Null(s.Observe(null, T.AddSeconds(5)));
-        Assert.Equal("Helping 1 person", s.Current!.Summary.Headline);
+        Assert.Equal("Helping 1 person now", s.Current!.Summary.Headline);
         Assert.Equal("Not running", s.Observe(null, T.AddSeconds(10))!.Summary.Headline);
         Assert.NotNull(s.Observe(Running(), T.AddSeconds(15)));
         Assert.Null(s.Observe(null, T.AddSeconds(20)));   // and a good reading gives back the one miss
@@ -954,7 +957,7 @@ public sealed class ProxyStatusTests
         ProxyStatus s = new() { AccountCanApprove = false };
         s.NoteNotInstalled();
         ProxyView v = s.Show(null, T);
-        Assert.Equal("An administrator has to start sharing.", v.Summary.Line);
+        Assert.Equal("An administrator of this PC has to start it.", v.Summary.Line);
         Assert.Equal(ControlAction.None, v.Action);   // the helper would only refuse
         Assert.Equal(ControlAction.Stop, s.Show(Running(), T.AddSeconds(5)).Action);
         Assert.Equal(ControlAction.Start, s.Show(null, T.AddSeconds(10)).Action);
@@ -968,7 +971,7 @@ public sealed class ProxyStatusTests
         ProxyStatus s = new() { AccountCanApprove = false };
         ProxyView v = s.Show(Off(), T);
         Assert.Equal(ControlAction.None, v.Action);
-        Assert.Equal("An administrator has to start sharing.", v.Summary.Line);
+        Assert.Equal("An administrator of this PC has to start it.", v.Summary.Line);
         Assert.Equal(SnowflakeSummary.AskAnAdministrator, v.Summary.More);
     }
 
@@ -988,7 +991,7 @@ public sealed class ProxyStatusTests
         Assert.True(s.NoteProgram(SharingProgramState.Missing));
         ProxyView v = s.Show(null, T);
         Assert.Equal(ControlAction.None, v.Action);
-        Assert.Equal("An administrator has to start sharing.", v.Summary.Line);
+        Assert.Equal("An administrator of this PC has to start it.", v.Summary.Line);
     }
 
     [Fact]
@@ -1021,7 +1024,7 @@ public sealed class ProxyStatusTests
     public void WordsWithoutButtonsNameNoButton()
     {
         Assert.Equal("Wait a minute.", SnowflakeSummary.NotAnsweringYet.WithoutTheButtons().Line);
-        Assert.Equal(SnowflakeSummary.StartingSoon, SnowflakeSummary.StartingSoon.WithoutTheButtons());   // its line names no button
+        Assert.Equal("Windows will start sharing soon.", SnowflakeSummary.StartingSoon.WithoutTheButtons().Line);
         SnowflakeSummary notYet = SnowflakeSummary.NotRunningYet.WithoutTheButtons();
         Assert.Equal(SnowflakeSummary.NoRightLine, notYet.Line);
         Assert.Equal("If Windows has just started, sharing may start by itself soon.", notYet.More);
@@ -1248,8 +1251,8 @@ public sealed class ProxyStatusTests
             Assert.Equal(offered, view.Summary.OffersSettings);
             Assert.Equal(offered, view.Summary.SettingsAskFirst);
             Assert.Equal(stopped ? "Stopped" : "Sharing is on", view.Summary.Headline);
-            Assert.Equal(stopped ? "It stays off until you start it." : offered ? "It may be paused. Settings shows the numbers." : "It may be paused.", view.Summary.Line);
-            if (!stopped) { Assert.StartsWith(noPlace ? "Numbers are not shown on this Windows account." : "Numbers here update every hour.", view.Summary.More, StringComparison.Ordinal); }
+            Assert.Equal(stopped ? "It stays off until you start it." : "It may be paused.", view.Summary.Line);
+            if (!stopped) { Assert.StartsWith(offered ? "Open Settings to see the numbers on this Windows account." : noPlace ? "Numbers are not shown on this Windows account." : "How many people you help right now is not shown on this Windows account.", view.Summary.More, StringComparison.Ordinal); }
             Assert.True(view.Summary.HasNoSharingHere);
             Assert.Equal(stopped ? ControlAction.Start : ControlAction.Stop, view.Action);
             Assert.Equal(offered, TrayModel.Of(view).Menu.Any(m => m.Command == TrayCommand.Settings));
@@ -1272,13 +1275,14 @@ public sealed class ProxyStatusTests
             s.NoteStopped(false);
             ProxyView on = s.Show(null, hour);
             Assert.Equal("Sharing is on", on.Summary.Headline);
-            Assert.Equal("It may be paused. Numbers up to 14:00.", on.Summary.Line);
+            Assert.Equal("It may be paused.", on.Summary.Line);
+            Assert.StartsWith("Numbers up to 14:00.", on.Summary.More, StringComparison.Ordinal);
             Assert.Equal(offered, on.Summary.SettingsAskFirst);
             Assert.True(on.Summary.HasNoSharingHere);
             Assert.Equal(["Connections today", "Connections this month"], on.Figures!.Select(f => f.Label));
             Assert.Equal(["8", "44"], on.Figures!.Select(f => f.Number));
             Assert.Equal(SnowflakeSummary.Figures(numbers), on.Figures);
-            Assert.Contains("It may be paused. Numbers up to 14:00", TrayModel.Of(on).Tooltip, StringComparison.Ordinal);
+            Assert.Contains("It may be paused", TrayModel.Of(on).Tooltip, StringComparison.Ordinal);
 
             s.NotePaused();   // stopped: they would stand still, then go
             ProxyView off = s.Show(null, hour);
@@ -1297,8 +1301,8 @@ public sealed class ProxyStatusTests
 
     /// <summary>The servers' answer is up to an hour old, so it is told in the past and never as sharing that works.</summary>
     [Theory]
-    [InlineData(null, "It may be paused. Numbers up to 14:00.")]
-    [InlineData(true, "It may be paused. Numbers up to 14:00.")]
+    [InlineData(null, "It may be paused.")]
+    [InlineData(true, "It may be paused.")]
     [InlineData(false, "The server was not answering at 14:00.")]
     public void AnotherAccountIsToldWhenTheServerWasNotAnswering(bool? answered, string line)
     {

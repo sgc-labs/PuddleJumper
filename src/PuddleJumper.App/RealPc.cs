@@ -58,7 +58,7 @@ internal enum RealPcSeam
     /// <summary>The Run entry that starts Puddle Jumper at sign-in, read and written by Settings (<see cref="SignInStart"/>).</summary>
     SignInStart,
 
-    /// <summary>The page Puddle Jumper is downloaded from, opened in the browser by the button "Needs an update" offers (<see cref="MainWindow.OpenDownloadPage"/>).</summary>
+    /// <summary>The page Puddle Jumper is downloaded from, opened in the browser by the button "Cannot check sharing" offers (<see cref="MainWindow.OpenDownloadPage"/>).</summary>
     DownloadPage,
 
     /// <summary>Windows Security, opened from "Blocked by your antivirus" (<see cref="MainWindow.OpenWindowsSecurity"/>).</summary>

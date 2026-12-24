@@ -31,91 +31,68 @@ public sealed partial class TextScaleLayoutTests
         PjMain w = new();
         // the bridge (not the broker) not answering, with the time it tries again: that is the longest explanation there is (70 words, the retry time among them)
         w.Apply(Running with { ClientsNow = 0, BridgeOk = false, BridgeRetryAt = DateTimeOffset.Now.AddMinutes(20), NatType = "moderate", PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero) }, DateTimeOffset.Now);
-        Assert.Contains("It tries again at about", w.ADetails.Text, StringComparison.Ordinal);   // the busiest one is the one laid out, not a shorter one
+        Assert.Contains("It tries again at about", w.AHero.Details, StringComparison.Ordinal);   // the busiest one is the one laid out, not a shorter one
         w.Note(SnowflakeServiceControl.Sentence(ControlResult.Refused, ControlAction.Start));   // the longest of the notes
-        w.ALearn.IsExpanded = true;
+        w.AHero.IsOpen = true;
         return w;
     }
 
     [Fact]
-    public void FiguresStartInViewAtBiggestTextOnSmallScreen() => Sta.Run(() => PjLooks.Each(mode =>
+    public void AtTheBiggestTextOnASmallScreenThePictureGivesWayBeforeTheWords() => Sta.Run(() => PjLooks.Each(mode =>
     {
-        // the emblem grows with the text, but not past one and a half times (it filled the window at 225% and pushed the figures out of sight)
         using IDisposable size = TextScale.Force(225);
         PjMain w = new();
         w.Apply(Running with { ClientsNow = 0, BrokerOk = false, PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero) }, DateTimeOffset.Now);
         PjLooks.Dress(w, mode);
         w.MaxHeight = 720;   // a 1366x768 screen's work area
         Looks.ShowOutOfSight(w);
-        FrameworkElement emblem = (FrameworkElement)w.AHero.Template.FindName("AEmblem", w.AHero);
-        Rect shown = emblem.TransformToAncestor(Frame(w)).TransformBounds(new Rect(emblem.RenderSize));
-        Assert.True(shown.Height <= 104 * 1.5 + 0.5, "the emblem is " + shown.Height + " tall");
-        ScrollViewer scroll = w.AScroll;
-        double top = Box(w.AToday, w).Top - Box(scroll, w).Top;
-        Assert.True(top < scroll.ViewportHeight - 100, "the figures start at " + top + " in a viewport " + scroll.ViewportHeight + " tall: at least 100 of them must show without scrolling");
+        double hidden = w.AScroll.ScrollableHeight;
+        Assert.True(hidden < 0.5 || w.APicture.ActualHeight <= 46.5, $"{hidden:0} of the words are out of view beside a picture {w.APicture.ActualHeight:0} high");
+        TextBlock headline = Visuals(w.AHero).OfType<TextBlock>().First(t => t.Name == "AHeadline");
+        Assert.True(Box(headline, w).Bottom <= Box(w.AScroll, w).Bottom + 0.5, "the headline is not in view");
         w.Close();
     }));
 
-    // ---- the footer ----
+    // ---- the buttons and the bar ----
 
     [Theory]
     [InlineData(100)]
     [InlineData(225)]
-    public void FooterWrapsLongLabelsAtNarrowestWidth(int percent) => Sta.Run(() => PjLooks.Each(mode =>
+    public void LongLabelsWrapAndNothingOverlaps(int percent) => Sta.Run(() => PjLooks.Each(mode =>
     {
         using IDisposable size = TextScale.Force(percent);
         PjMain w = ShownMain();
         PjLooks.Dress(w, mode);
-        w.Width = w.MinWidth;   // the narrowest a person can make it (it grows with the text)
-        string label = LongLabel + " and then some more words after that";   // more than one line at either text size, the narrowest width growing with the text
+        string label = LongLabel + " and then some more words after that";   // more than one line at either text size
         w.AAction.Content = label;
-        w.ASettings.Content = label;
-        w.AAbout.Content = label;
         Looks.ShowOutOfSight(w);
-        Assert.Equal(w.MinWidth, w.ActualWidth, 0.5);
-
-        Rect action = Box(w.AAction, w), settings = Box(w.ASettings, w), about = Box(w.AAbout, w);
-        double right = Frame(w).ActualWidth;
-        foreach ((string name, Rect box) in new[] { ("action", action), ("settings", settings), ("about", about) })
+        Rect action = Box(w.AAction, w);
+        Rect[] all = [action, Box(w.AFigure, w), Box(w.ASettings, w), Box(w.AAbout, w)];
+        Rect frame = new(Frame(w).RenderSize);
+        for (int i = 0; i < all.Length; i++)
         {
-            Assert.True(box.Right <= right + 0.5, name + " runs off the window (" + box + ", edge " + right + ")");
-            Assert.True(box.Bottom <= Frame(w).ActualHeight + 0.5, name + " is cut off at the bottom (" + box + ")");
+            Assert.True(all[i].Left >= -0.5 && all[i].Right <= frame.Right + 0.5 && all[i].Bottom <= frame.Bottom + 0.5, $"button {i} runs off the window ({all[i]} in {frame})");
+            for (int j = 0; j < i; j++) { Assert.False(all[i].IntersectsWith(all[j]), $"buttons {j} and {i} overlap: {all[j]}, {all[i]}"); }
         }
-        Assert.False(action.IntersectsWith(settings) || action.IntersectsWith(about) || settings.IntersectsWith(about), "the buttons overlap: action " + action + ", settings " + settings + ", about " + about);
-        // all the words are there: each button is as tall as its wrapped lines
-        foreach (Button b in new[] { w.AAction, w.ASettings, w.AAbout })
-        {
-            TextBlock text = Visuals(b).OfType<TextBlock>().Single();
-            Assert.True(text.ActualHeight > text.FontSize * 1.8, "'" + b.Name + "' did not wrap (" + text.ActualHeight + " tall)");
-            Rect inner = Box(text, w), outer = Box(b, w);
-            Assert.True(inner.Right <= outer.Right + 0.5 && inner.Bottom <= outer.Bottom + 0.5, b.Name + "'s words are cut off");
-        }
-        // the band's links are below its name, not beside it, and the footer's button is below the time, not beside it
-        Rect title = Box(Visuals(w.AHeader).OfType<TextBlock>().First(t => t.Text == "Puddle Jumper"), w);
-        Assert.True(settings.Top >= title.Bottom - 0.5 && about.Top >= title.Bottom - 0.5, "the band's links did not go below its name (" + title + ")");
-        Assert.True(action.Top >= Box(w.AUpdated, w).Bottom - 0.5, "the button did not go below the time");
+        TextBlock text = Visuals(w.AAction).OfType<TextBlock>().Single();
+        Assert.True(text.ActualHeight > text.FontSize * 1.8, "the button did not wrap (" + text.ActualHeight + " tall)");   // all the words are there: it is as tall as its lines
+        Rect inner = Box(text, w);
+        Assert.True(inner.Right <= action.Right + 0.5 && inner.Bottom <= action.Bottom + 0.5, "the button's words are cut off");
         w.Close();
     }));
 
     [Fact]
-    public void WithRoomFooterAndHeaderLinksSitFlushOnOneLine() => Sta.Run(() => PjLooks.Each(mode =>
+    public void WithRoomTheBarIsOneRowUnderAButtonAsWideAsTheWindow() => Sta.Run(() => PjLooks.Each(mode =>
     {
         PjMain w = ShownMain();
         PjLooks.Dress(w, mode);
-        Looks.ShowOutOfSight(w);   // 480 wide: room for all of it
-        Rect action = Box(w.AAction, w), settings = Box(w.ASettings, w), about = Box(w.AAbout, w), updated = Box(w.AUpdated, w);
-        // the footer: the time at the start, the button flush with the end of what the bar holds, on one line
-        Border footer = Visuals(w).OfType<Border>().First(b => b.Child is EdgeRow);
-        Rect bar = Box(footer, w);
-        Assert.Equal(bar.Right - footer.Padding.Right, action.Right, 0.5);
-        Assert.True(updated.Right < action.Left);
-        Assert.True(Math.Abs((action.Top + action.Bottom - updated.Top - updated.Bottom) / 2) < action.Height, "the time and the button are not on one line");
-        // the band: its links at the end, on the line of the name
-        Rect title = Box(Visuals(w.AHeader).OfType<TextBlock>().First(t => t.Text == "Puddle Jumper"), w);
-        Assert.Equal(settings.Bottom, about.Bottom, 0.5);
-        Assert.True(settings.Right < about.Left);
-        Assert.True(title.Right < settings.Left);
-        Assert.Equal(Box(w.AHeader, w).Right - 16, about.Right, 1.0);   // the band keeps 16 at its end
+        Looks.ShowOutOfSight(w);
+        Rect action = Box(w.AAction, w), figure = Box(w.AFigure, w), settings = Box(w.ASettings, w), about = Box(w.AAbout, w);
+        double middle = settings.Top + (settings.Height / 2);
+        Assert.True(figure.Right < settings.Left && settings.Right < about.Left, $"the bar is not in its order: {figure}, {settings}, {about}");
+        Assert.True(middle > figure.Top && middle < figure.Bottom && middle > about.Top && middle < about.Bottom, $"the bar is not one row: {figure}, {settings}, {about}");
+        Assert.True(action.Bottom < figure.Top, "the button is not over the bar");
+        Assert.Equal(Frame(w).ActualWidth - 28, action.Right, 0.5);   // the window's margin
         w.Close();
     }));
 

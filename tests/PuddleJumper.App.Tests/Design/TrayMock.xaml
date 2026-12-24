@@ -31,7 +31,7 @@
         <StackPanel Width="300" VerticalAlignment="Top">
             <TextBlock Text="Tooltip, drawn by Windows" Style="{StaticResource Brand.Style.Text.Caption}" Margin="0,0,0,6" />
             <Border Background="{DynamicResource Brand.Card}" BorderBrush="{DynamicResource Brand.BorderControl}" BorderThickness="1" CornerRadius="6" Padding="10,6" HorizontalAlignment="Left">
-                <TextBlock x:Name="ATip" Text="Puddle Jumper - Helping 3 people" Style="{StaticResource Brand.Style.Text.Body}" />
+                <TextBlock x:Name="ATip" Text="Puddle Jumper - Helping 3 people now" Style="{StaticResource Brand.Style.Text.Body}" />
             </Border>
             <TextBlock Text="Note, drawn by Windows" Style="{StaticResource Brand.Style.Text.Caption}" Margin="0,24,0,6" />
             <Border Background="{DynamicResource Brand.Card}" BorderBrush="{DynamicResource Brand.BorderControl}" BorderThickness="1" CornerRadius="8" Padding="14,12">

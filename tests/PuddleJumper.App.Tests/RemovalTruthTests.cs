@@ -65,6 +65,8 @@ public sealed class RemovalTruthTests
             }
             w.ApplyView(new ProxyView(null, SnowflakeSummary.StartingUp, ControlAction.None, Taken));
             Assert.False(w.HelpingNow());
+            w.ApplyView(new ProxyView(null, SnowflakeSummary.SettingsWereReset, ControlAction.OpenSettings, Taken));   // it waits for the settings
+            Assert.False(w.HelpingNow());
             foreach (ControlAction offered in new[] { ControlAction.None, ControlAction.Start })
             {
                 w.ApplyView(new ProxyView(null, SnowflakeSummary.NotAnsweringYet, offered, Taken));   // it has not answered: it may be sharing

@@ -106,7 +106,7 @@ public sealed class PuddleJumperCraftTests
         Assert.Equal(mark.Width, mark.Height, 0.01);
         List<GeometryDrawing> parts = Parts(mark.Drawing);
         Assert.True(parts.Count >= 3);
-        if (contrast) { Assert.All(parts.Skip(1), p => Assert.Equal(SystemColors.WindowTextColor, ((SolidColorBrush)(p.Brush ?? p.Pen.Brush)).Color)); }
+        if (contrast) { Assert.All(parts.Skip(1), p => Assert.Equal(Sgc.Shell.Contrast.Text, ((SolidColorBrush)(p.Brush ?? p.Pen.Brush)).Color)); }
         else { Assert.Contains(parts, p => p.Pen?.Brush is SolidColorBrush b && b.Color == PjMark.Hex("#338CED")); }
         // 16 of the bar's points: it is seen, and it reaches the edges of its room
         foreach (double scale in s_scales)

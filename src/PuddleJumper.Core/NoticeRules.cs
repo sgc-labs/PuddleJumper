@@ -90,7 +90,7 @@ public static class NoticeRules
     {
         NoticeAction.FirewallSettings => new(ElevatedFix.FirewallSettings.ButtonText, string.Empty, ElevatedFix.FirewallSettings.HelpText, action),
         NoticeAction.FirewallRules => new(ElevatedFix.FirewallSettings.ButtonText, string.Empty, RulesHelp, action),
-        NoticeAction.NetworkSettings => new(OpenNetworkLabel, string.Empty, string.Empty, action),
+        NoticeAction.NetworkSettings => new(OpenNetworkLabel, string.Empty, "Opens Windows Settings.", action),
         NoticeAction.WindowsSecurity => new(OpenSecurityLabel, string.Empty, string.Empty, action),
         _ => null,
     };

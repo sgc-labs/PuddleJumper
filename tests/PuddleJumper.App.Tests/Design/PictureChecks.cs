@@ -22,7 +22,7 @@ internal static class PictureChecks
 
     internal static Rect Bounds(Window w, FrameworkElement e) => e.TransformToAncestor(w).TransformBounds(new Rect(e.RenderSize));
 
-    internal static string Describe(FrameworkElement e) => e is TextBlock t ? "\"" + t.Text[..Math.Min(30, t.Text.Length)] + "\"" : e.GetType().Name + " " + (e as ContentControl)?.Content;
+    internal static string Describe(FrameworkElement e) => e is TextBlock t ? "\"" + t.AllText()[..Math.Min(30, t.AllText().Length)] + "\"" : e.GetType().Name + " " + (e as ContentControl)?.Content;
 
     /// <summary>A window has one main button at most, in every state that is drawn.</summary>
     internal static void AssertOneMainButton(Window w, string name)
@@ -49,7 +49,7 @@ internal static class PictureChecks
         int measured = 0;
         foreach (FrameworkElement e in DrawnTree.Below(w).OfType<FrameworkElement>().Where(x => x.IsVisible && x.ActualWidth > 0 && x.ActualHeight > 0))
         {
-            bool text = e is TextBlock t && t.Text.Any(char.IsLetterOrDigit);
+            bool text = e is TextBlock t && t.AllText().Any(char.IsLetterOrDigit);
             if (!text && e is not ButtonBase) { continue; }
             ScrollViewer? scroller = DrawnTree.Ancestors(e).OfType<ScrollViewer>().FirstOrDefault();
             Rect box = Bounds(w, e);

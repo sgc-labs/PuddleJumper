@@ -27,7 +27,7 @@ The window, the tray icon, Settings and About. What the app does is in the [fron
 
 ## Worth knowing
 
-- "Helping 3 people" is the number of connections open at that moment. The app cannot tell one person from another.
+- "Helping 3 people now" is the number of connections open at that moment. The app cannot tell one person from another.
 - When sharing starts again, it waits at least 3 minutes from when it stopped.
 - The app looks for Tor on this PC the first time you press **Start sharing** on your account. A bridge added later is not noticed.
 - It does not look for a VPN, or for the Snowflake browser extension. Its limits cover only its own sharing.

@@ -294,7 +294,7 @@ public sealed class WhatsNewTests
         {
             w.Apply(Sharing, Now);
             Looks.ShowOutOfSight(w);
-            Assert.Equal(Visibility.Collapsed, w.AChanged.Visibility);
+            Assert.Empty(w.Notice());
             Assert.Empty(written);
         }
         finally
@@ -313,27 +313,24 @@ public sealed class WhatsNewTests
         try
         {
             w.Apply(Sharing, Now);
-            Assert.Equal(Visibility.Visible, w.AChanged.Visibility);
-            Assert.Equal("Updated to 0.9.2.", w.AChangedText.Text);
-            Assert.Equal(Visibility.Collapsed, w.AUpdated.Visibility);   // in the time's place
-            Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(w.AChangedText));
+            Assert.Equal("Updated to 0.9.2.", w.Notice());
+            Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(w.AStrip.Line.Text));
             Assert.Empty(written);   // made, not yet on screen (a start in the tray)
-            Assert.DoesNotContain(w.AChangedText, said);   // nothing on screen yet to say it from
+            Assert.DoesNotContain(w.AStrip.Line.Text, said);   // nothing on screen yet to say it from
             Looks.ShowOutOfSight(w);
             Assert.Equal([V("0.9.2")], written);
-            Assert.True(Sta.Until(() => said.Contains(w.AChangedText)), "the note was not said to a screen reader once the window was on screen");
+            Assert.True(Sta.Until(() => said.Contains(w.AStrip.Line.Text)), "the note was not said to a screen reader once the window was on screen");
             w.Hide();
             Looks.ShowOutOfSight(w);
             Looks.Settle(w);
             Assert.Single(written);   // once
-            Assert.Single(said, e => ReferenceEquals(e, w.AChangedText));   // and said once
-            Assert.Equal("Hide", w.AChangedHide.Content);
-            Assert.Equal("Hide, for what's new", AutomationProperties.GetName(w.AChangedHide));
-            Assert.Equal("Puts this note away for good.", AutomationProperties.GetHelpText(w.AChangedHide));
-            Assert.Equal("What's new", w.AChangedOpen.Content);
-            Assert.Equal("Opens About, at what this version added.", AutomationProperties.GetHelpText(w.AChangedOpen));
-            Assert.Same(w.FindResource("Brand.Style.Button.Link"), w.AChangedOpen.Style);   // it never leads: the footer's button stays the main one
-            Assert.Same(w.FindResource("Brand.Style.Button.Link"), w.AChangedHide.Style);
+            Assert.Single(said, e => ReferenceEquals(e, w.AStrip.Line.Text));   // and said once
+            Assert.Equal("Hide", w.AStrip.Line.Second.Content);
+            Assert.Equal("Hide, version 0.9.2", AutomationProperties.GetName(w.AStrip.Line.Second));
+            Assert.Equal("What's new", w.AStrip.Line.First.Content);
+            Assert.Equal("What's new, version 0.9.2", AutomationProperties.GetName(w.AStrip.Line.First));
+            Assert.Same(w.FindResource("Brand.Style.Button.Link"), w.AStrip.Line.First.Style);   // it never leads: the window's button stays the main one
+            Assert.Same(w.FindResource("Brand.Style.Button.Link"), w.AStrip.Line.Second.Style);
         }
         finally
         {
@@ -350,17 +347,15 @@ public sealed class WhatsNewTests
         {
             w.Apply(Sharing, Now);
             Looks.ShowOutOfSight(w);
-            Assert.True(w.AChangedHide.Focus());
-            Click(w.AChangedHide);
-            Assert.Equal(Visibility.Collapsed, w.AChanged.Visibility);
-            Assert.True(w.AUpdated.IsVisible);   // the time is back
-            Assert.True(w.AAction.IsVisible);
-            Assert.Same(w.AAbout, Looks.Focused(w));   // not Stop: Enter held down on Hide would press it
+            Assert.True(w.AStrip.Line.Second.Focus());
+            Click(w.AStrip.Line.Second);
+            Assert.Empty(w.Notice());
+            Assert.Same(w.AAction, Looks.Focused(w));   // a key still held down on Hide does not press it (HeldEnterTests)
             Assert.False(w.News.UpdatedNoteWanted);
             Assert.Equal([V("0.9.2")], written);
             PjWindow again = new(new ProxyStatus(), w.News);   // a window made again while the app runs: the note stays away
             again.Apply(Sharing, Now);
-            Assert.Equal(Visibility.Collapsed, again.AChanged.Visibility);
+            Assert.Empty(again.Notice());
             again.Close();
         }
         finally
@@ -380,10 +375,10 @@ public sealed class WhatsNewTests
             w.ShowModal = window => { shown = (PjAbout)window; window.Close(); return true; };
             w.Apply(Sharing, Now);
             Looks.ShowOutOfSight(w);   // About is owned by the main window, which must have been shown
-            Click(w.AChangedOpen);
+            Click(w.AStrip.Line.First);
             Assert.NotNull(shown);
             Assert.True(shown.OpensWhatsNew);
-            Assert.Equal(Visibility.Collapsed, w.AChanged.Visibility);
+            Assert.Empty(w.Notice());
             Assert.Equal([V("0.9.2")], written);
         }
         finally
@@ -393,7 +388,7 @@ public sealed class WhatsNewTests
     });
 
     /// <summary>
-    /// A problem needs the footer's whole row, and before the first answer nobody knows if there is one: on a window already on screen the note waits, is not
+    /// A problem is read first and alone, and before the first answer nobody knows if there is one: on a window already on screen the note waits, is not
     /// taken as seen and is not said, and comes when sharing is known to have no problem.
     /// </summary>
     [Fact]
@@ -408,19 +403,19 @@ public sealed class WhatsNewTests
             void Waits(string when)
             {
                 Looks.Settle(w);
-                Assert.False(w.AChanged.IsVisible, when);
+                Assert.True(w.Notice().Length == 0, when);
                 Assert.Empty(written);
-                Assert.DoesNotContain(w.AChangedText, said);
+                Assert.DoesNotContain(w.AStrip.Line.Text, said);
             }
             Looks.ShowOutOfSight(w);
             Waits("still checking");
             w.ApplyView(Design.MainMockState.WithoutReading(Design.MainMockState.ProgramBlocked.Name)!.Show(null, Now));
-            Assert.True(w.ACheckAgain.IsVisible && w.AUpdated.IsVisible);
+            Assert.True(w.ASecond.IsVisible);
             Waits("a problem");
             w.Apply(Sharing, Now);
-            Assert.True(w.AChanged.IsVisible);
+            Assert.True(w.ShowsUpdated());
             Assert.Equal([V("0.9.2")], written);
-            Assert.True(Sta.Until(() => said.Contains(w.AChangedText)), "the note was not said when it came");
+            Assert.True(Sta.Until(() => said.Contains(w.AStrip.Line.Text)), "the note was not said when it came");
         }
         finally
         {
@@ -437,16 +432,16 @@ public sealed class WhatsNewTests
         {
             w.Apply(Sharing, Now);
             Looks.ShowOutOfSight(w);
-            Assert.True(w.AChangedOpen.Focus());
+            Assert.True(w.AStrip.Line.First.Focus());
             w.ApplyView(Design.MainMockState.WithoutReading(Design.MainMockState.ProgramBlocked.Name)!.Show(null, Now));
-            Assert.False(w.AChanged.IsVisible);
-            Assert.Same(w.AAbout, Looks.Focused(w));
+            Assert.Empty(w.Notice());
+            Assert.Same(w.AAction, Looks.Focused(w));
 
             w.Apply(Sharing, Now);   // the problem has gone: the note is back
-            Assert.True(w.AChangedHide.Focus());
+            Assert.True(w.AStrip.Line.Second.Focus());
             w.AAction.IsEnabled = false;   // as while a press is being carried out
-            Click(w.AChangedHide);
-            Assert.Same(w.AAbout, Looks.Focused(w));
+            Click(w.AStrip.Line.Second);
+            Assert.Same(w.AHero.Statement, Looks.Focused(w));   // not nowhere
         }
         finally
         {
@@ -454,9 +449,9 @@ public sealed class WhatsNewTests
         }
     });
 
-    /// <summary>With nothing else to say, the footer is there for the note alone and goes with it, never an empty bar.</summary>
+    /// <summary>In a state with no button the note is there too, and the keyboard goes from it to the statement.</summary>
     [Fact]
-    public void AFooterThatHeldOnlyTheNoteGoesWithIt() => Sta.Run(() =>
+    public void WhereThereIsNoButtonTheKeyboardGoesFromTheNoteToTheStatement() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Action<ReleaseVersion>? write = VersionSeen.TestWrite;
@@ -465,9 +460,11 @@ public sealed class WhatsNewTests
         try
         {
             Looks.ShowOutOfSight(w);
-            Assert.True(w.AFooter.IsVisible && w.AChanged.IsVisible && !w.AAction.IsVisible);
-            Click(w.AChangedHide);
-            Assert.False(w.AFooter.IsVisible);
+            Assert.True(w.ShowsUpdated() && !w.AAction.IsVisible);
+            Assert.True(w.AStrip.Line.Second.Focus());
+            Click(w.AStrip.Line.Second);
+            Assert.Empty(w.Notice());
+            Assert.Same(w.AHero.Statement, Looks.Focused(w));
         }
         finally
         {

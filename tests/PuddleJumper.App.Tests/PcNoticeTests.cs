@@ -43,7 +43,7 @@ public sealed class PcNoticeTests
     private static void Click(Button b) => b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
     [Fact]
-    public void AFirewallThatIsOffIsSaidInTheTimesPlaceWithOneLink() => Sta.Run(() =>
+    public void AFirewallThatIsOffIsSaidInTheStripWithOneLink() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         List<UIElement> said = [];
@@ -53,21 +53,22 @@ public sealed class PcNoticeTests
         w.OpenPcSettings = opened.Add;
         try
         {
-            Assert.Equal(("Helping 3 people", "Sharing is working."), (w.AHero.Headline, w.AHero.Line));
-            Assert.DoesNotContain(w.APcText, said);   // not on screen yet
+            Assert.Equal(("Helping 3 people now", "Sharing is working."), (w.AHero.Headline, w.AHero.Line));
+            Assert.DoesNotContain(w.AStrip.Line.Text, said);   // not on screen yet
             Looks.ShowOutOfSight(w);
-            Assert.True(w.APc.IsVisible && w.APcText.IsVisible && w.APcOpen.IsVisible);
-            Assert.False(w.AUpdated.IsVisible || w.AChanged.IsVisible);
-            Assert.Equal(("Windows Firewall is off.", "Open firewall settings"), (w.APcText.Text, w.APcOpen.Content));
+            Assert.True(w.AStrip.Line.Text.IsVisible && w.AStrip.Line.First.IsVisible);
+            Assert.False(w.AStrip.Line.Second.IsVisible);   // no way to put it away: it goes when the firewall is on
+            Assert.Equal(("Windows Firewall is off.", "Open firewall settings"), (w.Notice(), w.AStrip.Line.First.Content));
+            Assert.Equal("Open firewall settings", System.Windows.Automation.AutomationProperties.GetName(w.AStrip.Line.First));
             Assert.Equal("Stop sharing", w.AAction.Content);
-            Assert.StartsWith(PcNotices.FirewallOffMore, w.ADetails.Text, StringComparison.Ordinal);
-            Assert.True(Sta.Until(() => said.Contains(w.APcText)), "the notice was not said to a screen reader");
+            Assert.StartsWith(PcNotices.FirewallOffMore, w.AHero.Details, StringComparison.Ordinal);
+            Assert.True(Sta.Until(() => said.Contains(w.AStrip.Line.Text)), "the notice was not said to a screen reader");
             w.Apply(Helping, Taken.AddSeconds(5));
             w.Hide();
             Looks.ShowOutOfSight(w);
             Looks.Settle(w);
-            Assert.Single(said, e => ReferenceEquals(e, w.APcText));   // once
-            Click(w.APcOpen);
+            Assert.Single(said, e => ReferenceEquals(e, w.AStrip.Line.Text));   // once
+            Click(w.AStrip.Line.First);
             Assert.Equal([NoticeAction.FirewallSettings], opened);
         }
         finally { w.Close(); }
@@ -82,16 +83,16 @@ public sealed class PcNoticeTests
         try
         {
             Looks.ShowOutOfSight(w);
-            Assert.True(w.APcText.IsVisible);
-            Assert.False(w.APcOpen.IsVisible);
-            Assert.Equal("Windows Firewall is off.", w.APcText.Text);
-            Assert.StartsWith(another ? PcNotices.AnotherFirewallMore : PcNotices.FirewallOffMore, w.ADetails.Text, StringComparison.Ordinal);
+            Assert.True(w.AStrip.Line.Text.IsVisible);
+            Assert.False(w.AStrip.Line.First.IsVisible);
+            Assert.Equal("Windows Firewall is off.", w.Notice());
+            Assert.StartsWith(another ? PcNotices.AnotherFirewallMore : PcNotices.FirewallOffMore, w.AHero.Details, StringComparison.Ordinal);
         }
         finally { w.Close(); }
     });
 
     [Fact]
-    public void OfflineAndBlockedAreTheHeadlineWithTheLinkAlone() => Sta.Run(() =>
+    public void OfflineAndBlockedAreTheHeadlineAndTheirButtonLeads() => Sta.Run(() =>
     {
         foreach ((PcState pc, SnowflakeReading r, string headline, string link, NoticeAction opens) in new[]
         {
@@ -107,18 +108,25 @@ public sealed class PcNoticeTests
             {
                 Looks.ShowOutOfSight(w);
                 Assert.Equal(headline, w.AHero.Headline);
-                Assert.False(w.APcText.IsVisible || w.AUpdated.IsVisible);
-                Assert.Equal(link, w.APcOpen.Content);
-                Assert.Equal(pc != Offline, w.ALearn.IsVisible);
-                Assert.Equal(pc == Offline ? string.Empty : NoticeRules.RulesHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.APcOpen));   // never "turn it on": it is on
-                Click(w.APcOpen);
+                Assert.Empty(w.Notice());
+                Assert.Equal((link, "Stop sharing"), (w.AAction.Content, w.ASecond.Content));   // Stop sharing stays, before it
+                Assert.Same(w.FindResource("Brand.Style.Button.Primary"), w.AAction.Style);
+                Assert.Same(w.FindResource("Brand.Style.Button.Secondary"), w.ASecond.Style);
+                Assert.Equal(RingState.Off, w.APicture.State);   // nobody comes through
+                Assert.Equal(pc != Offline, (w.AHero.About.Length > 0));
+                Assert.Equal(pc == Offline ? "Opens Windows Settings." : NoticeRules.RulesHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));   // never "turn it on": it is on
+                Click(w.AAction);
                 Assert.Equal([opens], opened);
+                ControlAction? asked = null;
+                w.RunAction = (action, _) => { asked = action; return Task.FromResult(ControlResult.Done); };
+                Click(w.ASecond);
+                Assert.Equal(ControlAction.Stop, asked);
             }
             finally { w.Close(); }
         }
     });
 
-    /// <summary>Once it is no longer true the time is back, and the keyboard goes from the link to About, never to Start or Stop.</summary>
+    /// <summary>Once it is no longer true it goes, and the keyboard goes from its link to the button. A key still held down does not press that (HeldEnterTests).</summary>
     [Fact]
     public void ItGoesWhenItIsNoLongerTrue() => Sta.Run(() =>
     {
@@ -132,16 +140,15 @@ public sealed class PcNoticeTests
         try
         {
             Looks.ShowOutOfSight(w);
-            Assert.True(w.APcOpen.Focus());
+            Assert.True(w.AStrip.Line.First.Focus());
             pc = PcState.None;
-            Click(w.APcOpen);
+            Click(w.AStrip.Line.First);
             w.Apply(Helping, now = now.AddSeconds(5));   // looked at again soon after the link was pressed, not half a minute later
             watch.Looking!.Wait();
             w.Apply(Helping, now = now.AddSeconds(5));
-            Assert.False(w.APc.IsVisible);
-            Assert.True(w.AUpdated.IsVisible);
-            Assert.Same(w.AAbout, Looks.Focused(w));
-            Assert.DoesNotContain("firewall", w.ADetails.Text.Replace("Your firewall may show", string.Empty, StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase);
+            Assert.Empty(w.Notice());
+            Assert.Same(w.AAction, Looks.Focused(w));
+            Assert.DoesNotContain("firewall", w.AHero.Details.Replace("Your firewall may show", string.Empty, StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase);
         }
         finally { w.Close(); }
     });
@@ -156,11 +163,9 @@ public sealed class PcNoticeTests
         try
         {
             Looks.ShowOutOfSight(w);
-            Assert.True(w.APc.IsVisible);
-            Assert.False(w.AChanged.IsVisible);
+            Assert.True(w.ShowsFirewall());
             w.Apply(Helping with { State = ProxyState.PausedByUser }, Taken);
-            Assert.False(w.APc.IsVisible);
-            Assert.True(w.AChanged.IsVisible);
+            Assert.True(w.ShowsUpdated());
         }
         finally { w.Close(); }
     });
@@ -175,64 +180,59 @@ public sealed class PcNoticeTests
         try
         {
             Looks.ShowOutOfSight(w);
-            Assert.True(w.AChanged.IsVisible);
-            Assert.False(w.APc.IsVisible || w.AUpdated.IsVisible);
-            Click(w.AChangedHide);
-            Assert.False(w.AChanged.IsVisible || w.AUpdated.IsVisible);
-            Assert.True(w.APc.IsVisible && w.AFooter.IsVisible);
+            Assert.True(w.ShowsUpdated());
+            Click(w.AStrip.Line.Second);
+            Assert.True(w.ShowsFirewall());
         }
         finally { w.Close(); }
     });
 
     public static TheoryData<BrandMode> Modes => new() { BrandMode.Light, BrandMode.Dark, BrandMode.HighContrast };
 
-    /// <summary>At the designed size the footer is as tall with a notice as without, on one row with the button, and nothing scrolls that did not.</summary>
+    /// <summary>A notice takes its room from the picture: the statement, the button and the bar stand where they stood, and nothing scrolls.</summary>
     [Theory]
     [MemberData(nameof(Modes))]
-    public void ANoticeAddsNoHeight(BrandMode mode) => Sta.Run(() =>
+    public void ANoticeMovesNothingButThePicture(BrandMode mode) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(100);
         using IDisposable look = PjLooks.Force(mode);
         foreach ((PcState pc, SnowflakeReading r) in new[] { (Off, Helping), (Another, Helping), (Off, NoServer), (Offline, NoServer), (Blocked, NoneReachUs) })
         {
-            double[] footers = [0, 0], views = [0, 0], contents = [0, 0];
+            Rect[] actions = new Rect[2], heroes = new Rect[2], bars = new Rect[2];
             for (int with = 0; with < 2; with++)
             {
                 MainWindow w = On(with == 1 ? pc : PcState.None, r);
                 try
                 {
                     MainWindowDesignedSizeTests.ShowAsDesigned(w, mode);
-                    (footers[with], views[with], contents[with]) = (w.AFooter.ActualHeight, w.AScroll.ViewportHeight, w.AScroll.ExtentHeight);
-                    if (with == 0) { continue; }
                     FrameworkElement frame = (FrameworkElement)w.Content;
                     Rect Box(FrameworkElement e) => e.TransformToAncestor(frame).TransformBounds(new Rect(e.RenderSize));
-                    FrameworkElement last = w.APcOpen.IsVisible ? w.APcOpen : w.APcText;
-                    Rect notice = Box(last), action = Box(w.AAction);
-                    Assert.True(notice.Right + 8 <= action.Left + 0.5 && action.Top < notice.Bottom && notice.Top < action.Bottom, $"{w.AHero.Headline}, {mode}: not on one row ({notice} and {action})");
+                    (actions[with], heroes[with], bars[with]) = (Box(w.AAction), Box(w.AHero), Box(w.ABar));
+                    Assert.True(w.AScroll.ScrollableHeight < 1, $"{w.AHero.Headline}, {mode}: the window scrolls by {w.AScroll.ScrollableHeight:0.0}");
+                    Assert.True(w.APicture.ActualHeight >= 46, $"{w.AHero.Headline}, {mode}: {w.APicture.ActualHeight:0} left for the picture");
                 }
                 finally { w.Close(); }
             }
-            Assert.Equal(footers[0], footers[1], 0.5);
-            Assert.Equal(views[0], views[1], 0.5);
-            Assert.True(contents[1] <= Math.Max(contents[0], views[1]) + 0.5, $"{r.BrokerOk}, {mode}: the window scrolls with the notice ({contents[1]} in {views[1]})");
+            Assert.Equal(actions[0].Bottom, actions[1].Bottom, 0.5);
+            Assert.Equal(heroes[0].Bottom, heroes[1].Bottom, 0.5);
+            Assert.Equal(bars[0], bars[1]);
         }
     });
 
-    /// <summary>In the smallest window, and at the largest text, all of it is there.</summary>
+    /// <summary>At the largest text too all of it is there.</summary>
     [Theory]
     [InlineData(100)]
     [InlineData(225)]
-    public void ANoticeIsWholeInTheSmallestWindow(int percent) => Sta.Run(() =>
+    public void ANoticeIsWholeAtEveryTextSize(int percent) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(percent);
         MainWindow w = On(Off, Helping);
         try
         {
-            (w.Width, w.Height) = (w.MinWidth, w.MinHeight);
             Looks.ShowOutOfSight(w);
             Looks.Settle(w);
             FrameworkElement frame = (FrameworkElement)w.Content;
-            foreach (FrameworkElement part in new FrameworkElement[] { w.APcText, w.APcOpen, w.AAction })
+            foreach (FrameworkElement part in new FrameworkElement[] { w.AStrip.Line.Text, w.AStrip.Line.First, w.AAction })
             {
                 Rect box = part.TransformToAncestor(frame).TransformBounds(new Rect(part.RenderSize));
                 Assert.True(part.IsVisible && box.Left >= 0 && box.Right <= frame.ActualWidth + 0.5 && box.Bottom <= frame.ActualHeight + 0.5, $"{percent}%: {part.Name} is cut off ({box} in {frame.RenderSize})");

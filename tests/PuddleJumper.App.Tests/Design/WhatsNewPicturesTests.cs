@@ -66,7 +66,7 @@ public sealed class WhatsNewPicturesTests
             Looks.ShowOutOfSight(w);
             w.MaxHeight = Scenes.LaptopWorkHeight;
             w.UpdateLayout();
-            Assert.True(w.AChanged.IsVisible);
+            Assert.True(w.ShowsUpdated());
             string file = $"whats-new{Size(text)}-{Scenes.Slug(mode)}";
             BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
             PictureChecks.AssertDrawnAndLegible(w, picture, file);

@@ -101,11 +101,11 @@ public static class PcNotices
         FailingTraffic failing = Failing(reading);
         if (pc.Offline && failing == FailingTraffic.Tcp)
         {
-            return summary with { Headline = OfflineHeadline, Line = OfflineLine, More = string.Empty, Fix = NoticeAction.NetworkSettings };
+            return summary with { Headline = OfflineHeadline, Line = OfflineLine, More = string.Empty, Fix = NoticeAction.NetworkSettings, About = "sharing" };
         }
         if (failing switch { FailingTraffic.Tcp => pc.Blocked.Tcp, FailingTraffic.Udp => pc.Blocked.Udp, _ => null } is { } rule)
         {
-            return summary with { Headline = BlockedHeadline, Line = SnowflakeSummary.NoNewPeople, More = Who(BlockedMore(rule)), Fix = canApprove ? NoticeAction.FirewallRules : NoticeAction.None };
+            return summary with { Headline = BlockedHeadline, Line = SnowflakeSummary.NoNewPeople, More = Who(BlockedMore(rule)), About = "the firewall block", Fix = canApprove ? NoticeAction.FirewallRules : NoticeAction.None };
         }
         return pc.Firewall switch
         {
@@ -120,6 +120,7 @@ public static class PcNotices
         SnowflakeSummary Off(string more, NoticeAction action) => summary with
         {
             More = summary.More.Length == 0 ? more : failing == FailingTraffic.None ? more + "\r\n\r\n" + summary.More : summary.More + "\r\n\r\n" + more,   // what is wrong comes first
+            About = failing == FailingTraffic.None ? "the firewall" : summary.About,
             Notice = new(FirewallOffText, action),
         };
     }

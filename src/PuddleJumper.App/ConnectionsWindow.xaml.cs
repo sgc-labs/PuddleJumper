@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using PuddleJumper.Core;
@@ -12,7 +13,8 @@ namespace PuddleJumper.App;
 /// <param name="Figures">Today's figure and the month's, or null while there are none.</param>
 /// <param name="Countries">The sentence on where connections came from, or empty.</param>
 /// <param name="Past">The finished months, newest first.</param>
-internal sealed record ConnectionNumbers(IReadOnlyList<SnowflakeSummary.Figure>? Figures, string Countries, IReadOnlyList<PastMonth> Past)
+/// <param name="Checked">When it was looked at, to the minute, or empty where this account sees no numbers of now.</param>
+internal sealed record ConnectionNumbers(IReadOnlyList<SnowflakeSummary.Figure>? Figures, string Countries, IReadOnlyList<PastMonth> Past, string Checked)
 {
     /// <summary>Whether there is anything to show.</summary>
     internal bool Any => Figures is not null || Countries.Length > 0 || Past.Count > 0;
@@ -21,9 +23,10 @@ internal sealed record ConnectionNumbers(IReadOnlyList<SnowflakeSummary.Figure>?
     /// <param name="view">The look.</param>
     /// <param name="countsOn">Whether the proxy counts by country; nothing is said of countries while it does not.</param>
     internal static ConnectionNumbers Of(ProxyView view, bool countsOn) => new(
-        view.Summary.StartsInWindow ? null : view.Figures,   // before the first Start there is nothing to count, and zeros would only be in the way
+        view.Summary.IsFirstStart ? null : view.Figures,   // before the first Start there is nothing to count, and zeros would only be in the way
         view.Reading is null || !countsOn ? string.Empty : CountryNames.Sentence(view.Reading.Countries),
-        view.Reading?.PastMonths ?? []);
+        view.Reading?.PastMonths ?? [],
+        view.Summary.HasNoSharingHere ? string.Empty : "Checked " + view.Taken.ToLocalTime().ToString("t", CultureInfo.CurrentCulture));
 }
 
 /// <summary>The Connections window: the totals, where connections came from, and the past months with their Copy. It is told of each look the main window makes.</summary>
@@ -49,6 +52,7 @@ public partial class ConnectionsWindow : Window
         ACountries.Text = numbers.Countries;
         ACountries.Visibility = numbers.Countries.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         ShowPast(numbers.Past);
+        AChecked.Text = numbers.Checked;
     }
 
     /// <summary>Shows the two figures, or nothing while there are none (the numbers of a proxy that did not answer would be a guess).</summary>

@@ -89,6 +89,7 @@ public sealed class ProxyStatus
     private SharingProgramState _program = SharingProgramState.Unknown;
     private ServiceDetails _details = ServiceDetails.None;
     private bool _programBlocked;
+    private bool _securityOpened;   // Windows Security was opened from the app since then
     private bool _stopped;
     private bool _startsSoon;
     private bool _serviceUp;
@@ -188,7 +189,7 @@ public sealed class ProxyStatus
         // The service's program is gone: nothing can start until it is put back, so say and offer that before a press outcome.
         bool missing = reading is null && IsProgramMissing && !notSetUp && !starting && !damaged;
         bool off = reading is null && _stopped && _details.SwitchedOff && !notSetUp && !starting && !damaged && !missing;
-        // An antivirus would not let it run: allowing it is the fix, offered until a reading, an accepted Start or the press that opens Windows Security. A program that is gone
+        // An antivirus would not let it run: allowing it is the fix, offered until a reading, an accepted Start or Check again. A program that is gone
         // outranks it: putting it back comes first.
         bool blocked = reading is null && _programBlocked && !notSetUp && !starting && !damaged && !missing && !off;
         // A person stopped it: Windows says so without the page, and a service that is not running yet has the stop on file.
@@ -207,7 +208,7 @@ public sealed class ProxyStatus
             : damaged ? SnowflakeSummary.NeedsPuttingRight
             : missing ? (_program == SharingProgramState.NoCopy ? SnowflakeSummary.ProgramAndCopyMissing : SnowflakeSummary.ProgramMissing)
             : off ? SnowflakeSummary.SwitchedOff
-            : blocked ? SnowflakeSummary.ProgramBlocked
+            : blocked ? (_securityOpened ? SnowflakeSummary.ProgramBlockedOpened : SnowflakeSummary.ProgramBlocked)
             : paused ? StoppedOrNew(_details.Stop)
             : silent ? (_details.Closed ? SnowflakeSummary.SharingWithoutNumbers : SnowflakeSummary.OnButSilent)
             : unseen ? SnowflakeSummary.Looking
@@ -217,19 +218,23 @@ public sealed class ProxyStatus
             : reading is { State: ProxyState.PausedByUser } ? StoppedOrNew(reading.Stop)
             : reading is { State: ProxyState.PausedForLostTotals } ? StoppedOrNew(new StopFound(true, TotalsLost: true))
             : SnowflakeSummary.Of(reading, now);
+        // After a settings reset nothing but a save lets sharing start again, whichever account asks.
+        bool reset = !damaged && summary.Headline == SnowflakeSummary.SettingsWereReset.Headline;
         // A silent service may still be sharing, so Stop stays on offer: it is never wrong, and it is the one way to be sure it is not sharing.
         ControlAction action = starting || unseen ? ControlAction.None
             : notSetUp || damaged || off ? ControlAction.PutRight
             : missing ? (_program == SharingProgramState.NoCopy ? ControlAction.GetUpdate : ControlAction.PutRight)
-            : blocked ? ControlAction.OpenSecurity
+            : blocked ? (_securityOpened ? ControlAction.CheckAgain : ControlAction.OpenSecurity)
+            : reset ? ControlAction.OpenSettings
             : paused ? ControlAction.Start
             : silent ? ControlAction.Stop
             : SnowflakeServiceControl.ActionFor(reading);
         ProxyView view = Offered(reading, summary, action, now);
         bool settingsAsk = AccountCanBeNamed && !_settingsRefused && _details is { Closed: true, NobodyNamed: true } && !notSetUp && !damaged && !missing && !off;   // where something has to be put right, Start sharing comes first
-        if (reading is null && (notSetUp || (damaged && !resetFirst) || _details.Closed) && !unseen) { view = view with { Summary = view.Summary with { HasNoSharingHere = true, SettingsAskFirst = settingsAsk } }; }   // last: the words for this account are found by the state's own summary
+        // After a reset any administrator may open Settings and save, so it is there whoever is named for sharing.
+        if (reading is null && (notSetUp || (damaged && !resetFirst) || _details.Closed) && !unseen && view.Action != ControlAction.OpenSettings) { view = view with { Summary = view.Summary with { HasNoSharingHere = true, SettingsAskFirst = settingsAsk } }; }   // last: the words for this account are found by the state's own summary
         if (_details.NoPlaceForNumbers && view.Summary.More == SnowflakeSummary.HourlyMore) { view = view with { Summary = view.Summary with { More = SnowflakeSummary.NeverNumbersMore } }; }
-        if (view.Summary is { SettingsAskFirst: true, Line: SnowflakeSummary.NoNumbersLine }) { view = view with { Summary = view.Summary with { Line = SnowflakeSummary.OpenSettingsLine } }; }
+        if (view.Summary is { SettingsAskFirst: true, More: SnowflakeSummary.HourlyMore or SnowflakeSummary.NeverNumbersMore }) { view = view with { Summary = view.Summary with { More = SnowflakeSummary.OpenSettingsMore } }; }
         // The hourly numbers, only while sharing is on: a stop would leave them standing for an hour or two and then take them away.
         if (silent && _details is { Closed: true, Numbers: { } numbers }) { view = view with { Shared = numbers, Summary = SnowflakeSummary.WithNumbers(view.Summary, numbers) }; }
         if (view.Action is ControlAction.Start or ControlAction.PutRight && !HasStarted()) { view = view with { StartsInWindow = true }; }
@@ -275,7 +280,7 @@ public sealed class ProxyStatus
             return new(reading, summary, action, now);
         }
         if (summary.More == SnowflakeSummary.PausedOnMeteredMore) { summary = summary.NeedingAnAdministrator(); }
-        if (action == ControlAction.PutRight) { return new(reading, summary.NeedingAnAdministrator(), ControlAction.None, now); }
+        if (action is ControlAction.PutRight or ControlAction.OpenSettings) { return new(reading, summary.NeedingAnAdministrator(), ControlAction.None, now); }
         if (action is ControlAction.Start or ControlAction.Stop && !MayControl()) { return new(reading, summary.WithoutTheButtons(), ControlAction.None, now); }
         return new(reading, summary, action, now);
     }
@@ -426,14 +431,26 @@ public sealed class ProxyStatus
     /// <summary>
     /// Records whether an antivirus blocked the sharing program (Start answered <see cref="ControlResult.ProgramBlocked"/>).
     /// While nothing answers, the summary is <see cref="SnowflakeSummary.ProgramBlocked"/> with <see cref="ControlAction.OpenSecurity"/>, unless the program is also missing, which comes first.
-    /// A reading or an accepted Start clears it. The press that opens Windows Security also clears it, so Start is offered once the program is allowed.
+    /// A reading, an accepted Start or Check again clears it.
     /// </summary>
     /// <returns>True when this changed what was known.</returns>
     public bool NoteProgramBlocked(bool blocked)
     {
-        bool changed = _programBlocked != blocked;
+        bool changed = _programBlocked != blocked || (blocked && _securityOpened);
         _programBlocked = blocked;
+        _securityOpened = false;
         return changed;
+    }
+
+    /// <summary>
+    /// Windows Security was opened from the app while an antivirus blocks the sharing program: from now on the words say where in it, and Check again leads. A look that finds the
+    /// program allowed, or a Start that is blocked again, ends it.
+    /// </summary>
+    /// <returns>True when this changed what was known.</returns>
+    public bool NoteSecurityOpened()
+    {
+        if (!_programBlocked || _securityOpened) { return false; }
+        return _securityOpened = true;
     }
 
     /// <summary>True while an antivirus is known to have stopped the sharing program (<see cref="NoteProgramBlocked"/>).</summary>
