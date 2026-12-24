@@ -65,6 +65,12 @@ public enum HostEvent
     /// <summary>"host: how much of the data limit is used is not known any more: sharing waits until it is started".</summary>
     PausedForLostTotals,
 
+    /// <summary>"host: the totals could not be saved for 5m0s, with a data cap set: paused until they are".</summary>
+    PausedUntilSaved,
+
+    /// <summary>"host: sharing no longer waits for the totals to be saved: resuming".</summary>
+    ResumedAfterSaving,
+
     /// <summary>"host: the data cap period or day started again (or the cap changed): resuming".</summary>
     ResumedAfterCap,
 
@@ -350,6 +356,8 @@ public static partial class SharingRecord
         "host: metered connection: paused" => HostEvent.PausedOnMetered,
         "host: how much of the data limit is used is not known any more: sharing waits until it is started" => HostEvent.PausedForLostTotals,
         "host: the data cap period or day started again (or the cap changed): resuming" => HostEvent.ResumedAfterCap,
+        "host: the totals could not be saved for 5m0s, with a data cap set: paused until they are" => HostEvent.PausedUntilSaved,
+        "host: sharing no longer waits for the totals to be saved: resuming" => HostEvent.ResumedAfterSaving,
         "host: stopping" => HostEvent.Stopping,
         "host: stopped" => HostEvent.Stopped,
         "host: logs are off: nothing more is written to the log or the crash log" => HostEvent.LogsOff,
@@ -531,6 +539,7 @@ public static partial class SharingRecord
         ProxyState.PausedOnMetered => "paused while the connection has limited data",
         ProxyState.PausedByCap => "paused because the data limit is reached",
         ProxyState.PausedForLostTotals => "paused because how much of the data limit is used is not known any more",
+        ProxyState.PausedUntilSaved => "paused because the data totals cannot be saved",
         ProxyState.Off => "switched off in its settings",
         ProxyState.Error => "something went wrong",
         _ => "in a state this version does not know",
@@ -551,6 +560,8 @@ public static partial class SharingRecord
         HostEvent.ResumedOffMetered => "continued because the connection no longer had limited data",
         HostEvent.PausedByCap => "paused because the data limit was reached",
         HostEvent.PausedForLostTotals => "paused because how much of the data limit is used was not known any more",
+        HostEvent.PausedUntilSaved => "paused because the data totals could not be saved",
+        HostEvent.ResumedAfterSaving => "continued: it no longer waited for the data totals to be saved",
         HostEvent.ResumedAfterCap => "continued because a new month or day of the data limit began, or the limit changed",
         HostEvent.Stopping => "the sharing program was asked to stop",
         HostEvent.Stopped => "the sharing program stopped",

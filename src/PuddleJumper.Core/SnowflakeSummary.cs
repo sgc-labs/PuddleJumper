@@ -60,6 +60,9 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// </summary>
     internal const string PausedByCapMore = "It continues at midnight, or when the next month starts.";
 
+    /// <summary>A data limit is set, and the totals could not be saved for some minutes (<see cref="ProxyState.PausedUntilSaved"/>). Each reason is one the sharing program meets (state.go).</summary>
+    internal const string PausedUntilSavedMore = "The data limit needs that count. The disk may be full, or another program may be using the file.";
+
     /// <summary>
     /// A pause at a data limit. The host reports one state for the month's limit and for the day's share of it ("Spread it across the month"), so
     /// the totals beside it decide, in the order of <c>CapHit</c> in snowflake\host\state.go: the month first, then the day's thirtieth, rounded down.
@@ -349,6 +352,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
             ProxyState.PausedOnMetered => new(SummaryLevel.Paused, "Paused", "This is a limited-data connection.") { More = PausedOnMeteredMore },
             ProxyState.PausedByCap => PausedByCap(reading),
             ProxyState.PausedForLostTotals => TotalsWereLost,
+            ProxyState.PausedUntilSaved => new(SummaryLevel.Warning, "Data count not saved", "Sharing continues once it can be saved.") { More = PausedUntilSavedMore },
             ProxyState.Off => SwitchedOff,
             ProxyState.Error => new(SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.")
             {

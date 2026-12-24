@@ -43,6 +43,8 @@ public sealed class SharingRecordTests
         Assert.Equal(HostEvent.ResumedOffMetered, SharingRecord.Read("host: not on a metered connection for 1m0s: resuming"));
         Assert.Equal(HostEvent.PausedByCap, SharingRecord.Read("host: data cap of 50 GB reached; paused until 2027-01-01 00:00"));
         Assert.Equal(HostEvent.PausedByCap, SharingRecord.Read("host: the day's share of the data cap (a thirtieth of 50 GB) is used; paused until 2026-12-16 00:00"));
+        Assert.Equal(HostEvent.PausedUntilSaved, SharingRecord.Read("host: the totals could not be saved for 5m0s, with a data cap set: paused until they are"));
+        Assert.Equal(HostEvent.ResumedAfterSaving, SharingRecord.Read("host: sharing no longer waits for the totals to be saved: resuming"));
         Assert.Equal(HostEvent.PausedForLostTotals, SharingRecord.Read("host: how much of the data limit is used is not known any more: sharing waits until it is started"));
         Assert.Equal(HostEvent.ResumedAfterCap, SharingRecord.Read("host: the data cap period or day started again (or the cap changed): resuming"));
         Assert.Equal(HostEvent.Stopping, SharingRecord.Read("host: stopping"));

@@ -624,6 +624,7 @@ public sealed class TrayHostTests
     [InlineData(ProxyState.PausedOnBattery)]
     [InlineData(ProxyState.PausedOnMetered)]
     [InlineData(ProxyState.PausedByCap)]
+    [InlineData(ProxyState.PausedUntilSaved)]
     public async Task AnAutomaticPauseCanBeStopped(ProxyState state)
     {
         using Rig rig = new Rig().Build();

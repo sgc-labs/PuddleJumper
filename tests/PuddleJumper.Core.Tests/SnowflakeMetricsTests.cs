@@ -86,6 +86,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [InlineData("paused_metered", ProxyState.PausedOnMetered)]
     [InlineData("paused_cap", ProxyState.PausedByCap)]
     [InlineData("paused_totals", ProxyState.PausedForLostTotals)]
+    [InlineData("paused_unsaved", ProxyState.PausedUntilSaved)]
     [InlineData("off", ProxyState.Off)]
     [InlineData("error", ProxyState.Error)]
     [InlineData("something_new", ProxyState.Unknown)]
@@ -463,7 +464,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [Fact]
     public void NoSentenceNamesAWindowsServiceOrTorJargon()
     {
-        foreach (string state in new[] { "starting", "running", "paused_user", "paused_battery", "paused_metered", "paused_cap", "paused_totals", "off", "error", "x" })
+        foreach (string state in new[] { "starting", "running", "paused_user", "paused_battery", "paused_metered", "paused_cap", "paused_totals", "paused_unsaved", "off", "error", "x" })
         {
             foreach (string replace in new[] { string.Empty, "sgc_snowflake_broker_ok 1|sgc_snowflake_broker_ok 0", "sgc_snowflake_bridge_ok 1|sgc_snowflake_bridge_ok 0", "type=\"open\"|type=\"strict\"" })
             {
@@ -495,7 +496,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         List<SnowflakeSummary> all = [SnowflakeSummary.Of(null), SnowflakeSummary.Looking, SnowflakeSummary.StartingUp, SnowflakeSummary.NotStaying, SnowflakeSummary.SharingWithoutNumbers, SnowflakeSummary.ProgramMissing, SnowflakeSummary.ProgramAndCopyMissing,
             SnowflakeSummary.NeedsPuttingRight, SnowflakeSummary.SwitchedOff, SnowflakeSummary.Stopped(new StopFound(true)), SnowflakeSummary.Stopped(new StopFound(false)), SnowflakeSummary.ReadyToStart.NeedingAnAdministrator(),
             SnowflakeSummary.WithNumbers(SnowflakeSummary.SharingWithoutNumbers, new SharedNumbers(DateTimeOffset.UtcNow, 8, 350, new DateOnly(2026, 12, 1), 44, 4600) { ServersAnswered = false })];
-        foreach (string state in new[] { "starting", "running", "paused_user", "paused_battery", "paused_metered", "paused_cap", "paused_totals", "off", "error", "x" })
+        foreach (string state in new[] { "starting", "running", "paused_user", "paused_battery", "paused_metered", "paused_cap", "paused_totals", "paused_unsaved", "off", "error", "x" })
         {
             foreach (string replace in new[] { string.Empty, "sgc_snowflake_broker_ok 1|sgc_snowflake_broker_ok 0", "sgc_snowflake_bridge_ok 1|sgc_snowflake_bridge_ok 0", "type=\"open\"|type=\"strict\"", "sgc_snowflake_clients 3|sgc_snowflake_clients 0" })
             {
@@ -520,6 +521,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [InlineData("paused_battery", SummaryLevel.Paused, "Paused on battery")]
     [InlineData("paused_metered", SummaryLevel.Paused, "Paused")]
     [InlineData("paused_cap", SummaryLevel.Paused, "Paused for now")]
+    [InlineData("paused_unsaved", SummaryLevel.Warning, "Data count not saved")]
     [InlineData("paused_totals", SummaryLevel.Warning, "The data count was lost")]   // never that the limit is reached
     [InlineData("off", SummaryLevel.Paused, "Switched off")]
     [InlineData("error", SummaryLevel.Problem, "Something went wrong")]
