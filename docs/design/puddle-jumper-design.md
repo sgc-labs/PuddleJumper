@@ -34,7 +34,7 @@ Calm, capable and kind: a well made piece of infrastructure, not a toy and not a
 1. **The title bar.** The app's mark and the window's name on the left, the window's buttons on the right (section 12).
 2. **The emblem.** A disc with a shape in it, so the state is a shape as well as a colour. While it works a thin blue ring surrounds it. The ring is one colour: a ring split in blue and orange reads as another well-known pair of rings.
 3. **The page.** Pale grey or near black, with cards.
-4. **A banner,** only in About: the title bar's colour carried on down behind the large mark, with a few faint stars. It is the one place for decoration.
+4. **A banner,** only for About: the title bar's colour carried on down behind the large mark, with a few faint stars. It is the one place for decoration.
 
 The shared library holds no app's mark. Each app passes its own to the title bar (`WindowBar.Give`) and to About's banner (`BrandHeader.Mark`).
 
