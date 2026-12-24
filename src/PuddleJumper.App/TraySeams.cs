@@ -128,7 +128,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
         _icon.TrayLeftMouseUp += (_, _) => _keys.Click();
         _icon.TrayKeyboardKeySelect += (_, _) => _keys.Select();
         _icon.TrayKeyboardContextMenu += (_, _) => _keys.Menu();
-        _icon.TrayBalloonTipClicked += (_, _) => Clicked?.Invoke();   // what a notification tells of is in the window
+        _icon.TrayBalloonTipClicked += (_, _) => _keys.Notice();   // what a notification tells of is in the window
         _icon.PreviewTrayContextMenuOpen += (_, e) =>
         {
             if (!_keys.MenuOpens()) { e.Handled = true; return; }   // the same press again

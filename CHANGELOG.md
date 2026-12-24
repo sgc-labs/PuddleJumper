@@ -48,6 +48,7 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 - A press on the main window's button could be lost while Settings opened
 - The tray menu did not answer the keyboard after a right click
 - Enter, Space and Shift+F10 did nothing on the tray icon in Windows 10
+- A right click on the tray icon could open the window, not the menu, in Windows 10
 - "Updated to" could show after the same version was installed again
 - About could open higher than where it was left
 
