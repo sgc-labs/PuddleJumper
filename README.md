@@ -79,6 +79,6 @@ dotnet build PuddleJumper.sln -c Release
 
 ## Licence
 
-[GPL-3.0-or-later](LICENSE), with no warranty. [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) lists the software it uses.
+[GPL-3.0-or-later](LICENSE), with no warranty. An [extra permission](LICENSE-EXCEPTION.md) allows shipping it with Microsoft's .NET files. [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) lists the software it uses.
 
 The licence covers the code, not the name Puddle Jumper or its logo: give a changed version its own. Tor is a trademark of [The Tor Project](https://www.torproject.org/), Inc.

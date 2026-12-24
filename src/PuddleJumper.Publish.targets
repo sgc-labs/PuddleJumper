@@ -18,7 +18,8 @@
            snowflake\LICENSE-snowflake.txt            the proxy library's licence
            snowflake\geoip, snowflake\geoip6,         Tor's country lists and their notice, only when assets\geoip holds an approved pair
            snowflake\geoip-NOTICE.txt                 and the proxy program is in the layout (all copied by this file, below)
-           LICENSE, THIRD-PARTY-NOTICES.md            the GPL and everyone else's licences (copied by PuddleJumper.App.csproj)
+           LICENSE, LICENSE-EXCEPTION.md              the GPL and its extra permission for Microsoft's .NET files (copied by PuddleJumper.App.csproj)
+           THIRD-PARTY-NOTICES.md                     everyone else's licences (copied by PuddleJumper.App.csproj)
            THIRD-PARTY-NOTICES-dotnet.txt             the licences inside .NET's runtime, from the runtime pack the program was published with
 
        Nothing is downloaded: the proxy program is the one snowflake\build.ps1 built and the hash check below proves it is that one.

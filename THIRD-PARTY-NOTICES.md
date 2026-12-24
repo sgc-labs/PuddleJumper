@@ -39,6 +39,8 @@ what the build actually contains.
     `Microsoft.DiaSymReader.Native.amd64.dll`, `PresentationNative_cor3.dll`, `vcruntime140_cor3.dll` and `wpfgfx_cor3.dll`;
   - under the [Windows SDK License](https://learn.microsoft.com/legal/windows-sdk/license): `D3DCompiler_47_cor3.dll`.
 
+  These files stay under Microsoft's terms. [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md) allows Puddle Jumper to be passed on with them.
+
 <pre>
 The MIT License (MIT)
 

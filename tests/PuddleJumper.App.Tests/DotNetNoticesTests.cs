@@ -66,6 +66,17 @@ public sealed class DotNetNoticesTests
     }
 
     [Fact]
+    public void ThePermissionIsTheFoundationsTextForTheLicencesTheNoticesName()
+    {
+        string text = Regex.Replace(File.ReadAllText(Repo.File("LICENSE-EXCEPTION.md")), @"[\s>]+", " ");
+        Assert.Contains("Additional permission under GNU GPL version 3 section 7 If you modify this Program, or any covered work, by linking or combining it with the .NET runtime"
+            + " and Windows Presentation Foundation (or modified versions of them), containing parts covered by the terms of the .NET Library License or the Windows SDK License,"
+            + " the licensors of this Program grant you additional permission to convey the resulting work. ", text, StringComparison.Ordinal);
+        Assert.All(DotNetFiles.NotMit.Values.Distinct(), licence => Assert.Contains(licence, text, StringComparison.Ordinal));
+        Assert.Contains("[LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md)", Section(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void NothingSaysThatAllOfDotNetIsUnderMit()
     {
         Assert.Contains("- **Licence:** MIT, below, for all but these, which\n  [Microsoft lists](https://github.com/dotnet/core/blob/main/license-information-windows.md):\n", Section(), StringComparison.Ordinal);

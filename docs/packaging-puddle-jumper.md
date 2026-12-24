@@ -39,7 +39,7 @@ Program Files\PuddleJumper\current\
   snowflake\sgc-snowflake.exe        the one sharing program this version may install
   snowflake\geoip, geoip6            Tor's country lists, with their notice
   snowflake\...                      the sharing program's licences
-  LICENSE, THIRD-PARTY-NOTICES.md, THIRD-PARTY-NOTICES-dotnet.txt
+  LICENSE, LICENSE-EXCEPTION.md, THIRD-PARTY-NOTICES.md, THIRD-PARTY-NOTICES-dotnet.txt
 ```
 
 The country lists are pinned by `assets\geoip\SHA256SUMS`: see [`geoip-lists.md`](geoip-lists.md).

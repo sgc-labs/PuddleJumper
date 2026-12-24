@@ -223,7 +223,7 @@ SmartScreen warns about the download ("Windows protected your PC"). Smart App Co
 
 ## Licences, hashes and support
 
-- **Licence:** GPL-3.0-or-later, with no warranty: [LICENSE](../LICENSE). Other software is in [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md). There is no SBOM file, and no export classification has been made.
+- **Licence:** GPL-3.0-or-later, with no warranty: [LICENSE](../LICENSE). An [extra permission](../LICENSE-EXCEPTION.md) allows shipping it with Microsoft's .NET files. Other software is in [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md). There is no SBOM file, and no export classification has been made.
 - **Hashes:** each release has `SHA256SUMS.txt`, with the setup program and the programs inside it. The sharing program is built twice, and both builds must match `snowflake/SHA256SUMS`. Setup itself has not been shown to be reproducible.
 - **Security problems:** in private, as [SECURITY.md](../SECURITY.md) says. The aim is an answer within a week.
 - **Support:** public issues, with no promised time and no contract. Until 1.0.0 only the newest release is supported.

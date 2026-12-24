@@ -103,6 +103,7 @@ public static class PackFacts
         @"snowflake\THIRD-PARTY-NOTICES.txt",
         @"snowflake\LICENSE-snowflake.txt",
         "LICENSE",
+        "LICENSE-EXCEPTION.md",
         "THIRD-PARTY-NOTICES.md",
         "THIRD-PARTY-NOTICES-dotnet.txt",
         .. RuntimeLayoutFiles,

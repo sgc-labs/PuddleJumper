@@ -160,7 +160,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     public void InstallFolderHasProgramsProxyAndLicences()
     {
         string layout = fixture.Shipped;
-        foreach (string file in new[] { App, Helper, HelperProgram, "LICENSE", "THIRD-PARTY-NOTICES.md", "THIRD-PARTY-NOTICES-dotnet.txt", @"snowflake\sgc-snowflake.exe", @"snowflake\THIRD-PARTY-NOTICES.txt", @"snowflake\LICENSE-snowflake.txt" })
+        foreach (string file in new[] { App, Helper, HelperProgram, "LICENSE", "LICENSE-EXCEPTION.md", "THIRD-PARTY-NOTICES.md", "THIRD-PARTY-NOTICES-dotnet.txt", @"snowflake\sgc-snowflake.exe", @"snowflake\THIRD-PARTY-NOTICES.txt", @"snowflake\LICENSE-snowflake.txt" })
         {
             Assert.True(File.Exists(Path.Combine(layout, file)), $"{file} is not in the publish folder; it holds: {string.Join(", ", Listing(layout))}");
         }
@@ -171,6 +171,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     {
         string layout = fixture.Shipped;
         Assert.Equal(File.ReadAllBytes(Repo.File("LICENSE")), File.ReadAllBytes(Path.Combine(layout, "LICENSE")));
+        Assert.Equal(File.ReadAllBytes(Repo.File("LICENSE-EXCEPTION.md")), File.ReadAllBytes(Path.Combine(layout, "LICENSE-EXCEPTION.md")));
         Assert.Contains("GNU GENERAL PUBLIC LICENSE", File.ReadAllText(Path.Combine(layout, "LICENSE")), StringComparison.Ordinal);
         Assert.Equal(File.ReadAllBytes(Repo.File("THIRD-PARTY-NOTICES.md")), File.ReadAllBytes(Path.Combine(layout, "THIRD-PARTY-NOTICES.md")));
         Assert.Equal(File.ReadAllBytes(Repo.File("snowflake/LICENSE-snowflake.txt")), File.ReadAllBytes(Path.Combine(layout, "snowflake", "LICENSE-snowflake.txt")));

@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <None Include="..\..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="..\..\LICENSE-EXCEPTION.md" Link="LICENSE-EXCEPTION.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <!-- the tray marks' pixel maps, as drawn: assets\logo-pj\tray-spec.md. Embedded (no pack: address) so they load with or without an Application. -->
     <EmbeddedResource Include="..\..\assets\logo-pj\src\map-16.txt" LogicalName="PuddleJumper.maps.map-16.txt" />
