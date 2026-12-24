@@ -191,6 +191,15 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     }
 
     [Fact]
+    public void EveryProgramAndLibraryOfOursHasTheReleasesFileVersion()
+    {
+        Assert.Empty(PjPack.PackPlan.FileVersionProblems(fixture.Shipped, CurrentVersion.Number));
+        string[] ours = ["PuddleJumper.App.dll", "PuddleJumper.Core.dll", "Sgc.Core.dll", "Sgc.Shell.dll"];
+        IReadOnlyList<string> asAnother = PjPack.PackPlan.FileVersionProblems(fixture.Shipped, "99.0.0");
+        Assert.All(ours, file => Assert.Contains(asAnother, problem => problem.StartsWith(file + " ", StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public void EachFileIsInADepsListOrIsAProgramOrLicenceOfOurs()
     {
         // one shared copy of .NET: the runtime, WPF and the libraries are loose files beside the programs. Nothing else may be: a file

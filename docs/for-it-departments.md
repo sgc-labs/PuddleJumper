@@ -178,6 +178,7 @@ A switch it does not know is ignored.
 | 0 | done |
 | 3010 | done, and Windows needs a restart to finish |
 | 3017 | failed, and a restart is needed |
+| 350 | an earlier change still needs a restart; nothing changed |
 | 1602 | cancelled, or permission was refused |
 | 1638 | a newer version is installed; nothing changed |
 | 1150, or `0x8007047E` | this Windows is too old or lacks updates; nothing changed |

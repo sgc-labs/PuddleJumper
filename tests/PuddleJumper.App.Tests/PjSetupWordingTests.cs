@@ -29,8 +29,8 @@ public sealed partial class PjSetupWordingTests
     private static readonly string[] OneLeft = [LeftFolder], BothLeft = [LeftFolder, LeftKept];
 
     private static IEnumerable<SetupPage> PagesOf(SetupWords w) =>
-        new[] { w.Checking, w.Install, w.Update, w.Repair, w.Remove, w.Cancelled, w.RemoveCancelled, w.NewerInstalled, w.WindowsUpdates, w.WindowsTooOld, w.WindowFailed, w.FrameworkNeeded }
-            .Concat(w.Working.Values).Concat(w.Done.Values).Concat(w.Failed.Values).Concat(w.CancelledMidJob.Values).Concat(w.FailedMidJob.Values).Concat(w.Blocked.Values).Concat(w.Busy.Values).Concat(w.RestartNeeded.Values);
+        new[] { w.Checking, w.Install, w.Update, w.Repair, w.Remove, w.Cancelled, w.RemoveCancelled, w.NewerInstalled, w.WindowsUpdates, w.WindowsTooOld, w.RestartFirst, w.WindowFailed, w.FrameworkNeeded }
+            .Concat(w.Working.Values).Concat(w.Done.Values).Concat(w.Failed.Values).Concat(w.CancelledMidJob.Values).Concat(w.FailedMidJob.Values).Concat(w.Blocked.Values).Concat(w.Busy.Values).Concat(w.RestartNeeded.Values).Concat(w.FilesLost.Values);
 
     /// <summary>Every screen the window can show, with its budget of words on show as it opens (the band's name and the buttons included).</summary>
     public static TheoryData<SetupStep, SetupJob, SetupRefusal, int> Screens() => new()
@@ -56,6 +56,7 @@ public sealed partial class PjSetupWordingTests
         { SetupStep.Cancelled, SetupJob.Remove, SetupRefusal.None, 8 },   // before its package began: nothing was changed
         { SetupStep.Refused, SetupJob.Install, SetupRefusal.NewerInstalled, 12 },
         { SetupStep.Refused, SetupJob.Install, SetupRefusal.WindowsUpdates, 19 },
+        { SetupStep.Refused, SetupJob.Install, SetupRefusal.RestartFirst, 12 },
         { SetupStep.Refused, SetupJob.Install, SetupRefusal.WindowsTooOld, 22 },   // names the oldest Windows 10 it runs on (version 1607): an older Windows 10 is Windows 10
     };
 
@@ -590,16 +591,32 @@ public sealed partial class PjSetupWordingTests
     }
 
     [Theory]
-    [InlineData(SetupJob.Install, 14)]
-    [InlineData(SetupJob.Update, 14)]
-    [InlineData(SetupJob.Repair, 14)]
-    [InlineData(SetupJob.Remove, 10)]
-    public void ARestartNeededKeepsToItsWordBudget(SetupJob job, int budget) => Sta.Run(() =>
+    [InlineData(SetupJob.Install, "installation", false)]
+    [InlineData(SetupJob.Update, "update", true)]
+    [InlineData(SetupJob.Repair, "repair", true)]
+    public void AJobWhoseFilesTheRestartTakesDidNotFinishAndSaysHowToGetThemBack(SetupJob job, string noun, bool hadSettings)
+    {
+        SetupPage page = SetupScreens.For(SetupStep.Done, job, SetupRefusal.None, W, restartRequired: true, filesLost: true).Page;
+        Assert.Equal($"The {noun} did not finish", page.Headline);
+        Assert.Equal("Restart this PC, then install Puddle Jumper again.", page.Line);
+        Assert.Equal("Download it at github.com/sgc-labs/PuddleJumper/releases.", page.Facts[0]);
+        Assert.Equal(hadSettings, page.Facts.Contains("Its settings and totals are kept."));
+    }
+
+    [Theory]
+    [InlineData(SetupJob.Install, false, 14)]
+    [InlineData(SetupJob.Update, false, 14)]
+    [InlineData(SetupJob.Repair, false, 14)]
+    [InlineData(SetupJob.Remove, false, 10)]
+    [InlineData(SetupJob.Install, true, 21)]
+    [InlineData(SetupJob.Update, true, 27)]
+    [InlineData(SetupJob.Repair, true, 27)]
+    public void ARestartNeededKeepsToItsWordBudget(SetupJob job, bool filesLost, int budget) => Sta.Run(() =>
     {
         SetupWindow w = new(PjSetup.SetupWording.Facts);
         try
         {
-            w.Present(SetupScreens.For(SetupStep.Done, job, SetupRefusal.None, W, SetupFlow.RestartRequired, restartRequired: true));
+            w.Present(SetupScreens.For(SetupStep.Done, job, SetupRefusal.None, W, SetupFlow.RestartRequired, restartRequired: true, filesLost: filesLost));
             Looks.ShowOutOfSight(w);
             Looks.Settle(w);
             int shown = Design.WordBudgetTests.Words((FrameworkElement)w.Content);

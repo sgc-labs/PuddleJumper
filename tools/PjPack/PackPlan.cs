@@ -248,8 +248,30 @@ public static partial class PackPlan
         {
             problems.Add($"{PackFacts.MainExe} was built as version {built}, not {request.Version}: publish again, or pack the version it was built as.");
         }
+        problems.AddRange(FileVersionProblems(request.PublishDir, request.Version));
         return problems;
     }
+
+    /// <summary>
+    /// Which programs and libraries of ours beside the app carry another file version than the release. Windows Installer tells two files of one name
+    /// apart by it, so an equal number on a changed file could keep the old one.
+    /// </summary>
+    public static IReadOnlyList<string> FileVersionProblems(string publishDir, string version)
+    {
+        List<string> problems = [];
+        foreach (string path in Directory.EnumerateFiles(publishDir).Where(IsProgramOrLibrary))
+        {
+            FileVersionInfo info = FileVersionInfo.GetVersionInfo(path);
+            if (info.CompanyName == PackFacts.Authors && info.FileVersion != version + ".0")
+            {
+                problems.Add($"{Path.GetFileName(path)} has the file version {info.FileVersion}, not {version}.0: publish again.");
+            }
+        }
+        return problems;
+    }
+
+    private static bool IsProgramOrLibrary(string path) =>
+        path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// What is wrong with the shared .NET the two programs run on, each as one plain sentence; empty when the folder is what a release publish makes. The

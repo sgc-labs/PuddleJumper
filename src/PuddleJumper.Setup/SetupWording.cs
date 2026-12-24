@@ -178,6 +178,13 @@ internal static class SetupWording
         WindowsTooOld = Page("Puddle Jumper needs a newer Windows", "It needs Windows 10 version 1607 or later.",
             [NothingChanged],
             ["If this is Windows 10, install all its updates first."]),
+        RestartFirst = Page("Restart this PC first", "Then try again."),
+        FilesLost = new Dictionary<SetupJob, SetupPage>
+        {
+            [SetupJob.Install] = Page("The installation did not finish", InstallAgain, [GetIt]),
+            [SetupJob.Update] = Page("The update did not finish", InstallAgain, [GetIt, Kept]),
+            [SetupJob.Repair] = Page("The repair did not finish", InstallAgain, [GetIt, Kept]),
+        },
         Preparing = "Getting ready",
         CancelButton = "Cancel",
         CloseButton = "Close",
@@ -241,6 +248,12 @@ internal static class SetupWording
     private const string BlockedReason = "Windows did not let it start (error {code}).";
 
     private const string Retry = "Restart this PC, then try again.";
+
+    private const string InstallAgain = "Restart this PC, then install Puddle Jumper again.";
+
+    private const string GetIt = "Download it at github.com/sgc-labs/PuddleJumper/releases.";
+
+    private const string Kept = "Its settings and totals are kept.";
 
     private static string Refused(string verb) =>
         "This PC's settings refused permission. Ask an administrator of this PC to " + verb + " Puddle Jumper.";

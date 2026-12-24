@@ -84,6 +84,16 @@ public sealed class PjPackPlanTests : IDisposable
         Assert.NotEmpty(PackPlan.PublishProblems(request));
     }
 
+    [Fact]
+    public void ALibraryWithAnotherFileVersionIsNotPacked()
+    {
+        const string packed = "99.0.0";
+        PackRequest request = Request("other-file-version", packed);
+        string library = typeof(PuddleJumper.App.AboutWindow).Assembly.Location;
+        File.Copy(library, Path.Combine(request.PublishDir, "Sgc.Core.dll"), overwrite: true);
+        Assert.Contains($"Sgc.Core.dll has the file version {CurrentVersion.Number}.0, not {packed}.0: publish again.", PackPlan.PublishProblems(request));
+    }
+
     [Theory]
     [InlineData(@"snowflake\sgc-snowflake.exe")]
     [InlineData(PackFacts.HelperProgram)]
