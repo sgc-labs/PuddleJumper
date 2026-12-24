@@ -50,6 +50,7 @@ internal sealed partial class FakePc : IProxyStop, IProxyTotals, IProxyKept
     {
         Log.Add("kept forget");
         if (FailForget) { throw new IOException("in use"); }
+        if (LeftEmpty) { throw new UnsafePathException("the folder above can be changed by Users"); }
         SavedBeside = null;
     }
 

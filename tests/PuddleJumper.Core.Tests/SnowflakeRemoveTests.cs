@@ -168,6 +168,194 @@ public sealed class SnowflakeRemoveTests
         Assert.Equal(ElevatedRunner.CouldNotFinish, r.Reason);
     }
 
+    // ---- one thing that stays leaves nothing else behind
+
+    /// <summary>Everything a removal takes, and what is kept beside the folder.</summary>
+    private static async Task<(FakePc Pc, FakeHomeNetworkBlocks Blocks, SnowflakeRemove Remove)> WithEverythingAsync()
+    {
+        FakePc pc = await WithProxyAsync();
+        WithLimit(pc);
+        pc.SavedBeside = [1];
+        FakeHomeNetworkBlocks blocks = new();
+        blocks.Rules[SnowflakeProxy.HomeNetworkBlockName(Service)] = Path.Combine(Root, SnowflakeLayout.ExeName);
+        return (pc, blocks, new SnowflakeRemove(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, pc, blocks, pc, pc));
+    }
+
+    private static readonly string[] Everything = ["service", "source", "limit", "folder", "kept", "rule"];
+
+    private static string[] Left(FakePc pc, FakeHomeNetworkBlocks blocks)
+    {
+        bool[] there = [pc.ServiceState is not null, pc.Source != EventSourceKind.None, pc.Limits.Count != 0, pc.FolderRoot is not null, pc.SavedBeside is not null, blocks.Rules.Count != 0];
+        return [.. Everything.Where((_, i) => there[i])];
+    }
+
+    private static Task<ElevatedResult> RunAsync(SnowflakeRemove remove) =>
+        ElevatedRunner.RunAsync(remove, new ElevatedRequest(SnowflakeRemove.OperationName, FakePc.NoArguments, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+
+    [Theory]
+    [InlineData("nothing")]
+    [InlineData("source", "source")]
+    [InlineData("limit", "limit")]
+    [InlineData("limit not found out", "limit")]
+    [InlineData("folder", "folder")]
+    [InlineData("kept", "kept")]
+    [InlineData("folder and kept", "folder", "kept")]
+    [InlineData("rule", "rule")]
+    public async Task AStepThatFailsLeavesOnlyItsOwn(string failing, params string[] left)
+    {
+        (FakePc pc, FakeHomeNetworkBlocks blocks, SnowflakeRemove remove) = await WithEverythingAsync();
+        switch (failing)
+        {
+            case "source": pc.RemoveSourceFault = new UnauthorizedAccessException("no"); break;
+            case "limit": pc.FailRemoveLimit = true; break;
+            case "limit not found out": pc.FindLimitFault = new System.Management.ManagementException(); break;
+            case "folder": pc.FailRemoveFolder = true; break;
+            case "kept": pc.FailForget = true; break;
+            case "folder and kept": (pc.FailRemoveFolder, pc.FailForget) = (true, true); break;
+            case "rule": blocks.RemoveRefused = true; break;
+            default: break;
+        }
+        ElevatedResult r = await RunAsync(remove);
+        Assert.Equal(left, Left(pc, blocks));
+        Assert.Equal((left.Length == 0, left.Length == 0 ? null : ElevatedRunner.CouldNotFinish), (r.Done, r.Reason));
+        Assert.True(remove.AppCanGo);   // none of these keeps the app
+    }
+
+    /// <summary>
+    /// A service that is still there keeps everything else: its folder's place could be taken by any account, whose program the service would then run,
+    /// and Windows Installer most likely keeps the app.
+    /// </summary>
+    [Theory]
+    [InlineData("stop")]
+    [InlineData("delete")]
+    public async Task AServiceThatStaysKeepsAllTheRest(string refused)
+    {
+        (FakePc pc, FakeHomeNetworkBlocks blocks, SnowflakeRemove remove) = await WithEverythingAsync();
+        pc.ServiceRecord = RegistryServiceRecords.RecordValue;
+        string? start = pc.StartType;
+        pc.FailCommand = refused;
+        ElevatedResult r = await RunAsync(remove);
+        Assert.Equal(start, pc.StartType);   // the app may stay, with sharing as it was
+        Assert.Equal((false, ElevatedRunner.CouldNotFinish), (r.Done, r.Reason));
+        Assert.Equal(Everything, Left(pc, blocks));
+        Assert.Equal(refused == "delete", pc.Log.Contains("sc delete"));   // one that would not stop is not marked for deletion: it could not be started again if the app stays
+        Assert.False(remove.AppCanGo);
+
+        pc.FailCommand = null;
+        Assert.True((await RunAsync(remove)).Done);   // and the next removal takes it all
+        Assert.Empty(Left(pc, blocks));
+        Assert.True(remove.AppCanGo);
+    }
+
+    [Theory]
+    [InlineData(true, true, "delayed-auto")]
+    [InlineData(true, false, "delayed-auto")]
+    [InlineData(false, false, "disabled")]   // no record on the service: Windows Installer leaves it and takes the app, so nothing could stop it once Windows starts it
+    public async Task AServiceThatStaysStartsWithWindowsOnlyWhereTheAppMayStayToo(bool record, bool saidToHaveFailed, string after)
+    {
+        (FakePc pc, _, SnowflakeRemove remove) = await WithEverythingAsync();
+        Assert.Equal("delayed-auto", pc.StartType);
+        pc.ServiceRecord = record ? RegistryServiceRecords.RecordValue : null;
+        pc.FailCommand = "stop";
+        pc.FailsAfterSwitchingOff = saidToHaveFailed;
+        Assert.False((await RunAsync(remove)).Done);
+        Assert.Equal((after, !record), (pc.StartType, remove.AppCanGo));
+    }
+
+    /// <summary>Everyone may start it, so nobody can once it is being stopped.</summary>
+    [Fact]
+    public async Task TheServiceIsSwitchedOffBeforeItIsStopped()
+    {
+        (FakePc pc, _, SnowflakeRemove remove) = await WithEverythingAsync();
+        Assert.True((await RunAsync(remove)).Done);
+        Assert.Equal("disabled", pc.StartType);
+        Assert.InRange(pc.Log.IndexOf("sc config"), 0, pc.Log.IndexOf("sc stop"));
+    }
+
+    [Fact]
+    public async Task AServiceStartedBetweenItsStopAndItsDeletionIsStoppedAgain()
+    {
+        (FakePc pc, FakeHomeNetworkBlocks blocks, SnowflakeRemove remove) = await WithEverythingAsync();
+        (pc.StartedBeforeItsDeletion, pc.FailCommand) = (true, "config");   // Windows would not switch it off
+        Assert.True((await RunAsync(remove)).Done);
+        Assert.Empty(Left(pc, blocks));
+        Assert.Equal(2, pc.Log.Count(l => l == "sc stop"));
+        Assert.True(pc.Log.LastIndexOf("sc stop") < pc.Log.IndexOf("folder remove"));
+    }
+
+    [Fact]
+    public async Task WhetherTheAppCanGoIsNotSaidBeforeTheServiceIsLookedAt()
+    {
+        (_, _, SnowflakeRemove remove) = await WithEverythingAsync();
+        Assert.False(remove.AppCanGo);
+
+        SnowflakeRemove nothing = Remove(new FakePc());
+        _ = await RunAsync(nothing);
+        Assert.True(nothing.AppCanGo);
+
+        FakePc pc = await WithProxyAsync();
+        pc.Folder![SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes(ChappaaisMarker);
+        SnowflakeRemove another = Remove(pc);
+        Assert.False((await RunAsync(another)).Done);
+        Assert.True(another.AppCanGo);   // another app's sharing stays, and does not keep Puddle Jumper
+    }
+
+    /// <summary>Windows Installer stops the service only where our record is on it, and then keeps the app when it cannot. A run that leaves such a service, for whatever reason, says so.</summary>
+    [Theory]
+    [InlineData("others can change the folder")]
+    [InlineData("the marker is held")]
+    [InlineData("the service would not stop")]
+    [InlineData("Windows does not answer")]
+    public async Task OurServiceLeftThereMayKeepTheApp(string why)
+    {
+        foreach (string? record in new[] { RegistryServiceRecords.RecordValue, null })
+        {
+            (FakePc pc, _, SnowflakeRemove remove) = await WithEverythingAsync();
+            pc.ServiceRecord = record;
+            switch (why)
+            {
+                case "others can change the folder": pc.FolderUnsafe = "the folder can be changed by Users"; break;
+                case "the marker is held": pc.HeldFile = "marker"; break;
+                case "the service would not stop": pc.FailCommand = "stop"; break;
+                default: pc.QueryRefused = 5; break;
+            }
+            Assert.False((await RunAsync(remove)).Done);
+            Assert.NotNull(pc.ServiceState);
+            Assert.Equal(record is null && why != "Windows does not answer", remove.AppCanGo);
+        }
+    }
+
+    [Fact]
+    public async Task AMarkerHeldForAMomentIsWaitedFor()
+    {
+        FakePc pc = await WithProxyAsync();
+        pc.HeldFile = "marker";
+        int waits = 0;
+        SnowflakeRemove remove = new(pc, pc, pc, Root, Service, (_, _) =>
+        {
+            if (++waits == 2) { pc.HeldFile = null; }
+            return Task.CompletedTask;
+        }, pc, records: pc);
+        Assert.True((await RunAsync(remove)).Done);
+        Assert.Null(pc.FolderRoot);
+    }
+
+    /// <summary>The proxy's folder was deleted by hand, and another account made an empty one there: it is left, and the rest goes.</summary>
+    [Theory]
+    [InlineData(RegistryServiceRecords.RecordValue, true)]
+    [InlineData(null, false)]   // nothing proves the service ours, so it is left whole
+    public async Task AnEmptyFolderOfAnotherAccountHoldsNothingUp(string? record, bool goes)
+    {
+        (FakePc pc, FakeHomeNetworkBlocks blocks, SnowflakeRemove remove) = await WithEverythingAsync();
+        pc.Folder!.Clear();
+        pc.SavedBeside = null;   // it would be in a folder of that account's too
+        (pc.LeftEmpty, pc.FolderUnsafe, pc.ServiceRecord) = (true, "the folder can be changed by Users", record);
+        ElevatedResult r = await RunAsync(remove);
+        Assert.Equal(goes, r.Done);
+        Assert.Equal(goes ? ["folder"] : Everything.Where(e => e != "kept"), Left(pc, blocks));
+        Assert.DoesNotContain("folder remove", pc.Log);
+    }
+
     // ---- only what Puddle Jumper is proved to have set up is removed
 
     /// <summary>What Chappa'ai's script and Puddle Jumper both wrote before the marker named the app.</summary>
@@ -361,9 +549,7 @@ public sealed class SnowflakeRemoveTests
         openFolder.FolderUnsafe = "the folder can be changed by Users";
         FakePc otherMarker = await WithProxyAsync();
         otherMarker.Folder![SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes("service=SomethingElse\r\nkind=snowflake\r\napp=PuddleJumper\r\n");
-        FakePc otherLimit = await WithProxyAsync();
-        otherLimit.Limits[SnowflakeProxy.SpeedLimitName(Service)] = new SpeedLimit(@"C:\Other\other.exe", 1_000_000);
-        foreach ((FakePc pc, ElevatedWhy why) in new[] { (otherProgram, ElevatedWhy.NotThisProxy), (openFolder, ElevatedWhy.FolderNotSafe), (otherMarker, ElevatedWhy.NotThisProxy), (otherLimit, ElevatedWhy.NotThisProxy) })
+        foreach ((FakePc pc, ElevatedWhy why) in new[] { (otherProgram, ElevatedWhy.NotThisProxy), (openFolder, ElevatedWhy.FolderNotSafe), (otherMarker, ElevatedWhy.NotThisProxy) })
         {
             ElevatedResult r = await RunAsync(pc);
             Assert.Equal(why, r.Why);

@@ -495,7 +495,7 @@ public sealed class SnowflakeSpeedLimitTests
     {
         FakePc pc = await WithOldLimitAsync(5);
         pc.FindLimitFault = new System.Management.ManagementException();
-        Assert.True((await RunAsync(Remove(pc))).Done);
+        Assert.Equal(ElevatedRunner.CouldNotFinish, (await RunAsync(Remove(pc))).Reason);   // it may be there still, and the log says so
         Assert.Null(pc.ServiceState);
         Assert.Null(pc.FolderRoot);
         Assert.DoesNotContain("limit-remove", pc.Log);   // one that could not be looked at is not touched
@@ -510,7 +510,7 @@ public sealed class SnowflakeSpeedLimitTests
     {
         FakePc pc = await WithOldLimitAsync(5);
         (pc.FailRemoveLimit, pc.RemoveLimitFault) = (true, new System.Management.ManagementException());
-        Assert.True((await RunAsync(Remove(pc))).Done);
+        Assert.Equal(ElevatedRunner.CouldNotFinish, (await RunAsync(Remove(pc))).Reason);
         Assert.Null(pc.ServiceState);
         Assert.Null(pc.FolderRoot);   // the files go too: the service is gone by then
     }
@@ -524,15 +524,14 @@ public sealed class SnowflakeSpeedLimitTests
         Assert.Equal(counts, WindowsSpeedLimits.IsLookupFailure((Exception)Activator.CreateInstance(kind)!));
 
     [Fact]
-    public async Task RemovingStopsAtAnotherProgramsLimit()
+    public async Task RemovingLeavesAnotherProgramsLimitAndTakesTheRest()
     {
         FakePc pc = await WithProxyAsync(null);
         pc.Limits[Name] = Another;
-        ElevatedResult r = await RunAsync(Remove(pc));
-        Assert.False(r.Done);
-        Assert.Equal(ElevatedWhy.NotThisProxy, r.Why);
-        Assert.Equal("RUNNING", pc.ServiceState);
-        Assert.NotNull(pc.FolderRoot);
-        Assert.Single(pc.Limits);
+        Assert.True((await RunAsync(Remove(pc))).Done);
+        Assert.Null(pc.ServiceState);
+        Assert.Null(pc.FolderRoot);
+        Assert.Equal(Another, Assert.Single(pc.Limits).Value);
+        Assert.DoesNotContain("limit-remove", pc.Log);
     }
 }

@@ -246,11 +246,13 @@ public sealed class SnowflakeHomeNetworkBlockTests
     }
 
     [Fact]
-    public void ARemovalLiftsTheBlockLastOnceTheProgramIsGone()
+    public void ARemovalLiftsTheBlockOnceTheProgramHasStoppedAndItsFilesHadTheirTurn()
     {
         FakePc pc = new();
         List<string> says = [.. new SnowflakeRemove(pc, pc, pc, Root, Service, blocks: new FakeHomeNetworkBlocks()).Plan(FakePc.NoArguments).Select(s => s.Say)];
-        Assert.Equal("Removing the sharing program's home network rule", says[^1]);
+        int rule = says.IndexOf("Removing the sharing program's home network rule");
+        Assert.True(says.IndexOf("Stopping sharing and removing it from Windows") < says.IndexOf("Removing its files") && says.IndexOf("Removing its files") < rule);
+        Assert.Equal(rule + 1, says.IndexOf("Removing its record of what happens"));   // then what does no harm by staying
     }
 
     [Fact]
@@ -299,7 +301,7 @@ public sealed class SnowflakeHomeNetworkBlockTests
         FakeHomeNetworkBlocks blocks = new();
         Assert.True((await SetUpAsync(pc, blocks)).Done);
         blocks.NotAnswering = true;
-        Assert.True((await RemoveAsync(pc, blocks)).Done);
+        Assert.Equal(ElevatedRunner.CouldNotFinish, (await RemoveAsync(pc, blocks)).Reason);   // it may be there still, and the log says so
         Assert.Null(pc.ServiceState);
         Assert.Null(pc.FolderRoot);
     }
@@ -311,7 +313,7 @@ public sealed class SnowflakeHomeNetworkBlockTests
         FakeHomeNetworkBlocks blocks = new();
         Assert.True((await SetUpAsync(pc, blocks)).Done);
         blocks.RemoveRefused = true;
-        Assert.True((await RemoveAsync(pc, blocks)).Done);
+        Assert.Equal(ElevatedRunner.CouldNotFinish, (await RemoveAsync(pc, blocks)).Reason);
         Assert.Null(pc.ServiceState);
         Assert.Null(pc.FolderRoot);
         Assert.Equal(Exe, blocks.Rules[Name]);   // left: it names a program that is gone

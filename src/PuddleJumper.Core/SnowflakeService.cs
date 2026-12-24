@@ -195,4 +195,30 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
         // so removal need not wait. Each code counts only when sc.exe printed it.
         if (!r.Ok && !r.Said(NotFound) && !r.Said(MarkedForDeletion)) { throw new InvalidOperationException($"Removing the service {name} failed (sc.exe said {r.ExitCode})."); }
     }
+
+    /// <summary>
+    /// <see cref="DeleteAsync"/> for a removal: it ends with the service gone or never to run again. Everyone signed in may start it, so it is switched off before it is
+    /// stopped, and stopped again once it is marked for deletion.
+    /// </summary>
+    /// <param name="name">The service.</param>
+    /// <param name="backIfItStays">True to have it start as it did before when it stays: where the app may stay too. Otherwise it stays switched off.</param>
+    /// <param name="cancel">Ends the waits.</param>
+    /// <exception cref="InvalidOperationException">It would not stop, could not be deleted, or Windows would not say.</exception>
+    public async Task DeleteForGoodAsync(string name, bool backIfItStays, CancellationToken cancel)
+    {
+        string? was = Config(name, cancel)?.StartType;
+        bool switchOff = was is not (null or "disabled");
+        try
+        {
+            if (switchOff) { _ = await sc.RunAsync(SnowflakeServiceCommands.StartType(name, "disabled"), cancel).ConfigureAwait(false); }
+            await DeleteAsync(name, cancel).ConfigureAwait(false);
+            await StopAsync(name, cancel).ConfigureAwait(false);   // returns at once when it is gone or stopped
+        }
+        catch (Exception) when (switchOff && backIfItStays)   // also when Windows called the switch-off failed: it may have made it
+        {
+            try { _ = await sc.RunAsync(SnowflakeServiceCommands.StartType(name, was!), CancellationToken.None).ConfigureAwait(false); }
+            catch (Exception) { }   // the failure to tell of is the one above
+            throw;
+        }
+    }
 }

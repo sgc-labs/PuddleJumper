@@ -144,6 +144,7 @@ A separate network segment is the cautious place for such a PC.
 | `...\data\crash.log`, `crash.log.1` | crashes, about 1.3 MB at most together. The newest can hold addresses until the sharing program next starts |
 | `C:\Program Files\PuddleJumper\current\support\support.log` | what the helper did, 32 KB at most, with no names, paths or addresses. Every account can read it |
 | `%LOCALAPPDATA%\SGC Labs\Puddle Jumper\windows.json` | where that person left the app's windows |
+| `%LOCALAPPDATA%\SGC Labs\Puddle Jumper\Updates` | a new version's setup file, until soon after the update |
 | `%TEMP%\Puddle_Jumper_*.log` | setup's own logs, with the account name and the PC's name in them, in the Temp folder of the person who ran it |
 
 - Administrators, the service and the one account that sees the numbers can read the files in `ProgramData`. Every account can see whether it is sharing. The service's own registry key also shows them, once an hour, the connections and the data passed on, today and this month, and whether the Tor Project's servers answered. While sharing waits after a settings reset or lost totals, the key says which. The crash logs are for administrators and the service only. Only administrators, and the service in `data`, can change any of them.
@@ -189,7 +190,7 @@ A switch it does not know is ignored.
 - **An open app is closed first**, in every session, and ended if it does not answer. An update stops sharing for a moment and leaves it on or stopped as it was. If sharing was removed, an update sets it up again and leaves it stopped. A repair does not touch it. The app is not started again after a quiet run.
 - **Setup never restarts the PC.** It ends with 3010 when Windows needs a restart to finish.
 - **Removing** also stops and removes sharing, but only sharing that Puddle Jumper set up. If Windows cannot stop or remove it, the removal fails and Puddle Jumper stays: run it again. Sharing from 0.9.0 or older that was never updated can stay without a failure. If the rest of sharing could not all be removed, the removal still succeeds, and these can stay: `C:\ProgramData\SGC Labs\Snowflake`, with settings, totals and logs, `Snowflake.kept` beside it, the speed limit, the home network rule and the event log source. Install again, then remove again, and delete the folder if it is still there. A removal can take three minutes or more when another change to sharing is still running.
-- **A removal run as the system or as administrator leaves** each person's `windows.json`. Any removal leaves the registry values of accounts that are not signed in, and setup's own logs.
+- **A removal run as the system or as administrator leaves** each person's `windows.json`, and a setup file if an update was cut short. Any removal leaves the registry values of accounts that are not signed in, and setup's own logs.
 - **Tested** in virtual machines on Windows 10 22H2 and Windows 11, as the system account: install, repair, update and removal. Not tested: Intune, Configuration Manager, Group Policy and winget.
 
 ## Updates

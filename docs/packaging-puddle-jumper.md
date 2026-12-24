@@ -160,11 +160,11 @@ So an update also moves the people being helped in a quiet install that asks nob
 | `AppSearch` | `PJSHARINGAPP` and `PJSHARINGPROGRAM`: `SgcApp` and `ImagePath` in the service's own key |
 
 - Both steps run as the system, and only at a complete removal: not at an update, a repair or a reinstall.
-- **The helper goes first** and takes everything. The removal carries on whatever it returns. It has no rollback: a removal cancelled after it leaves the app without sharing.
+- **The helper goes first** and takes everything. The removal carries on whatever it returns. It has no rollback: a removal cancelled after it leaves the app without sharing. The service goes first, and when it cannot, nothing else is touched. After it, one thing that stays keeps nothing else. What each person chose goes last, and stays when the helper could not see the service gone: the app then most likely stays too.
 - **Windows Installer then stops and deletes the service** if it is still there, with no file of ours. If it cannot, the removal fails and the app stays.
 - When the helper could not run, the sharing folder and the network rules are left behind. Nothing uses them, and the next install takes them over.
 
-**What goes:** the service, its event log source, an earlier version's speed limit in Windows, the home network rule, `ProgramData\SGC Labs\Snowflake`, and `ProgramData\SGC Labs` when it is then empty. Also the sign-in entry and the app's other values, for every account that is signed in. Then `Program Files\PuddleJumper`.
+**What goes:** the service, its event log source, an earlier version's speed limit in Windows, the home network rule, `ProgramData\SGC Labs\Snowflake`, and `ProgramData\SGC Labs` when it is then empty. Also the sign-in entry and the app's other values, for every account that is signed in, unless the helper could not remove the service. Then `Program Files\PuddleJumper`.
 
 **What stays:** sharing that is not proven to be Puddle Jumper's. The helper goes by the folder's `sgc-setup.txt`, which must say `app=PuddleJumper`. A folder others can change, a link, or a service that runs another program makes it leave all as it is. Windows Installer goes by the service's own key, so it can remove the service where the helper left the folder. [`for-it-departments.md`](for-it-departments.md) says what a quiet removal leaves of a person's own.
 

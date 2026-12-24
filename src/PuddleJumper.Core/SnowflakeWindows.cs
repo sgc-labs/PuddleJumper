@@ -522,31 +522,69 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         }
     }
 
-    private static void RemoveNow(string root)
+    /// <summary>How deep the folder is walked file by file; below, <see cref="SafeFs.DeleteTree"/> stops at the first held file but overflows at no depth.</summary>
+    private const int MostFoldersDeep = 8;
+
+    /// <summary>One go at the folder. What cannot be deleted keeps only the marker, and is thrown at the end.</summary>
+    /// <param name="root">The proxy's folder.</param>
+    /// <param name="listed">For tests: called with each name before it is deleted.</param>
+    internal static void RemoveNow(string root, Action<string>? listed = null)
     {
         try
         {
-            using SafeNode folder = SafeFs.OpenRoot(root, directory: true, SafeAccess.Delete);
-            // Everything but the marker first: stopped part way, the folder still holds the marker that says whose it is.
-            foreach (SafeEntry entry in SafeFs.ListChildren(folder))
+            // Not opened to be deleted until it is empty: that is refused while another program has the folder itself open, and would keep all that is in it.
+            using (SafeNode folder = SafeFs.OpenRoot(root, directory: true))
             {
-                if (entry.Name.Equals(SnowflakeLayout.MarkerName, StringComparison.OrdinalIgnoreCase)) { continue; }
-                if (entry.IsDirectory && !entry.IsLink)
-                {
-                    using SafeNode child = SafeFs.OpenChild(folder, entry.Name, directory: true, SafeAccess.Delete);
-                    SafeFs.DeleteTree(child, includeSelf: true);
-                }
-                else
-                {
-                    SafeFs.DeleteChild(folder, entry.Name);   // a file, or a link taken away as a link
-                }
+                if (RemoveEach(folder, 0, listed) is { } left) { ExceptionDispatchInfo.Throw(left); }
             }
-            SafeFs.DeleteTree(folder, includeSelf: true);   // the marker, then the folder
+            using SafeNode last = SafeFs.OpenRoot(root, directory: true, SafeAccess.Delete);
+            SafeFs.DeleteTree(last, includeSelf: true);   // the marker, then the folder
         }
-        catch (Exception e) when (SafeFs.IsNotThere(e))
+        catch (Exception e) when (SafeFs.IsNotThere(e)) { }   // already gone
+    }
+
+    /// <summary>
+    /// Deletes what is in a folder, each thing by itself; at <paramref name="depth"/> 0 the marker is left. Null when all of it went, else the failure to tell of:
+    /// a link or an odd node before a file that waiting may free.
+    /// </summary>
+    private static Exception? RemoveEach(SafeNode folder, int depth, Action<string>? listed)
+    {
+        Exception? left = null;
+        foreach (SafeEntry entry in SafeFs.ListChildren(folder))
         {
-            // already gone
+            if (depth == 0 && entry.Name.Equals(SnowflakeLayout.MarkerName, StringComparison.OrdinalIgnoreCase)) { continue; }
+            listed?.Invoke(entry.Name);
+            try
+            {
+                if (!entry.IsDirectory || entry.IsLink)
+                {
+                    SafeFs.DeleteChild(folder, entry.Name);
+                    continue;
+                }
+                if (depth == MostFoldersDeep)
+                {
+                    using SafeNode deep = SafeFs.OpenChild(folder, entry.Name, directory: true, SafeAccess.Delete);
+                    SafeFs.DeleteTree(deep, includeSelf: true);
+                    continue;
+                }
+                using (SafeNode inner = SafeFs.OpenChild(folder, entry.Name, directory: true))
+                {
+                    if (RemoveEach(inner, depth + 1, listed) is { } within)
+                    {
+                        left = Worse(left, within);
+                        continue;
+                    }
+                }
+                SafeFs.DeleteChild(folder, entry.Name);
+            }
+            catch (Exception e) when (SafeFs.IsNotThere(e)) { }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { left = Worse(left, e); }
         }
+        return left;
+
+        static Exception Worse(Exception? before, Exception now) => before is null || Rank(now) > Rank(before) ? now : before;
+
+        static int Rank(Exception e) => e switch { UnsafePathException => 2, IOException => 1, _ => 0 };
     }
 }
 

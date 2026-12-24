@@ -838,6 +838,26 @@ public sealed class SnowflakeInstallTests
         OnlyTheFirstPersonSees(pc);
     }
 
+    /// <summary>The real removal and then the real set-up: a person who removed sharing with a file held is not told that settings were reset.</summary>
+    [Fact]
+    public async Task SetUpAfterARemovalThatMetAHeldFileIsAFirstOne()
+    {
+        FakePc pc = await WithDamagedSettingsAsync(text => text);
+        pc.TotalsFileHeld = true;
+        SnowflakeRemove remove = new(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, pc, records: pc, saved: pc);
+        ElevatedResult r = await ElevatedRunner.RunAsync(remove, new ElevatedRequest(SnowflakeRemove.OperationName, FakePc.NoArguments, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+        Assert.Equal(ElevatedRunner.CouldNotFinish, r.Reason);
+        Assert.Equal([SnowflakeLayout.MarkerName], pc.Folder!.Keys);   // the settings and the program are gone, and the marker says whose the rest is
+        Assert.Null(pc.ServiceState);
+
+        pc.TotalsFileHeld = false;
+        List<string> said = [];
+        Assert.True((await RunAsync(pc, said: said)).Done);
+        Assert.Equal(ProxyStop.NoTime, pc.StopContent);
+        Assert.DoesNotContain(SnowflakeInstall.ResetStep, said);
+        Assert.Equal(SnowflakeSetup.StartingSettings.CapGB, pc.Settings().CapGB);
+    }
+
     /// <summary>A removal takes the program first. With it still there the settings went some other way, and so may a data limit have.</summary>
     [Theory]
     [InlineData(SnowflakeLayout.ExeName)]
@@ -1028,6 +1048,43 @@ public sealed class SnowflakeInstallTests
         Assert.True(pc.Log.IndexOf("kept save") < pc.Log.IndexOf("folder remove"));
         Assert.True(pc.Log.IndexOf("sc start") < pc.Log.IndexOf("kept forget"));
         Assert.True(pc.Log.IndexOf("kept forget") < pc.Log.IndexOf("sc sdset"));   // before anyone else can start it
+        HasEverything(pc);
+    }
+
+    /// <summary>
+    /// Set-up clears a folder of ours the way a removal does, so its settings go though another file in it is held. They are saved beside it before each such time,
+    /// and the run after it has everything.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]   // the folder is cleared for the new one
+    [InlineData(true)]    // the new one is taken away again, as a later step failed
+    public async Task WhatIsKeptIsSavedBeforeAFolderWithAHeldFileIsCleared(bool inTheUndo)
+    {
+        FakePc pc = await ToBeMadeAgainAsync();
+        if (inTheUndo)
+        {
+            pc.FailCommand = "sdset";   // among the last steps: the folder is made and what was saved is put back
+            SnowflakeInstall install = Install(pc);
+            bool made = false;
+            ElevatedResult failed = await ElevatedRunner.RunAsync(install, new ElevatedRequest(install.Name, Args(), Guid.NewGuid().ToString("D")), p =>
+            {
+                made |= p.Say == SnowflakeSetup.StoppedStep;
+                pc.TotalsFileHeld = made;
+                return Task.CompletedTask;
+            }, CancellationToken.None);
+            Assert.False(failed.Done);
+            Assert.Equal(2, pc.SavedAtEachRemoval.Count);
+        }
+        else
+        {
+            pc.TotalsFileHeld = true;
+            Assert.False((await RunAsync(pc)).Done);
+        }
+        Assert.NotEmpty(pc.SavedAtEachRemoval);
+        Assert.DoesNotContain(false, pc.SavedAtEachRemoval);
+        Assert.False(pc.Folder!.ContainsKey(SnowflakeLayout.ConfName));
+        (pc.TotalsFileHeld, pc.FailCommand) = (false, null);
+        Assert.True((await RunAsync(pc)).Done);
         HasEverything(pc);
     }
 

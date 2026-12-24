@@ -105,7 +105,7 @@ public interface IProxyFiles
     bool IsUnfinished(string root) => false;
 
     /// <summary>
-    /// Deletes the folder and all in it, links as links, retrying a while: the proxy lets go of its files a moment after it stops.
+    /// Deletes the folder and all in it, links as links, retrying a while: the proxy lets go of its files a moment after it stops. A file that stays does not keep the others, and fails the call.
     /// The marker goes last, so a removal cut short leaves either the marker or an empty folder.
     /// </summary>
     Task RemoveAsync(string root, CancellationToken cancel);

@@ -78,6 +78,12 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
 
     public bool FailRemoveFolder { get; set; }
 
+    /// <summary>Another program holds the file of the totals, in the data folder, so the folder cannot go whole.</summary>
+    public bool TotalsFileHeld { get; set; }
+
+    /// <summary>For each time the folder was to be deleted, whether what is kept of it was saved beside it by then.</summary>
+    public List<bool> SavedAtEachRemoval { get; } = [];
+
     /// <summary>The folder above the proxy's (ProgramData\SGC Labs) is there; a setup that finds it missing makes it (see <see cref="Create(string, string, string, IReadOnlyDictionary{string, byte[]})"/>).</summary>
     public bool ParentFolderExists { get; set; } = true;
 
@@ -217,6 +223,11 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
                 if (!PauseNeverShows) { ServiceState = "PAUSED"; }
                 return Task.FromResult(new ScResult(0, "paused"));
             case "stop":
+                if (_markedWhileRunning)
+                {
+                    ServiceState = null;   // marked for deletion: it goes as it stops
+                    return Task.FromResult(new ScResult(0, "stopped"));
+                }
                 ServiceState = StopTakesQueries > 0 ? "STOP_PENDING" : "STOPPED";
                 (_stopQueriesLeft, _settlesTo) = (StopTakesQueries, "STOPPED");
                 if (StopTakesQueries == 0) { _runsFrom = SnowflakeLayout.ExeName; }
@@ -225,12 +236,14 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
             case "delete":
                 if (ServiceState is null) { return Task.FromResult(new ScResult(1060, OpenFailed)); }
                 if (DeleteExitCode is { } code) { return Task.FromResult(new ScResult(code, DeleteOutput ?? $"[SC] DeleteService FAILED {code}:\r\n\r\n{(code == 1072 ? "The specified service has been marked for deletion." : "Access is denied.")}\r\n\r\n")); }
-                ServiceState = null;
+                _markedWhileRunning = StartedBeforeItsDeletion;
+                ServiceState = _markedWhileRunning ? "RUNNING" : null;
                 ServiceRecord = null;   // Windows deletes the service's key, and the record and rules on it, with the service
                 Sddl = Original;
                 return Task.FromResult(new ScResult(0, "[SC] DeleteService SUCCESS"));
             case "config":
                 StartType = args[3];
+                if (FailsAfterSwitchingOff && args[3] == "disabled") { return Task.FromResult(new ScResult(-1, string.Empty)); }
                 if (FailsAfterStartingWithWindows && args[3] == "delayed-auto") { return Task.FromResult(new ScResult(5, "Access is denied.")); }
                 return Task.FromResult(new ScResult(0, "ok"));
             default:
@@ -247,9 +260,20 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
         if (SourceCreateFails) { throw new IOException("registry write failed"); }
     }
 
+    /// <summary>Windows switches the service off, and sc.exe is ended before it says so.</summary>
+    public bool FailsAfterSwitchingOff { get; set; }
+
+    /// <summary>Somebody starts the service between its stop and its deletion.</summary>
+    public bool StartedBeforeItsDeletion { get; set; }
+
+    private bool _markedWhileRunning;
+
+    public Exception? RemoveSourceFault { get; set; }
+
     public bool RemoveOwn(string name)
     {
         Log.Add("source remove");
+        if (RemoveSourceFault is { } fault) { throw fault; }
         if (Source != EventSourceKind.Own) { return false; }
         Source = EventSourceKind.None;
         return true;
@@ -269,7 +293,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     public void Create(string root, string serviceSid, string? userSid, IReadOnlyDictionary<string, byte[]> files)
     {
         Log.Add("folder create");
-        Unfinished = false;
+        (Unfinished, LeftEmpty) = (false, false);   // the one another account made is replaced
         if (ThrowOnCreateFolder) { throw new IOException("disk full"); }
         FolderReaderSid = userSid;
         ParentFolderExists = true;   // made if it was not there
@@ -326,7 +350,15 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     public Task RemoveAsync(string root, CancellationToken cancel)
     {
         Log.Add("folder remove");
+        SavedAtEachRemoval.Add(SavedBeside is not null);
         if (FailRemoveFolder) { throw new IOException("in use"); }
+        if (TotalsFileHeld && FolderRoot == root)
+        {
+            // as the real one: the file that is held stays, and the marker with it, and everything else goes
+            foreach (string file in Folder!.Keys.Where(k => k != SnowflakeLayout.MarkerName).ToList()) { _ = Folder.Remove(file); }
+            StopContent = null;
+            throw Held();
+        }
         if (FolderRoot == root) { FolderRoot = null; Folder = null; StopContent = null; Totals = []; }   // the stop file is in its data folder and goes with it
         return Task.CompletedTask;
     }

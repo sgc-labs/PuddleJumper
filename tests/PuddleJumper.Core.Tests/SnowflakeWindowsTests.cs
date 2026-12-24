@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.Diagnostics;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
@@ -418,6 +419,125 @@ public sealed class SnowflakeWindowsTests
         Assert.False(Directory.Exists(Path.Combine(root, "data")));
         await folder.RemoveAsync(root, CancellationToken.None);
         Assert.False(Directory.Exists(root));
+    }
+
+    /// <summary>A plain folder laid out as the proxy's, which this account may change.</summary>
+    private static string Laid(TestFolder temp)
+    {
+        string root = temp.MakeDirectory("proxy");
+        _ = Directory.CreateDirectory(Path.Combine(root, "data", "deeper"));
+        foreach (string file in new[] { SnowflakeLayout.MarkerName, SnowflakeLayout.ExeName, SnowflakeLayout.ConfName, @"data\a.log", @"data\state.json", @"data\z.log", @"data\deeper\one", @"data\deeper\two" })
+        {
+            File.WriteAllText(Path.Combine(root, file), file);
+        }
+        return root;
+    }
+
+    private static string[] FilesIn(string root) => [.. Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(root, f)).Order(StringComparer.Ordinal)];
+
+    /// <summary>A file that is held keeps itself and the marker, and nothing else; the next removal takes both.</summary>
+    [Theory]
+    [InlineData(@"data\state.json")]
+    [InlineData(@"data\deeper\one")]
+    [InlineData(@"data\deeper\two")]
+    [InlineData(SnowflakeLayout.ExeName)]
+    public async Task AHeldFileKeepsOnlyItselfAndTheMarker(string held)
+    {
+        using TestFolder temp = new();
+        string root = Laid(temp);
+        int waits = 0;
+        ProxyFolder folder = new(delay: (_, _) => { waits++; return Task.CompletedTask; });
+        using (new FileStream(Path.Combine(root, held), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            IOException e = await Assert.ThrowsAnyAsync<IOException>(() => folder.RemoveAsync(root, CancellationToken.None));
+            Assert.IsNotType<UnsafePathException>(e);
+        }
+        Assert.Equal(new[] { SnowflakeLayout.MarkerName, held }.Order(StringComparer.Ordinal), FilesIn(root));
+        Assert.Equal(9, waits);   // it was waited for, as the program lets go a moment after it stops
+        await folder.RemoveAsync(root, CancellationToken.None);
+        Assert.False(Directory.Exists(root));
+    }
+
+    /// <summary>A folder that a program stands in keeps itself and the marker, and nothing that is in it.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("data")]
+    [InlineData(@"data\deeper")]
+    public async Task AFolderAProgramStandsInKeepsOnlyItselfAndTheMarker(string held)
+    {
+        using TestFolder temp = new();
+        string root = Laid(temp);
+        ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
+        using (Process standing = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/d /c echo in& set /p wait=")
+            { WorkingDirectory = Path.Combine(root, held), UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true })!)
+        {
+            Assert.Equal("in", await standing.StandardOutput.ReadLineAsync());
+            _ = await Assert.ThrowsAnyAsync<IOException>(() => folder.RemoveAsync(root, CancellationToken.None));
+            Assert.Equal(new[] { SnowflakeLayout.MarkerName }, FilesIn(root));
+            Assert.True(Directory.Exists(Path.Combine(root, held)));
+            standing.StandardInput.Close();
+            await standing.WaitForExitAsync();
+        }
+        await folder.RemoveAsync(root, CancellationToken.None);
+        Assert.False(Directory.Exists(root));
+    }
+
+    [Fact]
+    public void ALinkGoesAsALinkAndAFolderOfAnyDepthGoesWhole()
+    {
+        using TestFolder temp = new();
+        string root = Laid(temp), target = temp.MakeDirectory("target");
+        File.WriteAllText(Path.Combine(target, "kept"), "kept");
+        Host.MakeJunction(Path.Combine(root, "link"), target);
+        Host.MakeJunction(Path.Combine(root, "data", "link"), target);
+        string deep = Path.Combine([root, "data", .. Enumerable.Repeat("in", 12)]);
+        _ = Directory.CreateDirectory(deep);
+        File.WriteAllText(Path.Combine(deep, "bottom"), "x");
+        ProxyFolder.RemoveNow(root);
+        Assert.False(Directory.Exists(root));
+        Assert.True(File.Exists(Path.Combine(target, "kept")));
+    }
+
+    /// <summary>A folder that has become a link is not waited for, and is told of before a file that is only held, whichever comes first.</summary>
+    [Theory]
+    [InlineData("a file")]
+    [InlineData(SnowflakeLayout.ExeName)]
+    public void ALinkInAFoldersPlaceIsToldOfBeforeAHeldFile(string held)
+    {
+        using TestFolder temp = new();
+        string root = Laid(temp), data = Path.Combine(root, "data"), target = temp.MakeDirectory("target");
+        File.WriteAllText(Path.Combine(target, "kept"), "kept");
+        File.WriteAllText(Path.Combine(root, held), "held");
+        using FileStream holds = new(Path.Combine(root, held), FileMode.Open, FileAccess.Read, FileShare.Read);
+        _ = Assert.Throws<UnsafePathException>(() => ProxyFolder.RemoveNow(root, name =>
+        {
+            if (name != "data") { return; }
+            Directory.Delete(data, recursive: true);
+            Host.MakeJunction(data, target);
+        }));
+        Assert.True(File.Exists(Path.Combine(target, "kept")));
+    }
+
+    /// <summary>A file, or a folder, that is gone by the time it is its turn does not end the removal.</summary>
+    [Theory]
+    [InlineData(SnowflakeLayout.ConfName)]
+    [InlineData(@"data\a.log")]
+    [InlineData("data")]
+    public void WhatIsGoneMeanwhileDoesNotKeepTheRest(string gone)
+    {
+        using TestFolder temp = new();
+        string root = Laid(temp), path = Path.Combine(root, gone);
+        int taken = 0;
+        ProxyFolder.RemoveNow(root, name =>
+        {
+            if (name != Path.GetFileName(gone)) { return; }
+            taken++;
+            if (Directory.Exists(path)) { Directory.Delete(path, recursive: true); }
+            else { File.Delete(path); }
+        });
+        Assert.Equal(1, taken);
+        Assert.False(Directory.Exists(root));
+        ProxyFolder.RemoveNow(root);   // and a folder that is not there is no failure
     }
 
     [ElevatedFact]
