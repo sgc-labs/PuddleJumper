@@ -206,6 +206,54 @@ public sealed class SharingProgramUpdateTests
         Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(root.Path, null!));
     }
 
+    /// <summary>The right program in a folder others can change is no reason for a plain start: the helper has to see the folder.</summary>
+    [Fact]
+    public async Task TheRightProgramInAFolderOthersCanChangeIsSaidToBeSo()
+    {
+        using TestFolder root = new();   // in the person's own folder, so not only administrators can change it
+        _ = Program(root, SnowflakeLayout.ExeName, Current);
+        Assert.Equal(SharingProgramState.OpenToOthers, await SharingProgramUpdate.CheckAsync(root.Path, Pin));
+    }
+
+    /// <summary>As on a real PC: the folder above, "SGC Labs", does not let an ordinary account look at it.</summary>
+    [Fact]
+    public void AFolderOthersCanChangeIsSeenBelowOneThatIsClosed()
+    {
+        string above = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "pj-test-" + Guid.NewGuid().ToString("N")), root = Path.Combine(above, "Snowflake");
+        _ = Directory.CreateDirectory(root);
+        try
+        {
+            string me = System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
+            SetRights(root, $"D:P(A;OICI;FA;;;BA)(A;OICI;FA;;;{me})");
+            SetRights(above, "D:P(A;;FA;;;SY)(A;;0x110000;;;OW)");   // the owner may delete it again, and no more
+            _ = Assert.ThrowsAny<Exception>(() => new DirectoryInfo(above).GetAccessControl());
+            Assert.Equal(SharingProgramState.OpenToOthers, SharingProgramUpdate.InItsFolder(root, SharingProgramState.UpToDate));
+        }
+        finally
+        {
+            Directory.Delete(root);
+            Directory.Delete(above);
+        }
+    }
+
+    private static void SetRights(string folder, string sddl)
+    {
+        System.Security.AccessControl.DirectorySecurity rights = new();
+        rights.SetSecurityDescriptorSddlForm(sddl, System.Security.AccessControl.AccessControlSections.Access);
+        new DirectoryInfo(folder).SetAccessControl(rights);
+    }
+
+    [Fact]
+    public void TheRightProgramInAFolderOnlyAdministratorsCanChangeIsUpToDate()
+    {
+        string folder = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles) + @"\dotnet";
+        if (!Directory.Exists(folder)) { folder = Environment.SystemDirectory; }
+        using TestFolder elsewhere = new();
+        Assert.Equal(SharingProgramState.UpToDate, SharingProgramUpdate.InItsFolder(folder, SharingProgramState.UpToDate));
+        Assert.Equal(SharingProgramState.UpToDate, SharingProgramUpdate.InItsFolder(Path.Combine(folder, "gone"), SharingProgramState.UpToDate));   // a folder that cannot be looked at: as before
+        Assert.Equal(SharingProgramState.UpdateReady, SharingProgramUpdate.InItsFolder(elsewhere.Path, SharingProgramState.UpdateReady));   // the helper is asked for that one anyway
+    }
+
     [Fact]
     public async Task AsyncCheckMatchesAndCancelledIsUnknown()
     {

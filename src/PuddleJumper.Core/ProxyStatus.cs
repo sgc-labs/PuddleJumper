@@ -269,13 +269,13 @@ public sealed class ProxyStatus
     /// <summary>
     /// The view as this account gets it. A standard account is not offered what needs an administrator, nor any account Start or Stop without Windows' right to them; the text says
     /// what happens instead. For an administrator Start becomes <see cref="ControlAction.PutRight"/> where a plain start would leave something as it should not stay: an earlier
-    /// sharing program in place, or no right for this account. That no account may read the numbers is no reason to ask: sharing works without them.
+    /// sharing program in place, its folder open to others, or no right for this account. That no account may read the numbers is no reason to ask: sharing works without them.
     /// </summary>
     private ProxyView Offered(SnowflakeReading? reading, SnowflakeSummary summary, ControlAction action, DateTimeOffset now)
     {
         if (AccountCanApprove)
         {
-            bool old = _program is SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair or SharingProgramState.Different
+            bool old = _program is SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair or SharingProgramState.Different or SharingProgramState.OpenToOthers
                 || (_details.Closed && summary.Headline == SnowflakeSummary.NotStaying.Headline);   // nothing here can say that its settings are damaged, and the helper mends them
             if (action == ControlAction.Start && (old || !MayControl())) { action = ControlAction.PutRight; }
             else if (action == ControlAction.Stop && !MayControl()) { return new(reading, summary.WithoutTheButtons(), ControlAction.None, now); }

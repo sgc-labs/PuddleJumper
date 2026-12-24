@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.Security.Cryptography;
+using Sgc.Core;
 
 namespace PuddleJumper.Core;
 
@@ -43,6 +44,12 @@ public enum SharingProgramState
     /// The app cannot start or repair it; installing Puddle Jumper again brings the copy back.
     /// </summary>
     NoCopy,
+
+    /// <summary>
+    /// The program is the one this version comes with, and another account or program can change its folder: an administrator opened it after the set-up.
+    /// Start sharing goes through the helper, which checks the folder and says so.
+    /// </summary>
+    OpenToOthers,
 }
 
 /// <summary>What <see cref="SharingProgramUpdate.Presence"/> finds on disk: whether sharing's folder and its program are there.</summary>
@@ -73,14 +80,34 @@ public static class SharingProgramUpdate
     /// <summary>The most bytes the program may have (the helper's limit too).</summary>
     public const long MaxBytes = 64L * 1024 * 1024;
 
-    /// <summary>Reads the state on a background thread, since hashing a large file is slow.</summary>
+    /// <summary>Reads the state on a background thread, since hashing a large file is slow, and looks at who can change the folder.</summary>
     /// <param name="proxyRoot">The proxy's folder.</param>
     /// <param name="pinnedSha256">SHA-256 of the program this version comes with.</param>
     /// <param name="installedExe">The bundled program; it must be the pinned one for an update to be offered. Null means do not look.</param>
     /// <param name="cancel">Stops the reading; the result is then <see cref="SharingProgramState.Unknown"/>.</param>
     /// <param name="earlierSha256">Hashes of programs earlier versions came with. A match gives <see cref="SharingProgramState.UpdateReady"/>; any other program gives <see cref="SharingProgramState.Different"/>.</param>
     public static Task<SharingProgramState> CheckAsync(string proxyRoot, string pinnedSha256, string? installedExe = null, IReadOnlyCollection<string>? earlierSha256 = null, CancellationToken cancel = default) =>
-        Task.Run(() => Check(proxyRoot, pinnedSha256, installedExe, earlierSha256, cancel), CancellationToken.None);
+        Task.Run(() => InItsFolder(proxyRoot, Check(proxyRoot, pinnedSha256, installedExe, earlierSha256, cancel)), CancellationToken.None);
+
+    /// <summary>The state with a look at who can change the folder, by the helper's own rule. A folder this account cannot look at changes nothing.</summary>
+    internal static SharingProgramState InItsFolder(string proxyRoot, SharingProgramState found)
+    {
+        if (found != SharingProgramState.UpToDate) { return found; }
+        bool open = OthersCanChange(proxyRoot, parent: false) || (Path.GetDirectoryName(proxyRoot) is { } above && OthersCanChange(above, parent: true));
+        return open ? SharingProgramState.OpenToOthers : found;
+    }
+
+    /// <summary>Each folder is looked at on its own: the one above sharing's is closed to this account on a PC that is as it should be, which stops a look down the path.</summary>
+    private static bool OthersCanChange(string folder, bool parent)
+    {
+        try
+        {
+            using SafeNode node = SafeFs.OpenRoot(folder, directory: true);
+            return AdminOnly.CheckDescriptor(folder, SafeFs.GetSecurity(node), parent) is not null;
+        }
+        catch (UnsafePathException) { return true; }   // a link, which the helper refuses too
+        catch (Exception e) when (e is not OutOfMemoryException) { return false; }   // not known: as if it had not been looked at
+    }
 
     /// <summary>Reads files, so do not call it on a window's thread.</summary>
     /// <param name="installedExe">The bundled program; it must be the pinned one for an update to be offered. Null means do not look.</param>

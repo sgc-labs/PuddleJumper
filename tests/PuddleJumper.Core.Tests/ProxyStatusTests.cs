@@ -190,6 +190,7 @@ public sealed class ProxyStatusTests
     [InlineData(SharingProgramState.UpdateReady)]
     [InlineData(SharingProgramState.Different)]
     [InlineData(SharingProgramState.NeedsRepair)]
+    [InlineData(SharingProgramState.OpenToOthers)]
     public void AnEarlierProgramIsReplacedByTheNextStartAndNothingIsSaidWhileItRuns(SharingProgramState state)
     {
         ProxyStatus s = new();
@@ -484,6 +485,7 @@ public sealed class ProxyStatusTests
     [InlineData(SharingProgramState.Unknown, true, "It stays off until you start it.")]      // another account's sharing, which it may start and stop: only the new program's set-up allows that
     [InlineData(SharingProgramState.Unknown, false, "")]
     [InlineData(SharingProgramState.Different, true, "")]
+    [InlineData(SharingProgramState.OpenToOthers, true, "It stays off until you start it.")]
     [InlineData(SharingProgramState.UpdateReady, true, "Stopped until this PC restarts.")]
     public void AStopThisAccountCannotReadPromisesOnlyWhatIsKnown(SharingProgramState program, bool may, string line)
     {

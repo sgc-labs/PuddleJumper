@@ -583,7 +583,7 @@ public partial class SettingsWindow : Window
         : _sharing is SharingProgramState.UpdateReady or SharingProgramState.Different or SharingProgramState.NeedsRepair && !ReplacedLeads ? MeteredFirstText : MeteredUnavailableText;
 
     /// <summary>Whether the sharing program in place is the one that comes with this version, which knows the metered choice and the speed limit.</summary>
-    private bool ProgramKnowsThem => _sharing == SharingProgramState.UpToDate;
+    private bool ProgramKnowsThem => _sharing is SharingProgramState.UpToDate or SharingProgramState.OpenToOthers;
 
     private bool SpeedUsable => _speedKnown && ProgramKnowsThem;
 

@@ -364,10 +364,10 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         return SafeFs.ListChildren(data).All(e => string.Equals(e.Name, ProxyStop.FileName, StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <inheritdoc />
     /// <summary>How many failures <see cref="ProtectFolders(string, string, string?)"/> goes past before it leaves the files that are left.</summary>
     private const int FailuresGonePast = 5;
 
+    /// <inheritdoc />
     public void ProtectFolders(string root, string serviceSid, string? userSid) => ProtectFolders(root, serviceSid, userSid, before: null);
 
     /// <summary>
@@ -405,7 +405,7 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
             Try("*", () => entries = [.. SafeFs.ListChildren(node)]);
             foreach (SafeEntry entry in entries)
             {
-                if (failures > FailuresGonePast) { return; }
+                if (failures >= FailuresGonePast) { return; }
                 if (entry.IsDirectory || entry.IsLink) { continue; }   // the data folder has its own; the program makes no other folder or link
                 Try(entry.Name, () =>
                 {
