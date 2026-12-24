@@ -15,7 +15,7 @@ The library also opens the bridge connection with nobody there, to check that th
 
 Stop sharing is kept as the file `data\stopped` (`choice.go`). Its name is the state; what is in it says only when or why.
 
-- **Who can change it.** Only the service, administrators and SYSTEM can write in the data folder. The one account that may see sharing's numbers can read it. Those three, that account and everyone signed in at the PC can start, pause and continue the service.
+- **Who can change it.** Only the service, administrators and SYSTEM can write in the data folder. The one account that may see sharing's numbers can read it. Administrators, SYSTEM, that account and everyone signed in at the PC can start, pause and continue the service.
 - **Every doubt is read as stopped:** a name that is there and is not a file, a file that cannot be read, a folder that cannot be asked. Sharing against a person's stop is the failure that matters.
 - **The file is made under its own name,** not beside it and renamed. An empty file can be made even on a full disk, and writing a stop never takes the name away. A stop that cannot be flushed to the disk stays, and the next try flushes it again.
 - **Its time** changes only when the stop is a new one. The word for a settings reset is never written over. A time that was cut short reads as one long past, so a time before 2026 counts as not known.
@@ -127,7 +127,7 @@ A period that ends is one entry in `past-months.json`. It is a file of its own, 
 The app shows the last 30 days as a chart, one entry a day in `past-days.json`.
 
 - **Traffic is entered under the date the clock shows when it is counted,** and not taken from `state.json`'s day, which does not follow a clock back at once. "Today" on the page is `state.json`'s, so after a clock that was ahead it is wrong for two days at least.
-- **Old days are deleted only after an hour of one run** (`daysWait`), measured by a clock that setting the PC's clock does not move. A clock years ahead makes every day too old. One that stays wrong for longer costs those days. Days dated after today are hidden until their date is past, and then shown with what was counted under it. A service that never runs for an hour deletes nothing by date, so the file also has a largest size (`daysMost`): the first day after today goes, or else the oldest.
+- **Old days are deleted only once they have been too old for an hour of one run** (`daysWait`), measured by a clock that setting the PC's clock does not move. A clock years ahead makes every day too old. One that stays wrong for longer costs those days. Days dated after today are hidden until their date is past, and then shown with what was counted under it. A service that never runs for an hour deletes nothing by date, so the file also has a largest size (`daysMost`): the first day after today goes, or else the oldest.
 - **The file is written when a day ends, not each minute.** Until then `state.json` has the day, and a start enters it again, keeping the larger counts.
 - **Sometimes the file holds the running day itself** (`ownTo`): while the clock is behind `state.json`'s day, on a day `state.json` was lost, and for a day only this file had when the host died. Until that day is over the file is written at each save, and `state.json`'s day is not taken. Otherwise the traffic of many days could stand on one.
 - A file that cannot be read, is damaged or is a newer host's is treated as the months' file is.
@@ -182,7 +182,7 @@ The library reports traffic every 10 seconds, with the connections that ended. T
 
 - The largest skip is kept in `past-days.json` as its two dates, until a month begins in its turn. A PC that was off for a day or more skips dates too. A skip that starts before 2026 is not kept: that is a clock that started at its maker's date.
 - The clock must be behind the totals by no more than the skip and a day, not before the skip's first date, and for two days (`clockWait`). Two, because the first and the last time zone are 26 hours apart and every account may change the zone. If `state.json`'s day has moved since the wait began, the wait starts anew.
-- The wait is measured by the clock that is in doubt. So the date of the last look is kept too: when the clock is more than a day past it, the dates between do not count, and 27 hours are still to come (`clockWaitLeft`). That goes for a second wrong date, and after days in which the PC was off.
+- The wait is measured by the clock that is in doubt. So the date of the last look is kept too: when the clock is more than a day past it, the dates between do not count, and at least 27 hours are still to come (`clockWaitLeft`). That goes for a second wrong date, and after days in which the PC was off.
 - A second jump ahead during the wait, into another month, is measured from the last date seen.
 - Then the month in which the clock was put right gets everything: the running period, and every past month that the jump ended too early or that was counted under wrong dates. When a month has begun meanwhile, it gets what its own days have, and the month before keeps the rest. What `state.json` counted since then and the days lack is added to both. That happens when `past-days.json` could not be written and the service started again, and the sum can be too high or too low.
 - All three files are needed. While one cannot be read, or is a newer host's, nothing is followed.
@@ -203,12 +203,12 @@ The library reports traffic every 10 seconds, with the connections that ended. T
 
 ### Totals that are lost
 
-(sgc-labs/PuddleJumper#317.) Counting from zero would give a person with a data limit a second month's worth, and their provider may charge for it. So sharing waits until a person starts it.
+(sgc-labs/PuddleJumper#317.) Counting from zero would give a person with a data limit a second month's worth, and their provider may charge for it. So with a limit set, or after a settings reset, sharing waits until a person starts it. Without a limit it goes on.
 
 - The state is `paused_totals` and not `paused_cap`, since the limit is not known to be reached.
 - The wait is kept in the file for a person's stop. Older hosts and the helper know that file, so sharing also stays stopped after an update is undone or an older version is put back.
 - The stop is written first and read back. Then the new totals are written in full under a passing name, and only then is the damaged file put aside as `state.json.bad`. If the host dies before that, the next start finds the damage again. The other order could lose the wait.
-- The damaged file is kept because a person may still read their numbers out of it. A file over 64 KB is not read and counts as damaged. So does one with a date or a count that cannot be true.
+- The damaged file is kept because a person may still read their numbers out of it. A newer host's file is left in its place, so that the newer version finds it again. A file over 64 KB is not read and counts as damaged. So does one with a date or a count that cannot be true.
 
 **Not covered:** a `state.json` that is deleted cannot be told from a first start. Numbers that are wrong but could be true are taken as they are.
 
