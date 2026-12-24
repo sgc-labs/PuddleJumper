@@ -140,8 +140,7 @@ public sealed class SnowflakeHomeNetworkBlockTests
         FakeHomeNetworkBlocks blocks = new();
         ElevatedResult r = await UpdateAsync(pc, blocks);
         Assert.False(r.Done);
-        Assert.True(r.Undone);
-        Assert.Equal(ElevatedRunner.PutBack, r.Reason);
+        Assert.Equal(ElevatedRunner.PutBackButRepairs, r.Reason);
         Assert.Empty(blocks.Rules);   // put back as it was, as the result says
         Assert.Equal(before, pc.ProgramInUse);
     }
@@ -153,8 +152,7 @@ public sealed class SnowflakeHomeNetworkBlockTests
         FakeHomeNetworkBlocks blocks = new() { FailCreate = true };
         ElevatedResult r = await UpdateAsync(pc, blocks);
         Assert.False(r.Done);
-        Assert.True(r.Undone);
-        Assert.Equal(ElevatedRunner.PutBack, r.Reason);
+        Assert.Equal(ElevatedRunner.PutBackButRepairs, r.Reason);
         Assert.Empty(blocks.Rules);
     }
 
@@ -168,7 +166,7 @@ public sealed class SnowflakeHomeNetworkBlockTests
             FakeHomeNetworkBlocks blocks = new();
             blocks.Rules[Name] = there;
             ElevatedResult r = await UpdateAsync(pc, blocks);
-            Assert.True(r.Undone);
+            Assert.Equal(ElevatedRunner.PutBackButRepairs, r.Reason);
             Assert.Equal(there, blocks.Rules[Name]);
             Assert.DoesNotContain("block create", blocks.Log);
             Assert.DoesNotContain("block remove", blocks.Log);

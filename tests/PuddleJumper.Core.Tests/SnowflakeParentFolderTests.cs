@@ -129,8 +129,7 @@ public sealed class SnowflakeParentFolderTests
         pc.Answer = "its status page does not answer";   // the last step fails
         ElevatedResult r = await SetUp(pc);
         Assert.False(r.Done);
-        Assert.True(r.Undone);
-        Assert.Equal(ElevatedRunner.PutBack, r.Reason);
+        Assert.Equal(ElevatedRunner.PutBackButRepairs, r.Reason);
         Assert.Null(pc.FolderRoot);
         Assert.Null(pc.ServiceState);
         pc.Answer = string.Empty;

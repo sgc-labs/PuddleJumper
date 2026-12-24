@@ -575,7 +575,7 @@ public sealed class SnowflakeInstallTests
         if (found == "a set-up with no service") { (pc.ServiceState, pc.ServiceRecord) = (null, null); }
         IReadOnlyList<ElevatedStep> planned = Install(pc).Plan(Args());
         pc.HeldFile = "marker";
-        Assert.Equal(ElevatedWhy.ProxyBusy, (await Assert.ThrowsAsync<ElevatedRefusal>(() => planned[0].Do(CancellationToken.None))).Why);
+        Assert.Equal(ElevatedWhy.FileInUse, (await Assert.ThrowsAsync<ElevatedRefusal>(() => planned[0].Do(CancellationToken.None))).Why);
         Assert.NotNull(pc.Folder);
     }
 
@@ -1009,10 +1009,10 @@ public sealed class SnowflakeInstallTests
         Dictionary<string, byte[]> before = new(pc.Folder!);
         pc.HeldFile = held;
         ElevatedResult r = await RunAsync(pc);
-        Assert.Equal((false, ElevatedWhy.ProxyBusy), (r.Done, r.Why));   // "Wait a minute, then try again."
+        Assert.Equal((false, ElevatedWhy.FileInUse), (r.Done, r.Why));   // "Wait a minute, then try again."
         IReadOnlyList<ElevatedStep> planned = Install(pc).Plan(new Dictionary<string, JsonElement>());
         pc.HeldFile = null;   // let go between the plan and its steps: a plan made without it still clears nothing
-        Assert.Equal(ElevatedWhy.ProxyBusy, (await Assert.ThrowsAsync<ElevatedRefusal>(() => planned[0].Do(CancellationToken.None))).Why);
+        Assert.Equal(ElevatedWhy.FileInUse, (await Assert.ThrowsAsync<ElevatedRefusal>(() => planned[0].Do(CancellationToken.None))).Why);
         Assert.Single(planned);
         Assert.DoesNotContain("folder remove", pc.Log);
         Assert.DoesNotContain("sc delete", pc.Log);
@@ -1563,6 +1563,22 @@ public sealed class SnowflakeInstallTests
         Assert.Equal(rules, pc.Sddl);
         Assert.Equal(folders, pc.FoldersProtected);
         Assert.Equal("RUNNING", pc.ServiceState);
+    }
+
+    /// <summary>"Sign in to that account to open them": said only when there is one account to sign in to.</summary>
+    [Theory]
+    [InlineData(1, true, ElevatedWhy.AnotherAccountHasSettings)]
+    [InlineData(1, false, ElevatedWhy.None)]   // Windows no longer knows it
+    [InlineData(2, true, ElevatedWhy.None)]
+    public async Task OpeningSettingsNamesTheOneOtherAccountThatHasThem(int others, bool known, ElevatedWhy why)
+    {
+        const string Third = "S-1-5-21-1000000000-2000000000-3000000000-1003";
+        FakePc pc = await WithEarlierSetUpAsync(oldProgram: false);
+        if (others == 2) { pc.Sddl = ServiceSddl.WithUser(pc.Sddl, Third, grant: true, ServiceSddl.StartStopPauseRights); }
+        if (known) { pc.Accounts.UnionWith([Third, .. ServiceSddl.PeopleNamed(pc.Sddl)]); }
+        string rules = pc.Sddl;
+        ElevatedResult r = await OpenSettingsAsync(pc);
+        Assert.Equal((false, why, rules), (r.Done, r.Why, pc.Sddl));
     }
 
     [Theory]

@@ -158,7 +158,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             new("Checking that this sharing is yours", Check, Checks: true),
             new("Looking at the sharing program", Look, Checks: true),
             new("Looking for a newer list of countries", Find, Checks: true),
-            new("Stopping sharing for a moment, if needed", Stop, UndoStop),
+            new("Stopping sharing for a moment, if needed", Stop, UndoStop, Keeps: true),   // it closes the folders to everybody but one person, and that stays
             new("Replacing the sharing program", Swap, UndoSwap),
             .. op.Blocks is not null ? (ElevatedStep[])[new(SnowflakeSetup.BlockStep, Block, UndoBlock)] : [],   // once the program is in its place (a run cut short has it missing until the swap) and before it starts
             new("Saving the list of countries", Save, UndoSave),
@@ -166,7 +166,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             .. op.StopFile is not null ? (ElevatedStep[])[new(KeepStep, Keep, UndoKeep)] : [],   // while the service is stopped, and before the new program starts
             new("Starting sharing again, if it was running", Start, UndoStart),
             .. op._oldLimit.TryFind(out SpeedLimit? limit) && limit is not null ? (ElevatedStep[])[new("Setting how fast it can send", Limit, UndoLimit)] : [],   // once the new program is in use: the old one refuses settings with the line
-            .. install is not null ? (ElevatedStep[])[new(SnowflakeSetup.WhoStep, Who, UndoWho)] : [],   // once the new program is in use: nobody new can start the old one
+            .. install is not null ? (ElevatedStep[])[new(SnowflakeSetup.WhoStep, Who, UndoWho, Keeps: true)] : [],   // once the new program is in use: nobody new can start the old one
             new("Removing the old sharing program", Remove, Irreversible: true),
         ];
 
@@ -183,7 +183,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             if (install is null)
             {
                 // The person is the one who set it up: the service lets them start, stop and pause it (the helper itself already refused any account but the app's).
-                if (!await _service.IsThePersonsAsync(op.Service, userSid!, ct).ConfigureAwait(false)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+                await _service.RequireThePersonsAsync(op.Service, userSid!, ct).ConfigureAwait(false);
             }
             else
             {
@@ -221,7 +221,8 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             if (people.Count == 0 && op.Files.ReaderOf(op.Root) is { } inFolder) { people = [inFolder]; }
             if (install!.OnlyIfNobodyElse && (userSid is null || people.Any(p => !string.Equals(p, userSid, StringComparison.OrdinalIgnoreCase))))
             {
-                throw new InvalidOperationException("Another account already sees the numbers and settings.");
+                if (userSid is not null && _service.IsAnotherPersons(people, userSid)) { throw new ElevatedRefusal(ElevatedWhy.AnotherAccountHasSettings); }
+                throw new InvalidOperationException("Another account already sees the numbers and settings.");   // several, one Windows no longer knows, or nobody to open them to
             }
             _nobodyBefore = people.Count == 0;
             _reader = people is [string one] ? one : userSid;
@@ -317,7 +318,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
                 await _refresh.FindAsync(_current, _oldConf, ct).ConfigureAwait(false);
                 _lists = !_refresh.NothingToDo;
             }
-            catch (Exception e) when (e is ElevatedRefusal or IOException or InvalidOperationException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException)
+            catch (Exception e) when (e is ElevatedRefusal or IOException or InvalidOperationException or TimeoutException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException)
             {
                 _lists = false;
             }
@@ -689,7 +690,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
                 if (state is not ("RUNNING" or "PAUSED")) { return false; }
                 return (await op.Runtime.WaitUpAsync(op.Service, _current.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false)).Length == 0;
             }
-            catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException)
+            catch (Exception e) when (e is IOException or InvalidOperationException or TimeoutException or UnauthorizedAccessException)
             {
                 return false;
             }

@@ -131,7 +131,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             new("Checking your computer", Check, Checks: true),
             .. setup.GeoIp is not null ? (ElevatedStep[])[new("Looking for the list of countries", FindLists, Checks: true)] : [],
             .. install?.ClearService is { } service ? (ElevatedStep[])[service] : [],
-            new(ClearStep, ClearLeft),   // without a service of ours to clear, the first change: a failure here has nothing before it to undo
+            new(ClearStep, ClearLeft, Keeps: setup.Files.Exists(setup.Root)),   // what it cleared stays cleared; without a service of ours to clear, the first change: a failure here has nothing before it to undo
             new("Adding sharing to Windows", MakeService, UndoService),
             new("Adding its record of what happens", MakeSource, UndoSource),
             new("Putting its files in their own folder", MakeFolder, UndoFolder),

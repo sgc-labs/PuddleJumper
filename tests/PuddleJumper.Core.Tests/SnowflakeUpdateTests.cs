@@ -209,8 +209,7 @@ public sealed class SnowflakeUpdateTests
         pc.BrokenProgram = FakePc.ExeBytes;
         ElevatedResult r = await RunAsync(pc);
         Assert.False(r.Done);
-        Assert.True(r.Undone);
-        Assert.Equal(ElevatedRunner.PutBack, r.Reason);
+        Assert.Equal(ElevatedRunner.PutBackButRepairs, r.Reason);
         Assert.Equal(OldProgram, pc.ProgramInUse);
         AssertNothingBesideTheProgram(pc);
         Assert.Equal("RUNNING", pc.ServiceState);
@@ -226,7 +225,7 @@ public sealed class SnowflakeUpdateTests
         pc.BrokenProgram = FakePc.ExeBytes;
         ElevatedResult r = await RunAsync(pc);
         Assert.False(r.Done);
-        Assert.Equal(ElevatedRunner.PutBack, r.Reason);
+        Assert.Equal(ElevatedRunner.PutBackButRepairs, r.Reason);
         Assert.Equal(OldProgram, pc.ProgramInUse);
         Assert.Equal("PAUSED", pc.ServiceState);
     }
@@ -279,7 +278,7 @@ public sealed class SnowflakeUpdateTests
         pc.FailCommand = "stop";
         ElevatedResult r = await RunAsync(pc);
         Assert.False(r.Done);
-        Assert.True(r.Undone);
+        Assert.Equal(ElevatedRunner.PutBackButRepairs, r.Reason);
         Assert.Equal(OldProgram, pc.ProgramInUse);
         Assert.Equal("RUNNING", pc.ServiceState);
         Assert.DoesNotContain(pc.Log, l => l.StartsWith("program ", StringComparison.Ordinal));
@@ -295,7 +294,7 @@ public sealed class SnowflakeUpdateTests
         pc.StopTakesQueries = questions;
         ElevatedResult r = await RunAsync(pc);
         Assert.False(r.Done);
-        Assert.Equal((state, undone), (pc.ServiceState, r.Undone));
+        Assert.Equal((state, undone ? ElevatedRunner.PutBackButRepairs : ElevatedRunner.NotAllPutBack), (pc.ServiceState, r.Reason));
         Assert.Equal(OldProgram, pc.ProgramInUse);
     }
 
@@ -321,7 +320,7 @@ public sealed class SnowflakeUpdateTests
         pc.FailProgramWrite = true;
         ElevatedResult r = await RunAsync(pc);
         Assert.False(r.Done);
-        Assert.Equal(ElevatedRunner.PutBack, r.Reason);
+        Assert.Equal(ElevatedRunner.PutBackButRepairs, r.Reason);
         Assert.Equal(OldProgram, pc.ProgramInUse);
         AssertNothingBesideTheProgram(pc);   // the half-written file is gone
         Assert.Equal("RUNNING", pc.ServiceState);
@@ -337,7 +336,7 @@ public sealed class SnowflakeUpdateTests
         pc.FailProgramRenameNumber = which;
         ElevatedResult r = await RunAsync(pc);
         Assert.False(r.Done);
-        Assert.Equal(ElevatedRunner.PutBack, r.Reason);
+        Assert.Equal(ElevatedRunner.PutBackButRepairs, r.Reason);
         Assert.Equal(OldProgram, pc.ProgramInUse);
         AssertNothingBesideTheProgram(pc);
         Assert.Equal("RUNNING", pc.ServiceState);
@@ -499,7 +498,7 @@ public sealed class SnowflakeUpdateTests
         byte[] conf = pc.Folder![SnowflakeLayout.ConfName];
         ElevatedResult r = await RunAsync(pc);
         Assert.False(r.Done);
-        Assert.Equal(ElevatedRunner.PutBack, r.Reason);
+        Assert.Equal(ElevatedRunner.PutBackButRepairs, r.Reason);
         Assert.Same(conf, pc.Folder[SnowflakeLayout.ConfName]);
         // The program that is put back may be one that refuses a line it does not know: the file it gets has none.
         Assert.DoesNotContain("PauseOnMetered", Encoding.ASCII.GetString(conf), StringComparison.Ordinal);
@@ -554,7 +553,7 @@ public sealed class SnowflakeUpdateTests
 
         FakePc held = await WithOldProgramAsync();
         held.HeldFile = "marker";   // another program holds it just now
-        Assert.Equal(ElevatedWhy.ProxyBusy, (await RunAsync(held)).Why);
+        Assert.Equal(ElevatedWhy.FileInUse, (await RunAsync(held)).Why);
         Assert.NotEqual(FakePc.ExeBytes, held.ProgramInUse);
 
         FakePc otherImage = await WithOldProgramAsync();
@@ -589,6 +588,10 @@ public sealed class SnowflakeUpdateTests
         Assert.Equal(ElevatedWhy.NotThisProxy, r.Why);
         Assert.Equal(OldProgram, pc.ProgramInUse);
         Assert.DoesNotContain("sc stop", pc.Log);
+
+        _ = pc.Accounts.Add(FakePc.UserSid);
+        Assert.Equal(ElevatedWhy.AnotherAccountHasSettings, (await RunAsync(pc, Args("S-1-5-21-1000000000-2000000000-3000000000-1002"))).Why);
+        Assert.Equal(OldProgram, pc.ProgramInUse);
 
         FakePc noRights = await WithOldProgramAsync();
         noRights.Sddl = FakePc.Original;   // the person's rights are gone
@@ -702,8 +705,8 @@ public sealed class SnowflakeUpdateTests
         pc.ProgramRenameFailsOnceMade = true;
         ElevatedResult r = await RunAsync(pc);
         Assert.False(r.Done);
-        Assert.True(r.Undone);
-        Assert.Null(pc.ProgramInUse);   // as it was found, which is what "undone" says
+        Assert.Equal(ElevatedRunner.PutBackButRepairs, r.Reason);
+        Assert.Null(pc.ProgramInUse);   // as it was found
         Assert.DoesNotContain(pc.Folder!.Keys, k => k.StartsWith(SnowflakeLayout.ExeName, StringComparison.Ordinal));   // and nothing left beside its name
         Assert.DoesNotContain("sc start", pc.Log);
     }

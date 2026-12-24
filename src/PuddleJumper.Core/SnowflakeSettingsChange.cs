@@ -178,12 +178,12 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             _endsWait = afterReset && WaitsForASave();
             // The person is the one who set it up: the service lets them start, stop and pause it (the helper itself already refused any account but the app's).
             // While sharing waits for a save it may be any account that can approve the helper as itself, which is an administrator's.
-            if (!_endsWait && !await _service.IsThePersonsAsync(op.Service, userSid, ct).ConfigureAwait(false)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+            if (!_endsWait) { await _service.RequireThePersonsAsync(op.Service, userSid, ct).ConfigureAwait(false); }
             // An earlier version's speed limit in Windows. When a new one is being set, Windows must say whether there is one: it could be the lower.
             if (changes.RateMbit is not null) { _limitNow = op._oldLimit.Find(); }
             else { _ = op._oldLimit.TryFind(out _limitNow); }
             _oldBytes = op.Conf.Read(op.Root);
-            if (!SnowflakeConf.TryParse(Encoding.ASCII.GetString(_oldBytes), out SnowflakeSettings? current, out _)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+            if (!SnowflakeConf.TryParse(Encoding.ASCII.GetString(_oldBytes), out SnowflakeSettings? current, out _)) { throw new ElevatedRefusal(ElevatedWhy.SettingsNotUsable); }
             _current = current!;
             _new = changes.ApplyTo(_current);
             // The program installed by an earlier version refuses a settings file with a line it does not know, and would not start again after a restart.
@@ -208,7 +208,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
         private bool WaitsForASave()
         {
             try { return ProxyStop.IsSettingsReset(op.Stop.Read(op.Root)); }
-            catch (IOException e) when (KeptSharing.IsHeld(e)) { throw new ElevatedRefusal(ElevatedWhy.ProxyBusy); }
+            catch (IOException e) when (KeptSharing.IsHeld(e)) { throw new ElevatedRefusal(ElevatedWhy.FileInUse); }
             catch (UnsafePathException) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
         }
 
@@ -244,7 +244,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
         private async Task LookAgainAsync(CancellationToken ct)
         {
             string state = await SettledAsync(ct).ConfigureAwait(false) ?? throw new InvalidOperationException("Puddle Jumper's sharing is gone.");
-            if (state.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new InvalidOperationException("Puddle Jumper was still starting or stopping."); }
+            if (state.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new TimeoutException("Puddle Jumper was still starting or stopping."); }
             if (state is not ("RUNNING" or "PAUSED")) { return; }
             _running = true;
             _pid = await _service.ProcessIdAsync(op.Service, ct).ConfigureAwait(false);
@@ -276,7 +276,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             }
             int pid = await _service.ProcessIdAsync(op.Service, ct).ConfigureAwait(false);
             // With no page to read, it was asked and nothing speaks against it. A page that shows other settings does.
-            if (await TookAsync(_oldBytes, _current, pid, ct).ConfigureAwait(false) == false) { throw new InvalidOperationException("Puddle Jumper did not show that it took its old settings again."); }
+            if (await TookAsync(_oldBytes, _current, pid, ct).ConfigureAwait(false) == false) { throw new TimeoutException("Puddle Jumper did not show that it took its old settings again."); }
         }
 
         /// <summary>
@@ -360,7 +360,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
                 // settled, as a program that starts held by a stop is up for a moment before it is paused
                 if (await SettledAsync(ct).ConfigureAwait(false) is not ("RUNNING" or "PAUSED")) { throw new InvalidOperationException("Puddle Jumper is no longer running."); }
                 await _service.RunAsync(SnowflakeServiceCommands.ParamChange(op.Service), "asking Puddle Jumper to read its settings again", ct).ConfigureAwait(false);
-                if (await TookAsync(Saved, _new, _pid, ct).ConfigureAwait(false) != true) { throw new InvalidOperationException("Puddle Jumper did not show that it took the new settings."); }
+                if (await TookAsync(Saved, _new, _pid, ct).ConfigureAwait(false) != true) { throw new TimeoutException("Puddle Jumper did not show that it took the new settings."); }
                 if (await _service.ProcessIdAsync(op.Service, ct).ConfigureAwait(false) != _pid) { throw new InvalidOperationException("Puddle Jumper restarted, which it should not have."); }
                 await HandOverLimitAsync(ct).ConfigureAwait(false);
             }

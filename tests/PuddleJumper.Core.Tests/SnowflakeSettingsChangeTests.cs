@@ -361,7 +361,17 @@ public sealed class SnowflakeSettingsChangeTests
         FakePc pc = await WithProxyAsync();
         pc.HeldFile = "marker";
         ElevatedResult r = await RunAsync(pc, ("capacity", 25));
-        Assert.Equal((false, ElevatedWhy.ProxyBusy), (r.Done, r.Why));
+        Assert.Equal((false, ElevatedWhy.FileInUse), (r.Done, r.Why));
+        Assert.DoesNotContain("conf write", pc.Log);
+    }
+
+    [Fact]
+    public async Task SettingsThatCannotBeReadAreSaidToBeSoAndNothingIsChanged()
+    {
+        FakePc pc = await WithProxyAsync();
+        pc.Folder![SnowflakeLayout.ConfName] = "Capacity=10\r\nSomethingElse=1\r\n"u8.ToArray();
+        ElevatedResult r = await RunAsync(pc, ("capacity", 25));
+        Assert.Equal((false, ElevatedWhy.SettingsNotUsable), (r.Done, r.Why));
         Assert.DoesNotContain("conf write", pc.Log);
     }
 
@@ -469,6 +479,12 @@ public sealed class SnowflakeSettingsChangeTests
         Assert.DoesNotContain("conf write", pc.Log);
         Assert.DoesNotContain("sc stop", pc.Log);
         Assert.DoesNotContain("sc control", pc.Log);
+
+        _ = pc.Accounts.Add(FakePc.UserSid);   // an account Windows knows can be signed in to
+        other = await ElevatedRunner.RunAsync(Change(pc), new ElevatedRequest(SnowflakeSettingsChange.OperationName,
+            Args(("userSid", "S-1-5-21-1000000000-2000000000-3000000000-1002"), ("enabled", false)), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+        Assert.Equal((false, ElevatedWhy.AnotherAccountHasSettings), (other.Done, other.Why));
+        Assert.DoesNotContain("conf write", pc.Log);
 
         pc.Sddl = FakePc.Original;   // the person's rights are gone
         Assert.Equal(ElevatedWhy.NotThisProxy, (await RunAsync(pc, ("capacity", 25))).Why);

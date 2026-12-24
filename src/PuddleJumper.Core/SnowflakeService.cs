@@ -36,10 +36,11 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     /// </summary>
     private T Limited<T>(Func<T> read, string name, CancellationToken cancel) =>
         TimeLimit.TryRun(read, _readLimit, cancel, out T result) ? result
-            : throw new InvalidOperationException($"Windows did not answer about {name} within {_readLimit.TotalSeconds:0} seconds.");
+            : throw new TimeoutException($"Windows did not answer about {name} within {_readLimit.TotalSeconds:0} seconds.");
 
     /// <summary>The service's state (RUNNING, STOPPED...) or null when there is no such service.</summary>
     /// <exception cref="InvalidOperationException">Windows would not say (for example access denied), or gave an undocumented state.</exception>
+    /// <exception cref="TimeoutException">Windows did not answer in time.</exception>
     public Task<string?> StateAsync(string name, CancellationToken cancel)
     {
         cancel.ThrowIfCancellationRequested();
@@ -58,14 +59,14 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
         string checkedName = SnowflakeServiceCommands.CheckedName(name);
         try { return Task.FromResult(Limited(() => sc.Status(checkedName), name, cancel)?.ProcessId ?? 0); }
         catch (Win32Exception) { return Task.FromResult(0); }
-        catch (InvalidOperationException) { return Task.FromResult(0); }   // no answer in time: Windows did not say
+        catch (Exception e) when (e is InvalidOperationException or TimeoutException) { return Task.FromResult(0); }   // Windows did not say
     }
 
     /// <summary>
     /// The service's command line and start type. Returns null when there is no such service or Windows would not say;
     /// callers treat both as a service they cannot prove is this proxy's.
     /// </summary>
-    /// <exception cref="InvalidOperationException">Windows did not answer in time.</exception>
+    /// <exception cref="TimeoutException">Windows did not answer in time.</exception>
     /// <exception cref="OperationCanceledException">The run was cancelled while Windows was answering.</exception>
     public ServiceConfig? Config(string name, CancellationToken cancel = default)
     {
@@ -75,18 +76,26 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     }
 
     /// <summary>
-    /// Whether the service is this person's: its access list gives <paramref name="userSid"/> the rights Puddle Jumper's setup gives the person who set it up
+    /// Goes on only when the service is this person's: its access list gives <paramref name="userSid"/> the rights Puddle Jumper's setup gives the person who set it up
     /// (<see cref="ServiceSddl.StartStopPauseRights"/>). Only making sharing grants them, and to one account: the one that installed the app or, where none was named, the one that pressed Start sharing.
     /// Everyone signed in may start, pause and continue it (<see cref="ServiceSddl"/>); that rule names nobody, so it is not this one.
-    /// False when sc.exe cannot show the list.
     /// </summary>
     /// <exception cref="ArgumentException"><paramref name="userSid"/> is not a user account.</exception>
-    public async Task<bool> IsThePersonsAsync(string name, string userSid, CancellationToken cancel)
+    /// <exception cref="ElevatedRefusal">It is not: it names one other account Windows knows, or it does not say whose it is (sc.exe could not show the list, or it names nobody, several, or an account that is gone).</exception>
+    public async Task RequireThePersonsAsync(string name, string userSid, CancellationToken cancel)
     {
         string rule = $"(A;;{ServiceSddl.StartStopPauseRights};;;{ServiceSddl.Trustee(userSid)})";
         ScResult shown = await sc.RunAsync(SnowflakeServiceCommands.SdShow(name), cancel).ConfigureAwait(false);
-        return shown.Ok && shown.Output.Contains(rule, StringComparison.Ordinal);
+        if (shown.Ok && shown.Output.Contains(rule, StringComparison.Ordinal)) { return; }
+        IReadOnlyList<string> people = [];
+        try { if (shown.Ok) { people = ServiceSddl.PeopleNamed(shown.Output.Trim()); } }
+        catch (ArgumentException) { }   // not a service's rules: they name nobody
+        throw new ElevatedRefusal(IsAnotherPersons(people, userSid) ? ElevatedWhy.AnotherAccountHasSettings : ElevatedWhy.NotThisProxy);
     }
+
+    /// <summary>True when exactly one account is named, it is not <paramref name="userSid"/>, and Windows still knows it: only then is there one to sign in to.</summary>
+    public bool IsAnotherPersons(IReadOnlyList<string> people, string userSid) =>
+        people is [string one] && !string.Equals(one, userSid, StringComparison.OrdinalIgnoreCase) && sc.KnowsAccount(one);
 
     /// <summary>Runs one sc.exe command and throws when it fails; <paramref name="what"/> is for the log only.</summary>
     public async Task RunAsync(IReadOnlyList<string> args, string what, CancellationToken cancel)
@@ -113,7 +122,7 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     /// Stops the service and waits until it has stopped. Windows may refuse a stop while the service is starting, so this asks up to three times.
     /// The proxy waits up to 10 s for its connections to close. A missing service counts as stopped.
     /// </summary>
-    /// <exception cref="InvalidOperationException">It would not stop.</exception>
+    /// <exception cref="TimeoutException">It would not stop.</exception>
     public async Task StopAsync(string name, CancellationToken cancel)
     {
         for (int attempt = 0; attempt < 3; attempt++)
@@ -128,7 +137,7 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
                 if (state is null or "STOPPED") { return; }
             }
         }
-        throw new InvalidOperationException($"Puddle Jumper ({name}) would not stop.");
+        throw new TimeoutException($"Puddle Jumper ({name}) would not stop.");
     }
 
     /// <summary>
@@ -137,7 +146,8 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     /// A program that keeps the person's stop pauses by itself a moment after its start: one that already shows as paused is sent nothing, and a pause
     /// Windows refuses while it is pausing itself is no failure once it shows as paused.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The service was not paused within <see cref="PauseSeconds"/> seconds; the message says so when sc.exe refused the pause.</exception>
+    /// <exception cref="TimeoutException">The service was not paused within <see cref="PauseSeconds"/> seconds.</exception>
+    /// <exception cref="InvalidOperationException">Nor did sc.exe send the pause.</exception>
     public async Task PauseAgainAsync(string name, CancellationToken cancel)
     {
         if (await StateAsync(name, cancel).ConfigureAwait(false) == "PAUSED") { return; }
@@ -147,7 +157,7 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
             if (await StateAsync(name, cancel).ConfigureAwait(false) == "PAUSED") { return; }
             await _delay(TimeSpan.FromSeconds(1), cancel).ConfigureAwait(false);
         }
-        throw new InvalidOperationException(sent.Ok ? "Sharing could not be paused again." : $"pausing sharing again failed (sc.exe said {sent.ExitCode}).");
+        throw sent.Ok ? new TimeoutException("Sharing could not be paused again.") : new InvalidOperationException($"pausing sharing again failed (sc.exe said {sent.ExitCode}).");
     }
 
     /// <summary>
@@ -168,18 +178,18 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     /// For a proxy that was paused before a change and could not be confirmed after it. Pauses it again if running, otherwise stops it,
     /// so it is never left sharing. True if left paused, false if stopped or gone.
     /// </summary>
-    /// <exception cref="InvalidOperationException">It would not stop.</exception>
+    /// <exception cref="TimeoutException">It would not stop.</exception>
     public async Task<bool> HoldPausedAsync(string name, CancellationToken cancel)
     {
         string? state;
         try { state = await StateAsync(name, cancel).ConfigureAwait(false); }
-        catch (InvalidOperationException) { state = "UNKNOWN"; }   // Windows would not say: it is told to stop
+        catch (Exception e) when (e is InvalidOperationException or TimeoutException) { state = "UNKNOWN"; }   // Windows would not say: it is told to stop
         if (state is null or "STOPPED") { return false; }
         if (state == "PAUSED") { return true; }
         if (state == "RUNNING")
         {
             try { await PauseAgainAsync(name, cancel).ConfigureAwait(false); return true; }
-            catch (InvalidOperationException) { }   // it would not pause: it is stopped
+            catch (Exception e) when (e is InvalidOperationException or TimeoutException) { }   // it would not pause: it is stopped
         }
         if (state == "UNKNOWN") { _ = await sc.RunAsync(SnowflakeServiceCommands.Stop(name), cancel).ConfigureAwait(false); }
         await StopAsync(name, cancel).ConfigureAwait(false);

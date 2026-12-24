@@ -478,7 +478,7 @@ public sealed class SnowflakeGeoIpUpdateTests
         FakePc notOurConf = await WithProxyAsync(null, offered);
         notOurConf.Folder![SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes("Capacity=10\r\nSomethingElse=1\r\n");
         FakePc gone = new() { Offered = offered };
-        foreach ((FakePc pc, ElevatedWhy why) in new[] { (other, ElevatedWhy.NotThisProxy), (unsafeFolder, ElevatedWhy.FolderNotSafe), (foreignMarker, ElevatedWhy.NotThisProxy), (notOurConf, ElevatedWhy.NotThisProxy), (gone, ElevatedWhy.NoProxy) })
+        foreach ((FakePc pc, ElevatedWhy why) in new[] { (other, ElevatedWhy.NotThisProxy), (unsafeFolder, ElevatedWhy.FolderNotSafe), (foreignMarker, ElevatedWhy.NotThisProxy), (notOurConf, ElevatedWhy.SettingsNotUsable), (gone, ElevatedWhy.NoProxy) })
         {
             ElevatedResult r = await RunAsync(pc);
             Assert.False(r.Done);
@@ -517,7 +517,7 @@ public sealed class SnowflakeGeoIpUpdateTests
 
         pc.ServiceState = "STOPPED";
         pc.HeldFile = "marker";   // nor one whose marker another program holds
-        Assert.Equal(ElevatedWhy.ProxyBusy, (await RunAsync(pc)).Why);
+        Assert.Equal(ElevatedWhy.FileInUse, (await RunAsync(pc)).Why);
         Assert.Empty(Moves(pc));
     }
 
@@ -548,6 +548,9 @@ public sealed class SnowflakeGeoIpUpdateTests
         Assert.False(r.Done);
         Assert.Equal(ElevatedWhy.NotThisProxy, r.Why);
         Assert.Empty(Moves(pc));
+
+        _ = pc.Accounts.Add(FakePc.UserSid);   // an account Windows knows can be signed in to
+        Assert.Equal(ElevatedWhy.AnotherAccountHasSettings, (await RunAsync(pc, Mine("S-1-5-21-1000000000-2000000000-3000000000-1002"))).Why);
 
         FakePc noRights = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
         noRights.Sddl = FakePc.Original;   // the person's rights are gone

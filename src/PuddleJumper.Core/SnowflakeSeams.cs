@@ -89,7 +89,7 @@ public interface IProxyFiles
     sealed string? CheckedMarker(string root)
     {
         try { return ReadMarker(root); }
-        catch (IOException e) when (KeptSharing.IsHeld(e)) { throw new ElevatedRefusal(ElevatedWhy.ProxyBusy); }
+        catch (IOException e) when (KeptSharing.IsHeld(e)) { throw new ElevatedRefusal(ElevatedWhy.FileInUse); }
     }
 
     /// <summary>

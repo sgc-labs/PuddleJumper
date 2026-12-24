@@ -67,7 +67,11 @@ public interface IServiceQuery
 }
 
 /// <summary>sc.exe for every change to a service, and Windows' own answers for what a service is and does.</summary>
-public interface IServiceManager : IScRunner, IServiceQuery;
+public interface IServiceManager : IScRunner, IServiceQuery
+{
+    /// <summary>True when Windows still knows the account by name: only then can somebody be told to sign in to it.</summary>
+    bool KnowsAccount(string sid) => AppPeerRule.IsRealUser(sid);
+}
 
 /// <summary>
 /// The real service manager: changes go through System32's sc.exe (judged by exit code), reads go through <see cref="WindowsServiceQuery"/>.

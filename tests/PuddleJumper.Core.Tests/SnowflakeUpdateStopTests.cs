@@ -191,7 +191,7 @@ public sealed class SnowflakeUpdateStopTests
         pc.BrokenProgram = FakePc.ExeBytes;
         pc.WaitedFor = () => pc.Send(Service, ServiceRequest.Pause);
         ElevatedResult r = await RunAsync(pc);
-        Assert.Equal((false, ElevatedRunner.PutBack), (r.Done, r.Reason));
+        Assert.Equal((false, ElevatedRunner.PutBackButRepairs), (r.Done, r.Reason));
         Assert.Equal(("PAUSED", OldProgram), (pc.ServiceState, pc.ProgramInUse));
         Assert.NotNull(pc.StopContent);
     }
@@ -207,7 +207,7 @@ public sealed class SnowflakeUpdateStopTests
         if (found == "STOPPED") { pc.ProgramMoving = () => pc.ServiceState = "RUNNING"; }
         pc.Stopped = () => pc.Stopped = () => pc.StartedUnseen(3);   // the second stop is the undo's
         ElevatedResult r = await RunAsync(pc);
-        Assert.Equal((false, ElevatedRunner.PutBack), (r.Done, r.Reason));
+        Assert.Equal((false, ElevatedRunner.PutBackButRepairs), (r.Done, r.Reason));
         Assert.Equal(("RUNNING", OldProgram), (pc.ServiceState, pc.ProgramInUse));
     }
 
@@ -291,7 +291,7 @@ public sealed class SnowflakeUpdateStopTests
         pc.BrokenProgram = FakePc.ExeBytes;
         ElevatedResult r = await RunAsync(pc);
         Assert.False(r.Done);
-        Assert.Equal(ElevatedRunner.PutBack, r.Reason);
+        Assert.Equal(ElevatedRunner.PutBackButRepairs, r.Reason);
         Assert.Equal(OldProgram, pc.ProgramInUse);
         Assert.Null(pc.StopContent);
         Assert.Equal("PAUSED", pc.ServiceState);   // the program that went back keeps a pause only in memory: started, then paused again
@@ -316,7 +316,7 @@ public sealed class SnowflakeUpdateStopTests
         pc.BrokenProgram = FakePc.ExeBytes;
         ElevatedResult r = await RunAsync(pc);
         Assert.False(r.Done);
-        Assert.Equal(ElevatedRunner.PutBack, r.Reason);
+        Assert.Equal(ElevatedRunner.PutBackButRepairs, r.Reason);
         Assert.Equal(OldProgram, pc.ProgramInUse);
         Assert.Equal(Earlier, pc.StopContent);
         Assert.Equal("RUNNING", pc.ServiceState);   // as it was found: the old program shares with it there
@@ -329,7 +329,7 @@ public sealed class SnowflakeUpdateStopTests
         pc.FailStopMake = true;
         ElevatedResult r = await RunAsync(pc);
         Assert.False(r.Done);
-        Assert.Equal(ElevatedRunner.PutBack, r.Reason);
+        Assert.Equal(ElevatedRunner.PutBackButRepairs, r.Reason);
         Assert.Equal(OldProgram, pc.ProgramInUse);
         Assert.Null(pc.StopContent);   // the half-made file is taken away
         Assert.Equal("PAUSED", pc.ServiceState);

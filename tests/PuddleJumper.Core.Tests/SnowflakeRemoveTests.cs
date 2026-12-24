@@ -391,7 +391,7 @@ public sealed class SnowflakeRemoveTests
         FakePc pc = await WithProxyAsync();
         pc.HeldFile = "marker";
         ElevatedResult r = await RunAsync(pc);
-        Assert.Equal((false, ElevatedWhy.ProxyBusy), (r.Done, r.Why));
+        Assert.Equal((false, ElevatedWhy.FileInUse), (r.Done, r.Why));
         Assert.Equal(Root, pc.FolderRoot);
         Assert.NotNull(pc.ServiceState);
     }

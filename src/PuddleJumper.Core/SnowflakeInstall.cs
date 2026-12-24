@@ -106,7 +106,7 @@ public sealed partial class SnowflakeInstall(
         if (openSettings) { return update.PlanForInstall(account, EveryoneMayStartAndStop, records, onlyIfNobodyElse: true); }   // its checks refuse sharing that is not there or not ours
         try { return PlanFor(account); }
         // Nothing is cleared while a file that would be kept is held: read as gone, it would be lost.
-        catch (IOException e) when (KeptSharing.IsHeld(e)) { return [new(OursStep, _ => throw new ElevatedRefusal(ElevatedWhy.ProxyBusy), Checks: true)]; }
+        catch (IOException e) when (KeptSharing.IsHeld(e)) { return [new(OursStep, _ => throw new ElevatedRefusal(ElevatedWhy.FileInUse), Checks: true)]; }
         // Nor while it is not known who sees the numbers and settings: another account would take their place.
         catch (RulesNotReadException e) { return [new(OursStep, _ => throw new InvalidOperationException(e.Message), Checks: true)]; }
     }
@@ -178,16 +178,16 @@ public sealed partial class SnowflakeInstall(
     {
         if (sc.Status(service) is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
         if (!RunsOurProgram(ct)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
-        if (!files.Exists(root) || !BusyIfHeld(MustBeMadeAgain)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+        if (!files.Exists(root) || !InUseIfHeld(MustBeMadeAgain)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
         _ = setup.LookForBlock();   // or the service would be cleared for a set-up that then refuses
         return Task.CompletedTask;
     }
 
     /// <summary>A look at sharing in a step's own check: a file another program holds just then is worth another try, as it is for the plan.</summary>
-    private static bool BusyIfHeld(Func<bool> look)
+    private static bool InUseIfHeld(Func<bool> look)
     {
         try { return look(); }
-        catch (IOException e) when (KeptSharing.IsHeld(e)) { throw new ElevatedRefusal(ElevatedWhy.ProxyBusy); }
+        catch (IOException e) when (KeptSharing.IsHeld(e)) { throw new ElevatedRefusal(ElevatedWhy.FileInUse); }
     }
 
     private async Task ClearForRemake(KeptSharing kept, CancellationToken ct)

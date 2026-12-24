@@ -246,9 +246,9 @@ public sealed class SnowflakeServiceCommandsTests
         // helper and its run lock for good. The read must fail in time (and the operation undo), and the read left running must not surface later.
         using Hung pc = new();
         SnowflakeService service = new(pc, (_, _) => Task.CompletedTask, TimeSpan.FromMilliseconds(100));
-        InvalidOperationException state = await Assert.ThrowsAsync<InvalidOperationException>(() => service.StateAsync("SgcSnowflake", CancellationToken.None));
+        TimeoutException state = await Assert.ThrowsAsync<TimeoutException>(() => service.StateAsync("SgcSnowflake", CancellationToken.None));
         Assert.Contains("did not answer", state.Message, StringComparison.Ordinal);
-        _ = Assert.Throws<InvalidOperationException>(() => service.Config("SgcSnowflake"));
+        _ = Assert.Throws<TimeoutException>(() => service.Config("SgcSnowflake"));
         Assert.Equal(0, await service.ProcessIdAsync("SgcSnowflake", CancellationToken.None));   // "Windows did not say", as before
 
         // a run cancelled while Windows has not answered is a cancel at once, not a 15 s wait ending as a failure

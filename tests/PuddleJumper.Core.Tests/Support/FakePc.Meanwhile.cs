@@ -5,6 +5,12 @@ namespace PuddleJumper.Core.Tests;
 /// <summary>What others do to sharing while an operation runs.</summary>
 internal sealed partial class FakePc
 {
+    /// <summary>The accounts Windows knows by name on this PC.</summary>
+    public HashSet<string> Accounts { get; } = [];
+
+    /// <inheritdoc />
+    public bool KnowsAccount(string sid) => Accounts.Contains(sid);
+
     /// <summary>Run as the settings file is about to be written.</summary>
     public Action? ConfWriting { get; set; }
 

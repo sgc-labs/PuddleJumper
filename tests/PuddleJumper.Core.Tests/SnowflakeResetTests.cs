@@ -219,7 +219,7 @@ public sealed class SnowflakeResetTests
     {
         FakePc pc = await WaitingAsync();
         pc.HeldFile = "stop";
-        Assert.Equal(ElevatedWhy.ProxyBusy, (await SaveAsync(pc, account, AfterReset, ("capGB", 20))).Why);
+        Assert.Equal(ElevatedWhy.FileInUse, (await SaveAsync(pc, account, AfterReset, ("capGB", 20))).Why);
         pc.HeldFile = null;
         Assert.Equal(50, pc.Settings().CapGB);
         StillWaits(pc);
