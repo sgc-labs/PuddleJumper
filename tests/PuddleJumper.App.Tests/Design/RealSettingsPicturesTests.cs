@@ -323,6 +323,7 @@ public sealed class RealSettingsPicturesTests
                 if (which == "unseen") { (w.AResetWait.Text, w.AResetWait.Visibility) = (SettingsWindow.SaveWaitsText, System.Windows.Visibility.Visible); }
                 if (which != "updated") { w.AfterReset(); }
                 else { w.ShowUpdatedWhileOpen(replaced: true); }
+                if (which == "unseen") { w.ASave.IsEnabled = false; }
                 w.UpdateLayout();
                 Assert.True(w.AScroll.ScrollableHeight > 100, "the choices do not scroll");
                 foreach ((string where, double part) in new[] { ("top", 0.0), ("middle", 0.37), ("end", 1.0) })
