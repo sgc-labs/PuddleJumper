@@ -24,7 +24,7 @@ public sealed partial class WindowAccessTests
     {
         PjConnections w = ConnectionsScenes.With(ConnectionsScenes.Full);
         Assert.Equal("8 connections today, 350 KB data used", Peer(w.AToday).GetName());   // 5 ended and the 3 connected now
-        Assert.Equal("44 connections this month, 4.6 MB data used", Peer(w.ASince).GetName());
+        Assert.Matches("^44 connections this month, from [^,]+, 4.6 MB data used$", Peer(w.ASince).GetName());   // a reader is told the day too
         w.Close();
     });
 

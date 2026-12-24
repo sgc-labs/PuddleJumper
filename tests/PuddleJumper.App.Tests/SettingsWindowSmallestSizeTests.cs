@@ -26,7 +26,7 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
     private static readonly SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);
 
 
-    private static FrameworkElement Frame(Window w) => (FrameworkElement)w.Content;
+    private static FrameworkElement Frame(Window w) => (FrameworkElement)VisualTreeHelper.GetChild(w, 0);
 
     private static Rect Box(FrameworkElement e, Window w) => e.TransformToAncestor(Frame(w)).TransformBounds(new Rect(e.RenderSize));
 

@@ -35,7 +35,7 @@ public sealed partial class PjSmallestWindowsTests(ITestOutputHelper output)
         return data;
     }
 
-    private static FrameworkElement Frame(Window w) => (FrameworkElement)w.Content;
+    private static FrameworkElement Frame(Window w) => (FrameworkElement)VisualTreeHelper.GetChild(w, 0);
 
     private static Rect Box(FrameworkElement e, Window w) => e.TransformToAncestor(Frame(w)).TransformBounds(new Rect(e.RenderSize));
 

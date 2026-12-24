@@ -33,21 +33,21 @@ public sealed partial class WordBudgetTests
     /// </summary>
     private static readonly Dictionary<string, (int Shown, int Behind)> QuestionBudgets = new()
     {
-        ["Remove Puddle Jumper"] = (34, 10),
-        ["Remove Puddle Jumper (helping nobody)"] = (25, 10),   // stopped or not started: nobody moves, so the line says only what is deleted
-        ["Delete the logs (button)"] = (17, 0),
-        ["Delete the logs (turning logs off)"] = (25, 0),
-        ["Delete the logs (button, other changes saved with it)"] = (23, 0),
-        ["Open the new version"] = (22, 0),
-        ["Close Settings without saving"] = (13, 0),
-        ["Update the list of countries"] = (25, 0),
-        ["Add the list of countries"] = (25, 0),
-        ["Changed number of people"] = (28, 0),
-        ["Tor bridge warning"] = (37, 14),
-        ["Tor unreadable warning"] = (53, 14),
-        ["Tor could not be checked warning"] = (46, 14),
-        ["Tor could not be checked warning, before Windows asks"] = (46, 14),
-        ["Tor bridge warning, before Windows asks"] = (37, 14),
+        ["Remove Puddle Jumper"] = (31, 10),
+        ["Remove Puddle Jumper (helping nobody)"] = (22, 10),   // stopped or not started: nobody moves, so the line says only what is deleted
+        ["Delete the logs (button)"] = (15, 0),
+        ["Delete the logs (turning logs off)"] = (23, 0),
+        ["Delete the logs (button, other changes saved with it)"] = (21, 0),
+        ["Open the new version"] = (18, 0),
+        ["Close Settings without saving"] = (10, 0),
+        ["Update the list of countries"] = (24, 0),
+        ["Add the list of countries"] = (24, 0),
+        ["Changed number of people"] = (25, 0),
+        ["Tor bridge warning"] = (33, 14),
+        ["Tor unreadable warning"] = (49, 14),
+        ["Tor could not be checked warning"] = (42, 14),
+        ["Tor could not be checked warning, before Windows asks"] = (42, 14),
+        ["Tor bridge warning, before Windows asks"] = (33, 14),
     };
 
     [Fact]

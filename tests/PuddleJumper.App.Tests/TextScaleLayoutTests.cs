@@ -48,8 +48,8 @@ public sealed partial class TextScaleLayoutTests
         }
     }
 
-    /// <summary>The window's own area (what is inside its frame and title bar), which is what its content is laid out in.</summary>
-    private static FrameworkElement Frame(Window w) => (FrameworkElement)w.Content;
+    /// <summary>All the window draws, the family's title bar with it: that one stands beside the content, not in it.</summary>
+    private static FrameworkElement Frame(Window w) => (FrameworkElement)VisualTreeHelper.GetChild(w, 0);
 
     private static Rect Box(FrameworkElement e, Window w) => e.TransformToAncestor(Frame(w)).TransformBounds(new Rect(e.RenderSize));
 
