@@ -379,6 +379,17 @@ func TestAMonthThatWasOverStaysOver(t *testing.T) {
 	})
 }
 
+// Beside a state.json that is to stay, nothing is taken out of the other files: nobody would keep it.
+func TestNothingIsFollowedBesideAFileThatStays(t *testing.T) {
+	p := aheadAndBack(t)
+	p.l.newer = true
+	if s, _ := p.l.Snapshot(june(9, 11)); time.Unix(s.PeriodStart, 0).Month() != time.September {
+		t.Fatalf("the totals followed: %+v", s)
+	}
+	p.l.newer = false
+	p.want(june(9, 12), false, "2026-06-01", "2026-06-09", 960_000)
+}
+
 // An old skip in a file that could not be read does not come back after a month began in its turn.
 func TestAnOldSkipDoesNotComeBack(t *testing.T) {
 	p := newClockPC(t, june(1, 8), false)
