@@ -182,8 +182,6 @@ public partial class MainWindow : Window
         ShowButtons();
         bool settingsHadFocus = ASettings.IsKeyboardFocused;
         ABar.HasSettings = summary.OffersSettings;   // nothing to change before it is set up, nor while it is still checking whether it is (the tray's menu has no Settings then either)
-        AHero.Fix = summary.SettingsAskFirst ? OpenSettingsLabel : string.Empty;   // beside the line that says there is more to see
-        ActionButton.Shield((Button)AHero.Template.FindName("AFix", AHero), summary.SettingsAskFirst);
         ABar.SettingsAsks = summary.SettingsAskFirst;
         AutomationProperties.SetHelpText(ASettings, summary.SettingsAskFirst ? SwitchNotes.PutRightHelp : string.Empty);
         KeepFocus(actionHadFocus, settingsHadFocus);   // last: only once every button is there or gone is it known where the keyboard can go
@@ -385,7 +383,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>The button and the link that open Settings.</summary>
+    /// <summary>The button that opens Settings after a reset.</summary>
     internal const string OpenSettingsLabel = "Open Settings";
 
     private async void OnAction(object sender, RoutedEventArgs e) => await PressedAsync(_main);

@@ -25,7 +25,7 @@
             <d:RingPicture x:Name="APicture" RingX="104" RingSize="40" />
             <!-- What it says scrolls if the text is big, so nothing is ever cut off. While it scrolls the keyboard can reach it (Tab, then the arrow and Page keys). -->
             <ScrollViewer x:Name="AScroll" Style="{DynamicResource Brand.Style.ScrollViewer}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                <d:StateLine x:Name="AHero" Margin="28,8,28,0" FixPressed="OnSettings" FixHelp="Shows the numbers on this account." />
+                <d:StateLine x:Name="AHero" Margin="28,8,28,0" />
             </ScrollViewer>
         </d:PictureRoom>
 

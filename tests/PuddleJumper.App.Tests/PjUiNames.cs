@@ -91,7 +91,7 @@ internal static class PjUiNames
         Assert.True(ReleaseVersion.TryParse("1.0.0", out ReleaseVersion? any));
         StripNotice updated = NoticeRules.Updated(any!, added: true);
         foreach (NoticeButton? button in new[] { updated.First, updated.Second }.Concat(Enum.GetValues<NoticeAction>().Select(NoticeRules.PcButton))) { if (button is not null) { Add(button.Label, pressed: true); } }
-        Add(MainWindow.OpenSettingsLabel, pressed: true);   // the main window, after a settings reset and beside numbers this account may open
+        Add(MainWindow.OpenSettingsLabel, pressed: true);   // the main window, after a settings reset
         Add(TrayModel.StartSharing, pressed: true);   // the window's button and the tray's entry
         Add(TrayModel.StopSharing, pressed: true);
         Add(TrayModel.Close, pressed: true);   // the tray's Close, which says so while sharing is on

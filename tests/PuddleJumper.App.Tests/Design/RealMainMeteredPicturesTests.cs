@@ -124,7 +124,7 @@ public sealed class RealMainMeteredPicturesTests
         MainWindow w = Shown(null, mode, text, _ => { }, status);
         Assert.Equal("Sharing is on", w.AHero.Headline);
         Assert.Equal(SummaryLevel.Paused, w.AHero.Level);
-        Assert.Equal(("It may be paused.", "Open Settings"), (w.AHero.Line, w.AHero.Fix));
+        Assert.Equal("It may be paused.", w.AHero.Line);
         Assert.True(w.ASettings.IsVisible);
         Assert.True(w.ABar.SettingsAsks);
         Draw(w, "settings-ask", mode, text);

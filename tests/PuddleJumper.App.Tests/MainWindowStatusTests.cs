@@ -673,16 +673,14 @@ public sealed class MainWindowStatusTests
         Poll(w);
         Assert.Equal("Sharing is on", w.AHero.Headline);
         Assert.Equal(Visibility.Visible, w.ASettings.Visibility);
-        Button fix = (Button)w.AHero.Template.FindName("AFix", w.AHero);
-        Assert.Equal(("Open Settings", Visibility.Visible), (w.AHero.Fix, fix.Visibility));   // beside the line it answers
-        Assert.NotNull(fix.ContentTemplate);   // the shield: this press ends in Windows' prompt
-        Assert.True(w.ABar.SettingsAsks);      // and so does the bar's
+        Assert.True(w.ABar.SettingsAsks);      // the shield: this press ends in Windows' prompt
+        Assert.StartsWith("Open Settings to see the numbers", w.AHero.Details, StringComparison.Ordinal);   // and Learn more says what it is for
         Assert.Equal("Windows asks for your permission.", System.Windows.Automation.AutomationProperties.GetHelpText(w.ASettings));
         Wait(w.OpenSettingsAsync());
         Assert.Equal(["asked", "read", "shown"], did);
         Poll(w);
         Assert.Equal(Visibility.Visible, w.ASettings.Visibility);
-        Assert.Equal((Visibility.Collapsed, false), (fix.Visibility, w.ABar.SettingsAsks));
+        Assert.False(w.ABar.SettingsAsks);
         Assert.NotEmpty(w.ABar.Figure);   // and the numbers are there
         Wait(w.OpenSettingsAsync());
         Assert.Equal(["asked", "read", "shown", "read", "shown"], did);   // never asked again
@@ -774,7 +772,7 @@ public sealed class MainWindowStatusTests
         w.ShowSettings = (settings, _) => shown = settings;
         Poll(w);
         Assert.Equal(("Settings were reset", PjWindow.OpenSettingsLabel), (w.AHero.Headline, w.AAction.Content));
-        Assert.Equal((string.Empty, false), (w.AHero.Fix, w.ABar.SettingsAsks));   // one way in, and no shield where Windows does not ask
+        Assert.False(w.ABar.SettingsAsks);   // no shield where Windows does not ask
         Assert.Equal(Visibility.Visible, w.ASettings.Visibility);
         Click(w.AAction);
         Assert.True(Sta.Until(() => shown is not null));
