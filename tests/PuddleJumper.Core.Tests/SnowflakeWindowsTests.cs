@@ -746,16 +746,26 @@ public sealed class SnowflakeWindowsTests
         Assert.False(ProxyFolder.SameRights(made, SafeFs.FromSddl(sddl.Replace("D:P(", "D:(", StringComparison.Ordinal))));
     }
 
-    /// <summary>As Windows makes one: without the mark in a folder a set-up made, or every failed run would say that repairs were kept.</summary>
+    /// <summary>As Windows makes one: without any mark in a folder a set-up made, or every failed run would say that repairs were kept.</summary>
     [Fact]
-    public void ANewFileWithoutTheInheritedMarkHasTheSameRights()
+    public void ANewFileWithoutTheInheritedMarksHasTheSameRights()
     {
-        string marked = SnowflakeLayoutRights.DataFileDacl(ServiceSid, Me), made = marked.Replace("D:AI(", "D:(", StringComparison.Ordinal);
-        Assert.NotEqual(marked, made);
+        string marked = SnowflakeLayoutRights.DataFileDacl(ServiceSid, Me);
+        string made = $"D:(A;;FA;;;BA)(A;;FA;;;SY)(A;;0x1301bf;;;{ServiceSid})(A;;WD;;;{ServiceSid})(A;;0x1200a9;;;{Me})(A;;RC;;;OW)";
         Assert.True(ProxyFolder.SameRights(SafeFs.FromSddl("O:BAG:SY" + made), SafeFs.FromSddl("O:BAG:SY" + marked)));
-        string open = made + "(A;ID;FA;;;BU)";
-        Assert.False(ProxyFolder.SameRights(SafeFs.FromSddl("O:BAG:SY" + open), SafeFs.FromSddl("O:BAG:SY" + marked)));
     }
+
+    [Theory]
+    [InlineData("D:(A;;FA;;;BA)(A;;FA;;;BU)", "D:AI(A;ID;FA;;;BA)")]   // one entry more
+    [InlineData("D:(A;;FA;;;BU)", "D:AI(A;ID;FA;;;BA)")]               // another account
+    [InlineData("D:(A;;FR;;;BA)", "D:AI(A;ID;FA;;;BA)")]               // another right
+    [InlineData("D:(D;;FA;;;BA)", "D:AI(A;ID;FA;;;BA)")]               // denied, not allowed
+    [InlineData("D:(D;;FA;;;BA)", "D:AI(D;ID;FA;;;BA)")]               // the mark counts on a denied one
+    [InlineData("D:(A;CI;FA;;;BA)", "D:AI(A;CIID;FA;;;BA)")]           // and beside another flag
+    [InlineData("D:P(A;;FA;;;BA)", "D:AI(A;ID;FA;;;BA)")]              // takes nothing from its folder
+    [InlineData("D:AI(A;;FA;;;BA)", "D:AI(A;ID;FA;;;BA)")]             // would keep it when the folder loses it
+    public void ListsThatDifferInMoreThanTheMarksAreNotTheSame(string now, string wanted) =>
+        Assert.False(ProxyFolder.SameRights(SafeFs.FromSddl("O:BAG:SY" + now), SafeFs.FromSddl("O:BAG:SY" + wanted)));
 
     private static string Me => System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
 

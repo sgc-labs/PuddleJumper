@@ -466,12 +466,17 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     }
 
     /// <summary>
-    /// Whether two descriptors give the same. The "auto-inherited" mark gives nobody anything, and Windows sets it on some lists and
-    /// not on others: a new file has it only when its folder has.
+    /// Whether something has the permissions wanted. A new file has no "inherited" mark on its entries when its folder's list has no
+    /// "auto-inherited", and Windows still treats them as the folder's. In a list with "auto-inherited" it does not.
     /// </summary>
-    internal static bool SameRights(byte[] one, byte[] other) => Plain(one) == Plain(other);
+    internal static bool SameRights(byte[] now, byte[] wanted)
+    {
+        string has = SafeFs.ToSddl(now), plain = Plain(SafeFs.ToSddl(wanted));
+        return Plain(has) == plain || has == plain.Replace("(A;ID;", "(A;;", StringComparison.Ordinal);
+    }
 
-    private static string Plain(byte[] descriptor) => SafeFs.ToSddl(descriptor)
+    /// <summary>Without the "auto-inherited" mark, which gives nobody anything.</summary>
+    private static string Plain(string sddl) => sddl
         .Replace("D:PAI(", "D:P(", StringComparison.Ordinal)
         .Replace("D:AI(", "D:(", StringComparison.Ordinal);
 
