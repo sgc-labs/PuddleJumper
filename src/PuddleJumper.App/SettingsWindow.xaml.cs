@@ -924,6 +924,7 @@ public partial class SettingsWindow : Window
                 CloseAfterProgress();
                 return;
             }
+            _form.SendsAlways |= !outcome.Result.Undone && !outcome.Declined;
             string? left = OwnChoice.PutBack(written);   // the window says nothing was changed: so the person's own choices are as they were too
             SayNotDone(outcome);
             if (left is not null) { Say(left, isProblem: true); }   // Windows would not even put them back: say exactly what did change

@@ -269,6 +269,26 @@ public sealed class SnowflakeSettingsChangeTests
         Assert.Equal(old, pc.Folder[SnowflakeLayout.ConfName]);
     }
 
+    /// <summary>After such an undo the file says what the person wants and the program does not: a save with nothing new to write still gets it across.</summary>
+    [Fact]
+    public async Task ASaveWithNothingNewReachesAProgramThatHasOtherSettings()
+    {
+        FakePc pc = await WithProxyAsync();
+        pc.RestartOnReload = true;
+        pc.ConfWriting = () => pc.ConfWriting = () => pc.IgnoreReload = true;   // from the second write on
+        Assert.False((await RunAsync(pc, ("capacity", 25))).Done);
+        string file = SnowflakeLayout.Sha256(pc.Folder![SnowflakeLayout.ConfName]);
+        Assert.NotEqual(file, pc.TookSha);
+        (pc.RestartOnReload, pc.IgnoreReload) = (false, false);
+        pc.Log.Clear();
+        Assert.True((await RunAsync(pc, ("capGB", pc.Settings().CapGB))).Done);
+        Assert.Equal(file, pc.TookSha);
+        Assert.DoesNotContain("conf write", pc.Log);
+        pc.Log.Clear();
+        Assert.True((await RunAsync(pc, ("capGB", pc.Settings().CapGB))).Done);
+        Assert.DoesNotContain("sc control", pc.Log);   // it has them: it is not asked
+    }
+
     private static async Task<FakePc> StoppedAsync()
     {
         FakePc pc = await WithProxyAsync();

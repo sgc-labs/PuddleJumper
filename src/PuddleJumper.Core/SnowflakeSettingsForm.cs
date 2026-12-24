@@ -100,6 +100,12 @@ public sealed class SnowflakeSettingsForm
     /// </summary>
     public bool AfterReset { get; set; }
 
+    /// <summary>
+    /// True after a save that was not wholly put back: the sharing program may hold settings the file no longer has, so a save is sent even when nothing differs,
+    /// and the helper compares the two.
+    /// </summary>
+    public bool SendsAlways { get; set; }
+
     /// <summary>Whether a save after a reset sends the metered choice: only to a sharing program that reads it.</summary>
     public bool SendsMetered { get; set; } = true;
 
@@ -123,12 +129,14 @@ public sealed class SnowflakeSettingsForm
 
     /// <summary>
     /// What a save sends, in the helper's argument names: only the settings that differ from the ones in use, or every one of them after a reset (<see cref="AfterReset"/>).
+    /// With <see cref="SendsAlways"/> and nothing that differs, one as it is.
     /// Null when there is nothing to send or the choices have a problem.
     /// </summary>
     public IReadOnlyDictionary<string, JsonElement>? Changes()
     {
         IReadOnlyDictionary<string, JsonElement>? edits = Edits();
-        if (!AfterReset || Problem is not null) { return edits; }
+        if (Problem is not null) { return edits; }
+        if (!AfterReset) { return edits ?? (SendsAlways ? new Dictionary<string, JsonElement> { ["capGB"] = JsonSerializer.SerializeToElement(_original.CapGB) } : null); }
         Dictionary<string, JsonElement> all = new()
         {
             [SnowflakeSettingsChange.AfterResetArgument] = JsonSerializer.SerializeToElement(true),

@@ -256,6 +256,28 @@ public sealed partial class SettingsWindowTests
         w.Close();
     });
 
+    /// <summary>The program may hold what the file no longer says after a save that was not wholly put back: Save then asks even with nothing changed.</summary>
+    [Theory]
+    [InlineData(false, 2)]
+    [InlineData(true, 1)]
+    public void SaveIsSentAgainAfterOneThatWasNotPutBack(bool undone, int sent) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { SaveDone = false, Failure = new ElevatedResult(false, ElevatedRunner.NotAllPutBack, undone) };
+        SettingsWindow w = Make(p, Now with { CapGB = 100 });
+        Looks.ShowOutOfSight(w);
+        w.AGB.Text = "200";
+        Click(w.ASave);
+        Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled));
+        w.AGB.Text = "100";
+        Assert.False(w.HasUnsavedChanges);
+        p.SaveDone = true;
+        Click(w.ASave);
+        Assert.True(Sta.Until(() => p.Closed));
+        Assert.Equal(sent, p.Saved.Count);
+        if (sent == 2) { Assert.Equal(100, Assert.Single(p.Saved[1]).Value.GetInt32()); }
+    });
+
     [Fact]
     public void TheDefaultSharingLookIsTheCoresAndNeverThrows() => Sta.Run(() =>
     {

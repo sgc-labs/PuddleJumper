@@ -355,7 +355,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
                 await _service.StopAsync(op.Service, ct).ConfigureAwait(false);   // off: stopped, and it no longer starts with Windows
                 return;
             }
-            if (_running && (_changed || _endsWait))   // a wait ends only on settings the program is seen to have
+            if (_running && (_changed || _endsWait || await HasOthersAsync(ct).ConfigureAwait(false)))   // a wait ends only on settings the program is seen to have
             {
                 // settled, as a program that starts held by a stop is up for a moment before it is paused
                 if (await SettledAsync(ct).ConfigureAwait(false) is not ("RUNNING" or "PAUSED")) { throw new InvalidOperationException("Puddle Jumper is no longer running."); }
@@ -374,6 +374,11 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
                 await HandOverLimitAsync(ct).ConfigureAwait(false);
             }
         }
+
+        /// <summary>Whether the program's page shows other settings than the file: the undo of an earlier save did not reach it. A page that names none says nothing.</summary>
+        private async Task<bool> HasOthersAsync(CancellationToken ct) =>
+            await op.Status.ReadAsync(_current.MetricsPort, _pid, ct).ConfigureAwait(false) is { SettingsSha256.Length: > 0 } page
+            && !string.Equals(page.SettingsSha256, SnowflakeLayout.Sha256(Saved), StringComparison.Ordinal);
 
         private async Task UndoApply(CancellationToken ct)
         {
