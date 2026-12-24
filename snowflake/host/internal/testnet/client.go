@@ -107,9 +107,8 @@ type Client struct {
 	Received atomic.Int64 // bytes that came back through the proxy
 }
 
-// connectionLine is the SDP's "c=" line. WebRTC takes addresses from the candidates and ignores
-// it; the proxy reads it for the client's address (the country count, and the client_ip it
-// tells the relay) when no candidate is public.
+// connectionLine is the SDP's "c=" line. WebRTC ignores it; the proxy takes the client's address from it
+// (country count, and the client_ip it tells the relay) when no candidate is public.
 var connectionLine = regexp.MustCompile(`(?m)^c=IN IP[46] [^\r\n]*`)
 
 // NewClient makes a client and its offer. publicIP, if not "", is the address the offer claims

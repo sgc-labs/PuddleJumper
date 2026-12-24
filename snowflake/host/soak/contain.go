@@ -19,14 +19,9 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// The container. A process in an AppContainer gets only the network its capabilities name.
-// This one has none, so Windows refuses it every address, the LAN's included, and leaves only
-// loopback between processes in the same container. The kernel enforces this for TCP and UDP,
-// for both the program under test and the harness, and it needs no administrator.
-//
-// Windows starts a process only in a container it knows. Each run registers one for this account
-// (a registry name and an empty folder under %LOCALAPPDATA%\Packages) and removes it at the end.
-// A killed run leaves it behind; "soak forget <folder>" removes it.
+// An AppContainer with no capabilities: Windows' kernel refuses it every address, the LAN's included, and leaves
+// only loopback within the container, with no administrator needed. Each run registers a container for this account
+// (a registry name and a folder under %LOCALAPPDATA%\Packages) and removes it; after a kill, "soak forget <folder>" does.
 
 var (
 	userenv  = windows.NewLazySystemDLL("userenv.dll")
@@ -133,7 +128,8 @@ func (c *container) start(exe string, args []string, dir, tmp string, logFile *o
 	}
 	info := windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION{}
 	info.BasicLimitInformation.LimitFlags = windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-	if _, err := windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation, uintptr(unsafe.Pointer(&info)), uint32(unsafe.Sizeof(info))); err != nil {
+	if _, err := windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation, uintptr(unsafe.Pointer(&info)),
+		uint32(unsafe.Sizeof(info))); err != nil {
 		windows.CloseHandle(job)
 		return nil, err
 	}
@@ -168,7 +164,8 @@ func (c *container) start(exe string, args []string, dir, tmp string, logFile *o
 		}
 		// only what Go and Windows need. Windows wants LOCALAPPDATA, which it points at the
 		// container's own folder; TEMP and TMP are put back in the run's folder by "inside".
-		for _, e := range []string{"SystemRoot=" + os.Getenv("SystemRoot"), "LOCALAPPDATA=" + os.Getenv("LOCALAPPDATA"), "SOAK_TEMP=" + tmp} {
+		for _, e := range []string{"SystemRoot=" + os.Getenv("SystemRoot"), "LOCALAPPDATA=" + os.Getenv("LOCALAPPDATA"),
+			"SOAK_TEMP=" + tmp} {
 			env = append(env, windows.StringToUTF16(e)...)
 		}
 		env = append(env, 0)
@@ -207,7 +204,8 @@ func (p *contained) pids() (map[uint32]bool, error) {
 		Assigned, InList uint32
 		IDs              [64]uintptr
 	}
-	if err := windows.QueryInformationJobObject(p.job, windows.JobObjectBasicProcessIdList, uintptr(unsafe.Pointer(&list)), uint32(unsafe.Sizeof(list)), nil); err != nil {
+	if err := windows.QueryInformationJobObject(p.job, windows.JobObjectBasicProcessIdList, uintptr(unsafe.Pointer(&list)),
+		uint32(unsafe.Sizeof(list)), nil); err != nil {
 		return nil, err
 	}
 	out := map[uint32]bool{}
@@ -223,10 +221,8 @@ func (p *contained) close() {
 	windows.CloseHandle(p.proc)
 }
 
-// provedContained is called inside, before anything else: it returns an error unless this
-// process is in an AppContainer with no capabilities and Windows refuses it the network. Only
-// then does it try to connect, and to addresses reserved for documentation (RFC 5737, RFC 3849),
-// which are nobody's.
+// provedContained returns an error unless this process is in an AppContainer with no capabilities and Windows refuses it
+// the network; only then does it try to connect, and to documentation addresses (RFC 5737, RFC 3849), which are nobody's.
 func provedContained() (string, error) {
 	token := windows.GetCurrentProcessToken()
 	var is, n uint32
@@ -285,7 +281,8 @@ func routeTo(ip netip.Addr) (bool, error) {
 	dst := windows.RawSockaddrInet6{Family: windows.AF_INET6, Addr: ip.As16()}
 	var row windows.MibIpForwardRow2
 	var src windows.RawSockaddrInet
-	r, _, _ := procGetBestRoute2.Call(0, 0, 0, uintptr(unsafe.Pointer(&dst)), 0, uintptr(unsafe.Pointer(&row)), uintptr(unsafe.Pointer(&src)))
+	r, _, _ := procGetBestRoute2.Call(0, 0, 0, uintptr(unsafe.Pointer(&dst)), 0, uintptr(unsafe.Pointer(&row)),
+		uintptr(unsafe.Pointer(&src)))
 	switch windows.Errno(r) {
 	case 0:
 		return true, nil

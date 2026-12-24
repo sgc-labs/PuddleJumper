@@ -14,9 +14,8 @@ import (
 	"golang.org/x/sys/windows/svc"
 )
 
-// While the stop says the settings were reset, no Continue starts sharing or takes the file away,
-// however it comes, and none does after the service has started again. Once the app's helper has made
-// it an ordinary, empty stop, the next Continue starts sharing in the same process.
+// While the stop says the settings were reset, no Continue starts sharing or takes the file away, also after a restart.
+// Once the app's helper has made it an empty stop, the next Continue starts sharing in the same process.
 func TestNoContinueEndsASettingsReset(t *testing.T) {
 	out := logTo(t)
 	dir := t.TempDir()

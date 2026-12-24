@@ -218,7 +218,8 @@ func TestPhases(t *testing.T) {
 	at := func(profile string, minute float64) string {
 		return phaseAt(profile, cycle, time.Duration(minute*float64(time.Minute)))
 	}
-	want := map[float64]string{0: phaseBusy, 4.5: phaseQuiet, 7.5: phaseSilent, 10.1: phaseDown, 10.3: phaseBusy, 10.6: phaseDown, 10.8: phaseBusy, 11.5: phaseBusy, 16.5: phaseQuiet}
+	want := map[float64]string{0: phaseBusy, 4.5: phaseQuiet, 7.5: phaseSilent, 10.1: phaseDown, 10.3: phaseBusy, 10.6: phaseDown,
+		10.8: phaseBusy, 11.5: phaseBusy, 16.5: phaseQuiet}
 	for m, p := range want {
 		if got := at("mixed", m); got != p {
 			t.Errorf("mixed at %v min: %s, want %s", m, got, p)
@@ -283,7 +284,8 @@ func TestRouteToLoopback(t *testing.T) {
 }
 
 func TestParseMetrics(t *testing.T) {
-	m := parseMetrics("# HELP go_goroutines x\ngo_goroutines 41\nsgc_snowflake_state{state=\"running\"} 1\nsgc_snowflake_month_kb{dir=\"in\"} 12\n")
+	m := parseMetrics("# HELP go_goroutines x\ngo_goroutines 41\nsgc_snowflake_state{state=\"running\"} 1\n" +
+		"sgc_snowflake_month_kb{dir=\"in\"} 12\n")
 	if m["go_goroutines"] != "41" || m["state"] != "running" || m[`sgc_snowflake_month_kb{dir="in"}`] != "12" {
 		t.Fatalf("%v", m)
 	}

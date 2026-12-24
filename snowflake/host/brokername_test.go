@@ -195,7 +195,7 @@ func TestBrokerNameBlocked(t *testing.T) {
 }
 
 // A filter over the whole domain ends the library's check of the Snowflake server first, and then
-// there is never a poll (PJ#82).
+// there is never a poll.
 func TestBrokerNameBeforeAnyPoll(t *testing.T) {
 	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.Local)
 	s, _ := nameHost(t, &now)
@@ -287,8 +287,7 @@ func TestBrokerNameRowEnds(t *testing.T) {
 	s.want(t, "one lookup since the sleep", false)
 }
 
-// An answer that comes after a good poll, or for a time that is over, counts for nothing, and a
-// slow lookup never has a second beside it.
+// An answer that comes after a good poll, or too late, counts for nothing; a slow lookup never has a second beside it.
 func TestBrokerNameLateAnswer(t *testing.T) {
 	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.Local)
 	s, _ := nameHost(t, &now)
@@ -347,8 +346,8 @@ func (s *names) farCheck() {
 	}
 }
 
-// The filter is switched off: the library may wait up to a day, so a fresh run asks at once. The
-// answers are judged as Windows' are, for IPv4 and for IPv6.
+// The filter is switched off: the library may wait up to a day, so a fresh run asks at once.
+// The answers are judged as Windows' are, for IPv4 and for IPv6.
 func TestFreshRunWhenAFilterIsGone(t *testing.T) {
 	for _, c := range []struct{ dead, back []netip.Addr }{
 		{addrs("0.0.0.0"), addrs("203.0.113.7")},
@@ -511,7 +510,7 @@ func TestHeldFreshRunWhileTheFilterIsOnAgain(t *testing.T) {
 	t.Fatal("no fresh run after the filter")
 }
 
-// A filter that goes on and off gets one fresh run in 15 minutes at most, and none while it is on,
+// A filter that goes on and off gets at most one fresh run in 15 minutes, and none while it is on,
 // but for the minute until the next lookup.
 func TestFreshRunsForAFilterAreFarApart(t *testing.T) {
 	for _, c := range []struct {

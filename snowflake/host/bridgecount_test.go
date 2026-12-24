@@ -68,7 +68,8 @@ func TestLedgerAddBytesCountsKnownBytes(t *testing.T) {
 	tot, _ := l.Snapshot(now)
 	// 2100 bytes in: 3 KB; 1200 bytes out: 2 KB (1 KB, then the carry covers 400, then 1 KB)
 	if tot.DayInKB != 3 || tot.DayOutKB != 2 || tot.MonthInKB != 3 || tot.MonthOutKB != 2 || tot.DayConn != 1 {
-		t.Errorf("got day %d/%d period %d/%d conns %d, want 3/2 3/2 1", tot.DayInKB, tot.DayOutKB, tot.MonthInKB, tot.MonthOutKB, tot.DayConn)
+		t.Errorf("got day %d/%d period %d/%d conns %d, want 3/2 3/2 1", tot.DayInKB, tot.DayOutKB, tot.MonthInKB, tot.MonthOutKB,
+			tot.DayConn)
 	}
 	// a new day starts the day's count afresh: the carry does not take from it
 	next := now.Add(24 * time.Hour)
@@ -93,18 +94,17 @@ func TestHostStatsCountBothLegs(t *testing.T) {
 	bridgeBytes.take()
 	bridgeBytes.in.Add(10_500) // from the bridge, sent on to the people (10 KB in the report)
 	bridgeBytes.out.Add(4_200) // to the bridge, from the people (4 KB in the report)
-	lis.OnNewSnowflakeEvent(event.EventOnProxyStats{ConnectionCount: 1, InboundBytes: 10, OutboundBytes: 4, InboundUnit: "KB", OutboundUnit: "KB"})
+	lis.OnNewSnowflakeEvent(event.EventOnProxyStats{ConnectionCount: 1, InboundBytes: 10, OutboundBytes: 4, InboundUnit: "KB",
+		OutboundUnit: "KB"})
 	tot, _ := h.ledger.Snapshot(now)
-	// received: 4200 from the people + 10500 from the bridge = 14700, 15 KB
-	// sent: 10500 to the people + 4200 to the bridge = 14700, 15 KB
+	// received: 4200 from the people + 10500 from the bridge = 14700, 15 KB; sent: the same the other way round
 	if tot.DayInKB != 15 || tot.DayOutKB != 15 || tot.DayConn != 1 {
 		t.Errorf("got in %d KB out %d KB conns %d, want 15, 15 and 1", tot.DayInKB, tot.DayOutKB, tot.DayConn)
 	}
 	if in, out := bridgeBytes.take(); in != 0 || out != 0 {
 		t.Errorf("the report left %d/%d bridge bytes uncounted", in, out)
 	}
-	// bridge bytes no report takes are counted once no run is left
-	// (301 each way: 300 of them were counted early, by rounding the 14700 up to 15 KB)
+	// bridge bytes no report takes are counted once no run is left (301 each way: 300 were counted early, rounding up to 15 KB)
 	bridgeBytes.out.Add(301)
 	h.countBridgeLeft(now)
 	if tot, _ = h.ledger.Snapshot(now); tot.DayOutKB != 16 || tot.DayInKB != 16 {
@@ -112,8 +112,7 @@ func TestHostStatsCountBothLegs(t *testing.T) {
 	}
 }
 
-// The counting dialer sees every byte the connection reads and writes, through gorilla's
-// dialer as the library uses it: what the far end received and sent, exactly.
+// The counting dialer sees exactly every byte the connection reads and writes, through gorilla's dialer as the library uses it.
 func TestCountingDialCountsAWebSocket(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -189,8 +188,8 @@ func echoOnce(t *testing.T, ws *websocket.Conn, n int) {
 	}
 }
 
-// The library's check of the bridge counts nothing; a person's connection counts from its first
-// byte, and one with no address for the person counts in full once it is more than a check (PJ#211).
+// The library's check of the bridge counts nothing. A person's connection counts from its first byte;
+// one with no address for the person counts in full once it is more than a check.
 func TestTheBridgeCheckIsNotCounted(t *testing.T) {
 	relay := echoRelay(t)
 	var c bridgeCounter
@@ -243,8 +242,8 @@ func TestNoteCheckKeepsTheProxy(t *testing.T) {
 	}
 }
 
-// One run of the library itself with nobody connected, which checks the bridge, counts nothing.
-// It also notices an update of the library whose check is no longer told apart.
+// One run of the library with nobody connected, which only checks the bridge, counts nothing.
+// It also notices a library update whose check is no longer told apart.
 func TestARunWithNobodyCountsNothing(t *testing.T) {
 	countBridgeTraffic()
 	b, r := newFakeBroker(t), newFakeRelay(t)

@@ -17,8 +17,7 @@ import (
 	"golang.org/x/sys/windows/svc"
 )
 
-// Totals that are lost (state.go, choice.go; PuddleJumper#317). A stopped host connects nowhere,
-// so what holds here holds for IPv4 and IPv6 alike.
+// Totals that are lost. A stopped host connects nowhere, so what holds here holds for IPv4 and IPv6 alike.
 
 // limitedHost is newTestHost with a data limit of 100 GB, or none.
 func limitedHost(t *testing.T, dir string, limited bool) (*Host, func()) {
@@ -32,7 +31,8 @@ func limitedHost(t *testing.T, dir string, limited bool) (*Host, func()) {
 
 func goodTotals(now time.Time) string {
 	first := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.Local)
-	return fmt.Sprintf(`{"version":2,"capDay":1,"periodStart":%d,"monthInKB":700,"monthOutKB":0,"monthConnections":3,"day":"%s","dayInKB":5,"dayOutKB":0,"dayConnections":1}`,
+	return fmt.Sprintf(`{"version":2,"capDay":1,"periodStart":%d,"monthInKB":700,"monthOutKB":0,"monthConnections":3,`+
+		`"day":"%s","dayInKB":5,"dayOutKB":0,"dayConnections":1}`,
 		first.Unix(), now.Format(dayLayout))
 }
 
@@ -255,9 +255,8 @@ func TestLostTotalsStayInPlaceUntilTheWaitIsKept(t *testing.T) {
 	}
 }
 
-// Over a stop of the person's the name is there whatever happens; the word may not be. A file that
-// cannot be opened, or that takes only a part of it, is not the word: the damaged totals stay, and
-// it is tried again.
+// Over a stop of the person's the name stays whatever happens; the word may not. A file that cannot be opened,
+// or takes only part of it, is not the word: the damaged totals stay, and it is tried again.
 func TestTheWordHasToBeThereBeforeTheTotalsGo(t *testing.T) {
 	was := openStopped
 	t.Cleanup(func() { openStopped = was })
@@ -426,8 +425,8 @@ func TestOneDamagedCopyIsKept(t *testing.T) {
 	}
 }
 
-// The person had stopped sharing already: that stop stands, and the loss is what is said. What
-// the file then holds is a stop with no time to a host or a helper that does not know the word.
+// The person had stopped sharing already: that stop stands, and the loss is what is said.
+// To a host or helper that does not know the word, the file then holds a stop with no time.
 func TestLostTotalsOverAStop(t *testing.T) {
 	logTo(t)
 	dir := t.TempDir()
@@ -488,8 +487,8 @@ func TestLostTotalsOutlastAResetThatTookTheLimit(t *testing.T) {
 	holds(t, stoppedPath(data), lostText)
 }
 
-// A stop that says the settings were reset is not written over: that is said first. The damaged
-// totals stay where they are until sharing is started, and it stays stopped until then.
+// A stop that says the settings were reset is not written over: that is said first.
+// The damaged totals stay where they are until sharing is started, and it stays stopped until then.
 func TestLostTotalsLeaveASettingsResetStanding(t *testing.T) {
 	logTo(t)
 	dir := t.TempDir()
@@ -642,7 +641,8 @@ func TestTheWordIsReadWhole(t *testing.T) {
 		for _, c := range []struct {
 			content string
 			want    bool
-		}{{text, true}, {strings.Repeat("1", len(text)-1) + "\n", false}, {strings.ToUpper(text), false}, {text[:len(text)-2] + "x\n", false}, {text[:len(text)-1], false}, {text + "\n", false}} {
+		}{{text, true}, {strings.Repeat("1", len(text)-1) + "\n", false}, {strings.ToUpper(text), false},
+			{text[:len(text)-2] + "x\n", false}, {text[:len(text)-1], false}, {text + "\n", false}} {
 			put(t, stoppedPath(data), c.content)
 			if got := stopSays(data, text); got != c.want {
 				t.Errorf("stopSays(%q) with %q in the file = %v", text, c.content, got)

@@ -43,8 +43,8 @@ func newDays(t *testing.T, now time.Time) (*Ledger, string) {
 	return mustLoad(t, path, now, 1), path
 }
 
-// A day that ends is kept with both ways in one number, through a restart, and the running one is
-// never shown as past. A day with nothing shared has no entry.
+// A day that ends is kept, both ways in one number, through a restart. The running day is never shown as past,
+// and a day with nothing shared has no entry.
 func TestPastDayKept(t *testing.T) {
 	l, path := newDays(t, dec(1, 12, 0))
 	l.Add(dec(1, 12, 0), 10, 20, 3)
@@ -76,7 +76,8 @@ func TestPastDaysFileHoldsDatesAndTotalsOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "{\n  \"version\": 1,\n  \"days\": [\n    {\n      \"date\": \"2026-12-01\",\n      \"kb\": 30,\n      \"connections\": 3\n    }\n  ]\n}\n"
+	want := "{\n  \"version\": 1,\n  \"days\": [\n    {\n      \"date\": \"2026-12-01\",\n      \"kb\": 30,\n" +
+		"      \"connections\": 3\n    }\n  ]\n}\n"
 	if string(data) != want {
 		t.Fatalf("the file holds\n%s\nwant\n%s", data, want)
 	}
@@ -136,8 +137,8 @@ func TestPastDayNotEnteredTwice(t *testing.T) {
 	wantDays(t, mustLoad(t, path, dec(2, 0, 3), 1), dec(2, 0, 3), day)
 }
 
-// The 30 days before today are shown, by date and not by count; an older one is gone from the page
-// at once and from the file an hour later.
+// The 30 days before today are shown, by date and not by count; an older one is gone from the page at once
+// and from the file an hour later.
 func TestPastDaysAreDroppedByDate(t *testing.T) {
 	start := at(time.Local, 2026, 10, 1)
 	l, path := newDays(t, start)
@@ -159,7 +160,8 @@ func TestPastDaysAreDroppedByDate(t *testing.T) {
 	}
 	l.Days(now.Add(time.Hour))
 	mustSave(t, l, path)
-	if data, _ := os.ReadFile(DaysPath(path)); strings.Contains(string(data), "2026-10-10") || !strings.Contains(string(data), "2026-10-11") {
+	if data, _ := os.ReadFile(DaysPath(path)); strings.Contains(string(data), "2026-10-10") ||
+		!strings.Contains(string(data), "2026-10-11") {
 		t.Fatalf("after an hour the file holds\n%s", data)
 	}
 	// nothing shared for weeks: the days go as they get old, with no new one to push them out
@@ -190,9 +192,8 @@ func TestPastDaysFileHasAnEnd(t *testing.T) {
 	}
 }
 
-// A clock set years ahead by mistake and put right within the hour costs nothing, a service start
-// meanwhile included; the days after it are counted on their own dates, although the totals in
-// state.json stay at the day furthest ahead.
+// A clock set years ahead and put right within the hour costs nothing, a service start meanwhile included.
+// Later days count on their own dates, although the totals in state.json stay at the day furthest ahead.
 func TestPastDaysClockFarAhead(t *testing.T) {
 	l, path := newDays(t, dec(1, 12, 0))
 	l.Add(dec(1, 12, 0), 1, 0, 1)
@@ -242,8 +243,8 @@ func TestPastDaysHourStartsAgain(t *testing.T) {
 	wantDays(t, l, dec(2, 13, 0), one)
 }
 
-// clockSet is t as time.Now would give it after the PC's clock was set on by d: Go's own clock in it
-// stays. It writes to time.Time's first field, whose seconds start at bit 30.
+// clockSet is t as time.Now would give it after the PC's clock was set on by d; Go's own monotonic reading stays.
+// It writes to time.Time's first field, whose seconds start at bit 30.
 func clockSet(t *testing.T, at time.Time, d time.Duration) time.Time {
 	t.Helper()
 	set := at
@@ -287,8 +288,8 @@ func TestPastDaysClockFarBehind(t *testing.T) {
 	wantDays(t, l, dec(3, 12, 0), PastDay{Date: "2026-12-01", KB: 1, Conn: 1}, PastDay{Date: "2026-12-02", KB: 2, Conn: 1})
 }
 
-// The clock goes back or forward an hour at midnight or in the night, in zones that do each: every
-// report counts on the date the clock shows, none is lost and none counted twice.
+// The clock goes back or forward an hour at midnight or in the night, in zones that do each:
+// every report counts on the date the clock shows, none lost or counted twice.
 func TestPastDaysWhenTheClocksChange(t *testing.T) {
 	for _, c := range []struct {
 		zone  string
@@ -297,13 +298,17 @@ func TestPastDaysWhenTheClocksChange(t *testing.T) {
 		want  []PastDay
 	}{
 		// Sydney: the 5th has 25 hours, 02:00 comes twice; the 4th of October has 23
-		{"Australia/Sydney", time.Date(2026, 4, 3, 13, 0, 0, 0, time.UTC), 24 + 25, []PastDay{{"2026-04-04", 24, 24}, {"2026-04-05", 25, 25}}},
-		{"Australia/Sydney", time.Date(2026, 10, 2, 14, 0, 0, 0, time.UTC), 24 + 23, []PastDay{{"2026-10-03", 24, 24}, {"2026-10-04", 23, 23}}},
+		{"Australia/Sydney", time.Date(2026, 4, 3, 13, 0, 0, 0, time.UTC), 24 + 25,
+			[]PastDay{{"2026-04-04", 24, 24}, {"2026-04-05", 25, 25}}},
+		{"Australia/Sydney", time.Date(2026, 10, 2, 14, 0, 0, 0, time.UTC), 24 + 23,
+			[]PastDay{{"2026-10-03", 24, 24}, {"2026-10-04", 23, 23}}},
 		// Havana: 01:00 goes back to 00:00, and 00:00 goes to 01:00, so that day has no midnight
-		{"America/Havana", time.Date(2025, 11, 1, 4, 0, 0, 0, time.UTC), 24 + 25, []PastDay{{"2025-11-01", 24, 24}, {"2025-11-02", 25, 25}}},
+		{"America/Havana", time.Date(2025, 11, 1, 4, 0, 0, 0, time.UTC), 24 + 25,
+			[]PastDay{{"2025-11-01", 24, 24}, {"2025-11-02", 25, 25}}},
 		{"America/Havana", time.Date(2025, 3, 8, 5, 0, 0, 0, time.UTC), 24 + 23, []PastDay{{"2025-03-08", 24, 24}, {"2025-03-09", 23, 23}}},
 		// Santiago: midnight goes back to 23:00 of the same day
-		{"America/Santiago", time.Date(2025, 4, 5, 3, 0, 0, 0, time.UTC), 25 + 24, []PastDay{{"2025-04-05", 25, 25}, {"2025-04-06", 24, 24}}},
+		{"America/Santiago", time.Date(2025, 4, 5, 3, 0, 0, 0, time.UTC), 25 + 24,
+			[]PastDay{{"2025-04-05", 25, 25}, {"2025-04-06", 24, 24}}},
 	} {
 		loc := zone(t, c.zone)
 		now := c.from.In(loc)
@@ -338,8 +343,8 @@ func TestPastDaysFromAcrossAClockChange(t *testing.T) {
 	}
 }
 
-// The PC sleeps over midnight, or over several days: what was counted before it slept is that
-// day's, and what the first report after it says counts on the day it woke.
+// The PC sleeps over midnight, or several days: what was counted before is that day's,
+// and what the first report after waking says counts on the day it woke.
 func TestPastDaysAsleepOverMidnight(t *testing.T) {
 	l, path := newDays(t, dec(1, 22, 0))
 	l.Add(dec(1, 22, 0), 5, 5, 2)
@@ -370,8 +375,8 @@ func TestPastDaysAsleepOverMidnight(t *testing.T) {
 	}
 }
 
-// After a clock that was ahead, state.json counts every day until then into one. That one day's entry
-// is still only what was shared on it, with a restart each morning too.
+// After a clock that was ahead, state.json counts every day until then into one.
+// That day's entry is still only what was shared on it, with a restart each morning too.
 func TestPastDaysAfterAClockAhead(t *testing.T) {
 	for _, restart := range []bool{false, true} {
 		l, path := newDays(t, dec(1, 8, 0))
@@ -416,7 +421,8 @@ func TestPastDaysWrittenLessAgainAfterAClockAhead(t *testing.T) {
 	if after, _ := os.ReadFile(DaysPath(path)); string(after) != string(before) {
 		t.Fatalf("written again on the same day:\n%s", after)
 	}
-	wantDays(t, mustLoad(t, path, dec(4, 9, 0), 1), dec(4, 9, 0), PastDay{"2026-12-01", 1, 1}, PastDay{"2026-12-02", 1, 1}, PastDay{"2026-12-03", 2, 2})
+	wantDays(t, mustLoad(t, path, dec(4, 9, 0), 1), dec(4, 9, 0), PastDay{"2026-12-01", 1, 1}, PastDay{"2026-12-02", 1, 1},
+		PastDay{"2026-12-03", 2, 2})
 }
 
 // state.json is lost during a day whose first part is in past-days.json: the day is both parts,
@@ -502,7 +508,8 @@ func TestPastDaysNoSuchDate(t *testing.T) {
 		l.Add(time.Date(10000, 2, 1, 0, i, 0, 0, time.Local), 8, 0, 1)
 		mustSave(t, l, path)
 	}
-	wantDays(t, mustLoad(t, path, dec(4, 8, 0), 1), dec(4, 8, 0), PastDay{"2026-12-01", 1, 1}, PastDay{"2026-12-02", 2, 1}, PastDay{"2026-12-03", 36, 6})
+	wantDays(t, mustLoad(t, path, dec(4, 8, 0), 1), dec(4, 8, 0), PastDay{"2026-12-01", 1, 1}, PastDay{"2026-12-02", 2, 1},
+		PastDay{"2026-12-03", 36, 6})
 }
 
 // Travel west over midnight: the date comes again and its entry goes on.
@@ -625,9 +632,8 @@ func TestPastDaysNewerFileIsLeftAlone(t *testing.T) {
 	}
 }
 
-// A file that is there and cannot be read (here a folder in its place) is not written over and not
-// a failed save. Once it can be read, its days and the ones counted meanwhile are together. The
-// host says each of the two once.
+// A file that is there and cannot be read is not written over and is not a failed save; once it can be read,
+// its days and those counted meanwhile are together. The host says each of the two once.
 func TestPastDaysUnreadFileIsNotWrittenOver(t *testing.T) {
 	now := dec(3, 12, 0)
 	h := testHost(t, "MetricsPort=9981\n", now)
@@ -668,7 +674,8 @@ func TestPastDaysUnreadFileIsNotWrittenOver(t *testing.T) {
 		t.Fatalf("read again is said %d times:\n%s", n, out)
 	}
 	now = dec(5, 12, 0)
-	wantDays(t, mustLoad(t, path, now, 1), now, PastDay{"2026-12-01", 1, 1}, PastDay{"2026-12-02", 2, 1}, PastDay{"2026-12-03", 12, 2}, PastDay{"2026-12-04", 16, 1})
+	wantDays(t, mustLoad(t, path, now, 1), now, PastDay{"2026-12-01", 1, 1}, PastDay{"2026-12-02", 2, 1},
+		PastDay{"2026-12-03", 12, 2}, PastDay{"2026-12-04", 16, 1})
 }
 
 // folderAt makes a folder that is not empty at path, so that nothing can delete or replace it, and
@@ -699,8 +706,8 @@ func unreadable(t *testing.T, path string) (back func()) {
 	}
 }
 
-// After a clock that was ahead, a start that cannot read the file does not take state.json's day,
-// which holds every day's traffic, for that one day, whether it is that day already or not.
+// After a clock that was ahead, a start that cannot read the file does not take state.json's day, which holds
+// every day's traffic, for that one day, whether it is that day already or not.
 func TestPastDaysUnreadAfterAClockAhead(t *testing.T) {
 	for _, unread := range []int{10, 20} {
 		l, path := newDays(t, dec(1, 8, 0))

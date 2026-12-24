@@ -20,9 +20,8 @@ import (
 	"golang.org/x/sys/windows/svc"
 )
 
-// The service's control loop, driven the way the service manager drives it, without the
-// service manager. The proxy is off (Enabled=0), and the test endpoints all point at
-// 127.0.0.1:9, so nothing runs and nothing is contacted.
+// The service's control loop, driven as the service manager drives it, without it. The proxy is off (Enabled=0)
+// and the test endpoints all point at 127.0.0.1:9, so nothing runs and nothing is contacted.
 
 type svcHarness struct {
 	t    *testing.T
@@ -223,9 +222,8 @@ func TestServiceRecycleWaitsForPause(t *testing.T) {
 	}
 }
 
-// Windows is told Paused only once the stop is in the data folder and written to the disk,
-// so a PC that loses power just after Paused keeps it, and Running only once the file is
-// deleted (PuddleJumper#278).
+// Windows is told Paused only once the stop is written to disk, so a PC that loses power just after keeps it,
+// and Running only once the file is deleted.
 func TestServiceSavesTheChoiceBeforeItAnswers(t *testing.T) {
 	x := startSvc(t, func(h *Host) { h.tickEvery = time.Hour })
 	data := filepath.Join(filepath.Dir(x.conf), "data")
@@ -353,9 +351,8 @@ func TestServiceAnswersOnlyOnceTheChoiceIsSaved(t *testing.T) {
 	x.stop()
 }
 
-// A pause that comes as the host is ending by itself (a recycle) is kept: the controller
-// never takes it, so the service loop writes it down, and the process Windows starts next
-// starts stopped (PuddleJumper#278).
+// A pause that comes as the host is ending by itself (a recycle) is kept: the controller never takes it,
+// so the service loop writes it down, and the next process starts stopped.
 func TestServiceKeepsAPauseThatComesAsTheHostEnds(t *testing.T) {
 	dir := t.TempDir()
 	x, end := endingSvc(t, dir) // stands for the wait, of up to 10 s, for the run to end
@@ -383,7 +380,8 @@ func TestServiceKeepsTheStartArgumentWhenTheHostCannotStart(t *testing.T) {
 	s := &service{path: filepath.Join(dir, "snowflake.conf"),
 		newHost: func(string) (*Host, error) { return nil, errors.New("the totals could not be read") }}
 	st := make(chan svc.Status, 4)
-	if specific, code := s.Execute([]string{"SgcSnowflakeUnitTest", startStoppedArg}, make(chan svc.ChangeRequest), st); !specific || code != 1 {
+	if specific, code := s.Execute([]string{"SgcSnowflakeUnitTest", startStoppedArg}, make(chan svc.ChangeRequest),
+		st); !specific || code != 1 {
 		t.Fatalf("a host that cannot start returned (%v, %d), want (true, 1)", specific, code)
 	}
 	if stopped, since, err := readStopped(filepath.Join(dir, "data"), time.Now()); !stopped || since == 0 || err != nil {
@@ -452,8 +450,8 @@ func endingSvc(t *testing.T, dir string) (x *svcHarness, end func()) {
 	return x, func() { close(release) }
 }
 
-// A control that Windows let through just before it was told that no more are taken is still
-// read: a pause is kept for the next process, and a stop is a clean stop (PuddleJumper#299).
+// A control that Windows let through just before it was told that no more are taken is still read:
+// a pause is kept for the next process, and a stop is a clean stop.
 func TestServiceTakesAControlOnItsWayAsItEnds(t *testing.T) {
 	for _, c := range []struct {
 		cmd      svc.Cmd
@@ -509,9 +507,8 @@ func noStopFile(t *testing.T) {
 	t.Cleanup(func() { openStopped = os.OpenFile })
 }
 
-// A stop that comes as the host ends by itself and cannot be written down ends the service
-// cleanly: Windows would follow a failure with a process that shares against it. A continue
-// after it is the last word, and the service starts again.
+// A stop that comes as the host ends by itself and cannot be written down ends the service cleanly, as Windows would
+// follow a failure with a process that shares against it. A continue after it is the last word.
 func TestServiceStaysStoppedWhenTheStopCannotBeKept(t *testing.T) {
 	noStopFile(t)
 	for _, again := range []bool{false, true} {
@@ -537,7 +534,8 @@ func TestServiceStaysStoppedWhenTheStartArgumentCannotBeKept(t *testing.T) {
 	s := &service{path: filepath.Join(t.TempDir(), "snowflake.conf"),
 		newHost: func(string) (*Host, error) { return nil, errors.New("the totals could not be read") }}
 	st := make(chan svc.Status, 4)
-	if specific, code := s.Execute([]string{"SgcSnowflakeUnitTest", startStoppedArg}, make(chan svc.ChangeRequest), st); specific || code != 0 {
+	if specific, code := s.Execute([]string{"SgcSnowflakeUnitTest", startStoppedArg}, make(chan svc.ChangeRequest), st); specific ||
+		code != 0 {
 		t.Fatalf("a host that cannot start or keep its stop returned (%v, %d), want (false, 0)", specific, code)
 	}
 }

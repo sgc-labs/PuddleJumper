@@ -66,7 +66,8 @@ func TestAStopThatCannotBeReadIsTakenAsStopped(t *testing.T) {
 	if h.desired() || h.state() != StatePausedUser || h.choiceSaved || h.status.View().ChoiceSaved {
 		t.Fatalf("the host: wants to share %v, state %s, saved %v", h.desired(), h.state(), h.choiceSaved)
 	}
-	if !strings.Contains(out.String(), "could not be read, so it is taken as stopped") || !strings.Contains(out.String(), "host: paused\n") {
+	if !strings.Contains(out.String(), "could not be read, so it is taken as stopped") ||
+		!strings.Contains(out.String(), "host: paused\n") {
 		t.Fatalf("the log:\n%s", out)
 	}
 }
@@ -131,7 +132,8 @@ func newTestHostWith(t *testing.T, dir, more string) (h *Host, stop func()) {
 	port := ln.Addr().(*net.TCPAddr).Port
 	ln.Close()
 	conf := filepath.Join(dir, "snowflake.conf")
-	text := fmt.Sprintf("MetricsPort=%d\nTestRun=1\nBroker=http://127.0.0.1:9/\nRelay=ws://127.0.0.1:9/\nStun=stun:127.0.0.1:9\nNatProbe=http://127.0.0.1:9/probe\n%s", port, more)
+	text := fmt.Sprintf("MetricsPort=%d\nTestRun=1\nBroker=http://127.0.0.1:9/\nRelay=ws://127.0.0.1:9/\n"+
+		"Stun=stun:127.0.0.1:9\nNatProbe=http://127.0.0.1:9/probe\n%s", port, more)
 	if err := os.WriteFile(conf, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -146,8 +148,7 @@ func newTestHostWith(t *testing.T, dir, more string) (h *Host, stop func()) {
 	}
 }
 
-// The person's stop outlasts the process: a host that starts after it wants no run and says
-// paused_user, however often it starts, until they start sharing again (PuddleJumper#278).
+// The person's stop outlasts the process: a later host wants no run and says paused_user until they start sharing again.
 // It is the same for IPv4 and IPv6: with no run, nothing connects over either.
 func TestAStopOutlastsTheProcess(t *testing.T) {
 	logTo(t)
@@ -175,9 +176,8 @@ func TestAStopOutlastsTheProcess(t *testing.T) {
 	}
 }
 
-// A host that starts stopped starts no proxy run, at its start and at every tick after, so
-// it opens no connection to anywhere over IPv4 or IPv6; the status page says so, and when.
-// The log says "paused" after the start line, as it does after a pause.
+// A host that starts stopped starts no proxy run, at its start or any tick, so it opens no connection over IPv4 or IPv6.
+// The status page says so and when; the log says "paused" after the start line, as after a pause.
 func TestAStoppedHostStartsNoRun(t *testing.T) {
 	logTo(t)
 	dir := t.TempDir()
@@ -217,8 +217,8 @@ func TestAStoppedHostStartsNoRun(t *testing.T) {
 	}
 }
 
-// A choice that cannot be saved still holds for this process, is said once, shows on the
-// status page, and is saved as soon as it can be.
+// A choice that cannot be saved still holds for this process, is said once, shows on the status page
+// and is saved as soon as it can be.
 func TestAChoiceThatCannotBeSavedHoldsAndIsTriedAgain(t *testing.T) {
 	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.Local)
 	h := testHost(t, "MetricsPort=9981\n", now)
@@ -324,8 +324,8 @@ func TestMetricsChoice(t *testing.T) {
 	}
 }
 
-// A file that Windows could not write to the disk stays where it is, so the doubt reads as
-// stopped; the host says the stop is not saved, and has it written at the next try.
+// A file that Windows could not write to the disk stays, so the doubt reads as stopped:
+// the host says the stop is not saved, and has it written at the next try.
 func TestAStopThatCouldNotBeWrittenToTheDiskStays(t *testing.T) {
 	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.Local)
 	h := testHost(t, "MetricsPort=9981\n", now)
@@ -358,9 +358,8 @@ func TestAStopThatCouldNotBeWrittenToTheDiskStays(t *testing.T) {
 	}
 }
 
-// A start that could not tell whether sharing was stopped stays stopped, and never writes
-// that doubt down as the person's stop: once Windows answers, the answer is taken. Here
-// there was no stop, so sharing goes on and the next start shares too.
+// A start that cannot tell whether sharing was stopped stays stopped and never writes the doubt down as the person's stop.
+// Here there was none, so once Windows answers, sharing goes on and the next start shares too.
 func TestAReadDoubtIsNotWrittenAsAStop(t *testing.T) {
 	logTo(t)
 	dir := t.TempDir()
@@ -467,9 +466,8 @@ func readStoppedPlain(dataDir string) (bool, int64, error) {
 	return err == nil, 0, nil
 }
 
-// A start that could not be saved does not hold back a recycle, which is how a stuck run
-// ends: the host tries once more as it ends, and if the file is still there the next process
-// starts stopped.
+// A start that could not be saved does not hold back a recycle, which is how a stuck run ends:
+// the host tries once more as it ends, and if the file is still there the next process starts stopped.
 func TestAnUnsavedStartDoesNotHoldBackARecycle(t *testing.T) {
 	logTo(t)
 	dir := t.TempDir()
@@ -496,9 +494,8 @@ func TestAnUnsavedStartDoesNotHoldBackARecycle(t *testing.T) {
 	}
 }
 
-// A failure that was "said" while logs were off went nowhere, so it is said once they are
-// on; and a failure that lasts is said again each hour, since its one line would roll out of
-// the capped log.
+// A failure said while logs were off went nowhere, so it is said once they are on;
+// one that lasts is said again each hour, since its one line would roll out of the capped log.
 func TestALastingFailureIsSaidAgain(t *testing.T) {
 	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.Local)
 	h := testHost(t, "MetricsPort=9981\n", now)
@@ -608,8 +605,7 @@ func TestASaveThatFailsByTurnsDoesNotFillTheLog(t *testing.T) {
 	}
 }
 
-// NewHost itself says, once, that the past months cannot be read, and the saves after it do
-// not say it again (PuddleJumper#273).
+// NewHost says, once, that the past months cannot be read; the saves after it do not say it again.
 func TestNewHostSaysOnceThatThePastMonthsCannotBeRead(t *testing.T) {
 	logTo(t)
 	dir := t.TempDir()

@@ -13,8 +13,7 @@ import (
 	sf "gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/proxy/lib"
 )
 
-// What the app reads from this program, written here by the program's own code and read by the
-// app's tests (HostWrittenTests.cs), so that a name or a number changed on one side alone fails.
+// What the app reads from this program, written by this code and read by the app's tests (HostWrittenTests.cs).
 // After a change that is meant, run the test once with SGC_WRITE_TESTDATA=1 and look at the diff.
 func TestWhatTheAppReads(t *testing.T) {
 	loc := time.FixedZone("half", 5*3600+1800) // a day here is not UTC's
@@ -44,7 +43,8 @@ func TestWhatTheAppReads(t *testing.T) {
 	t.Cleanup(func() { bridgeLimit.Set(0) })
 
 	hc := &hostCollector{status: st, ledger: l, now: func() time.Time { return now }, version: "test", commit: "test", up: "test"}
-	code, page := getPage(t, metricsHandler(newMetricsRegistry(sf.NewMetrics(), hc, false), 9981, testKey), "GET", "127.0.0.1:9981", "/metrics")
+	code, page := getPage(t, metricsHandler(newMetricsRegistry(sf.NewMetrics(), hc, false), 9981, testKey), "GET", "127.0.0.1:9981",
+		"/metrics")
 	if code != 200 {
 		t.Fatalf("status %d", code)
 	}

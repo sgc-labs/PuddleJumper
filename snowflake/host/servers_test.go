@@ -12,9 +12,8 @@ import (
 	sf "gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/proxy/lib"
 )
 
-// The servers the program talks to are the library's own (startRun). They are named here, so an
-// update of the library cannot change one unseen: docs/for-it-departments.md lists the same. They
-// are names and no addresses, so the list is the same for IPv4 and IPv6.
+// The library's own servers (startRun), named here so an update cannot change one unseen; docs/for-it-departments.md
+// lists the same. They are names and no addresses, so the list is the same for IPv4 and IPv6.
 func TestTheServersAreTheKnownOnes(t *testing.T) {
 	for _, c := range []struct{ what, got, want string }{
 		{"STUN", sf.DefaultSTUNURL, "stun:stun.l.google.com:19302,stun:stun.voip.blackberry.com:3478"},

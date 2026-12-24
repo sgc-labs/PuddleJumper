@@ -13,10 +13,8 @@ import (
 	"time"
 )
 
-// A panic in a child process (this test binary, run again) lands in crash.log, and an
-// oversized crash.log is moved aside first. The crash output setting is process-wide, so
-// only the child sets it. The panic's text holds an address: the second child's start
-// scrubs the first crash, and scrubbing again (as the next start would) clears the second.
+// A panic in a child process (this test binary again, as the crash output setting is process-wide) lands in crash.log.
+// The second child's start scrubs the first crash's address, and scrubbing again clears the second.
 func TestCrashLog(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "crash.log")
@@ -109,9 +107,8 @@ func TestCrashLogOffHelper(t *testing.T) {
 
 const crashTestAddr = "192.0.2.10:443"
 
-// The scrubber on its own: addresses in a crash log (IPv4, IPv6, with and without ports)
-// become [scrubbed], the stack is kept, a missing file is fine, a clean file is not
-// rewritten, and a file over maxCrashScrub keeps its newest part.
+// The scrubber on its own: IPv4 and IPv6 addresses become [scrubbed] and the stack is kept.
+// A missing or clean file is left alone, and one over maxCrashScrub keeps its newest part.
 func TestScrubCrashLog(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "crash.log")
@@ -132,7 +129,8 @@ func TestScrubCrashLog(t *testing.T) {
 			t.Errorf("%s left in:\n%s", addr, got)
 		}
 	}
-	if strings.Count(string(got), "[scrubbed]") != 3 || !strings.Contains(string(got), "goroutine 42 [running]:\nmain.(*Host).run(0xc000123456)\n\tsgc-snowflake/host.go:310 +0x1a5\n") {
+	if strings.Count(string(got), "[scrubbed]") != 3 || !strings.Contains(string(got),
+		"goroutine 42 [running]:\nmain.(*Host).run(0xc000123456)\n\tsgc-snowflake/host.go:310 +0x1a5\n") {
 		t.Errorf("scrubbed text:\n%s", got)
 	}
 	// a clean file is left as it is
@@ -156,7 +154,8 @@ func TestScrubCrashLog(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ = os.ReadFile(path)
-	if strings.Contains(string(got), "203.0.113.9") || len(got) > maxCrashScrub || !strings.HasSuffix(string(got), "panic: new [scrubbed]\n") {
+	if strings.Contains(string(got), "203.0.113.9") || len(got) > maxCrashScrub ||
+		!strings.HasSuffix(string(got), "panic: new [scrubbed]\n") {
 		t.Errorf("big crash log: %d bytes, ends %q", len(got), got[max(0, len(got)-40):])
 	}
 	// too big, with the addresses only in the part that is dropped: the file is still cut,
@@ -193,8 +192,8 @@ func TestScrubCrashLog(t *testing.T) {
 	if !bytes.Equal(got, rest) {
 		t.Errorf("cut line kept: %d bytes, starts %q", len(got), got[:min(40, len(got))])
 	}
-	// a cut inside an address with no newline after it: the part kept is all one cut line,
-	// and "0.113.9:5678" is too little of an address for the scrubber, so nothing is kept
+	// a cut inside an address with no newline: what is left is one cut line, too little of an address
+	// for the scrubber to know, so nothing is kept
 	addrLine := []byte("203.0.113.9:5678")
 	big = append(append(bytes.Repeat([]byte("z"), 100), addrLine...), bytes.Repeat([]byte("y"), maxCrashScrub-12)...)
 	if c := len(big) - maxCrashScrub - 100; c != 4 {

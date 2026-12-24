@@ -25,7 +25,7 @@ func TestCostOf(t *testing.T) {
 		{connectionHint{Level: 4, Cost: 1, Roaming: 1}, nil, CostMetered},       // roaming costs money even on a free plan
 		{connectionHint{Level: 2, Cost: 2}, nil, CostMetered},                   // local only, still metered
 		{connectionHint{Level: 3, Cost: 0}, nil, CostUnknown},                   // Windows gave no cost
-		{connectionHint{Level: 0, Cost: 0}, nil, CostUnknown},                   // what a caller without access gets (measured)
+		{connectionHint{Level: 0, Cost: 0}, nil, CostUnknown},                   // what a caller without access gets
 		{connectionHint{Level: 1, Cost: 0}, nil, CostNoNetwork},                 // no network at all
 		{connectionHint{Level: 1, Cost: 2}, nil, CostNoNetwork},                 // none, whatever the last cost was
 		{connectionHint{Level: 3, Cost: 2}, errors.New("no such"), CostUnknown}, // the call failed: never metered
@@ -87,8 +87,8 @@ type fakeCost struct {
 
 func (f *fakeCost) read() (connectionHint, error) { f.asked++; return f.h, f.err }
 
-// A host that pauses on a metered connection with a fake Windows: it pauses at once, says
-// paused_metered, resumes after a minute on an unmetered one, and the page shows the answer.
+// A host that pauses on a metered connection, with a fake Windows: it pauses at once, says paused_metered,
+// resumes after a minute on an unmetered one, and the page shows the answer.
 func TestHostPausesOnMeteredAndResumes(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
 	h := testHost(t, "MetricsPort=9981\nPauseOnMetered=1\n", now)
@@ -140,9 +140,8 @@ func TestHostPausesOnMeteredAndResumes(t *testing.T) {
 	}
 }
 
-// Off (the default, and every file from before the setting): the cost is not
-// looked at and nothing pauses; a reload that switches it on pauses at once, and one that switches it off
-// releases at once.
+// Off (the default) means the cost is not looked at and nothing pauses;
+// a reload that switches it on pauses at once, and one that switches it off releases at once.
 func TestHostMeteredSwitch(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
 	h := testHost(t, "MetricsPort=9981\n", now)
@@ -168,9 +167,8 @@ func TestHostMeteredSwitch(t *testing.T) {
 	}
 }
 
-// Windows is asked at every tick: no tick skips a reading, not the first after a reload nor
-// one that comes a little early, so a metered connection pauses at the next tick and the
-// minute before resuming is counted from the first unmetered tick, not one 10 s later.
+// Windows is asked at every tick, also the first after a reload or one a little early, so a metered connection
+// pauses at the next tick and the minute before resuming counts from the first unmetered tick.
 func TestHostAsksWindowsAtEveryTick(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
 	h := testHost(t, "MetricsPort=9981\nPauseOnMetered=1\n", now)
@@ -208,18 +206,16 @@ func TestConfigPauseOnMetered(t *testing.T) {
 	if err != nil || c.PauseOnMetered || strings.Contains(c.Format(), "PauseOnMetered") {
 		t.Fatalf("%+v, %v", c, err)
 	}
-	for _, bad := range []string{"PauseOnMetered=2\n", "PauseOnMetered=yes\n", "PauseOnMetered=\n", "PauseOnMetered=1\nPauseOnMetered=1\n"} {
+	for _, bad := range []string{"PauseOnMetered=2\n", "PauseOnMetered=yes\n", "PauseOnMetered=\n",
+		"PauseOnMetered=1\nPauseOnMetered=1\n"} {
 		if _, err := ParseConfig([]byte("MetricsPort=9981\n" + bad)); err == nil {
 			t.Errorf("accepted %q", bad)
 		}
 	}
 }
 
-// The real call must work on Windows: a missing procedure or a failed call would read as
-// "unknown" every time, so sharing would never pause and nothing else would notice. Windows 11
-// and Windows Server 2022 (in a container) have the function; a Windows without it should
-// fail here, not ship a pause that never happens. Whatever it answers must be one of the
-// values nldef.h defines: level 0 to 5, cost 0 to 3.
+// The real call must work: a failed one would read as "unknown" every time, so sharing would never pause
+// and nothing would notice. The answer must be one nldef.h defines: level 0 to 5, cost 0 to 3.
 func TestReadConnectionHint(t *testing.T) {
 	h, err := readConnectionHint()
 	t.Logf("level %d, cost %d, roaming %d: %s (%v)", h.Level, h.Cost, h.Roaming, costOf(h, err), err)

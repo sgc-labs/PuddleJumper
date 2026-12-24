@@ -34,7 +34,8 @@ func TestTotalsThatCannotBeOpenedAreNotTakenForNone(t *testing.T) {
 	start := time.Date(2026, 12, 1, 0, 0, 0, 0, time.Local)
 	now := start.Add(84 * time.Hour)
 	path := filepath.Join(t.TempDir(), "state.json")
-	saved := []byte(fmt.Sprintf(`{"version":2,"capDay":1,"periodStart":%d,"monthInKB":700,"monthOutKB":0,"monthConnections":3,"day":"2026-12-04","dayInKB":5,"dayOutKB":0,"dayConnections":1}`, start.Unix()))
+	saved := []byte(fmt.Sprintf(`{"version":2,"capDay":1,"periodStart":%d,"monthInKB":700,"monthOutKB":0,"monthConnections":3,`+
+		`"day":"2026-12-04","dayInKB":5,"dayOutKB":0,"dayConnections":1}`, start.Unix()))
 	if err := os.WriteFile(path, saved, 0o600); err != nil {
 		t.Fatal(err)
 	}

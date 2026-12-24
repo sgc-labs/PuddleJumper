@@ -401,7 +401,8 @@ func TestConfigRateMbit(t *testing.T) {
 			t.Errorf("round trip of %q: %+v, %v", text, back, err)
 		}
 	}
-	for _, bad := range []string{"RateMbit=10001\n", "RateMbit=-1\n", "RateMbit=1.5\n", "RateMbit=01\n", "RateMbit=\n", "RateMbit=1\nRateMbit=1\n", "ratembit=1\n"} {
+	for _, bad := range []string{"RateMbit=10001\n", "RateMbit=-1\n", "RateMbit=1.5\n", "RateMbit=01\n", "RateMbit=\n",
+		"RateMbit=1\nRateMbit=1\n", "ratembit=1\n"} {
 		if _, err := ParseConfig([]byte("MetricsPort=9981\n" + bad)); err == nil {
 			t.Errorf("accepted %q", bad)
 		}
@@ -417,7 +418,8 @@ func TestHostTakesTheLimit(t *testing.T) {
 	metrics := metricsHandler(newMetricsRegistry(up, hc, false), 9981, testKey)
 	inForce := func(want string) {
 		t.Helper()
-		if _, page := getPage(t, metrics, "GET", "127.0.0.1:9981", "/metrics"); !strings.Contains(page, "sgc_snowflake_rate_limit_mbit "+want+"\n") {
+		if _, page := getPage(t, metrics, "GET", "127.0.0.1:9981", "/metrics"); !strings.Contains(page,
+			"sgc_snowflake_rate_limit_mbit "+want+"\n") {
 			t.Errorf("the page does not say %s", want)
 		}
 	}

@@ -40,7 +40,8 @@ var columns = []string{"utc", "seconds", "phase", "pid", "start", "state",
 	"private_bytes", "working_set", "handles", "threads", "goroutines", "heap_alloc", "heap_inuse", "heap_sys", "gc_count",
 	"people", "people_harness", "connected_total", "connected6_total", "left_total", "vanished_total", "dropped_total", "ghosts_total",
 	"no_answer_total", "not_opened_total", "mute_total", "offer_errors_total",
-	"broker_polls", "relay_conns", "relay_bytes", "month_kb", "data_bytes", "guard_refused", "guard_ignored", "harness_go_sys_bytes", "error"}
+	"broker_polls", "relay_conns", "relay_bytes", "month_kb", "data_bytes", "guard_refused", "guard_ignored",
+	"harness_go_sys_bytes", "error"}
 
 type recorder struct {
 	d    *driver
@@ -145,7 +146,8 @@ func folderSize(dir string) (n int64) {
 func (r *recorder) sample() {
 	d := r.d
 	phase, _ := d.now()
-	v := map[string]string{"utc": time.Now().UTC().Format(time.RFC3339), "seconds": fmt.Sprintf("%.0f", time.Since(d.start).Seconds()), "phase": phase}
+	v := map[string]string{"utc": time.Now().UTC().Format(time.RFC3339),
+		"seconds": fmt.Sprintf("%.0f", time.Since(d.start).Seconds()), "phase": phase}
 	set := func(name string, n int64) { v[name] = strconv.FormatInt(n, 10) }
 	var problems []string
 	running := false
@@ -170,8 +172,9 @@ func (r *recorder) sample() {
 	} else {
 		v["state"] = m["state"]
 		for column, series := range map[string]string{"goroutines": "go_goroutines", "heap_alloc": "go_memstats_heap_alloc_bytes",
-			"heap_inuse": "go_memstats_heap_inuse_bytes", "heap_sys": "go_memstats_heap_sys_bytes", "gc_count": "go_gc_duration_seconds_count",
-			"people": "sgc_snowflake_clients"} {
+			"heap_inuse": "go_memstats_heap_inuse_bytes", "heap_sys": "go_memstats_heap_sys_bytes",
+			"gc_count": "go_gc_duration_seconds_count",
+			"people":   "sgc_snowflake_clients"} {
 			if f, err := strconv.ParseFloat(m[series], 64); err == nil {
 				set(column, int64(f))
 			} else {

@@ -52,8 +52,8 @@ func waitingHost(t *testing.T, now *time.Time, stop string) (*Host, *[]string) {
 	return h, reasons(h)
 }
 
-// The value is written as a wait begins and at each start while it lasts, and removed as it ends
-// and at each start without one; not by the hour, and not at a stop or start of no wait.
+// The value is written as a wait begins and at each start while it lasts, and removed as it ends and at each start
+// without one; not by the hour, and not at a stop or start of no wait.
 func TestTheReasonFollowsTheWait(t *testing.T) {
 	logTo(t)
 	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.Local)
@@ -180,8 +180,8 @@ func TestAReasonThatCannotBeReadAtTheStartIsAskedAgain(t *testing.T) {
 	holds(t, stop, lostText)
 }
 
-// A write or a removal that fails changes nothing about sharing. It is tried again at every tick, and
-// said once until it has worked, and again by the hour and as logs come on, a few times an hour at most.
+// A write or removal that fails changes nothing about sharing. It is tried again at every tick, and said once until
+// it has worked, then again by the hour and as logs come on, a few times an hour at most.
 func TestAReasonThatCannotBeWrittenIsTriedAgain(t *testing.T) {
 	out := logTo(t)
 	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.Local)

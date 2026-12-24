@@ -91,8 +91,8 @@ func TestHostCapPauses(t *testing.T) {
 	}
 }
 
-// The cap spread across the month: the day's share pauses the proxy until local
-// midnight, the month's cap still holds, and the controller says "paused_cap" for both.
+// The cap spread across the month: the day's share pauses the proxy until local midnight,
+// the month's cap still holds, and the controller says "paused_cap" for both.
 func TestHostCapSpreadPauses(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
 	h := testHost(t, "MetricsPort=9981\nCapGB=30\nCapDay=1\nCapSpread=1\n", now) // a day's share is 1,000,000 KB
@@ -158,7 +158,8 @@ func TestHostReload(t *testing.T) {
 		t.Fatalf("a refused file changed Capacity to %d or the hash to %q", h.cfg.Capacity, got)
 	}
 	// the port and the test switch change only at a restart
-	write("MetricsPort=9990\nCapacity=10\nTestRun=1\nBroker=http://127.0.0.1:9/\nRelay=ws://127.0.0.1:9/\nStun=stun:127.0.0.1:9\nNatProbe=http://127.0.0.1:9/\n")
+	write("MetricsPort=9990\nCapacity=10\nTestRun=1\nBroker=http://127.0.0.1:9/\nRelay=ws://127.0.0.1:9/\n" +
+		"Stun=stun:127.0.0.1:9\nNatProbe=http://127.0.0.1:9/\n")
 	h.reload()
 	if h.cfg.MetricsPort != 9981 || h.cfg.TestRun || h.cfg.Broker != "" {
 		t.Fatalf("reload changed the port or the test switch: %+v", h.cfg)
@@ -195,9 +196,8 @@ func TestHostReload(t *testing.T) {
 	}
 }
 
-// A reload that switches KeepLogs closes the log file (and tells the crash log) before the page
-// shows the new file's hash, writes nothing more while it is off, and adds to the file again
-// when it is switched on. The totals are not touched.
+// A reload that switches KeepLogs off closes the log (and tells the crash log) before the page shows the new hash,
+// and writes nothing more until it is on again. The totals are not touched.
 func TestHostReloadSwitchesLogs(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
 	h := testHost(t, "MetricsPort=9981\n", now)
@@ -282,10 +282,8 @@ func TestHostPeopleNowClearedWhenRunEnds(t *testing.T) {
 	}
 }
 
-// Today never dips (PJ#83): a connection that ends is in neither people now nor a report until
-// the next report, so the ledger holds it as pending, and the day's and the period's counts the
-// metrics page shows (with people now, the app's Today) stay level through the end, the report,
-// a stop and the run's last report. A run retired without its last report gives its pending back.
+// Today never dips: a connection that ends is in neither people now nor a report yet, so the ledger holds it as pending
+// through a stop and the last report. A run retired without its last report gives its pending back.
 func TestHostTodayNeverDipsWhenAConnectionEnds(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
 	h := testHost(t, "MetricsPort=9981\n", now)
@@ -294,7 +292,8 @@ func TestHostTodayNeverDipsWhenAConnectionEnds(t *testing.T) {
 		t.Helper()
 		tot, _ := h.ledger.Shown(now)
 		if got := tot.DayConn + h.status.clientsNow(); got != want || tot.MonthConn != tot.DayConn {
-			t.Fatalf("%s: Today %d (day %d, period %d, people now %d), want %d", when, got, tot.DayConn, tot.MonthConn, h.status.clientsNow(), want)
+			t.Fatalf("%s: Today %d (day %d, period %d, people now %d), want %d", when, got, tot.DayConn, tot.MonthConn,
+				h.status.clientsNow(), want)
 		}
 	}
 	stats := func(lis *runListener, conns int) {
@@ -343,9 +342,8 @@ func TestHostTodayNeverDipsWhenAConnectionEnds(t *testing.T) {
 	}
 }
 
-// The service stopping (PJ#241): the people connected are dropped and their connections end,
-// but no last report comes to count them. Today (the day's count plus people now) must stay level
-// through the stop and through the restart that reads the saved totals; it fell by what was open.
+// The service stopping drops the people connected, and no last report comes to count them.
+// Today (the day's count plus people now) must stay level through the stop and the restart that reads the totals.
 func TestHostTodayNeverDipsWhenTheServiceStops(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
 	h := testHost(t, "MetricsPort=9981\n", now)
@@ -392,10 +390,8 @@ func TestHostTodayNeverDipsWhenTheServiceStops(t *testing.T) {
 	}
 }
 
-// People at once (issue sgc-labs/PuddleJumper#51): a smaller limit restarts the run at once (the
-// library cannot drop only the people over it); a larger one, or no limit, waits until nobody is
-// connected, so nobody is dropped to let more people in. Compared with the run's own limit, not
-// the last setting, so a raise taken back before it was used asks for nothing.
+// People at once: a smaller limit restarts the run at once (the library cannot drop only some); a larger one,
+// or none, waits until nobody is connected. It is compared with the run's own limit, not the last setting.
 func TestHostPeopleLimitWaitsForNobodyToRaiseAndLowersAtOnce(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
 	h := testHost(t, "MetricsPort=9981\nCapacity=10\n", now)
@@ -484,10 +480,8 @@ func TestSmallerLimit(t *testing.T) {
 	}
 }
 
-// Before a run can be stopped (it is still testing the network, and nobody can be connected yet) a
-// stop is only recorded and happens later. A limit change is therefore decided at the run's first
-// look after it can be stopped, with the setting as it is then: one taken back meanwhile stops
-// nothing (a review found that it restarted the run for no reason), and a smaller one still applies.
+// A run that cannot be stopped yet (still testing the network) decides a limit change at its first look after
+// it can, with the setting as it is then: one taken back stops nothing, a smaller one still applies.
 func TestHostPeopleLimitWaitsUntilTheRunCanBeStopped(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
 	for _, c := range []struct {
@@ -522,9 +516,8 @@ func TestHostPeopleLimitWaitsUntilTheRunCanBeStopped(t *testing.T) {
 	}
 }
 
-// The raise is applied by the controller's own loop (reconcile, after every command, run event and
-// tick), not only when the setting is read: with someone connected it waits, and the first pass
-// after the last one leaves stops the run so the next starts with the larger limit.
+// The controller's own loop applies the raise (reconcile), not only a read of the setting:
+// with someone connected it waits, and the first pass after the last one leaves stops the run.
 func TestHostReconcileAppliesARaiseOnceNobodyIsConnected(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
 	h := testHost(t, "MetricsPort=9981\nCapacity=0\n", now)
@@ -549,9 +542,8 @@ func TestHostReconcileAppliesARaiseOnceNobodyIsConnected(t *testing.T) {
 	}
 }
 
-// A run of people matched with the proxy whose connection did not open (PJ#85): counted in a
-// row, cleared by the next person who connects and by a new run, not counted for a run told to
-// stop, and shown only while the proxy runs.
+// People matched with the proxy whose connection did not open are counted in a row, cleared by the next to connect
+// and by a new run, not counted for a run told to stop, and shown only while the proxy runs.
 func TestHostCountsConnectionsThatDidNotOpenInARow(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
 	h := testHost(t, "MetricsPort=9981\n", now)
@@ -612,10 +604,8 @@ func logTo(t *testing.T) *bytes.Buffer {
 	return &out
 }
 
-// A file of past months that is there and cannot be read (here a folder in its place) is said
-// once when the host starts, in its own words, and never as a failed save, minute after minute
-// (PuddleJumper#273). The totals are saved all the while, and the reading that works at last is
-// said once.
+// Past months that cannot be read are said once at the start, in their own words and never as a failed save.
+// The totals are saved all the while, and the reading that works at last is said once.
 func TestPastMonthsThatCannotBeReadAreSaidOnceAndNotAsAFailedSave(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
 	h := testHost(t, "MetricsPort=9981\n", now)
@@ -658,8 +648,7 @@ func TestPastMonthsThatCannotBeReadAreSaidOnceAndNotAsAFailedSave(t *testing.T) 
 	}
 }
 
-// A save that fails every minute for the same reason (here a folder where state.json goes) is
-// one line in the log, and the save that works again is one more (PuddleJumper#273).
+// A save that fails every minute for the same reason is one line in the log, and the save that works again one more.
 func TestASaveThatKeepsFailingIsSaidOnce(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
 	h := testHost(t, "MetricsPort=9981\n", now)
@@ -688,9 +677,8 @@ func TestASaveThatKeepsFailingIsSaidOnce(t *testing.T) {
 	}
 }
 
-// A run whose first NAT check never ends can neither share nor be stopped. Past the limit the
-// host exits for a clean process, whatever has paused sharing except the person: their stop
-// holds it back until they continue. A run that got past its check is left alone.
+// A run whose first NAT check never ends can neither share nor be stopped, so past the limit the host exits
+// for a clean process, unless the person has stopped it. A run that got past its check is left alone.
 func TestHostRecyclesARunWhoseFirstCheckNeverEnds(t *testing.T) {
 	start := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
 	setUp := func(t *testing.T) (*Host, *time.Time) {
@@ -778,9 +766,8 @@ func TestHostRecyclesARunWhoseFirstCheckNeverEnds(t *testing.T) {
 	})
 }
 
-// A pause during the first NAT check cannot stop the run yet. If it is over by the time the
-// check ends, the run goes on; if not, the run is stopped then. The same for every kind of
-// pause.
+// A pause during the first NAT check cannot stop the run yet: it goes on if the pause is over when the check ends,
+// and is stopped then if not. The same for every kind of pause.
 func TestHostPauseDuringTheFirstCheck(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
 	for name, pause := range map[string]func(h *Host, on bool){

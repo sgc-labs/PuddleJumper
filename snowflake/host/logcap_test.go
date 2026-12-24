@@ -88,9 +88,8 @@ func TestCappedFileGoesOnAfterAFailedClose(t *testing.T) {
 	}
 }
 
-// A log that is switched off creates no file, writes nothing, and lets go of the file it had at
-// once (so the file can be deleted while the host runs); switched on again, it adds to what is
-// there. What the sink learns about the broker and the bridge does not depend on it.
+// A log switched off creates and writes nothing and lets go of its file at once, so it can be deleted while the host runs;
+// on again, it adds to what is there. What the sink learns about broker and bridge does not depend on it.
 func TestCappedFileOffKeepsNothing(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "snowflake.log")
@@ -196,12 +195,14 @@ func TestLogKeepsNoAddresses(t *testing.T) {
 	// upstream's own unscrubbed test strings (ptutil/safelog log_test.go), and the
 	// library's lines with addresses in them
 	inputs := []string{
-		"http: TLS handshake error from 198.51.100.23:38310: ",                                     // upstream's string, with a documentation address
-		"http2: panic serving [2001:db8:f000:780:9097:75b1:519f:dbb8]:58344: interface conversion", // the same
+		// the first two are upstream's strings, with documentation addresses
+		"http: TLS handshake error from 198.51.100.23:38310: ",
+		"http2: panic serving [2001:db8:f000:780:9097:75b1:519f:dbb8]:58344: interface conversion",
 		"(1:2:3:4:c:d:e:f) {1:2:3:4:c:d:e:f}",
 		"error dialing relay: wss://snowflake.torproject.net/?client_ip=6201%3ac8%3A3004%3A%3A1234",
 		"http2: panic serving [fd00%3a111%3af000%3a777%3a9999%3abbbb%3affff%3adddd]:58344: xxx",
-		"error dialing relay: wss://snowflake.torproject.net/?client_ip=fd00%3A8888%3Abbbb%3Acccc%3Adddd%3Aeeee%3A2222%3A123 = dial tcp xxx",
+		"error dialing relay: wss://snowflake.torproject.net/?client_ip=fd00%3A8888%3Abbbb%3Acccc%3Adddd%3Aeeee%3A2222%3A123 " +
+			"= dial tcp xxx",
 		"http2: panic serving [1%3A2%3A3%3A%3Ad%3Ae%3Af]:55: xxx",
 		"Allowed stations: [10.0.1.1 10.0.1.2 10.0.1.3 10.0.1.4]",
 		"Error polling broker: dial tcp 192.0.2.7:443: connectex: refused",
@@ -325,16 +326,17 @@ func TestSniffer(t *testing.T) {
 	}
 	// error answers, each of which can leave a connection open in the library
 	write("Error polling broker: remote returned status code 503")
-	write("Error checking NAT type: an error occurred during connectivity evaluation with strict connectivity helper: Error polling probe: remote returned status code 502")
+	write("Error checking NAT type: an error occurred during connectivity evaluation with strict connectivity helper: Error " +
+		"polling probe: remote returned status code 502")
 	write("error sending answer to client through broker: error sending answer to broker: remote returned status code 500")
-	write("Periodic probetest failed: an error occurred during connectivity evaluation with moderate connectivity helper: Error polling probe: remote returned status code 429, retaining current NAT type: restricted")
+	write("Periodic probetest failed: an error occurred during connectivity evaluation with moderate connectivity helper: " +
+		"Error polling probe: remote returned status code 429, retaining current NAT type: restricted")
 	write("Error polling broker: dial tcp [scrubbed]: connectex: refused")
 	if v := st.View(); v.HTTPErrors != 5 { // the 500 earlier in this test, and these four
 		t.Fatalf("HTTP error answers counted: %d, want 5", v.HTTPErrors)
 	}
-	// Lines that only quote the text are not counted: an error repeating a client's bad
-	// SDP, the text after a line break in one log call (with or without a timestamp), and
-	// anything before or after the exact line.
+	// Lines that only quote the text are not counted: an error repeating a client's bad SDP, the text after a line
+	// break in one log call, and anything before or after the exact line.
 	quoted := []string{
 		"error making WebRTC connection: invalid value `b=Error polling broker: remote returned status code 500`",
 		"error making WebRTC connection: x\nError polling broker: remote returned status code 500",
@@ -343,7 +345,8 @@ func TestSniffer(t *testing.T) {
 		"Error polling broker: remote returned status code 500 and more",
 		"Error polling broker: remote returned status code 5000",
 		"x Error polling broker: remote returned status code 500",
-		"Error checking NAT type: an error occurred during connectivity evaluation with lax connectivity helper: Error polling probe: remote returned status code 502",
+		"Error checking NAT type: an error occurred during connectivity evaluation with lax connectivity helper: Error " +
+			"polling probe: remote returned status code 502",
 	}
 	for _, q := range quoted {
 		write(q)
@@ -368,14 +371,14 @@ func TestLogLongLineCut(t *testing.T) {
 	}
 }
 
-// A later line of one log call can carry a client's text shaped like the host's own stamped
-// line. It is written indented, so nothing reading the file for lines that start with a time
-// (Puddle Jumper's record for troubleshooting, issue #105) can count it.
+// A later line of one log call can carry client text shaped like the host's own stamped line. It is written
+// indented, so nothing that reads lines starting with a time (Puddle Jumper's troubleshooting record) counts it.
 func TestLaterLinesOfOneCallAreIndented(t *testing.T) {
 	var out bytes.Buffer
 	sink := &logSink{out: &out}
 	sink.Write([]byte("2026/12/13 07:00:00 error: bad offer\n2026/12/13 07:00:00 host: stopped\nhost: stopping\n"))
-	want := "2026/12/13 07:00:00 error: bad offer\n" + laterLineIndent + "2026/12/13 07:00:00 host: stopped\n" + laterLineIndent + "host: stopping\n"
+	want := "2026/12/13 07:00:00 error: bad offer\n" + laterLineIndent + "2026/12/13 07:00:00 host: stopped\n" + laterLineIndent +
+		"host: stopping\n"
 	if got := out.String(); got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}

@@ -14,9 +14,8 @@ import (
 	"time"
 )
 
-// getStatus asks the running host on port for its page the way Puddle Jumper does: it reads
-// the key from the data folder beside conf and sends it in the Authorization header. With no
-// key file yet, it sends no header.
+// getStatus asks the host on port for its page as Puddle Jumper does, with the key from the data folder beside conf.
+// With no key file yet, it sends no header.
 func getStatus(client *http.Client, port int, conf string) (*http.Response, error) {
 	req, err := http.NewRequest("GET", fmt.Sprintf("http://127.0.0.1:%d/metrics", port), nil)
 	if err != nil {
@@ -32,7 +31,8 @@ func getStatus(client *http.Client, port int, conf string) (*http.Response, erro
 func writeTestConf(t *testing.T, port int) string {
 	t.Helper()
 	conf := filepath.Join(t.TempDir(), "snowflake.conf")
-	text := fmt.Sprintf("MetricsPort=%d\nTestRun=1\nBroker=http://127.0.0.1:9/\nRelay=ws://127.0.0.1:9/\nStun=stun:127.0.0.1:9\nNatProbe=http://127.0.0.1:9/probe\n", port)
+	text := fmt.Sprintf("MetricsPort=%d\nTestRun=1\nBroker=http://127.0.0.1:9/\nRelay=ws://127.0.0.1:9/\n"+
+		"Stun=stun:127.0.0.1:9\nNatProbe=http://127.0.0.1:9/probe\n", port)
 	if err := os.WriteFile(conf, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,9 @@ func TestStatusKeyIsNewEachStart(t *testing.T) {
 	var keys []string
 	for i := 0; i < 2; i++ {
 		port := freePort(t)
-		if err := os.WriteFile(conf, []byte(fmt.Sprintf("MetricsPort=%d\nTestRun=1\nBroker=http://127.0.0.1:9/\nRelay=ws://127.0.0.1:9/\nStun=stun:127.0.0.1:9\nNatProbe=http://127.0.0.1:9/probe\n", port)), 0o600); err != nil {
+		if err := os.WriteFile(conf, []byte(
+			fmt.Sprintf("MetricsPort=%d\nTestRun=1\nBroker=http://127.0.0.1:9/\nRelay=ws://127.0.0.1:9/\n"+
+				"Stun=stun:127.0.0.1:9\nNatProbe=http://127.0.0.1:9/probe\n", port)), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		h, err := NewHost(conf, nil)

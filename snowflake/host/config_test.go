@@ -11,11 +11,13 @@ import (
 )
 
 func TestConfigValid(t *testing.T) {
-	c, err := ParseConfig([]byte("# Chappa'ai\r\nCapacity=20\r\nMetricsPort=9981\r\nCapGB=100\r\nCapDay=15\r\nPauseOnBattery=1\r\nGeoIP=geoip\r\nGeoIPv6=geoip6\r\nEnabled=0\r\n\r\n"))
+	c, err := ParseConfig([]byte("# Chappa'ai\r\nCapacity=20\r\nMetricsPort=9981\r\nCapGB=100\r\nCapDay=15\r\n" +
+		"PauseOnBattery=1\r\nGeoIP=geoip\r\nGeoIPv6=geoip6\r\nEnabled=0\r\n\r\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Config{Capacity: 20, MetricsPort: 9981, CapGB: 100, CapDay: 15, PauseOnBattery: true, GeoIP: "geoip", GeoIPv6: "geoip6", Enabled: false, KeepLogs: true}
+	want := Config{Capacity: 20, MetricsPort: 9981, CapGB: 100, CapDay: 15, PauseOnBattery: true, GeoIP: "geoip", GeoIPv6: "geoip6",
+		Enabled: false, KeepLogs: true}
 	if c != want {
 		t.Fatalf("got %+v, want %+v", c, want)
 	}
@@ -31,8 +33,8 @@ func TestConfigDefaults(t *testing.T) {
 	}
 }
 
-// KeepLogs is on when it is not there, and only 0 or 1 are taken; off is written (and read
-// back) as KeepLogs=0, and on is not written at all, so a conf from before the key is unchanged.
+// KeepLogs is on when not there and only 0 or 1 are taken; on is not written,
+// so a conf from before the key reads back unchanged.
 func TestConfigKeepLogs(t *testing.T) {
 	c, err := ParseConfig([]byte("MetricsPort=9981\n"))
 	if err != nil || !c.KeepLogs {
@@ -44,7 +46,8 @@ func TestConfigKeepLogs(t *testing.T) {
 			t.Fatalf("%q: %+v, %v", text, c, err)
 		}
 	}
-	for _, bad := range []string{"KeepLogs=2\n", "KeepLogs=\n", "KeepLogs=true\n", "KeepLogs=00\n", "KeepLogs= 0\n", "KeepLogs=0\nKeepLogs=0\n", "keeplogs=0\n"} {
+	for _, bad := range []string{"KeepLogs=2\n", "KeepLogs=\n", "KeepLogs=true\n", "KeepLogs=00\n", "KeepLogs= 0\n",
+		"KeepLogs=0\nKeepLogs=0\n", "keeplogs=0\n"} {
 		if _, err := ParseConfig([]byte("MetricsPort=9981\n" + bad)); err == nil {
 			t.Errorf("%q was taken", bad)
 		}
@@ -81,7 +84,8 @@ func TestConfigCapSpread(t *testing.T) {
 // The test STUN server may be on both of this PC's own addresses, and on no other.
 func TestConfigStunBothFamilies(t *testing.T) {
 	conf := func(stun string) []byte {
-		return []byte("MetricsPort=9981\nTestRun=1\nBroker=http://127.0.0.1:9/\nRelay=ws://127.0.0.1:9/\nStun=" + stun + "\nNatProbe=http://127.0.0.1:9/\n")
+		return []byte("MetricsPort=9981\nTestRun=1\nBroker=http://127.0.0.1:9/\nRelay=ws://127.0.0.1:9/\nStun=" + stun +
+			"\nNatProbe=http://127.0.0.1:9/\n")
 	}
 	both := "stun:127.0.0.1:9,stun:[::1]:65535"
 	if c, err := ParseConfig(conf(both)); err != nil || c.Stun != both {
@@ -100,12 +104,14 @@ func TestConfigStunBothFamilies(t *testing.T) {
 }
 
 func TestConfigTestRun(t *testing.T) {
-	text := "MetricsPort=9981\nTestRun=1\nBroker=http://127.0.0.1:9/\nRelay=ws://127.0.0.1:9981/\nStun=stun:127.0.0.1:9\nNatProbe=http://127.0.0.1:9/probe\n"
+	text := "MetricsPort=9981\nTestRun=1\nBroker=http://127.0.0.1:9/\nRelay=ws://127.0.0.1:9981/\nStun=stun:127.0.0.1:9\n" +
+		"NatProbe=http://127.0.0.1:9/probe\n"
 	c, err := ParseConfig([]byte(text))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !c.TestRun || c.Broker != "http://127.0.0.1:9/" || c.Relay != "ws://127.0.0.1:9981/" || c.Stun != "stun:127.0.0.1:9" || c.NatProbe != "http://127.0.0.1:9/probe" {
+	if !c.TestRun || c.Broker != "http://127.0.0.1:9/" || c.Relay != "ws://127.0.0.1:9981/" || c.Stun != "stun:127.0.0.1:9" ||
+		c.NatProbe != "http://127.0.0.1:9/probe" {
 		t.Fatalf("got %+v", c)
 	}
 	// Format writes what ParseConfig reads
@@ -159,20 +165,22 @@ func TestConfigRefusals(t *testing.T) {
 		"TestRun missing Stun":        base + strings.Replace(test, "Stun=stun:127.0.0.1:9\n", "", 1),
 		"Broker not loopback":         base + strings.Replace(test, "Broker=http://127.0.0.1:9/", "Broker=http://192.0.2.1:9/", 1),
 		"Broker by name":              base + strings.Replace(test, "Broker=http://127.0.0.1:9/", "Broker=http://localhost:9/", 1),
-		"Broker real":                 base + strings.Replace(test, "Broker=http://127.0.0.1:9/", "Broker=https://snowflake-broker.torproject.net/", 1),
-		"Broker without port":         base + strings.Replace(test, "Broker=http://127.0.0.1:9/", "Broker=http://127.0.0.1/", 1),
-		"Broker with user":            base + strings.Replace(test, "Broker=http://127.0.0.1:9/", "Broker=http://u@127.0.0.1:9/", 1),
-		"Broker other loopback":       base + strings.Replace(test, "Broker=http://127.0.0.1:9/", "Broker=http://127.0.0.2:9/", 1),
-		"Relay http scheme":           base + strings.Replace(test, "Relay=ws://127.0.0.1:9/", "Relay=http://127.0.0.1:9/", 1),
-		"Relay not loopback":          base + strings.Replace(test, "Relay=ws://127.0.0.1:9/", "Relay=wss://snowflake.torproject.net:443/", 1),
-		"Stun not loopback":           base + strings.Replace(test, "Stun=stun:127.0.0.1:9", "Stun=stun:stun.l.google.com:19302", 1),
-		"Stun two servers":            base + strings.Replace(test, "Stun=stun:127.0.0.1:9", "Stun=stun:127.0.0.1:9,stun:192.0.2.1:9", 1),
-		"NatProbe ws scheme":          base + strings.Replace(test, "NatProbe=http://127.0.0.1:9/", "NatProbe=ws://127.0.0.1:9/", 1),
-		"byte-order mark":             "\xef\xbb\xbf" + base,
-		"non-ASCII":                   base + "GeoIP=g\xc3\xa9oip\n",
-		"NUL byte":                    base + "Capacity=5\x00\n",
-		"tab":                         base + "Capacity=\t5\n",
-		"too big":                     base + strings.Repeat("# padding\n", 410),
+		"Broker real": base + strings.Replace(test, "Broker=http://127.0.0.1:9/",
+			"Broker=https://snowflake-broker.torproject.net/", 1),
+		"Broker without port":   base + strings.Replace(test, "Broker=http://127.0.0.1:9/", "Broker=http://127.0.0.1/", 1),
+		"Broker with user":      base + strings.Replace(test, "Broker=http://127.0.0.1:9/", "Broker=http://u@127.0.0.1:9/", 1),
+		"Broker other loopback": base + strings.Replace(test, "Broker=http://127.0.0.1:9/", "Broker=http://127.0.0.2:9/", 1),
+		"Relay http scheme":     base + strings.Replace(test, "Relay=ws://127.0.0.1:9/", "Relay=http://127.0.0.1:9/", 1),
+		"Relay not loopback": base + strings.Replace(test, "Relay=ws://127.0.0.1:9/",
+			"Relay=wss://snowflake.torproject.net:443/", 1),
+		"Stun not loopback":  base + strings.Replace(test, "Stun=stun:127.0.0.1:9", "Stun=stun:stun.l.google.com:19302", 1),
+		"Stun two servers":   base + strings.Replace(test, "Stun=stun:127.0.0.1:9", "Stun=stun:127.0.0.1:9,stun:192.0.2.1:9", 1),
+		"NatProbe ws scheme": base + strings.Replace(test, "NatProbe=http://127.0.0.1:9/", "NatProbe=ws://127.0.0.1:9/", 1),
+		"byte-order mark":    "\xef\xbb\xbf" + base,
+		"non-ASCII":          base + "GeoIP=g\xc3\xa9oip\n",
+		"NUL byte":           base + "Capacity=5\x00\n",
+		"tab":                base + "Capacity=\t5\n",
+		"too big":            base + strings.Repeat("# padding\n", 410),
 	}
 	for name, text := range cases {
 		if _, err := ParseConfig([]byte(text)); err == nil {
@@ -195,20 +203,25 @@ func TestConfigSizeLimit(t *testing.T) {
 	}
 }
 
-// The files Chappa'ai's setup and settings tools write (tools\ChappaaiSnowflake.ps1, New-SnowflakeConf):
-// tests\Test-Chappaai.ps1 checks that New-SnowflakeConf gives these bytes, and this test that the
-// host reads them as meant, so the two sides cannot drift apart.
+// Files as Chappa'ai writes them (New-SnowflakeConf, tools\ChappaaiSnowflake.ps1); tests\Test-Chappaai.ps1 checks
+// those bytes and this test that the host reads them as meant, so the two sides cannot drift apart.
 func TestConfigChappaaiWritten(t *testing.T) {
 	for _, tc := range []struct {
 		file string
 		want Config
 	}{
-		{"chappaai-written.conf", Config{Capacity: 20, MetricsPort: 23456, CapGB: 100, CapDay: 15, PauseOnBattery: true, GeoIP: "geoip", GeoIPv6: "geoip6", Enabled: true, KeepLogs: true}},
-		{"chappaai-written-nologs.conf", Config{Capacity: 20, MetricsPort: 23456, CapGB: 100, CapDay: 15, PauseOnBattery: true, GeoIP: "geoip", GeoIPv6: "geoip6", Enabled: true, KeepLogs: false}},
-		{"chappaai-written-spread.conf", Config{Capacity: 10, MetricsPort: 20000, CapGB: 100, CapDay: 1, CapSpread: true, Enabled: true, KeepLogs: true}},
-		{"chappaai-written-metered.conf", Config{Capacity: 10, MetricsPort: 20000, CapDay: 1, PauseOnBattery: true, PauseOnMetered: true, Enabled: true, KeepLogs: true}},
-		{"chappaai-written-testrun.conf", Config{Capacity: 0, MetricsPort: 1024, CapGB: 0, CapDay: 28, PauseOnBattery: false, Enabled: false, KeepLogs: true,
-			TestRun: true, Broker: "http://127.0.0.1:9/", Relay: "ws://127.0.0.1:9/", Stun: "stun:127.0.0.1:9", NatProbe: "http://127.0.0.1:9/"}},
+		{"chappaai-written.conf", Config{Capacity: 20, MetricsPort: 23456, CapGB: 100, CapDay: 15, PauseOnBattery: true,
+			GeoIP: "geoip", GeoIPv6: "geoip6", Enabled: true, KeepLogs: true}},
+		{"chappaai-written-nologs.conf", Config{Capacity: 20, MetricsPort: 23456, CapGB: 100, CapDay: 15, PauseOnBattery: true,
+			GeoIP: "geoip", GeoIPv6: "geoip6", Enabled: true, KeepLogs: false}},
+		{"chappaai-written-spread.conf", Config{Capacity: 10, MetricsPort: 20000, CapGB: 100, CapDay: 1, CapSpread: true,
+			Enabled: true, KeepLogs: true}},
+		{"chappaai-written-metered.conf", Config{Capacity: 10, MetricsPort: 20000, CapDay: 1, PauseOnBattery: true,
+			PauseOnMetered: true, Enabled: true, KeepLogs: true}},
+		{"chappaai-written-testrun.conf", Config{Capacity: 0, MetricsPort: 1024, CapGB: 0, CapDay: 28, PauseOnBattery: false,
+			Enabled: false, KeepLogs: true,
+			TestRun: true, Broker: "http://127.0.0.1:9/", Relay: "ws://127.0.0.1:9/", Stun: "stun:127.0.0.1:9",
+			NatProbe: "http://127.0.0.1:9/"}},
 	} {
 		data, err := os.ReadFile(filepath.Join("testdata", tc.file))
 		if err != nil {

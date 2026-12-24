@@ -5,19 +5,11 @@
 
 package main
 
-// The [verify] measurements of the design (probes\snowflake-build\DESIGN.md section 3.1), run on
-// this PC only. Every endpoint the proxy uses is on 127.0.0.1: a fake broker (which also
-// answers the NAT probe, with an error), a fake relay (a WebSocket echo server) and STUN at
-// 127.0.0.1:9, where nothing listens. The test's own WebRTC client runs in this process
-// with no STUN server, so its packets go only to this PC's own addresses. Nothing is sent
-// to any other host.
-//
+// Measurements against fakes on 127.0.0.1 only (broker, relay, STUN at a closed port, a WebRTC client in this process).
 // They take several minutes, so they run only when asked:
 //
-//	set CHAPPAAI_SNOWFLAKE_VERIFY=1
-//	go test -run Verify -v -timeout 60m .
-//
-// CHAPPAAI_SNOWFLAKE_CYCLES sets the number of measured stop/start cycles (default 100).
+//	set CHAPPAAI_SNOWFLAKE_VERIFY=1 and go test -run Verify -v -timeout 60m .
+//	CHAPPAAI_SNOWFLAKE_CYCLES sets the number of measured stop/start cycles (default 100).
 
 import (
 	"context"
@@ -79,7 +71,7 @@ func newFakeBroker(t *testing.T) *fakeBroker {
 }
 
 // probe is the NAT probe URL: a closed port, as when the real probe cannot be reached.
-// With probeErr, a probe that answers 503 (see TestVerifyHTTPErrorConnections).
+// With probeErr, a probe that answers 503.
 func (b *fakeBroker) probe() string {
 	if b.probeURL != "" {
 		return b.probeURL
@@ -118,9 +110,8 @@ type testClient struct {
 	echoes chan []byte
 }
 
-// connectClient hands the broker an offer, applies the proxy's answer and waits for the
-// data channel to open. All its ICE traffic uses one UDP socket, so closing that socket
-// makes the client vanish without a word, as a client whose network drops.
+// connectClient hands the broker an offer, applies the proxy's answer and waits for the data channel to open.
+// All its ICE traffic uses one UDP socket, so closing that makes the client vanish as one whose network drops.
 func connectClient(t *testing.T, b *fakeBroker) *testClient {
 	t.Helper()
 	sock, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero})
@@ -433,8 +424,7 @@ func TestVerifyClientCounting(t *testing.T) {
 	waitFor(t, "d: close event in run 2", 60*time.Second, func() bool { _, n := ev.counts(2); return n == 1 })
 	expect("d", 2, 1, 1)
 
-	// nothing more arrives: no late second close for any connection (the library's
-	// inactivity timeout is 30 s, so wait past it)
+	// nothing more arrives: no late second close (the library's inactivity timeout is 30 s, so wait past it)
 	time.Sleep(40 * time.Second)
 	expect("final", 1, 4, 4)
 	expect("final", 2, 1, 1)
@@ -442,7 +432,8 @@ func TestVerifyClientCounting(t *testing.T) {
 		t.Errorf("final: people now %v", g)
 	}
 	page := tr.page(t)
-	for _, name := range []string{"sgc_snowflake_day_connections", "sgc_snowflake_month_kb", "tor_snowflake_proxy_connections_total", "sgc_snowflake_proxy_starts", "sgc_snowflake_bridge_ok", "sgc_snowflake_broker_ok"} {
+	for _, name := range []string{"sgc_snowflake_day_connections", "sgc_snowflake_month_kb",
+		"tor_snowflake_proxy_connections_total", "sgc_snowflake_proxy_starts", "sgc_snowflake_bridge_ok", "sgc_snowflake_broker_ok"} {
 		for _, line := range strings.Split(page, "\n") {
 			if strings.HasPrefix(line, name) {
 				t.Logf("page: %s", line)
@@ -464,15 +455,13 @@ func TestVerifyClientCounting(t *testing.T) {
 	t.Logf("host log: %d bytes, %d lines, no addresses", len(logText), strings.Count(string(logText), "\n"))
 }
 
-// ---- [verify] 2b: a larger limit drops nobody; a smaller one restarts at once (issue sgc-labs/PuddleJumper#51) ----
+// ---- [verify] 2b: a larger limit drops nobody; a smaller one restarts at once ----
 
 // hostCandidate finds the addresses an answer offers.
 var hostCandidate = regexp.MustCompile(`candidate:[^ ]+ [0-9]+ [a-zA-Z]+ [0-9]+ ([^ ]+) [0-9]+ typ `)
 
-// People whose only address is an IPv6 one, and people whose only address is an IPv4 one, connect
-// through the same program, and what they send comes back. On a PC with a public IPv6 address the
-// program offers that too (the library leaves out private ones only); the person's guard then
-// refuses to send to it, and that is the only thing it may have to refuse.
+// IPv6-only and IPv4-only people both connect and get their bytes back. On a PC with public IPv6 the program offers
+// that too; the person's guard refuses to send to it, and that is all it may have to refuse.
 func TestVerifyPeopleOverBothFamilies(t *testing.T) {
 	needVerify(t)
 	b, r := newFakeBroker(t), newFakeRelay(t)
@@ -742,8 +731,8 @@ func TestVerifyRestartCycles(t *testing.T) {
 	b, r := newFakeBroker(t), newFakeRelay(t)
 	log.SetOutput(io.Discard) // the library's log; its lines are checked elsewhere
 	defer log.SetOutput(os.Stderr)
-	// warm-up: the first ten or so runs raise the handle count by about 6 (the HTTP
-	// client's and the runtime's first uses), then it stays flat; measure after that
+	// warm-up: the first ten or so runs raise the handle count (the HTTP client's and the runtime's first uses),
+	// then it stays flat; measure after that
 	const warm = 15
 	cycles := envInt("CHAPPAAI_SNOWFLAKE_CYCLES", 100)
 	var samples []sample
@@ -757,7 +746,8 @@ func TestVerifyRestartCycles(t *testing.T) {
 			time.Sleep(time.Second) // let closed connections' goroutines finish
 			s := takeSample(i - warm)
 			samples = append(samples, s)
-			t.Logf("after %3d measured cycles: goroutines %4d  handles %4d  threads %3d  heap %6.1f MB  private %6.1f MB  working set %6.1f MB",
+			t.Logf("after %3d measured cycles: goroutines %4d  handles %4d  threads %3d  heap %6.1f MB  private %6.1f MB  "+
+				"working set %6.1f MB",
 				s.cycle, s.goroutines, s.handles, s.threads, s.heapMB, s.privateMB, s.workingMB)
 		}
 	}
@@ -774,24 +764,8 @@ func TestVerifyRestartCycles(t *testing.T) {
 			t.Logf("%4d goroutines in: %s", cnt, stack)
 		}
 	}
-	// The bars.
-	//
-	// Handles. A leak of anything per run (a socket, an event, a thread, a file) adds at
-	// least one handle per cycle. But the count also steps up without a leak and is flat
-	// in between: Go keeps every OS thread it starts, each holding a few handles, and some
-	// handles are made once, early, and kept. Measured on 2 Dec 2026 over 100 cycles: +8
-	// (threads +1) and +26 (threads +2, steps of 6 to 10); and +6 with threads +0, all by
-	// cycle 10 and flat after (239, 245, 245, 247, 245, ... 245), a one-time step. An
-	// end-to-end bar cannot tell those steps from a leak: issue #100's 5 failed the +26
-	// and +6 runs, which had no leak. So the bar is on the trend: the least-squares slope
-	// of the handle count over the measured cycles must stay under 0.5 per cycle, halfway
-	// between no leak (0) and the smallest leak per run (1). The three runs' slopes were
-	// 0.05, 0.24 and 0.036. With maxRunsPerProcess runs per process, a trend under the bar
-	// leaves fewer than 25 handles before the host recycles.
-	//
-	// Goroutines: the one the library leaves per run (its bytes logger), and no more: under
-	// 1.5 per cycle, halfway between that leak and a second one. maxRunsPerProcess bounds
-	// it to 50 goroutines a process. Heap: 10 MB.
+	// The bars. The handle count steps up without a leak (Go keeps every OS thread), so the bar is on its trend:
+	// under 0.5 a cycle. Goroutines: under 1.5 a cycle (the library leaves one per run). Heap: 10 MB.
 	if g := float64(last.goroutines-first.goroutines) / n; g > 1.5 {
 		t.Errorf("%.2f goroutines left per cycle", g)
 	}
@@ -863,9 +837,8 @@ func openHTTPConns() int {
 
 // ---- [verify] 1a: what an HTTP error from the broker or the NAT probe leaves behind ----
 
-// The library's SignalingServer.Post returns on a status other than 200 without closing
-// the response body, so the connection is neither reused nor closed. This measures it for
-// the NAT probe (once per run) and for broker polls (once per poll) on the local fakes.
+// The library's SignalingServer.Post returns on a status other than 200 without closing the response body.
+// This measures that for the NAT probe (once per run) and for broker polls (once per poll).
 func TestVerifyHTTPErrorConnections(t *testing.T) {
 	needVerify(t)
 	log.SetOutput(io.Discard)
@@ -936,9 +909,8 @@ func TestVerifyHostCycles(t *testing.T) {
 	}
 }
 
-// A NAT probe that starts its answer and never ends it holds the library's first check for
-// ever (it reads the answer with no time limit): the run never becomes stoppable, and only a
-// new process gets out of it.
+// A NAT probe whose answer never ends holds the library's first check for ever (it reads with no time limit):
+// the run never becomes stoppable, and only a new process gets out of it.
 func TestVerifyFirstCheckThatNeverEnds(t *testing.T) {
 	needVerify(t)
 	reached, release := make(chan struct{}, 8), make(chan struct{})
@@ -970,10 +942,8 @@ func TestVerifyFirstCheckThatNeverEnds(t *testing.T) {
 	}
 }
 
-// A program that cannot get out, from the start: the page says so by itself, soon after it says
-// "running", over IPv4 and IPv6. "refused" is a firewall on this PC, or a server that is down;
-// "silent" is a server where the connection opens and nothing answers, where the library's own limits decide (30 s for
-// the NAT probe, 45 s for the bridge).
+// A program that cannot get out from the start says so soon after "running", over IPv4 and IPv6. "refused" is a firewall
+// or a server that is down; "silent" connects and never answers, where the library's limits decide (NAT 30 s, bridge 45 s).
 func TestVerifyBlockedFromTheStart(t *testing.T) {
 	needVerify(t)
 	for _, host := range []string{"127.0.0.1", "[::1]"} {
@@ -1060,10 +1030,8 @@ func TestVerifyPauseAndContinueDuringTheFirstCheck(t *testing.T) {
 
 // ---- [verify] 1c: a client session from a stopped run, and the next run's tokens ----
 
-// TestVerifyTokenAcrossRuns shows why the host waits before starting a new run: a session
-// that was starting when a run stopped returns its capacity token to the next run. It runs
-// the case twice in a child process (a panic there must not end this test): the next run
-// started at once, and started after the session's 20 s window.
+// TestVerifyTokenAcrossRuns shows why the host waits before a new run: a session starting when a run stopped returns
+// its capacity token to the next run. In a child process (it may panic): the next run at once, and after the 20 s window.
 func TestVerifyTokenAcrossRuns(t *testing.T) {
 	needVerify(t)
 	for _, mode := range []string{"at-once", "after-window"} {
@@ -1134,7 +1102,7 @@ func TestVerifyTokenHelper(t *testing.T) {
 	fmt.Printf("helper: run 2 ran to %v after the answer with no panic\n", time.Since(answeredAt).Round(time.Second))
 }
 
-// The handle bar's arithmetic, on the two measured runs and on a leak of one per run.
+// The handle bar's arithmetic, on two real runs and on a leak of one per run.
 func TestHandleSlope(t *testing.T) {
 	mk := func(h ...uint32) []sample {
 		var s []sample

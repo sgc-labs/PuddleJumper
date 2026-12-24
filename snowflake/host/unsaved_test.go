@@ -83,7 +83,8 @@ func TestSharingWaitsForTotalsThatCannotBeSaved(t *testing.T) {
 		t.Fatalf("saved %d KB, want 2000", kb)
 	}
 	// the app reads these two lines whole (SharingRecord.cs)
-	for _, line := range []string{"host: the totals could not be saved for 5m0s, with a data cap set: paused until they are\n", "host: sharing no longer waits for the totals to be saved: resuming\n"} {
+	for _, line := range []string{"host: the totals could not be saved for 5m0s, with a data cap set: paused until they are\n",
+		"host: sharing no longer waits for the totals to be saved: resuming\n"} {
 		if n := strings.Count(out.String()+logOf(t, h.dataDir), line); n != 1 {
 			t.Errorf("%q is said %d times", line, n)
 		}
@@ -226,7 +227,8 @@ func TestTheStatusPageIsServedAgain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := &Host{confPath: conf, dataDir: dataOf(t, filepath.Dir(conf)), statusKey: newStatusKey(), srvDone: make(chan struct{}), srvStop: make(chan struct{})}
+	h := &Host{confPath: conf, dataDir: dataOf(t, filepath.Dir(conf)), statusKey: newStatusKey(), srvDone: make(chan struct{}),
+		srvStop: make(chan struct{})}
 	h.srv = newMetricsServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
 	go h.serveStatus(brokenListener{ln}, port, 20*time.Millisecond)
 	waitForStatus(t, port, conf, http.StatusOK)

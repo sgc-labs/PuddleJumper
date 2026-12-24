@@ -95,7 +95,8 @@ func TestPastFileHoldsDaysAndTotalsOnly(t *testing.T) {
 			t.Errorf("the file lacks %s:\n%s", w, data)
 		}
 	}
-	if n := strings.Count(string(data), ":"); n != 11 { // version, the running period's start, day and first day, months, and six in the entry
+	// version, the running period's start, day and first day, months, and six in the entry
+	if n := strings.Count(string(data), ":"); n != 11 {
 		t.Errorf("%d fields, want 11:\n%s", n, data)
 	}
 }
@@ -179,7 +180,8 @@ func TestPastWriteIsRetried(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustSave(t, l, path)
-	wantPast(t, mustLoad(t, path, at(time.Local, 2026, 11, 3), 1), at(time.Local, 2026, 11, 3), PastMonth{From: "2026-10-01", To: "2026-10-31", InKB: 10, OutKB: 20, Conn: 3})
+	wantPast(t, mustLoad(t, path, at(time.Local, 2026, 11, 3), 1), at(time.Local, 2026, 11, 3),
+		PastMonth{From: "2026-10-01", To: "2026-10-31", InKB: 10, OutKB: 20, Conn: 3})
 }
 
 // A damaged file loses the past months and says so; the totals are not touched.
@@ -196,7 +198,8 @@ func TestPastFileUnusable(t *testing.T) {
 		"no period":      strings.Replace(head, `"periodStart":1`, `"periodStart":0`, 1) + `"months":[]}`,
 		"ends first":     head + `"months":[{"periodStart":1,"from":"2026-09-30","to":"2026-09-01","inKB":1,"outKB":1,"connections":1}]}`,
 		"negative":       head + `"months":[{"periodStart":1,"from":"2026-09-01","to":"2026-09-30","inKB":-1,"outKB":1,"connections":1}]}`,
-		"too much":       head + `"months":[{"periodStart":1,"from":"2026-09-01","to":"2026-09-30","inKB":9223372036854775807,"outKB":1,"connections":1}]}`,
+		"too much": head + `"months":[{"periodStart":1,"from":"2026-09-01","to":"2026-09-30","inKB":9223372036854775807,` +
+			`"outKB":1,"connections":1}]}`,
 		"the same twice": head + `"months":[` + entry + `,` + entry + `]}`,
 		"too many":       head + `"months":[` + strings.Repeat(entry+",", pastMost) + entry + `]}`,
 		"too long":       head + `"months":[]}` + strings.Repeat(" ", pastMaxSize),
@@ -225,8 +228,8 @@ func TestPastFileUnusable(t *testing.T) {
 	}
 }
 
-// Totals from a host that had no such file: their first day is the day they were made, from
-// totals-since.json, or the period's when that is not known.
+// Totals from a host that had no such file: their first day is the day they were made (totals-since.json),
+// or the period's when that is not known.
 func TestPastFirstRunOverOldTotals(t *testing.T) {
 	for _, known := range []bool{true, false} {
 		path := filepath.Join(t.TempDir(), "state.json")
@@ -251,8 +254,8 @@ func TestPastFirstRunOverOldTotals(t *testing.T) {
 	}
 }
 
-// An older host ran in between, ended a month and left the file as it was: the months here
-// stay, the one it ended is missing, and the running one has its own first day.
+// An older host ran in between, ended a month and left the file as it was: the months here stay,
+// the one it ended is missing, and the running one has its own first day.
 func TestPastAfterAnOlderHost(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	l := mustLoad(t, path, at(time.Local, 2026, 8, 1), 1)
@@ -357,9 +360,8 @@ func TestMetricsPastMonths(t *testing.T) {
 	}
 }
 
-// A file that is there and cannot be read when the host starts (here a folder in its place) is not
-// written over: Save writes state.json, without calling that a failure (PuddleJumper#273), and
-// takes the months once they can be read, with the ones that ended meanwhile.
+// A file that is there and cannot be read at the start is not written over: Save writes state.json, without calling
+// that a failure, and takes the months, with any that ended meanwhile, once they can be read.
 func TestPastUnreadFileIsNotWrittenOver(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	l := mustLoad(t, path, at(time.Local, 2026, 9, 20), 1)

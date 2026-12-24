@@ -21,7 +21,8 @@ import (
 func testCollector(now time.Time) (*hostCollector, *sf.Metrics) {
 	st := newStatus()
 	l := NewLedger(now, 100, 1)
-	return &hostCollector{status: st, ledger: l, now: func() time.Time { return now }, version: hostVersion, commit: upstreamCommit, up: "2.15.5"}, sf.NewMetrics()
+	return &hostCollector{status: st, ledger: l, now: func() time.Time { return now }, version: hostVersion, commit: upstreamCommit,
+		up: "2.15.5"}, sf.NewMetrics()
 }
 
 // seriesValue reads one unlabelled series from a metrics page.
@@ -76,7 +77,7 @@ func TestMetricsPage(t *testing.T) {
 	for _, c := range []bool{true, true, true, false} {
 		st.clientEvent(c)
 	}
-	st.connectionFailed() // two people matched since the last connect could not reach it (PJ#85)
+	st.connectionFailed() // two people matched since the last connect could not reach it
 	st.connectionFailed()
 	em := sf.NewEventMetrics(up)
 	em.OnNewSnowflakeEvent(event.EventOnProxyConnectionOver{Country: "??"})
@@ -122,13 +123,15 @@ func TestMetricsPage(t *testing.T) {
 	}
 	// outside a test run the page has the host's series and upstream's, and no others
 	for _, line := range strings.Split(page, "\n") {
-		if line != "" && !strings.HasPrefix(line, "#") && !strings.HasPrefix(line, "sgc_snowflake_") && !strings.HasPrefix(line, "tor_snowflake_") {
+		if line != "" && !strings.HasPrefix(line, "#") && !strings.HasPrefix(line, "sgc_snowflake_") &&
+			!strings.HasPrefix(line, "tor_snowflake_") {
 			t.Errorf("a series the app does not read: %q", line)
 		}
 	}
 	// a test run adds Go's and the process's, which the soak harness records
 	_, soak := getPage(t, metricsHandler(newMetricsRegistry(up, hc, true), 9981, testKey), "GET", "127.0.0.1:9981", "/metrics")
-	for _, w := range []string{"process_start_time_seconds ", "go_goroutines ", "go_memstats_heap_alloc_bytes ", "go_gc_duration_seconds_count "} {
+	for _, w := range []string{"process_start_time_seconds ", "go_goroutines ", "go_memstats_heap_alloc_bytes ",
+		"go_gc_duration_seconds_count "} {
 		if !strings.Contains(soak, w) {
 			t.Errorf("a test run's page lacks %q", w)
 		}
@@ -145,7 +148,8 @@ func TestMetricsPage(t *testing.T) {
 	}
 	// what Windows last said about the connection's cost, one series
 	st.setCost(CostMetered)
-	if _, page := getPage(t, h, "GET", "127.0.0.1:9981", "/metrics"); !strings.Contains(page, `sgc_snowflake_connection_cost{cost="metered"} 1`) || strings.Count(page, "sgc_snowflake_connection_cost{") != 1 {
+	if _, page := getPage(t, h, "GET", "127.0.0.1:9981", "/metrics"); !strings.Contains(page,
+		`sgc_snowflake_connection_cost{cost="metered"} 1`) || strings.Count(page, "sgc_snowflake_connection_cost{") != 1 {
 		t.Error("the connection's cost is not shown once")
 	}
 	if strings.Count(page, "sgc_snowflake_state{") != 1 || strings.Count(page, "sgc_snowflake_nat_type{") != 1 {
@@ -159,13 +163,13 @@ func TestMetricsPage(t *testing.T) {
 		}
 	}
 	// upstream's path gives the same page
-	if code, page2 := getPage(t, h, "GET", "127.0.0.1:9981", "/internal/metrics"); code != 200 || !strings.Contains(page2, "sgc_snowflake_info") {
+	if code, page2 := getPage(t, h, "GET", "127.0.0.1:9981", "/internal/metrics"); code != 200 ||
+		!strings.Contains(page2, "sgc_snowflake_info") {
 		t.Errorf("/internal/metrics: %d", code)
 	}
 }
 
-// Totals from an older host have no time they were first made: the page leaves the series
-// out rather than give 0 (issue sgc-labs/PuddleJumper#55).
+// Totals from an older host have no time they were first made: the page leaves the series out rather than give 0.
 func TestMetricsTotalsSinceAbsentWhenNotKnown(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
 	hc, up := testCollector(now)
@@ -196,7 +200,8 @@ func TestMetricsStates(t *testing.T) {
 	}
 	// people now shows 0 while paused, whatever the counters say
 	hc.status.clientEvent(true)
-	for _, s := range []string{StatePausedUser, StatePausedBattery, StatePausedMetered, StatePausedCap, StatePausedTotals, StateOff, StateError} {
+	for _, s := range []string{StatePausedUser, StatePausedBattery, StatePausedMetered, StatePausedCap, StatePausedTotals, StateOff,
+		StateError} {
 		hc.status.setState(s)
 		_, page = getPage(t, h, "GET", "127.0.0.1:9981", "/metrics")
 		if !strings.Contains(page, "sgc_snowflake_clients 0") || !strings.Contains(page, `sgc_snowflake_state{state="`+s+`"} 1`) {
@@ -256,9 +261,8 @@ func TestMetricsHandlerRefusals(t *testing.T) {
 	}
 }
 
-// The key: only exactly one "Authorization: Bearer <key>" header with this run's key is
-// served. Every other request gets the same refusal as a wrong address, whatever its method
-// or path, so a request without the key cannot tell what the page would have answered.
+// The key: only exactly one "Authorization: Bearer <key>" header with this run's key is served. Anything else
+// gets the refusal of a wrong address, so a request without the key cannot tell what the page would say.
 func TestMetricsHandlerNeedsKey(t *testing.T) {
 	now := time.Now()
 	hc, up := testCollector(now)

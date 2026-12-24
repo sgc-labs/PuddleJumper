@@ -42,7 +42,8 @@ const (
 )
 
 // mixed is one cycle of the mixed profile, in twelfths. The slot "flap" is down, up, down, up.
-var mixed = [12]string{phaseBusy, phaseBusy, phaseBusy, phaseBusy, phaseQuiet, phaseBusy, phaseBusy, phaseSilent, phaseBusy, phaseBusy, "flap", phaseBusy}
+var mixed = [12]string{phaseBusy, phaseBusy, phaseBusy, phaseBusy, phaseQuiet, phaseBusy, phaseBusy, phaseSilent, phaseBusy,
+	phaseBusy, "flap", phaseBusy}
 
 func knownProfile(p string) bool {
 	switch p {
@@ -156,10 +157,8 @@ func (p *program) wait(cmd *exec.Cmd, h windows.Handle, done chan struct{}) {
 	if stopping {
 		return
 	}
-	// started again after the delay the service's failure actions give. An end with code 0 is
-	// no failure to the service manager, which would leave the service stopped; it is started
-	// again after a minute all the same, so that the run goes on (it is not valid anyway). A
-	// start that fails is tried again each minute.
+	// started again after the service's failure actions' delay. Code 0 is no failure to the service manager, but it is
+	// started again after a minute all the same, so the run goes on (it is not valid anyway); a failed start likewise.
 	wait := time.Minute
 	if code != 0 {
 		wait = p.restartDelay(time.Now())
@@ -180,11 +179,8 @@ func (p *program) wait(cmd *exec.Cmd, h windows.Handle, done chan struct{}) {
 	}
 }
 
-// The service's failure actions, as Puddle Jumper and Snowflake-Setup.ps1 set them
-// (SnowflakeServiceCommands.FailureActions): restart after a minute, after a minute again, then
-// after five minutes; the count of failures goes back to 0 after a day without one. With
-// failureflag 1 the service manager counts every end with a code other than 0 as a failure, the
-// designed recycle (code 3, service_windows.go) included.
+// The service's failure actions (SnowflakeServiceCommands.FailureActions): restart after 1, 1, then 5 minutes; the count
+// resets after a day. With failureflag 1 every exit code but 0 counts, the designed recycle (code 3) included.
 var (
 	restartDelays = []time.Duration{time.Minute, time.Minute, 5 * time.Minute}
 	failuresReset = 24 * time.Hour
@@ -405,8 +401,9 @@ func inside(args []string) error {
 	d.prog.mu.Lock()
 	res := insideResult{Contained: proof, Starts: d.prog.starts, Recycles: d.prog.recycles, Unexpected: d.prog.unexpected,
 		StoppedWhenAsked: ok, Connected: d.n.connected.Load(), GuardRefused: d.guard.Refused.Load(), GuardIgnored: d.guard.Ignored.Load(),
-		GuardRefusedIPv4: d.guard.RefusedIPv4.Load(), GuardRefusedIPv6: d.guard.RefusedIPv6.Load(), GuardRefusedOwn: d.guard.RefusedOwn.Load(),
-		Samples: rec.samples, SamplesFailed: rec.failed, Ran: time.Since(d.start).Round(time.Second).String()}
+		GuardRefusedIPv4: d.guard.RefusedIPv4.Load(), GuardRefusedIPv6: d.guard.RefusedIPv6.Load(),
+		GuardRefusedOwn: d.guard.RefusedOwn.Load(),
+		Samples:         rec.samples, SamplesFailed: rec.failed, Ran: time.Since(d.start).Round(time.Second).String()}
 	d.prog.mu.Unlock()
 	out, _ := json.MarshalIndent(res, "", "  ")
 	return os.WriteFile(filepath.Join(d.dir, "inside.json"), append(out, '\n'), 0o644)
@@ -450,7 +447,8 @@ func (d *driver) writeConf() (conf string, port int, err error) {
 	if d.s.GeoIP {
 		text += "GeoIP=geoip\nGeoIPv6=geoip6\n"
 	}
-	text += fmt.Sprintf("TestRun=1\nBroker=%s\nRelay=%s\nStun=%s\nNatProbe=http://127.0.0.1:9/probe\n", d.broker.URL(), d.relay.URL(), d.stun.URL())
+	text += fmt.Sprintf("TestRun=1\nBroker=%s\nRelay=%s\nStun=%s\nNatProbe=http://127.0.0.1:9/probe\n", d.broker.URL(),
+		d.relay.URL(), d.stun.URL())
 	conf = filepath.Join(d.dir, "program", "snowflake.conf")
 	return conf, port, os.WriteFile(conf, []byte(text), 0o644)
 }
@@ -483,9 +481,8 @@ func sleep(ctx context.Context, t time.Duration) bool {
 	}
 }
 
-// visit is one connection: 8 in 100 ask and then never connect, 22 in 100 vanish without a word
-// and the rest leave politely; 1 in 10 of those connected sends nothing after the first message,
-// which the program ends after 30 s. 1 in 3 comes over IPv6.
+// visit is one connection: 8 in 100 never connect, 22 in 100 vanish, the rest leave politely; 1 in 10 of those connected
+// goes quiet after one message, which the program ends after 30 s. 1 in 3 comes over IPv6.
 func (d *driver) visit(ctx context.Context, rng *rand.Rand) {
 	// a documentation address (RFC 5737, RFC 3849), so that the country lookup and client_ip are used
 	ip := fmt.Sprintf("198.51.100.%d", 1+rng.IntN(250))

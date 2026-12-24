@@ -112,9 +112,8 @@ func TestFreshRunForAnUnknownNATType(t *testing.T) {
 	}
 }
 
-// Stop, pause, battery, metered and the data limit are never overridden, and the outage is
-// forgotten when the run after them does its checks with the network there
-// (TestARunForgetsTheOutageBeforeIt).
+// Stop, pause, battery, metered and the data limit are never overridden, and the outage is forgotten
+// when the run after them does its checks with the network there.
 func TestFreshRunOverridesNothing(t *testing.T) {
 	for name, set := range map[string]func(*Host){
 		"off":     func(h *Host) { h.cfg.Enabled = false },

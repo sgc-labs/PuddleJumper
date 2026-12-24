@@ -214,12 +214,12 @@ func TestLedgerSpread(t *testing.T) {
 }
 
 func TestLedgerDST(t *testing.T) {
-	// Clocks go forward at 01:00 on 29 March 2026 and back at 02:00 on 25 October 2026 in
-	// London; New York changes at 02:00 local. Midnight exists on both days, and the period
-	// and the day still start at local midnight.
+	// Clocks go forward and back in London (29 March and 25 October 2026); New York changes at 02:00 local.
+	// Midnight exists on both days, and the period and the day still start at local midnight.
 	for _, zone := range []string{"Europe/London", "America/New_York", "Australia/Lord_Howe"} {
 		loc := mustZone(t, zone)
-		for _, d := range []time.Time{time.Date(2026, 3, 29, 12, 0, 0, 0, loc), time.Date(2026, 10, 25, 12, 0, 0, 0, loc), time.Date(2026, 11, 1, 12, 0, 0, 0, loc), time.Date(2026, 4, 5, 12, 0, 0, 0, loc)} {
+		for _, d := range []time.Time{time.Date(2026, 3, 29, 12, 0, 0, 0, loc), time.Date(2026, 10, 25, 12, 0, 0, 0, loc),
+			time.Date(2026, 11, 1, 12, 0, 0, 0, loc), time.Date(2026, 4, 5, 12, 0, 0, 0, loc)} {
 			start := PeriodStart(d, d.Day())
 			if start.Hour() != 0 || start.Minute() != 0 || start.Day() != d.Day() {
 				t.Errorf("%s %v: period start %v", zone, d, start)
@@ -308,11 +308,12 @@ func TestLedgerClockMovedBack(t *testing.T) {
 	}
 	l.Add(back, 10, 10, 1) // traffic while the clock is behind counts into the saved period and day
 	tot, _ := l.Snapshot(back)
-	if tot.MonthInKB != 700010 || tot.DayConn != 5 || tot.PeriodStart != time.Date(2026, 12, 1, 0, 0, 0, 0, loc).Unix() || tot.Day != "2026-12-02" {
+	if tot.MonthInKB != 700010 || tot.DayConn != 5 || tot.PeriodStart != time.Date(2026, 12, 1, 0, 0, 0, 0, loc).Unix() ||
+		tot.Day != "2026-12-02" {
 		t.Fatalf("moving the clock back changed the totals: %+v", tot)
 	}
-	// the clock is corrected: nothing is reset, so the cap still holds (a period or day
-	// that followed the clock back would start again here and release it)
+	// the clock is corrected: nothing is reset, so the cap still holds
+	// (a period or day that followed the clock back would start again here and release it)
 	for _, fixed := range []time.Time{time.Date(2026, 12, 1, 0, 0, 0, 0, loc), time.Date(2026, 12, 2, 10, 5, 0, 0, loc)} {
 		if !l.CapReached(fixed) {
 			t.Fatalf("%v: the clock's correction released the cap", fixed)
@@ -333,8 +334,8 @@ func TestLedgerClockMovedBack(t *testing.T) {
 	}
 }
 
-// A PC whose clock battery died: the service starts with an old date, reads the saved
-// totals, saves them again, and only then is the time synced. The cap must hold throughout.
+// A PC with a dead clock battery starts with an old date, reads and saves the totals,
+// and only then is the time synced. The cap must hold throughout.
 func TestLedgerClockBehindAcrossRestart(t *testing.T) {
 	loc := mustZone(t, "Europe/London")
 	path := filepath.Join(t.TempDir(), "state.json")
@@ -368,9 +369,8 @@ func TestLedgerClockBehindAcrossRestart(t *testing.T) {
 	}
 }
 
-// The other way round: a clock that was ahead and is put back leaves the period in the
-// future. It is kept (see state.go): a new CapDay moves it to that day but not back to the
-// clock, which cannot be told from a clock that is behind. Raising the cap releases it.
+// A clock that was ahead leaves the period in the future. It is kept (it cannot be told from a clock that is behind):
+// a new CapDay moves it to that day but not back to the clock. Raising the cap releases it.
 func TestLedgerClockAheadThenBack(t *testing.T) {
 	loc := mustZone(t, "Europe/London")
 	ahead := time.Date(2027, 6, 10, 12, 0, 0, 0, loc)
@@ -382,7 +382,8 @@ func TestLedgerClockAheadThenBack(t *testing.T) {
 	}
 	l.SetCap(now, 1, 2)
 	tot, _ := l.Snapshot(now)
-	if tot.PeriodStart != time.Date(2027, 6, 2, 0, 0, 0, 0, loc).Unix() || tot.CapDay != 2 || tot.MonthInKB != 1000000 || tot.Day != "2027-06-10" || tot.DayConn != 1 {
+	if tot.PeriodStart != time.Date(2027, 6, 2, 0, 0, 0, 0, loc).Unix() || tot.CapDay != 2 || tot.MonthInKB != 1000000 ||
+		tot.Day != "2027-06-10" || tot.DayConn != 1 {
 		t.Fatalf("a new CapDay moved the period to the clock: %+v", tot)
 	}
 	if !l.CapReached(now) {
@@ -398,7 +399,8 @@ func TestLedgerClockAheadThenBack(t *testing.T) {
 	l2 := NewLedger(jan3, 1, 1)
 	l2.Add(jan3, 1000000, 0, 1)
 	l2.SetCap(now, 1, 5)
-	if tot, _ := l2.Snapshot(now); tot.PeriodStart != time.Date(2026, 12, 5, 0, 0, 0, 0, loc).Unix() || tot.MonthInKB != 1000000 || tot.Day != "2027-01-03" || tot.DayConn != 1 {
+	if tot, _ := l2.Snapshot(now); tot.PeriodStart != time.Date(2026, 12, 5, 0, 0, 0, 0, loc).Unix() || tot.MonthInKB != 1000000 ||
+		tot.Day != "2027-01-03" || tot.DayConn != 1 {
 		t.Fatalf("a period one month ahead: %+v", tot)
 	}
 	if l2.CapReached(time.Date(2027, 1, 5, 0, 0, 0, 0, loc)) {
@@ -406,9 +408,8 @@ func TestLedgerClockAheadThenBack(t *testing.T) {
 	}
 }
 
-// L-c: CapDay changed while the clock is behind. The period moves to the new day's period
-// that holds the last day counted, not back to the clock's date, so the clock's
-// correction keeps the totals and the cap, as a change made with the right clock would.
+// CapDay changed while the clock is behind: the period moves to the new day's period that holds the last day counted,
+// so the clock's correction keeps the totals and the cap.
 func TestLedgerCapDayChangedWhileClockBehind(t *testing.T) {
 	loc := mustZone(t, "Europe/London")
 	t0 := time.Date(2026, 12, 10, 10, 0, 0, 0, loc)
@@ -432,16 +433,15 @@ func TestLedgerCapDayChangedWhileClockBehind(t *testing.T) {
 		// corrected: nothing starts again, and the period is the one a change made with the
 		// right clock gives
 		tot, _ = l.Snapshot(fixed)
-		if tot.PeriodStart != c.start.Unix() || !c.start.Equal(PeriodStart(fixed, c.capDay)) || tot.MonthInKB != 600000 || tot.DayConn != 3 || !l.CapReached(fixed) {
+		if tot.PeriodStart != c.start.Unix() || !c.start.Equal(PeriodStart(fixed, c.capDay)) || tot.MonthInKB != 600000 ||
+			tot.DayConn != 3 || !l.CapReached(fixed) {
 			t.Fatalf("CapDay %d: the correction released the cap: %+v", c.capDay, tot)
 		}
 	}
 }
 
-// B2: CapDay changed while the clock is a few days behind, within the period. The day is
-// left as it is, as it is with the clock years behind: traffic keeps counting into the last
-// day counted, and the clock's correction keeps the day's totals, the same as with no
-// CapDay change. Before, the day took the clock's date, and the correction reset it.
+// CapDay changed while the clock is a few days behind: the day is left as it is and traffic keeps counting into it,
+// so the clock's correction keeps the day's totals.
 func TestLedgerCapDayChangedWhileClockDaysBehind(t *testing.T) {
 	loc := mustZone(t, "Europe/London")
 	t0 := time.Date(2026, 12, 10, 10, 0, 0, 0, loc)
@@ -457,7 +457,8 @@ func TestLedgerCapDayChangedWhileClockDaysBehind(t *testing.T) {
 		l.Add(behind, 10, 0, 1)
 	}
 	tot, _ := changed.Snapshot(behind)
-	if tot.PeriodStart != time.Date(2026, 12, 5, 0, 0, 0, 0, loc).Unix() || tot.Day != "2026-12-10" || tot.DayInKB != 600010 || tot.DayConn != 4 || tot.MonthInKB != 600010 {
+	if tot.PeriodStart != time.Date(2026, 12, 5, 0, 0, 0, 0, loc).Unix() || tot.Day != "2026-12-10" || tot.DayInKB != 600010 ||
+		tot.DayConn != 4 || tot.MonthInKB != 600010 {
 		t.Fatalf("CapDay 5 with the clock 3 days behind: %+v", tot)
 	}
 	tot, _ = changed.Snapshot(fixed)
@@ -467,14 +468,14 @@ func TestLedgerCapDayChangedWhileClockDaysBehind(t *testing.T) {
 		t.Fatalf("the correction reset the day: %+v, with no CapDay change %+v", tot, ref)
 	}
 	// the next day starts at the next midnight, not before
-	if tot, _ := changed.Snapshot(time.Date(2026, 12, 11, 0, 0, 0, 0, loc)); tot.Day != "2026-12-11" || tot.DayConn != 0 || tot.MonthConn != 4 {
+	if tot, _ := changed.Snapshot(time.Date(2026, 12, 11, 0, 0, 0, 0, loc)); tot.Day != "2026-12-11" || tot.DayConn != 0 ||
+		tot.MonthConn != 4 {
 		t.Fatalf("the next day: %+v", tot)
 	}
 }
 
-// N1: CapDay changed in snowflake.conf while the host was stopped. state.json keeps the
-// CapDay its period was counted with, so the change is applied as SetCap applies it: the
-// totals are kept and the cap holds.
+// CapDay changed while the host was stopped: state.json keeps the CapDay its period was counted with,
+// so the change applies as SetCap applies it, keeping the totals and the cap.
 func TestLedgerCapDayChangedBetweenRuns(t *testing.T) {
 	loc := mustZone(t, "Europe/London")
 	path := filepath.Join(t.TempDir(), "state.json")
@@ -519,8 +520,8 @@ func TestLedgerCapDayChangedBetweenRuns(t *testing.T) {
 	}
 }
 
-// A version 1 state.json, written before capDay was kept: its CapDay is its period start's
-// day, so a different configured day is a change, and the file is written back as version 2.
+// A version 1 state.json has no capDay: its CapDay is its period start's day, so a different configured day
+// is a change, and the file is written back as version 2.
 func TestLedgerLoadsVersion1(t *testing.T) {
 	loc := mustZone(t, "Europe/London")
 	path := filepath.Join(t.TempDir(), "state.json")
@@ -535,7 +536,8 @@ func TestLedgerLoadsVersion1(t *testing.T) {
 		t.Fatal(err)
 	}
 	tot, _ := l.Snapshot(now)
-	if tot.Version != 2 || tot.CapDay != 5 || tot.MonthInKB != 1100000 || tot.PeriodStart != time.Date(2026, 12, 5, 0, 0, 0, 0, loc).Unix() || !l.CapReached(now) {
+	if tot.Version != 2 || tot.CapDay != 5 || tot.MonthInKB != 1100000 ||
+		tot.PeriodStart != time.Date(2026, 12, 5, 0, 0, 0, 0, loc).Unix() || !l.CapReached(now) {
 		t.Fatalf("version 1 with a new CapDay: %+v", tot)
 	}
 	if err := l.Save(path, false); err != nil {
@@ -634,9 +636,8 @@ func TestLedgerIgnoresNegative(t *testing.T) {
 	}
 }
 
-// When counting began (issue sgc-labs/PuddleJumper#55). olderTotals is state.json as every
-// earlier host reads it (the 0.8.0 beta's, built from bd35185, and the one Chappa'ai
-// installs), with unknown fields refused.
+// When counting began. olderTotals is state.json as earlier hosts read it (the 0.8.0 beta's
+// and the one Chappa'ai installs), with unknown fields refused.
 type olderTotals struct {
 	Version     int    `json:"version"`
 	CapDay      int    `json:"capDay"`
@@ -716,8 +717,8 @@ func TestLedgerStateFileStaysReadableByOlderHosts(t *testing.T) {
 	}
 }
 
-// New totals are recorded in the since-file, and the time is kept through starts, saves, a
-// new period and a new CapDay; totals that cannot be used are made again, and so is the time.
+// New totals are recorded in the since-file, and the time is kept through starts, saves, a new period
+// and a new CapDay; totals that cannot be used are made again, and so is the time.
 func TestLedgerSinceFileMadeWithNewTotalsAndKept(t *testing.T) {
 	loc := mustZone(t, "Europe/London")
 	path := filepath.Join(t.TempDir(), "state.json")
@@ -815,7 +816,8 @@ func TestLedgerRecordSinceThatFailsLeavesNoSinceFile(t *testing.T) {
 	if err := os.Mkdir(path, 0o700); err != nil { // state.json cannot be read or replaced
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(SincePath(path), []byte(`{"version":1,"created":1796500000,"capDay":1,"periodStart":1796083200,"day":"2026-12-05"}`), 0o600); err != nil {
+	if err := os.WriteFile(SincePath(path),
+		[]byte(`{"version":1,"created":1796500000,"capDay":1,"periodStart":1796083200,"day":"2026-12-05"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, 12, 10, 11, 0, 0, 0, loc)
@@ -890,9 +892,8 @@ func writeSinceAndState(t *testing.T, since, state string) string {
 	return path
 }
 
-// A since-file is used only with totals that can be the ones it describes. With any other
-// totals there is no time, and the file is deleted at once, so the totals saved after the
-// host moves them forward do not take its time at a later start.
+// A since-file is used only with totals that can be the ones it describes. With others there is no time and it is
+// deleted at once, so totals saved after the host moves them forward do not take its time later.
 func TestLedgerSinceFileDroppedWhenTheTotalsCannotBeIt(t *testing.T) {
 	loc := mustZone(t, "Europe/London")
 	now := time.Date(2026, 12, 10, 11, 0, 0, 0, loc)
@@ -900,7 +901,8 @@ func TestLedgerSinceFileDroppedWhenTheTotalsCannotBeIt(t *testing.T) {
 	dec1 := time.Date(2026, 12, 1, 0, 0, 0, 0, loc).Unix()
 	since := fmt.Sprintf(`{"version":1,"created":%d,"capDay":1,"periodStart":%d,"day":"2026-12-05"}`, created, dec1)
 	state := func(version, capDay int, periodStart time.Time, day string) string {
-		return fmt.Sprintf(`{"version":%d,"capDay":%d,"periodStart":%d,"monthInKB":700,"monthOutKB":0,"monthConnections":3,"day":"%s","dayInKB":5,"dayOutKB":0,"dayConnections":1}`,
+		return fmt.Sprintf(`{"version":%d,"capDay":%d,"periodStart":%d,"monthInKB":700,"monthOutKB":0,"monthConnections":3,`+
+			`"day":"%s","dayInKB":5,"dayOutKB":0,"dayConnections":1}`,
 			version, capDay, periodStart.Unix(), day)
 	}
 	cases := []struct {
@@ -911,10 +913,12 @@ func TestLedgerSinceFileDroppedWhenTheTotalsCannotBeIt(t *testing.T) {
 		{"the totals it describes, carried on", state(2, 1, time.Unix(dec1, 0), "2026-12-10"), created},
 		{"the day it was made", state(2, 1, time.Unix(dec1, 0), "2026-12-05"), created},
 		{"a later period", state(2, 1, time.Date(2027, 1, 1, 0, 0, 0, 0, loc), "2027-01-02"), created},
-		{"a new CapDay whose period holds the day it was made", state(2, 15, time.Date(2026, 11, 15, 0, 0, 0, 0, loc), "2026-12-10"), created},
+		{"a new CapDay whose period holds the day it was made",
+			state(2, 15, time.Date(2026, 11, 15, 0, 0, 0, 0, loc), "2026-12-10"), created},
 		{"a day before it was made", state(2, 1, time.Unix(dec1, 0), "2026-12-04"), 0},
 		{"a period before its period", state(2, 1, time.Date(2026, 11, 1, 0, 0, 0, 0, loc), "2026-12-10"), 0},
-		{"a new CapDay, a period before the one that holds the day it was made", state(2, 15, time.Date(2026, 10, 15, 0, 0, 0, 0, loc), "2026-12-10"), 0},
+		{"a new CapDay, a period before the one that holds the day it was made",
+			state(2, 15, time.Date(2026, 10, 15, 0, 0, 0, 0, loc), "2026-12-10"), 0},
 		{"a version 1 file", fmt.Sprintf(`{"version":1,"periodStart":%d,"monthInKB":700,"day":"2026-12-10","dayInKB":5}`, dec1), 0},
 	}
 	for _, c := range cases {
@@ -993,14 +997,15 @@ func TestLedgerSinceFileDroppedWhenTheTotalsCannotBeIt(t *testing.T) {
 	}
 }
 
-// A since-file that is missing or is not exactly the expected form gives no time, and the
-// totals are kept. One not in that form is left as it is: no later state.json can make it fit.
+// A since-file that is missing or is not exactly the expected form gives no time, and the totals are kept.
+// One not in that form is left as it is: no later state.json can make it fit.
 func TestLedgerSinceFileMissingOrMalformedGivesNoTime(t *testing.T) {
 	loc := mustZone(t, "Europe/London")
 	now := time.Date(2026, 12, 10, 11, 0, 0, 0, loc)
 	dec1 := time.Date(2026, 12, 1, 0, 0, 0, 0, loc).Unix()
 	created := time.Date(2026, 12, 5, 14, 30, 0, 0, loc).Unix()
-	state := fmt.Sprintf(`{"version":2,"capDay":1,"periodStart":%d,"monthInKB":700,"monthOutKB":0,"monthConnections":3,"day":"2026-12-10","dayInKB":5,"dayOutKB":0,"dayConnections":1}`, dec1)
+	state := fmt.Sprintf(`{"version":2,"capDay":1,"periodStart":%d,"monthInKB":700,"monthOutKB":0,"monthConnections":3,`+
+		`"day":"2026-12-10","dayInKB":5,"dayOutKB":0,"dayConnections":1}`, dec1)
 	good := fmt.Sprintf(`{"version":1,"created":%d,"capDay":1,"periodStart":%d,"day":"2026-12-05"}`, created, dec1)
 	files := map[string]string{
 		"missing":                 "",
@@ -1052,9 +1057,8 @@ func TestLedgerSinceFileMissingOrMalformedGivesNoTime(t *testing.T) {
 	}
 }
 
-// While the clock is before the time the totals were made, no time is given and the
-// since-file stays; once the clock has passed the time it is given again (issue
-// sgc-labs/PuddleJumper#84). A clock that is behind for a while loses nothing.
+// While the clock is before the time the totals were made, no time is given and the since-file stays;
+// once the clock has passed that time it is given again.
 func TestLedgerSinceHeldWhileTheClockIsBeforeIt(t *testing.T) {
 	loc := mustZone(t, "Europe/London")
 	made := time.Date(2026, 12, 6, 9, 0, 0, 0, loc)    // the clock at set-up, right
@@ -1136,9 +1140,11 @@ func TestLedgerSinceHeldWhileTheClockIsBeforeIt(t *testing.T) {
 	}
 
 	// a time later than the clock is still deleted when it does not match the totals
-	state := fmt.Sprintf(`{"version":2,"capDay":1,"periodStart":%d,"monthInKB":700,"monthOutKB":0,"monthConnections":3,"day":"2026-12-04","dayInKB":5,"dayOutKB":0,"dayConnections":1}`,
+	state := fmt.Sprintf(`{"version":2,"capDay":1,"periodStart":%d,"monthInKB":700,"monthOutKB":0,"monthConnections":3,`+
+		`"day":"2026-12-04","dayInKB":5,"dayOutKB":0,"dayConnections":1}`,
 		time.Date(2026, 12, 1, 0, 0, 0, 0, loc).Unix())
-	since := fmt.Sprintf(`{"version":1,"created":%d,"capDay":1,"periodStart":%d,"day":"2026-12-06"}`, want, time.Date(2026, 12, 1, 0, 0, 0, 0, loc).Unix())
+	since := fmt.Sprintf(`{"version":1,"created":%d,"capDay":1,"periodStart":%d,"day":"2026-12-06"}`, want,
+		time.Date(2026, 12, 1, 0, 0, 0, 0, loc).Unix())
 	path = writeSinceAndState(t, since, state)
 	if l4, err := LoadLedger(path, behind, 100, 1); err != nil || l4.Since() != 0 {
 		t.Fatalf("a since-file ahead of the clock: since %d, %v", l4.Since(), err)
@@ -1162,7 +1168,8 @@ func TestNewHostRecordsWhenTheTotalsWereMade(t *testing.T) {
 		}
 		port := ln.Addr().(*net.TCPAddr).Port
 		ln.Close()
-		text := fmt.Sprintf("MetricsPort=%d\nTestRun=1\nBroker=http://127.0.0.1:9/\nRelay=ws://127.0.0.1:9/\nStun=stun:127.0.0.1:9\nNatProbe=http://127.0.0.1:9/probe\n", port)
+		text := fmt.Sprintf("MetricsPort=%d\nTestRun=1\nBroker=http://127.0.0.1:9/\nRelay=ws://127.0.0.1:9/\n"+
+			"Stun=stun:127.0.0.1:9\nNatProbe=http://127.0.0.1:9/probe\n", port)
 		if err := os.WriteFile(conf, []byte(text), 0o600); err != nil {
 			t.Fatal(err)
 		}

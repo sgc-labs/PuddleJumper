@@ -119,7 +119,8 @@ func TestCountryListMatchesTheOldPackageOnTheRealLists(t *testing.T) {
 		sameAnswer(t, old, nw, net.IP(in[:]), "IPv6 near")
 	}
 	// the odd forms of an address
-	for _, s := range []string{"::ffff:8.8.8.8", "::ffff:192.0.2.1", "127.0.0.1", "::1", "2001:db8::1", "0.0.0.0", "255.255.255.255", "::", "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"} {
+	for _, s := range []string{"::ffff:8.8.8.8", "::ffff:192.0.2.1", "127.0.0.1", "::1", "2001:db8::1", "0.0.0.0",
+		"255.255.255.255", "::", "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"} {
 		sameAnswer(t, old, nw, net.ParseIP(s), "form "+s)
 		sameAnswer(t, old, nw, net.ParseIP(s).To16(), "16-byte "+s)
 	}
@@ -140,7 +141,8 @@ func writeList(t *testing.T, name, text string) string {
 func TestCountryListMatchesTheOldPackageOnOddLists(t *testing.T) {
 	// not in order, overlapping, odd country text, IPv4 on an IPv6 line, CRLF endings, comments
 	v4 := "# header\r\n3221225984,3221226239,AU\r\n1,5,zz\r\n100,200,Hello World\r\n150,160,XX\r\n4294967000,4294967295,ZZ\r\n0,0,??\r\n"
-	v6 := "# c\n2001:db8::,2001:db8::ffff,AU\n::1,::1,LO\n192.0.2.4,192.0.2.9,V4\nffff::,ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff,TOP\n10::,5::,BACKWARDS\n"
+	v6 := "# c\n2001:db8::,2001:db8::ffff,AU\n::1,::1,LO\n192.0.2.4,192.0.2.9,V4\n" +
+		"ffff::,ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff,TOP\n10::,5::,BACKWARDS\n"
 	p4, p6 := writeList(t, "a", v4), writeList(t, "b", v6)
 	old, err := geoip.New(p4, p6)
 	if err != nil {
@@ -151,13 +153,15 @@ func TestCountryListMatchesTheOldPackageOnOddLists(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := rand.New(rand.NewSource(1))
-	for _, n := range []uint32{0, 1, 3, 5, 6, 99, 100, 150, 155, 160, 161, 200, 201, 3221225983, 3221225984, 3221226239, 3221226240, 4294966999, 4294967000, 4294967295} {
+	for _, n := range []uint32{0, 1, 3, 5, 6, 99, 100, 150, 155, 160, 161, 200, 201, 3221225983, 3221225984, 3221226239, 3221226240,
+		4294966999, 4294967000, 4294967295} {
 		sameAnswer(t, old, nw, v4IP(n), "odd v4")
 	}
 	for i := 0; i < 2000; i++ {
 		sameAnswer(t, old, nw, v4IP(uint32(r.Intn(300))), "odd v4 small")
 	}
-	for _, s := range []string{"2001:db8::", "2001:db8::ffff", "2001:db8::10000", "::1", "::", "::2", "10::", "6::", "ffff::", "ffff:1::", "::ffff:192.0.2.5", "192.0.2.4"} {
+	for _, s := range []string{"2001:db8::", "2001:db8::ffff", "2001:db8::10000", "::1", "::", "::2", "10::", "6::", "ffff::",
+		"ffff:1::", "::ffff:192.0.2.5", "192.0.2.4"} {
 		sameAnswer(t, old, nw, net.ParseIP(s), "odd v6 "+s)
 	}
 	for i := 0; i < 2000; i++ {
@@ -279,9 +283,8 @@ func TestHostGeoIPTriesAgainAfterAFailedLoad(t *testing.T) {
 	}
 }
 
-// A measurement, not a check: CHAPPAAI_GEO_MEASURE=old|new|tuned go test -run
-// TestMeasureGeoMemory -v. It reads the two real lists the way each reader does and prints the
-// live heap (after a collection) and what the program holds from the system.
+// A measurement, not a check: CHAPPAAI_GEO_MEASURE=old|new|tuned go test -run TestMeasureGeoMemory -v
+// reads the two real lists that way and prints the live heap and what the program holds from the system.
 func TestMeasureGeoMemory(t *testing.T) {
 	mode := os.Getenv("CHAPPAAI_GEO_MEASURE")
 	if mode == "" {
@@ -317,8 +320,10 @@ func TestMeasureGeoMemory(t *testing.T) {
 		runtime.GC()
 	}
 	runtime.ReadMemStats(&settled)
-	t.Logf("%s: load %v; right after the load HeapAlloc %d MB HeapSys %d MB Sys %d MB; after one collection HeapAlloc %d MB HeapInuse %d MB HeapReleased %d MB Sys %d MB",
-		mode, took, (after.HeapAlloc-before.HeapAlloc)>>20, after.HeapSys>>20, after.Sys>>20, settled.HeapAlloc>>20, settled.HeapInuse>>20, settled.HeapReleased>>20, settled.Sys>>20)
+	t.Logf("%s: load %v; right after the load HeapAlloc %d MB HeapSys %d MB Sys %d MB; after one collection HeapAlloc %d MB "+
+		"HeapInuse %d MB HeapReleased %d MB Sys %d MB",
+		mode, took, (after.HeapAlloc-before.HeapAlloc)>>20, after.HeapSys>>20, after.Sys>>20, settled.HeapAlloc>>20,
+		settled.HeapInuse>>20, settled.HeapReleased>>20, settled.Sys>>20)
 	if s := os.Getenv("CHAPPAAI_GEO_HOLD"); s != "" {
 		n, _ := strconv.Atoi(s)
 		time.Sleep(time.Duration(n) * time.Second)

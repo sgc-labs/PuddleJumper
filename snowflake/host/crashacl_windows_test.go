@@ -56,7 +56,8 @@ func usersReadableDir(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sd, err := windows.SecurityDescriptorFromString("D:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;FA;;;" + self[0] + ")(A;OICI;0x1200a9;;;BU)")
+	sd, err := windows.SecurityDescriptorFromString("D:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;FA;;;" + self[0] +
+		")(A;OICI;0x1200a9;;;BU)")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 
-// Package testnet is the network the Snowflake host is tested on: a broker, a relay and a STUN
-// server on 127.0.0.1 (STUN on [::1] too), and a WebRTC client (client.go) that talks to nothing
-// else. The [verify]
-// measurements (verify_test.go) and the soak harness (soak) share it. It is never part of
-// sgc-snowflake.exe: only tests and the soak program import it.
+// Package testnet is the network the Snowflake host is tested on, all on loopback: a broker, a relay, a STUN server
+// and a WebRTC client. The verify measurements and the soak harness share it; it is never part of sgc-snowflake.exe.
 package testnet
 
 import (

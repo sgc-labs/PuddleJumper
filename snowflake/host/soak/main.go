@@ -3,19 +3,12 @@
 
 //go:build windows
 
-// soak runs the built sgc-snowflake.exe for hours or days against a broker, a relay, a STUN
-// server and people, all on this PC. It writes the program's memory, handles, threads and
-// goroutines to a CSV file every minute by default (-every), and reports whether any of them
-// climbs. docs\dev\soak.md says how to run it and what its numbers mean.
+// soak runs the built sgc-snowflake.exe for hours or days in a Windows AppContainer, against servers and people on
+// this PC only, and reports whether any of its numbers climbs. docs\dev\soak.md says how to run it and read it.
 //
 //	soak run   -out <new folder> -exe <sgc-snowflake.exe> -sums <SHA256SUMS> -geoip <folder> [...]
 //	soak check [-settle 1h] [-block 0] <folder>
 //	soak forget <folder>     (after a run that was killed)
-//
-// "run" copies the program and itself into the folder, then starts itself there again as
-// "inside", in a Windows AppContainer with no capabilities. Windows then refuses every packet
-// to any address except the container's own loopback, whatever the program asks for (see
-// contain.go). The program under test is a child of "inside", so it runs in the same container.
 package main
 
 import (
@@ -167,7 +160,8 @@ func run(args []string) (int, error) {
 	if err := os.WriteFile(filepath.Join(folder, "run.json"), append(data, '\n'), 0o644); err != nil {
 		return exitInvalid, err
 	}
-	fmt.Printf("Soaking %s (%s...) with %d people, profile %s, for %v.\nResults: %s\nTo stop early and cleanly, create a file named stop in that folder.\n",
+	fmt.Printf("Soaking %s (%s...) with %d people, profile %s, for %v.\nResults: %s\n"+
+		"To stop early and cleanly, create a file named stop in that folder.\n",
 		exeName, sum[:12], s.People, s.Profile, s.For, folder)
 
 	defer keepAwake()()
@@ -176,7 +170,8 @@ func run(args []string) (int, error) {
 		return exitInvalid, err
 	}
 	defer logFile.Close()
-	p, err := c.start(filepath.Join(program, "soak.exe"), []string{"inside", "-folder", folder}, program, filepath.Join(folder, "tmp"), logFile)
+	p, err := c.start(filepath.Join(program, "soak.exe"), []string{"inside", "-folder", folder}, program,
+		filepath.Join(folder, "tmp"), logFile)
 	if err != nil {
 		return exitInvalid, fmt.Errorf("starting in the container: %w", err)
 	}
