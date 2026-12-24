@@ -6,10 +6,9 @@ using System.Security;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// What the app (never elevated) shows about the proxy's country lists: looks at the start of each list in the proxy's folder, asks the
-/// source whether a newer pair can be had, and makes a <see cref="GeoIpReport"/>. A build that carries no pair, a PC whose files cannot
-/// be read, or a folder the app is not installed in (a development build, where others can change the files) are not errors: they
-/// mean "no pair can be had", so country counts are off and there is no button.
+/// What the app (never elevated) shows about the proxy's country lists, as a <see cref="GeoIpReport"/>. A build that carries no pair, a PC
+/// whose files cannot be read, or a folder the app is not installed in (a development build, where others can change the files) mean "no
+/// pair can be had", so there is no button.
 /// </summary>
 public static class GeoIpCheck
 {

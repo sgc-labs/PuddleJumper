@@ -43,8 +43,8 @@ public enum ProxyState
 }
 
 /// <summary>
-/// What Windows last told the proxy about how this PC's connection is charged (<c>sgc_snowflake_connection_cost</c>).
-/// The proxy only asks while pausing on metered connections is on.
+/// What Windows last told the proxy about how this PC's connection is charged (<c>sgc_snowflake_connection_cost</c>). The proxy only asks
+/// while pausing on metered connections is on.
 /// </summary>
 public enum ConnectionCost
 {
@@ -95,13 +95,13 @@ public sealed record SnowflakeReading
     public StopFound? Stop { get; init; }
 
     /// <summary>
-    /// People matched with this proxy whose connection did not open, counted in a row since the last one that did, in this run (<c>sgc_snowflake_unopened_in_a_row</c>).
-    /// 0 when the proxy does not report it.
+    /// People matched with this proxy whose connection did not open, in a row since the last one that did, in this run
+    /// (<c>sgc_snowflake_unopened_in_a_row</c>). 0 when the proxy does not report it.
     /// </summary>
     public long UnopenedInARow { get; init; }
 
     /// <summary>
-    /// The NAT type as the proxy library names it: "unknown", "open", "moderate" or "strict". The older names "unrestricted" and "restricted" are also read.
+    /// The NAT type as the proxy library names it: "unknown", "open", "moderate" or "strict", or the older "unrestricted" and "restricted".
     /// Use <see cref="Reach"/> for what it means.
     /// </summary>
     public string NatType { get; init; } = "unknown";
@@ -121,8 +121,8 @@ public sealed record SnowflakeReading
     public DateTimeOffset? BrokerLastOk { get; init; }
 
     /// <summary>
-    /// Several name lookups in a row on this PC gave only addresses that lead nowhere for the broker (<c>sgc_snowflake_broker_name_blocked</c>). False says nothing: the
-    /// proxy does not know, or is from before the line.
+    /// Several name lookups in a row on this PC gave only addresses that lead nowhere for the broker
+    /// (<c>sgc_snowflake_broker_name_blocked</c>). False says nothing: the proxy does not know, or is from before the line.
     /// </summary>
     public bool BrokerNameBlocked { get; init; }
 
@@ -148,8 +148,8 @@ public sealed record SnowflakeReading
     public DateTimeOffset? PeriodStart { get; init; }
 
     /// <summary>
-    /// When the proxy's totals were first made (<c>sgc_snowflake_totals_since_seconds</c>). Nothing was counted before then, unless the PC's clock was ahead.
-    /// Null when the page has no such line, as with older proxies.
+    /// When the proxy's totals were first made (<c>sgc_snowflake_totals_since_seconds</c>). Nothing was counted before then, unless the
+    /// PC's clock was ahead. Null with older proxies, whose page has no such line.
     /// </summary>
     public DateTimeOffset? TotalsSince { get; init; }
 
@@ -157,8 +157,8 @@ public sealed record SnowflakeReading
     public long CapKB { get; init; }
 
     /// <summary>
-    /// The speed limit the program holds now, in megabits a second, 0 for none (<c>sgc_snowflake_rate_limit_mbit</c>).
-    /// Null when the page has no such line: an earlier program, which holds none itself.
+    /// The speed limit the program holds now, in megabits a second, 0 for none (<c>sgc_snowflake_rate_limit_mbit</c>). Null when the page
+    /// has no such line: an earlier program, which holds none itself.
     /// </summary>
     public int? RateMbit { get; init; }
 
@@ -166,8 +166,8 @@ public sealed record SnowflakeReading
     public long Starts { get; init; }
 
     /// <summary>
-    /// Connections that have ended, by country, from the proxy library's counter (<c>tor_snowflake_proxy_connections_total{country}</c>).
-    /// The counter is in memory and restarts at zero with the proxy, so it is not the month's total. "??" means the country is unknown.
+    /// Connections that have ended, by country (<c>tor_snowflake_proxy_connections_total{country}</c>). The counter restarts at zero with
+    /// the proxy, so it is not the month's total. "??" means the country is unknown.
     /// </summary>
     public IReadOnlyList<CountryCount> Countries { get; init; } = [];
 
@@ -175,14 +175,14 @@ public sealed record SnowflakeReading
     public string Version { get; init; } = string.Empty;
 
     /// <summary>
-    /// Finished months, newest first, at most <see cref="PuddleJumper.Core.PastMonths.Most"/> (<c>sgc_snowflake_past_month_kb</c> and <c>sgc_snowflake_past_month_connections</c>).
-    /// Empty until the first month ends, and for older proxies.
+    /// Finished months, newest first, at most <see cref="PuddleJumper.Core.PastMonths.Most"/> (<c>sgc_snowflake_past_month_kb</c> and
+    /// <c>sgc_snowflake_past_month_connections</c>). Empty until the first month ends, and for older proxies.
     /// </summary>
     public IReadOnlyList<PastMonth> PastMonths { get; init; } = [];
 
     /// <summary>
-    /// Days the proxy has a count for, oldest first; <see cref="PuddleJumper.Core.PastDays.Chart"/> picks the ones a chart shows (<c>sgc_snowflake_past_day_kb</c> and <c>sgc_snowflake_past_day_connections</c>).
-    /// A day on which nothing was shared is not among them. Empty for older proxies.
+    /// Days the proxy has a count for, oldest first (<c>sgc_snowflake_past_day_kb</c> and <c>sgc_snowflake_past_day_connections</c>). A day
+    /// on which nothing was shared is not among them. Empty for older proxies.
     /// </summary>
     public IReadOnlyList<PastDay> PastDays { get; init; } = [];
 
@@ -194,8 +194,8 @@ public sealed record SnowflakeReading
 }
 
 /// <summary>
-/// Reads the Snowflake host's metrics page (127.0.0.1 only, Prometheus text) as a <see cref="SnowflakeReading"/>.
-/// Only sgc_snowflake_* series are read; a page without sgc_snowflake_state is not the host's.
+/// Reads the Snowflake host's metrics page (127.0.0.1 only, Prometheus text) as a <see cref="SnowflakeReading"/>. A page without
+/// sgc_snowflake_state is not the host's.
 /// </summary>
 public static partial class SnowflakeMetrics
 {

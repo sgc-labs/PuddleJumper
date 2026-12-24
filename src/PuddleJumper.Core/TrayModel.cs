@@ -39,8 +39,8 @@ public sealed record TrayMenuItem(string Text, TrayCommand Command);
 public sealed record TrayNumber(string Label, string Value);
 
 /// <summary>
-/// What the tray icon shows: a tooltip, the health badge level, the state with today's numbers, and a short menu.
-/// The menu lists only what the proxy can do now, so every entry works.
+/// What the tray icon shows: a tooltip, the health badge level, the state with today's numbers, and a short menu of only what the proxy can
+/// do now.
 /// </summary>
 /// <param name="Tooltip">At most 127 characters; Windows cuts a tray tooltip there.</param>
 /// <param name="Level">Badge level. Null while still checking, so no badge shows (the paused ring would read as paused).</param>
@@ -98,12 +98,12 @@ public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyLis
             case ControlAction.Stop: menu.Add(new(StopSharing, TrayCommand.Stop)); break;
         }
         if (counted) { menu.Add(new("Connections", TrayCommand.Connections)); }   // as the figure in the window that opens it
-        // as in the window: nothing to change before it is set up, nor while it is still checking whether it is (the window's Settings is not there yet either)
+        // as in the window: nothing to change before it is set up, nor while it is still checking whether it is
         if (summary.OffersSettings) { menu.Add(new("Settings", TrayCommand.Settings)); }
         menu.Add(new("About Puddle Jumper", TrayCommand.About));
         menu.Add(new(sharingOn ? CloseWhileSharing : Close, TrayCommand.Exit));
-        // The headline does not name the app, so prefix it. Trailing dots and ellipses are cut
-        // so every state reads the same way for a screen reader ("Checking…" becomes "Checking").
+        // The headline does not name the app, so prefix it. Trailing dots and ellipses are cut so every state reads the same way for a
+        // screen reader.
         string state = summary.Headline.TrimEnd('…', '.', ' ');
         return new TrayModel(Fit("Puddle Jumper - " + state), summary.IsLooking ? null : summary.Level, menu) { State = state };
     }

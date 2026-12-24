@@ -7,8 +7,9 @@ using System.Text.RegularExpressions;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// Sets the PC's speed limits as Windows QoS policies in the local policy store, using the same management interface as the NetQos commands.
-/// No PowerShell is started, so the process environment cannot change what runs. Policies from a domain with the same name are never read or changed. Changing anything needs an elevated process.
+/// Sets the PC's speed limits as Windows QoS policies in the local policy store, using the same management interface as the NetQos
+/// commands. No PowerShell is started, so the process environment cannot change what runs. Policies from a domain with the same name are
+/// never read or changed. Changing anything needs an elevated process.
 /// </summary>
 public sealed partial class WindowsSpeedLimits : ISpeedLimits
 {

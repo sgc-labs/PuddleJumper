@@ -6,8 +6,9 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// What Start sharing puts right in sharing that is there and whole but for its settings, or switched off. Never done by the setup program: an administrator who
-/// switched sharing off keeps it off through an update, and only the person at the PC can be told that settings were lost.
+/// What Start sharing puts right in sharing that is there and whole but for its settings, or switched off. Never done by the setup program:
+/// an administrator who switched sharing off keeps it off through an update, and only the person at the PC can be told that settings were
+/// lost.
 /// </summary>
 public sealed partial class SnowflakeInstall
 {
@@ -60,9 +61,10 @@ public sealed partial class SnowflakeInstall
         }
 
         /// <summary>
-        /// Writes the settings again with what could be read. Where a limit was lost, the word that says so goes first, then the pinned program, which heeds it: an
-        /// earlier one may not, and would share with no limit on the new file. So however short the run is cut, and whatever fails after it, no settings a program can start on
-        /// stand beside another program. The new file is not taken away if a later step fails: it holds all the old one did.
+        /// Writes the settings again with what could be read. Where a limit was lost, the word that says so goes first, then the pinned
+        /// program, which heeds it: an earlier one may not, and would share with no limit on the new file. So wherever the run is cut or
+        /// fails, no settings a program can start on stand beside another program. The new file is not taken away if a later step fails: it
+        /// holds all the old one did.
         /// </summary>
         internal async Task WriteSettings(CancellationToken ct)
         {
@@ -81,8 +83,9 @@ public sealed partial class SnowflakeInstall
         }
 
         /// <summary>
-        /// A service this stopped is started again. After a reset only with the program that heeds the stop, which keeps it from sharing. Windows starts no service that is switched off
-        /// (ERROR_SERVICE_DISABLED), though one may be switched off while it runs: such a one can be started for as long as the start takes.
+        /// A service this stopped is started again, after a reset only with the program that heeds the stop. Windows starts no service that
+        /// is switched off (ERROR_SERVICE_DISABLED), though one may be switched off while it runs: such a one can be started for as long as
+        /// the start takes.
         /// </summary>
         internal async Task UndoStop(CancellationToken ct)
         {

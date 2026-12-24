@@ -4,9 +4,9 @@ namespace PuddleJumper.Core;
 
 /// <summary>
 /// The Windows speed limit (a QoS policy) that earlier versions made for the sharing program. The program now holds its limit itself
-/// (<see cref="SnowflakeSettings.RateMbit"/>), so nothing makes one any more; one still there is moved over in a run Windows has approved: the number is
-/// written in the settings, the program must report that very limit, and only then is this one taken away. Until then both apply and the lower wins.
-/// A limit of the name for another program is never ours: it is not counted, changed or removed.
+/// (<see cref="SnowflakeSettings.RateMbit"/>); one still there is moved over in a run Windows has approved: the number is written in the
+/// settings, the program must report that very limit, and only then is this one taken away. Until then both apply and the lower wins. A
+/// limit of the name for another program is never ours: it is not counted, changed or removed.
 /// </summary>
 /// <param name="limits">The PC's speed limits, or null where there are none.</param>
 /// <param name="service">The service's name.</param>

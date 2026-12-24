@@ -71,8 +71,8 @@ public sealed record StripNotice(string Text, NoticeButton? First = null, Notice
 public readonly record struct WindowNotices(StateFix? Fix, StripNotice? Notice, string Waiting);
 
 /// <summary>
-/// The words and buttons of the fixes and the notices, and which one is shown when more than one is true. The words of an update are the library's
-/// (<see cref="UpdateNotice"/>). The main window of 0.9.x draws them in a line of their own; it takes the note after an update, and the buttons for Windows' pages, from here.
+/// The words and buttons of the fixes and the notices, and which one is shown when more than one is true. The words of an update are the
+/// library's (<see cref="UpdateNotice"/>).
 /// </summary>
 public static class NoticeRules
 {
@@ -112,13 +112,16 @@ public static class NoticeRules
     }
 
     /// <summary>
-    /// What to say. The fix is the state's own. The notice is the first that is true of: an update the person started; Windows Firewall off, with a button to turn it on;
-    /// a new version; the note after an update; and Windows Firewall off with nothing to press, which can be true for good, where another maker's firewall is used on
-    /// purpose, and would keep the others away. All but the first wait while the state is not known yet or something is wrong with sharing itself.
+    /// What to say. The fix is the state's own. The notice is the first that is true of: an update the person started; Windows Firewall
+    /// off, with a button to turn it on; a new version; the note after an update; and Windows Firewall off with nothing to press, which can
+    /// be true for good where another maker's firewall is used, and would keep the others away. All but the first wait while the state is
+    /// not known yet or something is wrong with sharing itself.
     /// </summary>
     /// <param name="summary">The state as the window shows it, with what is known of the PC in it (<see cref="PcNotices.Apply"/>).</param>
-    /// <param name="update">What there is to say of a new version or of its download, or null: also for a version that Later put away. The person started it when it cannot wait.</param>
-    /// <param name="updated">The note of the first start after an update (<see cref="Updated"/>), until the person puts it away; null otherwise.</param>
+    /// <param name="update">What there is to say of a new version or of its download, or null: also for a version that Later put away. The
+    /// person started it when it cannot wait.</param>
+    /// <param name="updated">The note of the first start after an update (<see cref="Updated"/>), until the person puts it away; null
+    /// otherwise.</param>
     public static WindowNotices Pick(SnowflakeSummary summary, StripNotice? update, StripNotice? updated)
     {
         ArgumentNullException.ThrowIfNull(summary);

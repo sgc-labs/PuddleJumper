@@ -7,9 +7,9 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// Edits a service's SDDL so the user's account gets the rights Puddle Jumper's setup gives it: query, start, stop, read,
-/// and pause/continue for a Snowflake proxy. It never grants the right to change the service configuration.
-/// Other rules, the DACL flags, owner, group and SACL are left as they were.
+/// Edits a service's SDDL so the user's account gets the rights setup gives it: query, start, stop, read, and pause/continue for a
+/// Snowflake proxy, never the right to change the service configuration. Other rules, the DACL flags, owner, group and SACL are left as
+/// they were.
 /// </summary>
 public static partial class ServiceSddl
 {
@@ -20,8 +20,8 @@ public static partial class ServiceSddl
     public const string StartStopPauseRights = "CCLCSWRPWPDTLORC";
 
     /// <summary>
-    /// What everyone signed in at the PC gets on a Snowflake proxy's service when sharing is theirs to start and stop: query, start, and pause and
-    /// continue (CC LC SW RP DT LO RC). No stop (WP), no change, no delete, no writing of its rules.
+    /// What everyone signed in at the PC gets on a Snowflake proxy's service when sharing is theirs to start and stop: query, start, and
+    /// pause and continue (CC LC SW RP DT LO RC). No stop (WP), no change, no delete, no writing of its rules.
     /// </summary>
     public const string EveryoneRights = "CCLCSWRPDTLORC";
 
@@ -32,8 +32,8 @@ public static partial class ServiceSddl
     public static string EveryoneRule => $"(A;;{EveryoneRights};;;{Everyone})";
 
     /// <summary>
-    /// Removes that one rule from the service's SDDL and, if <paramref name="grant"/> is true, adds it back. Windows' own rule for the group
-    /// (fewer rights, written differently) and every other rule are left as they were.
+    /// Removes that one rule from the service's SDDL and, if <paramref name="grant"/> is true, adds it back. Windows' own rule for the
+    /// group (fewer rights, written differently) and every other rule are left as they were.
     /// </summary>
     /// <exception cref="ArgumentException">The SDDL is not a service SDDL.</exception>
     public static string WithEveryone(string sddl, bool grant)
@@ -72,9 +72,9 @@ public static partial class ServiceSddl
     }
 
     /// <summary>
-    /// The accounts the service's rules let start and stop it as setup lets a person: every allow rule (<c>A</c>, no flags) whose rights are exactly
-    /// <see cref="StartStopPauseRights"/> or <see cref="StartStopRights"/>, as Windows writes the account (<see cref="Trustee"/>).
-    /// Windows' own rules for a service never have exactly these rights, so an empty list means no account was given them.
+    /// The accounts the service's rules let start and stop it as setup lets a person: every allow rule (<c>A</c>, no flags) whose rights
+    /// are exactly <see cref="StartStopPauseRights"/> or <see cref="StartStopRights"/>, as Windows writes the account
+    /// (<see cref="Trustee"/>). Windows' own rules for a service never have exactly these rights.
     /// </summary>
     /// <param name="sddl">The current SDDL, as printed by <c>sc sdshow</c>.</param>
     /// <exception cref="ArgumentException">The SDDL is not a service SDDL.</exception>

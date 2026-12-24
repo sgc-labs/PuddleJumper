@@ -29,8 +29,8 @@ public interface IGeoIpFileReader
 }
 
 /// <summary>
-/// Reads the lists shipped with the app (<c>snowflake\geoip</c> and <c>geoip6</c>), but only if they match the pair this build pins.
-/// With no pin it returns nothing, so an unapproved pair is never installed.
+/// Reads the lists shipped with the app (<c>snowflake\geoip</c> and <c>geoip6</c>), but only if they match the pair this build pins. With
+/// no pin it returns nothing.
 /// </summary>
 public sealed class PinnedGeoIpSource(IGeoIpFileReader reader, string v4Path, string v6Path, GeoIpPin? pin) : IGeoIpSource
 {
@@ -47,8 +47,8 @@ public sealed class PinnedGeoIpSource(IGeoIpFileReader reader, string v4Path, st
 }
 
 /// <summary>
-/// Reads the lists of a tor relay on this PC: the files its torrc names, or those beside its tor.exe.
-/// Files are read only from places that only administrators can change, and only if the proxy can parse them.
+/// Reads the lists of a tor relay on this PC: the files its torrc names, or those beside its tor.exe. Files are read only from places that
+/// only administrators can change, and only if the proxy can parse them.
 /// </summary>
 public sealed class RelayGeoIpSource(IPcInventory inventory, IGeoIpFileReader reader) : IGeoIpSource
 {
@@ -65,9 +65,9 @@ public sealed class RelayGeoIpSource(IPcInventory inventory, IGeoIpFileReader re
     }
 
     /// <summary>
-    /// Lists where to look for one of a relay's list files, best first. If the torrc names the file, only that path is returned, and nothing
-    /// when others than administrators can change that torrc: what it names is not looked at.
-    /// Otherwise it tries beside tor.exe, in a data folder beside it, and in the data folder one level up (the Tor Expert Bundle layout).
+    /// Lists where to look for one of a relay's list files, best first. If the torrc names the file, only that path is returned, and
+    /// nothing when others than administrators can change that torrc. Otherwise it tries beside tor.exe, in a data folder beside it, and in
+    /// the data folder one level up (the Tor Expert Bundle layout).
     /// </summary>
     public static IReadOnlyList<string> Candidates(TorService tor, string name, string option)
     {

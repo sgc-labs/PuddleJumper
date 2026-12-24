@@ -13,10 +13,9 @@ public sealed record TcpListenerEntry(IPAddress Address, int Port, int ProcessId
 public sealed record TcpConnectionEntry(IPAddress Local, int LocalPort, IPAddress Remote, int RemotePort, int ProcessId);
 
 /// <summary>
-/// Reads Windows' TCP tables to find which process listens on a port or holds a connection.
-/// The proxy's status page is read over a connection to 127.0.0.1 and trusted only if the proxy's own process took it.
-/// That process is looked up before anything is sent on the connection (<see cref="ServerOf(int, int)"/>).
-/// Another program on the port is not the proxy, however well it imitates the page.
+/// Reads Windows' TCP tables to find which process listens on a port or holds a connection. The proxy's status page is trusted only if the
+/// proxy's own process took the connection to 127.0.0.1, which is looked up before anything is sent on it
+/// (<see cref="ServerOf(int, int)"/>). Another program on the port is not the proxy, however well it imitates the page.
 /// </summary>
 public static class ProxyListeners
 {
@@ -27,12 +26,11 @@ public static class ProxyListeners
     public static IReadOnlyList<TcpListenerEntry> Read() => [.. Table(AfInet, TableOwnerPidListener, ParseV4), .. Table(AfInet6, TableOwnerPidListener, ParseV6)];
 
     /// <summary>
-    /// Returns null when <paramref name="processId"/> takes connections to 127.0.0.1:<paramref name="port"/>, listens there alone,
-    /// and listens on the port nowhere but on this PC; otherwise returns why not, as a plain sentence.
-    /// Windows gives a connection to a listener on the exact address before one on every address (0.0.0.0), and another account's
-    /// program cannot listen on the exact address the proxy holds (Microsoft Learn, "Using SO_REUSEADDR and SO_EXCLUSIVEADDRUSE").
-    /// So a program on the same port at another address (every address, [::1], 127.0.0.2) sits beside the proxy, never in its place,
-    /// and is no reason to doubt its page.
+    /// Returns null when <paramref name="processId"/> takes connections to 127.0.0.1:<paramref name="port"/>, listens there alone, and
+    /// listens on the port nowhere but on this PC; otherwise returns why not, as a plain sentence. Windows gives a connection to a listener
+    /// on the exact address before one on every address (0.0.0.0), and another account's program cannot listen on the exact address the
+    /// proxy holds (Microsoft Learn, "Using SO_REUSEADDR and SO_EXCLUSIVEADDRUSE"). So a program on the same port at another address (every
+    /// address, [::1], 127.0.0.2) is no reason to doubt the proxy's page.
     /// </summary>
     public static string? Problem(IEnumerable<TcpListenerEntry> listeners, int port, int processId)
     {
@@ -47,8 +45,9 @@ public static class ProxyListeners
     }
 
     /// <summary>
-    /// The process at the other end of this program's connection from 127.0.0.1:<paramref name="localPort"/> to 127.0.0.1:<paramref name="port"/>: Windows' row for that
-    /// end (local 127.0.0.1:<paramref name="port"/>, remote 127.0.0.1:<paramref name="localPort"/>) names the process that took the connection. 0 when there is no such row.
+    /// The process at the other end of this program's connection from 127.0.0.1:<paramref name="localPort"/> to
+    /// 127.0.0.1:<paramref name="port"/>, from Windows' row for that end (the same two addresses the other way round). 0 when there is no
+    /// such row.
     /// </summary>
     /// <exception cref="Win32Exception">Windows would not say.</exception>
     public static int ServerOf(int port, int localPort) => ServerOf(Table(AfInet, TableOwnerPidConnections, ParseConnectionsV4), port, localPort);

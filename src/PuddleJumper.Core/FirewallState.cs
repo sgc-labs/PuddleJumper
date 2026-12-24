@@ -19,8 +19,9 @@ public enum FirewallProfiles
 }
 
 /// <summary>
-/// Whether Windows Firewall applies rules made on this PC on the networks it is on now (INetFwPolicy2.LocalPolicyModifyState).
-/// Windows gives one answer for all networks and returns S_FALSE instead of S_OK when it holds for only some (Microsoft Learn, "Working with Multiple Profiles").
+/// Whether Windows Firewall applies rules made on this PC on the networks it is on now (INetFwPolicy2.LocalPolicyModifyState). Windows
+/// gives one answer for all networks and returns S_FALSE instead of S_OK when it holds for only some (Microsoft Learn, "Working with
+/// Multiple Profiles").
 /// </summary>
 public enum LocalRulesUse
 {
@@ -50,8 +51,8 @@ public enum LocalRulesUse
 }
 
 /// <summary>
-/// What Windows Firewall reports about itself, for the home network rule. The rule can exist and do nothing if the firewall is off
-/// or a group policy stops it using rules made on this PC. Needs no administrator rights (<see cref="WindowsHomeNetworkBlocks.ReadState"/>).
+/// What Windows Firewall reports about itself. The home network rule can exist and do nothing if the firewall is off or a group policy
+/// stops it using rules made on this PC. Needs no administrator rights (<see cref="WindowsHomeNetworkBlocks.ReadState"/>).
 /// </summary>
 public sealed record FirewallState
 {

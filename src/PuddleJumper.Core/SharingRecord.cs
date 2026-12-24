@@ -100,8 +100,8 @@ public sealed record SharingLog
     public DateTime? From { get; init; }
 
     /// <summary>
-    /// When the program last started according to its log, or null if that is before the oldest line kept.
-    /// It may have started again later: with <see cref="LogsOffSince"/>, a start while logs are off writes no first line.
+    /// When the program last started according to its log, or null if that is before the oldest line kept. It may have started again later:
+    /// with <see cref="LogsOffSince"/>, a start while logs are off writes no first line.
     /// </summary>
     public DateTime? LastStart { get; init; }
 
@@ -123,10 +123,15 @@ public sealed record SharingLog
     /// <summary>Earlier starts that ended by ending themselves so Windows starts them again cleanly.</summary>
     public int EarlierRestarted { get; init; }
 
-    /// <summary>Earlier starts with no ending in the log while logs were on (a crash, the process being ended, or the PC losing power look like this).</summary>
+    /// <summary>
+    /// Earlier starts with no ending in the log while logs were on: a crash, the process being ended, or the PC losing power.
+    /// </summary>
     public int EarlierNoEnding { get; init; }
 
-    /// <summary>Earlier starts whose ending is not known because logs were off for part of the time (whatever lines follow, which may be a later, unlogged start's).</summary>
+    /// <summary>
+    /// Earlier starts whose ending is not known because logs were off for part of the time: the lines that follow may be a later, unlogged
+    /// start's.
+    /// </summary>
     public int EarlierLogsOff { get; init; }
 
     /// <summary>The newest fixed line and its time, or null when there is none.</summary>
@@ -168,12 +173,11 @@ public sealed record SharingFacts
 }
 
 /// <summary>
-/// The troubleshooting part of the record about the sharing program: what Windows says of its service, whether Windows Firewall
-/// lets the home network rule work, its status page, and its own logs when kept. All of it is read without administrator rights.
-/// It is written from closed lists only: the service's state and start type are Windows' numbers, the status page's state is a
-/// <see cref="ProxyState"/>, and the log is read only for whole fixed lines of the program's own (<see cref="HostEvent"/>), which are counted.
-/// No text from any of them is copied. The crash log needs administrator rights to open, so it is not opened; the record notes only
-/// whether a non-empty one is listed in the folder and when it last changed.
+/// The troubleshooting part of the record about the sharing program: what Windows says of its service, whether Windows Firewall lets the
+/// home network rule work, its status page, and its own logs when kept. All of it is read without administrator rights. It is written from
+/// closed lists only: the log is read only for whole fixed lines of the program's own (<see cref="HostEvent"/>), which are counted, and no
+/// text is copied. The crash log needs administrator rights to open, so the record notes only whether a non-empty one is there and when it
+/// last changed.
 /// </summary>
 public static partial class SharingRecord
 {
@@ -272,8 +276,8 @@ public static partial class SharingRecord
     }
 
     /// <summary>
-    /// Counts non-empty crash records and finds when the newest changed, from the folder listing only.
-    /// Only administrators, SYSTEM and the service can open them, and the program writes only crash output there. Null if the folder cannot be listed.
+    /// Counts non-empty crash records and finds when the newest changed, from the folder listing only: only administrators, SYSTEM and the
+    /// service can open them. Null if the folder cannot be listed.
     /// </summary>
     private static (int?, DateTime?) ListCrashRecords(string root)
     {
@@ -321,7 +325,7 @@ public static partial class SharingRecord
             }
         }
 
-        // the log split into the program's starts: each begins with its first line, and the part before the first is a start older than the log
+        // each start begins with its first line; the part before the first is a start older than the log
         int lastBegan = events.FindLastIndex(e => e.Event == HostEvent.Began);
         int stopped = 0, restarted = 0, noEnding = 0, logsOff = 0;
         int segment = events.FindIndex(e => e.Event == HostEvent.Began);
@@ -494,7 +498,7 @@ public static partial class SharingRecord
     {
         if (log.From is null) { line("  It has no lines with a time."); return; }
         line($"  The oldest line kept is from {Time(log.From)}.");
-        // a program started while logs were off writes no first line, so after logs were off the newest start in the log may not be the last one
+        // a program started while logs were off writes no first line, so the newest start in the log may not be the last one
         line(log.LastStart is { } start
             ? log.LogsOffSince ? $"  It last started at {Time(start)} or later." : $"  It last started {Time(start)}."
             : "  It started before the oldest line kept.");

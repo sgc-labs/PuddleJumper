@@ -6,7 +6,7 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// The service behind Windows Firewall. While it is stopped no rule can be read or made: Windows answers 0x800706D9 (EPT_S_NOT_REGISTERED) on Windows 10 and 11.
+/// The service behind Windows Firewall. While it is stopped no rule can be read or made: Windows answers 0x800706D9 (EPT_S_NOT_REGISTERED).
 /// That number has other causes too, so the service itself is asked before it is named. Any account may ask.
 /// </summary>
 internal static class FirewallService
@@ -22,8 +22,9 @@ internal static class FirewallService
     }
 
     /// <summary>
-    /// The look for the home network block among an operation's checks, before anything is changed. Where Windows Firewall fails because its service is
-    /// stopped, it refuses with a reason of its own (<see cref="ElevatedWhy.FirewallServiceStopped"/>); any other failure passes on.
+    /// The look for the home network block among an operation's checks, before anything is changed. Where Windows Firewall fails because
+    /// its service is stopped, it refuses with a reason of its own (<see cref="ElevatedWhy.FirewallServiceStopped"/>); any other failure
+    /// passes on.
     /// </summary>
     /// <returns>As <see cref="IHomeNetworkBlocks.Find"/>.</returns>
     internal static string? FindBlock(IHomeNetworkBlocks blocks, string service, IServiceQuery services)

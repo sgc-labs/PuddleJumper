@@ -22,9 +22,9 @@ internal enum ServiceRequest
 internal sealed record UnknownServiceError(ServiceRequest? Tried, int Error, DateTime At);
 
 /// <summary>
-/// Starts, pauses and continues a Windows service by calling the service manager directly, like <see cref="WindowsServiceQuery"/> does for status.
-/// No child process is run, and failures come back as Windows error numbers. Each call opens the service with only the right it needs
-/// (<c>SERVICE_START</c> or <c>SERVICE_PAUSE_CONTINUE</c>), which the service's permissions grant to the user's account.
+/// Starts, pauses and continues a Windows service by calling the service manager directly, so failures come back as Windows error numbers.
+/// Each call opens the service with only the right it needs (<c>SERVICE_START</c> or <c>SERVICE_PAUSE_CONTINUE</c>), which the service's
+/// permissions grant to the user's account.
 /// </summary>
 internal static class ServiceControlCalls
 {
@@ -58,8 +58,8 @@ internal static class ServiceControlCalls
     }
 
     /// <summary>
-    /// Checks whether this account may start and pause the service, by opening it with those rights without sending a request.
-    /// Returns 0 if allowed, else the Windows error number (5 means access denied).
+    /// Checks whether this account may start and pause the service, by opening it with those rights and sending nothing. Returns 0 if
+    /// allowed, else the Windows error number (5 means access denied).
     /// </summary>
     internal static int Rights(string service)
     {

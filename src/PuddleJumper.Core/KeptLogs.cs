@@ -7,8 +7,8 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// Deletes the logs Puddle Jumper keeps for troubleshooting: the proxy's log and crash log in its data folder, and the helper's support log.
-/// The proxy's totals (<c>data\state.json</c>) and settings are never deleted.
+/// Deletes the logs Puddle Jumper keeps for troubleshooting: the proxy's log and crash log in its data folder, and the helper's support
+/// log. The proxy's totals (<c>data\state.json</c>) and settings are never deleted.
 /// </summary>
 public interface IKeptLogs
 {
@@ -81,17 +81,15 @@ public sealed partial class KeptLogFiles(string helperFolder, Func<TimeSpan, Can
 public static class SnowflakeLogChoice
 {
     /// <summary>
-    /// Whether logs are kept. True when there is no settings file: no proxy is set up, so no choice has been made, and a first setup keeps the support log.
-    /// When the file can be read, its setting decides. False when the file exists but cannot be read, so nothing is written on a guess.
-    /// The file is read each time, so a choice made in another window is seen.
+    /// Whether logs are kept. True when there is no settings file: no proxy is set up, so no choice has been made. False when the file
+    /// exists but cannot be read, so nothing is written on a guess. The file is read each time, so a choice made in another window is seen.
     /// </summary>
     /// <param name="confPath">The proxy's snowflake.conf.</param>
     public static bool Keeping(string confPath) => Read(confPath) is Choice.NoProxy or Choice.On;
 
     /// <summary>
-    /// For runs with no app, such as removal by the installer. True only if the settings file is read without following links
-    /// (the helper is a system account then), only administrators can change it and every folder above it, and it says logs are kept.
-    /// A missing or unreadable file, or one others can change, gives false.
+    /// For runs with no app, such as removal by the installer. True only if the settings file is read without following links (the helper
+    /// is a system account then), only administrators can change it and every folder above it, and it says logs are kept.
     /// </summary>
     public static bool KeepingSafely(string confPath) => KeepingSafely(() => AdminOnly.OpenChecked(confPath, directory: false, SafeAccess.Read));
 
@@ -109,7 +107,7 @@ public static class SnowflakeLogChoice
         }
     }
 
-    /// <summary>True only when the settings file can be read and says logs are off: what the person chose, as against a file that could not be read.</summary>
+    /// <summary>True only when the settings file can be read and says logs are off, as against a file that could not be read.</summary>
     public static bool TurnedOff(string confPath) => Read(confPath) == Choice.Off;
 
     /// <summary>What a settings file says about logs.</summary>
@@ -145,8 +143,8 @@ public static class SnowflakeLogChoice
     }
 
     /// <summary>
-    /// Whether a helper run with these arguments may write the support log. A run that turns logs off or deletes them writes none; one that turns them on may.
-    /// When the run says nothing about logs, the current choice (<paramref name="keepingNow"/>) decides.
+    /// Whether a helper run with these arguments may write the support log. A run that turns logs off or deletes them writes none; one that
+    /// turns them on may. Otherwise the current choice (<paramref name="keepingNow"/>) decides.
     /// </summary>
     public static bool KeepsSupportLog(IReadOnlyDictionary<string, JsonElement> args, bool keepingNow)
     {

@@ -7,10 +7,10 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// The file in the proxy's data folder whose name is the person's stop: while it is there, the sharing program starts no proxy and tells Windows
-/// it is paused (snowflake\host\choice.go). The program makes it on a pause and deletes it on a continue. The helper makes or deletes it only while
-/// the service is stopped, or about to be, so that a program put in place of an older one starts as the person left sharing. Only the word of a settings reset is cut while it may run.
-/// Tests can swap this out to avoid touching ProgramData.
+/// The file in the proxy's data folder whose name is the person's stop: while it is there, the sharing program starts no proxy and tells
+/// Windows it is paused (snowflake\host\choice.go). The program makes it on a pause and deletes it on a continue. The helper makes or
+/// deletes it only while the service is stopped, or about to be, so that a program put in place of an older one starts as the person left
+/// sharing. Only the word of a settings reset is cut while it may run.
 /// </summary>
 public interface IProxyStop
 {
@@ -21,14 +21,14 @@ public interface IProxyStop
     void Make(string root, byte[] content);
 
     /// <summary>
-    /// Makes the file say that the settings were reset (<see cref="ProxyStop.SettingsReset"/>), over what is there: the name is there at every moment. Only while
-    /// the service is stopped.
+    /// Makes the file say that the settings were reset (<see cref="ProxyStop.SettingsReset"/>), over what is there: the name is there at
+    /// every moment. Only while the service is stopped.
     /// </summary>
     void HoldForReset(string root);
 
     /// <summary>
-    /// Ends the wait after a settings reset: a file that says so is cut to nothing in its place, which is an ordinary stop. The name is there at every moment, so no
-    /// start of the program finds none and shares by itself. A file that says anything else, or none, is left as it is.
+    /// Ends the wait after a settings reset: a file that says so is cut to nothing in its place, which is an ordinary stop. The name is
+    /// there at every moment, so no start of the program finds none and shares by itself. Any other file is left as it is.
     /// </summary>
     void EndReset(string root);
 
@@ -52,23 +52,27 @@ public static class ProxyStop
     public static byte[] NoTime => [];
 
     /// <summary>
-    /// A stop made because the settings, a data limit among them, could not be read back: sharing waits for the person to look at them. The sharing
-    /// program starts for nobody while the file says so: only emptying it in its place, once the settings are saved, makes it an ordinary stop.
+    /// A stop made because the settings, a data limit among them, could not be read back: sharing waits for the person to look at them. The
+    /// sharing program starts for nobody until the file is emptied in its place, once the settings are saved.
     /// </summary>
     public static byte[] SettingsReset => Encoding.ASCII.GetBytes("settings-reset\n");
 
-    /// <summary>Whether this is the content of a stop that waits for the settings to be saved, read as the sharing program reads it: the word and nothing else.</summary>
+    /// <summary>
+    /// Whether this is the content of a stop that waits for the settings to be saved: the word and nothing else, as the sharing program
+    /// reads it.
+    /// </summary>
     public static bool IsSettingsReset(byte[]? content) => content is not null && content.AsSpan().SequenceEqual(SettingsReset);
 
     /// <summary>
-    /// A stop the sharing program made itself (<c>lostText</c> there): with a data limit set, how much of it is used could not be read any more.
-    /// The person's next start ends it. An earlier sharing program reads it as a stop with no time.
+    /// A stop the sharing program made itself (<c>lostText</c> there): with a data limit set, how much of it is used could not be read any
+    /// more. The person's next start ends it. An earlier sharing program reads it as a stop with no time.
     /// </summary>
     public static byte[] TotalsLost => Encoding.ASCII.GetBytes("totals-lost\n");
 
     /// <summary>
-    /// A person's stop whose time nobody wrote down, made when sharing they stopped under an earlier program gets the new one. The sharing program reads
-    /// it as a stop with no time; the words tell it from the setup program's own stop, before the first Start (<see cref="NoTime"/>).
+    /// A person's stop whose time nobody wrote down, made when sharing they stopped under an earlier program gets the new one. The sharing
+    /// program reads it as a stop with no time; the words tell it from the setup program's own stop, before the first Start
+    /// (<see cref="NoTime"/>).
     /// </summary>
     public static byte[] TimeNotKnown => Encoding.ASCII.GetBytes("stopped\n");
 
@@ -77,12 +81,13 @@ public static class ProxyStop
 }
 
 /// <summary>
-/// The stop file in the proxy's real data folder. Every step uses handles that follow no link: the service can write its data folder, so a name in it
-/// is never trusted to be a plain file. A new file takes the folder's permissions, which let the service delete it when the person starts sharing.
+/// The stop file in the proxy's real data folder. Every step uses handles that follow no link: the service can write its data folder, so a
+/// name in it is never trusted to be a plain file. A new file takes the folder's permissions, which let the service delete it when the
+/// person starts sharing.
 /// </summary>
 public sealed class ProxyStopFile : IProxyStop
 {
-    // Only the owner is set (to administrators, not whoever runs this): the permissions are inherited from the data folder, as the service's own files there are.
+    // only the owner is set (administrators, not whoever runs this): the permissions are inherited from the data folder
     private const string FileSddl = "O:BAG:SY";
 
     /// <inheritdoc />
@@ -126,8 +131,9 @@ public sealed class ProxyStopFile : IProxyStop
     }
 
     /// <summary>
-    /// Writes the word over the file that is there; false when there is none. A link, an empty folder or another file's name, which only the service can have put there, is never
-    /// written through: the name goes, and there is none. A folder with something in it stays, and the run fails. No program can start meanwhile, since its settings are not whole yet.
+    /// Writes the word over the file that is there; false when there is none. A link, an empty folder or another file's name, which only
+    /// the service can have put there, is never written through: the name goes, and there is none. A folder with something in it stays, and
+    /// the run fails. No program can start meanwhile, since its settings are not whole yet.
     /// </summary>
     internal static bool HeldInPlace(SafeNode data)
     {
@@ -170,7 +176,8 @@ public sealed class ProxyStopFile : IProxyStop
         {
             if (!ProxyStop.IsSettingsReset(SafeFs.ReadHead(file, ProxyStop.MaxBytes))) { return; }
             try { SafeFs.ReplaceAll(file, ProxyStop.NoTime); }
-            // Cut, and only its way to the disk failed: after a power cut the wait may be there again, which is safe. To fail here would put the old settings back with the wait over.
+            // Cut, and only its way to the disk failed: after a power cut the wait may be there again, which is safe. To fail here would
+            // put the old settings back with the wait over.
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 if (StillThere(file)) { throw; }

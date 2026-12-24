@@ -19,9 +19,10 @@ internal sealed record FirewallRule(string Name, bool Enabled, int Direction, in
 internal readonly record struct ActiveProfile(bool? On, bool? UsesLocalRules);
 
 /// <summary>
-/// Keeps two answers of <see cref="WindowsPcState.OffOf"/> for two minutes: that another maker's firewall is on, and that a policy has Windows Firewall on although this PC's own setting says off.
-/// Both can be so for good, and behind them are slow questions that would be asked at every look. No other answer is kept: another firewall may still be starting, and "Windows Firewall is off."
-/// asks the person to do something. A kept answer goes at once when Windows' quick one changes.
+/// Keeps two answers of <see cref="WindowsPcState.OffOf"/> for two minutes: that another maker's firewall is on, and that a policy has
+/// Windows Firewall on although this PC's own setting says off. Both can be so for good, and the questions behind them are slow. No other
+/// answer is kept: another firewall may still be starting, and "Windows Firewall is off." asks the person to do something. A kept answer
+/// goes at once when Windows' quick one changes.
 /// </summary>
 /// <param name="clock">Milliseconds that only go forward.</param>
 internal sealed class KeptFirewallAnswer(Func<long> clock)
@@ -47,7 +48,8 @@ internal sealed class KeptFirewallAnswer(Func<long> clock)
 }
 
 /// <summary>
-/// Reads <see cref="PcState"/> from Windows. It needs no administrator, changes nothing and sends nothing. What Windows does not say, or does not say for certain, is left out.
+/// Reads <see cref="PcState"/> from Windows. It needs no administrator and changes nothing. What Windows does not say for certain is left
+/// out.
 /// </summary>
 public static class WindowsPcState
 {
@@ -78,8 +80,8 @@ public static class WindowsPcState
     }
 
     /// <summary>
-    /// Whether Windows Firewall is certainly off for every network this PC is on. This PC's own setting is asked first, since that is quick; a policy can overrule it, so only what is
-    /// really in force counts. Its setting is one for IPv4 and IPv6.
+    /// Whether Windows Firewall is certainly off for every network this PC is on. This PC's own setting is asked first, since that is
+    /// quick; a policy can overrule it, so only what is really in force counts. Its setting is one for IPv4 and IPv6.
     /// </summary>
     /// <param name="another">Whether another maker's firewall is on, or null when Windows does not say.</param>
     internal static FirewallOff OffOf(FirewallState? wall, Func<FirewallProfiles, ActiveProfile> active, Func<bool?> another)
@@ -91,8 +93,9 @@ public static class WindowsPcState
     private static IEnumerable<FirewallProfiles> Each(FirewallProfiles of) => new[] { FirewallProfiles.Domain, FirewallProfiles.Private, FirewallProfiles.Public }.Where(p => (of & p) != 0);
 
     /// <summary>
-    /// What Windows Firewall stops the sharing program sending, by a rule made on this PC: an enabled outbound block for that program, or for every program, on every network this PC is on, to any address
-    /// and port. A narrower rule is not named, as sharing may still work beside it. The home network rule is narrower: it is for home addresses only.
+    /// What Windows Firewall stops the sharing program sending, by a rule made on this PC: an enabled outbound block for that program, or
+    /// for every program, on every network this PC is on, to any address and port. A narrower rule, such as the home network's, is not
+    /// named, as sharing may still work beside it.
     /// </summary>
     internal static FirewallBlock BlockedOf(FirewallState? wall, Func<FirewallProfiles, ActiveProfile> active, Func<IEnumerable<FirewallRule>> rules, string program, string service)
     {
@@ -119,7 +122,10 @@ public static class WindowsPcState
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or ArgumentException) { return false; }
     }
 
-    /// <summary>What is really in force for a kind of network. It asks Windows' management interface, which takes a moment, so only once there is something to confirm.</summary>
+    /// <summary>
+    /// What is really in force for a kind of network. Asking Windows' management interface takes a moment, so only once there is something
+    /// to confirm.
+    /// </summary>
     internal static ActiveProfile Active(FirewallProfiles kind)
     {
         try
@@ -194,8 +200,8 @@ public static class WindowsPcState
     // ---- another maker's firewall ----
 
     /// <summary>
-    /// Whether Windows Security Center lists a firewall that is on and is not Windows' own. Windows' own is told by its settings program, which is the same in every language;
-    /// its name is not. Null when Windows does not say: the service behind it starts a while after Windows.
+    /// Whether Windows Security Center lists a firewall that is on and is not Windows' own, which is told by its settings program, as its
+    /// name differs by language. Null when Windows does not say: the service behind it starts a while after Windows.
     /// </summary>
     internal static bool? AnotherFirewallIsOn()
     {
@@ -242,10 +248,11 @@ public static class WindowsPcState
     }
 
     /// <summary>
-    /// Offline is said only when there is no way out over IPv4 and none over IPv6, and Windows says there is no connection, or a local one only. "No internet" from Windows alone is not
-    /// enough: that is told by reaching a Microsoft server, which a web filter can stop. A virtual adapter leads nowhere by itself, so it does not hide that the PC is offline; a VPN that keeps its
-    /// way out while the network under it is gone does. A PC that goes through a proxy may have no way out of its own and be online: nothing is said where one is set, and where Windows looks
-    /// for one by itself (its usual setting) only when there is no connection at all.
+    /// Offline is said only when there is no way out over IPv4 and none over IPv6, and Windows says there is no connection, or a local one
+    /// only. "No internet" from Windows alone is not enough: that is told by reaching a Microsoft server, which a web filter can stop. A
+    /// virtual adapter leads nowhere by itself, so it does not hide that the PC is offline; a VPN that keeps its way out while the network
+    /// under it is gone does. A PC that goes through a proxy may have no way out of its own and be online: nothing is said where one is
+    /// set, and where Windows looks for one by itself (its usual setting) only when there is no connection at all.
     /// </summary>
     internal static bool IsOffline(Way v4, Way v6, int connectivity, ProxyUse proxy) =>
         v4 == Way.None && v6 == Way.None && (connectivity == NoConnection || (connectivity == LocalOnly && proxy == ProxyUse.None)) && proxy != ProxyUse.SetOrNotKnown;

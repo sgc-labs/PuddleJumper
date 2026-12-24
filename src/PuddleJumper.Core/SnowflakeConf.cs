@@ -5,20 +5,23 @@ using System.Text.RegularExpressions;
 
 namespace PuddleJumper.Core;
 
-/// <summary>
-/// The settings of a Snowflake proxy, as snowflake.conf holds them (same keys and ranges the Go host parses).
-/// Capacity is 0 (no limit) to 200. MetricsPort is the status page port on 127.0.0.1, 1024 to 65535. CapGB is 0 (none) to 999999, with 1 GB = 1,000,000 KB. CapDay, the day a period starts, is 1 to 28.
-/// Enabled false makes the host report "off". GeoIP and GeoIPv6 mean the country files geoip and geoip6 sit beside the conf. TestRun points broker, relay, STUN and NAT probe at a closed port on 127.0.0.1, so nothing leaves the PC.
-/// KeepLogs (on when the conf does not say) controls data\snowflake.log and data\crash.log. The totals in data\state.json are kept either way.
-/// CapSpread also stops for the day once a thirtieth of the cap is used (<see cref="DailyShareKB"/>), so the month's data is not all used in the first days. Only with a cap.
-/// PauseOnMetered is off when the conf does not say, so older proxies behave as before. New proxies get it on (<see cref="SnowflakeSetup.PauseOnMeteredUnlessSaid"/>). CapSpread and PauseOnMetered are written only when on.
-/// RateMbit is the speed limit the program itself holds, in megabits a second, 0 (none) to <see cref="SnowflakeProxy.MaxMbit"/>; written only when there is one, since an earlier program refuses a file with the line.
-/// </summary>
+/// <summary>The settings of a Snowflake proxy, as snowflake.conf holds them (same keys and ranges the Go host parses).</summary>
+/// <remarks>
+/// <para>Capacity is 0 (no limit) to 200. MetricsPort is the status page port on 127.0.0.1, 1024 to 65535. CapGB is 0 (none) to 999999,
+/// with 1 GB = 1,000,000 KB. CapDay, the day a period starts, is 1 to 28. CapSpread also stops for the day once a thirtieth of the cap is
+/// used (<see cref="DailyShareKB"/>). RateMbit is the speed limit the program itself holds, in megabits a second, 0 (none) to
+/// <see cref="SnowflakeProxy.MaxMbit"/>; written only when there is one, since an earlier program refuses a file with the line.</para>
+/// <para>Enabled false makes the host report "off". GeoIP and GeoIPv6 mean the country files geoip and geoip6 sit beside the conf. TestRun
+/// points broker, relay, STUN and NAT probe at a closed port on 127.0.0.1, so nothing leaves the PC. KeepLogs (on when the conf does not
+/// say) controls data\snowflake.log and data\crash.log. The totals in data\state.json are kept either way.</para>
+/// <para>PauseOnMetered is off when the conf does not say, so older proxies behave as before; new ones get it on
+/// (<see cref="SnowflakeSetup.PauseOnMeteredUnlessSaid"/>). CapSpread and PauseOnMetered are written only when on.</para>
+/// </remarks>
 public sealed record SnowflakeSettings(int Capacity, int MetricsPort, int CapGB, int CapDay, bool PauseOnBattery, bool Enabled, bool GeoIP = false, bool GeoIPv6 = false, bool TestRun = false, bool KeepLogs = true, bool CapSpread = false, bool PauseOnMetered = false, int RateMbit = 0)
 {
     /// <summary>
-    /// A day's share of a monthly cap of <paramref name="capGB"/> GB spread over the month: a thirtieth, rounded down, in KB.
-    /// 1 GB is 1,000,000 KB here (decimal). Matches DailyShareKB in snowflake\host\state.go. 0 for no cap.
+    /// A day's share of a monthly cap of <paramref name="capGB"/> GB: a thirtieth, rounded down, in KB. 1 GB is 1,000,000 KB here
+    /// (decimal). Matches DailyShareKB in snowflake\host\state.go. 0 for no cap.
     /// </summary>
     public static long DailyShareKB(int capGB) => capGB <= 0 ? 0 : capGB * 1_000_000L / 30;
 
@@ -27,9 +30,9 @@ public sealed record SnowflakeSettings(int Capacity, int MetricsPort, int CapGB,
 }
 
 /// <summary>
-/// Writes and reads snowflake.conf as strictly as the host does (see <c>ParseConfig</c> in snowflake/host/config.go).
-/// Rules: ASCII, at most 4 KB, one Key=Value per line, known keys once each, numbers in range with no sign or leading zero, test endpoints only for a test proxy.
-/// The strictness means nothing else can reach the file.
+/// Writes and reads snowflake.conf as strictly as the host does (see <c>ParseConfig</c> in snowflake/host/config.go), so nothing else can
+/// reach the file: ASCII, at most 4 KB, one Key=Value per line, known keys once each, numbers in range with no sign or leading zero, test
+/// endpoints only for a test proxy.
 /// </summary>
 public static partial class SnowflakeConf
 {
@@ -138,10 +141,10 @@ public static partial class SnowflakeConf
     public sealed record Salvaged(SnowflakeSettings Settings, bool LimitKnown, bool PortKnown);
 
     /// <summary>
-    /// Reads each line of a damaged settings file by itself. A line that was cut short (the last one, with no line end), is out of range or is given
-    /// twice with two values is not read. A line that is only written when its setting is on counts as "off" only where nothing else is damaged: a name that is
-    /// not one of ours is damage too, as it may be the name of such a line with a letter wrong.
-    /// A test proxy stays one: it must never contact the real servers.
+    /// Reads each line of a damaged settings file by itself. A line that was cut short (the last one, with no line end), is out of range or
+    /// is given twice with two values is not read. A line that is only written when its setting is on counts as "off" only where nothing
+    /// else is damaged; a name that is not one of ours is damage too, as it may be such a line with a letter wrong. A test proxy stays one:
+    /// it must never contact the real servers.
     /// </summary>
     /// <param name="text">The file's text, or null when there is no file.</param>
     public static Salvaged Salvage(string? text)

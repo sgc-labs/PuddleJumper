@@ -33,9 +33,7 @@ public enum FailingTraffic
 /// <summary>The Windows Firewall rules that stop the sharing program sending, wherever it goes: the name of the first for each kind of traffic, or null where none does.</summary>
 public readonly record struct FirewallBlock(string? Tcp, string? Udp);
 
-/// <summary>
-/// What Windows says about this PC that bears on sharing. Each is set only when it is certain; anything not told, or not told for sure, is left out.
-/// </summary>
+/// <summary>What Windows says about this PC that bears on sharing. Each is set only when it is certain.</summary>
 public sealed record PcState
 {
     /// <summary>Nothing is known, so nothing is said.</summary>
@@ -126,8 +124,8 @@ public static class PcNotices
     }
 
     /// <summary>
-    /// The kind of traffic that is failing while nobody is connected: TCP when a Tor Project server does not answer, UDP when nobody sent here can connect.
-    /// None while anyone is connected, whatever else fails: the PC is online and the program is not stopped.
+    /// The kind of traffic that is failing while nobody is connected: TCP when a Tor Project server does not answer, UDP when nobody sent
+    /// here can connect. None while anyone is connected: the PC is online and the program is not stopped.
     /// </summary>
     public static FailingTraffic Failing(SnowflakeReading? reading) =>
         reading is not { State: ProxyState.Running, ClientsNow: <= 0 } ? FailingTraffic.None
@@ -137,8 +135,8 @@ public static class PcNotices
 }
 
 /// <summary>
-/// Looks at the PC now and then while sharing is on, away from the window's thread, and keeps the last answer. A look is never waited for: its answer is used at the
-/// next reading, and one that does not come back is given up. Used from the UI thread.
+/// Looks at the PC now and then while sharing is on, away from the window's thread, and keeps the last answer. A look is never waited for:
+/// its answer is used at the next reading, and one that does not come back is given up. Used from the UI thread.
 /// </summary>
 /// <param name="read">Reads the PC; told whether sharing is failing, when it looks for the reason too.</param>
 public sealed class PcWatch(Func<bool, PcState> read)

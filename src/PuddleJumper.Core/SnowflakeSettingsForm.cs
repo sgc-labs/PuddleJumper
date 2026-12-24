@@ -5,8 +5,8 @@ using System.Text.Json;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// Holds the proxy settings while the person edits them, as plain choices (people at once, monthly limit, battery, metered connection).
-/// Reports a plain-sentence problem and the settings that changed, for the helper's <c>snowflake-settings</c>.
+/// Holds the proxy settings while the person edits them. Reports a plain-sentence problem and the settings that changed, for the helper's
+/// <c>snowflake-settings</c>.
 /// </summary>
 public sealed class SnowflakeSettingsForm
 {
@@ -56,13 +56,13 @@ public sealed class SnowflakeSettingsForm
 
     /// <summary>
     /// Spreads the monthly amount over the month: sharing also stops for the rest of the day once the day has used a thirtieth of it
-    /// (<see cref="DailyShareText"/>). Off by default; only matters with the monthly limit on.
+    /// (<see cref="DailyShareText"/>). Only matters with the monthly limit on.
     /// </summary>
     public bool SpreadMonth { get; set; }
 
     /// <summary>
-    /// Reads a day's share of a monthly amount as text, such as "about 3.3 GB a day" (MB below 1 GB), or empty when there is no amount.
-    /// It is rounded to read; the proxy itself rounds a thirtieth down.
+    /// A day's share of a monthly amount as text, such as "about 3.3 GB a day" (MB below 1 GB), or empty when there is no amount. It is
+    /// rounded to read; the proxy itself rounds a thirtieth down.
     /// </summary>
     public static string DailyShareText(int monthGB)
     {
@@ -95,7 +95,7 @@ public sealed class SnowflakeSettingsForm
     public bool TurnsLogsOff => !KeepLogs && _original.KeepLogs;
 
     /// <summary>
-    /// True while sharing waits for a save after a settings reset. The save then sends every setting, changed or not, and says that it is that save
+    /// True while sharing waits for a save after a settings reset. The save then sends every setting, changed or not
     /// (<see cref="SnowflakeSettingsChange.AfterResetArgument"/>): the settings the person was shown are the ones that end the wait.
     /// </summary>
     public bool AfterReset { get; set; }
@@ -128,9 +128,9 @@ public sealed class SnowflakeSettingsForm
     public string? Problem => PeopleProblem ?? MonthProblem ?? DayProblem ?? SpeedProblem;
 
     /// <summary>
-    /// What a save sends, in the helper's argument names: only the settings that differ from the ones in use, or every one of them after a reset (<see cref="AfterReset"/>).
-    /// With <see cref="SendsAlways"/> and nothing that differs, one as it is.
-    /// Null when there is nothing to send or the choices have a problem.
+    /// What a save sends, in the helper's argument names: only the settings that differ from the ones in use, or every one of them after a
+    /// reset (<see cref="AfterReset"/>). With <see cref="SendsAlways"/> and nothing that differs, one as it is. Null when there is nothing
+    /// to send or the choices have a problem.
     /// </summary>
     public IReadOnlyDictionary<string, JsonElement>? Changes()
     {
@@ -180,17 +180,19 @@ public sealed class SnowflakeSettingsForm
     }
 
     /// <summary>
-    /// A warning to show before saving when the change would disconnect people using the proxy now, or null.
-    /// The proxy fixes its people-at-once limit when it starts, so a new limit needs a restart, which drops everyone
-    /// and stops sharing for at least 3 minutes. The host restarts at once for a lower limit. For a higher limit or no limit
-    /// it waits until nobody is connected, so a raise disconnects nobody and gets no warning.
-    /// "Lower" compares with the saved setting, not the limit in force while a raise waits, so the warning may overstate but never understates.
+    /// A warning to show before saving when the change would disconnect people using the proxy now, or null. The proxy fixes its
+    /// people-at-once limit when it starts, so a new limit needs a restart, which drops everyone and stops sharing for at least 3 minutes.
+    /// The host restarts at once for a lower limit; for a higher one or none it waits until nobody is connected. "Lower" compares with the
+    /// saved setting, not the limit in force while a raise waits, so the warning may overstate but never understates.
     /// </summary>
     public string? Warning => LowersPeopleLimit
         ? "Anyone you are helping moves to another volunteer. Sharing can stop for at least 3 minutes."
         : null;
 
-    /// <summary>True when the change saves a smaller limit on people at once than the saved one (a limit where there was none counts as smaller). Never after a reset: sharing is stopped, so nobody is moved.</summary>
+    /// <summary>
+    /// True when the change saves a smaller limit on people at once than the saved one. Never after a reset: sharing is stopped, so nobody
+    /// is moved.
+    /// </summary>
     public bool LowersPeopleLimit => !AfterReset && Edits() is { } c && c.ContainsKey("capacity") && SmallerLimit(LimitPeople ? People : 0, _original.Capacity);
 
     /// <summary>Whether a limit of <paramref name="next"/> people lets fewer in than <paramref name="saved"/> (0 is no limit); the host's own test is the same (<c>smallerLimit</c>, host.go).</summary>

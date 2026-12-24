@@ -6,8 +6,8 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// Changes and reads a Snowflake proxy's Windows service. Changes go through sc.exe and are judged by its exit code.
-/// Reads use Windows' service functions, which return numbers that do not depend on the PC's language.
+/// Changes and reads a Snowflake proxy's Windows service. Changes go through sc.exe and are judged by its exit code. Reads use Windows'
+/// service functions, whose numbers do not depend on the PC's language.
 /// </summary>
 /// <param name="sc">Runs sc.exe and reads the service from Windows.</param>
 /// <param name="delay">Waits between checks; tests pass one that does not wait.</param>
@@ -30,9 +30,9 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     private readonly TimeSpan _readLimit = readLimit ?? ReadLimit;
 
     /// <summary>
-    /// Runs one read with the same 15 s limit sc.exe had. Windows' service functions cannot be cancelled, so a hung service manager
-    /// would otherwise block the helper and its run lock for good. On timeout this throws, so the operation fails and undoes what it did.
-    /// The abandoned read is watched so its late error is not unobserved.
+    /// Runs one read with a time limit. Windows' service functions cannot be cancelled, so a hung service manager would otherwise block the
+    /// helper and its run lock for good. On timeout this throws, so the operation fails and undoes what it did. The abandoned read is
+    /// watched so its late error is not unobserved.
     /// </summary>
     private T Limited<T>(Func<T> read, string name, CancellationToken cancel) =>
         TimeLimit.TryRun(read, _readLimit, cancel, out T result) ? result
@@ -63,8 +63,8 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     }
 
     /// <summary>
-    /// The service's command line and start type. Returns null when there is no such service or Windows would not say;
-    /// callers treat both as a service they cannot prove is this proxy's.
+    /// The service's command line and start type. Null when there is no such service or Windows would not say: either way it cannot be
+    /// proven to be this proxy's.
     /// </summary>
     /// <exception cref="TimeoutException">Windows did not answer in time.</exception>
     /// <exception cref="OperationCanceledException">The run was cancelled while Windows was answering.</exception>
@@ -76,9 +76,10 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     }
 
     /// <summary>
-    /// Goes on only when the service is this person's: its access list gives <paramref name="userSid"/> the rights Puddle Jumper's setup gives the person who set it up
-    /// (<see cref="ServiceSddl.StartStopPauseRights"/>). Only making sharing grants them, and to one account: the one that installed the app or, where none was named, the one that pressed Start sharing.
-    /// Everyone signed in may start, pause and continue it (<see cref="ServiceSddl"/>); that rule names nobody, so it is not this one.
+    /// Goes on only when the service is this person's: its access list gives <paramref name="userSid"/> the rights setup gives the person
+    /// who set it up (<see cref="ServiceSddl.StartStopPauseRights"/>). Only making sharing grants them, and to one account: the one that
+    /// installed the app or, where none was named, the one that pressed Start sharing. The rule that lets everyone signed in start, pause
+    /// and continue it (<see cref="ServiceSddl"/>) names nobody, so it is not this one.
     /// </summary>
     /// <exception cref="ArgumentException"><paramref name="userSid"/> is not a user account.</exception>
     /// <exception cref="ElevatedRefusal">It is not: it names one other account Windows knows, or it does not say whose it is (sc.exe could not show the list, or it names nobody, several, or an account that is gone).</exception>
@@ -105,8 +106,9 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     }
 
     /// <summary>
-    /// Gives the service all that belongs to it beside its program, its start and its rules: the description, its own identity, the one privilege it needs and
-    /// the restarts. For one just made, and for one Windows put back without them (<see cref="ServiceConfig.HasIdentity"/>).
+    /// Gives the service all that belongs to it beside its program, its start and its rules: the description, its own identity, the one
+    /// privilege it needs and the restarts. For one just made, and for one Windows put back without them
+    /// (<see cref="ServiceConfig.HasIdentity"/>).
     /// </summary>
     /// <exception cref="InvalidOperationException">Windows refused one of them.</exception>
     internal async Task MakeOursAsync(string name, CancellationToken cancel)
@@ -119,8 +121,8 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     }
 
     /// <summary>
-    /// Stops the service and waits until it has stopped. Windows may refuse a stop while the service is starting, so this asks up to three times.
-    /// The proxy waits up to 10 s for its connections to close. A missing service counts as stopped.
+    /// Stops the service and waits until it has stopped. Windows may refuse a stop while the service is starting, so this asks up to three
+    /// times. The proxy waits up to 10 s for its connections to close. A missing service counts as stopped.
     /// </summary>
     /// <exception cref="TimeoutException">It would not stop.</exception>
     public async Task StopAsync(string name, CancellationToken cancel)
@@ -141,10 +143,10 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     }
 
     /// <summary>
-    /// Pauses the service again after a change that stopped and started it, then waits until Windows shows it paused.
-    /// A service cannot be started paused, and a program from before the stop file kept a pause only in memory, so such a proxy is started, waited for, then paused.
-    /// A program that keeps the person's stop pauses by itself a moment after its start: one that already shows as paused is sent nothing, and a pause
-    /// Windows refuses while it is pausing itself is no failure once it shows as paused.
+    /// Pauses the service again after a change that stopped and started it, then waits until Windows shows it paused. A service cannot be
+    /// started paused, and a program from before the stop file kept a pause only in memory. A program that keeps the person's stop pauses
+    /// by itself a moment after its start: one that already shows as paused is sent nothing, and a pause Windows refuses meanwhile is no
+    /// failure once it shows as paused.
     /// </summary>
     /// <exception cref="TimeoutException">The service was not paused within <see cref="PauseSeconds"/> seconds.</exception>
     /// <exception cref="InvalidOperationException">Nor did sc.exe send the pause.</exception>
@@ -161,8 +163,8 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     }
 
     /// <summary>
-    /// Waits up to <see cref="PauseSeconds"/> seconds for a service that pauses by itself to show as paused: a program started with the person's
-    /// stop kept in its data folder tells Windows it is running and then that it is paused. False when it does not in that time.
+    /// Waits up to <see cref="PauseSeconds"/> seconds for a service that pauses by itself to show as paused: a program started with the
+    /// person's stop kept in its data folder tells Windows it is running and then that it is paused. False when it does not in that time.
     /// </summary>
     public async Task<bool> ShowsPausedAsync(string name, CancellationToken cancel)
     {
@@ -175,8 +177,8 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     }
 
     /// <summary>
-    /// For a proxy that was paused before a change and could not be confirmed after it. Pauses it again if running, otherwise stops it,
-    /// so it is never left sharing. True if left paused, false if stopped or gone.
+    /// For a proxy that was paused before a change and could not be confirmed after it. Pauses it again if running, otherwise stops it, so
+    /// it is never left sharing. True if left paused, false if stopped or gone.
     /// </summary>
     /// <exception cref="TimeoutException">It would not stop.</exception>
     public async Task<bool> HoldPausedAsync(string name, CancellationToken cancel)
@@ -201,8 +203,8 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     {
         await StopAsync(name, cancel).ConfigureAwait(false);
         ScResult r = await sc.RunAsync(SnowflakeServiceCommands.Delete(name), cancel).ConfigureAwait(false);
-        // 1072 means the service is marked for deletion (something like Services or Event Viewer has it open). It goes when that lets go,
-        // so removal need not wait. Each code counts only when sc.exe printed it.
+        // 1072 is a service marked for deletion (something like Services or Event Viewer has it open): it goes when that lets go. Each code
+        // counts only when sc.exe printed it.
         if (!r.Ok && !r.Said(NotFound) && !r.Said(MarkedForDeletion)) { throw new InvalidOperationException($"Removing the service {name} failed (sc.exe said {r.ExitCode})."); }
     }
 

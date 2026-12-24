@@ -6,9 +6,9 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// Reads a file only if it and every folder above it can be changed by administrators alone, each folder checked before anything in it is opened, and
-/// through the handle that was checked. A link, or a path off this PC's own drives, is refused.
-/// Anyone who could change the file could change what the proxy counts.
+/// Reads a file only if it and every folder above it can be changed by administrators alone, each folder checked before anything in it is
+/// opened, and through the handle that was checked. A link, or a path off this PC's own drives, is refused. Anyone who could change the
+/// file could change what the proxy counts.
 /// </summary>
 public sealed class AdminOnlyFileReader : IGeoIpFileReader
 {
@@ -33,9 +33,9 @@ public sealed class AdminOnlyFileReader : IGeoIpFileReader
 }
 
 /// <summary>
-/// The country lists in the proxy's real folder, every step through handles that never follow a link. A list is made with the
-/// folder's permissions (administrators change it; the proxy and the person read it). A write goes to a new file beside the list, is read back, and takes
-/// the old list's place in one step (<see cref="WriteThenRename"/>), so a cut leaves the old list or the new one, whole.
+/// The country lists in the proxy's real folder, every step through handles that never follow a link. A list is made with the folder's
+/// permissions (administrators change it; the proxy and the person read it), and a write takes the old list's place in one step
+/// (<see cref="WriteThenRename"/>), so a cut leaves a whole list.
 /// </summary>
 public sealed class ProxyLists : IProxyLists
 {

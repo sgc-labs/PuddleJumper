@@ -33,7 +33,10 @@ public sealed record StopFound(bool There, DateTimeOffset? Since = null, bool Se
 #pragma warning restore CA1031
     }
 
-    /// <summary>The time in the file's content: unix seconds in digits. Null for anything else, and for one before 2026 or still to come, as the sharing program reads it.</summary>
+    /// <summary>
+    /// The time in the file's content: unix seconds in digits. Null for anything else, and for one before 2026 or still to come, as the
+    /// sharing program reads it.
+    /// </summary>
     internal static DateTimeOffset? TimeIn(byte[] content)
     {
         ArgumentNullException.ThrowIfNull(content);

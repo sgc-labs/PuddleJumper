@@ -25,8 +25,8 @@ public sealed class DiskProgramFileReader : IProgramFileReader
         {
             // FileInfo.Exists is also false for a file that cannot be looked at: this throws for one, and says which it is
             if (File.GetAttributes(path).HasFlag(FileAttributes.Directory)) { return null; }
-            // and the version of a file that cannot be opened is given as empty, not as an error: opening it throws. The program itself is running, so
-            // nothing is asked of the others that have it open
+            // GetVersionInfo gives an empty version, not an error, for a file that cannot be opened: opening it here throws. Shared with
+            // all, as the program itself is running
             using FileStream opened = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             FileInfo file = new(path);
             long length = file.Length;
@@ -53,12 +53,10 @@ public enum ProgramFileState
 }
 
 /// <summary>
-/// Detects that the program file this run started from has been replaced, for example by an upgrade run in another session.
-/// At start it records the file's size, last-write time and version; the file counts as replaced if any one differs or the path is gone.
-/// A missing path means replaced: an upgrade replaces the whole <c>current</c> folder, and Windows lets a running program be renamed away or kept, never overwritten.
-/// Version is compared because an installer may give files fixed times, so a new build of the same size could pass on size and time alone.
-/// A file that cannot be read gives <see cref="ProgramFileState.Unknown"/>, so the user is never told a newer version is installed on a guess.
-/// Does one file lookup, only when asked, and never throws.
+/// Detects that the program file this run started from has been replaced, as by an upgrade run in another session. At start it records the
+/// file's size, last-write time and version; the file counts as replaced if any one differs or the path is gone, as an upgrade replaces the
+/// whole <c>current</c> folder. Version is compared because an installer may give files fixed times. A file that cannot be read gives
+/// <see cref="ProgramFileState.Unknown"/>, so the user is never told a newer version is installed on a guess. Never throws.
 /// </summary>
 public sealed class RunningProgram
 {

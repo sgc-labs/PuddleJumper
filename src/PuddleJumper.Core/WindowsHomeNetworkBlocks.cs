@@ -6,17 +6,17 @@ using System.Text.RegularExpressions;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// Outbound Windows Firewall rules in this PC's own store that block one program from sending to <see cref="SnowflakeProxy.HomeNetworkAddresses"/>,
-/// for every protocol and network profile. Made through HNetCfg.FwPolicy2, without starting PowerShell or netsh.
-/// A block rule wins over allow rules, except an allow rule set to override blocks. It needs Windows Firewall on, a policy can tell
-/// Windows to ignore rules made on the PC, and other programs' own filters are not affected. docs/for-it-departments.md lists the gaps.
-/// Changing rules needs an elevated process; reading does not.
+/// Outbound Windows Firewall rules in this PC's own store that block one program from sending to
+/// <see cref="SnowflakeProxy.HomeNetworkAddresses"/>, for every protocol and network profile. A block rule wins over allow rules, except an
+/// allow rule set to override blocks. It needs Windows Firewall on, a policy can tell Windows to ignore rules made on the PC, and other
+/// programs' own filters are not affected. docs/for-it-departments.md lists the gaps. Changing rules needs an elevated process; reading
+/// does not.
 /// </summary>
 public sealed partial class WindowsHomeNetworkBlocks : IHomeNetworkBlocks
 {
     /// <summary>
-    /// True if the exception means Windows Firewall failed (service stopped, access refused, value refused).
-    /// Late-bound COM maps the error code to one of these .NET exceptions or a COMException.
+    /// True if the exception means Windows Firewall failed (service stopped, access refused, value refused). Late-bound COM maps the error
+    /// code to one of these .NET exceptions or a COMException.
     /// </summary>
     public static bool IsFirewallFailure(Exception e) => e is COMException or IOException or UnauthorizedAccessException or ArgumentException;
 
@@ -82,9 +82,9 @@ public sealed partial class WindowsHomeNetworkBlocks : IHomeNetworkBlocks
             try { rule = store.Rules.Item(name); }
             catch (Exception e) when (e.HResult == NotFound) { return null; }   // late-bound COM turns the error code into FileNotFoundException, not a COMException
             string? app = (string?)((dynamic)rule!).ApplicationName;
-            // A rule with no program applies to every program, so it exists but is not ours.
-            // A rule saved from the Windows Firewall window may spell the folder as %ProgramData%, so expand it with the PC's system values:
-            // the helper's own environment has no ProgramData (lib/sgc-shared/docs/elevated-helper.md).
+            // A rule with no program applies to every program, so it exists but is not ours. A rule saved from the Windows Firewall window
+            // may spell the folder as %ProgramData%, which the helper's own environment does not have
+            // (lib/sgc-shared/docs/elevated-helper.md).
             return app is null ? string.Empty : SystemEnvironment.Expand(app);
         }
         catch (System.ComponentModel.Win32Exception e)
@@ -98,8 +98,8 @@ public sealed partial class WindowsHomeNetworkBlocks : IHomeNetworkBlocks
     }
 
     /// <summary>
-    /// Reads whether Windows Firewall is on for the current networks and whether it uses local rules, for troubleshooting.
-    /// Needs no administrator. Returns null if Windows Firewall cannot be queried; never throws.
+    /// Reads whether Windows Firewall is on for the current networks and whether it uses local rules, for troubleshooting. Needs no
+    /// administrator. Null if Windows Firewall cannot be queried; never throws.
     /// </summary>
     public static FirewallState? ReadState()
     {
@@ -164,8 +164,8 @@ public sealed partial class WindowsHomeNetworkBlocks : IHomeNetworkBlocks
         public int LocalPolicyModifyState(out int state) => policy.GetLocalPolicyModifyState(out state);
     }
 
-    // INetFwPolicy2 from netfw.idl (Windows SDK 10.0.26100), in vtable order.
-    // Only three readers are called; the other members are placeholders that keep the slots in place.
+    // INetFwPolicy2 from netfw.idl (Windows SDK 10.0.26100), in vtable order. Only three readers are called; the other members keep the
+    // slots in place.
     [ComImport, Guid("98325047-C671-4174-8D81-DEFCD3F03186"), InterfaceType(ComInterfaceType.InterfaceIsDual)]
     private interface INetFwPolicy2
     {

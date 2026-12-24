@@ -15,8 +15,8 @@ public static class PastDays
     public const int Most = 30;
 
     /// <summary>
-    /// The <see cref="Most"/> days before <paramref name="today"/>, oldest first, each one once. The proxy has no entry for a day on which nothing was shared: it is 0 here.
-    /// Empty when there is not one day to show, as with a proxy that does not count days yet.
+    /// The <see cref="Most"/> days before <paramref name="today"/>, oldest first, each one once. The proxy has no entry for a day on which
+    /// nothing was shared: it is 0 here. Empty when there is not one day to show, as with a proxy that does not count days yet.
     /// </summary>
     /// <param name="days">The days of a reading.</param>
     /// <param name="today">Today by this PC's clock. It is not among them: its numbers are still growing.</param>

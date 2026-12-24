@@ -31,10 +31,10 @@ public interface IEventSources
 }
 
 /// <summary>
-/// The record, on a service's own registry key, that Puddle Jumper made the service. Chappa'ai makes a service of the same name, so a service whose folder
-/// is gone (a set-up cut short before its folder was made) is told apart by this record alone. Windows takes it away with the service: DeleteService deletes
-/// the service's key and its subkeys (Microsoft Learn, DeleteService). Only administrators and the system can write that key, as they alone can change the
-/// service, so the record gives nobody a power they lack: whoever could write it could already change or break the service itself.
+/// The record, on a service's own registry key, that Puddle Jumper made the service. Chappa'ai makes a service of the same name, so a
+/// service whose folder is gone (a set-up cut short before its folder was made) is told apart by this record alone. Windows deletes it with
+/// the service (Microsoft Learn, DeleteService). Only administrators and the system can write that key, as they alone can change the
+/// service.
 /// </summary>
 public interface IServiceRecords
 {
@@ -61,14 +61,18 @@ public interface IProxyFiles
     /// <summary>True when the proxy's folder is there but is an empty one that other accounts can change, which <see cref="Create"/> replaces.</summary>
     bool LeftEmptyByAnother(string root);
 
-    /// <summary>Creates the proxy folder with its permissions set at creation, plus its data folder and the given files. None of them may already exist.</summary>
-    /// <param name="userSid">The account that runs setup. Besides the service, administrators and the system, only this account may read the folders.</param>
+    /// <summary>
+    /// Creates the proxy folder with its permissions set at creation, plus its data folder and the given files. None of them may already
+    /// exist.
+    /// </summary>
+    /// <param name="userSid">The account that runs setup. Besides the service, administrators and the system, only this account may read
+    /// the folders.</param>
     /// <param name="files">File name to content.</param>
     void Create(string root, string serviceSid, string? userSid, IReadOnlyDictionary<string, byte[]> files);
 
     /// <summary>
-    /// Gives an existing proxy folder, its data folder and the files that inherit from them the permissions <see cref="Create"/> sets.
-    /// A file with its own permissions (the crash records) keeps them.
+    /// Gives an existing proxy folder, its data folder and the files that inherit from them the permissions <see cref="Create"/> sets. A
+    /// file with its own permissions (the crash records) keeps them.
     /// </summary>
     /// <param name="changed">Called for each one whose permissions were others.</param>
     void ProtectFolders(string root, string serviceSid, string? userSid, Action? changed = null);
@@ -82,7 +86,8 @@ public interface IProxyFiles
     string? FolderProblem(string root);
 
     /// <summary>The marker's text, or null when there is none (or it is over 4 KB).</summary>
-    /// <exception cref="IOException">Another program holds it just now, or Windows refuses to open it (<see cref="KeptSharing.IsHeld"/>): read as none, a folder of ours would be taken for another's, and what it keeps lost.</exception>
+    /// <exception cref="IOException">Another program holds it just now, or Windows refuses to open it (<see cref="KeptSharing.IsHeld"/>):
+    /// read as none, what a folder of ours keeps would be lost.</exception>
     string? ReadMarker(string root);
 
     /// <summary>The marker's text for a step's check, which asks for another try while another program holds it.</summary>
@@ -94,20 +99,22 @@ public interface IProxyFiles
     }
 
     /// <summary>
-    /// True when the folder is there and holds nothing at all, not even a marker file. A setup cut short before its marker leaves one like this.
-    /// False when anything is in it, when it is a link or when it cannot be read. Returns false by default.
+    /// True when the folder is there and holds nothing at all, as a setup cut short before its marker leaves it. False when it is a link or
+    /// cannot be read, and by default.
     /// </summary>
     bool IsEmpty(string root) => false;
 
     /// <summary>
-    /// True when the folder's making was cut short (power, a kill) or its program has never run: there is no <c>data</c> folder in it, which is made last, or
-    /// nothing there but the person's stop. Asked only of a folder already found safe. There is nothing in it to lose but the settings.
+    /// True when the folder's making was cut short (power, a kill) or its program has never run: there is no <c>data</c> folder in it,
+    /// which is made last, or nothing there but the person's stop. Asked only of a folder already found safe. There is nothing in it to
+    /// lose but the settings.
     /// </summary>
     bool IsUnfinished(string root) => false;
 
     /// <summary>
-    /// Deletes the folder and all in it, links as links, retrying a while: the proxy lets go of its files a moment after it stops. A file that stays does not keep the others, and fails the call.
-    /// The marker goes last, so a removal cut short leaves either the marker or an empty folder.
+    /// Deletes the folder and all in it, links as links, retrying a while: the proxy lets go of its files a moment after it stops. A file
+    /// that stays does not keep the others, and fails the call. The marker goes last, so a removal cut short leaves either the marker or an
+    /// empty folder.
     /// </summary>
     Task RemoveAsync(string root, CancellationToken cancel);
 
@@ -118,9 +125,8 @@ public interface IProxyFiles
     bool ParentAloneIsUnsafe(string root);
 
     /// <summary>
-    /// Removes the parent of <paramref name="root"/> (the folder the proxy's folder goes in), and only when it is empty,
-    /// so a failed setup or a removal leaves the PC as it was found.
-    /// Never removes anything inside it, a link, or a folder others can change. True when it was removed.
+    /// Removes the parent of <paramref name="root"/>, and only when it is empty, so a failed setup or a removal leaves the PC as it was
+    /// found. Never a link, or a folder others can change. True when it was removed.
     /// </summary>
     bool RemoveEmptyParent(string root);
 }
@@ -139,7 +145,7 @@ public interface IProxyRuntime
 
     /// <summary>
     /// Waits until the service's own process reports on its status page that it holds this speed limit, in megabits a second (0 for none).
-    /// False when it does not in time: it is not running, holds another, or says nothing of one, as a program from before the limit was its own.
+    /// False when it does not in time: it is not running, holds another, or is a program from before the limit was its own.
     /// </summary>
     Task<bool> ReportsRateAsync(string service, int port, int mbit, TimeSpan limit, CancellationToken cancel);
 }

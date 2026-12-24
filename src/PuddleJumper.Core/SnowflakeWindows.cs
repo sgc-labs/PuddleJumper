@@ -155,8 +155,8 @@ public sealed partial class RegistryServiceRecords : IServiceRecords
 }
 
 /// <summary>
-/// The proxy's folder on the real disk. Every step uses handles that never follow links. The folder is created with its
-/// permissions set, then checked as admin-only. Needs an elevated process.
+/// The proxy's folder on the real disk. Every step uses handles that never follow links. The folder is created with its permissions set,
+/// then checked as admin-only. Needs an elevated process.
 /// </summary>
 /// <param name="delay">Waits between tries to delete a folder; tests replace it.</param>
 public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay = null) : IProxyFiles
@@ -165,7 +165,10 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     private readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? Task.Delay;
     private readonly Action<string>? _parentDecided;
 
-    /// <summary>For tests: <paramref name="parentDecided"/> runs in <see cref="Create"/> after the parent folder is checked (or made) and before it is opened, so a test can change it as another account could.</summary>
+    /// <summary>
+    /// For tests: <paramref name="parentDecided"/> runs in <see cref="Create"/> between the parent folder's check (or making) and its
+    /// opening, so a test can change it as another account could.
+    /// </summary>
     internal ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay, Action<string> parentDecided) : this(delay) => _parentDecided = parentDecided;
 
     /// <inheritdoc />
@@ -208,8 +211,8 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     }
 
     /// <summary>
-    /// True for a non-link folder that is empty, or holds only an empty folder named <paramref name="only"/>. Another account could make such a folder first
-    /// to block the proxy's own. Only these are replaced; a folder with anything else in it is left alone.
+    /// True for a non-link folder that is empty, or holds only an empty folder named <paramref name="only"/>: another account could make
+    /// one first to block the proxy's own. A folder with anything else in it is left alone.
     /// </summary>
     private static bool IsEmptyFolderOfAnother(string folder, string? only = null)
     {
@@ -231,9 +234,9 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     }
 
     /// <summary>
-    /// Removes an empty folder another account made where the proxy's folder goes, so the proxy's own can be made. Returns true if it was removed.
-    /// The delete goes through the parent folder's handle, which Windows refuses if anything was put inside since the check.
-    /// The new folder gets its permissions at creation, which Windows refuses if a folder has appeared there since.
+    /// Removes an empty folder another account made where the proxy's folder goes; true if it was removed. Windows refuses the delete if
+    /// anything was put inside since the check, and refuses the new folder, which gets its permissions at creation, if one has appeared
+    /// there since.
     /// </summary>
     private static bool ReplaceEmptyFolderOfAnother(string folder, string? only = null)
     {
@@ -276,10 +279,10 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     }
 
     /// <summary>
-    /// Makes the folder above the proxy's when it is not there, for administrators only. Returns true if it was made here.
-    /// It is decided now, not by what the setup saw earlier: a folder that is there must be admin-only (another account
-    /// may have made it since; the folders above it were checked by <see cref="ParentProblem"/> and only administrators can change them), and one that is not is made here, which fails if it appeared meanwhile.
-    /// It is looked for once: a second look could find a folder another account made between the two and skip both the check and the making.
+    /// Makes the folder above the proxy's when it is not there, for administrators only. Returns true if it was made here. It is decided
+    /// now, not by what the setup saw earlier: a folder that is there must be admin-only, as another account may have made it since, and
+    /// making one fails if it appeared meanwhile. It is looked for once: a second look could find a folder made between the two and skip
+    /// both the check and the making.
     /// </summary>
     /// <param name="parent">The folder above.</param>
     /// <param name="name">The name of the proxy's folder in it.</param>
@@ -316,8 +319,8 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         try
         {
             using SafeNode parentNode = SafeFs.OpenRoot(parent, directory: true);
-            // Checked again on the handle the folder is created through, so whatever changed at the path since the earlier look,
-            // the new folder is owned by administrators and no one else can delete, rename or change permissions of its contents.
+            // Checked again on the handle the folder is created through, so whatever changed at the path since the earlier look, no one
+            // else can delete, rename or change permissions of what is in the new folder.
             if (AdminOnly.CheckDescriptor(parent, SafeFs.GetSecurity(parentNode), parent: true) is { } parentNow) { throw new UnsafePathException($"Refusing {parent}: {parentNow}"); }
             // An empty folder another account made under the proxy's own name is taken away; one that stays makes the creating fail.
             if (Exists(full) && AdminOnly.Check(full) is not null) { _ = ReplaceEmptyFolderOfAnother(full); }
@@ -335,14 +338,14 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         }
         catch
         {
-            // Only a folder this call made is removed. If making it failed because one was there (another account got in first), it is not ours to touch.
+            // If making it failed because one was there (another account got in first), it is not ours to touch.
             bool ours = made is not null;
             made?.Dispose();
             made = null;
             if (ours)
             {
-                // A failed removal must not hide why setup failed or stop the parent folder cleanup.
-                // What it leaves holds the marker (written first), so the app's Remove can delete it.
+                // A failed removal must not hide why setup failed. What it leaves holds the marker (written first), so the app's Remove can
+                // delete it.
                 try { RemoveNow(full); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             }
@@ -372,8 +375,9 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         ProtectFolders(root, serviceSid, userSid, changed, before: null);
 
     /// <summary>
-    /// Both folders get their permissions first, so nothing a file does leaves one open. What fails is gone past, and thrown once everything else has its own.
-    /// After <see cref="FailuresGonePast"/> of them no more files are tried: the sharing program can write in its data folder, and each file it holds costs a second.
+    /// Both folders get their permissions first, so nothing a file does leaves one open. What fails is thrown once everything else has its
+    /// own. After <see cref="FailuresGonePast"/> failures no more files are tried: the sharing program can write in its data folder, and
+    /// each file it holds costs a second.
     /// </summary>
     /// <param name="changed">Called for each one whose permissions were others.</param>
     /// <param name="before">For tests: called with the name of the folder ("" for the proxy's own) or file about to be done.</param>
@@ -711,7 +715,7 @@ public sealed partial class WindowsProxyRuntime(IServiceManager sc, Func<TimeSpa
     private static partial Regex RangeLine();
 }
 
-/// <summary>Reads the proxy's program once from its install location, only if administrators alone can change it and every folder above it.</summary>
+/// <summary>Reads the installed proxy's program once, only if administrators alone can change it and every folder above it.</summary>
 /// <param name="path">The full path of the installed program.</param>
 public sealed class InstalledExeSource(string path) : ISnowflakeExeSource
 {
@@ -733,9 +737,8 @@ public sealed class InstalledExeSource(string path) : ISnowflakeExeSource
 }
 
 /// <summary>
-/// The inventory for the setup program's run: the services' command lines in the registry, and no file. Another Snowflake proxy is still found by
-/// its service. The run needs nothing from a torrc or from another proxy's settings: Tor does not refuse it, and the port is chosen from what is
-/// listening.
+/// The inventory for the setup program's run: the services' command lines in the registry, and no file. Another Snowflake proxy is still
+/// found by its service. Tor does not refuse this run, and the port is chosen from what is listening, so it needs nothing from a torrc.
 /// </summary>
 /// <param name="inner">The PC's inventory; only its look at the services' names is used.</param>
 public sealed class RegistryOnlyInventory(IPcInventory inner) : IPcInventory
@@ -751,8 +754,8 @@ public sealed class RegistryOnlyInventory(IPcInventory inner) : IPcInventory
 }
 
 /// <summary>
-/// Finds tor services and Snowflake proxies on the real PC, using the registry (which only administrators can change)
-/// and files opened by handle without following links. A torrc that cannot be read in full is reported as unreadable, not guessed at.
+/// Finds tor services and Snowflake proxies on the real PC, using the registry and files opened by handle without following links. A torrc
+/// that cannot be read in full is reported as unreadable, not guessed at.
 /// </summary>
 public sealed class WindowsPcInventory : IPcInventory
 {
@@ -795,10 +798,9 @@ public sealed class WindowsPcInventory : IPcInventory
 
     /// <summary>
     /// The command line of every service that has one. If a services key, list or value cannot be read, the whole look fails with
-    /// <see cref="UnauthorizedAccessException"/> instead of skipping that service, because an unread key could hide a Tor bridge or another Snowflake proxy.
-    /// Every caller treats that exception as "could not look"; in the helper's setup it stops the setup before anything is changed.
-    /// Names such as %ProgramFiles% in a command line are expanded with the PC's system values (<see cref="SystemEnvironment.Expand"/>), whatever kind of
-    /// registry value holds it, so a Tor relay or another Snowflake proxy saved as %ProgramFiles%\…\tor.exe is still found: expanding can only find more.
+    /// <see cref="UnauthorizedAccessException"/>, because an unread key could hide a Tor bridge or another Snowflake proxy. Names such as
+    /// %ProgramFiles% are expanded with the PC's system values (<see cref="SystemEnvironment.Expand"/>), whatever kind of registry value
+    /// holds them: expanding can only find more.
     /// </summary>
     private static List<(string Name, string Image)> ImagePaths()
     {
@@ -818,8 +820,9 @@ public sealed class WindowsPcInventory : IPcInventory
     }
 
     /// <summary>
-    /// Gets the command lines of the services in <paramref name="names"/> via <paramref name="imagePathOf"/> (null for a service that is gone or has none),
-    /// each put through <paramref name="expand"/>. A read or an expansion that is refused or fails throws <see cref="UnauthorizedAccessException"/> for the whole look.
+    /// The command lines of the services in <paramref name="names"/> via <paramref name="imagePathOf"/> (null for a service that is gone or
+    /// has none), each put through <paramref name="expand"/>. One that is refused or fails throws <see cref="UnauthorizedAccessException"/>
+    /// for the whole look.
     /// </summary>
     internal static List<(string Name, string Image)> ImagePaths(Func<IReadOnlyList<string>> names, Func<string, object?> imagePathOf, Func<string, string> expand)
     {
@@ -845,11 +848,11 @@ public sealed class WindowsPcInventory : IPcInventory
     }
 
     /// <summary>
-    /// Whether tor finds a <c>torrc-defaults</c> file, which it reads before its torrc and which can make it a bridge: in the <c>tor</c> folder of the
-    /// roaming app data of the account the service runs as (get_windows_conf_root in tor's src/app/config/config.c). Null when that cannot be told:
-    /// the account is not one of Windows' own service accounts, has no profile or no roaming app data (tor then looks in its current folder), or its folder
-    /// cannot be opened. An app without administrator rights
-    /// cannot open it and says nothing of it: the helper, which can, looks again before anything is changed and takes "cannot be told" for a reason to ask.
+    /// Whether tor finds a <c>torrc-defaults</c> file, which it reads before its torrc and which can make it a bridge: in the <c>tor</c>
+    /// folder of the roaming app data of the account the service runs as (get_windows_conf_root in tor's src/app/config/config.c). Null
+    /// when that cannot be told: the account is not one of Windows' own service accounts, has no profile or no roaming app data (tor then
+    /// looks in its current folder), or its folder cannot be opened. An app without administrator rights cannot open it; the helper looks
+    /// again before anything is changed and takes null for a reason to ask.
     /// </summary>
     /// <param name="account">The service's account as Windows keeps it (<c>ObjectName</c>).</param>
     /// <param name="profileOf">The profile folder of an account's SID, or null.</param>
@@ -909,7 +912,7 @@ public sealed class WindowsPcInventory : IPcInventory
     }
 
     /// <summary>
-    /// A torrc's text, and whether only administrators can change the file it came from and every folder above it. One that others can change is still
+    /// A torrc's text, and whether only administrators can change the file and every folder above it. One that others can change is still
     /// read, to see whether tor is a bridge and which ports it uses, but no file it names is used (<see cref="RelayGeoIpSource"/>).
     /// </summary>
     internal static (string? Text, bool AdminOnly) ReadTorrc(string path)
@@ -926,7 +929,10 @@ public sealed class WindowsPcInventory : IPcInventory
         }
     }
 
-    /// <summary>Reads a text file through its handle. Returns null if it cannot be read in full: not a full local path, a link, too big, or not plain text (UTF-16 counts as unreadable, not empty).</summary>
+    /// <summary>
+    /// Reads a text file through its handle. Null if it cannot be read in full: not a full local path, a link, too big, or not plain text
+    /// (UTF-16 counts as unreadable, not empty).
+    /// </summary>
     internal static string? ReadText(string path)
     {
         try

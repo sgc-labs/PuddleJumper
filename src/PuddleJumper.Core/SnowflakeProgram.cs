@@ -6,8 +6,8 @@ namespace PuddleJumper.Core;
 
 /// <summary>
 /// The sharing program in the proxy's folder, plus the two names it has beside itself during an update
-/// (<see cref="SnowflakeLayout.NewExeName"/>, <see cref="SnowflakeLayout.OldExeName"/>). Only these three names are ever used.
-/// Reads are capped at 64 MB. Tests can swap this out to avoid touching ProgramData.
+/// (<see cref="SnowflakeLayout.NewExeName"/>, <see cref="SnowflakeLayout.OldExeName"/>). Only these three names are ever used. Reads are
+/// capped at 64 MB.
 /// </summary>
 public interface IProxyProgram
 {
@@ -31,9 +31,8 @@ public interface IProxyProgram
 }
 
 /// <summary>
-/// The sharing program in the proxy's real folder. Every step uses handles that do not follow links.
-/// New files take the folder's permissions: administrators change them; the service and the person read and run them.
-/// Each write is read back before it counts.
+/// The sharing program in the proxy's real folder. Every step uses handles that do not follow links. New files take the folder's
+/// permissions: administrators change them; the service and the person read and run them. Each write is read back before it counts.
 /// </summary>
 public sealed class ProxyProgramFiles : IProxyProgram
 {

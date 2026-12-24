@@ -6,9 +6,9 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// The part of a GeoIP list update that does not touch the service: find a newer pair, save it, and point the settings at it.
-/// Each step can be undone. <see cref="SnowflakeGeoIpUpdate"/> and <see cref="SnowflakeUpdate"/> stop and start the service around it,
-/// so one stop covers both.
+/// The part of a GeoIP list update that does not touch the service: find a newer pair, save it, and point the settings at it. Each step can
+/// be undone. <see cref="SnowflakeGeoIpUpdate"/> and <see cref="SnowflakeUpdate"/> stop and start the service around it, so one stop covers
+/// both.
 /// </summary>
 internal sealed class GeoIpRefresh(IProxyConf conf, IProxyLists lists, IGeoIpSource source, string root)
 {
@@ -38,7 +38,7 @@ internal sealed class GeoIpRefresh(IProxyConf conf, IProxyLists lists, IGeoIpSou
         _old4 = lists.Read(root, GeoIpLists.V4Name);
         _old6 = lists.Read(root, GeoIpLists.V6Name);
         bool inPlace = _old4 is not null && _old6 is not null && GeoIpLists.Problem(_old4, v6: false) is null && GeoIpLists.Problem(_old6, v6: true) is null;
-        // A pair in place is replaced only by one known to be newer: never by the same, an older, or one whose age cannot be told.
+        // a pair in place is replaced only by one known to be newer, never by one whose age cannot be told
         WriteFiles = !inPlace || IsNewer(found, _old4!, _old6!);
         SetFlags = !(_current.GeoIP && _current.GeoIPv6);
         _new = WriteFiles ? found : null;

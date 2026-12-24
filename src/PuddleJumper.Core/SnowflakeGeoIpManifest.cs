@@ -6,9 +6,8 @@ using System.Text.RegularExpressions;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// The SHA256SUMS manifest for the two bundled country lists in <c>assets\geoip</c>, in sha256sum format
-/// (64 lowercase hex digits, two spaces, file name). It must list exactly those two files.
-/// It is embedded in <c>Sgc.Core</c> at build time when the file is in the repository, and
+/// The SHA256SUMS manifest for the two bundled country lists in <c>assets\geoip</c>, in sha256sum format (64 lowercase hex digits, two
+/// spaces, file name). It must list exactly those two files. It is embedded at build time when the file is in the repository, and
 /// <see cref="SnowflakeOperations.BundledGeoIpPin"/> is read from it. Without it there is no pin and the bundled lists are not used.
 /// tools\GeoIpExtract writes it with <see cref="Write"/>, so the format is defined only here.
 /// </summary>
@@ -33,7 +32,7 @@ public static partial class GeoIpManifest
         return $"{v4Sha256}  {GeoIpLists.V4Name}\n{v6Sha256}  {GeoIpLists.V6Name}\n";
     }
 
-    /// <summary>The pin a manifest's text says, or null when the text is anything else than exactly the two lines (each list once, no other line, no other name).</summary>
+    /// <summary>The pin a manifest's text says, or null when the text is anything else than exactly the two lines.</summary>
     public static GeoIpPin? Parse(string? text)
     {
         if (string.IsNullOrEmpty(text) || text.Length > 1024) { return null; }

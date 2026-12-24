@@ -5,8 +5,9 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// The files in the proxy's data folder that hold what was shared: this month's totals, which the data limit counts with, when counting began, and
-/// the days and months before. They are carried over, never read for meaning: the sharing program checks each as it starts and begins again at zero for one that is damaged.
+/// The files in the proxy's data folder that hold what was shared: this month's totals, which the data limit counts with, when counting
+/// began, and the days and months before. They are carried over, never read for meaning: the sharing program checks each as it starts and
+/// begins again at zero for one that is damaged.
 /// </summary>
 public interface IProxyTotals
 {

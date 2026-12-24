@@ -11,9 +11,9 @@ namespace PuddleJumper.Core;
 public readonly record struct CountryCount(string Code, long Connections);
 
 /// <summary>
-/// Country names for the two-letter codes in the lists the proxy ships (assets\geoip, from Tor), and the one plain sentence the main window shows
-/// about them. The table is written out here (no new dependency): the ISO 3166-1 codes in English, and the few extra codes the lists use.
-/// A code with no name is shown as its two letters, never hidden.
+/// Country names for the two-letter codes in the lists the proxy ships (assets\geoip, from Tor), and the one plain sentence about them. The
+/// table is the ISO 3166-1 codes in English, and the few extra codes the lists use. A code with no name is shown as its two letters, never
+/// hidden.
 /// </summary>
 public static class CountryNames
 {
@@ -56,10 +56,9 @@ public static class CountryNames
     }
 
     /// <summary>
-    /// One plain sentence about where connections came from, or empty when none have ended since the proxy started.
-    /// The counts are ended connections, not people. The sharing program keeps them in memory for as long as it runs: a stop and a start leave them, a restart of the PC
-    /// or an update ends them. So the sentence names no time but "recent".
-    /// Known countries are counted without the unknown ones, which are always stated separately and never hidden.
+    /// One plain sentence about where connections came from, or empty when none have ended since the proxy started. The counts are ended
+    /// connections, not people. The sharing program keeps them in memory: a stop and a start leave them, a restart of the PC or an update
+    /// ends them, so the sentence names no time but "recent". Unknown countries are always stated separately.
     /// </summary>
     /// <param name="counts">What the proxy's page says, one entry per country.</param>
     public static string Sentence(IReadOnlyList<CountryCount> counts)

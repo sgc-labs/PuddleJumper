@@ -13,8 +13,8 @@ public readonly record struct TorrcLine(string Option, string Value)
 
 /// <summary>
 /// Reads the lines of a torrc by the rules of tor's own reader (parse_config_line_from_str_verbose in tor's src/lib/encoding/confline.c and
-/// unescape_string in cstring.c; the manual's "THE CONFIGURATION FILE FORMAT"), the one place that does. An unquoted value ends at the line's end or at a "#";
-/// a backslash at the end of a line carries it on to the next. A quoted value ends at its closing quote and may hold "#" and C-style escapes.
+/// unescape_string in cstring.c; the manual's "THE CONFIGURATION FILE FORMAT"). An unquoted value ends at the line's end or at a "#"; a
+/// backslash at the end of a line carries it on to the next. A quoted value ends at its closing quote and may hold "#" and C-style escapes.
 /// </summary>
 public static class Torrc
 {

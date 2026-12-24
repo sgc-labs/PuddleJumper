@@ -7,25 +7,30 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// Puts sharing right: looks at what is on the PC and does the one thing that fits. The setup program runs it when Puddle Jumper is installed or
-/// updated, and the app's Start sharing runs it, after Windows' prompt, when sharing is missing or damaged. It asks nothing and never starts
-/// sharing that was stopped.
+/// Puts sharing right: looks at what is on the PC and does the one thing that fits. The setup program runs it when Puddle Jumper is
+/// installed or updated, and the app's Start sharing runs it, after Windows' prompt, when sharing is missing or damaged. It asks nothing
+/// and never starts sharing that was stopped.
 /// <list type="table">
-/// <item><term>No service</term><description>Sharing is set up (<see cref="SnowflakeSetup.PlanForInstall"/>) and left stopped. A folder of ours left
-/// from before is cleared first; its settings, when they can be read, its speed limit, its totals and the one person who sees them are kept. A folder that is not ours refuses it there.</description></item>
-/// <item><term>A service of ours, its folder gone</term><description>The service is taken away, then sharing is set up, for the person its rules named.</description></item>
-/// <item><term>A service and folder of ours</term><description>The update's steps (<see cref="SnowflakeUpdate.PlanForInstall"/>): the pinned program put in
-/// place when another is there, sharing left on or stopped as it was found, the rules set as this version sets them, a missing home-network block added.</description></item>
-/// <item><term>The same, with settings that are gone or damaged, or switched off (Start sharing only)</term><description>What can still be read of the settings
-/// is kept and the file written again (<see cref="SnowflakeConf.Salvage"/>), or sharing is switched on; then the update's steps. The totals are not touched.</description></item>
-/// <item><term>A data limit that may have been lost, in any of these</term><description>The stop says so (<see cref="ProxyStop.SettingsReset"/>) and the step is
-/// <see cref="ResetStep"/>: nothing starts sharing until the settings are saved. No run of this ends that wait (<see cref="SnowflakeSettingsChange"/> does): sharing
-/// that is made again goes on waiting. What was kept and cannot be read back counts as a lost limit too.</description></item>
-/// <item><term>Opening Settings where no account sees them (<see cref="OpenSettingsArgument"/>)</term><description>The update's steps and nothing else: the account
-/// is named if no other is. Nothing is set up, repaired or switched on, and another account's place is never taken: the run then fails with nothing changed.</description></item>
+/// <item><term>No service</term><description>Sharing is set up (<see cref="SnowflakeSetup.PlanForInstall"/>) and left stopped. A folder of
+/// ours left from before is cleared first; its settings, when they can be read, its speed limit, its totals and the one person who sees
+/// them are kept. A folder that is not ours refuses it there.</description></item>
+/// <item><term>A service of ours, its folder gone</term><description>The service is taken away, then sharing is set up, for the person its
+/// rules named.</description></item>
+/// <item><term>A service and folder of ours</term><description>The update's steps (<see cref="SnowflakeUpdate.PlanForInstall"/>): the
+/// pinned program put in place when another is there, sharing left on or stopped as it was found, the rules set as this version sets them,
+/// a missing home-network block added.</description></item>
+/// <item><term>The same, with settings that are gone or damaged, or switched off (Start sharing only)</term><description>What can still be
+/// read of the settings is kept and the file written again (<see cref="SnowflakeConf.Salvage"/>), or sharing is switched on; then the
+/// update's steps. The totals are not touched.</description></item>
+/// <item><term>A data limit that may have been lost, in any of these</term><description>The stop says so
+/// (<see cref="ProxyStop.SettingsReset"/>) and the step is <see cref="ResetStep"/>: nothing starts sharing until the settings are saved. No
+/// run of this ends that wait (<see cref="SnowflakeSettingsChange"/> does). What was kept and cannot be read back counts as a lost limit
+/// too.</description></item>
+/// <item><term>Opening Settings where no account sees them (<see cref="OpenSettingsArgument"/>)</term><description>The update's steps and
+/// nothing else: the account is named if no other is. Another account's place is never taken: the run then fails with nothing
+/// changed.</description></item>
 /// <item><term>A service that is not provably Puddle Jumper's</term><description>Refused; nothing is changed.</description></item>
-/// </list>
-/// The look is made when the plan is: it only reads, and the steps of the plan it chooses check again before they change anything.
+/// </list> The look is made when the plan is: it only reads, and the steps of the plan it chooses check again before they change anything.
 /// </summary>
 /// <param name="setup">The set-up, for a PC with no sharing.</param>
 /// <param name="update">The update, for sharing that is there.</param>
@@ -40,14 +45,13 @@ namespace PuddleJumper.Core;
 /// <param name="limits">The PC's speed limits, or null where there are none to keep.</param>
 /// <param name="delay">Waits between looks at the service; the tests pass one that does not wait.</param>
 /// <param name="administratorProtectionOn">Whether Windows' administrator protection is on; by default Windows is asked.</param>
-/// <param name="byTheInstaller">
-/// True for the run the setup program starts, with nobody there to approve it. Sharing that is already there then keeps the reader it has, or none:
-/// the account the setup program ran as becomes the reader only of sharing this run sets up. Any run of Windows Installer that reached the helper
-/// could name an account, so it is never let change who reads what is there. The app's Start sharing, behind Windows' prompt, names its own account.
-/// </param>
+/// <param name="byTheInstaller"> True for the run the setup program starts, with nobody there to approve it. The account the setup program
+/// ran as becomes the reader only of sharing this run sets up: any run of Windows Installer that reached the helper could name an account,
+/// so it is never let change who reads what is there. The app's Start sharing, behind Windows' prompt, names its own account. </param>
 /// <param name="totals">What was shared before, carried over when a folder is made again; null where there is none to keep.</param>
 /// <param name="saved">Where what is kept waits while sharing is made again; null to keep it in memory only.</param>
-/// <param name="home">Whether this is Windows Home, where an earlier version's speed limit never did anything; by default Windows is asked.</param>
+/// <param name="home">Whether this is Windows Home, where an earlier version's speed limit never did anything; by default Windows is
+/// asked.</param>
 public sealed partial class SnowflakeInstall(
     SnowflakeSetup setup, SnowflakeUpdate update, IServiceManager sc, IEventSources events, IProxyFiles files, IProxyConf conf, IProxyStop stop, IServiceRecords records,
     string root, string service = SnowflakeProxy.ServiceName, ISpeedLimits? limits = null, Func<TimeSpan, CancellationToken, Task>? delay = null,
@@ -57,14 +61,14 @@ public sealed partial class SnowflakeInstall(
     public const string OperationName = "snowflake-install";
 
     /// <summary>
-    /// Whether everyone signed in at the PC may start and stop sharing (<see cref="ServiceSddl.EveryoneRule"/> on the service). No account but
-    /// the one reader ever gets a rule on the folders, whichever this is.
+    /// Whether everyone signed in at the PC may start and stop sharing (<see cref="ServiceSddl.EveryoneRule"/> on the service). No account
+    /// but the one reader ever gets a rule on the folders.
     /// </summary>
     public const bool EveryoneMayStartAndStop = true;
 
     /// <summary>
-    /// Whether a new set-up is started, stopped, when it is made (so the program is seen to run and to stay stopped), or left for Windows to start,
-    /// stopped, when the PC next starts.
+    /// Whether a new set-up is started, stopped, when it is made (so the program is seen to run and to stay stopped), or left for Windows
+    /// to start, stopped, when the PC next starts.
     /// </summary>
     public const bool StartedWhenMade = true;
 
@@ -138,8 +142,8 @@ public sealed partial class SnowflakeInstall(
 
     /// <summary>
     /// The set-up, with what was kept of sharing that was there before. The person who saw its numbers and settings stays the one who does;
-    /// <paramref name="account"/> is named only when there was none. The set-up takes <paramref name="clear"/>
-    /// once nothing it looks at can refuse any more.
+    /// <paramref name="account"/> is named only when there was none. The set-up runs <paramref name="clear"/> once nothing it looks at can
+    /// refuse any more.
     /// </summary>
     private IEnumerable<ElevatedStep> MadeAgain(string? account, KeptSharing kept, ElevatedStep? clear = null)
     {
@@ -154,9 +158,8 @@ public sealed partial class SnowflakeInstall(
     }
 
     /// <summary>
-    /// Whether sharing of ours is there but its making was cut short (<see cref="IProxyFiles.IsUnfinished"/>, or what it was to be given still waits), so it is
-    /// cleared and set up again.
-    /// Only a safe folder whose own marker proves it is Puddle Jumper's.
+    /// Whether sharing of ours is there but its making was cut short (<see cref="IProxyFiles.IsUnfinished"/>, or what it was to be given
+    /// still waits), so it is cleared and set up again. Only a safe folder whose own marker proves it is Puddle Jumper's.
     /// </summary>
     private bool MustBeMadeAgain()
     {
@@ -168,8 +171,8 @@ public sealed partial class SnowflakeInstall(
         files.Exists(root) && !files.LeftEmptyByAnother(root) && files.FolderProblem(root) is null && SnowflakeLayout.MarkerProvesPuddleJumper(files.ReadMarker(root), service);
 
     /// <summary>
-    /// Whether the service's command line is exactly the sharing program's and no other app's record is on it. One of this name that is not so is never
-    /// changed or cleared.
+    /// Whether the service's command line is exactly the sharing program's and no other app's record is on it. Any other of this name is
+    /// never changed or cleared.
     /// </summary>
     private bool RunsOurProgram(CancellationToken ct) =>
         !records.NamesAnother(service) && string.Equals(new SnowflakeService(sc, delay).Config(service, ct)?.ImagePath, SnowflakeLayout.ImagePath(root), StringComparison.Ordinal);
@@ -209,7 +212,10 @@ public sealed partial class SnowflakeInstall(
         return kept.Reader is null ? kept with { Reader = ReaderNow(serviceThere) } : kept;
     }
 
-    /// <summary>Whether a folder of ours holds a stop that waits for the settings to be saved. That wait goes on when sharing is made again, and so does one that may be there.</summary>
+    /// <summary>
+    /// Whether a folder of ours holds a stop that waits for the settings to be saved, or may hold one. That wait goes on when sharing is
+    /// made again.
+    /// </summary>
     private bool SaysReset()
     {
         try { return FolderIsOurs() && ProxyStop.IsSettingsReset(stop.Read(root)); }
@@ -218,8 +224,8 @@ public sealed partial class SnowflakeInstall(
     }
 
     /// <summary>
-    /// The one person named as the reader: in the service's rules, or, when they name nobody (a set-up cut short writes them last) or there is no
-    /// service, in the rules of a folder of ours. Null when nobody is named, or several are.
+    /// The one person named as the reader: in the service's rules, or, when they name nobody (a set-up cut short writes them last) or there
+    /// is no service, in the rules of a folder of ours. Null when nobody is named, or several are.
     /// </summary>
     /// <exception cref="RulesNotReadException">Windows did not give the service's rules, or the folder's.</exception>
     private string? ReaderNow(bool serviceThere)
@@ -248,9 +254,10 @@ public sealed partial class SnowflakeInstall(
     }
 
     /// <summary>
-    /// What can be kept of sharing that is made again. Only a folder that is safe and whose marker proves it is Puddle Jumper's is read.
-    /// With no folder, or an empty one another account put there, a service that starts by itself or whose rules name somebody had settings, and they are lost; one whose making was cut short had none yet.
-    /// A folder with no service, no settings and no sharing program is what a removal could not delete, because a file in it was held: sharing is then set up as for the first time.
+    /// What can be kept of sharing that is made again. Only a safe folder whose marker proves it is Puddle Jumper's is read. With no
+    /// folder, or an empty one another account put there, a service that starts by itself or whose rules name somebody had settings, and
+    /// they are lost; one whose making was cut short had none yet. A folder with no service, no settings and no sharing program is what a
+    /// removal could not delete, because a file in it was held: sharing is then set up as for the first time.
     /// </summary>
     /// <exception cref="IOException">Another program holds one of the files just now (<see cref="KeptSharing.IsHeld"/>).</exception>
     private KeptSharing Kept(bool serviceThere)

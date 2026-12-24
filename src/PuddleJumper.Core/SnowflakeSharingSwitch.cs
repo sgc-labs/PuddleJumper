@@ -5,12 +5,11 @@ using System.ComponentModel;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// The person's Start sharing and Stop sharing, whatever the service is doing when they press. The sharing program keeps a stop itself
-/// (the file <c>data\stopped</c>), so both are sent to the service and nothing here writes a file or needs more than the rights to start,
-/// pause and continue it.
-/// <para>Start: a paused service is continued; one that is not running is started, and continued if it comes up stopped.
-/// Stop: a running service is paused; one that is not running is started with the one argument that makes it come up stopped, so that
-/// Windows starting it later (after a restart of the PC, or after a failure) shares nothing.</para>
+/// The person's Start sharing and Stop sharing, whatever the service is doing when they press. The sharing program keeps a stop itself (the
+/// file <c>data\stopped</c>), so nothing here writes a file or needs more than the rights to start, pause and continue the service.
+/// <para>Start: a paused service is continued; one that is not running is started, and continued if it comes up stopped. Stop: a running
+/// service is paused; one that is not running is started with the one argument that makes it come up stopped, so that Windows starting it
+/// later (after a restart of the PC, or after a failure) shares nothing.</para>
 /// </summary>
 public static partial class SnowflakeServiceControl
 {
@@ -21,8 +20,8 @@ public static partial class SnowflakeServiceControl
     internal const int SwitchSteps = 120;
 
     /// <summary>
-    /// How many looks a service that Windows gave a Continue may still read as paused: it takes the request in a moment of its own, so the first looks can be from before
-    /// that. Five seconds. Once it has been seen on its way, Paused is its answer.
+    /// How many looks (five seconds) a service that Windows gave a Continue may still read as paused: it takes the request in a moment of
+    /// its own. Once it has been seen on its way, Paused is its answer.
     /// </summary>
     internal const int LooksForContinue = 20;
 
@@ -34,16 +33,17 @@ public static partial class SnowflakeServiceControl
     private const int CannotAcceptControl = 1061;      // ERROR_SERVICE_CANNOT_ACCEPT_CTRL: between states; asked again at the next look
 
     /// <summary>
-    /// Starts sharing: when this returns <see cref="ControlResult.Done"/>, Windows says the service is running and not paused. <see cref="ControlResult.DidNotStart"/>
-    /// says that the sharing program did not take it, and <see cref="ControlResult.Changing"/> that it is still on its way after 30 seconds, on a very slow PC.
+    /// Starts sharing: <see cref="ControlResult.Done"/> when Windows says the service is running and not paused,
+    /// <see cref="ControlResult.DidNotStart"/> when the sharing program did not take it, and <see cref="ControlResult.Changing"/> when it
+    /// is still on its way after 30 seconds.
     /// </summary>
     public static Task<ControlResult> StartSharingAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) =>
         SwitchSharingAsync(on: true, ThisPc, ServiceControlCalls.Send, service, Task.Delay, cancel, Remember);
 
     /// <summary>
-    /// Stops sharing so that it stays stopped: when this returns <see cref="ControlResult.Done"/>, Windows says the service is paused.
-    /// <see cref="ControlResult.SwitchedOff"/> says the service is switched off in Windows: nothing is sharing and nothing here can start it, but no
-    /// stop is kept either, so whoever switches it on again in Windows decides what it does.
+    /// Stops sharing so that it stays stopped: <see cref="ControlResult.Done"/> when Windows says the service is paused.
+    /// <see cref="ControlResult.SwitchedOff"/> says the service is switched off in Windows: nothing is sharing and nothing here can start
+    /// it, but no stop is kept either, so whoever switches it on again in Windows decides what it does.
     /// </summary>
     public static Task<ControlResult> StopSharingAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) =>
         SwitchSharingAsync(on: false, ThisPc, ServiceControlCalls.Send, service, Task.Delay, cancel, Remember);
@@ -132,8 +132,8 @@ public static partial class SnowflakeServiceControl
                     }
                     break;
                 case RunningState:
-                    // A program that kept a stop says Running first and Paused a moment later, whoever started it (this press, or Windows as the PC
-                    // started): Running counts once it has been seen twice. One that has taken this press's Continue is sharing.
+                    // A program that kept a stop says Running first and Paused a moment later, whoever started it: Running counts once it
+                    // has been seen twice. One that has taken this press's Continue is sharing.
                     if (sent || ++runningSeen >= 2) { return ControlResult.Done; }
                     break;
                 case PausedState when !on:

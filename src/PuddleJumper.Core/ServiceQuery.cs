@@ -37,7 +37,7 @@ public sealed record ServiceStatus(int State, int ProcessId)
 public sealed record ServiceConfig(string ImagePath, int StartCode, bool Delayed)
 {
     /// <summary>
-    /// False only when Windows says the service has no identity of its own (service SID type none). Set-up always gives it one, and sharing's folder opens to nothing else,
+    /// False only when Windows says the service has no identity of its own (service SID type none). Sharing's folder opens to nothing else,
     /// so a service without it cannot share: Windows Installer puts a service back that way when a removal is undone.
     /// </summary>
     public bool HasIdentity { get; init; } = true;
@@ -92,9 +92,8 @@ public sealed class WindowsServiceManager : IServiceManager
 }
 
 /// <summary>
-/// Reads a service through advapi32 with query rights only: it opens the service manager to connect and the service
-/// to read its status or configuration. Any account the service's permissions allow can query it.
-/// A service that does not exist reads as null.
+/// Reads a service through advapi32 with query rights only, so any account the service's permissions allow can. One that does not exist
+/// reads as null.
 /// </summary>
 public sealed class WindowsServiceQuery : IServiceQuery
 {
@@ -131,8 +130,7 @@ public sealed class WindowsServiceQuery : IServiceQuery
         int error = Marshal.GetLastPInvokeError();
         if (error != ErrorInsufficientBuffer) { throw new Win32Exception(error); }
 
-        // The settings can grow between the size query and the read, for example if an administrator edits the command line.
-        // If the buffer is too small, ask again with the new size, a few times at most.
+        // the settings can grow between the size query and the read, as when an administrator edits the command line
         for (int attempt = 1; ; attempt++)
         {
             if (needed is <= 0 or > MaxConfigBytes) { throw new Win32Exception(ErrorInsufficientBuffer); }
@@ -268,8 +266,8 @@ public sealed class WindowsServiceQuery : IServiceQuery
 public static class ServiceIdentity
 {
     /// <summary>
-    /// The service SID: S-1-5-80 plus the SHA-1 of the upper-cased service name (UTF-16), as five little-endian 32-bit numbers.
-    /// Only plain names (ASCII letters, digits, '_' and '-') are accepted, so upper-casing here matches Windows.
+    /// The service SID: S-1-5-80 plus the SHA-1 of the upper-cased service name (UTF-16), as five little-endian 32-bit numbers. Only plain
+    /// names (ASCII letters, digits, '_' and '-') are accepted, so upper-casing here matches Windows.
     /// </summary>
     /// <exception cref="ArgumentException">The name is not a plain service name.</exception>
     public static string Sid(string serviceName)

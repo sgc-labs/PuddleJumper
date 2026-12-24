@@ -7,15 +7,14 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// Puts the lists that tell which country each visitor is in (geoip and geoip6) into a proxy that has none, or a newer pair into one
-/// that has older ones, and makes the proxy use them. The proxy reads its lists when its service starts (its settings reload does not
-/// re-read a file whose name has not changed), so a running proxy is stopped for a moment and started again: the people connected
-/// at that moment are dropped. A paused proxy's program keeps running with the lists it has, and Continue does not read them again,
-/// so it is stopped and started the same way: the program keeps the person's stop in a file and comes up paused. An earlier program keeps
-/// no stop: it shares until its page answers (a few seconds, at most the start limit), is then paused again, and anyone who connected in
-/// that time is dropped. A proxy that is stopped is left stopped and uses them the next time it starts. Nothing is changed when the
-/// source has no lists; a pair that is not newer than the one in place changes nothing either. Any failure puts back, newest first,
-/// what was changed, and a proxy that was paused is paused again.
+/// Puts the lists that tell which country each visitor is in (geoip and geoip6) into a proxy that has none, or a newer pair into one that
+/// has older ones, and makes the proxy use them. The proxy reads its lists when its service starts (its settings reload does not re-read a
+/// file whose name has not changed), so a running proxy is stopped for a moment and started again, and the people connected are dropped.
+/// <para>A paused proxy is stopped and started the same way: its program keeps the person's stop in a file and comes up paused. An earlier
+/// program keeps no stop: it shares until its page answers (a few seconds, at most the start limit), is then paused again, and anyone who
+/// connected in that time is dropped. A stopped proxy is left stopped and uses the lists the next time it starts.</para>
+/// <para>Nothing is changed when the source has no lists, or a pair that is not newer than the one in place. Any failure puts back, newest
+/// first, what was changed, and a proxy that was paused is paused again.</para>
 /// </summary>
 /// <param name="sc">The service manager: sc.exe for changes, Windows' own answers for reads.</param>
 /// <param name="files">The proxy's folder (checked, never changed here).</param>
@@ -73,7 +72,8 @@ public sealed class SnowflakeGeoIpUpdate(IServiceManager sc, IProxyFiles files, 
             if (!string.Equals(image, SnowflakeLayout.ImagePath(op.Root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (op.Files.FolderProblem(op.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
             if (!SnowflakeLayout.IsPuddleJumpers(op.Files.CheckedMarker(op.Root), op.Service, op.Records)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
-            // The person is the one who set it up: the service lets them start, stop and pause it (the helper itself already refused any account but the app's).
+            // The service lets the person who set it up start, stop and pause it (the helper itself already refused any account but the
+            // app's).
             await _service.RequireThePersonsAsync(op.Service, userSid, ct).ConfigureAwait(false);
             _oldConf = op.Conf.CheckedRead(op.Root);
             if (!SnowflakeConf.TryParse(Encoding.ASCII.GetString(_oldConf), out SnowflakeSettings? current, out _)) { throw new ElevatedRefusal(ElevatedWhy.SettingsNotUsable); }
@@ -85,8 +85,8 @@ public sealed class SnowflakeGeoIpUpdate(IServiceManager sc, IProxyFiles files, 
         private async Task Stop(CancellationToken ct)
         {
             if (_refresh.NothingToDo) { return; }
-            // Read now, not in the check: the person may have paused, continued, started or stopped it while the lists were found.
-            // One that is still starting, stopping, pausing or continuing is waited for, as the settings change waits for it.
+            // Read now, not in the check: the person may have paused, continued, started or stopped it while the lists were found. One on
+            // its way to another state is waited for.
             string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
             for (TimeSpan waited = TimeSpan.Zero; state is not null && state.EndsWith("_PENDING", StringComparison.Ordinal) && waited <= SnowflakeSettingsChange.SettleLimit; waited += TimeSpan.FromSeconds(1))
             {
@@ -102,8 +102,8 @@ public sealed class SnowflakeGeoIpUpdate(IServiceManager sc, IProxyFiles files, 
         }
 
         /// <summary>
-        /// Waits for a stop that is still going on to finish, then starts it again unless it is still running or paused (a stop that never took),
-        /// and pauses it again if it was paused.
+        /// Waits for a stop that is still going on to finish, then starts it again unless it is still running or paused (a stop that never
+        /// took), and pauses it again if it was paused.
         /// </summary>
         private async Task UndoStop(CancellationToken ct)
         {
@@ -178,7 +178,7 @@ public sealed class SnowflakeGeoIpUpdate(IServiceManager sc, IProxyFiles files, 
 
         private async Task UndoStart(CancellationToken ct)
         {
-            // Running or paused, it is stopped so the old lists can be put back; the stop's undo starts it again and pauses it again if it was paused.
+            // so the old lists can be put back; the stop's undo starts it again and pauses it again if it was paused
             if (_startTried) { await _service.StopAsync(op.Service, ct).ConfigureAwait(false); }
         }
     }

@@ -17,31 +17,34 @@ public enum SharingProgramState
     /// <summary>The program in use is the one that comes with this app.</summary>
     UpToDate,
 
-    /// <summary>The program in use came with an earlier version of the app, and the bundled one replaces it at the next install or by Start sharing (Windows asks once).</summary>
+    /// <summary>
+    /// The program in use came with an earlier version of the app; the next install or Start sharing puts the bundled one in its place
+    /// (Windows asks once).
+    /// </summary>
     UpdateReady,
 
     /// <summary>
     /// An update was cut short between its two renames: the program is missing and the old one sits beside it, so sharing cannot start.
-    /// Start sharing or the next install finishes the job: the helper puts the old program back first, then carries on.
-    /// It is offered only when the bundled program is the pinned one, as for <see cref="UpdateReady"/>.
+    /// Start sharing or the next install finishes the job. Offered only when the bundled program is the pinned one, as for
+    /// <see cref="UpdateReady"/>.
     /// </summary>
     NeedsRepair,
 
     /// <summary>
-    /// The program in use is neither the bundled one nor one from an earlier version: a newer app's, or a changed file.
-    /// Start sharing or the next install puts the bundled one back, as for <see cref="UpdateReady"/>.
+    /// The program in use is neither the bundled one nor one from an earlier version: a newer app's, or a changed file. Start sharing or
+    /// the next install puts the bundled one back, as for <see cref="UpdateReady"/>.
     /// </summary>
     Different,
 
     /// <summary>
-    /// Sharing is set up (its folder and setup's marker exist) but the program is gone, with no old one beside it; for example an antivirus removed it.
-    /// One button puts the bundled one back (Windows asks once). It is offered only when that is the pinned one, as for <see cref="UpdateReady"/>.
+    /// Sharing is set up (its folder and setup's marker exist) but the program is gone, with no old one beside it, as when an antivirus
+    /// removed it. One button puts the bundled one back, when that is the pinned one, as for <see cref="UpdateReady"/>.
     /// </summary>
     Missing,
 
     /// <summary>
-    /// Sharing is set up but its program is missing, and the bundled copy is gone too or is not the pinned one.
-    /// The app cannot start or repair it; installing Puddle Jumper again brings the copy back.
+    /// Sharing is set up but its program is missing, and the bundled copy is gone too or is not the pinned one. Installing Puddle Jumper
+    /// again brings the copy back.
     /// </summary>
     NoCopy,
 }
@@ -63,10 +66,9 @@ public enum SharingProgramPresence
 }
 
 /// <summary>
-/// Tells whether the sharing program in use is the one this version comes with, by hashing it and comparing with the pinned hash.
-/// Only the account that set up sharing can read the program; under any other account it cannot tell, and nothing is offered.
-/// Reads at most <see cref="MaxBytes"/> bytes and does not throw. Hashing a large file is slow, so the app calls <see cref="CheckAsync"/>.
-/// It checks the attributes (refusing a link or a folder), then opens by path, so a name swapped for a link in between would be read through.
+/// Tells whether the sharing program in use is the one this version comes with, by its hash. Only the account that set up sharing can read
+/// the program; under any other it cannot tell, and nothing is offered. Reads at most <see cref="MaxBytes"/> bytes and does not throw. It
+/// checks the attributes (refusing a link or a folder), then opens by path, so a name swapped for a link in between would be read through.
 /// That is safe because this class changes nothing, and the elevated helper checks everything again, by handle.
 /// </summary>
 public static class SharingProgramUpdate
@@ -140,7 +142,7 @@ public static class SharingProgramUpdate
                 string old = Path.Combine(proxyRoot, SnowflakeLayout.OldExeName);
                 if (!Path.Exists(old))
                 {
-                    // Program gone with nothing beside it, e.g. removed by an antivirus. Only reported for a folder our setup made (its marker), as the helper requires.
+                    // Program gone with nothing beside it. Only reported for a folder our setup made (its marker), as the helper requires.
                     if (!File.Exists(Path.Combine(proxyRoot, SnowflakeLayout.MarkerName))) { return SharingProgramState.Unknown; }
                     return Offerable(pinnedSha256, installedExe, cancel) ? SharingProgramState.Missing : SharingProgramState.NoCopy;
                 }
@@ -159,8 +161,8 @@ public static class SharingProgramUpdate
     }
 
     /// <summary>
-    /// What is on disk, without reading the program: cheap enough for every poll, so a window can tell when to look again with <see cref="CheckAsync"/>.
-    /// Does not throw; <see cref="SharingProgramPresence.Unknown"/> when it cannot tell.
+    /// What is on disk, without reading the program: cheap enough for every poll, so a window can tell when to look again with
+    /// <see cref="CheckAsync"/>. Does not throw; <see cref="SharingProgramPresence.Unknown"/> when it cannot tell.
     /// </summary>
     public static SharingProgramPresence Presence(string proxyRoot)
     {
@@ -176,7 +178,7 @@ public static class SharingProgramUpdate
         }
     }
 
-    /// <summary>The helper puts in place only the copy that comes with the app, and only when it is the pinned one: no button for a run that would be refused.</summary>
+    /// <summary>The helper puts in place only the pinned copy that comes with the app: no button for a run that would be refused.</summary>
     private static bool Offerable(string pinnedSha256, string? installedExe, CancellationToken cancel) =>
         installedExe is null || string.Equals(Hash(installedExe, cancel), pinnedSha256, StringComparison.Ordinal);
 

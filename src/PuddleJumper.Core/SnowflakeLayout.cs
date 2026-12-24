@@ -6,8 +6,8 @@ using System.Text.RegularExpressions;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// Where a Snowflake proxy lives on disk and how Puddle Jumper recognises its own install.
-/// Removal only touches a folder whose marker says it is this service's proxy, and setup only uses an exe with the pinned SHA-256.
+/// Where a Snowflake proxy lives on disk and how Puddle Jumper recognises its own install. Removal only touches a folder whose marker says
+/// it is this service's proxy, and setup only uses an exe with the pinned SHA-256.
 /// </summary>
 public static partial class SnowflakeLayout
 {
@@ -21,8 +21,8 @@ public static partial class SnowflakeLayout
     public const string NewExeName = "sgc-snowflake.exe.new", OldExeName = "sgc-snowflake.exe.old";
 
     /// <summary>
-    /// Marker line saying Puddle Jumper set the proxy up. Chappa'ai's script writes <c>app=Chappaai</c>;
-    /// older markers from either app have no such line, so their owner cannot be told.
+    /// Marker line saying Puddle Jumper set the proxy up. Chappa'ai's script writes <c>app=Chappaai</c>; older markers from either app have
+    /// no such line, so their owner cannot be told.
     /// </summary>
     public const string SetUpByPuddleJumperLine = "app=PuddleJumper";
 
@@ -37,8 +37,7 @@ public static partial class SnowflakeLayout
     }
 
     /// <summary>
-    /// The marker text setup writes: service, kind, app, time, and the program's hash at set-up.
-    /// An update does not rewrite it, hence "at set-up".
+    /// The marker text setup writes: service, kind, app, time, and the program's hash "at set-up", as an update does not rewrite it.
     /// </summary>
     public static string Marker(string service, DateTime setUpUtc, string hostSha256)
     {
@@ -57,22 +56,22 @@ public static partial class SnowflakeLayout
     }
 
     /// <summary>
-    /// True when the marker is this service's and has exactly one <c>app=</c> line, which is <see cref="SetUpByPuddleJumperLine"/>.
-    /// A marker with no app line, another app, or two app lines proves nothing.
+    /// True when the marker is this service's and has exactly one <c>app=</c> line, which is <see cref="SetUpByPuddleJumperLine"/>. A
+    /// marker with two app lines proves nothing.
     /// </summary>
     public static bool MarkerProvesPuddleJumper(string? text, string service) =>
         MarkerIsFor(text, service) && Lines(text!).Where(l => l.StartsWith("app=", StringComparison.OrdinalIgnoreCase)).ToArray() is [SetUpByPuddleJumperLine];
 
     /// <summary>
-    /// True when the marker is this service's and names no app at all, as both apps' older ones do. Only then may the service's own record say whose it is;
-    /// a marker that names another app is never outvoted by it.
+    /// True when the marker is this service's and names no app at all, as both apps' older ones do. Only then may the service's own record
+    /// say whose it is.
     /// </summary>
     public static bool MarkerNamesNoApp(string? text, string service) =>
         MarkerIsFor(text, service) && !Lines(text!).Any(l => l.StartsWith("app=", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// True when the sharing is provably Puddle Jumper's: the marker says so, or it names no app and the service carries Puddle Jumper's record.
-    /// Never when that record names another app.
+    /// True when the sharing is provably Puddle Jumper's: the marker says so, or it names no app and the service carries Puddle Jumper's
+    /// record. Never when that record names another app.
     /// </summary>
     public static bool IsPuddleJumpers(string? marker, string service, IServiceRecords? records) =>
         records?.NamesAnother(service) != true

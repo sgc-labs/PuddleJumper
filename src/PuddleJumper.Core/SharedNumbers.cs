@@ -12,9 +12,9 @@ using Microsoft.Win32.SafeHandles;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// The numbers every Windows account on the PC may see: the connections that ended and the data passed on, today and this month,
-/// and whether the Tor Project's servers answered. The sharing program writes them once an hour, on the hour (<c>snowflake\host\summary.go</c>), to one value of its
-/// service's own key; it never writes how many people are connected.
+/// The numbers every Windows account on the PC may see: the connections that ended and the data passed on, today and this month, and
+/// whether the Tor Project's servers answered. The sharing program writes them once an hour, on the hour
+/// (<c>snowflake\host\summary.go</c>), to one value of its service's own key; it never writes how many people are connected.
 /// </summary>
 /// <param name="Written">When they were written: the start of an hour.</param>
 /// <param name="DayConnections">Connections that ended today.</param>
@@ -25,8 +25,8 @@ namespace PuddleJumper.Core;
 public sealed partial record SharedNumbers(DateTimeOffset Written, long DayConnections, long DayKB, DateOnly MonthStart, long MonthConnections, long MonthKB)
 {
     /// <summary>
-    /// Whether the Tor Project's servers answered when the numbers were written; null when that was not said. Only false is used: true can be up to a day old,
-    /// so nothing is told from it.
+    /// Whether the Tor Project's servers answered when the numbers were written; null when that was not said. Only false is used: true can
+    /// be up to a day old.
     /// </summary>
     public bool? ServersAnswered { get; init; }
 
@@ -73,8 +73,8 @@ public sealed partial record SharedNumbers(DateTimeOffset Written, long DayConne
     }
 
     /// <summary>
-    /// The numbers in the text, or null when it is another version's, says something twice, leaves something out, or is not of today. A line it does not know is
-    /// skipped, and so is one about the servers that is not clear: it never costs the numbers.
+    /// The numbers in the text, or null when it is another version's, says something twice, leaves something out, or is not of today. A
+    /// line it does not know is skipped, and so is one about the servers that is not clear.
     /// </summary>
     internal static SharedNumbers? Parse(IReadOnlyList<string> lines, DateTimeOffset now)
     {
@@ -102,8 +102,9 @@ public sealed partial record SharedNumbers(DateTimeOffset Written, long DayConne
 }
 
 /// <summary>
-/// Why sharing waits for a person, as every Windows account may read it (<c>snowflake\host\waiting.go</c>): a second value beside <see cref="SharedNumbers"/>. It is for
-/// the words only. Nothing may be decided by it, and it counts only while Windows says the service is paused, since a crash can leave an old one behind.
+/// Why sharing waits for a person, as every Windows account may read it (<c>snowflake\host\waiting.go</c>): a second value beside
+/// <see cref="SharedNumbers"/>. Nothing may be decided by it, and it counts only while Windows says the service is paused, since a crash
+/// can leave an old one behind.
 /// </summary>
 internal static class SharingWaits
 {
@@ -149,8 +150,9 @@ internal static partial class ServiceKeys
 public interface ISharedNumbersKey
 {
     /// <summary>
-    /// Makes the key under a service that exists, or puts the rights of the one that is there right (<see cref="SnowflakeLayoutRights.NumbersKeySddl"/>). False when that did
-    /// not work: the other accounts then see no numbers, which is no reason not to share.
+    /// Makes the key under a service that exists, or puts the rights of the one that is there right
+    /// (<see cref="SnowflakeLayoutRights.NumbersKeySddl"/>). False when that did not work: the other accounts then see no numbers, which is
+    /// no reason not to share.
     /// </summary>
     bool Make(string service);
 

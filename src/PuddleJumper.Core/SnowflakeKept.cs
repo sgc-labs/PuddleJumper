@@ -8,8 +8,8 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// What was kept of sharing that is being made again, in one file beside the proxy's folder. It is written before anything is cleared and taken away
-/// once the new sharing holds it, so a run that fails or is cut short in between loses nothing: the next one finds it here.
+/// What was kept of sharing that is being made again, in one file beside the proxy's folder. It is written before anything is cleared and
+/// taken away once the new sharing holds it, so a run that is cut short in between loses nothing: the next one finds it here.
 /// </summary>
 public interface IProxyKept
 {
@@ -63,7 +63,8 @@ public sealed class ProxyKeptFile : IProxyKept
                 return AdminOnly.CheckDescriptor(name, SafeFs.GetSecurity(file)) is null ? SafeFs.ReadAll(file, MaxBytes) : [];
             }
             catch (Exception e) when (SafeFs.IsNotThere(e)) { return null; }
-            // Its own rules let administrators in, so a refusal is another program's doing: an antivirus, or one that still has a file open that is deleted. Not a damaged file, for which sharing would be made again.
+            // Its own rules let administrators in, so a refusal is another program's doing: an antivirus, or one that still has a deleted
+            // file open. Not a damaged file, for which sharing would be made again.
             catch (Exception e) when (KeptSharing.IsDenied(e)) { throw KeptSharing.AsHeld(e); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException && !KeptSharing.IsHeld(e)) { return []; }
         }
@@ -125,7 +126,7 @@ internal sealed record KeptSharing(SnowflakeSettings? Settings, int? RateMbit, b
     internal byte[] ToBytes() =>
         JsonSerializer.SerializeToUtf8Bytes(new Saved(Settings is null ? null : SnowflakeConf.Write(Settings), RateMbit, LimitLost, new(Totals), Reader));
 
-    /// <summary>There was such a file and it could not be read: nothing is known of what was kept, so a data limit may be lost with it.</summary>
+    /// <summary>There was such a file and it could not be read, so a data limit may be lost with it.</summary>
     internal bool Damaged { get; private init; }
 
     /// <summary>What is there is only what a removal could not delete: nothing of it counts, the person its rules name included.</summary>

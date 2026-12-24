@@ -9,8 +9,8 @@ using System.Text.RegularExpressions;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// The two country lists (tor's <c>geoip</c> and <c>geoip6</c>) as installed in the proxy's folder.
-/// Without them the proxy still works but counts every visitor's country as "??".
+/// The two country lists (tor's <c>geoip</c> and <c>geoip6</c>) as installed in the proxy's folder. Without them the proxy counts every
+/// visitor's country as "??".
 /// </summary>
 /// <param name="V4">Lines of <c>low,high,CC</c>, with addresses as whole numbers.</param>
 /// <param name="V6">Lines of <c>low,high,CC</c>, with addresses as IPv6 text.</param>
@@ -35,8 +35,8 @@ public sealed record GeoIpFiles(byte[] V4, byte[] V6, string From)
 }
 
 /// <summary>
-/// The only pair of lists a build may install from its own files, as the SHA-256 of each in 64 lowercase hex digits.
-/// A list that does not match its hash is never used, the same rule as for the pinned program.
+/// The only pair of lists a build may install from its own files, as the SHA-256 of each in 64 lowercase hex digits. A list that does not
+/// match its hash is never used.
 /// </summary>
 public sealed partial class GeoIpPin
 {
@@ -69,10 +69,9 @@ public sealed partial class GeoIpPin
 }
 
 /// <summary>
-/// Where the country lists come from, and the one place a real source is plugged in. A source returns lists only after checking
-/// their origin (pinned hash, administrators-only folder or signature); <see cref="GeoIpLists.Problem(GeoIpFiles)"/> then checks
-/// the proxy can read them. Returns null when it has none, and throws <see cref="IOException"/> or
-/// <see cref="InvalidOperationException"/> when it has lists that are wrong.
+/// Where the country lists come from. A source returns lists only after checking their origin (pinned hash, administrators-only folder or
+/// signature); <see cref="GeoIpLists.Problem(GeoIpFiles)"/> then checks the proxy can read them. Returns null when it has none, and throws
+/// <see cref="IOException"/> or <see cref="InvalidOperationException"/> when it has lists that are wrong.
 /// </summary>
 public interface IGeoIpSource
 {
@@ -81,10 +80,9 @@ public interface IGeoIpSource
 }
 
 /// <summary>
-/// Checks a country list as strictly as the proxy reads it. The proxy's geoip library (the version pinned in the host's go.sum)
-/// takes every line not starting with <c>#</c> as <c>low,high,CC</c>, indexes the first character of every line (so a blank
-/// line panics), and uses binary search (so lines must be in order). A list that breaks this would be refused or crash the proxy,
-/// so it is refused here, before it is written anywhere.
+/// Checks a country list as strictly as the proxy reads it. The proxy's geoip library (the version pinned in the host's go.sum) takes every
+/// line not starting with <c>#</c> as <c>low,high,CC</c>, indexes the first character of every line (so a blank line panics), and uses
+/// binary search (so lines must be in order). A list that breaks this could crash the proxy.
 /// </summary>
 public static class GeoIpLists
 {
@@ -178,7 +176,7 @@ public static class GeoIpLists
         return "has no ranges at its start";
     }
 
-    /// <summary>When a list was made, from its <c># Generated:</c> header line (as tor's lists from the IPFire database have), or null when it has none or it is not a date.</summary>
+    /// <summary>When a list was made, from its <c># Generated:</c> header line, or null when it has none or it is not a date.</summary>
     public static DateTime? GeneratedOn(ReadOnlySpan<byte> bytes)
     {
         ReadOnlySpan<byte> rest = bytes.Length > HeaderBytes ? bytes[..HeaderBytes] : bytes;
@@ -252,7 +250,7 @@ public static class GeoIpLists
     }
 }
 
-/// <summary>What the proxy's country lists are, for the person to read: whether they are there, how old, and whether a newer pair can be had.</summary>
+/// <summary>What the proxy's country lists are: whether they are there, how old, and whether a newer pair can be had.</summary>
 public enum GeoIpState
 {
     /// <summary>The proxy has no lists (its settings do not name them, or the files are not there).</summary>
@@ -272,12 +270,13 @@ public enum GeoIpState
 }
 
 /// <summary>
-/// The state of a proxy's country lists, and the sentence that says it. Read from the first few KB of each file (a list is about
-/// 26 MB in all), so an app that is not elevated can ask as often as it likes.
+/// The state of a proxy's country lists, and the sentence that says it. Read from the first few KB of each file, so an app that is not
+/// elevated can ask as often as it likes.
 /// </summary>
 /// <param name="State">What it is.</param>
 /// <param name="Generated">When the older list was made, or null when that is not known.</param>
-/// <param name="Fixable">True when there is a button to press: lists can be had and these are missing, unreadable or older than them.</param>
+/// <param name="Fixable">True when there is a button to press: lists can be had and these are missing, unreadable or older than
+/// them.</param>
 public sealed record GeoIpReport(GeoIpState State, DateTime? Generated, bool Fixable)
 {
     /// <summary>What the list is for, said while there is none to read; the line under the row says what is wrong with it.</summary>
@@ -292,12 +291,10 @@ public sealed record GeoIpReport(GeoIpState State, DateTime? Generated, bool Fix
         _ => Generated is { } made ? $"Puddle Jumper's list of countries is from {Date(made)}." : "Puddle Jumper has a list of countries.",
     };
 
-    /// <summary>True when the proxy has a readable country list and so counts people by country. Without one it works the same and counts everyone as unknown.</summary>
+    /// <summary>True when the proxy has a readable country list. Without one it works the same and counts everyone as unknown.</summary>
     public bool CountsOn => State is GeoIpState.Current or GeoIpState.Old or GeoIpState.UpdateAvailable;
 
-    /// <summary>
-    /// The line Settings shows above <see cref="Sentence"/>. It states whether counting by country is on, as a fact, because there is no switch for it.
-    /// </summary>
+    /// <summary>The line Settings shows above <see cref="Sentence"/>, stated as a fact because there is no switch for it.</summary>
     public string Headline => CountsOn ? CountingLine : NotCountingLine;
 
     /// <summary>What Settings says while the proxy counts by country.</summary>
