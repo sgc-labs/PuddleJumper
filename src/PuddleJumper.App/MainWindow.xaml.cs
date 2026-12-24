@@ -721,6 +721,7 @@ public partial class MainWindow : Window
                 ShowSettings(current, speed is { } old ? SnowflakeProxy.SpeedInForce(current.RateMbit, old) : null);   // while both apply the lower holds, so that is the one shown
             }
             finally { _settingsOpen = false; }
+            _probedAt = DateTimeOffset.MinValue;   // a save may have ended the wait after a reset: Windows is asked at once
             _countsAt = DateTimeOffset.MinValue;   // the lists may have been added or changed: look again at the next answer
             _ = AskAsync();
         }

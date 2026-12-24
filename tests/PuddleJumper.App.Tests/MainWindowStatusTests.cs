@@ -830,14 +830,13 @@ public sealed class MainWindowStatusTests
 
     /// <summary>What was counted is still there to see while sharing waits for a person, and so is the way to the past months.</summary>
     [Fact]
-    public void AfterAResetOrALostCountTheFigureStays() => Sta.Run(() =>
+    public void AfterAResetTheFigureStaysAndAfterALostCountThereIsNone() => Sta.Run(() =>
     {
         PjWindow w = new(new ProxyStatus { HasShared = () => true });
-        foreach (SnowflakeReading waits in new[] { Reading(ProxyState.PausedByUser) with { Stop = new StopFound(true, SettingsReset: true) }, Reading(ProxyState.PausedForLostTotals) })
-        {
-            w.Apply(waits, Taken);
-            Assert.NotEmpty(w.ABar.Figure);
-        }
+        w.Apply(Reading(ProxyState.PausedByUser) with { Stop = new StopFound(true, SettingsReset: true) }, Taken);
+        Assert.NotEmpty(w.ABar.Figure);
+        w.Apply(Reading(ProxyState.PausedForLostTotals), Taken);
+        Assert.Empty(w.ABar.Figure);
         w.Close();
     });
 

@@ -311,7 +311,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// </summary>
     public static SnowflakeSummary ProgramBlocked { get; } = new(SummaryLevel.Problem, "Blocked by your antivirus", "Allow " + SnowflakeLayout.ExeName + " in your antivirus.")
     {
-        More = SnowflakeLayout.ExeName + " is Puddle Jumper's sharing program. This is most likely a false alarm. Windows Security shows which antivirus you have. Allow the file there, under history or quarantine. Then start sharing again.",
+        More = SnowflakeLayout.ExeName + " is Puddle Jumper's sharing program. This is likely a false alarm. Windows Security shows which antivirus you have. Allow the file there, under history or quarantine. Then start sharing again.",
         Fix = NoticeAction.WindowsSecurity,
         About = "the antivirus block",
     };

@@ -41,7 +41,7 @@ internal sealed record ConnectionNumbers(IReadOnlyList<SnowflakeSummary.Figure>?
             figures,
             view.Reading is null || !countsOn ? string.Empty : CountryNames.Sentence(view.Reading.Countries),
             view.Reading?.PastMonths ?? [],
-            closed ? (figures is null ? string.Empty : Hourly) : "Checked " + view.Taken.ToLocalTime().ToString("t", CultureInfo.CurrentCulture),
+            closed || view.Summary.IsFirstStart ? (figures is null ? string.Empty : Hourly) : "Checked " + view.Taken.ToLocalTime().ToString("t", CultureInfo.CurrentCulture),
             figures is null || view.Reading is not { } reading ? null : DaysOf(reading, view.Taken.ToLocalTime().Date),
             closed ? NotHere : NoneNow);
     }
@@ -101,7 +101,7 @@ public partial class ConnectionsWindow : Window
         ADays.Visibility = days is null ? Visibility.Collapsed : Visibility.Visible;
         if (days is null || days.SequenceEqual(_days)) { return; }
         _days = days;
-        ADays.Margin = new Thickness(0, days.Any(day => day.Counted) ? 24 : 8, 0, 0);   // a chart is a part of its own; "Nothing counted yet." belongs to the lines above it
+        ADays.Margin = days.Any(day => day.Counted) ? new Thickness(0, 24, 0, 0) : new Thickness(0, 8, 0, 0);   // a chart is a part of its own; "Nothing counted yet." belongs to the lines above it
         ADays.Show(days, days[days.Count - 1].Day);
     }
 

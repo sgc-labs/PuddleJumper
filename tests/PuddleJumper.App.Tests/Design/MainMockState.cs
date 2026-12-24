@@ -90,7 +90,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
 
     /// <summary>An antivirus would not let the sharing program start.</summary>
     public static MainMockState ProgramBlocked { get; } = new("program blocked", SummaryLevel.Problem, "Blocked by your antivirus", "Allow sgc-snowflake.exe in your antivirus.", "Open Windows Security", null,
-        "sgc-snowflake.exe is Puddle Jumper's sharing program. This is most likely a false alarm. Windows Security shows which antivirus you have. Allow the file there, under history or quarantine. Then start sharing again.", Second: "Check again");
+        "sgc-snowflake.exe is Puddle Jumper's sharing program. This is likely a false alarm. Windows Security shows which antivirus you have. Allow the file there, under history or quarantine. Then start sharing again.", Second: "Check again");
 
     /// <summary>What the app has been told, in each state that is known without a reading; null for every other state.</summary>
     internal static ProxyStatus? WithoutReading(string name)
