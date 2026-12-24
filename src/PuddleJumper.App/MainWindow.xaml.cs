@@ -493,7 +493,6 @@ public partial class MainWindow : Window
         _acting = true;
         bool hadFocus = AAction.IsKeyboardFocused || ASecond.IsKeyboardFocused;
         AAction.IsEnabled = ASecond.IsEnabled = false;
-        _presses++;
         Press press = new(this);
         try { await work(press); }
         catch (OperationCanceledException) when (_closed.IsCancellationRequested)
@@ -669,14 +668,15 @@ public partial class MainWindow : Window
     /// </summary>
     internal async Task OpenSettingsAsync()
     {
-        if (BringProgressForward() || _settingsOpen || _settingsComing) { return; }
+        if (BringProgressForward() || _settingsOpen) { return; }
         if (_acting) { Note(StillWorking); return; }   // sharing is starting or stopping, which can change what Settings shows
+        bool onScreen = IsVisible;
         if (!SettingsOffered(out bool unknown))
         {
             if (!unknown) { return; }
             try { await AskAsync(waitIfBusy: true); }
             catch (OperationCanceledException) { return; }   // the window was closed while it waited
-            if (_acting || _settingsOpen || _settingsComing || _closed.IsCancellationRequested || BringProgressForward()) { return; }
+            if (_acting || _settingsOpen || _closed.IsCancellationRequested || BringProgressForward()) { return; }
             if (!SettingsOffered(out unknown))
             {
                 if (unknown) { Note(StillWorking); }
@@ -684,53 +684,36 @@ public partial class MainWindow : Window
             }
         }
         if (NewestView()?.Summary.SettingsAskFirst == true && !await OpenToThisAccountAsync()) { return; }
+        if (_settingsOpen || _about is not null || (onScreen && !IsVisible)) { return; }   // gone on to About or to the tray while it waited: nothing opens by itself
         try
         {
-            SnowflakeSettings? current = SettingsToShow();
-            if (current is null)
-            {
-                Note(SettingsUnreadable, why: SettingsUnreadableWhy);
-                return;
-            }
-            int? speed;
-            int presses = _presses, notes = _noteNumber;
-            bool onScreen = IsVisible;
-            _settingsComing = true;
-            try
-            {
-                speed = await Task.Run(ReadSpeedMbit);   // Windows' management interface can take seconds: never on the window's thread, and the window's button works meanwhile
-                while (_acting || ProgressIsUp(this)) { await Task.Delay(AfterAPress, _closed); }   // Settings, asked for first, opens once that press is done and its result window is closed
-                if (_closed.IsCancellationRequested || (onScreen && !IsVisible)) { return; }   // closed to the tray meanwhile: nothing opens by itself
-                if (_about is not null) { return; }   // the person went on to About: never a second window beside it
-                if (_noteNumber != notes && _note.Length > 0) { return; }   // what that press came to is on show: Settings would cover it
-                if (!SettingsOffered(out bool checking))
-                {
-                    if (checking) { Note(StillWorking); }
-                    return;
-                }
-            }
-            finally { _settingsComing = false; }
-            if (_presses != presses && (current = SettingsToShow()) is null)   // a press made meanwhile, also one that is done already, may have changed them
+            if (SettingsToShow() is not { } current)
             {
                 Note(SettingsUnreadable, why: SettingsUnreadableWhy);
                 return;
             }
             _settingsOpen = true;
-            try
-            {
-                ShowSettings(current, speed is { } old ? SnowflakeProxy.SpeedInForce(current.RateMbit, old) : null);   // while both apply the lower holds, so that is the one shown
-            }
+            try { ShowSettings(current, () => SpeedInForceAsync(current)); }
             finally { _settingsOpen = false; }
             _probedAt = DateTimeOffset.MinValue;   // a save may have ended the wait after a reset: Windows is asked at once
             _countsAt = DateTimeOffset.MinValue;   // the lists may have been added or changed: look again at the next answer
             _ = AskAsync();
         }
-        catch (OperationCanceledException) when (_closed.IsCancellationRequested) { }   // the window was closed while it waited
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             Note(SettingsNotOpened);   // never an unhandled exception from a button
         }
     }
+
+    /// <summary>The speed limit in force. Windows can take seconds to answer, and one that takes longer than <see cref="SpeedWait"/> counts as not readable: Save waits for it after a reset.</summary>
+    private async Task<int?> SpeedInForceAsync(SnowflakeSettings current)
+    {
+        try { return await Task.Run(ReadSpeedMbit).WaitAsync(SpeedWait) is { } old ? SnowflakeProxy.SpeedInForce(current.RateMbit, old) : null; }   // while both apply the lower holds
+        catch (TimeoutException) { return null; }
+    }
+
+    /// <summary>How long Settings waits for Windows' answer about the speed limit; a test shortens it.</summary>
+    internal TimeSpan SpeedWait { get; set; } = TimeSpan.FromSeconds(15);
 
     /// <summary>The settings to open the window with; after a reset an administrator who may not read them gets the ones a reset leaves, to check and save.</summary>
     private SnowflakeSettings? SettingsToShow() => ReadSettings() ?? (NewestView()?.Action == ControlAction.OpenSettings ? SnowflakeSetup.StartingSettings : null);
@@ -803,15 +786,6 @@ public partial class MainWindow : Window
 
     private bool _settingsOpen;
 
-    /// <summary>Settings was asked for and is not on show yet: what it shows is still being read, or a press made meanwhile is not done.</summary>
-    private bool _settingsComing;
-
-    /// <summary>How many presses have begun: a Settings on its way tells by it that one was made meanwhile.</summary>
-    private int _presses;
-
-    /// <summary>How often a Settings that is ready looks whether a press made meanwhile is done.</summary>
-    private static readonly TimeSpan AfterAPress = TimeSpan.FromMilliseconds(100);
-
     /// <summary>Whether Settings is open now (it is not once it is closed, however it was closed); a test reads it.</summary>
     internal bool SettingsIsOpen => _settingsOpen;
 
@@ -860,8 +834,8 @@ public partial class MainWindow : Window
     /// <summary>Test override for <see cref="ReadSpeedMbit"/> in every window unless a test sets its own; null in the app.</summary>
     internal static Func<int?>? TestReadSpeedMbit { get; set; }
 
-    /// <summary>Shows the settings window; a test swaps it.</summary>
-    internal Action<SnowflakeSettings, int?> ShowSettings { get; set; } = null!;
+    /// <summary>Shows the settings window, which reads the speed limit itself; a test swaps it.</summary>
+    internal Action<SnowflakeSettings, Func<Task<int?>>> ShowSettings { get; set; } = null!;
 
     /// <summary>Shows the About window; a test swaps it.</summary>
     internal Action ShowAbout { get; set; } = null!;
@@ -1079,9 +1053,9 @@ public partial class MainWindow : Window
     };
 
     /// <summary>Makes the settings window the Settings button shows; a test swaps it for one that touches nothing on this PC.</summary>
-    internal Func<SnowflakeSettings, int?, SettingsWindow> NewSettingsWindow { get; set; } = (current, speed) => new SettingsWindow(current, speed, SignInStart.Read(), ReleaseChoice.Read());
+    internal Func<SnowflakeSettings, SettingsWindow> NewSettingsWindow { get; set; } = current => new SettingsWindow(current, null, SignInStart.Read(), ReleaseChoice.Read());
 
-    private void ShowSettingsWindow(SnowflakeSettings current, int? speed)
+    private void ShowSettingsWindow(SnowflakeSettings current, Func<Task<int?>> speed)
     {
         SettingsWindow window = MakeSettingsWindow(current, speed);
         window.Owner = this;
@@ -1090,9 +1064,10 @@ public partial class MainWindow : Window
     }
 
     /// <summary>The settings window for what is on this PC now, not yet shown.</summary>
-    internal SettingsWindow MakeSettingsWindow(SnowflakeSettings current, int? speed)
+    internal SettingsWindow MakeSettingsWindow(SnowflakeSettings current, Func<Task<int?>> speed)
     {
-        SettingsWindow window = NewSettingsWindow(current, speed);
+        SettingsWindow window = NewSettingsWindow(current);
+        window.ReadSpeed = speed;
         if (!_status.AccountCanApprove) { window.ForStandardAccount(); }   // nothing in it that only an administrator can do, Remove included
         if (NewestView()?.Action == ControlAction.OpenSettings) { window.AfterReset(); }   // sharing waits for this save, also with nothing changed
         window.ShowCost(_shown?.Reading?.ConnectionCost ?? ConnectionCost.NotReported);

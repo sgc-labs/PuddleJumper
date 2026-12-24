@@ -46,7 +46,7 @@ public sealed partial class SettingsWindowTests
             ReadSpeedMbit = () => 0,
             Probe = _ => Task.FromResult(ControlResult.Done),
             Read = _ => Task.FromResult<SnowflakeReading?>(new SnowflakeReading { State = ProxyState.Running, NatType = "open", BrokerOk = true, BridgeOk = true }),   // a proxy that is set up and answering: Settings is offered, as the tray's menu offers it
-            NewSettingsWindow = (_, _) =>
+            NewSettingsWindow = _ =>
             {
                 SettingsWindow settings = Make(p);
                 settings.Confirm = copy => ConfirmWindow.Ask(PuddleJumper.App.MainWindow.AppName, settings, copy);   // the real question: a window of its own over Settings

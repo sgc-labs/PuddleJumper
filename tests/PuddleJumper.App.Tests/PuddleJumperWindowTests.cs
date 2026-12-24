@@ -946,12 +946,13 @@ public sealed class PuddleJumperWindowTests
     public void SettingsOpensWithTheSpeedInForce(int program, int? old, int? shows) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        (bool Opened, int? Speed) got = default;
-        var w = new PjWindow { ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true, RateMbit: program), ShowSettings = (_, speed) => got = (true, speed), ReadSpeedMbit = () => old };
+        Func<Task<int?>>? read = null;
+        var w = new PjWindow { ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true, RateMbit: program), ShowSettings = (_, speed) => read = speed, ReadSpeedMbit = () => old };
         w.Apply(Reading(), Taken);
-        Task opening = w.OpenSettingsAsync();
-        Assert.True(Sta.Until(() => opening.IsCompleted));
-        Assert.Equal((true, shows), got);
+        Assert.True(w.OpenSettingsAsync().IsCompleted);
+        Task<int?> speed = read!();
+        Assert.True(Sta.Until(() => speed.IsCompleted));
+        Assert.Equal(shows, speed.Result);
         w.Close();
     });
 
@@ -1135,158 +1136,67 @@ public sealed class PuddleJumperWindowTests
         w.Close();
     });
 
-    /// <summary>What Settings shows can take seconds to read: the window's button works meanwhile, and Settings opens once its press is done, with what is true then.</summary>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]   // the press is over before the read is
-    public void APressWhileSettingsIsBeingReadIsNotLostAndSettingsOpensAfterIt(bool pressEndsFirst) => Sta.Run(() =>
+    /// <summary>Windows can take seconds to say its speed limit, or never answer: Settings opens at the press, and gets no number once it has waited long enough.</summary>
+    [Fact]
+    public void SettingsOpensAtThePressThoughTheSpeedIsNotReadYet() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        using ManualResetEventSlim read = new();
-        TaskCompletionSource<ControlResult> held = new();
-        int presses = 0, capacity = 7;
-        List<int> shown = [];
+        using ManualResetEventSlim held = new();
+        Func<Task<int?>>? read = null;
         var w = new PjWindow
         {
-            RunAction = (_, _) => { presses++; return held.Task; },
-            Settle = TimeSpan.Zero,
-            Probe = _ => Task.FromResult(ControlResult.Done),
-            ReadSettings = () => new SnowflakeSettings(capacity, 1234, 0, 1, false, true),
-            ReadSpeedMbit = () => { read.Wait(TimeSpan.FromSeconds(30)); return 0; },
-            ShowSettings = (now, _) => shown.Add(now.Capacity),
+            ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true, RateMbit: 8),
+            ReadSpeedMbit = () => { held.Wait(TimeSpan.FromSeconds(30)); return 0; },
+            SpeedWait = TimeSpan.FromMilliseconds(200),
+            ShowSettings = (_, speed) => read = speed,
         };
         w.Apply(Reading(), Taken);
-        Task asked = w.OpenSettingsAsync();
-        w.AAction.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-        Assert.Equal(1, presses);
-        Task again = w.OpenSettingsAsync();            // on its way already: never two
-        Assert.True(again.IsCompleted);
-        if (!pressEndsFirst)
-        {
-            read.Set();
-            Assert.False(Sta.Until(() => asked.IsCompleted, TimeSpan.FromMilliseconds(400)));
-        }
-        Assert.Empty(shown);                           // never over a press that is still working
-        capacity = 9;
-        held.SetResult(ControlResult.Done);
-        Assert.True(Sta.Until(() => !w.IsActing));
-        read.Set();
-        Assert.True(Sta.Until(() => asked.IsCompleted));
-        Assert.Equal([9], shown);
+        w.ASettings.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.NotNull(read);
+        Task<int?> speed = read();
+        Assert.False(speed.IsCompleted);
+        Assert.True(Sta.Until(() => speed.IsCompleted));
+        Assert.Null(speed.Result);
+        held.Set();
         w.Close();
     });
 
-    /// <summary>A window on screen with Settings on its way, held at its slow read until the test lets it go.</summary>
-    private static (PjWindow Window, Task Asked) SettingsOnItsWay(ManualResetEventSlim read, Action shown, Func<PjWindow, ControlResult> press, bool looks = true)
+    /// <summary>The tray's Settings before the first look has answered waits for it, and does not open over About or once the window is closed to the tray.</summary>
+    [Theory]
+    [InlineData("", 1)]
+    [InlineData("about", 0)]
+    [InlineData("tray", 0)]
+    public void SettingsThatWaitedForTheFirstLookOpensOnlyWhereItWasAskedFor(string meanwhile, int opens) => Sta.Run(() =>
     {
-        PjWindow w = null!;
-        w = new PjWindow
+        Sta.UseDispatcherContext();
+        TaskCompletionSource<SnowflakeReading?> look = new();
+        int shown = 0;
+        var w = new PjWindow
         {
-            RunAction = (_, _) => Task.FromResult(press(w)),
-            Settle = TimeSpan.Zero,
+            Read = _ => look.Task,
             Probe = _ => Task.FromResult(ControlResult.Done),
             ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true),
-            ReadSpeedMbit = () => { read.Wait(TimeSpan.FromSeconds(30)); return 0; },
-            ShowSettings = (_, _) => shown(),
+            ShowSettings = (_, _) => shown++,
         };
-        if (!looks) { w.Read = _ => new TaskCompletionSource<SnowflakeReading?>().Task; }   // its own look never ends, so what the test shows stays
         Looks.ShowOutOfSight(w);
-        w.Apply(Reading(), Taken);
-        return (w, w.OpenSettingsAsync());
-    }
-
-    /// <summary>A run's result window stays up after its press is done: Settings opens once the person has closed it.</summary>
-    [Fact]
-    public void SettingsOnItsWayWaitsForTheResultWindowOfARunAndThenOpens() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        using ManualResetEventSlim read = new();
-        int shown = 0;
-        ProgressWindow? result = null;
-        (PjWindow w, Task asked) = SettingsOnItsWay(read, () => shown++, owner =>
+        Task asked = w.OpenSettingsAsync();
+        Assert.False(asked.IsCompleted);
+        void Answer()
         {
-            result = new ProgressWindow("Puddle Jumper") { Owner = owner };
-            Looks.ShowOutOfSight(result);
-            result.End(new ElevatedResult(true, null, Undone: false), null, null);
-            return ControlResult.Done;
-        });
-        w.AAction.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-        Assert.True(Sta.Until(() => !w.IsActing));
-        read.Set();
-        Assert.False(Sta.Until(() => asked.IsCompleted, TimeSpan.FromMilliseconds(400)));
-        Assert.Equal(0, shown);
-        result!.Close();
-        Assert.True(Sta.Until(() => asked.IsCompleted));
-        Assert.Equal(1, shown);
-        w.Close();
-    });
-
-    /// <summary>A press that failed says so in the window, and Settings does not open over it.</summary>
-    [Fact]
-    public void SettingsOnItsWayDoesNotCoverWhatAFailedPressSays() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        using ManualResetEventSlim read = new();
-        int shown = 0;
-        (PjWindow w, Task asked) = SettingsOnItsWay(read, () => shown++, _ => throw new InvalidOperationException("Windows would not"));
-        w.AAction.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-        Assert.True(Sta.Until(() => !w.IsActing));
-        read.Set();
-        Assert.True(Sta.Until(() => asked.IsCompleted));
-        Assert.Equal(0, shown);
-        Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Failed), w.AHero.Line);
-        w.Close();
-    });
-
-    [Fact]
-    public void SettingsOnItsWayDoesNotOpenOnceTheWindowIsClosedToTheTray() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        using ManualResetEventSlim read = new();
-        int shown = 0;
-        (PjWindow w, Task asked) = SettingsOnItsWay(read, () => shown++, _ => ControlResult.Done);
-        w.Hide();
-        read.Set();
-        Assert.True(Sta.Until(() => asked.IsCompleted));
-        Assert.Equal(0, shown);
-        w.Close();
-    });
-
-    /// <summary>The window's other buttons work too while Settings is on its way: About opened meanwhile stays alone.</summary>
-    [Fact]
-    public void SettingsOnItsWayDoesNotOpenBesideAbout() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        using ManualResetEventSlim read = new();
-        int shown = 0, abouts = 0;
-        (PjWindow w, Task asked) = SettingsOnItsWay(read, () => shown++, _ => ControlResult.Done);
-        w.ShowModal = _ =>
-        {
-            abouts++;
-            read.Set();                                                // About is open from here until this returns
+            look.SetResult(Reading());
             Assert.True(Sta.Until(() => asked.IsCompleted));
-            return true;
-        };
-        w.ShowAbout();
-        Assert.Equal((1, 0), (abouts, shown));
-        Task again = w.OpenSettingsAsync();                            // About is closed: asked for again, it opens
-        Assert.True(Sta.Until(() => again.IsCompleted));
-        Assert.Equal(1, shown);
-        w.Close();
-    });
-
-    [Fact]
-    public void SettingsOnItsWaySaysStillWorkingWhenTheWindowIsCheckingAgain() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        using ManualResetEventSlim read = new();
-        int shown = 0;
-        (PjWindow w, Task asked) = SettingsOnItsWay(read, () => shown++, _ => ControlResult.Done, looks: false);
-        w.ApplyView(new ProxyView(null, SnowflakeSummary.Looking, ControlAction.None, Taken.AddSeconds(5)));
-        read.Set();
-        Assert.True(Sta.Until(() => asked.IsCompleted));
-        Assert.Equal(0, shown);
-        Assert.Equal(PjWindow.StillWorking, w.AHero.Line);
+        }
+        if (meanwhile == "about")
+        {
+            w.ShowModal = _ => { Answer(); return true; };   // About is open from here until this returns
+            w.ShowAbout();
+        }
+        else
+        {
+            if (meanwhile == "tray") { w.Hide(); }
+            Answer();
+        }
+        Assert.Equal(opens, shown);
         w.Close();
     });
 

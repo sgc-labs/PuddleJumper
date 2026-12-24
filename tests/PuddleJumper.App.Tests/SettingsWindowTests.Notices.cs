@@ -82,7 +82,7 @@ public sealed partial class SettingsWindowTests
             ReadSpeedMbit = () => 0,
             Settle = TimeSpan.Zero,
             RunAction = (action, _) => { started = action; return Task.FromResult(Waits() ? ControlResult.DidNotStart : ControlResult.Done); },
-            NewSettingsWindow = (settings, speed) => Make(p, settings, speed),
+            NewSettingsWindow = settings => Make(p, settings, null),
         };
         void Look() { Task poll = main.PollAsync(); Assert.True(Sta.Until(() => poll.IsCompleted)); }
         main.ShowSettings = (settings, speed) =>
@@ -107,8 +107,8 @@ public sealed partial class SettingsWindowTests
         Assert.NotEqual(SnowflakeSummary.SettingsWereReset.Headline, main.AHero.Headline);
         main.Close();
         Probe later = new();
-        MainWindow plain = new() { NewSettingsWindow = (settings, speed) => Make(later, settings, speed) };
-        SettingsWindow usual = plain.MakeSettingsWindow(Now, 0);
+        MainWindow plain = new() { NewSettingsWindow = settings => Make(later, settings, null) };
+        SettingsWindow usual = plain.MakeSettingsWindow(Now, () => Task.FromResult<int?>(0));
         Assert.False(usual.ResetLeads);
         usual.Close();
         plain.Close();
