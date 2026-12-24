@@ -64,7 +64,7 @@ public sealed partial class PjClaimsTests
         // the download and the setup start only where a button is pressed: the line's and About's
         foreach (string call in new[] { ".UpdateAsync()", ".InstallAsync()" })
         {
-            Assert.Equal(["AboutWindow.xaml.cs", "UpdateNotice.cs"], shared.Concat(sources).Where(f => File.ReadAllText(f).Contains(call, StringComparison.Ordinal)).Select(f => Path.GetFileName(f)!).Order(StringComparer.Ordinal));
+            Assert.Equal(["AboutWindow.Update.cs", "UpdateNotice.cs"], shared.Concat(sources).Where(f => File.ReadAllText(f).Contains(call, StringComparison.Ordinal)).Select(f => Path.GetFileName(f)!).Order(StringComparer.Ordinal));
         }
         foreach (string file in sources.Where(f => f.Contains(separator + "PuddleJumper.App" + separator, StringComparison.Ordinal)))
         {
