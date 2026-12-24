@@ -63,7 +63,6 @@ Made by SGC Labs. Free software (GPL-3.0-or-later). Not made or endorsed by the 
 
 ## Before this is final
 
-- One line for the changelog waits until it has been seen while sharing, on Windows 10 and 11: today's connections and data on pointing at the tray icon.
 - The line on a clock that was ahead is read again with the final sharing program.
 - The sentence on where it was tested is 0.9.2's. It is put right from 0.9.3's own installer test record.
 - `Directory.Build.props` still says 0.9.2: the version line is a commit of its own, after the audit.

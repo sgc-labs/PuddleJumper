@@ -13,6 +13,7 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 - A theme in Settings: light, dark or the same as Windows
 - **Keep on top of other windows** in Settings
 - The numbers for today and this month, for every account on the PC while sharing is on
+- Today's connections and data, when you point at the tray icon
 - A speed limit on Windows Home
 - A message when this PC is offline
 - A message when Windows Firewall is off, or blocks sharing
