@@ -43,6 +43,9 @@ public static partial class SnowflakeConf
 
     private const string RateKey = "RateMbit";
 
+    /// <summary>The keys <see cref="Write"/> puts in only when there is something to say.</summary>
+    private static readonly string[] SometimesWritten = ["CapSpread", "PauseOnMetered", RateKey, "GeoIP", "GeoIPv6", "KeepLogs", "TestRun"];
+
     private static readonly (string Key, string Value)[] TestEndpoints =
     [
         ("Broker", "http://127.0.0.1:9/"), ("Relay", "ws://127.0.0.1:9/"), ("Stun", "stun:127.0.0.1:9"), ("NatProbe", "http://127.0.0.1:9/"),
@@ -136,7 +139,8 @@ public static partial class SnowflakeConf
 
     /// <summary>
     /// Reads each line of a damaged settings file by itself. A line that was cut short (the last one, with no line end), is out of range or is given
-    /// twice with two values is not read. A line that is only written when its setting is on counts as "off" only where nothing else is damaged.
+    /// twice with two values is not read. A line that is only written when its setting is on counts as "off" only where nothing else is damaged: a name that is
+    /// not one of ours is damage too, as it may be the name of such a line with a letter wrong.
     /// A test proxy stays one: it must never contact the real servers.
     /// </summary>
     /// <param name="text">The file's text, or null when there is no file.</param>
@@ -159,7 +163,7 @@ public static partial class SnowflakeConf
             above = key;
             seen[key] = seen.TryGetValue(key, out string? before) && before != value ? null : value;
         }
-        whole &= Ranges.All(r => seen.ContainsKey(r.Key));
+        whole &= Ranges.All(r => seen.ContainsKey(r.Key)) && seen.Keys.All(k => Ranges.Any(r => r.Key == k) || SometimesWritten.Contains(k) || TestEndpoints.Any(e => e.Key == k));
         int? Number(string key)
         {
             (_, int low, int high) = Ranges.First(r => r.Key == key);

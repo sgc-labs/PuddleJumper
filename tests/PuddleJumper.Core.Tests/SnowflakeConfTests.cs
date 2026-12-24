@@ -254,6 +254,25 @@ public sealed class SnowflakeConfTests
         Assert.Equal((true, Whole.RateMbit), (some.LimitKnown, some.Settings.RateMbit));
     }
 
+    /// <summary>A letter wrong in a line's name: the line is lost, though the file still looks whole. What it said is not taken for "off".</summary>
+    [Fact]
+    public void ALineWithALetterWrongInItsNameIsALostLine()
+    {
+        string[] lines = SnowflakeConf.Write(Whole).Split('\n');
+        for (int i = 1; i < lines.Length - 1; i++)   // the first is the comment
+        {
+            string name = lines[i][..lines[i].IndexOf('=', StringComparison.Ordinal)];
+            for (int at = 0; at < name.Length; at++)
+            {
+                string[] damaged = [.. lines];
+                damaged[i] = name[..at] + 'x' + name[(at + 1)..] + lines[i][name.Length..];
+                SnowflakeConf.Salvaged some = SnowflakeConf.Salvage(string.Join('\n', damaged));
+                Assert.Equal(name is not ("CapGB" or "CapDay" or "CapSpread" or "RateMbit"), some.LimitKnown);
+                Assert.True(some.Settings.PauseOnMetered, damaged[i]);   // on, as a new installation has it, where nobody can tell any more
+            }
+        }
+    }
+
     /// <summary>The same for a file with one line of it lost or turned to nothing readable.</summary>
     [Fact]
     public void AFileWithOneLineLostNeverGivesAWrongLimit()
@@ -261,7 +280,7 @@ public sealed class SnowflakeConfTests
         string[] lines = SnowflakeConf.Write(Whole).Split('\n');
         for (int i = 0; i < lines.Length - 1; i++)
         {
-            foreach (string put in new[] { "\0\0\0\0\r", "\u00FF=\r", "CapGB=9999999999\r", "CapGB=51\r" })
+            foreach (string put in new[] { "\0\0\0\0\r", "\u00FF=\r", "CapGB=9999999999\r", "CapGB=51\r", "RateMbiu=20\r" })
             {
                 string[] damaged = [.. lines];
                 damaged[i] = put;
