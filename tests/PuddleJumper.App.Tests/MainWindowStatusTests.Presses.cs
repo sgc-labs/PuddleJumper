@@ -61,25 +61,26 @@ public sealed partial class MainWindowStatusTests
     [Theory]
     [InlineData(SharingProgramState.NeedsRepair)]
     [InlineData(SharingProgramState.NotSetUp)]
-    public void AStartThatFindsNoProgramSaysNotRunningInTheFirstMinutesToo(SharingProgramState found) => Sta.Run(() =>
+    public void AStartThatFindsNoProgramSaysNotRunningAtOnce(SharingProgramState found) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        SnowflakeReading? answer = Reading(ProxyState.PausedByUser);
-        ProxyStatus status = new() { HasShared = () => true };
-        PjWindow w = new(status)
+        DateTimeOffset now = Taken;
+        bool pressed = false;
+        PjWindow w = new(new ProxyStatus { HasShared = () => true })
         {
-            Clock = () => Taken,
-            Settle = TimeSpan.Zero,
-            Read = _ => Task.FromResult<SnowflakeReading?>(answer),
+            Clock = () => now,
+            Settle = TimeSpan.FromHours(1),   // no look after the press
+            Read = _ => Task.FromResult<SnowflakeReading?>(null),
             Probe = _ => Task.FromResult(ControlResult.Failed),   // what Windows says of the service is not known
-            ReadSharingProgram = _ => Task.FromResult(answer is null ? found : SharingProgramState.UpToDate),
-            RunAction = (_, _) => { answer = null; return Task.FromResult(ControlResult.ProgramMissing); },
+            ReadSharingProgram = _ => Task.FromResult(pressed ? found : SharingProgramState.UpToDate),
+            RunAction = (_, _) => { pressed = true; return Task.FromResult(ControlResult.ProgramMissing); },
         };
         Poll(w);
-        Click(w.AAction);
-        Assert.True(Sta.Until(() => !w.IsActing));
+        now += ProxyStatus.WindowPatience + TimeSpan.FromSeconds(1);
         Poll(w);
-        Assert.True(status.IsStopped);
+        Assert.Equal("Sharing is not ready yet", w.AHero.Headline);
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => w.AHero.Line.Contains("missing", StringComparison.Ordinal)));
         Assert.Equal("Not running", w.AHero.Headline);
         w.Close();
     });

@@ -153,14 +153,14 @@ Start ProgramMissing, later
   a look later: Not running | Start sharing | says Snowflake is missing from this PC.
 Start ProgramMissing (NeedsRepair), early, stop on file
   before: Stopped | Start sharing | says nothing
-  at once: Stopped | Start sharing | says Snowflake is missing from this PC.
+  at once: Not running | Start sharing | says Snowflake is missing from this PC.
   after the look: Not running | Start sharing | says Snowflake is missing from this PC.
   a look later: Not running | Start sharing | says Snowflake is missing from this PC.
 Start ProgramMissing (NeedsRepair), early
   not offered
 Start ProgramMissing (NeedsRepair), later, stop on file
   before: Stopped | Start sharing | says nothing
-  at once: Stopped | Start sharing | says Snowflake is missing from this PC.
+  at once: Not running | Start sharing | says Snowflake is missing from this PC.
   after the look: Not running | Start sharing | says Snowflake is missing from this PC.
   a look later: Not running | Start sharing | says Snowflake is missing from this PC.
 Start ProgramMissing (NeedsRepair), later
@@ -170,14 +170,14 @@ Start ProgramMissing (NeedsRepair), later
   a look later: Not running | Start sharing | says Snowflake is missing from this PC.
 Start ProgramMissing (NotSetUp), early, stop on file
   before: Stopped | Start sharing | says nothing
-  at once: Stopped | Start sharing | says Snowflake is missing from this PC.
+  at once: Not running | Start sharing | says Snowflake is missing from this PC.
   after the look: Not running | Start sharing | says Snowflake is missing from this PC.
   a look later: Not running | Start sharing | says Snowflake is missing from this PC.
 Start ProgramMissing (NotSetUp), early
   not offered
 Start ProgramMissing (NotSetUp), later, stop on file
   before: Stopped | Start sharing | says nothing
-  at once: Stopped | Start sharing | says Snowflake is missing from this PC.
+  at once: Not running | Start sharing | says Snowflake is missing from this PC.
   after the look: Not running | Start sharing | says Snowflake is missing from this PC.
   a look later: Not running | Start sharing | says Snowflake is missing from this PC.
 Start ProgramMissing (NotSetUp), later
