@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using Sgc.Core;
@@ -215,17 +216,37 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
         {
             // A service that is starting, stopping, pausing or continuing may read the file at any moment,
             // so we cannot tell which file it gets. Wait until it settles, or change nothing.
+            string? state = await SettledAsync(ct).ConfigureAwait(false);
+            if (state is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
+            if (state.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.ProxyBusy); }
+            _running = state is "RUNNING" or "PAUSED";
+            _stateBefore = state;
+            _pid = await _service.ProcessIdAsync(op.Service, ct).ConfigureAwait(false);
+        }
+
+        /// <summary>The service's state once it is not on its way to another; the state it was still in when the time was up; or null when there is no service.</summary>
+        private async Task<string?> SettledAsync(CancellationToken ct)
+        {
             string? state = null;
             for (TimeSpan waited = TimeSpan.Zero; waited <= SettleLimit; waited += TimeSpan.FromSeconds(1))
             {
                 state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
-                if (state is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
-                if (!state.EndsWith("_PENDING", StringComparison.Ordinal)) { break; }
+                if (state is null || !state.EndsWith("_PENDING", StringComparison.Ordinal)) { break; }
                 await op.WaitAsync(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
             }
-            if (state is null || state.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.ProxyBusy); }
-            _running = state is "RUNNING" or "PAUSED";
-            _stateBefore = state;
+            return state;
+        }
+
+        /// <summary>
+        /// Anybody signed in may start sharing at any moment, and a start between the look at the service and the write may have read the old settings. So the service is looked at once more
+        /// now that the new ones are in place: one that is up is asked, and one started from now on reads them.
+        /// </summary>
+        private async Task LookAgainAsync(CancellationToken ct)
+        {
+            string state = await SettledAsync(ct).ConfigureAwait(false) ?? throw new InvalidOperationException("Puddle Jumper's sharing is gone.");
+            if (state.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new InvalidOperationException("Puddle Jumper was still starting or stopping."); }
+            if (state is not ("RUNNING" or "PAUSED")) { return; }
+            _running = true;
             _pid = await _service.ProcessIdAsync(op.Service, ct).ConfigureAwait(false);
         }
 
@@ -243,7 +264,19 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             if (op.Conf.Read(op.Root).AsSpan().SequenceEqual(_oldBytes)) { _wroteConf = false; return; }
             op.Conf.Write(op.Root, _oldBytes);
             _wroteConf = false;
-            if (await IsRunningOrPausedAsync(ct).ConfigureAwait(false)) { await _service.RunAsync(SnowflakeServiceCommands.ParamChange(op.Service), "asking Puddle Jumper to read its old settings again", ct).ConfigureAwait(false); }
+            // a program that is starting may have read the settings that were taken back, and is asked too, once it can be
+            string? state = await SettledAsync(ct).ConfigureAwait(false);
+            if (state is null or "STOPPED") { return; }
+            if (state is not ("RUNNING" or "PAUSED")) { throw new InvalidOperationException("Puddle Jumper could not be asked to read its old settings again."); }
+            ScResult asked = await op.Sc.RunAsync(SnowflakeServiceCommands.ParamChange(op.Service), ct).ConfigureAwait(false);
+            if (!asked.Ok)
+            {
+                if (await SettledAsync(ct).ConfigureAwait(false) is null or "STOPPED") { return; }   // it ended meanwhile: the next start reads the old ones
+                throw new InvalidOperationException($"asking Puddle Jumper to read its old settings again failed (sc.exe said {asked.ExitCode}).");
+            }
+            int pid = await _service.ProcessIdAsync(op.Service, ct).ConfigureAwait(false);
+            // With no page to read, it was asked and nothing speaks against it. A page that shows other settings does.
+            if (await TookAsync(_oldBytes, _current, pid, ct).ConfigureAwait(false) == false) { throw new InvalidOperationException("Puddle Jumper did not show that it took its old settings again."); }
         }
 
         /// <summary>
@@ -313,7 +346,9 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
         private async Task Use(CancellationToken ct)
         {
             // Anybody signed in may have started it since it was seen stopped, and it may have read the settings from before the save. One started from now on reads the saved ones.
+            // After a reset such a start is refused at once: the wait may end only on settings that are known to be in use. Any other save waits for the program and asks it.
             if (_endsWait && !_running && changes.Enabled != false && await _service.StateAsync(op.Service, ct).ConfigureAwait(false) != "STOPPED") { throw new ElevatedRefusal(ElevatedWhy.ProxyBusy); }
+            if (!_running && _changed && changes.Enabled != false) { await LookAgainAsync(ct).ConfigureAwait(false); }
             if (changes.Enabled == false)
             {
                 _stopTried = true;   // before the call: a stop that fails part-way is put back by starting the proxy again
@@ -322,9 +357,10 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             }
             if (_running && (_changed || _endsWait))   // a wait ends only on settings the program is seen to have
             {
-                if (!await IsRunningOrPausedAsync(ct).ConfigureAwait(false)) { throw new InvalidOperationException("Puddle Jumper is no longer running."); }
+                // settled, as a program that starts held by a stop is up for a moment before it is paused
+                if (await SettledAsync(ct).ConfigureAwait(false) is not ("RUNNING" or "PAUSED")) { throw new InvalidOperationException("Puddle Jumper is no longer running."); }
                 await _service.RunAsync(SnowflakeServiceCommands.ParamChange(op.Service), "asking Puddle Jumper to read its settings again", ct).ConfigureAwait(false);
-                if (!await TookAsync(ct).ConfigureAwait(false)) { throw new InvalidOperationException("Puddle Jumper did not show that it took the new settings."); }
+                if (await TookAsync(Saved, _new, _pid, ct).ConfigureAwait(false) != true) { throw new InvalidOperationException("Puddle Jumper did not show that it took the new settings."); }
                 if (await _service.ProcessIdAsync(op.Service, ct).ConfigureAwait(false) != _pid) { throw new InvalidOperationException("Puddle Jumper restarted, which it should not have."); }
                 await HandOverLimitAsync(ct).ConfigureAwait(false);
             }
@@ -384,22 +420,25 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or TimeoutException) { return " It could not be left paused."; }   // the reason before it stays first
         }
 
-        private async Task<bool> TookAsync(CancellationToken ct)
+        /// <summary>
+        /// Whether the program's status page shows that it has these settings, within <see cref="TakeLimit"/>, or twice that when the page is slow to answer; null when no page answered at all.
+        /// </summary>
+        private async Task<bool?> TookAsync(byte[] bytes, SnowflakeSettings settings, int pid, CancellationToken ct)
         {
-            string wantSha = SnowflakeLayout.Sha256(Saved);
-            for (TimeSpan waited = TimeSpan.Zero; waited < TakeLimit; waited += TimeSpan.FromSeconds(1))
+            string wantSha = SnowflakeLayout.Sha256(bytes);
+            bool answered = false;
+            long began = Stopwatch.GetTimestamp();
+            for (TimeSpan waited = TimeSpan.Zero; waited < TakeLimit && Stopwatch.GetElapsedTime(began) < 2 * TakeLimit; waited += TimeSpan.FromSeconds(1))
             {
                 await op.WaitAsync(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
-                SnowflakeReading? reading = await op.Status.ReadAsync(_new.MetricsPort, _pid, ct).ConfigureAwait(false);
+                SnowflakeReading? reading = await op.Status.ReadAsync(settings.MetricsPort, pid, ct).ConfigureAwait(false);
+                answered |= reading is not null;
                 if (reading is null || !string.Equals(reading.SettingsSha256, wantSha, StringComparison.Ordinal)) { continue; }
-                if (_new.CapGB != _current.CapGB && reading.CapKB != (long)_new.CapGB * 1_000_000) { continue; }   // KB means 1000 bytes (docs/proxy-host-facts.md)
+                if (_new.CapGB != _current.CapGB && reading.CapKB != (long)settings.CapGB * 1_000_000) { continue; }   // KB means 1000 bytes (docs/proxy-host-facts.md)
                 return true;
             }
-            return false;
+            return answered ? false : null;
         }
-
-        private async Task<bool> IsRunningOrPausedAsync(CancellationToken ct) =>
-            await _service.StateAsync(op.Service, ct).ConfigureAwait(false) is "RUNNING" or "PAUSED";
     }
 
     private IServiceManager Sc => sc;

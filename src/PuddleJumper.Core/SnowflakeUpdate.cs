@@ -374,7 +374,12 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
 
         private async Task UndoStop(CancellationToken ct)
         {
-            if (_openedToSomeone) { op.Files.ProtectFolders(op.Root, ServiceIdentity.Sid(op.Service), null); }
+            try { if (_openedToSomeone) { op.Files.ProtectFolders(op.Root, ServiceIdentity.Sid(op.Service), null); } }
+            finally { await StartAgainAsync(ct).ConfigureAwait(false); }   // a file that cannot be closed does not leave sharing off
+        }
+
+        private async Task StartAgainAsync(CancellationToken ct)
+        {
             if (!_stopTried) { return; }
             // For the setup program and for Start sharing: sharing the person had stopped is left not running, not started and then paused. The program going back
             // may be one that shares as soon as it starts. Start sharing starts it.

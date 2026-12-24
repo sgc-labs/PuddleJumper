@@ -3,6 +3,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.NetworkInformation;
+using System.Runtime.ExceptionServices;
 using System.Security;
 using System.Security.AccessControl;
 using System.Text;
@@ -364,32 +365,72 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     }
 
     /// <inheritdoc />
-    public void ProtectFolders(string root, string serviceSid, string? userSid)
+    /// <summary>How many failures <see cref="ProtectFolders(string, string, string?)"/> goes past before it leaves the files that are left.</summary>
+    private const int FailuresGonePast = 5;
+
+    public void ProtectFolders(string root, string serviceSid, string? userSid) => ProtectFolders(root, serviceSid, userSid, before: null);
+
+    /// <summary>
+    /// Both folders get their permissions first, so nothing a file does leaves one open. What fails is gone past, and thrown once everything else has its own.
+    /// After <see cref="FailuresGonePast"/> of them no more files are tried: the sharing program can write in its data folder, and each file it holds costs a second.
+    /// </summary>
+    /// <param name="before">For tests: called with the name of the folder ("" for the proxy's own) or file about to be done.</param>
+    internal static void ProtectFolders(string root, string serviceSid, string? userSid, Action<string>? before)
     {
         byte[] rootSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.RootSddl(serviceSid, userSid));
         byte[] dataSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.DataSddl(serviceSid, userSid));
         SafeFs.EnablePrivileges();
         using SafeNode folder = SafeFs.OpenRoot(root, directory: true, SafeAccess.SetSecurity);
-        // The data folder's permissions are its own (protected), so the folder's change below does not reach it or the files in it.
-        using (SafeNode data = SafeFs.OpenChild(folder, "data", directory: true, SafeAccess.SetSecurity))
+        ExceptionDispatchInfo? failed = null;
+        int failures = 0;
+        SafeNode? data = null;
+        try
         {
-            Protect(data, dataSecurity, SnowflakeLayoutRights.DataFileDacl(serviceSid, userSid));
-        }
-        Protect(folder, rootSecurity, SnowflakeLayoutRights.RootFileDacl(serviceSid, userSid));
-
-        static void Protect(SafeNode node, byte[] security, string fileRights)
-        {
-            SafeFs.SetSecurity(node, security);   // first, so a file made from here on starts with the new ones
-            foreach (SafeEntry entry in SafeFs.ListChildren(node))
+            Try(string.Empty, () => SafeFs.SetSecurity(folder, rootSecurity));   // before the files, so a file made from here on starts with the new ones
+            // The data folder's permissions are its own (protected), so the folder's change does not reach it or the files in it.
+            Try("data", () =>
             {
+                data = SafeFs.OpenChild(folder, "data", directory: true, SafeAccess.SetSecurity);
+                SafeFs.SetSecurity(data, dataSecurity);
+            });
+            Files(folder, SnowflakeLayoutRights.RootFileDacl(serviceSid, userSid));
+            if (data is not null) { Files(data, SnowflakeLayoutRights.DataFileDacl(serviceSid, userSid)); }
+        }
+        finally { data?.Dispose(); }
+        failed?.Throw();
+
+        void Files(SafeNode node, string fileRights)
+        {
+            IReadOnlyList<SafeEntry> entries = [];
+            Try("*", () => entries = [.. SafeFs.ListChildren(node)]);
+            foreach (SafeEntry entry in entries)
+            {
+                if (failures > FailuresGonePast) { return; }
                 if (entry.IsDirectory || entry.IsLink) { continue; }   // the data folder has its own; the program makes no other folder or link
-                try
+                Try(entry.Name, () =>
                 {
-                    // Opened for its permissions only, which another program holding the file open cannot prevent.
-                    using SafeNode file = SafeFs.OpenChild(node, entry.Name, directory: false, SafeAccess.SetSecurity);
-                    if (WithFolderRights(SafeFs.GetSecurity(file), fileRights) is { } changed) { SafeFs.SetSecurity(file, changed); }
-                }
-                catch (Exception e) when (SafeFs.IsNotThere(e)) { }   // gone since the list (the program writes its totals, and the app its settings, through a temporary file)
+                    try
+                    {
+                        // Opened for its permissions only, which another program holding the file open cannot prevent.
+                        using SafeNode file = SafeFs.OpenChild(node, entry.Name, directory: false, SafeAccess.SetSecurity);
+                        if (WithFolderRights(SafeFs.GetSecurity(file), fileRights) is { } changed) { SafeFs.SetSecurity(file, changed); }
+                    }
+                    catch (Exception e) when (SafeFs.IsNotThere(e)) { }   // gone since the list (the program writes its totals, and the app its settings, through a temporary file)
+                });
+            }
+        }
+
+        void Try(string name, Action step)
+        {
+            try
+            {
+                before?.Invoke(name);
+                step();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                failed ??= ExceptionDispatchInfo.Capture(e);
+                failures++;
             }
         }
     }

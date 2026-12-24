@@ -546,6 +546,35 @@ public sealed class SnowflakeWindowsTests
         Assert.Equal(before, Dacl(own.GetAccessControl()));
     }
 
+    /// <summary>One file, or one of the two folders, that fails leaves nothing else open, and the failure is still told.</summary>
+    [ElevatedFact]
+    public void WhatFailsWhileTheFoldersAreClosedLeavesNothingElseOpen()
+    {
+        foreach (string fails in new[] { "", "data", "*", "state.json", SnowflakeLayout.ConfName })
+        {
+            using TestFolder temp = new();
+            DirectoryInfo root = new(temp.Path);
+            DirectorySecurity open = new();
+            open.SetSecurityDescriptorSddlForm($"D:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;{ServiceSid})(A;OICI;0x1200a9;;;BU)", AccessControlSections.Access);
+            root.SetAccessControl(open);
+            DirectoryInfo data = new(DataFolderFor(temp, "data", DataSddlOf090, ServiceSid));
+            FileInfo totals = new(Path.Combine(data.FullName, "state.json")), conf = new(Path.Combine(root.FullName, SnowflakeLayout.ConfName));
+            File.WriteAllText(totals.FullName, "{}");
+            File.WriteAllText(conf.FullName, "port 12345");
+            FileInfo later = new(Path.Combine(data.FullName, "z.json"));   // after the one that fails, in the same folder
+            File.WriteAllText(later.FullName, "{}");
+
+            IOException told = Assert.Throws<IOException>(() => ProxyFolder.ProtectFolders(temp.Path, ServiceSid, Me, name => { if (name == fails) { throw new IOException("failed at " + name); } }));
+
+            Assert.Equal("failed at " + fails, told.Message);
+            Assert.Equal(fails.Length == 0, Who(root.GetAccessControl()).Contains(Users));
+            Assert.Equal(fails == "data", Who(data.GetAccessControl()).Contains(Users));
+            if (fails == "state.json") { Assert.DoesNotContain(Users, Who(later.GetAccessControl())); }
+            if (fails is "data" or "state.json") { Assert.DoesNotContain(Users, Who(conf.GetAccessControl())); }
+            if (fails == SnowflakeLayout.ConfName) { Assert.DoesNotContain(Users, Who(totals.GetAccessControl())); }
+        }
+    }
+
     private static string Me => System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
 
     private const string Users = "S-1-5-32-545";   // the group of every account on the PC

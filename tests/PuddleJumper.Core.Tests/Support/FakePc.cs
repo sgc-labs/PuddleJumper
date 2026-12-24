@@ -199,8 +199,15 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
                 if (StartThrowsAfterStarting is { } thrown) { throw thrown; }
                 return Task.FromResult(new ScResult(0, "started"));
             case "control":
+                Asking?.Invoke();
                 if (ServiceState is not ("RUNNING" or "PAUSED")) { return Task.FromResult(new ScResult(1062, "The service has not been started.")); }
                 if (!IgnoreReload) { TakeConf(); }
+                if (StartsAgainOnReload is { } queries)
+                {
+                    StartsAgainOnReload = null;
+                    Pid++;
+                    Settling("START_PENDING", queries, "RUNNING");
+                }
                 if (RestartOnReload) { Pid++; }
                 return Task.FromResult(new ScResult(0, "ok"));
             case "pause":
@@ -288,7 +295,14 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     /// <summary>What <see cref="ProtectFolders"/> was last asked for, or null when it never was.</summary>
     public (string Root, string ServiceSid, string? UserSid)? FoldersProtected { get; set; }
 
-    public void ProtectFolders(string root, string serviceSid, string? userSid) => (FoldersProtected, FolderReaderSid) = ((root, serviceSid, userSid), userSid);
+    public void ProtectFolders(string root, string serviceSid, string? userSid)
+    {
+        (FoldersProtected, FolderReaderSid) = ((root, serviceSid, userSid), userSid);
+        if (ClosingFoldersFails && userSid is null) { throw new IOException("a file is held"); }
+    }
+
+    /// <summary>One file cannot be given its permissions when the folders are closed to everybody.</summary>
+    public bool ClosingFoldersFails { get; set; }
 
     /// <summary>Windows gives an error when the folder's permissions are asked for.</summary>
     public bool FolderRulesNotRead { get; set; }
@@ -394,6 +408,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     public void Write(string root, byte[] bytes)
     {
         Log.Add("conf write");
+        ConfWriting?.Invoke();
         if (ConfWriteFails) { throw new IOException("locked"); }
         Folder![SnowflakeLayout.ConfName] = bytes;
         if (ConfWriteFailsAfter) { ConfWriteFailsAfter = false; throw new IOException("not the file that was written"); }
@@ -416,7 +431,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     {
         Log.Add("status read");
         StatusAskedForPids.Add(processId);
-        return Task.FromResult<SnowflakeReading?>(ServiceState is "RUNNING" or "PAUSED" ? new SnowflakeReading { State = ServiceState == "PAUSED" ? ProxyState.PausedByUser : ProxyState.Running, SettingsSha256 = TookSha, CapKB = TookCapKB, RateMbit = SaysNoRate ? null : TookRateMbit } : null);
+        return Task.FromResult<SnowflakeReading?>(ServiceState is "RUNNING" or "PAUSED" && processId == Pid && !NoPage ? new SnowflakeReading { State = ServiceState == "PAUSED" ? ProxyState.PausedByUser : ProxyState.Running, SettingsSha256 = TookSha, CapKB = TookCapKB, RateMbit = SaysNoRate ? null : TookRateMbit } : null);
     }
 
     /// <summary>A program from before the speed limit was its own does not start with settings that have the line.</summary>

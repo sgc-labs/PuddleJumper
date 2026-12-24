@@ -171,6 +171,112 @@ public sealed class SnowflakeSettingsChangeTests
         Assert.Equal("STOPPED", pc.ServiceState);
     }
 
+    /// <summary>
+    /// Sharing that starts between the look at the service and the write has read the old settings, with their data limit. The save asks it to read them again and is done only when it has.
+    /// </summary>
+    [Theory]
+    [InlineData(1, "RUNNING", false)]
+    [InlineData(3, "RUNNING", false)]
+    [InlineData(3, "PAUSED", false)]
+    [InlineData(3, "RUNNING", true)]   // the save turns it on too, and it is on already, with the old settings
+    public async Task AStartThatCameJustBeforeTheWriteTakesTheNewSettings(int queries, string end, bool turnsOn)
+    {
+        FakePc pc = await StoppedAsync();
+        pc.ConfWriting = () => pc.StartedElsewhere(queries, end);
+        ElevatedResult r = await (turnsOn ? RunAsync(pc, ("capGB", 5), ("enabled", true)) : RunAsync(pc, ("capGB", 5)));
+        Assert.True(r.Done, r.Reason);
+        Assert.Equal((5, 5_000_000L), (Conf(pc).CapGB, pc.TookCapKB));
+        Assert.Equal(SnowflakeLayout.Sha256(pc.Folder![SnowflakeLayout.ConfName]), pc.TookSha);
+        Assert.Equal(end, pc.ServiceState);
+        Assert.DoesNotContain("sc start", pc.Log);
+    }
+
+    [Fact]
+    public async Task ASaveFailsWhenTheServiceWentWhileItWasWritten()
+    {
+        FakePc pc = await StoppedAsync();
+        byte[] old = pc.Folder![SnowflakeLayout.ConfName];
+        pc.ConfWriting = () => pc.ServiceState = null;
+        Assert.False((await RunAsync(pc, ("capGB", 5))).Done);
+        Assert.Equal(old, pc.Folder[SnowflakeLayout.ConfName]);
+    }
+
+    /// <summary>With no status page nobody sees what the program has: the save fails, and the old settings are back and asked for, which nothing speaks against.</summary>
+    [Fact]
+    public async Task WithNoStatusPageTheSaveFailsAndIsUndone()
+    {
+        FakePc pc = await WithProxyAsync();
+        byte[] old = pc.Folder![SnowflakeLayout.ConfName];
+        pc.NoPage = true;
+        ElevatedResult r = await RunAsync(pc, ("capacity", 25));
+        Assert.Equal((false, true), (r.Done, r.Undone));
+        Assert.Equal(old, pc.Folder[SnowflakeLayout.ConfName]);
+        Assert.Equal(SnowflakeLayout.Sha256(old), pc.TookSha);
+    }
+
+    /// <summary>One that does not take them, or is not up in time to be asked, fails the save, and the old settings are back.</summary>
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(0, false)]
+    public async Task ASaveIsNotDoneWhileAProgramThatJustStartedHasTheOldSettings(int queries, bool undone)
+    {
+        FakePc pc = await StoppedAsync();
+        byte[] old = pc.Folder![SnowflakeLayout.ConfName];
+        pc.IgnoreReload = true;
+        pc.ConfWriting = () => { pc.ConfWriting = null; pc.StartedElsewhere(queries); };
+        ElevatedResult r = await RunAsync(pc, ("capGB", 5));
+        Assert.Equal((false, undone), (r.Done, r.Undone));   // still on its way at the end, it cannot be asked, and nobody says that all is as it was
+        Assert.Equal(old, pc.Folder[SnowflakeLayout.ConfName]);
+    }
+
+    /// <summary>The program read the new settings and was starting again when the save failed: it is waited for and asked to read the old ones, or it would keep a higher limit.</summary>
+    [Fact]
+    public async Task AnUndoneSaveIsTakenBackFromAProgramThatIsStarting()
+    {
+        FakePc pc = await WithProxyAsync();
+        byte[] old = pc.Folder![SnowflakeLayout.ConfName];
+        pc.StartsAgainOnReload = 2;
+        ElevatedResult r = await RunAsync(pc, ("capacity", 25));
+        Assert.Equal((false, true), (r.Done, r.Undone));
+        Assert.Equal(old, pc.Folder[SnowflakeLayout.ConfName]);
+        Assert.Equal(SnowflakeLayout.Sha256(old), pc.TookSha);
+        Assert.Equal(pc.Pid, pc.StatusAskedForPids[^1]);   // the page is the new program's, not the one that ended
+    }
+
+    /// <summary>Somebody stops sharing just as it is to be asked for its old settings: nothing has the new ones, so all is as it was.</summary>
+    [Fact]
+    public async Task AProgramThatEndsBeforeItIsAskedForItsOldSettingsLeavesNothingToPutBack()
+    {
+        FakePc pc = await WithProxyAsync();
+        byte[] old = pc.Folder![SnowflakeLayout.ConfName];
+        pc.IgnoreReload = true;
+        pc.Asking = () => pc.Asking = () => pc.ServiceState = "STOPPED";   // the second time
+        ElevatedResult r = await RunAsync(pc, ("capacity", 25));
+        Assert.Equal((false, true), (r.Done, r.Undone));
+        Assert.Equal(old, pc.Folder[SnowflakeLayout.ConfName]);
+    }
+
+    /// <summary>A program that does not show the old settings again may still have the new ones, so nobody says that nothing was changed.</summary>
+    [Fact]
+    public async Task AnUndoTheProgramDoesNotTakeIsNotCalledDone()
+    {
+        FakePc pc = await WithProxyAsync();
+        byte[] old = pc.Folder![SnowflakeLayout.ConfName];
+        pc.RestartOnReload = true;
+        pc.ConfWriting = () => pc.ConfWriting = () => pc.IgnoreReload = true;   // from the second write on
+        ElevatedResult r = await RunAsync(pc, ("capacity", 25));
+        Assert.Equal((false, false), (r.Done, r.Undone));
+        Assert.Equal(old, pc.Folder[SnowflakeLayout.ConfName]);
+    }
+
+    private static async Task<FakePc> StoppedAsync()
+    {
+        FakePc pc = await WithProxyAsync();
+        _ = await pc.RunAsync(SnowflakeServiceCommands.Stop(Service), CancellationToken.None);
+        pc.Log.Clear();
+        return pc;
+    }
+
     [Fact]
     public async Task AnIgnoredReloadPutsTheOldFileBack()
     {

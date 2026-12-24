@@ -441,6 +441,19 @@ public sealed class SnowflakeInstallTests
         Assert.DoesNotContain("sc sidtype", pc.Log);
     }
 
+    /// <summary>A failed run closes the folders it opened to one person again. A file it cannot close then does not leave sharing off, and the run says that not all was put back.</summary>
+    [Fact]
+    public async Task SharingIsOnAgainAlsoWhenTheFoldersCannotAllBeClosedAgain()
+    {
+        FakePc pc = await WithEarlierSetUpAsync();
+        NameNobody(pc);
+        (pc.BrokenProgram, pc.ClosingFoldersFails) = (FakePc.ExeBytes, true);
+        ElevatedResult r = await RunAsync(pc, Other);
+        Assert.Equal((false, false), (r.Done, r.Undone));
+        Assert.Equal((Root, ServiceIdentity.Sid(Service), (string?)null), pc.FoldersProtected);
+        Assert.Equal(("RUNNING", true), (pc.ServiceState, OldProgram.AsSpan().SequenceEqual(pc.ProgramInUse)));
+    }
+
     /// <summary>Neither the service's rules nor the folder's say whose sharing it is.</summary>
     private static void NameNobody(FakePc pc)
     {
