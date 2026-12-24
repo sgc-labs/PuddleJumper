@@ -30,14 +30,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\check.ps1 -Ps -Publish
 
 It must print only PASS.
 
-Then the tests that need an administrator, with one Windows permission prompt:
+Then the tests that need an administrator, in a throwaway virtual machine or on a spare PC, with one Windows permission prompt:
 
 ```powershell
 sc.exe query SgcSnowflake
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\Run-ElevatedTests.ps1
 ```
 
-- The first command must say the service does not exist (error 1060). With sharing on the PC, or without the proxy program from step 1, the lifecycle test is skipped, and a run that says "Skipped" for it has not covered it.
+- The first command must say the service does not exist (error 1060). With sharing on that PC, or without the proxy program from step 1, the lifecycle test is skipped, and a run that says "Skipped" for it has not covered it.
 - The lifecycle test makes a throwaway service with the real proxy program for a minute or two, which contacts the Tor Project's servers. It never touches Tor or real sharing, and puts everything back.
 - Results are in `tests\elevated-results.txt` (not committed). Any failure stops the release and goes in an issue.
 
@@ -114,7 +114,7 @@ Never restart a real Tor bridge or relay for these checks.
 ## 10. The checksums and Defender
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -Command "& .\tools\Get-ReleaseSums.ps1 -Setup dist\PuddleJumper\releases\PuddleJumperSetup-0.9.3.exe -Also LICENSE,THIRD-PARTY-NOTICES.md -Out SHA256SUMS.txt"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& .\tools\Get-ReleaseSums.ps1 -Setup dist\PuddleJumper\releases\PuddleJumperSetup-0.9.3.exe -Also LICENSE,THIRD-PARTY-NOTICES.md -Out dist\PuddleJumper\SHA256SUMS.txt"
 ```
 
 The script takes each file out of the setup program itself, without installing it, so the list is of what the setup program puts on a PC:
@@ -133,7 +133,11 @@ The setup program's value goes into the copy of the text that is published (step
 
 ## 11. Tag and publish
 
-Before the tag, make and check every file. From the moment the tag is pushed, GitHub's feed lists it, and every copy since 0.9.1 can say that version is out. Nobody can move or delete the tag. So go from the tag to the published release in one sitting; if that fails, the way out is the next version.
+**Before the tag:** every file is made, Defender has checked the setup program and all that came out of it (step 10), the gate has passed (step 9), and the page's text is ready (below).
+
+**Between the tag and the publish:** only what needs the files GitHub gives back. They are compared with `SHA256SUMS.txt`, and step 12 is done with them.
+
+From the moment the tag is pushed, GitHub's feed lists it, and every copy since 0.9.1 can say that version is out. Nobody can move or delete the tag. So go from the tag to the published release in one sitting; if that fails, the way out is the next version.
 
 First cut the page's text out of the notes. Only the lines between the two rules are published:
 
@@ -151,14 +155,16 @@ Then, on the pushed `main` commit:
 powershell -NoProfile -ExecutionPolicy Bypass -File lib\sgc-shared\tools\Start-ReleaseAttestation.ps1 -Repo . -Installer dist\PuddleJumper\releases\PuddleJumperSetup-0.9.3.exe
 git tag -s puddle-jumper-v0.9.3 -m "Puddle Jumper 0.9.3"
 git push origin puddle-jumper-v0.9.3
-gh release create puddle-jumper-v0.9.3 --draft --prerelease --title "Puddle Jumper 0.9.3" --notes-file dist\PuddleJumper\release-text-0.9.3.md dist\PuddleJumper\releases\PuddleJumperSetup-0.9.3.exe SHA256SUMS.txt LICENSE THIRD-PARTY-NOTICES.md
+gh release create puddle-jumper-v0.9.3 --draft --prerelease --title "Puddle Jumper 0.9.3" --notes-file dist\PuddleJumper\release-text-0.9.3.md dist\PuddleJumper\releases\PuddleJumperSetup-0.9.3.exe dist\PuddleJumper\SHA256SUMS.txt LICENSE THIRD-PARTY-NOTICES.md
 gh release download puddle-jumper-v0.9.3 --dir dist\PuddleJumper\draft-check
 gh release edit puddle-jumper-v0.9.3 --draft=false
 gh release verify puddle-jumper-v0.9.3
+gh release verify-asset puddle-jumper-v0.9.3 dist\PuddleJumper\draft-check\PuddleJumperSetup-0.9.3.exe
 ```
 
 - The first line runs the whole local gate, then starts the `audit` check on GitHub that the tag rule asks for. Never start that workflow by hand: such a run is not accepted.
-- Between the download and the publish, compare every file with `SHA256SUMS.txt`, and do step 12.
+- Stop after the download: compare every file with `SHA256SUMS.txt`, and do step 12. Then publish.
+- The last two lines check the published release, and that a downloaded file is the one in it.
 
 ## 12. Check the draft's files
 
