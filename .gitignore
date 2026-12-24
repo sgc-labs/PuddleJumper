@@ -6,6 +6,8 @@
 !/.gitignore
 !/.gitattributes
 !/.editorconfig
+# where packages may come from
+!/nuget.config
 !/docs/
 !/docs/
 !/.github/
@@ -33,6 +35,7 @@
 !/installer/Package.wxs
 !/installer/Bundle.wxs
 !/installer/PuddleJumper.Package.wixproj
+!/installer/packages.PuddleJumper.Package.lock.json
 !/installer/PuddleJumper.Bundle.wixproj
 
 !/tools/
