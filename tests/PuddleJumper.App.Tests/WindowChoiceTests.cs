@@ -69,6 +69,25 @@ public sealed class WindowChoiceTests
         w.Close();
     });
 
+    [Fact]
+    public void AWriteThatWorksIsSeenAtOnce() => Sta.Run(() =>
+    {
+        Action<string, int>? before = WindowChoice.TestWrite;
+        try
+        {
+            WindowChoice.TestWrite = (_, _) => { };
+            WindowChoice.WriteTheme(ThemeChoice.Dark);
+            WindowChoice.WriteOnTop(true);
+            Assert.Equal((ThemeChoice.Dark, true), (AppLook.Theme, AppLook.OnTop));
+        }
+        finally
+        {
+            AppLook.UseTheme(ThemeChoice.SameAsWindows);
+            AppLook.KeepOnTop(false);
+            WindowChoice.TestWrite = before;
+        }
+    });
+
     /// <summary>The kept choice is written first and put to work after, so one that Windows refuses changes nothing on screen.</summary>
     [Fact]
     public void ARefusedWriteChangesNothingOnScreen() => Sta.Run(() =>

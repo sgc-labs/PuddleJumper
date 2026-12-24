@@ -41,7 +41,9 @@ public sealed partial class SettingsWindowTests
         Looks.ShowOutOfSight(w);
         Assert.True(w.AReset.IsVisible);
         Assert.Equal("Settings were reset. Check the data limit, then press Save.", w.AResetText.Text);
-        Assert.True(Sta.Until(() => said.Contains(w.AResetText)));   // said as the window opens: the keyboard is below it
+        Assert.DoesNotContain(w.AResetText, said);   // a screen reader would drop it here: it says the window's name
+        Assert.True(Sta.Until(() => said.Contains(w.AResetText)));   // the keyboard is below it
+        Assert.False(w.AResetWait.IsVisible);
         Assert.False(InsideScroller(w.AReset));
         Assert.Same(w.ALimitMonth, Looks.Focused(w));
         Assert.True(w.ASave.IsEnabled);
@@ -164,6 +166,38 @@ public sealed partial class SettingsWindowTests
         w.ReadSharingProgram = _ => new TaskCompletionSource<SharingProgramState>().Task;
         Looks.ShowOutOfSight(w);
         Assert.True(w.ASave.IsEnabled);
+        w.Close();
+    });
+
+    /// <summary>The file can still hold a limit that this account may not read, and the save sends every value shown.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AfterAResetTheNoteSaysWhenTheSettingsShownAreNotTheSavedOnes(bool unseen) => Sta.Run(() =>
+    {
+        SettingsWindow w = Make(new Probe());
+        w.NotTheSavedOnes = unseen;
+        w.AfterReset();
+        Assert.Equal(unseen ? "This account cannot see the saved settings. Check these, then press Save to replace them." : SettingsWindow.AfterResetText, w.AResetText.Text);
+    });
+
+    [Fact]
+    public void WhileSaveWaitsForTheLimitsTheNoteSaysWhy() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        TaskCompletionSource<int?> speed = new();
+        SettingsWindow w = AfterReset(new Probe(), speed: null);
+        w.ReadSpeed = () => speed.Task;
+        List<UIElement> said = [];
+        using IDisposable watch = LiveRegion.Watch(said);
+        Looks.ShowOutOfSight(w);
+        Assert.False(w.ASave.IsEnabled || w.AResetWait.IsVisible);   // nothing is said of a wait of a moment
+        Assert.True(Sta.Until(() => w.AResetWait.IsVisible));
+        Assert.Equal("Save works once the limits are read.", w.AResetWait.Text);
+        Assert.Contains(w.AResetWait, said);
+        speed.SetResult(null);
+        Assert.True(Sta.Until(() => w.ASave.IsEnabled));
+        Assert.False(w.AResetWait.IsVisible);
         w.Close();
     });
 

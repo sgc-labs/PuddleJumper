@@ -152,7 +152,11 @@ public partial class SettingsWindow : Window
         bool countriesShown = ShowCountriesCard;   // as it is when the window is made
         if (!countriesShown) { ACountriesTitle.Visibility = ACountriesCard.Visibility = Visibility.Collapsed; }   // hidden for now (#249): the card, its button and its confirm stay in the code, and nothing here looks at the lists
         Loaded += async (_, _) => await Task.WhenAll(CheckProgramAsync(), countriesShown ? LoadCountriesAsync() : Task.CompletedTask, LookAtLimitsAsync());
-        Loaded += (_, _) => { if (ResetLeads) { LiveRegion.Say(AResetText, AfterResetText, always: true); } };   // the keyboard starts on a switch below it
+        Loaded += async (_, _) =>   // the keyboard starts on a switch below the note
+        {
+            await Task.Delay(SayResetAfter);
+            if (ResetLeads && IsVisible) { LiveRegion.Announce(AResetText); }
+        };
         Closed += (_, _) =>
         {
             StopPermissionTimer();
@@ -204,6 +208,18 @@ public partial class SettingsWindow : Window
     /// <summary>Said at the top after a settings reset, until the settings are saved.</summary>
     internal const string AfterResetText = "Settings were reset. Check the data limit, then press Save.";
 
+    /// <summary>Said there instead where the settings shown are not the saved ones (<see cref="NotTheSavedOnes"/>): that save sends every one of them.</summary>
+    internal const string AfterResetUnseenText = "This account cannot see the saved settings. Check these, then press Save to replace them.";
+
+    /// <summary>Said under it while Save waits for the looks at the limits.</summary>
+    internal const string SaveWaitsText = "Save works once the limits are read.";
+
+    /// <summary>How long after the window opens the note is said: a screen reader drops what it is saying as a window comes to the front.</summary>
+    internal static readonly TimeSpan SayResetAfter = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>How long Save waits before the window says why.</summary>
+    internal static readonly TimeSpan SayWaitAfter = TimeSpan.FromSeconds(1);
+
     /// <summary>
     /// Sets up the window for the save that sharing waits for after a settings reset, before it is shown: the note says what to look at, the keyboard starts there, and Save counts with
     /// nothing changed, because every setting shown is sent. An account that cannot save them sees the window as it always does.
@@ -212,12 +228,12 @@ public partial class SettingsWindow : Window
     {
         if (_standard) { return; }
         _form.AfterReset = true;
-        AResetText.Text = AfterResetText;
+        AResetText.Text = NotTheSavedOnes ? AfterResetUnseenText : AfterResetText;
         AReset.Visibility = ReplacedLeads ? Visibility.Collapsed : Visibility.Visible;
         FocusManager.SetFocusedElement(this, ALimitMonth);
     }
 
-    /// <summary>True where this account cannot read the saved settings, and the window shows the ones a reset leaves.</summary>
+    /// <summary>True where this account cannot read the saved settings, and the window shows the ones a reset leaves. Set before <see cref="AfterReset"/>.</summary>
     internal bool NotTheSavedOnes { get; set; }
 
     /// <summary>True while the note about the reset is there.</summary>
@@ -258,13 +274,27 @@ public partial class SettingsWindow : Window
     {
         _limitsCome = true;
         if (SaveWaits) { ASave.IsEnabled = ADeleteLogs.IsEnabled = false; }
-        await Task.WhenAll(CheckSharingAsync(), LookAtSpeedAsync());
+        Task looks = Task.WhenAll(CheckSharingAsync(), LookAtSpeedAsync());
+        if (SaveWaits && !looks.IsCompleted) { await SayWhySaveWaitsAsync(looks); }
+        await looks;
         _limitsCome = false;
+        AResetWait.Visibility = Visibility.Collapsed;
         if (!_closed.IsCancellationRequested && _form.AfterReset)
         {
             Sync();
             _ = ShowFieldErrors();
         }
+    }
+
+    private async Task SayWhySaveWaitsAsync(Task looks)
+    {
+        using CancellationTokenSource timer = new();
+        if (await Task.WhenAny(looks, Task.Delay(SayWaitAfter, timer.Token)) != looks && ResetLeads)
+        {
+            AResetWait.Visibility = Visibility.Visible;
+            LiveRegion.Say(AResetWait, SaveWaitsText, always: true);
+        }
+        await timer.CancelAsync();
     }
 
     private async Task LookAtSpeedAsync()

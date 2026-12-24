@@ -155,6 +155,23 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
         }
     });
 
+    /// <summary>The longest note after a reset, with the line under it, at the largest text on a screen that is low as well.</summary>
+    [Fact]
+    public void TheNoteAfterAResetLeavesRoomForTheChoicesOnALowScreen() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        using IDisposable size = TextScale.Force(225);
+        using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 1366, 480));
+        PjSettings w = new(Now, null);
+        w.NotTheSavedOnes = true;
+        w.AfterReset();
+        w.AResetWait.Text = PjSettings.SaveWaitsText;
+        w.AResetWait.Visibility = Visibility.Visible;
+        ShowAtItsSmallest(w, BrandMode.Light);
+        CheckWhole(w, "225% text, 480 high, after a reset");
+        w.Close();
+    });
+
     /// <summary>
     /// Every row of Settings' cards is one height at every text size: a row with only a switch (Pause on battery, Open Puddle Jumper when I sign in to Windows) is as tall as one that ends in a number box
     /// and the "i", because the switch and the box keep their smallest height in step with the text (TextScale.MinHeight).

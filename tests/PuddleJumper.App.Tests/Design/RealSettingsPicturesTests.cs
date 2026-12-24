@@ -313,13 +313,15 @@ public sealed class RealSettingsPicturesTests
         foreach (int text in mode == BrandMode.Light ? (ReadOnlySpan<int>)[100, 150, 225] : [100])
         {
             using IDisposable size = TextScale.Force(text);
-            foreach (string which in (ReadOnlySpan<string>)["reset", "updated"])
+            foreach (string which in (ReadOnlySpan<string>)["reset", "unseen", "updated"])
             {
                 SettingsWindow w = Shown(mode, notesOpen: false, problem: false, signIn: true);
                 w.SizeToContent = System.Windows.SizeToContent.Manual;
                 w.Height = 662;
-                FrameworkElement notice = which == "reset" ? w.AReset : w.AStale;
-                if (which == "reset") { w.AfterReset(); }
+                FrameworkElement notice = which == "updated" ? w.AStale : w.AReset;
+                w.NotTheSavedOnes = which == "unseen";
+                if (which == "unseen") { (w.AResetWait.Text, w.AResetWait.Visibility) = (SettingsWindow.SaveWaitsText, System.Windows.Visibility.Visible); }
+                if (which != "updated") { w.AfterReset(); }
                 else { w.ShowUpdatedWhileOpen(replaced: true); }
                 w.UpdateLayout();
                 Assert.True(w.AScroll.ScrollableHeight > 100, "the choices do not scroll");

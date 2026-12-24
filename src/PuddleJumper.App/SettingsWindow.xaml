@@ -35,7 +35,11 @@
             </ContentControl>
             <!-- only after a settings reset, until they are saved: sharing waits for that save -->
             <ContentControl x:Name="AReset" Style="{DynamicResource Brand.Style.Notice}" Margin="28,16,28,12" Visibility="Collapsed">
-                <TextBlock x:Name="AResetText" Style="{DynamicResource Brand.Style.Text.Body}" AutomationProperties.LiveSetting="Polite" />
+                <StackPanel>
+                    <TextBlock x:Name="AResetText" Style="{DynamicResource Brand.Style.Text.Body}" AutomationProperties.LiveSetting="Polite" />
+                    <!-- only while Save has to wait and that takes more than a moment -->
+                    <TextBlock x:Name="AResetWait" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
+                </StackPanel>
             </ContentControl>
         </Grid>
 
