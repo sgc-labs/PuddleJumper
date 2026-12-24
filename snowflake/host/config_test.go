@@ -11,7 +11,7 @@ import (
 )
 
 func TestConfigValid(t *testing.T) {
-	c, err := ParseConfig([]byte("# Chappa'ai\r\nCapacity=20\r\nMetricsPort=9981\r\nCapGB=100\r\nCapDay=15\r\n" +
+	c, err := ParseConfig([]byte("# Puddle Jumper\r\nCapacity=20\r\nMetricsPort=9981\r\nCapGB=100\r\nCapDay=15\r\n" +
 		"PauseOnBattery=1\r\nGeoIP=geoip\r\nGeoIPv6=geoip6\r\nEnabled=0\r\n\r\n"))
 	if err != nil {
 		t.Fatal(err)
@@ -203,22 +203,21 @@ func TestConfigSizeLimit(t *testing.T) {
 	}
 }
 
-// Files as Chappa'ai writes them (New-SnowflakeConf, tools\ChappaaiSnowflake.ps1); tests\Test-Chappaai.ps1 checks
-// those bytes and this test that the host reads them as meant, so the two sides cannot drift apart.
-func TestConfigChappaaiWritten(t *testing.T) {
+// Files as Puddle Jumper writes them: its own tests (SnowflakeConfTests.cs) hold it to the same bytes.
+func TestConfigWrittenByTheApp(t *testing.T) {
 	for _, tc := range []struct {
 		file string
 		want Config
 	}{
-		{"chappaai-written.conf", Config{Capacity: 20, MetricsPort: 23456, CapGB: 100, CapDay: 15, PauseOnBattery: true,
+		{"app-written.conf", Config{Capacity: 20, MetricsPort: 23456, CapGB: 100, CapDay: 15, PauseOnBattery: true,
 			GeoIP: "geoip", GeoIPv6: "geoip6", Enabled: true, KeepLogs: true}},
-		{"chappaai-written-nologs.conf", Config{Capacity: 20, MetricsPort: 23456, CapGB: 100, CapDay: 15, PauseOnBattery: true,
+		{"app-written-nologs.conf", Config{Capacity: 20, MetricsPort: 23456, CapGB: 100, CapDay: 15, PauseOnBattery: true,
 			GeoIP: "geoip", GeoIPv6: "geoip6", Enabled: true, KeepLogs: false}},
-		{"chappaai-written-spread.conf", Config{Capacity: 10, MetricsPort: 20000, CapGB: 100, CapDay: 1, CapSpread: true,
+		{"app-written-spread.conf", Config{Capacity: 10, MetricsPort: 20000, CapGB: 100, CapDay: 1, CapSpread: true,
 			Enabled: true, KeepLogs: true}},
-		{"chappaai-written-metered.conf", Config{Capacity: 10, MetricsPort: 20000, CapDay: 1, PauseOnBattery: true,
+		{"app-written-metered.conf", Config{Capacity: 10, MetricsPort: 20000, CapDay: 1, PauseOnBattery: true,
 			PauseOnMetered: true, Enabled: true, KeepLogs: true}},
-		{"chappaai-written-testrun.conf", Config{Capacity: 0, MetricsPort: 1024, CapGB: 0, CapDay: 28, PauseOnBattery: false,
+		{"app-written-testrun.conf", Config{Capacity: 0, MetricsPort: 1024, CapGB: 0, CapDay: 28, PauseOnBattery: false,
 			Enabled: false, KeepLogs: true,
 			TestRun: true, Broker: "http://127.0.0.1:9/", Relay: "ws://127.0.0.1:9/", Stun: "stun:127.0.0.1:9",
 			NatProbe: "http://127.0.0.1:9/"}},

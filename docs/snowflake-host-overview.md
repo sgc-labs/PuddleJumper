@@ -118,7 +118,7 @@ cd snowflake\host
 go test -count=1 ./...
 ```
 
-The measurements in `verify_test.go` run only when `CHAPPAAI_SNOWFLAKE_VERIFY=1` is set, and take minutes. The soak run is described in `docs\dev\soak.md`.
+The measurements in `verify_test.go` run only when `SGC_SNOWFLAKE_VERIFY=1` is set, and take minutes. The soak run is described in `docs\dev\soak.md`.
 
 ## Taking an update
 

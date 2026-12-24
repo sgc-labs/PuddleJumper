@@ -283,12 +283,12 @@ func TestHostGeoIPTriesAgainAfterAFailedLoad(t *testing.T) {
 	}
 }
 
-// A measurement, not a check: CHAPPAAI_GEO_MEASURE=old|new|tuned go test -run TestMeasureGeoMemory -v
+// A measurement, not a check: SGC_SNOWFLAKE_GEO_MEASURE=old|new|tuned go test -run TestMeasureGeoMemory -v
 // reads the two real lists that way and prints the live heap and what the program holds from the system.
 func TestMeasureGeoMemory(t *testing.T) {
-	mode := os.Getenv("CHAPPAAI_GEO_MEASURE")
+	mode := os.Getenv("SGC_SNOWFLAKE_GEO_MEASURE")
 	if mode == "" {
-		t.Skip("a measurement, run with CHAPPAAI_GEO_MEASURE=old|new|tuned")
+		t.Skip("a measurement, run with SGC_SNOWFLAKE_GEO_MEASURE=old|new|tuned")
 	}
 	p4, p6 := realLists(t)
 	var keep any
@@ -324,7 +324,7 @@ func TestMeasureGeoMemory(t *testing.T) {
 		"HeapInuse %d MB HeapReleased %d MB Sys %d MB",
 		mode, took, (after.HeapAlloc-before.HeapAlloc)>>20, after.HeapSys>>20, after.Sys>>20, settled.HeapAlloc>>20,
 		settled.HeapInuse>>20, settled.HeapReleased>>20, settled.Sys>>20)
-	if s := os.Getenv("CHAPPAAI_GEO_HOLD"); s != "" {
+	if s := os.Getenv("SGC_SNOWFLAKE_GEO_HOLD"); s != "" {
 		n, _ := strconv.Atoi(s)
 		time.Sleep(time.Duration(n) * time.Second)
 	}

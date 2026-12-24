@@ -24,12 +24,12 @@ func TestCrashLog(t *testing.T) {
 	}
 	for run := 1; run <= 2; run++ {
 		cmd := exec.Command(os.Args[0], "-test.run=^TestCrashLogHelper$")
-		cmd.Env = append(os.Environ(), "CHAPPAAI_CRASH_HELPER="+path)
+		cmd.Env = append(os.Environ(), "SGC_SNOWFLAKE_CRASH_HELPER="+path)
 		out, err := cmd.CombinedOutput()
 		if err == nil {
 			t.Fatalf("run %d: the helper did not crash:\n%s", run, out)
 		}
-		if !strings.Contains(string(out), "panic: chappaai crash test") {
+		if !strings.Contains(string(out), "panic: planned crash test") {
 			t.Fatalf("run %d: no panic on standard error:\n%s", run, out)
 		}
 	}
@@ -39,16 +39,16 @@ func TestCrashLog(t *testing.T) {
 	}
 	// both crashes, each with its goroutine's stack, and nothing of the old file; the first
 	// was scrubbed when the second child started, the second is still raw
-	if n := strings.Count(string(got), "panic: chappaai crash test"); n != 2 || !strings.Contains(string(got), "goroutine ") ||
+	if n := strings.Count(string(got), "panic: planned crash test"); n != 2 || !strings.Contains(string(got), "goroutine ") ||
 		bytes.Contains(got, []byte("xxxx")) || strings.Count(string(got), crashTestAddr) != 1 ||
-		strings.Count(string(got), "chappaai crash test [scrubbed]") != 1 {
+		strings.Count(string(got), "planned crash test [scrubbed]") != 1 {
 		t.Fatalf("crash.log (%d bytes, %d panics):\n%s", len(got), n, got)
 	}
 	if err := scrubCrashLog(path); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := os.ReadFile(path); strings.Contains(string(got), crashTestAddr) ||
-		strings.Count(string(got), "chappaai crash test [scrubbed]") != 2 || !strings.Contains(string(got), "goroutine ") {
+		strings.Count(string(got), "planned crash test [scrubbed]") != 2 || !strings.Contains(string(got), "goroutine ") {
 		t.Fatalf("crash.log after scrubbing:\n%s", got)
 	}
 	if len(got) > 64*1024 {
@@ -60,14 +60,14 @@ func TestCrashLog(t *testing.T) {
 }
 
 func TestCrashLogHelper(t *testing.T) {
-	path := os.Getenv("CHAPPAAI_CRASH_HELPER")
+	path := os.Getenv("SGC_SNOWFLAKE_CRASH_HELPER")
 	if path == "" {
 		t.Skip("run by TestCrashLog")
 	}
 	if err := openCrashLog(path); err != nil {
 		t.Fatal(err)
 	}
-	go func() { panic("chappaai crash test " + crashTestAddr) }() // as a library goroutine would
+	go func() { panic("planned crash test " + crashTestAddr) }() // as a library goroutine would
 	select {}
 }
 
@@ -76,9 +76,9 @@ func TestCrashLogHelper(t *testing.T) {
 func TestCrashLogOff(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "crash.log")
 	cmd := exec.Command(os.Args[0], "-test.run=^TestCrashLogOffHelper$")
-	cmd.Env = append(os.Environ(), "CHAPPAAI_CRASH_OFF_HELPER="+path)
+	cmd.Env = append(os.Environ(), "SGC_SNOWFLAKE_CRASH_OFF_HELPER="+path)
 	out, err := cmd.CombinedOutput()
-	if err == nil || !strings.Contains(string(out), "panic: chappaai crash test") {
+	if err == nil || !strings.Contains(string(out), "panic: planned crash test") {
 		t.Fatalf("the helper did not crash as meant (%v):\n%s", err, out)
 	}
 	got, err := os.ReadFile(path)
@@ -91,7 +91,7 @@ func TestCrashLogOff(t *testing.T) {
 }
 
 func TestCrashLogOffHelper(t *testing.T) {
-	path := os.Getenv("CHAPPAAI_CRASH_OFF_HELPER")
+	path := os.Getenv("SGC_SNOWFLAKE_CRASH_OFF_HELPER")
 	if path == "" {
 		t.Skip("run by TestCrashLogOff")
 	}
@@ -101,7 +101,7 @@ func TestCrashLogOffHelper(t *testing.T) {
 	if err := setCrashLog(path, false); err != nil {
 		t.Fatal(err)
 	}
-	go func() { panic("chappaai crash test " + crashTestAddr) }()
+	go func() { panic("planned crash test " + crashTestAddr) }()
 	select {}
 }
 

@@ -86,7 +86,7 @@ These behaviours are kept on purpose, so that every answer is the same:
 
 What differs, and why it is safe:
 
-- A blank line made the old package panic, because it read the first character of an empty line. This code fails the load on a blank line like any other bad line, so the host logs "could not be read" and carries on. Chappa'ai checks every line before it writes a list (`GeoIpLists.Problem`), so neither case can happen on a list Chappa'ai wrote.
+- A blank line made the old package panic, because it read the first character of an empty line. This code fails the load on a blank line like any other bad line, so the host logs "could not be read" and carries on. The app checks every line before it installs a list (`GeoIpLists.Problem`), so neither case can happen on a list the app installed.
 - More than 65,535 different country texts fail the load. The lists have about 250.
 - The old package's lock is gone. The arrays never change after the load, so readers need no lock.
 
