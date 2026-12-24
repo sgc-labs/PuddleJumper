@@ -2,7 +2,7 @@
 
 `snowflake\host` builds `sgc-snowflake.exe`, a Windows service that runs a Tor Snowflake proxy. The proxy itself is the Tor Project's `proxy/lib` package, v2.15.5 (commit `2a60d8d2`), used as a module dependency and not changed. Nothing from it is copied into this repository. `go.mod` and `go.sum` pin it. The host replaces only upstream's `proxy/main.go`: it starts and stops the library, reads the settings, counts traffic, keeps a log and serves a status page. `UPSTREAM.txt` lists which upstream flags map to what.
 
-The main package is 18,796 lines of Go: 6,378 of program and 12,418 of tests (every line of the `.go` files directly in `snowflake/host`, blank lines and comments included; `internal` and `soak` not counted). The Tor Project did not make this program. It is Windows-only; a few `_other.go` files stub the Windows calls so the portable parts build and test elsewhere.
+The main package is 18,861 lines of Go: 6,443 of program and 12,418 of tests (every line of the `.go` files directly in `snowflake/host`, blank lines and comments included; `internal` and `soak` not counted). The Tor Project did not make this program. It is Windows-only; a few `_other.go` files stub the Windows calls so the portable parts build and test elsewhere.
 
 ## Where to start reading
 
@@ -18,17 +18,23 @@ The rest can wait until a question sends you there.
 | File | What it owns |
 |---|---|
 | `main.go` | Command line (`-config`, `-console`), starts the host, wraps it as a service or a console program. |
-| `host.go` | The controller: one goroutine that starts, stops and restarts the proxy. |
+| `host.go` | The controller: one goroutine that decides when the proxy runs. |
+| `proxyrun.go` | One run of the proxy: starting and stopping it, what it reports, and its limits. |
+| `commands.go` | Stop, continue and reload, and the saved choice at a start. |
+| `pauses.go` | Battery, metered connection, data cap, and totals that cannot be saved. |
+| `statuspage.go` | Serves the status page, and tries again when its port is taken. |
 | `service_windows.go` | Maps service manager commands (stop, pause, continue, parameter change) to `Host.Control`, and answers a pause or continue once the host has saved it (`Host.Ask`). |
 | `choice.go` | The person's stop, kept through a restart: the file `data\stopped`. After a settings reset it holds sharing until the settings are saved. |
 | `config.go` | Parses `snowflake.conf` and checks every value. |
-| `state.go` | `Ledger`: totals in and out, the day and month periods, the data cap, `state.json`. |
+| `state.go` | `Ledger`: totals in and out, the day and month periods, the data cap. |
+| `statefile.go` | Reads and writes `state.json`, and puts a damaged one aside. |
+| `since.go` | When the totals began, `totals-since.json`. |
 | `past.go` | Up to 24 finished months, `past-months.json`. |
 | `days.go` | The last 30 days, `past-days.json`. |
 | `clockback.go` | Takes the month and the day back when the clock was ahead and has been put right. |
 | `leftover.go` | Clears the passing files that a write cut short left in `data`. |
 | `status.go` | `Status`: what the host knows now (state, NAT type, clients, errors). |
-| `metrics.go` | The status page: its own HTTP server and Prometheus registry. |
+| `metrics.go` | What the status page says: its own HTTP server and Prometheus registry. |
 | `brokername.go`, `brokername_windows.go` | While the broker cannot be reached: whether its name leads nowhere on this PC. |
 | `summary.go`, `summary_windows.go` | The day's and the month's numbers, and whether the servers answered, for every account on the PC, written to the registry once an hour. |
 | `waiting.go` | Which of two things sharing waits for, a settings reset or lost totals, for every account on the PC, in a second registry value. |
