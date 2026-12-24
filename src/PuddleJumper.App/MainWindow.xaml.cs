@@ -696,6 +696,7 @@ public partial class MainWindow : Window
             try { ShowSettings(current, () => SpeedInForceAsync(current)); }
             finally { _settingsOpen = false; }
             _probedAt = DateTimeOffset.MinValue;   // a save may have ended the wait after a reset: Windows is asked at once
+            _resetEndsBy = Clock() + TimeSpan.FromMinutes(1);
             _countsAt = DateTimeOffset.MinValue;   // the lists may have been added or changed: look again at the next answer
             _ = AskAsync();
         }
@@ -704,6 +705,11 @@ public partial class MainWindow : Window
             Note(SettingsNotOpened);   // never an unhandled exception from a button
         }
     }
+
+    /// <summary>Until when Windows is asked at every poll whether the wait after a reset is over: sharing ends it some seconds after the save.</summary>
+    private DateTimeOffset _resetEndsBy;
+
+    private bool ResetMayHaveEnded => Clock() < _resetEndsBy && NewestView()?.Action == ControlAction.OpenSettings;
 
     /// <summary>The speed limit in force. Windows can take seconds to answer, and one that takes longer than <see cref="SpeedWait"/> counts as not readable: Save waits for it after a reset.</summary>
     private async Task<int?> SpeedInForceAsync(SnowflakeSettings current)
@@ -858,7 +864,7 @@ public partial class MainWindow : Window
             return;
         }
         _connections = new ConnectionsWindow { Owner = this };
-        if (_shown is { } view) { _connections.Apply(ConnectionNumbers.Of(view, CountsOn)); }
+        if (NewestView() is { } view) { _connections.Apply(ConnectionNumbers.Of(view, CountsOn)); }   // from the tray this window may never have looked
         try { _ = ShowModal(_connections); }
         finally { _connections = null; }
     }
@@ -1068,6 +1074,7 @@ public partial class MainWindow : Window
     {
         SettingsWindow window = NewSettingsWindow(current);
         window.ReadSpeed = speed;
+        window.NotTheSavedOnes = ReferenceEquals(current, SnowflakeSetup.StartingSettings);
         if (!_status.AccountCanApprove) { window.ForStandardAccount(); }   // nothing in it that only an administrator can do, Remove included
         if (NewestView()?.Action == ControlAction.OpenSettings) { window.AfterReset(); }   // sharing waits for this save, also with nothing changed
         window.ShowCost(_shown?.Reading?.ConnectionCost ?? ConnectionCost.NotReported);
@@ -1408,7 +1415,7 @@ public partial class MainWindow : Window
             try { reading = await Read(_closed); }
             catch (OperationCanceledException) { return; }   // the window was closed while it asked
             catch (Exception) { /* a poll that fails in some unexpected way is no reading */ }
-            if (reading is null && Clock() - _probedAt > (_status.WatchesForStart(Clock()) ? ProbeWhileStopped : ProbeInterval))
+            if (reading is null && Clock() - _probedAt > (_status.WatchesForStart(Clock()) || ResetMayHaveEnded ? ProbeWhileStopped : ProbeInterval))
             {
                 _probedAt = Clock();   // no answer: is it that there is no proxy here at all?
                 try { await NoteWhatWindowsSays(await Probe(_closed)); }

@@ -32,10 +32,8 @@
                             <ColumnDefinition Width="12" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <d:StatTile x:Name="AToday" Grid.Column="0" Style="{DynamicResource Brand.Style.Stat}"
-                                    AutomationProperties.HelpText="Open and finished connections. Data sent and received." />
-                        <d:StatTile x:Name="ASince" Grid.Column="2" Style="{DynamicResource Brand.Style.Stat}"
-                                    AutomationProperties.HelpText="Open and finished connections. Data sent and received." />
+                        <d:StatTile x:Name="AToday" Grid.Column="0" Style="{DynamicResource Brand.Style.Stat}" />
+                        <d:StatTile x:Name="ASince" Grid.Column="2" Style="{DynamicResource Brand.Style.Stat}" />
                     </Grid>
                     <TextBlock Style="{DynamicResource Brand.Style.Text.Secondary}" Text="One person can connect more than once." TextWrapping="Wrap" Margin="0,12,0,0" />
                 </StackPanel>

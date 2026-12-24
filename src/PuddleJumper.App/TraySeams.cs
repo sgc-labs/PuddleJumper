@@ -36,7 +36,8 @@ internal interface ITrayIcon : IDisposable
     /// <param name="words">The state in the main window's words.</param>
     /// <param name="level">Its level, or null while still checking.</param>
     /// <param name="today">Today's numbers, or null for none.</param>
-    void SetState(string words, SummaryLevel? level, IReadOnlyList<TrayNumber>? today);
+    /// <param name="title">The line over them.</param>
+    void SetState(string words, SummaryLevel? level, IReadOnlyList<TrayNumber>? today, string title = "Today");
 
     /// <summary>Sets the picture. The icon stays the caller's: it is not disposed here.</summary>
     void SetIcon(System.Drawing.Icon icon);
@@ -222,7 +223,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
         TrayCommand.Start => SwitchNotes.StartHelp,
         TrayCommand.Stop => SwitchNotes.StopHelp,
         TrayCommand.PutRight => SwitchNotes.PutRightHelp,
-        TrayCommand.Connections => "Shows the connections and the data, day by day.",
+        TrayCommand.Connections => "Shows the connections and the data.",
         TrayCommand.Settings => "Shows Puddle Jumper's settings.",
         TrayCommand.About => "Shows the version, the licence and the source.",
         _ => "Closes Puddle Jumper. Sharing carries on as it was.",
@@ -262,12 +263,12 @@ internal sealed class ShellTrayIcon : ITrayIcon
     /// <summary>The tooltip as the tray library holds it now: empty until the icon is in the tray, then the words last set.</summary>
     internal string AppliedToolTip => _icon.ToolTipText ?? string.Empty;
 
-    private (string Words, SummaryLevel? Level, IReadOnlyList<TrayNumber>? Today) _state = (string.Empty, null, null);
+    private (string Words, SummaryLevel? Level, IReadOnlyList<TrayNumber>? Today, string Title) _state = (string.Empty, null, null, string.Empty);
 
     /// <inheritdoc />
-    public void SetState(string words, SummaryLevel? level, IReadOnlyList<TrayNumber>? today)
+    public void SetState(string words, SummaryLevel? level, IReadOnlyList<TrayNumber>? today, string title = "Today")
     {
-        _state = (words, level, today);
+        _state = (words, level, today, title);
         if (_icon.ContextMenu?.Items.OfType<TrayState>().FirstOrDefault() is { } row) { Say(row); }   // in the menu that is there, open or not: only words change
         if (_card.IsOpen) { _card.Content = CardNow(); }
     }
@@ -288,6 +289,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
         State = _state.Words,
         Checking = _state.Level is null,
         Level = _state.Level ?? SummaryLevel.Paused,
+        FiguresTitle = _state.Title,
         Figures = _state.Today is { } today ? [.. today.Select(n => new TrayFigure(n.Label, n.Value))] : null,
     };
 

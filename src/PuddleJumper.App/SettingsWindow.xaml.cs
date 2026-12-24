@@ -208,6 +208,9 @@ public partial class SettingsWindow : Window
         FocusManager.SetFocusedElement(this, ALimitMonth);
     }
 
+    /// <summary>True where this account cannot read the saved settings, and the window shows the ones a reset leaves.</summary>
+    internal bool NotTheSavedOnes { get; set; }
+
     /// <summary>True while the note about the reset is there.</summary>
     internal bool ResetLeads => AReset.Visibility == Visibility.Visible;
 

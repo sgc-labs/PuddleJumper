@@ -70,7 +70,7 @@ public sealed partial class DesignGalleryTests
         using IDisposable theme = BrandTheme.Force(mode);
         using IDisposable high = Contrast.Force(mode == BrandMode.HighContrast);
         using ShellTrayIcon icon = new();
-        icon.SetState(model.State, model.Level, model.Today);
+        icon.SetState(model.State, model.Level, model.Today, model.TodayTitle);
         icon.SetMenu(model.Menu, _ => { });
         ContextMenu menu = icon.Menu!;
         System.Windows.Media.Imaging.RenderTargetBitmap first = Shot(menu);

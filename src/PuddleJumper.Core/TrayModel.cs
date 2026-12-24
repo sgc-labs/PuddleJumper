@@ -53,6 +53,9 @@ public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyLis
     /// <summary>Today's numbers for the card, or null when there are none to show.</summary>
     public IReadOnlyList<TrayNumber>? Today { get; init; }
 
+    /// <summary>The line over them: with the time they go up to where they are the hourly ones.</summary>
+    public string TodayTitle { get; init; } = "Today";
+
     /// <summary>The most characters a tray tooltip may have.</summary>
     public const int MaxTooltipCharacters = 127;
 
@@ -76,6 +79,7 @@ public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyLis
         return Of(view.Summary, view.StartsInWindow ? ControlAction.None : view.Action, view.Reading is { State: ProxyState.Running or ProxyState.Starting }, today is not null) with
         {
             Today = today is null ? null : [new("Connections", today.Number), new("Data used", today.Data)],
+            TodayTitle = view.Shared is { } hourly ? "Today, up to " + SnowflakeSummary.TimeOf(hourly) : "Today",
         };
     }
 

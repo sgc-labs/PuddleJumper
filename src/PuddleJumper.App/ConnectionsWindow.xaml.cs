@@ -2,6 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Globalization;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using PuddleJumper.Core;
 using Sgc.Shell;
@@ -18,6 +19,9 @@ namespace PuddleJumper.App;
 /// <param name="Nothing">What the window says while there is nothing to show.</param>
 internal sealed record ConnectionNumbers(IReadOnlyList<SnowflakeSummary.Figure>? Figures, string Countries, IReadOnlyList<PastMonth> Past, string Checked, IReadOnlyList<DayCount>? Days, string Nothing)
 {
+    /// <summary>What the figures count, to a screen reader; the hourly numbers leave out the connections that are open.</summary>
+    internal string Counts => (Checked == Hourly ? "Finished connections." : "Open and finished connections.") + " Data sent and received.";
+
     /// <summary>Said when sharing did not answer, or was never started.</summary>
     internal const string NoneNow = "No numbers to show just now.";
 
@@ -43,16 +47,16 @@ internal sealed record ConnectionNumbers(IReadOnlyList<SnowflakeSummary.Figure>?
             view.Reading?.PastMonths ?? [],
             closed || view.Summary.IsFirstStart ? (figures is null ? string.Empty : Hourly) : "Checked " + view.Taken.ToLocalTime().ToString("t", CultureInfo.CurrentCulture),
             figures is null || view.Reading is not { } reading ? null : DaysOf(reading, view.Taken.ToLocalTime().Date),
-            closed ? NotHere : NoneNow);
+            view.Summary.IsOnElsewhere ? NotHere : NoneNow);
     }
 
-    /// <summary>The finished days and today, which counts who is connected now, as its figure does. Null when nothing was counted on any of them and there are finished months: the chart would say "Nothing counted yet." beside them.</summary>
+    /// <summary>The finished days and today, which counts who is connected now, as its figure does. Null when nothing was counted on any of them and there are other numbers on show: the chart would say "Nothing counted yet." beside them.</summary>
     private static List<DayCount>? DaysOf(SnowflakeReading reading, DateTime today)
     {
         long open = reading.State == ProxyState.Running ? Math.Max(0, reading.ClientsNow) : 0;
         List<DayCount> days = [.. reading.PastDays.Select(day => new DayCount(day.Day.ToDateTime(TimeOnly.MinValue), day.Connections, day.KB * 1000.0)).Where(day => day.Day < today)];
         days.Add(new DayCount(today, Math.Max(0, reading.DayConnections) + open, Math.Max(0, reading.DayKB) * 1000.0));
-        return reading.PastMonths.Count > 0 && !days.Any(day => day.Counted) ? null : days;
+        return (reading.PastMonths.Count > 0 || reading.PeriodConnections > 0 || reading.PeriodKB > 0) && !days.Any(day => day.Counted) ? null : days;
     }
 }
 
@@ -77,6 +81,8 @@ public partial class ConnectionsWindow : Window
         ANothing.Text = numbers.Nothing;
         ANothing.Visibility = numbers.Any ? Visibility.Collapsed : Visibility.Visible;
         ShowFigures(numbers.Figures);
+        AutomationProperties.SetHelpText(AToday, numbers.Counts);
+        AutomationProperties.SetHelpText(ASince, numbers.Counts);
         ACountries.Text = numbers.Countries;
         ACountries.Visibility = numbers.Countries.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         ShowDays(numbers.Days);

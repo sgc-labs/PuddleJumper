@@ -210,7 +210,10 @@ public sealed class TrayModelTests
         Assert.Equal([TrayCommand.Open, TrayCommand.Stop, TrayCommand.Connections, TrayCommand.Settings, TrayCommand.About, TrayCommand.Exit], on.Menu.Select(i => i.Command));
         Assert.Equal("Connections", on.Menu[2].Text);
         Assert.Equal([new TrayNumber("Connections", "8"), new TrayNumber("Data used", "350 KB")], on.Today!);   // who is connected now counts, as in the window
-        Assert.Equal(("Helping 3 people now", SummaryLevel.Good), (on.State, on.Level));
+        Assert.Equal(("Helping 3 people now", SummaryLevel.Good, "Today"), (on.State, on.Level, on.TodayTitle));
+        SharedNumbers hourly = new(new DateTimeOffset(2026, 12, 2, 14, 0, 0, TimeSpan.Zero), 8, 350, new DateOnly(2026, 12, 1), 44, 4600);
+        TrayModel other = TrayModel.Of(new ProxyView(null, SnowflakeSummary.SharingWithoutNumbers, ControlAction.None, DateTimeOffset.UnixEpoch) { Shared = hourly });
+        Assert.Equal("Today, up to " + hourly.Written.ToLocalTime().ToString("t", System.Globalization.CultureInfo.CurrentCulture), other.TodayTitle);   // they can be two hours old
         foreach (ProxyView none in new[] { new ProxyView(null, SnowflakeSummary.Of(null), ControlAction.Start, DateTimeOffset.UnixEpoch), new ProxyView(reading, SnowflakeSummary.ReadyToStart, ControlAction.Start, DateTimeOffset.UnixEpoch) })
         {
             TrayModel m = TrayModel.Of(none);

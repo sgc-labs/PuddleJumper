@@ -78,11 +78,13 @@ public sealed class ConnectionsWindowTests
     [Fact]
     public void TheDaysEndWithTodayAsItsFigureSaysIt() => Sta.Run(() =>
     {
-        PjConnections w = ConnectionsScenes.With(ConnectionsScenes.Full);
+        DateTime noon = ConnectionsScenes.Full.PastDays[^1].Day.ToDateTime(new TimeOnly(12, 0)).AddDays(1);   // the day the pictures' days were made for, also when midnight passes
+        PjConnections w = new();
+        w.Apply(ConnectionNumbers.Of(new ProxyStatus().Show(ConnectionsScenes.Full, new DateTimeOffset(noon)), countsOn: true));
         Assert.Equal(Visibility.Visible, w.ADays.Visibility);
         Assert.Equal(30, w.ADays.Days.Count);
-        Assert.Equal(new DayCount(DateTime.Now.Date, 8, 350_000), w.ADays.Days[^1]);
-        Assert.Equal(new DayCount(DateTime.Now.Date.AddDays(-1), 1, 90_000_000), w.ADays.Days[^2]);
+        Assert.Equal(new DayCount(noon.Date, 8, 350_000), w.ADays.Days[^1]);
+        Assert.Equal(new DayCount(noon.Date.AddDays(-1), 1, 90_000_000), w.ADays.Days[^2]);
         Assert.False(w.ADays.Days[^4].Counted);   // a day the sharing program has nothing of
         w.Close();
     });
@@ -94,7 +96,10 @@ public sealed class ConnectionsWindowTests
         SnowflakeReading none = ConnectionsScenes.Full with { ClientsNow = 0, DayConnections = 0, DayKB = 0, PeriodConnections = 0, PeriodKB = 0, PastDays = [] };
         PjConnections w = ConnectionsScenes.With(none with { PastMonths = [] });
         Assert.Equal((Visibility.Visible, 0), (w.ADays.Visibility, w.ADays.Days.Count));
+        Assert.Equal("Open and finished connections. Data sent and received.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AToday));
         _ = ConnectionsScenes.Show(w, none);
+        Assert.Equal(Visibility.Collapsed, w.ADays.Visibility);
+        _ = ConnectionsScenes.Show(w, none with { PastMonths = [], PeriodConnections = 41 });   // the day of the update: this month's count is older than the days
         Assert.Equal(Visibility.Collapsed, w.ADays.Visibility);
 
         ProxyStatus other = new() { AccountCanApprove = false };
@@ -102,11 +107,36 @@ public sealed class ConnectionsWindowTests
         other.NoteStopped(false);
         w.Apply(ConnectionNumbers.Of(other.Show(null, DateTimeOffset.Now), countsOn: true));
         Assert.Equal(("8", "44", Visibility.Collapsed, "Updated every hour"), (w.AToday.Content, w.ASince.Content, w.ADays.Visibility, w.AChecked.Text));
+        Assert.Equal("Finished connections. Data sent and received.", System.Windows.Automation.AutomationProperties.GetHelpText(w.ASince));
 
         other.NoteDetails(new ServiceDetails(Closed: true));
         w.Apply(ConnectionNumbers.Of(other.Show(null, DateTimeOffset.Now), countsOn: true));
         Assert.Equal((Visibility.Visible, "Numbers are not shown on this Windows account.", string.Empty), (w.ANothing.Visibility, w.ANothing.Text, w.AChecked.Text));
+
+        other.NoteStopped(true);   // nobody on this PC sees numbers of sharing that is stopped
+        w.Apply(ConnectionNumbers.Of(other.Show(null, DateTimeOffset.Now), countsOn: true));
+        Assert.Equal("No numbers to show just now.", w.ANothing.Text);
         w.Close();
+    });
+
+    /// <summary>With the app in the tray since sign-in the main window has not looked at anything yet; the tray has.</summary>
+    [Fact]
+    public void FromTheTrayItOpensWithTheTraysNumbers() => Sta.Run(() =>
+    {
+        ProxyStatus status = new() { HasShared = () => true };
+        PjMain main = new(status);
+        string? today = null;
+        main.ShowModal = w =>
+        {
+            today = (string)((PjConnections)w).AToday.Content;
+            w.Close();
+            return null;
+        };
+        _ = status.Observe(ConnectionsScenes.Full, DateTimeOffset.Now);
+        Looks.ShowOutOfSight(main);
+        main.ShowConnectionsFromTray();
+        Assert.Equal("8", today);
+        main.Close();
     });
 
     /// <summary>It is as tall as what it holds, up to what fits the smallest screen the family is made for; then the page scrolls and Close stays in view.</summary>

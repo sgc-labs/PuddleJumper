@@ -54,7 +54,7 @@ public sealed class TrayHostTests
 
         public readonly List<(string Words, SummaryLevel? Level, string Today)> States = [];
 
-        public void SetState(string words, SummaryLevel? level, IReadOnlyList<TrayNumber>? today) => States.Add((words, level, string.Join(", ", today?.Select(n => n.Label + " " + n.Value) ?? [])));
+        public void SetState(string words, SummaryLevel? level, IReadOnlyList<TrayNumber>? today, string title) => States.Add((words, level, string.Join(", ", today?.Select(n => n.Label + " " + n.Value) ?? [])));
 
         public void SetIcon(System.Drawing.Icon icon) => Icons.Add(icon);
 
@@ -641,6 +641,20 @@ public sealed class TrayHostTests
         Assert.Contains("Stop sharing", rig.Icon.MenuText);
         await rig.Host.RunAsync(TrayCommand.Stop);
         Assert.Equal([ControlAction.Stop], rig.Controls);
+    }
+
+    /// <summary>An earlier sharing program forgets the stop at the next restart. Nothing else in the tray says so, and a stop that lasts needs no word.</summary>
+    [Theory]
+    [InlineData(false, "Stopped until this PC restarts.")]
+    [InlineData(true, null)]
+    public async Task AStopThatEndsWithARestartIsSaidOnce(bool written, string? said)
+    {
+        using Rig rig = new Rig().Build();
+        _ = rig.Status.Observe(Running(), rig.Clock);
+        rig.Read = _ => Task.FromResult<SnowflakeReading?>(Running(ProxyState.PausedByUser) with { Stop = new StopFound(written) });   // the page still answers
+        await rig.Host.RunAsync(TrayCommand.Stop);
+        await rig.Host.AskAsync();
+        Assert.Equal(said is null ? [] : [said], rig.Icon.Notes);
     }
 
     [Fact]

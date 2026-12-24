@@ -236,6 +236,8 @@ public sealed class TrayShellTests
         Assert.Single(((StackPanel)asks.Header).Children.OfType<UacShieldMark>());   // Windows asks: the shield says so, as on the window's button
         TrayCard card = icon.CardNow();
         Assert.Equal("Puddle Jumper, Helping 3 people now. Today: Connections 8", AutomationProperties.GetName(card));
+        icon.SetState("Switched on", SummaryLevel.Paused, [new("Connections", "8")], "Today, up to 14:00");
+        Assert.Equal("Puddle Jumper, Switched on. Today, up to 14:00: Connections 8", AutomationProperties.GetName(icon.CardNow()));
         icon.SetState("Stopped", SummaryLevel.Paused, null);
         Assert.Null(icon.CardNow().Figures);
     });

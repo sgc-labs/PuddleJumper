@@ -766,6 +766,19 @@ public sealed class ProxyStatusTests
         Assert.Equal("Not running", s.Show(null, T.AddSeconds(50)).Summary.Headline);   // an answer ended that start's story
     }
 
+    /// <summary>This account cannot see that the settings are damaged, and a plain start would end the same way each time: the helper looks and mends them.</summary>
+    [Fact]
+    public void AStartThatEndedOnAnAccountThatSeesNoSettingsGoesThroughTheHelperNext()
+    {
+        ProxyStatus s = new() { MayControl = () => true };
+        s.NoteStartAccepted(T);
+        s.NoteDetails(new ServiceDetails(Closed: true));
+        ProxyView gone = s.Show(null, T.AddSeconds(31));
+        Assert.Equal(("Did not stay on", ControlAction.PutRight), (gone.Summary.Headline, gone.Action));
+        s.NoteDetails(new ServiceDetails(Closed: false));
+        Assert.Equal(ControlAction.Start, s.Show(null, T.AddSeconds(32)).Action);
+    }
+
     [Fact]
     public void AStartStillPendingAtThreeMinutesDidNotStayOn()
     {

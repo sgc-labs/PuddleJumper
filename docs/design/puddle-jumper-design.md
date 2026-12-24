@@ -200,7 +200,7 @@ The words of each state are in `SnowflakeSummary`. This is when each is said, wh
 |---|---|---|
 | Ready to start | this account has never started or stopped sharing | Start sharing |
 | Not sharing yet | the same, on a standard account where something must be put in place first | none |
-| Switched on, or Stopped, on another account | sharing's folder is closed to this account, so only what Windows says of the service is known, and the connections and data the service writes down once an hour. Sharing may have paused itself, so it is drawn as paused, never green, and the line, also in the tray, says "It may be paused." With the hourly numbers Learn more says "Numbers up to 14:00.", and the line says "The server was not answering at 14:00." where the Tor Project's servers had not answered at that hour; there are none before the first are written, or when they are over two hours old. Settings is there, with the shield, only for an administrator while no account sees them, and Learn more says what it shows |
+| Switched on, or Stopped, on another account | sharing's folder is closed to this account, so only what Windows says of the service is known, and the connections and data the service writes down once an hour. Sharing may have paused itself, so it is drawn as paused, never green, and the line says "It may be paused." With the hourly numbers Learn more says "Numbers up to 14:00.", and the line says "The server was not answering at 14:00." where the Tor Project's servers had not answered at that hour; there are none before the first are written, or when they are over two hours old. Settings is there, with the shield, only for an administrator while no account sees them, and Learn more says what it shows |
 | Checking… | nothing has answered, for the first three minutes after Puddle Jumper started. It is counted on the clock, not in misses: the tray asks every 30 seconds and the window every 5 | none |
 | Sharing is not ready yet | an open window has had no answer for 15 seconds. The tray stays at Checking | Start sharing |
 | Starting up | from the press itself, for 30 seconds, and up to three minutes while Windows says it is starting. Stop sharing is there once sharing itself says it is starting | none |
@@ -275,7 +275,7 @@ The numbers besides today's, out of the main window's way. 420 wide, as tall as 
 
 - **The days** are the library's `DayChart`: connections and data in two rows, never two scales on one. Today is an outline, as it is still counting, and counts who is connected now, as its figure does. A connection counts on the day it ends. A day the sharing program has no entry for says "nothing counted", never why.
 - **Countries** are counted for as long as the sharing program runs, which a stop does not end, so the sentence says "Recent connections" and no more of when.
-- **Another account** sees the two tiles, and the footer says they are updated every hour. It gets no days, no past months and no word about them. With its numbers closed the window says "Numbers are not shown on this Windows account."
+- **Another account** sees the two tiles, and the footer says they are updated every hour. It gets no days, no past months and no word about them. With sharing on and no numbers written down the window says "Numbers are not shown on this Windows account."
 - Each look the main window makes brings it up to date while it is open. When sharing stops answering it says "No numbers to show just now." and keeps nothing old on show. Its footer says when the numbers were looked at.
 - Close, Enter and Esc close it. Its place is remembered like About's.
 
@@ -313,13 +313,14 @@ A question, one line saying what happens, Learn more where there is more, and tw
 The menu begins with the state, as text. Then come **Open Puddle Jumper**, the one action the status offers, **Connections** once there is something to count, **Settings**, **About Puddle Jumper** and **Close Puddle Jumper**. While sharing is on, the close says that sharing stays on.
 
 - The icon's words are "Puddle Jumper - " and the headline, and no more: one state. While nothing is known they say "Checking", and the icon has no badge, since a ring would say paused.
-- While the pointer rests on the icon a card shows the state and today's connections and data. It stands in the place of Windows' own note, takes no keyboard and holds nothing to press. The window says the same, so the keyboard does not open it.
+- While the pointer rests on the icon a card shows the state and today's connections and data, with the hour they go up to on another account. It stands in the place of Windows' own note, takes no keyboard and holds nothing to press. The window says the same, so the keyboard does not open it.
 - **Start sharing** wears Windows' shield where Windows asks for permission, as the window's button does.
 - Enter and Space on the icon open the window, on Windows 10 too.
-- The tray asks Windows about the service only until Windows has answered once, so a stopped service does not cost a process every 30 seconds.
+- While nothing answers, the tray asks Windows about the service every 30 seconds at most. Once Windows says it is stopped it asks no more, except where this account may not see the numbers.
 - A start that has something to put right shows the window first: Windows' question belongs over it.
 - An open menu is never swapped for a new one. It is restyled where it stands when Windows' look changes.
 - The icon is added with no tooltip and given its words straight after. Windows builds the name a screen reader says from both, so one added with words was heard with the old words and the new.
+- **Stop sharing** is followed by one notification, "Stopped until this PC restarts.", only while an earlier sharing program is in use.
 - A notification has no title: Windows already shows the app's name.
 
 ### 11.8 Installer text pages

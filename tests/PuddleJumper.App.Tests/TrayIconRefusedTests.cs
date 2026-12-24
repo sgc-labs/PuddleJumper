@@ -69,11 +69,20 @@ public sealed class TrayIconRefusedTests
         Assert.True(main.IsVisible);            // after a minute without an icon, also when started at sign-in
     });
 
-    [Fact]
+    /// <summary>Tests run on a desktop with no taskbar. In view there is the person's own, and no icon is put in that.</summary>
+    private sealed class NoTaskbarFactAttribute : FactAttribute
+    {
+        public NoTaskbarFactAttribute()
+        {
+            nint taskbar = 0;
+            Sta.Run(() => taskbar = Native.FindWindowW(Taskbar.Name, null));   // on the desktop the tests run on
+            if (taskbar != 0) { Skip = "this desktop has a taskbar"; }
+        }
+    }
+
+    [NoTaskbarFact]
     public void TheIconComesWithItsTooltipWhenWindowsMakesTheTaskbar() => Sta.Run(() =>
     {
-        // Tests run on a desktop with no taskbar. In view there is the person's own, and no icon is put in that.
-        if (Native.FindWindowW(Taskbar.Name, null) != 0) { return; }
         using ShellTrayIcon icon = new() { Log = _ => { } };
         icon.SetToolTip("Puddle Jumper - Checking…");
         icon.Show();
@@ -95,10 +104,9 @@ public sealed class TrayIconRefusedTests
         Assert.Equal("Puddle Jumper - Sharing", icon.Taskbar.TrayIcon.ToolTip);
     });
 
-    [Fact]
+    [NoTaskbarFact]
     public void ARefusedTooltipOrPictureIsSentAgain() => Sta.Run(() =>
     {
-        if (Native.FindWindowW(Taskbar.Name, null) != 0) { return; }
         using ShellTrayIcon icon = new() { Log = _ => { } };
         using Taskbar bar = new();
         icon.Show();
@@ -116,10 +124,9 @@ public sealed class TrayIconRefusedTests
         Assert.Equal("Puddle Jumper - Sharing", icon.Taskbar.TrayIcon.ToolTip);
     });
 
-    [Fact]
+    [NoTaskbarFact]
     public void TheIconIsAddedWithNoTooltipAlsoWhenTheSameTaskbarAsksForIt() => Sta.Run(() =>
     {
-        if (Native.FindWindowW(Taskbar.Name, null) != 0) { return; }
         List<string> atTheAdd = [];
         using ShellTrayIcon icon = new() { Log = _ => { } };
         icon.AddToTray = i => { atTheAdd.Add(i.TrayIcon.ToolTip); i.ForceCreate(enablesEfficiencyMode: false); };

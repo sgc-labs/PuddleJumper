@@ -248,7 +248,8 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
             : sharing with { More = NumbersUpTo(numbers) + "\r\n\r\n" + sharing.More };
     }
 
-    private static string TimeOf(SharedNumbers numbers)
+    /// <summary>When the hourly numbers were written, as a person reads a time.</summary>
+    internal static string TimeOf(SharedNumbers numbers)
     {
         ArgumentNullException.ThrowIfNull(numbers);
         return numbers.Written.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);

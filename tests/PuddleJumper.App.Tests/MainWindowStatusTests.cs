@@ -730,6 +730,45 @@ public sealed class MainWindowStatusTests
         Assert.Equal(PjWindow.OpenSettingsLabel, w.AAction.Content);
         Wait(w.OpenSettingsAsync());
         Assert.Equal(SnowflakeSetup.StartingSettings, shown);
+        SettingsWindow notSaved = w.MakeSettingsWindow(shown!, () => Task.FromResult<int?>(0)), saved = w.MakeSettingsWindow(SnowflakeSettings.Default(20000), () => Task.FromResult<int?>(0));
+        Assert.Equal((true, false), (notSaved.NotTheSavedOnes, saved.NotTheSavedOnes));   // the window can say that these are not what is saved
+        notSaved.Close();
+        saved.Close();
+        w.Close();
+    });
+
+    /// <summary>Sharing ends the wait after a reset some seconds after the save, and this account hears of it only from Windows.</summary>
+    [Fact]
+    public void AfterSettingsClosesTheEndOfAResetIsSeenAtTheNextLook() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        DateTimeOffset now = Taken;
+        int asked = 0;
+        ServiceDetails reset = new(Closed: true, Stop: new StopFound(true, null, SettingsReset: true));
+        PjWindow w = Unnamed(() => throw new InvalidOperationException("the helper is not needed"), [], nobody: false);
+        w.Clock = () => now;
+        w.Details = (_, _) => Task.FromResult(reset);
+        w.Probe = _ => { asked++; return Task.FromResult(ControlResult.NotRunning); };
+        w.ReadSettings = () => null;
+        Poll(w);
+        now += TimeSpan.FromMinutes(10);   // past the first minutes, when it asks often anyway
+        Poll(w);
+        asked = 0;
+        now += TimeSpan.FromSeconds(5);
+        Poll(w);
+        Assert.Equal(0, asked);
+        Wait(w.OpenSettingsAsync());
+        Poll(w);
+        asked = 0;
+        now += TimeSpan.FromSeconds(5);
+        Poll(w);
+        Assert.Equal(1, asked);
+        now += TimeSpan.FromMinutes(1);
+        Poll(w);
+        asked = 0;
+        now += TimeSpan.FromSeconds(5);
+        Poll(w);
+        Assert.Equal(0, asked);            // and not for ever
         w.Close();
     });
 

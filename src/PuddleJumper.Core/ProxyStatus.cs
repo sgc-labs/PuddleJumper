@@ -275,7 +275,8 @@ public sealed class ProxyStatus
     {
         if (AccountCanApprove)
         {
-            bool old = _program is SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair or SharingProgramState.Different;
+            bool old = _program is SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair or SharingProgramState.Different
+                || (_details.Closed && summary.Headline == SnowflakeSummary.NotStaying.Headline);   // nothing here can say that its settings are damaged, and the helper mends them
             if (action == ControlAction.Start && (old || !MayControl())) { action = ControlAction.PutRight; }
             else if (action == ControlAction.Stop && !MayControl()) { return new(reading, summary.WithoutTheButtons(), ControlAction.None, now); }
             return new(reading, summary, action, now);

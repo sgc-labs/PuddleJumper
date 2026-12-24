@@ -131,6 +131,8 @@ internal sealed class TrayHost : ITrayHost
             Say(SnowflakeServiceControl.Sentence(result, offered));
             await Task.Delay(_parts.Settle, stop);   // the service takes a moment to change what its page says
             await AskAsync(waitIfBusy: true);
+            string untilARestart = SnowflakeSummary.StoppedUntilARestart.Line;
+            if (command == TrayCommand.Stop && result == ControlResult.Done && _status.Current?.Summary.Line == untilARestart) { Say(untilARestart); }   // an earlier sharing program: nothing else in the tray says that it comes back
         }
         catch (OperationCanceledException) when (_stop.IsCancellationRequested)
         {
@@ -273,10 +275,10 @@ internal sealed class TrayHost : ITrayHost
                 _parts.Icon.SetToolTip(model.Tooltip);
                 _tooltip = model.Tooltip;
             }
-            (string, SummaryLevel?, string) said = (model.State, model.Level, string.Join("/", model.Today?.Select(n => n.Value) ?? []));
+            (string, SummaryLevel?, string) said = (model.State, model.Level, string.Join("/", model.Today?.Select(n => n.Value).Append(model.TodayTitle) ?? []));
             if (said != _said)
             {
-                _parts.Icon.SetState(model.State, model.Level, model.Today);
+                _parts.Icon.SetState(model.State, model.Level, model.Today, model.TodayTitle);
                 _said = said;
             }
             int badge = model.Level is { } level ? (int)level : NoBadge;
