@@ -84,6 +84,35 @@ public sealed partial class MainWindowStatusTests
         w.Close();
     });
 
+    /// <summary>Windows' answer counts without its details, and none from an older look stay beside it.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DetailsThatCannotBeReadLeaveWindowsAnswerAlone(bool readBefore) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        DateTimeOffset now = Taken;
+        bool readable = readBefore;
+        PjWindow w = new(new ProxyStatus { HasShared = () => true })
+        {
+            Clock = () => now,
+            Read = _ => Task.FromResult<SnowflakeReading?>(null),
+            Probe = _ => Task.FromResult(ControlResult.NotRunning),
+            Details = (_, _) => readable
+                ? Task.FromResult(new ServiceDetails(Stop: new StopFound(true, Taken)))
+                : throw new InvalidOperationException("planted"),
+        };
+        Poll(w);
+        if (readBefore) { Assert.Equal("Stopped", w.AHero.Headline); }
+        readable = false;
+        now += TimeSpan.FromMinutes(1);
+        Poll(w);
+        Assert.Equal("Not running", w.AHero.Headline);
+        Assert.DoesNotContain("It stays off", w.AHero.Line, StringComparison.Ordinal);
+        Assert.Equal("Start sharing", w.AAction.Content);
+        w.Close();
+    });
+
     /// <summary>No "Starting up" is left behind by a press that Windows did not take: the tray draws from the same status.</summary>
     [Theory]
     [InlineData(PressFault.TheRequestThrows)]

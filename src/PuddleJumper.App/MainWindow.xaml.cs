@@ -1236,7 +1236,9 @@ public partial class MainWindow : Window, IPressOwner
     {
         if (probed == ControlResult.NotInstalled) { _status.NoteNotInstalled(); return; }
         if (probed is not (ControlResult.NotRunning or ControlResult.Done or ControlResult.Changing or ControlResult.Paused)) { return; }
-        ServiceDetails details = await Details(probed, _closed);
+        ServiceDetails details = ServiceDetails.None;   // Windows' answer counts without them
+        try { details = await Details(probed, _closed); }
+        catch (Exception e) when (e is not OperationCanceledException) { /* nothing more is known */ }
         _status.NoteDetails(details);
         switch (probed)
         {
