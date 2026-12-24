@@ -90,7 +90,7 @@ public sealed class PjBrandStartTests
                 IntPtr handle = new System.Windows.Interop.WindowInteropHelper(w).Handle;
                 (IntPtr, int, int, int)[] its = set.Where(s => s.Window == handle && s.Attribute == BrandTitleBar.AttributeCaptionColor).ToArray();
                 Assert.NotEmpty(its);
-                Assert.All(its, s => Assert.Equal(on ? BrandTitleBar.Default : BrandTitleBar.Surface, s.Item3));   // never drawn in the set it was made in
+                Assert.All(its, s => Assert.Equal(on ? BrandTitleBar.Default : BrandTitleBar.LightSky, s.Item3));   // never drawn in the set it was made in
             }
             finally { w.Close(); }
         }

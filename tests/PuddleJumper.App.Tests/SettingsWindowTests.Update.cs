@@ -197,7 +197,7 @@ public sealed partial class SettingsWindowTests
     {
         { ElevatedRunner.NotAllPutBack, false, ElevatedWhy.None, "It may be only part done. Press the same button to try\u00A0again." },
         { ElevatedRunner.CouldNotGoAhead, true, ElevatedWhy.None, "Nothing was changed. Press the same button to try\u00A0again." },
-        { ElevatedLauncher.LostTouch, false, ElevatedWhy.None, "It may be only part done. Check Puddle Jumper, then try\u00A0again." },
+        { ElevatedLauncher.LostTouch, false, ElevatedWhy.None, "It may be only part done. Check whether Puddle Jumper shows the change." },
         { ElevatedLauncher.NeedsAdministrator, true, ElevatedWhy.None, "Nothing was changed. Sign in to an administrator account, then try\u00A0again." },
         { ElevatedLauncher.AdministratorProtection, true, ElevatedWhy.None, "Nothing was changed. This change cannot be made with Windows' Administrator protection on." },   // no prompt, nothing to try
         { ElevatedLauncher.UnsupportedAccount, true, ElevatedWhy.None, "Nothing was changed. Sign in to a local or Microsoft account." },   // refused before Windows asks

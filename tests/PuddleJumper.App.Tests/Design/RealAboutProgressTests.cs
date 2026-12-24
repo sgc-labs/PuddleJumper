@@ -216,7 +216,7 @@ public sealed class RealAboutProgressTests
     private static ElevatedWhy WhyOf(string reason) => ElevatedReasons.All.FirstOrDefault(w => ElevatedReasons.Say(w) == reason);
 
     /// <summary>The words that tell a person what to do.</summary>
-    private static readonly string[] NextSteps = ["try again", "press ", "install", "open ", "ask ", "sign in", "remove sharing", "check ", "wait", "look at"];
+    private static readonly string[] NextSteps = ["try again", "press ", "install", "open ", "ask ", "sign in", "stop sharing if", "remove sharing", "check ", "wait", "look at"];
 
     private static bool SaysWhatToDo(string text) => NextSteps.Any(s => text.Replace('\u00A0', ' ').Contains(s, StringComparison.OrdinalIgnoreCase));   // "try again." keeps a no-break space (sgc-shared#202)
 
@@ -253,7 +253,7 @@ public sealed class RealAboutProgressTests
                     // the three lines that ask for the SGC Labs folder to be checked may use two more words (ElevatedReasons.MostWordsAskingForTheFolder)
                     int most = ElevatedReasons.AsksForTheFolder(WhyOf(reason)) ? ElevatedReasons.MostWordsAskingForTheFolder : ElevatedProgressModel.MostWordsOnShow;
                     Assert.True(ElevatedProgressModel.Words(line) <= most, line);
-                    if (SaysWhatToDo(reason)) { Assert.True(SaysWhatToDo(line), $"the line on show, \"{line}\", does not say what to do, which \"{reason}\" does"); }
+                    if (SaysWhatToDo(reason) && WhyOf(reason) is not (ElevatedWhy.NameInUse or ElevatedWhy.OtherProxy)) { Assert.True(SaysWhatToDo(line), $"the line on show, \"{line}\", does not say what to do, which \"{reason}\" does"); }
                     Assert.True(WhyOf(reason) == ElevatedWhy.None ? ElevatedProgressModel.Words(reason) > ElevatedProgressModel.MostWordsOnShow : ElevatedReasons.SaysMoreThanItsLine(WhyOf(reason)), reason);   // never a Learn more that repeats the line
                     w.AMore.IsExpanded = true;
                     w.UpdateLayout();

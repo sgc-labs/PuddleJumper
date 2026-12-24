@@ -78,6 +78,7 @@ public sealed class PjQuotedSentencesTests
             ["Removal by the installer"] = "a section of the helper page",
             ["Getting ready at the install"] = "a section of the helper page",
             ["Putting sharing right"] = "a section of the helper page",
+            ["Speed limits"] = "a point in the helper page",
             ["Commit Custom Actions"] = "a page of Microsoft Learn",
             ["UserSID property"] = "a page of Microsoft Learn",
             ["the user running the installation"] = "that page's words",

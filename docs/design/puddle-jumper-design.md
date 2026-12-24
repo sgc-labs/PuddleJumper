@@ -77,11 +77,21 @@ Every pairing the design uses is in `BrandContrast.Pairings`, checked by `BrandT
 | `HeaderText` #F2F4F6 / #F2F4F6 | `HeaderPressed` #383E47 / #383E47 | a header link, pressed | 9.78 | 9.78 | 4.5 |
 | `HeaderMuted` #A3A9AF / #A3A9AF | `HeaderHover` #2B3037 / #2B3037 | the edged header button, hovered | 5.60 | 5.60 | 3 |
 | `HeaderMuted` #A3A9AF / #A3A9AF | `HeaderPressed` #383E47 / #383E47 | the edged header button, pressed | 4.54 | 4.54 | 3 |
-| `OnHeaderButton` #F2F4F6 / #F2F4F6 | `HeaderButtonHover` #2B3037 / #2B3037 | a title bar button of the family's and its keyboard ring, hovered | 12.05 | 12.05 | 4.5 |
-| `OnHeaderButton` #F2F4F6 / #F2F4F6 | `HeaderButtonPressed` #383E47 / #383E47 | a title bar button of the family's and its keyboard ring, pressed or with its menu open | 9.78 | 9.78 | 4.5 |
-| `OnHeaderButton` #F2F4F6 / #F2F4F6 | `HeaderCloseHover` #C42B1C / #C42B1C | Close in the family's title bar, hovered | 5.13 | 5.13 | 4.5 |
-| `OnHeaderButton` #F2F4F6 / #F2F4F6 | `HeaderClosePressed` #B42A1D / #B42A1D | Close in the family's title bar, pressed | 5.79 | 5.79 | 4.5 |
-| `HeaderInactive` #8B9299 / #8B9299 | `Header` #1E2227 / #1E2227 | a title bar button of the family's while another window is in use | 5.08 | 5.08 | 4.5 |
+| `OnHeaderButton` #F2F4F6 / #F2F4F6 | `HeaderButtonHover` #2B3037 / #2B3037 | a title bar button and its keyboard ring over the band, hovered | 12.05 | 12.05 | 4.5 |
+| `OnHeaderButton` #F2F4F6 / #F2F4F6 | `HeaderButtonPressed` #383E47 / #383E47 | a title bar button and its keyboard ring over the band, pressed or with its menu open | 9.78 | 9.78 | 4.5 |
+| `HeaderInactive` #8B9299 / #8B9299 | `Header` #1E2227 / #1E2227 | a title bar button over the band while another window is in use | 5.08 | 5.08 | 4.5 |
+| `TitleBarText` #14181D / #F2F4F6 | `TitleBar` #F3F5F8 / #1E2227 | the window's name and the buttons' signs in the title bar | 16.32 | 14.50 | 4.5 |
+| `TitleBarText` #14181D / #F2F4F6 | `TitleBarSky` #E1E9F3 / #1E2227 | the same over the picture | 14.56 | 14.50 | 4.5 |
+| `TitleBarMuted` #5B6675 / #A3A9AF | `TitleBar` #F3F5F8 / #1E2227 | the window's name while another window is in use | 5.34 | 6.74 | 4.5 |
+| `TitleBarMuted` #5B6675 / #A3A9AF | `TitleBarSky` #E1E9F3 / #1E2227 | the same over the picture | 4.76 | 6.74 | 4.5 |
+| `TitleBarInactive` #5B6675 / #8B9299 | `TitleBar` #F3F5F8 / #1E2227 | a title bar button while another window is in use | 5.34 | 5.08 | 4.5 |
+| `TitleBarInactive` #5B6675 / #8B9299 | `TitleBarSky` #E1E9F3 / #1E2227 | the same over the picture | 4.76 | 5.08 | 4.5 |
+| `OnTitleBarButton` #14181D / #F2F4F6 | `TitleBarButtonHover` #E2E4E7 / #2B3037 | a title bar button and its keyboard ring, hovered | 13.99 | 12.05 | 4.5 |
+| `OnTitleBarButton` #14181D / #F2F4F6 | `TitleBarButtonHover` #D1D9E2 / #2B3037 | the same over the picture, hovered | 12.51 | 12.05 | 4.5 |
+| `OnTitleBarButton` #14181D / #F2F4F6 | `TitleBarButtonPressed` #D4D6D9 / #383E47 | a title bar button and its keyboard ring, pressed or with its menu open | 12.24 | 9.78 | 4.5 |
+| `OnTitleBarButton` #14181D / #F2F4F6 | `TitleBarButtonPressed` #C4CBD5 / #383E47 | the same over the picture, pressed or with its menu open | 10.91 | 9.78 | 4.5 |
+| `OnTitleBarClose` #FFFFFF / #F2F4F6 | `HeaderCloseHover` #C42B1C / #C42B1C | Close in the title bar, hovered | 5.66 | 5.13 | 4.5 |
+| `OnTitleBarClose` #FFFFFF / #F2F4F6 | `HeaderClosePressed` #B42A1D / #B42A1D | Close in the title bar, pressed | 6.38 | 5.79 | 4.5 |
 | `AccentText` #165CB8 / #6AADF5 | `Well` #E9EDF2 / #0F1215 | quiet buttons, Learn more and the info glyph, hovered | 5.48 | 7.97 | 4.5 |
 | `DangerText` #B42828 / #FF8D8D | `Well` #E9EDF2 / #0F1215 | removal buttons, hovered | 5.45 | 8.45 | 4.5 |
 | `Text` #14181D / #F2F4F6 | `Pressed` #D9DFE6 / #2D333B | secondary button label, pressed | 13.28 | 11.56 | 4.5 |
@@ -99,6 +109,8 @@ Every pairing the design uses is in `BrandContrast.Pairings`, checked by `BrandT
 | `Focus` #1B66C9 / #79B6FF | `Window` #F3F5F8 / #14171B | keyboard focus ring on the window | 5.07 | 8.52 | 3 |
 | `Focus` #1B66C9 / #79B6FF | `Card` #FFFFFF / #1D2127 | keyboard focus ring on a card | 5.54 | 7.66 | 3 |
 | `FocusOnHeader` #79B6FF / #79B6FF | `Header` #1E2227 / #1E2227 | keyboard focus ring on the dark band (Settings and About) | 7.57 | 7.57 | 3 |
+| `FocusOnTitleBar` #1B66C9 / #79B6FF | `TitleBar` #F3F5F8 / #1E2227 | keyboard focus ring in the title bar | 5.07 | 7.57 | 3 |
+| `FocusOnTitleBar` #1B66C9 / #79B6FF | `TitleBarSky` #E1E9F3 / #1E2227 | the same over the picture | 4.52 | 7.57 | 3 |
 | `Good` #1C7C45 / #3DBB78 | `Window` #F3F5F8 / #14171B | working shape on the window | 4.78 | 7.34 | 3 |
 | `Good` #1C7C45 / #3DBB78 | `Card` #FFFFFF / #1D2127 | working shape on a card | 5.23 | 6.60 | 3 |
 | `Paused` #5B6675 / #9AA5B4 | `Window` #F3F5F8 / #14171B | not helping shape on the window | 5.34 | 7.20 | 3 |
@@ -267,7 +279,7 @@ The numbers besides today's, out of the main window's way. 420 wide, as tall as 
 
 - **The days** are the library's `DayChart`: connections and data in two rows, never two scales on one. Today is an outline, as it is still counting, and counts who is connected now, as its figure does. A connection counts on the day it ends. A day the sharing program has no entry for says "nothing counted", never why.
 - **Countries** are counted for as long as the sharing program runs, which a stop does not end, so the sentence says "Recent connections" and no more of when.
-- **Another account** sees the two tiles and "Updated every hour" in the footer. It gets no days, no past months and no word about them. With its numbers closed the window says "Numbers are not shown on this Windows account."
+- **Another account** sees the two tiles, and the footer says they are updated every hour. It gets no days, no past months and no word about them. With its numbers closed the window says "Numbers are not shown on this Windows account."
 - Each look the main window makes brings it up to date while it is open. When sharing stops answering it says "No numbers to show just now." and keeps nothing old on show. Its footer says when the numbers were looked at.
 - Close, Enter and Esc close it. Its place is remembered like About's.
 

@@ -37,7 +37,7 @@ public sealed class ConnectionsWindowTests
         PjConnections w = ConnectionsScenes.With(ConnectionsScenes.Full);
         WindowBar bar = Assert.IsType<WindowBar>(WindowBar.GetBar(w));
         Looks.ShowOutOfSight(w);
-        Assert.Contains(Looks.Walk(bar).OfType<TextBlock>(), t => t.Text == "Connections" && t.IsVisible);
+        Assert.Contains(Looks.Walk(bar).OfType<TextBlock>(), t => t.Text == "Puddle Jumper connections" && t.IsVisible);
         Assert.Equal(["Move window", "Minimise", "Close"], Looks.ControlView(w).Where(p => p.GetAutomationControlType() == AutomationControlType.Button).Select(p => p.GetName()).TakeLast(3));
         Assert.True(WindowSnap.GetSnaps(w));
         w.Close();

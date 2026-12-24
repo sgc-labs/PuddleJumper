@@ -9,12 +9,12 @@ namespace PuddleJumper.App.Tests.Design;
 /// <summary>The Connections window's words.</summary>
 public sealed partial class WordBudgetTests
 {
-    /// <summary>What is on show as it opens, Past months closed.</summary>
+    /// <summary>Every word in the window, scrolled out of sight or not: the days and the past months are on it whole.</summary>
     [Theory]
-    [InlineData("figures", 19)]
-    [InlineData("figures, past months", 21)]
-    [InlineData("everything", 43)]
-    [InlineData("nothing", 10)]
+    [InlineData("figures", 45)]
+    [InlineData("figures, past months", 70)]
+    [InlineData("everything", 88)]
+    [InlineData("nothing", 11)]
     public void RealConnectionsFitsBudgetInEveryCulture(string state, int budget) => Sta.Run(() =>
     {
         System.Globalization.CultureInfo before = System.Globalization.CultureInfo.CurrentCulture;

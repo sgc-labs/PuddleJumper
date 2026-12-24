@@ -18,12 +18,15 @@ public sealed class ContrastTableTests
 
     private static Color Of(BrandMode mode, string token) => ((SolidColorBrush)BrandTheme.Tokens(mode)["Brand." + token]).Color;
 
+    /// <summary>What is seen behind the drawing: a see-through token is laid on the surface it is used over.</summary>
+    private static Color Back(BrandMode mode, BrandPairing p) => p.Under is { } under ? BrandContrast.Over(Of(mode, p.Background), Of(mode, under)) : Of(mode, p.Background);
+
     /// <summary>The table's rows as the tokens make them, in the order of <see cref="BrandContrast.Pairings"/>.</summary>
     private static List<string> Rows() =>
     [
         .. BrandContrast.Pairings.Select(p =>
         {
-            Color lf = Of(BrandMode.Light, p.Foreground), lb = Of(BrandMode.Light, p.Background), df = Of(BrandMode.Dark, p.Foreground), db = Of(BrandMode.Dark, p.Background);
+            Color lf = Of(BrandMode.Light, p.Foreground), lb = Back(BrandMode.Light, p), df = Of(BrandMode.Dark, p.Foreground), db = Back(BrandMode.Dark, p);
             return string.Create(CultureInfo.InvariantCulture,
                 $"| `{p.Foreground}` {Hex(lf)} / {Hex(df)} | `{p.Background}` {Hex(lb)} / {Hex(db)} | {p.Use} | {BrandContrast.Ratio(lf, lb):0.00} | {BrandContrast.Ratio(df, db):0.00} | {p.Minimum} |");
         }),
