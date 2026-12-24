@@ -11,16 +11,14 @@ namespace PuddleJumper.Core;
 public sealed class SnowflakeSettingsForm
 {
     private readonly SnowflakeSettings _original;
-    private readonly int _originalSpeed;
+    private int _originalSpeed;
 
     /// <summary>The form for the settings now in use.</summary>
     public SnowflakeSettingsForm(SnowflakeSettings original, int speedMbit = 0)
     {
         ArgumentNullException.ThrowIfNull(original);
         _original = original;
-        _originalSpeed = Math.Max(0, speedMbit);
-        LimitSpeed = _originalSpeed > 0;
-        SpeedMbit = _originalSpeed > 0 ? _originalSpeed : 10;
+        SpeedWas(speedMbit);
         LimitPeople = original.Capacity > 0;
         People = original.Capacity > 0 ? original.Capacity : 10;
         LimitMonth = original.CapGB > 0;
@@ -30,6 +28,15 @@ public sealed class SnowflakeSettingsForm
         PauseOnBattery = original.PauseOnBattery;
         PauseOnMetered = original.PauseOnMetered;
         KeepLogs = original.KeepLogs;
+    }
+
+    /// <summary>Takes the speed limit in force once it is known, when the window did not wait for it to open.</summary>
+    /// <param name="speedMbit">In megabits a second; 0 for none.</param>
+    public void SpeedWas(int speedMbit)
+    {
+        _originalSpeed = Math.Max(0, speedMbit);
+        LimitSpeed = _originalSpeed > 0;
+        SpeedMbit = _originalSpeed > 0 ? _originalSpeed : 10;
     }
 
     /// <summary>Whether the number of people at once is limited (off means no limit).</summary>
@@ -87,16 +94,59 @@ public sealed class SnowflakeSettingsForm
     /// <summary>True when this save turns logs off where they are on now: the moment to offer to delete what is kept.</summary>
     public bool TurnsLogsOff => !KeepLogs && _original.KeepLogs;
 
-    /// <summary>A sentence on what is wrong with the choices, or null when they can be saved.</summary>
-    public string? Problem =>
-        LimitPeople && People is < 1 or > 200 ? "Type a number from 1 to 200."
-        : LimitMonth && MonthGB is < 1 or > 999999 ? "Type a number from 1 to 999999."
-        : LimitMonth && MonthStartsOnDay is < 1 or > 28 ? "Type a day from 1 to 28."   // only while its box can be edited
-        : LimitSpeed && SpeedMbit is < 1 or > SnowflakeProxy.MaxMbit ? "Type a number from 1 to 10000."
-        : null;
+    /// <summary>
+    /// True while sharing waits for a save after a settings reset. The save then sends every setting, changed or not, and says that it is that save
+    /// (<see cref="SnowflakeSettingsChange.AfterResetArgument"/>): the settings the person was shown are the ones that end the wait.
+    /// </summary>
+    public bool AfterReset { get; set; }
+
+    /// <summary>Whether a save after a reset sends the metered choice: only to a sharing program that reads it.</summary>
+    public bool SendsMetered { get; set; } = true;
+
+    /// <summary>Whether a save after a reset sends the speed limit: only to a sharing program that reads it, and only when the limit in force could be read.</summary>
+    public bool SendsSpeed { get; set; } = true;
+
+    /// <summary>What is wrong with the number of people, or null. A number behind a switch that is off is never a problem, here and below.</summary>
+    public string? PeopleProblem => LimitPeople && People is < 1 or > 200 ? "Type a number from 1 to 200." : null;
+
+    /// <summary>What is wrong with the monthly amount, or null.</summary>
+    public string? MonthProblem => LimitMonth && MonthGB is < 1 or > 999999 ? "Type a number from 1 to 999999." : null;
+
+    /// <summary>What is wrong with the day the month starts on, or null.</summary>
+    public string? DayProblem => LimitMonth && MonthStartsOnDay is < 1 or > 28 ? "Type a day from 1 to 28." : null;
+
+    /// <summary>What is wrong with the speed limit, or null.</summary>
+    public string? SpeedProblem => LimitSpeed && SpeedMbit is < 1 or > SnowflakeProxy.MaxMbit ? "Type a number from 1 to 10000." : null;
+
+    /// <summary>The first thing that is wrong with the choices, or null when they can be saved.</summary>
+    public string? Problem => PeopleProblem ?? MonthProblem ?? DayProblem ?? SpeedProblem;
+
+    /// <summary>
+    /// What a save sends, in the helper's argument names: only the settings that differ from the ones in use, or every one of them after a reset (<see cref="AfterReset"/>).
+    /// Null when there is nothing to send or the choices have a problem.
+    /// </summary>
+    public IReadOnlyDictionary<string, JsonElement>? Changes()
+    {
+        IReadOnlyDictionary<string, JsonElement>? edits = Edits();
+        if (!AfterReset || Problem is not null) { return edits; }
+        Dictionary<string, JsonElement> all = new()
+        {
+            [SnowflakeSettingsChange.AfterResetArgument] = JsonSerializer.SerializeToElement(true),
+            ["capacity"] = JsonSerializer.SerializeToElement(LimitPeople ? People : 0),
+            ["capGB"] = JsonSerializer.SerializeToElement(LimitMonth ? MonthGB : 0),
+            ["capDay"] = JsonSerializer.SerializeToElement(LimitMonth ? MonthStartsOnDay : _original.CapDay),
+            ["capSpread"] = JsonSerializer.SerializeToElement(LimitMonth ? SpreadMonth : _original.CapSpread),
+            ["pauseOnBattery"] = JsonSerializer.SerializeToElement(PauseOnBattery),
+            ["keepLogs"] = JsonSerializer.SerializeToElement(KeepLogs),
+        };
+        if (SendsMetered) { all["pauseOnMetered"] = JsonSerializer.SerializeToElement(PauseOnMetered); }
+        if (SendsSpeed) { all["rateMbit"] = JsonSerializer.SerializeToElement(LimitSpeed ? SpeedMbit : 0); }
+        if (edits is not null && edits.TryGetValue("deleteLogs", out JsonElement delete)) { all["deleteLogs"] = delete; }
+        return all;
+    }
 
     /// <summary>Only the settings that differ from the ones in use, in the helper's argument names; null when nothing differs or the choices have a problem.</summary>
-    public IReadOnlyDictionary<string, JsonElement>? Changes()
+    public IReadOnlyDictionary<string, JsonElement>? Edits()
     {
         if (Problem is not null) { return null; }
         Dictionary<string, JsonElement> changes = [];
@@ -132,8 +182,8 @@ public sealed class SnowflakeSettingsForm
         ? "Anyone you are helping moves to another volunteer. Sharing can stop for at least 3 minutes."
         : null;
 
-    /// <summary>True when the change saves a smaller limit on people at once than the saved one (a limit where there was none counts as smaller).</summary>
-    public bool LowersPeopleLimit => Changes() is { } c && c.ContainsKey("capacity") && SmallerLimit(LimitPeople ? People : 0, _original.Capacity);
+    /// <summary>True when the change saves a smaller limit on people at once than the saved one (a limit where there was none counts as smaller). Never after a reset: sharing is stopped, so nobody is moved.</summary>
+    public bool LowersPeopleLimit => !AfterReset && Edits() is { } c && c.ContainsKey("capacity") && SmallerLimit(LimitPeople ? People : 0, _original.Capacity);
 
     /// <summary>Whether a limit of <paramref name="next"/> people lets fewer in than <paramref name="saved"/> (0 is no limit); the host's own test is the same (<c>smallerLimit</c>, host.go).</summary>
     private static bool SmallerLimit(int next, int saved) => next != 0 && (saved == 0 || next < saved);

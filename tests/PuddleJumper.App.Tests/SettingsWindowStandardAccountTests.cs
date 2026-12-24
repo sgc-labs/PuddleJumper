@@ -10,7 +10,7 @@ namespace PuddleJumper.App.Tests;
 /// <summary>What a standard account gets: the choices about sharing to read, and nothing the helper would only refuse.</summary>
 public sealed partial class SettingsWindowTests
 {
-    private static readonly string[] CloseAndSave = ["AClose", "ASave"];
+    private static readonly string[] CloseSaveAndTheme = ["AClose", "ASave", "ATheme"];
     private static readonly bool[] OffThenOn = [false, true];
 
     private static SettingsWindow Standard(Probe p, int? speed = 0, bool? signIn = false)
@@ -36,8 +36,10 @@ public sealed partial class SettingsWindowTests
         Assert.All(new[] { w.ADayLabel, w.APeopleUnit, w.AGBUnit, w.ASpeedUnit }, t => Assert.Same(w.FindResource("Brand.TextDisabled"), t.Foreground));
         Assert.True(w.ASignIn.IsEnabled);
         Assert.True(w.ACheckReleases.IsEnabled);
-        // the only buttons left are the two that close the window: none that the helper would refuse
-        Assert.Equal(CloseAndSave, Looks.Walk(w).OfType<Button>().Where(b => b.IsVisible).Select(b => b.Name).Order(StringComparer.Ordinal));
+        Assert.True(w.ATheme.IsEnabled && w.AOnTop.IsEnabled);
+        Assert.Same(w.ATheme, Looks.Focused(w));   // the first thing it can change
+        // the only buttons left are the title bar's, the theme's and the two that close the window: none that the helper would refuse
+        Assert.Equal(CloseSaveAndTheme, Looks.Walk((DependencyObject)w.Content).OfType<Button>().Where(b => b.IsVisible).Select(b => b.Name).Order(StringComparer.Ordinal));
         Assert.False(w.ARemoveTitle.IsVisible);
         Assert.False(w.ADeleteLogsNote.IsVisible);
         Assert.Equal(PuddleJumper.App.SettingsWindow.LogsNoteText, w.ALogsNote.Text);

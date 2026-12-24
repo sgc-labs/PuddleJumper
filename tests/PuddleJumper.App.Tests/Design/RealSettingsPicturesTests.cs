@@ -30,7 +30,7 @@ public sealed class RealSettingsPicturesTests
         using IDisposable theme = BrandTheme.Force(mode);
         using IDisposable high = Contrast.Force(mode == BrandMode.HighContrast);
         SettingsWindow w = SettingsWindowTests.ShippedWindow(() => new(Now, speedMbit, signIn: signIn) { ReadSharingProgram = _ => Task.FromResult(sharing) });   // a sign-in choice only from the installed copy (MainWindow.NewSettingsWindow): null hides the switch; the Countries card is hidden, as in the app (#249)
-        w.MaxHeight = double.PositiveInfinity;
+        SettingsScenes.Whole(w);
         if (mode == BrandMode.HighContrast)
         {
             foreach ((object key, Color colour) in Scenes.HighContrastBlack)
@@ -126,11 +126,11 @@ public sealed class RealSettingsPicturesTests
     [MemberData(nameof(Modes))]
     public void TheRealSettingsWindowWithTheSignInSwitchDraws(BrandMode mode) => Sta.Run(() =>
     {
-        // the installed copy, as MainWindow.NewSettingsWindow opens it: the "Windows" heading and its card, with the switch on
+        // the installed copy, as MainWindow.NewSettingsWindow opens it: the "Window" card has its last row, with the switch on
         SettingsWindow w = Shown(mode, notesOpen: false, problem: false, signIn: true);
         BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
         AssertDrawn(picture, w, [w.ALimitPeople, w.ASignIn, w.ASignInNote, w.AKeepLogs]);
-        Assert.All(new FrameworkElement[] { w.ASignInTitle, w.ASignInCard }, e => Assert.Equal(Visibility.Visible, e.Visibility));
+        Assert.All(new FrameworkElement[] { w.AWindowTitle, w.AWindowCard, w.ASignInRow }, e => Assert.Equal(Visibility.Visible, e.Visibility));
         Assert.True(w.ASignIn.IsChecked);
         Assert.Equal("Open Puddle Jumper when I sign in to Windows", w.ASignIn.Content);
         if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-settings-sign-in-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
@@ -157,11 +157,12 @@ public sealed class RealSettingsPicturesTests
     });
 
     [Fact]
-    public void WithNoSignInChoiceTheWindowsCardIsHidden() => Sta.Run(() =>
+    public void WithNoSignInChoiceItsRowIsHiddenAndTheOthersStay() => Sta.Run(() =>
     {
-        // the other pictures are of a copy with no sign-in choice: the heading and its card are not drawn there
+        // the other pictures are of a copy with no sign-in choice: its row, with the line above it, is not drawn there
         SettingsWindow w = Shown(BrandMode.Light, notesOpen: false, problem: false);
-        Assert.All(new FrameworkElement[] { w.ASignInTitle, w.ASignInCard }, e => Assert.Equal(Visibility.Collapsed, e.Visibility));
+        Assert.Equal(Visibility.Collapsed, w.ASignInRow.Visibility);
+        Assert.All(new FrameworkElement[] { w.AWindowTitle, w.ATheme, w.AOnTop }, e => Assert.True(e.IsVisible));
         w.Close();
     });
 
@@ -294,18 +295,54 @@ public sealed class RealSettingsPicturesTests
             System.Windows.Rect at = Inside(strip, w), save = Inside(w.ASave, w);
             Assert.True(at.Bottom <= save.Top + 0.5, $"the strip is over the footer: {at} {save}");
             Assert.Equal(updatedWhileOpen, w.AProblem.Visibility == Visibility.Collapsed);   // never both
-            Assert.True(save.Bottom <= ((FrameworkElement)w.Content).RenderSize.Height + 0.5, "the footer is cut off");
-            Assert.All(new FrameworkElement[] { strip, w.ASave }, e => Assert.True(Inside(e, w).Right <= ((FrameworkElement)w.Content).RenderSize.Width + 0.5, $"{e.Name} goes past the right edge"));
+            Assert.True(save.Bottom <= w.RenderSize.Height + 0.5, "the footer is cut off");
+            Assert.All(new FrameworkElement[] { strip, w.ASave }, e => Assert.True(Inside(e, w).Right <= w.RenderSize.Width + 0.5, $"{e.Name} goes past the right edge"));
             if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, updatedWhileOpen ? "real-settings-225-light.png" : "real-settings-225-problem-light.png"), Scenes.Backdrop(BrandMode.Light)); }
             w.Close();
         }
     });
 
+    /// <summary>
+    /// A notice above the choices, as a person sees it at the window's own size: with the choices at their top, half way and at their end, where a card is cut off below the notice and not against it.
+    /// In every set of colours at 100%, and at 225% text in the light one.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void ANoticeAboveTheChoicesDrawsWhereverTheyAreScrolled(BrandMode mode) => Sta.Run(() =>
+    {
+        foreach (int text in mode == BrandMode.Light ? (ReadOnlySpan<int>)[100, 150, 225] : [100])
+        {
+            using IDisposable size = TextScale.Force(text);
+            foreach (string which in (ReadOnlySpan<string>)["reset", "updated"])
+            {
+                SettingsWindow w = Shown(mode, notesOpen: false, problem: false, signIn: true);
+                w.SizeToContent = System.Windows.SizeToContent.Manual;
+                w.Height = 662;
+                FrameworkElement notice = which == "reset" ? w.AReset : w.AStale;
+                if (which == "reset") { w.AfterReset(); }
+                else { w.ShowUpdatedWhileOpen(replaced: true); }
+                w.UpdateLayout();
+                Assert.True(w.AScroll.ScrollableHeight > 100, "the choices do not scroll");
+                foreach ((string where, double part) in new[] { ("top", 0.0), ("middle", 0.37), ("end", 1.0) })
+                {
+                    w.AScroll.ScrollToVerticalOffset(w.AScroll.ScrollableHeight * part);
+                    w.UpdateLayout();
+                    BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
+                    Looks.Pixels pixels = new(picture);
+                    System.Windows.Rect strip = new(0, Inside(notice, w).Bottom + 1, Inside(w.AScroll, w).Width, 10);
+                    Assert.Equal(0, pixels.NotBackground(pixels.At((int)strip.Width / 2, (int)strip.Top + 4), (int)strip.Left + 30, (int)strip.Top, (int)strip.Right - 30, (int)strip.Bottom));   // the room below it is empty
+                    if (Scenes.OutFolder is { } folder) { Scenes.Save(picture, System.IO.Path.Combine(folder, $"real-settings-notice-{which}-{where}{(text == 100 ? "" : "-" + text)}-{Scenes.Slug(mode)}.png")); }
+                }
+                w.Close();
+            }
+        }
+    });
+
     private static bool IsGlyph(ToggleButton t) => t.Style == t.TryFindResource("Brand.Style.InfoGlyph");
 
-    /// <summary>The box an element takes inside the window's content, in device-independent pixels.</summary>
+    /// <summary>The box an element takes in the window's picture, the title bar with it, in device-independent pixels.</summary>
     private static System.Windows.Rect Inside(FrameworkElement element, SettingsWindow w) =>
-        element.TransformToAncestor((Visual)w.Content).TransformBounds(new System.Windows.Rect(element.RenderSize));
+        element.TransformToAncestor((Visual)VisualTreeHelper.GetChild(w, 0)).TransformBounds(new System.Windows.Rect(element.RenderSize));
 
     /// <summary>The words of a control: itself if it is a text, otherwise the first text drawn inside it (a switch's label, not its track).</summary>
     private static FrameworkElement TextOf(FrameworkElement element) =>

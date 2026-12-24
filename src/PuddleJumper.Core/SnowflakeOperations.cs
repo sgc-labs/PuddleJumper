@@ -139,7 +139,7 @@ public static class SnowflakeOperations
         () => SnowflakeLogChoice.KeepingSafely(SnowflakeProxy.ConfPath),
         appEnder: new InstalledAppEnder(new WindowsProcessTable()),
         startEntry: StartEntryName,
-        personal: new PersonalValues(PersonalKeyPath, StartAtSignInName, CheckForNewVersionsName, VersionSeenName, StartedSharingName));
+        personal: new PersonalValues(PersonalKeyPath, StartAtSignInName, CheckForNewVersionsName, VersionSeenName, StartedSharingName, ThemeName, KeepOnTopName));
 
     /// <summary>Name of Puddle Jumper's value in the user's Run key. The app writes it; the installer's removal deletes it.</summary>
     public const string StartEntryName = "PuddleJumper";
@@ -149,6 +149,12 @@ public static class SnowflakeOperations
     /// (sgc-shared's <see cref="PersonalValues"/>), from the accounts signed in at the time. A value added here must be in <see cref="UninstallRemoval"/> too.
     /// </summary>
     public const string PersonalKeyPath = @"Software\SGC Labs\Puddle Jumper";
+
+    /// <summary>The value in <see cref="PersonalKeyPath"/> for the windows' theme: 1 light, 2 dark, absent for Windows' own.</summary>
+    public const string ThemeName = "Theme";
+
+    /// <summary>The value in <see cref="PersonalKeyPath"/> that, at 1, keeps the windows in front of other apps' windows.</summary>
+    public const string KeepOnTopName = "KeepOnTop";
 
     /// <summary>The value that keeps whether the person wants Puddle Jumper to open when they sign in: 1 on, 0 off, none until they choose.</summary>
     public const string StartAtSignInName = "StartAtSignIn";

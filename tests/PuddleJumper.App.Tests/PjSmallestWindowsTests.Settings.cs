@@ -18,7 +18,9 @@ public sealed partial class PjSmallestWindowsTests
     public void SettingsKeepsFourLinesOfChoicesInViewAtItsSmallestWithAnErrorShowing(int percent) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(percent);
-        using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 3840, 2160));
+        // the smallest screen the family designs for: 1366 by 768 less its taskbar, at 150% scaling, or at 100% for a person who has made the text bigger
+        double height = percent > 100 ? 720 : 480;
+        using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 1366, height));
         foreach (BrandMode mode in PjLooks.All)
         {
             using IDisposable look = PjLooks.Force(mode);
@@ -35,9 +37,10 @@ public sealed partial class PjSmallestWindowsTests
                     _ = w.AClose.Focus();
                 }
                 if (said) { w.Say(SettingsScenes.ProblemSaid, isProblem: true); }
-                AtItsSmallest(w);
+                w.UpdateLayout();
+                Looks.Settle(w);
                 double wanted = 4 * BodyLine(w);
-                CheckBody(w, w.AScroll, [w.AClose, w.ASave], wanted, $"settings, {percent}%, {mode}, error {problem}, message {said}");
+                CheckBody(w, w.AScroll, [w.AClose, w.ASave], wanted, $"settings, {percent}%, {mode}, error {problem}, message {said}", atMost: height);
                 w.Close();
             }
         }

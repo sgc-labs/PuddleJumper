@@ -54,10 +54,10 @@ public sealed class SnowflakeOperationsTests
     {
         PersonalValues personal = Assert.IsType<PersonalValues>(SnowflakeOperations.UninstallRemoval.Personal);
         Assert.Equal(@"Software\SGC Labs\Puddle Jumper", personal.KeyPath);   // once released, a new name would strand what people have
-        Assert.Equal(["StartAtSignIn", "CheckForNewVersions", "VersionSeen", "StartedSharing"], personal.Names);
+        Assert.Equal(["StartAtSignIn", "CheckForNewVersions", "VersionSeen", "StartedSharing", "Theme", "KeepOnTop"], personal.Names);
         // the app writes nothing else there: each place that names the key takes the name of its value from the same list
         string[] naming = [.. Directory.EnumerateFiles(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.App"), "*.cs").Where(f => File.ReadAllText(f).Contains("SnowflakeOperations.PersonalKeyPath", StringComparison.Ordinal)).Select(f => Path.GetFileName(f)!)];
-        Assert.Equal(["ReleaseCheck.cs", "SharedBefore.cs"], naming.Order(StringComparer.Ordinal));
+        Assert.Equal(["ReleaseCheck.cs", "SharedBefore.cs", "WindowChoice.cs"], naming.Order(StringComparer.Ordinal));
         Assert.DoesNotContain(Directory.EnumerateFiles(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.App"), "*.cs"), f => File.ReadAllText(f).Contains("@\"Software\\SGC Labs\\", StringComparison.Ordinal));
         // and setup, which cannot use this project, writes the same names for the two it offers
         string setup = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Setup", "SetupWording.cs"));

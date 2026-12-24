@@ -53,10 +53,10 @@ public sealed partial class TextScaleLayoutTests
     public void SubRowsLineUpWithTheirSwitchWords(int percent) => Sta.Run(() => PjLooks.Each(mode =>
     {
         using IDisposable size = TextScale.Force(percent);
-        PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);   // the spread note is on show
+        PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20, signIn: true);   // the spread note is on show, and the note under the sign-in switch
         PjLooks.Dress(w, mode);
         w.ASpreadInfo.IsChecked = true;                                       // and the note behind its glyph
-        w.MaxHeight = 5000;
+        SettingsScenes.Whole(w);
         Looks.ShowOutOfSight(w);
         Assert.Equal(Visibility.Visible, w.ASpreadNote.Visibility);
         double Left(FrameworkElement e) => Box(e, w).Left;
@@ -67,7 +67,8 @@ public sealed partial class TextScaleLayoutTests
         Assert.Equal(words, Left(w.ASpread), 0.6);                                   // a switch inside a switch's row starts where the words above start
         Assert.Equal(words, Left(w.ASpreadNote), 0.6);
         Assert.Equal(words, Left(w.ASpreadInfoNote), 0.6);
-        Assert.Equal(words, Left(Visuals(w.ADeleteLogs).OfType<TextBlock>().Single()), 0.6);   // the button's own padding is fixed, so it is the words that line up
+        Assert.Equal(words, Left(w.ADeleteLogs), 0.6);                               // the button's edge, not its words: an outline on no column looks like a mistake
+        Assert.Equal(words, Left(w.ASignInNote), 0.6);
         Assert.Equal(words, Left(w.ADeleteLogsNote), 0.6);                        // on show while the logs are kept
         // and the other cards' switches put their words in the same place, so the whole window has one left edge for words
         Assert.Equal(words, Left(Visuals(w.ALimitSpeed).OfType<TextBlock>().Single()), 0.6);
@@ -88,7 +89,7 @@ public sealed partial class TextScaleLayoutTests
         PjLooks.Dress(w, mode);
         w.ALimitPeople.IsChecked = true;
         w.ALimitSpeed.IsChecked = true;
-        w.MaxHeight = 5000;
+        SettingsScenes.Whole(w);
         Looks.ShowOutOfSight(w);
         (FrameworkElement Label, TextBox Box)[] pairs =
         [
@@ -113,19 +114,18 @@ public sealed partial class TextScaleLayoutTests
     /// At 100% text and the window's designed width, each label beside a number box is one line: the gutter before the boxes does not make "Limit people at once",
     /// "Limit data each month", "Count months from day" or "Limit speed" wrap. A line is the label's own line height (its style's, or the font's line spacing where the style sets none).
     /// Held at the height the window really has on a small screen (the work area of 1366 by 768 with the taskbar, and of a common 1080p laptop at 150%), where the
-    /// choices scroll and the scroll bar shows, and on a tall screen where nothing scrolls; in light, dark and high contrast, whose window edge makes the inside the
+    /// choices scroll and the scroll bar shows; in light, dark and high contrast, whose window edge makes the inside the
     /// narrowest; and at 100% and 150% screen scale, where the widths are rounded to whole pixels of the screen.
     /// </summary>
-    public static TheoryData<double, bool, BrandMode, double> LabelCases()
+    public static TheoryData<double, BrandMode, double> LabelCases()
     {
-        TheoryData<double, bool, BrandMode, double> cases = new();
+        TheoryData<double, BrandMode, double> cases = new();
         foreach (BrandMode mode in PjLooks.All)
         {
             foreach (double scale in new[] { 1.0, 1.5 })
             {
-                cases.Add(720, true, mode, scale);
-                cases.Add(1032 / 1.5, true, mode, scale);
-                cases.Add(2000, false, mode, scale);
+                cases.Add(720, mode, scale);
+                cases.Add(1032 / 1.5, mode, scale);
             }
         }
         return cases;
@@ -133,7 +133,7 @@ public sealed partial class TextScaleLayoutTests
 
     [Theory]
     [MemberData(nameof(LabelCases))]
-    public void NumberBoxLabelsAreOneLineAtDesignedSize(double workHeight, bool scrolls, BrandMode mode, double scale) => Sta.Run(() =>
+    public void NumberBoxLabelsAreOneLineAtDesignedSize(double workHeight, BrandMode mode, double scale) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(100);
         using IDisposable look = PjLooks.Force(mode);
@@ -147,7 +147,7 @@ public sealed partial class TextScaleLayoutTests
         w.UpdateLayout();
         string where = mode + " at " + (int)(scale * 100) + "% scaling, " + workHeight + " high: ";
         Assert.Equal(DesignedWidth, w.ActualWidth, 0.5);   // the designed width, not one the test chose
-        Assert.Equal(scrolls ? Visibility.Visible : Visibility.Collapsed, w.AScroll.ComputedVerticalScrollBarVisibility);   // the case this height is for
+        Assert.Equal(Visibility.Visible, w.AScroll.ComputedVerticalScrollBarVisibility);   // the choices are taller than the window at any height it has
         TextBlock[] labels =
         [
             Visuals(w.ALimitPeople).OfType<TextBlock>().Single(),

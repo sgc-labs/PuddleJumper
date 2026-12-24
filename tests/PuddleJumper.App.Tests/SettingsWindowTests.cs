@@ -85,6 +85,18 @@ public sealed partial class SettingsWindowTests
         /// <summary>What writing that choice throws once <see cref="ReleaseWritesBeforeRefusal"/> is reached, when not an access refusal.</summary>
         public Exception? ReleaseRefusal { get; set; }
 
+        /// <summary>Each theme Save wrote.</summary>
+        public List<ThemeChoice> ThemeWrites { get; } = [];
+
+        /// <summary>What writing the theme throws; null when it works.</summary>
+        public Exception? ThemeThrows { get; set; }
+
+        /// <summary>Each value Save wrote to "Keep on top of other windows".</summary>
+        public List<bool> OnTopWrites { get; } = [];
+
+        /// <summary>What writing that choice throws; null when it works.</summary>
+        public Exception? OnTopThrows { get; set; }
+
         /// <summary>What the save through the helper throws; null when it answers.</summary>
         public Exception? SaveThrows { get; set; }
 
@@ -138,8 +150,10 @@ public sealed partial class SettingsWindowTests
 
     private static SettingsWindow Make(Probe p, SnowflakeSettings? settings = null, int? speed = 0, bool? signIn = false, bool checkReleases = true)
     {
-        SettingsWindow w = new(settings ?? Now, speed, signIn, checkReleases)
+        SettingsWindow w = new(settings ?? Now, speed, signIn, checkReleases, ThemeChoice.SameAsWindows, onTop: false)
         {
+            WriteTheme = theme => { if (p.ThemeThrows is { } e) { throw e; } p.ThemeWrites.Add(theme); },
+            WriteOnTop = on => { if (p.OnTopThrows is { } e) { throw e; } p.OnTopWrites.Add(on); },
             WriteSignIn = on => { if (p.SignInThrows is { } e) { throw e; } if (p.SignInWritesBeforeRefusal is { } n && p.SignInWrites.Count >= n) { throw new UnauthorizedAccessException(); } p.SignInWrites.Add(on); },
             WriteReleaseChoice = on => { if (p.ReleasesThrows is { } e) { throw e; } if (p.ReleaseWritesBeforeRefusal is { } n && p.ReleaseWrites.Count >= n) { throw p.ReleaseRefusal ?? new UnauthorizedAccessException(); } p.ReleaseWrites.Add(on); },
             RunSave = c => { if (p.SaveThrows is { } thrown) { throw thrown; } p.Saved.Add(c); return Task.FromResult(Result(p, p.SaveDone)); },
@@ -187,12 +201,15 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void ItResizesAboveAMinimumAndNeverScrollsSideways() => Sta.Run(() =>
+    public void ItIsOneSizeWithTheFamilysBarAndNeverScrollsSideways() => Sta.Run(() =>
     {
-        // DESIGN_SYSTEM section 5: a long form can be resized, with a sensible minimum, and its content reflows rather than clipping
         SettingsWindow w = Make(new Probe());
-        Assert.Equal(ResizeMode.CanResize, w.ResizeMode);
-        Assert.True(w.MinWidth >= 380 && w.MinHeight >= 260, "Settings needs a minimum a person cannot shrink it below");
+        Looks.ShowOutOfSight(w);
+        Assert.Equal(ResizeMode.CanMinimize, w.ResizeMode);
+        Assert.Equal(512, w.ActualWidth, 0.5);
+        Assert.Equal(662, w.ActualHeight, 0.5);
+        Assert.NotNull(w.GetValue(Sgc.Shell.Design.WindowBar.BarProperty));
+        Assert.True(Sgc.Shell.WindowSnap.GetSnaps(w));
         Assert.Equal(ScrollBarVisibility.Disabled, w.AScroll.HorizontalScrollBarVisibility);   // narrower reflows, never scrolls sideways
         w.Close();
     });
@@ -846,7 +863,7 @@ public sealed partial class SettingsWindowTests
         Assert.DoesNotContain("bytes", w.AMonthNote.Text, StringComparison.Ordinal);   // what 1 GB is stays in the README
         Assert.Contains("Only data used for sharing, sent and received.", w.AMonthNote.Text, StringComparison.Ordinal);   // both sides of the relay count
         Assert.Equal("Limit data each month, in gigabytes", System.Windows.Automation.AutomationProperties.GetName(w.AGB));
-        Assert.Equal("A whole number of gigabytes, from 1 up.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AGB));   // what it counts and the bytes are behind the "i" (what, not why)
+        Assert.Equal("A whole number of gigabytes, from 1 to 999999.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AGB));   // what it counts and the bytes are behind the "i" (what, not why)
         w.Close();
     });
 
@@ -1462,18 +1479,17 @@ public sealed partial class SettingsWindowTests
         w.Close();
     });
 
-    /// <summary>Inside a card, the countries' fix button puts its words on the card's 20 px inset, under the words of the row's line (its own padding is 16, so its box starts 4 in), as Delete logs does.</summary>
+    /// <summary>Inside a card, the countries' fix button has its edge on the card's 20 px inset, under the words of the row's line, as Delete logs has it under its switch's words.</summary>
     [Fact]
-    public void TheCountriesButtonsWordsStandUnderTheWordsAboveIt() => Sta.Run(() =>
+    public void TheCountriesButtonsEdgeStandsUnderTheWordsAboveIt() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
         SettingsWindow w = Make(p);
-        w.MaxHeight = 5000;
+        SettingsScenes.Whole(w);
         Looks.ShowOutOfSight(w);
         Assert.True(Sta.Until(() => w.ACountryButton.IsVisible));
-        TextBlock words = Visuals(w.ACountryButton).OfType<TextBlock>().Single(t => t.Text.Length > 0);
-        Assert.Equal(InClient(w.ACountryState, w).Left, InClient(words, w).Left, 0.6);
+        Assert.Equal(InClient(w.ACountryState, w).Left, InClient(w.ACountryButton, w).Left, 0.6);
         w.Close();
     });
 }

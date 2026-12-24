@@ -234,17 +234,21 @@ The emblem grows with the text to one and a half times its size and no more, so 
 
 ### 11.2 Settings
 
-Cards of switches and number boxes, then Privacy and Remove. The buttons **Close** and **Save** are in a footer that is always in view. The number boxes line up in one column, and the info glyphs in the last. `TextScaleLayoutTests` measures this at 100% to 225%.
+Cards of switches and number boxes, then Window, Privacy and Remove. One size, 512 by 662, less on a small screen. The buttons **Close** and **Save** are in a footer that is always in view. The number boxes line up in one column, and the info glyphs in the last. `TextScaleLayoutTests` measures this at 100% to 225%.
 
 - **Names.** A box is named by its visible label first ("Limit speed, in megabits a second"), so a voice command says what is on screen. A name is a label: it never ends in a full stop or an ellipsis. A button that shows "…" is named without it. `AccessibleNamesTests` checks every window.
 - **What went wrong** is in a box that can be selected and copied but reports itself as text (`StatusText`). The cost: a screen reader cannot go through it by character. If a pass with Narrator or NVDA shows that copying cannot be done by ear, it can be made a field again. That pass has not been made.
-- **A wrong number** is said under its own box as it is typed. It says what to type, and does not blame. Save is off until it is mended.
+- **A wrong number** is said under its own box as it is typed. It says what to type, and does not blame. Every wrong box is marked at once. Save is off until all are mended.
 - **It says Close and not Cancel:** a person who opened Settings to look has nothing to cancel. With changes that Save would write, it asks first. A change typed back to what it was asks nothing.
 - **Delete logs** works once Keep logs is off. It saves the window's other changes too, and says so. Turning logs off is not "another change".
 - **Pause on battery** is shown only when Windows reports a battery. An unknown answer shows it. Hiding it never changes what is saved.
 - **A limited-data connection** is Windows' "metered". Windows often does not mark a phone's hotspot, so the switch's note says to set that, and nothing promises a pause there. When Windows cannot tell, a line says so.
-- **A standard account** sees what is set and cannot change it. Open Puddle Jumper when I sign in to Windows and Check for new versions are the person's own, and stay theirs to change.
+- **The person's own choices** are the theme, Keep on top of other windows, Open Puddle Jumper when I sign in to Windows and Check for new versions. They need no permission. One that Windows refuses is named, and the ones saved before it are put back.
+- **A standard account** sees what is set for sharing and cannot change it. The person's own choices stay theirs to change.
 - **Countries** is a fact and not a setting, so it has no switch. The card is hidden for now (PuddleJumper#249).
+- **A notice at the top** keeps 12 between itself and the choices wherever they are scrolled, so a card is never cut off right against it. The heading starts 24 below it.
+- **After a settings reset** the notice says to check the data limit and press Save. The keyboard starts at that limit. Save is on though nothing was changed, sends every setting, and is what ends the wait.
+- **The speed limit** can take a moment to read. The window opens without it, with its row greyed, and fills it in.
 - **Updated while it was open.** A notice at the top, with one button. It is looked for as the window opens and before each change. "Not sure" is never "replaced". Start sharing and Stop sharing are not held back: they do not use this copy's helper, and stopping is a safety action.
 - **A permission that was not given** is said in the strip above the footer. It goes at the next edit, but never sooner than three seconds, so a screen reader can fetch it.
 

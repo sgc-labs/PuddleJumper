@@ -85,7 +85,7 @@ public sealed partial class SettingsWindowTests
         w.APeople.Text = "20";
         Click(w.ASave);
         Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible));
-        Assert.Equal(SettingsWindow.SignInRefused, w.AProblem.Text);
+        Assert.Equal("Windows would not save the new-version choice.", w.AProblem.Text);
         Assert.Equal([true, false], p.SignInWrites);   // written, then put back as it was
         Assert.False(p.Closed);
         Assert.Empty(p.Saved);
@@ -123,7 +123,7 @@ public sealed partial class SettingsWindowTests
         w.APeople.Text = "20";
         Click(w.ASave);
         Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled));
-        Assert.Equal(SettingsWindow.OnlyBothChanged, w.AProblem.Text);
+        Assert.Equal("Only the sign-in and new-version choices were saved.", w.AProblem.Text);
         w.Close();
     });
 
@@ -137,7 +137,7 @@ public sealed partial class SettingsWindowTests
         w.APeople.Text = "20";
         Click(w.ASave);
         Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled));
-        Assert.Equal(SettingsWindow.OnlyReleasesChanged, w.AProblem.Text);
+        Assert.Equal("Only the new-version choice was saved.", w.AProblem.Text);
         Assert.InRange(w.AProblem.Text.Split(' ').Length, 1, 8);
         w.Close();
     });
@@ -155,16 +155,16 @@ public sealed partial class SettingsWindowTests
         Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled));
         Assert.Empty(p.SignInWrites);
         Assert.Equal([false], p.ReleaseWrites);
-        Assert.Equal(SettingsWindow.OnlyReleasesChanged, w.AProblem.Text);
+        Assert.Equal("Only the new-version choice was saved.", w.AProblem.Text);
         w.Close();
     });
 
     [Fact]
     public void EachMixOfStuckChoicesHasItsMessage()
     {
-        Assert.Equal(SettingsWindow.OnlyBothChanged, SettingsWindow.OnlyOwnChoicesChanged(signIn: true, releases: true));
-        Assert.Equal(SettingsWindow.OnlySignInChanged, SettingsWindow.OnlyOwnChoicesChanged(signIn: true, releases: false));
-        Assert.Equal(SettingsWindow.OnlyReleasesChanged, SettingsWindow.OnlyOwnChoicesChanged(signIn: false, releases: true));
-        Assert.Null(SettingsWindow.OnlyOwnChoicesChanged(signIn: false, releases: false));
+        Assert.Null(OwnChoice.OnlySaved([]));
+        Assert.Equal("Only the sign-in choice was saved.", OwnChoice.OnlySaved(["sign-in"]));
+        Assert.Equal("Only the sign-in and new-version choices were saved.", OwnChoice.OnlySaved(["sign-in", "new-version"]));
+        Assert.Equal("Only the sign-in, new-version, theme and on-top choices were saved.", OwnChoice.OnlySaved(["sign-in", "new-version", "theme", "on-top"]));
     }
 }

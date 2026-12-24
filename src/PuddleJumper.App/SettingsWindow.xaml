@@ -4,15 +4,15 @@
         xmlns:shell="clr-namespace:Sgc.Shell;assembly=Sgc.Shell"
         xmlns:d="clr-namespace:Sgc.Shell.Design;assembly=Sgc.Shell"
         xmlns:app="clr-namespace:PuddleJumper.App"
-        Title="Puddle Jumper settings" Width="512" SizeToContent="Height" MinWidth="460" MinHeight="360"
+        Title="Puddle Jumper settings" Width="512" Height="662"
         Style="{DynamicResource Brand.Style.Window}"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanResize" shell:TextScale.Grows="True" shell:Placement.Remembers="settings"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanMinimize" shell:TextScale.Grows="True" shell:Placement.Remembers="settings" shell:WindowSnap.Snaps="True"
         FocusManager.FocusedElement="{Binding ElementName=ALimitPeople}">
     <!-- Settings (docs\design\puddle-jumper-design.md section 11.2). One column of cards; each setting's explanation sits behind its "i".
          The removals have their own section, and Close and Save stay in a footer that is always in view. The choices scroll on a small
-         screen or with big text; errors, refusals and update notices sit outside the scrolling part so they stay visible. The notice that this copy was
-         replaced is the first thing in the window, above the choices, so it is seen before anything is touched. A number that cannot be used is said
-         directly under its box, which has the error edge, and Save stays off until it is mended. Enter saves, Esc cancels.
+         screen or with big text; errors, refusals and notices sit outside the scrolling part so they stay visible. The notice that this copy was
+         replaced, or the note that the settings were reset, is the first thing in the window, above the choices, so it is seen before anything is touched. Each number
+         that cannot be used is said directly under its box, which has the error edge, and Save stays off until all are mended. Enter saves, Esc cancels.
          Sub-rows are indented by a 44 spacer that grows with the text plus a fixed 12 gap, so they line up with the switch text at every size.
          Styles are dynamic resources; BrandWindow.Prepare supplies them when a test builds the window without App.xaml. -->
     <Grid>
@@ -23,14 +23,21 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Read-only: this copy was replaced by an update while it was open, so everything below is off. First, above the choices, with its one button; announced when it appears. -->
-        <ContentControl x:Name="AStale" Grid.Row="0" Style="{DynamicResource Brand.Style.Notice}" Margin="28,16,28,0" Visibility="Collapsed">
-            <shell:EdgeRow Gap="12">
-                <TextBlock x:Name="AStaleText" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center"
-                           AutomationProperties.LiveSetting="Assertive" />
-                <Button x:Name="AOpenNew" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Open the new version" />
-            </shell:EdgeRow>
-        </ContentControl>
+        <!-- One notice at most. It is outside the part that scrolls and keeps 12 clear under it, so a card scrolled up is cut off there, never right against the notice. -->
+        <Grid Grid.Row="0">
+            <!-- Read-only: this copy was replaced by an update while it was open, so everything below is off. First, above the choices, with its one button; announced when it appears. -->
+            <ContentControl x:Name="AStale" Style="{DynamicResource Brand.Style.Notice}" Margin="28,16,28,12" Visibility="Collapsed">
+                <shell:EdgeRow Gap="12">
+                    <TextBlock x:Name="AStaleText" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center"
+                               AutomationProperties.LiveSetting="Assertive" />
+                    <Button x:Name="AOpenNew" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Open the new version" />
+                </shell:EdgeRow>
+            </ContentControl>
+            <!-- only after a settings reset, until they are saved: sharing waits for that save -->
+            <ContentControl x:Name="AReset" Style="{DynamicResource Brand.Style.Notice}" Margin="28,16,28,12" Visibility="Collapsed">
+                <TextBlock x:Name="AResetText" Style="{DynamicResource Brand.Style.Text.Body}" AutomationProperties.LiveSetting="Polite" />
+            </ContentControl>
+        </Grid>
 
         <ScrollViewer x:Name="AScroll" Style="{DynamicResource Brand.Style.ScrollViewer}" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <!-- the columns of every row (the number, its unit, the "i") are one size in every card, so the boxes line up. When the choices scroll, the
@@ -39,14 +46,30 @@
             <StackPanel Grid.IsSharedSizeScope="True">
                 <StackPanel.Style>
                     <Style TargetType="StackPanel">
-                        <Setter Property="Margin" Value="28,24,28,24" />
+                        <Setter Property="Margin" Value="28,0,28,24" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding ComputedVerticalScrollBarVisibility, ElementName=AScroll}" Value="Visible">
-                                <Setter Property="Margin" Value="28,24,16,24" />
+                                <Setter Property="Margin" Value="28,0,16,24" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
                 </StackPanel.Style>
+                <!-- the room above the heading: 24, or 12 under a notice, which has its own 12 below it -->
+                <Border x:Name="ATop">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Height" Value="24" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Visibility, ElementName=AStale}" Value="Visible">
+                                    <Setter Property="Height" Value="12" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Visibility, ElementName=AReset}" Value="Visible">
+                                    <Setter Property="Height" Value="12" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                </Border>
                 <TextBlock Text="Settings" Style="{DynamicResource Brand.Style.Text.Title}" AutomationProperties.HeadingLevel="Level1" />
                 <!-- only for a standard account: why the choices about sharing cannot be changed -->
                 <TextBlock x:Name="AStandardNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="0,8,0,0" Visibility="Collapsed" />
@@ -203,16 +226,31 @@
                     </StackPanel>
                 </ContentControl>
 
-                <!-- only the installed copy offers it: any other copy hides the heading and the card -->
-                <TextBlock x:Name="ASignInTitle" Text="Windows" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,20,0,8" AutomationProperties.HeadingLevel="Level2" />
-                <ContentControl x:Name="ASignInCard" Style="{DynamicResource Brand.Style.Card}" Padding="0">
+                <!-- The family's section on an app's own windows, the same in every app. All of it is the person's own and saved without permission. -->
+                <TextBlock x:Name="AWindowTitle" Text="Window" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,20,0,8" AutomationProperties.HeadingLevel="Level2" />
+                <ContentControl x:Name="AWindowCard" Style="{DynamicResource Brand.Style.Card}" Padding="0">
                     <StackPanel>
+                        <shell:EdgeRow Gap="12" Margin="20,4">
+                            <TextBlock x:Name="AThemeLabel" Text="Theme" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center" />
+                            <d:ChoiceButton x:Name="ATheme" Label="Theme" />
+                        </shell:EdgeRow>
+                        <Separator Style="{DynamicResource Brand.Style.Divider}" />
                         <Grid Margin="20,4">
-                            <CheckBox x:Name="ASignIn" Style="{DynamicResource Brand.Style.Switch}" Content="Open Puddle Jumper when I sign in to Windows" VerticalAlignment="Center"
-                                      AutomationProperties.HelpText="This does not change sharing." />
+                            <CheckBox x:Name="AOnTop" Style="{DynamicResource Brand.Style.Switch}" Content="Keep on top of other windows" VerticalAlignment="Center" />
                         </Grid>
-                        <!-- on show, not only in the help text (rule 8): the switch is only about opening the app; it leaves sharing as it is -->
-                        <TextBlock x:Name="ASignInNote" Text="This does not change sharing." Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" />
+                        <!-- only the installed copy offers it: any other copy hides this row -->
+                        <StackPanel x:Name="ASignInRow">
+                            <Separator Style="{DynamicResource Brand.Style.Divider}" />
+                            <Grid Margin="20,4">
+                                <CheckBox x:Name="ASignIn" Style="{DynamicResource Brand.Style.Switch}" Content="Open Puddle Jumper when I sign in to Windows" VerticalAlignment="Center"
+                                          AutomationProperties.HelpText="This does not change sharing." />
+                            </Grid>
+                            <!-- on show, not only in the help text (rule 8): the switch is only about opening the app; it leaves sharing as it is -->
+                            <DockPanel Margin="20,0,20,12">
+                                <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,12,0" shell:TextScale.Zoom="True" />
+                                <TextBlock x:Name="ASignInNote" Text="This does not change sharing." Style="{DynamicResource Brand.Style.Text.Secondary}" />
+                            </DockPanel>
+                        </StackPanel>
                     </StackPanel>
                 </ContentControl>
 
@@ -230,8 +268,8 @@
                             <d:InfoGlyphButton x:Name="ALogsInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About logs" />
                         </Grid>
                         <TextBlock x:Name="ALogsNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-                        <!-- the button's own padding is fixed (16), so its box starts that much before the switch's words, at any text size -->
-                        <DockPanel x:Name="ADeleteLogsRow" Margin="4,0,20,8" HorizontalAlignment="Left">
+                        <!-- the button's edge is on the column of the switch's words -->
+                        <DockPanel x:Name="ADeleteLogsRow" Margin="20,0,20,8" HorizontalAlignment="Left">
                             <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,12,0" shell:TextScale.Zoom="True" />
                             <Button x:Name="ADeleteLogs" Style="{DynamicResource Brand.Style.Button.QuietDanger}" Content="Delete logs…" AutomationProperties.Name="Delete logs"
                                     AutomationProperties.HelpText="Windows asks for your permission." />
@@ -280,8 +318,8 @@
                         <StackPanel x:Name="ACountryNotes" Margin="20,0,20,12" Visibility="Collapsed">
                             <TextBlock x:Name="ACountryText" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" />
                         </StackPanel>
-                        <!-- a button for the fix, there only while there is one; its own padding is 16, so 4 before it puts its words on the card's 20 inset, under the notes' words (as Delete logs) -->
-                        <Button x:Name="ACountryButton" Style="{DynamicResource Brand.Style.Button.Quiet}" HorizontalAlignment="Left" Margin="4,0,20,8" Visibility="Collapsed"
+                        <!-- a button for the fix, there only while there is one; its edge is on the column of the words above it (as Delete logs) -->
+                        <Button x:Name="ACountryButton" Style="{DynamicResource Brand.Style.Button.Quiet}" HorizontalAlignment="Left" Margin="20,0,20,8" Visibility="Collapsed"
                                 AutomationProperties.HelpText="Windows asks for your permission." />
                     </StackPanel>
                 </ContentControl>
@@ -294,14 +332,14 @@
             </StackPanel>
         </ScrollViewer>
 
-        <!-- What needs the person's eye is here, outside the scrolling part: a newer version is installed (one button opens it), a number is wrong, a change was refused. -->
+        <!-- What needs the person's eye is here, outside the scrolling part: a change was refused, or only a part was saved. -->
         <!-- At most two fifths of the window (StripsShare), scrolling inside that, so the choices keep room at the biggest text size.
              A button in here takes focus and scrolls into view. -->
         <ScrollViewer x:Name="AStrips" Style="{DynamicResource Brand.Style.ScrollViewer}" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-        <StackPanel Margin="28,0,28,12">
+        <StackPanel Margin="28,0">
             <!-- First, so it is in view when the strip scrolls to the top. The error or note in a sentence, with a shape as well
                  (a diamond for a problem, a ring for "nothing was changed"). Selectable, and announced when it appears. -->
-            <Grid Margin="0,12,0,0" Visibility="{Binding Visibility, ElementName=AProblem}">
+            <Grid Margin="0,12" Visibility="{Binding Visibility, ElementName=AProblem}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />

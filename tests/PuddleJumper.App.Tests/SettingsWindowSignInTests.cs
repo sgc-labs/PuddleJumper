@@ -16,8 +16,7 @@ public sealed partial class SettingsWindowTests
     {
         SettingsWindow w = Make(new Probe(), signIn: on);
         Assert.Equal(on, w.ASignIn.IsChecked == true);
-        Assert.Equal(Visibility.Visible, w.ASignInCard.Visibility);
-        Assert.Equal(Visibility.Visible, w.ASignInTitle.Visibility);
+        Assert.Equal(Visibility.Visible, w.ASignInRow.Visibility);
         Assert.Equal("Open Puddle Jumper when I sign in to Windows", w.ASignIn.Content);
         // on show whichever way it is set, and true whether sharing is on or off; the help text ends with the same words
         Assert.Equal("This does not change sharing.", w.ASignInNote.Text);
@@ -31,8 +30,8 @@ public sealed partial class SettingsWindowTests
     public void ACopyThatIsNotTheInstalledOneHasNoSignInSwitch() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe(), signIn: null);
-        Assert.Equal(Visibility.Collapsed, w.ASignInCard.Visibility);
-        Assert.Equal(Visibility.Collapsed, w.ASignInTitle.Visibility);
+        Assert.Equal(Visibility.Collapsed, w.ASignInRow.Visibility);
+        Assert.Equal(Visibility.Visible, w.AWindowCard.Visibility);   // the theme and "Keep on top" are for every copy
         w.ASignIn.IsChecked = true;   // cannot be reached, but even so it is no change
         Assert.False(w.HasUnsavedChanges);
         w.Close();
@@ -100,7 +99,7 @@ public sealed partial class SettingsWindowTests
         w.APeople.Text = "20";
         Click(w.ASave);
         Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible));
-        Assert.Equal(SettingsWindow.SignInRefused, w.AProblem.Text);
+        Assert.Equal("Windows would not save the sign-in choice.", w.AProblem.Text);
         Assert.False(p.Closed);
         Assert.Empty(p.Saved);   // nothing else saved either: the person sees the window as they left it
         Assert.True(w.HasUnsavedChanges);
@@ -139,7 +138,7 @@ public sealed partial class SettingsWindowTests
         Click(w.ASave);
         Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled));
         Assert.Equal([true], p.SignInWrites);   // the one write that went through
-        Assert.Equal(SettingsWindow.OnlySignInChanged, w.AProblem.Text);
+        Assert.Equal("Only the sign-in choice was saved.", w.AProblem.Text);
         Assert.DoesNotContain("nothing was changed", w.AProblem.Text, StringComparison.OrdinalIgnoreCase);
         Assert.InRange(w.AProblem.Text.Split(' ').Length, 1, 8);
         w.Close();

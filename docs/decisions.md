@@ -70,7 +70,7 @@ Any administrator of the PC may save then, because the one account named for sha
 - **Rejected:** a removal that asks for a repair first when the helper's file is gone; a second program carried in the MSI.
 
 **A complete removal takes the app's own registry values with it** (15 Dec 2026). A value nobody can see is not something a person agreed to keep.
-- The elevated step deletes `CheckForNewVersions`, `StartAtSignIn`, `VersionSeen`, `StartedSharing` and the sign-in entry for every account signed in at the time, and the two keys when empty (`PersonalValues`). It writes nothing there.
+- The elevated step deletes `CheckForNewVersions`, `StartAtSignIn`, `VersionSeen`, `StartedSharing`, `Theme`, `KeepOnTop` and the sign-in entry for every account signed in at the time, and the two keys when empty (`PersonalValues`). It writes nothing there.
 - An account that is not signed in keeps its values. An update and a repair do not touch them.
 
 **A stopped or failed removal's page never says that nothing was changed** (10, 13 and 19 Dec 2026). Sharing may already be gone by then. A stopped one says "Sharing may be off.", a failed one "Sharing may be on.", with "Open Puddle Jumper"; a failed one also has "Try again". The exception is a removal whose package never ran, after a "no" to Windows or where Windows refuses outright (error 1260): nothing was changed.

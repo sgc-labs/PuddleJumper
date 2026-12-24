@@ -15,7 +15,7 @@ using PjSettings = PuddleJumper.App.SettingsWindow;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// Settings as small as a person can make it (its MinWidth and MinHeight), at 100%, 150% and 225% text, in the two busiest states it really reaches: its smallest width grows with the text, so
+/// Settings as small as a screen makes it (1366 by 768 at 150% scaling for 100% text, at 100% scaling for bigger text), in the two busiest states it really reaches: its width grows with the text, so
 /// the rows that end in a number box, its unit and the "i" never run off the side; every label, box and button is whole once scrolled to; the strips and the footer are whole below
 /// the choices; and the choices keep at least a line of room. Pictures at 225% are written to the test output (<c>pictures</c> beside the test program), never to the repository.
 /// </summary>
@@ -48,15 +48,14 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
         return false;
     }
 
-    /// <summary>Puts the window at exactly its minimum size, on a screen far bigger than it, in a set of colours.</summary>
+    /// <summary>The usable part of the smallest screen the family designs for: 1366 by 768 less its taskbar, at 150% scaling, or at 100% for a person who has made the text bigger.</summary>
+    private static Rect SmallScreen(int percent) => percent > 100 ? new Rect(-30001, -30001, 1366, 720) : new Rect(-30001, -30001, 1366 / 1.5, 480);
+
+    /// <summary>Shows the window on that screen, which makes it smaller than it was designed, in a set of colours.</summary>
     private static void ShowAtItsSmallest(PjSettings w, BrandMode mode)
     {
         PjLooks.Dress(w, mode);
-        w.MaxHeight = double.PositiveInfinity;
         Looks.ShowOutOfSight(w);
-        w.SizeToContent = SizeToContent.Manual;   // as when a person drags its edge: it no longer fits its height to what it holds
-        w.Width = w.MinWidth;
-        w.Height = w.MinHeight;
         w.UpdateLayout();
     }
 
@@ -64,8 +63,9 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
     {
         Size client = Frame(w).RenderSize;
         Rect view = Box(w.AScroll, w);
-        output.WriteLine($"{where}: window {w.ActualWidth:0}x{w.ActualHeight:0} (minimum {w.MinWidth:0}x{w.MinHeight:0}), choices {view.Height:0} tall holding {w.AScroll.ExtentHeight:0}");
-        Assert.True(w.ActualWidth <= w.MinWidth + 0.5 && w.ActualHeight <= w.MinHeight + 0.5, $"{where}: the window is not at its minimum ({w.ActualWidth}x{w.ActualHeight})");
+        output.WriteLine($"{where}: window {w.ActualWidth:0}x{w.ActualHeight:0}, choices {view.Height:0} tall holding {w.AScroll.ExtentHeight:0}");
+        Rect screen = SmallScreen(TextScale.Percent);
+        Assert.True(w.ActualWidth <= screen.Width + 0.5 && w.ActualHeight <= screen.Height + 0.5, $"{where}: the window ({w.ActualWidth}x{w.ActualHeight}) is bigger than its screen ({screen.Size})");
 
         // the choices keep at least a line of body text in view, whatever is on show below them
         double line = w.ALimitPeople.FontFamily.LineSpacing * w.ALimitPeople.FontSize;
@@ -137,7 +137,7 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
     {
         Sta.UseDispatcherContext();
         using IDisposable size = TextScale.Force(percent);
-        using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 3840, 2160));
+        using IDisposable screen = ScrollAccess.UseWorkArea(_ => SmallScreen(TextScale.Percent));
         foreach (BrandMode theme in PjLooks.All)   // high contrast too: its window edge makes the inside the narrowest
         {
             using IDisposable look = PjLooks.Force(theme);
@@ -147,7 +147,7 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
                 ShowAtItsSmallest(w, theme);
                 if (percent > 100)
                 {
-                    Assert.True(w.MinWidth > 460, $"{percent}%: the smallest width ({w.MinWidth}) did not grow with the text");
+                    Assert.True(w.ActualWidth > 512, $"{percent}%: the width ({w.ActualWidth}) did not grow with the text");
                 }
                 CheckWhole(w, $"{percent}% text, {theme}, {(replaced ? "replaced while open" : "a problem said")}");
                 w.Close();
@@ -178,9 +178,9 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
         using IDisposable look = PjLooks.Force(mode);
         PjSettings w = new(Now with { CapGB = 50 }, 20);
         PjLooks.Dress(w, mode);
-        w.MaxHeight = 5000;
+        SettingsScenes.Whole(w);
         Looks.ShowOutOfSight(w);
-        FrameworkElement[] rows = new CheckBox[] { w.ALimitPeople, w.ALimitMonth, w.ALimitSpeed, w.APause, w.AMetered, w.ASignIn, w.AKeepLogs }
+        FrameworkElement[] rows = new CheckBox[] { w.ALimitPeople, w.ALimitMonth, w.ALimitSpeed, w.APause, w.AMetered, w.AOnTop, w.ASignIn, w.AKeepLogs }
             .Where(s => s.IsVisible).Select(s => (FrameworkElement)s.Parent).ToArray();
         Assert.True(rows.Length >= 4, $"{percent}%: only {rows.Length} rows are on show");
         double height = w.ALimitPeople.Parent is FrameworkElement first ? first.ActualHeight : 0;
@@ -203,7 +203,7 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
         Sta.UseDispatcherContext();
         string folder = Design.Scenes.OutFolder ?? Path.Combine(AppContext.BaseDirectory, "pictures");
         using IDisposable size = TextScale.Force(225);
-        using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 3840, 2160));
+        using IDisposable screen = ScrollAccess.UseWorkArea(_ => SmallScreen(TextScale.Percent));
         foreach ((string name, BrandMode mode) in new[] { ("light", BrandMode.Light), ("dark", BrandMode.Dark), ("high-contrast", BrandMode.HighContrast) })
         {
             using IDisposable theme = PjLooks.Force(mode);

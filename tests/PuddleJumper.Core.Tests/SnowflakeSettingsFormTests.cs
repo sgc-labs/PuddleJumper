@@ -287,4 +287,63 @@ public sealed class SnowflakeSettingsFormTests
         SnowflakeSettingsForm off = new(Now) { PauseOnMetered = true };
         Assert.True(off.Changes()!["pauseOnMetered"].GetBoolean());
     }
+
+    // ---- the save after a settings reset, and a problem for each box
+
+    [Fact]
+    public void AfterAResetEverySettingIsSentAndLookingIsStillNoChange()
+    {
+        SnowflakeSettingsForm f = new(Now, 8) { AfterReset = true };
+        Assert.Null(f.Edits());
+        IReadOnlyDictionary<string, JsonElement> all = f.Changes()!;
+        Assert.Equal(["afterReset", "capDay", "capGB", "capSpread", "capacity", "keepLogs", "pauseOnBattery", "pauseOnMetered", "rateMbit"], all.Keys.Order(StringComparer.Ordinal));
+        Assert.True(all["afterReset"].GetBoolean());
+        Assert.Equal((10, 8), (all["capacity"].GetInt32(), all["rateMbit"].GetInt32()));
+        FakePcPlan(all);
+        f.SendsMetered = f.SendsSpeed = false;
+        Assert.Equal(["afterReset", "capDay", "capGB", "capSpread", "capacity", "keepLogs", "pauseOnBattery"], f.Changes()!.Keys.Order(StringComparer.Ordinal));
+        f.People = 0;
+        Assert.Null(f.Changes());   // a wrong number sends nothing, after a reset too
+    }
+
+    [Fact]
+    public void AfterAResetASmallerPeopleLimitWarnsOfNothing()
+    {
+        SnowflakeSettingsForm f = new(Now) { People = 5 };
+        Assert.True(f.LowersPeopleLimit);
+        f.AfterReset = true;
+        Assert.False(f.LowersPeopleLimit);
+        Assert.Null(f.Warning);
+        Assert.Equal(5, f.Changes()!["capacity"].GetInt32());
+    }
+
+    [Fact]
+    public void DeletingLogsGoesWithTheSaveAfterAReset()
+    {
+        SnowflakeSettingsForm f = new(Now) { AfterReset = true, KeepLogs = false, DeleteKept = true };
+        IReadOnlyDictionary<string, JsonElement> all = f.Changes()!;
+        Assert.True(all["deleteLogs"].GetBoolean());
+        Assert.False(all["keepLogs"].GetBoolean());
+    }
+
+    [Fact]
+    public void EachBoxHasItsOwnProblemAndAGreyedBoxHasNone()
+    {
+        SnowflakeSettingsForm f = new(Now) { LimitPeople = true, People = 0, LimitMonth = true, MonthGB = 0, MonthStartsOnDay = 29, LimitSpeed = true, SpeedMbit = 0 };
+        Assert.Equal(("Type a number from 1 to 200.", "Type a number from 1 to 999999.", "Type a day from 1 to 28.", "Type a number from 1 to 10000."), (f.PeopleProblem, f.MonthProblem, f.DayProblem, f.SpeedProblem));
+        Assert.Equal(f.PeopleProblem, f.Problem);
+        f.LimitPeople = f.LimitMonth = f.LimitSpeed = false;
+        Assert.Equal((null, null, null, null), (f.PeopleProblem, f.MonthProblem, f.DayProblem, f.SpeedProblem));
+    }
+
+    [Fact]
+    public void TheSpeedInUseCanComeLaterAndIsNoChange()
+    {
+        SnowflakeSettingsForm f = new(Now, 0);
+        f.SpeedWas(8);
+        Assert.Equal((true, 8), (f.LimitSpeed, f.SpeedMbit));
+        Assert.Null(f.Edits());
+        f.LimitSpeed = false;
+        Assert.Equal(0, f.Changes()!["rateMbit"].GetInt32());
+    }
 }

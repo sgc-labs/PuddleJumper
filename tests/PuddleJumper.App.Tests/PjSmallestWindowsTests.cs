@@ -60,12 +60,12 @@ public sealed partial class PjSmallestWindowsTests(ITestOutputHelper output)
     }
 
     /// <summary>The body scrolls inside a header and footer that stay put: its bar, with its track, is shown whenever there is more, and the buttons are whole below it.</summary>
-    private void CheckBody(Window w, ScrollViewer body, FrameworkElement[] footer, double wanted, string where)
+    private void CheckBody(Window w, ScrollViewer body, FrameworkElement[] footer, double wanted, string where, double? atMost = null)
     {
         Size client = Frame(w).RenderSize;
         Rect view = Box(body, w);
         output.WriteLine($"{where}: window {w.ActualWidth:0}x{w.ActualHeight:0} (minimum {w.MinWidth:0}x{w.MinHeight:0}), body {view.Height:0} tall of {body.ExtentHeight:0}, wanted {wanted:0}");
-        Assert.True(w.ActualHeight <= w.MinHeight + 0.5, $"{where}: the window is not at its minimum ({w.ActualHeight})");
+        Assert.True(w.ActualHeight <= (atMost ?? w.MinHeight) + 0.5, $"{where}: the window is not at its minimum ({w.ActualHeight})");
         Assert.True(view.Height >= wanted, $"{where}: the body shows {view.Height:0} of the window, less than the {wanted:0} it should ({view})");
         foreach (FrameworkElement part in footer)
         {

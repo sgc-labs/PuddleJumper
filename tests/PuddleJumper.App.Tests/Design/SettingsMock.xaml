@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:shell="clr-namespace:Sgc.Shell;assembly=Sgc.Shell"
              xmlns:d="clr-namespace:Sgc.Shell.Design;assembly=Sgc.Shell"
-             Width="480">
+             Width="512">
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -95,6 +95,20 @@
                 </StackPanel>
             </ContentControl>
 
+            <TextBlock Text="Window" Style="{StaticResource Brand.Style.Text.Section}" Margin="0,20,0,8" AutomationProperties.HeadingLevel="Level2" />
+            <ContentControl Style="{StaticResource Brand.Style.Card}" Padding="0">
+                <StackPanel>
+                    <shell:EdgeRow Gap="12" Margin="20,4">
+                        <TextBlock Text="Theme" Style="{StaticResource Brand.Style.Text.Body}" VerticalAlignment="Center" />
+                        <d:ChoiceButton Label="Theme" Words="Same as Windows" />
+                    </shell:EdgeRow>
+                    <Separator Style="{StaticResource Brand.Style.Divider}" />
+                    <Grid Margin="20,4">
+                        <CheckBox Style="{StaticResource Brand.Style.Switch}" Content="Keep on top of other windows" />
+                    </Grid>
+                </StackPanel>
+            </ContentControl>
+
             <TextBlock Text="Privacy" Style="{StaticResource Brand.Style.Text.Section}" Margin="0,20,0,8" AutomationProperties.HeadingLevel="Level2" />
             <ContentControl Style="{StaticResource Brand.Style.Card}" Padding="0">
                 <StackPanel>
@@ -104,7 +118,7 @@
                     </shell:EdgeRow>
                     <TextBlock x:Name="ALogsNote" Text="x" Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
                                Visibility="{Binding IsChecked, ElementName=ALogsInfo, Converter={StaticResource AShow}}" />
-                    <Button x:Name="ADeleteLogs" Style="{StaticResource Brand.Style.Button.QuietDanger}" Content="Delete logs…" IsEnabled="False" HorizontalAlignment="Left" Margin="62,-4,0,10"
+                    <Button x:Name="ADeleteLogs" Style="{StaticResource Brand.Style.Button.QuietDanger}" Content="Delete logs…" IsEnabled="False" HorizontalAlignment="Left" Margin="76,-4,0,10"
                             AutomationProperties.HelpText="Windows asks for your permission." />
                     <TextBlock Text="Turn Keep logs off to delete them." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12" />
                     <Separator Style="{StaticResource Brand.Style.Divider}" />

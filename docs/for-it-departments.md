@@ -43,6 +43,8 @@ Upgrade codes: setup `{52886EC8-B836-4757-A111-2FD85949E850}`, and the MSI insid
 | `Microsoft\Windows\CurrentVersion\Run`, `PuddleJumper` | opens the app at sign-in |
 | `SGC Labs\Puddle Jumper`, `StartAtSignIn` | that person's choice, 1 or 0 |
 | `SGC Labs\Puddle Jumper`, `CheckForNewVersions` = 0 | the timed check for new versions is off. You can set this yourself |
+| `SGC Labs\Puddle Jumper`, `Theme` | that person's choice, 1 light or 2 dark. No value: the same as Windows |
+| `SGC Labs\Puddle Jumper`, `KeepOnTop` = 1 | Puddle Jumper's windows stay on top of others |
 | `SGC Labs\Puddle Jumper`, `StartedSharing` | 1 once that person has started sharing, 2 if they have only stopped it |
 | `SGC Labs\Puddle Jumper`, `VersionSeen` | the last version that person opened: how the app knows it was updated |
 

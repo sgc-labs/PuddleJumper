@@ -119,7 +119,12 @@ internal static class ReleaseChoice
             if (key is null) { return; }
             key.DeleteValue(ValueName, throwOnMissingValue: false);
         }
-        // the choice is saved: an empty key that cannot be taken away does not make it a refusal
+        TidyUp(user);
+    }
+
+    /// <summary>Takes the person's key away once nothing is kept in it. The choice is saved by then: an empty key that cannot be taken away does not make it a refusal.</summary>
+    internal static void TidyUp(RegistryKey user)
+    {
         try
         {
             DeleteIfEmpty(user, KeyPath);

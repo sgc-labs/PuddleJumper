@@ -26,16 +26,16 @@ public partial class SettingsWindow : Window
     private readonly SnowflakeSettingsForm _form;
     private readonly CancellationToken _closed;
     private bool _busy;
-    private readonly bool _speedKnown;
+    private bool _speedKnown;
 
     /// <summary>True while a run of the helper is under way (its progress window may stay up after); for tests.</summary>
     internal bool IsBusy => _busy;
 
-    /// <summary>Whether Puddle Jumper starts at sign-in, as read on opening or last saved; null when this copy does not offer it.</summary>
-    private bool? _signIn;
+    /// <summary>The person's own choices, each saved without permission. The sign-in one is there only in a copy that offers it.</summary>
+    private readonly List<OwnChoice> _own = [];
 
-    /// <summary>Whether the app checks for new versions, as read on opening or last saved.</summary>
-    private bool _checkReleases;
+    /// <summary>The theme shown on its button, which is not in use until it is saved.</summary>
+    private ThemeChoice _theme;
 
     /// <summary>
     /// True while the person closes the window (Close, Esc, the title bar's X or Alt+F4). Only then is anything asked:
@@ -57,18 +57,19 @@ public partial class SettingsWindow : Window
     /// <summary>Creates the window on the settings now in use.</summary>
     /// <param name="speedMbit">The speed limit in force, in megabits a second (0 for none), or null when it could not be read.</param>
     /// <param name="signIn">Whether Puddle Jumper starts at sign-in; null when this copy does not offer it.</param>
-    public SettingsWindow(SnowflakeSettings current, int? speedMbit = 0, bool? signIn = null, bool checkReleases = true)
+    /// <param name="checkReleases">Whether the app checks for new versions.</param>
+    /// <param name="theme">The theme in use; null for the one the app's windows have now.</param>
+    /// <param name="onTop">Whether the windows stay in front; null for what they do now.</param>
+    public SettingsWindow(SnowflakeSettings current, int? speedMbit = 0, bool? signIn = null, bool checkReleases = true, ThemeChoice? theme = null, bool? onTop = null)
     {
         ArgumentNullException.ThrowIfNull(current);
         _settings = current;
-        _form = new SnowflakeSettingsForm(current, speedMbit ?? 0);
+        _form = new SnowflakeSettingsForm(current, speedMbit ?? current.RateMbit);   // the program's own limit is known whatever Windows says of the old one
         _originalDay = _form.MonthStartsOnDay;
         _speedKnown = speedMbit is not null;
-        _signIn = signIn;
-        _checkReleases = checkReleases;
         BrandWindow.Prepare(this);   // a window with no application look (a test) wears one of its own
         InitializeComponent();
-        BrandWindow.ColourTitleBar(this, hideTitle: false);   // no band, so the title bar shows the title: only its colours are the brand's
+        WindowBar.Give(this, PuddleJumperMark.Image);
         Confirm = copy => ConfirmWindow.Ask(MainWindow.AppName, this, copy);
         Tell = notice => ConfirmWindow.Tell(MainWindow.AppName, this, notice.Statement, notice.Text, notice.Fix);
         ScrollAccess.FitToScreen(this);
@@ -77,7 +78,7 @@ public partial class SettingsWindow : Window
         SizeChanged += (_, _) => LimitStrips();
         Loaded += (_, _) => LimitStrips();
         AutomationProperties.SetHelpText(APeople, "A whole number from 1 to 200.");
-        AutomationProperties.SetHelpText(AGB, "A whole number of gigabytes, from 1 up.");
+        AutomationProperties.SetHelpText(AGB, "A whole number of gigabytes, from 1 to 999999.");
         AutomationProperties.SetHelpText(ADay, "A day of the month from 1 to 28.");
         // Facts needed to use a control are in its help text too, so a screen reader that tabs to it hears them.
         AutomationProperties.SetHelpText(ASpeed, "From 1 to " + SnowflakeProxy.MaxMbit.ToString(CultureInfo.CurrentCulture) + ". " + SpeedGuideText);
@@ -91,16 +92,21 @@ public partial class SettingsWindow : Window
         AGB.Text = _form.MonthGB.ToString("N0", CultureInfo.CurrentCulture);
         ADay.Text = _form.MonthStartsOnDay.ToString(CultureInfo.CurrentCulture);
         ASpread.IsChecked = _form.SpreadMonth;
-        _speedWas = (_form.LimitSpeed, _form.SpeedMbit.ToString(CultureInfo.CurrentCulture));
-        ALimitSpeed.IsChecked = _speedWas.On;
-        ASpeed.Text = _speedWas.Mbit;
+        TakeSpeed();
         APause.IsChecked = _form.PauseOnBattery;
         AMetered.IsChecked = _form.PauseOnMetered;
         ShowCost(ConnectionCost.NotReported);
         AKeepLogs.IsChecked = _form.KeepLogs;
-        ASignIn.IsChecked = _signIn == true;
-        ASignInTitle.Visibility = ASignInCard.Visibility = _signIn is null ? Visibility.Collapsed : Visibility.Visible;
-        ACheckReleases.IsChecked = _checkReleases;
+        ASignIn.IsChecked = signIn == true;
+        ASignInRow.Visibility = signIn is null ? Visibility.Collapsed : Visibility.Visible;
+        ACheckReleases.IsChecked = checkReleases;
+        ShowTheme(theme ?? AppLook.Theme);
+        AOnTop.IsChecked = onTop ?? AppLook.OnTop;
+        ATheme.Choices = () => [.. ThemeWords.Select(t => new Choice(t.Words, t.Theme == _theme, () => { ShowTheme(t.Theme); PermissionSentenceIsOld(); }))];
+        if (signIn is { } opens) { _own.Add(new OwnChoice<bool>("sign-in", opens, () => ASignIn.IsChecked == true, on => WriteSignIn(on))); }
+        _own.Add(new OwnChoice<bool>("new-version", checkReleases, () => ACheckReleases.IsChecked == true, on => WriteReleaseChoice(on)));
+        _own.Add(new OwnChoice<ThemeChoice>("theme", _theme, () => _theme, chosen => WriteTheme(chosen)));
+        _own.Add(new OwnChoice<bool>("on-top", AOnTop.IsChecked == true, () => AOnTop.IsChecked == true, on => WriteOnTop(on)));
         ALogsNote.Text = LogsNoteText;
         AReleasesNote.Text = ReleasesNoteText;
         ADeleteLogsNote.Text = DeleteLogsNoteText;
@@ -114,7 +120,7 @@ public partial class SettingsWindow : Window
             choice.Unchecked += (_, _) => Sync();
         }
         // Any edit makes the "permission not given" sentence out of date: it was about the form as it was then.
-        foreach (CheckBox choice in new[] { ALimitPeople, ALimitMonth, ASpread, ALimitSpeed, APause, AMetered, AKeepLogs, ASignIn, ACheckReleases })
+        foreach (CheckBox choice in new[] { ALimitPeople, ALimitMonth, ASpread, ALimitSpeed, APause, AMetered, AKeepLogs, AOnTop, ASignIn, ACheckReleases })
         {
             choice.Checked += (_, _) => PermissionSentenceIsOld();
             choice.Unchecked += (_, _) => PermissionSentenceIsOld();
@@ -122,10 +128,10 @@ public partial class SettingsWindow : Window
         foreach (TextBox box in new[] { APeople, AGB, ADay, ASpeed })
         {
             box.TextChanged += (_, _) => PermissionSentenceIsOld();
-            box.TextChanged += (_, _) => { _ = ShowFieldError(); };   // a number that cannot be used is said under its box as it is typed, and Save stays off until it is mended
+            box.TextChanged += (_, _) => { _ = ShowFieldErrors(); };   // a number that cannot be used is said under its box as it is typed, and Save stays off until it is mended
         }
         ASpread.Checked += (_, _) => { if (ASpreadNote.Visibility == Visibility.Visible) { LiveRegion.Announce(ASpreadNote); } };   // what ticking it does is said to a screen reader, which is not looking at it
-        ALimitSpeed.Checked += (_, _) => { if (ASpeedGuide.Visibility == Visibility.Visible) { LiveRegion.Announce(ASpeedGuide); } };   // so is that the limit is a guide: said to a screen reader when it is switched on
+        ALimitSpeed.Checked += (_, _) => { if (!_filling && ASpeedGuide.Visibility == Visibility.Visible) { LiveRegion.Announce(ASpeedGuide); } };   // so is that the limit is a guide: said to a screen reader when it is switched on
         foreach ((ToggleButton glyph, UIElement note) in new (ToggleButton, UIElement)[]
         {
             (APeopleInfo, APeopleNote), (AMonthInfo, AMonthNote), (ASpreadInfo, ASpreadInfoNote), (ASpeedInfo, ASpeedNote), (AMeteredInfo, AMeteredAbout), (ALogsInfo, ALogsNote), (AReleasesInfo, AReleasesNote), (ACountryInfo, ACountryNotes),
@@ -144,12 +150,10 @@ public partial class SettingsWindow : Window
         // Said as the window opens, not only when something is pressed. Each look is away from the window's thread and they do not wait for one another.
         bool countriesShown = ShowCountriesCard;   // as it is when the window is made
         if (!countriesShown) { ACountriesTitle.Visibility = ACountriesCard.Visibility = Visibility.Collapsed; }   // hidden for now (#249): the card, its button and its confirm stay in the code, and nothing here looks at the lists
-        Loaded += async (_, _) => await Task.WhenAll(CheckProgramAsync(), countriesShown ? LoadCountriesAsync() : Task.CompletedTask, CheckSharingAsync());
-        System.ComponentModel.PropertyChangedEventHandler look = (_, e) => { if (Contrast.IsHighContrastSetting(e)) { _ = Dispatcher.InvokeAsync(() => BrandWindow.ColourTitleBar(this, hideTitle: false)); } };
-        SystemParameters.StaticPropertyChanged += look;   // high contrast switched on or off while it is open: the title bar follows at once
+        Loaded += async (_, _) => await Task.WhenAll(CheckProgramAsync(), countriesShown ? LoadCountriesAsync() : Task.CompletedTask, LookAtLimitsAsync());
+        Loaded += (_, _) => { if (ResetLeads) { LiveRegion.Say(AResetText, AfterResetText, always: true); } };   // the keyboard starts on a switch below it
         Closed += (_, _) =>
         {
-            SystemParameters.StaticPropertyChanged -= look;
             StopPermissionTimer();
             cancel.Cancel();
             cancel.Dispose();
@@ -172,7 +176,7 @@ public partial class SettingsWindow : Window
 
     /// <summary>
     /// Sets up the window for a standard account, before it is shown: sharing choices are read-only and nothing the helper would refuse is offered.
-    /// The person's own choices (sign-in, checking for new versions) can still be changed and saved.
+    /// The person's own choices (theme, keep on top, sign-in, checking for new versions) can still be changed and saved.
     /// </summary>
     internal void ForStandardAccount()
     {
@@ -184,11 +188,107 @@ public partial class SettingsWindow : Window
         AutomationProperties.SetHelpText(ASave, StandardSaveHelp);
         Sync();
         ShowMetered();
-        FocusManager.SetFocusedElement(this, _signIn is null ? ACheckReleases : ASignIn);   // the first thing that can be changed
+        AReset.Visibility = Visibility.Collapsed;   // it asks for a save this account cannot make
+        FocusManager.SetFocusedElement(this, ATheme);   // the first thing that can be changed
     }
 
-    /// <summary>The speed limit as the window opened: the switch, and the number in its box.</summary>
-    private readonly (bool On, string Mbit) _speedWas;
+    /// <summary>Said at the top after a settings reset, until the settings are saved.</summary>
+    internal const string AfterResetText = "Settings were reset. Check the data limit, then press Save.";
+
+    /// <summary>
+    /// Sets up the window for the save that sharing waits for after a settings reset, before it is shown: the note says what to look at, the keyboard starts there, and Save counts with
+    /// nothing changed, because every setting shown is sent. An account that cannot save them sees the window as it always does.
+    /// </summary>
+    internal void AfterReset()
+    {
+        if (_standard) { return; }
+        _form.AfterReset = true;
+        AResetText.Text = AfterResetText;
+        AReset.Visibility = ReplacedLeads ? Visibility.Collapsed : Visibility.Visible;
+        FocusManager.SetFocusedElement(this, ALimitMonth);
+    }
+
+    /// <summary>True while the note about the reset is there.</summary>
+    internal bool ResetLeads => AReset.Visibility == Visibility.Visible;
+
+    /// <summary>The speed limit in force: the switch, and the number in its box.</summary>
+    private (bool On, string Mbit) _speedWas;
+
+    /// <summary>
+    /// Reads the speed limit in force after the window has opened, or null when it could not be read. Windows can take seconds to answer, and the window does not wait: until then the limit is
+    /// greyed out. Set before the window is shown; left null, the limit given to the constructor counts.
+    /// </summary>
+    internal Func<Task<int?>>? ReadSpeed
+    {
+        get => _readSpeed;
+        set
+        {
+            _readSpeed = value;
+            _speedComes = value is not null;
+            _speedKnown = _speedKnown && !_speedComes;
+            ShowSpeed();
+        }
+    }
+
+    private Func<Task<int?>>? _readSpeed;
+    private bool _speedComes, _filling;
+
+    /// <summary>
+    /// True while Save has to wait after a settings reset: that save sends every setting shown, and until the sharing program and the speed limit were looked at, the
+    /// speed limit and the limited-data switch would be left out with nothing on screen saying so.
+    /// </summary>
+    private bool SaveWaits => _form.AfterReset && _limitsCome;
+
+    private bool _limitsCome;
+
+    /// <summary>Looks at what the speed limit and the limited-data switch depend on. Neither look throws.</summary>
+    private async Task LookAtLimitsAsync()
+    {
+        _limitsCome = true;
+        if (SaveWaits) { ASave.IsEnabled = ADeleteLogs.IsEnabled = false; }
+        await Task.WhenAll(CheckSharingAsync(), LookAtSpeedAsync());
+        _limitsCome = false;
+        if (!_closed.IsCancellationRequested && _form.AfterReset)
+        {
+            Sync();
+            _ = ShowFieldErrors();
+        }
+    }
+
+    private async Task LookAtSpeedAsync()
+    {
+        if (ReadSpeed is not { } read) { return; }
+        int? mbit;
+        try { mbit = await read(); }
+        catch (Exception e) when (e is not OutOfMemoryException) { mbit = null; }
+        if (_closed.IsCancellationRequested) { return; }
+        (_speedComes, _speedKnown) = (false, mbit is not null);
+        _form.SpeedWas(mbit ?? _settings.RateMbit);
+        TakeSpeed();
+        ShowSpeed();
+    }
+
+    /// <summary>Shows the speed limit the form has as the one in force, saying nothing: nobody changed it.</summary>
+    private void TakeSpeed()
+    {
+        _filling = true;
+        try
+        {
+            _speedWas = (_form.LimitSpeed, _form.SpeedMbit.ToString(CultureInfo.CurrentCulture));
+            ALimitSpeed.IsChecked = _speedWas.On;
+            ASpeed.Text = _speedWas.Mbit;
+        }
+        finally { _filling = false; }
+    }
+
+    /// <summary>The themes and their words, in the menu's order.</summary>
+    internal static readonly (ThemeChoice Theme, string Words)[] ThemeWords = [(ThemeChoice.SameAsWindows, "Same as Windows"), (ThemeChoice.Light, "Light"), (ThemeChoice.Dark, "Dark")];
+
+    private void ShowTheme(ThemeChoice theme)
+    {
+        _theme = theme;
+        ATheme.Words = ThemeWords.First(t => t.Theme == theme).Words;
+    }
 
     /// <summary>True once this copy was found replaced: nothing in the window can be saved or run, so only Close and Open the new version stay on.</summary>
     private bool _replaced;
@@ -215,16 +315,10 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>
-    /// Whether Save would do something, judged by what Save would send rather than what is typed: a limit switched on and off again,
-    /// or <c>010</c> for <c>10</c>, asks nothing. An invalid number still asks. Reads the form without a message or moving focus.
+    /// Whether the person changed anything, judged by what Save would send rather than what is typed: a limit switched on and off again,
+    /// or <c>010</c> for <c>10</c>, asks nothing, and neither does a reset whose settings were only looked at. An invalid number still asks. Reads the form without a message or moving focus.
     /// </summary>
-    internal bool HasUnsavedChanges => (!_standard && (!ReadFormQuietly() || _form.Changes() is not null)) || SignInChanged || ReleasesChanged;
-
-    /// <summary>Whether the sign-in switch differs from what Windows holds.</summary>
-    private bool SignInChanged => _signIn is { } was && (ASignIn.IsChecked == true) != was;
-
-    /// <summary>Whether "Check for new versions" differs from the saved choice.</summary>
-    private bool ReleasesChanged => (ACheckReleases.IsChecked == true) != _checkReleases;
+    internal bool HasUnsavedChanges => (!_standard && (!ReadFormQuietly() || _form.Edits() is not null)) || _own.Any(o => o.Changed);
 
     /// <summary>Writes the person's Run entry for starting at sign-in; a test swaps it.</summary>
     internal Action<bool> WriteSignIn { get; init; } = SignInStart.Write;
@@ -232,34 +326,11 @@ public partial class SettingsWindow : Window
     /// <summary>Writes the choice to check for new versions; a test swaps it.</summary>
     internal Action<bool> WriteReleaseChoice { get; init; } = ReleaseChoice.Write;
 
-    /// <summary>Said when Windows refuses to change the sign-in entry or the choice to check for new versions.</summary>
-    internal const string SignInRefused = "Windows would not let Puddle Jumper change that.";
+    /// <summary>Writes the theme and puts it to work; a test swaps it.</summary>
+    internal Action<ThemeChoice> WriteTheme { get; init; } = WindowChoice.WriteTheme;
 
-    /// <summary>Saves the sign-in switch, which needs no permission; false (with the reason said) when Windows refused.</summary>
-    private bool SaveSignIn()
-    {
-        bool on = ASignIn.IsChecked == true;
-        if (!TryWrite(WriteSignIn, on)) { Say(SignInRefused, isProblem: true); return false; }
-        _signIn = on;
-        return true;
-    }
-
-    /// <summary>Saves "Check for new versions", which needs no permission; false (with the reason said) when Windows refused.</summary>
-    private bool SaveReleases()
-    {
-        bool on = ACheckReleases.IsChecked == true;
-        if (!TryWrite(WriteReleaseChoice, on)) { Say(SignInRefused, isProblem: true); return false; }
-        _checkReleases = on;
-        return true;
-    }
-
-    /// <summary>Writes one of the person's own choices; false when Windows refused.</summary>
-    private static bool TryWrite(Action<bool> write, bool on)
-    {
-        try { write(on); }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or System.IO.IOException or ArgumentException or InvalidOperationException) { return false; }
-        return true;
-    }
+    /// <summary>Writes whether the windows stay in front and does it; a test swaps it.</summary>
+    internal Action<bool> WriteOnTop { get; init; } = WindowChoice.WriteOnTop;
 
     /// <summary>The title bar's X, Alt+F4 and the window menu's Close all come as the window's "close" command: the person is closing it themself.</summary>
     private IntPtr SeeTitleBarClose(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -373,7 +444,7 @@ public partial class SettingsWindow : Window
         ADay.IsEnabled = ALimitMonth.IsChecked == true;
         ASpread.IsEnabled = ALimitMonth.IsChecked == true;
         ShowSpreadNote();
-        ADeleteLogs.IsEnabled = !_busy && !_replaced && AKeepLogs.IsChecked != true;   // deleting is for logs that are off: while they are kept Puddle Jumper is writing them
+        ADeleteLogs.IsEnabled = !_busy && !_replaced && !SaveWaits && AKeepLogs.IsChecked != true;   // deleting is for logs that are off: while they are kept Puddle Jumper is writing them
         ADeleteLogsNote.Visibility = AKeepLogs.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         if (_standard || _replaced)
         {
@@ -383,14 +454,15 @@ public partial class SettingsWindow : Window
         }
         if (_replaced)
         {
-            ASignIn.IsEnabled = ACheckReleases.IsEnabled = AMetered.IsEnabled = false;
+            ATheme.IsEnabled = AOnTop.IsEnabled = ASignIn.IsEnabled = ACheckReleases.IsEnabled = AMetered.IsEnabled = false;
             ASave.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = false;
         }
+        AThemeLabel.SetResourceReference(TextBlock.ForegroundProperty, ATheme.IsEnabled ? "Brand.Text" : "Brand.TextDisabled");
         ADayLabel.SetResourceReference(TextBlock.ForegroundProperty, ADay.IsEnabled ? "Brand.Text" : "Brand.TextDisabled");   // the box's own words are greyed with it, as a switch's are
         APeopleUnit.SetResourceReference(TextBlock.ForegroundProperty, APeople.IsEnabled ? "Brand.TextSecondary" : "Brand.TextDisabled");   // and so is each box's unit
         AGBUnit.SetResourceReference(TextBlock.ForegroundProperty, AGB.IsEnabled ? "Brand.TextSecondary" : "Brand.TextDisabled");
         ShowSpeed();
-        _ = ShowFieldError();   // a switch turned off takes its box's problem with it; one turned on may bring one
+        _ = ShowFieldErrors();   // a switch turned off takes its box's problem with it; one turned on may bring one
     }
 
     /// <summary>Opens or closes the note behind an "i"; an opened note is announced to a screen reader, which is not looking where it appears.</summary>
@@ -441,7 +513,7 @@ public partial class SettingsWindow : Window
     /// Said under the metered and speed switches, greyed out, while an earlier (or a different) sharing program is in place: Start sharing puts the right one there
     /// (<see cref="ProxyStatus.NoteProgram"/>), once sharing is stopped.
     /// </summary>
-    internal const string MeteredFirstText = "Stop sharing, then press Start sharing.";
+    internal const string MeteredFirstText = "Works after the next Start sharing.";
 
     private ConnectionCost _cost = ConnectionCost.NotReported;
 
@@ -482,7 +554,7 @@ public partial class SettingsWindow : Window
         ALimitSpeed.IsEnabled = usable && !_standard && !_replaced;
         ASpeed.IsEnabled = ALimitSpeed.IsEnabled && ALimitSpeed.IsChecked == true;
         ASpeedUnit.SetResourceReference(TextBlock.ForegroundProperty, ASpeed.IsEnabled ? "Brand.TextSecondary" : "Brand.TextDisabled");
-        string note = _speedKnown ? ProgramNote : SpeedUnknownText;
+        string note = _speedKnown ? ProgramNote : _speedComes ? string.Empty : SpeedUnknownText;
         ASpeedUnknown.Text = note;
         ASpeedUnknown.Visibility = note.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         ASpeedGuide.Visibility = usable && ALimitSpeed.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;   // a limit that is on is a guide: said where it is set, not only behind the "i"
@@ -522,6 +594,8 @@ public partial class SettingsWindow : Window
         _form.LimitSpeed = SpeedUsable ? ALimitSpeed.IsChecked == true : _speedWas.On;
         bool speedOk = TryNumber(SpeedUsable ? ASpeed.Text : _speedWas.Mbit, out int speed);
         _form.SpeedMbit = speedOk ? speed : 0;
+        _form.SendsMetered = ProgramKnowsThem;
+        _form.SendsSpeed = SpeedUsable;
         // A box that is switched off keeps its number; a number that is not a number is a problem only where it matters.
         bool peopleOk = TryNumber(APeople.Text, out int people);
         bool gbOk = TryNumber(AGB.Text, out int gb);
@@ -542,7 +616,7 @@ public partial class SettingsWindow : Window
             return true;
         }
         string problem = _form.Problem!;
-        if (ShowFieldError(announce: true) is { } box)
+        if (ShowFieldErrors(announce: true) is { } box)
         {
             _ = box.Focus();   // the keyboard goes to the number to fix, with what is in it selected to type over
             box.SelectAll();
@@ -551,29 +625,26 @@ public partial class SettingsWindow : Window
         return false;
     }
 
-    /// <summary>The number box whose problem is said under it now, or null; Save is off while there is one.</summary>
+    /// <summary>True while a number box has its problem said under it; Save is off then.</summary>
     private bool _invalid;
 
     /// <summary>
-    /// Says what is wrong with a number directly under its box, marks the box with the error edge, and keeps Save off until it is mended: the form's first problem, at the box that causes it.
-    /// With no problem, or none that a box causes (then Save still asks and says it in the strip), every box is clean. Announced when the sentence changes, or at each call with <paramref name="announce"/>.
+    /// Says what is wrong with each number directly under its box, marks the box with the error edge, and keeps Save off until all are mended.
+    /// With no problem, or none in a box that can be changed (then Save still asks and says it in the strip), every box is clean. A sentence is announced when it changes; with
+    /// <paramref name="announce"/> the first is announced again.
     /// </summary>
-    /// <returns>The box the problem is about, or null.</returns>
-    private TextBox? ShowFieldError(bool announce = false)
+    /// <returns>The first box with a problem, or null.</returns>
+    private TextBox? ShowFieldErrors(bool announce = false)
     {
-        string? problem = null;
-        TextBox? bad = null;
-        if (!_standard && !_replaced && !ReadFormQuietly())
+        bool looks = !_standard && !_replaced && !ReadFormQuietly();
+        TextBox? first = null;
+        foreach ((TextBox box, FrameworkElement row, TextBlock text, string? problem) in new (TextBox, FrameworkElement, TextBlock, string?)[]
         {
-            problem = _form.Problem;
-            bad = problem is null ? null : OffendingBox(problem);
-        }
-        foreach ((TextBox box, FrameworkElement row, TextBlock text) in new (TextBox, FrameworkElement, TextBlock)[]
-        {
-            (APeople, APeopleError, APeopleErrorText), (AGB, AGBError, AGBErrorText), (ADay, ADayError, ADayErrorText), (ASpeed, ASpeedError, ASpeedErrorText),
+            (APeople, APeopleError, APeopleErrorText, _form.PeopleProblem), (AGB, AGBError, AGBErrorText, _form.MonthProblem),
+            (ADay, ADayError, ADayErrorText, _form.DayProblem), (ASpeed, ASpeedError, ASpeedErrorText, _form.SpeedProblem),
         })
         {
-            bool here = ReferenceEquals(box, bad);
+            bool here = looks && problem is not null && box.IsEnabled;
             InputError.SetHasError(box, here);
             bool opening = here && row.Visibility != Visibility.Visible;
             row.Visibility = here ? Visibility.Visible : Visibility.Collapsed;   // shown before it is said: a hidden line is not in what a screen reader sees
@@ -582,11 +653,13 @@ public partial class SettingsWindow : Window
                 row.UpdateLayout();
                 row.BringIntoView();   // a person typing at the bottom of the choices sees what is wrong with the number they are typing
             }
-            if (here) { LiveRegion.Say(text, problem!, always: announce); }
+            if (!here) { continue; }
+            LiveRegion.Say(text, problem!, always: announce && first is null);
+            first ??= box;
         }
-        _invalid = bad is not null;
-        ASave.IsEnabled = !_busy && !_replaced && !_invalid;
-        return bad;
+        _invalid = first is not null;
+        ASave.IsEnabled = !_busy && !_replaced && !_invalid && !SaveWaits;
+        return first;
     }
 
     /// <summary>
@@ -711,6 +784,7 @@ public partial class SettingsWindow : Window
         AStale.Visibility = replaced ? Visibility.Visible : Visibility.Collapsed;   // shown before it is said, as the problem is
         if (!replaced) { return; }
         _replaced = true;
+        AReset.Visibility = Visibility.Collapsed;   // nothing can be saved from this copy: the notice says where to
         Sync();   // greyed out, as for a standard account: what is changed here cannot be saved
         if (!_busy) { ClearStatus(); }   // an earlier message is about a change that can no longer be made; one about a save still under way stays
         DressButtons();
@@ -784,43 +858,19 @@ public partial class SettingsWindow : Window
     /// <summary>Whether the sharing program was looked at: until then nothing is said about it.</summary>
     private bool _sharingLooked;
 
-    /// <summary>
-    /// The number box a problem is about: the one that, made valid, changes the form's problem, since the form reports only the first problem it finds.
-    /// Null when no box is the cause.
-    /// </summary>
-    private TextBox? OffendingBox(string problem)
-    {
-        (TextBox Box, Func<int> Get, Action<int> Set)[] boxes =
-        [
-            (APeople, () => _form.People, v => _form.People = v),
-            (AGB, () => _form.MonthGB, v => _form.MonthGB = v),
-            (ADay, () => _form.MonthStartsOnDay, v => _form.MonthStartsOnDay = v),
-            (ASpeed, () => _form.SpeedMbit, v => _form.SpeedMbit = v),
-        ];
-        foreach ((TextBox box, Func<int> get, Action<int> set) in boxes)
-        {
-            int was = get();
-            set(1);   // a valid value in every box
-            bool mended = !string.Equals(_form.Problem, problem, StringComparison.Ordinal);
-            set(was);
-            if (mended && box.IsEnabled) { return box; }
-        }
-        return null;
-    }
-
     private static bool TryNumber(string text, out int value) =>
         int.TryParse(text.Trim(), NumberStyles.AllowThousands, CultureInfo.CurrentCulture, out value);   // a typed 1,000 and 1000 are the same
 
     /// <summary>Saves; with <paramref name="deleteKept"/> (the button that deletes the logs) the logs kept so far are deleted with it, after the person says yes.</summary>
     private async Task SaveAsync(bool deleteKept = false)
     {
-        if (_busy || (!_standard && !ReadForm())) { return; }   // a standard account's form is left as read: only its own choices are saved
+        if (_busy || SaveWaits || (!_standard && !ReadForm())) { return; }   // a standard account's form is left as read: only its own choices are saved
         if ((deleteKept || _form.Changes() is not null) && await StopIfReplacedAsync()) { return; }   // nothing to change, nothing to stop for
         _form.DeleteKept = false;
         if (deleteKept)
         {
             // The question says this saves other changes too; turning logs off does not count, since that is why the button is there.
-            bool saveOthers = SignInChanged || ReleasesChanged || (_form.Changes() is { } pending && pending.Keys.Any(k => k != "keepLogs"));
+            bool saveOthers = _form.AfterReset || _own.Any(o => o.Changed) || (_form.Edits() is { } pending && pending.Keys.Any(k => k != "keepLogs"));
             if (!Confirm(ConfirmWords.DeleteLogs(ConfirmWords.KeepThem, savesOthers: saveOthers))) { return; }
             _form.DeleteKept = true;
         }
@@ -832,13 +882,12 @@ public partial class SettingsWindow : Window
         }
         IReadOnlyDictionary<string, JsonElement>? changes = _form.Changes();
         if (changes is not null && (deleteKept || !_form.TurnsLogsOff) && !AgreesToWarning()) { return; }
-        bool? signInWas = SignInChanged ? _signIn : null;
-        bool? releasesWas = ReleasesChanged ? _checkReleases : null;
-        if (signInWas is not null && !SaveSignIn()) { return; }   // the person's own entry: no permission needed, so it is saved first, and a refusal of it stops the rest
-        if (releasesWas is not null && !SaveReleases())
+        // The person's own choices need no permission, so they are saved first, and a refusal of one stops the rest and puts back those saved just now.
+        List<OwnChoice> written = [];
+        foreach (OwnChoice own in _own.Where(o => o.Changed).ToList())
         {
-            // as a refusal of the sign-in entry does, a refusal of this one stops the rest, and what was saved just now is put back
-            if (signInWas is { } back && !PutSignInBack(back)) { Say(OnlySignInChanged, isProblem: true); }
+            if (own.Save()) { written.Add(own); continue; }
+            Say(OwnChoice.PutBack(written) ?? OwnChoice.Refused(own.Name), isProblem: true);
             return;
         }
         if (changes is null)
@@ -849,63 +898,23 @@ public partial class SettingsWindow : Window
         await RunBusyAsync(async () =>
         {
             ElevatedOutcome outcome = await AskHelper(() => RunSave(changes));
-            if (outcome.Result.Done) { CloseAfterProgress(); return; }
-            string? left = PutOwnChoicesBack(signInWas, releasesWas);   // the window says nothing was changed: so the person's own choices are as they were too
+            if (outcome.Result.Done)
+            {
+                AReset.Visibility = Visibility.Collapsed;   // saved: what it asked for is done
+                CloseAfterProgress();
+                return;
+            }
+            string? left = OwnChoice.PutBack(written);   // the window says nothing was changed: so the person's own choices are as they were too
             SayNotDone(outcome);
             if (left is not null) { Say(left, isProblem: true); }   // Windows would not even put them back: say exactly what did change
         }, failed: () =>
         {
-            if (PutOwnChoicesBack(signInWas, releasesWas) is { } left) { Say(left, isProblem: true); }
-        }, leftIfFailedThrows: () => OnlyOwnChoicesChanged(signInWas is { } s && _signIn != s, releasesWas is { } r && _checkReleases != r));
+            if (OwnChoice.PutBack(written) is { } left) { Say(left, isProblem: true); }
+        }, leftIfFailedThrows: () => OwnChoice.OnlySaved([.. written.Where(o => o.StaysSaved).Select(o => o.Name)]));
     }
 
     /// <summary>Asks about what the save does to the people being helped now. True when it does nothing to them, or the person says to save it.</summary>
     private bool AgreesToWarning() => _form.Warning is not { } warning || Confirm(ConfirmWords.SaveDisconnects(warning, ConfirmWords.DoNotSave));
-
-    /// <summary>Said when a save failed and Windows would not put the sign-in choice back.</summary>
-    internal const string OnlySignInChanged = "Only the sign-in choice was saved.";
-
-    /// <summary>Said when a save failed and Windows would not put "Check for new versions" back.</summary>
-    internal const string OnlyReleasesChanged = "Only Check for new versions was saved.";
-
-    /// <summary>Said in the rare case that a save did not go through and Windows would put neither of the person's own choices back.</summary>
-    internal const string OnlyBothChanged = "Only the sign-in and new-version choices were saved.";
-
-    /// <summary>What to say when the person's own choices named stayed as saved, or null for neither.</summary>
-    internal static string? OnlyOwnChoicesChanged(bool signIn, bool releases) => (signIn, releases) switch
-    {
-        (true, true) => OnlyBothChanged,
-        (true, false) => OnlySignInChanged,
-        (false, true) => OnlyReleasesChanged,
-        _ => null,
-    };
-
-    /// <summary>Puts each of the person's own choices that this save wrote back as it was; what to say about any that Windows would not put back, or null.</summary>
-    private string? PutOwnChoicesBack(bool? signInWas, bool? releasesWas)
-    {
-        bool signInLeft = signInWas is { } s && !PutSignInBack(s);
-        bool releasesLeft = releasesWas is { } r && !PutReleasesBack(r);
-        return OnlyOwnChoicesChanged(signInLeft, releasesLeft);
-    }
-
-    /// <summary>
-    /// Writes the sign-in entry back as it was before a save that failed; the switch keeps the unsaved choice, as other edits do.
-    /// False when Windows refused, and then the entry stays as saved.
-    /// </summary>
-    private bool PutSignInBack(bool was)
-    {
-        if (!TryWrite(WriteSignIn, was)) { return false; }
-        _signIn = was;
-        return true;
-    }
-
-    /// <summary>Writes the choice to check for new versions back as it was before a save that did not go through, as <see cref="PutSignInBack"/> does.</summary>
-    private bool PutReleasesBack(bool was)
-    {
-        if (!TryWrite(WriteReleaseChoice, was)) { return false; }
-        _checkReleases = was;
-        return true;
-    }
 
     /// <summary>
     /// Remove Puddle Jumper: its own uninstall does it all, sharing included, behind one permission prompt. The setup program is started only on the person's yes, since it asks

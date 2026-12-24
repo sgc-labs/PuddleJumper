@@ -16,7 +16,7 @@ public sealed partial class WordBudgetTests
     public void SettingsShowsNoSentenceUntilAnInfoGlyphIsPressed() => Sta.Run(() =>
     {
         int closed = Shown(BrandMode.Light, new SettingsMock());
-        Assert.InRange(closed, 40, 65);   // the mock keeps the logs, so it has the line under Delete logs on show
+        Assert.InRange(closed, 40, 76);   // the mock keeps the logs, so it has the line under Delete logs on show
         Assert.True(Behind(BrandMode.Light, new SettingsMock(), new SettingsMock(notesOpen: true)) >= 80, "the notes exist, behind their eight glyphs, and the mock opens all eight");
     });
 
@@ -66,19 +66,19 @@ public sealed partial class WordBudgetTests
     // Change the number and the design table together.
     public static TheoryData<string, bool, bool, bool, int, string, bool> SettingsStates => new()
     {
-        { "usual", false, false, false, 61, "current", true },
-        { "standard account", false, false, false, 73, "current", true },
-        { "standard account, installed copy", true, false, false, 88, "current", true },
-        { "usual, installed copy", true, false, false, 80, "current", true },
-        { "usual, no battery", false, false, false, 58, "current", false },
-        { "speed unreadable", false, false, true, 71, "current", true },
-        { "spread ticked", false, true, false, 73, "current", true },
-        { "speed limit on", false, false, false, 66, "current", true },
-        { "country button", false, false, false, 67, "missing", true },
-        { "countries could not be checked", false, false, false, 64, "none", true },
-        { "list of countries old", false, false, false, 70, "old", true },
-        { "everything at once", true, true, false, 106, "old", true },
-        { "everything at once, speed unreadable", true, true, true, 105, "none", true },
+        { "usual", false, false, false, 72, "current", true },
+        { "standard account", false, false, false, 84, "current", true },
+        { "standard account, installed copy", true, false, false, 98, "current", true },
+        { "usual, installed copy", true, false, false, 90, "current", true },
+        { "usual, no battery", false, false, false, 69, "current", false },
+        { "speed unreadable", false, false, true, 82, "current", true },
+        { "spread ticked", false, true, false, 84, "current", true },
+        { "speed limit on", false, false, false, 77, "current", true },
+        { "country button", false, false, false, 78, "missing", true },
+        { "countries could not be checked", false, false, false, 75, "none", true },
+        { "list of countries old", false, false, false, 81, "old", true },
+        { "everything at once", true, true, false, 116, "old", true },
+        { "everything at once, speed unreadable", true, true, true, 115, "none", true },
     };
 
     [Theory]

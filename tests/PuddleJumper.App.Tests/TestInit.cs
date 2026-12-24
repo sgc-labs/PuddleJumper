@@ -62,6 +62,8 @@ internal static class TestInit
         ReleaseCheck.TestUpdate = () => UpdateStandIn.Nothing(ReleaseCheck.Source);   // and the internet is never asked for the newest version, nor anything downloaded: nothing is found
         ReleaseChoice.TestRead = () => true;   // the person's choice to check is the one a new PC has, and is never written
         ReleaseChoice.TestWrite = _ => { };
+        WindowChoice.TestRead = () => (Sgc.Shell.ThemeChoice.SameAsWindows, false);   // nor are the person's theme and "Keep on top": a new PC's, and never written
+        WindowChoice.TestWrite = (_, _) => { };
         VersionSeen.TestRead = () => null;   // the last version started is never read or written: a new install
         VersionSeen.TestWrite = _ => { };
         Sta.Prepare = XamlWarmUp.Run;   // runs before the first test body (not here: this thread holds the module's start-up lock), with the Text size already fixed

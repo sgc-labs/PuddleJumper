@@ -21,6 +21,13 @@ internal static class SettingsScenes
         public Task<bool> HasBeenReplacedAsync() => Task.FromResult(Replaced);
     }
 
+    /// <summary>Makes the window as tall as all it holds, so nothing scrolls and a picture or a measure has the whole of it. The app never does: it opens 662 high.</summary>
+    internal static void Whole(PjSettings w)
+    {
+        w.MaxHeight = double.PositiveInfinity;
+        w.SizeToContent = System.Windows.SizeToContent.Height;
+    }
+
     /// <summary>
     /// Answers the window's own checks (which also run as it opens) with these, so what shows is decided by the window, not by the test and not by this PC; then runs them.
     /// Each answer is ready, so each is shown before this returns.
