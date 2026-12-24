@@ -35,17 +35,11 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(Visibility.Collapsed, w.AStale.Visibility);
     });
 
-    private static readonly string[] WindowsThatAskTheProgramCheck = ["SettingsWindow.xaml.cs", "MainWindow.xaml.cs"];
-
     [Fact]
     public void WindowsUseTheProgramCheckByDefault() => Sta.Run(() =>
     {
         // Both windows take their check from ThisProgram.Check (what the tests' start-up replaces with a stand-in that never finds a replacement), and ThisProgram.Check is the real check
         // when nothing replaces it. Neither is asked of the real one here: that would count as reaching the PC.
-        foreach (string file in WindowsThatAskTheProgramCheck)
-        {
-            Assert.Contains("internal IProgramReplaced ProgramCheck { get; set; } = ThisProgram.Check;", System.IO.File.ReadAllText(Repo.File("src/PuddleJumper.App/" + file)), StringComparison.Ordinal);
-        }
         int reached = 0;
         NeverReplaced standIn = new();
         Assert.Same(standIn, ThisProgram.Choose(standIn, () => reached++));   // a stand-in is what a window gets, and nothing is counted
@@ -55,6 +49,9 @@ public sealed partial class SettingsWindowTests
         SettingsWindow w = new(Now, 0);
         Assert.Same(ThisProgram.TestCheck, w.ProgramCheck);   // the window asked ThisProgram.Check, which is the stand-in the tests set
         w.Close();
+        MainWindow main = new();
+        Assert.Same(ThisProgram.TestCheck, main.ProgramCheck);
+        main.Close();
         string start = System.IO.File.ReadAllText(Repo.File("src/PuddleJumper.App/App.xaml.cs"));
         int remember = start.IndexOf("ThisProgram.Remember()", StringComparison.Ordinal);
         Assert.True(remember > 0, "the app does not note its program file when it starts");
@@ -299,11 +296,12 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(20, sent["capacity"].GetInt32());
         Assert.Equal("S-1-5-21-1-2-3-1001", sent["userSid"].GetString());
         Assert.Equal(["capacity"], changes.Keys);   // the changes themselves, which name what the save says it does, are left as they were
-        string code = System.IO.File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml.cs"));
+        // only the text shows what is sent: the real run asks Windows for permission
+        string code = AppSource.Of("SettingsWindow");
         Assert.Contains("SnowflakeSettingsChange.OperationName, ForThePerson(changes, UserSid())", code, StringComparison.Ordinal);
         Assert.Contains("SnowflakeGeoIpUpdate.OperationName, ForThePerson(new Dictionary<string, JsonElement>(), UserSid())", code, StringComparison.Ordinal);
         // removing is Windows' own list of apps, or the setup program: neither window asks the helper to remove anything
-        string main = System.IO.File.ReadAllText(Repo.File("src/PuddleJumper.App/MainWindow.xaml.cs"));
+        string main = AppSource.Of("MainWindow");
         Assert.DoesNotContain("SnowflakeRemove", code + main, StringComparison.Ordinal);
     }
 

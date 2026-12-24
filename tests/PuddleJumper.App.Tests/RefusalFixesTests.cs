@@ -283,16 +283,16 @@ public sealed class RefusalFixesTests : IDisposable
         Assert.Equal(RefusalFixes.LogsDeleted, RefusalFixes.SaveHeadlinesFor(new Dictionary<string, System.Text.Json.JsonElement> { ["keepLogs"] = J(false), ["deleteLogs"] = J(true) }));
         Assert.Equal(RefusalFixes.Saved, RefusalFixes.SaveHeadlinesFor(new Dictionary<string, System.Text.Json.JsonElement> { ["keepLogs"] = J(false), ["deleteLogs"] = J(true), ["capacity"] = J(5) }));   // other changes saved with it
         Assert.Equal(RefusalFixes.Saved, RefusalFixes.SaveHeadlinesFor(new Dictionary<string, System.Text.Json.JsonElement> { ["keepLogs"] = J(false) }));   // turning logs off deletes nothing
-        Assert.Contains("RefusalFixes.SaveHeadlinesFor(changes)", File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml.cs")), StringComparison.Ordinal);
+        Assert.Contains("RefusalFixes.SaveHeadlinesFor(changes)", AppSource.Of("SettingsWindow"), StringComparison.Ordinal);
     }
 
     [Fact]
     public void HelperButtonsAllGoThroughRunWithProgress()
     {
         // A button that called the launcher by itself would show the refusal without its button.
-        foreach (string file in new[] { "MainWindow.xaml.cs", "SettingsWindow.xaml.cs" })
+        foreach (string window in new[] { "MainWindow", "SettingsWindow" })
         {
-            string code = File.ReadAllText(Repo.File("src/PuddleJumper.App/" + file));
+            string code = AppSource.Of(window);
             Assert.DoesNotContain("ElevatedLauncher.RunAsync", code, StringComparison.Ordinal);
             Assert.DoesNotContain("ElevatedFlow.RunAsync", code, StringComparison.Ordinal);
             Assert.Contains("RefusalFixes.RunWithProgress", code, StringComparison.Ordinal);

@@ -188,7 +188,7 @@ public sealed partial class WordBudgetTests
     [Fact]
     public void EveryNoteCallIsAmongTheCountedNotes()
     {
-        string source = System.IO.File.ReadAllText(Repo.File("src/PuddleJumper.App/MainWindow.xaml.cs"));
+        string source = AppSource.Of("MainWindow");
         string[] literals = [.. System.Text.RegularExpressions.Regex.Matches(source, "\\bNote\\(\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").Select(m => m.Groups[1].Value)];
         Assert.NotEmpty(literals);   // the scan finds the calls there are
         HashSet<string> counted = [.. MainWindow.AllNotes];
