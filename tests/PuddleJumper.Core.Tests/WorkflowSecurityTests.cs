@@ -6,8 +6,8 @@ namespace PuddleJumper.Core.Tests;
 
 /// <summary>
 /// The security rules of this repository's GitHub workflows, moved here from Chappaai's tests with the Snowflake host workflow. A workflow
-/// that breaks one fails a local check before it can run on GitHub. The rules, for .github\workflows\snowflake.yml, geoip-freshness.yml and build.yml:
-/// every action is pinned to a full commit, not a tag; the token can only read (the two writes that exist are named below, with the reason);
+/// that breaks one fails a local check before it can run on GitHub. The rules, for the files in .github\workflows:
+/// every action is pinned to a full commit, not a tag; the token can only read (the writes that exist are named below, with the reason);
 /// every checkout keeps no credentials; the workflows run on pull_request and never on pull_request_target or workflow_run; no ${{ }} expression
 /// sits inside a command, where it would be pasted in as script text; and snowflake.yml runs only snowflake\build.ps1 -Check, on the paths it
 /// should. The rules are <see cref="WorkflowRules"/>, which also runs on broken copies below, so a rule that stopped looking would be seen.
@@ -16,9 +16,9 @@ public sealed class WorkflowSecurityTests
 {
     private static string Read(string name) => File.ReadAllText(Path.Combine(RepoRoot.Path, ".github", "workflows", name));
 
-    public static TheoryData<string> Workflows => new() { "snowflake.yml", "geoip-freshness.yml", "build.yml", "audit.yml", "installer.yml", "arm-trial.yml" };
+    public static TheoryData<string> Workflows => new() { "snowflake.yml", "geoip-freshness.yml", "build.yml", "audit.yml", "installer.yml", "arm-trial.yml", "codeql.yml" };
 
-    // the only writes a workflow may ask for: the freshness check opens one issue; the merge job of build.yml, and no other job, merges a passing Dependabot test-tool bump
+    // the only writes a workflow may ask for: the freshness check opens one issue; the merge job of build.yml, and no other job, merges a passing Dependabot test-tool bump; the scan uploads its results
     private static readonly Dictionary<string, (string[] Top, Dictionary<string, string[]> Jobs)> AllowedWrites = new()
     {
         ["audit.yml"] = ([], []),
@@ -27,6 +27,7 @@ public sealed class WorkflowSecurityTests
         ["arm-trial.yml"] = ([], []),
         ["geoip-freshness.yml"] = (["issues"], []),
         ["build.yml"] = ([], new() { ["merge-test-tools"] = ["contents", "pull-requests"] }),
+        ["codeql.yml"] = ([], new() { ["analyze"] = ["security-events"] }),
     };
 
     private static readonly Dictionary<string, string[]> NoJobWrites = [];
@@ -35,11 +36,11 @@ public sealed class WorkflowSecurityTests
     private const string DependabotGuard = "github.event_name == 'pull_request' && github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]'";
 
     [Fact]
-    public void TheSixWorkflowsAreTheOnesChecked()
+    public void TheWorkflowsAreTheOnesChecked()
     {
         string[] found = [.. Directory.GetFiles(Path.Combine(RepoRoot.Path, ".github", "workflows"), "*.yml").Select(f => Path.GetFileName(f))];
         Array.Sort(found, StringComparer.Ordinal);
-        Assert.Equal(["arm-trial.yml", "audit.yml", "build.yml", "geoip-freshness.yml", "installer.yml", "snowflake.yml"], found);
+        Assert.Equal(["arm-trial.yml", "audit.yml", "build.yml", "codeql.yml", "geoip-freshness.yml", "installer.yml", "snowflake.yml"], found);
         Assert.Empty(Directory.GetFiles(Path.Combine(RepoRoot.Path, ".github", "workflows"), "*.yaml"));
     }
 
@@ -73,6 +74,7 @@ public sealed class WorkflowSecurityTests
     [Theory]
     [InlineData("snowflake.yml")]
     [InlineData("build.yml")]
+    [InlineData("codeql.yml")]
     public void TheBuildsRunOnPullRequestAndOnPush(string name)
     {
         string text = Read(name);
