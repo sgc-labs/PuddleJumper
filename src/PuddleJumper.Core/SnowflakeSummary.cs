@@ -257,7 +257,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>
     /// Sharing is on, and its numbers are closed to this Windows account. Windows says only that the service is on, not whether sharing paused itself: the line says so, and nothing is green.
     /// </summary>
-    public static SnowflakeSummary SharingWithoutNumbers { get; } = new(SummaryLevel.Paused, "Sharing is on", NoNumbersLine)
+    public static SnowflakeSummary SharingWithoutNumbers { get; } = new(SummaryLevel.Paused, "Switched on", NoNumbersLine)
     {
         More = HourlyMore,
         HasNoSharingHere = true,

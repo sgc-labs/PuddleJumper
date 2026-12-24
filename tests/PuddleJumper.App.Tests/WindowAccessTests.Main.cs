@@ -45,10 +45,10 @@ public sealed partial class WindowAccessTests
         ProxyView silent = new(null, SnowflakeSummary.WithNumbers(SnowflakeSummary.SharingWithoutNumbers, numbers), ControlAction.Stop, DateTimeOffset.Now);
         ProxyView old = silent with { Summary = SnowflakeSummary.SharingWithoutNumbers };
         w.ApplyView(silent);
-        Assert.Equal("Sharing is on", Peer(w.AHero.Statement!).GetItemStatus());
+        Assert.Equal("Switched on", Peer(w.AHero.Statement!).GetItemStatus());
         Assert.True(w.HelpingNow());   // a removal still warns
         w.ApplyView(old);
-        Assert.Equal("Sharing is on", Peer(w.AHero.Statement!).GetItemStatus());
+        Assert.Equal("Switched on", Peer(w.AHero.Statement!).GetItemStatus());
 
         Assert.Equal(RingState.Off, w.APicture.State);   // it may be paused, so the ring is never lit for it
         w.Close();

@@ -596,7 +596,7 @@ public sealed class MainWindowStatusTests
             ShowSettings = (_, _) => throw new InvalidOperationException("its settings are closed to this account"),
         };
         Poll(w);
-        Assert.Equal("Sharing is on", w.AHero.Headline);
+        Assert.Equal("Switched on", w.AHero.Headline);
         Assert.Equal("It may be paused.", w.AHero.Line);
         Assert.Empty(w.ABar.Figure);
         Assert.Equal(Visibility.Collapsed, w.ASettings.Visibility);
@@ -613,7 +613,7 @@ public sealed class MainWindowStatusTests
         Assert.Equal([ControlAction.Stop, ControlAction.Start], asked);
         clock += TimeSpan.FromSeconds(31);
         Poll(w);
-        Assert.Equal("Sharing is on", w.AHero.Headline);
+        Assert.Equal("Switched on", w.AHero.Headline);
         w.Close();
     });
 
@@ -638,7 +638,7 @@ public sealed class MainWindowStatusTests
         hourly = new SharedNumbers(Taken, 5, 350, DateOnly.FromDateTime(Taken.LocalDateTime), 41, 4600);
         clock += TimeSpan.FromSeconds(31);   // Windows is asked again every half minute
         Poll(w);
-        Assert.Equal("Sharing is on", w.AHero.Headline);
+        Assert.Equal("Switched on", w.AHero.Headline);
         Assert.Equal("It may be paused.", w.AHero.Line);
         Assert.StartsWith("Numbers up to ", w.AHero.Details, StringComparison.Ordinal);
         Assert.NotEmpty(w.ABar.Figure);
@@ -676,7 +676,7 @@ public sealed class MainWindowStatusTests
         List<string> did = [];
         PjWindow w = Unnamed(() => new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false), did);
         Poll(w);
-        Assert.Equal("Sharing is on", w.AHero.Headline);
+        Assert.Equal("Switched on", w.AHero.Headline);
         Assert.Equal(Visibility.Visible, w.ASettings.Visibility);
         Assert.True(w.ABar.SettingsAsks);      // the shield: this press ends in Windows' prompt
         Assert.StartsWith("Open Settings to see the numbers", w.AHero.Details, StringComparison.Ordinal);   // and Learn more says what it is for

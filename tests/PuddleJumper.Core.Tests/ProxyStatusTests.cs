@@ -419,12 +419,12 @@ public sealed class ProxyStatusTests
         s.NoteStopped(false);
         ProxyView on = s.Observe(null, T.AddSeconds(1), forWindow: true)!;   // no grace: no reading can come
         Assert.Equal(SnowflakeSummary.SharingWithoutNumbers, on.Summary);
-        Assert.Equal("Sharing is on", on.Summary.Headline);
+        Assert.Equal("Switched on", on.Summary.Headline);
         Assert.NotEqual(SummaryLevel.Good, on.Summary.Level);   // it may be paused by itself, and this account cannot see that: nothing is green
         Assert.Equal("It may be paused.", on.Summary.Line);
         TrayModel tray = TrayModel.Of(on);
         Assert.NotEqual(SummaryLevel.Good, tray.Level);
-        Assert.Equal("Puddle Jumper - Sharing is on", tray.Tooltip);
+        Assert.Equal("Puddle Jumper - Switched on", tray.Tooltip);
         Assert.Equal(ControlAction.Stop, on.Action);
         Assert.True(on.Summary.HasNoSharingHere);
         Assert.True(s.IsClosed);
@@ -1255,7 +1255,7 @@ public sealed class ProxyStatusTests
             ProxyView view = s.Show(null, DateTimeOffset.Now);
             Assert.Equal(offered, view.Summary.OffersSettings);
             Assert.Equal(offered, view.Summary.SettingsAskFirst);
-            Assert.Equal(stopped ? "Stopped" : "Sharing is on", view.Summary.Headline);
+            Assert.Equal(stopped ? "Stopped" : "Switched on", view.Summary.Headline);
             Assert.Equal(stopped ? "It stays off until you start it." : "It may be paused.", view.Summary.Line);
             if (!stopped) { Assert.StartsWith(offered ? "Open Settings to see the numbers on this Windows account." : noPlace ? "Numbers are not shown on this Windows account." : "How many people you help right now is not shown on this Windows account.", view.Summary.More, StringComparison.Ordinal); }
             Assert.True(view.Summary.HasNoSharingHere);
@@ -1279,7 +1279,7 @@ public sealed class ProxyStatusTests
             s.NoteDetails(new ServiceDetails(Closed: true, NobodyNamed: offered, Numbers: numbers));
             s.NoteStopped(false);
             ProxyView on = s.Show(null, hour);
-            Assert.Equal("Sharing is on", on.Summary.Headline);
+            Assert.Equal("Switched on", on.Summary.Headline);
             Assert.Equal("It may be paused.", on.Summary.Line);
             Assert.StartsWith("Numbers up to 14:00.", on.Summary.More, StringComparison.Ordinal);
             Assert.Equal(offered, on.Summary.SettingsAskFirst);
@@ -1323,7 +1323,7 @@ public sealed class ProxyStatusTests
             s.NoteDetails(new ServiceDetails(Closed: true, Numbers: numbers));
             s.NoteStopped(false);
             ProxyView on = s.Show(null, hour);
-            Assert.Equal(("Sharing is on", line, SummaryLevel.Paused), (on.Summary.Headline, on.Summary.Line, on.Summary.Level));
+            Assert.Equal(("Switched on", line, SummaryLevel.Paused), (on.Summary.Headline, on.Summary.Line, on.Summary.Level));
             Assert.Null(on.Summary.Fix);   // nothing here to put right
             Assert.Equal((ControlAction.Stop, true, true), (on.Action, on.Summary.HasNoSharingHere, on.Summary.IsOnElsewhere));
             Assert.Equal(SnowflakeSummary.Figures(numbers), on.Figures);

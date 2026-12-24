@@ -29,11 +29,11 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
         SnowflakeSummary.AskAnAdministrator, NoSettings: true);
 
     /// <summary>Another Windows account's view while sharing is on: whether it shares, the button and the hourly numbers.</summary>
-    public static MainMockState SharingHourly { get; } = new("sharing, hourly numbers", SummaryLevel.Paused, "Sharing is on", "It may be paused.", "Stop sharing", "5",
+    public static MainMockState SharingHourly { get; } = new("sharing, hourly numbers", SummaryLevel.Paused, "Switched on", "It may be paused.", "Stop sharing", "5",
         "Numbers up to 10:00 AM.\r\n\r\n" + SnowflakeSummary.SharingWithoutNumbers.More, NoSettings: true);
 
     /// <summary>The same before the first hour is written: whether it shares, and the button.</summary>
-    public static MainMockState SharingNoNumbers { get; } = new("sharing, no numbers", SummaryLevel.Paused, "Sharing is on", "It may be paused.", "Stop sharing", null,
+    public static MainMockState SharingNoNumbers { get; } = new("sharing, no numbers", SummaryLevel.Paused, "Switched on", "It may be paused.", "Stop sharing", null,
         SnowflakeSummary.SharingWithoutNumbers.More, NoSettings: true);
 
     /// <summary>The same while a person has stopped it.</summary>
