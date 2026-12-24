@@ -230,8 +230,8 @@ internal sealed class ShellTrayIcon : ITrayIcon
     internal TaskbarIcon Taskbar => _icon;
 
     /// <summary>
-    /// Held until the icon is in the tray: Windows' screen-reader name for a tray button joins the tooltip given at add time with the current one, so the icon is added with
-    /// none and given it straight after.
+    /// Held until the icon is in the tray. While the card takes the place of Windows' own tip, Windows 11 names the icon by the words of the add alone,
+    /// so it is added as "Puddle Jumper": a state there would stay for good.
     /// </summary>
     private string _tip = string.Empty;
 
@@ -306,13 +306,12 @@ internal sealed class ShellTrayIcon : ITrayIcon
     private void Add()
     {
         _ = _icon.TrayIcon.TryRemove();         // the library would do nothing for an icon it added to a taskbar that is gone
-        _icon.TrayToolTip = null;               // first, as it puts the words back; with a card and no words the package would name the icon "ToolTip"
-        _icon.TrayIcon.UpdateToolTip(string.Empty);
+        _icon.TrayToolTip = _card;              // first, as it puts other words in: with none yet, the package's "ToolTip"
+        _icon.TrayIcon.UpdateToolTip(MainWindow.AppName);
         _ = _icon.UpdateIcon(_icon.Icon);       // it can still hold a picture that was deleted
         AddToTray(_icon);
         _icon.ToolTipText = _tip;   // after the add, never in it
         _icon.TrayIcon.UpdateToolTip(_tip);   // the same words again do not reach Windows by the property
-        _icon.TrayToolTip = _card;   // after the words, for the same reason
     }
 
     /// <inheritdoc />

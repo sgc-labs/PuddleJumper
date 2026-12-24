@@ -125,7 +125,7 @@ public sealed class TrayIconRefusedTests
     });
 
     [NoTaskbarFact]
-    public void TheIconIsAddedWithNoTooltipAlsoWhenTheSameTaskbarAsksForIt() => Sta.Run(() =>
+    public void TheIconIsAddedAsPuddleJumperAlsoWhenTheSameTaskbarAsksForIt() => Sta.Run(() =>
     {
         List<string> atTheAdd = [];
         using ShellTrayIcon icon = new() { Log = _ => { } };
@@ -134,7 +134,7 @@ public sealed class TrayIconRefusedTests
         using Taskbar bar = new();
         icon.Show();
         _ = Native.SendMessageW(icon.Taskbar.TrayIcon.MessageWindow.Handle, Native.RegisterWindowMessageW("TaskbarCreated"), 0, 0);
-        Assert.Equal(["", ""], atTheAdd);         // Windows 10 asks when the scaling changes; a screen reader would say the words twice
+        Assert.Equal(["Puddle Jumper", "Puddle Jumper"], atTheAdd);   // Windows 10 asks when the scaling changes
         Assert.True(icon.IsThere);
         Assert.Equal("Puddle Jumper - Sharing", icon.Taskbar.TrayIcon.ToolTip);
     });

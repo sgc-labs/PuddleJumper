@@ -54,9 +54,7 @@ public sealed class TrayShellTests
     [Fact]
     public void TheTooltipWaitsUntilTheIconIsAdded() => Sta.Run(() =>
     {
-        // Windows says a tray button as the tooltip it was ADDED with plus the current one ("Puddle Jumper - Checking. Puddle Jumper - Sharing, with a warning"). So the
-        // icon is added with none, and gets its words straight after: the name is then the current tooltip alone. (Seen in Windows' accessibility tree with a bare icon:
-        // added with "first" and changed to "second" it was named "first second"; added with none and given "second" it was named " second".)
+        // Windows 11 keeps the words of the add in the icon's name, so no state may be among them.
         using ShellTrayIcon icon = new();   // never shown: no icon is put in the real tray
         icon.SetToolTip("Puddle Jumper - Checking…");
         icon.SetToolTip("Puddle Jumper - Sharing, with a warning");
@@ -66,15 +64,14 @@ public sealed class TrayShellTests
     [Fact]
     public void ShowAddsTheIconThenGivesItTheLatestTooltip() => Sta.Run(() =>
     {
-        // Without this, an icon added and never given its words would have no tooltip, so no name for a screen reader, with every other test still passing.
         using ShellTrayIcon icon = new();
         List<string> atTheAdd = [];
         (icon.Keeper.Taskbar, icon.Keeper.Answers, icon.InTray) = (() => 7, _ => true, _ => true);
-        icon.AddToTray = _ => atTheAdd.Add(icon.AppliedToolTip);   // the add itself is not done: no icon goes into the real tray
+        icon.AddToTray = _ => atTheAdd.Add(icon.Taskbar.TrayIcon.ToolTip);   // the add itself is not done: no icon goes into the real tray
         icon.SetToolTip("Puddle Jumper - Checking…");
         icon.SetToolTip("Puddle Jumper - Sharing, with a warning");
         icon.Show();
-        Assert.Equal([string.Empty], atTheAdd);                                                   // nothing was held in the icon when it was added
+        Assert.Equal(["Puddle Jumper"], atTheAdd);                                                // the name Windows 11 keeps
         Assert.Equal("Puddle Jumper - Sharing, with a warning", icon.AppliedToolTip);              // and straight after it has the latest words, not the first
         icon.SetToolTip("Puddle Jumper - Helping 3 people");
         Assert.Equal("Puddle Jumper - Helping 3 people", icon.AppliedToolTip);                     // once added, a change goes straight in
@@ -248,9 +245,9 @@ public sealed class TrayShellTests
     {
         using ShellTrayIcon icon = new();
         nint bar = 7;
-        List<bool> cards = [];
+        List<bool> windowsTip = [];
         (icon.Keeper.Taskbar, icon.Keeper.Answers, icon.InTray) = (() => bar, _ => true, _ => true);
-        icon.AddToTray = _ => cards.Add(icon.Taskbar.TrayToolTip is not null);   // with a card and no words the package adds the icon under the name "ToolTip"
+        icon.AddToTray = _ => windowsTip.Add(icon.Taskbar.TrayIcon.UseStandardTooltip);
         icon.SetToolTip("Puddle Jumper - Stopped");
         icon.SetState("Stopped", SummaryLevel.Paused, null);
         icon.Show();
@@ -266,7 +263,7 @@ public sealed class TrayShellTests
         Assert.False(holder.IsOpen);
         bar = 8;
         icon.Show();   // again, in a new taskbar
-        Assert.Equal([false, false], cards);
+        Assert.Equal([false, false], windowsTip);
         Assert.True(icon.IsThere);
         Assert.Same(holder, icon.Taskbar.TrayToolTip);
     });
