@@ -117,7 +117,7 @@ public static partial class Extractor
     {
         try
         {
-            string four = Path.Combine(folder, GeoIpLists.V4Name), six = Path.Combine(folder, GeoIpLists.V6Name);
+            string four = Path.Join(folder, GeoIpLists.V4Name), six = Path.Join(folder, GeoIpLists.V6Name);
             if (!File.Exists(four) || !File.Exists(six)) { return null; }
             DateTime? a = GeoIpLists.GeneratedOn(Head(four)), b = GeoIpLists.GeneratedOn(Head(six));
             DateTime? had = a is { } x && b is { } y ? (x < y ? x : y) : null;
@@ -188,12 +188,12 @@ public static partial class Extractor
             }
             foreach ((string name, byte[] bytes) in files)
             {
-                string temp = Path.Combine(folder, name + ".tmp");
+                string temp = Path.Join(folder, name + ".tmp");
                 File.WriteAllBytes(temp, bytes);
                 temps.Add(temp);
             }
             moving = true;
-            foreach (string name in files.Keys) { File.Move(Path.Combine(folder, name + ".tmp"), Path.Combine(folder, name), overwrite: true); }
+            foreach (string name in files.Keys) { File.Move(Path.Join(folder, name + ".tmp"), Path.Join(folder, name), overwrite: true); }
             return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

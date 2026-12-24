@@ -55,7 +55,7 @@ public static class Program
         if (bundle is null) { return Usage(error, "The bundle is needed."); }
         if (verify == (sha is not null)) { return Usage(error, "Give exactly one of --verify (check the bundle's signatures here) and --sha256 (its hash from a list you verified yourself)."); }
         if (key is not null && !verify) { return Usage(error, "--key is only used with --verify."); }
-        outFolder ??= repository is null ? null : Path.Combine(repository, "assets", "geoip");
+        outFolder ??= repository is null ? null : Path.Join(repository, "assets", "geoip");
         if (outFolder is null) { return Usage(error, "assets\\geoip was not found above the current folder: give --out."); }
         bundle = Path.GetFullPath(bundle);
         outFolder = Path.GetFullPath(outFolder);
@@ -68,8 +68,8 @@ public static class Program
             VerifyOutcome verified = TorBundleVerifier.Verify(
                 bundle,
                 bundle + ".asc",
-                Path.Combine(beside, TorBundleVerifier.SumsName),
-                Path.Combine(beside, TorBundleVerifier.SumsName + ".asc"),
+                Path.Join(beside, TorBundleVerifier.SumsName),
+                Path.Join(beside, TorBundleVerifier.SumsName + ".asc"),
                 Path.GetFullPath(key),
                 allowOlder ? null : outFolder,
                 now,
@@ -103,8 +103,8 @@ public static class Program
     /// <summary>The copy of the Tor Browser Developers key in the checkout: its own tools folder (the one repository that holds everything), else the shared library's (lib\sgc-shared, which holds it).</summary>
     private static string? KeyCopy(string repository)
     {
-        string own = Path.Combine(repository, "tools", "tor-browser-developers.asc");
-        string library = Path.Combine(repository, "lib", "sgc-shared", "tools", "tor-browser-developers.asc");
+        string own = Path.Join(repository, "tools", "tor-browser-developers.asc");
+        string library = Path.Join(repository, "lib", "sgc-shared", "tools", "tor-browser-developers.asc");
         return File.Exists(own) || !File.Exists(library) ? own : library;
     }
 

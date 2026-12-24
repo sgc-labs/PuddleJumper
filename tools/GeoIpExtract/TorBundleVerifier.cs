@@ -125,7 +125,7 @@ public static partial class TorBundleVerifier
     {
         try
         {
-            string path = Path.Combine(folder, Extractor.NoticeName);
+            string path = Path.Join(folder, Extractor.NoticeName);
             FileInfo info = new(path);
             if (!info.Exists || info.Length > 64 * 1024) { return null; }
             Match m = NoticeVersion().Match(File.ReadAllText(path));
