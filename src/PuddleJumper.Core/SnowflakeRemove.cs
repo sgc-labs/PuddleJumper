@@ -85,7 +85,7 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
             for (int attempt = 1; ; attempt++)
             {
                 try { return remove.Files.CheckedMarker(remove.Root); }
-                catch (ElevatedRefusal e) when (e.Why == ElevatedWhy.ProxyBusy && attempt < MarkerTries) { await (remove.Delay ?? Task.Delay)(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false); }
+                catch (ElevatedRefusal e) when (e.Why == ElevatedWhy.FileInUse && attempt < MarkerTries) { await (remove.Delay ?? Task.Delay)(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false); }
             }
         }
 
