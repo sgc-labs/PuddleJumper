@@ -335,7 +335,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
     {
         _tip = TipIsTheNameAlone ? MainWindow.AppName : text;
         if (!IsThere) { return; }   // the add gives it the words it has by then
-        try { _icon.ToolTipText = text; }
+        try { _icon.ToolTipText = _tip; }
         catch (InvalidOperationException) { PutAgain(); }
     }
 

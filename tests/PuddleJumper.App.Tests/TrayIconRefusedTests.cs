@@ -107,7 +107,7 @@ public sealed class TrayIconRefusedTests
     [NoTaskbarFact]
     public void ARefusedTooltipOrPictureIsSentAgain() => Sta.Run(() =>
     {
-        using ShellTrayIcon icon = new() { Log = _ => { } };
+        using ShellTrayIcon icon = new() { TipIsTheNameAlone = false, Log = _ => { } };
         using Taskbar bar = new();
         icon.Show();
         Assert.True(icon.IsThere);
@@ -128,7 +128,7 @@ public sealed class TrayIconRefusedTests
     public void TheIconIsAddedAsPuddleJumperAlsoWhenTheSameTaskbarAsksForIt() => Sta.Run(() =>
     {
         List<string> atTheAdd = [];
-        using ShellTrayIcon icon = new() { Log = _ => { } };
+        using ShellTrayIcon icon = new() { TipIsTheNameAlone = false, Log = _ => { } };
         icon.AddToTray = i => { atTheAdd.Add(i.TrayIcon.ToolTip); i.ForceCreate(enablesEfficiencyMode: false); };
         icon.SetToolTip("Puddle Jumper - Sharing");
         using Taskbar bar = new();
