@@ -23,6 +23,7 @@ internal sealed class TrayHost : ITrayHost
     private Dictionary<int, System.Drawing.Icon> _icons = [];
     private ProxyView? _view;
     private string _tooltip = string.Empty;
+    private (string State, SummaryLevel? Level, string Today) _said;
     private IReadOnlyList<TrayMenuItem> _menu = [];
     private int? _drawn;
     private TrayLook _look;
@@ -88,6 +89,7 @@ internal sealed class TrayHost : ITrayHost
         switch (command)
         {
             case TrayCommand.Open: Do(_actions.Open); return;
+            case TrayCommand.Connections: Do(_actions.Connections ?? _actions.Open); return;
             case TrayCommand.Settings: Do(_actions.Settings); return;
             case TrayCommand.About: Do(_actions.About); return;
             case TrayCommand.Exit: Do(_actions.Exit); return;
@@ -260,6 +262,12 @@ internal sealed class TrayHost : ITrayHost
             {
                 _parts.Icon.SetToolTip(model.Tooltip);
                 _tooltip = model.Tooltip;
+            }
+            (string, SummaryLevel?, string) said = (model.State, model.Level, string.Join("/", model.Today?.Select(n => n.Value) ?? []));
+            if (said != _said)
+            {
+                _parts.Icon.SetState(model.State, model.Level, model.Today);
+                _said = said;
             }
             int badge = model.Level is { } level ? (int)level : NoBadge;
             if (badge != _drawn)

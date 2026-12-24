@@ -424,7 +424,7 @@ public sealed class ProxyStatusTests
         Assert.Equal("It may be paused.", on.Summary.Line);
         TrayModel tray = TrayModel.Of(on);
         Assert.NotEqual(SummaryLevel.Good, tray.Level);
-        Assert.Equal("Puddle Jumper - Sharing is on. It may be paused", tray.Tooltip);
+        Assert.Equal("Puddle Jumper - Sharing is on", tray.Tooltip);
         Assert.Equal(ControlAction.Stop, on.Action);
         Assert.True(on.Summary.HasNoSharingHere);
         Assert.True(s.IsClosed);
@@ -1287,7 +1287,9 @@ public sealed class ProxyStatusTests
             Assert.Equal(["Today", "This month"], on.Figures!.Select(f => f.Label));
             Assert.Equal(["8", "44"], on.Figures!.Select(f => f.Number));
             Assert.Equal(SnowflakeSummary.Figures(numbers), on.Figures);
-            Assert.Contains("It may be paused", TrayModel.Of(on).Tooltip, StringComparison.Ordinal);
+            TrayModel tray = TrayModel.Of(on);
+            Assert.Equal([new TrayNumber("Connections", "8"), new TrayNumber("Data used", "350 KB")], tray.Today!);   // the hourly numbers, on the card and behind Connections
+            Assert.Contains(tray.Menu, m => m.Command == TrayCommand.Connections);
 
             s.NotePaused();   // stopped: they would stand still, then go
             ProxyView off = s.Show(null, hour);

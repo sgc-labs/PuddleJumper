@@ -18,9 +18,6 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>What Learn more is about, as a screen reader is told it: "Learn more about sharing".</summary>
     public string About { get; init; } = "sharing";
 
-    /// <summary>True when the tray tooltip says the line as well as the headline: a stop that ends by itself, whose line says when (#252).</summary>
-    public bool LineInTooltip { get; init; }
-
     /// <summary>True where there are no settings for this Windows account to see, and no numbers but the hourly ones: nothing is set up, or they are closed to it. The window then shows no time and no Settings.</summary>
     public bool HasNoSharingHere { get; init; }
 
@@ -163,7 +160,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     internal const string StopEnds = "Stopped until this PC restarts.";
 
     /// <summary>Stopped, under a sharing program that keeps a stop only while it runs.</summary>
-    public static SnowflakeSummary StoppedUntilARestart { get; } = new(SummaryLevel.Paused, "Stopped", StopEnds) { LineInTooltip = true };
+    public static SnowflakeSummary StoppedUntilARestart { get; } = new(SummaryLevel.Paused, "Stopped", StopEnds);
 
     /// <summary>Stopped, where this account cannot tell for how long: nothing is promised.</summary>
     public static SnowflakeSummary StoppedForNow { get; } = new(SummaryLevel.Paused, "Stopped", string.Empty);
@@ -258,12 +255,11 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     }
 
     /// <summary>
-    /// Sharing is on, and its numbers are closed to this Windows account. Windows says only that the service is on, not whether sharing paused itself: the line says so, here and in the tray, and nothing is green.
+    /// Sharing is on, and its numbers are closed to this Windows account. Windows says only that the service is on, not whether sharing paused itself: the line says so, and nothing is green.
     /// </summary>
     public static SnowflakeSummary SharingWithoutNumbers { get; } = new(SummaryLevel.Paused, "Sharing is on", NoNumbersLine)
     {
         More = HourlyMore,
-        LineInTooltip = true,
         HasNoSharingHere = true,
         About = "this account",
     };
@@ -399,7 +395,11 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <param name="Number">Connections that ended in that time, plus those open now.</param>
     /// <param name="Detail">Data this PC sent and received, such as "350 KB data used".</param>
     /// <param name="Spoken">What a screen reader says for the whole figure.</param>
-    public sealed record Figure(string Label, string Number, string Detail, string Spoken);
+    public sealed record Figure(string Label, string Number, string Detail, string Spoken)
+    {
+        /// <summary>The data alone, such as "350 KB".</summary>
+        public string Data { get; init; } = string.Empty;
+    }
 
     /// <summary>
     /// The connections and data, as two figures (today, then since the current period started). The data is what this PC sent and received for those people, connections still open
@@ -456,7 +456,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         string data = Formats.FormatTotal(kb * 1000.0);
         string number = n < 0 ? "?" : n.ToString("N0", CultureInfo.CurrentCulture);
         string label = Together(when);
-        return new Figure(char.ToUpperInvariant(label[0]) + label[1..], number, data + " data used", $"{Formats.FormatCount(n, "connection", "connections")} {spoken}, {data} data used");
+        return new Figure(char.ToUpperInvariant(label[0]) + label[1..], number, data + " data used", $"{Formats.FormatCount(n, "connection", "connections")} {spoken}, {data} data used") { Data = data };
     }
 
     private static SnowflakeSummary Running(SnowflakeReading r, DateTimeOffset now)

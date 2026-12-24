@@ -32,56 +32,69 @@ public sealed partial class DesignGalleryTests
         }
     });
 
-    /// <summary>The tray menu the app builds (<see cref="ShellTrayIcon"/>), for each thing a state offers: nothing (the first start is in the window), start, stop, put right.</summary>
+    /// <summary>The tray menu the app builds (<see cref="ShellTrayIcon"/>), and the card that shows while the pointer rests on the icon, for each thing a state offers: stop, start, nothing (the first start is in the window), put right.</summary>
     [Theory]
     [MemberData(nameof(Modes))]
     public void TheTrayMenuDraws(BrandMode mode) => Sta.Run(() => Scenes.Sheet(mode, "tray", scale => TrayCells(mode, scale), width: 1060));
 
-    private static readonly (SnowflakeSummary Summary, ControlAction Action, bool SharingOn)[] TrayStates =
+    private static readonly SnowflakeReading Sharing = new() { State = ProxyState.Running, ClientsNow = 3, BrokerOk = true, DayConnections = 5, DayKB = 1_200_000, PeriodConnections = 41, PeriodKB = 4_600_000 };
+
+    private static readonly (SnowflakeReading? Reading, SnowflakeSummary Summary, ControlAction Action)[] TrayStates =
     [
-        (SnowflakeSummary.ReadyToStart, ControlAction.Start, false),
-        (SnowflakeSummary.NeedsPuttingRight, ControlAction.None, false),
-        (SnowflakeSummary.Of(null), ControlAction.Start, false),
-        (SnowflakeSummary.Of(null), ControlAction.Stop, true),   // sharing: Close says it stays on
-        (SnowflakeSummary.SwitchedOff, ControlAction.PutRight, false),
+        (Sharing, SnowflakeSummary.Of(Sharing), ControlAction.Stop),   // sharing: Close says it stays on
+        (Sharing with { State = ProxyState.PausedByUser }, SnowflakeSummary.Stopped(new StopFound(true)), ControlAction.Start),
+        (Sharing with { BrokerOk = false }, SnowflakeSummary.Of(Sharing with { BrokerOk = false }), ControlAction.Stop),
+        (null, SnowflakeSummary.ReadyToStart, ControlAction.Start),
+        (null, SnowflakeSummary.SwitchedOff, ControlAction.PutRight),
+        (null, SnowflakeSummary.Looking, ControlAction.None),
     ];
 
     private static IEnumerable<Border> TrayCells(BrandMode mode, double scale)
     {
-        foreach ((SnowflakeSummary summary, ControlAction action, bool sharingOn) in TrayStates)
+        foreach ((SnowflakeReading? reading, SnowflakeSummary summary, ControlAction action) in TrayStates)
         {
-            IReadOnlyList<TrayMenuItem> items = TrayModel.Of(summary, action, sharingOn).Menu;
-            System.Windows.Media.Imaging.RenderTargetBitmap shot = TrayMenuShot(mode, items, scale);
-            System.Windows.Controls.Image picture = new() { Source = shot, Stretch = System.Windows.Media.Stretch.None, SnapsToDevicePixels = true, Margin = new Thickness(0, 0, 28, 28), VerticalAlignment = VerticalAlignment.Top };
-            yield return new Border { Child = picture, VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left };
+            TrayModel model = TrayModel.Of(new ProxyView(reading, summary, action, DateTimeOffset.Now) { StartsInWindow = summary.IsFirstStart });
+            (System.Windows.Media.Imaging.RenderTargetBitmap menu, System.Windows.Media.Imaging.RenderTargetBitmap card) = TrayShots(mode, model, scale);
+            StackPanel both = new() { VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left };
+            foreach (System.Windows.Media.Imaging.RenderTargetBitmap shot in new[] { menu, card })
+            {
+                _ = both.Children.Add(new System.Windows.Controls.Image { Source = shot, Stretch = System.Windows.Media.Stretch.None, SnapsToDevicePixels = true, Margin = new Thickness(0, 0, 28, 28), HorizontalAlignment = HorizontalAlignment.Left });
+            }
+            yield return new Border { Child = both, VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left };
         }
     }
 
-    /// <summary>The real tray menu with <paramref name="items"/>, laid out where it stands (not opened as a popup on the screen), in one set and at one scale.</summary>
-    private static System.Windows.Media.Imaging.RenderTargetBitmap TrayMenuShot(BrandMode mode, IReadOnlyList<TrayMenuItem> items, double scale)
+    /// <summary>The real tray menu and the card for one state, laid out where they stand (not opened as popups on the screen), in one set and at one scale.</summary>
+    private static (System.Windows.Media.Imaging.RenderTargetBitmap Menu, System.Windows.Media.Imaging.RenderTargetBitmap Card) TrayShots(BrandMode mode, TrayModel model, double scale)
     {
         using IDisposable theme = BrandTheme.Force(mode);
         using IDisposable high = Contrast.Force(mode == BrandMode.HighContrast);
         using ShellTrayIcon icon = new();
-        icon.SetMenu(items, _ => { });
+        icon.SetState(model.State, model.Level, model.Today);
+        icon.SetMenu(model.Menu, _ => { });
         ContextMenu menu = icon.Menu!;
-        BrandTheme.Use(menu, mode);
-        if (mode == BrandMode.HighContrast)
+        System.Windows.Media.Imaging.RenderTargetBitmap first = Shot(menu);
+        Assert.Equal(model.Menu.Count, menu.Items.OfType<MenuItem>().Count());
+        Assert.True(menu.ActualWidth > 100 && menu.ActualHeight > 30 * model.Menu.Count, $"the menu is not laid out ({menu.ActualWidth}x{menu.ActualHeight})");
+        return (first, Shot(icon.CardNow()));
+
+        System.Windows.Media.Imaging.RenderTargetBitmap Shot(Control part)
         {
-            foreach ((object key, System.Windows.Media.Color colour) in Scenes.HighContrastBlack) { menu.Resources[key] = colour; }
+            BrandTheme.Use(part, mode);
+            if (mode == BrandMode.HighContrast)
+            {
+                foreach ((object key, System.Windows.Media.Color colour) in Scenes.HighContrastBlack) { part.Resources[key] = colour; }
+            }
+            part.UseLayoutRounding = true;
+            _ = part.ApplyTemplate();
+            part.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            part.Arrange(new Rect(part.DesiredSize));
+            part.UpdateLayout();
+            System.Windows.Media.Imaging.RenderTargetBitmap shot = new((int)Math.Floor(part.ActualWidth * scale), (int)Math.Floor(part.ActualHeight * scale), 96 * scale, 96 * scale, System.Windows.Media.PixelFormats.Pbgra32);
+            shot.Render(part);
+            shot.Freeze();
+            return shot;
         }
-        menu.UseLayoutRounding = true;
-        _ = menu.ApplyTemplate();
-        menu.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        menu.Arrange(new Rect(menu.DesiredSize));
-        menu.UpdateLayout();
-        Assert.Equal(items.Count, menu.Items.OfType<MenuItem>().Count());
-        bool laidOut = menu.ActualWidth > 100 && menu.ActualHeight > 30.0 * items.Count;
-        Assert.True(laidOut, $"the menu is not laid out ({menu.ActualWidth}x{menu.ActualHeight})");
-        System.Windows.Media.Imaging.RenderTargetBitmap shot = new((int)Math.Floor(menu.ActualWidth * scale), (int)Math.Floor(menu.ActualHeight * scale), 96 * scale, 96 * scale, System.Windows.Media.PixelFormats.Pbgra32);
-        shot.Render(menu);
-        shot.Freeze();
-        return shot;
     }
 
     private static readonly double[] MarkSizes = [36.0, 96.0];

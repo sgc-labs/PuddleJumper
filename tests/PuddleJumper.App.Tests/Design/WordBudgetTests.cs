@@ -62,5 +62,13 @@ public sealed partial class WordBudgetTests
     private static int Behind(BrandMode mode, FrameworkElement closed, FrameworkElement open) => Lay(mode, open, open: true) - Lay(mode, closed, open: false);
 
     [Fact]
-    public void TheTrayMenuIsSixChoicesAndTheNoteIsOneLine() => Sta.Run(() => Assert.InRange(Shown(BrandMode.Light, new TrayMock()), 20, 46));
+    public void TheTrayMenuIsSixChoicesAndTheNoteIsOneLine()
+    {
+        static int Count(string text) => text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+        SnowflakeReading reading = new() { State = ProxyState.Running, ClientsNow = 3, BrokerOk = true, DayConnections = 5, DayKB = 350 };
+        TrayModel most = TrayModel.Of(new ProxyView(reading, SnowflakeSummary.Of(reading), ControlAction.Stop, DateTimeOffset.UnixEpoch));
+        Assert.Equal(6, most.Menu.Count);
+        Assert.InRange(Count(most.State) + most.Menu.Sum(item => Count(item.Text)), 15, 21);
+        Assert.InRange(Count(PjShell.ClosedToTrayNote), 10, 16);
+    }
 }

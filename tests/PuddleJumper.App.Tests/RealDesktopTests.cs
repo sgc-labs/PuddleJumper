@@ -285,7 +285,7 @@ public sealed class RealDesktopTests
             ],
             _ => { });
             ContextMenu menu = tray.Menu!;
-            say(tag + " tray menu: font size " + menu.FontSize.ToString(CultureInfo.InvariantCulture) + " (designed " + PuddleJumper.App.ShellTrayIcon.MenuTextSize + " at 100%, text size " + TextScale.Percent + "%)");
+            say(tag + " tray menu: font size " + menu.Items.OfType<MenuItem>().First().FontSize.ToString(CultureInfo.InvariantCulture) + " (designed " + menu.FindResource("Brand.Size.Body") + " at 100%, text size " + TextScale.Percent + "%)");
             menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Absolute;
             menu.HorizontalOffset = 700;
             menu.VerticalOffset = 300;

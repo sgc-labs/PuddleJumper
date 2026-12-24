@@ -575,9 +575,9 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal(2, figures.Count);
         // the number large and the unit small; the data is everything passed on in the period, open connections included, so it is a detail of its own, not the finished ones' traffic
         // 5 and 41 ended, and 3 people are connected now: each figure counts both
-        Assert.Equal(new SnowflakeSummary.Figure("Today", "8", "350 KB data used", "8 connections today, 350 KB data used"), figures[0]);
-        Assert.Equal(new SnowflakeSummary.Figure("This month", "44", "4.6 MB data used", "44 connections this month, from " + from + ", 4.6 MB data used"), figures[1]);
-        Assert.Equal(new SnowflakeSummary.Figure("Today", "1", "350 KB data used", "1 connection today, 350 KB data used"), SnowflakeSummary.Figures(r with { DayConnections = 1, ClientsNow = 0 })[0]);
+        Assert.Equal(new SnowflakeSummary.Figure("Today", "8", "350 KB data used", "8 connections today, 350 KB data used") { Data = "350 KB" }, figures[0]);
+        Assert.Equal(new SnowflakeSummary.Figure("This month", "44", "4.6 MB data used", "44 connections this month, from " + from + ", 4.6 MB data used") { Data = "4.6 MB" }, figures[1]);
+        Assert.Equal(new SnowflakeSummary.Figure("Today", "1", "350 KB data used", "1 connection today, 350 KB data used") { Data = "350 KB" }, SnowflakeSummary.Figures(r with { DayConnections = 1, ClientsNow = 0 })[0]);
         Assert.Equal("This month", SnowflakeSummary.Figures(r with { PeriodStart = null })[1].Label);
         Assert.Equal("This month", SnowflakeSummary.Figures(r with { PeriodStart = DateTimeOffset.Now.AddDays(30) })[1].Label);   // a clock that was ahead
         Assert.DoesNotContain("finished,", figures[0].Spoken, StringComparison.Ordinal);   // never "N finished, X": that reads as their traffic

@@ -35,7 +35,7 @@ internal sealed record ConnectionNumbers(IReadOnlyList<SnowflakeSummary.Figure>?
     /// <param name="countsOn">Whether the proxy counts by country; nothing is said of countries while it does not.</param>
     internal static ConnectionNumbers Of(ProxyView view, bool countsOn)
     {
-        IReadOnlyList<SnowflakeSummary.Figure>? figures = view.Summary.IsFirstStart || view.Summary.IsCountLost ? null : view.Figures;   // before the first Start there is nothing to count, and after a lost count the zeros would say that nobody had connected
+        IReadOnlyList<SnowflakeSummary.Figure>? figures = view.Counted;
         bool closed = view.Summary.HasNoSharingHere && !view.Summary.IsFirstStart;
         return new(
             figures,

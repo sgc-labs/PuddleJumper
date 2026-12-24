@@ -12,6 +12,7 @@ using System.Windows.Controls.Primitives;
 using PuddleJumper.Core;
 using Sgc.Core;
 using Sgc.Shell;
+using Sgc.Shell.Design;
 using PuddleJumper.App;
 
 namespace PuddleJumper.App.Tests;
@@ -27,7 +28,8 @@ public sealed class TrayShellTests
         icon.SetMenu(TrayModel.Of(SnowflakeSummary.Of(null), ControlAction.Start).Menu, chosen.Add);
         Assert.NotNull(icon.Menu);
         MenuItem[] items = [.. icon.Menu.Items.OfType<MenuItem>()];
-        Assert.Equal(["Open Puddle Jumper", "Start sharing", "Settings", "About Puddle Jumper", "Close Puddle Jumper"], items.Select(i => (string)i.Header).ToArray());
+        Assert.Equal(["Open Puddle Jumper", "Start sharing", "Settings", "About Puddle Jumper", "Close Puddle Jumper"], items.Select(AutomationProperties.GetName));
+        Assert.Equal(["_Open Puddle Jumper", "_Start sharing", "S_ettings", "_About Puddle Jumper", "_Close Puddle Jumper"], items.Select(i => ((AccessText)i.Header).Text));   // each letter once
         Assert.All(items, i => Assert.False(i.IsCheckable));   // plain entries: the sign-in choice is in Settings
         foreach (MenuItem item in items) { item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)); }
         Assert.Equal([TrayCommand.Open, TrayCommand.Start, TrayCommand.Settings, TrayCommand.About, TrayCommand.Exit], chosen);
@@ -152,11 +154,11 @@ public sealed class TrayShellTests
             icon.SetMenu([new TrayMenuItem("Open", TrayCommand.Open), new TrayMenuItem("Stop", TrayCommand.Stop), new TrayMenuItem("Close", TrayCommand.Exit)], chosen.Add);   // the newest wins
             Assert.Same(first, icon.Menu);   // the open menu is the one in the tray still
             Assert.True(first.IsOpen);
-            Assert.Equal(["One"], first.Items.OfType<MenuItem>().Select(i => (string)i.Header).ToArray());
+            Assert.Equal(["One"], first.Items.OfType<MenuItem>().Select(AutomationProperties.GetName));
         }
         finally { first.IsOpen = false; }
         Assert.True(Sta.Until(() => !ReferenceEquals(first, icon.Menu)), "the menu closed and the entries that came meanwhile were not put in");
-        Assert.Equal(["Open", "Stop", "Close"], icon.Menu!.Items.OfType<MenuItem>().Select(i => (string)i.Header).ToArray());
+        Assert.Equal(["Open", "Stop", "Close"], icon.Menu!.Items.OfType<MenuItem>().Select(AutomationProperties.GetName));
         Entry(icon, TrayCommand.Stop).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Assert.Equal([TrayCommand.Stop], chosen);   // with the callback that came with them
         ContextMenu second = icon.Menu!;
@@ -187,13 +189,105 @@ public sealed class TrayShellTests
             Assert.Same(first, icon.Menu);   // kept while it says it is open
             icon.Taskbar.RaiseEvent(new RoutedEventArgs(TaskbarIcon.PreviewTrayContextMenuOpenEvent));   // the person right-clicks again, with IsOpen still true
             Assert.NotSame(first, icon.Menu);
-            Assert.Equal(["Open", "Stop"], icon.Menu!.Items.OfType<MenuItem>().Select(i => (string)i.Header).ToArray());
+            Assert.Equal(["Open", "Stop"], icon.Menu!.Items.OfType<MenuItem>().Select(AutomationProperties.GetName));
             Entry(icon, TrayCommand.Stop).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             Assert.Equal([TrayCommand.Stop], chosen);
         }
         finally { first.IsOpen = false; }
         ContextMenu second = icon.Menu!;
         Assert.False(Sta.Until(() => !ReferenceEquals(second, icon.Menu), TimeSpan.FromMilliseconds(300)));   // the old menu closing later does not swap the new one again
+    });
+
+    /// <summary>Every menu a state can bring: each letter once, and each on a letter of its entry's words.</summary>
+    [Fact]
+    public void NoTwoEntriesOfAMenuShareALetter()
+    {
+        foreach (ControlAction action in Enum.GetValues<ControlAction>())
+        {
+            foreach (bool on in new[] { true, false })
+            {
+                string[] marked = [.. TrayModel.Of(SnowflakeSummary.Of(null), action, on, counted: true).Menu.Select(ShellTrayIcon.Lettered)];
+                char[] letters = [.. marked.Select(t => char.ToUpperInvariant(t[t.IndexOf('_') + 1]))];
+                Assert.All(marked, t => Assert.Equal(1, t.Count(c => c == '_')));
+                Assert.Equal(letters.Length, letters.Distinct().Count());
+            }
+        }
+    }
+
+    /// <summary>The first line is the state, which changes where it stands, in an open menu too. A menu with no state yet has no such line.</summary>
+    [Fact]
+    public void TheMenuBeginsWithTheStateAndKeepsItCurrent() => Sta.Run(() =>
+    {
+        using ShellTrayIcon icon = new();
+        TrayMenuItem[] items = [new("Open Puddle Jumper", TrayCommand.Open), new("Start sharing", TrayCommand.PutRight), new("Close Puddle Jumper", TrayCommand.Exit)];
+        icon.SetState("Checking", null, null);
+        icon.SetMenu(items, _ => { });
+        ContextMenu menu = icon.Menu!;
+        TrayState row = Assert.IsType<TrayState>(menu.Items[0]);
+        Assert.Equal(["TrayState", "Separator", "MenuItem", "MenuItem", "Separator", "MenuItem"], menu.Items.Cast<object>().Select(i => i.GetType().Name));
+        Assert.Equal(("Checking", true), (row.Words, row.Checking));
+        icon.SetState("Helping 3 people now", SummaryLevel.Good, [new("Connections", "8")]);
+        icon.SetMenu(items, _ => { });
+        Assert.Same(menu, icon.Menu);
+        Assert.Equal(("Helping 3 people now", false, SummaryLevel.Good), (row.Words, row.Checking, row.Level));
+        MenuItem open = Entry(icon, TrayCommand.Open), asks = Entry(icon, TrayCommand.PutRight);
+        Assert.Equal((FontWeights.SemiBold, FontWeights.Normal), (open.FontWeight, asks.FontWeight));
+        Assert.Single(((StackPanel)asks.Header).Children.OfType<UacShieldMark>());   // Windows asks: the shield says so, as on the window's button
+        TrayCard card = icon.CardNow();
+        Assert.Equal("Puddle Jumper, Helping 3 people now. Today: Connections 8", AutomationProperties.GetName(card));
+        icon.SetState("Stopped", SummaryLevel.Paused, null);
+        Assert.Null(icon.CardNow().Figures);
+    });
+
+    /// <summary>The card comes where Windows' own note was, made as it opens, and goes when the menu comes. Windows' name for the icon stays its words.</summary>
+    [Fact]
+    public void TheCardTakesThePlaceOfWindowsNote() => Sta.Run(() =>
+    {
+        using ShellTrayIcon icon = new();
+        icon.AddToTray = _ => Assert.Null(icon.Taskbar.TrayToolTip);   // with a card and no words the package adds the icon under the name "ToolTip"
+        icon.SetToolTip("Puddle Jumper - Stopped");
+        icon.SetState("Stopped", SummaryLevel.Paused, null);
+        icon.Show();
+        Assert.False(icon.Taskbar.TrayIcon.UseStandardTooltip);
+        Assert.Equal("Puddle Jumper - Stopped", icon.AppliedToolTip);
+        ToolTip holder = Assert.IsType<ToolTip>(icon.Taskbar.TrayToolTip);
+        icon.Taskbar.RaiseEvent(new RoutedEventArgs(TaskbarIcon.PreviewTrayToolTipOpenEvent));
+        Assert.Equal("Stopped", Assert.IsType<TrayCard>(holder.Content).State);
+        holder.IsOpen = true;
+        icon.SetState("Sharing", SummaryLevel.Good, null);
+        Assert.Equal("Sharing", ((TrayCard)holder.Content).State);   // it follows while it shows
+        icon.Taskbar.RaiseEvent(new RoutedEventArgs(TaskbarIcon.PreviewTrayContextMenuOpenEvent));
+        Assert.False(holder.IsOpen);
+    });
+
+    /// <summary>Windows 10 tells of Enter and Space with a message of its own, Enter twice; Windows 11 with the mouse's.</summary>
+    [Fact]
+    public void AKeyOnTheIconDoesWhatAClickDoesOnce() => Sta.Run(() =>
+    {
+        using ShellTrayIcon icon = new();
+        int clicks = 0;
+        icon.Clicked += () => clicks++;
+        icon.Taskbar.RaiseEvent(new RoutedEventArgs(TaskbarIcon.TrayKeyboardKeySelectEvent));
+        icon.Taskbar.RaiseEvent(new RoutedEventArgs(TaskbarIcon.TrayKeyboardKeySelectEvent));
+        icon.Taskbar.RaiseEvent(new RoutedEventArgs(TaskbarIcon.TrayLeftMouseUpEvent));
+        Assert.Equal(1, clicks);
+    });
+
+    [Fact]
+    public void ShiftF10OnTheIconOpensTheMenuOnce() => Sta.Run(() =>
+    {
+        using ShellTrayIcon icon = new();
+        icon.SetMenu([new TrayMenuItem("Open Puddle Jumper", TrayCommand.Open)], _ => { });
+        int opened = 0;
+        icon.Menu!.Opened += (_, _) => opened++;
+        try
+        {
+            icon.Taskbar.RaiseEvent(new RoutedEventArgs(TaskbarIcon.TrayKeyboardContextMenuEvent));
+            Assert.True(Sta.Until(() => icon.Menu!.IsOpen));
+            icon.Taskbar.RaiseEvent(new RoutedEventArgs(TaskbarIcon.TrayKeyboardContextMenuEvent));
+            Assert.Equal(1, opened);
+        }
+        finally { icon.Menu!.IsOpen = false; }
     });
 
     [Fact]

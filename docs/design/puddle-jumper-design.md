@@ -302,9 +302,12 @@ A question, one line saying what happens, Learn more where there is more, and tw
 
 ### 11.7 Tray menu, tooltip and notifications
 
-The menu has **Open Puddle Jumper**, the one action the status offers, **Settings**, **About Puddle Jumper** and **Close Puddle Jumper**. While sharing is on, the close says that sharing stays on.
+The menu begins with the state, as text. Then come **Open Puddle Jumper**, the one action the status offers, **Connections** once there is something to count, **Settings**, **About Puddle Jumper** and **Close Puddle Jumper**. While sharing is on, the close says that sharing stays on.
 
-- The tooltip is "Puddle Jumper - " and the headline. While nothing is known it says "Checking", and the icon has no badge, since a ring would say paused.
+- The icon's words are "Puddle Jumper - " and the headline, and no more: one state. While nothing is known they say "Checking", and the icon has no badge, since a ring would say paused.
+- While the pointer rests on the icon a card shows the state and today's connections and data. It stands in the place of Windows' own note, takes no keyboard and holds nothing to press. The window says the same, so the keyboard does not open it.
+- **Start sharing** wears Windows' shield where Windows asks for permission, as the window's button does.
+- Enter and Space on the icon open the window, on Windows 10 too.
 - The tray asks Windows about the service only until Windows has answered once, so a stopped service does not cost a process every 30 seconds.
 - A start that has something to put right shows the window first: Windows' question belongs over it.
 - An open menu is never swapped for a new one. It is restyled where it stands when Windows' look changes.

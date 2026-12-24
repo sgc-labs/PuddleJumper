@@ -19,6 +19,9 @@ public enum TrayCommand
     /// <summary>Start sharing where something has to be put right first: the main window does it, since Windows asks for permission.</summary>
     PutRight,
 
+    /// <summary>Show the main window and then the Connections window (only while there are numbers to show).</summary>
+    Connections,
+
     /// <summary>Show the main window and then the settings (only once a proxy is set up).</summary>
     Settings,
 
@@ -32,8 +35,11 @@ public enum TrayCommand
 /// <summary>One entry in the tray menu.</summary>
 public sealed record TrayMenuItem(string Text, TrayCommand Command);
 
+/// <summary>One of today's numbers on the card that shows while the pointer rests on the icon.</summary>
+public sealed record TrayNumber(string Label, string Value);
+
 /// <summary>
-/// What the tray icon shows: a tooltip, the health badge level, and a short menu.
+/// What the tray icon shows: a tooltip, the health badge level, the state with today's numbers, and a short menu.
 /// The menu lists only what the proxy can do now, so every entry works.
 /// </summary>
 /// <param name="Tooltip">At most 127 characters; Windows cuts a tray tooltip there.</param>
@@ -41,6 +47,12 @@ public sealed record TrayMenuItem(string Text, TrayCommand Command);
 /// <param name="Menu">The menu, top to bottom.</param>
 public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyList<TrayMenuItem> Menu)
 {
+    /// <summary>The state in the main window's words, for the menu's first line and the card.</summary>
+    public string State { get; init; } = string.Empty;
+
+    /// <summary>Today's numbers for the card, or null when there are none to show.</summary>
+    public IReadOnlyList<TrayNumber>? Today { get; init; }
+
     /// <summary>The most characters a tray tooltip may have.</summary>
     public const int MaxTooltipCharacters = 127;
 
@@ -60,12 +72,17 @@ public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyLis
     public static TrayModel Of(ProxyView view)
     {
         ArgumentNullException.ThrowIfNull(view);
-        return Of(view.Summary, view.StartsInWindow ? ControlAction.None : view.Action, view.Reading is { State: ProxyState.Running or ProxyState.Starting });
+        SnowflakeSummary.Figure? today = view.Counted?[0];
+        return Of(view.Summary, view.StartsInWindow ? ControlAction.None : view.Action, view.Reading is { State: ProxyState.Running or ProxyState.Starting }, today is not null) with
+        {
+            Today = today is null ? null : [new("Connections", today.Number), new("Data used", today.Data)],
+        };
     }
 
     /// <summary>The tray's model for a summary and the action the person can take.</summary>
     /// <param name="sharingOn">True only when a reading shows sharing running or starting, so the Close entry never claims more than is known.</param>
-    public static TrayModel Of(SnowflakeSummary summary, ControlAction action, bool sharingOn = false)
+    /// <param name="counted">Whether there are numbers for the Connections window to show.</param>
+    public static TrayModel Of(SnowflakeSummary summary, ControlAction action, bool sharingOn = false, bool counted = false)
     {
         ArgumentNullException.ThrowIfNull(summary);
         List<TrayMenuItem> menu = [new("Open Puddle Jumper", TrayCommand.Open)];
@@ -76,16 +93,15 @@ public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyLis
             case ControlAction.PutRight: menu.Add(new(StartSharing, TrayCommand.PutRight)); break;
             case ControlAction.Stop: menu.Add(new(StopSharing, TrayCommand.Stop)); break;
         }
+        if (counted) { menu.Add(new("Connections", TrayCommand.Connections)); }   // as the figure in the window that opens it
         // as in the window: nothing to change before it is set up, nor while it is still checking whether it is (the window's Settings is not there yet either)
         if (summary.OffersSettings) { menu.Add(new("Settings", TrayCommand.Settings)); }
         menu.Add(new("About Puddle Jumper", TrayCommand.About));
         menu.Add(new(sharingOn ? CloseWhileSharing : Close, TrayCommand.Exit));
         // The headline does not name the app, so prefix it. Trailing dots and ellipses are cut
         // so every state reads the same way for a screen reader ("Checking…" becomes "Checking").
-        string tooltip = "Puddle Jumper - " + summary.Headline.TrimEnd('…', '.', ' ');
-        // Some states' lines are said here too: with the window closed, the headline alone would mislead.
-        if (summary.LineInTooltip) { tooltip += ". " + summary.Line.TrimEnd('…', '.', ' '); }
-        return new TrayModel(Fit(tooltip), summary.IsLooking ? null : summary.Level, menu);
+        string state = summary.Headline.TrimEnd('…', '.', ' ');
+        return new TrayModel(Fit("Puddle Jumper - " + state), summary.IsLooking ? null : summary.Level, menu) { State = state };
     }
 
     private static string Fit(string text) =>

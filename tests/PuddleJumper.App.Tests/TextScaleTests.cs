@@ -58,9 +58,12 @@ public sealed partial class TextScaleTests
     {
         using PuddleJumper.App.ShellTrayIcon tray = new();
         tray.SetMenu([new PuddleJumper.Core.TrayMenuItem("Open Puddle Jumper", PuddleJumper.Core.TrayCommand.Open), new PuddleJumper.Core.TrayMenuItem("Close Puddle Jumper", PuddleJumper.Core.TrayCommand.Exit)], _ => { });
-        ContextMenu menu = tray.Menu!;
-        Assert.Equal(PuddleJumper.App.ShellTrayIcon.MenuTextSize, menu.FontSize);   // 12 at 100%: what WPF gives a menu, so nothing changes for most people
-        using (TextScale.Force(150)) { Assert.Equal(PuddleJumper.App.ShellTrayIcon.MenuTextSize * 1.5, menu.FontSize); }
-        using (TextScale.Force(225)) { Assert.Equal(PuddleJumper.App.ShellTrayIcon.MenuTextSize * 2.25, menu.FontSize); }
+        double body = (double)tray.Menu!.FindResource("Brand.Size.Body");
+        foreach (MenuItem entry in tray.Menu!.Items.OfType<MenuItem>())
+        {
+            Assert.Equal(body, entry.FontSize);
+            using (TextScale.Force(150)) { Assert.Equal(body * 1.5, entry.FontSize); }
+            using (TextScale.Force(225)) { Assert.Equal(body * 2.25, entry.FontSize); }
+        }
     });
 }

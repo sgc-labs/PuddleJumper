@@ -48,6 +48,10 @@ public sealed class TrayHostTests
 
         public void SetToolTip(string text) => ToolTips.Add(text);
 
+        public readonly List<(string Words, SummaryLevel? Level, string Today)> States = [];
+
+        public void SetState(string words, SummaryLevel? level, IReadOnlyList<TrayNumber>? today) => States.Add((words, level, string.Join(", ", today?.Select(n => n.Label + " " + n.Value) ?? [])));
+
         public void SetIcon(System.Drawing.Icon icon) => Icons.Add(icon);
 
         public void SetMenu(IReadOnlyList<TrayMenuItem> items, Action<TrayCommand> choose)
@@ -135,7 +139,8 @@ public sealed class TrayHostTests
                 () => Do("settings"),
                 () => Do("about"),
                 () => Do("exit"),
-                () => Do("put right")));
+                () => Do("put right"),
+                () => Do("connections")));
             // A proxy that does not answer is "not running" only once the tray has been up for a while (sharing may still be starting after sign-in): the tests that are
             // about what a missing proxy offers begin there. (A test that gives its own read, or the ones below about the first minutes, does not.)
             if (read is null)
@@ -586,7 +591,7 @@ public sealed class TrayHostTests
     {
         using Rig rig = new Rig().Build();
         _ = rig.Status.Observe(Running(ProxyState.Off), DateTimeOffset.Now);
-        Assert.Equal(["Open Puddle Jumper", "Start sharing", "Settings", "About Puddle Jumper", "Close Puddle Jumper"], rig.Icon.MenuText);
+        Assert.Equal(["Open Puddle Jumper", "Start sharing", "Connections", "Settings", "About Puddle Jumper", "Close Puddle Jumper"], rig.Icon.MenuText);
         Assert.Equal("Puddle Jumper - Switched off", rig.Icon.ToolTips[^1]);
         await rig.Host.RunAsync(TrayCommand.PutRight);
         Assert.Equal(["put right"], rig.Actions);   // the window asks Windows for permission and shows its progress; the tray never touches the service
@@ -688,6 +693,7 @@ public sealed class TrayHostTests
 
     [Theory]
     [InlineData(TrayCommand.Open, "open")]
+    [InlineData(TrayCommand.Connections, "connections")]
     [InlineData(TrayCommand.Settings, "settings")]
     [InlineData(TrayCommand.About, "about")]
     [InlineData(TrayCommand.Exit, "exit")]
@@ -698,6 +704,19 @@ public sealed class TrayHostTests
         Assert.Equal([what], rig.Actions);
         Assert.Empty(rig.Controls);
         Assert.Empty(rig.Icon.Notes);
+    }
+
+    [Fact]
+    public void TheStateAndTodaysNumbersReachTheIconWhenTheyChange()
+    {
+        using Rig rig = new Rig().Build();
+        SnowflakeReading on = Running() with { DayConnections = 5, DayKB = 350 };
+        rig.Icon.States.Clear();
+        _ = rig.Status.Observe(on, DateTimeOffset.Now);
+        _ = rig.Status.Observe(on, DateTimeOffset.Now);   // nothing new: nothing is drawn again
+        Assert.Equal([("Helping 2 people now", SummaryLevel.Good, "Connections 7, Data used 350 KB")], rig.Icon.States);
+        _ = rig.Status.Observe(on with { DayKB = 700 }, DateTimeOffset.Now);
+        Assert.Equal("Connections 7, Data used 700 KB", rig.Icon.States[^1].Today);
     }
 
     [Fact]

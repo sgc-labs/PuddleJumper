@@ -191,15 +191,31 @@ public sealed class TrayModelTests
     }
 
     [Fact]
-    public void OnlyWhatTheTrayMustSayItselfAddsItsLineToTheTooltip()
+    public void TheTooltipIsTheAppsNameAndOneStateWhichTheMenuAndTheCardSayToo()
     {
-        Assert.Equal("Puddle Jumper - Stopped. Stopped until this PC restarts", TrayModel.Of(EndsAtARestart, ControlAction.Start).Tooltip);   // #252: the tray, with the window closed, says it too
-        // the line stays the window's for every other state, and every tooltip fits Windows' limit
-        Assert.Equal("Puddle Jumper - Sharing is on. It may be paused", TrayModel.Of(SnowflakeSummary.SharingWithoutNumbers, ControlAction.Stop).Tooltip);
-        Assert.StartsWith("Puddle Jumper - Sharing is on. The server was not answering at ", TrayModel.Of(ServerNotAnswering, ControlAction.Stop).Tooltip, StringComparison.Ordinal);
-        foreach (SnowflakeSummary s in EveryState().Where(s => s != EndsAtARestart && s != ServerNotAnswering && s != SnowflakeSummary.SharingWithoutNumbers))
+        foreach (SnowflakeSummary s in EveryState())
         {
-            Assert.DoesNotContain(". ", TrayModel.Of(s, ControlAction.None).Tooltip, StringComparison.Ordinal);
+            TrayModel m = TrayModel.Of(s, ControlAction.None);
+            Assert.Equal("Puddle Jumper - " + m.State, m.Tooltip);
+            Assert.Equal(s.Headline.TrimEnd('…'), m.State);
+            Assert.DoesNotContain(". ", m.State, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void ConnectionsAndTodaysNumbersAreThereOnceThereIsSomethingToCount()
+    {
+        SnowflakeReading reading = new() { State = ProxyState.Running, ClientsNow = 3, BrokerOk = true, DayConnections = 5, DayKB = 350, PeriodConnections = 41, PeriodKB = 4600 };
+        TrayModel on = TrayModel.Of(new ProxyView(reading, SnowflakeSummary.Of(reading), ControlAction.Stop, DateTimeOffset.UnixEpoch));
+        Assert.Equal([TrayCommand.Open, TrayCommand.Stop, TrayCommand.Connections, TrayCommand.Settings, TrayCommand.About, TrayCommand.Exit], on.Menu.Select(i => i.Command));
+        Assert.Equal("Connections", on.Menu[2].Text);
+        Assert.Equal([new TrayNumber("Connections", "8"), new TrayNumber("Data used", "350 KB")], on.Today!);   // who is connected now counts, as in the window
+        Assert.Equal(("Helping 3 people now", SummaryLevel.Good), (on.State, on.Level));
+        foreach (ProxyView none in new[] { new ProxyView(null, SnowflakeSummary.Of(null), ControlAction.Start, DateTimeOffset.UnixEpoch), new ProxyView(reading, SnowflakeSummary.ReadyToStart, ControlAction.Start, DateTimeOffset.UnixEpoch) })
+        {
+            TrayModel m = TrayModel.Of(none);
+            Assert.Null(m.Today);
+            Assert.DoesNotContain(m.Menu, i => i.Command == TrayCommand.Connections);
         }
     }
 

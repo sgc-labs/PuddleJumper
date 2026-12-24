@@ -100,10 +100,3 @@ public partial class ConfirmMock : UserControl
         ANo.Content = copy.No;
     }
 }
-
-/// <summary>The tray's menu, tooltip and note as a mock-up (gallery only).</summary>
-public partial class TrayMock : UserControl
-{
-    /// <summary>Makes the mock-up.</summary>
-    public TrayMock() => InitializeComponent();
-}

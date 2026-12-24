@@ -13,6 +13,9 @@ public sealed record ProxyView(SnowflakeReading? Reading, SnowflakeSummary Summa
 
     /// <summary>The two figures to show, or null when nothing is known to show.</summary>
     public IReadOnlyList<SnowflakeSummary.Figure>? Figures => Reading is { } reading ? SnowflakeSummary.Figures(reading) : Shared is { } shared ? SnowflakeSummary.Figures(shared) : null;
+
+    /// <summary>The same, but none before the first Start or after a lost count: the zeros would say that nobody had connected.</summary>
+    public IReadOnlyList<SnowflakeSummary.Figure>? Counted => Summary.IsFirstStart || Summary.IsCountLost ? null : Figures;
 }
 
 /// <summary>
