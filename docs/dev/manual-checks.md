@@ -15,7 +15,7 @@ Start Narrator (Win+Ctrl+Enter), open Puddle Jumper, press Settings.
 | Listen to a switch, a box and an (i) | The switch: "Limit people at once". The box: "Limit people at once, how many". The (i): "About limiting people at once". Record the role and state words |
 | Press Space on an (i) | Its note opens, and it is said as expanded |
 | Switch on "Limit data each month" and "Spread it across the month" | The line that appears under it is said once |
-| Type 0 in people and press Save | "Type a number from 1 to 200." is said and shown under the box. Save is off |
+| Type 0 in people | "Type a number from 1 to 200." is said and shown under the box. Save is off |
 | Change a number, then press Esc | "Close without saving?" opens. Go back returns with the change still there |
 
 ## 2. Narrator: the first start
@@ -121,6 +121,7 @@ Note the settings, the totals and the SHA-256 of `ProgramData\SGC Labs\Snowflake
 | With sharing paused in 0.9.1 | "Stopped", and still after a restart |
 | With the service's folder made unusable during the install | The install succeeds. Start sharing, with the shield, puts sharing right |
 | Repair the new build | Sharing is not touched |
+| With `snowflake.conf` damaged, and the PC switched off while the update repairs it; then start the PC | Sharing waits. Settings asks for the data limit |
 
 An old build must be from after the move to the SGC Labs names. One from before it used another service name, which newer builds do not see: uninstall it first.
 

@@ -16,7 +16,7 @@ The words and numbers themselves are in the code, and tests hold them:
 
 ## 1. The two ideas
 
-- **Brand.** A calm band sits at the top of About, as light as the picture's sky in light mode and dark in dark mode. The logo's blue and orange appear once, as a thin line under it. Each window has one large statement, and everything else is quiet.
+- **Brand.** A calm band sits at the top of About, as light as the picture's sky in light mode and dark in dark mode. Each window has one large statement, and everything else is quiet.
 - **Words.** A window shows few words. Anything that explains is behind a closed "Learn more" or an info glyph. What a person agrees to is never hidden: before the first Start sharing, the main window says who will connect and what they can see.
 
 ## 2. Brand character
@@ -31,12 +31,12 @@ Calm, capable and kind: a well made piece of infrastructure, not a toy and not a
 | Honest: what is shared is one click away | Consent hidden behind friendliness |
 | One slow breath while it works | Spinners, pulsing, anything that asks for attention |
 
-1. **The band.** The app's mark and name on the left, its links on the right, and a 3 px blue to orange line along the bottom.
+1. **The title bar.** The app's mark and the window's name on the left, the window's buttons on the right (section 12).
 2. **The emblem.** A disc with a shape in it, so the state is a shape as well as a colour. While it works a thin blue ring surrounds it. The ring is one colour: a ring split in blue and orange reads as another well-known pair of rings.
 3. **The page.** Pale grey or near black, with cards.
-4. **A banner,** only for About: the band made large, with a few faint stars. It is the one place for decoration.
+4. **A banner,** only in About: the title bar's colour carried on down behind the large mark, with a few faint stars. It is the one place for decoration.
 
-The shared library holds no app's mark. Each app passes its own to the band (`BrandHeader.Mark`).
+The shared library holds no app's mark. Each app passes its own to the title bar (`WindowBar.Give`) and to About's banner (`BrandHeader.Mark`).
 
 ## 3. Colour
 
