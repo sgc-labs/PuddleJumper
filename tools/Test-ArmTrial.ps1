@@ -197,12 +197,14 @@ public class W { public IntPtr Handle; public string Class, Title; public bool V
 delegate bool Each(IntPtr window, IntPtr data);
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 [DllImport("user32.dll")] public static extern IntPtr GetShellWindow();
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string type, IntPtr title);
+[DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr window, uint message, IntPtr w, IntPtr l);
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
 [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
 [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
 [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT point);
 [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window, uint which);
 [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr data);
-[DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
 [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out RECT rect);
 [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
 [DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
@@ -244,6 +246,20 @@ function Save-Picture([int]$Left, [int]$Top, [int]$Width, [int]$Height, [string]
 $noDesktop = ''
 try { if ([ArmTrial.N]::GetShellWindow() -eq [IntPtr]::Zero) { $noDesktop = 'this session has no Windows desktop' } else { $null = Save-Picture 0 0 200 200 '' } } catch { $noDesktop = "this session's screen cannot be seen: $($_.Exception.Message)" }
 
+# GitHub's Arm machine can start on Windows' first sign-in page, which has no taskbar (actions/runner-images#15364).
+function Test-Taskbar { [ArmTrial.N]::FindWindowW('Shell_TrayWnd', [IntPtr]::Zero) -ne [IntPtr]::Zero }
+function Wait-Taskbar([int]$Seconds) { for ($i = 0; $i -lt $Seconds -and -not (Test-Taskbar); $i++) { Start-Sleep -Seconds 1 }; Test-Taskbar }
+function Open-Desktop {
+    if (Test-Taskbar) { return 'The taskbar was there from the start.' }
+    $front = [ArmTrial.N]::At([int]([ArmTrial.N]::GetSystemMetrics(0) / 2), [int]([ArmTrial.N]::GetSystemMetrics(1) / 2))
+    $id = [uint32]0; [void][ArmTrial.N]::GetWindowThreadProcessId($front, [ref]$id)
+    $name = [string](Get-Process -Id $id -ErrorAction SilentlyContinue).Name
+    if ($name -cne 'WWAHost') { return "There was no taskbar, and '$name' was in front. Nothing was closed." }
+    foreach ($w in $front, [ArmTrial.N]::FindWindowW('Shell_OOBEProxy', [IntPtr]::Zero)) { if ($w -ne [IntPtr]::Zero) { [void][ArmTrial.N]::PostMessageW($w, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) } }   # WM_CLOSE
+    "There was no taskbar at the start: Windows' first sign-in page was open. After closing it there was $(if (Wait-Taskbar 60) { 'a' } else { 'still no' }) taskbar."
+}
+if (-not $noDesktop) { $notes.Add($(try { Open-Desktop } catch { "Whether there is a taskbar was not read: $($_.Exception.Message)" })); Say $notes[-1] }
+
 function Get-AppProcess { @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -match [string]$config.sharing.processPattern }) }
 function Get-AppWindow { @(Get-AppProcess | ForEach-Object { [ArmTrial.N]::Of($_.Id) }) }
 function Wait-AppWindow([int]$Seconds) {
@@ -267,6 +283,7 @@ function Get-AppDetail([datetime]$From) {
             })
         windows = @(Get-AppWindow | Select-Object Class, Title, Visible, Minimised, Cloaked, Left, Top, Width, Height)
         ownSession = (Get-Process -Id $PID).SessionId
+        taskbar = Test-Taskbar
         explorer = @(Get-Process -Name explorer -ErrorAction SilentlyContinue).Count
         errors = @(& $read { Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $From } -ErrorAction SilentlyContinue |
                     Where-Object { $_.ProviderName -in '.NET Runtime', 'Application Error', 'Application Hang', 'Windows Error Reporting' -and $_.Message -match 'PuddleJumper' } |
