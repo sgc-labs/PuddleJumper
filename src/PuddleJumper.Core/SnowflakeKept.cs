@@ -29,7 +29,7 @@ public interface IProxyKept
 public sealed class ProxyKeptFile : IProxyKept
 {
     /// <summary>What goes after the folder's name.</summary>
-    internal const string Suffix = ".kept";
+    public const string Suffix = ".kept";
 
     /// <summary>More than the settings and the totals can come to.</summary>
     internal const int MaxBytes = 512 * 1024;

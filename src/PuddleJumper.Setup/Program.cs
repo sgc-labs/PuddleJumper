@@ -21,5 +21,5 @@ internal static class Program
     /// Runs the shared setup window with Puddle Jumper's facts. Not <c>[STAThread]</c>: Burn's thread is not STA,
     /// so the window creates its own.
     /// </summary>
-    private static void Main() => SetupApplication.Run(SetupWording.FactsFor(SharingService.Read(), SharingService.Read));
+    private static void Main() => SetupApplication.Run(SetupWording.FactsFor(SharingService.Read(), SharingService.Read, SharingLeftovers.Read));
 }

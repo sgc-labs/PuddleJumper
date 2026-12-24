@@ -22,7 +22,11 @@ public sealed partial class PjSetupWordingTests
 
     /// <summary>Every set of words the setup can show: sharing as it started, and as a page opens.</summary>
     private static IEnumerable<SetupWords> EveryWords() =>
-        from before in Enum.GetValues<PjSetup.SharingOnThisPc>() from now in Enum.GetValues<PjSetup.SharingOnThisPc>() select PjSetup.SetupWording.WordsFor(before, now);
+        from before in Enum.GetValues<PjSetup.SharingOnThisPc>() from now in Enum.GetValues<PjSetup.SharingOnThisPc>()
+        from left in new[] { null, OneLeft, BothLeft } select PjSetup.SetupWording.WordsFor(before, now, left);
+
+    private const string LeftFolder = @"C:\ProgramData\SGC Labs\Snowflake", LeftKept = LeftFolder + ".kept";
+    private static readonly string[] OneLeft = [LeftFolder], BothLeft = [LeftFolder, LeftKept];
 
     private static IEnumerable<SetupPage> PagesOf(SetupWords w) =>
         new[] { w.Checking, w.Install, w.Update, w.Repair, w.Remove, w.Cancelled, w.RemoveCancelled, w.NewerInstalled, w.WindowsUpdates, w.WindowsTooOld, w.WindowFailed, w.FrameworkNeeded }
@@ -165,7 +169,7 @@ public sealed partial class PjSetupWordingTests
         Assert.Equal("Open it to start sharing.", W.Done[SetupJob.Install].Line);
         Assert.Contains(PjSetup.SetupWording.NothingYet, W.Install.Facts);
         Assert.Contains("Every account on this PC can start and stop sharing.", W.Install.LearnMore[0], StringComparison.Ordinal);
-        Assert.Contains("SetupWording.FactsFor(SharingService.Read(), SharingService.Read)", File.ReadAllText(Repo.File("src/PuddleJumper.Setup/Program.cs")), StringComparison.Ordinal);
+        Assert.Contains("SetupWording.FactsFor(SharingService.Read(), SharingService.Read, SharingLeftovers.Read)", File.ReadAllText(Repo.File("src/PuddleJumper.Setup/Program.cs")), StringComparison.Ordinal);
         Assert.Contains("AccountCanApprove = WindowsElevation.CanApproveItself() || WindowsElevation.AdministratorProtectionOn()",
             File.ReadAllText(Repo.File("src/PuddleJumper.App/App.xaml.cs")), StringComparison.Ordinal);   // the app still asks, for what only an administrator can approve
     }
@@ -275,20 +279,70 @@ public sealed partial class PjSetupWordingTests
         Assert.Equal(installedSaysHow ? how : [], install.Facts);
         Assert.Equal(updatedSaysHow ? how : [], update.Facts);
         Assert.Equal(SetupButton.Open, SetupScreens.For(SetupStep.Done, SetupJob.Install, SetupRefusal.None, words).Primary);   // the first of the two things to press is on the page
-        Assert.Equal((W.Done[SetupJob.Repair], W.Done[SetupJob.Remove]), (words.Done[SetupJob.Repair], words.Done[SetupJob.Remove]));   // a repair leaves sharing alone
+        Assert.Equal(W.Done[SetupJob.Repair], words.Done[SetupJob.Repair]);   // a repair leaves sharing alone
+        SetupPage removed = words.Done[SetupJob.Remove];
+        Assert.Equal(now == "Running" ? ("Sharing may still be on.", true) : (string.Empty, false), (removed.Line, removed.Stays));   // a removal that worked leaves no sharing on
     }
 
     [Fact]
     public void TheWordsAreAskedForAgainWithSharingAsItIsThen()
     {
         PjSetup.SharingOnThisPc now = PjSetup.SharingOnThisPc.Running;
-        SetupFacts facts = PjSetup.SetupWording.FactsFor(PjSetup.SharingOnThisPc.Running, () => now);
+        string[] left = OneLeft;
+        SetupFacts facts = PjSetup.SetupWording.FactsFor(PjSetup.SharingOnThisPc.Running, () => now, () => left);
         Assert.Equal("Sharing stops for good.", facts.Words.Remove.Line);
         now = PjSetup.SharingOnThisPc.Stopped;
         SetupWords again = facts.WordsNow!();
         Assert.Equal(("Sharing Puddle Jumper started is removed.", "Sharing did not start."), (again.Remove.Line, again.Done[SetupJob.Update].Line));
         now = PjSetup.SharingOnThisPc.None;
-        Assert.Equal("Puddle Jumper's files are removed from this PC.", facts.WordsNow!().Remove.Line);
+        Assert.Equal("Some sharing files are still on this PC.", facts.WordsNow!().Done[SetupJob.Remove].Line);
+        Assert.Equal((W.Done[SetupJob.Remove], W.RestartNeeded[SetupJob.Remove]), (facts.Words.Done[SetupJob.Remove], facts.Words.RestartNeeded[SetupJob.Remove]));   // before a removal, nothing is left of one
+        left = [];
+        Assert.Equal(("Puddle Jumper's files are removed from this PC.", W.Done[SetupJob.Remove]), (facts.WordsNow!().Remove.Line, facts.WordsNow!().Done[SetupJob.Remove]));
+    }
+
+    /// <summary>
+    /// The last page of a removal names the files of sharing it left. It says an administrator can delete them only where the service was Puddle Jumper's as the setup started and is
+    /// gone, and nothing where another app's service stays. The page that asks for a restart says the same.
+    /// </summary>
+    [Theory]
+    [InlineData("Running", "None", true, true)]
+    [InlineData("Stopped", "None", true, true)]
+    [InlineData("Running", "Stopped", true, false)]
+    [InlineData("Stopped", "Stopped", true, false)]   // the removal did not end as it should
+    [InlineData("Running", "Running", true, false)]
+    [InlineData("Running", "Unknown", true, false)]
+    [InlineData("None", "None", true, false)]
+    [InlineData("Unknown", "None", true, false)]
+    [InlineData("NotKnownOurs", "None", true, false)]   // an early Puddle Jumper's has no record; the service went, so it was taken as ours
+    [InlineData("NotKnownOurs", "NotKnownOurs", false, false)]
+    [InlineData("Running", "NotKnownOurs", false, false)]
+    public void TheLastPageOfARemovalNamesWhatItLeft(string before, string now, bool named, bool canDelete)
+    {
+        foreach (string[] left in new[] { OneLeft, BothLeft, [LeftKept], [] })
+        {
+            SetupWords words = PjSetup.SetupWording.WordsFor(Enum.Parse<PjSetup.SharingOnThisPc>(before), Enum.Parse<PjSetup.SharingOnThisPc>(now), left);
+            foreach ((SetupPage page, SetupPage plain) in new[] { (words.Done[SetupJob.Remove], W.Done[SetupJob.Remove]), (words.RestartNeeded[SetupJob.Remove], W.RestartNeeded[SetupJob.Remove]) })
+            {
+                if (now == "Running" && left.Length == 0) { Assert.Equal(plain with { Line = "Sharing may still be on.", Stays = true }, page); continue; }
+                if (!named || left.Length == 0) { Assert.Equal(plain, page); continue; }
+                Assert.Equal((plain.Headline, now == "Running" ? "Sharing may still be on." : "Some sharing files are still on this PC."), (page.Headline, page.Line));
+                Assert.True(page.Stays);   // the app starts its removal passive, and that window would close by itself
+                Assert.Equal(canDelete ? ["An administrator can delete " + string.Join(" and ", left) + "."] : left, page.Facts);
+            }
+            SetupWords without = PjSetup.SetupWording.WordsFor(Enum.Parse<PjSetup.SharingOnThisPc>(before), Enum.Parse<PjSetup.SharingOnThisPc>(now));
+            foreach (SetupJob job in new[] { SetupJob.Install, SetupJob.Update, SetupJob.Repair }) { Assert.Equal((without.Done[job].Line, without.RestartNeeded[job].Line), (words.Done[job].Line, words.RestartNeeded[job].Line)); }
+        }
+    }
+
+    /// <summary>Setup does not see a firewall rule or a speed limit that stayed, so the page says that the app is removed and nothing more.</summary>
+    [Fact]
+    public void TheLastPageOfARemovalNeverSaysThatNothingIsLeft()
+    {
+        foreach (SetupPage page in new[] { W.Done[SetupJob.Remove], W.RestartNeeded[SetupJob.Remove] })
+        {
+            Assert.Equal("", page.Line + string.Concat(page.Facts) + string.Concat(page.LearnMore));
+        }
     }
 
     /// <summary>What a repair does beside its files: the app closes, and sharing, which the installer leaves alone in a repair, goes on.</summary>
@@ -611,7 +665,7 @@ public sealed partial class PjSetupWordingTests
         {
             Assert.DoesNotContain(banned, text, StringComparison.Ordinal);
         }
-        Assert.DoesNotMatch(Capitals().ToString(), text.Replace("GNU", "", StringComparison.Ordinal).Replace(".NET Framework", "", StringComparison.Ordinal));   // the licence's own name and Microsoft's product's are the ones
+        Assert.DoesNotMatch(Capitals().ToString(), text.Replace("GNU", "", StringComparison.Ordinal).Replace(".NET Framework", "", StringComparison.Ordinal).Replace("SGC Labs", "", StringComparison.Ordinal));   // the licence's own name and Microsoft's product's are the ones
         Assert.EndsWith("…", W.RemoveButton, StringComparison.Ordinal);   // it asks first
         Assert.Equal("Remove Puddle Jumper…", W.RemoveButtonSpoken);
     }

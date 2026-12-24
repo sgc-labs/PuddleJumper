@@ -131,9 +131,10 @@ internal static partial class AppUninstall
         // settings from their account (HKCU\Environment variables, such as a profiler) never reach a .NET program running as an administrator.
         // A "no" to Windows' question shows on the setup's own page, which a passive run keeps open; a start Windows refuses is Failed.
         // "/passive": the person already said yes here, so the setup does not ask again. "/norestart": the setup never restarts the PC.
+        // "/startedbyapp": somebody is there, so a last page that names files left behind stays open.
         // The app exits right after starting this so its own files are not held, and the setup carries on.
         // A cancelled removal leaves the app installed.
-        return new ProcessStartInfo(setupPath, "/uninstall /passive /norestart") { UseShellExecute = true };
+        return new ProcessStartInfo(setupPath, "/uninstall /passive /norestart /startedbyapp") { UseShellExecute = true };
     }
 
     /// <summary>Starts what the plan says. <paramref name="start"/> is <see cref="Process.Start(ProcessStartInfo)"/> outside the tests.</summary>

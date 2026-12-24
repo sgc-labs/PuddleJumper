@@ -222,6 +222,12 @@ internal static class SetupWording
     // the same where the sharing on this PC may be another app's, which stays: only what Puddle Jumper started goes (the line above it names that)
     private const string DeletedOfIt = "Settings, logs and totals of that sharing are deleted.";
 
+    // the removal's line where nobody is using sharing now
+    private const string OursGoes = "Sharing Puddle Jumper started is removed.";
+
+    // the last page of a removal that could not take all of sharing's files, and what goes before their full path
+    private const string StillLeft = "Some sharing files are still on this PC.", CanDelete = "An administrator can delete ", MayStillBeOn = "Sharing may still be on.";
+
     // the removal's line there, which names whose sharing goes
     private const string OursStops = "Sharing Puddle Jumper started stops for good.";
 
@@ -272,8 +278,12 @@ internal static class SetupWording
     /// <summary>The facts for this PC. The words are looked at again as the Remove page opens, before another try and at the end, since sharing can change under an open window.</summary>
     /// <param name="before">What the setup saw of the sharing service when it started (<see cref="SharingService.Read"/>).</param>
     /// <param name="now">Reads it again; quick, and never throws.</param>
-    internal static SetupFacts FactsFor(SharingOnThisPc before, Func<SharingOnThisPc> now) =>
-        Facts with { Words = WordsFor(before, before), WordsNow = () => WordsFor(before, now()) };
+    /// <param name="left">The files of sharing that are there (<see cref="SharingLeftovers.Read()"/>); quick, and never throws.</param>
+    internal static SetupFacts FactsFor(SharingOnThisPc before, Func<SharingOnThisPc> now, Func<IReadOnlyList<string>> left) =>
+        Facts with { Words = RemovalUnended(WordsFor(before, before, left())), WordsNow = () => WordsFor(before, now(), left()) };
+
+    // the words from the start say nothing of what a removal left: none has run
+    private static SetupWords RemovalUnended(SetupWords words) => AtTheEnd(words, page => page with { Line = string.Empty, Facts = [], Stays = false });
 
     /// <summary>
     /// The words that are true of sharing on this PC. Before an install, "Nothing is shared until you press Start sharing" is said only where nothing is shared now. After one, the last page
@@ -281,9 +291,12 @@ internal static class SetupWording
     /// </summary>
     /// <param name="before">Sharing as the setup started.</param>
     /// <param name="now">Sharing as the page opens.</param>
-    internal static SetupWords WordsFor(SharingOnThisPc before, SharingOnThisPc now)
+    /// <param name="left">The files of sharing that are there as the page opens; null for none.</param>
+    internal static SetupWords WordsFor(SharingOnThisPc before, SharingOnThisPc now, IReadOnlyList<string>? left = null)
     {
         SetupWords words = RemovalWords(Words, now);
+        if (left is { Count: > 0 }) { words = WithLeftovers(words, before, now, left); }
+        else if (now == SharingOnThisPc.Running) { words = AtTheEnd(words, page => page with { Line = MayStillBeOn, Stays = true }); }   // read as a removal ends, it left the service
         if (now is not (SharingOnThisPc.None or SharingOnThisPc.Stopped)) { words = words with { Install = words.Install with { Facts = [What, NoFiles] } }; }
         Dictionary<SetupJob, SetupPage> done = words.Done.ToDictionary(page => page.Key, page => page.Value);
         done[SetupJob.Install] = now switch
@@ -302,6 +315,30 @@ internal static class SetupWording
     }
 
     /// <summary>
+    /// The removal's words where files of sharing are on this PC. With no service there is still something to delete, so the first page says so, in words that hold if another app put it there. The
+    /// last page names what is still there, and stays open to be read. That an administrator can delete it is said only when the service carried Puddle Jumper's record as the setup started and
+    /// is gone now: the helper or Windows Installer took it away as ours (Package.wxs, DeleteServices). With the service still there, the removal did not end as it should, so only the names are said, and
+    /// where it is up, that sharing may still be on. Where another app's service stays, nothing is said at all.
+    /// </summary>
+    private static SetupWords WithLeftovers(SetupWords words, SharingOnThisPc before, SharingOnThisPc now, IReadOnlyList<string> left)
+    {
+        if (now == SharingOnThisPc.None) { words = words with { Remove = words.Remove with { Line = OursGoes, Facts = [DeletedOfIt] } }; }
+        if (now == SharingOnThisPc.NotKnownOurs) { return words; }
+        bool ours = before is SharingOnThisPc.Running or SharingOnThisPc.Stopped && now == SharingOnThisPc.None;
+        string[] named = ours ? [CanDelete + string.Join(" and ", left) + "."] : [.. left];
+        return AtTheEnd(words, page => page with { Line = now == SharingOnThisPc.Running ? MayStillBeOn : StillLeft, Facts = named, Stays = true });
+    }
+
+    /// <summary>The words with a removal's last page, and the one that asks for a restart, changed.</summary>
+    private static SetupWords AtTheEnd(SetupWords words, Func<SetupPage, SetupPage> change)
+    {
+        return words with { Done = Changed(words.Done), RestartNeeded = Changed(words.RestartNeeded) };
+
+        Dictionary<SetupJob, SetupPage> Changed(IReadOnlyDictionary<SetupJob, SetupPage> pages) =>
+            pages.ToDictionary(page => page.Key, page => page.Key == SetupJob.Remove ? change(page.Value) : page.Value);
+    }
+
+    /// <summary>
     /// The removal's words for what is on this PC. <see cref="Words"/> holds those for running sharing. Stopped sharing has nobody to move;
     /// with no sharing at all the page and the work say nothing about it. A stopped or failed removal still says sharing may be off: the app can have put sharing in after this looked.
     /// Sharing not known to be Puddle Jumper's may be another app's and stay, so only what Puddle Jumper started is named and nobody is said to move. Where Windows would not say, the point says who moves "if sharing is on".
@@ -309,7 +346,7 @@ internal static class SetupWording
     internal static SetupWords RemovalWords(SetupWords words, SharingOnThisPc sharing) => sharing switch
     {
         SharingOnThisPc.Running => words,
-        SharingOnThisPc.Stopped => words with { Remove = words.Remove with { Line = "Sharing Puddle Jumper started is removed.", Facts = [Deleted] } },
+        SharingOnThisPc.Stopped => words with { Remove = words.Remove with { Line = OursGoes, Facts = [Deleted] } },
         SharingOnThisPc.None => words with
         {
             Remove = words.Remove with { Line = "Puddle Jumper's files are removed from this PC.", Facts = [] },

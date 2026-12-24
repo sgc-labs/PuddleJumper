@@ -102,6 +102,40 @@ public sealed class SetupOptionsPicturesTests
         }
     });
 
+    /// <summary>The last page of a removal that left files of sharing, whose full path must be readable at every text size, and the first page where only files are there.</summary>
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void ARemovalThatLeftFilesIsDrawnInEveryForm(BrandMode mode) => Sta.Run(() =>
+    {
+        using IDisposable brand = BrandTheme.Force(mode);
+        using IDisposable contrast = Contrast.Force(mode == BrandMode.HighContrast);
+        const string folder = @"C:\ProgramData\SGC Labs\Snowflake";
+        string[] one = [folder], both = [folder, folder + ".kept"];
+        foreach (int percent in (ReadOnlySpan<int>)[100, 150, 225])
+        {
+            using IDisposable size = TextScale.Force(percent);
+            foreach ((string name, PjSetup.SharingOnThisPc before, string[] left, SetupStep step, bool restart) in new[]
+            {
+                ("left", PjSetup.SharingOnThisPc.Running, one, SetupStep.Done, false),
+                ("left-both", PjSetup.SharingOnThisPc.Running, both, SetupStep.Done, true),
+                ("left-unknown", PjSetup.SharingOnThisPc.None, both, SetupStep.Done, false),
+                ("files-only", PjSetup.SharingOnThisPc.None, one, SetupStep.Ready, false),
+            })
+            {
+                SetupWords words = PjSetup.SetupWording.WordsFor(before, PjSetup.SharingOnThisPc.None, left);
+                SetupWindow w = Open(PjSetup.SetupWording.Facts with { Words = words }, mode);
+                try
+                {
+                    w.Present(SetupScreens.For(step, SetupJob.Remove, SetupRefusal.None, words, restartRequired: restart));
+                    Looks.ShowOutOfSight(w);
+                    Looks.Settle(w);
+                    Save(w, $"setup-remove-{name}-{percent}", mode);
+                }
+                finally { w.MayClose = true; w.Close(); }
+            }
+        }
+    });
+
     private static SetupWindow Open(SetupFacts facts, BrandMode mode)
     {
         SetupWindow w = new(facts);

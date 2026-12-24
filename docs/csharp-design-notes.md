@@ -18,3 +18,5 @@ The people helped see the PC's address, as the proxy library's help for its outb
 ## Setup window wording
 
 The setup window follows sections 10 and 11 of DESIGN_SYSTEM.md and the Setup window section of docs/design/puddle-jumper-design.md. Each page makes one statement, with a short line that aims for eight words. Facts a person must see before installing are shown. The rest sits behind Learn more. Words shared with the app are tested against the app's own.
+
+The last page of a removal names the files of sharing that are still there. Setup looks for them itself, because Windows Installer ignores what the app's helper says. Their folder is closed to ordinary accounts, so setup can see that a name is there and not whose it is. It says an administrator can delete them only where the sharing was Puddle Jumper's as setup started.

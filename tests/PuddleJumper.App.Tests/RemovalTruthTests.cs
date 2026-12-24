@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 extern alias setup;
+using System.IO;
+using System.Security.AccessControl;
 using PuddleJumper.Core;
 using Sgc.Setup;
 using Sgc.Shell;
@@ -142,7 +144,13 @@ public sealed class RemovalTruthTests
         Assert.Equal("Sharing Puddle Jumper started stops for good.", notKnown.Remove.Line);
         Assert.Equal([GoesOfIt], notKnown.Remove.Facts);   // another app's sharing stays with its settings, and nobody moves
 
-        foreach (SetupWords words in new[] { stopped, none, unknown, notKnown })
+        // no service, but its files: they go too when they are ours, which the setup cannot see
+        SetupWords files = PjSetup.SetupWording.WordsFor(PjSetup.SharingOnThisPc.None, PjSetup.SharingOnThisPc.None, [PjSetup.SharingLeftovers.Folder]);
+        Assert.Equal("Sharing Puddle Jumper started is removed.", files.Remove.Line);
+        Assert.Equal([GoesOfIt], files.Remove.Facts);
+        Assert.Equal(none.Working[SetupJob.Remove], files.Working[SetupJob.Remove]);
+
+        foreach (SetupWords words in new[] { stopped, none, unknown, notKnown, files })
         {
             Assert.Equal(running.Remove.Headline, words.Remove.Headline);
             Assert.Equal(running.Remove.Primary, words.Remove.Primary);
@@ -150,7 +158,7 @@ public sealed class RemovalTruthTests
             Assert.Equal(running.Update, words.Update);   // the other jobs' pages before the job are untouched
             Assert.Equal(running.Repair, words.Repair);
         }
-        foreach (string said in new[] { stopped.Remove.Line, none.Remove.Line, none.Working[SetupJob.Remove].Line })
+        foreach (string said in new[] { stopped.Remove.Line, files.Remove.Line, none.Remove.Line, none.Working[SetupJob.Remove].Line })
         {
             Assert.DoesNotContain("stops", said, StringComparison.Ordinal);
             Assert.DoesNotContain(Moves, said, StringComparison.Ordinal);
@@ -177,6 +185,67 @@ public sealed class RemovalTruthTests
         Assert.Equal(SnowflakeProxy.ServiceName, PjSetup.SharingService.Name);
         Assert.Equal((RegistryServiceRecords.RecordName, RegistryServiceRecords.RecordValue), (PjSetup.SharingService.RecordName, PjSetup.SharingService.RecordValue));
         Assert.True(Enum.IsDefined(PjSetup.SharingService.Read()));   // never throws, on any PC
+    }
+
+    /// <summary>
+    /// The setup looks for the folder and the file the app's own code uses. Both are found where the folder above is closed to this account, as it is on a PC with sharing,
+    /// and nothing is found where they are not.
+    /// </summary>
+    [Fact]
+    public void TheSetupSeesWhatIsLeftOfSharingWhereItMayNotLook()
+    {
+        Assert.Equal(SnowflakeProxy.RootPath, PjSetup.SharingLeftovers.Folder);
+        Assert.Equal(ProxyKeptFile.Suffix, PjSetup.SharingLeftovers.KeptSuffix);
+        string above = Path.Combine(Path.GetTempPath(), "PuddleJumperTests-" + Guid.NewGuid().ToString("N")), folder = Path.Combine(above, "Snowflake"), kept = folder + ".kept";
+        _ = Directory.CreateDirectory(folder);
+        File.WriteAllText(kept, "x");
+        try
+        {
+            Assert.Equal([folder, kept], PjSetup.SharingLeftovers.Read(folder));
+            Close(new DirectoryInfo(folder));
+            Close(new FileInfo(kept));
+            Close(new DirectoryInfo(above));
+            Assert.False(Directory.Exists(folder));   // the look a program would try first, which says it is gone
+            Assert.Equal([folder, kept], PjSetup.SharingLeftovers.Read(folder));
+            Assert.Empty(PjSetup.SharingLeftovers.Read(Path.Combine(above, "Other")));
+            Assert.Empty(PjSetup.SharingLeftovers.Read(Path.Combine(above, "Gone", "Snowflake")));
+        }
+        finally
+        {
+            foreach (string path in new[] { above, folder, kept }) { Open(path); }
+            Directory.Delete(above, recursive: true);
+        }
+
+        const string onlyTheSystem = "D:P(A;OICI;FA;;;SY)", onlyTheSystemFile = "D:P(A;;FA;;;SY)";
+
+        static void Close(FileSystemInfo item)
+        {
+            if (item is DirectoryInfo d)
+            {
+                DirectorySecurity closed = new();
+                closed.SetSecurityDescriptorSddlForm(onlyTheSystem, AccessControlSections.Access);
+                d.SetAccessControl(closed);
+                return;
+            }
+            FileSecurity file = new();
+            file.SetSecurityDescriptorSddlForm(onlyTheSystemFile, AccessControlSections.Access);
+            ((FileInfo)item).SetAccessControl(file);
+        }
+
+        // the owner may always change the permissions back
+        static void Open(string path)
+        {
+            if (path.EndsWith(".kept", StringComparison.Ordinal))
+            {
+                FileSecurity file = new();
+                file.SetAccessRuleProtection(isProtected: false, preserveInheritance: false);
+                new FileInfo(path).SetAccessControl(file);
+                return;
+            }
+            DirectorySecurity open = new();
+            open.SetAccessRuleProtection(isProtected: false, preserveInheritance: false);
+            new DirectoryInfo(path).SetAccessControl(open);
+        }
     }
 
     /// <summary>Only the record Puddle Jumper writes on its service says the sharing is its own.</summary>

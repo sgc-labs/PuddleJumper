@@ -111,7 +111,7 @@ public sealed class AppUninstallTests
     {
         ProcessStartInfo info = AppUninstall.SetupRemoval(Setup, ProgramData);
         Assert.Equal(Setup, info.FileName);
-        Assert.Equal("/uninstall /passive /norestart", info.Arguments);   // progress only: the person has answered the app already, and no restart by itself
+        Assert.Equal("/uninstall /passive /norestart " + Sgc.Core.SetupStart.ByTheApp, info.Arguments);   // progress only: the person has answered the app already, and no restart by itself
         Assert.True(info.UseShellExecute);
         // never "runas": the setup window is a .NET Framework program, and an elevated one would take the variables of HKCU\Environment; WiX's engine asks
         // Windows' permission itself, for its own elevated part only
@@ -137,7 +137,7 @@ public sealed class AppUninstallTests
     {
         Starter s = new();
         Assert.Equal(UninstallStart.Started, AppUninstall.Start(new AppUninstallPlan(UninstallKind.Package, Setup), ProgramData, s.Start));
-        Assert.Equal("/uninstall /passive /norestart", Assert.Single(s.Started).Arguments);
+        Assert.Equal("/uninstall /passive /norestart /startedbyapp", Assert.Single(s.Started).Arguments);
     }
 
     [Fact]
