@@ -762,6 +762,44 @@ public sealed class SnowflakeInstallTests
         Assert.Equal(said ? ProxyStop.SettingsReset : ProxyStop.NoTime, pc.StopContent);
     }
 
+    /// <summary>What a removal leaves when another program holds a file of the data folder: the folder and its marker, with everything that could share gone.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AFolderARemovalCouldNotDeleteIsSetUpAsForTheFirstTime(bool byTheInstaller)
+    {
+        FakePc pc = await AfterARemovalAsync();
+        List<string> said = [];
+        Assert.True((await RunAsync(pc, byTheInstaller: byTheInstaller, said: said)).Done);
+        Assert.Equal(ProxyStop.NoTime, pc.StopContent);
+        Assert.DoesNotContain(SnowflakeInstall.ResetStep, said);
+        Assert.Equal(SnowflakeSetup.StartingSettings.CapGB, pc.Settings().CapGB);
+        Assert.False(pc.Totals.ContainsKey("state.json"));   // the person removed them
+        Assert.Null(pc.SavedBeside);
+    }
+
+    /// <summary>A removal takes the program first. With it still there the settings went some other way, and so may a data limit have.</summary>
+    [Theory]
+    [InlineData(SnowflakeLayout.ExeName)]
+    [InlineData(SnowflakeLayout.OldExeName)]
+    [InlineData(SnowflakeLayout.NewExeName)]
+    public async Task WithTheProgramStillThereAMissingSettingsFileMeansALostLimit(string name)
+    {
+        FakePc pc = await AfterARemovalAsync();
+        pc.Folder![name] = FakePc.ExeBytes;
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal(ProxyStop.SettingsReset, pc.StopContent);
+    }
+
+    private static async Task<FakePc> AfterARemovalAsync()
+    {
+        FakePc pc = await WithDamagedSettingsAsync(text => text);
+        (pc.ServiceState, pc.ServiceRecord, pc.Sddl) = (null, null, FakePc.Original);
+        foreach (string file in pc.Folder!.Keys.Where(k => k != SnowflakeLayout.MarkerName).ToList()) { _ = pc.Folder.Remove(file); }
+        Assert.NotEmpty(pc.Totals);
+        return pc;
+    }
+
     // ---- made again: what can refuse does so before anything is cleared
 
     [Theory]

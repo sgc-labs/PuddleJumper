@@ -224,7 +224,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         /// <summary>
         /// True when the admin-only folder already there is this program's: its marker proves it (<see cref="SnowflakeLayout.MarkerProvesPuddleJumper"/>),
         /// or it has no marker and is empty (a removal takes the marker last, so one cut short leaves the marker or an empty folder).
-        /// The same rule decides what a removal the person asked for deletes. A marker that cannot be read counts as none, so a folder holding it is not empty.
+        /// The same rule decides what a removal the person asked for deletes. A marker that is not ours to trust counts as none, so a folder holding it is not empty; one that another program holds, or that Windows refuses to open, stops the run to be tried again.
         /// </summary>
         private bool LeftByUs()
         {

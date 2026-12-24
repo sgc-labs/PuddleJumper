@@ -647,6 +647,10 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
 
     private IProxyProgram Program => program;
 
+    /// <summary>Whether the sharing program is in the folder, under its own name or one it has beside itself during an update.</summary>
+    internal bool HasProgram() =>
+        program.Exists(root, SnowflakeLayout.ExeName) || program.Exists(root, SnowflakeLayout.OldExeName) || program.Exists(root, SnowflakeLayout.NewExeName);
+
     private string PinnedSha256 => pinnedSha256;
 
     private IProxyLists Lists => lists;
