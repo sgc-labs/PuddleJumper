@@ -11,21 +11,16 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"math"
 	"math/rand/v2"
 	"net"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
-	"syscall"
 	"time"
-
-	"golang.org/x/sys/windows"
 
 	"sgc-snowflake/internal/testnet"
 )
@@ -81,148 +76,6 @@ func phaseAt(profile string, cycle, t time.Duration) string {
 		}
 	}
 	return profile
-}
-
-// ---- the program under test ----
-
-// program is the running sgc-snowflake.exe, which is started again when it ends without being
-// asked to, after the delays the service's failure actions give (restartDelay).
-type program struct {
-	exe, conf, dir string
-	events         *events
-
-	mu       sync.Mutex
-	cmd      *exec.Cmd
-	stdin    io.WriteCloser
-	handle   windows.Handle
-	done     chan struct{}
-	stopping bool
-
-	starts, recycles, unexpected int
-	failures                     int       // the service manager's count (restartDelay)
-	lastFailure                  time.Time // and when it last counted one
-}
-
-const recycleCode = 3 // host.go, exitRecycle
-
-func (p *program) start() error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.stopping {
-		return errors.New("the run is ending")
-	}
-	cmd := exec.Command(p.exe, "-console", "-config", p.conf)
-	cmd.Dir = p.dir
-	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.DETACHED_PROCESS | windows.BELOW_NORMAL_PRIORITY_CLASS}
-	in, err := cmd.StdinPipe()
-	if err != nil {
-		return err
-	}
-	// standard output and error go nowhere: the program's own log is in data
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	h, err := windows.OpenProcess(windows.PROCESS_QUERY_INFORMATION|windows.PROCESS_VM_READ, false, uint32(cmd.Process.Pid))
-	if err != nil {
-		cmd.Process.Kill()
-		cmd.Wait()
-		return fmt.Errorf("opening the program: %w", err)
-	}
-	p.cmd, p.stdin, p.handle, p.done = cmd, in, h, make(chan struct{})
-	p.starts++
-	p.events.add("program started, process %d (start %d)", cmd.Process.Pid, p.starts)
-	go p.wait(cmd, h, p.done)
-	return nil
-}
-
-func (p *program) wait(cmd *exec.Cmd, h windows.Handle, done chan struct{}) {
-	cmd.Wait()
-	code := cmd.ProcessState.ExitCode()
-	p.mu.Lock()
-	windows.CloseHandle(h)
-	p.handle = 0
-	stopping := p.stopping
-	if !stopping {
-		if code == recycleCode {
-			p.recycles++
-		} else {
-			p.unexpected++
-		}
-	} else if code != 0 {
-		p.unexpected++
-	}
-	p.mu.Unlock()
-	p.events.add("program ended, process %d, code %d, asked to stop: %v", cmd.Process.Pid, code, stopping)
-	close(done)
-	if stopping {
-		return
-	}
-	// started again after the service's failure actions' delay. Code 0 is no failure to the service manager, but it is
-	// started again after a minute all the same, so the run goes on (it is not valid anyway); a failed start likewise.
-	wait := time.Minute
-	if code != 0 {
-		wait = p.restartDelay(time.Now())
-	}
-	for ; ; wait = time.Minute {
-		time.Sleep(wait)
-		p.mu.Lock()
-		stopping = p.stopping
-		p.mu.Unlock()
-		if stopping {
-			return
-		}
-		err := p.start()
-		if err == nil {
-			return
-		}
-		p.events.add("program could not be started again: %v", err)
-	}
-}
-
-// The service's failure actions (SnowflakeServiceCommands.FailureActions): restart after 1, 1, then 5 minutes; the count
-// resets after a day. With failureflag 1 every exit code but 0 counts, the designed recycle (code 3) included.
-var (
-	restartDelays = []time.Duration{time.Minute, time.Minute, 5 * time.Minute}
-	failuresReset = 24 * time.Hour
-)
-
-// restartDelay counts a failure at now and returns how long the service manager would wait
-// before starting the program again.
-func (p *program) restartDelay(now time.Time) time.Duration {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if now.Sub(p.lastFailure) > failuresReset {
-		p.failures = 0
-	}
-	p.failures++
-	p.lastFailure = now
-	return restartDelays[min(p.failures, len(restartDelays))-1]
-}
-
-// stop asks the program to stop and reports whether it did.
-func (p *program) stop() bool {
-	p.mu.Lock()
-	p.stopping = true
-	done, in, cmd := p.done, p.stdin, p.cmd
-	p.mu.Unlock()
-	io.WriteString(in, "stop\n")
-	select {
-	case <-done:
-		return true
-	case <-time.After(40 * time.Second):
-		cmd.Process.Kill()
-		p.events.add("program did not stop within 40 s of being asked; ended")
-		return false
-	}
-}
-
-// read calls f with the program's handle and process ID, unless it is not running now.
-func (p *program) read(f func(h windows.Handle, pid int)) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.handle != 0 {
-		f(p.handle, p.cmd.Process.Pid)
-	}
 }
 
 // events writes what happened, with the time, to events.csv.
@@ -315,12 +168,8 @@ func inside(args []string) error {
 	if err != nil {
 		return fmt.Errorf("the container: %w", err)
 	}
-	data, err := os.ReadFile(filepath.Join(*folder, "run.json"))
+	d, err := newDriver(*folder)
 	if err != nil {
-		return err
-	}
-	d := &driver{dir: *folder, changed: make(chan struct{})}
-	if err := json.Unmarshal(data, &d.s); err != nil {
 		return err
 	}
 	ev, err := os.Create(filepath.Join(d.dir, "events.csv"))
@@ -333,24 +182,14 @@ func inside(args []string) error {
 	d.events.add("%s", proof)
 	fmt.Println(proof)
 
-	if d.broker, err = testnet.NewBroker(); err != nil {
-		return err
-	}
-	if d.relay, err = testnet.NewRelay(); err != nil {
-		return err
-	}
-	if d.stun, err = testnet.NewStun(); err != nil {
+	if err := d.startServers(); err != nil {
 		return err
 	}
 	conf, port, err := d.writeConf()
 	if err != nil {
 		return err
 	}
-	d.start = time.Now()
-	d.setPhase(phaseAt(d.s.Profile, d.s.Cycle, 0))
-	programDir := filepath.Join(d.dir, "program")
-	d.prog = &program{exe: filepath.Join(programDir, exeName), conf: conf, dir: programDir, events: d.events}
-	if err := d.prog.start(); err != nil {
+	if err := d.startProgram(conf); err != nil {
 		return err
 	}
 	// the program keeps its key in the data folder beside its conf
@@ -362,6 +201,51 @@ func inside(args []string) error {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	var people sync.WaitGroup
+	d.startPeople(ctx, &people)
+	tick := time.NewTicker(250 * time.Millisecond)
+	defer tick.Stop()
+	d.followProfile(rec, tick.C)
+	rec.sample()
+	cancel()
+	people.Wait()
+	stopped := d.prog.stop()
+	return d.writeResult(proof, stopped, rec)
+}
+
+// newDriver reads what the run was asked to do from the folder's run.json.
+func newDriver(folder string) (*driver, error) {
+	data, err := os.ReadFile(filepath.Join(folder, "run.json"))
+	if err != nil {
+		return nil, err
+	}
+	d := &driver{dir: folder, changed: make(chan struct{})}
+	if err := json.Unmarshal(data, &d.s); err != nil {
+		return nil, err
+	}
+	return d, nil
+}
+
+func (d *driver) startServers() (err error) {
+	if d.broker, err = testnet.NewBroker(); err != nil {
+		return err
+	}
+	if d.relay, err = testnet.NewRelay(); err != nil {
+		return err
+	}
+	d.stun, err = testnet.NewStun()
+	return err
+}
+
+// startProgram begins the run's clock and its first phase, then starts the program under test.
+func (d *driver) startProgram(conf string) error {
+	d.start = time.Now()
+	d.setPhase(phaseAt(d.s.Profile, d.s.Cycle, 0))
+	programDir := filepath.Join(d.dir, "program")
+	d.prog = &program{exe: filepath.Join(programDir, exeName), conf: conf, dir: programDir, events: d.events}
+	return d.prog.start()
+}
+
+func (d *driver) startPeople(ctx context.Context, people *sync.WaitGroup) {
 	// two more than the program takes, so that someone is always waiting
 	for i := range d.s.People + 2 {
 		people.Add(1)
@@ -370,17 +254,19 @@ func inside(args []string) error {
 			d.person(ctx, rand.New(rand.NewPCG(d.s.Seed, uint64(i))))
 		}()
 	}
-	tick := time.NewTicker(250 * time.Millisecond)
-	defer tick.Stop()
+}
+
+// followProfile sets the phase at each tick and records when it is due, until the time is up or a stop file is there.
+func (d *driver) followProfile(rec *recorder, ticks <-chan time.Time) {
 	next := d.start.Add(d.s.Every)
-	for t := range tick.C {
+	for t := range ticks {
 		since := time.Since(d.start)
 		if since >= d.s.For {
-			break
+			return
 		}
 		if _, err := os.Stat(filepath.Join(d.dir, "stop")); err == nil {
 			d.events.add("asked to stop")
-			break
+			return
 		}
 		p := phaseAt(d.s.Profile, d.s.Cycle, since)
 		d.setPhase(p)
@@ -394,13 +280,14 @@ func inside(args []string) error {
 			}
 		}
 	}
-	rec.sample()
-	cancel()
-	people.Wait()
-	ok := d.prog.stop()
+}
+
+// writeResult writes inside.json; stopped is whether the program ended when asked.
+func (d *driver) writeResult(proof string, stopped bool, rec *recorder) error {
 	d.prog.mu.Lock()
 	res := insideResult{Contained: proof, Starts: d.prog.starts, Recycles: d.prog.recycles, Unexpected: d.prog.unexpected,
-		StoppedWhenAsked: ok, Connected: d.n.connected.Load(), GuardRefused: d.guard.Refused.Load(), GuardIgnored: d.guard.Ignored.Load(),
+		StoppedWhenAsked: stopped, Connected: d.n.connected.Load(),
+		GuardRefused: d.guard.Refused.Load(), GuardIgnored: d.guard.Ignored.Load(),
 		GuardRefusedIPv4: d.guard.RefusedIPv4.Load(), GuardRefusedIPv6: d.guard.RefusedIPv6.Load(),
 		GuardRefusedOwn: d.guard.RefusedOwn.Load(),
 		Samples:         rec.samples, SamplesFailed: rec.failed, Ran: time.Since(d.start).Round(time.Second).String()}
@@ -484,12 +371,7 @@ func sleep(ctx context.Context, t time.Duration) bool {
 // visit is one connection: 8 in 100 never connect, 22 in 100 vanish, the rest leave politely; 1 in 10 of those connected
 // goes quiet after one message, which the program ends after 30 s. 1 in 3 comes over IPv6.
 func (d *driver) visit(ctx context.Context, rng *rand.Rand) {
-	// a documentation address (RFC 5737, RFC 3849), so that the country lookup and client_ip are used
-	ip := fmt.Sprintf("198.51.100.%d", 1+rng.IntN(250))
-	six := rng.IntN(3) == 0
-	if six {
-		ip = fmt.Sprintf("2001:db8::%x", 1+rng.IntN(250))
-	}
+	ip, six := visitorAddress(rng)
 	c, offer, err := testnet.NewClient(&d.guard, ip)
 	if err != nil {
 		d.n.offersFailed.Add(1)
@@ -521,37 +403,36 @@ func (d *driver) visit(ctx context.Context, rng *rand.Rand) {
 	}
 	d.n.now.Add(1)
 	defer d.n.now.Add(-1)
+	d.stay(ctx, rng, c, how < 30)
+}
 
+// visitorAddress is a documentation address (RFC 5737, RFC 3849), so that the country lookup and client_ip are used.
+func visitorAddress(rng *rand.Rand) (ip string, six bool) {
+	ip = fmt.Sprintf("198.51.100.%d", 1+rng.IntN(250))
+	six = rng.IntN(3) == 0
+	if six {
+		ip = fmt.Sprintf("2001:db8::%x", 1+rng.IntN(250))
+	}
+	return ip, six
+}
+
+// stay is a connected person's time: sending until it is over, the network changes or the program ends the connection.
+func (d *driver) stay(ctx context.Context, rng *rand.Rand, c *testnet.Client, vanishes bool) {
 	idle := rng.IntN(10) == 0
-	stay := time.Duration(min(10+50*rng.ExpFloat64(), 300) * float64(time.Second))
-	end := time.NewTimer(stay)
+	length := time.Duration(min(10+50*rng.ExpFloat64(), 300) * float64(time.Second))
+	end := time.NewTimer(length)
 	defer end.Stop()
 	var sent int64
 	first, since := true, time.Now()
 	for {
-		// about 2 KB every 0.8 s, and now and then 200 KB at once
 		if first || !idle && c.Buffered() < 512<<10 {
-			size := 50 + rng.IntN(4000)
-			if rng.IntN(100) < 2 {
-				size = 200 << 10
-			}
-			for left := size; left > 0; left -= 16 << 10 {
-				if c.Send(make([]byte, min(left, 16<<10))) == nil {
-					sent += int64(min(left, 16<<10))
-				}
-			}
+			sent += sendSome(c, rng)
 		}
 		first = false
 		phase, changed := d.now()
-		leave := func() {
-			// nothing back after 5 s: the relay path is broken
-			if sent > 0 && c.Received.Load() == 0 && time.Since(since) > 5*time.Second {
-				d.n.mute.Add(1)
-			}
-		}
 		switch {
 		case ctx.Err() != nil || phase == phaseQuiet:
-			leave()
+			d.countMute(c, sent, since)
 			d.n.left.Add(1)
 			return
 		case phase == phaseDown:
@@ -566,8 +447,8 @@ func (d *driver) visit(ctx context.Context, rng *rand.Rand) {
 			d.n.droppedByProxy.Add(1)
 			return
 		case <-end.C:
-			leave()
-			if how < 30 {
+			d.countMute(c, sent, since)
+			if vanishes {
 				d.n.vanished.Add(1)
 				c.Vanish()
 			} else {
@@ -576,5 +457,26 @@ func (d *driver) visit(ctx context.Context, rng *rand.Rand) {
 			return
 		case <-time.After(time.Duration((0.2 + 1.2*math.Abs(rng.Float64())) * float64(time.Second))):
 		}
+	}
+}
+
+// sendSome sends about 2 KB, and now and then 200 KB at once; stay calls it every 0.8 s or so.
+func sendSome(c *testnet.Client, rng *rand.Rand) (sent int64) {
+	size := 50 + rng.IntN(4000)
+	if rng.IntN(100) < 2 {
+		size = 200 << 10
+	}
+	for left := size; left > 0; left -= 16 << 10 {
+		if c.Send(make([]byte, min(left, 16<<10))) == nil {
+			sent += int64(min(left, 16<<10))
+		}
+	}
+	return sent
+}
+
+// countMute counts a connection with nothing back after 5 s: the relay path is broken.
+func (d *driver) countMute(c *testnet.Client, sent int64, since time.Time) {
+	if sent > 0 && c.Received.Load() == 0 && time.Since(since) > 5*time.Second {
+		d.n.mute.Add(1)
 	}
 }

@@ -263,45 +263,8 @@ func checkFolder(folder string, o checkOptions, w io.Writer) (int, error) {
 	}
 	var b strings.Builder
 	code := report(&b, s, rows, o)
-	var faults []string
-	var in insideResult
-	if err := readJSON(filepath.Join(folder, "inside.json"), &in); os.IsNotExist(err) {
-		faults = append(faults, "the run has not ended, or was cut off: inside.json is not there")
-	} else if err != nil {
-		faults = append(faults, "inside.json cannot be read: "+err.Error())
-	} else {
-		fmt.Fprintf(&b, "\nContainer: %s.\nProgram: %d starts, %d recycles (code 3, as designed), %d unexpected ends, stopped "+
-			"when asked: %v.\n",
-			in.Contained, in.Starts, in.Recycles, in.Unexpected, in.StoppedWhenAsked)
-		fmt.Fprintf(&b, "The people's sockets: %d packets to another address refused, %d from one ignored.\n", in.GuardRefused,
-			in.GuardIgnored)
-		if in.GuardRefusedIPv4+in.GuardRefusedIPv6 > 0 { // not in older runs
-			fmt.Fprintf(&b, "Of the refused: %d over IPv4, %d over IPv6; %d to one of this PC's own addresses.\n",
-				in.GuardRefusedIPv4, in.GuardRefusedIPv6, in.GuardRefusedOwn)
-		}
-		if in.Unexpected > 0 || !in.StoppedWhenAsked {
-			faults = append(faults, "the program ended when it was not asked to, or did not stop when it was (events.csv)")
-		}
-		if in.Contained == "" {
-			faults = append(faults, "the container was not proved")
-		}
-	}
-	var net networkResult
-	if err := readJSON(filepath.Join(folder, "network.json"), &net); os.IsNotExist(err) {
-		faults = append(faults, "network.json is not there: the connections were not watched to the end")
-	} else if err != nil {
-		faults = append(faults, "network.json cannot be read: "+err.Error())
-	} else {
-		fmt.Fprintf(&b, "Network: %d looks at Windows' tables (%d failed), %d TCP rows, %d not on loopback; at most %d TCP "+
-			"and %d UDP sockets at once.\n",
-			net.Looks, net.LooksFailed, net.TCPRows, net.Outside, net.MaxTCP, net.MaxUDP)
-		if net.Outside > 0 {
-			faults = append(faults, "a connection or a listening port that is not on loopback (connections.csv)")
-		}
-		if net.Looks == 0 || net.TCPRows == 0 || net.LooksFailed*20 > net.Looks {
-			faults = append(faults, "the connections were not watched often enough to say")
-		}
-	}
+	faults := reportInside(&b, folder)
+	faults = append(faults, reportNetwork(&b, folder)...)
 	faults = append(faults, loadFaults(s, rows)...)
 	for _, p := range faults {
 		fmt.Fprintf(&b, "NOT VALID: %s.\n", p)
@@ -317,6 +280,52 @@ func checkFolder(folder string, o checkOptions, w io.Writer) (int, error) {
 		return exitInvalid, err
 	}
 	return code, nil
+}
+
+// reportInside writes what inside.json says of the container and the program, and returns what makes the run not valid.
+func reportInside(b *strings.Builder, folder string) (faults []string) {
+	var in insideResult
+	if err := readJSON(filepath.Join(folder, "inside.json"), &in); os.IsNotExist(err) {
+		return []string{"the run has not ended, or was cut off: inside.json is not there"}
+	} else if err != nil {
+		return []string{"inside.json cannot be read: " + err.Error()}
+	}
+	fmt.Fprintf(b, "\nContainer: %s.\nProgram: %d starts, %d recycles (code 3, as designed), %d unexpected ends, stopped "+
+		"when asked: %v.\n",
+		in.Contained, in.Starts, in.Recycles, in.Unexpected, in.StoppedWhenAsked)
+	fmt.Fprintf(b, "The people's sockets: %d packets to another address refused, %d from one ignored.\n", in.GuardRefused,
+		in.GuardIgnored)
+	if in.GuardRefusedIPv4+in.GuardRefusedIPv6 > 0 { // not in older runs
+		fmt.Fprintf(b, "Of the refused: %d over IPv4, %d over IPv6; %d to one of this PC's own addresses.\n",
+			in.GuardRefusedIPv4, in.GuardRefusedIPv6, in.GuardRefusedOwn)
+	}
+	if in.Unexpected > 0 || !in.StoppedWhenAsked {
+		faults = append(faults, "the program ended when it was not asked to, or did not stop when it was (events.csv)")
+	}
+	if in.Contained == "" {
+		faults = append(faults, "the container was not proved")
+	}
+	return faults
+}
+
+// reportNetwork writes what network.json says of the connections, and returns what makes the run not valid.
+func reportNetwork(b *strings.Builder, folder string) (faults []string) {
+	var net networkResult
+	if err := readJSON(filepath.Join(folder, "network.json"), &net); os.IsNotExist(err) {
+		return []string{"network.json is not there: the connections were not watched to the end"}
+	} else if err != nil {
+		return []string{"network.json cannot be read: " + err.Error()}
+	}
+	fmt.Fprintf(b, "Network: %d looks at Windows' tables (%d failed), %d TCP rows, %d not on loopback; at most %d TCP "+
+		"and %d UDP sockets at once.\n",
+		net.Looks, net.LooksFailed, net.TCPRows, net.Outside, net.MaxTCP, net.MaxUDP)
+	if net.Outside > 0 {
+		faults = append(faults, "a connection or a listening port that is not on loopback (connections.csv)")
+	}
+	if net.Looks == 0 || net.TCPRows == 0 || net.LooksFailed*20 > net.Looks {
+		faults = append(faults, "the connections were not watched often enough to say")
+	}
+	return faults
 }
 
 // loadFaults says when a run cannot show anything: nobody connected, or numbers were missing.
@@ -367,6 +376,37 @@ func report(b *strings.Builder, s settings, rows []reading, o checkOptions) int 
 	if len(rows) == 0 {
 		return exitTooShort
 	}
+	reportPeople(b, rows)
+	starts, began := byProcess(rows)
+	var order []int
+	for k := range starts {
+		order = append(order, k)
+	}
+	slices.Sort(order)
+	var found findings
+	for _, k := range order {
+		seg := starts[k]
+		fmt.Fprintf(b, "\nProcess %d of %d: %d readings over %s. All readings, then the floors of the blocks of %v after the first %v:\n",
+			k, len(order), len(seg), span(seg), o.Block, o.Settle)
+		found.judgeProcess(b, seg, began[k], o)
+	}
+	switch {
+	case !found.judged:
+		return exitTooShort
+	case o.Settle < time.Hour || found.longest < trialHours:
+		// a trial of the harness: the rows say what the method finds, but minutes are not days
+		fmt.Fprintf(b, "\nJudged on %.1f hours after the first %v: a trial, not a soak (a verdict needs the first hour left "+
+			"out and %v hours judged). A climb above is a lead to follow in a long run; \"steady\" above means nothing yet.\n",
+			found.longest, o.Settle, trialHours)
+		return exitTooShort
+	case found.climbing:
+		return exitClimbing
+	}
+	return exitSteady
+}
+
+// reportPeople writes how many people connected, how they left, and how many there were at once in each phase.
+func reportPeople(b *strings.Builder, rows []reading) {
 	end := rows[len(rows)-1].v
 	fmt.Fprintf(b, "Connections: %.0f opened (%.0f over IPv6), %.0f left, %.0f vanished, %.0f ended by the program, %.0f "+
 		"never connected on purpose, %.0f without an answer, %.0f that did not open, %.0f without anything coming back; %.1f "+
@@ -384,64 +424,60 @@ func report(b *strings.Builder, s settings, rows []reading, o checkOptions) int 
 			fmt.Fprintf(b, "People at once while %s: median %.0f, at most %.0f (%d readings).\n", p, median(v), slices.Max(v), len(v))
 		}
 	}
-	starts, began := byProcess(rows)
-	var order []int
-	for k := range starts {
-		order = append(order, k)
-	}
-	slices.Sort(order)
-	judged, climbing, longest := false, false, 0.0
-	for _, k := range order {
-		seg := starts[k]
-		fmt.Fprintf(b, "\nProcess %d of %d: %d readings over %s. All readings, then the floors of the blocks of %v after the first %v:\n",
-			k, len(order), len(seg), span(seg), o.Block, o.Settle)
-		fmt.Fprintf(b, "%-15s %9s %9s %9s %9s | %6s %9s %9s %10s %10s %6s  %s\n", "", "first", "lowest", "highest", "last",
-			"blocks", "first", "last", "per day", "later/day", "z", "verdict")
-		for _, l := range limits {
-			var all []float64
-			for _, r := range seg {
-				if v, ok := r.v[l.column]; ok {
-					all = append(all, v/l.unit)
-				}
-			}
-			if len(all) == 0 {
-				fmt.Fprintf(b, "%-15s no readings\n", l.label)
-				continue
-			}
-			hours, low := floors(seg, l.column, began[k], o.Settle, o.Block)
-			t := judge(hours, low, l)
-			if len(hours) > 0 {
-				longest = max(longest, hours[len(hours)-1]-hours[0]+o.Block.Hours())
-			}
-			verdict := "too short to say"
-			if t.blocks >= minBlocks {
-				judged, verdict = true, "steady"
-				if t.climbs {
-					climbing, verdict = true, "CLIMBS"
-				}
-				fmt.Fprintf(b, "%-15s %9.1f %9.1f %9.1f %9.1f | %6d %9.1f %9.1f %+10.2f %+10.2f %6.2f  %s\n", l.label, all[0],
-					slices.Min(all), slices.Max(all), all[len(all)-1],
-					t.blocks, t.first/l.unit, t.last/l.unit, t.perDay/l.unit, t.laterPerDay/l.unit, t.z, verdict)
-			} else {
-				fmt.Fprintf(b, "%-15s %9.1f %9.1f %9.1f %9.1f | %6d %9s %9s %10s %10s %6s  %s\n", l.label, all[0], slices.Min(all),
-					slices.Max(all), all[len(all)-1],
-					t.blocks, "", "", "", "", "", verdict)
+}
+
+// findings is what the trends of every process come to.
+type findings struct {
+	judged   bool    // at least one number had enough blocks
+	climbing bool    // at least one number climbs
+	longest  float64 // the hours judged, in the process with the most
+}
+
+// judgeProcess judges each number of one process and writes a line for each.
+func (f *findings) judgeProcess(b *strings.Builder, rows []reading, began float64, o checkOptions) {
+	fmt.Fprintf(b, "%-15s %9s %9s %9s %9s | %6s %9s %9s %10s %10s %6s  %s\n", "", "first", "lowest", "highest", "last",
+		"blocks", "first", "last", "per day", "later/day", "z", "verdict")
+	for _, l := range limits {
+		var all []float64
+		for _, r := range rows {
+			if v, ok := r.v[l.column]; ok {
+				all = append(all, v/l.unit)
 			}
 		}
+		if len(all) == 0 {
+			fmt.Fprintf(b, "%-15s no readings\n", l.label)
+			continue
+		}
+		hours, low := floors(rows, l.column, began, o.Settle, o.Block)
+		t := judge(hours, low, l)
+		if len(hours) > 0 {
+			f.longest = max(f.longest, hours[len(hours)-1]-hours[0]+o.Block.Hours())
+		}
+		if t.blocks >= minBlocks {
+			f.judged = true
+		}
+		if t.climbs {
+			f.climbing = true
+		}
+		writeTrend(b, l, all, t)
 	}
-	switch {
-	case !judged:
-		return exitTooShort
-	case o.Settle < time.Hour || longest < trialHours:
-		// a trial of the harness: the rows say what the method finds, but minutes are not days
-		fmt.Fprintf(b, "\nJudged on %.1f hours after the first %v: a trial, not a soak (a verdict needs the first hour left "+
-			"out and %v hours judged). A climb above is a lead to follow in a long run; \"steady\" above means nothing yet.\n",
-			longest, o.Settle, trialHours)
-		return exitTooShort
-	case climbing:
-		return exitClimbing
+}
+
+// writeTrend writes the line of one number: all its readings, in the limit's unit, then its trend.
+func writeTrend(b *strings.Builder, l limit, all []float64, t trend) {
+	if t.blocks < minBlocks {
+		fmt.Fprintf(b, "%-15s %9.1f %9.1f %9.1f %9.1f | %6d %9s %9s %10s %10s %6s  %s\n", l.label, all[0], slices.Min(all),
+			slices.Max(all), all[len(all)-1],
+			t.blocks, "", "", "", "", "", "too short to say")
+		return
 	}
-	return exitSteady
+	verdict := "steady"
+	if t.climbs {
+		verdict = "CLIMBS"
+	}
+	fmt.Fprintf(b, "%-15s %9.1f %9.1f %9.1f %9.1f | %6d %9.1f %9.1f %+10.2f %+10.2f %6.2f  %s\n", l.label, all[0],
+		slices.Min(all), slices.Max(all), all[len(all)-1],
+		t.blocks, t.first/l.unit, t.last/l.unit, t.perDay/l.unit, t.laterPerDay/l.unit, t.z, verdict)
 }
 
 // byProcess splits the readings by process and gives each one's start, in seconds since the run's start:

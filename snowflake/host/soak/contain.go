@@ -122,15 +122,8 @@ func (c *container) start(exe string, args []string, dir, tmp string, logFile *o
 	if err := os.MkdirAll(tmp, 0o755); err != nil {
 		return nil, err
 	}
-	job, err := windows.CreateJobObject(nil, nil)
+	job, err := newKillOnCloseJob()
 	if err != nil {
-		return nil, err
-	}
-	info := windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION{}
-	info.BasicLimitInformation.LimitFlags = windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-	if _, err := windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation, uintptr(unsafe.Pointer(&info)),
-		uint32(unsafe.Sizeof(info))); err != nil {
-		windows.CloseHandle(job)
 		return nil, err
 	}
 	attrs, err := windows.NewProcThreadAttributeList(2)
@@ -139,14 +132,8 @@ func (c *container) start(exe string, args []string, dir, tmp string, logFile *o
 		return nil, err
 	}
 	defer attrs.Delete()
-	caps := &securityCapabilities{AppContainerSid: c.sid}
 	out := windows.Handle(logFile.Fd())
-	handles := []windows.Handle{out}
-	err = errors.Join(
-		attrs.Update(attributeSecurityCapabilities, unsafe.Pointer(caps), unsafe.Sizeof(*caps)),
-		windows.SetHandleInformation(out, windows.HANDLE_FLAG_INHERIT, windows.HANDLE_FLAG_INHERIT),
-		attrs.Update(attributeHandleList, unsafe.Pointer(&handles[0]), unsafe.Sizeof(handles[0])))
-	if err != nil {
+	if err := c.setAttributes(attrs, out); err != nil {
 		windows.CloseHandle(job)
 		return nil, err
 	}
@@ -154,48 +141,89 @@ func (c *container) start(exe string, args []string, dir, tmp string, logFile *o
 	si.Cb = uint32(unsafe.Sizeof(si))
 	si.Flags = windows.STARTF_USESTDHANDLES
 	si.StdOutput, si.StdErr = out, out
-	exe16, err := windows.UTF16PtrFromString(exe)
+	pi, err := createSuspended(exe, args, dir, tmp, &si)
 	if err == nil {
-		var line, dir16 *uint16
-		var env []uint16
-		line, err = windows.UTF16PtrFromString(windows.ComposeCommandLine(append([]string{exe}, args...)))
-		if err == nil {
-			dir16, err = windows.UTF16PtrFromString(dir)
-		}
-		// only what Go and Windows need. Windows wants LOCALAPPDATA, which it points at the
-		// container's own folder; TEMP and TMP are put back in the run's folder by "inside".
-		for _, e := range []string{"SystemRoot=" + os.Getenv("SystemRoot"), "LOCALAPPDATA=" + os.Getenv("LOCALAPPDATA"),
-			"SOAK_TEMP=" + tmp} {
-			env = append(env, windows.StringToUTF16(e)...)
-		}
-		env = append(env, 0)
-		var pi windows.ProcessInformation
-		if err == nil {
-			err = windows.CreateProcess(exe16, line, nil, nil, true,
-				windows.EXTENDED_STARTUPINFO_PRESENT|windows.CREATE_UNICODE_ENVIRONMENT|windows.CREATE_SUSPENDED|
-					windows.DETACHED_PROCESS|windows.BELOW_NORMAL_PRIORITY_CLASS,
-				&env[0], dir16, &si.StartupInfo, &pi)
-		}
-		if err == nil {
-			if err = windows.AssignProcessToJobObject(job, pi.Process); err == nil {
-				_, err = windows.ResumeThread(pi.Thread)
-			}
-			windows.CloseHandle(pi.Thread)
-			if err == nil {
-				p := &contained{job: job, proc: pi.Process, done: make(chan struct{})}
-				go func() {
-					windows.WaitForSingleObject(p.proc, windows.INFINITE)
-					windows.GetExitCodeProcess(p.proc, &p.code)
-					close(p.done)
-				}()
-				return p, nil
-			}
-			windows.TerminateProcess(pi.Process, 1)
-			windows.CloseHandle(pi.Process)
-		}
+		err = resumeInJob(job, pi)
 	}
-	windows.CloseHandle(job)
-	return nil, err
+	if err != nil {
+		windows.CloseHandle(job)
+		return nil, err
+	}
+	p := &contained{job: job, proc: pi.Process, done: make(chan struct{})}
+	go func() {
+		windows.WaitForSingleObject(p.proc, windows.INFINITE)
+		windows.GetExitCodeProcess(p.proc, &p.code)
+		close(p.done)
+	}()
+	return p, nil
+}
+
+// newKillOnCloseJob makes a job whose processes end when its handle is closed.
+func newKillOnCloseJob() (windows.Handle, error) {
+	job, err := windows.CreateJobObject(nil, nil)
+	if err != nil {
+		return 0, err
+	}
+	info := windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION{}
+	info.BasicLimitInformation.LimitFlags = windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+	if _, err := windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation, uintptr(unsafe.Pointer(&info)),
+		uint32(unsafe.Sizeof(info))); err != nil {
+		windows.CloseHandle(job)
+		return 0, err
+	}
+	return job, nil
+}
+
+// setAttributes puts a new process in the container, with out as the only handle it inherits.
+func (c *container) setAttributes(attrs *windows.ProcThreadAttributeListContainer, out windows.Handle) error {
+	caps := &securityCapabilities{AppContainerSid: c.sid}
+	handles := []windows.Handle{out}
+	return errors.Join(
+		attrs.Update(attributeSecurityCapabilities, unsafe.Pointer(caps), unsafe.Sizeof(*caps)),
+		windows.SetHandleInformation(out, windows.HANDLE_FLAG_INHERIT, windows.HANDLE_FLAG_INHERIT),
+		attrs.Update(attributeHandleList, unsafe.Pointer(&handles[0]), unsafe.Sizeof(handles[0])))
+}
+
+func createSuspended(exe string, args []string, dir, tmp string, si *windows.StartupInfoEx) (pi windows.ProcessInformation, err error) {
+	exe16, err := windows.UTF16PtrFromString(exe)
+	if err != nil {
+		return pi, err
+	}
+	line, err := windows.UTF16PtrFromString(windows.ComposeCommandLine(append([]string{exe}, args...)))
+	if err != nil {
+		return pi, err
+	}
+	dir16, err := windows.UTF16PtrFromString(dir)
+	if err != nil {
+		return pi, err
+	}
+	// only what Go and Windows need. Windows wants LOCALAPPDATA, which it points at the
+	// container's own folder; TEMP and TMP are put back in the run's folder by "inside".
+	var env []uint16
+	for _, e := range []string{"SystemRoot=" + os.Getenv("SystemRoot"), "LOCALAPPDATA=" + os.Getenv("LOCALAPPDATA"),
+		"SOAK_TEMP=" + tmp} {
+		env = append(env, windows.StringToUTF16(e)...)
+	}
+	env = append(env, 0)
+	err = windows.CreateProcess(exe16, line, nil, nil, true,
+		windows.EXTENDED_STARTUPINFO_PRESENT|windows.CREATE_UNICODE_ENVIRONMENT|windows.CREATE_SUSPENDED|
+			windows.DETACHED_PROCESS|windows.BELOW_NORMAL_PRIORITY_CLASS,
+		&env[0], dir16, &si.StartupInfo, &pi)
+	return pi, err
+}
+
+// resumeInJob lets a suspended process run once it is in the job, and ends it if that fails.
+func resumeInJob(job windows.Handle, pi windows.ProcessInformation) error {
+	err := windows.AssignProcessToJobObject(job, pi.Process)
+	if err == nil {
+		_, err = windows.ResumeThread(pi.Thread)
+	}
+	windows.CloseHandle(pi.Thread)
+	if err != nil {
+		windows.TerminateProcess(pi.Process, 1)
+		windows.CloseHandle(pi.Process)
+	}
+	return err
 }
 
 // pids are the processes in the container now.

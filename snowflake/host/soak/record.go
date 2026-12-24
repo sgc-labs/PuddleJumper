@@ -146,69 +146,17 @@ func folderSize(dir string) (n int64) {
 func (r *recorder) sample() {
 	d := r.d
 	phase, _ := d.now()
-	v := map[string]string{"utc": time.Now().UTC().Format(time.RFC3339),
+	v := sampleRow{"utc": time.Now().UTC().Format(time.RFC3339),
 		"seconds": fmt.Sprintf("%.0f", time.Since(d.start).Seconds()), "phase": phase}
-	set := func(name string, n int64) { v[name] = strconv.FormatInt(n, 10) }
-	var problems []string
-	running := false
-	d.prog.read(func(h windows.Handle, pid int) {
-		running = true
-		set("pid", int64(pid))
-		set("start", int64(d.prog.starts))
-		private, working, handles, threads, err := processNumbers(h, pid)
-		if err != nil {
-			problems = append(problems, err.Error())
-			return
-		}
-		set("private_bytes", int64(private))
-		set("working_set", int64(working))
-		set("handles", int64(handles))
-		set("threads", int64(threads))
-	})
+	running, problems := v.addProcess(d.prog)
 	if !running {
 		problems = append(problems, "the program is not running")
 	} else if m, err := r.metrics(); err != nil {
 		problems = append(problems, "metrics page: "+err.Error())
 	} else {
-		v["state"] = m["state"]
-		for column, series := range map[string]string{"goroutines": "go_goroutines", "heap_alloc": "go_memstats_heap_alloc_bytes",
-			"heap_inuse": "go_memstats_heap_inuse_bytes", "heap_sys": "go_memstats_heap_sys_bytes",
-			"gc_count": "go_gc_duration_seconds_count",
-			"people":   "sgc_snowflake_clients"} {
-			if f, err := strconv.ParseFloat(m[series], 64); err == nil {
-				set(column, int64(f))
-			} else {
-				problems = append(problems, series+" is not on the page")
-			}
-		}
-		in, errIn := strconv.ParseFloat(m[`sgc_snowflake_month_kb{dir="in"}`], 64)
-		out, errOut := strconv.ParseFloat(m[`sgc_snowflake_month_kb{dir="out"}`], 64)
-		if errIn == nil && errOut == nil {
-			set("month_kb", int64(in+out))
-		} else {
-			problems = append(problems, "sgc_snowflake_month_kb is not on the page")
-		}
+		problems = append(problems, v.addMetrics(m)...)
 	}
-	set("people_harness", d.n.now.Load())
-	set("connected_total", d.n.connected.Load())
-	set("connected6_total", d.n.connected6.Load())
-	set("left_total", d.n.left.Load())
-	set("vanished_total", d.n.vanished.Load())
-	set("dropped_total", d.n.droppedByProxy.Load())
-	set("ghosts_total", d.n.ghosts.Load())
-	set("no_answer_total", d.n.noAnswer.Load())
-	set("not_opened_total", d.n.notOpened.Load())
-	set("mute_total", d.n.mute.Load())
-	set("offer_errors_total", d.n.offersFailed.Load())
-	set("broker_polls", d.broker.Polls.Load())
-	set("relay_conns", d.relay.Conns.Load())
-	set("relay_bytes", d.relay.Bytes.Load())
-	set("data_bytes", folderSize(filepath.Join(d.dir, "program", "data")))
-	set("guard_refused", d.guard.Refused.Load())
-	set("guard_ignored", d.guard.Ignored.Load())
-	var ms runtime.MemStats
-	runtime.ReadMemStats(&ms)
-	set("harness_go_sys_bytes", int64(ms.Sys))
+	v.addHarness(d)
 	r.samples++
 	if len(problems) > 0 {
 		r.failed++
@@ -219,4 +167,75 @@ func (r *recorder) sample() {
 		row[i] = v[c]
 	}
 	fmt.Fprint(r.f, strings.Join(row, ",")+"\r\n")
+}
+
+// sampleRow is one row of samples.csv, by column.
+type sampleRow map[string]string
+
+func (v sampleRow) set(column string, n int64) { v[column] = strconv.FormatInt(n, 10) }
+
+// addProcess adds what Windows says about the program, if it is running.
+func (v sampleRow) addProcess(p *program) (running bool, problems []string) {
+	p.read(func(h windows.Handle, pid int) {
+		running = true
+		v.set("pid", int64(pid))
+		v.set("start", int64(p.starts))
+		private, working, handles, threads, err := processNumbers(h, pid)
+		if err != nil {
+			problems = append(problems, err.Error())
+			return
+		}
+		v.set("private_bytes", int64(private))
+		v.set("working_set", int64(working))
+		v.set("handles", int64(handles))
+		v.set("threads", int64(threads))
+	})
+	return running, problems
+}
+
+// addMetrics adds what the program's own page says, and returns what is not on it.
+func (v sampleRow) addMetrics(m map[string]string) (problems []string) {
+	v["state"] = m["state"]
+	for column, series := range map[string]string{"goroutines": "go_goroutines", "heap_alloc": "go_memstats_heap_alloc_bytes",
+		"heap_inuse": "go_memstats_heap_inuse_bytes", "heap_sys": "go_memstats_heap_sys_bytes",
+		"gc_count": "go_gc_duration_seconds_count",
+		"people":   "sgc_snowflake_clients"} {
+		if f, err := strconv.ParseFloat(m[series], 64); err == nil {
+			v.set(column, int64(f))
+		} else {
+			problems = append(problems, series+" is not on the page")
+		}
+	}
+	in, errIn := strconv.ParseFloat(m[`sgc_snowflake_month_kb{dir="in"}`], 64)
+	out, errOut := strconv.ParseFloat(m[`sgc_snowflake_month_kb{dir="out"}`], 64)
+	if errIn == nil && errOut == nil {
+		v.set("month_kb", int64(in+out))
+	} else {
+		problems = append(problems, "sgc_snowflake_month_kb is not on the page")
+	}
+	return problems
+}
+
+// addHarness adds the totals of the people, the servers and the guard, and this program's own memory.
+func (v sampleRow) addHarness(d *driver) {
+	v.set("people_harness", d.n.now.Load())
+	v.set("connected_total", d.n.connected.Load())
+	v.set("connected6_total", d.n.connected6.Load())
+	v.set("left_total", d.n.left.Load())
+	v.set("vanished_total", d.n.vanished.Load())
+	v.set("dropped_total", d.n.droppedByProxy.Load())
+	v.set("ghosts_total", d.n.ghosts.Load())
+	v.set("no_answer_total", d.n.noAnswer.Load())
+	v.set("not_opened_total", d.n.notOpened.Load())
+	v.set("mute_total", d.n.mute.Load())
+	v.set("offer_errors_total", d.n.offersFailed.Load())
+	v.set("broker_polls", d.broker.Polls.Load())
+	v.set("relay_conns", d.relay.Conns.Load())
+	v.set("relay_bytes", d.relay.Bytes.Load())
+	v.set("data_bytes", folderSize(filepath.Join(d.dir, "program", "data")))
+	v.set("guard_refused", d.guard.Refused.Load())
+	v.set("guard_ignored", d.guard.Ignored.Load())
+	var ms runtime.MemStats
+	runtime.ReadMemStats(&ms)
+	v.set("harness_go_sys_bytes", int64(ms.Sys))
 }
