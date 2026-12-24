@@ -184,7 +184,10 @@ public partial class SettingsWindow : Window
         ADeleteLogsRow.Visibility = ACountryButton.Visibility = Visibility.Collapsed;
         ARemoveTitle.Visibility = ARemoveAll.Visibility = Visibility.Collapsed;
         AutomationProperties.SetHelpText(ASave, StandardSaveHelp);
-        AutomationProperties.SetHelpText(ATheme, StandardText + " " + SnowflakeSummary.AskAnAdministrator);   // the keyboard starts there, below the note that says it
+        SourceInitialized += (_, _) => LiveRegion.WhenOpened(AStandardNote, heard =>
+        {
+            if (heard) { LiveRegion.Announce(AStandardNote); }   // the keyboard starts below it
+        });
         Sync();
         ShowMetered();
         AReset.Visibility = Visibility.Collapsed;   // it asks for a save this account cannot make

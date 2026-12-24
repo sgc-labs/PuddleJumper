@@ -75,8 +75,8 @@ public partial class AboutMock : UserControl
         AAnswers.Children.Remove(ALegalFaq);
         foreach (SafetyAnswers.Answer answer in SafetyAnswers.All)
         {
-            _ = AAnswers.Children.Add(new TextBlock { Text = answer.Question, Style = (Style)FindResource("Brand.Style.Text.Subtitle"), Margin = new Thickness(0, AAnswers.Children.Count == 0 ? 4 : 12, 0, 0) });
-            _ = AAnswers.Children.Add(new TextBlock { Text = answer.Reply, Style = (Style)FindResource("Brand.Style.Text.Secondary"), Margin = new Thickness(0, 2, 0, 0) });
+            _ = AAnswers.Children.Add(new TextBlock { Text = answer.Question, Style = (Style)FindResource("Brand.Style.Text.Section"), Margin = new Thickness(0, AAnswers.Children.Count == 0 ? 4 : 12, 0, 0) });
+            _ = AAnswers.Children.Add(new TextBlock { Text = answer.Reply, Style = (Style)FindResource("Brand.Style.Text.Secondary"), Margin = new Thickness(0, 4, 0, 0) });
             if (answer == SafetyAnswers.Legal) { _ = AAnswers.Children.Add(ALegalFaq); }
         }
         ASmallPrint.IsExpanded = smallPrintOpen;

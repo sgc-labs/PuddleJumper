@@ -152,7 +152,7 @@ On an installed build older than the newest release, with internet. Only this sh
 
 | Step | Expected |
 |---|---|
-| About, Check for a newer version | The button becomes "Update to 0.9.x", and the keyboard stays on it. A press starts the download, whose progress is under the button, and About stays open |
+| About, Check for a newer version | The button becomes "Update to 0.9.x", and the keyboard stays on it. A press starts the download, whose progress is under the button with Cancel. About stays open, and the keyboard goes to Close |
 | Main window, after that | A line with the same version and its size |
 | Update, with the window in front | The download shows its progress, then Windows asks for permission. After Yes the new version opens and says it was updated |
 | Update, then No to Windows | The line offers Update again, and `AppData\Local\SGC Labs\Puddle Jumper\Updates` has no setup file |

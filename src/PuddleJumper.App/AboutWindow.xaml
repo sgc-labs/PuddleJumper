@@ -10,7 +10,7 @@
         FocusManager.FocusedElement="{Binding ElementName=AClose}">
     <!-- About (docs\design\puddle-jumper-design.md section 11.5): the family's title bar, the band with the moving mark, name and version, one sentence, then two groups:
          what opens and closes, and the two buttons for getting help with what came of them. The content scrolls; Close stays in view.
-         Enter and Esc both press Close, also while the button for a newer version is the blue one. Styles are dynamic resources; BrandWindow.Prepare supplies them when a test builds the window without App.xaml. -->
+         Esc presses Close, and so does Enter unless the keyboard is on another button. Styles are dynamic resources; BrandWindow.Prepare supplies them when a test builds the window without App.xaml. -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
@@ -48,9 +48,9 @@
                                     AutomationProperties.LiveSetting="Polite" />
                             <!-- Only after a check that could not be made: the page has every version, and the person can look there. -->
                             <Button x:Name="AOpenPage" Content="Open the download page" Style="{DynamicResource Brand.Style.Button.Header.Edged}" HorizontalAlignment="Center" Margin="0,8,0,0" Click="OnOpenPage"
-                                    AutomationProperties.HelpText="Opens the download page in your browser." Visibility="Collapsed" />
+                                    AutomationProperties.HelpText="Opens in your browser." Visibility="Collapsed" />
                             <!-- Only when an installer replaced the app while it was open: the copy that is installed opens and this one ends. Its words are the app's own for it (UpdatedWhileOpen). -->
-                            <Button x:Name="AOpenNew" Style="{DynamicResource Brand.Style.Button.Header.Edged}" HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed" />
+                            <Button x:Name="AOpenNew" Style="{DynamicResource Brand.Style.Button.Header.Primary}" HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed" />
                             <!-- What the check came to, or how far the update is: the words, and a shape where it went well or wrong, so it is never said by colour alone. -->
                             <Grid x:Name="ANewRow" HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed">
                                 <Grid.ColumnDefinitions>
@@ -61,6 +61,8 @@
                                 <TextBlock x:Name="ANewState" Grid.Column="1" TextAlignment="Center" TextWrapping="Wrap"
                                            AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
                             </Grid>
+                            <!-- Only while it downloads. -->
+                            <Button x:Name="ACancel" Style="{DynamicResource Brand.Style.Button.Header.Edged}" HorizontalAlignment="Center" Margin="0,8,0,0" Click="OnCancel" Visibility="Collapsed" />
                         </StackPanel>
                     </d:BrandHeader.Actions>
                 </d:BrandHeader>
@@ -93,16 +95,16 @@
                     <d:Disclosure x:Name="ASmallPrint" Header="Licence and legal" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,4,0,0" HorizontalContentAlignment="Center"
                               AutomationProperties.Name="Licence and legal">
                         <StackPanel>
-                            <!-- a wrapping row: at large text a link goes onto the next line, never off the edge -->
+                            <!-- a wrapping row: at large text a link goes onto the next line, never off the edge; the 4 under each keeps 8 between two outlines -->
                             <WrapPanel>
-                                <Button x:Name="ALicence" Content="Licence" Style="{DynamicResource Brand.Style.Button.Link}" Margin="0,0,24,0" Click="OnLicence"
+                                <Button x:Name="ALicence" Content="Licence" Style="{DynamicResource Brand.Style.Button.Link}" Margin="0,0,24,4" Click="OnLicence"
                                         AutomationProperties.HelpText="GNU GPL, version 3 or later." />
-                                <Button x:Name="ASource" Content="Source code" Style="{DynamicResource Brand.Style.Button.Link}" Margin="0,0,24,0" Click="OnSource"
+                                <Button x:Name="ASource" Content="Source code" Style="{DynamicResource Brand.Style.Button.Link}" Margin="0,0,24,4" Click="OnSource"
                                         AutomationProperties.HelpText="Opens in your browser." />
-                                <Button x:Name="ANotices" Content="Other software" Style="{DynamicResource Brand.Style.Button.Link}" Click="OnNotices"
+                                <Button x:Name="ANotices" Content="Other software" Style="{DynamicResource Brand.Style.Button.Link}" Margin="0,0,0,4" Click="OnNotices"
                                         AutomationProperties.HelpText="Software it uses, and the licences." />
                             </WrapPanel>
-                            <TextBlock x:Name="ALegal" Style="{DynamicResource Brand.Style.Text.Caption}" Margin="0,8,0,0" />
+                            <TextBlock x:Name="ALegal" Style="{DynamicResource Brand.Style.Text.Caption}" Margin="0,4,0,0" />
                             <TextBlock x:Name="ASnowflake" Style="{DynamicResource Brand.Style.Text.Caption}" Margin="0,8,0,0" />
                             <TextBlock x:Name="ANotAffiliated" Style="{DynamicResource Brand.Style.Text.Caption}" Margin="0,8,0,0"
                                        Text="Tor is a trademark of The Tor Project, Inc." />
@@ -111,13 +113,13 @@
 
                     <!-- Getting help. One line under the two says what is true of both; what a press came to stands in its place. The labels stay short and the detail is the
                          help text, so a screen reader and voice commands use the same name as the button. At large text the two stand under each other. -->
-                    <d:CentredRow Gap="8" Margin="0,16,0,0">
+                    <shell:ButtonRow Centred="True" Margin="0,16,0,0">
                         <Button x:Name="AReport" Content="Save a log file" Style="{DynamicResource Brand.Style.Button.Secondary}" Click="OnReport"
                                 AutomationProperties.Name="Save a log file"
                                 AutomationProperties.HelpText="A text file for someone helping you. Nothing is sent." />
                         <Button x:Name="AReportProblem" Content="Report a problem" Style="{DynamicResource Brand.Style.Button.Secondary}" Click="OnReportProblem"
                                 AutomationProperties.HelpText="Opens the forms on GitHub in your browser. Reports are public." />
-                    </d:CentredRow>
+                    </shell:ButtonRow>
                     <TextBlock x:Name="AReportAbout" Style="{DynamicResource Brand.Style.Text.Secondary}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0" />
                     <TextBlock x:Name="AReportState" Style="{DynamicResource Brand.Style.Text.Body}" TextAlignment="Center" Margin="0,8,0,0"
                                AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />

@@ -22,10 +22,31 @@ public sealed partial class TextScaleLayoutTests
         CheckNothingClipped(about, where + "About", scale, theme, workWidth, workHeight);
         about.Close();
 
-        // and with its small print open
         PjAbout openAbout = new(_ => null, Path.GetTempPath(), () => true);
-        openAbout.ASmallPrint.IsExpanded = true;
-        CheckNothingClipped(openAbout, where + "About, small print open", scale, theme, workWidth, workHeight);
+        openAbout.ShowChanges(WhatsNewTests.SampleEntry);
+        openAbout.ASafe.IsExpanded = openAbout.ANews.IsExpanded = openAbout.ASmallPrint.IsExpanded = true;
+        CheckNothingClipped(openAbout, where + "About, every part open", scale, theme, workWidth, workHeight);
         openAbout.Close();
+
+        CheckAboutsUpdate("downloading", update => update.GoTo(UpdateStep.Downloading), w => w.ACancel);
+        CheckAboutsUpdate("failed", update => update.GoTo(UpdateStep.FailedCheck), w => w.AGetNew);
+        CheckAboutsUpdate("not started", update => update.GoTo(UpdateStep.NotStarted), w => w.AGetNew);
+        CheckAboutsUpdate("installed meanwhile", update => update.Installed = "0.9.1", w => w.AOpenNew);
+        CheckAboutsUpdate("could not check", update => update.Newest = null, w => w.AOpenPage);
+
+        void CheckAboutsUpdate(string what, Action<UpdateStandIn> to, Func<PjAbout, Button> shown)
+        {
+            using UpdateStandIn update = PjUpdates.StandIn();
+            to(update);
+            PjAbout w = new(_ => null, Path.GetTempPath(), () => true, new ReleaseNews(update.Update));
+            if (update.Update.Step == UpdateStep.None)
+            {
+                Task check = w.CheckNewAsync();
+                Assert.True(Sta.Until(() => check.IsCompleted));
+            }
+            Assert.Equal((Visibility.Visible, Visibility.Visible), (shown(w).Visibility, w.ANewRow.Visibility));
+            CheckNothingClipped(w, where + "About, " + what, scale, theme, workWidth, workHeight);
+            w.Close();
+        }
     }
 }

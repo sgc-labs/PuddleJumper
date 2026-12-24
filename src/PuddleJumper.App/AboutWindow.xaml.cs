@@ -23,7 +23,10 @@ public partial class AboutWindow : Window
     internal const string LegalText = "Copyright (C) 2026 SGC Labs contributors. This program comes with ABSOLUTELY NO WARRANTY. " +
         "This is free software, and you are welcome to redistribute it under the terms of the GNU General Public License, version 3 or later.";
 
-    /// <summary>The design caps the window at 59 words (section 10), so the fuller account is behind Learn more in the main window before the first start.</summary>
+    /// <summary>
+    /// The design caps the window's words (section 10), so the fuller account is behind Learn more in the main window before the first
+    /// start.
+    /// </summary>
     internal const string Sentence = "Lets people whose internet is censored connect through this PC.";
 
     /// <summary>The words of <see cref="Sentence"/> that stay on one line.</summary>
@@ -82,7 +85,7 @@ public partial class AboutWindow : Window
         _closing = closing.Token;
         _close = closing.Cancel;
         _updateChanged = (_, _) => ShowNewer();
-        UpdateNotice notice = new(News.Update, () => OpenDownloadPage());   // before the window's own handler: its words are the new ones when that is called
+        UpdateNotice notice = new(News.Update, OpenDownloadPage);   // before the window's own handler, which reads its words
         (_notice, _noticeDone) = (notice, notice.Dispose);
         News.Update.Changed += _updateChanged;
         ShowNewer();   // one found before the window was made
@@ -109,7 +112,8 @@ public partial class AboutWindow : Window
         AAnswers.Children.Clear();
         foreach (SafetyAnswers.Answer answer in answers)
         {
-            TextBlock question = DialogLook.Line(this, "Brand.Style.Text.Subtitle", answer.Question, top: AAnswers.Children.Count == 0 ? 4 : 12);
+            int top = AAnswers.Children.Count == 0 ? 4 : 12;
+            TextBlock question = DialogLook.Line(this, "Brand.Style.Text.Section", answer.Question, top);
             Heading.SetLevel(question, 2);
             _ = AAnswers.Children.Add(question);
             _ = AAnswers.Children.Add(DialogLook.Line(this, "Brand.Style.Text.Secondary", answer.Reply, top: 4));
@@ -245,25 +249,33 @@ public partial class AboutWindow : Window
     internal static ProcessStartInfo StartFor(string programDir, string file, string online)
     {
         string path = Path.Combine(programDir, file);
-        if (!File.Exists(path)) { return new ProcessStartInfo(online) { UseShellExecute = true }; }
+        if (!File.Exists(path)) { return Page(online); }
         ProcessStartInfo notepad = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "notepad.exe")) { UseShellExecute = false };
         notepad.ArgumentList.Add(path);
         return notepad;
     }
 
+    private static ProcessStartInfo Page(string address) => new(address) { UseShellExecute = true };
+
+    private void OpenPage(string address) => Open(Page(address), address);
+
+    /// <summary>A file that does not open has its page tried too, so what is said of the page is true.</summary>
     private void Open(ProcessStartInfo info, string online)
+    {
+        if (Opens(info) || (info.FileName != online && Opens(Page(online)))) { ShowResult(null); return; }
+        ShowResult(AProblem);   // shown before it is said: a screen reader does not see a hidden line
+        LiveRegion.Say(AProblem, DidNotOpenText + "\n" + online, always: true);   // on its own line an address does not break after its slashes
+        InView(AProblemRow);
+    }
+
+    private bool Opens(ProcessStartInfo info)
     {
         try
         {
             using Process? _ = _start(info);
-            ShowResult(null);
+            return true;
         }
-        catch (Exception e) when (e is Win32Exception or InvalidOperationException)
-        {
-            ShowResult(AProblem);   // shown before it is said: a screen reader does not see a hidden line
-            LiveRegion.Say(AProblem, DidNotOpenText + "\n" + online, always: true);   // the address has its own line, so it never breaks right after its two slashes
-            InView(AProblemRow);
-        }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException) { return false; }
     }
 
     /// <summary>With the address on a line of its own under it.</summary>
@@ -305,6 +317,19 @@ public partial class AboutWindow : Window
     {
         base.OnContentRendered(e);
         if (OpensWhatsNew) { OpenWhatsNew(); }
+        SayAsItOpens();
+    }
+
+    /// <summary>
+    /// An update that was going on, or had failed, before the window opened: said once, unless it has moved on and said so.
+    /// </summary>
+    private void SayAsItOpens()
+    {
+        if (_toldOfUpdate is not { } known) { return; }
+        LiveRegion.WhenOpened(ANewState, heard =>
+        {
+            if (heard && _toldOfUpdate == known) { LiveRegion.Announce(ANewState); }
+        });
     }
 
     /// <summary>What it came to is said beside the button, and nothing is ever thrown.</summary>
@@ -406,8 +431,11 @@ public partial class AboutWindow : Window
     /// <summary>What a screen reader says the button does when it opens the download page.</summary>
     internal const string GetVersionHelp = "Opens the download page in your browser.";
 
-    /// <summary>What a screen reader says of the button that updates: a newer version is out, and what comes after the press.</summary>
-    internal static string UpdateHelp(ReleaseVersion newer) => $"Version {newer} is out. Windows asks for your permission.";
+    /// <summary>What a screen reader says the button does when it updates: the main window's words.</summary>
+    internal const string UpdateHelp = "Downloads it, then opens setup.";
+
+    /// <summary>The same once the download has come.</summary>
+    internal const string InstallHelp = "Opens setup.";
 
     private readonly INotice _notice;   // the update in words, the same as the main window's
     private readonly Action _noticeDone;
@@ -420,22 +448,44 @@ public partial class AboutWindow : Window
     {
         UpdateStep step = News.Update.Step;
         ReleaseVersion? newer = step == UpdateStep.None ? null : News.Update.Version;
-        bool wasOnCheck = ACheckNew.IsKeyboardFocused || AOpenPage.IsKeyboardFocused || AOpenNew.IsKeyboardFocused, wasOnGet = AGetNew.IsKeyboardFocused;
+        bool wasOnCheck = ACheckNew.IsKeyboardFocused || AOpenPage.IsKeyboardFocused || AOpenNew.IsKeyboardFocused;
+        bool wasOnGet = AGetNew.IsKeyboardFocused, wasOnCancel = ACancel.IsKeyboardFocused;
         if (newer is not null)
         {
             AGetNew.Content = OnlyThePage ? GetVersionText(newer) : UpdateText(newer);
-            AutomationProperties.SetHelpText(AGetNew, OnlyThePage ? GetVersionHelp : UpdateHelp(newer));
+            AutomationProperties.SetHelpText(AGetNew, OnlyThePage ? GetVersionHelp : step == UpdateStep.Ready ? InstallHelp : UpdateHelp);
             AOpenPage.Visibility = AOpenNew.Visibility = Visibility.Collapsed;
         }
         AGetNew.IsEnabled = step is not (UpdateStep.Downloading or UpdateStep.SetupStarting or UpdateStep.SetupOpen);   // on its way already
         (newer is null ? ACheckNew : AGetNew).Visibility = Visibility.Visible;   // shown before it takes the focus, so it can
         (newer is null ? AGetNew : ACheckNew).Visibility = Visibility.Collapsed;
-        // one blue button in the window: the update while it can be pressed, else Close, which Enter presses in either case
-        AClose.SetResourceReference(StyleProperty, newer is not null && AGetNew.IsEnabled ? "Brand.Style.Button.Secondary" : "Brand.Style.Button.Primary");
-        ShowProgress(step);
-        if (newer is null) { if (wasOnGet) { _ = ACheckNew.Focus(); } }
-        else if (wasOnCheck) { _ = AGetNew.Focus(); }
-        else if (wasOnGet && !AGetNew.IsEnabled) { _ = AClose.Focus(); }
+        ShowCancel(step == UpdateStep.Downloading ? _notice.Words?.Second : null);
+        DressClose();
+        Button get = AGetNew.IsEnabled ? AGetNew : AClose;
+        if (newer is null) { if (wasOnGet || wasOnCancel) { _ = ACheckNew.Focus(); } }
+        else if (wasOnCheck || wasOnGet || (wasOnCancel && ACancel.Visibility != Visibility.Visible)) { _ = get.Focus(); }
+        ShowProgress(step);   // said last, as in SaveReportAsync
+    }
+
+    /// <summary>The notice's own Cancel, which passes over the second half of a double-click.</summary>
+    private void ShowCancel(NoticeLink? cancel)
+    {
+        ACancel.Visibility = cancel is null ? Visibility.Collapsed : Visibility.Visible;
+        if (cancel is null) { return; }
+        ACancel.Content = cancel.Label;
+        AutomationProperties.SetName(ACancel, cancel.Name);
+    }
+
+    private void OnCancel(object sender, RoutedEventArgs e)
+    {
+        if (News.Update.Step == UpdateStep.Downloading && _notice.Words?.Second is { } cancel) { _notice.Press(cancel); }
+    }
+
+    /// <summary>One blue button in the window (<c>DESIGN_SYSTEM.md</c> section 5): the one its state asks for, else Close.</summary>
+    private void DressClose()
+    {
+        bool updateLeads = AGetNew.Visibility == Visibility.Visible && AGetNew.IsEnabled;
+        ActionButton.Dress(AClose, removes: false, givesWay: updateLeads || AOpenNew.Visibility == Visibility.Visible);
     }
 
     /// <summary>How far the update is, under its button; nothing while it only waits for the press. A screen reader hears each step once, and no percentages.</summary>
@@ -444,8 +494,11 @@ public partial class AboutWindow : Window
         NoticeWords? words = step is UpdateStep.None or UpdateStep.Found or UpdateStep.PageOnly ? null : _notice.Words;
         if (words is null)
         {
-            if (_toldOfUpdate is not null || step != UpdateStep.None) { ANewState.Visibility = ANewRow.Visibility = Visibility.Collapsed; }   // a check's own answer stays
+            bool told = _toldOfUpdate is not null;
             _toldOfUpdate = null;
+            bool isAChecksAnswer = !told && step == UpdateStep.None;
+            if (!isAChecksAnswer) { ANewState.Visibility = ANewRow.Visibility = Visibility.Collapsed; }
+            if (told) { SayWhatBecameOfIt(step); }
             return;
         }
         if (words.News == _toldOfUpdate) { ANewState.Text = words.Text; return; }   // only the number is another
@@ -453,11 +506,17 @@ public partial class AboutWindow : Window
         ShowNewState(words.Text, step is UpdateStep.Stopped or UpdateStep.FailedCheck or UpdateStep.NoSpace or UpdateStep.NotStarted ? SummaryLevel.Problem : null);
     }
 
+    /// <summary>After an update that came to nothing: the check says why there is none now, and the button says what there is.</summary>
+    private void SayWhatBecameOfIt(UpdateStep step)
+    {
+        if (step == UpdateStep.None) { _ = CheckNewAsync(); }
+        else if (!AGetNew.IsKeyboardFocused) { LiveRegion.Announce(AGetNew); }
+    }
+
     /// <summary>When an installer replaced the app while it was open.</summary>
     internal Action OpenNewVersion { get; set; } = UpdatedWhileOpen.OpenNew;
 
-    /// <summary>Opens the fixed download page; the main window's own when it opens About.</summary>
-    internal Action OpenDownloadPage { get; init; } = MainWindow.OpenTheDownloadPage;
+    private void OpenDownloadPage() => OpenPage(RefusalFixes.DownloadPage);
 
     private readonly CancellationToken _closing;
     private readonly Action _close;
@@ -470,6 +529,7 @@ public partial class AboutWindow : Window
         if (!ACheckNew.IsEnabled) { return; }
         ACheckNew.IsEnabled = false;
         AOpenPage.Visibility = AOpenNew.Visibility = Visibility.Collapsed;
+        DressClose();
         ShowNewState(CheckingText, null);
         string said;
         try
@@ -498,6 +558,7 @@ public partial class AboutWindow : Window
         }
         bool openNew = said == UpdatedWhileOpen.Sentence;
         AOpenNew.Visibility = openNew ? Visibility.Visible : Visibility.Collapsed;   // before it takes the focus, so it can
+        DressClose();
         _ = FocusUnlessMoved(openNew ? AOpenNew : ACheckNew);   // the check was off while it asked
         ShowNewState(said, said switch { NewestText => SummaryLevel.Good, UpdatedWhileOpen.Sentence => SummaryLevel.Warning, _ => SummaryLevel.Problem });
         AOpenPage.Visibility = said is CouldNotCheckText or WithdrawnText ? Visibility.Visible : Visibility.Collapsed;
@@ -540,13 +601,13 @@ public partial class AboutWindow : Window
 
     internal void OnLicence(object sender, RoutedEventArgs e) => Open(StartFor(_programDir, "LICENSE", LicenceOnline), LicenceOnline);
 
-    internal void OnSource(object sender, RoutedEventArgs e) => Open(new ProcessStartInfo(SourceOnline) { UseShellExecute = true }, SourceOnline);
+    internal void OnSource(object sender, RoutedEventArgs e) => OpenPage(SourceOnline);
 
-    internal void OnReportProblem(object sender, RoutedEventArgs e) => Open(new ProcessStartInfo(ReportOnline) { UseShellExecute = true }, ReportOnline);
+    internal void OnReportProblem(object sender, RoutedEventArgs e) => OpenPage(ReportOnline);
 
-    internal void OnAllChanges(object sender, RoutedEventArgs e) => Open(new ProcessStartInfo(ChangesOnline) { UseShellExecute = true }, ChangesOnline);
+    internal void OnAllChanges(object sender, RoutedEventArgs e) => OpenPage(ChangesOnline);
 
-    internal void OnLegalFaq(object sender, RoutedEventArgs e) => Open(new ProcessStartInfo(SafetyAnswers.LegalFaq) { UseShellExecute = true }, SafetyAnswers.LegalFaq);
+    internal void OnLegalFaq(object sender, RoutedEventArgs e) => OpenPage(SafetyAnswers.LegalFaq);
 
     internal void OnNotices(object sender, RoutedEventArgs e) => Open(StartFor(_programDir, "THIRD-PARTY-NOTICES.md", NoticesOnline), NoticesOnline);
 }

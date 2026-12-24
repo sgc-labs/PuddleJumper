@@ -37,14 +37,18 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void WhereAStandardAccountsKeyboardStartsTheReasonIsSaid() => Sta.Run(() =>
+    public void AStandardAccountHearsWhyItsChoicesAreOffOnceAsSettingsOpens() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe());
         Assert.Equal(string.Empty, Help(w.ATheme));
         w.ForStandardAccount();
+        List<UIElement> said = [];
+        using IDisposable watch = Sgc.Shell.LiveRegion.Watch(said);
         Looks.ShowOutOfSight(w);
         Assert.Same(w.ATheme, Looks.Focused(w));
-        Assert.Equal(string.Join(" ", w.AStandardNote.Text.Split((char[])[(char)13, (char)10], StringSplitOptions.RemoveEmptyEntries)), Help(w.ATheme));
+        Assert.Equal(string.Empty, Help(w.ATheme));   // it is not about the theme, which this account can change
+        Assert.True(Sta.Until(() => said.Contains(w.AStandardNote)));
+        _ = Assert.Single(said, e => e == w.AStandardNote);
         Assert.Equal(string.Empty, Help(w.AKeepLogs));   // it has no button that deletes logs
         w.Close();
     });

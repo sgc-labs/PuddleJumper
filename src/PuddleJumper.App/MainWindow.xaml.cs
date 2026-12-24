@@ -808,7 +808,6 @@ public partial class MainWindow : Window
     /// <summary>The button of a state this version does not know: only a newer version can read it.</summary>
     internal Action OpenDownloadPage { get; set; } = OpenTheDownloadPage;
 
-    /// <summary>About's button for a newer version does the same.</summary>
     internal static void OpenTheDownloadPage()
     {
         if (TestOpenDownloadPage is { } fake) { fake(); return; }
@@ -964,7 +963,7 @@ public partial class MainWindow : Window
             _ = open.Activate();
             return;
         }
-        _about = new AboutWindow(News) { Owner = this, OpensWhatsNew = showNews, OpenDownloadPage = () => OpenDownloadPage() };
+        _about = new AboutWindow(News) { Owner = this, OpensWhatsNew = showNews };
         if (!_status.AccountCanApprove) { _about.ForStandardAccount(); }   // no answer may name a button this account does not have
         try { _ = ShowModal(_about); }
         finally { _about = null; }

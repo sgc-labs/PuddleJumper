@@ -120,7 +120,7 @@ public sealed class PjSafetyAnswersTests
         {
             (TextBlock question, TextBlock answer) = (lines[i * 2], lines[(i * 2) + 1]);
             Assert.Equal((SafetyAnswers.All[i].Question, SafetyAnswers.All[i].Reply), (question.Text, answer.Text));
-            Assert.Same(w.FindResource("Brand.Style.Text.Subtitle"), question.Style);
+            Assert.Same(w.FindResource("Brand.Style.Text.Section"), question.Style);
             Assert.Same(w.FindResource("Brand.Style.Text.Secondary"), answer.Style);
             Assert.Equal(2, Sgc.Shell.Design.Heading.GetLevel(question));   // a screen reader goes from question to question
         }

@@ -70,6 +70,12 @@ public sealed class PjAboutWindowTests
             Click(w.ASource);
             Assert.Equal(PjAbout.SourceOnline, started[4].FileName);
             w.Close();
+            // Notepad is missing or blocked: the page is what opens
+            PjAbout noNotepad = new(i => { started.Add(i); return i.UseShellExecute ? null : throw new Win32Exception(2); }, dir);
+            Click(noNotepad.ALicence);
+            Assert.Equal(PjAbout.LicenceOnline, started[^1].FileName);
+            Assert.Equal(Visibility.Collapsed, noNotepad.AProblem.Visibility);
+            noNotepad.Close();
         }
         finally { Directory.Delete(dir, recursive: true); }
     });
@@ -143,6 +149,27 @@ public sealed class PjAboutWindowTests
         System.Windows.Controls.WrapPanel links = Assert.IsType<System.Windows.Controls.WrapPanel>(print.Children[0]);   // wraps at large text, never off the edge
         Assert.Equal(new UIElement[] { w.ALicence, w.ASource, w.ANotices }, links.Children.Cast<UIElement>());
         w.Close();
+    });
+
+    [Fact]
+    public void ButtonsThatStandUnderEachOtherKeepEightBetweenTheirOutlines() => Sta.Run(() =>
+    {
+        const double Outline = 2;   // a link's outline stands this far inside its height
+        PjAbout w = About();
+        Looks.ShowOutOfSight(w);
+        w.ASmallPrint.IsExpanded = true;
+        foreach (FrameworkElement one in new[] { w.ALicence, w.AReport })
+        {
+            ((FrameworkElement)one.Parent).Width = 150;   // one on each line, as at large text
+        }
+        Looks.Settle(w);
+        Assert.Equal(8, Between(w.ALicence, w.ASource) + (2 * Outline), 0.5);
+        Assert.Equal(8, Between(w.ASource, w.ANotices) + (2 * Outline), 0.5);
+        Assert.Equal(8, Between(w.AReport, w.AReportProblem), 0.5);
+        w.Close();
+
+        double Between(FrameworkElement upper, FrameworkElement lower) =>
+            Looks.Placed(lower, w.AScroll).Top - Looks.Placed(upper, w.AScroll).Bottom;
     });
 
     // ---- the mark in motion: as Chappa'ai's About window does it ----
@@ -451,7 +478,7 @@ public sealed class PjAboutWindowTests
 
     private static IEnumerable<DependencyObject> Inside(DependencyObject part) => LogicalTreeHelper.GetChildren(part).OfType<DependencyObject>().SelectMany(c => Inside(c).Prepend(c));
 
-    /// <summary>With a part open the window scrolls: the banner's dark colour still reaches the edge, behind the bar.</summary>
+    /// <summary>With a part open the window scrolls: the banner's colour still reaches the edge, behind the bar.</summary>
     [Fact]
     public void TheBannerGoesOnBehindTheScrollBar() => Sta.Run(() =>
     {
@@ -620,7 +647,9 @@ public sealed class PjAboutWindowTests
         Looks.ShowOutOfSight(w);
         IntPtr handle = new System.Windows.Interop.WindowInteropHelper(w).Handle;
         (IntPtr Window, int Attribute, int Value, int Result)[] mine = [.. set.Where(s => s.Window == handle)];
-        Assert.NotEmpty(mine);
+        int[] colours = [Sgc.Shell.Design.BrandTitleBar.AttributeUseImmersiveDarkMode, Sgc.Shell.Design.BrandTitleBar.AttributeBorderColor,
+            Sgc.Shell.Design.BrandTitleBar.AttributeCaptionColor, Sgc.Shell.Design.BrandTitleBar.AttributeTextColor];
+        Assert.Equal(colours, mine.Select(s => s.Attribute).Distinct().Order());
         Assert.All(mine, s => Assert.Equal(0, s.Result));   // what Windows answered: S_OK for each, so the numbers are attributes it knows
         w.Close();
     });

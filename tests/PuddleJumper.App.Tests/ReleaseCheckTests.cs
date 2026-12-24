@@ -299,7 +299,12 @@ public sealed class ReleaseCheckTests
     // --- About's button ---
 
     private static PjAbout About(UpdateStandIn update, Action? open = null) =>
-        new(_ => null, Path.GetTempPath(), () => true, new ReleaseNews(update.Update)) { OpenDownloadPage = open ?? (() => { }) };
+        new(page =>
+        {
+            Assert.Equal(RefusalFixes.DownloadPage, page.FileName);
+            open?.Invoke();
+            return null;
+        }, Path.GetTempPath(), () => true, new ReleaseNews(update.Update));
 
     private static void PressCheck(PjAbout w)
     {
@@ -325,7 +330,7 @@ public sealed class ReleaseCheckTests
         PjAbout w = About(update, () => Assert.Fail("the page was opened"));
         PressCheck(w);
         Assert.Equal("Update to 0.9.2", w.AGetNew.Content);
-        Assert.Equal("Version 0.9.2 is out. Windows asks for your permission.", AutomationProperties.GetHelpText(w.AGetNew));
+        Assert.Equal("Downloads it, then opens setup.", AutomationProperties.GetHelpText(w.AGetNew));
         Assert.Equal(Visibility.Collapsed, w.ACheckNew.Visibility);
         Assert.Equal(Visibility.Collapsed, w.ANewState.Visibility);   // the button says it
         Assert.Equal(0, update.Downloads);   // finding it downloads nothing
@@ -364,6 +369,7 @@ public sealed class ReleaseCheckTests
         update.GoTo(UpdateStep.Ready);
         PjAbout w = About(update);
         Assert.Equal("Update to 0.9.1", w.AGetNew.Content);
+        Assert.Equal("Opens setup.", AutomationProperties.GetHelpText(w.AGetNew));
         Click(w.AGetNew);
         Assert.True(Sta.Until(() => update.Update.Step == UpdateStep.SetupOpen));
         Assert.Equal(1, update.Downloads);   // not downloaded again
@@ -414,14 +420,15 @@ public sealed class ReleaseCheckTests
         using UpdateStandIn update = PjUpdates.StandIn();
         PjAbout w = About(update);
         StackPanel actions = Assert.IsType<StackPanel>(w.AVersion.Parent);
-        Assert.Equal(new UIElement[] { w.AVersion, w.ACheckNew, w.AGetNew, w.AOpenPage, w.AOpenNew, w.ANewRow }, actions.Children.Cast<UIElement>());
+        UIElement[] inOrder = [w.AVersion, w.ACheckNew, w.AGetNew, w.AOpenPage, w.AOpenNew, w.ANewRow, w.ACancel];
+        Assert.Equal(inOrder, actions.Children.Cast<UIElement>());
         w.Close();
     });
 
     [Fact]
     public void TheMarkOnTheBandTakesTheBandsColours() => Sta.Run(() =>
     {
-        // the band is dark in every theme: the check's mark sits on it, the problem mark under it does not
+        // the band has its own colours: the check's mark sits on it, the problem mark under it does not
         using UpdateStandIn update = PjUpdates.StandIn();
         PjAbout w = About(update);
         Assert.Equal((true, false), (w.ANewMark.OnHeader, w.AProblemMark.OnHeader));
@@ -457,11 +464,14 @@ public sealed class ReleaseCheckTests
         using UpdateStandIn update = PjUpdates.StandIn();
         update.Installed = "0.9.1";
         PjAbout w = About(update);
+        Looks.ShowOutOfSight(w);
         int opened = 0;
         w.OpenNewVersion = () => opened++;
         PressCheck(w);
         Assert.Equal("A newer Puddle Jumper is installed. Open it to make changes.", w.ANewState.Text);
         Assert.Equal((Visibility.Visible, "Open the new version"), (w.AOpenNew.Visibility, w.AOpenNew.Content));
+        Assert.Same(w.FindResource("Brand.Style.Button.Header.Primary"), w.AOpenNew.Style);   // the one blue button is what this copy needs
+        Assert.Same(w.FindResource("Brand.Style.Button.Secondary"), w.AClose.Style);
         Assert.Equal(Visibility.Collapsed, w.AGetNew.Visibility);
         Assert.Equal(Visibility.Collapsed, w.AOpenPage.Visibility);
         Assert.Equal(0, opened);
@@ -470,6 +480,7 @@ public sealed class ReleaseCheckTests
         update.Newest = null;
         PressCheck(w);   // no other answer has it
         Assert.Equal((Visibility.Collapsed, Visibility.Visible), (w.AOpenNew.Visibility, w.AOpenPage.Visibility));
+        Assert.Same(w.FindResource("Brand.Style.Button.Primary"), w.AClose.Style);
         w.Close();
     });
 
@@ -520,17 +531,21 @@ public sealed class ReleaseCheckTests
         PjAbout w = About(update);
         Looks.ShowOutOfSight(w);
         FocusManager.SetFocusedElement(w, w.AGetNew);
-        List<UIElement> said = [];
-        using IDisposable watch = Sgc.Shell.LiveRegion.Watch(said);
-        List<string> texts = [];
-        update.Update.Changed += (_, _) => texts.Add(w.ANewState.Text);
+        List<(string Text, object Keyboard)> said = [];
+        using IDisposable watch = Sgc.Shell.LiveRegion.Watch(e =>
+        {
+            if (e == w.ANewState) { said.Add((w.ANewState.Text, FocusManager.GetFocusedElement(w))); }
+        });
         Click(w.AGetNew);
         Assert.True(Sta.Until(() => update.Downloads == 1));
-        Assert.Single(said, e => ReferenceEquals(e, w.ANewState));   // that it started
-        Assert.Same(w.AClose, FocusManager.GetFocusedElement(w));   // the pressed button is off, so the keyboard is on Close
-        update.GoTo(UpdateStep.Ready);
-        Assert.Contains("ready", w.ANewState.Text, StringComparison.Ordinal);
-        Assert.Equal(2, said.Count(e => ReferenceEquals(e, w.ANewState)));
+        // the pressed button is off, so the keyboard is on Close, and was before the sentence: the button said after it would cut it short
+        Assert.Equal(("Downloading version 0.9.1…", (object)w.AClose), Assert.Single(said));
+        update.Come(10);
+        update.Come(40);
+        Assert.EndsWith(" 40%", w.ANewState.Text, StringComparison.Ordinal);
+        _ = Assert.Single(said);
+        update.End(UpdateStep.Ready);
+        Assert.Equal(["Downloading version 0.9.1…", "Version 0.9.1 is ready to install."], said.Select(s => s.Text));
         w.Close();
     });
 
@@ -562,7 +577,7 @@ public sealed class ReleaseCheckTests
         Assert.Equal(Visibility.Collapsed, w.AGetNew.Visibility);
         Assert.Equal(Visibility.Visible, w.AOpenPage.Visibility);
         Assert.Equal("Open the download page", w.AOpenPage.Content);
-        Assert.Equal("Opens the download page in your browser.", AutomationProperties.GetHelpText(w.AOpenPage));
+        Assert.Equal("Opens in your browser.", AutomationProperties.GetHelpText(w.AOpenPage));
         Click(w.AOpenPage);
         Assert.Equal((1, 0), (opened, update.Downloads));
         (update.Newest, update.Answering) = ("0.9.0", Task.CompletedTask);

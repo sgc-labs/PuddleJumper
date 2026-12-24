@@ -68,7 +68,6 @@ public sealed class RealPcSeamTests
             Assert.Equal(UpdateAnswer.Unknown, about.News.Update.CheckAsync(CancellationToken.None).GetAwaiter().GetResult());
             Assert.True(ReleaseChoice.Read());
             settings.WriteReleaseChoice(false);
-            about.OpenDownloadPage();
             Assert.Null(main.Read(CancellationToken.None).GetAwaiter().GetResult());
             // the stand-in for the service's answer is one that has not come yet (a window's first moments on a PC that never set sharing up), until the window gives up waiting
             using CancellationTokenSource gaveUp = new();
