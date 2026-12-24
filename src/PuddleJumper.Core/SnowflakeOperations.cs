@@ -4,15 +4,15 @@ using Sgc.Core;
 
 namespace PuddleJumper.Core;
 
-/// <summary>The operations Puddle Jumper's elevated helper may do, on the real PC: the whole allowlist, and nothing else.</summary>
+/// <summary>The operations the elevated helper may do on the real PC: the whole allowlist, and nothing else.</summary>
 public static class SnowflakeOperations
 {
-    /// <summary>SHA-256 of the one sgc-snowflake.exe this version may install. Change it together with the program; a test checks it matches snowflake\SHA256SUMS.</summary>
+    /// <summary>The one sgc-snowflake.exe this version may install. Change it together with the program (snowflake\SHA256SUMS).</summary>
     public const string PinnedExeSha256 = "d118a64777049f7a9f67a662f47ed78187bb474ffbc7acdd96fa8039aa6fa74a";
 
     /// <summary>
-    /// SHA-256 of earlier programs that read the <c>PauseOnMetered</c> line. When the pin changes and the old program reads that line,
-    /// add the old pin here in the same commit, or a settings change would silently turn the pause off.
+    /// Earlier programs that read the <c>PauseOnMetered</c> line. When the pin changes and the old program reads that line, add the old pin here in the same commit, or a settings
+    /// change would silently turn the pause off.
     /// </summary>
     public static IReadOnlyList<string> EarlierMeteredExeSha256 { get; } =
     [
@@ -29,8 +29,8 @@ public static class SnowflakeOperations
     ];
 
     /// <summary>
-    /// SHA-256 of every sgc-snowflake.exe an earlier build shipped. Only these are called older ("a newer version is ready");
-    /// any other file that is not <see cref="PinnedExeSha256"/> is reported as a different version. Add the old pin here when the pin changes.
+    /// Every sgc-snowflake.exe an earlier build shipped. Only these are called older ("a newer version is ready"); any other file that is not <see cref="PinnedExeSha256"/> is a
+    /// different version. Add the old pin here when the pin changes.
     /// </summary>
     public static IReadOnlyList<string> EarlierExeSha256 { get; } =
     [
@@ -67,20 +67,17 @@ public static class SnowflakeOperations
     ];
 
     /// <summary>
-    /// SHA-256 pin for the bundled country lists (geoip and geoip6), read from the embedded manifest <c>assets\geoip\SHA256SUMS</c>, or null if none.
-    /// With no pin the bundled files are never used and the app says country counts are off.
-    /// Change the manifest, the lists and THIRD-PARTY-NOTICES.md together; <c>GeoIpShippingTests</c> checks it.
+    /// From the embedded manifest <c>assets\geoip\SHA256SUMS</c>, or null if none: the bundled country lists are never used then, and the app says country counts are off. Change
+    /// the manifest, the lists and THIRD-PARTY-NOTICES.md together.
     /// </summary>
     public static GeoIpPin? BundledGeoIpPin => GeoIpManifest.Bundled;
 
-    /// <summary>Where the program is installed, beside the app: <c>snowflake\sgc-snowflake.exe</c>.</summary>
     public static string InstalledExePath(string appFolder) => Path.Combine(appFolder, "snowflake", SnowflakeLayout.ExeName);
 
-    /// <summary>Where the country lists that come with the app are, beside the program: <c>snowflake\geoip</c> and <c>snowflake\geoip6</c>.</summary>
     public static (string V4, string V6) InstalledGeoIpPaths(string appFolder) =>
         (Path.Combine(appFolder, "snowflake", GeoIpLists.V4Name), Path.Combine(appFolder, "snowflake", GeoIpLists.V6Name));
 
-    /// <summary>The country lists for new and updated proxies: a tor relay's on this PC if present, else the bundled pair.</summary>
+    /// <summary>A tor relay's country lists on this PC if present, else the bundled pair.</summary>
     public static IGeoIpSource GeoIpSource(string appFolder, IPcInventory inventory)
     {
         AdminOnlyFileReader reader = new();
@@ -88,7 +85,7 @@ public static class SnowflakeOperations
         return new FirstGeoIpSource(new RelayGeoIpSource(inventory, reader), new PinnedGeoIpSource(reader, four, six, BundledGeoIpPin));
     }
 
-    /// <summary>The country lists the app ships, from the helper's own folder, and no others.</summary>
+    /// <summary>From the helper's own folder, and no others.</summary>
     internal static IGeoIpSource ShippedGeoIpSource(string appFolder)
     {
         (string four, string six) = InstalledGeoIpPaths(appFolder);
@@ -96,13 +93,10 @@ public static class SnowflakeOperations
     }
 
     /// <summary>
-    /// Putting sharing right (<see cref="SnowflakeInstall"/>) on the real PC's seams: for the setup program (<paramref name="byTheInstaller"/>),
-    /// and for the app's Start sharing behind Windows' prompt. Neither looks for a Tor relay's country lists: the lists are the ones the app
-    /// ships, in the helper's own folder. The setup program's run, which nobody approves, also opens no torrc and no other proxy's settings
-    /// (<see cref="RegistryOnlyInventory"/>), and never names a reader for sharing that is already there.
+    /// For the setup program, and for the app's Start sharing behind Windows' prompt. The country lists are the ones the app ships, never a Tor relay's. The setup program's run,
+    /// which nobody approves, also opens no torrc and no other proxy's settings (<see cref="RegistryOnlyInventory"/>), and never names a reader for sharing that is already there.
     /// </summary>
-    /// <param name="appFolder">The folder the helper runs from (its own, already checked admin-only).</param>
-    /// <param name="byTheInstaller">True for the run the setup program starts.</param>
+    /// <param name="appFolder">The folder the helper runs from, already checked admin-only.</param>
     public static SnowflakeInstall PutSharingRight(string appFolder, bool byTheInstaller)
     {
         WindowsServiceManager sc = new();
@@ -120,19 +114,17 @@ public static class SnowflakeOperations
     }
 
     /// <summary>
-    /// What the helper does when Windows Installer has installed or updated the app: sharing is put right and left as it was, or, set up for the first time, left
-    /// stopped (<see cref="PutSharingRight"/>, by the installer). Only <c>--ready-for-install</c> reaches it, never the pipe. The support log is written only if logs are
-    /// not turned off.
+    /// After Windows Installer has installed or updated the app: sharing is put right and left as it was, or left stopped when it is new. Only <c>--ready-for-install</c> reaches it,
+    /// never the pipe. The support log is written only if logs are not turned off.
     /// </summary>
     public static ElevatedInstallJob InstallReady { get; } = new(
         folder => PutSharingRight(folder, byTheInstaller: true),
         () => SnowflakeLogChoice.KeepingSafely(SnowflakeProxy.ConfPath));
 
     /// <summary>
-    /// What the helper does when Windows Installer removes the app: sharing is taken away whole (<see cref="SnowflakeRemove"/>),
-    /// with bounded waits so uninstall is not held up. This is the one place it is made, and only <c>--remove-for-uninstall</c> reaches it, never the pipe.
-    /// Nobody is asked and no account is named, so whose sharing it is is not asked either; only a proxy proved Puddle Jumper's is removed, and a service with no folder is left too.
-    /// The support log is written only if logs are not turned off.
+    /// When Windows Installer removes the app: sharing is taken away whole (<see cref="SnowflakeRemove"/>), with bounded waits so uninstall is not held up. Only
+    /// <c>--remove-for-uninstall</c> reaches it, never the pipe. Nobody is asked and no account is named, so whose sharing it is is not asked either; only a proxy proved Puddle
+    /// Jumper's is removed, and a service with no folder is left too. The support log is written only if logs are not turned off.
     /// </summary>
     public static ElevatedUninstallJob UninstallRemoval { get; } = new(
         delay => new SnowflakeRemove(new WindowsServiceManager(), new RegistryEventSources(), new ProxyFolder(delay), SnowflakeProxy.RootPath, delay: delay, limits: new WindowsSpeedLimits(), blocks: new WindowsHomeNetworkBlocks(), records: new RegistryServiceRecords(), saved: new ProxyKeptFile()),
@@ -141,35 +133,35 @@ public static class SnowflakeOperations
         startEntry: StartEntryName,
         personal: new PersonalValues(PersonalKeyPath, StartAtSignInName, CheckForNewVersionsName, VersionSeenName, StartedSharingName, ThemeName, KeepOnTopName));
 
-    /// <summary>Name of Puddle Jumper's value in the user's Run key. The app writes it; the installer's removal deletes it.</summary>
+    /// <summary>The value in the user's Run key. The app writes it; the installer's removal deletes it.</summary>
     public const string StartEntryName = "PuddleJumper";
 
     /// <summary>
-    /// The key, under a person's own part of the registry, that keeps what they chose. The app writes the values named below; a removal by the installer takes them away
-    /// (sgc-shared's <see cref="PersonalValues"/>), from the accounts signed in at the time. A value added here must be in <see cref="UninstallRemoval"/> too.
+    /// The key, under a person's own part of the registry, that keeps what they chose. A removal by the installer takes the values away (sgc-shared's <see cref="PersonalValues"/>),
+    /// from the accounts signed in at the time: a value added here must be in <see cref="UninstallRemoval"/> too.
     /// </summary>
     public const string PersonalKeyPath = @"Software\SGC Labs\Puddle Jumper";
 
-    /// <summary>The value in <see cref="PersonalKeyPath"/> for the windows' theme: 1 light, 2 dark, absent for Windows' own.</summary>
+    /// <summary>1 light, 2 dark, absent for Windows' own.</summary>
     public const string ThemeName = "Theme";
 
-    /// <summary>The value in <see cref="PersonalKeyPath"/> that, at 1, keeps the windows in front of other apps' windows.</summary>
+    /// <summary>1 keeps the windows in front of other apps' windows.</summary>
     public const string KeepOnTopName = "KeepOnTop";
 
-    /// <summary>The value that keeps whether the person wants Puddle Jumper to open when they sign in: 1 on, 0 off, none until they choose.</summary>
+    /// <summary>1 on, 0 off, none until the person chooses.</summary>
     public const string StartAtSignInName = "StartAtSignIn";
 
-    /// <summary>The value that, at 0, turns the check for new versions off.</summary>
+    /// <summary>0 turns the check off.</summary>
     public const string CheckForNewVersionsName = "CheckForNewVersions";
 
-    /// <summary>The value that keeps the last version of Puddle Jumper the person has seen started, such as 0.9.2, to tell a start after an update from a new install.</summary>
+    /// <summary>The last version the person has seen started, such as 0.9.2: it tells a start after an update from a new install.</summary>
     public const string VersionSeenName = "VersionSeen";
 
-    /// <summary>The value that, at 1, says that this account has started or stopped sharing before, so what sharing means is no longer the first thing said.</summary>
+    /// <summary>1 once this account has started or stopped sharing: what sharing means is then no longer the first thing said.</summary>
     public const string StartedSharingName = "StartedSharing";
 
-    /// <summary>What the app may ask the helper for, keyed by operation name: putting sharing right (Start sharing), a change of settings, and the country lists. Removal is not on it.</summary>
-    /// <param name="appFolder">The folder the helper runs from (its own, already checked admin-only).</param>
+    /// <summary>What the app may ask the helper for, by operation name. Removal is not on it.</summary>
+    /// <param name="appFolder">The folder the helper runs from, already checked admin-only.</param>
     public static IReadOnlyDictionary<string, IElevatedOperation> Allowlist(string appFolder)
     {
         WindowsServiceManager sc = new();

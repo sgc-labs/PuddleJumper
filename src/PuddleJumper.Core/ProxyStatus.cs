@@ -5,80 +5,67 @@ namespace PuddleJumper.Core;
 /// <summary>What the window and the tray both show for the proxy at one moment.</summary>
 public sealed record ProxyView(SnowflakeReading? Reading, SnowflakeSummary Summary, ControlAction Action, DateTimeOffset Taken)
 {
-    /// <summary>This account has never started sharing, so its Start belongs in the window, which asks about Tor first: the tray offers none.</summary>
+    /// <summary>This account has never started sharing: its Start belongs in the window, which asks about Tor first.</summary>
     public bool StartsInWindow { get; init; }
 
-    /// <summary>The hourly numbers, where sharing is on and its folder is closed to this account; otherwise null.</summary>
+    /// <summary>The hourly numbers, where sharing is on and its folder is closed to this account; else null.</summary>
     public SharedNumbers? Shared { get; init; }
 
-    /// <summary>The two figures to show, or null when nothing is known to show.</summary>
     public IReadOnlyList<SnowflakeSummary.Figure>? Figures => Reading is { } reading ? SnowflakeSummary.Figures(reading) : Shared is { } shared ? SnowflakeSummary.Figures(shared) : null;
 
-    /// <summary>The same, but none before the first Start or after a lost count: the zeros would say that nobody had connected.</summary>
+    /// <summary>None before the first Start or after a lost count: the zeros would say that nobody had connected.</summary>
     public IReadOnlyList<SnowflakeSummary.Figure>? Counted => Summary.IsFirstStart || Summary.IsCountLost ? null : Figures;
 }
 
-/// <summary>
-/// Keeps what the app knows about the proxy between readings, so the window and the tray agree.
-/// It covers a just-accepted Start, no proxy set up, one missed poll, and the first minutes after launch. Used from the UI thread.
-/// </summary>
+/// <summary>What the app knows about the proxy between readings, so the window and the tray agree. Used from the UI thread.</summary>
 public sealed class ProxyStatus
 {
     private static readonly TimeSpan StartGrace = TimeSpan.FromSeconds(30);
 
     /// <summary>
-    /// How long after an accepted Start that no answer still means "starting up", while Windows says the service is starting or running.
-    /// A service that was already starting (Windows started it itself, or Start got error 1056) can take longer than the normal grace to answer,
-    /// and "Did not stay on" would then be wrong. If Windows says it is stopped, the normal grace applies at the next answer.
-    /// The tray asks Windows whether the service exists or is up, and says it stopped only for one said to be up.
-    /// It shares what the open window learned, so both wait the same. No button is offered while waiting, since nothing is known to be wrong yet.
+    /// How long no answer still means "starting up" after an accepted Start, while Windows says the service is starting or running. One that was already starting (Windows
+    /// started it itself, or Start got error 1056) can take longer than the normal grace, and "Did not stay on" would then be wrong. If Windows says it is stopped, the normal
+    /// grace applies.
     /// </summary>
     public static readonly TimeSpan StartPatience = TimeSpan.FromMinutes(3);
 
     /// <summary>
-    /// How long after Puddle Jumper starts that no answer means "checking" and not "not running".
-    /// The Sharing service can start a minute or two after Windows, and the app can start at sign-in. Measured by the clock, not by poll count, because the tray and window poll at different rates.
+    /// How long no answer means "checking" and not "not running" after Puddle Jumper starts: the service can start a minute or two after Windows, and the app at sign-in. By the
+    /// clock, not by poll count, because the tray and window poll at different rates.
     /// </summary>
     public static readonly TimeSpan SignInGrace = TimeSpan.FromMinutes(3);
 
-    /// <summary>
-    /// How long an open window waits after launch before it stops saying "Checking" and offers Start sharing.
-    /// Someone who opened the window by hand should not wait minutes with nothing to press; the tray keeps the longer grace.
-    /// </summary>
+    /// <summary>The same for an open window: someone who opened it by hand should not wait minutes with nothing to press.</summary>
     public static readonly TimeSpan WindowPatience = TimeSpan.FromSeconds(15);
 
-    /// <summary>
-    /// Whether this Windows account can approve administrator actions. False only for a standard account, which gets no button that could only refuse.
-    /// </summary>
+    /// <summary>False only for a standard account, which gets no button that could only refuse.</summary>
     public bool AccountCanApprove { get; init; } = true;
 
     /// <summary>
-    /// Whether this Windows account can become the one that sees the numbers and settings, where none does: an administrator who approves with this same account.
-    /// Not under Windows' administrator protection, where the account that approves is another one.
+    /// Whether this account can become the one that sees the numbers and settings, where none does. Not under Windows' administrator protection, where the account that approves
+    /// is another one.
     /// </summary>
     public bool AccountCanBeNamed { get; init; }
 
     /// <summary>
-    /// Whether Windows lets this account start and stop sharing, asked only when such a button would be shown. The setup program lets everyone signed in at the PC;
-    /// sharing an earlier version set up lets only the account that did, until it is updated.
+    /// Asked only when a Start or Stop button would be shown. The setup program lets everyone signed in at the PC; sharing an earlier version set up lets only the account that
+    /// did, until it is updated.
     /// </summary>
     public Func<bool> MayControl { get; init; } = () => true;
 
-    /// <summary>Whether this Windows account has started or stopped sharing before. Until then a stop that says no time is <see cref="SnowflakeSummary.ReadyToStart"/>.</summary>
+    /// <summary>Whether this account has started or stopped sharing before. Until then a stop that says no time is <see cref="SnowflakeSummary.ReadyToStart"/>.</summary>
     public Func<bool> HasShared { get; init; } = () => true;
 
-    /// <summary>
-    /// Whether this Windows account has started sharing before. Until then a Start asks about Tor first. An account that only stopped sharing has not been asked.
-    /// </summary>
+    /// <summary>Whether this account has started sharing before. Until then a Start asks about Tor first: an account that only stopped sharing has not been asked.</summary>
     public Func<bool> HasStarted { get => _hasStarted ?? HasShared; init => _hasStarted = value; }
 
-    /// <summary>Remembers <see cref="HasStarted"/> for this Windows account: called when Windows has taken its Start.</summary>
+    /// <summary>Called when Windows has taken this account's Start.</summary>
     public Action RememberStarted { get; init; } = () => { };
 
-    /// <summary>Remembers <see cref="HasShared"/> for this Windows account: called when Windows has taken its Stop.</summary>
+    /// <summary>Called when Windows has taken this account's Stop.</summary>
     public Action RememberStopped { get; init; } = () => { };
 
-    /// <summary>Looks at this PC while sharing is on, for the notices about it; null to say nothing of it.</summary>
+    /// <summary>For the notices about this PC while sharing is on; null for none.</summary>
     public PcWatch? Pc { get; init; }
 
     private readonly Func<bool>? _hasStarted;
@@ -92,11 +79,11 @@ public sealed class ProxyStatus
     private SharingProgramState _program = SharingProgramState.Unknown;
     private ServiceDetails _details = ServiceDetails.None;
     private bool _programBlocked;
-    private bool _securityOpened;   // Windows Security was opened from the app since then
+    private bool _securityOpened;
     private bool _stopped;
     private bool _startsSoon;
     private bool _serviceUp;
-    private bool _changing;   // up only in that it is not stopped: between states, so not yet (or no longer) on
+    private bool _changing;   // between states: not stopped, but not yet (or no longer) on
     private bool _paused;     // up, and stopped: by a person, or until one looks at what was lost
     private bool _didNotStart;   // the sharing program did not take the last Start
     private bool _windowShowsWhatWindowsSaid;   // a stopped or a paused service, from Windows and not from a reading
@@ -105,24 +92,20 @@ public sealed class ProxyStatus
     private bool _everRead;
     private int _misses;
 
-    /// <summary>Raised when a new view is worked out (by <see cref="Observe"/> or <see cref="Show"/>).</summary>
+    /// <summary>Raised when a new view is worked out.</summary>
     public event Action<ProxyView>? Changed;
 
-    /// <summary>The latest view, or null before the first.</summary>
     public ProxyView? Current { get; private set; }
 
     /// <summary>
-    /// A poll's answer. Null when what is shown should stay: it is the first miss after a good reading, or nothing has answered yet and Puddle Jumper started less than
-    /// <see cref="SignInGrace"/> ago (still checking, unless Start was pressed, nothing is set up, or Windows says the service is stopped: those already know what they are
-    /// waiting for). A window that is open (<paramref name="forWindow"/>) is also told, after <see cref="WindowPatience"/>, that sharing is not ready yet, with Start
-    /// sharing; that view is the window's alone (it is not <see cref="Current"/> and does not raise <see cref="Changed"/>), so the tray keeps its own "Checking" until the grace is over.
-    /// While Windows says the service is up there is nothing to start, so it says to wait a minute and has no button.
-    /// A "Not running" that was shown because Windows said the service is stopped does not stay once Windows says otherwise (a service set to start after Windows does reads as stopped
-    /// until its delay is over): the grace's own view takes its place at the next answer.
+    /// A poll's answer. Null when what is shown should stay: the first miss after a good reading, or no answer yet within <see cref="SignInGrace"/> of the start. After
+    /// <see cref="WindowPatience"/> an open window (<paramref name="forWindow"/>) is told that sharing is not ready yet, with Start sharing; that view is the window's alone (it is
+    /// not <see cref="Current"/> and does not raise <see cref="Changed"/>), so the tray keeps its "Checking". A "Not running" that Windows' "stopped" gave does not stay once Windows
+    /// says otherwise: a service set to start after Windows reads as stopped until its delay is over.
     /// </summary>
     public ProxyView? Observe(SnowflakeReading? reading, DateTimeOffset now, bool forWindow = false)
     {
-        _began ??= now;   // the first thing the app does is the start of the clock
+        _began ??= now;
         if (reading is null && _shownReading && _misses < 1)
         {
             _misses++;
@@ -138,7 +121,7 @@ public sealed class ProxyStatus
             if (wasSaid && !forWindow) { return ShowLooking(now); }   // the tray's "Not running" or "Paused" was for a service that is so no longer
             if (forWindow && now - _began.Value >= WindowPatience)
             {
-                // Windows says it is up: Start has nothing to do (and the tray offers none), so the window only asks for a minute.
+                // Windows says it is up, so there is nothing to start: the window only asks for a minute.
                 return _serviceUp
                     ? Offered(null, SnowflakeSummary.NotAnsweringYet.WithoutTheButtons(), ControlAction.None, now)
                     : Offered(null, SnowflakeSummary.NotAnsweringYet, ControlAction.Start, now);
@@ -148,7 +131,7 @@ public sealed class ProxyStatus
         _misses = 0;
         _shownReading = reading is not null;
         _everRead |= reading is not null;
-        // Windows says stopped and nothing was pressed: show "Not running". In the first minutes the text adds that sharing may still start by itself.
+        // In the first minutes the text adds that sharing may still start by itself.
         bool stoppedView = reading is null && _stopped && unpressed;
         bool said = stoppedView || (reading is null && _paused);
         if (forWindow) { _windowShowsWhatWindowsSaid = said; } else { _trayShowsWhatWindowsSaid = said; }
@@ -160,19 +143,18 @@ public sealed class ProxyStatus
 
     private ProxyView ShowCore(SnowflakeReading? reading, DateTimeOffset now, bool mayStartByItself, bool startsSoon = false)
     {
-        // A reading of the stop a press is ending is older than the press.
+        // Older than the press.
         bool before = _pressing && reading is { State: ProxyState.PausedByUser or ProxyState.PausedForLostTotals };
-        // Starting up during the grace after an accepted Start, and for StartPatience while Windows says the service is up.
         // A press Windows has not answered yet also counts: earlier answers were about a service nobody had asked to start.
         bool starting = before || (reading is null
             && (_pressing || (!_paused && now - _startPressed < StartGrace) || (_startPressed > DateTimeOffset.MinValue && _serviceUp && !_details.Closed && !_paused && now - _startPressed < StartPatience)));
-        // Started, accepted, and still no answer once the grace is over: it did not stay on (unless Windows says it is up: "silent", below).
+        // Unless Windows says it is up: "silent", below.
         bool gone = reading is null && !starting && _startPressed > DateTimeOffset.MinValue;
         if (reading is { State: not ProxyState.PausedByUser } && !before) { _didNotStart = false; }
         if (reading is not null && !before)
         {
             _startPressed = DateTimeOffset.MinValue;
-            _pressing = false;   // it answered: what the press comes to no longer changes what is shown
+            _pressing = false;   // what the press comes to no longer changes what is shown
             _pressesWaiting = 0;
             _beforePress = null;
             _notInstalled = false;
@@ -187,21 +169,20 @@ public sealed class ProxyStatus
             _trayShowsWhatWindowsSaid = false;
         }
         bool notSetUp = reading is null && _notInstalled;
-        // The service is there with no folder or no settings it can read, Windows put it back without its identity, or its program's replacement was cut short: it cannot run as it is.
+        // No folder or no settings the service can read, put back by Windows without its identity, or its program's replacement cut short: it cannot run as it is.
         bool damaged = reading is null && (IsLeftBehind || (_stopped && (_details.SettingsDamaged || _details.NoIdentity || _program == SharingProgramState.NeedsRepair))) && !notSetUp && !starting;
-        // The service's program is gone: nothing can start until it is put back, so say and offer that before a press outcome.
+        // Nothing can start until the program is put back, so this comes before a press outcome.
         bool missing = reading is null && IsProgramMissing && !notSetUp && !starting && !damaged;
         bool off = reading is null && _stopped && _details.SwitchedOff && !notSetUp && !starting && !damaged && !missing;
-        // An antivirus would not let it run: allowing it is the fix, offered until a reading, an accepted Start or Check again. A program that is gone
-        // outranks it: putting it back comes first.
+        // Offered until a reading, an accepted Start or Check again. A program that is gone comes first: it has to be put back.
         bool blocked = reading is null && _programBlocked && !notSetUp && !starting && !damaged && !missing && !off;
-        // A person stopped it: Windows says so without the page, and a service that is not running yet has the stop on file.
+        // Windows says so without the page, and a service that is not running yet has the stop on file.
         bool paused = reading is null && (_paused || (_stopped && _details.Stop is { There: true })) && !starting && !notSetUp && !damaged && !missing && !off && !blocked;
-        // The service is up but the page does not answer: not "Not running", and Start would not help. Whether it shares is unknown.
+        // Not "Not running", and Start would not help. Whether it shares is unknown.
         bool silent = reading is null && _serviceUp && !_changing && !paused && !starting && !notSetUp && !damaged && !missing && !blocked;
-        // Windows starts it shortly, and whether it then shares cannot be seen from this account: nothing is claimed.
+        // Whether it then shares cannot be seen from this account: nothing is claimed.
         bool unseen = reading is null && startsSoon && _details.Closed && !paused && !starting && !notSetUp && !damaged && !missing && !off && !blocked;
-        // The sharing program did not take the last Start. Where the reason is known, the stop's own words say it.
+        // Where the reason is known, the stop's own words say it.
         bool refused = _didNotStart && !starting && (paused || reading is { State: ProxyState.PausedByUser }) && (reading?.Stop ?? _details.Stop) is not { SettingsReset: true };
         SnowflakeSummary summary = notSetUp ? SnowflakeSummary.ReadyToStart
             : starting ? SnowflakeSummary.StartingUp
@@ -221,7 +202,7 @@ public sealed class ProxyStatus
             : SnowflakeSummary.Of(reading, now);
         // After a settings reset nothing but a save lets sharing start again, whichever account asks.
         bool reset = summary.Headline == SnowflakeSummary.SettingsWereReset.Headline;
-        // A silent service may still be sharing, so Stop stays on offer: it is never wrong, and it is the one way to be sure it is not sharing.
+        // A silent service may still be sharing. Stop is never wrong, and the one way to be sure that it is not.
         ControlAction action = starting || unseen ? ControlAction.None
             : notSetUp || damaged || off ? ControlAction.PutRight
             : missing ? (_program == SharingProgramState.NoCopy ? ControlAction.GetUpdate : ControlAction.PutRight)
@@ -232,11 +213,11 @@ public sealed class ProxyStatus
             : SnowflakeServiceControl.ActionFor(reading);
         ProxyView view = Offered(reading, summary, action, now);
         bool settingsAsk = AccountCanBeNamed && !_settingsRefused && _details is { Closed: true, NobodyNamed: true } && !notSetUp && !damaged && !missing && !off;   // where something has to be put right, Start sharing comes first
-        // After a reset any administrator may open Settings and save, so it is there whoever is named for sharing.
+        // After a reset any administrator may open Settings and save, whoever is named for sharing.
         if (reading is null && (notSetUp || damaged || _details.Closed) && !unseen && view.Action != ControlAction.OpenSettings) { view = view with { Summary = view.Summary with { HasNoSharingHere = true, SettingsAskFirst = settingsAsk } }; }   // last: the words for this account are found by the state's own summary
         if (_details.NoPlaceForNumbers && view.Summary.More == SnowflakeSummary.HourlyMore) { view = view with { Summary = view.Summary with { More = SnowflakeSummary.NeverNumbersMore } }; }
         if (view.Summary is { SettingsAskFirst: true, More: SnowflakeSummary.HourlyMore or SnowflakeSummary.NeverNumbersMore }) { view = view with { Summary = view.Summary with { More = SnowflakeSummary.OpenSettingsMore } }; }
-        // The hourly numbers, only while sharing is on: a stop would leave them standing for an hour or two and then take them away.
+        // Only while sharing is on: a stop would leave them standing for an hour or two and then take them away.
         if (silent && _details is { Closed: true, Numbers: { } numbers }) { view = view with { Shared = numbers, Summary = SnowflakeSummary.WithNumbers(view.Summary, numbers) }; }
         if (view.Action is ControlAction.Start or ControlAction.PutRight && !HasStarted()) { view = view with { StartsInWindow = true }; }
         bool sharing = !before && (reading is { State: ProxyState.Running } || (silent && _details.Closed));
@@ -246,7 +227,7 @@ public sealed class ProxyStatus
         return view;
     }
 
-    /// <summary>A stop as this account gets it: one that says no time, on an account that never shared, is the setup program's own, before the first Start.</summary>
+    /// <summary>A stop that says no time, on an account that never shared, is the setup program's own, before the first Start.</summary>
     private SnowflakeSummary StoppedOrNew(StopFound? stop) =>
         stop is { SettingsReset: true } && !HasShared() ? SnowflakeSummary.SettingsWereReset with { More = SnowflakeSummary.SettingsWereReset.More + "\r\n\r\n" + SnowflakeSummary.FirstStartLine + "\r\n\r\n" + SnowflakeSummary.FirstStartMore } :   // nor is what sharing means left out
         stop is { TotalsLost: true } && !HasShared() ? SnowflakeSummary.TotalsWereLost with { More = SnowflakeSummary.TotalsWereLost.More + "\r\n\r\n" + SnowflakeSummary.FirstStartLine + "\r\n\r\n" + SnowflakeSummary.FirstStartMore } :
@@ -255,9 +236,9 @@ public sealed class ProxyStatus
         : StopLasts is null ? SnowflakeSummary.StoppedForNow : SnowflakeSummary.StoppedUntilARestart;
 
     /// <summary>
-    /// Whether the sharing program in use keeps a stop through a restart: no for an earlier version's, null where that is not known. Where a look
-    /// cannot tell, an account that may start and stop sharing is taken to have the program that keeps a stop, since everyone signed in may only once that is in use; one that may not is
-    /// told nothing about it. The account an earlier version was set up for may too, but it can read the folder, so a look tells it.
+    /// Whether the sharing program in use keeps a stop through a restart: no for an earlier version's, null where that is not known. Where a look cannot tell, an account that may
+    /// start and stop sharing is taken to have the program that keeps it, since everyone signed in may only once that is in use. The account an earlier version was set up for may
+    /// too, but it can read the folder, so a look tells it.
     /// </summary>
     private bool? StopLasts => _program switch
     {
@@ -267,9 +248,9 @@ public sealed class ProxyStatus
     };
 
     /// <summary>
-    /// The view as this account gets it. A standard account is not offered what needs an administrator, nor any account Start or Stop without Windows' right to them; the text says
-    /// what happens instead. For an administrator Start becomes <see cref="ControlAction.PutRight"/> where a plain start would leave something as it should not stay: an earlier
-    /// sharing program in place, its folder open to others, or no right for this account. That no account may read the numbers is no reason to ask: sharing works without them.
+    /// The view as this account gets it: nothing that needs an administrator for a standard one, no Start or Stop without Windows' right to them. For an administrator Start becomes
+    /// <see cref="ControlAction.PutRight"/> where a plain start would leave an earlier sharing program in place, its folder open to others, or no right for this account. That no
+    /// account may read the numbers is no reason to ask: sharing works without them.
     /// </summary>
     private ProxyView Offered(SnowflakeReading? reading, SnowflakeSummary summary, ControlAction action, DateTimeOffset now)
     {
@@ -287,10 +268,7 @@ public sealed class ProxyStatus
         return new(reading, summary, action, now);
     }
 
-    /// <summary>
-    /// The view before the first reading: "checking", with nothing offered, so the tray never says "not running" about something not yet asked.
-    /// The first answer replaces it, or the first miss after <see cref="SignInGrace"/> (at once if Start was pressed or nothing is set up).
-    /// </summary>
+    /// <summary>"Checking", with nothing offered, so the tray never says "not running" about something not yet asked.</summary>
     public ProxyView ShowLooking(DateTimeOffset now)
     {
         _began ??= now;
@@ -301,14 +279,11 @@ public sealed class ProxyStatus
     }
 
     /// <summary>
-    /// Start was pressed and Windows has not answered yet: show "Starting up" with nothing offered, so neither window nor tray says "Not running".
-    /// <see cref="NoteStartAccepted"/> or <see cref="NoteStartNotAccepted"/> ends it.
+    /// "Starting up", with nothing offered, until <see cref="NoteStartAccepted"/> or <see cref="NoteStartNotAccepted"/>: neither window nor tray says "Not running" meanwhile.
     /// </summary>
-    /// <returns>The "Starting up" view, which is also <see cref="Current"/>.</returns>
     public ProxyView NoteStartPressed(DateTimeOffset at)
     {
-        // The tray and the window have separate Start buttons, so two presses can overlap.
-        // Keep the view from before the first press, and do not let the second's "not taken" end the first's "Starting up".
+        // The tray and the window have separate Start buttons, so two presses can overlap: the second's "not taken" must not end the first's "Starting up".
         _pressesWaiting++;
         _didNotStart = false;
         if (_pressing) { return Current!; }
@@ -318,13 +293,12 @@ public sealed class ProxyStatus
     }
 
     /// <summary>
-    /// Windows did not accept a Start press. Once no other press is waiting, the view from before the presses is shown again and <see cref="Changed"/> is raised.
-    /// Does nothing if no press is under way or the proxy answered meanwhile.
+    /// Once no other press is waiting, the view from before the presses is shown again. Nothing happens if no press is under way or the proxy answered meanwhile.
     /// </summary>
     public void NoteStartNotAccepted()
     {
         if (!_pressing) { return; }
-        if (--_pressesWaiting > 0) { return; }   // another press is still waiting: it is still "Starting up" until that one is answered
+        if (--_pressesWaiting > 0) { return; }
         _pressing = false;
         ProxyView? before = _beforePress;
         _beforePress = null;
@@ -334,10 +308,9 @@ public sealed class ProxyStatus
     }
 
     /// <summary>
-    /// Windows took a Start press and the sharing program did not (<see cref="ControlResult.DidNotStart"/>): said until the next press, or until the service does something
-    /// else. Call it after <see cref="NoteStartNotAccepted"/>. Nothing changes while another press is still waiting.
+    /// Windows took the press and the sharing program did not (<see cref="ControlResult.DidNotStart"/>). Said until the next press, or until the service does something else. Call it
+    /// after <see cref="NoteStartNotAccepted"/>. Nothing changes while another press is still waiting.
     /// </summary>
-    /// <returns>What to show.</returns>
     public ProxyView? NoteDidNotStart(DateTimeOffset at)
     {
         if (_pressing) { return Current; }
@@ -347,22 +320,21 @@ public sealed class ProxyStatus
         return ShowCore(stopped, at, mayStartByItself: false);
     }
 
-    /// <summary>True while a Start press is waiting for Windows' answer (so it is "Starting up"), including another press when one was just turned away.</summary>
+    /// <summary>Also for another press when one was just turned away.</summary>
     public bool IsStartWaiting => _pressing;
 
-    /// <summary>How many Start presses Windows has accepted: what was learned about the service before the latest one is out of date.</summary>
+    /// <summary>What was learned about the service before the latest accepted Start is out of date.</summary>
     public int StartsAccepted { get; private set; }
 
-    /// <summary>True while Windows has said the service is up (starting, running or paused) and nothing has answered or been pressed since.</summary>
+    /// <summary>Windows has said the service is up (starting, running or paused) and nothing has answered or been pressed since.</summary>
     public bool IsServiceUp => _serviceUp;
 
-    /// <summary>Whether the settings were reset and nobody has saved them since, as the last look found it: nothing is shared before that.</summary>
+    /// <summary>The settings were reset and nobody has saved them since, as the last look found it: nothing is shared before that.</summary>
     public bool WaitsForSettings => _details.Stop is { SettingsReset: true };
 
-    /// <summary>Whether <paramref name="now"/> is still within <see cref="SignInGrace"/> of the first thing this was told or asked.</summary>
+    /// <summary>Within <see cref="SignInGrace"/> of the first thing this was told or asked.</summary>
     public bool InSignInGrace(DateTimeOffset now) => _began is not { } began || now - began < SignInGrace;
 
-    /// <summary>Starting was accepted at this time.</summary>
     public void NoteStartAccepted(DateTimeOffset at)
     {
         RememberStarted();
@@ -379,10 +351,10 @@ public sealed class ProxyStatus
         _startsSoon = false;
         _paused = false;
         _details = _details with { SwitchedOff = false, StartsSoon = false, Stop = null };
-        _serviceUp = false;   // what Windows said before the press is no longer news: only an answer after it says whether the service is up
+        _serviceUp = false;   // only an answer after the press says whether the service is up
     }
 
-    /// <summary>Windows says there is no proxy on this PC: until a reading arrives, nothing is offered to start.</summary>
+    /// <summary>Until a reading arrives or Start is accepted.</summary>
     public void NoteNotInstalled()
     {
         _notInstalled = true;
@@ -391,8 +363,7 @@ public sealed class ProxyStatus
     }
 
     /// <summary>
-    /// What more is known of a service that is there (<see cref="SnowflakeServiceControl.DetailsAsync"/>), told before its state is (<see cref="NoteStopped"/>,
-    /// <see cref="NotePaused"/>, <see cref="NoteChanging"/>). A reading ends it.
+    /// What more is known of a service that is there (<see cref="SnowflakeServiceControl.DetailsAsync"/>). Call it before the service's state is noted. A reading ends it.
     /// </summary>
     public void NoteDetails(ServiceDetails details)
     {
@@ -404,20 +375,20 @@ public sealed class ProxyStatus
     private bool _settingsRefused;
 
     /// <summary>
-    /// The helper could not open the numbers and settings to this account. This account sees only the service's rules; the helper also reads the folder's, and
-    /// they may name somebody. The same press would fail the same way, so it is not offered again until Puddle Jumper is opened again.
+    /// The helper could not open the numbers and settings to this account: it also reads the folder's rules, which this account cannot see and which may name somebody. The same
+    /// press would fail the same way, so it is not offered again until Puddle Jumper is opened again.
     /// </summary>
     public void NoteSettingsRefused() => _settingsRefused = true;
 
-    /// <summary>True once Windows has said the numbers and settings are closed to this account, until a reading arrives.</summary>
+    /// <summary>Windows has said the numbers and settings are closed to this account, until a reading arrives.</summary>
     public bool IsClosed => _details.Closed;
 
-    /// <summary>True once Windows has said there is no proxy on this PC, until a reading arrives or Start is accepted.</summary>
+    /// <summary>Windows has said there is no proxy on this PC, until a reading arrives or Start is accepted.</summary>
     public bool IsNotInstalled => _notInstalled;
 
     /// <summary>
-    /// Records what a look at the sharing program found: gone, half replaced, an earlier one, or the one this version comes with. One that is gone is said while nothing answers, with
-    /// no grace; an earlier one changes only what Start does. A look that could not tell changes nothing.
+    /// What a look at the sharing program found. One that is gone is said while nothing answers, with no grace; an earlier one changes only what Start does. A look that could not
+    /// tell changes nothing.
     /// </summary>
     /// <returns>True when this changed what was known.</returns>
     public bool NoteProgram(SharingProgramState state)
@@ -427,16 +398,15 @@ public sealed class ProxyStatus
         return true;
     }
 
-    /// <summary>True while the sharing program is known to be gone (<see cref="NoteProgram"/>), until a reading arrives or Start is accepted.</summary>
+    /// <summary>Until a reading arrives or Start is accepted.</summary>
     public bool IsProgramMissing => _program is SharingProgramState.Missing or SharingProgramState.NoCopy;
 
-    /// <summary>True while the service is known to be there, stopped, without its folder.</summary>
+    /// <summary>The service is there, stopped, without its folder.</summary>
     public bool IsLeftBehind => _program == SharingProgramState.NotSetUp && _stopped && !_notInstalled;
 
     /// <summary>
-    /// Records whether an antivirus blocked the sharing program (Start answered <see cref="ControlResult.ProgramBlocked"/>).
-    /// While nothing answers, the summary is <see cref="SnowflakeSummary.ProgramBlocked"/> with <see cref="ControlAction.OpenSecurity"/>, unless the program is also missing, which comes first.
-    /// A reading, an accepted Start or Check again clears it.
+    /// Whether an antivirus blocked the sharing program (Start answered <see cref="ControlResult.ProgramBlocked"/>), until a reading, an accepted Start or Check again. A program that
+    /// is also missing is said first.
     /// </summary>
     /// <returns>True when this changed what was known.</returns>
     public bool NoteProgramBlocked(bool blocked)
@@ -448,8 +418,8 @@ public sealed class ProxyStatus
     }
 
     /// <summary>
-    /// Windows Security was opened from the app while an antivirus blocks the sharing program: from now on the words say where in it, and Check again leads. A look that finds the
-    /// program allowed, or a Start that is blocked again, ends it.
+    /// Windows Security was opened from the app: from now on the words say where in it, and Check again leads. A look that finds the program allowed, or a Start that is blocked
+    /// again, ends it.
     /// </summary>
     /// <returns>True when this changed what was known.</returns>
     public bool NoteSecurityOpened()
@@ -458,15 +428,13 @@ public sealed class ProxyStatus
         return _securityOpened = true;
     }
 
-    /// <summary>True while an antivirus is known to have stopped the sharing program (<see cref="NoteProgramBlocked"/>).</summary>
     public bool IsProgramBlocked => _programBlocked;
 
     /// <summary>
-    /// Records what Windows says about the service: stopped, or not stopped (starting or running).
-    /// Stopped ends the grace and offers Start at once. A service set to start after Windows reads as stopped until its delay ends, so in the first minutes the text says it may still start by itself.
-    /// Not stopped restarts the grace, and after Start it keeps "starting up" for <see cref="StartPatience"/>.
+    /// What Windows says about the service. Stopped ends the grace and offers Start at once; in the first minutes the text says sharing may still start by itself, since a service set
+    /// to start after Windows reads as stopped until its delay ends. Not stopped restarts the grace, and after Start keeps "starting up" for <see cref="StartPatience"/>.
     /// </summary>
-    /// <param name="startsSoon">True when Windows will start the service by itself shortly; it is then shown as "Starting soon" with Start still offered.</param>
+    /// <param name="startsSoon">Windows will start the service by itself shortly: "Starting soon", with Start still offered.</param>
     public void NoteStopped(bool stopped, bool startsSoon = false)
     {
         _stopped = stopped;
@@ -477,9 +445,7 @@ public sealed class ProxyStatus
         _didNotStart = false;
     }
 
-    /// <summary>
-    /// Windows says the service is between states. It counts as not stopped, but is not called running, so it is never reported up with an unreadable status.
-    /// </summary>
+    /// <summary>Between states: not stopped, but not called running either, so it is never reported up with an unreadable status.</summary>
     public void NoteChanging()
     {
         NoteStopped(false);
@@ -487,8 +453,8 @@ public sealed class ProxyStatus
     }
 
     /// <summary>
-    /// Windows says the service is paused: a person stopped sharing, or it waits until one looks at what was lost (<see cref="ServiceDetails.Stop"/> says which, where this
-    /// account can tell). Shows that at once, until a reading, an accepted Start or another answer from Windows.
+    /// A person stopped sharing, or it waits until one looks at what was lost (<see cref="ServiceDetails.Stop"/> says which, where this account can tell). Shown until a reading, an
+    /// accepted Start or another answer from Windows.
     /// </summary>
     public void NotePaused()
     {
@@ -498,14 +464,14 @@ public sealed class ProxyStatus
         _didNotStart = didNotStart;   // still where that Start left it
     }
 
-    /// <summary>Windows would not start it: the service is switched off.</summary>
+    /// <summary>Windows would not start the service.</summary>
     public void NoteSwitchedOff()
     {
         NoteStopped(true);
         _details = _details with { SwitchedOff = true, StartsSoon = false };
     }
 
-    /// <summary>The person's Stop was done, now: what is known of the stop until the next look.</summary>
+    /// <summary>What is known of the person's stop until the next look.</summary>
     public void NoteStopDone(DateTimeOffset at)
     {
         RememberStopped();
@@ -514,13 +480,12 @@ public sealed class ProxyStatus
         _details = _details with { Stop = _details.Closed || StopLasts is null ? null : StopLasts is true ? new StopFound(true, at) : new StopFound(false) };
     }
 
-    /// <summary>True after Windows said the service is stopped, until something answers or is pressed; the window polls faster then.</summary>
+    /// <summary>Until something answers or is pressed; the window polls faster then.</summary>
     public bool IsStopped => _stopped;
 
     /// <summary>
-    /// True while the window should ask Windows at every poll: it shows a stopped service, and Puddle Jumper started less than <see cref="SignInGrace"/> ago or Windows said the service
-    /// starts by itself soon, when a service set to start after Windows may begin at any moment. After that a service that is still stopped is stopped for good, and the usual slower asking is
-    /// enough (no process every few seconds for ever).
+    /// Whether the window should ask Windows at every poll: a stopped service set to start after Windows may begin at any moment, within <see cref="SignInGrace"/> or once Windows said it
+    /// starts soon. After that it is stopped for good, and the usual slower asking is enough.
     /// </summary>
     public bool WatchesForStart(DateTimeOffset now) => _stopped && (_startsSoon || (_began is { } began && now - began < SignInGrace));
 }

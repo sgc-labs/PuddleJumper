@@ -7,11 +7,10 @@
         Style="{DynamicResource Brand.Style.Window}" ResizeMode="CanMinimize"
         WindowStartupLocation="CenterScreen" shell:TextScale.Grows="True" shell:TextScale.Column="True" shell:Placement.Remembers="main" shell:WindowSnap.Snaps="True"
         shell:AppLook.KeepsOnTop="True">
-    <!-- The main window (docs\design\puddle-jumper-design.md section 11.1): under the family's title bar the notice strip while there is a notice, the picture, one
-         statement with one line, the action, and the bar with today's figure, Settings and About. A notice and Learn more take their room from the picture, so the button
-         and the bar stay where they are in every state. The installer test finds the statement, the button and Settings by their names (docs\audit\lifecycle.json). -->
+    <!-- docs\design\puddle-jumper-design.md section 11.1. A notice and Learn more take their room from the picture, so the button and the bar stay where they are in every state.
+    The installer test finds the statement, the button and Settings by their names (docs\audit\lifecycle.json). -->
     <Grid>
-        <!-- Written in the order on the screen, which is the order the keyboard and a screen reader go. -->
+        <!-- In the order on the screen, which is the order the keyboard and a screen reader go. -->
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -22,16 +21,15 @@
         <d:NoticeStrip x:Name="AStrip" Grid.Row="0" />
 
         <d:PictureRoom x:Name="ARoom" Grid.Row="1" GivesWay="{Binding IsOpen, ElementName=AHero}">
-            <!-- The state in shapes; the words under it say the same, so a screen reader does not meet it. -->
+            <!-- The words under it say the same, so a screen reader does not meet it. -->
             <d:RingPicture x:Name="APicture" RingX="104" RingSize="40" />
-            <!-- What it says scrolls if the text is big, so nothing is ever cut off. While it scrolls the keyboard can reach it (Tab, then the arrow and Page keys). -->
+            <!-- Scrolls when the text is big, so nothing is cut off, and the keyboard can reach it then. -->
             <ScrollViewer x:Name="AScroll" Style="{DynamicResource Brand.Style.ScrollViewer}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                 <d:StateLine x:Name="AHero" Margin="28,8,28,0" />
             </ScrollViewer>
         </d:PictureRoom>
 
-        <!-- The button that puts right what the state says, or Start or Stop sharing, stands at the end and has the room; a second one stands before it. Their looks and words are set
-             in code with each state. While there is no button the room is kept, so nothing moves when it comes. -->
+        <!-- While there is no button its room is kept, so nothing moves when it comes. -->
         <d:ButtonPair x:Name="AButtons" Grid.Row="2" LastLeads="True" Margin="28,8,28,16">
             <Button x:Name="ASecond" Style="{DynamicResource Brand.Style.Button.Secondary}" Visibility="Collapsed" Click="OnSecond" />
             <Button x:Name="AAction" Style="{DynamicResource Brand.Style.Button.Primary}" Visibility="Hidden" Click="OnAction" />

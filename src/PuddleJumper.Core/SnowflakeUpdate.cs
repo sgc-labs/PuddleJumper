@@ -7,32 +7,25 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// Replaces the sharing program of an existing proxy with the one shipped with this app, so an app upgrade also upgrades sharing.
-/// Runs only when the service and folder pass the usual checks, the app's copy matches the pinned
-/// hash, and the program in use differs from it. A part of <see cref="SnowflakeInstall"/>: the installer and Start sharing run it.
-/// <para>Steps: stop the service (dropping current connections), place the new program beside the old one, swap them with two renames,
-/// start the service and wait for it to answer, then delete the old program. Settings, totals, permissions and start-up
-/// are left alone, except that a proxy without a home network block gets one, and an earlier version's speed limit in Windows moves into the settings
-/// (<see cref="OldSpeedLimit"/>). A paused proxy is paused again; a stopped one stays stopped.
-/// The shipped country lists are added at the same stop when <see cref="SnowflakeGeoIpUpdate"/> would. Any failure undoes the changes
-/// newest first and restarts the old program.</para>
-/// <para>A run that was cut short is finished by the next one: a missing program with the old one beside it is restored first; a missing
-/// program with nothing beside it (removed by antivirus, say) is replaced by the pinned one. The service is restarted if sharing was on.
-/// The old program is never deleted before the new one answers. If it cannot be deleted it stays (up to
-/// <see cref="SharingProgramUpdate.MaxBytes"/>) until the next update or removal; the app then shows no button, so <see cref="Work.Tidy"/>
-/// runs only when the app and helper disagree.</para>
-/// <para>A paused proxy stays stopped through the swap: the program put in place keeps the person's stop in a file in its data folder
-/// (<see cref="IProxyStop"/>), which is made, while the service is stopped, before that program is started, so it comes up paused and
-/// shares nothing in between. A file that is there is never taken away, so sharing that ran beside one comes up stopped: only the person's start, or after a
-/// settings reset only a save of the settings, ends a stop.
-/// An earlier program kept a pause only in memory; the one that goes back after a failure is started and then paused again, as before.</para>
+/// Replaces the sharing program of an existing proxy with the one shipped with this app. Runs only when the service and folder pass the usual checks, the app's copy matches the
+/// pinned hash, and the program in use differs from it. A part of <see cref="SnowflakeInstall"/>: the installer and Start sharing run it.
+/// <para>Settings, totals, permissions and start-up are left alone, except that a proxy without a home network block gets one, and an earlier version's speed limit in Windows
+/// moves into the settings (<see cref="OldSpeedLimit"/>). A paused proxy is paused again; a stopped one stays stopped. The shipped country lists are added at the same stop when
+/// <see cref="SnowflakeGeoIpUpdate"/> would. Any failure undoes the changes newest first and restarts the old program.</para>
+/// <para>A run that was cut short is finished by the next one: a missing program with the old one beside it is restored first; a missing program with nothing beside it (removed
+/// by antivirus, say) is replaced by the pinned one. The service is restarted if sharing was on. The old program is never deleted before the new one answers. If it cannot be
+/// deleted it stays (up to <see cref="SharingProgramUpdate.MaxBytes"/>) until the next update or removal; the app then shows no button, so <see cref="Work.Tidy"/> runs only when
+/// the app and helper disagree.</para>
+/// <para>The new program keeps the person's stop in a file in its data folder (<see cref="IProxyStop"/>). For a paused proxy it is made, while the service is stopped, before that
+/// program is started, so it comes up paused and shares nothing in between. A file that is there is never taken away: only the person's start, or after a settings reset only a
+/// save of the settings, ends a stop. An earlier program kept a pause only in memory; the one that goes back after a failure is started and then paused again.</para>
 /// </summary>
 /// <param name="sc">The service manager: sc.exe for changes, Windows' own answers for reads.</param>
 /// <param name="files">The proxy's folder (checked, never changed here).</param>
 /// <param name="conf">The settings file.</param>
 /// <param name="program">The sharing program in the proxy's folder.</param>
 /// <param name="installed">The program that comes with the app, read from a place only administrators can change.</param>
-/// <param name="pinnedSha256">The only program that may be put in place, as its SHA-256.</param>
+/// <param name="pinnedSha256">The only program that may be put in place.</param>
 /// <param name="lists">The lists in the proxy's folder.</param>
 /// <param name="geoIp">Where the country lists come from, or null to bring none.</param>
 /// <param name="runtime">Waiting for a proxy that was started.</param>
@@ -49,7 +42,6 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
 {
     private readonly OldSpeedLimit _oldLimit = new(limits, service, root, home);
 
-    /// <summary>The name on the allowlist.</summary>
     public const string OperationName = SupportVocabulary.UpdateOperationName;
 
     /// <summary>The step that makes the stop file match how sharing was left.</summary>
@@ -91,18 +83,16 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         return new Run(this, candidateSid, new ForInstall(everyone, records, onlyIfNobodyElse)).Steps();
     }
 
-    /// <summary>What a run for the setup program does differently (<see cref="PlanForInstall"/>).</summary>
     private sealed record ForInstall(bool Everyone, IServiceRecords? Records, bool OnlyIfNobodyElse);
 
     private enum Work
     {
-        /// <summary>The program in use is the right one and nothing is beside it: nothing to do.</summary>
+        /// <summary>The program in use is the right one and nothing is beside it.</summary>
         Nothing,
 
-        /// <summary>The program in use is the right one and an earlier run left a file beside it: take it away (the app offers no run for this alone; see the class).</summary>
+        /// <summary>The program in use is the right one and an earlier run left a file beside it.</summary>
         Tidy,
 
-        /// <summary>Replace the program.</summary>
         Swap,
     }
 
@@ -115,7 +105,6 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         return SnowflakeLayout.IsPinned(bytes, pinnedSha256) ? bytes : throw new ElevatedRefusal(ElevatedWhy.ProgramNotAsBuilt);
     }
 
-    /// <summary>Whether the program in the proxy's folder is the pinned one.</summary>
     internal bool HasPinned() => program.Read(root, SnowflakeLayout.ExeName) is { } now && SnowflakeLayout.IsPinned(now, pinnedSha256);
 
     /// <summary>
@@ -258,7 +247,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             {
                 string sid;
                 try { sid = ServiceSddl.SidOf(person); }
-                catch (ArgumentException) { continue; }   // not a person's account: Windows' own or another program's rule, left as it is
+                catch (ArgumentException) { continue; }   // Windows' own or another program's rule, left as it is
                 if (!string.Equals(sid, _reader, StringComparison.OrdinalIgnoreCase)) { updated = ServiceSddl.WithUser(updated, sid, grant: false); }
             }
             string? readerRule = _reader is null ? null : $"(A;;{ServiceSddl.StartStopPauseRights};;;{ServiceSddl.Trustee(_reader)})";
@@ -274,7 +263,6 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             }
         }
 
-        /// <summary>The service's rules as they were found.</summary>
         private async Task UndoWho(CancellationToken ct)
         {
             if (_rulesBefore is null) { return; }
@@ -309,7 +297,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             if (up && _startType == "disabled") { throw new InvalidOperationException("Sharing is switched off in Windows."); }
         }
 
-        /// <summary>Looks for country lists to bring at the same stop. Missing or invalid lists do not fail the update.</summary>
+        /// <summary>Missing or invalid lists do not fail the update.</summary>
         private async Task Find(CancellationToken ct)
         {
             if (_work != Work.Swap || _refresh is null) { return; }
@@ -324,10 +312,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             }
         }
 
-        /// <summary>
-        /// Gives a proxy set up before the home network block existed its block. An existing block, or a rule of that name for another program, is left alone.
-        /// Undone by <see cref="UndoBlock"/>, so a failed run leaves the firewall as it was.
-        /// </summary>
+        /// <summary>For a proxy set up before the home network block existed. An existing block, or a rule of that name for another program, is left alone.</summary>
         private Task Block(CancellationToken ct)
         {
             string name = SnowflakeProxy.HomeNetworkBlockName(op.Service);
@@ -337,7 +322,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             return Task.CompletedTask;
         }
 
-        /// <summary>Takes away the block this run made. A rule of that name for another program, made since, is not this run's and stays.</summary>
+        /// <summary>A rule of that name for another program, made since, is not this run's and stays.</summary>
         private Task UndoBlock(CancellationToken ct)
         {
             if (!_blockMade) { return Task.CompletedTask; }
@@ -368,12 +353,9 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             if (state.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.ProxyBusy); }
             if (state == "STOPPED")
             {
-                // Stays stopped, except after a run cut short between its renames: that run stopped the service and never restarted it.
-                // It is started if the settings say sharing was on and the service is not disabled.
-                // With the program in place nothing shows a cut-short run, so a service stopped by hand stays stopped.
-                // A program that was missing is treated the same way once it is put back.
-                // Not in a run for the setup program or for Start sharing: sharing that is not running is never started there. The program is
-                // put back and the service left as it is; Start sharing starts it.
+                // Stays stopped, except after a run cut short between its renames, which stopped the service and never restarted it: it is started if the settings say sharing was on and the
+                // service is not disabled. With the program in place nothing shows a cut-short run, so a service stopped by hand stays stopped. A program that was missing is treated the same
+                // way once it is put back. A run for the setup program or for Start sharing never starts sharing that is not running.
                 _recoverStart = install is null && _exeMissing && _current.Enabled && _startType != "disabled";
                 return;
             }
@@ -557,7 +539,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             return Task.CompletedTask;
         }
 
-        /// <summary>A file this run made is taken away. One with anything else in it is somebody's stop, and stays.</summary>
+        /// <summary>A file with anything but what this run wrote is somebody's stop, and stays.</summary>
         private Task UndoKeep(CancellationToken ct)
         {
             if (_stopMade && op.StopFile!.Read(op.Root) is { } made && ProxyStop.TimeNotKnown.AsSpan().StartsWith(made)) { op.StopFile.Delete(op.Root); }   // its start only: a write cut short
@@ -670,8 +652,8 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         }
 
         /// <summary>
-        /// Deletes the old program only after the new one has been seen answering: the service running (or paused) with its status page up.
-        /// A file that cannot be removed, for example while an antivirus scan holds it, is left until the next program change or removal of sharing.
+        /// Only after the new program has been seen answering: the service running (or paused) with its status page up. A file that cannot be removed, for example while an antivirus
+        /// scan holds it, is left until the next program change or removal of sharing.
         /// </summary>
         private async Task Remove(CancellationToken ct)
         {
@@ -711,7 +693,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
 
     private IProxyProgram Program => program;
 
-    /// <summary>Whether the sharing program is in the folder, under its own name or one it has beside itself during an update.</summary>
+    /// <summary>Under its own name or one it has beside itself during an update.</summary>
     internal bool HasProgram() =>
         program.Exists(root, SnowflakeLayout.ExeName) || program.Exists(root, SnowflakeLayout.OldExeName) || program.Exists(root, SnowflakeLayout.NewExeName);
 

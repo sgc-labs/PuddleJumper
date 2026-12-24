@@ -17,75 +17,57 @@ namespace PuddleJumper.App;
 /// <summary>The tray icon as <see cref="TrayHost"/> uses it, so the host can be tested without a real tray.</summary>
 internal interface ITrayIcon : IDisposable
 {
-    /// <summary>Raised when the person clicks the icon.</summary>
     event Action? Clicked;
 
     /// <summary>Raised when the icon has been missing for some time (<see cref="TrayIconKeeper.Missing"/>).</summary>
     event Action? Missing;
 
-    /// <summary>Whether the icon is in the tray.</summary>
     bool IsThere { get; }
 
-    /// <summary>Puts the icon in the tray, or keeps trying while Windows does not take it.</summary>
+    /// <summary>Keeps trying while Windows does not take the icon.</summary>
     void Show();
 
-    /// <summary>Sets the words shown when the pointer rests on the icon.</summary>
     void SetToolTip(string text);
 
-    /// <summary>Sets the state and today's numbers, for the menu's first line and the card that shows while the pointer rests on the icon.</summary>
+    /// <summary>For the menu's first line and the card that shows while the pointer rests on the icon.</summary>
     /// <param name="words">The state in the main window's words.</param>
-    /// <param name="level">Its level, or null while still checking.</param>
-    /// <param name="today">Today's numbers, or null for none.</param>
+    /// <param name="level">Null while still checking.</param>
     /// <param name="title">The line over them.</param>
     void SetState(string words, SummaryLevel? level, IReadOnlyList<TrayNumber>? today, string title = "Today");
 
-    /// <summary>Sets the picture. The icon stays the caller's: it is not disposed here.</summary>
+    /// <summary>The icon stays the caller's: it is not disposed here.</summary>
     void SetIcon(System.Drawing.Icon icon);
 
-    /// <summary>Replaces the menu; <paramref name="choose"/> is called with the command of the entry the person picks.</summary>
+    /// <summary>Replaces the menu; <paramref name="choose"/> gets the command of the entry the person picks.</summary>
     void SetMenu(IReadOnlyList<TrayMenuItem> items, Action<TrayCommand> choose);
 
-    /// <summary>Says something in a notification next to the icon.</summary>
     void Notify(string title, string text);
 }
 
-/// <summary>A repeating timer that ticks on the UI thread.</summary>
+/// <summary>Ticks on the UI thread.</summary>
 internal interface ITrayTimer : IDisposable
 {
-    /// <summary>Raised at each interval while it runs.</summary>
     event Action? Tick;
 
-    /// <summary>True from <see cref="Start"/> until <see cref="Stop"/>.</summary>
     bool IsEnabled { get; }
 
-    /// <summary>Starts ticking.</summary>
     void Start();
 
-    /// <summary>Stops ticking.</summary>
     void Stop();
 }
 
 /// <summary>What the tray asks the app to do when the person picks a menu entry.</summary>
 /// <param name="WindowOpen">Whether the main window is open; then the window asks the proxy, not the tray.</param>
-/// <param name="Open">Shows the main window.</param>
-/// <param name="Settings">Shows the main window, then the settings.</param>
-/// <param name="About">Shows the main window, then the About window.</param>
-/// <param name="Exit">Closes Puddle Jumper.</param>
-/// <param name="PutRight">Shows the main window and starts sharing there where something has to be put right first, since Windows asks for permission.</param>
-/// <param name="Connections">Shows the main window, then the Connections window.</param>
+/// <param name="PutRight">Start sharing where something has to be put right first: in the main window, since Windows asks for permission.</param>
 internal sealed record TrayActions(Func<bool> WindowOpen, Action Open, Action Settings, Action About, Action Exit, Action? PutRight = null, Action? Connections = null);
 
 /// <summary>What <see cref="TrayHost"/> reaches the outside through. <see cref="Real"/> is the real one; a test swaps each part.</summary>
-/// <param name="Icon">The icon in the tray.</param>
-/// <param name="Timer">The timer that asks the proxy while the window is closed.</param>
-/// <param name="Read">Asks the proxy's status page.</param>
-/// <param name="Control">Starts or stops sharing.</param>
 /// <param name="Look">What the icon has to be drawn for now.</param>
 /// <param name="MakeIcon">Draws the icon for a level, or with no badge for none (still checking).</param>
 /// <param name="Settle">How long to wait after a menu choice before asking the proxy what it did.</param>
-/// <param name="Now">The clock the tray's readings are stamped with (null: the real one); a test sets it to see what happens minutes after the tray started.</param>
-/// <param name="Probe">Asks Windows whether sharing's service is there, and stopped or not (null: never asked); the tray asks only while nothing answers, at most every <see cref="ProbeInterval"/>, and once Windows has said it is there and not up, not again until a reading has come and gone, a Start is accepted, the service is said to be up, or (for "stopped" said in the first minutes) those minutes are over.</param>
-/// <param name="Program">Looks at sharing's program file (null: never looked at): asked when Windows says sharing is stopped or could not find the program, to say when the program is missing.</param>
+/// <param name="Now">The clock the tray's readings are stamped with (null: the real one).</param>
+/// <param name="Probe">Asks Windows about sharing's service (null: never asked); only while nothing answers, at most every <see cref="ProbeInterval"/>.</param>
+/// <param name="Program">Looks at sharing's program file (null: never looked at), when Windows says sharing is stopped or could not find the program.</param>
 /// <param name="Details">What more there is to know about the service in the state <paramref name="Probe"/> found (null: nothing).</param>
 internal sealed record TrayParts(
     ITrayIcon Icon,
@@ -100,13 +82,12 @@ internal sealed record TrayParts(
     Func<CancellationToken, Task<SharingProgramState>>? Program = null,
     Func<ControlResult, CancellationToken, Task<ServiceDetails>>? Details = null)
 {
-    /// <summary>How often, at most, the tray asks Windows whether sharing is set up while nothing answers; the same pace as the window.</summary>
+    /// <summary>The window's own pace.</summary>
     internal static readonly TimeSpan ProbeInterval = TimeSpan.FromSeconds(30);
 
-    /// <summary>How often the tray asks the proxy while the window is closed.</summary>
+    /// <summary>While the window is closed.</summary>
     internal static readonly TimeSpan PollEvery = TimeSpan.FromSeconds(30);
 
-    /// <summary>The real parts: the tray library's icon, a dispatcher timer, the proxy's status page and service, Windows' look.</summary>
     internal static TrayParts Real() => new(
         new ShellTrayIcon(),
         new DispatcherTrayTimer(PollEvery),
@@ -114,17 +95,15 @@ internal sealed record TrayParts(
         SnowflakeServiceControl.SwitchAsync,
         TrayLook.Current,
         TrayIconImage.RenderIcon,
-        TimeSpan.FromMilliseconds(1500),   // the service takes a moment to change what its page says
+        TimeSpan.FromMilliseconds(1500),   // the service takes a moment to change its page
         null,
         cancel => SnowflakeServiceControl.ProbeAsync(cancel: cancel),
         SharingProgramReader.ReadAsync,
         SnowflakeServiceControl.DetailsAsync);
 }
 
-/// <summary>The tray as the app holds it: what it says, and its end (the family's <see cref="Sgc.Shell.IShellTray"/>).</summary>
 internal interface ITrayHost : Sgc.Shell.IShellTray;
 
-/// <summary>The tray library's icon, as <see cref="ITrayIcon"/>.</summary>
 internal sealed class ShellTrayIcon : ITrayIcon
 {
     private readonly TaskbarIcon _icon = new();
@@ -134,51 +113,48 @@ internal sealed class ShellTrayIcon : ITrayIcon
     private readonly ToolTip _card;
     private Action<TrayCommand> _choose = _ => { };
 
-    /// <summary>Wires the click and menu events, and has the menu follow Windows' light, dark and high contrast looks.</summary>
     internal ShellTrayIcon()
     {
         _keeper = new TrayIconKeeper(Add, () => InTray(_icon), e => Log("no tray icon yet: " + e.Message));
-        _icon.TrayIcon.MessageWindow.TaskbarCreated += (_, _) => PutAgain();   // the library has added it with its tooltip, or failed and said nothing
-        // Windows 10 tells of the keys on the icon with messages of their own, Windows 11 with the mouse's: one press acts once
+        _icon.TrayIcon.MessageWindow.TaskbarCreated += (_, _) => PutAgain();   // the library says nothing when it cannot add it again
+        // Windows 10 tells of the keys on the icon with messages of its own, Windows 11 with the mouse's: one press acts once
         _keys = new TrayKeys(() => Clicked?.Invoke(), () => _icon.TrayIcon.Id, _icon.ShowContextMenu, () => _icon.ContextMenu);
         _icon.TrayLeftMouseUp += (_, _) => _keys.Click();
         _icon.TrayKeyboardKeySelect += (_, _) => _keys.Select();
         _icon.TrayKeyboardContextMenu += (_, _) => _keys.Menu();
-        _icon.TrayBalloonTipClicked += (_, _) => Clicked?.Invoke();   // a notification says what there is to see in the window, so pressing it opens the window
+        _icon.TrayBalloonTipClicked += (_, _) => Clicked?.Invoke();   // what a notification tells of is in the window
         _icon.PreviewTrayContextMenuOpen += (_, e) =>
         {
             if (!_keys.MenuOpens()) { e.Handled = true; return; }   // the same press again
             _card!.IsOpen = false;
-            // A new right-click means the last menu is gone, even if its Closed event never came (IsOpen stuck true).
-            // Put in any waiting entries now, before this menu opens, so a stale menu cannot keep the first entries for good.
+            // A new right-click means the last menu is gone, even if its Closed event never came (IsOpen stuck true). Waiting entries go in now, or a stale menu would keep the
+            // first ones for good.
             if (_waiting is { } entries) { Apply(entries, force: true); }
         };
         _card = NewCard();
-        _icon.PreviewTrayToolTipOpen += (_, _) => _card.Content = CardNow();   // made as it opens, so it has the words, the numbers and the colours of that moment
-        // Told after the application's own follower (it was started first, and each is queued in turn) has put the new set in.
+        _icon.PreviewTrayToolTipOpen += (_, _) => _card.Content = CardNow();   // so it has the words, numbers and colours of that moment
+        // Queued after the application's own follower, which was started first and has put the new set in by then.
         _following = BrandTheme.FollowWhile(null, RefreshLook);
         _lookedAt = LookNow(BrandTheme.Current);
         _settle = new DispatcherTimer(SettleAfter,DispatcherPriority.Normal, (_, _) => RestyleIfMoved(BrandTheme.Current), Dispatcher.CurrentDispatcher) { IsEnabled = false };
     }
 
-    /// <summary>What the menu's colours come from: Windows' mode, its high contrast colours, and the app's token dictionary (replaced on each reload).</summary>
+    /// <summary>What the menu's colours come from.</summary>
     private readonly record struct Look(BrandMode Mode, WindowsColours Colours, ResourceDictionary? Tokens);
 
     private static Look LookNow(BrandMode mode) => new(mode, BrandTheme.Sample(), BrandTheme.TokenSetIn(Application.Current?.Resources));
 
-    /// <summary>When to check the look again after a report: just after the app's own follower rechecks (one second on) and may reload its set.</summary>
+    /// <summary>The app's own follower checks again one second after a report and may reload its set, so the menu looks after that.</summary>
     internal static readonly TimeSpan SettleAfter = TimeSpan.FromMilliseconds(1500);
 
     private Look _lookedAt;
     private readonly DispatcherTimer _settle;
 
-    /// <summary>How many times the menu's styles were put on again (a test counts them).</summary>
     internal int Restyles { get; private set; }
 
     /// <summary>
-    /// Restyles the menu when Windows' mode or colours, or the app's token dictionary, changed. The menu lives in its own popup, so the app's colour swap never reaches it,
-    /// and only reapplying its styles rebuilds the brushes its template uses. Unchanged reports are skipped, since a restyle can make an open menu flicker.
-    /// It checks once more after <see cref="SettleAfter"/>, in case the app reloads its tokens late.
+    /// The menu lives in its own popup, so the app's colour swap never reaches it: only putting its styles on again rebuilds the brushes its template uses. Reports that change
+    /// nothing are skipped, since that can make an open menu flicker. It looks once more after <see cref="SettleAfter"/>, in case the app reloads its tokens late.
     /// </summary>
     internal void RefreshLook(BrandMode mode)
     {
@@ -196,7 +172,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
         if (_icon.ContextMenu is not { } menu) { return; }
         Restyles++;
         Restyle(menu, MenuStyle);
-        if (menu.Items.OfType<TrayState>().FirstOrDefault() is { } row) { menu.Items[menu.Items.IndexOf(row)] = StateRow(); }   // its look is its own: a new row has the new colours
+        if (menu.Items.OfType<TrayState>().FirstOrDefault() is { } row) { menu.Items[menu.Items.IndexOf(row)] = StateRow(); }   // a new row has the new colours
         foreach (FrameworkElement entry in menu.Items.OfType<FrameworkElement>())
         {
             if (entry is not TrayState) { Restyle(entry, entry is Separator ? SeparatorStyle : ItemStyle); }
@@ -216,7 +192,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
     /// <inheritdoc />
     public event Action? Clicked;
 
-    /// <summary>What a screen reader says after an entry's name: one plain sentence on what choosing it does.</summary>
+    /// <summary>What a screen reader says after an entry's name.</summary>
     internal static string HelpFor(TrayCommand command) => command switch
     {
         TrayCommand.Open => "Shows the Puddle Jumper window.",
@@ -229,7 +205,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
         _ => "Closes Puddle Jumper. Sharing carries on as it was.",
     };
 
-    /// <summary>The letter that chooses an entry while the menu is open: each once in a menu.</summary>
+    /// <summary>Each once in a menu.</summary>
     private static char LetterOf(TrayCommand command) => command switch
     {
         TrayCommand.Open => 'O',
@@ -240,7 +216,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
         _ => 'C',
     };
 
-    /// <summary>The entry's words with its letter marked (WPF's own underscore), or as they are when they do not have it.</summary>
+    /// <summary>The entry's words with its letter marked (WPF's underscore), or as they are when they do not have it.</summary>
     internal static string Lettered(TrayMenuItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
@@ -248,19 +224,18 @@ internal sealed class ShellTrayIcon : ITrayIcon
         return at < 0 ? item.Text : item.Text.Insert(at, "_");
     }
 
-    /// <summary>The menu now set, or null.</summary>
     internal ContextMenu? Menu => _icon.ContextMenu;
 
-    /// <summary>The tray library's icon, for the tests to raise its events on.</summary>
+    /// <summary>The tests raise events on it.</summary>
     internal TaskbarIcon Taskbar => _icon;
 
     /// <summary>
-    /// The tooltip held until the icon is in the tray. Windows' screen-reader name for a tray button joins the tooltip given at add time with the current one,
-    /// so the icon is added with no tooltip and given it straight after.
+    /// Held until the icon is in the tray: Windows' screen-reader name for a tray button joins the tooltip given at add time with the current one, so the icon is added with
+    /// none and given it straight after.
     /// </summary>
     private string _tip = string.Empty;
 
-    /// <summary>The tooltip as the tray library holds it now: empty until the icon is in the tray, then the words last set.</summary>
+    /// <summary>Empty until the icon is in the tray.</summary>
     internal string AppliedToolTip => _icon.ToolTipText ?? string.Empty;
 
     private (string Words, SummaryLevel? Level, IReadOnlyList<TrayNumber>? Today, string Title) _state = (string.Empty, null, null, string.Empty);
@@ -269,7 +244,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
     public void SetState(string words, SummaryLevel? level, IReadOnlyList<TrayNumber>? today, string title = "Today")
     {
         _state = (words, level, today, title);
-        if (_icon.ContextMenu?.Items.OfType<TrayState>().FirstOrDefault() is { } row) { Say(row); }   // in the menu that is there, open or not: only words change
+        if (_icon.ContextMenu?.Items.OfType<TrayState>().FirstOrDefault() is { } row) { Say(row); }   // also in a menu that is open: only words change
         if (_card.IsOpen) { _card.Content = CardNow(); }
     }
 
@@ -282,7 +257,6 @@ internal sealed class ShellTrayIcon : ITrayIcon
         return row;
     }
 
-    /// <summary>The card as it stands now.</summary>
     internal TrayCard CardNow() => new()
     {
         AppName = MainWindow.AppName,
@@ -293,7 +267,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
         Figures = _state.Today is { } today ? [.. today.Select(n => new TrayFigure(n.Label, n.Value))] : null,
     };
 
-    /// <summary>What Windows shows in the place of its own note while the pointer rests on the icon: the card alone, whose edge and colours are its own.</summary>
+    /// <summary>The card alone: its edge and colours are its own.</summary>
     private static ToolTip NewCard() => new()
     {
         Style = null,
@@ -302,16 +276,13 @@ internal sealed class ShellTrayIcon : ITrayIcon
         Template = new ControlTemplate(typeof(ToolTip)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) },
     };
 
-    /// <summary>Adds the icon to the tray. A test swaps it to check the order of add and tooltip without a real tray icon.</summary>
+    /// <summary>A test swaps it to check the order of add and tooltip without a real tray icon.</summary>
     internal Action<TaskbarIcon> AddToTray { get; set; } = icon => icon.ForceCreate(enablesEfficiencyMode: false);
 
-    /// <summary>Whether the icon is in the tray. A test swaps it with <see cref="AddToTray"/>.</summary>
     internal Func<TaskbarIcon, bool> InTray { get; set; } = icon => icon.IsCreated;
 
-    /// <summary>What puts the icon in the tray and keeps it there.</summary>
     internal TrayIconKeeper Keeper => _keeper;
 
-    /// <summary>The app's log. A test reads what is written.</summary>
     internal Action<string> Log { get; set; } = EarlierBetaLeftovers.TraceLine;
 
     /// <inheritdoc />
@@ -341,7 +312,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
         AddToTray(_icon);
         _icon.ToolTipText = _tip;   // after the add, never in it
         _icon.TrayIcon.UpdateToolTip(_tip);   // the same words again do not reach Windows by the property
-        _icon.TrayToolTip = _card;   // after the words: with a card and no words the package would put in words of its own
+        _icon.TrayToolTip = _card;   // after the words, for the same reason
     }
 
     /// <inheritdoc />
@@ -361,7 +332,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
     }
 
     /// <inheritdoc />
-    /// <remarks>Stores a copy: the library disposes its old icon when given a new one, and the caller sets the same icons again.</remarks>
+    /// <remarks>A copy: the library disposes its old icon when given a new one, and the caller sets the same icons again.</remarks>
     public void SetIcon(System.Drawing.Icon icon)
     {
         _icon.Icon = (System.Drawing.Icon)icon.Clone();
@@ -377,20 +348,19 @@ internal sealed class ShellTrayIcon : ITrayIcon
         Apply(items, force: false);
     }
 
-    /// <summary>Puts <paramref name="items"/> in the menu: as a new menu when the entries changed, and, unless <paramref name="force"/>, not at all while the held menu is open.</summary>
+    /// <summary>A new menu only when the entries changed and, unless <paramref name="force"/>, not while the held menu is open.</summary>
     private void Apply(IReadOnlyList<TrayMenuItem> items, bool force)
     {
         if (_icon.ContextMenu is { } shown)
         {
             if (SameEntries(shown, items))
             {
-                _waiting = null;   // the entries are what is shown again: nothing is left to put in when it closes
+                _waiting = null;   // the entries are what is shown again
                 return;
             }
             if (shown.IsOpen && !force)
             {
-                // The entries changed while the menu is open. The first reading, soon after start, changes them from "checking" to what the state offers.
-                // Swapping the menu would pull it from under the person, so keep it and put the newest entries in when it closes.
+                // Swapping an open menu would pull it from under the person: the newest entries go in when it closes. The first reading, soon after start, changes them.
                 _waiting = items;
                 shown.Closed -= OnShownClosed;
                 shown.Closed += OnShownClosed;
@@ -400,8 +370,8 @@ internal sealed class ShellTrayIcon : ITrayIcon
         if (_icon.ContextMenu is { } old) { old.Closed -= OnShownClosed; }
         _waiting = null;
         ContextMenu menu = new();
-        BrandWindow.Prepare(menu);   // a menu with no application look (a test) wears the family's styles and colours of its own
-        menu.SetResourceReference(FrameworkElement.StyleProperty, MenuStyle);   // the card surface, the family's radius and type
+        BrandWindow.Prepare(menu);   // a test has no application look
+        menu.SetResourceReference(FrameworkElement.StyleProperty, MenuStyle);
         AutomationProperties.SetName(menu, "Puddle Jumper");
         if (_state.Words.Length > 0)
         {
@@ -410,7 +380,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
         }
         foreach (TrayMenuItem item in items)
         {
-            if (item.Command == TrayCommand.Exit && menu.Items.Count > 0) { _ = menu.Items.Add(NewSeparator()); }   // the choices about the window and sharing, then Close
+            if (item.Command == TrayCommand.Exit && menu.Items.Count > 0) { _ = menu.Items.Add(NewSeparator()); }
             MenuItem entry = new() { Header = Labelled(item), Tag = item.Command };
             if (item.Command == TrayCommand.Open) { entry.FontWeight = FontWeights.SemiBold; }   // what a click on the icon does, as Windows marks it
             AutomationProperties.SetName(entry, item.Text);
@@ -423,7 +393,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
         _icon.ContextMenu = menu;
     }
 
-    /// <summary>An entry's words, with Windows' shield before them where choosing it ends in Windows' question.</summary>
+    /// <summary>With Windows' shield where choosing the entry ends in Windows' question.</summary>
     private static object Labelled(TrayMenuItem item)
     {
         AccessText words = new() { Text = Lettered(item), VerticalAlignment = VerticalAlignment.Center };
@@ -431,7 +401,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
         return new StackPanel { Orientation = Orientation.Horizontal, Children = { new UacShieldMark { Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center }, words } };
     }
 
-    /// <summary>The newest entries set while the menu was open, to be put in when it closes; null when there are none.</summary>
+    /// <summary>The newest entries set while the menu was open, or null.</summary>
     private IReadOnlyList<TrayMenuItem>? _waiting;
 
     private void OnShownClosed(object? sender, RoutedEventArgs e)
@@ -470,12 +440,10 @@ internal sealed class ShellTrayIcon : ITrayIcon
     }
 }
 
-/// <summary>A <see cref="DispatcherTimer"/>, as <see cref="ITrayTimer"/>.</summary>
 internal sealed class DispatcherTrayTimer : ITrayTimer
 {
     private readonly DispatcherTimer _timer;
 
-    /// <summary>Makes a timer that ticks every <paramref name="every"/> once started.</summary>
     internal DispatcherTrayTimer(TimeSpan every)
     {
         _timer = new DispatcherTimer { Interval = every };

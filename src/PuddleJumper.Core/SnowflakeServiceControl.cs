@@ -7,108 +7,86 @@ using System.Text.RegularExpressions;
 
 namespace PuddleJumper.Core;
 
-/// <summary>What pausing or continuing the proxy's Windows service came to.</summary>
 public enum ControlResult
 {
-    /// <summary>Windows accepted it (or the service was already as asked).</summary>
+    /// <summary>Accepted, or the service was already as asked.</summary>
     Done,
 
-    /// <summary>This account has no right to do it.</summary>
     NotAllowed,
 
-    /// <summary>There is no such service: the proxy is not set up on this PC.</summary>
+    /// <summary>There is no such service.</summary>
     NotInstalled,
 
-    /// <summary>The service is not running.</summary>
     NotRunning,
 
-    /// <summary>
-    /// The service is there and between states (starting, stopping, pausing), so it is neither stopped nor running. From a look, or from a Start that Windows took
-    /// and that is still on its way after the time it is waited for.
-    /// </summary>
+    /// <summary>Between states (starting, stopping, pausing): from a look, or from a Start that Windows took and that is still on its way after the time it is waited for.</summary>
     Changing,
 
-    /// <summary>A look only: the service is there and paused. A person did that, or sharing waits until the settings are saved or the data count starts again (<see cref="StopFound"/>).</summary>
+    /// <summary>A look only. A person paused it, or sharing waits until the settings are saved or the data count starts again (<see cref="StopFound"/>).</summary>
     Paused,
 
-    /// <summary>The service does not take that in its current state (for example Continue when it is not paused).</summary>
+    /// <summary>Not in its current state, for example Continue when it is not paused.</summary>
     Refused,
 
     /// <summary>Anything else: it did not take the request, or did not answer in time.</summary>
     Failed,
 
-    /// <summary>
-    /// The service exists but its program does not, for example because an antivirus removed it.
-    /// Windows could not find the file (ERROR_FILE_NOT_FOUND or ERROR_PATH_NOT_FOUND from StartService).
-    /// </summary>
+    /// <summary>ERROR_FILE_NOT_FOUND or ERROR_PATH_NOT_FOUND from StartService, for example because an antivirus removed the program.</summary>
     ProgramMissing,
 
     /// <summary>
-    /// An antivirus would not let the program run: Windows answered ERROR_VIRUS_INFECTED (225).
-    /// Only that number counts. A VPN or firewall leaves no such sign, so it is not guessed at.
+    /// An antivirus would not let the program run: ERROR_VIRUS_INFECTED (225) and only that. A VPN or firewall leaves no such sign, so it is not guessed at.
     /// </summary>
     ProgramBlocked,
 
-    /// <summary>The service is switched off in Windows (start type Disabled, ERROR_SERVICE_DISABLED): no press in the app can start it.</summary>
+    /// <summary>Start type Disabled (ERROR_SERVICE_DISABLED): no plain start can work.</summary>
     SwitchedOff,
 
     /// <summary>
-    /// Windows took a Start, and the service went back to Paused before it was ever running: the sharing program did not take it. It does so after a settings
-    /// reset, until the settings are saved, and when it cannot read the file that says why sharing is stopped (<c>startHeld</c> in snowflake\host\choice.go).
-    /// Trying again does not help.
+    /// Windows took a Start, and the service went back to Paused before it was ever running: after a settings reset, until the settings are saved, and when the sharing program
+    /// cannot read the file that says why sharing is stopped (<c>startHeld</c> in snowflake\host\choice.go). Trying again does not help.
     /// </summary>
     DidNotStart,
 }
 
-/// <summary>What the person can do with the proxy from its window, given what it is doing.</summary>
+/// <summary>What the person can do with the proxy from its window.</summary>
 public enum ControlAction
 {
-    /// <summary>Nothing to offer.</summary>
     None,
 
-    /// <summary>Start sharing: the service is started, or let go on after a stop. Windows asks nothing.</summary>
+    /// <summary>The service is started, or let go on after a stop. Windows asks nothing.</summary>
     Start,
 
-    /// <summary>Stop sharing, so that it stays stopped until Start.</summary>
+    /// <summary>Sharing stays stopped until Start.</summary>
     Stop,
 
     /// <summary>
-    /// Start sharing where something has to be put right first: sharing is missing or damaged, is switched off, or runs an earlier program. Windows asks for
-    /// permission once, the helper does it (<see cref="SnowflakeInstall"/>), then sharing starts. The button says the same as <see cref="Start"/> and wears the shield.
+    /// Start sharing where it is missing, damaged or switched off, or runs an earlier program: Windows asks for permission once, the helper puts it right
+    /// (<see cref="SnowflakeInstall"/>), then sharing starts. The button says the same as <see cref="Start"/> and wears the shield.
     /// </summary>
     PutRight,
 
-    /// <summary>
-    /// Open the download page. The proxy reports a state this version does not know, so a newer version is the fix.
-    /// The tray offers it through Open.
-    /// </summary>
+    /// <summary>Open the download page: the proxy reports a state this version does not know. The tray offers it through Open.</summary>
     GetUpdate,
 
-    /// <summary>
-    /// Open Windows Security, where the person can allow the program that an antivirus blocked. The window has Check again beside it.
-    /// The tray offers it through Open.
-    /// </summary>
+    /// <summary>Open Windows Security, where the person can allow a blocked program. The window has Check again beside it. The tray offers it through Open.</summary>
     OpenSecurity,
 
-    /// <summary>Look again whether the program is allowed, once Windows Security was opened. The window has Open Windows Security beside it. The tray offers it through Open.</summary>
+    /// <summary>Look again whether the program is allowed, once Windows Security was opened. The tray offers it through Open.</summary>
     CheckAgain,
 
-    /// <summary>Open Settings: after a settings reset sharing starts only once they are saved. The tray offers it through Open, and by its own Settings.</summary>
+    /// <summary>After a settings reset sharing starts only once they are saved. The tray offers it through Open, and by its own Settings.</summary>
     OpenSettings,
 }
 
 /// <summary>
-/// Start and Stop for the proxy's service. The setup program lets everyone signed in at the PC start, pause and continue it, and nothing that changes how
-/// the service is set up; Stop is a pause, which the sharing program keeps through a restart.
-/// It calls Windows' service functions directly (<see cref="ServiceControlCalls"/>) after checking the service name,
-/// and judges each answer by Windows' error number. The probe reads state the same way (<see cref="WindowsServiceQuery"/>),
-/// never from text that a Windows in another language translates.
+/// Start and Stop for the proxy's service. The setup program lets everyone signed in at the PC start, pause and continue it, and nothing that changes how it is set up; Stop is
+/// a pause, which the sharing program keeps through a restart. Every answer is judged by Windows' number, never by text that a Windows in another language translates.
 /// </summary>
 public static partial class SnowflakeServiceControl
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(15);
 
-    /// <summary>The action to offer for a reading, or Start when the proxy does not answer.</summary>
     public static ControlAction ActionFor(SnowflakeReading? reading) => reading is null ? ControlAction.Start : reading.State switch
     {
         ProxyState.Running or ProxyState.Starting => ControlAction.Stop,
@@ -116,21 +94,18 @@ public static partial class SnowflakeServiceControl
         ProxyState.PausedOnBattery or ProxyState.PausedOnMetered or ProxyState.PausedByCap or ProxyState.PausedUntilSaved => ControlAction.Stop,   // it goes on by itself, so stopping it is still a choice to make
         ProxyState.PausedByUser or ProxyState.PausedForLostTotals => ControlAction.Start,
         ProxyState.Off => ControlAction.PutRight,
-        _ => ControlAction.GetUpdate,   // every state this version does not know
+        _ => ControlAction.GetUpdate,   // a state this version does not know
     };
 
     /// <summary>
-    /// Reports whether the service exists and is up: Done (running), Paused, NotRunning (stopped), Changing (in between),
-    /// NotInstalled (does not exist), or NotAllowed (Windows refuses this account a look).
-    /// Failed means it could not be told otherwise, no answer came within 15 seconds, or an earlier read is still waiting for the service manager.
+    /// Whether the service exists and is up. Failed means it could not be told, no answer came within 15 seconds, or an earlier read is still waiting for the service manager.
     /// Only state number 1 counts as stopped; any other number, documented or not, leaves the first minutes of grace as they were.
     /// </summary>
     public static Task<ControlResult> ProbeAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => ProbeAsync(ThisPc, service, cancel);
 
     /// <summary>
-    /// The probe with the query and time limit passed in, so tests can check the mapping.
-    /// A read is shared: a second probe of the same service waits on it for the rest of the limit, and once it has outlived the limit,
-    /// the next probe fails at once. No probe piles another thread onto a service manager that is not answering.
+    /// A read is shared: a second probe of the same service waits on it for the rest of the limit, and once it has outlived the limit the next probe fails at once. So no probe
+    /// piles another thread onto a service manager that is not answering.
     /// </summary>
     internal static async Task<ControlResult> ProbeAsync(IServiceQuery query, string service, CancellationToken cancel, TimeSpan? wait = null)
     {
@@ -144,13 +119,13 @@ public static partial class SnowflakeServiceControl
             if (StillReading.TryGetValue(query, out InFlight? earlier) && !earlier.Read.IsCompleted && earlier.Service == service)
             {
                 TimeSpan waited = Stopwatch.GetElapsedTime(earlier.Started);
-                if (waited >= limit) { return ControlResult.Failed; }   // the service manager has not answered within the limit: asking again would not help
+                if (waited >= limit) { return ControlResult.Failed; }   // asking again would not help
                 read = earlier.Read;
                 limit -= waited;
             }
             else
             {
-                read = Task.Run(() => Read(query, service), CancellationToken.None);   // off the UI thread: the service manager can be slow to answer
+                read = Task.Run(() => Read(query, service), CancellationToken.None);   // the service manager can be slow to answer
                 StillReading.AddOrUpdate(query, new InFlight(read, service, Stopwatch.GetTimestamp()));
             }
         }
@@ -170,9 +145,7 @@ public static partial class SnowflakeServiceControl
         }
     }
 
-    /// <summary>
-    /// One read, returning Windows' refusal as a number. A read that outlives the probe must not end in an unread exception, which the app would count as unexpected.
-    /// </summary>
+    /// <summary>A read that outlives the probe must not end in an unread exception, which the app would count as unexpected: a refusal is returned as a number.</summary>
     private static (ServiceStatus? Status, int? Error) Read(IServiceQuery query, string service)
     {
         try
@@ -192,14 +165,13 @@ public static partial class SnowflakeServiceControl
     }
 
     /// <summary>
-    /// How long after Windows starts a delayed-start service is still counted as waiting to start.
-    /// Windows starts such a service about two minutes after the last automatic one. A slow PC takes longer, so after this it counts as stopped.
+    /// Windows starts a delayed-start service about two minutes after the last automatic one, and a slow PC takes longer. After this it counts as stopped.
     /// </summary>
     internal static readonly TimeSpan StartsSoonAfterBoot = TimeSpan.FromMinutes(5);
 
     /// <summary>
-    /// Whether Windows will start the service shortly: it is set to delayed automatic start and Windows booted less than <see cref="StartsSoonAfterBoot"/> ago.
-    /// False when this cannot be told. Ask only of a service Windows says is stopped.
+    /// True for delayed automatic start when Windows booted less than <see cref="StartsSoonAfterBoot"/> ago, false when it cannot be told. Ask only of a service Windows says is
+    /// stopped.
     /// </summary>
     public static Task<bool> StartsByItselfSoonAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default)
     {
@@ -208,7 +180,7 @@ public static partial class SnowflakeServiceControl
         return StartsByItselfSoonAsync(ThisPc, service, sinceBoot, cancel);
     }
 
-    /// <summary>Off the UI thread, and waited for at most <see cref="Wait"/>: a service manager that does not answer is "no" (for the tests, with the query and the wait given).</summary>
+    /// <summary>A service manager that does not answer within <see cref="Wait"/> is a "no".</summary>
     internal static async Task<bool> StartsByItselfSoonAsync(IServiceQuery query, string service, TimeSpan sinceBoot, CancellationToken cancel, TimeSpan? wait = null)
     {
         try
@@ -221,7 +193,6 @@ public static partial class SnowflakeServiceControl
         }
     }
 
-    /// <summary><see cref="StartsByItselfSoonAsync"/> with the service query and the time since Windows started given (for the tests).</summary>
     internal static bool StartsByItselfSoon(IServiceQuery query, string service, TimeSpan sinceBoot)
     {
         ArgumentNullException.ThrowIfNull(query);
@@ -242,10 +213,10 @@ public static partial class SnowflakeServiceControl
 
     private static readonly WindowsServiceQuery ThisPc = new();
 
-    /// <summary>Each query's read in flight, from when it starts until it ends (a hung service manager is one PC's, whatever service was asked about).</summary>
+    /// <summary>Each query's read in flight: a hung service manager is one PC's, whatever service was asked about.</summary>
     private static readonly ConditionalWeakTable<IServiceQuery, InFlight> StillReading = new();
 
-    /// <summary>A read in flight: the read, the service it asks about, and when it started (<see cref="Stopwatch.GetTimestamp"/>).</summary>
+    /// <param name="Started">By <see cref="Stopwatch.GetTimestamp"/>.</param>
     private sealed record InFlight(Task<(ServiceStatus? Status, int? Error)> Read, string Service, long Started);
 
     private const int UnknownError = -1;   // not a Windows error number: the read failed some other way
@@ -263,9 +234,8 @@ public static partial class SnowflakeServiceControl
     private static readonly ControlRight ThisService = new(() => ServiceControlCalls.Rights(SnowflakeProxy.ServiceName), RightsWait, RightsKept);
 
     /// <summary>
-    /// Whether Windows lets this account start and pause the service. False only when Windows refuses the right itself.
-    /// When it cannot tell, the last known answer stays (true at first), so the button stays and Windows answers the press.
-    /// It runs while the window is drawn, so the wait is short, a call still out is not repeated, and an answer is kept for a minute before Windows is asked again.
+    /// False only when Windows refuses the right itself. When it cannot tell, the last known answer stays (true at first), so the button stays and Windows answers the press. It
+    /// runs while the window is drawn, so the wait is short and an answer is kept for a minute.
     /// </summary>
     public static bool MayControl() => ThisService.Held();
 
@@ -273,7 +243,7 @@ public static partial class SnowflakeServiceControl
     /// <param name="ask">Asks Windows; returns 0 or Windows' error number.</param>
     /// <param name="wait">How long a look waits for a new call.</param>
     /// <param name="keep">How long an answer is used before Windows is asked again; zero asks at every look.</param>
-    /// <param name="clock">Milliseconds that only go up, for the tests; <see cref="Environment.TickCount64"/> otherwise.</param>
+    /// <param name="clock">Milliseconds that only go up.</param>
     internal sealed class ControlRight(Func<int> ask, TimeSpan wait, TimeSpan keep = default, Func<long>? clock = null)
     {
         private readonly Lock _gate = new();
@@ -302,8 +272,7 @@ public static partial class SnowflakeServiceControl
         }
     }
 
-    /// <summary>A plain sentence for a result, shown in the window (in place of the hero line, so held to its eight words by the tests) and the tray notification. Empty for Done.</summary>
-    /// <param name="result">What Windows answered.</param>
+    /// <summary>For the hero's line (so held to its eight words by the tests) and the tray notification. Empty for Done.</summary>
     /// <param name="action">What was pressed: a refusal says what did not happen, and what to do, by it.</param>
     public static string Sentence(ControlResult result, ControlAction action = ControlAction.None) => result switch
     {
@@ -321,18 +290,18 @@ public static partial class SnowflakeServiceControl
         ControlResult.ProgramBlocked => "Your antivirus stopped Snowflake from starting.",
         ControlResult.SwitchedOff => SnowflakeSummary.SwitchedOffLine,
         ControlResult.DidNotStart => DidNotStartSentence,
-        ControlResult.Changing when action == ControlAction.Start => string.Empty,   // taken, and "Starting up" says it
+        ControlResult.Changing when action == ControlAction.Start => string.Empty,   // "Starting up" says it
         _ => "Puddle Jumper could not do that. Try again.",
     };
 
-    /// <summary>What a Start that the sharing program did not take is said as, beside whatever else is known.</summary>
+    /// <summary>For a Start that the sharing program did not take.</summary>
     public const string DidNotStartSentence = "Sharing did not start.";
 
-    /// <summary>Windows' error number for a start, pause or continue (0 when it was accepted) as a result.</summary>
+    /// <summary>From Windows' error number for a start, pause or continue; 0 when it was accepted.</summary>
     internal static ControlResult ResultOf(int error) => error switch
     {
         0 or 1056 => ControlResult.Done,                  // 1056: ERROR_SERVICE_ALREADY_RUNNING, which is what a start wanted
-        2 or 3 => ControlResult.ProgramMissing,           // ERROR_FILE_NOT_FOUND; ERROR_PATH_NOT_FOUND: the program the service runs is not there
+        2 or 3 => ControlResult.ProgramMissing,           // ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND
         226 => ControlResult.ProgramMissing,              // ERROR_VIRUS_DELETED: an antivirus removed the file
         225 => ControlResult.ProgramBlocked,              // ERROR_VIRUS_INFECTED: an antivirus would not let it run
         5 => ControlResult.NotAllowed,                    // ERROR_ACCESS_DENIED

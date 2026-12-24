@@ -2,23 +2,16 @@
 // Copyright (C) 2026 SGC Labs contributors
 namespace PuddleJumper.App;
 
-/// <summary>Puddle Jumper's entry point (the project's StartupObject), in place of the one WPF writes from App.xaml.</summary>
+/// <summary>The project's StartupObject, in place of the entry point WPF writes from App.xaml.</summary>
 internal static class Program
 {
-    /// <summary>
-    /// Restarts as the signed-in user if started with administrator rights (<see cref="UnelevatedStart"/>),
-    /// then starts WPF as the generated entry point would.
-    /// </summary>
     [STAThread]
     private static int Main(string[] args)
     {
-        // An elevated installer or prompt may start us with its own rights. Restart as the user through
-        // the desktop shell and exit, before taking the single-instance lock or showing any window.
+        // An elevated installer or prompt may start us with its own rights: restart as the user, before taking the single-instance lock or showing any window.
         StartOutcome outcome = UnelevatedStart.Resolve(args, UnelevatedStart.ReadToken(), new DesktopShellStarter(), Environment.ProcessPath ?? string.Empty);
         if (outcome == StartOutcome.Ended) { return 0; }
-        // Setup saves each Options choice by starting this program as the user. Save it and exit
-        // without UI, before the single-instance lock. A copy still running elevated writes nothing,
-        // because it could be led to write somewhere else.
+        // Setup saves each Options choice by starting this program as the user. A copy still running elevated writes nothing: it could be led to write somewhere else.
         if (ReleaseChoice.Asked(args) is { } check) { return MaySave(outcome) ? Save(() => ReleaseChoice.Write(check)) : 1; }
         // Only the installed copy starts at sign-in.
         if (SignInStart.Asked(args) is { } start) { return MaySave(outcome) && SignInStart.Owns() ? Save(() => SignInStart.Write(start)) : 1; }

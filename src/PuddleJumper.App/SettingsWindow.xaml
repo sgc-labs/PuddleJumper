@@ -8,13 +8,9 @@
         Style="{DynamicResource Brand.Style.Window}"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanMinimize" shell:TextScale.Grows="True" shell:Placement.Remembers="settings" shell:WindowSnap.Snaps="True"
         FocusManager.FocusedElement="{Binding ElementName=ALimitPeople}">
-    <!-- Settings (docs\design\puddle-jumper-design.md section 11.2). One column of cards; each setting's explanation sits behind its "i".
-         The removals have their own section, and Close and Save stay in a footer that is always in view. The choices scroll on a small
-         screen or with big text; errors, refusals and notices sit outside the scrolling part so they stay visible. The notice that this copy was
-         replaced, or the note that the settings were reset, is the first thing in the window, above the choices, so it is seen before anything is touched. Each number
-         that cannot be used is said directly under its box, which has the error edge, and Save stays off until all are mended. Enter saves, Esc cancels.
-         Sub-rows are indented by a 44 spacer that grows with the text plus a fixed 12 gap, so they line up with the switch text at every size.
-         Styles are dynamic resources; BrandWindow.Prepare supplies them when a test builds the window without App.xaml. -->
+    <!-- docs\design\puddle-jumper-design.md section 11.2. The choices scroll on a small screen or with big text; errors, refusals and notices sit outside the scrolling part so
+    they stay visible. A notice is the first thing in the window, so it is seen before anything is touched. Sub-rows are indented by a 44 spacer that grows with the text plus
+    a fixed 12 gap, so they line up with the switch text at every size. Styles are dynamic resources: BrandWindow.Prepare supplies them when a test has no App.xaml. -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -23,9 +19,9 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- One notice at most. It is outside the part that scrolls and keeps 12 clear under it, so a card scrolled up is cut off there, never right against the notice. -->
+        <!-- One notice at most. It keeps 12 clear under it, so a card scrolled up is not cut off right against it. -->
         <Grid Grid.Row="0">
-            <!-- Read-only: this copy was replaced by an update while it was open, so everything below is off. First, above the choices, with its one button; announced when it appears. -->
+            <!-- this copy was replaced by an update while it was open, so everything below is off -->
             <ContentControl x:Name="AStale" Style="{DynamicResource Brand.Style.Notice}" Margin="28,16,28,12" Visibility="Collapsed">
                 <shell:EdgeRow Gap="12">
                     <TextBlock x:Name="AStaleText" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center"
@@ -33,7 +29,7 @@
                     <Button x:Name="AOpenNew" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Open the new version" />
                 </shell:EdgeRow>
             </ContentControl>
-            <!-- only after a settings reset, until they are saved: sharing waits for that save -->
+            <!-- after a settings reset, until they are saved: sharing waits for that save -->
             <ContentControl x:Name="AReset" Style="{DynamicResource Brand.Style.Notice}" Margin="28,16,28,12" Visibility="Collapsed">
                 <StackPanel>
                     <TextBlock x:Name="AResetText" Style="{DynamicResource Brand.Style.Text.Body}" AutomationProperties.LiveSetting="Polite" />
@@ -44,9 +40,8 @@
         </Grid>
 
         <ScrollViewer x:Name="AScroll" Style="{DynamicResource Brand.Style.ScrollViewer}" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-            <!-- the columns of every row (the number, its unit, the "i") are one size in every card, so the boxes line up. When the choices scroll, the
-                 12 px scroll bar sits in the right margin (16 left between the cards and the bar) instead of taking its width from them, so the choices keep
-                 one width whether or not they scroll and "Count months from day" stays on one line at 100% text. -->
+            <!-- The columns of every row (number, unit, "i") are one size in every card, so the boxes line up. The 12 px scroll bar sits in the right margin, so the choices keep one
+            width whether or not they scroll. -->
             <StackPanel Grid.IsSharedSizeScope="True">
                 <StackPanel.Style>
                     <Style TargetType="StackPanel">
@@ -58,7 +53,7 @@
                         </Style.Triggers>
                     </Style>
                 </StackPanel.Style>
-                <!-- the room above the heading: 24, or 12 under a notice, which has its own 12 below it -->
+                <!-- 24 above the heading, or 12 under a notice, which has its own 12 below it -->
                 <Border x:Name="ATop">
                     <Border.Style>
                         <Style TargetType="Border">
@@ -75,7 +70,6 @@
                     </Border.Style>
                 </Border>
                 <TextBlock Text="Settings" Style="{DynamicResource Brand.Style.Text.Title}" AutomationProperties.HeadingLevel="Level1" />
-                <!-- only for a standard account: why the choices about sharing cannot be changed -->
                 <TextBlock x:Name="AStandardNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="0,8,0,0" Visibility="Collapsed" />
 
                 <TextBlock x:Name="ALimitsTitle" Text="Limits" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,20,0,8" AutomationProperties.HeadingLevel="Level2" />
@@ -94,7 +88,6 @@
                             <TextBlock x:Name="APeopleUnit" Grid.Column="2" Text="people" Style="{DynamicResource Brand.Style.Text.Secondary}" shell:TextScale.Width="44" Margin="8,0,4,0" VerticalAlignment="Center" />
                             <d:InfoGlyphButton x:Name="APeopleInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About limiting people at once" />
                         </Grid>
-                        <!-- what is wrong with the number above, directly under it; its box has the error edge (d:InputError.HasError) -->
                         <Grid x:Name="APeopleError" Margin="20,0,20,8" Visibility="Collapsed">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
@@ -120,7 +113,6 @@
                             <TextBlock x:Name="AGBUnit" Grid.Column="2" Text="GB" Style="{DynamicResource Brand.Style.Text.Secondary}" shell:TextScale.Width="44" Margin="8,0,4,0" VerticalAlignment="Center" />
                             <d:InfoGlyphButton x:Name="AMonthInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About the monthly limit" />
                         </Grid>
-                        <!-- what is wrong with the number above, directly under it; its box has the error edge (d:InputError.HasError) -->
                         <Grid x:Name="AGBError" Margin="20,0,20,8" Visibility="Collapsed">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
@@ -145,7 +137,6 @@
                             <TextBox x:Name="ADay" Grid.Column="1" Style="{DynamicResource Brand.Style.TextBox}" shell:TextScale.Width="76" Margin="12,0,0,0" TextAlignment="Right"
                                      VerticalAlignment="Center" AutomationProperties.Name="Count months from day" AutomationProperties.LabeledBy="{Binding ElementName=ADayLabel}" />
                         </Grid>
-                        <!-- what is wrong with the number above, directly under it; its box has the error edge (d:InputError.HasError) -->
                         <Grid x:Name="ADayError" Margin="20,0,20,8" Visibility="Collapsed">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
@@ -168,8 +159,7 @@
                             </DockPanel>
                             <d:InfoGlyphButton x:Name="ASpreadInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About spreading it across the month" />
                         </Grid>
-                        <!-- what a day's share is and what happens at it, said on show while "Spread it across the month" is ticked (it follows the typing): a person ticking it
-                             must see that it stops sharing for the day, not find it behind the "i" -->
+                        <!-- on show, not behind the "i": a person ticking "Spread it across the month" must see that sharing stops for the day -->
                         <DockPanel Margin="20,0,20,4" Visibility="{Binding Visibility, ElementName=ASpreadNote}">
                             <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,12,0" shell:TextScale.Zoom="True" />
                             <TextBlock x:Name="ASpreadNote" Style="{DynamicResource Brand.Style.Text.Body}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
@@ -194,7 +184,6 @@
                             <TextBlock x:Name="ASpeedUnit" Grid.Column="2" Text="Mbps" Style="{DynamicResource Brand.Style.Text.Secondary}" shell:TextScale.Width="44" Margin="8,0,4,0" VerticalAlignment="Center" />
                             <d:InfoGlyphButton x:Name="ASpeedInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About the speed limit" />
                         </Grid>
-                        <!-- what is wrong with the number above, directly under it; its box has the error edge (d:InputError.HasError) -->
                         <Grid x:Name="ASpeedError" Margin="20,0,20,8" Visibility="Collapsed">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
@@ -203,15 +192,15 @@
                             <d:StateMark Style="{DynamicResource Brand.Style.StateMark}" Level="Problem" Margin="0,0,8,0" VerticalAlignment="Top" />
                             <TextBlock x:Name="ASpeedErrorText" Grid.Column="1" Style="{DynamicResource Brand.Style.Text.FieldError}" AutomationProperties.LiveSetting="Assertive" />
                         </Grid>
-                        <!-- said whenever it applies, not behind the "i": the switch is greyed out and a person needs to know why -->
+                        <!-- on show, not behind the "i": a person needs to know why the switch is greyed out -->
                         <TextBlock x:Name="ASpeedUnknown"
                                    Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-                        <!-- on show while the limit is on: many very small messages can go past it, so it is a guide (what it is on is behind the "i") -->
+                        <!-- on show while the limit is on: many very small messages can go past it -->
                         <TextBlock x:Name="ASpeedGuide" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         <TextBlock x:Name="ASpeedNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         <Separator x:Name="APauseDivider" Style="{DynamicResource Brand.Style.Divider}" />
 
-                        <!-- only on a PC that has a battery: hiding the switch never changes what is saved, and the divider above it goes with it -->
+                        <!-- hidden with its divider on a PC with no battery; the saved value stays -->
                         <Grid x:Name="APauseRow" Margin="20,4">
                             <CheckBox x:Name="APause" Style="{DynamicResource Brand.Style.Switch}" Content="Pause on battery" VerticalAlignment="Center" />
                         </Grid>
@@ -224,13 +213,13 @@
                             <CheckBox x:Name="AMetered" Style="{DynamicResource Brand.Style.Switch}" Content="Pause on a limited-data connection" VerticalAlignment="Center" />
                             <d:InfoGlyphButton x:Name="AMeteredInfo" Grid.Column="1" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About pausing on a limited-data connection" />
                         </Grid>
-                        <!-- on show when the switch is greyed out, or when Windows did not say whether the connection is metered: the connection does not pause sharing then -->
+                        <!-- greyed out, or Windows did not say whether the connection is metered: the connection does not pause sharing then -->
                         <TextBlock x:Name="AMeteredNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         <TextBlock x:Name="AMeteredAbout" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
                 </ContentControl>
 
-                <!-- The family's section on an app's own windows, the same in every app. All of it is the person's own and saved without permission. -->
+                <!-- The same section in every app of the family. All of it is saved without permission. -->
                 <TextBlock x:Name="AWindowTitle" Text="Window" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,20,0,8" AutomationProperties.HeadingLevel="Level2" />
                 <ContentControl x:Name="AWindowCard" Style="{DynamicResource Brand.Style.Card}" Padding="0">
                     <StackPanel>
@@ -242,14 +231,14 @@
                         <Grid Margin="20,4">
                             <CheckBox x:Name="AOnTop" Style="{DynamicResource Brand.Style.Switch}" Content="Keep on top of other windows" VerticalAlignment="Center" />
                         </Grid>
-                        <!-- only the installed copy offers it: any other copy hides this row -->
+                        <!-- only in the installed copy -->
                         <StackPanel x:Name="ASignInRow">
                             <Separator Style="{DynamicResource Brand.Style.Divider}" />
                             <Grid Margin="20,4">
                                 <CheckBox x:Name="ASignIn" Style="{DynamicResource Brand.Style.Switch}" Content="Open Puddle Jumper when I sign in to Windows" VerticalAlignment="Center"
                                           AutomationProperties.HelpText="This does not change sharing." />
                             </Grid>
-                            <!-- on show, not only in the help text (rule 8): the switch is only about opening the app; it leaves sharing as it is -->
+                            <!-- on show (rule 8): the switch is only about opening the app, and leaves sharing as it is -->
                             <DockPanel Margin="20,0,20,12">
                                 <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,12,0" shell:TextScale.Zoom="True" />
                                 <TextBlock x:Name="ASignInNote" Text="This does not change sharing." Style="{DynamicResource Brand.Style.Text.Secondary}" />
@@ -278,14 +267,14 @@
                             <Button x:Name="ADeleteLogs" Style="{DynamicResource Brand.Style.Button.QuietDanger}" Content="Delete logs…" AutomationProperties.Name="Delete logs"
                                     AutomationProperties.HelpText="Windows asks for your permission." />
                         </DockPanel>
-                        <!-- said whenever it applies, not behind the "i": the button is greyed out and a person needs to know why -->
+                        <!-- on show: a person needs to know why the button is greyed out -->
                         <DockPanel Margin="20,0,20,12" Visibility="{Binding Visibility, ElementName=ADeleteLogsNote}">
                             <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,12,0" shell:TextScale.Zoom="True" />
                             <TextBlock x:Name="ADeleteLogsNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         </DockPanel>
                         <Separator x:Name="ALogsDivider" Style="{DynamicResource Brand.Style.Divider}" />
 
-                        <!-- The one time the app asks the internet by itself: on unless turned off, kept for the person, saved without permission, as "Open Puddle Jumper when I sign in to Windows" is. -->
+                        <!-- the one time the app asks the internet by itself -->
                         <Grid Margin="20,4">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -310,39 +299,34 @@
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="Unit" />
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="Info" />
                             </Grid.ColumnDefinitions>
-                            <!-- A fact, not a setting: one plain line that says whether Puddle Jumper counts which countries people connect from, with no
-                                 On or Off that would look like a switch with no switch. Shown and told to a screen reader as it is, and told again when it changes. -->
+                            <!-- A fact, not a setting: no On or Off, which would look like a switch with no switch. -->
                             <TextBlock x:Name="ACountryState" Grid.ColumnSpan="3" Text="Checking the list of countries…" Style="{DynamicResource Brand.Style.Text.Body}"
                                        TextWrapping="Wrap" VerticalAlignment="Center" Padding="0,8" Margin="0,0,8,0"
                                        AutomationProperties.Name="Checking the list of countries…" AutomationProperties.LiveSetting="Polite" />
                             <d:InfoGlyphButton x:Name="ACountryInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About country counts" />
                         </Grid>
-                        <!-- why counts are off or out of date, in a few words, while that is so (behind the "i": what the list is for, or its date) -->
                         <TextBlock x:Name="ACountryReason" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,8" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         <StackPanel x:Name="ACountryNotes" Margin="20,0,20,12" Visibility="Collapsed">
                             <TextBlock x:Name="ACountryText" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" />
                         </StackPanel>
-                        <!-- a button for the fix, there only while there is one; its edge is on the column of the words above it (as Delete logs) -->
+                        <!-- there only when it fixes something; its edge as Delete logs -->
                         <Button x:Name="ACountryButton" Style="{DynamicResource Brand.Style.Button.Quiet}" HorizontalAlignment="Left" Margin="20,0,20,8" Visibility="Collapsed"
                                 AutomationProperties.HelpText="Windows asks for your permission." />
                     </StackPanel>
                 </ContentControl>
 
                 <TextBlock x:Name="ARemoveTitle" Text="Remove" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,20,0,4" AutomationProperties.HeadingLevel="Level2" />
-                <!-- a quiet danger button: an outline and no fill, so it cannot be mistaken for the way to leave; its edge is on the column of the heading and the cards -->
+                <!-- an outline and no fill, so it cannot be mistaken for the way to leave -->
                 <Button x:Name="ARemoveAll" Style="{DynamicResource Brand.Style.Button.QuietDanger}" Content="Remove Puddle Jumper…" HorizontalAlignment="Left" Margin="0,0,0,12" Visibility="Collapsed"
                         AutomationProperties.Name="Remove Puddle Jumper"
                         AutomationProperties.HelpText="Removes sharing too. Asks first." />
             </StackPanel>
         </ScrollViewer>
 
-        <!-- What needs the person's eye is here, outside the scrolling part: a change was refused, or only a part was saved. -->
-        <!-- At most two fifths of the window (StripsShare), scrolling inside that, so the choices keep room at the biggest text size.
-             A button in here takes focus and scrolls into view. -->
+        <!-- At most two fifths of the window (StripsShare), then it scrolls, so the choices keep room at the biggest text size. -->
         <ScrollViewer x:Name="AStrips" Style="{DynamicResource Brand.Style.ScrollViewer}" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
         <StackPanel Margin="28,0">
-            <!-- First, so it is in view when the strip scrolls to the top. The error or note in a sentence, with a shape as well
-                 (a diamond for a problem, a ring for "nothing was changed"). Selectable, and announced when it appears. -->
+            <!-- First, so it is in view when the strip scrolls to the top. A shape as well as a colour: a diamond for a problem, a ring for "nothing was changed". -->
             <Grid Margin="0,12" Visibility="{Binding Visibility, ElementName=AProblem}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -358,7 +342,6 @@
         </StackPanel>
         </ScrollViewer>
 
-        <!-- Close and Save, always in view -->
         <Border Grid.Row="3" Style="{DynamicResource Brand.Style.FooterBar}">
             <shell:ButtonRow>
                 <Button x:Name="AClose" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Close" IsCancel="True" />
