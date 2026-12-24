@@ -81,6 +81,8 @@ public sealed class PjQuotedSentencesTests
             ["Speed limits"] = "a point in the helper page",
             ["Commit Custom Actions"] = "a page of Microsoft Learn",
             ["UserSID property"] = "a page of Microsoft Learn",
+            ["check"] = "what a step of the package is marked with",
+            ["ignore"] = "the same",
             ["the user running the installation"] = "that page's words",
             ["Gaps that remain"] = "a section of the helper page",
             ["The launcher"] = "a section of the helper page",

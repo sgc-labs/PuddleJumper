@@ -492,10 +492,10 @@ public sealed class PjAboutWindowTests
         IntPtr handle = new System.Windows.Interop.WindowInteropHelper(w).Handle;
         Assert.NotEqual(IntPtr.Zero, handle);
         int Value(int attribute) => set.Last(s => s.Window == handle && s.Attribute == attribute).Value;
-        Assert.Equal(Sgc.Shell.Design.BrandTitleBar.Surface, Value(Sgc.Shell.Design.BrandTitleBar.AttributeCaptionColor));   // the banner's dark surface
-        Assert.Equal(Sgc.Shell.Design.BrandTitleBar.Surface, Value(Sgc.Shell.Design.BrandTitleBar.AttributeTextColor));      // the title's colour is the bar's: not seen, still there
-        Assert.Equal(Sgc.Shell.Design.BrandTitleBar.Edge, Value(Sgc.Shell.Design.BrandTitleBar.AttributeBorderColor));
-        Assert.Equal(1, Value(Sgc.Shell.Design.BrandTitleBar.AttributeUseImmersiveDarkMode));
+        Assert.Equal(Sgc.Shell.Design.BrandTitleBar.LightSky, Value(Sgc.Shell.Design.BrandTitleBar.AttributeCaptionColor));   // as light as the banner
+        Assert.Equal(Sgc.Shell.Design.BrandTitleBar.LightSky, Value(Sgc.Shell.Design.BrandTitleBar.AttributeTextColor));      // the title's colour is the bar's: not seen, still there
+        Assert.Equal(Sgc.Shell.Design.BrandTitleBar.Default, Value(Sgc.Shell.Design.BrandTitleBar.AttributeBorderColor));
+        Assert.Equal(0, Value(Sgc.Shell.Design.BrandTitleBar.AttributeUseImmersiveDarkMode));
         w.Close();
     });
 
@@ -509,7 +509,7 @@ public sealed class PjAboutWindowTests
         Looks.ShowOutOfSight(w);
         IntPtr handle = new System.Windows.Interop.WindowInteropHelper(w).Handle;
         int Last(int attribute) => set.Last(s => s.Window == handle && s.Attribute == attribute).Value;
-        Assert.Equal(Sgc.Shell.Design.BrandTitleBar.Surface, Last(Sgc.Shell.Design.BrandTitleBar.AttributeCaptionColor));
+        Assert.Equal(Sgc.Shell.Design.BrandTitleBar.LightSky, Last(Sgc.Shell.Design.BrandTitleBar.AttributeCaptionColor));
         using (Sgc.Shell.Contrast.Force(true))
         {
             SettingChanged(w, nameof(SystemParameters.HighContrast));
@@ -518,7 +518,7 @@ public sealed class PjAboutWindowTests
             Assert.Equal(0, Last(Sgc.Shell.Design.BrandTitleBar.AttributeUseImmersiveDarkMode));
         }
         SettingChanged(w, nameof(SystemParameters.HighContrast));
-        Assert.Equal(Sgc.Shell.Design.BrandTitleBar.Surface, Last(Sgc.Shell.Design.BrandTitleBar.AttributeCaptionColor));
+        Assert.Equal(Sgc.Shell.Design.BrandTitleBar.LightSky, Last(Sgc.Shell.Design.BrandTitleBar.AttributeCaptionColor));
         w.Close();
     });
 
