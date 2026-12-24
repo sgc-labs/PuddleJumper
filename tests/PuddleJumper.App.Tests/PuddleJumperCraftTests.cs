@@ -91,7 +91,7 @@ public sealed class PuddleJumperCraftTests
     {
         foreach (bool flying in s_both)
         {
-            Assert.All(Parts(PuddleJumper.App.PuddleJumperCraft.Draw(Look(BrandMode.HighContrast, flying))), p => Assert.True(p.Brush == Brushes.White || p.Brush == Brushes.Black));
+            Assert.All(Parts(PuddleJumper.App.PuddleJumperCraft.Draw(Look(BrandMode.HighContrast, flying))), p => Assert.Contains(Fill(p), new[] { Colors.White, Colors.Black }));
         }
     });
 

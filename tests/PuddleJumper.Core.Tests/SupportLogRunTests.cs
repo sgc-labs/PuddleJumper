@@ -176,7 +176,7 @@ public sealed class SupportLogRunTests
             ["pauseOnBattery"] = JsonSerializer.SerializeToElement(true), ["enabled"] = JsonSerializer.SerializeToElement(true), ["rateMbit"] = JsonSerializer.SerializeToElement(5),
             ["keepLogs"] = JsonSerializer.SerializeToElement(false), ["deleteLogs"] = JsonSerializer.SerializeToElement(true),
         };
-        HashSet<SupportStep> seen = [.. Enum.GetValues<SupportStep>().Where(s => s.ToString().Contains("Relay", StringComparison.Ordinal))];   // a Tor relay's are another app's: no plan here has them
+        HashSet<SupportStep> seen = [.. Enum.GetValues<SupportStep>().Where(s => s >= SupportStep.FindRelay)];   // a Tor relay's are another app's: no plan here has them
         foreach (IElevatedOperation op in real)
         {
             Assert.NotEqual(SupportOp.Other, SupportVocabulary.OpOf(op.Name));
