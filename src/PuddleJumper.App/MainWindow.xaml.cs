@@ -205,7 +205,7 @@ public partial class MainWindow : Window, IPressOwner
     };
 
     /// <summary>
-    /// For every window a test makes, unless it sets its own. The other Test hooks here work the same way; all are null in the app.
+    /// For every window a test makes, unless it sets its own. The window's other Test hooks work the same way; all are null in the app.
     /// </summary>
     internal static Func<bool>? TestReadCountsOn { get; set; }
 

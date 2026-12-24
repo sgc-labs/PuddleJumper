@@ -124,7 +124,7 @@ internal static class AppLookHost
             foreach (Match m in Regex.Matches(File.ReadAllText(file), "\"(Brand\\.[A-Za-z][\\w.]*)\"").Where(m => !m.Groups[1].Value.EndsWith(".xaml", StringComparison.Ordinal))) { inCode.Add(m.Groups[1].Value); }
         }
         Assert.Contains("Brand.Style.ContextMenu", inCode);
-        Assert.Contains("Brand.DangerText", inCode);   // SettingsWindow.xaml.cs sets the problem line's colour by its key: the pattern reaches colours, not only styles
+        Assert.Contains("Brand.DangerText", inCode);   // SettingsWindow.Form.cs sets the problem line's colour by its key: the pattern reaches colours, not only styles
         named.UnionWith(inCode);
         foreach (string key in named) { Assert.True(app.TryFindResource(key) is not null, $"{key}, which Puddle Jumper names, is not found from the application"); }
         Step($"{defined.Length} keys ({styleKeys.Length} styles) defined and {named.Count} keys named are found from the application");
