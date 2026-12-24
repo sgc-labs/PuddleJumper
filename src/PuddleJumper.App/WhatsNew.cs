@@ -144,21 +144,21 @@ internal static class VersionSeen
     {
         ArgumentNullException.ThrowIfNull(news);
         news.RemembersSeen = mayWrite;
+        if (running is not { } version) { return; }   // nothing to show or remember
         string? seen;
         try { seen = Read(); }
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException)
         {
             return;   // refused is not the same as no value: a note that is due waits for a start that can read
         }
-        switch (Decide(seen, running))
+        switch (Decide(seen, version))
         {
             case UpdatedNote.Show:
-                news.Updated = running;
-                news.Added = entry?.Version == running ? entry : null;
+                news.Updated = version;
+                news.Added = entry?.Version == version ? entry : null;
                 break;
             case UpdatedNote.Remember when mayWrite:
-                // Decide never says Remember without a version
-                Write(running!);
+                Write(version);
                 break;
             default:
                 break;
