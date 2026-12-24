@@ -109,12 +109,14 @@ public sealed class TrayHostTests
         public int ProgramLooks;
         public Func<TrayLook> Look = () => DarkLook();
         public Func<ControlResult, CancellationToken, Task<ServiceDetails>>? Details;
+        public Func<Task<bool>>? IsFolderOpen;
         public Exception? ActionThrows;
         public bool WindowOpen;
         public DateTimeOffset Clock = new(2026, 12, 2, 9, 0, 0, TimeSpan.Zero);   // what the tray believes the time is: a test moves it to be minutes after the start
         public TrayHost Host = null!;
 
-        public Rig() => Status = new ProxyStatus { HasShared = () => HasShared };
+        public Rig(bool administrator = true) =>
+            Status = new ProxyStatus { HasShared = () => HasShared, AccountCanApprove = administrator };
 
         public Rig Build(Func<CancellationToken, Task<SnowflakeReading?>>? read = null)
         {
@@ -136,7 +138,7 @@ public sealed class TrayHostTests
                 () => Clock,
                 token => { Probes++; return Probe(token); },
                 token => { ProgramLooks++; return Program(token); })
-            { Details = Details };
+            { Details = Details, IsFolderOpen = IsFolderOpen };
             Host = new TrayHost(Status, parts, new TrayActions(
                 () => WindowOpen,
                 () => Do("open"),
@@ -417,6 +419,27 @@ public sealed class TrayHostTests
         using Rig built = rig.Build(_ => Task.FromResult<SnowflakeReading?>(null));
         Assert.Equal("Puddle Jumper - Stopped", rig.Icon.ToolTips[^1]);
         Assert.Equal(["Open Puddle Jumper", "Start sharing", "Settings", "About Puddle Jumper", "Close Puddle Jumper"], rig.Icon.MenuText);
+        await rig.Host.RunAsync(TrayCommand.Start);
+        Assert.Equal([ControlAction.Start], rig.Controls);
+    }
+
+    /// <summary>
+    /// A folder that others can change holds back a Start that could be approved, until it is mended. A standard account's Start never
+    /// went through the helper.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AFolderOthersCanChangeHoldsAnAdministratorsStartBack(bool administrator)
+    {
+        bool open = true;
+        using Rig rig = new Rig(administrator) { IsFolderOpen = () => Task.FromResult(open) }.Build();
+        await rig.Host.RunAsync(TrayCommand.Start);
+        Assert.Equal(administrator ? 0 : 1, rig.Controls.Count);
+        if (!administrator) { return; }
+        Assert.Equal(ElevatedReasons.OnShow(ElevatedWhy.FolderNotSafe), rig.Icon.Notes[^1]);
+        Assert.Contains("Start sharing", rig.Icon.MenuText);
+        open = false;
         await rig.Host.RunAsync(TrayCommand.Start);
         Assert.Equal([ControlAction.Start], rig.Controls);
     }

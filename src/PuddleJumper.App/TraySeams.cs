@@ -69,6 +69,7 @@ internal sealed record TrayActions(Func<bool> WindowOpen, Action Open, Action Se
 /// <param name="Probe">Asks Windows about sharing's service (null: never asked); only while nothing answers, at most every <see cref="ProbeInterval"/>.</param>
 /// <param name="Program">Looks at sharing's program file (null: never looked at), when Windows says sharing is stopped or could not find the program.</param>
 /// <param name="Details">What more there is to know about the service in the state <paramref name="Probe"/> found (null: nothing).</param>
+/// <param name="IsFolderOpen">Whether others can change sharing's folder (null: never looked at), at each Start.</param>
 internal sealed record TrayParts(
     ITrayIcon Icon,
     ITrayTimer Timer,
@@ -80,7 +81,8 @@ internal sealed record TrayParts(
     Func<DateTimeOffset>? Now = null,
     Func<CancellationToken, Task<ControlResult>>? Probe = null,
     Func<CancellationToken, Task<SharingProgramState>>? Program = null,
-    Func<ControlResult, CancellationToken, Task<ServiceDetails>>? Details = null)
+    Func<ControlResult, CancellationToken, Task<ServiceDetails>>? Details = null,
+    Func<Task<bool>>? IsFolderOpen = null)
 {
     /// <summary>The window's own pace.</summary>
     internal static readonly TimeSpan ProbeInterval = TimeSpan.FromSeconds(30);
@@ -99,7 +101,8 @@ internal sealed record TrayParts(
         null,
         cancel => SnowflakeServiceControl.ProbeAsync(cancel: cancel),
         SharingProgramReader.ReadAsync,
-        SnowflakeServiceControl.DetailsAsync);
+        SnowflakeServiceControl.DetailsAsync,
+        SharingProgramReader.IsFolderOpenAsync);
 }
 
 internal interface ITrayHost : Sgc.Shell.IShellTray;

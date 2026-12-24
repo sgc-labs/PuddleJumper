@@ -181,6 +181,27 @@ public sealed partial class SettingsWindowTests
         return w;
     }
 
+    /// <summary>The main window hears how each run ended, a refused one too.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void EachRunOfTheHelperIsToldToTheMainWindow(bool countries) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
+        ElevatedOutcome refused = new(new ElevatedResult(false, "x", Undone: true, ElevatedWhy.SettingsNotUsable), Declined: false);
+        List<ElevatedWhy> told = [];
+        SettingsWindow w = Make(p);
+        (w.HelperEnded, w.RunSave, w.RunCountries) = (r => told.Add(r.Why), _ => Task.FromResult(refused), () => Task.FromResult(refused));
+        Looks.ShowOutOfSight(w);
+        Looks.Settle(w);
+        if (!countries) { w.APeople.Text = "25"; }
+        (countries ? w.ACountryButton : w.ASave).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.True(Sta.Until(() => told.Count == 1));
+        Assert.Equal([ElevatedWhy.SettingsNotUsable], told);
+        w.Close();
+    });
+
     [Theory]
     [InlineData(100)]
     [InlineData(225)]

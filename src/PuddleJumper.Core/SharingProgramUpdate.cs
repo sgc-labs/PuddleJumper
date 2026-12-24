@@ -44,12 +44,6 @@ public enum SharingProgramState
     /// The app cannot start or repair it; installing Puddle Jumper again brings the copy back.
     /// </summary>
     NoCopy,
-
-    /// <summary>
-    /// The program is the one this version comes with, and another account or program can change its folder: an administrator opened it after the set-up.
-    /// Start sharing goes through the helper, which checks the folder and says so.
-    /// </summary>
-    OpenToOthers,
 }
 
 /// <summary>What <see cref="SharingProgramUpdate.Presence"/> finds on disk: whether sharing's folder and its program are there.</summary>
@@ -80,25 +74,35 @@ public static class SharingProgramUpdate
     /// <summary>The most bytes the program may have (the helper's limit too).</summary>
     public const long MaxBytes = 64L * 1024 * 1024;
 
-    /// <summary>Reads the state on a background thread, since hashing a large file is slow, and looks at who can change the folder.</summary>
+    /// <summary>Reads the state on a background thread, since hashing a large file is slow.</summary>
     /// <param name="proxyRoot">The proxy's folder.</param>
     /// <param name="pinnedSha256">SHA-256 of the program this version comes with.</param>
     /// <param name="installedExe">The bundled program; it must be the pinned one for an update to be offered. Null means do not look.</param>
     /// <param name="cancel">Stops the reading; the result is then <see cref="SharingProgramState.Unknown"/>.</param>
     /// <param name="earlierSha256">Hashes of programs earlier versions came with. A match gives <see cref="SharingProgramState.UpdateReady"/>; any other program gives <see cref="SharingProgramState.Different"/>.</param>
     public static Task<SharingProgramState> CheckAsync(string proxyRoot, string pinnedSha256, string? installedExe = null, IReadOnlyCollection<string>? earlierSha256 = null, CancellationToken cancel = default) =>
-        Task.Run(() => InItsFolder(proxyRoot, Check(proxyRoot, pinnedSha256, installedExe, earlierSha256, cancel)), CancellationToken.None);
+        Task.Run(() => Check(proxyRoot, pinnedSha256, installedExe, earlierSha256, cancel), CancellationToken.None);
 
-    /// <summary>The state with a look at who can change the folder, by the helper's own rule. A folder this account cannot look at changes nothing.</summary>
-    internal static SharingProgramState InItsFolder(string proxyRoot, SharingProgramState found)
+    /// <summary>
+    /// Whether another account or program can change sharing's folder or the one above it, by the helper's own rule: the helper then
+    /// refuses every run. False for a folder this account cannot look at, and for an empty one, which a set-up replaces.
+    /// </summary>
+    public static bool IsOpenToOthers(string proxyRoot)
     {
-        if (found != SharingProgramState.UpToDate) { return found; }
-        bool open = OthersCanChange(proxyRoot, parent: false) || (Path.GetDirectoryName(proxyRoot) is { } above && OthersCanChange(above, parent: true));
-        return open ? SharingProgramState.OpenToOthers : found;
+        ArgumentNullException.ThrowIfNull(proxyRoot);
+        if (!HasSomethingInIt(proxyRoot)) { return false; }
+        if (OthersCanChange(proxyRoot, parent: false)) { return true; }
+        return Path.GetDirectoryName(proxyRoot) is { } above && OthersCanChange(above, parent: true);
+    }
+
+    private static bool HasSomethingInIt(string folder)
+    {
+        try { return Directory.EnumerateFileSystemEntries(folder).Any(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
     /// <summary>Each folder is looked at on its own: the one above sharing's is closed to this account on a PC that is as it should be, which stops a look down the path.</summary>
-    private static bool OthersCanChange(string folder, bool parent)
+    internal static bool OthersCanChange(string folder, bool parent)
     {
         try
         {

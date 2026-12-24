@@ -190,7 +190,6 @@ public sealed class ProxyStatusTests
     [InlineData(SharingProgramState.UpdateReady)]
     [InlineData(SharingProgramState.Different)]
     [InlineData(SharingProgramState.NeedsRepair)]
-    [InlineData(SharingProgramState.OpenToOthers)]
     public void AnEarlierProgramIsReplacedByTheNextStartAndNothingIsSaidWhileItRuns(SharingProgramState state)
     {
         ProxyStatus s = new();
@@ -202,6 +201,30 @@ public sealed class ProxyStatusTests
         Assert.Equal(ControlAction.Start, s.Show(StoppedReading(new StopFound(true)), T).Action);
         // a standard account cannot replace it, and starts what is there
         Assert.Equal(ControlAction.Start, Standard(p => _ = p.NoteProgram(state)).Show(StoppedReading(new StopFound(true)), T).Action);
+    }
+
+    /// <summary>
+    /// A program that read them earlier goes on with damaged settings, so nothing but the helper's own word leads to the run that writes
+    /// them again.
+    /// </summary>
+    [Fact]
+    public void SettingsTheHelperCouldNotReadAreWrittenAgainByTheNextStart()
+    {
+        ElevatedResult refused = new(false, "x", Undone: true, ElevatedWhy.SettingsNotUsable);
+        ElevatedResult held = refused with { Why = ElevatedWhy.FileInUse };
+        ProxyStatus s = new();
+        s.NoteSettings(held);
+        Assert.Equal(ControlAction.Start, Stopped());
+        s.NoteSettings(refused);
+        Assert.Equal(ControlAction.Stop, s.Show(Running(), T).Action);
+        Assert.Equal(ControlAction.PutRight, Stopped());
+        _ = s.NoteProgram(SharingProgramState.UpToDate);   // a look at the program says nothing of the settings
+        s.NoteSettings(held);
+        Assert.Equal(ControlAction.PutRight, Stopped());
+        s.NoteSettings(new ElevatedResult(true, null, Undone: false));
+        Assert.Equal(ControlAction.Start, Stopped());
+
+        ControlAction Stopped() => s.Show(StoppedReading(new StopFound(true)), T).Action;
     }
 
     [Fact]
@@ -485,7 +508,6 @@ public sealed class ProxyStatusTests
     [InlineData(SharingProgramState.Unknown, true, "It stays off until you start it.")]      // another account's sharing, which it may start and stop: only the new program's set-up allows that
     [InlineData(SharingProgramState.Unknown, false, "")]
     [InlineData(SharingProgramState.Different, true, "")]
-    [InlineData(SharingProgramState.OpenToOthers, true, "It stays off until you start it.")]
     [InlineData(SharingProgramState.UpdateReady, true, "Stopped until this PC restarts.")]
     public void AStopThisAccountCannotReadPromisesOnlyWhatIsKnown(SharingProgramState program, bool may, string line)
     {

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using Sgc.Core;
+
 namespace PuddleJumper.Core;
 
 /// <summary>What the window and the tray both show for the proxy at one moment.</summary>
@@ -249,14 +251,15 @@ public sealed class ProxyStatus
 
     /// <summary>
     /// The view as this account gets it: nothing that needs an administrator for a standard one, no Start or Stop without Windows' right to them. For an administrator Start becomes
-    /// <see cref="ControlAction.PutRight"/> where a plain start would leave an earlier sharing program in place, its folder open to others, or no right for this account. That no
+    /// <see cref="ControlAction.PutRight"/> where a plain start would leave an earlier sharing program or damaged settings in place, or no right for this account. That no
     /// account may read the numbers is no reason to ask: sharing works without them.
     /// </summary>
     private ProxyView Offered(SnowflakeReading? reading, SnowflakeSummary summary, ControlAction action, DateTimeOffset now)
     {
         if (AccountCanApprove)
         {
-            bool old = _program is SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair or SharingProgramState.Different or SharingProgramState.OpenToOthers
+            bool old = _settingsDamaged
+                || _program is SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair or SharingProgramState.Different
                 || (_details.Closed && summary.Headline == SnowflakeSummary.NotStaying.Headline);   // nothing here can say that its settings are damaged, and the helper mends them
             if (action == ControlAction.Start && (old || !MayControl())) { action = ControlAction.PutRight; }
             else if (action == ControlAction.Stop && !MayControl()) { return new(reading, summary.WithoutTheButtons(), ControlAction.None, now); }
@@ -379,6 +382,19 @@ public sealed class ProxyStatus
     /// press would fail the same way, so it is not offered again until Puddle Jumper is opened again.
     /// </summary>
     public void NoteSettingsRefused() => _settingsRefused = true;
+
+    private bool _settingsDamaged;
+
+    /// <summary>
+    /// What a helper run said of the saved settings. Damaged ones are written again by Start sharing, whatever the service does meanwhile:
+    /// a program that read them before they were damaged goes on, and only the helper can tell.
+    /// </summary>
+    public void NoteSettings(ElevatedResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        if (result.Why == ElevatedWhy.SettingsNotUsable) { _settingsDamaged = true; }
+        else if (result.Done) { _settingsDamaged = false; }
+    }
 
     /// <summary>Windows has said the numbers and settings are closed to this account, until a reading arrives.</summary>
     public bool IsClosed => _details.Closed;

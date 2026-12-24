@@ -109,6 +109,11 @@ internal sealed class TrayHost : ITrayHost
         try
         {
             CancellationToken stop = _stop.Token;
+            if (pressing && await FolderIsOpenAsync())
+            {
+                Say(ElevatedReasons.OnShow(ElevatedWhy.FolderNotSafe));
+                return;
+            }
             ControlResult result = await _parts.Control(offered, stop);
             if (pressing && result is ControlResult.Done or ControlResult.Changing) { _status.NoteStartAccepted(_now()); }
             else if (pressing) { _status.NoteStartNotAccepted(); }
@@ -139,6 +144,9 @@ internal sealed class TrayHost : ITrayHost
             _acting = false;
         }
     }
+
+    /// <summary>As the window's Start sharing: only an account that can approve the helper is held back.</summary>
+    private async Task<bool> FolderIsOpenAsync() => _status.AccountCanApprove && _parts.IsFolderOpen is { } look && await look();
 
     /// <summary>Asks the proxy once, unless an ask is already under way.</summary>
     /// <param name="waitIfBusy">True after a press: an ask under way is older than the change, so it is waited for, 4 seconds at most, and the proxy is asked again.</param>

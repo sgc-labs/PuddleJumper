@@ -536,7 +536,7 @@ public partial class SettingsWindow : Window
         : _sharing is SharingProgramState.UpdateReady or SharingProgramState.Different or SharingProgramState.NeedsRepair && !ReplacedLeads ? MeteredFirstText : MeteredUnavailableText;
 
     /// <summary>Only the program that comes with this version knows the metered choice and the speed limit.</summary>
-    private bool ProgramKnowsThem => _sharing is SharingProgramState.UpToDate or SharingProgramState.OpenToOthers;
+    private bool ProgramKnowsThem => _sharing is SharingProgramState.UpToDate;
 
     private bool SpeedUsable => _speedKnown && ProgramKnowsThem;
 
@@ -1024,6 +1024,9 @@ public partial class SettingsWindow : Window
         });
     }
 
+    /// <summary>Told how each run of the helper ended: the main window's Start sharing puts right what Save cannot.</summary>
+    internal Action<ElevatedResult> HelperEnded { get; set; } = _ => { };
+
     /// <summary>What can truthfully be said if something throws now; null once the helper has answered.</summary>
     private ElevatedResult? _ifThrown;
 
@@ -1032,6 +1035,7 @@ public partial class SettingsWindow : Window
         _ifThrown = new ElevatedResult(false, ElevatedFlow.DidNotFinish, Undone: false);
         ElevatedOutcome outcome = await ask();
         _ifThrown = null;
+        HelperEnded(outcome.Result);
         return outcome;
     }
 

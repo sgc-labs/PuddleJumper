@@ -24,6 +24,17 @@ internal static class SharingProgramReader
         catch (Exception e) when (e is not OutOfMemoryException) { return Task.FromResult(SharingProgramState.Unknown); }   // nothing is offered on a guess
     }
 
+    /// <summary>
+    /// Whether others can change sharing's folder, looked at on a background thread. No while tests read a fake program instead of the
+    /// PC.
+    /// </summary>
+    internal static Task<bool> IsFolderOpenAsync()
+    {
+        if (TestReader is not null) { return Task.FromResult(false); }
+        RealPc.Counts.Reached(RealPcSeam.SharingProgram);
+        return Task.Run(() => SharingProgramUpdate.IsOpenToOthers(SnowflakeProxy.RootPath));
+    }
+
     /// <summary>Whether sharing's folder and program are on disk, without reading the program. Unknown while tests read a fake program instead of the PC.</summary>
     internal static SharingProgramPresence Presence()
     {

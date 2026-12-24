@@ -206,52 +206,70 @@ public sealed class SharingProgramUpdateTests
         Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(root.Path, null!));
     }
 
-    /// <summary>The right program in a folder others can change is no reason for a plain start: the helper has to see the folder.</summary>
+    /// <summary>One that is gone or empty is a set-up's to make, and one this account cannot look at is not known.</summary>
     [Fact]
-    public async Task TheRightProgramInAFolderOthersCanChangeIsSaidToBeSo()
+    public void AFolderWithSomethingInItThatOthersCanChangeIsOpen()
     {
         using TestFolder root = new();   // in the person's own folder, so not only administrators can change it
+        Assert.False(SharingProgramUpdate.IsOpenToOthers(root.Path));
+        Assert.False(SharingProgramUpdate.IsOpenToOthers(Path.Combine(root.Path, "gone")));
         _ = Program(root, SnowflakeLayout.ExeName, Current);
-        Assert.Equal(SharingProgramState.OpenToOthers, await SharingProgramUpdate.CheckAsync(root.Path, Pin));
+        Assert.True(SharingProgramUpdate.IsOpenToOthers(root.Path));
+    }
+
+    [Fact]
+    public void AFolderReachedThroughALinkIsOpenAsTheHelperRefusesItToo()
+    {
+        using TestFolder temp = new();
+        string folder = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), link = Path.Combine(temp.Path, "link");
+        Assert.False(SharingProgramUpdate.OthersCanChange(folder, parent: false));
+        Host.MakeJunction(link, folder);
+        Assert.True(SharingProgramUpdate.OthersCanChange(link, parent: false));
     }
 
     /// <summary>As on a real PC: the folder above, "SGC Labs", does not let an ordinary account look at it.</summary>
-    [Fact]
-    public void AFolderOthersCanChangeIsSeenBelowOneThatIsClosed()
+    [NotElevatedFact]
+    public void AFolderAboveThatThisAccountCannotLookAtIsNotCalledOpen()
     {
-        string above = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "pj-test-" + Guid.NewGuid().ToString("N")), root = Path.Combine(above, "Snowflake");
-        _ = Directory.CreateDirectory(root);
-        try
-        {
-            string me = System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
-            SetRights(root, $"D:P(A;OICI;FA;;;BA)(A;OICI;FA;;;{me})");
-            SetRights(above, "D:P(A;;FA;;;SY)(A;;0x110000;;;OW)");   // the owner may delete it again, and no more
-            _ = Assert.ThrowsAny<Exception>(() => new DirectoryInfo(above).GetAccessControl());
-            Assert.Equal(SharingProgramState.OpenToOthers, SharingProgramUpdate.InItsFolder(root, SharingProgramState.UpToDate));
-        }
-        finally
-        {
-            Directory.Delete(root);
-            Directory.Delete(above);
-        }
+        string closed = Path.Combine(Path.GetPathRoot(Environment.SystemDirectory)!, "System Volume Information");
+        _ = Assert.Throws<UnauthorizedAccessException>(() => Directory.GetFileSystemEntries(closed));
+        Assert.False(SharingProgramUpdate.OthersCanChange(closed, parent: true));
     }
+
+    /// <summary>Or every Start on a PC as it should be would be refused.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheRightsASetUpGivesAreNotOpenToOthers(bool named)
+    {
+        string service = ServiceIdentity.Sid("SgcSnowflake");
+        string? reader = named ? Me : null;
+        string sddl = SnowflakeLayoutRights.RootSddl(service, reader);
+        Assert.Null(AdminOnly.CheckDescriptor("folder", SafeFs.FromSddl(sddl), parent: false));
+        Assert.NotNull(AdminOnly.CheckDescriptor("folder", SafeFs.FromSddl(sddl + "(A;;0x2;;;BU)"), parent: false));
+    }
+
+    /// <summary>The folders a set-up makes, looked at as the app does; then with only the one above opened.</summary>
+    [ElevatedFact]
+    public void TheFoldersOfASetUpAreNotOpenUntilTheOneAboveIs()
+    {
+        using TestFolder temp = new();
+        string above = Path.Combine(temp.Path, "above"), root = Path.Combine(above, "Snowflake");
+        AdminOnly.CreateFolder(above);
+        AdminOnly.CreateFolder(root);
+        File.WriteAllText(Path.Combine(root, "x"), "x");
+        Assert.False(SharingProgramUpdate.IsOpenToOthers(root));
+        SetRights(above, "D:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;;FA;;;BU)");
+        Assert.True(SharingProgramUpdate.IsOpenToOthers(root));
+    }
+
+    private static string Me => System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
 
     private static void SetRights(string folder, string sddl)
     {
         System.Security.AccessControl.DirectorySecurity rights = new();
         rights.SetSecurityDescriptorSddlForm(sddl, System.Security.AccessControl.AccessControlSections.Access);
         new DirectoryInfo(folder).SetAccessControl(rights);
-    }
-
-    [Fact]
-    public void TheRightProgramInAFolderOnlyAdministratorsCanChangeIsUpToDate()
-    {
-        string folder = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles) + @"\dotnet";
-        if (!Directory.Exists(folder)) { folder = Environment.SystemDirectory; }
-        using TestFolder elsewhere = new();
-        Assert.Equal(SharingProgramState.UpToDate, SharingProgramUpdate.InItsFolder(folder, SharingProgramState.UpToDate));
-        Assert.Equal(SharingProgramState.UpToDate, SharingProgramUpdate.InItsFolder(Path.Combine(folder, "gone"), SharingProgramState.UpToDate));   // a folder that cannot be looked at: as before
-        Assert.Equal(SharingProgramState.UpdateReady, SharingProgramUpdate.InItsFolder(elsewhere.Path, SharingProgramState.UpdateReady));   // the helper is asked for that one anyway
     }
 
     [Fact]

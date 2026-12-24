@@ -422,6 +422,60 @@ public sealed class MainWindowStatusTests
         w.Close();
     });
 
+    /// <summary>
+    /// The helper would refuse the run, so Windows is not asked. Looked at on each press: a folder that was mended is seen.
+    /// </summary>
+    [Theory]
+    [InlineData(SharingProgramState.UpToDate)]
+    [InlineData(SharingProgramState.NeedsRepair)]
+    public void StartSaysThatOthersCanChangeTheFolderUntilItIsMended(SharingProgramState found) => Sta.Run(() =>
+    {
+        bool open = true;
+        List<string> order = [];
+        PjWindow w = ToPutRight(() => found, async (start, cancel) =>
+        {
+            order.Add("put right");
+            return await RefusalFixes.ThenStart(PutRightDone, start, cancel);
+        });
+        w.IsFolderOpen = () => Task.FromResult(open);
+        w.RunAction = (action, _) => { order.Add(action.ToString()); return Task.FromResult(ControlResult.Done); };
+        w.AskYesNo = _ => throw new InvalidOperationException("nothing is asked for a start that cannot be");
+        for (int press = 1; press <= 2; press++)
+        {
+            Click(w.AAction);
+            Assert.True(Sta.Until(() => !w.IsActing));
+            Assert.Equal(("Not running", PjWindow.FolderNeedsChecking), (w.AHero.Headline, w.AHero.Line));
+            Assert.Contains("Ask whoever looks after this PC", w.AHero.Details, StringComparison.Ordinal);
+            Assert.True(w.AAction.IsEnabled);
+        }
+        Assert.Empty(order);
+        open = false;
+        w.AskYesNo = _ => true;
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal("Start", order[^1]);
+        w.Close();
+    });
+
+    /// <summary>The run it asks for is what mends the settings, whoever was refused: the window itself or its Settings.</summary>
+    [Fact]
+    public void ASaveRefusedForDamagedSettingsMakesStartPutThemRight() => Sta.Run(() =>
+    {
+        ProxyStatus status = new();
+        PjWindow w = ToPutRight(
+            () => SharingProgramState.UpToDate, (start, cancel) => RefusalFixes.ThenStart(PutRightDone, start, cancel), status);
+        w.RunAction = (_, _) => Task.FromResult(ControlResult.Refused);   // sharing was put right, and only the start did not go ahead
+        Assert.Equal(ControlAction.Start, status.Current!.Action);
+        SettingsWindow settings = w.MakeSettingsWindow(SnowflakeSettings.Default(20000), () => Task.FromResult<int?>(0));
+        settings.HelperEnded(new ElevatedResult(false, "x", Undone: true, ElevatedWhy.SettingsNotUsable));
+        Poll(w);
+        Assert.Equal(ControlAction.PutRight, status.Current.Action);
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal(ControlAction.Start, status.Current.Action);
+        w.Close();
+    });
+
     [Fact]
     public void ANoToWindowsStartsNothing() => Sta.Run(() =>
     {

@@ -383,6 +383,7 @@ public partial class MainWindow : Window
     {
         if (action == ControlAction.Start)
         {
+            if (await StopIfFolderIsOpenAsync()) { return; }
             if (!await TorAgreedAsync(asksForPermission: false)) { Note(NothingChanged); return; }
             press.Starting();
         }
@@ -404,12 +405,14 @@ public partial class MainWindow : Window
         await PressAsync(async press =>
         {
             if (await StopIfReplacedAsync()) { return; }   // this copy's helper could not finish
+            if (await StopIfFolderIsOpenAsync()) { return; }
             if (!await TorAgreedAsync(asksForPermission: true)) { Note(NothingChanged); return; }
             helper = Helper.Asked;
             ControlResult? started = null;
             ElevatedOutcome outcome = await RunPutRight(async cancel =>
             {
                 _ = _status.NoteProgram(SharingProgramState.UpToDate);   // its folder may now be closed to this account, and then no later look would say so
+                _status.NoteSettings(new ElevatedResult(true, null, Undone: false));
                 press.Starting();
                 ControlResult result = await RunAction(ControlAction.Start, cancel);
                 started = result;
@@ -418,12 +421,28 @@ public partial class MainWindow : Window
             helper = Helper.Answered;
             if (started is { } answer) { await TakeAsync(answer, ControlAction.Start, press); }
             else { await LookAgainAtSharingAsync(); }   // a run cut short may have changed what is there
+            _status.NoteSettings(outcome.Result);
             NoteHowItEnded(outcome);
             _probedAt = DateTimeOffset.MinValue;
             await Task.Delay(Settle, _closed);
             await AskAsync(waitIfBusy: true);
         }, _ => NoteFailedBefore(helper));
     }
+
+    /// <summary>
+    /// Where others can change sharing's folder the helper refuses every run, so it is said without asking Windows. Looked at on each
+    /// press, so a mended folder is seen. Only for an account that can approve the helper: the others' Start never went through it.
+    /// </summary>
+    private async Task<bool> StopIfFolderIsOpenAsync()
+    {
+        if (!_status.AccountCanApprove || !await IsFolderOpen()) { return false; }
+        Note(FolderNeedsChecking, FailureNoteDuration, ElevatedReasons.Say(ElevatedWhy.FolderNotSafe));
+        return true;
+    }
+
+    internal const string FolderNeedsChecking = "The SGC Labs folder needs checking.";
+
+    internal Func<Task<bool>> IsFolderOpen { get; set; } = SharingProgramReader.IsFolderOpenAsync;
 
     /// <summary>"Starting up" from the moment of the press, taken back unless Windows accepts it.</summary>
     private sealed class Press(MainWindow window)
@@ -703,11 +722,8 @@ public partial class MainWindow : Window
             helper = Helper.Answered;
             opened = outcome.Result.Done;
             if (opened) { CloseEndedProgress(); }   // Settings itself shows that it worked
-            else if (!outcome.Declined)
-            {
-                if (outcome.Result.Why == ElevatedWhy.AnotherAccountHasSettings) { _status.NoteSettingsRefused(); }   // asking again cannot change this answer
-                else if (outcome.Result.Why == ElevatedWhy.SettingsNotUsable) { _status.NoteProgram(SharingProgramState.Different); }   // Start sharing then goes through the helper, which repairs them
-            }
+            else if (outcome.Result.Why == ElevatedWhy.AnotherAccountHasSettings) { _status.NoteSettingsRefused(); }   // for good
+            else { _status.NoteSettings(outcome.Result); }
             NoteHowItEnded(outcome);
             _probedAt = DateTimeOffset.MinValue;
             await AskAsync(waitIfBusy: true);
@@ -993,6 +1009,7 @@ public partial class MainWindow : Window
         if (NewestView()?.Action == ControlAction.OpenSettings) { window.AfterReset(); }   // sharing waits for this save, also with nothing changed
         window.ShowCost(_shown?.Reading?.ConnectionCost ?? ConnectionCost.NotReported);
         window.HelpingNow = HelpingNow;   // sharing can pause or continue while it is open
+        window.HelperEnded = _status.NoteSettings;
         return window;
     }
 
