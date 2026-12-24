@@ -33,7 +33,7 @@ public static partial class SnowflakeLayout
     public static string ImagePath(string root)
     {
         ArgumentException.ThrowIfNullOrEmpty(root);
-        return "\"" + Path.Combine(root, ExeName) + "\" -config \"" + Path.Combine(root, ConfName) + "\"";
+        return "\"" + Path.Join(root, ExeName) + "\" -config \"" + Path.Join(root, ConfName) + "\"";
     }
 
     /// <summary>

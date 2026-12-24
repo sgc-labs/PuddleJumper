@@ -66,7 +66,7 @@ public static class WindowsPcState
         if (!failing) { return new PcState { Firewall = off }; }
         // addresses kept for documentation (RFC 5737, RFC 3849): only the way there is looked up
         if (IsOffline(Route(IPAddress.Parse("203.0.113.1")), Route(IPAddress.Parse("2001:db8::1")), Connectivity(), Proxy())) { return new PcState { Offline = true, Firewall = off }; }
-        return new PcState { Firewall = off, Blocked = BlockedNow(RulesForNow, rules => BlockedOf(wall, Active, rules, Path.Combine(SnowflakeProxy.RootPath, SnowflakeLayout.ExeName), SnowflakeProxy.ServiceName)) };
+        return new PcState { Firewall = off, Blocked = BlockedNow(RulesForNow, rules => BlockedOf(wall, Active, rules, Path.Join(SnowflakeProxy.RootPath, SnowflakeLayout.ExeName), SnowflakeProxy.ServiceName)) };
     }
 
     private static readonly KeptFirewallAnswer Kept = new(() => Environment.TickCount64);

@@ -138,17 +138,17 @@ public static class SharingProgramUpdate
             // Not Directory.Exists, which is false too for a folder this account may not look into.
             try { if ((File.GetAttributes(proxyRoot) & FileAttributes.Directory) == 0) { return SharingProgramState.NotSetUp; } }
             catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return SharingProgramState.NotSetUp; }
-            string program = Path.Combine(proxyRoot, SnowflakeLayout.ExeName);
+            string program = Path.Join(proxyRoot, SnowflakeLayout.ExeName);
             string? inUse = Hash(program, cancel);
             if (inUse is null)
             {
                 // there, but not a file this app may read: nothing is offered
                 if (Path.Exists(program)) { return SharingProgramState.Unknown; }
-                string old = Path.Combine(proxyRoot, SnowflakeLayout.OldExeName);
+                string old = Path.Join(proxyRoot, SnowflakeLayout.OldExeName);
                 if (!Path.Exists(old))
                 {
                     // Program gone with nothing beside it. Only reported for a folder our setup made (its marker), as the helper requires.
-                    if (!File.Exists(Path.Combine(proxyRoot, SnowflakeLayout.MarkerName))) { return SharingProgramState.Unknown; }
+                    if (!File.Exists(Path.Join(proxyRoot, SnowflakeLayout.MarkerName))) { return SharingProgramState.Unknown; }
                     return Offerable(pinnedSha256, installedExe, cancel) ? SharingProgramState.Missing : SharingProgramState.NoCopy;
                 }
                 // A run cut short between its renames: no program at its name, and the old one (a plain file) beside it.
@@ -175,7 +175,8 @@ public static class SharingProgramUpdate
         {
             if (string.IsNullOrEmpty(proxyRoot) || !Path.IsPathFullyQualified(proxyRoot)) { return SharingProgramPresence.Unknown; }
             if (!Directory.Exists(proxyRoot)) { return SharingProgramPresence.NoFolder; }
-            return Path.Exists(Path.Combine(proxyRoot, SnowflakeLayout.ExeName)) ? SharingProgramPresence.Program : SharingProgramPresence.NoProgram;
+            bool there = Path.Exists(Path.Join(proxyRoot, SnowflakeLayout.ExeName));
+            return there ? SharingProgramPresence.Program : SharingProgramPresence.NoProgram;
         }
         catch (Exception)
         {

@@ -132,7 +132,7 @@ internal static partial class AppUninstall
         string full = Path.GetFullPath(path);
         // no ".." and no short names: the path is what it says
         if (!string.Equals(full, path, StringComparison.OrdinalIgnoreCase)) { return false; }
-        string cache = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(programData, "Package Cache"))) + Path.DirectorySeparatorChar;
+        string cache = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Join(programData, "Package Cache"))) + Path.DirectorySeparatorChar;
         if (!full.StartsWith(cache, StringComparison.OrdinalIgnoreCase)) { return false; }
         // one entry folder, then the program
         return full[cache.Length..].Split(Path.DirectorySeparatorChar) is [{ Length: > 0 }, { Length: > 4 }];
@@ -144,7 +144,7 @@ internal static partial class AppUninstall
     internal static bool IsInstalledCopy(string appDir, string programFiles)
     {
         if (string.IsNullOrEmpty(appDir) || string.IsNullOrEmpty(programFiles) || !Path.IsPathFullyQualified(appDir) || !Path.IsPathFullyQualified(programFiles)) { return false; }
-        string installed = Path.Combine(programFiles, RefusalFixes.InstallFolderName, "current");
+        string installed = Path.Join(programFiles, RefusalFixes.InstallFolderName, "current");
         return string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(appDir)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(installed)), StringComparison.OrdinalIgnoreCase);
     }
 

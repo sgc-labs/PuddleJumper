@@ -374,7 +374,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             return Task.CompletedTask;
         }
 
-        private string ProgramPath => Path.Combine(op.Root, SnowflakeLayout.ExeName);
+        private string ProgramPath => Path.Join(op.Root, SnowflakeLayout.ExeName);
 
         private async Task Stop(CancellationToken ct)
         {

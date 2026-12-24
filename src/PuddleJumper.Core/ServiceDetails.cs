@@ -23,7 +23,8 @@ public sealed record StopFound(bool There, DateTimeOffset? Since = null, bool Se
         try
         {
             // Opened so that the sharing program can still delete it while it is read.
-            using SafeNode file = SafeFs.OpenRoot(Path.Combine(root, ProxyStop.DataFolder, ProxyStop.FileName), directory: false, SafeAccess.Read);
+            string path = Path.Join(root, ProxyStop.DataFolder, ProxyStop.FileName);
+            using SafeNode file = SafeFs.OpenRoot(path, directory: false, SafeAccess.Read);
             byte[] content = SafeFs.ReadHead(file, ProxyStop.MaxBytes);
             return new StopFound(true, TimeIn(content), content.AsSpan().SequenceEqual(ProxyStop.SettingsReset), content.AsSpan().SequenceEqual(ProxyStop.TimeNotKnown),
                 content.AsSpan().SequenceEqual(ProxyStop.TotalsLost));

@@ -263,9 +263,9 @@ public partial class AboutWindow : Window
     /// </summary>
     internal static ProcessStartInfo StartFor(string programDir, string file, string online)
     {
-        string path = Path.Combine(programDir, file);
+        string path = Path.Join(programDir, file);
         if (!File.Exists(path)) { return Page(online); }
-        ProcessStartInfo notepad = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "notepad.exe")) { UseShellExecute = false };
+        ProcessStartInfo notepad = new(Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "notepad.exe")) { UseShellExecute = false };
         notepad.ArgumentList.Add(path);
         return notepad;
     }

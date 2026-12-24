@@ -74,10 +74,10 @@ public static class SnowflakeOperations
     /// </summary>
     public static GeoIpPin? BundledGeoIpPin => GeoIpManifest.Bundled;
 
-    public static string InstalledExePath(string appFolder) => Path.Combine(appFolder, "snowflake", SnowflakeLayout.ExeName);
+    public static string InstalledExePath(string appFolder) => Path.Join(appFolder, "snowflake", SnowflakeLayout.ExeName);
 
     public static (string V4, string V6) InstalledGeoIpPaths(string appFolder) =>
-        (Path.Combine(appFolder, "snowflake", GeoIpLists.V4Name), Path.Combine(appFolder, "snowflake", GeoIpLists.V6Name));
+        (Path.Join(appFolder, "snowflake", GeoIpLists.V4Name), Path.Join(appFolder, "snowflake", GeoIpLists.V6Name));
 
     /// <summary>A tor relay's country lists on this PC if present, else the bundled pair.</summary>
     public static IGeoIpSource GeoIpSource(string appFolder, IPcInventory inventory)

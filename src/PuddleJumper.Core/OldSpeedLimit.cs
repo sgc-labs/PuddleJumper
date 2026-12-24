@@ -17,7 +17,7 @@ internal sealed class OldSpeedLimit(ISpeedLimits? limits, string service, string
     /// <summary>How long the program has to report a limit it has just been given.</summary>
     public static readonly TimeSpan ReportLimit = TimeSpan.FromSeconds(15);
 
-    private readonly string _name = SnowflakeProxy.SpeedLimitName(service), _exe = Path.Combine(root, SnowflakeLayout.ExeName);
+    private readonly string _name = SnowflakeProxy.SpeedLimitName(service), _exe = Path.Join(root, SnowflakeLayout.ExeName);
 
     /// <summary>Ours, or null when there is none.</summary>
     /// <remarks>Throws what <see cref="WindowsSpeedLimits.IsLookupFailure"/> knows when Windows does not say.</remarks>

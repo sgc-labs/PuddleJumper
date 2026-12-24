@@ -292,7 +292,7 @@ public static partial class SharingRecord
             int count = 0;
             DateTime? newest = null;
             // sizes and times from the folder's list: no file is opened
-            foreach (FileInfo file in new DirectoryInfo(Path.Combine(root, "data")).EnumerateFiles())
+            foreach (FileInfo file in new DirectoryInfo(Path.Join(root, "data")).EnumerateFiles())
             {
                 if (file.Name is not ("crash.log" or "crash.log.1") || (file.Attributes & FileAttributes.ReparsePoint) != 0 || file.Length == 0) { continue; }
                 count++;

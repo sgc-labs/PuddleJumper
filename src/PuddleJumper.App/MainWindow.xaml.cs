@@ -577,7 +577,7 @@ public partial class MainWindow : Window, IPressOwner
 
     private Task<ElevatedOutcome> PutRightWithHelper(Func<CancellationToken, Task<ControlResult>> start, CancellationToken cancel)
     {
-        string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
+        string helper = System.IO.Path.Join(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
         return RefusalFixes.RunWithProgress(this, helper, SnowflakeInstall.OperationName, PutRightArguments(RealPc.UserSid()), cancel, RefusalFixes.StartSharing, start, _status.WaitsForSettings);
     }
 
@@ -758,7 +758,7 @@ public partial class MainWindow : Window, IPressOwner
 
     private Task<ElevatedOutcome> OpenSettingsWithHelper(CancellationToken cancel)
     {
-        string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
+        string helper = System.IO.Path.Join(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
         return RefusalFixes.RunWithProgress(this, helper, SnowflakeInstall.OperationName, OpenSettingsArguments(RealPc.UserSid()), cancel, RefusalFixes.OpenSettings);
     }
 

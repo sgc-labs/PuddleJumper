@@ -715,7 +715,7 @@ public sealed partial class WindowsProxyRuntime(IServiceManager sc, Func<TimeSpa
 
     private static string Netsh(string family)
     {
-        ProcessStartInfo start = new(Path.Combine(Environment.SystemDirectory, "netsh.exe"))
+        ProcessStartInfo start = new(Path.Join(Environment.SystemDirectory, "netsh.exe"))
         {
             UseShellExecute = false,
             CreateNoWindow = true,
@@ -896,10 +896,10 @@ public sealed class WindowsPcInventory : IPcInventory
         // profile there has no roaming app data, and so reads a file in its current folder, a Windows folder only administrators can
         // change.
         string[] profiles = [profile, profile.Replace(@"\System32\", @"\SysWOW64\", StringComparison.OrdinalIgnoreCase)];
-        bool told = IsThere(Path.Combine(profile, "AppData", "Roaming"), directory: true) == true;
+        bool told = IsThere(Path.Join(profile, "AppData", "Roaming"), directory: true) == true;
         foreach (string one in profiles.Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            bool? there = IsThere(Path.Combine(one, "AppData", "Roaming", "tor", "torrc-defaults"), directory: false);
+            bool? there = IsThere(Path.Join(one, "AppData", "Roaming", "tor", "torrc-defaults"), directory: false);
             if (there == true) { return true; }
             told &= there is not null;
         }

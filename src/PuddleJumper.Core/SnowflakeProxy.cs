@@ -75,10 +75,10 @@ public static class SnowflakeProxy
     };
 
     /// <summary>The settings file: %ProgramData%\SGC Labs\Snowflake\snowflake.conf, with ProgramData from Windows' records.</summary>
-    public static string ConfPath => Path.Combine(RootPath, "snowflake.conf");
+    public static string ConfPath => Path.Join(RootPath, "snowflake.conf");
 
     /// <summary>The proxy's folder: %ProgramData%\SGC Labs\Snowflake, with ProgramData from Windows' records.</summary>
-    public static string RootPath => Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "SGC Labs", "Snowflake");
+    public static string RootPath => Path.Join(MachineFolders.Get(MachineFolder.ProgramData), "SGC Labs", "Snowflake");
 
     /// <summary>
     /// The status page's key: the proxy makes a new one each time it starts and saves it in its data folder, which only administrators, the
@@ -89,7 +89,7 @@ public static class SnowflakeProxy
     /// <summary>
     /// Where the proxy whose folder is <paramref name="root"/> (the folder of its snowflake.conf) saves its status page's key.
     /// </summary>
-    public static string StatusKeyIn(string root) => Path.Combine(root, "data", "status.key");
+    public static string StatusKeyIn(string root) => Path.Join(root, "data", "status.key");
 
     /// <summary>A key's length: 32 random bytes written as lower-case hex.</summary>
     internal const int StatusKeyLength = 64;

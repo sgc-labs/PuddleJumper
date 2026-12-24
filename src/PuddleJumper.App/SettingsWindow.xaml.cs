@@ -475,7 +475,7 @@ public partial class SettingsWindow : Window
     /// <summary>The keyboard starts on the button that changes nothing.</summary>
     internal Func<ConfirmCopy, bool> Confirm { get; set; }
 
-    private static string HelperPath => System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
+    private static string HelperPath => System.IO.Path.Join(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
 
     private bool PeopleOn => !_standard && !_replaced && ALimitPeople.IsChecked == true;
 

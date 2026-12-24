@@ -172,10 +172,10 @@ internal static class RefusalFixes
         if (string.IsNullOrEmpty(programFiles) || !Path.IsPathFullyQualified(programFiles) || !Path.IsPathFullyQualified(refusedHelper)) { return download; }
         try
         {
-            string root = Path.Combine(programFiles, InstallFolderName);
-            string app = Path.Combine(root, InstalledApp);
+            string root = Path.Join(programFiles, InstallFolderName);
+            string app = Path.Join(root, InstalledApp);
             // the same program, as the installer lays it out
-            string helper = Path.Combine(root, "current", Path.GetFileName(refusedHelper));
+            string helper = Path.Join(root, "current", Path.GetFileName(refusedHelper));
             // an installed copy that was itself refused is no help
             bool isThisCopy = string.Equals(Path.GetFullPath(helper), Path.GetFullPath(refusedHelper), StringComparison.OrdinalIgnoreCase);
             bool usable = !isThisCopy && File.Exists(app) && File.Exists(helper) && check(app) is null;

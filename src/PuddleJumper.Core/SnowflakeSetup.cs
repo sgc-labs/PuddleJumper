@@ -365,7 +365,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             _blockMade = true;   // before the calls: a rule half-made by a failure is still taken away
             setup.Blocks!.Remove(name);   // only one left by a removal cut short, for this program (Check refuses any other)
             _takenAway |= _blockLeft;
-            setup.Blocks.Create(name, Path.Combine(setup.Root, SnowflakeLayout.ExeName));
+            setup.Blocks.Create(name, Path.Join(setup.Root, SnowflakeLayout.ExeName));
             return Task.CompletedTask;
         }
 
@@ -512,7 +512,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
 
     private string Root => root;
 
-    private bool IsOurExe(string path) => string.Equals(path, Path.Combine(root, SnowflakeLayout.ExeName), StringComparison.OrdinalIgnoreCase);
+    private bool IsOurExe(string path) => string.Equals(path, Path.Join(root, SnowflakeLayout.ExeName), StringComparison.OrdinalIgnoreCase);
 
     private string Service => service;
 

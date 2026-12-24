@@ -75,8 +75,8 @@ public sealed class RelayGeoIpSource(IPcInventory inventory, IGeoIpFileReader re
         if (NamedPath(tor, option) is { } named) { return tor.AdminOnlyTorrc ? [named] : []; }
         if (!Path.IsPathFullyQualified(tor.Exe)) { return []; }
         string folder = Path.GetDirectoryName(tor.Exe)!;
-        List<string> found = [Path.Combine(folder, name), Path.Combine(folder, "data", name)];
-        if (Path.GetDirectoryName(folder) is { } above) { found.Add(Path.Combine(above, "data", name)); }
+        List<string> found = [Path.Join(folder, name), Path.Join(folder, "data", name)];
+        if (Path.GetDirectoryName(folder) is { } above) { found.Add(Path.Join(above, "data", name)); }
         return found;
     }
 

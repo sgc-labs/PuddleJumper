@@ -146,7 +146,7 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
             return Task.CompletedTask;
         }
 
-        private bool IsOurs(string? program) => string.Equals(program, Path.Combine(remove.Root, SnowflakeLayout.ExeName), StringComparison.OrdinalIgnoreCase);
+        private bool IsOurs(string? program) => string.Equals(program, Path.Join(remove.Root, SnowflakeLayout.ExeName), StringComparison.OrdinalIgnoreCase);
 
         private async Task RemoveFolder(CancellationToken ct)
         {
