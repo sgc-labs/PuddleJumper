@@ -1,6 +1,6 @@
 # Privacy
 
-What Puddle Jumper shares, keeps and contacts, from version 0.9.2. It is made by SGC Labs, not by the Tor Project. There are no accounts and no analytics.
+What Puddle Jumper shares, keeps and contacts, from version 0.9.3. It is made by SGC Labs, not by the Tor Project. There are no accounts and no analytics.
 
 ## Who can see your internet address
 

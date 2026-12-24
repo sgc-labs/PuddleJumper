@@ -2,6 +2,37 @@
 
 Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases).
 
+## [0.9.3] - not released yet
+
+### Added
+
+- **Update**, which downloads a new version and starts its setup
+- The numbers for today and this month, for every account on the PC
+- A speed limit on Windows Home
+- A message when this PC is offline
+- A message when Windows Firewall is off, or blocks sharing
+- A message when the Tor Project's server is blocked for this PC
+- A word in About when your version was withdrawn
+
+### Changed
+
+- The speed limit holds what is received too, not only what is sent
+- With a data limit set, sharing waits for you when the data count was lost
+- After settings had to be reset, sharing waits until you save them
+- The Tor Project's Snowflake library is 2.15.5
+
+### Fixed
+
+- Sharing could stay idle for hours after the internet came back
+- Sharing could hang while it checked the network
+- A damaged totals file could let a month go over its data limit
+- A damaged settings file could lose the speed limit without a word
+- A stop pressed just as sharing ended by itself could be lost
+- A held Enter key could press more than one button
+- A press on the main window's button could be lost while Settings opened
+- "Updated to" could show after the same version was installed again
+- About could open higher than where it was left
+
 ## [0.9.2] - 2026-12-24
 
 ### Added

@@ -1,6 +1,6 @@
 # Puddle Jumper for IT departments
 
-For the people who decide whether Puddle Jumper may be used at work, and who install it, limit it or block it. It describes version 0.9.2.
+For the people who decide whether Puddle Jumper may be used at work, and who install it, limit it or block it. It describes version 0.9.3.
 
 ## In short
 
@@ -153,8 +153,8 @@ A separate network segment is the cautious place for such a PC.
 ## Installing and removing without questions
 
 ```
-PuddleJumperSetup-0.9.2.exe /quiet
-"C:\ProgramData\Package Cache\{bundle code}\PuddleJumperSetup-0.9.2.exe" /uninstall /quiet
+PuddleJumperSetup-0.9.3.exe /quiet
+"C:\ProgramData\Package Cache\{bundle code}\PuddleJumperSetup-0.9.3.exe" /uninstall /quiet
 ```
 
 The second line is the `QuietUninstallString` in the list of apps.
