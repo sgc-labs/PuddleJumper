@@ -65,6 +65,55 @@ public sealed partial class SettingsWindowTests
         Assert.Empty(p.Asked);
     });
 
+    /// <summary>The whole way out of a reset: nothing starts before the save, and one save of what the window shows is enough.</summary>
+    [Fact]
+    public void AfterAResetSettingsFromTheMainWindowSavedUnchangedLetSharingStart() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new();
+        bool Waits() => !p.Saved.Any(c => c.ContainsKey("afterReset"));
+        ControlAction? started = null;
+        MainWindow main = new(new Core.ProxyStatus { AccountCanApprove = true })
+        {
+            Read = _ => Task.FromResult<SnowflakeReading?>(null),
+            Probe = _ => Task.FromResult(ControlResult.NotRunning),
+            Details = (_, _) => Task.FromResult(new ServiceDetails(Stop: Waits() ? new StopFound(true, null, SettingsReset: true) : null)),
+            ReadSettings = () => null,
+            ReadSpeedMbit = () => 0,
+            Settle = TimeSpan.Zero,
+            RunAction = (action, _) => { started = action; return Task.FromResult(Waits() ? ControlResult.DidNotStart : ControlResult.Done); },
+            NewSettingsWindow = (settings, speed) => Make(p, settings, speed),
+        };
+        void Look() { Task poll = main.PollAsync(); Assert.True(Sta.Until(() => poll.IsCompleted)); }
+        main.ShowSettings = (settings, speed) =>
+        {
+            SettingsWindow w = main.MakeSettingsWindow(settings, speed);
+            Looks.ShowOutOfSight(w);
+            Assert.True(w.ResetLeads);
+            Assert.True(Sta.Until(() => w.ASave.IsEnabled));
+            Click(w.ASave);
+            Assert.True(Sta.Until(() => p.Closed));
+        };
+        Look();
+        Assert.Equal(MainWindow.OpenSettingsLabel, main.AAction.Content);
+        Click(main.AAction);
+        Assert.True(Sta.Until(() => p.Closed));
+        _ = Assert.Single(p.Saved);
+        Assert.Null(started);   // a save shares nothing
+        Look();
+        Assert.Equal("Start sharing", main.AAction.Content);
+        Click(main.AAction);
+        Assert.True(Sta.Until(() => started is not null));
+        Assert.NotEqual(SnowflakeSummary.SettingsWereReset.Headline, main.AHero.Headline);
+        main.Close();
+        Probe later = new();
+        MainWindow plain = new() { NewSettingsWindow = (settings, speed) => Make(later, settings, speed) };
+        SettingsWindow usual = plain.MakeSettingsWindow(Now, 0);
+        Assert.False(usual.ResetLeads);
+        usual.Close();
+        plain.Close();
+    });
+
     [Fact]
     public void WithAnEarlierSharingProgramASaveAfterAResetLeavesOutWhatThatProgramRefuses() => Sta.Run(() =>
     {

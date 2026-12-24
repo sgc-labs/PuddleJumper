@@ -1093,6 +1093,7 @@ public partial class MainWindow : Window
     {
         SettingsWindow window = NewSettingsWindow(current, speed);
         if (!_status.AccountCanApprove) { window.ForStandardAccount(); }   // nothing in it that only an administrator can do, Remove included
+        if (NewestView()?.Action == ControlAction.OpenSettings) { window.AfterReset(); }   // sharing waits for this save, also with nothing changed
         window.ShowCost(_shown?.Reading?.ConnectionCost ?? ConnectionCost.NotReported);
         window.HelpingNow = HelpingNow;   // read when a removal is asked, not when the window opens: sharing can pause or continue while it is open
         return window;

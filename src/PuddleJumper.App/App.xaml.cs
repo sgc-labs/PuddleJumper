@@ -36,6 +36,7 @@ public partial class App : Application, IDisposable
         // Installed only in the running app, not in test hosts; removed in OnExit.
         _errors = UnexpectedErrors.Install(Dispatcher, text => _shell?.Say(text));
         TextScale.Watch();   // Windows' Text size, read now and again whenever the person changes it
+        WindowChoice.Apply();   // before the look, or the first window would start in Windows' colours and change
         _look = BrandTheme.FollowWhile(Resources);   // the family's look in Windows' light, dark or high contrast colours, and again whenever Windows changes them
         BrandWindow.AppMark = PuddleJumperMark.Image;   // the questions and the progress window wear the family's title bar with the app's mark
         // Under Administrator protection an administrator's everyday token can look like a standard account's.

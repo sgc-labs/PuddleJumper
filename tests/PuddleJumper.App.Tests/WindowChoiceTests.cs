@@ -56,6 +56,19 @@ public sealed class WindowChoiceTests
         }
     });
 
+    /// <summary>Settings writes both choices; the app has to read them as it starts, and its main window has to follow the second.</summary>
+    [Fact]
+    public void TheAppStartsWithBothChoices() => Sta.Run(() =>
+    {
+        string start = System.IO.File.ReadAllText(Repo.File("src/PuddleJumper.App/App.xaml.cs"));
+        int applied = start.IndexOf("WindowChoice.Apply()", StringComparison.Ordinal);
+        Assert.True(applied > 0, "the app does not read the choices when it starts");
+        Assert.True(applied < start.IndexOf("BrandTheme.FollowWhile(Resources)", StringComparison.Ordinal), "the first window would start in another theme");
+        MainWindow w = new();
+        Assert.True(AppLook.GetKeepsOnTop(w));   // the windows it owns come with it
+        w.Close();
+    });
+
     /// <summary>The kept choice is written first and put to work after, so one that Windows refuses changes nothing on screen.</summary>
     [Fact]
     public void ARefusedWriteChangesNothingOnScreen() => Sta.Run(() =>

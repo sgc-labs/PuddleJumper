@@ -5,7 +5,8 @@
         xmlns:d="clr-namespace:Sgc.Shell.Design;assembly=Sgc.Shell"
         Title="Puddle Jumper" Width="420" Height="376"
         Style="{DynamicResource Brand.Style.Window}" ResizeMode="CanMinimize"
-        WindowStartupLocation="CenterScreen" shell:TextScale.Grows="True" shell:TextScale.Column="True" shell:Placement.Remembers="main" shell:WindowSnap.Snaps="True">
+        WindowStartupLocation="CenterScreen" shell:TextScale.Grows="True" shell:TextScale.Column="True" shell:Placement.Remembers="main" shell:WindowSnap.Snaps="True"
+        shell:AppLook.KeepsOnTop="True">
     <!-- The main window (docs\design\puddle-jumper-design.md section 11.1): under the family's title bar the notice strip while there is a notice, the picture, one
          statement with one line, the action, and the bar with today's figure, Settings and About. A notice and Learn more take their room from the picture, so the button
          and the bar stay where they are in every state. The installer test finds the statement, the button and Settings by their names (docs\audit\lifecycle.json). -->
