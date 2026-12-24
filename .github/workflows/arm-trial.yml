@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 SGC Labs contributors
+# Tries a published Puddle Jumper, which is built for x64, on GitHub's Windows 11 on Arm machine (#115): install, share, stop, start, repair and uninstall.
+# tools\Test-ArmTrial.ps1 says how. The run ends well only when every step passed; its summary says which failed and which could not be tried.
+# It takes the setup file from the release's page and builds nothing. The sharing program is blocked from every address but for one step, in which it reaches
+# the Tor Project's broker once.
+# Started by hand only, by someone who may write to this repository. Every action is pinned to a full commit, not a tag, so a moved tag cannot change what runs;
+# Dependabot proposes updates. No secrets are used, and the token can only read.
+name: Windows on Arm trial
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'The published version to try, such as 0.9.2'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arm-trial
+  cancel-in-progress: false
+
+jobs:
+  arm-trial:
+    # not in a copy of this repository
+    if: github.repository == 'sgc-labs/PuddleJumper'
+    runs-on: windows-11-arm
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # the shared library, a public repository, fetched anonymously and read only, as in build.yml
+      - name: Fetch the shared library (lib\sgc-shared, read only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          git submodule update --init --recursive
+          git submodule status
+
+      # the version is typed by a person: it goes in as data, and the script takes three numbers and nothing else
+      - name: Install it, share, stop, start, repair and uninstall it
+        shell: powershell
+        timeout-minutes: 50
+        env:
+          TRIAL_VERSION: ${{ inputs.version }}
+        run: |
+          & .\tools\Test-ArmTrial.ps1 -Version $env:TRIAL_VERSION -Out ArmTrial
+          exit $LASTEXITCODE
+
+      - name: Keep what was seen, without addresses
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Windows on Arm trial
+          path: ArmTrial
+          if-no-files-found: warn
+          retention-days: 7

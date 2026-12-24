@@ -16,7 +16,7 @@ public sealed class WorkflowSecurityTests
 {
     private static string Read(string name) => File.ReadAllText(Path.Combine(RepoRoot.Path, ".github", "workflows", name));
 
-    public static TheoryData<string> Workflows => new() { "snowflake.yml", "geoip-freshness.yml", "build.yml", "audit.yml", "installer.yml" };
+    public static TheoryData<string> Workflows => new() { "snowflake.yml", "geoip-freshness.yml", "build.yml", "audit.yml", "installer.yml", "arm-trial.yml" };
 
     // the only writes a workflow may ask for: the freshness check opens one issue; the merge job of build.yml, and no other job, merges a passing Dependabot test-tool bump
     private static readonly Dictionary<string, (string[] Top, Dictionary<string, string[]> Jobs)> AllowedWrites = new()
@@ -24,6 +24,7 @@ public sealed class WorkflowSecurityTests
         ["audit.yml"] = ([], []),
         ["snowflake.yml"] = ([], []),
         ["installer.yml"] = ([], []),
+        ["arm-trial.yml"] = ([], []),
         ["geoip-freshness.yml"] = (["issues"], []),
         ["build.yml"] = ([], new() { ["merge-test-tools"] = ["contents", "pull-requests"] }),
     };
@@ -34,11 +35,11 @@ public sealed class WorkflowSecurityTests
     private const string DependabotGuard = "github.event_name == 'pull_request' && github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]'";
 
     [Fact]
-    public void TheFiveWorkflowsAreTheOnesChecked()
+    public void TheSixWorkflowsAreTheOnesChecked()
     {
         string[] found = [.. Directory.GetFiles(Path.Combine(RepoRoot.Path, ".github", "workflows"), "*.yml").Select(f => Path.GetFileName(f))];
         Array.Sort(found, StringComparer.Ordinal);
-        Assert.Equal(["audit.yml", "build.yml", "geoip-freshness.yml", "installer.yml", "snowflake.yml"], found);
+        Assert.Equal(["arm-trial.yml", "audit.yml", "build.yml", "geoip-freshness.yml", "installer.yml", "snowflake.yml"], found);
         Assert.Empty(Directory.GetFiles(Path.Combine(RepoRoot.Path, ".github", "workflows"), "*.yaml"));
     }
 
@@ -85,6 +86,17 @@ public sealed class WorkflowSecurityTests
         string text = Read(name);
         Assert.True(WorkflowRules.Runs(text).Count >= 1, $"{name} has no command: the rule would look at nothing");
         Assert.Empty(WorkflowRules.CommandsWithExpressions(text));
+    }
+
+    /// <summary>The trial on Windows on Arm (#115) shares for real for a moment, so it starts by hand and in no other way.</summary>
+    [Fact]
+    public void TheArmTrialStartsByHandOnly()
+    {
+        string text = Read("arm-trial.yml");
+        Assert.True(WorkflowRules.HasTrigger(text, "workflow_dispatch"));
+        foreach (string other in new[] { "push", "pull_request", "schedule", "repository_dispatch", "workflow_call", "issue_comment", "release" }) { Assert.False(WorkflowRules.HasTrigger(text, other), other); }
+        Assert.Contains("if: github.repository == 'sgc-labs/PuddleJumper'", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("secrets.", text, StringComparison.Ordinal);
     }
 
     [Fact]
