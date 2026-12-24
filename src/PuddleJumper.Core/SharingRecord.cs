@@ -322,9 +322,9 @@ public static partial class SharingRecord
         foreach (byte[]? part in new[] { older, newer })
         {
             if (part is null) { continue; }
-            foreach (string raw in Encoding.Latin1.GetString(part).Split('\n'))
+            foreach (string line in Encoding.Latin1.GetString(part).Split('\n').Select(raw => raw.TrimEnd('\r')))
             {
-                Match m = Stamped().Match(raw.TrimEnd('\r'));
+                Match m = Stamped().Match(line);
                 if (!m.Success || !DateTime.TryParseExact(m.Groups["at"].Value, "yyyy'/'MM'/'dd HH':'mm':'ss", CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTime at)) { continue; }
                 from ??= at;
                 if (Read(m.Groups["msg"].Value) is { } e) { events.Add((e, at)); }

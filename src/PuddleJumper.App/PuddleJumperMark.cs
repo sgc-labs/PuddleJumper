@@ -158,8 +158,7 @@ public sealed class PuddleJumperMark
         {
             Flake f = Flakes[i];
             Ellipse e = new() { Width = 2 * f.Radius, Height = 2 * f.Radius };
-            if (still) { e.Fill = Brush("#A3A9AF", f.StillOpacity); }
-            else { e.Fill = Brush("#E6EAEE", f.SnowOpacity); }
+            e.Fill = still ? Brush("#A3A9AF", f.StillOpacity) : Brush("#E6EAEE", f.SnowOpacity);
             Canvas.SetLeft(e, f.X - f.Radius);
             Canvas.SetTop(e, f.Y - f.Radius);
             dots[i] = e;

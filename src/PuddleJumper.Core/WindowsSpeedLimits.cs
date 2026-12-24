@@ -68,9 +68,8 @@ public sealed partial class WindowsSpeedLimits : ISpeedLimits
         using ManagementObjectSearcher searcher = new(scope, new ObjectQuery($"SELECT * FROM {Class} WHERE Name = '{name}'"));
         ManagementObject? found = null;
         using ManagementObjectCollection all = searcher.Get();
-        foreach (ManagementBaseObject candidate in all)
+        foreach (ManagementObject policy in all.Cast<ManagementObject>())
         {
-            ManagementObject policy = (ManagementObject)candidate;
             string id = (string?)policy["InstanceID"] ?? string.Empty;
             if (found is null && id.EndsWith("\\" + LocalStore, StringComparison.Ordinal) && string.Equals((string?)policy["Name"], name, StringComparison.Ordinal)) { found = policy; }
             else { policy.Dispose(); }

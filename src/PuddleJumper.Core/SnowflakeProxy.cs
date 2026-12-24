@@ -122,9 +122,8 @@ public static class SnowflakeProxy
     {
         if (string.IsNullOrEmpty(confText) || confText.Length > MaxConfBytes) { return null; }
         int? found = null;
-        foreach (string raw in confText.Split('\n'))
+        foreach (string line in confText.Split('\n').Select(raw => raw.TrimEnd('\r')))
         {
-            string line = raw.TrimEnd('\r');
             if (!line.StartsWith("MetricsPort=", StringComparison.Ordinal)) { continue; }
             if (found is not null) { return null; }
             string value = line["MetricsPort=".Length..];

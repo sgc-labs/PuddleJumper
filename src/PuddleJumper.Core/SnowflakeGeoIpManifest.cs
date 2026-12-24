@@ -40,9 +40,8 @@ public static partial class GeoIpManifest
         if (string.IsNullOrEmpty(text) || text.Length > 1024) { return null; }
         string? four = null, six = null;
         int lines = 0;
-        foreach (string raw in text.Split('\n'))
+        foreach (string line in text.Split('\n').Select(raw => raw.TrimEnd('\r')))
         {
-            string line = raw.TrimEnd('\r');
             if (line.Length == 0) { continue; }   // the final line ending, and only blank lines
             lines++;
             Match m = Line().Match(line);

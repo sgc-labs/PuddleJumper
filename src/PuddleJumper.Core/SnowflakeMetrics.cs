@@ -233,9 +233,8 @@ public static partial class SnowflakeMetrics
         double dayIn = 0, dayOut = 0, periodIn = 0, periodOut = 0;
         string nat = "unknown", version = string.Empty, settingsSha = string.Empty;
         ConnectionCost cost = ConnectionCost.NotReported;
-        foreach (string raw in text.Split('\n'))
+        foreach (string line in text.Split('\n').Select(raw => raw.Trim()))
         {
-            string line = raw.Trim();
             if (line.Length == 0 || line[0] == '#') { continue; }
             bool country = line.StartsWith(CountryCounter, StringComparison.Ordinal);
             if (!country && !line.StartsWith("sgc_snowflake_", StringComparison.Ordinal)) { continue; }

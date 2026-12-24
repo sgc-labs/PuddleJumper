@@ -44,9 +44,8 @@ internal sealed partial class WhatsNew
         ArgumentNullException.ThrowIfNull(version);
         bool inEntry = false, inAdded = false;
         List<string> added = [];
-        foreach (string raw in changelog.Split('\n'))
+        foreach (string line in changelog.Split('\n').Select(raw => raw.TrimEnd('\r', ' ')))
         {
-            string line = raw.TrimEnd('\r', ' ');
             Match heading = EntryHeading().Match(line);
             if (heading.Success || line.StartsWith("## ", StringComparison.Ordinal))
             {
