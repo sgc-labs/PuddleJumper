@@ -531,7 +531,7 @@ public sealed class SnowflakeResetTests
     public void AFolderWithSomethingInItInItsPlaceFailsTheRunAndIsNotTakenForTheWord()
     {
         using TestFolder temp = new();
-        File.WriteAllText(Path.Combine(temp.MakeDirectory(ProxyStop.FileName), "x"), "x");
+        File.WriteAllText(Path.Join(temp.MakeDirectory(ProxyStop.FileName), "x"), "x");
         using SafeNode data = SafeFs.OpenRoot(temp.Path, directory: true);
         Assert.ThrowsAny<IOException>(() => ProxyStopFile.HeldInPlace(data));
     }

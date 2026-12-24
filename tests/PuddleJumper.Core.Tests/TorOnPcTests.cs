@@ -161,7 +161,7 @@ public sealed class TorOnPcTests
         string folder = Directory.CreateDirectory(temp.Combine("AppData", "Roaming", "tor")).FullName;
         Assert.False(Look(@"NT AUTHORITY\NetworkService"));
         Assert.Equal("S-1-5-20", asked);
-        File.WriteAllText(Path.Combine(folder, "torrc-defaults"), "BridgeRelay 1");
+        File.WriteAllText(Path.Join(folder, "torrc-defaults"), "BridgeRelay 1");
         foreach (string? account in new[] { @"nt authority\localservice", @"NT AUTHORITY\NetworkService", "LocalSystem", null, string.Empty })
         {
             Assert.True(Look(account));
@@ -186,7 +186,7 @@ public sealed class TorOnPcTests
         Assert.Equal((null, false), WindowsPcInventory.ReadTorrc("relative.txt"));
         Assert.Equal((null, false), WindowsPcInventory.ReadTorrc(string.Empty));
         // a text file every Windows has, in a folder only administrators and Windows can change
-        (string? text, bool adminOnly) = WindowsPcInventory.ReadTorrc(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "win.ini"));
+        (string? text, bool adminOnly) = WindowsPcInventory.ReadTorrc(Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "win.ini"));
         Assert.True(adminOnly);
         Assert.NotNull(text);
     }

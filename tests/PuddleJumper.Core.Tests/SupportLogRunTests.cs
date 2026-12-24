@@ -142,7 +142,7 @@ public sealed class SupportLogRunTests
         FakePc pc = new();
         FakeHomeNetworkBlocks blocks = new();
         const string root = @"C:\ProgramData\SGC Labs\Snowflake";
-        pc.Limits[SnowflakeProxy.SpeedLimitName("SgcSnowflake")] = new SpeedLimit(Path.Combine(root, SnowflakeLayout.ExeName), 5_000_000);
+        pc.Limits[SnowflakeProxy.SpeedLimitName("SgcSnowflake")] = new SpeedLimit(Path.Join(root, SnowflakeLayout.ExeName), 5_000_000);
         IElevatedOperation[] real =
         [
             new SnowflakeSetup(pc, pc, pc, pc, pc, FakePc.ExeSha, root, "SgcSnowflake", delay: (_, _) => Task.CompletedTask, random: _ => 1, inventory: pc, limits: pc, geoIp: pc, blocks: blocks),
@@ -469,6 +469,6 @@ public sealed class SupportLogRunTests
         using TestFolder temp = new();
         string folder = temp.MakeDirectory("helper");
         Assert.Same(NoSupportLog.Instance, new WindowsElevatedEnvironment().OpenSupportLog(folder));   // a folder the person can change: no log
-        Assert.False(Directory.Exists(Path.Combine(folder, SupportLogStore.FolderName)));
+        Assert.False(Directory.Exists(Path.Join(folder, SupportLogStore.FolderName)));
     }
 }

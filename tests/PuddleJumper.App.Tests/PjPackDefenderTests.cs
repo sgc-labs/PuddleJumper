@@ -12,7 +12,7 @@ namespace PuddleJumper.App.Tests;
 /// </summary>
 public sealed class PjPackDefenderTests : IDisposable
 {
-    private readonly string _scratch = Path.Combine(Repo.Root, ".pack-test-" + Guid.NewGuid().ToString("N")[..8]);
+    private readonly string _scratch = Path.Join(Repo.Root, ".pack-test-" + Guid.NewGuid().ToString("N")[..8]);
     private readonly PackRequest _request;
     private readonly List<string> _did = [];
 
@@ -30,17 +30,17 @@ public sealed class PjPackDefenderTests : IDisposable
 
     public PjPackDefenderTests()
     {
-        string publish = Path.Combine(_scratch, "publish");
+        string publish = Path.Join(_scratch, "publish");
         foreach (string file in PackFacts.LayoutFiles)
         {
-            string path = Path.Combine(publish, file);
+            string path = Path.Join(publish, file);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             if (file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) { File.Copy(typeof(PuddleJumper.App.AboutWindow).Assembly.Location, path, overwrite: true); }
             else if (file.EndsWith(".runtimeconfig.json", StringComparison.Ordinal)) { File.WriteAllText(path, FakeLayout.SelfContainedSettings()); }
             else if (file.EndsWith(".deps.json", StringComparison.Ordinal)) { File.WriteAllText(path, FakeLayout.DependencyList(file[..^".deps.json".Length])); }
             else { File.WriteAllText(path, "stand-in for " + file); }
         }
-        _request = new PackRequest(CurrentVersion.Number, publish, Path.Combine(_scratch, "releases"), Path.Combine(_scratch, "work"), Repo.Root);
+        _request = new PackRequest(CurrentVersion.Number, publish, Path.Join(_scratch, "releases"), Path.Join(_scratch, "work"), Repo.Root);
     }
 
     public void Dispose()
@@ -48,11 +48,11 @@ public sealed class PjPackDefenderTests : IDisposable
         try { Directory.Delete(_scratch, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
-    private string Built => Path.Combine(PackPlan.BundleDir(_request), PackFacts.SetupName(_request.Version));
+    private string Built => Path.Join(PackPlan.BundleDir(_request), PackFacts.SetupName(_request.Version));
 
-    private string Put => Path.Combine(_request.OutputDir, PackFacts.SetupName(_request.Version));
+    private string Put => Path.Join(_request.OutputDir, PackFacts.SetupName(_request.Version));
 
-    private string Launcher => Path.Combine(_request.PublishDir, PackFacts.HelperExe);
+    private string Launcher => Path.Join(_request.PublishDir, PackFacts.HelperExe);
 
     private static int Clean(string path, string record)
     {
@@ -195,7 +195,7 @@ public sealed class PjPackDefenderTests : IDisposable
     [Fact]
     public void ARecordLeftFromAnEarlierScanIsNotRead()
     {
-        string record = Path.Combine(_scratch, "old.txt");
+        string record = Path.Join(_scratch, "old.txt");
         File.WriteAllText(record, Pass);
         Assert.NotEmpty(DefenderScan.Problems("it", _scratch, record, (_, _) => 0));
         Assert.False(File.Exists(record));
@@ -214,7 +214,7 @@ public sealed class PjPackDefenderTests : IDisposable
     [InlineData("while it was built")]
     public void AFileChangedAfterItWasLookedAtStopsThePack(string when)
     {
-        void Swap() => File.WriteAllText(Path.Combine(_request.PublishDir, "LICENSE"), "another file");
+        void Swap() => File.WriteAllText(Path.Join(_request.PublishDir, "LICENSE"), "another file");
         (int exit, string said) = Pack(
             (path, record) => { if (when == "while it was scanned" && path == _request.PublishDir) { Swap(); } return Clean(path, record); },
             _ => { if (when == "while it was built") { Swap(); } });
@@ -247,9 +247,9 @@ public sealed class PjPackDefenderTests : IDisposable
     [Fact]
     public void TheRealScriptTakesTheArgumentsItIsGiven()
     {
-        string record = Path.Combine(_scratch, "a folder", "record.txt"), missing = Path.Combine(_scratch, "not there [1]") + Path.DirectorySeparatorChar;
+        string record = Path.Join(_scratch, "a folder", "record.txt"), missing = Path.Join(_scratch, "not there [1]") + Path.DirectorySeparatorChar;
         Directory.CreateDirectory(Path.GetDirectoryName(record)!);
-        ProcessStartInfo start = new(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe")) { UseShellExecute = false, CreateNoWindow = true };
+        ProcessStartInfo start = new(Path.Join(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe")) { UseShellExecute = false, CreateNoWindow = true };
         foreach (string a in DefenderScan.Arguments(Repo.Root, missing, record)) { start.ArgumentList.Add(a); }
         _ = start.Environment.Remove("PSModulePath");
         IReadOnlyList<string> problems = DefenderScan.Problems("it", missing, record, (_, _) =>

@@ -20,7 +20,7 @@ public sealed partial class DisclosureStyleUseTests
     {
         for (DirectoryInfo? dir = new(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
-            if (Directory.Exists(Path.Combine(dir.FullName, "src")) && Directory.Exists(Path.Combine(dir.FullName, "tests"))) { return dir.FullName; }
+            if (Directory.Exists(Path.Join(dir.FullName, "src")) && Directory.Exists(Path.Join(dir.FullName, "tests"))) { return dir.FullName; }
         }
         throw new InvalidOperationException("the repository's folder was not found above " + AppContext.BaseDirectory);
     }
@@ -36,7 +36,7 @@ public sealed partial class DisclosureStyleUseTests
         List<string> wrong = [];
         int seen = 0;
         string separator = Path.DirectorySeparatorChar.ToString();
-        foreach (string file in new[] { Path.Combine(root, "src"), Repo.Src("Sgc.Shell") }.SelectMany(dir => Directory.EnumerateFiles(dir, "*.xaml", SearchOption.AllDirectories)))   // the app's windows and the library's (the question window is the library's)
+        foreach (string file in new[] { Path.Join(root, "src"), Repo.Src("Sgc.Shell") }.SelectMany(dir => Directory.EnumerateFiles(dir, "*.xaml", SearchOption.AllDirectories)))   // the app's windows and the library's (the question window is the library's)
         {
             if (file.Contains(separator + "obj" + separator, StringComparison.Ordinal) || file.Contains(separator + "bin" + separator, StringComparison.Ordinal)) { continue; }
             foreach (string name in UsersOfTheStyle(File.ReadAllText(file)))

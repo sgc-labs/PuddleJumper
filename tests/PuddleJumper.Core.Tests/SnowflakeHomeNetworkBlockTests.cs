@@ -15,7 +15,7 @@ public sealed class SnowflakeHomeNetworkBlockTests
     private const string Service = "SgcSnowflake";
     private const string Name = "SgcLabs-SgcSnowflake-HomeNetwork";
     private const string Other = @"C:\Other\other.exe";
-    private static readonly string Exe = Path.Combine(Root, SnowflakeLayout.ExeName);
+    private static readonly string Exe = Path.Join(Root, SnowflakeLayout.ExeName);
 
     private static Dictionary<string, JsonElement> Args(params (string Key, object Value)[] values) =>
         values.ToDictionary(v => v.Key, v => JsonSerializer.SerializeToElement(v.Value));

@@ -189,7 +189,7 @@ public sealed class SnowflakeInstallTests
     {
         FakePc pc = await WithEarlierSetUpAsync();
         SnowflakeSettings before = pc.Settings();
-        pc.Limits[SnowflakeProxy.SpeedLimitName(Service)] = new SpeedLimit(Path.Combine(Root, SnowflakeLayout.ExeName), 20_000_000);
+        pc.Limits[SnowflakeProxy.SpeedLimitName(Service)] = new SpeedLimit(Path.Join(Root, SnowflakeLayout.ExeName), 20_000_000);
         pc.ServiceState = null;   // deleted by hand, or a removal cut short
         pc.ServiceRecord = null;
         pc.Sddl = FakePc.Original;
@@ -490,7 +490,7 @@ public sealed class SnowflakeInstallTests
     {
         FakePc pc = await WithEarlierSetUpAsync("STOPPED", oldProgram: false);
         pc.Totals["state.json"] = MonthSoFar;
-        pc.Limits[SnowflakeProxy.SpeedLimitName(Service)] = new SpeedLimit(Path.Combine(Root, SnowflakeLayout.ExeName), 5_000_000);
+        pc.Limits[SnowflakeProxy.SpeedLimitName(Service)] = new SpeedLimit(Path.Join(Root, SnowflakeLayout.ExeName), 5_000_000);
         (pc.HasIdentity, pc.ServiceRecord, pc.Sddl) = (false, null, FakePc.Original);
         return pc;
     }
@@ -936,7 +936,7 @@ public sealed class SnowflakeInstallTests
     private static async Task<FakePc> ToBeMadeAgainAsync()
     {
         FakePc pc = await WithDamagedSettingsAsync(text => text);
-        pc.Limits[SnowflakeProxy.SpeedLimitName(Service)] = new SpeedLimit(Path.Combine(Root, SnowflakeLayout.ExeName), 5_000_000);
+        pc.Limits[SnowflakeProxy.SpeedLimitName(Service)] = new SpeedLimit(Path.Join(Root, SnowflakeLayout.ExeName), 5_000_000);
         (pc.ServiceState, pc.ServiceRecord, pc.Sddl) = (null, null, FakePc.Original);
         pc.Log.Clear();
         return pc;

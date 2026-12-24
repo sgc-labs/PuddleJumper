@@ -33,7 +33,7 @@ public sealed class SnowflakeServiceRecordTests
     {
         FakePc pc = new();
         Assert.True((await SetUpAsync(pc)).Done);
-        pc.Limits[SnowflakeProxy.SpeedLimitName(Service)] = new SpeedLimit(Path.Combine(Root, SnowflakeLayout.ExeName), 1_000_000);
+        pc.Limits[SnowflakeProxy.SpeedLimitName(Service)] = new SpeedLimit(Path.Join(Root, SnowflakeLayout.ExeName), 1_000_000);
         if (emptyFolder) { pc.Folder!.Clear(); }
         else
         {
@@ -149,7 +149,7 @@ public sealed class SnowflakeServiceRecordTests
     {
         FakePc pc = new();
         Assert.True((await SetUpAsync(pc)).Done);
-        pc.Limits[SnowflakeProxy.SpeedLimitName(Service)] = new SpeedLimit(Path.Combine(Root, SnowflakeLayout.ExeName), 1_000_000);
+        pc.Limits[SnowflakeProxy.SpeedLimitName(Service)] = new SpeedLimit(Path.Join(Root, SnowflakeLayout.ExeName), 1_000_000);
         if (marker is null) { _ = pc.Folder!.Remove(SnowflakeLayout.MarkerName); }
         else { pc.Folder![SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes(marker); }
         Dictionary<string, byte[]> before = new(pc.Folder, StringComparer.Ordinal);

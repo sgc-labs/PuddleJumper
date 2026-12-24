@@ -13,7 +13,7 @@ public sealed class SharingProofPatternTests
 {
     private static JsonElement Sharing()
     {
-        using var config = JsonDocument.Parse(File.ReadAllText(Path.Combine(RepoRoot.Path, "docs", "audit", "lifecycle.json")));
+        using var config = JsonDocument.Parse(File.ReadAllText(Path.Join(RepoRoot.Path, "docs", "audit", "lifecycle.json")));
         return config.RootElement.GetProperty("sharing").Clone();
     }
 
@@ -42,12 +42,12 @@ public sealed class SharingProofPatternTests
         Assert.Equal(["ASettings=^Settings$", "on:ALimitMonth=^Limit data each month$", "ASave=^Save$", "in[^Puddle Jumper: Settings are saved$]:AClose=^Close$", "AAction=^" + TrayModel.StartSharing + "$"],
             Sharing().GetProperty("rules").EnumerateArray().Select(r => r.GetString()!));
         Assert.Matches(Pattern("started", "before"), Said(SnowflakeSummary.ReadyToStart));
-        string app = Path.Combine(RepoRoot.Path, "src", "PuddleJumper.App");
-        Assert.Matches("x:Name=\"ASettings\"[^>]* AutomationProperties.Name=\"Settings\"", File.ReadAllText(Path.Combine(RepoRoot.Library, "src", "Sgc.Shell", "Design", "BrandParts.xaml")));
-        string settings = File.ReadAllText(Path.Combine(app, "SettingsWindow.xaml"));
+        string app = Path.Join(RepoRoot.Path, "src", "PuddleJumper.App");
+        Assert.Matches("x:Name=\"ASettings\"[^>]* AutomationProperties.Name=\"Settings\"", File.ReadAllText(Path.Join(RepoRoot.Library, "src", "Sgc.Shell", "Design", "BrandParts.xaml")));
+        string settings = File.ReadAllText(Path.Join(app, "SettingsWindow.xaml"));
         Assert.Matches("x:Name=\"ASave\"[^>]* Content=\"Save\"", settings);
         Assert.Matches("<CheckBox x:Name=\"ALimitMonth\"[^>]* Content=\"Limit data each month\"", settings);
-        Assert.Matches("x:Name=\"AClose\"[^>]* Content=\"Close\"", File.ReadAllText(Path.Combine(RepoRoot.Library, "src", "Sgc.Shell", "ProgressWindow.xaml")));
+        Assert.Matches("x:Name=\"AClose\"[^>]* Content=\"Close\"", File.ReadAllText(Path.Join(RepoRoot.Library, "src", "Sgc.Shell", "ProgressWindow.xaml")));
     }
 
     /// <summary>On a new installation the monthly limit is off, so the test can turn it on, and that is the one change there is to save.</summary>

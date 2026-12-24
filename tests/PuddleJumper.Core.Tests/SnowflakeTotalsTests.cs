@@ -17,7 +17,7 @@ public sealed class SnowflakeTotalsTests
     {
         using TestFolder temp = new();
         string data = Directory.CreateDirectory(temp.Combine(ProxyStop.DataFolder)).FullName;
-        string state = Path.Combine(data, "state.json");
+        string state = Path.Join(data, "state.json");
         File.WriteAllBytes(state, Month);
         Assert.Empty(new ProxyTotalsFiles().Read(temp.Path));   // this account can change the folder, so what is in it is not carried over
         ProxyTotalsFiles totals = new() { OpenToRead = root => SafeFs.OpenRoot(root, directory: true) };
@@ -37,7 +37,7 @@ public sealed class SnowflakeTotalsTests
     {
         using TestFolder temp = new();
         string data = Directory.CreateDirectory(temp.Combine(ProxyStop.DataFolder)).FullName;
-        foreach (string name in new[] { "state.json", "totals-since.json", "past-months.json", "past-days.json", "sharing.log" }) { File.WriteAllBytes(Path.Combine(data, name), Month); }
+        foreach (string name in new[] { "state.json", "totals-since.json", "past-months.json", "past-days.json", "sharing.log" }) { File.WriteAllBytes(Path.Join(data, name), Month); }
         Assert.Equal(["past-days.json", "past-months.json", "state.json", "totals-since.json"], new ProxyTotalsFiles { OpenToRead = root => SafeFs.OpenRoot(root, directory: true) }.Read(temp.Path).Keys.Order(StringComparer.Ordinal));
     }
 
@@ -47,7 +47,7 @@ public sealed class SnowflakeTotalsTests
     {
         using TestFolder temp = new();
         byte[] days = System.Text.Encoding.UTF8.GetBytes("{\"version\": 1, \"ownTo\": \"2026-12-20\", \"days\": []}\n");
-        File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(temp.Combine(ProxyStop.DataFolder)).FullName, "past-days.json"), days);
+        File.WriteAllBytes(Path.Join(Directory.CreateDirectory(temp.Combine(ProxyStop.DataFolder)).FullName, "past-days.json"), days);
         Assert.Equal(days, new ProxyTotalsFiles { OpenToRead = root => SafeFs.OpenRoot(root, directory: true) }.Read(temp.Path)["past-days.json"]);
     }
 
@@ -59,7 +59,7 @@ public sealed class SnowflakeTotalsTests
         string data = Directory.CreateDirectory(temp.Combine(ProxyStop.DataFolder)).FullName;
         byte[] whole = new byte[1024 * 1024];
         Array.Fill(whole, (byte)'1');
-        File.WriteAllBytes(Path.Combine(data, "state.json"), whole);
+        File.WriteAllBytes(Path.Join(data, "state.json"), whole);
         byte[] carried = new ProxyTotalsFiles { OpenToRead = root => SafeFs.OpenRoot(root, directory: true) }.Read(temp.Path)["state.json"];
         Assert.InRange(carried.Length, 1, whole.Length - 1);
         Assert.Equal(whole[..carried.Length], carried);
@@ -117,7 +117,7 @@ public sealed class SnowflakeTotalsTests
         using TestFolder temp = new();
         Assert.Equal(new StopFound(false), StopFound.Read(temp.Path));
         string data = Directory.CreateDirectory(temp.Combine(ProxyStop.DataFolder)).FullName;
-        File.WriteAllText(Path.Combine(data, ProxyStop.FileName), content);
+        File.WriteAllText(Path.Join(data, ProxyStop.FileName), content);
         Assert.Equal(new StopFound(true, since is { } s ? DateTimeOffset.FromUnixTimeSeconds(s) : null, reset, timeNotKnown, totalsLost), StopFound.Read(temp.Path));
     }
 

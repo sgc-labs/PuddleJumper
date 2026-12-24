@@ -11,7 +11,7 @@ public sealed class TrayModelTests
     public void BothCloseLinesAreTheFormsTheDesignSystemGives()
     {
         // DESIGN_SYSTEM.md section 8: "Close <App>", or while something carries on without the app, "Close <App> (<what> stays on)", with this app's line as the example
-        string doc = File.ReadAllText(Path.Combine(RepoRoot.Library, "DESIGN_SYSTEM.md"));
+        string doc = File.ReadAllText(Path.Join(RepoRoot.Library, "DESIGN_SYSTEM.md"));
         int from = doc.IndexOf("## 8. Tray", StringComparison.Ordinal), to = doc.IndexOf("## 9.", from + 1, StringComparison.Ordinal);
         Assert.True(from >= 0 && to > from, "DESIGN_SYSTEM.md has no section 8, Tray");
         string tray = doc[from..to];

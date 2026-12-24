@@ -18,19 +18,19 @@ public sealed class PjDefenderScanTests : IDisposable
 {
     private static string Script => Repo.File("tools/Test-Defender.ps1");
 
-    private static string PowerShell => Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+    private static string PowerShell => Path.Join(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
 
-    private readonly string _temp = Path.Combine(Path.GetTempPath(), "pj-test-defender-" + Guid.NewGuid().ToString("N"));
+    private readonly string _temp = Path.Join(Path.GetTempPath(), "pj-test-defender-" + Guid.NewGuid().ToString("N"));
 
-    private string Setup => Path.Combine(_temp, "PuddleJumperSetup-0.9.0.exe");
+    private string Setup => Path.Join(_temp, "PuddleJumperSetup-0.9.0.exe");
 
-    private string Taken => Path.Combine(_temp, "work");
+    private string Taken => Path.Join(_temp, "work");
 
-    private string Record => Path.Combine(_temp, "out", "defender.txt");
+    private string Record => Path.Join(_temp, "out", "defender.txt");
 
-    private string Log => Path.Combine(_temp, "calls.txt");
+    private string Log => Path.Join(_temp, "calls.txt");
 
-    private string Fake => Path.Combine(_temp, "MpCmdRun.cmd");
+    private string Fake => Path.Join(_temp, "MpCmdRun.cmd");
 
     private const string Good = "[pscustomobject]@{ AMServiceEnabled = $true; AntivirusEnabled = $true; AMRunningMode = 'Normal'; RealTimeProtectionEnabled = $true; IsTamperProtected = $true; AMProductVersion = '4.18.26110.5'; AMEngineVersion = '1.1.26110.6'; AntivirusSignatureVersion = '1.465.1.0'; AntivirusSignatureLastUpdated = [DateTime]'2026-12-10' }";
 
@@ -38,9 +38,9 @@ public sealed class PjDefenderScanTests : IDisposable
 
     public PjDefenderScanTests()
     {
-        _ = Directory.CreateDirectory(Path.Combine(Taken, "msi"));
+        _ = Directory.CreateDirectory(Path.Join(Taken, "msi"));
         File.WriteAllText(Setup, "not a real setup program");
-        File.WriteAllText(Path.Combine(Taken, "msi", "PuddleJumper.App.exe"), "not a real program");
+        File.WriteAllText(Path.Join(Taken, "msi", "PuddleJumper.App.exe"), "not a real program");
     }
 
     public void Dispose()
@@ -169,7 +169,7 @@ public sealed class PjDefenderScanTests : IDisposable
     public void AFileAnotherProgramHoldsMakesACleanAnswerNoAnswer()
     {
         WriteFake(0, Clean);
-        using FileStream held = new(Path.Combine(Taken, "msi", "PuddleJumper.App.exe"), FileMode.Open, FileAccess.Read, FileShare.None);
+        using FileStream held = new(Path.Join(Taken, "msi", "PuddleJumper.App.exe"), FileMode.Open, FileAccess.Read, FileShare.None);
         (int code, _) = Run();
         Assert.Equal(2, code);
         Assert.Contains("Result: NOT CHECKED", RecordText, StringComparison.Ordinal);
@@ -179,7 +179,7 @@ public sealed class PjDefenderScanTests : IDisposable
     [Fact]
     public void AFolderWithNoFileInItIsNotClean()
     {
-        File.Delete(Path.Combine(Taken, "msi", "PuddleJumper.App.exe"));
+        File.Delete(Path.Join(Taken, "msi", "PuddleJumper.App.exe"));
         WriteFake(0, Clean);
         Assert.Equal(2, Run().Code);
         Assert.Contains("there is no file in it", RecordText, StringComparison.Ordinal);
@@ -189,7 +189,7 @@ public sealed class PjDefenderScanTests : IDisposable
     [Fact]
     public void FilesAreHeldWhileTheyAreScanned()
     {
-        string program = Path.Combine(Taken, "msi", "PuddleJumper.App.exe");
+        string program = Path.Join(Taken, "msi", "PuddleJumper.App.exe");
         WriteFake(0, Clean);
         string fake = File.ReadAllText(Fake);
         string tries = "del /f /q \"" + program + "\" 2>nul\r\n(echo changed>\"" + program + "\") 2>nul\r\n";
@@ -199,7 +199,7 @@ public sealed class PjDefenderScanTests : IDisposable
         Assert.Equal("not a real program", File.ReadAllText(program));
         File.WriteAllText(program, "not a real program");   // let go again once the scan is over
 
-        File.WriteAllText(Fake, fake.Replace("echo Scan starting...", "echo new>\"" + Path.Combine(Taken, "came.exe") + "\"\r\necho Scan starting...", StringComparison.Ordinal), Encoding.ASCII);
+        File.WriteAllText(Fake, fake.Replace("echo Scan starting...", "echo new>\"" + Path.Join(Taken, "came.exe") + "\"\r\necho Scan starting...", StringComparison.Ordinal), Encoding.ASCII);
         Assert.Equal(2, Run().Code);
         Assert.Contains("a file came while it was scanned: taken out of the setup program\\came.exe", RecordText, StringComparison.Ordinal);
     }
@@ -313,7 +313,7 @@ public sealed class PjDefenderScanTests : IDisposable
     [Fact]
     public void NoMpCmdRunStopsTheRelease()
     {
-        (int code, string said) = Run(mpCmdRun: Path.Combine(_temp, "none", "MpCmdRun.exe"));
+        (int code, string said) = Run(mpCmdRun: Path.Join(_temp, "none", "MpCmdRun.exe"));
         Assert.Equal(2, code);
         Assert.Contains("MpCmdRun.exe is not on this PC", said, StringComparison.Ordinal);
         Assert.True(File.Exists(Record), "a record is written when the check cannot be made, too");

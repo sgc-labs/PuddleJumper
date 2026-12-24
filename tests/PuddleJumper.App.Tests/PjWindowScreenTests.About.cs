@@ -46,9 +46,9 @@ public sealed partial class PjWindowScreenTests
         // the row for an error is empty until there is one: when its Visibility came from a binding it took room until that was looked up, so the window was too tall
         // for its place, and was moved up (sgc-labs/sgc-shared#272)
         Rect area = Screen(1366, 3000);
-        string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "pj-about-" + Guid.NewGuid().ToString("N"));
+        string folder = System.IO.Path.Join(System.IO.Path.GetTempPath(), "pj-about-" + Guid.NewGuid().ToString("N"));
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => area);
-        using IDisposable places = Placement.UseFile(System.IO.Path.Combine(folder, "windows.json"), _ => new Placement.PixelRect(-100_000, -100_000, 100_000, 100_000));
+        using IDisposable places = Placement.UseFile(System.IO.Path.Join(folder, "windows.json"), _ => new Placement.PixelRect(-100_000, -100_000, 100_000, 100_000));
         PjAbout Open()
         {
             PjAbout about = new(_ => null, System.IO.Path.GetTempPath(), () => true) { WindowStartupLocation = WindowStartupLocation.Manual, Left = area.Left + 100, Top = area.Top, ShowActivated = false };

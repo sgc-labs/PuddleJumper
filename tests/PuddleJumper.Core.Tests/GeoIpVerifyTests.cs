@@ -257,7 +257,7 @@ public sealed class GeoIpVerifyTests
         _ = new Release().Write(folder);
         File.Delete(folder.Combine("dl", SumsFileName));
         AssertRefused(Verify(folder, bundle), "There is no checksum list at");
-        AssertRefused(Verify(folder, Path.Combine("relative", Name)), "must be a full path");
+        AssertRefused(Verify(folder, Path.Join("relative", Name)), "must be a full path");
         AssertRefused(Verify(folder, folder.Combine("dl", "notes.txt")), "is not named like a Tor Expert Bundle");
     }
 
@@ -302,7 +302,7 @@ public sealed class GeoIpVerifyTests
         string? repo = FindRepository();
         Assert.NotNull(repo);
         // the copy of the key is in tools\ (the one repository that holds everything, which also installs it for the PowerShell app) or in the shared library's tools\ (the library holds it)
-        string own = Path.Combine(repo, "tools", "tor-browser-developers.asc"), library = Path.Combine(repo, "lib", "sgc-shared", "tools", "tor-browser-developers.asc");
+        string own = Path.Join(repo, "tools", "tor-browser-developers.asc"), library = Path.Join(repo, "lib", "sgc-shared", "tools", "tor-browser-developers.asc");
         string copy = File.ReadAllText(File.Exists(own) ? own : library);
         Assert.Matches("[0-9A-F]{40}", SgcPgp.SigningKeyFingerprints(copy, TorBundleVerifier.PinnedFingerprint));
     }

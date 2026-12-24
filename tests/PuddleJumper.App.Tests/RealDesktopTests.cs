@@ -63,11 +63,11 @@ public sealed class RealDesktopTests
     [RealDesktopFact]
     public void HighContrastWindowsAndTrayUseSystemColoursThenRestore()
     {
-        string outDir = Environment.GetEnvironmentVariable("PJ_REAL_DESKTOP_OUT") ?? Path.Combine(Path.GetTempPath(), "pj-real-desktop");
+        string outDir = Environment.GetEnvironmentVariable("PJ_REAL_DESKTOP_OUT") ?? Path.Join(Path.GetTempPath(), "pj-real-desktop");
         _ = Directory.CreateDirectory(outDir);
         bool dryRun = Environment.GetEnvironmentVariable("PJ_REAL_DESKTOP_DRYRUN") == "1";
         StringBuilder log = new();
-        void Say(string line) { log.AppendLine(line); File.WriteAllText(Path.Combine(outDir, "real-desktop-log.txt"), log.ToString()); }
+        void Say(string line) { log.AppendLine(line); File.WriteAllText(Path.Join(outDir, "real-desktop-log.txt"), log.ToString()); }
 
         Exception? failure = null;
         Thread thread = new(() =>
@@ -78,7 +78,7 @@ public sealed class RealDesktopTests
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         thread.Join();
-        if (failure is not null) { throw new InvalidOperationException("the real desktop run failed; see " + Path.Combine(outDir, "real-desktop-log.txt"), failure); }
+        if (failure is not null) { throw new InvalidOperationException("the real desktop run failed; see " + Path.Join(outDir, "real-desktop-log.txt"), failure); }
     }
 
     private static void Run(string outDir, bool dryRun, Action<string> say)
@@ -159,7 +159,7 @@ public sealed class RealDesktopTests
                 NativeMethods.SetThreadDpiAwarenessContext(oldAwareness);
                 if (!same && !dryRun)
                 {
-                    File.WriteAllText(Path.Combine(outDir, "RESTORE-FAILED.txt"), "High contrast could not be put back exactly: " + why);
+                    File.WriteAllText(Path.Join(outDir, "RESTORE-FAILED.txt"), "High contrast could not be put back exactly: " + why);
                     restoreFailure = "RESTORE FAILED: " + why + ". The desktop may still be in high contrast. Stop and put it back by hand (Settings > Accessibility > Contrast themes > None).";
                 }
             }
@@ -197,8 +197,8 @@ public sealed class RealDesktopTests
             w.Show();
             Pump(900);
             nint hwnd = new WindowInteropHelper(w).Handle;
-            string screen = Path.Combine(outDir, tag + "-" + name + "-window.png");
-            string drawn = Path.Combine(outDir, tag + "-" + name + "-wpf.png");
+            string screen = Path.Join(outDir, tag + "-" + name + "-window.png");
+            string drawn = Path.Join(outDir, tag + "-" + name + "-wpf.png");
             Gdi.SaveWindow(hwnd, screen);
             SaveVisual(w, drawn);
             Looks.Pixels px = new(Looks.Picture(w, VisualTreeHelper.GetDpi(w).DpiScaleX, Colors.Magenta));
@@ -251,7 +251,7 @@ public sealed class RealDesktopTests
         target.Render(sheet);
         PngBitmapEncoder png = new();
         png.Frames.Add(BitmapFrame.Create(target));
-        using FileStream file = File.Create(Path.Combine(outDir, tag + "-tray-icons.png"));
+        using FileStream file = File.Create(Path.Join(outDir, tag + "-tray-icons.png"));
         png.Save(file);
     }
 
@@ -296,7 +296,7 @@ public sealed class RealDesktopTests
                 say(tag + " tray menu item '" + item.Header + "': enabled " + item.IsEnabled + ", text paint " + (item.Foreground is SolidColorBrush f ? f.Color.ToString(CultureInfo.InvariantCulture) : item.Foreground?.GetType().Name) + ", opacity " + item.Opacity.ToString(CultureInfo.InvariantCulture));
             }
             double s =VisualTreeHelper.GetDpi(menu).DpiScaleX;
-            Gdi.SaveScreen(new Int32Rect((int)(690 * s), (int)(290 * s), (int)(420 * s), (int)(330 * s)), Path.Combine(outDir, tag + "-tray-menu.png"));
+            Gdi.SaveScreen(new Int32Rect((int)(690 * s), (int)(290 * s), (int)(420 * s), (int)(330 * s)), Path.Join(outDir, tag + "-tray-menu.png"));
             menu.IsOpen = false;
             Pump(200);
         }

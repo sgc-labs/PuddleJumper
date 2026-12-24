@@ -12,7 +12,7 @@ public sealed class ProxyListenersTests
     private const string GoodPage = "sgc_snowflake_state{state=\"running\"} 1\nsgc_snowflake_clients 2\n";
 
     /// <summary>A key file that is never there, so these tests never read this PC's real key or send it to a test page.</summary>
-    private static readonly string NoKey = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".sgc-tests", "nothing-" + Guid.NewGuid().ToString("N"), "status.key");
+    private static readonly string NoKey = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".sgc-tests", "nothing-" + Guid.NewGuid().ToString("N"), "status.key");
 
     private static WindowsProxyRuntime Runtime(FakePc pc) => new(pc, (_, _) => Task.CompletedTask, NoKey);
 

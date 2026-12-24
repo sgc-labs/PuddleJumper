@@ -13,7 +13,7 @@ namespace PuddleJumper.App.Tests;
 /// </summary>
 public sealed class PjInstallerOnRunnerTests : IDisposable
 {
-    private readonly string _temp = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "pj-test-runner-" + Guid.NewGuid().ToString("N"))).FullName;
+    private readonly string _temp = Directory.CreateDirectory(Path.Join(Path.GetTempPath(), "pj-test-runner-" + Guid.NewGuid().ToString("N"))).FullName;
 
     public void Dispose()
     {
@@ -26,7 +26,7 @@ public sealed class PjInstallerOnRunnerTests : IDisposable
 
     private (int Exit, string Said) PowerShell(Dictionary<string, string?> environment, params string[] arguments)
     {
-        ProcessStartInfo start = new(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe")) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = _temp };
+        ProcessStartInfo start = new(Path.Join(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe")) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = _temp };
         foreach (string a in Quietly.Concat(arguments)) { start.ArgumentList.Add(a); }
         _ = start.Environment.Remove("PSModulePath");
         foreach ((string name, string? value) in environment)
@@ -47,7 +47,7 @@ public sealed class PjInstallerOnRunnerTests : IDisposable
     /// <summary>Runs commands with the module in and <paramref name="input"/> as <c>$in</c>: the lines they give.</summary>
     private string[] Judge(string command, object input)
     {
-        string data = Path.Combine(_temp, "in.json"), script = Path.Combine(_temp, "judge.ps1");
+        string data = Path.Join(_temp, "in.json"), script = Path.Join(_temp, "judge.ps1");
         File.WriteAllText(data, JsonSerializer.Serialize(input));
         string module = Repo.File("tools/InstallerOnRunner.psm1").Replace("'", "''", StringComparison.Ordinal);
         string start = $"$ErrorActionPreference = 'Stop'\r\nImport-Module '{module}' -Force\r\n";
@@ -232,7 +232,7 @@ public sealed class PjInstallerOnRunnerTests : IDisposable
     [InlineData("tools/Build-RunnerTrial.ps1", "true", "self-hosted")]
     public void NeitherScriptDoesAnythingOnAnotherPc(string script, string? actions, string? environment)
     {
-        string made = Path.Combine(_temp, "out");
+        string made = Path.Join(_temp, "out");
         string[] arguments = script.Contains("Test-", StringComparison.Ordinal) ? ["-File", Repo.File(script), "-Trial", _temp, "-Out", made] : ["-File", Repo.File(script), "-Out", made];
         (int exit, string said) = PowerShell(new() { ["GITHUB_ACTIONS"] = actions, ["RUNNER_ENVIRONMENT"] = environment }, arguments);
         Assert.Equal(2, exit);

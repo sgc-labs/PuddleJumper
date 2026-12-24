@@ -247,7 +247,7 @@ public sealed class SharingRecordTests
     }
 
     private static SharingFacts Gather(string root, IServiceQuery? query = null, SnowflakeReading? reading = null) =>
-        SharingRecord.Gather(query ?? Running, "SgcSnowflake", root, Path.Combine(root, "snowflake.conf"), () => reading, () => null);
+        SharingRecord.Gather(query ?? Running, "SgcSnowflake", root, Path.Join(root, "snowflake.conf"), () => reading, () => null);
 
     [Fact]
     public void WithLogsKeptTheLogAndCrashLogAreRead()
@@ -335,7 +335,7 @@ public sealed class SharingRecordTests
     {
         using TestFolder folder = new();
         string root = Proxy(folder, "MetricsPort=2000\r\n");
-        SharingFacts facts = SharingRecord.Gather(Running, "SgcSnowflake", root, Path.Combine(root, "snowflake.conf"), () => throw new HttpRequestException("refused"), () => null);
+        SharingFacts facts = SharingRecord.Gather(Running, "SgcSnowflake", root, Path.Join(root, "snowflake.conf"), () => throw new HttpRequestException("refused"), () => null);
         Assert.Null(facts.Reading);
     }
 
@@ -387,11 +387,11 @@ public sealed class SharingRecordTests
         Assert.Equal("Windows Firewall:\r\n  It did not say what kind of network this PC is on.\r\n  Whether it uses rules made on this PC could not be read.", Firewall(new FirewallState()));
         using TestFolder folder = new();
         string root = Proxy(folder, "MetricsPort=2000\r\n");
-        SharingFacts facts = SharingRecord.Gather(Running, "SgcSnowflake", root, Path.Combine(root, "snowflake.conf"), () => null, () => throw new InvalidCastException("no such interface"));
+        SharingFacts facts = SharingRecord.Gather(Running, "SgcSnowflake", root, Path.Join(root, "snowflake.conf"), () => null, () => throw new InvalidCastException("no such interface"));
         Assert.Null(facts.Firewall);
         Assert.Contains("Windows Firewall:\r\n  It could not be read.", SharingRecord.Section(facts), StringComparison.Ordinal);
         FirewallState read = new() { Current = FirewallProfiles.Private, Off = FirewallProfiles.Private, LocalRules = LocalRulesUse.Used };
-        Assert.Same(read, SharingRecord.Gather(Running, "SgcSnowflake", root, Path.Combine(root, "snowflake.conf"), () => null, () => read).Firewall);
+        Assert.Same(read, SharingRecord.Gather(Running, "SgcSnowflake", root, Path.Join(root, "snowflake.conf"), () => null, () => read).Firewall);
     }
 
     [Fact]

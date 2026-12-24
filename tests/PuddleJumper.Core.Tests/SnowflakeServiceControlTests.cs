@@ -191,7 +191,7 @@ public sealed class SnowflakeServiceControlTests
     public void SourceUsesServiceControlSendNotProcessOrScExe()
     {
         // the same service functions the status check uses, judged by Windows' error number; no child process
-        string source = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Core", "SnowflakeServiceControl.cs")) + File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Core", "SnowflakeSharingSwitch.cs"));
+        string source = File.ReadAllText(Path.Join(RepoRoot.Path, "src", "PuddleJumper.Core", "SnowflakeServiceControl.cs")) + File.ReadAllText(Path.Join(RepoRoot.Path, "src", "PuddleJumper.Core", "SnowflakeSharingSwitch.cs"));
         Assert.DoesNotContain("Process", source, StringComparison.Ordinal);
         Assert.DoesNotContain("sc.exe", source, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("ServiceControlCalls.Send", source, StringComparison.Ordinal);

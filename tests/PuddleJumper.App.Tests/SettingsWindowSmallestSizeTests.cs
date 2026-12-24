@@ -218,7 +218,7 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
     public void ThePicturesAtItsSmallestAt225PercentAreDrawn() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        string folder = Design.Scenes.OutFolder ?? Path.Combine(AppContext.BaseDirectory, "pictures");
+        string folder = Design.Scenes.OutFolder ?? Path.Join(AppContext.BaseDirectory, "pictures");
         using IDisposable size = TextScale.Force(225);
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => SmallScreen(TextScale.Percent));
         foreach ((string name, BrandMode mode) in new[] { ("light", BrandMode.Light), ("dark", BrandMode.Dark), ("high-contrast", BrandMode.HighContrast) })
@@ -231,7 +231,7 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
                 ShowAtItsSmallest(w, mode);
                 BitmapSource picture = Looks.Picture(w, 1, Design.Scenes.Backdrop(mode));
                 Design.PictureChecks.AssertDrawnAndLegible(w, picture, stem);
-                Design.Scenes.SaveWindow(w, picture, Path.Combine(folder, stem + ".png"), Design.Scenes.Backdrop(mode));
+                Design.Scenes.SaveWindow(w, picture, Path.Join(folder, stem + ".png"), Design.Scenes.Backdrop(mode));
                 output.WriteLine($"{stem}: {w.ActualWidth:0}x{w.ActualHeight:0}, written to {folder}");
                 w.Close();
             }

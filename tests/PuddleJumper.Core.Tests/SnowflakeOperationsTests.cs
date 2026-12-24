@@ -25,7 +25,7 @@ public sealed class SnowflakeOperationsTests
         Assert.Equal(TimeSpan.FromSeconds(35), SnowflakeOperations.UninstallRemoval.Waits);
         Assert.True(SnowflakeOperations.UninstallRemoval.Whole < TimeSpan.FromMinutes(1));
         // the job's one wait reaches both seams that wait (the service's stop and the folder's delete): read from the source, because the seams are the real ones
-        string source = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Core", "SnowflakeOperations.cs"));
+        string source = File.ReadAllText(Path.Join(RepoRoot.Path, "src", "PuddleJumper.Core", "SnowflakeOperations.cs"));
         Assert.Contains("delay => new SnowflakeRemove(new WindowsServiceManager(), new RegistryEventSources(), new ProxyFolder(delay), SnowflakeProxy.RootPath, delay: delay,", source, StringComparison.Ordinal);
         Assert.Single(Regex.Matches(source, "new SnowflakeRemove[(]"));
         Assert.Single(Regex.Matches(source, "byTheInstaller: true"));   // the install job, the other one the installer has
@@ -42,10 +42,10 @@ public sealed class SnowflakeOperationsTests
     {
         Assert.Equal("PuddleJumper", SnowflakeOperations.StartEntryName);   // the name 0.9.x already wrote into people's Run keys: a new name would strand theirs
         Assert.Equal(SnowflakeOperations.StartEntryName, SnowflakeOperations.UninstallRemoval.StartEntry);
-        string app = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.App", "App.xaml.cs"));
+        string app = File.ReadAllText(Path.Join(RepoRoot.Path, "src", "PuddleJumper.App", "App.xaml.cs"));
         Assert.Contains("StartWithWindows startup = new(SnowflakeOperations.StartEntryName);", app, StringComparison.Ordinal);
         Assert.Single(Regex.Matches(app, @"new StartWithWindows\(|StartWithWindows \w+ = new\("));   // the one switch the app makes
-        string settings = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.App", "SignInStart.cs"));
+        string settings = File.ReadAllText(Path.Join(RepoRoot.Path, "src", "PuddleJumper.App", "SignInStart.cs"));
         Assert.Contains("StartWithWindows Entry => new(SnowflakeOperations.StartEntryName);", settings, StringComparison.Ordinal);   // Settings' switch writes the same value
     }
 
@@ -56,11 +56,11 @@ public sealed class SnowflakeOperationsTests
         Assert.Equal(@"Software\SGC Labs\Puddle Jumper", personal.KeyPath);   // once released, a new name would strand what people have
         Assert.Equal(["StartAtSignIn", "CheckForNewVersions", "VersionSeen", "StartedSharing", "Theme", "KeepOnTop"], personal.Names);
         // the app writes nothing else there: each place that names the key takes the name of its value from the same list
-        string[] naming = [.. Directory.EnumerateFiles(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.App"), "*.cs").Where(f => File.ReadAllText(f).Contains("SnowflakeOperations.PersonalKeyPath", StringComparison.Ordinal)).Select(f => Path.GetFileName(f)!)];
+        string[] naming = [.. Directory.EnumerateFiles(Path.Join(RepoRoot.Path, "src", "PuddleJumper.App"), "*.cs").Where(f => File.ReadAllText(f).Contains("SnowflakeOperations.PersonalKeyPath", StringComparison.Ordinal)).Select(f => Path.GetFileName(f)!)];
         Assert.Equal(["ReleaseCheck.cs", "SharedBefore.cs", "WindowChoice.cs"], naming.Order(StringComparer.Ordinal));
-        Assert.DoesNotContain(Directory.EnumerateFiles(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.App"), "*.cs"), f => File.ReadAllText(f).Contains("@\"Software\\SGC Labs\\", StringComparison.Ordinal));
+        Assert.DoesNotContain(Directory.EnumerateFiles(Path.Join(RepoRoot.Path, "src", "PuddleJumper.App"), "*.cs"), f => File.ReadAllText(f).Contains("@\"Software\\SGC Labs\\", StringComparison.Ordinal));
         // and setup, which cannot use this project, writes the same names for the two it offers
-        string setup = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Setup", "SetupWording.cs"));
+        string setup = File.ReadAllText(Path.Join(RepoRoot.Path, "src", "PuddleJumper.Setup", "SetupWording.cs"));
         Assert.Equal(2, setup.Split("Key = @\"" + personal.KeyPath + "\"").Length - 1);
         Assert.DoesNotContain("\"" + SnowflakeOperations.VersionSeenName + "\"", setup, StringComparison.Ordinal);
         Assert.All(personal.Names.Take(2), n => Assert.Contains("\"" + n + "\"", setup, StringComparison.Ordinal));
@@ -69,7 +69,7 @@ public sealed class SnowflakeOperationsTests
     [Fact]
     public void HelperMainOnlyAddsTheInstallersJob()
     {
-        string program = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Elevated", "Program.cs"));
+        string program = File.ReadAllText(Path.Join(RepoRoot.Path, "src", "PuddleJumper.Elevated", "Program.cs"));
         Assert.Contains("ElevatedEntry.RunAsync(args, SnowflakeOperations.Allowlist, \"PuddleJumper.App.exe\", SnowflakeOperations.UninstallRemoval, SnowflakeOperations.InstallReady)", program, StringComparison.Ordinal);
         Assert.Equal("--remove-for-uninstall", ElevatedUninstallJob.Argument);
         Assert.Equal("--ready-for-install", ElevatedInstallJob.Argument);
@@ -94,7 +94,7 @@ public sealed class SnowflakeOperationsTests
     public void ProxyFolderIsUnderProgramData()
     {
         Assert.EndsWith(@"\SGC Labs\Snowflake", SnowflakeProxy.RootPath, StringComparison.Ordinal);
-        Assert.Equal(Path.Combine(SnowflakeProxy.RootPath, "snowflake.conf"), SnowflakeProxy.ConfPath);
+        Assert.Equal(Path.Join(SnowflakeProxy.RootPath, "snowflake.conf"), SnowflakeProxy.ConfPath);
         Assert.Equal(MachineFolders.Get(MachineFolder.ProgramData), Path.GetDirectoryName(Path.GetDirectoryName(SnowflakeProxy.RootPath)));
     }
 
@@ -102,7 +102,7 @@ public sealed class SnowflakeOperationsTests
     public void ThePinnedHashIsTheOneTheBuildChecks()
     {
         // the pin the build checks the proxy program against (snowflake\SHA256SUMS, which is this repository's)
-        string sums = File.ReadAllText(Path.Combine(RepoRoot.Path, "snowflake", "SHA256SUMS"));
+        string sums = File.ReadAllText(Path.Join(RepoRoot.Path, "snowflake", "SHA256SUMS"));
         Match pin = Regex.Match(sums, @"(?m)^([0-9a-f]{64})\s+\*?sgc-snowflake\.exe\s*$");
         Assert.True(pin.Success);
         Assert.Equal(SnowflakeOperations.PinnedExeSha256, pin.Groups[1].Value);

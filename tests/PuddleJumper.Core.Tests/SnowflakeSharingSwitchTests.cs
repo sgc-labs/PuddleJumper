@@ -297,13 +297,13 @@ public sealed class SnowflakeSharingSwitchTests
     {
         // snowflake\host\choice.go: const startStoppedArg = "stopped"
         Assert.Equal("stopped", ServiceControlCalls.StartStoppedArgument);
-        Assert.Contains("startStoppedArg = \"" + ServiceControlCalls.StartStoppedArgument + "\"", File.ReadAllText(Path.Combine(RepoRoot(), "snowflake", "host", "choice.go")), StringComparison.Ordinal);
+        Assert.Contains("startStoppedArg = \"" + ServiceControlCalls.StartStoppedArgument + "\"", File.ReadAllText(Path.Join(RepoRoot(), "snowflake", "host", "choice.go")), StringComparison.Ordinal);
     }
 
     private static string RepoRoot()
     {
         DirectoryInfo? d = new(AppContext.BaseDirectory);
-        while (d is not null && !File.Exists(Path.Combine(d.FullName, "PuddleJumper.sln"))) { d = d.Parent; }
+        while (d is not null && !File.Exists(Path.Join(d.FullName, "PuddleJumper.sln"))) { d = d.Parent; }
         return d?.FullName ?? throw new InvalidOperationException("repository root not found");
     }
 

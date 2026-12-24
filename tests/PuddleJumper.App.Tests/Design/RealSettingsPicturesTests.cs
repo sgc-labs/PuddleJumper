@@ -104,7 +104,7 @@ public sealed class RealSettingsPicturesTests
             heights[open] = picture.PixelHeight;
             // the notes behind the "i" buttons are sentences that were not on show, so the open window is taller, and shows the one shape for open
             Assert.Equal(open, Looks.Walk(w).OfType<ToggleButton>().Where(IsGlyph).All(g => g.IsChecked == true));
-            if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-settings-{(open ? "open" : "closed")}-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
+            if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Join(folder, $"real-settings-{(open ? "open" : "closed")}-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
             w.Close();
         }
         Assert.True(heights[true] > heights[false], "opening the notes should add their sentences to the window");
@@ -118,7 +118,7 @@ public sealed class RealSettingsPicturesTests
         BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
         AssertDrawn(picture, w);
         Assert.Equal(Visibility.Visible, w.AStandardNote.Visibility);
-        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-settings-standard-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
+        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Join(folder, $"real-settings-standard-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
         w.Close();
     });
 
@@ -133,7 +133,7 @@ public sealed class RealSettingsPicturesTests
         Assert.All(new FrameworkElement[] { w.AWindowTitle, w.AWindowCard, w.ASignInRow }, e => Assert.Equal(Visibility.Visible, e.Visibility));
         Assert.True(w.ASignIn.IsChecked);
         Assert.Equal("Open Puddle Jumper when I sign in to Windows", w.ASignIn.Content);
-        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-settings-sign-in-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
+        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Join(folder, $"real-settings-sign-in-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
         w.Close();
     });
 
@@ -151,7 +151,7 @@ public sealed class RealSettingsPicturesTests
             w.UpdateLayout();
             BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
             AssertDrawn(picture, w);
-            if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-settings-old-program-{(text == 100 ? "" : text + "-")}{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
+            if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Join(folder, $"real-settings-old-program-{(text == 100 ? "" : text + "-")}{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
             w.Close();
         }
     });
@@ -191,7 +191,7 @@ public sealed class RealSettingsPicturesTests
         Assert.False(a.AsSpan().SequenceEqual(b), "the box is drawn the same with and without its error edge");
         Sgc.Shell.Design.InputError.SetHasError(w.APeople, true);
         w.UpdateLayout();
-        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-settings-problem-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
+        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Join(folder, $"real-settings-problem-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
         w.Close();
     });
 
@@ -210,7 +210,7 @@ public sealed class RealSettingsPicturesTests
         Looks.Pixels pixels = new(picture);
         Color back = pixels.At(2, 2);
         Assert.True(pixels.NotBackground(back, (int)notice.Left, (int)notice.Top, (int)notice.Right, (int)notice.Bottom) > 100, "the notice is not drawn");
-        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-settings-updated-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
+        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Join(folder, $"real-settings-updated-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
         w.Close();
     });
 
@@ -297,7 +297,7 @@ public sealed class RealSettingsPicturesTests
             Assert.Equal(updatedWhileOpen, w.AProblem.Visibility == Visibility.Collapsed);   // never both
             Assert.True(save.Bottom <= w.RenderSize.Height + 0.5, "the footer is cut off");
             Assert.All(new FrameworkElement[] { strip, w.ASave }, e => Assert.True(Inside(e, w).Right <= w.RenderSize.Width + 0.5, $"{e.Name} goes past the right edge"));
-            if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, updatedWhileOpen ? "real-settings-225-light.png" : "real-settings-225-problem-light.png"), Scenes.Backdrop(BrandMode.Light)); }
+            if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Join(folder, updatedWhileOpen ? "real-settings-225-light.png" : "real-settings-225-problem-light.png"), Scenes.Backdrop(BrandMode.Light)); }
             w.Close();
         }
     });
@@ -334,7 +334,7 @@ public sealed class RealSettingsPicturesTests
                     Looks.Pixels pixels = new(picture);
                     System.Windows.Rect strip = new(0, Inside(notice, w).Bottom + 1, Inside(w.AScroll, w).Width, 10);
                     Assert.Equal(0, pixels.NotBackground(pixels.At((int)strip.Width / 2, (int)strip.Top + 4), (int)strip.Left + 30, (int)strip.Top, (int)strip.Right - 30, (int)strip.Bottom));   // the room below it is empty
-                    if (Scenes.OutFolder is { } folder) { Scenes.Save(picture, System.IO.Path.Combine(folder, $"real-settings-notice-{which}-{where}{(text == 100 ? "" : "-" + text)}-{Scenes.Slug(mode)}.png")); }
+                    if (Scenes.OutFolder is { } folder) { Scenes.Save(picture, System.IO.Path.Join(folder, $"real-settings-notice-{which}-{where}{(text == 100 ? "" : "-" + text)}-{Scenes.Slug(mode)}.png")); }
                 }
                 w.Close();
             }

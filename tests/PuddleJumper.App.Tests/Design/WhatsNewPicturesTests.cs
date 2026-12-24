@@ -70,7 +70,7 @@ public sealed class WhatsNewPicturesTests
             string file = $"whats-new{Size(text)}-{Scenes.Slug(mode)}";
             BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
             PictureChecks.AssertDrawnAndLegible(w, picture, file);
-            if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, Path.Combine(folder, $"real-main-{file}.png"), Scenes.Backdrop(mode)); }
+            if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, Path.Join(folder, $"real-main-{file}.png"), Scenes.Backdrop(mode)); }
         }
         finally
         {
@@ -103,7 +103,7 @@ public sealed class WhatsNewPicturesTests
             {
                 BitmapSource picture = Looks.Picture(w, scale, Scenes.Backdrop(mode));
                 if (Scenes.At(scale).Length == 0) { PictureChecks.AssertDrawnAndLegible(w, picture, file); }
-                if (Scenes.OutFolder is { } folder) { Scenes.Save(picture, Path.Combine(folder, $"{file}{Scenes.At(scale)}.png")); }
+                if (Scenes.OutFolder is { } folder) { Scenes.Save(picture, Path.Join(folder, $"{file}{Scenes.At(scale)}.png")); }
             }
         }
         finally

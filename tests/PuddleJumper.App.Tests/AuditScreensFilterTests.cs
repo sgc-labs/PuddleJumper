@@ -19,7 +19,7 @@ public sealed partial class AuditScreensFilterTests
     {
         for (DirectoryInfo? dir = new(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
-            string file = Path.Combine(dir.FullName, "tools", "Update-AuditScreens.ps1");
+            string file = Path.Join(dir.FullName, "tools", "Update-AuditScreens.ps1");
             if (File.Exists(file)) { return File.ReadAllText(file); }
         }
         throw new InvalidOperationException("tools/Update-AuditScreens.ps1 was not found above " + AppContext.BaseDirectory);

@@ -18,8 +18,8 @@ public sealed class GeoIpBuildOutputTests
     {
         // tests\PuddleJumper.App.Tests\bin\<configuration>\<framework>\ names the configuration the app was built in too
         DirectoryInfo framework = new(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
-        string path = Path.Combine(Repo.Root, "src", "PuddleJumper.App", "bin", framework.Parent!.Name, framework.Name);
-        Assert.True(File.Exists(Path.Combine(path, "PuddleJumper.App.dll")), $"{path} was not built");
+        string path = Path.Join(Repo.Root, "src", "PuddleJumper.App", "bin", framework.Parent!.Name, framework.Name);
+        Assert.True(File.Exists(Path.Join(path, "PuddleJumper.App.dll")), $"{path} was not built");
         return path;
     }
 
@@ -29,12 +29,12 @@ public sealed class GeoIpBuildOutputTests
     [Fact]
     public void BuildCopiesTheRepositoryListsUnchanged()
     {
-        string snowflake = Path.Combine(AppOutput(), "snowflake");
+        string snowflake = Path.Join(AppOutput(), "snowflake");
         (string Built, string Source)[] files =
         [
-            (Path.Combine(snowflake, "geoip"), Repo.File("assets/geoip/geoip")),
-            (Path.Combine(snowflake, "geoip6"), Repo.File("assets/geoip/geoip6")),
-            (Path.Combine(snowflake, "geoip-NOTICE.txt"), Repo.File("assets/geoip/NOTICE.txt")),
+            (Path.Join(snowflake, "geoip"), Repo.File("assets/geoip/geoip")),
+            (Path.Join(snowflake, "geoip6"), Repo.File("assets/geoip/geoip6")),
+            (Path.Join(snowflake, "geoip-NOTICE.txt"), Repo.File("assets/geoip/NOTICE.txt")),
         ];
         foreach ((string built, string source) in files)
         {
@@ -54,9 +54,9 @@ public sealed class GeoIpBuildOutputTests
     public void PuddleJumperCoreHasTheRepoPinOnlyWithAManifest()
     {
         // the shared library carries no list's pin: only the library of the app that ships the lists does
-        Assert.Null(GeoIpManifest.FromResource(Assembly.LoadFile(Path.Combine(AppOutput(), "Sgc.Core.dll"))));
+        Assert.Null(GeoIpManifest.FromResource(Assembly.LoadFile(Path.Join(AppOutput(), "Sgc.Core.dll"))));
         // the PuddleJumper.Core.dll that was copied next to the app, not only the one this test loaded
-        Assembly core = Assembly.LoadFile(Path.Combine(AppOutput(), "PuddleJumper.Core.dll"));
+        Assembly core = Assembly.LoadFile(Path.Join(AppOutput(), "PuddleJumper.Core.dll"));
         GeoIpPin? pin = GeoIpManifest.FromResource(core);
         if (RepositoryHasTheLists)
         {
@@ -83,8 +83,8 @@ public sealed class GeoIpBuildOutputTests
             return;
         }
 
-        string snowflake = Path.Combine(AppOutput(), "snowflake");
-        byte[] four = File.ReadAllBytes(Path.Combine(snowflake, "geoip")), six = File.ReadAllBytes(Path.Combine(snowflake, "geoip6"));
+        string snowflake = Path.Join(AppOutput(), "snowflake");
+        byte[] four = File.ReadAllBytes(Path.Join(snowflake, "geoip")), six = File.ReadAllBytes(Path.Join(snowflake, "geoip6"));
         GeoIpFiles carried = new(four, six, GeoIpFiles.FromInstalled);
 
         // a proxy that was set up with this pair: on, from the date in the lists' own headers, and no button
@@ -104,8 +104,8 @@ public sealed class GeoIpBuildOutputTests
     public void WhatTheAppCarriesIsExactlyWhatItsPinNames()
     {
         if (!RepositoryHasTheLists) { Assert.Null(SnowflakeOperations.BundledGeoIpPin); return; }
-        string snowflake = Path.Combine(AppOutput(), "snowflake");
-        GeoIpFiles carried = new(File.ReadAllBytes(Path.Combine(snowflake, "geoip")), File.ReadAllBytes(Path.Combine(snowflake, "geoip6")), GeoIpFiles.FromInstalled);
+        string snowflake = Path.Join(AppOutput(), "snowflake");
+        GeoIpFiles carried = new(File.ReadAllBytes(Path.Join(snowflake, "geoip")), File.ReadAllBytes(Path.Join(snowflake, "geoip6")), GeoIpFiles.FromInstalled);
         Assert.True(SnowflakeOperations.BundledGeoIpPin!.Matches(carried));   // the helper would accept the files the build carries
         Assert.Null(GeoIpLists.Problem(carried));
     }

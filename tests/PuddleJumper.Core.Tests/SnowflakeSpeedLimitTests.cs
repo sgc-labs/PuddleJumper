@@ -14,7 +14,7 @@ public sealed class SnowflakeSpeedLimitTests
     private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
     private const string Service = "SgcSnowflake";
     private const string Name = "SgcLabs-SgcSnowflake";
-    private static readonly string Exe = Path.Combine(Root, SnowflakeLayout.ExeName);
+    private static readonly string Exe = Path.Join(Root, SnowflakeLayout.ExeName);
     private static readonly SpeedLimit Another = new(@"C:\Other\x.exe", 1);
     private static readonly byte[] OldProgram = Encoding.ASCII.GetBytes("the program before the upgrade");
 
@@ -73,7 +73,7 @@ public sealed class SnowflakeSpeedLimitTests
     [Fact]
     public void TheOldLimitCountsOnlyWhenItIsOursAndNotOnWindowsHome()
     {
-        string name = SnowflakeProxy.SpeedLimitName(SnowflakeProxy.ServiceName), exe = System.IO.Path.Combine(SnowflakeProxy.RootPath, SnowflakeLayout.ExeName);
+        string name = SnowflakeProxy.SpeedLimitName(SnowflakeProxy.ServiceName), exe = System.IO.Path.Join(SnowflakeProxy.RootPath, SnowflakeLayout.ExeName);
         FakePc pc = new();
         Assert.Equal(0, SnowflakeProxy.OldSpeedMbit(pc, home: false));
         pc.Limits[name] = new SpeedLimit(exe, 4_500_000);

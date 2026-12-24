@@ -50,7 +50,7 @@ public sealed class RunningProgramTests : IDisposable
     public void AFolderThatIsGoneIsReplacedToo()
     {
         string folder = _folder.MakeDirectory("current");
-        string path = Path.Combine(folder, "app.exe");
+        string path = Path.Join(folder, "app.exe");
         File.Copy(typeof(RunningProgram).Assembly.Location, path);
         RunningProgram program = RunningProgram.Remember(path);
         Directory.Delete(folder, recursive: true);
@@ -173,7 +173,7 @@ public sealed class RunningProgramTests : IDisposable
     public void ARealFileWindowsWillNotShowIsUnknownNotReplaced()
     {
         string folder = Directory.CreateDirectory(_folder.Combine("current")).FullName;
-        string path = Path.Combine(folder, "app.exe");
+        string path = Path.Join(folder, "app.exe");
         File.Copy(typeof(RunningProgram).Assembly.Location, path);
         RunningProgram program = RunningProgram.Remember(path);
         Assert.Equal(ProgramFileState.Unchanged, program.Check());

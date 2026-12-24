@@ -272,7 +272,7 @@ public sealed class MainWindowTextSizeTests(ITestOutputHelper output)
     public void TheWindowDrawnAt225And100InThreeThemes() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        string folder = Design.Scenes.OutFolder ?? Path.Combine(AppContext.BaseDirectory, "pictures");   // with the audit's pictures when they are asked for
+        string folder = Design.Scenes.OutFolder ?? Path.Join(AppContext.BaseDirectory, "pictures");   // with the audit's pictures when they are asked for
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => SmallScreen);
         (string Name, int Percent, BrandMode Mode)[] scenes =
         [
@@ -293,7 +293,7 @@ public sealed class MainWindowTextSizeTests(ITestOutputHelper output)
             if (mode == BrandMode.HighContrast) { w.UpdateLayout(); }
             BitmapSource picture = Looks.Picture(w, 1, Design.Scenes.Backdrop(mode));
             Design.PictureChecks.AssertDrawnAndLegible(w, picture, $"text-{name}");
-            Design.Scenes.SaveWindow(w, picture, Path.Combine(folder, $"main-text-{name}.png"), Design.Scenes.Backdrop(mode));
+            Design.Scenes.SaveWindow(w, picture, Path.Join(folder, $"main-text-{name}.png"), Design.Scenes.Backdrop(mode));
             output.WriteLine($"{name}: {w.ActualWidth:0}x{w.ActualHeight:0}, written to {folder}");
             w.Close();
         }

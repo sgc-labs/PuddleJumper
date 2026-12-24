@@ -18,7 +18,7 @@ public sealed class PjArmTrialTests : IDisposable
     private static readonly string[] FourOnly = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16"];
     private static readonly string[] SixOnly = ["fc00::/7", "fe80::/10"];
 
-    private readonly string _temp = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "pj-test-arm-" + Guid.NewGuid().ToString("N"))).FullName;
+    private readonly string _temp = Directory.CreateDirectory(Path.Join(Path.GetTempPath(), "pj-test-arm-" + Guid.NewGuid().ToString("N"))).FullName;
 
     public void Dispose()
     {
@@ -27,7 +27,7 @@ public sealed class PjArmTrialTests : IDisposable
 
     private static (int Exit, string Said) PowerShell(string script, Dictionary<string, string?> environment, params string[] arguments)
     {
-        ProcessStartInfo start = new(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe")) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        ProcessStartInfo start = new(Path.Join(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe")) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (string a in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script }.Concat(arguments)) { start.ArgumentList.Add(a); }
         _ = start.Environment.Remove("PSModulePath");
         foreach ((string name, string? value) in environment)
@@ -44,7 +44,7 @@ public sealed class PjArmTrialTests : IDisposable
     /// <summary>Runs commands with the module in and <paramref name="input"/> as <c>$in</c>: the lines they give.</summary>
     private string[] Judge(string command, object input)
     {
-        string data = Path.Combine(_temp, "in.json"), script = Path.Combine(_temp, "judge.ps1");
+        string data = Path.Join(_temp, "in.json"), script = Path.Join(_temp, "judge.ps1");
         File.WriteAllText(data, JsonSerializer.Serialize(input));
         string module = Repo.File("tools/ArmTrial.psm1").Replace("'", "''", StringComparison.Ordinal);
         string start = $"$ErrorActionPreference = 'Stop'\r\nImport-Module '{module}' -Force\r\n";
@@ -243,7 +243,7 @@ public sealed class PjArmTrialTests : IDisposable
     {
         foreach (Dictionary<string, string?> pc in new Dictionary<string, string?>[] { new() { ["GITHUB_ACTIONS"] = null, ["RUNNER_ENVIRONMENT"] = null }, new() { ["GITHUB_ACTIONS"] = "true", ["RUNNER_ENVIRONMENT"] = "self-hosted" } })
         {
-            string to = Path.Combine(_temp, "out");
+            string to = Path.Join(_temp, "out");
             (int exit, string said) = PowerShell(Repo.File("tools/Test-ArmTrial.ps1"), pc, "-Version", "0.9.2", "-Out", to);
             Assert.Equal(2, exit);
             Assert.Contains("only on a machine GitHub made", said, StringComparison.Ordinal);

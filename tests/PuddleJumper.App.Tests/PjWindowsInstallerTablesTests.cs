@@ -14,7 +14,7 @@ namespace PuddleJumper.App.Tests;
 /// </summary>
 public sealed class PjWindowsInstallerTablesTests : IDisposable
 {
-    private readonly string _scratch = Path.Combine(Repo.Root, ".pack-test-" + Guid.NewGuid().ToString("N")[..8]);   // its own folder, as the other classes have
+    private readonly string _scratch = Path.Join(Repo.Root, ".pack-test-" + Guid.NewGuid().ToString("N")[..8]);   // its own folder, as the other classes have
 
     public PjWindowsInstallerTablesTests() => Directory.CreateDirectory(_scratch);
 
@@ -26,7 +26,7 @@ public sealed class PjWindowsInstallerTablesTests : IDisposable
     /// <summary>A database with one table, Thing (Key, Value), holding the rows given.</summary>
     private string Database(params (string Key, string Value)[] things)
     {
-        string path = Path.Combine(_scratch, Guid.NewGuid().ToString("N")[..8] + ".msi");
+        string path = Path.Join(_scratch, Guid.NewGuid().ToString("N")[..8] + ".msi");
         object installer = Activator.CreateInstance(Type.GetTypeFromProgID("WindowsInstaller.Installer")!)!;
         object database = Call(installer, "OpenDatabase", path, 3);   // msiOpenDatabaseModeCreate
         try
@@ -113,7 +113,7 @@ public sealed class PjWindowsInstallerTablesTests : IDisposable
     [Fact]
     public void AFileThatIsNotAnMsiFailsToOpen()
     {
-        string path = Path.Combine(_scratch, "not-an-msi.msi");
+        string path = Path.Join(_scratch, "not-an-msi.msi");
         File.WriteAllText(path, "this is not a database");
         _ = Assert.ThrowsAny<Exception>(() => new WindowsInstallerTables(path));
         File.Delete(path);   // and leaves the file alone (the installer object it releases never opened it, so this cannot see that release)

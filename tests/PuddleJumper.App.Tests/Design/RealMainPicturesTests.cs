@@ -142,7 +142,7 @@ public sealed class RealMainPicturesTests
             MainWindow w = Shown(state, mode);
             BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
             PictureChecks.AssertDrawnAndLegible(w, picture, $"{state.Name}-{Scenes.Slug(mode)}");   // a blank, black or unstyled drawing fails, not only a small one
-            if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-main-{state.Name.Replace(' ', '-')}-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
+            if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Join(folder, $"real-main-{state.Name.Replace(' ', '-')}-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
             w.Close();
         }
     });
@@ -170,7 +170,7 @@ public sealed class RealMainPicturesTests
         Assert.True(w.AHero.Checking);
         BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
         PictureChecks.AssertDrawnAndLegible(w, picture, $"checking-{Scenes.Slug(mode)}");
-        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-main-checking-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
+        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Join(folder, $"real-main-checking-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
         w.Close();
     });
 
@@ -209,7 +209,7 @@ public sealed class RealMainPicturesTests
             string file = $"{name}{(text > 100 ? $"-{text}" : string.Empty)}-{Scenes.Slug(mode)}";
             BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
             PictureChecks.AssertDrawnAndLegible(w, picture, file);
-            if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-main-{file}.png"), Scenes.Backdrop(mode)); }
+            if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Join(folder, $"real-main-{file}.png"), Scenes.Backdrop(mode)); }
             w.Close();
         }
     });
@@ -227,7 +227,7 @@ public sealed class RealMainPicturesTests
                 w.UpdateLayout();
                 BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
                 PictureChecks.AssertDrawnAndLegible(w, picture, $"{state.Name}-225-{Scenes.Slug(mode)}");   // what it draws is checked, not only that it draws
-                if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-main-{state.Name.Replace(' ', '-')}-225-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
+                if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Join(folder, $"real-main-{state.Name.Replace(' ', '-')}-225-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
                 w.Close();
             }
         }

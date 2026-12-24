@@ -12,12 +12,12 @@ public sealed class WindowRulesTests
     [Fact]
     public void EveryWindowGrowsWithTheText()
     {
-        Assert.Empty(WindowRules.WindowsThatDoNotGrow(Path.Combine(Repo.Root, "src", "PuddleJumper.App"), out int looked));
+        Assert.Empty(WindowRules.WindowsThatDoNotGrow(Path.Join(Repo.Root, "src", "PuddleJumper.App"), out int looked));
         Assert.True(looked >= 3, $"only {looked} windows were looked at");
     }
 
     /// <summary>A link button of the app's own stands in About only.</summary>
     [Fact]
     public void OnlyAboutHasLinkButtonsOfItsOwn() =>
-        Assert.Empty(WindowRules.LinksElsewhere(Path.Combine(Repo.Root, "src", "PuddleJumper.App"), "AboutWindow.xaml"));
+        Assert.Empty(WindowRules.LinksElsewhere(Path.Join(Repo.Root, "src", "PuddleJumper.App"), "AboutWindow.xaml"));
 }

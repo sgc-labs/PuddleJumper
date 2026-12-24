@@ -171,7 +171,7 @@ public sealed class ServiceQueryTests
     [Fact]
     public void NoSourceRunsAnScQueryOrReadsALabelScExePrints()
     {
-        string[] sources = Directory.GetFiles(Path.Combine(RepoRoot.Path, "src"), "*.cs", SearchOption.AllDirectories);
+        string[] sources = Directory.GetFiles(Path.Join(RepoRoot.Path, "src"), "*.cs", SearchOption.AllDirectories);
         Assert.NotEmpty(sources);
         foreach (string file in sources)
         {

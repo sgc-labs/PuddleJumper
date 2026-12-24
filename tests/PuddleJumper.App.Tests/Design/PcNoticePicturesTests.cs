@@ -69,7 +69,7 @@ public sealed class PcNoticePicturesTests
             {
                 BitmapSource picture = Looks.Picture(w, scale, Scenes.Backdrop(mode));
                 if (scale == 1) { PictureChecks.AssertDrawnAndLegible(w, picture, file); }
-                if (Scenes.OutFolder is { } folder) { Scenes.Save(picture, Path.Combine(folder, $"real-main-{file}{Scenes.At(scale)}.png")); }
+                if (Scenes.OutFolder is { } folder) { Scenes.Save(picture, Path.Join(folder, $"real-main-{file}{Scenes.At(scale)}.png")); }
             }
         }
         finally { w.Close(); }

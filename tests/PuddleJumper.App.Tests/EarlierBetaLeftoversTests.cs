@@ -15,20 +15,20 @@ namespace PuddleJumper.App.Tests;
 /// </summary>
 public sealed class EarlierBetaLeftoversTests : IDisposable
 {
-    private readonly string _profile = Path.Combine(Path.GetTempPath(), "pj-beta-leftovers-" + Guid.NewGuid().ToString("N"));
+    private readonly string _profile = Path.Join(Path.GetTempPath(), "pj-beta-leftovers-" + Guid.NewGuid().ToString("N"));
     private readonly List<string> _log = [];
 
     public EarlierBetaLeftoversTests() => Directory.CreateDirectory(_profile);
 
     public void Dispose() => Directory.Delete(_profile, recursive: true);
 
-    private string BetaFolder => Path.Combine(_profile, EarlierBetaLeftovers.BetaAppId);
-    private string BetaLog => Path.Combine(_profile, "velopack", "velopack_" + EarlierBetaLeftovers.BetaAppId + ".log");
+    private string BetaFolder => Path.Join(_profile, EarlierBetaLeftovers.BetaAppId);
+    private string BetaLog => Path.Join(_profile, "velopack", "velopack_" + EarlierBetaLeftovers.BetaAppId + ".log");
 
     private void MakeBeta()
     {
         Directory.CreateDirectory(BetaFolder);
-        File.WriteAllText(Path.Combine(BetaFolder, "Update.exe"), "not Velopack's");   // no Velopack binary here, so this folder must stay
+        File.WriteAllText(Path.Join(BetaFolder, "Update.exe"), "not Velopack's");   // no Velopack binary here, so this folder must stay
         Directory.CreateDirectory(Path.GetDirectoryName(BetaLog)!);
         File.WriteAllText(BetaLog, "a log");
     }
@@ -46,7 +46,7 @@ public sealed class EarlierBetaLeftoversTests : IDisposable
         await run.WaitAsync(TimeSpan.FromSeconds(30));   // a fault would be thrown here, and a hang ends in a TimeoutException
         Assert.False(File.Exists(BetaLog));   // removed by its exact name
         Assert.False(Directory.Exists(Path.GetDirectoryName(BetaLog)));   // and the shared velopack folder, left empty
-        Assert.True(File.Exists(Path.Combine(BetaFolder, "Update.exe")));   // an Update.exe that is not Velopack's is never touched
+        Assert.True(File.Exists(Path.Join(BetaFolder, "Update.exe")));   // an Update.exe that is not Velopack's is never touched
     }
 
     [Fact]

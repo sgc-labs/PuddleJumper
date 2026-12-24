@@ -24,7 +24,7 @@ internal static class BuiltOutput
     /// </summary>
     internal static string Find(string bin, string name, string framework)
     {
-        string folder = Path.Combine(bin, Configuration);
+        string folder = Path.Join(bin, Configuration);
         string build = $"no {Configuration} build of {name} under {bin}: build the solution first (tests\\check.ps1 does)";
         Assert.True(Directory.Exists(folder), build);
         string sep = Path.DirectorySeparatorChar.ToString();

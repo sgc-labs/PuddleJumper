@@ -8,7 +8,7 @@ namespace PuddleJumper.Core.Tests;
 /// </summary>
 public sealed class HostWrittenTests
 {
-    private static string[] Lines(string name) => File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "TestData", "host", name));
+    private static string[] Lines(string name) => File.ReadAllLines(Path.Join(AppContext.BaseDirectory, "TestData", "host", name));
 
     /// <summary>The moment the files are written for, on a PC half an hour off the whole hours.</summary>
     private static readonly DateTimeOffset Now = new(2026, 12, 23, 10, 0, 5, new TimeSpan(5, 30, 0));

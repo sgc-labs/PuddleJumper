@@ -11,7 +11,7 @@ namespace PuddleJumper.Core.Tests;
 /// </summary>
 public sealed class HostGoldenPageTests
 {
-    private static string Page(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", $"host-metrics-{name}.txt"));
+    private static string Page(string name) => File.ReadAllText(Path.Join(AppContext.BaseDirectory, "TestData", $"host-metrics-{name}.txt"));
 
     [Fact]
     public void AStartingHostsRealPageIsRead()
@@ -138,7 +138,7 @@ public sealed class HostGoldenPageTests
         Assert.Equal(6, lines.Length);
         Assert.All(lines, l => Assert.Matches("^tor_snowflake_proxy_connections_total\\{country=\"[A-Z?]{2}\"\\} [0-9]+$", l));
         // the facts file the label set was checked against names the same series and label
-        string facts = File.ReadAllText(Path.Combine(RepoRoot.Path, "docs", "proxy-host-facts.md"));
+        string facts = File.ReadAllText(Path.Join(RepoRoot.Path, "docs", "proxy-host-facts.md"));
         Assert.Contains("tor_snowflake_proxy_connections_total{country=\"XX\"}", facts, StringComparison.Ordinal);
         Assert.Contains("`day_connections` and `month_connections` count client connections that have **ended**", facts, StringComparison.Ordinal);
     }

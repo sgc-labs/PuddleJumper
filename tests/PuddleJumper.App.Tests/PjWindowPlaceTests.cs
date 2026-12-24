@@ -19,9 +19,9 @@ namespace PuddleJumper.App.Tests;
 [Collection("TextScale")]
 public sealed partial class PjWindowPlaceTests : IDisposable
 {
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), "pj-places-" + Guid.NewGuid().ToString("N"));
+    private readonly string _folder = Path.Join(Path.GetTempPath(), "pj-places-" + Guid.NewGuid().ToString("N"));
 
-    private string PlacesFile => Path.Combine(_folder, "windows.json");
+    private string PlacesFile => Path.Join(_folder, "windows.json");
 
     public void Dispose()
     {

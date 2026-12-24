@@ -177,7 +177,7 @@ public sealed class SnowflakeRemoveTests
         WithLimit(pc);
         pc.SavedBeside = [1];
         FakeHomeNetworkBlocks blocks = new();
-        blocks.Rules[SnowflakeProxy.HomeNetworkBlockName(Service)] = Path.Combine(Root, SnowflakeLayout.ExeName);
+        blocks.Rules[SnowflakeProxy.HomeNetworkBlockName(Service)] = Path.Join(Root, SnowflakeLayout.ExeName);
         return (pc, blocks, new SnowflakeRemove(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, pc, blocks, pc, pc));
     }
 
@@ -361,7 +361,7 @@ public sealed class SnowflakeRemoveTests
     /// <summary>What Chappa'ai's script and Puddle Jumper both wrote before the marker named the app.</summary>
     private const string OldMarker = "service=SgcSnowflake\r\nkind=snowflake\r\nset up=2026-12-02 00:00 UTC by Chappa'ai\r\nhost-sha256-at-setup=943a34adf5611c6332107ca8bd662952def5a9cb3cc6381c3c0e88785aa3f3f2\r\n";
 
-    private static void WithLimit(FakePc pc) => pc.Limits[SnowflakeProxy.SpeedLimitName(Service)] = new SpeedLimit(Path.Combine(Root, SnowflakeLayout.ExeName), 1_000_000);
+    private static void WithLimit(FakePc pc) => pc.Limits[SnowflakeProxy.SpeedLimitName(Service)] = new SpeedLimit(Path.Join(Root, SnowflakeLayout.ExeName), 1_000_000);
 
     private static void AssertLeftWhole(FakePc pc, ElevatedResult r)
     {

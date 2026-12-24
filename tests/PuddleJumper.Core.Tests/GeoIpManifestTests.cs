@@ -76,7 +76,7 @@ public sealed class GeoIpManifestTests
     [Fact]
     public void TheBundledPinIsTheRepoManifestOrNullWithoutOne()
     {
-        string manifest = Path.Combine(RepoRoot.Path, "assets", "geoip", "SHA256SUMS");
+        string manifest = Path.Join(RepoRoot.Path, "assets", "geoip", "SHA256SUMS");
         GeoIpPin? bundled = SnowflakeOperations.BundledGeoIpPin;
         if (File.Exists(manifest))
         {

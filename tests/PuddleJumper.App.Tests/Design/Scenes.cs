@@ -244,9 +244,9 @@ internal static class Scenes
         Xunit.Assert.True(top150.PixelWidth >= top100.PixelWidth * 1.45 && (scrolls || top150.PixelHeight >= top100.PixelHeight * 1.45), $"{Path.GetFileName(path)}: the 150% picture is not drawn larger ({top150.PixelWidth}x{top150.PixelHeight})");
         Xunit.Assert.True(top100.PixelHeight <= LaptopWorkHeight && top150.PixelHeight <= LaptopWorkHeight * 1.5, $"{Path.GetFileName(path)}: the picture is taller than a laptop screen ({top100.PixelHeight} and {top150.PixelHeight} pixels)");
         Save(top100, path);
-        Save(top150, Path.Combine(folder, stem + At(1.5) + ".png"));
-        if (bottom100 is not null) { Save(bottom100, Path.Combine(folder, stem + "-bottom.png")); }
-        if (bottom150 is not null) { Save(bottom150, Path.Combine(folder, stem + "-bottom" + At(1.5) + ".png")); }
+        Save(top150, Path.Join(folder, stem + At(1.5) + ".png"));
+        if (bottom100 is not null) { Save(bottom100, Path.Join(folder, stem + "-bottom.png")); }
+        if (bottom150 is not null) { Save(bottom150, Path.Join(folder, stem + "-bottom" + At(1.5) + ".png")); }
     }
 
     /// <summary>
@@ -328,7 +328,7 @@ internal static class Scenes
             foreach (Border cell in cells(scale)) { _ = sheet.Children.Add(cell); }
             BitmapSource picture = Picture(Host(mode, sheet), mode, scale: scale);
             Xunit.Assert.True(picture.PixelWidth > 100 && picture.PixelHeight > 100, name);
-            if (OutFolder is { } folder) { Save(picture, Path.Combine(folder, $"{name}-{Slug(mode)}{At(scale)}.png")); }
+            if (OutFolder is { } folder) { Save(picture, Path.Join(folder, $"{name}-{Slug(mode)}{At(scale)}.png")); }
         }
     }
 }

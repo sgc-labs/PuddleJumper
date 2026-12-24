@@ -30,7 +30,7 @@ public sealed class PjReleaseSumsTests
     /// <summary>Runs the script on a file that is no setup program, so it always fails; gives all it said.</summary>
     private static string RunOnNoSetupProgram(string setup, params string[] extra)
     {
-        ProcessStartInfo start = new(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"))
+        ProcessStartInfo start = new(Path.Join(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"))
         {
             UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(setup)!,
         };
@@ -51,7 +51,7 @@ public sealed class PjReleaseSumsTests
         string folder = Directory.CreateTempSubdirectory("pj-sums-test-").FullName;
         try
         {
-            string setup = Path.Combine(folder, "PuddleJumperSetup-9.9.9.exe"), list = Path.Combine(folder, "SHA256SUMS.txt"), record = Path.Combine(folder, "PuddleJumperSetup-9.9.9-defender.txt");
+            string setup = Path.Join(folder, "PuddleJumperSetup-9.9.9.exe"), list = Path.Join(folder, "SHA256SUMS.txt"), record = Path.Join(folder, "PuddleJumperSetup-9.9.9-defender.txt");
             File.WriteAllText(setup, "not a setup program");
             void Earlier(string its)
             {
@@ -73,7 +73,7 @@ public sealed class PjReleaseSumsTests
                 Assert.False(File.Exists(record));
             }
             // and where the setup program is not there, or is a trial
-            foreach (string none in new[] { Path.Combine(folder, "PuddleJumperSetup-8.8.8.exe"), Path.Combine(folder, "PuddleJumperSetup-9.9.9-trial.exe") })
+            foreach (string none in new[] { Path.Join(folder, "PuddleJumperSetup-8.8.8.exe"), Path.Join(folder, "PuddleJumperSetup-9.9.9-trial.exe") })
             {
                 if (none.Contains("trial", StringComparison.Ordinal)) { File.WriteAllText(none, "not a setup program"); }
                 string its = Path.ChangeExtension(none, null) + "-defender.txt";
@@ -88,7 +88,7 @@ public sealed class PjReleaseSumsTests
                 Assert.True(File.Exists(setup) && (wrong[0] != "-Also" || File.Exists(list)), string.Join(' ', wrong));
             }
             // whatever else is at the place to write stays, under any name: the setup program through a link is one
-            string link = Path.Combine(folder, "link");
+            string link = Path.Join(folder, "link");
             using (Process mk = Process.Start(new ProcessStartInfo("cmd.exe") { UseShellExecute = false, CreateNoWindow = true, ArgumentList = { "/c", "mklink", "/J", link, folder }, RedirectStandardOutput = true })!)
             {
                 mk.WaitForExit();
@@ -96,7 +96,7 @@ public sealed class PjReleaseSumsTests
             }
             try
             {
-                foreach (string[] wrong in new string[][] { ["-Out", Path.Combine(link, Path.GetFileName(setup))], ["-ScanOut", Path.Combine(link, Path.GetFileName(setup))], ["-Out", list] })
+                foreach (string[] wrong in new string[][] { ["-Out", Path.Join(link, Path.GetFileName(setup))], ["-ScanOut", Path.Join(link, Path.GetFileName(setup))], ["-Out", list] })
                 {
                     File.WriteAllText(list, "a file of the person's");
                     Assert.Contains("isnotoneofthisscript'sown", RunOnNoSetupProgram(setup, wrong), StringComparison.Ordinal);

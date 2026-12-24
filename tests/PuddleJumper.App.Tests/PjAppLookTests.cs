@@ -19,8 +19,8 @@ public sealed class PjAppLookTests
     private static string Host()
     {
         if (Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } named && File.Exists(named)) { return named; }
-        string root = Path.GetFullPath(Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", ".."));   // shared\Microsoft.NETCore.App\<version>\ is three below it
-        return Path.Combine(root, "dotnet.exe");
+        string root = Path.GetFullPath(Path.Join(RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", ".."));   // shared\Microsoft.NETCore.App\<version>\ is three below it
+        return Path.Join(root, "dotnet.exe");
     }
 
     /// <summary>Runs the test program with <paramref name="check"/> in a process of its own and returns what it said, after asserting it passed.</summary>

@@ -49,7 +49,7 @@ public sealed class PjAboutWindowTests
     [Fact]
     public void LocalFilesOpenInNotepadElseOnline() => Sta.Run(() =>
     {
-        string dir = Path.Combine(Path.GetTempPath(), "pjabout-" + Guid.NewGuid().ToString("N")[..8]);
+        string dir = Path.Join(Path.GetTempPath(), "pjabout-" + Guid.NewGuid().ToString("N")[..8]);
         _ = Directory.CreateDirectory(dir);
         try
         {
@@ -60,13 +60,13 @@ public sealed class PjAboutWindowTests
             Assert.True(started[0].UseShellExecute);
             Assert.Equal(PjAbout.LicenceOnline, started[0].FileName);
             Assert.Equal(PjAbout.NoticesOnline, started[1].FileName);
-            File.WriteAllText(Path.Combine(dir, "LICENSE"), "x");
-            File.WriteAllText(Path.Combine(dir, "THIRD-PARTY-NOTICES.md"), "x");
+            File.WriteAllText(Path.Join(dir, "LICENSE"), "x");
+            File.WriteAllText(Path.Join(dir, "THIRD-PARTY-NOTICES.md"), "x");
             Click(w.ALicence);
             Click(w.ANotices);
             Assert.EndsWith("notepad.exe", started[2].FileName, StringComparison.OrdinalIgnoreCase);
-            Assert.Equal(Path.Combine(dir, "LICENSE"), Assert.Single(started[2].ArgumentList));
-            Assert.Equal(Path.Combine(dir, "THIRD-PARTY-NOTICES.md"), Assert.Single(started[3].ArgumentList));
+            Assert.Equal(Path.Join(dir, "LICENSE"), Assert.Single(started[2].ArgumentList));
+            Assert.Equal(Path.Join(dir, "THIRD-PARTY-NOTICES.md"), Assert.Single(started[3].ArgumentList));
             Click(w.ASource);
             Assert.Equal(PjAbout.SourceOnline, started[4].FileName);
             w.Close();

@@ -29,10 +29,10 @@ public sealed class KeptLogsTests
         folder.MakeFile(@"Snowflake\data\notes.txt", "not a log");
         folder.MakeFile(@"Snowflake\data\snowflake.log.2", "not one of the two it keeps");
         await new KeptLogFiles(folder.Path, NoWait).DeleteProxyLogsAsync(root, CancellationToken.None);
-        Assert.Equal(["notes.txt", "past-months.json", "snowflake.log.2", "state.json", "totals-since.json"], Directory.GetFiles(Path.Combine(root, "data")).Select(f => Path.GetFileName(f)!).Order().ToList());
-        Assert.True(File.Exists(Path.Combine(root, "snowflake.conf")));
-        Assert.True(File.Exists(Path.Combine(root, "sgc-setup.txt")));
-        Assert.Equal("{\"totals\":1}", File.ReadAllText(Path.Combine(root, "data", "state.json")));
+        Assert.Equal(["notes.txt", "past-months.json", "snowflake.log.2", "state.json", "totals-since.json"], Directory.GetFiles(Path.Join(root, "data")).Select(f => Path.GetFileName(f)!).Order().ToList());
+        Assert.True(File.Exists(Path.Join(root, "snowflake.conf")));
+        Assert.True(File.Exists(Path.Join(root, "sgc-setup.txt")));
+        Assert.Equal("{\"totals\":1}", File.ReadAllText(Path.Join(root, "data", "state.json")));
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public sealed class KeptLogsTests
         _ = folder.MakeDirectory(@"Snowflake\data");
         await logs.DeleteProxyLogsAsync(root, CancellationToken.None);   // nothing in it
         await logs.DeleteProxyLogsAsync(folder.Combine("Nothing"), CancellationToken.None);   // no proxy
-        Assert.True(Directory.Exists(Path.Combine(root, "data")));
+        Assert.True(Directory.Exists(Path.Join(root, "data")));
     }
 
     [Fact]
@@ -56,11 +56,11 @@ public sealed class KeptLogsTests
         List<string> listed = [];
         KeptLogFiles.DeleteProxyLogsNow(root, name =>
         {
-            if (listed.Count == 0) { File.Delete(Path.Combine(root, "data", name)); }   // the program renamed its crash log's working copy just now
+            if (listed.Count == 0) { File.Delete(Path.Join(root, "data", name)); }   // the program renamed its crash log's working copy just now
             listed.Add(name);
         });
         Assert.Equal(5, listed.Count);
-        Assert.Equal(["past-months.json", "state.json", "totals-since.json"], Directory.GetFiles(Path.Combine(root, "data")).Select(f => Path.GetFileName(f)!).Order().ToList());
+        Assert.Equal(["past-months.json", "state.json", "totals-since.json"], Directory.GetFiles(Path.Join(root, "data")).Select(f => Path.GetFileName(f)!).Order().ToList());
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class KeptLogsTests
         string root = folder.MakeDirectory("Snowflake");
         folder.MakeFile(@"Snowflake\data\snowflake.log\inside.txt", "kept");
         await new KeptLogFiles(folder.Path, NoWait).DeleteProxyLogsAsync(root, CancellationToken.None);
-        Assert.True(File.Exists(Path.Combine(root, "data", "snowflake.log", "inside.txt")));
+        Assert.True(File.Exists(Path.Join(root, "data", "snowflake.log", "inside.txt")));
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public sealed class KeptLogsTests
     {
         using TestFolder folder = new();
         string root = ProxyFolder(folder);
-        string held = Path.Combine(root, "data", "snowflake.log");
+        string held = Path.Join(root, "data", "snowflake.log");
         FileStream open = new(held, FileMode.Open, FileAccess.ReadWrite, FileShare.Read);   // as the proxy has it: nobody may delete it
         int waits = 0;
         try
@@ -91,10 +91,10 @@ public sealed class KeptLogsTests
         }
         Assert.Equal(2, waits);
         Assert.False(File.Exists(held));
-        Assert.False(File.Exists(Path.Combine(root, "data", "crash.log")));
+        Assert.False(File.Exists(Path.Join(root, "data", "crash.log")));
 
         // never freed: after the tries it is an IOException, so the run says it could not finish
-        string stuck = Path.Combine(root, "data", "crash.log.1");
+        string stuck = Path.Join(root, "data", "crash.log.1");
         folder.MakeFile(@"Snowflake\data\crash.log.1", "again");
         using FileStream never = new(stuck, FileMode.Open, FileAccess.ReadWrite, FileShare.Read);
         _ = await Assert.ThrowsAnyAsync<IOException>(() => new KeptLogFiles(folder.Path, NoWait).DeleteProxyLogsAsync(root, CancellationToken.None));
@@ -119,8 +119,8 @@ public sealed class KeptLogsTests
         folder.MakeFile(@"helper\Other.exe", "not touched");
         SupportLogStore.Delete(helper, _ => null);
         Assert.False(File.Exists(SupportLogStore.PathFor(helper)));
-        Assert.True(Directory.Exists(Path.Combine(helper, "support")));
-        Assert.True(File.Exists(Path.Combine(helper, "Other.exe")));
+        Assert.True(Directory.Exists(Path.Join(helper, "support")));
+        Assert.True(File.Exists(Path.Join(helper, "Other.exe")));
         SupportLogStore.Delete(helper, _ => null);   // none to delete: fine
         SupportLogStore.Delete(folder.Combine("no-helper"), _ => null);   // no folder: fine
     }
@@ -173,7 +173,7 @@ public sealed class KeptLogsTests
         // another account set up sharing: its folder hides the settings file, which is not the same as no proxy
         using TestFolder folder = new();
         string closedFolder = Directory.CreateDirectory(folder.Combine("closed")).FullName;
-        string conf = Path.Combine(closedFolder, "snowflake.conf");
+        string conf = Path.Join(closedFolder, "snowflake.conf");
         File.WriteAllText(conf, "MetricsPort=2000\r\nKeepLogs=0\r\n");
         DirectoryInfo info = new(closedFolder);
         try

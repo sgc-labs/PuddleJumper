@@ -38,9 +38,9 @@ public sealed partial class PjClaimsTests
         string root = Path.GetFullPath(Repo.File("README.md") + "/..");
         char s = Path.DirectorySeparatorChar;
         bool Ours(string f) => !f.Contains($"{s}obj{s}", StringComparison.Ordinal) && !f.Contains($"{s}bin{s}", StringComparison.Ordinal) && !f.Contains($"{s}audit{s}", StringComparison.Ordinal);
-        List<string> files = [Path.Combine(root, "README.md"), Path.Combine(root, "PRIVACY.md"), Path.Combine(root, "SECURITY.md"), Path.Combine(root, "CHANGELOG.md"), Path.Combine(root, "CONTRIBUTING.md")];
-        files.AddRange(Directory.EnumerateFiles(Path.Combine(root, "docs"), "*.md", SearchOption.AllDirectories).Where(Ours));
-        foreach (string kind in (string[])["*.cs", "*.xaml", "*.md"]) { files.AddRange(Directory.EnumerateFiles(Path.Combine(root, "src"), kind, SearchOption.AllDirectories).Where(Ours)); }
+        List<string> files = [Path.Join(root, "README.md"), Path.Join(root, "PRIVACY.md"), Path.Join(root, "SECURITY.md"), Path.Join(root, "CHANGELOG.md"), Path.Join(root, "CONTRIBUTING.md")];
+        files.AddRange(Directory.EnumerateFiles(Path.Join(root, "docs"), "*.md", SearchOption.AllDirectories).Where(Ours));
+        foreach (string kind in (string[])["*.cs", "*.xaml", "*.md"]) { files.AddRange(Directory.EnumerateFiles(Path.Join(root, "src"), kind, SearchOption.AllDirectories).Where(Ours)); }
         List<string> wrong = [];
         HashSet<string> named = new(StringComparer.Ordinal);
         foreach (string file in files)

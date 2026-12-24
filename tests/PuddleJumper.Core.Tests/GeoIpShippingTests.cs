@@ -29,15 +29,15 @@ public sealed class GeoIpShippingTests
         _ = folder.MakeDirectory("repo", "assets");   // the tool makes assets\geoip, not the folder above it
         foreach (string relative in new[] { ".gitignore", ".gitattributes", @"src\PuddleJumper.Core\PuddleJumper.Core.csproj", @"src\PuddleJumper.App\PuddleJumper.App.csproj", @"src\PuddleJumper.Publish.targets" })
         {
-            string target = Path.Combine(root, relative);
+            string target = Path.Join(root, relative);
             _ = Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(Path.Combine(RepoRoot.Path, relative), target);
+            File.Copy(Path.Join(RepoRoot.Path, relative), target);
         }
         // another app's project, made up: in this app's own repository there is none to copy (the check reads whatever other apps' projects there are)
-        string other = Path.Combine(root, "src", "Chappaai.App", "Chappaai.App.csproj");
+        string other = Path.Join(root, "src", "Chappaai.App", "Chappaai.App.csproj");
         _ = Directory.CreateDirectory(Path.GetDirectoryName(other)!);
         File.WriteAllText(other, "<Project Sdk=\"Microsoft.NET.Sdk\">\n</Project>\n");
-        File.WriteAllText(Path.Combine(root, "THIRD-PARTY-NOTICES.md"), notices);
+        File.WriteAllText(Path.Join(root, "THIRD-PARTY-NOTICES.md"), notices);
         return root;
     }
 
@@ -48,14 +48,14 @@ public sealed class GeoIpShippingTests
         byte[] bundle = GeoIpExtractTests.Real(pair);
         string path = folder.Combine(BundleName);
         File.WriteAllBytes(path, bundle);
-        ExtractOutcome outcome = Extractor.Run(path, Convert.ToHexStringLower(SHA256.HashData(bundle)), Path.Combine(root, "assets", "geoip"));
+        ExtractOutcome outcome = Extractor.Run(path, Convert.ToHexStringLower(SHA256.HashData(bundle)), Path.Join(root, "assets", "geoip"));
         Assert.True(outcome.Done, outcome.Message);
         return outcome.Entry;
     }
 
     private static void AddNotice(string root, string entry, bool heading = true, bool row = true)
     {
-        string path = Path.Combine(root, "THIRD-PARTY-NOTICES.md");
+        string path = Path.Join(root, "THIRD-PARTY-NOTICES.md");
         StringBuilder text = new(File.ReadAllText(path));
         if (row) { text.Append("| [Tor's country lists](#tors-country-lists) (`geoip`, `geoip6`) | CC BY-SA 4.0 | yes |\n"); }
         text.Append('\n');
@@ -130,7 +130,7 @@ public sealed class GeoIpShippingTests
             using TestFolder folder = new();
             string root = MiniRoot(folder);
             AddNotice(root, Ship(folder, root));
-            File.Delete(Path.Combine(root, "assets", "geoip", missing));
+            File.Delete(Path.Join(root, "assets", "geoip", missing));
             Assert.Contains(GeoIpShipping.Problems(root), p => p.Contains("only some of", StringComparison.Ordinal));
         }
     }
@@ -141,7 +141,7 @@ public sealed class GeoIpShippingTests
         using TestFolder folder = new();
         string root = MiniRoot(folder);
         AddNotice(root, Ship(folder, root));
-        File.WriteAllText(Path.Combine(root, "assets", "geoip", "geoip.old"), "x");
+        File.WriteAllText(Path.Join(root, "assets", "geoip", "geoip.old"), "x");
         Assert.Contains(GeoIpShipping.Problems(root), p => p.Contains("geoip.old is not one of the four", StringComparison.Ordinal));
     }
 
@@ -151,7 +151,7 @@ public sealed class GeoIpShippingTests
         using TestFolder folder = new();
         string root = MiniRoot(folder);
         AddNotice(root, Ship(folder, root));
-        string list = Path.Combine(root, "assets", "geoip", "geoip");
+        string list = Path.Join(root, "assets", "geoip", "geoip");
         byte[] bytes = File.ReadAllBytes(list);
         bytes[^3] = (byte)(bytes[^3] == '1' ? '2' : '1');   // one digit of the last range
         File.WriteAllBytes(list, bytes);
@@ -164,9 +164,9 @@ public sealed class GeoIpShippingTests
         using TestFolder folder = new();
         string root = MiniRoot(folder);
         AddNotice(root, Ship(folder, root));
-        string list = Path.Combine(root, "assets", "geoip", "geoip");
+        string list = Path.Join(root, "assets", "geoip", "geoip");
         File.WriteAllText(list, File.ReadAllText(list).Replace("# License:   CC BY-SA 4.0", "# License:   unknown", StringComparison.Ordinal));
-        File.WriteAllText(Path.Combine(root, "assets", "geoip", "SHA256SUMS"), GeoIpManifest.Write(Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(list))), Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(Path.Combine(root, "assets", "geoip", "geoip6"))))));
+        File.WriteAllText(Path.Join(root, "assets", "geoip", "SHA256SUMS"), GeoIpManifest.Write(Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(list))), Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(Path.Join(root, "assets", "geoip", "geoip6"))))));
         Assert.Contains(GeoIpShipping.Problems(root), p => p.Contains("CC BY-SA 4.0", StringComparison.Ordinal));
     }
 
@@ -176,7 +176,7 @@ public sealed class GeoIpShippingTests
         using TestFolder folder = new();
         string root = MiniRoot(folder);
         AddNotice(root, Ship(folder, root));
-        File.AppendAllText(Path.Combine(root, "assets", "geoip", "SHA256SUMS"), "# a comment\n");
+        File.AppendAllText(Path.Join(root, "assets", "geoip", "SHA256SUMS"), "# a comment\n");
         Assert.Contains(GeoIpShipping.Problems(root), p => p.Contains("not exactly the two lists", StringComparison.Ordinal));
     }
 
@@ -185,8 +185,8 @@ public sealed class GeoIpShippingTests
     {
         using TestFolder folder = new();
         string root = MiniRoot(folder);
-        File.WriteAllText(Path.Combine(root, ".gitignore"), "/*\n");
-        File.WriteAllText(Path.Combine(root, ".gitattributes"), "* text=auto\n");
+        File.WriteAllText(Path.Join(root, ".gitignore"), "/*\n");
+        File.WriteAllText(Path.Join(root, ".gitattributes"), "* text=auto\n");
         List<string> problems = GeoIpShipping.Problems(root);
         Assert.Contains(problems, p => p.Contains(".gitignore does not have the line !/assets/geoip/geoip6", StringComparison.Ordinal));
         Assert.Contains(problems, p => p.Contains(".gitattributes does not have the line assets/geoip/geoip binary", StringComparison.Ordinal));
@@ -198,9 +198,9 @@ public sealed class GeoIpShippingTests
     {
         using TestFolder folder = new();
         string root = MiniRoot(folder);
-        File.WriteAllText(Path.Combine(root, "src", "PuddleJumper.Core", "PuddleJumper.Core.csproj"), "<Project />");
-        File.WriteAllText(Path.Combine(root, "src", "PuddleJumper.App", "PuddleJumper.App.csproj"), "<Project />");
-        File.WriteAllText(Path.Combine(root, "src", "PuddleJumper.Publish.targets"), "<Project />");
+        File.WriteAllText(Path.Join(root, "src", "PuddleJumper.Core", "PuddleJumper.Core.csproj"), "<Project />");
+        File.WriteAllText(Path.Join(root, "src", "PuddleJumper.App", "PuddleJumper.App.csproj"), "<Project />");
+        File.WriteAllText(Path.Join(root, "src", "PuddleJumper.Publish.targets"), "<Project />");
         List<string> problems = GeoIpShipping.Problems(root);
         Assert.Contains(problems, p => p.Contains("does not embed assets\\geoip\\SHA256SUMS", StringComparison.Ordinal));
         Assert.Contains(problems, p => p.Contains("PuddleJumper.Publish.targets does not copy assets\\geoip\\geoip6 to snowflake\\geoip6", StringComparison.Ordinal));
@@ -213,7 +213,7 @@ public sealed class GeoIpShippingTests
     {
         using TestFolder folder = new();
         string root = MiniRoot(folder);
-        string chappaai = Path.Combine(root, "src", "Chappaai.App", "Chappaai.App.csproj");
+        string chappaai = Path.Join(root, "src", "Chappaai.App", "Chappaai.App.csproj");
         File.WriteAllText(chappaai, File.ReadAllText(chappaai).Replace("</Project>", "<ItemGroup><None Include=\"..\\..\\assets\\geoip\\geoip\" /></ItemGroup></Project>", StringComparison.Ordinal));
         Assert.Contains(GeoIpShipping.Problems(root), p => p.Contains("Chappaai.App.csproj names assets\\geoip", StringComparison.Ordinal));
     }
@@ -223,7 +223,7 @@ public sealed class GeoIpShippingTests
     [Fact]
     public void TheDocsCarryTheToolsEntrySectionAndRow()
     {
-        string doc = File.ReadAllText(Path.Combine(RepoRoot.Path, "docs", "geoip-lists.md")).Replace("\r\n", "\n", StringComparison.Ordinal);
+        string doc = File.ReadAllText(Path.Join(RepoRoot.Path, "docs", "geoip-lists.md")).Replace("\r\n", "\n", StringComparison.Ordinal);
         string[] lines = doc.Split('\n');
         Assert.Contains(GeoIpNotice.EntryTemplate, lines);
         Assert.Contains(GeoIpShipping.Heading, lines);

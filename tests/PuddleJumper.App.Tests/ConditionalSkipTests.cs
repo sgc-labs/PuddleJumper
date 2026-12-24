@@ -29,7 +29,7 @@ public sealed class ConditionalSkipTests
     [Fact]
     public void OnlyReviewedFilesSkipATest()
     {
-        string tests = Path.Combine(Repo.Root, "tests");
+        string tests = Path.Join(Repo.Root, "tests");
         List<string> setting = [];
         foreach (string file in Directory.EnumerateFiles(tests, "*.cs", SearchOption.AllDirectories))
         {

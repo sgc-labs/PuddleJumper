@@ -702,7 +702,7 @@ public sealed partial class PjSetupWordingTests
             string named = m.Groups[1].Value;
             files.Add(named.StartsWith(FromLibrary, StringComparison.Ordinal)
                 ? Path.GetFullPath(Repo.LibraryFile(named[FromLibrary.Length..]))
-                : Path.GetFullPath(Path.Combine(Repo.File("src/PuddleJumper.Setup"), named)));
+                : Path.GetFullPath(Path.Join(Repo.File("src/PuddleJumper.Setup"), named)));
         }
         Assert.Contains(files, f => f.EndsWith("PuddleJumperMark.cs", StringComparison.Ordinal));
         Assert.Contains(files, f => f.EndsWith("PuddleJumperCraft.cs", StringComparison.Ordinal));

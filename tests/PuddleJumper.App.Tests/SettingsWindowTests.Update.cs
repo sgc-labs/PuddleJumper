@@ -158,7 +158,7 @@ public sealed partial class SettingsWindowTests
     {
         int ui = Environment.CurrentManagedThreadId;
         ReadsOnThread reader = new();
-        RunningProgram program = RunningProgram.Remember(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "pj-test", "PuddleJumper.App.exe"), reader);
+        RunningProgram program = RunningProgram.Remember(System.IO.Path.Join(System.IO.Path.GetTempPath(), "pj-test", "PuddleJumper.App.exe"), reader);
         ReplacedProgramCheck check = new(program);
         Assert.Equal([ui], reader.Threads);   // noted at the start, on the thread that starts the app
         Assert.False(check.HasBeenReplacedAsync().GetAwaiter().GetResult());   // the file is as it was

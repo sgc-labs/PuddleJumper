@@ -83,7 +83,7 @@ public sealed class RealMainMeteredPicturesTests
         string file = $"{name}{(text > 100 ? $"-{text}" : string.Empty)}-{Scenes.Slug(mode)}";
         BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
         PictureChecks.AssertDrawnAndLegible(w, picture, file);
-        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-main-{file}.png"), Scenes.Backdrop(mode)); }
+        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Join(folder, $"real-main-{file}.png"), Scenes.Backdrop(mode)); }
     }
 
     [Theory]

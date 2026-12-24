@@ -53,7 +53,7 @@ public sealed class PublishFixture : IDisposable
 
     public PublishFixture()
     {
-        Root = Path.Combine(Repo.Root, ".publish-test");
+        Root = Path.Join(Repo.Root, ".publish-test");
         // a folder left by a run that was killed
         if (Directory.Exists(Root))
         {
@@ -62,7 +62,7 @@ public sealed class PublishFixture : IDisposable
                 try { Directory.Delete(old, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
             }
         }
-        Scratch = Path.Combine(Root, Guid.NewGuid().ToString("N")[..8]);
+        Scratch = Path.Join(Root, Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(Scratch);
         Inputs = MakeInputs(Scratch);
         _shipped = new Lazy<string>(() => Publish("shipped"), LazyThreadSafetyMode.ExecutionAndPublication);
@@ -80,12 +80,12 @@ public sealed class PublishFixture : IDisposable
     public string Shipped => _shipped.Value;
 
     /// <summary>One shared set of build files, so every publish after the first only compiles what it must.</summary>
-    internal string Artifacts => Path.Combine(Scratch, "artifacts");
+    internal string Artifacts => Path.Join(Scratch, "artifacts");
 
     /// <summary>Publishes into a new folder and requires that it worked.</summary>
     public string Publish(string name, params string[] extra)
     {
-        string output = Path.Combine(Scratch, name);
+        string output = Path.Join(Scratch, name);
         DotnetResult result = PjPublish.Publish(output, Artifacts, [.. Inputs.Args, .. extra]);
         Assert.True(result.ExitCode == 0, "dotnet publish failed:\n" + result.Output);
         return output;
@@ -94,7 +94,7 @@ public sealed class PublishFixture : IDisposable
     /// <summary>A publish that is expected to fail: its result, and the folder it was asked to fill.</summary>
     internal (DotnetResult Result, string Output) PublishExpectingFailure(string name, params string[] args)
     {
-        string output = Path.Combine(Scratch, name);
+        string output = Path.Join(Scratch, name);
         return (PjPublish.Publish(output, Artifacts, [.. Inputs.LauncherArgs, .. args]), output);   // a later property wins, so a test may still give its own launcher
     }
 
@@ -111,10 +111,10 @@ public sealed class PublishFixture : IDisposable
     private static string[] MakeLauncher(string scratch)
     {
         if (File.Exists(Repo.LibraryFile("src/Sgc.Launcher/sgc-launcher.exe"))) { return []; }
-        string folder = Path.Combine(scratch, "stand-in-launcher");
+        string folder = Path.Join(scratch, "stand-in-launcher");
         Directory.CreateDirectory(folder);
-        string exe = Path.Combine(folder, "sgc-launcher.exe"), sums = Path.Combine(folder, "SHA256SUMS");
-        File.Copy(Path.Combine(Environment.SystemDirectory, "hostname.exe"), exe);
+        string exe = Path.Join(folder, "sgc-launcher.exe"), sums = Path.Join(folder, "SHA256SUMS");
+        File.Copy(Path.Join(Environment.SystemDirectory, "hostname.exe"), exe);
         File.WriteAllText(sums, Sha256(exe) + "  sgc-launcher.exe\n");
         return ["-p:SgcLauncherForTests=true", $"-p:SgcLauncherExe={exe}", $"-p:SgcLauncherSums={sums}"];
     }
@@ -128,9 +128,9 @@ public sealed class PublishFixture : IDisposable
         {
             return new ProxyInputs(launcher, Named(File.ReadAllLines(sums), "sgc-snowflake.exe"), Named(File.ReadAllLines(sums), "THIRD-PARTY-NOTICES.txt"), Real: true, real, launcher);
         }
-        string folder = Path.Combine(scratch, "stand-in");
+        string folder = Path.Join(scratch, "stand-in");
         Directory.CreateDirectory(folder);
-        string fakeExe = Path.Combine(folder, "sgc-snowflake.exe"), fakeNotices = Path.Combine(folder, "THIRD-PARTY-NOTICES.txt"), fakeSums = Path.Combine(folder, "SHA256SUMS");
+        string fakeExe = Path.Join(folder, "sgc-snowflake.exe"), fakeNotices = Path.Join(folder, "THIRD-PARTY-NOTICES.txt"), fakeSums = Path.Join(folder, "SHA256SUMS");
         File.WriteAllText(fakeExe, "not a program: a stand-in the publish test names in its own sums file");
         File.WriteAllText(fakeNotices, "not the notices: a stand-in");
         string exeSha = Sha256(fakeExe), noticesSha = Sha256(fakeNotices);
@@ -162,7 +162,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         string layout = fixture.Shipped;
         foreach (string file in new[] { App, Helper, HelperProgram, "LICENSE", "LICENSE-EXCEPTION.md", "THIRD-PARTY-NOTICES.md", "THIRD-PARTY-NOTICES-dotnet.txt", @"snowflake\sgc-snowflake.exe", @"snowflake\THIRD-PARTY-NOTICES.txt", @"snowflake\LICENSE-snowflake.txt" })
         {
-            Assert.True(File.Exists(Path.Combine(layout, file)), $"{file} is not in the publish folder; it holds: {string.Join(", ", Listing(layout))}");
+            Assert.True(File.Exists(Path.Join(layout, file)), $"{file} is not in the publish folder; it holds: {string.Join(", ", Listing(layout))}");
         }
     }
 
@@ -170,21 +170,21 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     public void TheLicencesShippedAreTheRepositorysOwnFiles()
     {
         string layout = fixture.Shipped;
-        Assert.Equal(File.ReadAllBytes(Repo.File("LICENSE")), File.ReadAllBytes(Path.Combine(layout, "LICENSE")));
-        Assert.Equal(File.ReadAllBytes(Repo.File("LICENSE-EXCEPTION.md")), File.ReadAllBytes(Path.Combine(layout, "LICENSE-EXCEPTION.md")));
-        Assert.Contains("GNU GENERAL PUBLIC LICENSE", File.ReadAllText(Path.Combine(layout, "LICENSE")), StringComparison.Ordinal);
-        Assert.Equal(File.ReadAllBytes(Repo.File("THIRD-PARTY-NOTICES.md")), File.ReadAllBytes(Path.Combine(layout, "THIRD-PARTY-NOTICES.md")));
-        Assert.Equal(File.ReadAllBytes(Repo.File("snowflake/LICENSE-snowflake.txt")), File.ReadAllBytes(Path.Combine(layout, "snowflake", "LICENSE-snowflake.txt")));
+        Assert.Equal(File.ReadAllBytes(Repo.File("LICENSE")), File.ReadAllBytes(Path.Join(layout, "LICENSE")));
+        Assert.Equal(File.ReadAllBytes(Repo.File("LICENSE-EXCEPTION.md")), File.ReadAllBytes(Path.Join(layout, "LICENSE-EXCEPTION.md")));
+        Assert.Contains("GNU GENERAL PUBLIC LICENSE", File.ReadAllText(Path.Join(layout, "LICENSE")), StringComparison.Ordinal);
+        Assert.Equal(File.ReadAllBytes(Repo.File("THIRD-PARTY-NOTICES.md")), File.ReadAllBytes(Path.Join(layout, "THIRD-PARTY-NOTICES.md")));
+        Assert.Equal(File.ReadAllBytes(Repo.File("snowflake/LICENSE-snowflake.txt")), File.ReadAllBytes(Path.Join(layout, "snowflake", "LICENSE-snowflake.txt")));
         // the runtime's own notices (THIRD-PARTY-NOTICES.md promises them with each .exe)
-        Assert.Contains(".NET Runtime uses third-party libraries", File.ReadAllText(Path.Combine(layout, "THIRD-PARTY-NOTICES-dotnet.txt")), StringComparison.Ordinal);
+        Assert.Contains(".NET Runtime uses third-party libraries", File.ReadAllText(Path.Join(layout, "THIRD-PARTY-NOTICES-dotnet.txt")), StringComparison.Ordinal);
         // the proxy's own notices are the file the sums file names (a stand-in only where the real one has not been built here)
-        Assert.Equal(fixture.Inputs.NoticesSha256, PublishFixture.Sha256(Path.Combine(layout, "snowflake", "THIRD-PARTY-NOTICES.txt")));
+        Assert.Equal(fixture.Inputs.NoticesSha256, PublishFixture.Sha256(Path.Join(layout, "snowflake", "THIRD-PARTY-NOTICES.txt")));
     }
 
     [Fact]
     public void TheProxyProgramShippedIsTheOneTheSumsFileNames()
     {
-        string shipped = PublishFixture.Sha256(Path.Combine(fixture.Shipped, "snowflake", "sgc-snowflake.exe"));
+        string shipped = PublishFixture.Sha256(Path.Join(fixture.Shipped, "snowflake", "sgc-snowflake.exe"));
         Assert.Equal(fixture.Inputs.ExeSha256, shipped);
         // where this checkout has built the real program, it is also the one setup will install
         if (fixture.Inputs.Real) { Assert.Equal(SnowflakeOperations.PinnedExeSha256, shipped); }
@@ -209,17 +209,17 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         IReadOnlyList<string> problems = PjPack.PackPlan.RuntimeLayoutProblems(layout);
         Assert.True(problems.Count == 0, string.Join("\n", problems));
         // and the check had something to look at: the dependency lists name the runtime, WPF and our own code
-        HashSet<string> named = PjPack.PackPlan.NamedBy(Path.Combine(layout, "PuddleJumper.App.deps.json"));
+        HashSet<string> named = PjPack.PackPlan.NamedBy(Path.Join(layout, "PuddleJumper.App.deps.json"));
         Assert.True(named.Count > 100, $"the app's dependency list names only {named.Count} files");
         Assert.Contains("coreclr.dll", named);
         Assert.Contains("PresentationFramework.dll", named);
         Assert.Contains("PuddleJumper.App.dll", named);
-        Assert.Contains("PuddleJumper.Elevated.dll", PjPack.PackPlan.NamedBy(Path.Combine(layout, "PuddleJumper.Elevated.deps.json")));
+        Assert.Contains("PuddleJumper.Elevated.dll", PjPack.PackPlan.NamedBy(Path.Join(layout, "PuddleJumper.Elevated.deps.json")));
         // what the publish recipe leaves out
         Assert.Equal("snowflake", Path.GetFileName(Assert.Single(Directory.EnumerateDirectories(layout))));
         Assert.Empty(Directory.EnumerateFiles(layout, "*.pdb", SearchOption.AllDirectories));
         Assert.Empty(Directory.EnumerateFiles(layout, "*.config", SearchOption.AllDirectories));
-        Assert.False(File.Exists(Path.Combine(layout, "createdump.exe")));   // a program the runtime starts only to write a crash dump (Release.Publish.props)
+        Assert.False(File.Exists(Path.Join(layout, "createdump.exe")));   // a program the runtime starts only to write a crash dump (Release.Publish.props)
         Assert.Equal(4, Directory.EnumerateFiles(layout, "*.json").Count());   // each program's dependency list and runtime settings, nothing else
     }
 
@@ -233,7 +233,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     {
         string layout = fixture.Shipped;
         string[] ours = [App, Helper, HelperProgram, @"snowflake\sgc-snowflake.exe"];
-        string[] native = [.. Listing(layout).Where(f => !ours.Contains(f, StringComparer.OrdinalIgnoreCase) && HasNativeCode(Path.Combine(layout, f)))];
+        string[] native = [.. Listing(layout).Where(f => !ours.Contains(f, StringComparer.OrdinalIgnoreCase) && HasNativeCode(Path.Join(layout, f)))];
         Assert.True(native.Length > 10, $"only {native.Length} files with native code were found");
         string[] unknown = [.. native.Where(f => !DotNetFiles.IsKnown(f))];
         Assert.True(unknown.Length == 0, "look up the licence of these (.NET's own files in https://github.com/dotnet/core/blob/main/license-information-windows.md, a package's in the package), then add them to DotNetFiles: " + string.Join(", ", unknown));
@@ -245,20 +245,20 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     {
         // WPF's runtime pack has its own WindowsBase.dll and System.CodeDom.dll, and the app's copies are the ones in the folder (PuddleJumper.Publish.targets)
         string layout = fixture.Shipped;
-        using JsonDocument helperDeps = JsonDocument.Parse(File.ReadAllText(Path.Combine(layout, "PuddleJumper.Elevated.deps.json")));
+        using JsonDocument helperDeps = JsonDocument.Parse(File.ReadAllText(Path.Join(layout, "PuddleJumper.Elevated.deps.json")));
         // System.CodeDom.dll: what System.Management needs, the same library at the same version the helper was published with, from the same .NET release
         JsonElement wanted = helperDeps.RootElement.GetProperty("targets").EnumerateObject().Single(t => t.Name.EndsWith("/win-x64", StringComparison.Ordinal)).Value.EnumerateObject()
             .Where(l => l.Value.TryGetProperty("runtime", out JsonElement r) && r.EnumerateObject().Any(f => Path.GetFileName(f.Name) == "System.CodeDom.dll"))
             .Select(l => l.Value.GetProperty("runtime").EnumerateObject().First(f => Path.GetFileName(f.Name) == "System.CodeDom.dll").Value)
             .Single();
-        string codeDom = Path.Combine(layout, "System.CodeDom.dll");
+        string codeDom = Path.Join(layout, "System.CodeDom.dll");
         Assert.Equal(wanted.GetProperty("assemblyVersion").GetString(), System.Reflection.AssemblyName.GetAssemblyName(codeDom).Version!.ToString());
         string? wantedFile = wanted.GetProperty("fileVersion").GetString(), shippedFile = FileVersionInfo.GetVersionInfo(codeDom).FileVersion;
         Assert.True(wantedFile == shippedFile, $"System.CodeDom.dll in the folder is {shippedFile} (WPF's runtime pack, from the .NET SDK global.json names) but the helper"
             + $" was published with {wantedFile} (the System.Management package): the package and the SDK must come from the same .NET release");
         // WindowsBase.dll: nothing the helper can load refers to it (every managed file its dependency list names, as they are in the folder)
-        string[] refersToWindowsBase = [.. PjPack.PackPlan.NamedBy(Path.Combine(layout, "PuddleJumper.Elevated.deps.json"))
-            .Select(n => Path.Combine(layout, n))
+        string[] refersToWindowsBase = [.. PjPack.PackPlan.NamedBy(Path.Join(layout, "PuddleJumper.Elevated.deps.json"))
+            .Select(n => Path.Join(layout, n))
             .Where(f => File.Exists(f) && IsManaged(f) && !Path.GetFileName(f).Equals("WindowsBase.dll", StringComparison.OrdinalIgnoreCase))
             .Where(f => References(f).Contains("WindowsBase"))
             .Select(Path.GetFileName)!];
@@ -282,7 +282,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         {
             string name = wanted.Name!;
             if (!seen.Add(name) || name == "System.Private.CoreLib") { continue; }   // the runtime's own core, never a file a program brings
-            if (!File.Exists(Path.Combine(layout, name + ".dll"))) { problems.Add(name + " is not in the folder"); continue; }
+            if (!File.Exists(Path.Join(layout, name + ".dll"))) { problems.Add(name + " is not in the folder"); continue; }
             System.Reflection.Assembly loaded = context.LoadFromAssemblyName(wanted);
             if (wanted.Version is { } asked && loaded.GetName().Version < asked) { problems.Add($"{name} is {loaded.GetName().Version}, {asked} was asked for"); }
             foreach (System.Reflection.AssemblyName reference in loaded.GetReferencedAssemblies()) { next.Enqueue(reference); }
@@ -296,7 +296,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         _ = management.GetTypes();   // every type's base and interfaces resolve
         Type managementClass = management.GetType("System.Management.ManagementClass", throwOnError: true)!;
         Type code = managementClass.GetMethods().First(m => m.Name == "GetStronglyTypedClassCode" && m.ReturnType.Name == "CodeTypeDeclaration").ReturnType;
-        Assert.Equal(Path.Combine(layout, "System.CodeDom.dll"), code.Assembly.Location, StringComparer.OrdinalIgnoreCase);
+        Assert.Equal(Path.Join(layout, "System.CodeDom.dll"), code.Assembly.Location, StringComparer.OrdinalIgnoreCase);
         Type searcher = management.GetType("System.Management.ManagementObjectSearcher", throwOnError: true)!;
         using IDisposable query = (IDisposable)Activator.CreateInstance(searcher, "SELECT Caption FROM Win32_OperatingSystem")!;
         object answers = searcher.GetMethod("Get", Type.EmptyTypes)!.Invoke(query, null)!;
@@ -308,7 +308,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     {
         protected override System.Reflection.Assembly? Load(System.Reflection.AssemblyName assemblyName)
         {
-            string file = Path.Combine(folder, assemblyName.Name + ".dll");
+            string file = Path.Join(folder, assemblyName.Name + ".dll");
             return assemblyName.Name != "System.Private.CoreLib" && File.Exists(file) ? LoadFromAssemblyPath(file) : null;
         }
     }
@@ -344,7 +344,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         Assert.All(Directory.EnumerateFiles(Repo.File("src/PuddleJumper.App"), "*.cs").Where(f => File.ReadAllText(f).Contains(Helper, StringComparison.Ordinal)),
             f => Assert.Contains("AppContext.BaseDirectory", File.ReadAllText(f), StringComparison.Ordinal));
         // and the helper, run from there, looks for the proxy program and the lists beside itself
-        string helperFolder = Path.GetDirectoryName(Path.Combine(layout, Helper))!;
+        string helperFolder = Path.GetDirectoryName(Path.Join(layout, Helper))!;
         Assert.True(File.Exists(SnowflakeOperations.InstalledExePath(helperFolder)), SnowflakeOperations.InstalledExePath(helperFolder));
     }
 
@@ -353,7 +353,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     {
         // what stops a dev build, a downloaded zip and a per-user install from ever running the helper as administrator: this folder, a user's,
         // is not one only administrators can change
-        Assert.NotNull(AdminOnly.CheckChain(Path.Combine(fixture.Shipped, Helper)));
+        Assert.NotNull(AdminOnly.CheckChain(Path.Join(fixture.Shipped, Helper)));
     }
 
     // ---- the helper carries its own .NET ----
@@ -361,11 +361,11 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     [Fact]
     public async Task HelperRunsWithNoDotNetOnPathAndAFakeRootAndHook()
     {
-        string extract = Path.Combine(fixture.Scratch, "extract");
+        string extract = Path.Join(fixture.Scratch, "extract");
         Directory.CreateDirectory(extract);
         string system = Environment.SystemDirectory;
-        string nowhere = Path.Combine(fixture.Scratch, "no-dotnet-here");
-        ProcessStartInfo start = new(Path.Combine(fixture.Shipped, HelperProgram)) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = fixture.Shipped };
+        string nowhere = Path.Join(fixture.Scratch, "no-dotnet-here");
+        ProcessStartInfo start = new(Path.Join(fixture.Shipped, HelperProgram)) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = fixture.Shipped };
         start.Environment.Clear();
         start.Environment["SystemRoot"] = Path.GetDirectoryName(system)!;
         start.Environment["PATH"] = system;   // no dotnet.exe anywhere on it
@@ -373,7 +373,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         start.Environment["DOTNET_ROOT_X64"] = nowhere;
         start.Environment["DOTNET_ROOT(x86)"] = nowhere;
         start.Environment["DOTNET_MULTILEVEL_LOOKUP"] = "0";
-        start.Environment["DOTNET_STARTUP_HOOKS"] = Path.Combine(nowhere, "hook.dll");
+        start.Environment["DOTNET_STARTUP_HOOKS"] = Path.Join(nowhere, "hook.dll");
         start.Environment["DOTNET_BUNDLE_EXTRACT_BASE_DIR"] = extract;
         foreach (string a in new[] { "--pipe", Guid.NewGuid().ToString("N"), "--op", "snowflake-setup" }) { start.ArgumentList.Add(a); }
         using Process process = Process.Start(start)!;
@@ -401,12 +401,12 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         // self-contained: the runtime settings name the .NET that is included, and no framework to look for elsewhere (DOTNET_ROOT, the PATH, Program Files\dotnet);
         // and neither program reads DOTNET_STARTUP_HOOKS: the switch now lives in this file, which only administrators can change.
         // The packer refuses runtime settings that are not so (PackPlan.RuntimeSettingsProblems): the real publish's pass that one check
-        IReadOnlyList<string> problems = PjPack.PackPlan.RuntimeSettingsProblems(Path.Combine(layout, settings));
+        IReadOnlyList<string> problems = PjPack.PackPlan.RuntimeSettingsProblems(Path.Join(layout, settings));
         Assert.True(problems.Count == 0, string.Join("\n", problems));
         Assert.Contains(settings, PjPack.PackFacts.LayoutFiles);
         foreach (string runtime in PjPack.PackFacts.RuntimeFiles)
         {
-            Assert.True(File.Exists(Path.Combine(layout, runtime)), runtime + " is not beside the programs");
+            Assert.True(File.Exists(Path.Join(layout, runtime)), runtime + " is not beside the programs");
         }
     }
 
@@ -416,13 +416,13 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         // the helper keeps its console-less program and its manifest; the app its icon and its single copy (checked by the smoke run)
         foreach (string program in fixture.Inputs.RealLauncher ? new[] { Helper, HelperProgram } : [HelperProgram])
         {
-            using FileStream file = File.OpenRead(Path.Combine(fixture.Shipped, program));
+            using FileStream file = File.OpenRead(Path.Join(fixture.Shipped, program));
             using PEReader pe = new(file);
             Assert.Equal(Subsystem.WindowsGui, pe.PEHeaders.PEHeader!.Subsystem);
         }
         Assert.All(new[] { Helper, HelperProgram }, f =>
-            Assert.Contains("requestedExecutionLevel level=\"asInvoker\" uiAccess=\"false\"", Encoding.UTF8.GetString(File.ReadAllBytes(Path.Combine(fixture.Shipped, f))), StringComparison.Ordinal));
-        using FileStream appFile = File.OpenRead(Path.Combine(fixture.Shipped, App));
+            Assert.Contains("requestedExecutionLevel level=\"asInvoker\" uiAccess=\"false\"", Encoding.UTF8.GetString(File.ReadAllBytes(Path.Join(fixture.Shipped, f))), StringComparison.Ordinal));
+        using FileStream appFile = File.OpenRead(Path.Join(fixture.Shipped, App));
         using PEReader app = new(appFile);
         Assert.Equal(Subsystem.WindowsGui, app.PEHeaders.PEHeader!.Subsystem);
     }
@@ -485,8 +485,8 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     [InlineData(HelperProgram)]
     public void ThePublishedHelperSaysWhoItIsInItsFileProperties(string program)
     {
-        FileVersionInfo helper = FileVersionInfo.GetVersionInfo(Path.Combine(fixture.Shipped, program));
-        FileVersionInfo app = FileVersionInfo.GetVersionInfo(Path.Combine(fixture.Shipped, App));
+        FileVersionInfo helper = FileVersionInfo.GetVersionInfo(Path.Join(fixture.Shipped, program));
+        FileVersionInfo app = FileVersionInfo.GetVersionInfo(Path.Join(fixture.Shipped, App));
         Assert.Equal("Puddle Jumper setup helper", helper.FileDescription);   // what Windows' approval prompt and Task Manager show
         Assert.Equal("Puddle Jumper", helper.ProductName);
         Assert.Equal("SGC Labs", helper.CompanyName);
@@ -506,8 +506,8 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     {
         string layout = fixture.Shipped;
         // every file is loose and uncompressed, so the code can be searched: prove the search sees it before trusting that it found nothing
-        Assert.Contains("SnowflakeOperations", Encoding.Latin1.GetString(File.ReadAllBytes(Path.Combine(layout, "PuddleJumper.Core.dll"))), StringComparison.Ordinal);
-        Assert.Contains("PuddleJumper.App", Encoding.Latin1.GetString(File.ReadAllBytes(Path.Combine(layout, "PuddleJumper.App.dll"))), StringComparison.Ordinal);
+        Assert.Contains("SnowflakeOperations", Encoding.Latin1.GetString(File.ReadAllBytes(Path.Join(layout, "PuddleJumper.Core.dll"))), StringComparison.Ordinal);
+        Assert.Contains("PuddleJumper.App", Encoding.Latin1.GetString(File.ReadAllBytes(Path.Join(layout, "PuddleJumper.App.dll"))), StringComparison.Ordinal);
         Regex[] built = [BuildOutputCheck.ProfilePattern(Repo.Root)!, BuildOutputCheck.ProfilePattern(fixture.Scratch)!];
         List<string> found = [];
         foreach (string file in Directory.EnumerateFiles(layout, "*", SearchOption.AllDirectories))
@@ -531,9 +531,9 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     [Fact]
     public void MissingOrWrongLauncherStopsThePublish()
     {
-        string folder = Path.Combine(fixture.Scratch, "wrong-launcher");
+        string folder = Path.Join(fixture.Scratch, "wrong-launcher");
         Directory.CreateDirectory(folder);
-        string exe = Path.Combine(folder, "sgc-launcher.exe"), sums = Path.Combine(folder, "SHA256SUMS");
+        string exe = Path.Join(folder, "sgc-launcher.exe"), sums = Path.Join(folder, "SHA256SUMS");
         string[] own = [.. fixture.Inputs.Args, "-p:SgcLauncherForTests=true", $"-p:SgcLauncherExe={exe}", $"-p:SgcLauncherSums={sums}"];
         Assert.Contains("SL0001", fixture.PublishExpectingFailure("no-launcher", own).Result.Output, StringComparison.Ordinal);
         File.WriteAllText(exe, "another program");
@@ -542,23 +542,23 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         (DotnetResult result, string output) = fixture.PublishExpectingFailure("other-launcher", own);
         Assert.NotEqual(0, result.ExitCode);
         Assert.Contains("SL0003", result.Output, StringComparison.Ordinal);
-        Assert.False(File.Exists(Path.Combine(output, App)), "a launcher that failed its check was still published");
+        Assert.False(File.Exists(Path.Join(output, App)), "a launcher that failed its check was still published");
     }
 
     [Fact]
     public void AnotherLauncherIsRefusedUnlessATestAsksForItOnTheCommandLine()
     {
-        string folder = Path.Combine(fixture.Scratch, "another-launcher");
+        string folder = Path.Join(fixture.Scratch, "another-launcher");
         Directory.CreateDirectory(folder);
-        string exe = Path.Combine(folder, "sgc-launcher.exe"), sums = Path.Combine(folder, "SHA256SUMS");
-        File.Copy(Path.Combine(Environment.SystemDirectory, "hostname.exe"), exe);
+        string exe = Path.Join(folder, "sgc-launcher.exe"), sums = Path.Join(folder, "SHA256SUMS");
+        File.Copy(Path.Join(Environment.SystemDirectory, "hostname.exe"), exe);
         File.WriteAllText(sums, PublishFixture.Sha256(exe) + "  sgc-launcher.exe\n");
         foreach (string[] named in new[] { new[] { $"-p:SgcLauncherExe={exe}", $"-p:SgcLauncherSums={sums}" }, [$"-p:SgcLauncherExe={exe}"], [$"-p:SgcLauncherSums={sums}"] })
         {
             (DotnetResult result, string output) = fixture.PublishExpectingFailure("another-launcher-out", [.. named, "-p:SgcLauncherForTests=false"]);
             Assert.NotEqual(0, result.ExitCode);
             Assert.Contains("SL0005", result.Output, StringComparison.Ordinal);
-            Assert.False(File.Exists(Path.Combine(output, Helper)), "another launcher was published");
+            Assert.False(File.Exists(Path.Join(output, Helper)), "another launcher was published");
         }
         // a variable of the environment changes none of the three (the names are no one else's, so it does not matter that the whole test run has them meanwhile)
         (string Name, string Value)[] variables = [("SgcLauncherForTests", "true"), ("SgcLauncherExe", exe), ("SgcLauncherSums", sums)];
@@ -588,13 +588,13 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         if (!fixture.Inputs.RealLauncher) { return; }   // the stand-in launcher is not the one under test
         // the .NET host takes these from the front of the helper's command line, before any of the helper's code runs: from a folder the
         // person can write, .NET and its settings would come from there; the launcher passes the helper only a line that starts with its own first word
-        string rogue = Path.Combine(fixture.Scratch, "rogue-" + option.TrimStart('-'));
+        string rogue = Path.Join(fixture.Scratch, "rogue-" + option.TrimStart('-'));
         Directory.CreateDirectory(rogue);
-        string value = file.Length == 0 ? rogue : Path.Combine(rogue, file);
-        if (file.Length != 0) { File.Copy(Path.Combine(fixture.Shipped, "PuddleJumper.Elevated" + file[5..]), value, overwrite: true); }
+        string value = file.Length == 0 ? rogue : Path.Join(rogue, file);
+        if (file.Length != 0) { File.Copy(Path.Join(fixture.Shipped, "PuddleJumper.Elevated" + file[5..]), value, overwrite: true); }
         string[] line = [option, value, "--pipe", Guid.NewGuid().ToString("N"), "--op", "snowflake-setup"];
-        Assert.Equal(3, Run(Path.Combine(fixture.Shipped, Helper), line));   // the launcher's own "started nothing"
-        Assert.Equal(2, Run(Path.Combine(fixture.Shipped, Helper), [.. line.Skip(2)]));   // and the same line without the option is the helper's refusal
+        Assert.Equal(3, Run(Path.Join(fixture.Shipped, Helper), line));   // the launcher's own "started nothing"
+        Assert.Equal(2, Run(Path.Join(fixture.Shipped, Helper), [.. line.Skip(2)]));   // and the same line without the option is the helper's refusal
 
         int Run(string program, string[] args)
         {
@@ -619,17 +619,17 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         Assert.False(Traces(Helper), "the helper's .NET wrote the file the launcher's environment named");
 
         // what the launcher says when it starts no helper is not what a helper says when it refuses, so the 2 above is the helper's
-        string alone = Path.Combine(fixture.Scratch, "launcher-alone", Helper);
+        string alone = Path.Join(fixture.Scratch, "launcher-alone", Helper);
         Directory.CreateDirectory(Path.GetDirectoryName(alone)!);
-        File.Copy(Path.Combine(fixture.Shipped, Helper), alone);
+        File.Copy(Path.Join(fixture.Shipped, Helper), alone);
         Assert.Equal(3, Run(alone, _ => { }));
         File.WriteAllText(Path.Combine(Path.GetDirectoryName(alone)!, HelperProgram), "not a program");
         Assert.Equal(3, Run(alone, _ => { }));
 
         bool Traces(string program)
         {
-            string trace = Path.Combine(fixture.Scratch, program + ".trace.txt");
-            int code = Run(Path.Combine(fixture.Shipped, program), environment =>
+            string trace = Path.Join(fixture.Scratch, program + ".trace.txt");
+            int code = Run(Path.Join(fixture.Shipped, program), environment =>
             {
                 environment["COREHOST_TRACE"] = environment["DOTNET_HOST_TRACE"] = "1";
                 environment["COREHOST_TRACEFILE"] = environment["DOTNET_HOST_TRACEFILE"] = trace;
@@ -656,24 +656,24 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     [Fact]
     public void WrongProxyProgramStopsThePublish()
     {
-        string folder = Path.Combine(fixture.Scratch, "wrong-program");
+        string folder = Path.Join(fixture.Scratch, "wrong-program");
         Directory.CreateDirectory(folder);
-        string exe = Path.Combine(folder, "sgc-snowflake.exe"), notices = Path.Combine(folder, "THIRD-PARTY-NOTICES.txt"), sums = Path.Combine(folder, "SHA256SUMS");
+        string exe = Path.Join(folder, "sgc-snowflake.exe"), notices = Path.Join(folder, "THIRD-PARTY-NOTICES.txt"), sums = Path.Join(folder, "SHA256SUMS");
         File.WriteAllText(exe, "a different program");
         File.WriteAllText(notices, "notices");
         File.WriteAllText(sums, new string('a', 64) + "  sgc-snowflake.exe\n" + PublishFixture.Sha256(notices) + "  THIRD-PARTY-NOTICES.txt\n");
         (DotnetResult result, string output) = fixture.PublishExpectingFailure("wrong-program-out", $"-p:PjSnowflakeExe={exe}", $"-p:PjSnowflakeNotices={notices}", $"-p:PjSnowflakeSums={sums}");
         Assert.NotEqual(0, result.ExitCode);
         Assert.Contains("PJ0005", result.Output, StringComparison.Ordinal);
-        Assert.False(File.Exists(Path.Combine(output, App)), "a program that failed its check was still published");
+        Assert.False(File.Exists(Path.Join(output, App)), "a program that failed its check was still published");
     }
 
     [Fact]
     public void ALicenceFileThatIsNotTheApprovedOneStopsThePublish()
     {
-        string folder = Path.Combine(fixture.Scratch, "wrong-notices");
+        string folder = Path.Join(fixture.Scratch, "wrong-notices");
         Directory.CreateDirectory(folder);
-        string exe = Path.Combine(folder, "sgc-snowflake.exe"), notices = Path.Combine(folder, "THIRD-PARTY-NOTICES.txt"), sums = Path.Combine(folder, "SHA256SUMS");
+        string exe = Path.Join(folder, "sgc-snowflake.exe"), notices = Path.Join(folder, "THIRD-PARTY-NOTICES.txt"), sums = Path.Join(folder, "SHA256SUMS");
         File.WriteAllText(exe, "program");
         File.WriteAllText(notices, "other notices");
         File.WriteAllText(sums, PublishFixture.Sha256(exe) + "  sgc-snowflake.exe\n" + new string('b', 64) + "  THIRD-PARTY-NOTICES.txt\n");
@@ -685,17 +685,17 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     [Fact]
     public void MissingProxyStopsPublishUnlessLeftOut()
     {
-        string missing = Path.Combine(fixture.Scratch, "missing", "sgc-snowflake.exe");
+        string missing = Path.Join(fixture.Scratch, "missing", "sgc-snowflake.exe");
         (DotnetResult stopped, _) = fixture.PublishExpectingFailure("missing-out", $"-p:PjSnowflakeExe={missing}");
         Assert.NotEqual(0, stopped.ExitCode);
         Assert.Contains("PJ0001", stopped.Output, StringComparison.Ordinal);
         (DotnetResult allowed, string output) = fixture.PublishExpectingFailure("left-out", $"-p:PjSnowflakeExe={missing}", "-p:PjRequireSnowflake=false");
         Assert.True(allowed.ExitCode == 0, allowed.Output);
         Assert.Contains("PJ0002", allowed.Output, StringComparison.Ordinal);   // it says so
-        Assert.True(File.Exists(Path.Combine(output, Helper)));
+        Assert.True(File.Exists(Path.Join(output, Helper)));
         // nothing of the proxy is in it: not the program, not its licences, and not Tor's country lists either (PuddleJumper.Publish.targets copies
         // them only into a layout that has the program: nothing reads them without it)
-        string proxyFolder = Path.Combine(output, "snowflake");
+        string proxyFolder = Path.Join(output, "snowflake");
         string[] carried = Directory.Exists(proxyFolder) ? [.. Directory.EnumerateFiles(proxyFolder, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(proxyFolder, f))] : [];
         Assert.True(carried.Length == 0, "a layout with no proxy program must not carry anything in snowflake\\: " + string.Join(", ", carried));
     }
@@ -703,9 +703,9 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     [Fact]
     public void CountryListsShipOnlyAsAPairApprovedBySha256()
     {
-        string lists = Path.Combine(fixture.Scratch, "lists");
+        string lists = Path.Join(fixture.Scratch, "lists");
         Directory.CreateDirectory(lists);
-        string v4 = Path.Combine(lists, "geoip"), v6 = Path.Combine(lists, "geoip6"), sums = Path.Combine(lists, "SHA256SUMS");
+        string v4 = Path.Join(lists, "geoip"), v6 = Path.Join(lists, "geoip6"), sums = Path.Join(lists, "SHA256SUMS");
         File.WriteAllText(v4, "# stand-in list\n");
         string arg = "-p:PjGeoIpFolder=" + lists + Path.DirectorySeparatorChar;
         // with the proxy program this run uses, so the checks on the lists are reached on a build machine that has not built the real one (its absence is the first error)
@@ -721,22 +721,22 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         // a pair approved only by the sums file beside it: with no licence notice, then with one but not the pair the app accepts
         File.WriteAllText(sums, PublishFixture.Sha256(v4) + "  geoip\n" + PublishFixture.Sha256(v6) + "  geoip6\n");
         Assert.Contains("PJ0014", fixture.PublishExpectingFailure("lists-no-notice", withProgram).Result.Output, StringComparison.Ordinal);
-        File.WriteAllText(Path.Combine(lists, "NOTICE.txt"), "a stand-in notice");
+        File.WriteAllText(Path.Join(lists, "NOTICE.txt"), "a stand-in notice");
         Assert.Contains("PJ0015", fixture.PublishExpectingFailure("lists-not-pinned", withProgram).Result.Output, StringComparison.Ordinal);
         // a folder with no lists, or not there: never a layout quietly without them
-        foreach (string none in new[] { Directory.CreateDirectory(Path.Combine(fixture.Scratch, "no-lists")).FullName, Path.Combine(fixture.Scratch, "not-there") })
+        foreach (string none in new[] { Directory.CreateDirectory(Path.Join(fixture.Scratch, "no-lists")).FullName, Path.Join(fixture.Scratch, "not-there") })
         {
             Assert.Contains("PJ0014", fixture.PublishExpectingFailure("lists-none", [.. fixture.Inputs.Args, "-p:PjGeoIpFolder=" + none]).Result.Output, StringComparison.Ordinal);
         }
         // nor does a publish that builds nothing pass them by
         Assert.Contains("PJ0015", fixture.PublishExpectingFailure("lists-no-build", [.. withProgram, "--no-build"]).Result.Output, StringComparison.Ordinal);
         // the app's own pair goes beside the program, unchanged, also from a folder given with no separator at its end
-        foreach (string file in new[] { "geoip", "geoip6", "SHA256SUMS", "NOTICE.txt" }) { File.Copy(Repo.File("assets/geoip/" + file), Path.Combine(lists, file), overwrite: true); }
-        File.AppendAllText(Path.Combine(lists, "NOTICE.txt"), "one line more");
+        foreach (string file in new[] { "geoip", "geoip6", "SHA256SUMS", "NOTICE.txt" }) { File.Copy(Repo.File("assets/geoip/" + file), Path.Join(lists, file), overwrite: true); }
+        File.AppendAllText(Path.Join(lists, "NOTICE.txt"), "one line more");
         Assert.Contains("PJ0015", fixture.PublishExpectingFailure("lists-other-notice", withProgram).Result.Output, StringComparison.Ordinal);
-        File.Copy(Repo.File("assets/geoip/NOTICE.txt"), Path.Combine(lists, "NOTICE.txt"), overwrite: true);
+        File.Copy(Repo.File("assets/geoip/NOTICE.txt"), Path.Join(lists, "NOTICE.txt"), overwrite: true);
         string layout = fixture.Publish("lists-approved", "-p:PjGeoIpFolder=" + lists);
-        Assert.True(File.Exists(Path.Combine(layout, "snowflake", "geoip-NOTICE.txt")));
+        Assert.True(File.Exists(Path.Join(layout, "snowflake", "geoip-NOTICE.txt")));
         (string four, string six) = SnowflakeOperations.InstalledGeoIpPaths(layout);
         Assert.Equal(File.ReadAllBytes(v4), File.ReadAllBytes(four));
         Assert.Equal(File.ReadAllBytes(v6), File.ReadAllBytes(six));
@@ -750,16 +750,16 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     public void ASecondPublishIntoTheSameFolderReplacesTheHelpersFiles()
     {
         const string Again = "published-twice", HelperOwn = "PuddleJumper.Elevated.dll", Shared = "coreclr.dll";
-        string folder = fixture.Publish(Again), own = Path.Combine(folder, HelperOwn);
+        string folder = fixture.Publish(Again), own = Path.Join(folder, HelperOwn);
         // the helper's own, the app's own, one that both ship and the data beside them: each changed since, and newer than what the second publish puts there
-        string[] files = [own, Path.Combine(folder, "PuddleJumper.App.dll"), Path.Combine(folder, Shared), Path.Combine(folder, "snowflake", "geoip"), Path.Combine(folder, "snowflake", "sgc-snowflake.exe")];
+        string[] files = [own, Path.Join(folder, "PuddleJumper.App.dll"), Path.Join(folder, Shared), Path.Join(folder, "snowflake", "geoip"), Path.Join(folder, "snowflake", "sgc-snowflake.exe")];
         string[] first = [.. files.Select(PublishFixture.Sha256)];
         foreach (string file in files) { File.AppendAllText(file, "from an earlier build"); }
         Assert.Equal(folder, fixture.Publish(Again));
         Assert.Equal(first, files.Select(PublishFixture.Sha256));
 
         // the helper's copy of a file both ship is changed between its publish and the comparison
-        string spoil = Path.Combine(fixture.Scratch, "spoil.targets");
+        string spoil = Path.Join(fixture.Scratch, "spoil.targets");
         File.WriteAllText(spoil, $"""
             <Project>
               <Target Name="SpoilForTheTest" AfterTargets="PjPublishHelper">

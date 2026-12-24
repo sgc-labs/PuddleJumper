@@ -69,7 +69,7 @@ public sealed class OldNameGoneTests
         int files = 0;
         foreach (string path in Tracked()!.Where(p => !p.StartsWith("lib/", StringComparison.Ordinal)))
         {
-            string full = Path.Combine(Repo.Root, path.Replace('/', Path.DirectorySeparatorChar));
+            string full = Path.Join(Repo.Root, path.Replace('/', Path.DirectorySeparatorChar));
             if (!File.Exists(full) || !IsText(full)) { continue; }
             files++;
             foreach ((int line, string text) in Strays(File.ReadLines(full)))

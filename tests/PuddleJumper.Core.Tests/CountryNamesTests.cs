@@ -10,7 +10,7 @@ namespace PuddleJumper.Core.Tests;
 public sealed class CountryNamesTests
 {
     private static string Page(params string[] countryLines) =>
-        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "host-metrics-running.txt")) + "\n" +
+        File.ReadAllText(Path.Join(AppContext.BaseDirectory, "TestData", "host-metrics-running.txt")) + "\n" +
         "# HELP tor_snowflake_proxy_connections_total The total number of connections handled by the snowflake proxy.\n# TYPE tor_snowflake_proxy_connections_total counter\n" +
         string.Join("\n", countryLines) + "\n";
 
@@ -52,7 +52,7 @@ public sealed class CountryNamesTests
     [Fact]
     public void APageWithNoCountryLinesHasNoCountries()
     {
-        Assert.Empty(SnowflakeMetrics.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "host-metrics-running.txt"))).Countries);
+        Assert.Empty(SnowflakeMetrics.Parse(File.ReadAllText(Path.Join(AppContext.BaseDirectory, "TestData", "host-metrics-running.txt"))).Countries);
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public sealed class CountryNamesTests
         HashSet<string> used = [];
         foreach (string file in new[] { "geoip", "geoip6" })
         {
-            foreach (string line in File.ReadLines(Path.Combine(RepoRoot.Path, "assets", "geoip", file)))
+            foreach (string line in File.ReadLines(Path.Join(RepoRoot.Path, "assets", "geoip", file)))
             {
                 if (line.Length == 0 || line[0] == '#') { continue; }
                 int last = line.LastIndexOf(',');

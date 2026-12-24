@@ -13,22 +13,22 @@ namespace PuddleJumper.App.Tests;
 /// </summary>
 public sealed class PjPackTrialTests : IDisposable
 {
-    private readonly string _scratch = Path.Combine(Repo.Root, ".pack-test-" + Guid.NewGuid().ToString("N")[..8]);
+    private readonly string _scratch = Path.Join(Repo.Root, ".pack-test-" + Guid.NewGuid().ToString("N")[..8]);
     private readonly PackRequest _request;
 
     public PjPackTrialTests()
     {
-        string publish = Path.Combine(_scratch, "publish");
+        string publish = Path.Join(_scratch, "publish");
         foreach (string file in PackFacts.LayoutFiles)
         {
-            string path = Path.Combine(publish, file);
+            string path = Path.Join(publish, file);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             if (file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) { File.Copy(typeof(PuddleJumper.App.AboutWindow).Assembly.Location, path, overwrite: true); }
             else if (file.EndsWith(".runtimeconfig.json", StringComparison.Ordinal)) { File.WriteAllText(path, FakeLayout.SelfContainedSettings()); }
             else if (file.EndsWith(".deps.json", StringComparison.Ordinal)) { File.WriteAllText(path, FakeLayout.DependencyList(file[..^".deps.json".Length])); }
             else { File.WriteAllText(path, "stand-in for " + file); }
         }
-        _request = new PackRequest(CurrentVersion.Number, publish, Path.Combine(_scratch, "out"), Path.Combine(_scratch, "work"), Repo.Root);
+        _request = new PackRequest(CurrentVersion.Number, publish, Path.Join(_scratch, "out"), Path.Join(_scratch, "work"), Repo.Root);
     }
 
     public void Dispose()
@@ -41,9 +41,9 @@ public sealed class PjPackTrialTests : IDisposable
     /// <summary>A real program with this copyright line, made by the C# compiler Windows has built in.</summary>
     private string Program(string name, string copyright)
     {
-        string source = Path.Combine(_scratch, "p.cs"), made = Path.Combine(_scratch, name);
+        string source = Path.Join(_scratch, "p.cs"), made = Path.Join(_scratch, name);
         File.WriteAllText(source, $"[assembly: System.Reflection.AssemblyCopyright(\"{copyright}\")] public static class P {{ public static void Main() {{ }} }}");
-        ProcessStartInfo start = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe")) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+        ProcessStartInfo start = new(Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe")) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
         foreach (string a in new[] { "/nologo", "/target:exe", "/out:" + made, source }) { start.ArgumentList.Add(a); }
         using Process csc = Process.Start(start)!;
         string said = csc.StandardOutput.ReadToEnd();
@@ -62,10 +62,10 @@ public sealed class PjPackTrialTests : IDisposable
                 step =>
                 {
                     Directory.CreateDirectory(PackPlan.BundleDir(request));
-                    File.WriteAllText(Path.Combine(PackPlan.BundleDir(request), Name), "a setup program");
-                    string own = Path.Combine(request.WorkDir, "obj", "setup");   // WiX keeps one of its own
+                    File.WriteAllText(Path.Join(PackPlan.BundleDir(request), Name), "a setup program");
+                    string own = Path.Join(request.WorkDir, "obj", "setup");   // WiX keeps one of its own
                     Directory.CreateDirectory(own);
-                    File.WriteAllText(Path.Combine(own, Name), "a setup program");
+                    File.WriteAllText(Path.Join(own, Name), "a setup program");
                     return 0;
                 },
                 folder =>
@@ -120,9 +120,9 @@ public sealed class PjPackTrialTests : IDisposable
     [Fact]
     public void ATrialNeverGoesInTheFolderOfTheReleases()
     {
-        string releases = Path.Combine(Repo.Root, "dist", "PuddleJumper", "releases");
+        string releases = Path.Join(Repo.Root, "dist", "PuddleJumper", "releases");
         Assert.Single(TrialPack.OutputProblems(_request with { OutputDir = releases + Path.DirectorySeparatorChar }));
-        Assert.Single(TrialPack.OutputProblems(_request with { OutputDir = Path.Combine(releases, "a folder in it") }));
+        Assert.Single(TrialPack.OutputProblems(_request with { OutputDir = Path.Join(releases, "a folder in it") }));
         Assert.Empty(TrialPack.OutputProblems(_request with { OutputDir = releases + "-not" }));
         Assert.Empty(TrialPack.OutputProblems(_request));
         (int exit, string said) = Trial(_request with { OutputDir = releases }, PackFacts.TrialRefusal(Name));
@@ -136,17 +136,17 @@ public sealed class PjPackTrialTests : IDisposable
         string marked = Program("renamed.exe", PackFacts.TrialMark + ". Copyright (C) 2026 a test"), plain = Program("PuddleJumperSetup-1.2.3.exe", "Copyright (C) 2026 a test");
         Assert.True(PackPlan.IsTrial(marked));
         Assert.False(PackPlan.IsTrial(plain));
-        string named = Path.Combine(_scratch, "PuddleJumperSetup-1.2.3-trial.exe");
+        string named = Path.Join(_scratch, "PuddleJumperSetup-1.2.3-trial.exe");
         File.Copy(plain, named);
         Assert.True(PackPlan.IsTrial(named));
 
         // under a release's very name, in a folder of its own
         Directory.CreateDirectory(_request.OutputDir);
-        File.Copy(marked, Path.Combine(_request.OutputDir, Name));
-        Inspection found = ReleaseInspector.Inspect(_request.OutputDir, _request.Version, Path.Combine(_scratch, "read"), (_, _) => "not read in this test", _ => throw new InvalidOperationException());
+        File.Copy(marked, Path.Join(_request.OutputDir, Name));
+        Inspection found = ReleaseInspector.Inspect(_request.OutputDir, _request.Version, Path.Join(_scratch, "read"), (_, _) => "not read in this test", _ => throw new InvalidOperationException());
         Assert.Contains(PackFacts.TrialRefusal(Name), found.Problems);
-        File.Copy(plain, Path.Combine(_request.OutputDir, Name), overwrite: true);
-        Assert.DoesNotContain(PackFacts.TrialRefusal(Name), ReleaseInspector.Inspect(_request.OutputDir, _request.Version, Path.Combine(_scratch, "read"), (_, _) => "not read in this test", _ => throw new InvalidOperationException()).Problems);
+        File.Copy(plain, Path.Join(_request.OutputDir, Name), overwrite: true);
+        Assert.DoesNotContain(PackFacts.TrialRefusal(Name), ReleaseInspector.Inspect(_request.OutputDir, _request.Version, Path.Join(_scratch, "read"), (_, _) => "not read in this test", _ => throw new InvalidOperationException()).Problems);
     }
 
     /// <summary>The script that writes SHA256SUMS.txt, a release's last step, stops at a trial before it does anything else.</summary>
@@ -155,9 +155,9 @@ public sealed class PjPackTrialTests : IDisposable
     [InlineData("PuddleJumperSetup-1.2.3.exe", "Trial build, not for release. Copyright (C) 2026 a test")]
     public async Task TheReleaseSumsRefuseATrial(string name, string copyright)
     {
-        string setup = Program(name, copyright), sums = Path.Combine(_scratch, "SHA256SUMS.txt");
+        string setup = Program(name, copyright), sums = Path.Join(_scratch, "SHA256SUMS.txt");
         File.WriteAllText(sums, new string('A', 64) + "  from an earlier run");
-        ProcessStartInfo start = new(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe")) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true };
+        ProcessStartInfo start = new(Path.Join(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe")) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true };
         foreach (string a in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", Repo.File("tools/Get-ReleaseSums.ps1"), "-Setup", setup, "-Out", sums }) { start.ArgumentList.Add(a); }
         _ = start.Environment.Remove("PSModulePath");
         using Process process = Process.Start(start)!;

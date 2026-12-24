@@ -161,7 +161,7 @@ public sealed class ElevatedHostSafetyTests
         string root = @"C:\ProgramData\SGC Labs\Snowflake";
         pc.ImagePath = SnowflakeLayout.ImagePath(root);
         pc.Create(root, FakePc.ServiceSid, FakePc.UserSid, new Dictionary<string, byte[]> { [SnowflakeLayout.MarkerName] = System.Text.Encoding.ASCII.GetBytes(SnowflakeLayout.Marker(SnowflakeProxy.ServiceName, DateTime.UtcNow, FakePc.ExeSha)) });
-        pc.Limits[SnowflakeProxy.SpeedLimitName(SnowflakeProxy.ServiceName)] = new SpeedLimit(Path.Combine(root, SnowflakeLayout.ExeName), 5_000_000);
+        pc.Limits[SnowflakeProxy.SpeedLimitName(SnowflakeProxy.ServiceName)] = new SpeedLimit(Path.Join(root, SnowflakeLayout.ExeName), 5_000_000);
         pc.ParentFolderExists = true;
         SnowflakeRemove remove = new(pc, pc, pc, root, delay: (_, _) => Task.CompletedTask, limits: pc);
 

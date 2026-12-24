@@ -59,7 +59,7 @@ public sealed class PjUpgradeSharingTests
             .Where(f => Path.GetExtension(f) is ".cs" or ".ps1" or ".xaml" or ".csproj" or ".props")
             .Select(f => Path.GetRelativePath(Repo.Root, f))
             .Where(f => !f.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"))];
-        string Read(string f) => File.ReadAllText(Path.Combine(Repo.Root, f));
+        string Read(string f) => File.ReadAllText(Path.Join(Repo.Root, f));
         Assert.Equal(MayName.Order(StringComparer.Ordinal), code.Where(f => Names(Read(f))).Order(StringComparer.Ordinal));   // the look finds the two, so it would find another
         Assert.Equal([], NamingAndNotAllowed(code, Read));
         Assert.DoesNotContain(SnowflakeUpdate.OperationName, SnowflakeOperations.Allowlist(AppContext.BaseDirectory).Keys);   // the app cannot ask the helper for it

@@ -21,7 +21,7 @@ public sealed class SnowflakeLifecycleWindowsTests
     {
         for (string? dir = AppContext.BaseDirectory; dir is not null; dir = Path.GetDirectoryName(dir))
         {
-            string candidate = Path.Combine(dir, "snowflake", SnowflakeLayout.ExeName);
+            string candidate = Path.Join(dir, "snowflake", SnowflakeLayout.ExeName);
             if (File.Exists(candidate)) { return candidate; }
         }
         return null;
@@ -94,9 +94,9 @@ public sealed class SnowflakeLifecycleWindowsTests
         string program = RepoProgram() ?? throw new InvalidOperationException("the proxy program is gone since the test was found");
         WindowsPcInventory pc = new();
 
-        string admin = Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "SGC Labs Test-" + Guid.NewGuid().ToString("N")[..8]);   // under the real ProgramData, as the real folder is: its whole chain must be admin-only; with a space, as ProgramData\SGC Labs has, so the service is made, read back and started from a path with a space
+        string admin = Path.Join(MachineFolders.Get(MachineFolder.ProgramData), "SGC Labs Test-" + Guid.NewGuid().ToString("N")[..8]);   // under the real ProgramData, as the real folder is: its whole chain must be admin-only; with a space, as ProgramData\SGC Labs has, so the service is made, read back and started from a path with a space
         AdminOnly.CreateFolder(admin);
-        string appFolder = Path.Combine(admin, "app");
+        string appFolder = Path.Join(admin, "app");
         AdminOnly.CreateFolder(appFolder);
         string installed = SnowflakeOperations.InstalledExePath(appFolder);
         AdminOnly.CreateFolder(Path.GetDirectoryName(installed)!);
@@ -121,7 +121,7 @@ public sealed class SnowflakeLifecycleWindowsTests
         GeoIpPin pin = new(SnowflakeLayout.Sha256(lists.V4), SnowflakeLayout.Sha256(lists.V6));
 
         string service = "ChappaaiTest" + Guid.NewGuid().ToString("N")[..6];
-        string root = Path.Combine(admin, "proxy");
+        string root = Path.Join(admin, "proxy");
         WindowsServiceManager sc = new();
         RegistryEventSources events = new();
         ProxyFolder files = new();
@@ -146,17 +146,17 @@ public sealed class SnowflakeLifecycleWindowsTests
             Assert.Null(AdminOnly.Check(root));
             Assert.NotNull(SnowflakeProxy.ReadStatusKey(statusKey));   // the key the wait above needed is where this proxy keeps it
             Assert.Equal(5_000_000, limits.Find(SnowflakeProxy.SpeedLimitName(service))?.BitsPerSecond);
-            Assert.Equal(lists.V4, File.ReadAllBytes(Path.Combine(root, GeoIpLists.V4Name)));
-            Assert.Equal(lists.V6, File.ReadAllBytes(Path.Combine(root, GeoIpLists.V6Name)));
-            Assert.Null(AdminOnly.Check(Path.Combine(root, GeoIpLists.V4Name)));
-            Assert.True(SnowflakeConf.TryParse(File.ReadAllText(Path.Combine(root, SnowflakeLayout.ConfName)), out SnowflakeSettings? written, out _) && written!.GeoIP && written.GeoIPv6);
+            Assert.Equal(lists.V4, File.ReadAllBytes(Path.Join(root, GeoIpLists.V4Name)));
+            Assert.Equal(lists.V6, File.ReadAllBytes(Path.Join(root, GeoIpLists.V6Name)));
+            Assert.Null(AdminOnly.Check(Path.Join(root, GeoIpLists.V4Name)));
+            Assert.True(SnowflakeConf.TryParse(File.ReadAllText(Path.Join(root, SnowflakeLayout.ConfName)), out SnowflakeSettings? written, out _) && written!.GeoIP && written.GeoIPv6);
 
             SnowflakeSettingsChange settings = new(sc, files, new ProxyConfFile(), new ProxyStatusReader(statusKey), runtime, root, new RegistryServiceRecords(), new ProxyStopFile(), service, limits: limits);
             ElevatedResult changed = await RunAsync(settings, said, ("userSid", "S-1-5-21-1-2-3-1001"), ("capacity", 4), ("rateMbit", 2));
             Assert.True(changed.Done, changed.Reason + " | " + string.Join("; ", said));
             Assert.Equal("RUNNING", await control.StateAsync(service, CancellationToken.None));
             Assert.Equal(2_000_000, limits.Find(SnowflakeProxy.SpeedLimitName(service))?.BitsPerSecond);
-            Assert.Equal(lists.V4, File.ReadAllBytes(Path.Combine(root, GeoIpLists.V4Name)));   // a change of settings leaves the lists alone
+            Assert.Equal(lists.V4, File.ReadAllBytes(Path.Join(root, GeoIpLists.V4Name)));   // a change of settings leaves the lists alone
 
             // a newer pair is put in and the proxy, which reads its lists only when it starts, is started again
             GeoIpFiles newer = GeoIpTestLists.Pair(new DateTime(2026, 12, 1, 4, 0, 0, DateTimeKind.Utc), country: "NZ");
@@ -166,8 +166,8 @@ public sealed class SnowflakeLifecycleWindowsTests
             Assert.True(updated.Done, updated.Reason + " | " + string.Join("; ", said));
             Assert.Equal("RUNNING", await control.StateAsync(service, CancellationToken.None));
             Assert.NotEqual(before, await control.ProcessIdAsync(service, CancellationToken.None));
-            Assert.Equal(newer.V4, File.ReadAllBytes(Path.Combine(root, GeoIpLists.V4Name)));
-            Assert.Equal(newer.V6, File.ReadAllBytes(Path.Combine(root, GeoIpLists.V6Name)));
+            Assert.Equal(newer.V4, File.ReadAllBytes(Path.Join(root, GeoIpLists.V4Name)));
+            Assert.Equal(newer.V6, File.ReadAllBytes(Path.Join(root, GeoIpLists.V6Name)));
 
             RegistryServiceRecords records = new();   // the record on a real service's key
             records.Write(service);

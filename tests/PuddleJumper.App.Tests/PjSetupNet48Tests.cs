@@ -15,7 +15,7 @@ public sealed class PjSetupNet48Tests
     [Fact]
     public void FindTakesThisConfigsBuildOverNewerOnesOrSaysBuildFirst()
     {
-        string bin = Path.Combine(Path.GetTempPath(), "pj-built-" + Guid.NewGuid().ToString("N"));
+        string bin = Path.Join(Path.GetTempPath(), "pj-built-" + Guid.NewGuid().ToString("N"));
         string[] configurations = ["Debug", "Release"];
         string other = configurations.First(name => name != BuiltOutput.Configuration);
         try
@@ -23,9 +23,9 @@ public sealed class PjSetupNet48Tests
             // no bin at all (a clean tree): the test says to build first, as a failed check and not a DirectoryNotFoundException
             XunitException none = Assert.ThrowsAny<XunitException>(() => BuiltOutput.Find(bin, "Setup.exe", "net48"));
             Assert.Contains("build the solution first", none.Message, StringComparison.Ordinal);
-            string mine = Path.Combine(bin, BuiltOutput.Configuration, "net48", "win-x64", "Setup.exe");
-            string[] newer = [Path.Combine(bin, other, "net48", "win-x64", "Setup.exe"), Path.Combine(bin, BuiltOutput.Configuration, "net48", "win-x64", "publish", "Setup.exe"),
-                Path.Combine(bin, BuiltOutput.Configuration, "net11.0-windows", "Setup.exe")];
+            string mine = Path.Join(bin, BuiltOutput.Configuration, "net48", "win-x64", "Setup.exe");
+            string[] newer = [Path.Join(bin, other, "net48", "win-x64", "Setup.exe"), Path.Join(bin, BuiltOutput.Configuration, "net48", "win-x64", "publish", "Setup.exe"),
+                Path.Join(bin, BuiltOutput.Configuration, "net11.0-windows", "Setup.exe")];
             foreach (string f in newer.Prepend(mine)) { Directory.CreateDirectory(Path.GetDirectoryName(f)!); File.WriteAllText(f, "a build"); }
             File.SetLastWriteTimeUtc(mine, DateTime.UtcNow.AddHours(-1));
             foreach (string f in newer) { File.SetLastWriteTimeUtc(f, DateTime.UtcNow); }   // each newer, and none of them the one to run

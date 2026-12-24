@@ -84,8 +84,8 @@ public sealed class PjVirusTotalTests : IDisposable
 
     private (int Code, string Out, string[] Calls) RunOn(string[] files, IEnumerable<(string Call, object? Body)> answers, params string[] arguments)
     {
-        foreach (string file in files) { File.WriteAllText(Path.Combine(_temp, file), file); }
-        return RunPaths([.. files.Select(f => Path.Combine(_temp, f))], answers, arguments);
+        foreach (string file in files) { File.WriteAllText(Path.Join(_temp, file), file); }
+        return RunPaths([.. files.Select(f => Path.Join(_temp, f))], answers, arguments);
     }
 
     private (int Code, string Out, string[] Calls) RunPaths(string[] paths, IEnumerable<(string Call, object? Body)> answers, params string[] arguments) => RunWith(Key, paths, answers, arguments);
@@ -94,17 +94,17 @@ public sealed class PjVirusTotalTests : IDisposable
     {
         string script = File.ReadAllText(Repo.File("tools/Invoke-VirusTotal.ps1"));
         Assert.Single(Regex.Matches(script, Regex.Escape(KeyLine)));
-        File.WriteAllText(Path.Combine(_temp, "script.ps1"), script.Replace(KeyLine, $"$key = '{key}'", StringComparison.Ordinal));
-        File.WriteAllText(Path.Combine(_temp, "run.ps1"), StandIns);
-        File.WriteAllLines(Path.Combine(_temp, "paths.txt"), paths);
-        File.WriteAllText(Path.Combine(_temp, "answers.json"), JsonSerializer.Serialize(answers.Select(a => new { a.Call, a.Body })));
-        string calls = Path.Combine(_temp, "calls.txt");
+        File.WriteAllText(Path.Join(_temp, "script.ps1"), script.Replace(KeyLine, $"$key = '{key}'", StringComparison.Ordinal));
+        File.WriteAllText(Path.Join(_temp, "run.ps1"), StandIns);
+        File.WriteAllLines(Path.Join(_temp, "paths.txt"), paths);
+        File.WriteAllText(Path.Join(_temp, "answers.json"), JsonSerializer.Serialize(answers.Select(a => new { a.Call, a.Body })));
+        string calls = Path.Join(_temp, "calls.txt");
         File.Delete(calls);
-        ProcessStartInfo start = new(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"))
+        ProcessStartInfo start = new(Path.Join(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"))
         {
             UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
         };
-        foreach (string a in (string[])["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(_temp, "run.ps1"), .. arguments]) { start.ArgumentList.Add(a); }
+        foreach (string a in (string[])["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Join(_temp, "run.ps1"), .. arguments]) { start.ArgumentList.Add(a); }
         _ = start.Environment.Remove("PSModulePath");   // one inherited from PowerShell 7 hides Get-FileHash from Windows PowerShell
         using Process process = Process.Start(start)!;
         StringBuilder said = new();
@@ -289,30 +289,30 @@ public sealed class PjVirusTotalTests : IDisposable
     public void AnUnfinishedRunLeavesNoEarlierReport()
     {
         const string Before = "VirusTotal, 1 Dec 2026\n\nfrom an earlier run";
-        string report = Path.Combine(_temp, "vt.md");
+        string report = Path.Join(_temp, "vt.md");
         File.WriteAllText(report, Before);
         File.SetAttributes(report, FileAttributes.ReadOnly);
         Assert.Equal(1, Run([Unknown(), Scan("queued", null, Few())], "-Out", report, "-WaitMinutes", "0").Code);
         Assert.False(File.Exists(report));
         Assert.Equal(0, Run([Page(Earlier, Results())], "-Out", report).Code);
         Assert.Contains("| 0 of 40 |", File.ReadAllText(report), StringComparison.Ordinal);
-        Assert.Equal(1, Run([Page(Earlier, Results())], "-Out", Path.Combine(_temp, First)).Code);
-        Assert.Equal(First, File.ReadAllText(Path.Combine(_temp, First)));
+        Assert.Equal(1, Run([Page(Earlier, Results())], "-Out", Path.Join(_temp, First)).Code);
+        Assert.Equal(First, File.ReadAllText(Path.Join(_temp, First)));
         // a folder is not a file to write, and a report among the files to check would be sent off with them
-        string folder = Directory.CreateDirectory(Path.Combine(_temp, "a folder")).FullName;
+        string folder = Directory.CreateDirectory(Path.Join(_temp, "a folder")).FullName;
         Assert.Equal(1, Run([Page(Earlier, Results())], "-Out", folder).Code);
         Assert.True(Directory.Exists(folder));
-        File.WriteAllText(Path.Combine(folder, Second), Second);
-        (int code, _, string[] calls) = RunPaths([folder], [Page(Earlier, Results(), Second)], "-Out", Path.Combine(folder, "vt.md"));
+        File.WriteAllText(Path.Join(folder, Second), Second);
+        (int code, _, string[] calls) = RunPaths([folder], [Page(Earlier, Results(), Second)], "-Out", Path.Join(folder, "vt.md"));
         Assert.Equal((1, 0), (code, calls.Length));
-        File.WriteAllText(Path.Combine(folder, "vt.md"), Before);   // a file the person gave is theirs, an earlier report too
-        Assert.Equal(1, RunPaths([folder], [], "-Out", Path.Combine(folder, "vt.md")).Code);
-        Assert.Equal(Before, File.ReadAllText(Path.Combine(folder, "vt.md")));
+        File.WriteAllText(Path.Join(folder, "vt.md"), Before);   // a file the person gave is theirs, an earlier report too
+        Assert.Equal(1, RunPaths([folder], [], "-Out", Path.Join(folder, "vt.md")).Code);
+        Assert.Equal(Before, File.ReadAllText(Path.Join(folder, "vt.md")));
         // and none is left by a run refused at the start
         Assert.Equal(1, RunPaths([_temp], [], "-Out", Path.Combine(Path.GetDirectoryName(_temp)!, "not-written.md")).Code);
         foreach ((string path, string[] more) in new (string, string[])[]
         {
-            (Directory.CreateDirectory(Path.Combine(_temp, "empty")).FullName, []), (Path.Combine(_temp, "mistyped.exe"), []), (Path.Combine(_temp, First), ["-Comment"]),
+            (Directory.CreateDirectory(Path.Join(_temp, "empty")).FullName, []), (Path.Join(_temp, "mistyped.exe"), []), (Path.Join(_temp, First), ["-Comment"]),
         })
         {
             File.WriteAllText(report, Before);
@@ -320,7 +320,7 @@ public sealed class PjVirusTotalTests : IDisposable
             Assert.False(File.Exists(report));
         }
         File.WriteAllText(report, Before);
-        (code, string said, _) = RunWith(string.Empty, [Path.Combine(_temp, First)], [], "-Out", report);
+        (code, string said, _) = RunWith(string.Empty, [Path.Join(_temp, First)], [], "-Out", report);
         Assert.Equal(1, code);
         Assert.Contains("VT_API_KEY", said, StringComparison.Ordinal);
         Assert.False(File.Exists(report));
@@ -330,8 +330,8 @@ public sealed class PjVirusTotalTests : IDisposable
     [Fact]
     public void OnlyAnEarlierReportIsEverDeleted()
     {
-        string folder = Directory.CreateDirectory(Path.Combine(_temp, "release")).FullName, link = Path.Combine(_temp, "link");
-        string program = Path.Combine(folder, First), page = Path.Combine(_temp, "README.md");
+        string folder = Directory.CreateDirectory(Path.Join(_temp, "release")).FullName, link = Path.Join(_temp, "link");
+        string program = Path.Join(folder, First), page = Path.Join(_temp, "README.md");
         File.WriteAllText(program, First);
         File.WriteAllText(page, "# VirusTotal, 1 Dec 2026");
         using (Process mk = Process.Start(new ProcessStartInfo("cmd.exe") { UseShellExecute = false, CreateNoWindow = true, ArgumentList = { "/c", "mklink", "/J", link, folder }, RedirectStandardOutput = true })!)
@@ -341,7 +341,7 @@ public sealed class PjVirusTotalTests : IDisposable
         }
         try
         {
-            foreach ((string path, string place) in new[] { (program, Path.Combine(link, First)), (link, program), (folder, Path.Combine(link, First)), (program, page) })
+            foreach ((string path, string place) in new[] { (program, Path.Join(link, First)), (link, program), (folder, Path.Join(link, First)), (program, page) })
             {
                 (int code, _, string[] calls) = RunPaths([path], [Page(Earlier, Results())], "-Out", place);
                 Assert.Equal((1, 0), (code, calls.Length));
@@ -382,14 +382,14 @@ public sealed class PjVirusTotalTests : IDisposable
     [Fact]
     public void AFolderIsCheckedWholeOrRefused()
     {
-        string folder = Path.Combine(_temp, "release"), hidden = Path.Combine(folder, Second);
+        string folder = Path.Join(_temp, "release"), hidden = Path.Join(folder, Second);
         Directory.CreateDirectory(folder);
         Assert.Equal(1, RunPaths([folder], []).Code);
         File.WriteAllText(hidden, Second);
         File.SetAttributes(hidden, FileAttributes.Hidden);
         (int code, string said, _) = RunPaths([folder], [Page(Earlier, Results("malicious"), Second)]);
         Assert.True(code == 2, said);
-        Directory.CreateDirectory(Path.Combine(folder, "more"));
+        Directory.CreateDirectory(Path.Join(folder, "more"));
         (code, said, string[] calls) = RunPaths([folder], [Page(Earlier, Results(), Second)]);
         Assert.True(code == 1, said);
         Assert.Empty(calls);

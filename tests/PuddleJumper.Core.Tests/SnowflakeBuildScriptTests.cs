@@ -14,9 +14,9 @@ namespace PuddleJumper.Core.Tests;
 /// </summary>
 public sealed class SnowflakeBuildScriptTests : IDisposable
 {
-    private static string Script => Path.Combine(RepoRoot.Path, "snowflake", "build.ps1");
+    private static string Script => Path.Join(RepoRoot.Path, "snowflake", "build.ps1");
 
-    private static string PowerShell => Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+    private static string PowerShell => Path.Join(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
 
     private static bool Elevated
     {
@@ -27,9 +27,9 @@ public sealed class SnowflakeBuildScriptTests : IDisposable
         }
     }
 
-    private readonly string _temp = Path.Combine(Path.GetTempPath(), "pj-test-sfbuild-" + Guid.NewGuid().ToString("N"));
+    private readonly string _temp = Path.Join(Path.GetTempPath(), "pj-test-sfbuild-" + Guid.NewGuid().ToString("N"));
 
-    private string Copy => Path.Combine(_temp, "snowflake", "build.ps1");
+    private string Copy => Path.Join(_temp, "snowflake", "build.ps1");
 
     public SnowflakeBuildScriptTests()
     {
@@ -70,9 +70,9 @@ public sealed class SnowflakeBuildScriptTests : IDisposable
 
     /// <summary>Runs the copy of build.ps1 as a person or the build machine would, pointed at a zip that does not exist.</summary>
     private (int Code, string Out) RunCopy(string? ci, params string[] buildArguments) =>
-        RunPowerShell(ci, ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Copy, "-GoZip", Path.Combine(_temp, "none.zip"), .. buildArguments]);
+        RunPowerShell(ci, ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Copy, "-GoZip", Path.Join(_temp, "none.zip"), .. buildArguments]);
 
-    private bool Wrote => File.Exists(Path.Combine(_temp, "snowflake", "SHA256SUMS")) || Directory.Exists(Path.Combine(_temp, ".build"));
+    private bool Wrote => File.Exists(Path.Join(_temp, "snowflake", "SHA256SUMS")) || Directory.Exists(Path.Join(_temp, ".build"));
 
     [Fact]
     public void ScriptIsPlainAsciiWithCrLfAndNoBom()
@@ -125,10 +125,10 @@ public sealed class SnowflakeBuildScriptTests : IDisposable
     [Fact]
     public void OnGitHubAMissingLicenceFileFailsTheBuildToo()
     {
-        File.WriteAllText(Path.Combine(_temp, "snowflake", "SHA256SUMS"), "0  x\n");
+        File.WriteAllText(Path.Join(_temp, "snowflake", "SHA256SUMS"), "0  x\n");
         (int code, string said) = RunCopy("true");
         Assert.NotEqual(0, code);
         Assert.Contains("LICENSE-snowflake.txt is missing", said, StringComparison.Ordinal);
-        Assert.False(Directory.Exists(Path.Combine(_temp, ".build")), "something was unpacked");
+        Assert.False(Directory.Exists(Path.Join(_temp, ".build")), "something was unpacked");
     }
 }

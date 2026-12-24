@@ -69,7 +69,7 @@ internal sealed record PressCase(ControlAction Action, ControlResult Result, boo
         }
         if (Environment.GetEnvironmentVariable("PJ_PRESS_OUT") is { Length: > 0 } folder)
         {
-            File.WriteAllText(Path.Combine(folder, file), now.ToString());
+            File.WriteAllText(Path.Join(folder, file), now.ToString());
         }
         string kept = File.ReadAllText(Repo.File("tests/PuddleJumper.App.Tests/" + file)).ReplaceLineEndings("\n");
         Assert.Equal(kept.Split('\n'), now.ToString().Split('\n'));

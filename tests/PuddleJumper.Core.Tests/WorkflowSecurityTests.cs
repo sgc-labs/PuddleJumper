@@ -14,7 +14,7 @@ namespace PuddleJumper.Core.Tests;
 /// </summary>
 public sealed class WorkflowSecurityTests
 {
-    private static string Read(string name) => File.ReadAllText(Path.Combine(RepoRoot.Path, ".github", "workflows", name));
+    private static string Read(string name) => File.ReadAllText(Path.Join(RepoRoot.Path, ".github", "workflows", name));
 
     public static TheoryData<string> Workflows => new() { "snowflake.yml", "geoip-freshness.yml", "build.yml", "audit.yml", "installer.yml", "arm-trial.yml", "codeql.yml" };
 
@@ -38,10 +38,10 @@ public sealed class WorkflowSecurityTests
     [Fact]
     public void TheWorkflowsAreTheOnesChecked()
     {
-        string[] found = [.. Directory.GetFiles(Path.Combine(RepoRoot.Path, ".github", "workflows"), "*.yml").Select(f => Path.GetFileName(f))];
+        string[] found = [.. Directory.GetFiles(Path.Join(RepoRoot.Path, ".github", "workflows"), "*.yml").Select(f => Path.GetFileName(f))];
         Array.Sort(found, StringComparer.Ordinal);
         Assert.Equal(["arm-trial.yml", "audit.yml", "build.yml", "codeql.yml", "geoip-freshness.yml", "installer.yml", "snowflake.yml"], found);
-        Assert.Empty(Directory.GetFiles(Path.Combine(RepoRoot.Path, ".github", "workflows"), "*.yaml"));
+        Assert.Empty(Directory.GetFiles(Path.Join(RepoRoot.Path, ".github", "workflows"), "*.yaml"));
     }
 
     [Theory, MemberData(nameof(Workflows))]
@@ -105,7 +105,7 @@ public sealed class WorkflowSecurityTests
     [Fact]
     public void EveryFileForGitHubNamesItsLicence()
     {
-        string[] files = Directory.GetFiles(Path.Combine(RepoRoot.Path, ".github"), "*", SearchOption.AllDirectories);
+        string[] files = Directory.GetFiles(Path.Join(RepoRoot.Path, ".github"), "*", SearchOption.AllDirectories);
         Assert.True(files.Length >= 10, $"{files.Length} files found");
         foreach (string file in files)
         {

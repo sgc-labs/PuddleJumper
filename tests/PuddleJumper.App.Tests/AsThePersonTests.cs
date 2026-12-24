@@ -59,7 +59,7 @@ public sealed class AsThePersonTests
         List<string> where = [];
         foreach (string project in new[] { "PuddleJumper.App", "PuddleJumper.Core" })
         {
-            string source = Path.Combine(Repo.Root, "src", project);
+            string source = Path.Join(Repo.Root, "src", project);
             foreach (string file in Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories))
             {
                 string name = Path.GetRelativePath(Repo.Root, file).Replace('\\', '/');
@@ -109,7 +109,7 @@ public sealed class AsThePersonTests
     public void AWindowGivenAStartIsGivenThePersonsStart()
     {
         string about = CodeOnly(AppSource.Of("AboutWindow"));
-        string fixes = CodeOnly(File.ReadAllText(Path.Combine(Repo.Root, "src", "PuddleJumper.App", "RefusalFixes.cs")));
+        string fixes = CodeOnly(File.ReadAllText(Path.Join(Repo.Root, "src", "PuddleJumper.App", "RefusalFixes.cs")));
         Assert.Contains("this(AsThePerson.Start, AppContext.BaseDirectory, PuddleJumperMark.PrefersStill, news)", about, StringComparison.Ordinal);
         Assert.Contains("Apply(fix, App.HandOver, AsThePerson.Start)", fixes, StringComparison.Ordinal);
     }

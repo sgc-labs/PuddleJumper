@@ -60,7 +60,7 @@ public sealed class RealConnectionsPicturesTests
         string file = $"{name}{(text > 100 ? $"-{text}" : string.Empty)}-{Scenes.Slug(mode)}";
         BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
         PictureChecks.AssertDrawnAndLegible(w, picture, file);
-        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-connections-{file}.png"), Scenes.Backdrop(mode)); }
+        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Join(folder, $"real-connections-{file}.png"), Scenes.Backdrop(mode)); }
     }
 
     [Theory]
@@ -92,7 +92,7 @@ public sealed class RealConnectionsPicturesTests
                 if (w.AScroll.ScrollableHeight >= 1)
                 {
                     string file = $"real-connections-{name}-bottom{(text > 100 ? $"-{text}" : string.Empty)}-{Scenes.Slug(mode)}.png";
-                    BitmapSource bottom = Scenes.SaveScrolledTo(w, w.APast.IsVisible ? w.APastCopy : w.ADays, System.IO.Path.Combine(Scenes.OutFolder ?? System.IO.Path.Combine(AppContext.BaseDirectory, "pictures"), file), Scenes.Backdrop(mode));
+                    BitmapSource bottom = Scenes.SaveScrolledTo(w, w.APast.IsVisible ? w.APastCopy : w.ADays, System.IO.Path.Join(Scenes.OutFolder ?? System.IO.Path.Join(AppContext.BaseDirectory, "pictures"), file), Scenes.Backdrop(mode));
                     PictureChecks.AssertDrawnAndLegible(w, bottom, file);
                 }
                 w.Close();

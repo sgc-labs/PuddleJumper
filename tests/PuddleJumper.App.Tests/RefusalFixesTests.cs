@@ -18,7 +18,7 @@ namespace PuddleJumper.App.Tests;
 /// </summary>
 public sealed class RefusalFixesTests : IDisposable
 {
-    private readonly string _programFiles = Path.Combine(Path.GetTempPath(), "pjfix-" + Guid.NewGuid().ToString("N")[..8]);
+    private readonly string _programFiles = Path.Join(Path.GetTempPath(), "pjfix-" + Guid.NewGuid().ToString("N")[..8]);
 
     public void Dispose()
     {
@@ -27,10 +27,10 @@ public sealed class RefusalFixesTests : IDisposable
 
     private string Install()
     {
-        string root = Path.Combine(_programFiles, "PuddleJumper");
-        _ = Directory.CreateDirectory(Path.Combine(root, "current"));
-        File.WriteAllText(Path.Combine(root, "current", "PuddleJumper.App.exe"), "x");
-        File.WriteAllText(Path.Combine(root, "current", "PuddleJumper.Elevated.exe"), "x");
+        string root = Path.Join(_programFiles, "PuddleJumper");
+        _ = Directory.CreateDirectory(Path.Join(root, "current"));
+        File.WriteAllText(Path.Join(root, "current", "PuddleJumper.App.exe"), "x");
+        File.WriteAllText(Path.Join(root, "current", "PuddleJumper.Elevated.exe"), "x");
         return root;
     }
 
@@ -51,7 +51,7 @@ public sealed class RefusalFixesTests : IDisposable
         string? checkedFile = null;
         ElevatedFix? fix = RefusalFixes.Find(Downloads, _programFiles, f => { checkedFile = f; return null; });
         Assert.Equal(ElevatedFixKind.OpenInstalledCopy, fix!.Kind);
-        Assert.Equal(Path.Combine(root, "current", "PuddleJumper.App.exe"), fix.Target);
+        Assert.Equal(Path.Join(root, "current", "PuddleJumper.App.exe"), fix.Target);
         Assert.Equal(fix.Target, checkedFile);   // the whole install folder is checked, from the program that will be started
     }
 
@@ -67,7 +67,7 @@ public sealed class RefusalFixesTests : IDisposable
     public void AHalfInstalledCopyIsNotOpened()
     {
         string root = Install();
-        File.Delete(Path.Combine(root, "current", "PuddleJumper.Elevated.exe"));
+        File.Delete(Path.Join(root, "current", "PuddleJumper.Elevated.exe"));
         Assert.Equal(ElevatedFixKind.GetInstaller, RefusalFixes.Find(Downloads, _programFiles, _ => null)!.Kind);
     }
 
@@ -75,7 +75,7 @@ public sealed class RefusalFixesTests : IDisposable
     public void ARefusedInstalledCopyIsNotSentBackToItself()
     {
         string root = Install();
-        string itself = Path.Combine(root, "current", "PuddleJumper.Elevated.exe").ToUpperInvariant();
+        string itself = Path.Join(root, "current", "PuddleJumper.Elevated.exe").ToUpperInvariant();
         Assert.Equal(ElevatedFixKind.GetInstaller, RefusalFixes.Find(itself, _programFiles, _ => null)!.Kind);   // pressing it would only come back here
     }
 
@@ -102,7 +102,7 @@ public sealed class RefusalFixesTests : IDisposable
         Assert.Contains($"<Directory Id=\"InstallFolder\" Name=\"{RefusalFixes.InstallFolderName}\">", package, StringComparison.Ordinal);
         Assert.Contains("<Directory Id=\"CurrentFolder\" Name=\"current\">", package, StringComparison.Ordinal);
         Assert.Contains("Target=\"[CurrentFolder]PuddleJumper.App.exe\"", package, StringComparison.Ordinal);
-        Assert.Equal(RefusalFixes.InstalledApp, Path.Combine("current", "PuddleJumper.App.exe"));
+        Assert.Equal(RefusalFixes.InstalledApp, Path.Join("current", "PuddleJumper.App.exe"));
     }
 
     [Fact]

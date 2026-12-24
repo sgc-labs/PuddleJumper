@@ -13,7 +13,7 @@ public sealed class PreviousReleaseSettingTests
 {
     private static JsonElement Previous(out JsonElement owns)
     {
-        using var config = JsonDocument.Parse(File.ReadAllText(Path.Combine(RepoRoot.Path, "docs", "audit", "lifecycle.json")));
+        using var config = JsonDocument.Parse(File.ReadAllText(Path.Join(RepoRoot.Path, "docs", "audit", "lifecycle.json")));
         owns = config.RootElement.GetProperty("owns").Clone();
         return config.RootElement.GetProperty("previous").Clone();
     }
@@ -21,7 +21,7 @@ public sealed class PreviousReleaseSettingTests
     // the UpgradeCode of the MSI in installer/Package.wxs, which every version keeps
     private static string PackageUpgradeCode()
     {
-        string wxs = File.ReadAllText(Path.Combine(RepoRoot.Path, "installer", "Package.wxs"));
+        string wxs = File.ReadAllText(Path.Join(RepoRoot.Path, "installer", "Package.wxs"));
         Match m = Regex.Match(wxs, "<Package\\b[^>]*\\bUpgradeCode=\"(\\{[0-9A-Fa-f-]{36}\\})\"", RegexOptions.None, TimeSpan.FromSeconds(1));
         Assert.True(m.Success, "installer/Package.wxs has no Package UpgradeCode");
         return m.Groups[1].Value;

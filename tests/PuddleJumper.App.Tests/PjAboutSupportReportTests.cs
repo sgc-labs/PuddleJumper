@@ -29,15 +29,15 @@ public sealed class PjAboutSupportReportTests
 
     private static string NewFolder()
     {
-        string dir = Path.Combine(Path.GetTempPath(), "pjreport-" + Guid.NewGuid().ToString("N")[..8]);
+        string dir = Path.Join(Path.GetTempPath(), "pjreport-" + Guid.NewGuid().ToString("N")[..8]);
         _ = Directory.CreateDirectory(dir);
         return dir;
     }
 
     private static void PlaceLog(string programDir, string text)
     {
-        _ = Directory.CreateDirectory(Path.Combine(programDir, "support"));
-        File.WriteAllBytes(Path.Combine(programDir, "support", "support.log"), Encoding.Latin1.GetBytes(text));
+        _ = Directory.CreateDirectory(Path.Join(programDir, "support"));
+        File.WriteAllBytes(Path.Join(programDir, "support", "support.log"), Encoding.Latin1.GetBytes(text));
     }
 
     private static PjAbout Window(string programDir, Func<string, string?>? choose, bool logsOff = false)
@@ -85,7 +85,7 @@ public sealed class PjAboutSupportReportTests
         try
         {
             PlaceLog(dir, Log);
-            string target = Path.Combine(dir, "mine.txt");
+            string target = Path.Join(dir, "mine.txt");
             List<string> offered = [];
             PjAbout w = Window(dir, name => { offered.Add(name); return target; });
             Finish(w.SaveReportAsync());
@@ -116,7 +116,7 @@ public sealed class PjAboutSupportReportTests
         {
             PlaceLog(dir, Log);
             bool asked = false;
-            PjAbout w = Window(dir, _ => { asked = true; return Path.Combine(dir, "mine.txt"); });
+            PjAbout w = Window(dir, _ => { asked = true; return Path.Join(dir, "mine.txt"); });
             w.SharingPart = () =>
             {
                 reading.Set();
@@ -148,7 +148,7 @@ public sealed class PjAboutSupportReportTests
         try
         {
             PlaceLog(dir, Log);
-            string target = Path.Combine(dir, "mine.txt");
+            string target = Path.Join(dir, "mine.txt");
             PjAbout? w = null;
             w = Window(dir, suggested =>
             {
@@ -179,7 +179,7 @@ public sealed class PjAboutSupportReportTests
         try
         {
             PlaceLog(dir, Log);
-            string target = Path.Combine(dir, "mine.txt");
+            string target = Path.Join(dir, "mine.txt");
             PjAbout w = Window(dir, _ => target);
             Finish(w.SaveReportAsync());
             string text = File.ReadAllText(target);
@@ -213,7 +213,7 @@ public sealed class PjAboutSupportReportTests
         try
         {
             PlaceLog(dir, Log);
-            string target = Path.Combine(dir, "mine.txt");
+            string target = Path.Join(dir, "mine.txt");
             PjAbout w = Window(dir, _ => target);
             Finish(w.SaveReportAsync());
             byte[] bytes = File.ReadAllBytes(target);
@@ -231,7 +231,7 @@ public sealed class PjAboutSupportReportTests
         string dir = NewFolder();
         try
         {
-            string target = Path.Combine(dir, "mine.txt");
+            string target = Path.Join(dir, "mine.txt");
             PjAbout w = Window(dir, _ => target);
             Finish(w.SaveReportAsync());
             string version = PjAbout.VersionOf(typeof(PjAbout).Assembly);
@@ -278,7 +278,7 @@ public sealed class PjAboutSupportReportTests
         try
         {
             PlaceLog(dir, Log);
-            string target = Path.Combine(dir, "mine.txt");
+            string target = Path.Join(dir, "mine.txt");
             PjAbout w = Window(dir, _ => target, logsOff: true);
             Finish(w.SaveReportAsync());
             Assert.True(File.Exists(target));
@@ -295,7 +295,7 @@ public sealed class PjAboutSupportReportTests
         try
         {
             PlaceLog(dir, Log);
-            string target = Path.Combine(dir, "mine.txt");
+            string target = Path.Join(dir, "mine.txt");
             PjAbout w = Window(dir, _ => target);
             w.LogCheck = null;   // the real one
             Finish(w.SaveReportAsync());
@@ -340,7 +340,7 @@ public sealed class PjAboutSupportReportTests
         try
         {
             if (result != "nothing to save") { PlaceLog(dir, Log); }
-            PjAbout w = Window(dir, _ => result == "saved" ? Path.Combine(dir, "mine.txt") : Path.Combine(dir, "no-such-folder", "mine.txt"), logsOff: result == "nothing to save");
+            PjAbout w = Window(dir, _ => result == "saved" ? Path.Join(dir, "mine.txt") : Path.Join(dir, "no-such-folder", "mine.txt"), logsOff: result == "nothing to save");
             Looks.ShowOutOfSight(w);
             List<string> order = [];
             w.AReport.IsEnabledChanged += (_, _) => { if (w.AReport.IsEnabled) { order.Add("the button is back"); } };
@@ -362,7 +362,7 @@ public sealed class PjAboutSupportReportTests
         try
         {
             PlaceLog(dir, Log);
-            PjAbout w = Window(dir, _ => Path.Combine(dir, "no-such-folder", "mine.txt"));
+            PjAbout w = Window(dir, _ => Path.Join(dir, "no-such-folder", "mine.txt"));
             Finish(w.SaveReportAsync());
             Assert.Equal("The log file could not be saved there. Try another folder.", w.AReportState.Text);
             Assert.True(w.AReport.IsEnabled);
@@ -435,7 +435,7 @@ public sealed class PjAboutSupportReportTests
         try
         {
             PlaceLog(dir, Log + @"C:\Users\<you>\Documents\secret.txt on DESKTOP-ALICE at 192.168.1.5:8080 S-1-5-21-111-222-333-1001" + "\n");
-            string target = Path.Combine(dir, "mine.txt");
+            string target = Path.Join(dir, "mine.txt");
             PjAbout w = Window(dir, _ => target);
             Finish(w.SaveReportAsync());
             string text = File.ReadAllText(target);
@@ -453,7 +453,7 @@ public sealed class PjAboutSupportReportTests
         try
         {
             PlaceLog(dir, Log);
-            string target = Path.Combine(dir, "pressed.txt");
+            string target = Path.Join(dir, "pressed.txt");
             PjAbout w = Window(dir, _ => target);
             // the name is the label that is on the button (a voice command says what it sees), the help text says what it does and that nothing is sent
             Assert.Equal("Save a log file", w.AReport.Content);

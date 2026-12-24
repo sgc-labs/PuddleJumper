@@ -12,7 +12,7 @@ namespace PuddleJumper.App.Tests;
 /// <summary>What <c>tools\PjPack</c> checks before it builds, and the commands it gives .NET's command line.</summary>
 public sealed class PjPackPlanTests : IDisposable
 {
-    private readonly string _scratch = Path.Combine(Repo.Root, ".pack-test-" + Guid.NewGuid().ToString("N")[..8]);   // its own folder: a shared parent was deleted by one class while another made its folder in it
+    private readonly string _scratch = Path.Join(Repo.Root, ".pack-test-" + Guid.NewGuid().ToString("N")[..8]);   // its own folder: a shared parent was deleted by one class while another made its folder in it
 
     public PjPackPlanTests() => Directory.CreateDirectory(_scratch);
 
@@ -23,10 +23,10 @@ public sealed class PjPackPlanTests : IDisposable
 
     private PackRequest Request(string name = "good", string? version = null)
     {
-        string publish = Path.Combine(_scratch, name, "publish");
+        string publish = Path.Join(_scratch, name, "publish");
         foreach (string file in PackFacts.LayoutFiles)
         {
-            string path = Path.Combine(publish, file);
+            string path = Path.Join(publish, file);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             // a program stands in as a copy of the app's own build, which has our version information
             if (file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) { File.Copy(typeof(PuddleJumper.App.AboutWindow).Assembly.Location, path, overwrite: true); }   // two files' names can make the same folder
@@ -34,7 +34,7 @@ public sealed class PjPackPlanTests : IDisposable
             else if (file.EndsWith(".deps.json", StringComparison.Ordinal)) { File.WriteAllText(path, FakeLayout.DependencyList(file[..^".deps.json".Length])); }
             else { File.WriteAllText(path, "stand-in for " + file); }
         }
-        return new PackRequest(version ?? CurrentVersion.Number, publish, Path.Combine(_scratch, name, "releases"), Path.Combine(_scratch, name, "work"), Repo.Root);
+        return new PackRequest(version ?? CurrentVersion.Number, publish, Path.Join(_scratch, name, "releases"), Path.Join(_scratch, name, "work"), Repo.Root);
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public sealed class PjPackPlanTests : IDisposable
         Assert.Empty(PackPlan.Problems(request));
         Assert.Empty(PackPlan.RuntimeLayoutProblems(request.PublishDir));
         // Tor's country lists are allowed beside the proxy program, not required
-        foreach (string list in PackFacts.CountryListFiles) { File.WriteAllText(Path.Combine(request.PublishDir, list), "a list"); }
+        foreach (string list in PackFacts.CountryListFiles) { File.WriteAllText(Path.Join(request.PublishDir, list), "a list"); }
         Assert.Empty(PackPlan.Problems(request));
     }
 
@@ -65,10 +65,10 @@ public sealed class PjPackPlanTests : IDisposable
     {
         PackRequest request = Request("work-not-ours");
         Directory.CreateDirectory(request.WorkDir);
-        File.WriteAllText(Path.Combine(request.WorkDir, "letter.txt"), "someone's");
+        File.WriteAllText(Path.Join(request.WorkDir, "letter.txt"), "someone's");
         Assert.StartsWith("The work folder holds files this program did not make", Assert.Single(PackPlan.Problems(request)), StringComparison.Ordinal);
         Assert.Equal(PackPlan.Problems(request)[0], PackPlan.WorkDirProblem(request));   // what inspect refuses too, before it empties the read-back folder
-        File.WriteAllText(Path.Combine(request.WorkDir, PackPlan.WorkMarker), "ours");
+        File.WriteAllText(Path.Join(request.WorkDir, PackPlan.WorkMarker), "ours");
         Assert.Empty(PackPlan.Problems(request));
         Assert.Null(PackPlan.WorkDirProblem(request));
     }
@@ -78,9 +78,9 @@ public sealed class PjPackPlanTests : IDisposable
     {
         PackRequest request = Request("looked-at-again");
         Directory.CreateDirectory(request.OutputDir);
-        File.WriteAllText(Path.Combine(request.OutputDir, "something"), "made by the build");   // no matter of the publish folder's
+        File.WriteAllText(Path.Join(request.OutputDir, "something"), "made by the build");   // no matter of the publish folder's
         Assert.Empty(PackPlan.PublishProblems(request));
-        File.WriteAllText(Path.Combine(request.PublishDir, "left.pdb"), "symbols");
+        File.WriteAllText(Path.Join(request.PublishDir, "left.pdb"), "symbols");
         Assert.NotEmpty(PackPlan.PublishProblems(request));
     }
 
@@ -90,7 +90,7 @@ public sealed class PjPackPlanTests : IDisposable
         const string packed = "99.0.0";
         PackRequest request = Request("other-file-version", packed);
         string library = typeof(PuddleJumper.App.AboutWindow).Assembly.Location;
-        File.Copy(library, Path.Combine(request.PublishDir, "Sgc.Core.dll"), overwrite: true);
+        File.Copy(library, Path.Join(request.PublishDir, "Sgc.Core.dll"), overwrite: true);
         Assert.Contains($"Sgc.Core.dll has the file version {CurrentVersion.Number}.0, not {packed}.0: publish again.", PackPlan.PublishProblems(request));
     }
 
@@ -101,13 +101,13 @@ public sealed class PjPackPlanTests : IDisposable
     public void AProgramWithoutOurVersionInformationIsNotPacked(string file)
     {
         PackRequest request = Request("no-version-" + Path.GetFileNameWithoutExtension(file));
-        File.WriteAllText(Path.Combine(request.PublishDir, file), "a program with no version information");
+        File.WriteAllText(Path.Join(request.PublishDir, file), "a program with no version information");
         string noVersion = $"{file} has no version information of ours ({PackFacts.Authors}, {PackFacts.Title}, a description and a version): build it with them (#99).";
         // a program that is not part of the layout is refused for that as well
         string[] expected = file == "extra.exe" ? [FakeLayout.Stray(file), noVersion] : [noVersion];
         Assert.Equal(expected, PackPlan.Problems(request));
 
-        File.Copy(Path.Combine(Path.GetDirectoryName(typeof(PjPackPlanTests).Assembly.Location)!, "xunit.core.dll"), Path.Combine(request.PublishDir, file), overwrite: true);   // someone else's version information
+        File.Copy(Path.Combine(Path.GetDirectoryName(typeof(PjPackPlanTests).Assembly.Location)!, "xunit.core.dll"), Path.Join(request.PublishDir, file), overwrite: true);   // someone else's version information
         Assert.Equal(expected.Length, PackPlan.Problems(request).Count);
     }
 
@@ -120,7 +120,7 @@ public sealed class PjPackPlanTests : IDisposable
     {
         PackRequest request = Request("framework-dependent-" + shape);
         string settings = PackFacts.DotNetPrograms[1] + ".runtimeconfig.json";
-        File.WriteAllText(Path.Combine(request.PublishDir, settings), FakeLayout.FrameworkDependentSettings(shape == "frameworks"));
+        File.WriteAllText(Path.Join(request.PublishDir, settings), FakeLayout.FrameworkDependentSettings(shape == "frameworks"));
         Assert.Equal(
             [
                 $"{settings} does not name the .NET included beside the program (includedFrameworks, Microsoft.NETCore.App): publish self-contained, with the command in docs\\packaging-puddle-jumper.md.",
@@ -136,7 +136,7 @@ public sealed class PjPackPlanTests : IDisposable
     {
         PackRequest request = Request("hooks-" + (value?.Trim('"') ?? "unset") + (value?.StartsWith('"') == true ? "-text" : string.Empty));
         string settings = PackFacts.DotNetPrograms[0] + ".runtimeconfig.json";
-        File.WriteAllText(Path.Combine(request.PublishDir, settings), FakeLayout.SelfContainedSettings(value));
+        File.WriteAllText(Path.Join(request.PublishDir, settings), FakeLayout.SelfContainedSettings(value));
         Assert.Equal(
             $"{settings} does not turn startup hooks off (System.StartupHookProvider.IsSupported false): DOTNET_STARTUP_HOOKS could load a library into the program before its own code.",
             Assert.Single(PackPlan.Problems(request)));
@@ -147,13 +147,13 @@ public sealed class PjPackPlanTests : IDisposable
     {
         PackRequest request = Request("not-json");
         string settings = PackFacts.DotNetPrograms[0] + ".runtimeconfig.json", list = PackFacts.DotNetPrograms[1] + ".deps.json";
-        File.WriteAllText(Path.Combine(request.PublishDir, settings), "{ not json");
-        File.WriteAllText(Path.Combine(request.PublishDir, list), "{}");
+        File.WriteAllText(Path.Join(request.PublishDir, settings), "{ not json");
+        File.WriteAllText(Path.Join(request.PublishDir, list), "{}");
         IReadOnlyList<string> problems = PackPlan.Problems(request);
         Assert.Equal(2, problems.Count);
         Assert.StartsWith(settings + " is not a runtime settings file .NET can read: ", problems[0], StringComparison.Ordinal);
         Assert.Equal(list + " is not a dependency list .NET can read: it has no targets.", problems[1]);
-        File.WriteAllText(Path.Combine(request.PublishDir, settings), "{}");
+        File.WriteAllText(Path.Join(request.PublishDir, settings), "{}");
         Assert.Contains(settings + " has no runtimeOptions: it is not the runtime settings a release publish writes.", PackPlan.Problems(request));
     }
 
@@ -161,7 +161,7 @@ public sealed class PjPackPlanTests : IDisposable
     public void AMissingRuntimeFileIsSaidOnceAndRefused()
     {
         PackRequest request = Request("no-coreclr");
-        File.Delete(Path.Combine(request.PublishDir, "coreclr.dll"));
+        File.Delete(Path.Join(request.PublishDir, "coreclr.dll"));
         // once, though both dependency lists name it too
         Assert.Equal("The publish folder has no coreclr.dll.", Assert.Single(PackPlan.Problems(request)));
     }
@@ -171,12 +171,12 @@ public sealed class PjPackPlanTests : IDisposable
     {
         PackRequest request = Request("named-missing");
         string list = PackFacts.DotNetPrograms[0] + ".deps.json";
-        File.WriteAllText(Path.Combine(request.PublishDir, list), FakeLayout.DependencyList(PackFacts.DotNetPrograms[0], "System.Runtime.dll", "Microsoft.Win32.Primitives.dll"));
+        File.WriteAllText(Path.Join(request.PublishDir, list), FakeLayout.DependencyList(PackFacts.DotNetPrograms[0], "System.Runtime.dll", "Microsoft.Win32.Primitives.dll"));
         Assert.Equal(
             $"{list} names files the publish folder does not have, which the program would look for elsewhere: Microsoft.Win32.Primitives.dll, System.Runtime.dll. Publish again into an emptied folder.",
             Assert.Single(PackPlan.Problems(request)));
         // a long list is cut short
-        File.WriteAllText(Path.Combine(request.PublishDir, list), FakeLayout.DependencyList(PackFacts.DotNetPrograms[0], [.. Enumerable.Range(10, 15).Select(n => $"Lib{n}.dll")]));
+        File.WriteAllText(Path.Join(request.PublishDir, list), FakeLayout.DependencyList(PackFacts.DotNetPrograms[0], [.. Enumerable.Range(10, 15).Select(n => $"Lib{n}.dll")]));
         Assert.EndsWith(": Lib10.dll, Lib11.dll, Lib12.dll, Lib13.dll, Lib14.dll, Lib15.dll, Lib16.dll, Lib17.dll, Lib18.dll, Lib19.dll and 5 more. Publish again into an emptied folder.", Assert.Single(PackPlan.Problems(request)), StringComparison.Ordinal);
     }
 
@@ -187,22 +187,22 @@ public sealed class PjPackPlanTests : IDisposable
     [Fact]
     public void AResourcesFileBelongsInItsCultureFolder()
     {
-        Assert.Equal(Path.Combine("de", "PresentationCore.resources.dll"), PackPlan.InCultureFolder("lib/net11.0/de/PresentationCore.resources.dll"));
+        Assert.Equal(Path.Join("de", "PresentationCore.resources.dll"), PackPlan.InCultureFolder("lib/net11.0/de/PresentationCore.resources.dll"));
         Assert.Equal("Loose.resources.dll", PackPlan.InCultureFolder("Loose.resources.dll"));
 
         PackRequest request = Request("resources");
         string list = PackFacts.DotNetPrograms[0] + ".deps.json";
-        File.WriteAllText(Path.Combine(request.PublishDir, list), FakeLayout.DependencyList(PackFacts.DotNetPrograms[0])
+        File.WriteAllText(Path.Join(request.PublishDir, list), FakeLayout.DependencyList(PackFacts.DotNetPrograms[0])
             .Replace("\"native\": {", "\"resources\": { \"lib/net11.0/de/PresentationCore.resources.dll\": { \"locale\": \"de\" } }, \"native\": {", StringComparison.Ordinal));
         Assert.Equal(
             $"{list} names files the publish folder does not have, which the program would look for elsewhere: {Path.Combine("de", "PresentationCore.resources.dll")}. Publish again into an emptied folder.",
             Assert.Single(PackPlan.Problems(request)));
-        string resources = Path.Combine(request.PublishDir, "de", "PresentationCore.resources.dll");
+        string resources = Path.Join(request.PublishDir, "de", "PresentationCore.resources.dll");
         Directory.CreateDirectory(Path.GetDirectoryName(resources)!);
         File.WriteAllText(resources, "German");
         Assert.Empty(PackPlan.Problems(request));
         // flat beside the program instead, it is not where the host looks, and is left over
-        File.Move(resources, Path.Combine(request.PublishDir, "PresentationCore.resources.dll"));
+        File.Move(resources, Path.Join(request.PublishDir, "PresentationCore.resources.dll"));
         Assert.Contains(FakeLayout.Stray("PresentationCore.resources.dll"), PackPlan.Problems(request));
     }
 
@@ -215,7 +215,7 @@ public sealed class PjPackPlanTests : IDisposable
     public void ALeftoverFileOrFolderIsRefused(string file, string said)
     {
         PackRequest request = Request("stray-" + Path.GetFileName(file));
-        string path = Path.Combine(request.PublishDir, file);
+        string path = Path.Join(request.PublishDir, file);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, "left from an earlier publish");
         Assert.Equal(FakeLayout.Stray(said), Assert.Single(PackPlan.Problems(request)));
@@ -225,7 +225,7 @@ public sealed class PjPackPlanTests : IDisposable
     public void TheCrashDumpProgramIsRefusedAndSaysWhatItIs()
     {
         PackRequest request = Request("createdump");
-        File.Copy(typeof(PuddleJumper.App.AboutWindow).Assembly.Location, Path.Combine(request.PublishDir, PackFacts.CreateDumpExe));
+        File.Copy(typeof(PuddleJumper.App.AboutWindow).Assembly.Location, Path.Join(request.PublishDir, PackFacts.CreateDumpExe));
         IReadOnlyList<string> problems = PackPlan.Problems(request);
         Assert.Contains($"{PackFacts.CreateDumpExe} must not be in the layout: it is {PackFacts.CreateDumpIs}.", problems);
         Assert.Contains("crash dump", PackFacts.CreateDumpIs, StringComparison.Ordinal);
@@ -328,7 +328,7 @@ public sealed class PjPackPlanTests : IDisposable
         foreach (string file in PackFacts.LayoutFiles)
         {
             PackRequest request = Request("missing-" + Path.GetFileNameWithoutExtension(file));
-            File.Delete(Path.Combine(request.PublishDir, file));
+            File.Delete(Path.Join(request.PublishDir, file));
             Assert.Contains(PackPlan.Problems(request), p => p.Contains(file, StringComparison.Ordinal));
         }
     }
@@ -342,7 +342,7 @@ public sealed class PjPackPlanTests : IDisposable
     public void SymbolsScriptsAndInstallerProgramsAreNotInTheLayout(string name)
     {
         PackRequest request = Request("forbidden-" + name);
-        File.WriteAllText(Path.Combine(request.PublishDir, name), "x");
+        File.WriteAllText(Path.Join(request.PublishDir, name), "x");
         Assert.Contains(PackPlan.Problems(request), p => p.Contains(name, StringComparison.Ordinal));
     }
 
@@ -350,9 +350,9 @@ public sealed class PjPackPlanTests : IDisposable
     public void ALinkInTheLayoutIsRefused()
     {
         PackRequest request = Request("link");
-        string target = Path.Combine(_scratch, "link-target");
+        string target = Path.Join(_scratch, "link-target");
         Directory.CreateDirectory(target);
-        string link = Path.Combine(request.PublishDir, "snowflake", "junction");
+        string link = Path.Join(request.PublishDir, "snowflake", "junction");
         using Process mk = Process.Start(new ProcessStartInfo("cmd.exe") { UseShellExecute = false, CreateNoWindow = true, ArgumentList = { "/c", "mklink", "/J", link, target }, RedirectStandardOutput = true })!;
         mk.WaitForExit();
         Assert.True(Directory.Exists(link), "the test could not make a junction");
@@ -365,14 +365,14 @@ public sealed class PjPackPlanTests : IDisposable
     {
         PackRequest request = Request("old-releases");
         Directory.CreateDirectory(request.OutputDir);
-        File.WriteAllText(Path.Combine(request.OutputDir, "PuddleJumper-0.8.0-full.nupkg"), "an older release");
+        File.WriteAllText(Path.Join(request.OutputDir, "PuddleJumper-0.8.0-full.nupkg"), "an older release");
         Assert.Contains(PackPlan.Problems(request), p => p.Contains("not empty", StringComparison.Ordinal));
     }
 
     [Fact]
     public void AMissingPublishFolderIsSaidPlainly()
     {
-        PackRequest request = Request("no-publish") with { PublishDir = Path.Combine(_scratch, "nothing-here") };
+        PackRequest request = Request("no-publish") with { PublishDir = Path.Join(_scratch, "nothing-here") };
         Assert.Contains(PackPlan.Problems(request), p => p.Contains("publish folder is not there", StringComparison.Ordinal));
     }
 
@@ -381,7 +381,7 @@ public sealed class PjPackPlanTests : IDisposable
     {
         PackRequest request = Request("work-apart");
         Assert.Contains(PackPlan.Problems(request with { WorkDir = request.OutputDir }), p => p.Contains("work folder", StringComparison.Ordinal));
-        Assert.Contains(PackPlan.Problems(request with { WorkDir = Path.Combine(request.PublishDir, "work") }), p => p.Contains("work folder", StringComparison.Ordinal));
+        Assert.Contains(PackPlan.Problems(request with { WorkDir = Path.Join(request.PublishDir, "work") }), p => p.Contains("work folder", StringComparison.Ordinal));
         Assert.Contains(PackPlan.Problems(request with { WorkDir = Path.GetDirectoryName(request.PublishDir)! }), p => p.Contains("work folder", StringComparison.Ordinal));
         Assert.DoesNotContain(PackPlan.Problems(request), p => p.Contains("work folder", StringComparison.Ordinal));
     }
@@ -396,20 +396,20 @@ public sealed class PjPackPlanTests : IDisposable
         static string Property(IReadOnlyList<string> args, string name) => args.Single(a => a.StartsWith("-p:" + name + "=", StringComparison.Ordinal))[(name.Length + 4)..];
 
         IReadOnlyList<string> msi = steps[0].Arguments, window = steps[1].Arguments, setup = steps[2].Arguments;
-        Assert.Equal(["build", Path.Combine(Repo.Root, PackFacts.PackageProject)], msi.Take(2));
+        Assert.Equal(["build", Path.Join(Repo.Root, PackFacts.PackageProject)], msi.Take(2));
         Assert.Equal("0.9.0", Property(msi, "PjVersion"));
         Assert.Equal(request.PublishDir, Property(msi, "PjPublish"));
         Assert.Equal(PackPlan.MsiDir(request), Value(msi, "-o"));
 
-        Assert.Equal(["publish", Path.Combine(Repo.Root, PackFacts.SetupWindowProject)], window.Take(2));
+        Assert.Equal(["publish", Path.Join(Repo.Root, PackFacts.SetupWindowProject)], window.Take(2));
         Assert.Equal("0.9.0", Property(window, "PjVersion"));
         Assert.Equal("true", Property(window, "ReleasePublish"));   // published for an installer: no symbols (Directory.Build.props)
         Assert.Equal("net48", Value(window, "-f"));   // the .NET Framework 4.8 build, which Windows has built in, so the setup program carries no .NET
         Assert.Equal(PackPlan.SetupWindowDir(request), Value(window, "-o"));
 
-        Assert.Equal(["build", Path.Combine(Repo.Root, PackFacts.BundleProject)], setup.Take(2));
+        Assert.Equal(["build", Path.Join(Repo.Root, PackFacts.BundleProject)], setup.Take(2));
         Assert.Equal("0.9.0", Property(setup, "PjVersion"));
-        Assert.Equal(Path.Combine(PackPlan.MsiDir(request), PackFacts.MsiName("0.9.0")), Property(setup, "PjMsi"));   // the MSI the first step made
+        Assert.Equal(Path.Join(PackPlan.MsiDir(request), PackFacts.MsiName("0.9.0")), Property(setup, "PjMsi"));   // the MSI the first step made
         Assert.Equal(PackPlan.SetupWindowDir(request), Property(setup, "PjSetup"));   // the window the second step made
         Assert.Equal(PackPlan.BundleDir(request), Value(setup, "-o"));
 
@@ -517,11 +517,11 @@ public sealed class PjPackPlanTests : IDisposable
     [Fact]
     public void WixIsFoundInNuGetsFolderAndReadsSetupBackWithEula()
     {
-        string home = Path.Combine(_scratch, "home"), mine = Path.Combine(_scratch, "packages");
-        string expected = Path.Combine(home, ".nuget", "packages", "wixtoolset.sdk", PackFacts.WixVersion, "tools", "net472", "x64", "wix.exe");
+        string home = Path.Join(_scratch, "home"), mine = Path.Join(_scratch, "packages");
+        string expected = Path.Join(home, ".nuget", "packages", "wixtoolset.sdk", PackFacts.WixVersion, "tools", "net472", "x64", "wix.exe");
         Assert.Equal(expected, WixTool.Find(null, home, p => p == expected));
         Assert.Equal(expected, WixTool.Find("", home, p => p == expected));
-        string set = Path.Combine(mine, "wixtoolset.sdk", PackFacts.WixVersion, "tools", "net472", "x64", "wix.exe");
+        string set = Path.Join(mine, "wixtoolset.sdk", PackFacts.WixVersion, "tools", "net472", "x64", "wix.exe");
         Assert.Equal(set, WixTool.Find(mine, home, p => p == set));   // NUGET_PACKAGES, when set, is where NuGet keeps them
         Assert.Null(WixTool.Find(null, home, _ => false));
         Assert.Equal(["burn", "extract", @"C:\r\PuddleJumperSetup-0.9.0.exe", "-o", @"C:\w", "-oba", @"C:\w\ba", "-acceptEula", "wix7"], WixTool.ReadBackArguments(@"C:\r\PuddleJumperSetup-0.9.0.exe", @"C:\w"));
@@ -724,7 +724,7 @@ internal sealed class FakeMsi : IMsiTables
 /// <summary>What <c>tools\PjPack</c> reads back from a built setup program, without installing it.</summary>
 public sealed class PjReleaseInspectorTests : IDisposable
 {
-    private readonly string _scratch = Path.Combine(Repo.Root, ".pack-test-" + Guid.NewGuid().ToString("N")[..8]);
+    private readonly string _scratch = Path.Join(Repo.Root, ".pack-test-" + Guid.NewGuid().ToString("N")[..8]);
     private static readonly XNamespace B = "http://wixtoolset.org/schemas/v4/2008/Burn";
 
     public PjReleaseInspectorTests() => Directory.CreateDirectory(_scratch);
@@ -1199,11 +1199,11 @@ public sealed class PjReleaseInspectorTests : IDisposable
     private (string Release, string ReadBack) Folders(string name, bool setup = true, string? version = null, string? extra = null)
     {
         version ??= CurrentVersion.Number;
-        string release = Path.Combine(_scratch, name, "releases"), readBack = Path.Combine(_scratch, name, "read-back");
+        string release = Path.Join(_scratch, name, "releases"), readBack = Path.Join(_scratch, name, "read-back");
         Directory.CreateDirectory(release);
         // the stand-in carries our version information: a copy of the app's own build, whose version is the repository's
-        if (setup) { File.Copy(typeof(PuddleJumper.App.AboutWindow).Assembly.Location, Path.Combine(release, PackFacts.SetupName(version))); }
-        if (extra is not null) { File.WriteAllText(Path.Combine(release, extra), "x"); }
+        if (setup) { File.Copy(typeof(PuddleJumper.App.AboutWindow).Assembly.Location, Path.Join(release, PackFacts.SetupName(version))); }
+        if (extra is not null) { File.WriteAllText(Path.Join(release, extra), "x"); }
         return (release, readBack);
     }
 
@@ -1211,12 +1211,12 @@ public sealed class PjReleaseInspectorTests : IDisposable
     private static Func<string, string, string?> ReadBackAs(XDocument manifest, string? version = null, bool window = true, bool msi = true) => (_, into) =>
     {
         version ??= CurrentVersion.Number;
-        string ba = Path.Combine(into, ReleaseInspector.ReadBackWindowFolder), container = Path.Combine(into, ReleaseInspector.ReadBackPackageFolder);
+        string ba = Path.Join(into, ReleaseInspector.ReadBackWindowFolder), container = Path.Join(into, ReleaseInspector.ReadBackPackageFolder);
         Directory.CreateDirectory(ba);
         Directory.CreateDirectory(container);
-        manifest.Save(Path.Combine(ba, "manifest.xml"));
+        manifest.Save(Path.Join(ba, "manifest.xml"));
         if (window) { CopyRealWindow(ba); }
-        if (msi) { File.WriteAllText(Path.Combine(container, PackFacts.MsiName(version)), "an MSI"); }
+        if (msi) { File.WriteAllText(Path.Join(container, PackFacts.MsiName(version)), "an MSI"); }
         return null;
     };
 
@@ -1225,7 +1225,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     {
         string from = Path.GetDirectoryName(BuiltOutput.Find(Repo.File("src/PuddleJumper.Setup/bin"), PackFacts.SetupWindow, "net48"))!;   // this configuration's, not a publish folder's
         Directory.CreateDirectory(into);
-        foreach (string file in ReleaseInspector.SetupWindowFiles) { File.Copy(Path.Combine(from, file), Path.Combine(into, file), overwrite: true); }
+        foreach (string file in ReleaseInspector.SetupWindowFiles) { File.Copy(Path.Join(from, file), Path.Join(into, file), overwrite: true); }
     }
 
     /// <summary>
@@ -1236,7 +1236,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     [Fact]
     public void SetupWindowIsFourEightWithFilesConfigAndManifest()
     {
-        string folder = Path.Combine(_scratch, "window");
+        string folder = Path.Join(_scratch, "window");
         List<string> Check()
         {
             List<string> problems = [];
@@ -1247,44 +1247,44 @@ public sealed class PjReleaseInspectorTests : IDisposable
         {
             if (Directory.Exists(folder)) { Directory.Delete(folder, recursive: true); }
             CopyRealWindow(folder);
-            foreach (string burn in ReleaseInspector.BurnFiles) { File.WriteAllText(Path.Combine(folder, burn), "Burn's"); }
+            foreach (string burn in ReleaseInspector.BurnFiles) { File.WriteAllText(Path.Join(folder, burn), "Burn's"); }
         }
 
         Fresh();
         Assert.Empty(Check());
-        string manifest = PackPlan.ManifestOf(Path.Combine(folder, PackFacts.SetupWindow));
+        string manifest = PackPlan.ManifestOf(Path.Join(folder, PackFacts.SetupWindow));
         Assert.StartsWith("<?xml", manifest.TrimStart('\uFEFF'), StringComparison.Ordinal);   // the manifest itself, whole
         Assert.EndsWith("</assembly>", manifest.TrimEnd('\0', '\r', '\n', ' '), StringComparison.Ordinal);
 
-        File.Delete(Path.Combine(folder, "mbanative.dll"));
+        File.Delete(Path.Join(folder, "mbanative.dll"));
         Assert.Contains(Check(), p => p.Contains("is missing mbanative.dll", StringComparison.Ordinal));
 
         Fresh();
-        File.WriteAllText(Path.Combine(folder, "System.Runtime.dll"), "a copy of .NET");
+        File.WriteAllText(Path.Join(folder, "System.Runtime.dll"), "a copy of .NET");
         Assert.Contains(Check(), p => p.Contains("does not run with: System.Runtime.dll", StringComparison.Ordinal));
 
         // the shipped .config names .NET Framework 4 and no sku (sgc-shared's src\Sgc.SetupProgram.props); one with a sku, even 4.8's, is a problem
-        SetupProgramConfig.AssertNamesDotNetFramework4AndNoSku(Path.Combine(folder, PackFacts.SetupWindow + ".config"));
+        SetupProgramConfig.AssertNamesDotNetFramework4AndNoSku(Path.Join(folder, PackFacts.SetupWindow + ".config"));
         foreach (string sku in new[] { ".NETFramework,Version=v4.8", ".NETFramework,Version=v4.7.2" })
         {
             Fresh();
-            File.WriteAllText(Path.Combine(folder, PackFacts.SetupWindow + ".config"),
+            File.WriteAllText(Path.Join(folder, PackFacts.SetupWindow + ".config"),
                 $"<configuration><startup><supportedRuntime version=\"v4.0\" sku=\"{sku}\" /></startup></configuration>");
             List<string> withSku = Check();
             Assert.Contains(withSku, p => p.Contains($"names the sku '{sku}'", StringComparison.Ordinal));
             Assert.DoesNotContain(withSku, p => p.Contains("does not name one supportedRuntime", StringComparison.Ordinal));
         }
         Fresh();
-        File.WriteAllText(Path.Combine(folder, PackFacts.SetupWindow + ".config"),
+        File.WriteAllText(Path.Join(folder, PackFacts.SetupWindow + ".config"),
             "<configuration><startup><supportedRuntime version=\"v2.0.50727\" /></startup></configuration>");
         Assert.Contains(Check(), p => p.Contains("does not name one supportedRuntime, .NET Framework 4 (v4.0)", StringComparison.Ordinal));
         Fresh();
-        File.WriteAllText(Path.Combine(folder, PackFacts.SetupWindow + ".config"),
+        File.WriteAllText(Path.Join(folder, PackFacts.SetupWindow + ".config"),
             "<configuration><startup><supportedRuntime version=\"v4.0\" /><supportedRuntime version=\"v4.0\" /></startup></configuration>");
         Assert.Contains(Check(), p => p.Contains("does not name one supportedRuntime", StringComparison.Ordinal));
         // a second startup element is read too: its sku is not hidden behind a first one that is right
         Fresh();
-        File.WriteAllText(Path.Combine(folder, PackFacts.SetupWindow + ".config"),
+        File.WriteAllText(Path.Join(folder, PackFacts.SetupWindow + ".config"),
             "<configuration><startup><supportedRuntime version=\"v4.0\" /></startup>" +
             "<startup><supportedRuntime version=\"v4.0\" sku=\".NETFramework,Version=v4.8\" /></startup></configuration>");
         List<string> twoStartups = Check();
@@ -1292,18 +1292,18 @@ public sealed class PjReleaseInspectorTests : IDisposable
         Assert.Contains(twoStartups, p => p.Contains("does not name one supportedRuntime", StringComparison.Ordinal));
         // and the root must be a configuration: the same startup under another root is not one Windows reads
         Fresh();
-        File.WriteAllText(Path.Combine(folder, PackFacts.SetupWindow + ".config"),
+        File.WriteAllText(Path.Join(folder, PackFacts.SetupWindow + ".config"),
             "<settings><startup><supportedRuntime version=\"v4.0\" /></startup></settings>");
         Assert.Contains(Check(), p => p.Contains(".config is not a configuration", StringComparison.Ordinal));
 
         Fresh();
-        File.Copy(typeof(PuddleJumper.App.AboutWindow).Assembly.Location, Path.Combine(folder, PackFacts.SetupWindow), overwrite: true);
+        File.Copy(typeof(PuddleJumper.App.AboutWindow).Assembly.Location, Path.Join(folder, PackFacts.SetupWindow), overwrite: true);
         Assert.Contains(Check(), p => p.Contains("is built for '.NETCoreApp", StringComparison.Ordinal));
 
         // a 4.8 build without the window's manifest: the family's setup library in the window's place, 4.8 and with no manifest of its own
         Fresh();
-        File.Copy(Path.Combine(folder, "Sgc.Setup.dll"), Path.Combine(folder, PackFacts.SetupWindow), overwrite: true);
-        Assert.Equal(string.Empty, PackPlan.ManifestOf(Path.Combine(folder, PackFacts.SetupWindow)));
+        File.Copy(Path.Join(folder, "Sgc.Setup.dll"), Path.Join(folder, PackFacts.SetupWindow), overwrite: true);
+        Assert.Equal(string.Empty, PackPlan.ManifestOf(Path.Join(folder, PackFacts.SetupWindow)));
         List<string> bare = Check();
         Assert.DoesNotContain(bare, p => p.Contains("is built for", StringComparison.Ordinal));
         Assert.Contains(bare, p => p.Contains("manifest does not name Windows 10", StringComparison.Ordinal));
@@ -1311,12 +1311,12 @@ public sealed class PjReleaseInspectorTests : IDisposable
 
         // a .config that is not XML, and a window cut short: each is a problem in the list, not an exception that stops the inspection
         Fresh();
-        File.WriteAllText(Path.Combine(folder, PackFacts.SetupWindow + ".config"), "<configuration><startup>");
+        File.WriteAllText(Path.Join(folder, PackFacts.SetupWindow + ".config"), "<configuration><startup>");
         List<string> broken = Check();
         Assert.Contains(broken, p => p.Contains(".config is not XML Windows can read", StringComparison.Ordinal));
         Assert.Contains(broken, p => p.Contains("does not name one supportedRuntime", StringComparison.Ordinal));
         Fresh();
-        string exe = Path.Combine(folder, PackFacts.SetupWindow);
+        string exe = Path.Join(folder, PackFacts.SetupWindow);
         File.WriteAllBytes(exe, File.ReadAllBytes(exe)[..512]);   // the DOS and PE headers' start, and nothing after
         Assert.Equal(string.Empty, PackPlan.TargetFrameworkOf(exe));
         Assert.Equal(string.Empty, PackPlan.ManifestOf(exe));
@@ -1357,7 +1357,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     public void ExtraProbingPathsAreAProblem()
     {
         Directory.CreateDirectory(_scratch);
-        string settings = Path.Combine(_scratch, "Probe.runtimeconfig.json");
+        string settings = Path.Join(_scratch, "Probe.runtimeconfig.json");
         const string Good = """{ "runtimeOptions": { "includedFrameworks": [ { "name": "Microsoft.NETCore.App", "version": "11.0.0" } ], "configProperties": { "System.StartupHookProvider.IsSupported": false } } }""";
         File.WriteAllText(settings, Good);
         Assert.Empty(PackPlan.RuntimeSettingsProblems(settings));
@@ -1373,17 +1373,17 @@ public sealed class PjReleaseInspectorTests : IDisposable
     [InlineData(".")]
     public void InspectNeverDeletesTheReleaseItReads(string release)
     {
-        string root = Path.Combine(_scratch, "inspect-" + Guid.NewGuid().ToString("N")), work = Path.Combine(root, "work"), folder = Path.GetFullPath(Path.Combine(root, release));
+        string root = Path.Join(_scratch, "inspect-" + Guid.NewGuid().ToString("N")), work = Path.Join(root, "work"), folder = Path.GetFullPath(Path.Join(root, release));
         Directory.CreateDirectory(folder);
         Directory.CreateDirectory(work);
-        File.WriteAllText(Path.Combine(work, PackPlan.WorkMarker), "a work folder this program made");
+        File.WriteAllText(Path.Join(work, PackPlan.WorkMarker), "a work folder this program made");
         AssertInspectLeavesAlone(folder, work, folder);
     }
 
     /// <summary>Asks for the release in <paramref name="folder"/>, by the name <paramref name="asked"/>, to be inspected: refused, with nothing in it deleted or added.</summary>
     private static void AssertInspectLeavesAlone(string folder, string work, string asked)
     {
-        string setup = Path.Combine(folder, PackFacts.SetupName(CurrentVersion.Number)), beside = Path.Combine(folder, "SHA256SUMS.txt");
+        string setup = Path.Join(folder, PackFacts.SetupName(CurrentVersion.Number)), beside = Path.Join(folder, "SHA256SUMS.txt");
         File.WriteAllText(setup, "the release");
         File.WriteAllText(beside, "its list");
         string[] before = [.. Directory.EnumerateFileSystemEntries(folder, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)];
@@ -1397,28 +1397,28 @@ public sealed class PjReleaseInspectorTests : IDisposable
     [Fact]
     public void InspectTellsOneFolderUnderTwoNames()
     {
-        string root = Path.Combine(_scratch, "two-names"), work = Path.Combine(root, "work"), readBack = Path.Combine(work, "read-back"), release = Path.Combine(root, "release"), toReadBack = Path.Combine(root, "to-read-back"), toRelease = Path.Combine(root, "to-release");
+        string root = Path.Join(_scratch, "two-names"), work = Path.Join(root, "work"), readBack = Path.Join(work, "read-back"), release = Path.Join(root, "release"), toReadBack = Path.Join(root, "to-read-back"), toRelease = Path.Join(root, "to-release");
         Directory.CreateDirectory(readBack);
         Directory.CreateDirectory(release);
-        File.WriteAllText(Path.Combine(work, PackPlan.WorkMarker), "a work folder this program made");
+        File.WriteAllText(Path.Join(work, PackPlan.WorkMarker), "a work folder this program made");
         Junction(toReadBack, readBack);
         Junction(toRelease, release);
         AssertInspectLeavesAlone(readBack, work, toReadBack);
         AssertInspectLeavesAlone(readBack, work, @"\\?\" + readBack);
-        AssertInspectLeavesAlone(release, Path.Combine(toRelease, "work"), release);      // a work folder not there yet, inside the release
-        AssertInspectLeavesAlone(release, @"\\?\" + Path.Combine(release, "work"), release);
+        AssertInspectLeavesAlone(release, Path.Join(toRelease, "work"), release);      // a work folder not there yet, inside the release
+        AssertInspectLeavesAlone(release, @"\\?\" + Path.Join(release, "work"), release);
         // a link inside the work folder leads out of it, and goes with it all the same
-        string inside = Path.Combine(work, "out");
+        string inside = Path.Join(work, "out");
         Junction(inside, release);
         AssertInspectLeavesAlone(release, work, inside);
         Assert.True(Directory.Exists(inside));
         // by whatever names the two are given
         Junction(inside + "-2", release);
-        string toWork = Path.Combine(root, "to-work");
+        string toWork = Path.Join(root, "to-work");
         Junction(toWork, work);
         AssertInspectLeavesAlone(release, work, @"\\?\" + inside);
         AssertInspectLeavesAlone(release, toWork, inside);
-        AssertInspectLeavesAlone(release, work, Path.Combine(toWork, "out-2"));
+        AssertInspectLeavesAlone(release, work, Path.Join(toWork, "out-2"));
         Assert.True(Directory.Exists(inside) && Directory.Exists(inside + "-2"));
         // a network name for a folder of this PC cannot be told to be that folder
         Assert.Contains("network path", Assert.Throws<IOException>(() => FinalPath.Of(@"\\localhost\" + root.Replace(':', '$'))).Message, StringComparison.Ordinal);
@@ -1428,7 +1428,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
 
         static void Junction(string link, string target)
         {
-            using System.Diagnostics.Process made = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), $"/c mklink /J \"{link}\" \"{target}\"") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!;
+            using System.Diagnostics.Process made = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Join(Environment.SystemDirectory, "cmd.exe"), $"/c mklink /J \"{link}\" \"{target}\"") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!;
             _ = made.StandardOutput.ReadToEnd();
             made.WaitForExit();
             Assert.Equal(0, made.ExitCode);
@@ -1439,7 +1439,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     [Fact]
     public void TheInspectorNeverEmptiesTheReleaseFolder()
     {
-        string root = Path.Combine(_scratch, "linked"), readBack = Path.Combine(root, "read-back"), setup = Path.Combine(readBack, PackFacts.SetupName(CurrentVersion.Number));
+        string root = Path.Join(_scratch, "linked"), readBack = Path.Join(root, "read-back"), setup = Path.Join(readBack, PackFacts.SetupName(CurrentVersion.Number));
         Directory.CreateDirectory(readBack);
         File.WriteAllText(setup, "the release");
         Inspection found = ReleaseInspector.Inspect(readBack, CurrentVersion.Number, readBack, (_, _) => throw new InvalidOperationException("not reached"), _ => FakeMsi.Real());
@@ -1462,12 +1462,12 @@ public sealed class PjReleaseInspectorTests : IDisposable
     /// <summary>A publish folder with the files given, and a stand-in for <c>msiexec /a</c> that lays the files given out as Windows Installer does.</summary>
     private (string Publish, Func<string, string, string?> TakeOut) Compared(string name, (string Path, string Text)[] published, (string Path, string Text)[] inMsi)
     {
-        string publish = Path.Combine(_scratch, name, "publish");
-        foreach ((string path, string text) in published) { Write(Path.Combine(publish, path), text); }
+        string publish = Path.Join(_scratch, name, "publish");
+        foreach ((string path, string text) in published) { Write(Path.Join(publish, path), text); }
         return (publish, (_, into) =>
         {
-            foreach ((string path, string text) in inMsi) { Write(Path.Combine(into, "PFiles64", PackFacts.FolderName, "current", path), text); }
-            File.WriteAllText(Path.Combine(into, PackFacts.MsiName(CurrentVersion.Number)), "msiexec leaves a copy of the MSI here");
+            foreach ((string path, string text) in inMsi) { Write(Path.Join(into, "PFiles64", PackFacts.FolderName, "current", path), text); }
+            File.WriteAllText(Path.Join(into, PackFacts.MsiName(CurrentVersion.Number)), "msiexec leaves a copy of the MSI here");
             return null;
         });
         static void Write(string file, string text)
@@ -1554,8 +1554,8 @@ public sealed class PjReleaseInspectorTests : IDisposable
     public void AnOldMsiInTheReadBackFolderIsIgnored()
     {
         (string release, string readBack) = Folders("stale");
-        Directory.CreateDirectory(Path.Combine(readBack, ReleaseInspector.ReadBackPackageFolder));
-        File.WriteAllText(Path.Combine(readBack, ReleaseInspector.ReadBackPackageFolder, PackFacts.MsiName(CurrentVersion.Number)), "an old MSI");
+        Directory.CreateDirectory(Path.Join(readBack, ReleaseInspector.ReadBackPackageFolder));
+        File.WriteAllText(Path.Join(readBack, ReleaseInspector.ReadBackPackageFolder, PackFacts.MsiName(CurrentVersion.Number)), "an old MSI");
         Inspection result = ReleaseInspector.Inspect(release, CurrentVersion.Number, readBack, ReadBackAs(Manifest(), msi: false), _ => FakeMsi.Real());
         Assert.Contains(result.Problems, p => p.Contains("does not carry", StringComparison.Ordinal));
     }

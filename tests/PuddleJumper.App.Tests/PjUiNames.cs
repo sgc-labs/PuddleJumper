@@ -115,7 +115,7 @@ internal static class PjUiNames
         foreach (ElevatedFixKind kind in Enum.GetValues<ElevatedFixKind>()) { Add((kind == ElevatedFixKind.OpenFirewallSettings ? ElevatedFix.FirewallSettings : new ElevatedFix(kind, "x")).ButtonText, pressed: true); }
 
         // the tray menu's entries and the main window's one action are literals in a switch: read from the source, and the test checks that they were found
-        foreach (Match m in Regex.Matches(File.ReadAllText(Path.Combine(Repo.Src("PuddleJumper.Core"), "TrayModel.cs")), @"new\(""([^""]+)"", TrayCommand\.", RegexOptions.CultureInvariant)) { Add(m.Groups[1].Value, pressed: true); }
+        foreach (Match m in Regex.Matches(File.ReadAllText(Path.Join(Repo.Src("PuddleJumper.Core"), "TrayModel.cs")), @"new\(""([^""]+)"", TrayCommand\.", RegexOptions.CultureInvariant)) { Add(m.Groups[1].Value, pressed: true); }
         return (names, buttons);
     }
 

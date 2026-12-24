@@ -56,7 +56,7 @@ public sealed class UnelevatedStartTests
     public void ElevatedStartRestartsWithSameArgsAndMarker()
     {
         FakeStarter starter = new();
-        string program = Path.Combine(Path.GetTempPath(), "PuddleJumper", "current", "PuddleJumper.App.exe");
+        string program = Path.Join(Path.GetTempPath(), "PuddleJumper", "current", "PuddleJumper.App.exe");
 
         StartOutcome outcome = UnelevatedStart.Resolve(["--tray"], new TokenFacts(Full, true), starter, program);
 
@@ -71,7 +71,7 @@ public sealed class UnelevatedStartTests
     public void AStartWithNoArgumentsGetsOnlyTheMarker()
     {
         FakeStarter starter = new();
-        _ = UnelevatedStart.Resolve([], new TokenFacts(Full, true), starter, Path.Combine(Path.GetTempPath(), "p.exe"));
+        _ = UnelevatedStart.Resolve([], new TokenFacts(Full, true), starter, Path.Join(Path.GetTempPath(), "p.exe"));
         Assert.Equal("--restarted-unelevated", Assert.Single(starter.Started).Arguments);
     }
 
@@ -79,7 +79,7 @@ public sealed class UnelevatedStartTests
     public void StillElevatedAfterRestartIsSaidNotRetried()
     {
         FakeStarter starter = new();
-        StartOutcome outcome = UnelevatedStart.Resolve(["--tray", "--Restarted-Unelevated"], new TokenFacts(Full, true), starter, Path.Combine(Path.GetTempPath(), "p.exe"));
+        StartOutcome outcome = UnelevatedStart.Resolve(["--tray", "--Restarted-Unelevated"], new TokenFacts(Full, true), starter, Path.Join(Path.GetTempPath(), "p.exe"));
         Assert.Equal(StartOutcome.SayStillElevated, outcome);
         Assert.Equal(UnelevatedStart.StillElevatedNote, UnelevatedStart.NoteFor(outcome));
         Assert.Empty(starter.Started);
@@ -88,7 +88,7 @@ public sealed class UnelevatedStartTests
     [Fact]
     public void ARestartThatFailsOrThrowsCarriesOnAndSaysSo()
     {
-        string program = Path.Combine(Path.GetTempPath(), "p.exe");
+        string program = Path.Join(Path.GetTempPath(), "p.exe");
         FakeStarter refused = new() { Result = false };
         Assert.Equal(StartOutcome.SayRestartFailed, UnelevatedStart.Resolve([], new TokenFacts(Full, true), refused, program));
         Assert.Single(refused.Started);
@@ -120,7 +120,7 @@ public sealed class UnelevatedStartTests
     public void LimitedUacOffOrUnreadTokenCarriesOn()
     {
         FakeStarter starter = new();
-        string program = Path.Combine(Path.GetTempPath(), "p.exe");
+        string program = Path.Join(Path.GetTempPath(), "p.exe");
         Assert.Equal(StartOutcome.CarryOn, UnelevatedStart.Resolve(["--tray"], new TokenFacts(Limited, false), starter, program));
         Assert.Equal(StartOutcome.CarryOn, UnelevatedStart.Resolve(["--tray"], new TokenFacts(Default, false), starter, program));
         Assert.Equal(StartOutcome.CarryOn, UnelevatedStart.Resolve(["--tray"], null, starter, program));

@@ -196,7 +196,7 @@ public sealed class RemovalTruthTests
     {
         Assert.Equal(SnowflakeProxy.RootPath, PjSetup.SharingLeftovers.Folder);
         Assert.Equal(ProxyKeptFile.Suffix, PjSetup.SharingLeftovers.KeptSuffix);
-        string above = Path.Combine(Path.GetTempPath(), "PuddleJumperTests-" + Guid.NewGuid().ToString("N")), folder = Path.Combine(above, "Snowflake"), kept = folder + ".kept";
+        string above = Path.Join(Path.GetTempPath(), "PuddleJumperTests-" + Guid.NewGuid().ToString("N")), folder = Path.Join(above, "Snowflake"), kept = folder + ".kept";
         _ = Directory.CreateDirectory(folder);
         File.WriteAllText(kept, "x");
         try
@@ -207,8 +207,8 @@ public sealed class RemovalTruthTests
             Close(new DirectoryInfo(above));
             Assert.False(Directory.Exists(folder));   // the look a program would try first, which says it is gone
             Assert.Equal([folder, kept], PjSetup.SharingLeftovers.Read(folder));
-            Assert.Empty(PjSetup.SharingLeftovers.Read(Path.Combine(above, "Other")));
-            Assert.Empty(PjSetup.SharingLeftovers.Read(Path.Combine(above, "Gone", "Snowflake")));
+            Assert.Empty(PjSetup.SharingLeftovers.Read(Path.Join(above, "Other")));
+            Assert.Empty(PjSetup.SharingLeftovers.Read(Path.Join(above, "Gone", "Snowflake")));
         }
         finally
         {

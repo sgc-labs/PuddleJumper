@@ -44,7 +44,7 @@ public sealed class DialogWindowPictureTests
         Looks.ShowOutOfSight(w);
         BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
         PictureChecks.AssertDrawnAndLegible(w, picture, $"{name}-{Scenes.Slug(mode)}-{text}");
-        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"{name}-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
+        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Join(folder, $"{name}-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
         w.Close();
     }
 
@@ -96,7 +96,7 @@ public sealed class DialogWindowPictureTests
             text.Append("- Buttons: ").Append(copy.Yes).Append(", ").Append(copy.No).Append('\n');
             if (!string.IsNullOrWhiteSpace(copy.More)) { text.Append("- Learn more: ").Append(open ? copy.More : "closed").Append('\n'); }
         }
-        if (Scenes.OutFolder is { } folder) { System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "confirm.md"), text.ToString()); }
+        if (Scenes.OutFolder is { } folder) { System.IO.File.WriteAllText(System.IO.Path.Join(folder, "confirm.md"), text.ToString()); }
     }
 
     /// <summary>A small work area (as on CI's screen): the text scrolls, the buttons stay whole below it, and what is in view is drawn with its contrast.</summary>

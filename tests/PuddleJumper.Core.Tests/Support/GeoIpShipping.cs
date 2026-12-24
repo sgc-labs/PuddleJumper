@@ -25,9 +25,9 @@ internal static partial class GeoIpShipping
     public static List<string> Problems(string root)
     {
         List<string> problems = [];
-        string dir = Path.Combine(root, "assets", "geoip");
-        bool[] there = [.. Files.Select(f => File.Exists(Path.Combine(dir, f)))];
-        string notices = Read(Path.Combine(root, "THIRD-PARTY-NOTICES.md"));
+        string dir = Path.Join(root, "assets", "geoip");
+        bool[] there = [.. Files.Select(f => File.Exists(Path.Join(dir, f)))];
+        string notices = Read(Path.Join(root, "THIRD-PARTY-NOTICES.md"));
         if (Directory.Exists(dir))
         {
             foreach (string stray in Directory.GetFiles(dir).Select(f => Path.GetFileName(f)!).Where(f => !Files.Contains(f, StringComparer.Ordinal)))
@@ -53,8 +53,8 @@ internal static partial class GeoIpShipping
 
     private static void ShippedProblems(string root, string dir, string notices, List<string> problems)
     {
-        byte[] four = File.ReadAllBytes(Path.Combine(dir, "geoip")), six = File.ReadAllBytes(Path.Combine(dir, "geoip6"));
-        GeoIpPin? pin = GeoIpManifest.Parse(File.ReadAllText(Path.Combine(dir, "SHA256SUMS")));
+        byte[] four = File.ReadAllBytes(Path.Join(dir, "geoip")), six = File.ReadAllBytes(Path.Join(dir, "geoip6"));
+        GeoIpPin? pin = GeoIpManifest.Parse(File.ReadAllText(Path.Join(dir, "SHA256SUMS")));
         if (pin is null) { problems.Add("assets\\geoip\\SHA256SUMS is not exactly the two lists' SHA-256 values"); }
         else if (pin.V4Sha256 != Sha(four) || pin.V6Sha256 != Sha(six)) { problems.Add("assets\\geoip\\SHA256SUMS does not match geoip and geoip6 as they are now: the app would refuse its own lists"); }
         if (GeoIpLists.Problem(four, v6: false) is { } badFour) { problems.Add($"geoip {badFour}"); }
@@ -64,7 +64,7 @@ internal static partial class GeoIpShipping
         DateTime? made = GeoIpLists.GeneratedOn(four);
         if (made is null || made != GeoIpLists.GeneratedOn(six)) { problems.Add("the two lists do not both say when they were made, at the same time"); }
 
-        string notice = File.ReadAllText(Path.Combine(dir, "NOTICE.txt")).Replace("\r\n", "\n", StringComparison.Ordinal);
+        string notice = File.ReadAllText(Path.Join(dir, "NOTICE.txt")).Replace("\r\n", "\n", StringComparison.Ordinal);
         string[] entries = [.. notice.Split('\n').Where(l => l.StartsWith(GeoIpNotice.EntryStart, StringComparison.Ordinal))];
         if (entries.Length != 1) { problems.Add($"NOTICE.txt has {entries.Length} entry lines, not one"); return; }
         string entry = entries[0];
@@ -80,13 +80,13 @@ internal static partial class GeoIpShipping
 
     private static void GitProblems(string root, List<string> problems)
     {
-        string ignore = Read(Path.Combine(root, ".gitignore")).Replace("\r\n", "\n", StringComparison.Ordinal);
+        string ignore = Read(Path.Join(root, ".gitignore")).Replace("\r\n", "\n", StringComparison.Ordinal);
         string[] ignoreLines = ignore.Split('\n');
         foreach (string line in new[] { "!/assets/geoip/", "/assets/geoip/*", "!/assets/geoip/geoip", "!/assets/geoip/geoip6", "!/assets/geoip/SHA256SUMS", "!/assets/geoip/NOTICE.txt", "!/tools/GeoIpExtract/", "!/tools/GeoIpExtract/**" })
         {
             if (!ignoreLines.Contains(line)) { problems.Add($".gitignore does not have the line {line}"); }
         }
-        string[] attributes = Read(Path.Combine(root, ".gitattributes")).Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        string[] attributes = Read(Path.Join(root, ".gitattributes")).Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
         foreach (string line in new[] { "assets/geoip/geoip binary", "assets/geoip/geoip6 binary" })
         {
             if (!attributes.Contains(line)) { problems.Add($".gitattributes does not have the line {line}: the lists would be changed on checkout and no longer match their hash"); }
@@ -96,21 +96,21 @@ internal static partial class GeoIpShipping
 
     private static void WiringProblems(string root, List<string> problems)
     {
-        string core = Read(Path.Combine(root, "src", "PuddleJumper.Core", "PuddleJumper.Core.csproj"));
+        string core = Read(Path.Join(root, "src", "PuddleJumper.Core", "PuddleJumper.Core.csproj"));
         if (!core.Contains(@"Include=""..\..\assets\geoip\SHA256SUMS""", StringComparison.Ordinal) || !core.Contains(@"LogicalName=""" + GeoIpManifest.ResourceName + @"""", StringComparison.Ordinal))
         {
             problems.Add($"PuddleJumper.Core.csproj does not embed assets\\geoip\\SHA256SUMS as {GeoIpManifest.ResourceName}: the build would carry no pin");
         }
         // one place owns the copy: PuddleJumper.Publish.targets, which the app's project imports; the project itself copies no list
-        string app = Read(Path.Combine(root, "src", "PuddleJumper.App", "PuddleJumper.App.csproj"));
-        string targets = Read(Path.Combine(root, "src", "PuddleJumper.Publish.targets"));
+        string app = Read(Path.Join(root, "src", "PuddleJumper.App", "PuddleJumper.App.csproj"));
+        string targets = Read(Path.Join(root, "src", "PuddleJumper.Publish.targets"));
         foreach ((string from, string to) in new[] { ("geoip", @"snowflake\geoip"), ("geoip6", @"snowflake\geoip6"), ("NOTICE.txt", @"snowflake\geoip-NOTICE.txt") })
         {
             if (!targets.Contains($@"Include=""$(_PjGeoIpDir){from}"" Link=""{to}""", StringComparison.Ordinal)) { problems.Add($"PuddleJumper.Publish.targets does not copy assets\\geoip\\{from} to {to}, where the helper looks"); }
         }
         if (!app.Contains(@"Project=""..\PuddleJumper.Publish.targets""", StringComparison.Ordinal)) { problems.Add("PuddleJumper.App.csproj does not import PuddleJumper.Publish.targets, which copies the lists"); }
         if (app.Contains(@"Link=""snowflake\geo", StringComparison.Ordinal)) { problems.Add("PuddleJumper.App.csproj copies the lists itself: PuddleJumper.Publish.targets is the one place that does"); }
-        string src = Path.Combine(root, "src");
+        string src = Path.Join(root, "src");
         if (Directory.Exists(src))
         {
             foreach (string project in Directory.GetFiles(src, "*.csproj", SearchOption.AllDirectories))

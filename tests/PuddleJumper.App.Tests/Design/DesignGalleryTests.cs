@@ -28,7 +28,7 @@ public sealed partial class DesignGalleryTests
         {
             System.Windows.Media.Imaging.BitmapSource picture = Scenes.Picture(Scenes.Host(mode, new ComponentsSheet()), mode, scale: scale);
             Assert.True(picture.PixelWidth > 100 && picture.PixelHeight > 100, "components");
-            if (Scenes.OutFolder is { } folder) { Scenes.Save(picture, System.IO.Path.Combine(folder, $"components-{Scenes.Slug(mode)}{Scenes.At(scale)}.png")); }
+            if (Scenes.OutFolder is { } folder) { Scenes.Save(picture, System.IO.Path.Join(folder, $"components-{Scenes.Slug(mode)}{Scenes.At(scale)}.png")); }
         }
     });
 

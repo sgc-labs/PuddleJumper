@@ -152,7 +152,7 @@ public sealed class PuddleJumperCraftTests
         shot.Render(v);
         PngBitmapEncoder png = new();
         png.Frames.Add(BitmapFrame.Create(shot));
-        using FileStream file = File.Create(System.IO.Path.Combine(folder, "craft-and-mark.png"));
+        using FileStream file = File.Create(System.IO.Path.Join(folder, "craft-and-mark.png"));
         png.Save(file);
     });
 }

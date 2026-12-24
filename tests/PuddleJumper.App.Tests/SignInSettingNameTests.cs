@@ -32,7 +32,7 @@ public sealed class SignInSettingNameTests
         List<string> found = [];
         foreach (string top in where)
         {
-            string full = Path.Combine(root, top);
+            string full = Path.Join(root, top);
             IEnumerable<string> files = File.Exists(full) ? [full]
                 : Directory.Exists(full) ? Directory.EnumerateFiles(full, "*", SearchOption.AllDirectories) : [];
             foreach (string file in files)

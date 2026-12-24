@@ -149,7 +149,7 @@ public sealed class SnowflakeParentFolderTests
     {
         FakePc pc = new() { Answer = "its status page does not answer" };
         FakeHomeNetworkBlocks blocks = new();
-        string exe = Path.Combine(Root, SnowflakeLayout.ExeName);
+        string exe = Path.Join(Root, SnowflakeLayout.ExeName);
         switch (left)
         {
             case "a speed limit": pc.Limits[SnowflakeProxy.SpeedLimitName(Service)] = new SpeedLimit(exe, 5_000_000); break;

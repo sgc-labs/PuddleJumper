@@ -179,10 +179,10 @@ public sealed class SharedNumbersTests
     public void TheProgramWritesTheseWords()
     {
         DirectoryInfo? d = new(AppContext.BaseDirectory);
-        while (d is not null && !File.Exists(Path.Combine(d.FullName, "PuddleJumper.sln"))) { d = d.Parent; }
-        string source = File.ReadAllText(Path.Combine(d!.FullName, "snowflake", "host", "waiting.go"));
+        while (d is not null && !File.Exists(Path.Join(d.FullName, "PuddleJumper.sln"))) { d = d.Parent; }
+        string source = File.ReadAllText(Path.Join(d!.FullName, "snowflake", "host", "waiting.go"));
         foreach (string word in new[] { "settings-reset", "totals-lost", "version=", "reason=" }) { Assert.Contains(word, source, StringComparison.Ordinal); }
-        Assert.Contains("waitingValue = \"" + SharingWaits.ValueName + "\"", File.ReadAllText(Path.Combine(d.FullName, "snowflake", "host", "summary_windows.go")), StringComparison.Ordinal);
+        Assert.Contains("waitingValue = \"" + SharingWaits.ValueName + "\"", File.ReadAllText(Path.Join(d.FullName, "snowflake", "host", "summary_windows.go")), StringComparison.Ordinal);
     }
 
     [Fact]

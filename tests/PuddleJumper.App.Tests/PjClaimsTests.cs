@@ -198,19 +198,19 @@ public sealed partial class PjClaimsTests
     {
         string root = Path.GetFullPath(Repo.File("README.md") + "/..");
         var files = new List<string> { "README.md", "PRIVACY.md", "SECURITY.md", "CHANGELOG.md" };
-        files.AddRange(Directory.EnumerateFiles(Path.Combine(root, "docs"), "*.md", SearchOption.AllDirectories)
+        files.AddRange(Directory.EnumerateFiles(Path.Join(root, "docs"), "*.md", SearchOption.AllDirectories)
             .Where(f => !f.Contains(Path.DirectorySeparatorChar + "audit" + Path.DirectorySeparatorChar, StringComparison.Ordinal))
             .Select(f => Path.GetRelativePath(root, f)));
-        files.AddRange(Directory.EnumerateFiles(Path.Combine(root, "src"), "README.md", SearchOption.AllDirectories)
+        files.AddRange(Directory.EnumerateFiles(Path.Join(root, "src"), "README.md", SearchOption.AllDirectories)
             .Where(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal) && !f.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar, StringComparison.Ordinal))
             .Select(f => Path.GetRelativePath(root, f)));
         Assert.True(files.Count > 10);
         var mixed = new System.Text.RegularExpressions.Regex(
             @"set-up|\bto setup\b|\bsetup (it|sharing|again)\b|\bset up (Puddle Jumper|the app|the installer)\b|\binstall(s|ing)? sharing\b",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
-        foreach (string file in files.Where(f => File.Exists(Path.Combine(root, f))))
+        foreach (string file in files.Where(f => File.Exists(Path.Join(root, f))))
         {
-            string text = Flat(File.ReadAllText(Path.Combine(root, file)));
+            string text = Flat(File.ReadAllText(Path.Join(root, file)));
             var hit = mixed.Match(text);
             Assert.False(hit.Success, file + ": \"" + hit.Value + "\" mixes the words for installing, setting up sharing and the setup window");
         }

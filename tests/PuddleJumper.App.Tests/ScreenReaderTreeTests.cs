@@ -128,7 +128,7 @@ public sealed partial class ScreenReaderTreeTests
         string? dir = Environment.GetEnvironmentVariable("PJ_UIA_DUMP_DIR");
         if (string.IsNullOrEmpty(dir)) { return; }
         _ = Directory.CreateDirectory(dir);
-        File.WriteAllText(Path.Combine(dir, window + "-" + kind + ".txt"), string.Join(Environment.NewLine, nodes.Select(n => n.ToString())) + Environment.NewLine, Encoding.UTF8);
+        File.WriteAllText(Path.Join(dir, window + "-" + kind + ".txt"), string.Join(Environment.NewLine, nodes.Select(n => n.ToString())) + Environment.NewLine, Encoding.UTF8);
     }
 
     // ---- what each must hold ----

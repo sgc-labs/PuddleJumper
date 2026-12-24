@@ -22,7 +22,7 @@ public sealed class SnowflakeLayoutTests
         foreach (string root in new[] { @"C:\ProgramData\SGC Labs\Snowflake", SnowflakeProxy.RootPath })
         {
             // the PC's list of proxies reads a service's command line this way (SnowflakeWindows): the whole path, not the part before the space
-            Assert.Equal(Path.Combine(root, SnowflakeLayout.ExeName), TorOnPc.SplitImagePath(SnowflakeLayout.ImagePath(root)).Exe);
+            Assert.Equal(Path.Join(root, SnowflakeLayout.ExeName), TorOnPc.SplitImagePath(SnowflakeLayout.ImagePath(root)).Exe);
         }
     }
 
