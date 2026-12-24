@@ -16,7 +16,7 @@ The words and numbers themselves are in the code, and tests hold them:
 
 ## 1. The two ideas
 
-- **Brand.** A calm, dark band sits at the top of a window. The logo's blue and orange appear once, as a thin line under it. Each window has one large statement, and everything else is quiet.
+- **Brand.** A calm band sits at the top of About, as light as the picture's sky in light mode and dark in dark mode. The logo's blue and orange appear once, as a thin line under it. Each window has one large statement, and everything else is quiet.
 - **Words.** A window shows few words. Anything that explains is behind a closed "Learn more" or an info glyph. What a person agrees to is never hidden: before the first Start sharing, the main window says who will connect and what they can see.
 
 ## 2. Brand character
@@ -26,7 +26,7 @@ Calm, capable and kind: a well made piece of infrastructure, not a toy and not a
 | Is | Is not |
 |---|---|
 | Quiet, with one clear thing to look at | Busy, with every state shouting |
-| A dark band over a light or dark page | Neon, gradients everywhere, glass |
+| A title bar in the colour of what is under it | Neon, gradients everywhere, glass |
 | Plain words a beginner knows | Jargon, "the proxy", "the service", "the host" |
 | Honest: what is shared is one click away | Consent hidden behind friendliness |
 | One slow breath while it works | Spinners, pulsing, anything that asks for attention |
@@ -71,17 +71,14 @@ Every pairing the design uses is in `BrandContrast.Pairings`, checked by `BrandT
 | `OnAccent` #FFFFFF / #0A1220 | `Accent` #1B66C9 / #4C9AF2 | primary button label | 5.54 | 6.44 | 4.5 |
 | `OnAccent` #FFFFFF / #0A1220 | `AccentHover` #1757AE / #6AADF5 | primary button label, hovered | 6.97 | 7.95 | 4.5 |
 | `OnAccent` #FFFFFF / #0A1220 | `AccentPressed` #124790 / #3C86DB | primary button label, pressed | 9.01 | 5.02 | 4.5 |
-| `HeaderText` #F2F4F6 / #F2F4F6 | `Header` #1E2227 / #1E2227 | the name in the brand header, and its links | 14.50 | 14.50 | 4.5 |
-| `HeaderMuted` #A3A9AF / #A3A9AF | `Header` #1E2227 / #1E2227 | the edged header button's edge and the line under the version, on the band | 6.74 | 6.74 | 4.5 |
-| `HeaderText` #F2F4F6 / #F2F4F6 | `HeaderHover` #2B3037 / #2B3037 | a header link, hovered | 12.05 | 12.05 | 4.5 |
-| `HeaderText` #F2F4F6 / #F2F4F6 | `HeaderPressed` #383E47 / #383E47 | a header link, pressed | 9.78 | 9.78 | 4.5 |
-| `HeaderMuted` #A3A9AF / #A3A9AF | `HeaderHover` #2B3037 / #2B3037 | the edged header button, hovered | 5.60 | 5.60 | 3 |
-| `HeaderMuted` #A3A9AF / #A3A9AF | `HeaderPressed` #383E47 / #383E47 | the edged header button, pressed | 4.54 | 4.54 | 3 |
-| `OnHeaderButton` #F2F4F6 / #F2F4F6 | `HeaderButtonHover` #2B3037 / #2B3037 | a title bar button and its keyboard ring over the band, hovered | 12.05 | 12.05 | 4.5 |
-| `OnHeaderButton` #F2F4F6 / #F2F4F6 | `HeaderButtonPressed` #383E47 / #383E47 | a title bar button and its keyboard ring over the band, pressed or with its menu open | 9.78 | 9.78 | 4.5 |
-| `HeaderInactive` #8B9299 / #8B9299 | `Header` #1E2227 / #1E2227 | a title bar button over the band while another window is in use | 5.08 | 5.08 | 4.5 |
+| `HeaderText` #14181D / #F2F4F6 | `Header` #E1E9F3 / #1E2227 | the name in the brand header, and its links | 14.56 | 14.50 | 4.5 |
+| `HeaderMuted` #5B6675 / #A3A9AF | `Header` #E1E9F3 / #1E2227 | the edged header button's edge and the line under the version, on the band | 4.76 | 6.74 | 4.5 |
+| `HeaderText` #14181D / #F2F4F6 | `HeaderHover` #D1D8E2 / #2B3037 | a header link, hovered | 12.42 | 12.05 | 4.5 |
+| `HeaderText` #14181D / #F2F4F6 | `HeaderPressed` #C4CCD5 / #383E47 | a header link, pressed | 10.99 | 9.78 | 4.5 |
+| `HeaderMuted` #5B6675 / #A3A9AF | `HeaderHover` #D1D8E2 / #2B3037 | the edged header button, hovered | 4.06 | 5.60 | 3 |
+| `HeaderMuted` #5B6675 / #A3A9AF | `HeaderPressed` #C4CCD5 / #383E47 | the edged header button, pressed | 3.59 | 4.54 | 3 |
 | `TitleBarText` #14181D / #F2F4F6 | `TitleBar` #F3F5F8 / #1E2227 | the window's name and the buttons' signs in the title bar | 16.32 | 14.50 | 4.5 |
-| `TitleBarText` #14181D / #F2F4F6 | `TitleBarSky` #E1E9F3 / #1E2227 | the same over the picture | 14.56 | 14.50 | 4.5 |
+| `TitleBarText` #14181D / #F2F4F6 | `TitleBarSky` #E1E9F3 / #1E2227 | the same over the picture and About's band | 14.56 | 14.50 | 4.5 |
 | `TitleBarMuted` #5B6675 / #A3A9AF | `TitleBar` #F3F5F8 / #1E2227 | the window's name while another window is in use | 5.34 | 6.74 | 4.5 |
 | `TitleBarMuted` #5B6675 / #A3A9AF | `TitleBarSky` #E1E9F3 / #1E2227 | the same over the picture | 4.76 | 6.74 | 4.5 |
 | `TitleBarInactive` #5B6675 / #8B9299 | `TitleBar` #F3F5F8 / #1E2227 | a title bar button while another window is in use | 5.34 | 5.08 | 4.5 |
@@ -108,7 +105,7 @@ Every pairing the design uses is in `BrandContrast.Pairings`, checked by `BrandT
 | `BorderControl` #7A8594 / #7C8591 | `Well` #E9EDF2 / #0F1215 | edge of a control in a sunken area, and the ring on a menu's marked row | 3.18 | 5.03 | 3 |
 | `Focus` #1B66C9 / #79B6FF | `Window` #F3F5F8 / #14171B | keyboard focus ring on the window | 5.07 | 8.52 | 3 |
 | `Focus` #1B66C9 / #79B6FF | `Card` #FFFFFF / #1D2127 | keyboard focus ring on a card | 5.54 | 7.66 | 3 |
-| `FocusOnHeader` #79B6FF / #79B6FF | `Header` #1E2227 / #1E2227 | keyboard focus ring on the dark band (Settings and About) | 7.57 | 7.57 | 3 |
+| `FocusOnHeader` #1B66C9 / #79B6FF | `Header` #E1E9F3 / #1E2227 | keyboard focus ring on the band (About) | 4.52 | 7.57 | 3 |
 | `FocusOnTitleBar` #1B66C9 / #79B6FF | `TitleBar` #F3F5F8 / #1E2227 | keyboard focus ring in the title bar | 5.07 | 7.57 | 3 |
 | `FocusOnTitleBar` #1B66C9 / #79B6FF | `TitleBarSky` #E1E9F3 / #1E2227 | the same over the picture | 4.52 | 7.57 | 3 |
 | `Good` #1C7C45 / #3DBB78 | `Window` #F3F5F8 / #14171B | working shape on the window | 4.78 | 7.34 | 3 |
@@ -119,16 +116,14 @@ Every pairing the design uses is in `BrandContrast.Pairings`, checked by `BrandT
 | `Warning` #9A5B00 / #E8A93A | `Card` #FFFFFF / #1D2127 | warning shape on a card | 5.43 | 7.83 | 3 |
 | `Problem` #C23030 / #FF7B7B | `Window` #F3F5F8 / #14171B | not working shape on the window | 5.11 | 7.17 | 3 |
 | `Problem` #C23030 / #FF7B7B | `Card` #FFFFFF / #1D2127 | not working shape on a card | 5.59 | 6.44 | 3 |
-| `GoodOnHeader` #3DBB78 / #3DBB78 | `Header` #1E2227 / #1E2227 | working shape on the dark band (an app's About) | 6.53 | 6.53 | 3 |
-| `PausedOnHeader` #9AA5B4 / #9AA5B4 | `Header` #1E2227 / #1E2227 | not helping shape on the dark band (an app's About) | 6.41 | 6.41 | 3 |
-| `WarningOnHeader` #E8A93A / #E8A93A | `Header` #1E2227 / #1E2227 | warning shape on the dark band (an app's About) | 7.74 | 7.74 | 3 |
-| `ProblemOnHeader` #FF7B7B / #FF7B7B | `Header` #1E2227 / #1E2227 | not working shape on the dark band (an app's About) | 6.37 | 6.37 | 3 |
+| `GoodOnHeader` #1C7C45 / #3DBB78 | `Header` #E1E9F3 / #1E2227 | working shape on the band (an app's About) | 4.27 | 6.53 | 3 |
+| `PausedOnHeader` #5B6675 / #9AA5B4 | `Header` #E1E9F3 / #1E2227 | not helping shape on the band (an app's About) | 4.76 | 6.41 | 3 |
+| `WarningOnHeader` #9A5B00 / #E8A93A | `Header` #E1E9F3 / #1E2227 | warning shape on the band (an app's About) | 4.43 | 7.74 | 3 |
+| `ProblemOnHeader` #C23030 / #FF7B7B | `Header` #E1E9F3 / #1E2227 | not working shape on the band (an app's About) | 4.56 | 6.37 | 3 |
 | `KnobOn` #FFFFFF / #0A1220 | `Accent` #1B66C9 / #4C9AF2 | switch knob when on | 5.54 | 6.44 | 3 |
 | `KnobOn` #FFFFFF / #0A1220 | `TextDisabled` #7C8591 / #79818B | switch knob when on and greyed out, on its grey track | 3.74 | 4.75 | 3 |
 | `KnobOff` #5A6472 / #C5CCD5 | `Well` #E9EDF2 / #0F1215 | switch knob when off, in a sunken area | 5.10 | 11.61 | 3 |
 | `KnobOff` #5A6472 / #C5CCD5 | `Card` #FFFFFF / #1D2127 | switch knob when off, on a card | 6.00 | 9.99 | 3 |
-| `Blue` #338CED / #338CED | `Header` #1E2227 / #1E2227 | the hairline's blue end on the header | 4.66 | 4.66 | 3 |
-| `Orange` #E76624 / #E76624 | `Header` #1E2227 / #1E2227 | the hairline's orange end on the header | 4.82 | 4.82 | 3 |
 | `Blue` #338CED / #338CED | `Window` #F3F5F8 / #14171B | the working emblem's ring on the window | 3.14 | 5.23 | 3 |
 | `PictureRingDark` #7A8594 / #7C8591 | `PictureSky` #E1E9F3 / #0A0D12 | the picture's dark ring on its sky (the lit one is a gradient in dark: RingPictureTests measures it as drawn) | 3.06 | 5.21 | 3 |
 | `PictureRingDark` #7A8594 / #7C8591 | `Window` #F3F5F8 / #14171B | the picture's dark ring on the near ground | 3.43 | 4.81 | 3 |
@@ -355,9 +350,7 @@ The family's setup window, sgc-shared's `Sgc.Setup`, with Puddle Jumper's name, 
 
 ## 12. The title bar
 
-`BrandTitleBar.Apply` colours a window's title bar like the band on Windows 11. Windows 10 from version 2004 gets Windows' own dark title bar. In high contrast it is Windows' own. It sets only colours: the buttons, Alt+Space and the screen reader's words are Windows'.
-
-The main window and About hide the title's text and small icon, since the band says the name and shows the mark. The other windows have no band and show their title.
+`WindowBar.Give` gives every window the family's title bar, the same on Windows 10 and 11: the app's mark, the window's name, then the buttons. It has the colour of what is under it, and Windows' own colours in high contrast (`DESIGN_SYSTEM.md`, section 5).
 
 ## 13. The gallery and the tests
 
@@ -366,6 +359,6 @@ The main window and About hide the title's text and small icon, since the band s
 ## 14. Decisions
 
 - Windows' Fluent theme is the base. Every control that matters is restyled. No package, download or font is added.
-- Light and dark both follow Windows. The band is the same dark surface in both.
+- Light and dark both follow Windows, the band too.
 - The sharing program's version is not in the main window: it meant nothing to a person. About shows the app's own.
 - Not proposed: QR codes, a speed test.
