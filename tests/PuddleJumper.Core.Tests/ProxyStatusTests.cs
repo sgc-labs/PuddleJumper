@@ -270,6 +270,7 @@ public sealed class ProxyStatusTests
         Assert.True(v.Summary.StartsInWindow);   // the tray opens the window, where the line is
         SnowflakeSummary first = new ProxyStatus { HasShared = () => false }.Show(StoppedReading(reset), T).Summary;
         Assert.Equal(SnowflakeSummary.SettingsWereReset.Line, first.Line);
+        Assert.StartsWith("A data limit may be gone.", first.More, StringComparison.Ordinal);   // the limit was perhaps somebody else's, and this account may be the one that saves
         Assert.Contains(SnowflakeSummary.FirstStartLine, first.More, StringComparison.Ordinal);
     }
 

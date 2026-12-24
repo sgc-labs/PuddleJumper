@@ -247,7 +247,7 @@ public sealed class ProxyStatus
 
     /// <summary>A stop as this account gets it: one that says no time, on an account that never shared, is the setup program's own, before the first Start.</summary>
     private SnowflakeSummary StoppedOrNew(StopFound? stop) =>
-        stop is { SettingsReset: true } && !HasShared() ? SnowflakeSummary.SettingsWereReset with { More = SnowflakeSummary.FirstStartLine + "\r\n\r\n" + SnowflakeSummary.FirstStartMore } :   // nor is what sharing means left out
+        stop is { SettingsReset: true } && !HasShared() ? SnowflakeSummary.SettingsWereReset with { More = SnowflakeSummary.SettingsWereReset.More + "\r\n\r\n" + SnowflakeSummary.FirstStartLine + "\r\n\r\n" + SnowflakeSummary.FirstStartMore } :   // nor is what sharing means left out
         stop is { TotalsLost: true } && !HasShared() ? SnowflakeSummary.TotalsWereLost with { More = SnowflakeSummary.TotalsWereLost.More + "\r\n\r\n" + SnowflakeSummary.FirstStartLine + "\r\n\r\n" + SnowflakeSummary.FirstStartMore } :
         stop is not { There: false } and not { Since: not null } and not { TimeNotKnown: true } && !HasShared() ? SnowflakeSummary.ReadyToStart
         : stop is not null || StopLasts is true ? SnowflakeSummary.Stopped(stop)
