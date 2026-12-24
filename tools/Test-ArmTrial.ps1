@@ -15,7 +15,10 @@ Each step says pass, fail, or could not be tried. Only a run in which every step
 What is shared: a firewall rule blocks the sharing program from every address, as in the installer test, but for one step. 'broker' lets it out until it has
 reached the Tor Project's broker once, eight minutes at most, and then blocks it again. In that time it is a real proxy, and the broker may send it a person.
 
-What it writes names no address: every line goes through the shared library's Hide-Address, and a picture is of the app's window alone.
+With -Compare it runs on GitHub's x64 machine, to tell what is Arm's from what is GitHub's. The sharing program is then blocked throughout.
+
+What it writes names no address: every line goes through the shared library's Hide-Address. A picture is of the app's window alone, or, when the app shows none,
+of the screen, too small to read.
 
 Exit code: 0 every step passed, 1 a step failed, 2 the trial could not be made, 3 none failed but not every step could be tried. GitHub shows every one but 0 as
 a failed run, so the summary says which.
@@ -24,7 +27,9 @@ param(
     # the published version, such as 0.9.2
     [Parameter(Mandatory)][string]$Version,
     # where the evidence and the verdict go
-    [Parameter(Mandatory)][string]$Out
+    [Parameter(Mandatory)][string]$Out,
+    # on the x64 machine
+    [switch]$Compare
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -71,11 +76,11 @@ $run = Join-Path $env:RUNNER_TEMP 'pj-arm'
 $seen = Join-Path $run 'out'
 New-Item -ItemType Directory -Force -Path $run, $seen, $Out | Out-Null
 
-$plan = Get-ArmTrialPlan
+$plan = Get-ArmTrialPlan -Compare:$Compare
 $results = New-Object System.Collections.Generic.List[object]
 $notes = New-Object System.Collections.Generic.List[string]
 $os = Get-CimInstance Win32_OperatingSystem
-$windows = "$($os.Caption) on Arm (build $($os.BuildNumber))"
+$windows = "$($os.Caption) on $(if ($Compare) { 'x64' } else { 'Arm' }) (build $($os.BuildNumber))"
 
 # What was seen, without addresses: the guest scripts' records and the installer's logs. Their pictures show the whole desktop, so they stay here.
 function Save-Evidence {
@@ -104,7 +109,7 @@ $setup = Join-Path $run 'setup.exe'
 $hash = ''
 Invoke-Step 'machine' {
     $facts = [pscustomobject]@{ architecture = [int]@(Get-CimInstance Win32_Processor)[0].Architecture; productType = [int]$os.ProductType; build = [int]$os.BuildNumber }
-    $wrong = @(Get-ArmMachineProblem $facts)
+    $wrong = @(Get-ArmMachineProblem $facts -Compare:$Compare)
     if ($wrong.Count) { return New-ArmResult 'not tried' ($wrong -join '; ') }
     $name = "PuddleJumperSetup-$Version.exe"
     $from = "https://github.com/sgc-labs/PuddleJumper/releases/download/puddle-jumper-v$Version"
@@ -185,22 +190,52 @@ function Get-SharingFacts {
 
 # Whether this session has a desktop a window can be on. Without one a missing window says nothing about the app.
 Add-Type -AssemblyName System.Drawing
-Add-Type -Namespace ArmTrial -Name N -MemberDefinition @'
-[System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
-[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
-[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern System.IntPtr GetShellWindow();
-[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr window, out RECT rect);
-[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr window);
-[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
+Add-Type -Namespace ArmTrial -Name N -UsingNamespace System.Collections.Generic, System.Text -MemberDefinition @'
+[StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+[StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+public class W { public IntPtr Handle; public string Class, Title; public bool Visible, Minimised; public int Cloaked, Left, Top, Width, Height; }
+delegate bool Each(IntPtr window, IntPtr data);
+[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+[DllImport("user32.dll")] public static extern IntPtr GetShellWindow();
+[DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
+[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
+[DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT point);
+[DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window, uint which);
+[DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr data);
+[DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+[DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out RECT rect);
+[DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+[DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr window, StringBuilder text, int size);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr window, StringBuilder text, int size);
+[DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr window, int what, out int value, int size);
+public static IntPtr At(int x, int y) { POINT p; p.X = x; p.Y = y; return GetAncestor(WindowFromPoint(p), 2); }
+public static W[] Of(int process) {
+    List<W> all = new List<W>();
+    EnumWindows(delegate(IntPtr h, IntPtr d) {
+        uint owner; GetWindowThreadProcessId(h, out owner);
+        if (owner != (uint)process) { return true; }
+        StringBuilder c = new StringBuilder(256), t = new StringBuilder(256); RECT r; int cloaked;
+        GetClassNameW(h, c, 256); GetWindowTextW(h, t, 256); GetWindowRect(h, out r);
+        if (DwmGetWindowAttribute(h, 14, out cloaked, 4) != 0) { cloaked = -1; }
+        W w = new W(); w.Handle = h; w.Class = c.ToString(); w.Title = t.ToString(); w.Visible = IsWindowVisible(h); w.Minimised = IsIconic(h); w.Cloaked = cloaked;
+        w.Left = r.Left; w.Top = r.Top; w.Width = r.Right - r.Left; w.Height = r.Bottom - r.Top;
+        all.Add(w); return true;
+    }, IntPtr.Zero);
+    return all.ToArray();
+}
 '@
 [void][ArmTrial.N]::SetProcessDPIAware()
-function Save-Picture([int]$Left, [int]$Top, [int]$Width, [int]$Height, [string]$Path) {
+function Save-Picture([int]$Left, [int]$Top, [int]$Width, [int]$Height, [string]$Path, [int]$Smaller = 1) {
     # gives how many colours a grid of its points has, the title bar's quarter left out: one is an empty picture
     $b = New-Object Drawing.Bitmap $Width, $Height
     $g = [Drawing.Graphics]::FromImage($b)
     try {
         $g.CopyFromScreen($Left, $Top, 0, 0, $b.Size)
-        if ($Path) { $b.Save($Path, [Drawing.Imaging.ImageFormat]::Png) }
+        if ($Path) {
+            $small = New-Object Drawing.Bitmap $b, ([int]($Width / $Smaller)), ([int]($Height / $Smaller))
+            try { $small.Save($Path, [Drawing.Imaging.ImageFormat]::Png) } finally { $small.Dispose() }
+        }
         $colours = @{}
         for ($x = 0; $x -lt $Width; $x += [Math]::Max(1, [int]($Width / 40))) { for ($y = [int]($Height / 4); $y -lt $Height; $y += [Math]::Max(1, [int]($Height / 40))) { $colours[$b.GetPixel($x, $y).ToArgb()] = 1 } }
         return $colours.Count
@@ -208,6 +243,55 @@ function Save-Picture([int]$Left, [int]$Top, [int]$Width, [int]$Height, [string]
 }
 $noDesktop = ''
 try { if ([ArmTrial.N]::GetShellWindow() -eq [IntPtr]::Zero) { $noDesktop = 'this session has no Windows desktop' } else { $null = Save-Picture 0 0 200 200 '' } } catch { $noDesktop = "this session's screen cannot be seen: $($_.Exception.Message)" }
+
+function Get-AppProcess { @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -match [string]$config.sharing.processPattern }) }
+function Get-AppWindow { @(Get-AppProcess | ForEach-Object { [ArmTrial.N]::Of($_.Id) }) }
+function Wait-AppWindow([int]$Seconds) {
+    $until = (Get-Date).AddSeconds($Seconds)
+    do {
+        $w = @(Get-AppWindow | Where-Object { $_.Title -ceq 'Puddle Jumper' -and $_.Visible -and -not $_.Minimised -and $_.Cloaked -le 0 -and $_.Width -ge 100 -and $_.Height -ge 100 }) | Select-Object -First 1
+        if ($w) { return $w }
+        Start-Sleep -Milliseconds 500
+    } until ((Get-Date) -ge $until)
+}
+# What Windows knows of an app that shows no window.
+function Get-AppDetail([datetime]$From) {
+    $read = { param($do) try { & $do } catch { "not read: $($_.Exception.Message)" } }
+    [ordered]@{
+        processes = @(Get-AppProcess | ForEach-Object {
+                $p = $_
+                [ordered]@{ name = $p.Name; id = $p.Id; session = $p.SessionId; cpuSeconds = (& $read { [Math]::Round($p.TotalProcessorTime.TotalSeconds, 1) })
+                    command = (& $read { [string](Get-CimInstance Win32_Process -Filter "ProcessId=$($p.Id)").CommandLine })
+                    threads = (& $read { @($p.Threads | ForEach-Object { "$($_.ThreadState) $(if ([string]$_.ThreadState -eq 'Wait') { $_.WaitReason })".Trim() } | Group-Object | ForEach-Object { "$($_.Count) $($_.Name)" }) })
+                    modules = (& $read { @($p.Modules | ForEach-Object ModuleName) }) }
+            })
+        windows = @(Get-AppWindow | Select-Object Class, Title, Visible, Minimised, Cloaked, Left, Top, Width, Height)
+        ownSession = (Get-Process -Id $PID).SessionId
+        explorer = @(Get-Process -Name explorer -ErrorAction SilentlyContinue).Count
+        errors = @(& $read { Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $From } -ErrorAction SilentlyContinue |
+                    Where-Object { $_.ProviderName -in '.NET Runtime', 'Application Error', 'Application Hang', 'Windows Error Reporting' -and $_.Message -match 'PuddleJumper' } |
+                    Select-Object -First 10 | ForEach-Object { "$($_.ProviderName) $($_.Id): $($_.Message)" } })
+    }
+}
+# Starts the app once from nothing. The second start comes only after what Windows knew is kept: it asks the first copy to show itself.
+function Open-App([string]$Id) {
+    Get-AppProcess | Stop-Process -Force -ErrorAction SilentlyContinue
+    for ($i = 0; $i -lt 20 -and @(Get-AppProcess).Count; $i++) { Start-Sleep -Milliseconds 500 }
+    if (@(Get-AppProcess).Count) { throw 'the app that was open did not end' }
+    $from = Get-Date
+    Start-Process -FilePath ([string]$config.app.program)
+    $w = Wait-AppWindow 120
+    $look = [ordered]@{ shown = [bool]$w; seconds = [int]((Get-Date) - $from).TotalSeconds; processes = @(Get-AppProcess).Count; shownBySecondStart = $null; detail = $null }
+    if (-not $w) {
+        $look.detail = Get-AppDetail $from
+        try { $null = Save-Picture 0 0 ([ArmTrial.N]::GetSystemMetrics(0)) ([ArmTrial.N]::GetSystemMetrics(1)) (Join-Path $Out "$Id-screen.png") ([Math]::Ceiling([ArmTrial.N]::GetSystemMetrics(0) / 360)) } catch { $look.detail.picture = "none: $($_.Exception.Message)" }
+        Start-Process -FilePath ([string]$config.app.program)
+        $w = Wait-AppWindow 30
+        $look.shownBySecondStart = [bool]$w
+    }
+    [IO.File]::WriteAllText((Join-Path $seen "$Id.app.json"), ($look | ConvertTo-Json -Depth 6), $utf8)
+    [pscustomobject]@{ look = [pscustomobject]$look; window = $w }
+}
 
 # --- the steps -----------------------------------------------------------------------------------------------------------------------
 Invoke-Step 'clean-start' {
@@ -229,27 +313,19 @@ if (Test-Passed 'install') {
 
     Invoke-Step 'window' {
         if ($noDesktop) { return New-ArmResult 'not tried' $noDesktop }
+        $open = Open-App 'window'
+        $opened = Get-OpenResult $open.look
+        if ($opened.result -cne 'pass') { return $opened }
         Invoke-Guest $guestSharing 'status' 'window'
         $s = Read-Seen 'window.status-000.json'
-        if ($s.window -ne $true) {
-            # once more: the first start of an emulated program is its slowest
-            Start-Sleep -Seconds 20
-            Invoke-Guest $guestSharing 'status' 'window'
-            $s = Read-Seen 'window.status-000.json'
-        }
-        $apps = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -match [string]$config.sharing.processPattern })
-        if ($s.window -ne $true) { return New-ArmResult 'fail' "no window with a status opened within a minute and a half (the app is $(if ($apps.Count) { 'running' } else { 'not running' }))" }
-        if (-not [string]$s.status) { return New-ArmResult 'fail' 'the window opened without a status' }
-        $w = @($apps | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero }) | Select-Object -First 1
-        if (-not $w) { return New-ArmResult 'fail' 'the window was there and is gone' }
-        $r = New-Object ArmTrial.N+RECT
-        [void][ArmTrial.N]::SetForegroundWindow($w.MainWindowHandle); Start-Sleep -Seconds 1
-        [void][ArmTrial.N]::GetWindowRect($w.MainWindowHandle, [ref]$r)
-        if ($r.Right - $r.Left -lt 100 -or $r.Bottom - $r.Top -lt 100) { return New-ArmResult 'fail' 'the window has no size' }
-        if ([ArmTrial.N]::GetForegroundWindow() -ne $w.MainWindowHandle) { return New-ArmResult 'not tried' "the window opened and says '$($s.status)', but Windows did not bring it to the front, so no picture was taken" }
-        $colours = Save-Picture $r.Left $r.Top ($r.Right - $r.Left) ($r.Bottom - $r.Top) (Join-Path $Out 'main-window.png')
-        $w.Refresh()
-        if ($w.HasExited) { return New-ArmResult 'fail' 'the app ended after its window opened' }
+        if ($s.window -ne $true -or -not [string]$s.status) { return New-ArmResult 'fail' 'the window opened without a status' }
+        $w = $open.window
+        # above every other window, so that the picture is of it
+        [void][ArmTrial.N]::SetWindowPos($w.Handle, [IntPtr](-1), 0, 0, 0, 0, 0x13); Start-Sleep -Seconds 1
+        if ([ArmTrial.N]::At($w.Left + [int]($w.Width / 2), $w.Top + [int]($w.Height / 2)) -ne $w.Handle) { return New-ArmResult 'not tried' "the window opened and says '$($s.status)', but another covers it, so no picture was taken" }
+        $colours = Save-Picture $w.Left $w.Top $w.Width $w.Height (Join-Path $Out 'main-window.png')
+        [void][ArmTrial.N]::SetWindowPos($w.Handle, [IntPtr](-2), 0, 0, 0, 0, 0x13)
+        if (-not @(Get-AppProcess).Count) { return New-ArmResult 'fail' 'the app ended after its window opened' }
         if ($colours -lt 4) { return New-ArmResult 'not tried' "the window opened and says '$($s.status)', but its picture is empty, so whether it is drawn is not known" }
         $notes.Add("The app's window said: $($s.status)")
         New-ArmResult 'pass' ''
@@ -281,6 +357,7 @@ if (Test-Passed 'install') {
 
     Invoke-Step 'service' { Join-Problems (Get-ArmServiceProblem (Get-SharingFacts) $program) }
 
+    if (-not $Compare) {
     Invoke-Step 'broker' {
         if (-not (Get-SharingFacts).found) { return New-ArmResult 'not tried' 'the service is not there' }
         $port = [regex]::Match([IO.File]::ReadAllText($conf), '(?m)^MetricsPort=([0-9]+)\s*$').Groups[1].Value
@@ -303,7 +380,14 @@ if (Test-Passed 'install') {
         if ($page) { $notes.Add("The sharing program's own page: state $($page.state), network type $($page.nat), broker $($page.broker), Snowflake server $($page.bridge).") }
         Get-BrokerResult $page $since $brokerOther $relayOther
     }
+    }
     try { Assert-Blocked 'guard-again' } catch { Stop-Service -Name $service -Force -ErrorAction SilentlyContinue; throw }
+
+    Invoke-Step 'reopen' {
+        if ($noDesktop) { return New-ArmResult 'not tried' $noDesktop }
+        if ((Get-SharingFacts).state -cne 'Running') { return New-ArmResult 'not tried' 'sharing was not on' }
+        Get-OpenResult (Open-App 'reopen').look
+    }
 
     Invoke-Step 'stop' {
         if ($noDesktop) { return New-ArmResult 'not tried' $noDesktop }

@@ -5,22 +5,26 @@
 # A result is 'pass', 'fail' or 'not tried'. 'not tried' is for what the machine did not let the trial find out, and is never a pass.
 
 # The steps, in order. The verdict is made over this list, so a step that never ran is counted as not tried.
-function Get-ArmTrialPlan {
-    [ordered]@{
-        'machine'      = 'The PC is Windows 11 on Arm, and the setup file is the published one'
+# -Compare: the same on GitHub's x64 machine, where the sharing program is never let out.
+function Get-ArmTrialPlan([switch]$Compare) {
+    $plan = [ordered]@{
+        'machine'      = "The PC is $(if ($Compare) { 'x64' } else { 'Windows 11 on Arm' }), and the setup file is the published one"
         'clean-start'  = 'Nothing of Puddle Jumper is there before'
         'install'      = 'Quiet install'
         'programs'     = 'The installed programs are the x64 ones'
-        'window'       = 'The app starts and its window opens'
+        'window'       = 'Started once, the app shows its window'
         'settings'     = 'A setting is saved through the helper'
         'start'        = 'Start sharing'
         'service'      = 'The service: account, start, program, firewall rule (IPv4 and IPv6)'
         'broker'       = 'The sharing program reaches the Tor Project''s broker'
+        'reopen'       = 'Started once while sharing, the app shows its window'
         'stop'         = 'Stop sharing'
         'start-again'  = 'Start sharing again'
         'repair'       = 'Quiet repair, with the app''s program deleted first'
         'remove'       = 'Quiet uninstall, and what is left'
     }
+    if ($Compare) { $plan.Remove('broker') }
+    $plan
 }
 
 # A version as a person types it, or why it cannot be tried. $Config: docs\audit\lifecycle.json of the commit that runs.
@@ -49,10 +53,19 @@ function Get-ProgramMachine([byte[]]$Bytes) {
 }
 
 # What is wrong with the PC for this trial: any other Windows or processor would make its answer an answer about something else.
-function Get-ArmMachineProblem($Facts) {
+function Get-ArmMachineProblem($Facts, [switch]$Compare) {
+    if ($Compare) { if ([int]$Facts.architecture -ne 9) { "the processor is not x64 (Windows says $($Facts.architecture), not 9)" }; return }
     if ([int]$Facts.architecture -ne 12) { "the processor is not Arm64 (Windows says $($Facts.architecture), not 12)" }
     if ([int]$Facts.productType -ne 1) { 'this is a Windows Server, not Windows 11' }
     if ([int]$Facts.build -lt 22000) { "Windows build $($Facts.build) is older than Windows 11" }
+}
+
+# The app started once: $Look has shown, seconds, processes (how many ran without a window) and shownBySecondStart.
+function Get-OpenResult($Look) {
+    if ($Look.shown -eq $true) { return New-ArmResult 'pass' '' }
+    $second = "a second start $(if ($Look.shownBySecondStart -eq $true) { 'showed it' } else { 'did not show it either' })"
+    if (-not [int]$Look.processes) { return New-ArmResult 'fail' "the app ended without showing its window; $second" }
+    New-ArmResult 'fail' "the app ran and showed no window in $($Look.seconds) s; $second"
 }
 
 # The numbers of the sharing program's status page (docs\proxy-host-facts.md). A number the page does not give is $null.
@@ -145,4 +158,4 @@ function Format-ArmSummary($Verdict, [string]$Version, [string]$Windows, [string
     if ($Notes) { ''; foreach ($n in $Notes) { "- $($n -replace '\s+', ' ' -replace '<', '&lt;')" } }
 }
 
-Export-ModuleMember -Function Get-ArmTrialPlan, Get-ArmVersionProblem, Get-ListedHash, Get-ProgramMachine, Get-ArmMachineProblem, Read-SharingPage, New-ArmResult, Get-BrokerResult, Get-ArmServiceProblem, Get-SettingsResult, Get-StopProblem, Get-ArmVerdict, Format-ArmSummary
+Export-ModuleMember -Function Get-ArmTrialPlan, Get-ArmVersionProblem, Get-ListedHash, Get-ProgramMachine, Get-ArmMachineProblem, Get-OpenResult, Read-SharingPage, New-ArmResult, Get-BrokerResult, Get-ArmServiceProblem, Get-SettingsResult, Get-StopProblem, Get-ArmVerdict, Format-ArmSummary

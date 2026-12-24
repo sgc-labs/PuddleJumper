@@ -172,6 +172,21 @@ public sealed class PjArmTrialTests : IDisposable
         Assert.Equal(["0", "1", "1", "1", "1", "1", "1"], Judge("foreach ($c in $in.cases) { @(Get-StopProblem $c.run $c.service $c.file).Count }", new { cases }));
     }
 
+    [Fact]
+    public void OnlyAWindowAfterOneStartIsAPass()
+    {
+        static object Case(bool shown, int processes, bool? second) => new { shown, seconds = 120, processes, shownBySecondStart = second };
+        string[] said = Judge("foreach ($c in $in.cases) { $r = Get-OpenResult $c; \"$($r.result) $($r.why)\" }", new { cases = new[] { Case(true, 1, null), Case(false, 1, true), Case(false, 1, false), Case(false, 0, true) } });
+        Assert.Equal(["pass", "fail the app ran and showed no window in 120 s; a second start showed it", "fail the app ran and showed no window in 120 s; a second start did not show it either", "fail the app ended without showing its window; a second start showed it"], said);
+    }
+
+    [Fact]
+    public void TheComparisonIsForAnX64PcAndNeverLetsTheSharingProgramOut()
+    {
+        Assert.Equal(["0", "1", "1", "0"], Judge("foreach ($a in 9, 12) { $f = [pscustomobject]@{ architecture = $a; productType = 3; build = 26100 }; @(Get-ArmMachineProblem $f -Compare).Count; $f.productType = 1; @(Get-ArmMachineProblem $f).Count }", new { }));
+        Assert.Equal(["broker"], Judge("$c = @((Get-ArmTrialPlan -Compare).Keys); (Get-ArmTrialPlan).Keys | Where-Object { $c -cnotcontains $_ }", new { }));
+    }
+
     // ---- the verdict ----
 
     [Fact]
@@ -189,7 +204,7 @@ public sealed class PjArmTrialTests : IDisposable
         const string Command = "$plan = Get-ArmTrialPlan; $r = @($plan.Keys | ForEach-Object { [pscustomobject]@{ step = $_; result = $(if ($_ -eq 'broker') { 'not tried' } else { 'pass' }); why = 'a|b <img>'; seconds = 1 } }); Format-ArmSummary (Get-ArmVerdict $plan $r) '0.9.2' 'Windows' @('a note')";
         string[] lines = Judge(Command, new { });
         Assert.StartsWith("## Not known: nothing failed", lines[0], StringComparison.Ordinal);
-        Assert.Contains("1 of 13 steps could not be tried", lines[0], StringComparison.Ordinal);
+        Assert.Contains("1 of 14 steps could not be tried", lines[0], StringComparison.Ordinal);
         Assert.Contains("could not be tried", Assert.Single(lines, l => l.Contains("broker", StringComparison.Ordinal)), StringComparison.Ordinal);
         Assert.DoesNotContain(lines, l => l.Contains("<img", StringComparison.Ordinal) || l.Contains("a|b", StringComparison.Ordinal));   // what an app or a server said cannot make markup
     }
