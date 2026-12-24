@@ -166,9 +166,10 @@ public sealed class UnelevatedStartTests
     public void TheRealTokenIsReadAndUnelevatedMeansNoRestart()
     {
         // The real token read is only checked to answer and not to throw; what it answers depends on how the tests are run, so only the rule is asserted.
-        TokenFacts? facts = UnelevatedStart.ReadToken();
-        Assert.NotNull(facts);
-        Assert.InRange(facts.Value.ElevationType, 1, 3);
-        if (!facts.Value.Elevated) { Assert.NotEqual(StartDecision.Restart, UnelevatedStart.Decide(facts.Value.ElevationType, facts.Value.Elevated, markerPresent: false)); }
+        TokenFacts facts = Assert.NotNull(UnelevatedStart.ReadToken());
+        Assert.InRange(facts.ElevationType, 1, 3);
+        if (facts.Elevated) { return; }
+        StartDecision decision = UnelevatedStart.Decide(facts.ElevationType, facts.Elevated, markerPresent: false);
+        Assert.NotEqual(StartDecision.Restart, decision);
     }
 }

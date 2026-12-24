@@ -38,8 +38,8 @@ public sealed class ChangelogTests
             }
             else if (line.StartsWith("- ", StringComparison.Ordinal))
             {
-                Assert.NotNull(part);   // a line outside a part has no heading to say what it is
-                part.Add(line[2..].Trim());
+                // a line outside a part has no heading to say what it is
+                Assert.IsType<List<string>>(part).Add(line[2..].Trim());
             }
             else
             {

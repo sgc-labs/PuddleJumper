@@ -48,7 +48,8 @@ public sealed partial class PjGridTests
         }
     }
 
-    private static bool OnGrid(string value) => value.Split(',').All(part => double.TryParse(part.Trim(), CultureInfo.InvariantCulture, out double v) && v % 4 == 0);
+    private static bool OnGrid(string value) =>
+        value.Split(',').All(part => decimal.TryParse(part.Trim(), CultureInfo.InvariantCulture, out decimal v) && v % 4 == 0);
 
     [GeneratedRegex(@"new Thickness\((?<v>[^)]*)\)", RegexOptions.CultureInvariant)]
     private static partial Regex ThicknessInCode();

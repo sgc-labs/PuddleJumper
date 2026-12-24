@@ -101,7 +101,7 @@ public sealed class WhatsNewPicturesTests
             foreach (double scale in Scenes.Scales)
             {
                 BitmapSource picture = Looks.Picture(w, scale, Scenes.Backdrop(mode));
-                if (scale == 1) { PictureChecks.AssertDrawnAndLegible(w, picture, file); }
+                if (Scenes.At(scale).Length == 0) { PictureChecks.AssertDrawnAndLegible(w, picture, file); }
                 if (Scenes.OutFolder is { } folder) { Scenes.Save(picture, Path.Combine(folder, $"{file}{Scenes.At(scale)}.png")); }
             }
         }

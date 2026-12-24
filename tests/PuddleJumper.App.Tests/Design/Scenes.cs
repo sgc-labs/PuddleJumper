@@ -167,7 +167,11 @@ internal static class Scenes
     internal static double[] Scales => OutFolder is null ? [1.0] : [1.0, 1.5];
 
     /// <summary>What a picture's file name says of its scale: nothing at 100%, "-150" at 150%.</summary>
-    internal static string At(double scale) => scale == 1.0 ? string.Empty : "-" + ((int)Math.Round(scale * 100)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+    internal static string At(double scale)
+    {
+        int percent = (int)Math.Round(scale * 100);
+        return percent == 100 ? string.Empty : "-" + percent.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
 
     /// <summary>
     /// How tall a window may be in a picture, in device pixels: the usable height of a 1366x768 laptop screen (768, less a 48 pixel taskbar). A window taller than

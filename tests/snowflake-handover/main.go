@@ -254,7 +254,13 @@ func (p *proxy) start() error {
 		return err
 	}
 	p.cmd, p.stdin, p.done = cmd, in, make(chan struct{})
-	go func() { cmd.Wait(); out.Close(); close(p.done) }()
+	go func() {
+		cmd.Wait()
+		if err := out.Close(); err != nil {
+			fmt.Fprintln(os.Stderr, "log not closed:", err)
+		}
+		close(p.done)
+	}()
 	return nil
 }
 
@@ -542,13 +548,13 @@ func one(say func(string, ...any), exe, dir string, br *broker, relay, stun, nam
 		say("%s: started again %.1f s after the stop", name, time.Since(stopAt).Seconds())
 	}
 	back, ok := p.waitFlowing(stopAt, 180*time.Second)
-	_, _, gaps, broken, disorder := p.state()
+	_, _, _, broken, _ := p.state()
 	if !ok {
 		r.note = strings.TrimSpace(r.note + fmt.Sprintf(" nothing came back within 180 s of the stop; broken: %v", broken))
 		return
 	}
 	time.Sleep(5 * time.Second) // and keeps flowing
-	_, _, gaps, broken, disorder = p.state()
+	_, _, gaps, broken, disorder := p.state()
 	r.carriedOn = broken == nil
 	for _, g := range gaps[len(gapsBefore):] {
 		if d := g.to.Sub(g.from); d > r.stall {

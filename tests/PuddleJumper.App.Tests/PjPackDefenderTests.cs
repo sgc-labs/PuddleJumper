@@ -137,20 +137,20 @@ public sealed class PjPackDefenderTests : IDisposable
     [Fact]
     public void ASetupProgramThatCannotBeTakenOutAgainIsSaidToBeStillThere()
     {
-        FileStream? held = null;
+        List<FileStream> held = [];
         try
         {
             (int exit, string said) = Pack((path, record) =>
             {
                 if (Path.GetFileName(record) != "read-back.txt") { return Clean(path, record); }
-                held = new FileStream(Put, FileMode.Open, FileAccess.Read, FileShare.None);
+                held.Add(new FileStream(Put, FileMode.Open, FileAccess.Read, FileShare.None));
                 return Hit(path, record);
             });
             Assert.Equal(2, exit);
             Assert.Contains("Microsoft Defender found", said, StringComparison.Ordinal);
             Assert.Contains(Put + " is still there and could not be deleted. Do not publish it.", said, StringComparison.Ordinal);
         }
-        finally { held?.Dispose(); }
+        finally { held.ForEach(file => file.Dispose()); }
     }
 
     [Fact]

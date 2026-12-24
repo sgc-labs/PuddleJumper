@@ -135,7 +135,7 @@ public sealed class MainWindowDesignedSizeTests(ITestOutputHelper output)
                 }
                 finally { w.Close(); }
             }
-            if (footers[0] == 0)
+            if (footers[0] <= 0)
             {
                 Assert.True(contents[1] <= views[1] + 0.5, $"{state.Name}, {mode}: scrolls with the note");   // a footer with nothing in it is not drawn; with the note it is, and what the window says still fits
                 continue;

@@ -81,8 +81,8 @@ public sealed class MainWindowStatusTests
         {
             w.Apply(Reading(state), Taken);
             Looks.Settle(w);
-            Assert.True(height == w.ActualHeight, $"{state}: the window is {w.ActualHeight} high, not {height}");
-            Assert.True(footerTop == w.AUpdated.TranslatePoint(new System.Windows.Point(0, 0), w).Y, $"{state}: the footer moved");
+            double top = w.AUpdated.TranslatePoint(new System.Windows.Point(0, 0), w).Y;
+            Assert.Equal((state, height, footerTop), (state, w.ActualHeight, top));
         }
         w.Apply(null, Taken);   // and when nothing could be read
         Looks.Settle(w);

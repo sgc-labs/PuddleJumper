@@ -92,8 +92,8 @@ public sealed class GeoIpBuildOutputTests
         Assert.Equal(GeoIpState.Current, on.State);
         Assert.Equal((GeoIpReport.CountingLine, string.Empty), (on.Headline, on.ButtonText));
         Assert.Equal(carried.Generated, on.Generated);
-        Assert.NotNull(on.Generated);
-        Assert.Equal($"Puddle Jumper's list of countries is from {on.Generated.Value.ToString("d MMM yyyy", CultureInfo.InvariantCulture)}.", on.Sentence);
+        string date = Assert.NotNull(on.Generated).ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+        Assert.Equal($"Puddle Jumper's list of countries is from {date}.", on.Sentence);
 
         // a proxy set up without lists: off, with the button that adds this pair
         GeoIpReport off = GeoIpReport.Of(null, null, null, carried, now);

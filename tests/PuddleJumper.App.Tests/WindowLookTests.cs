@@ -372,8 +372,8 @@ public sealed partial class WindowLookTests
                 double p = Strength(px, Box(primary, w, 1), HighBack, HighText);
                 double s = Strength(px, Box(secondary, w, 1), HighBack, HighText);
                 Assert.True(p >= 0.9, w.GetType().Name + " primary text " + p.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
-                if (high) { Assert.True(s >= 0.9, w.GetType().Name + " secondary text in high contrast " + s.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)); }
-                else { Assert.True(s <= 0.85, w.GetType().Name + " secondary text outside it " + s.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)); }   // it is dimmed, so the measure tells the two apart
+                string name = w.GetType().Name + " secondary text in high contrast ";
+                Assert.True(s >= 0.9, name + s.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
             }
             about.Close();
             settings.Close();

@@ -49,7 +49,10 @@ public sealed class PjInstallerOnRunnerTests : IDisposable
     {
         string data = Path.Combine(_temp, "in.json"), script = Path.Combine(_temp, "judge.ps1");
         File.WriteAllText(data, JsonSerializer.Serialize(input));
-        File.WriteAllText(script, $"$ErrorActionPreference = 'Stop'\r\nImport-Module '{Repo.File("tools/InstallerOnRunner.psm1").Replace("'", "''", StringComparison.Ordinal)}' -Force\r\n$in = Get-Content -LiteralPath '{data}' -Raw | ConvertFrom-Json\r\n{command}\r\nexit 0\r\n");
+        string module = Repo.File("tools/InstallerOnRunner.psm1").Replace("'", "''", StringComparison.Ordinal);
+        string start = $"$ErrorActionPreference = 'Stop'\r\nImport-Module '{module}' -Force\r\n";
+        string read = $"$in = Get-Content -LiteralPath '{data}' -Raw | ConvertFrom-Json\r\n";
+        File.WriteAllText(script, start + read + $"{command}\r\nexit 0\r\n");
         (int exit, string said) = PowerShell([], "-File", script);
         Assert.True(exit == 0, said);
         return [.. said.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0)];

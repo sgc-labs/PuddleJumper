@@ -16,7 +16,8 @@ public sealed class PjSetupNet48Tests
     public void FindTakesThisConfigsBuildOverNewerOnesOrSaysBuildFirst()
     {
         string bin = Path.Combine(Path.GetTempPath(), "pj-built-" + Guid.NewGuid().ToString("N"));
-        string other = BuiltOutput.Configuration == "Debug" ? "Release" : "Debug";
+        string[] configurations = ["Debug", "Release"];
+        string other = configurations.First(name => name != BuiltOutput.Configuration);
         try
         {
             // no bin at all (a clean tree): the test says to build first, as a failed check and not a DirectoryNotFoundException
