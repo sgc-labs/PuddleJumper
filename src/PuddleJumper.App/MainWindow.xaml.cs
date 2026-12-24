@@ -421,11 +421,7 @@ public partial class MainWindow : Window, IPressOwner
                 return result;
             }, _closed);
             helper = Helper.Answered;
-            if (started is { } answer)
-            {
-                await _presses.TakeAsync(answer, ControlAction.Start);
-                AfterTaken(answer, ControlAction.Start);
-            }
+            if (started is { } answer) { await _presses.TakeAsync(answer, ControlAction.Start); }
             else
             {
                 _presses.End();   // before the looks, or it would take back what they show
@@ -455,7 +451,6 @@ public partial class MainWindow : Window, IPressOwner
     internal Func<Task<bool>> IsFolderOpen { get; set; } = SharingProgramReader.IsFolderOpenAsync;
 
     private ProxyView? _beforePress;
-    private bool _isFirstStart;
     private bool _didNotStart;
 
     void IPressOwner.Show(ProxyView view) => ApplyView(view);
@@ -471,25 +466,23 @@ public partial class MainWindow : Window, IPressOwner
     void IPressOwner.Say(ControlResult result, ControlAction action)
     {
         _didNotStart = result == ControlResult.DidNotStart;
-        AfterTaken(result, action);
         if (HeroSays(result)) { Note(string.Empty); }
         else { SayResult(result, action); }
     }
 
     private void SayResult(ControlResult result, ControlAction action) => Note(SnowflakeServiceControl.Sentence(result, action));
 
-    private void AfterTaken(ControlResult result, ControlAction action)
+    void IPressOwner.Started(bool first)
     {
-        if (!SharingPresses.IsStartTaken(result, action)) { return; }
         _probedAt = DateTimeOffset.MinValue;   // Windows is asked at the next poll, so a slow start is not taken for a failed one
-        if (_isFirstStart) { _ = SignInStart.TurnOnAfterFirstStart(); }   // so the app is in the tray after a restart too
+        if (first) { _ = SignInStart.TurnOnAfterFirstStart(); }   // so the app is in the tray after a restart too
     }
 
     /// <summary>One press at a time. Nothing <paramref name="work"/> throws goes unhandled, and the keyboard stays on the window's button.</summary>
     private async Task PressAsync(Func<Task> work, Action<Exception> failed)
     {
         _acting = true;
-        (_beforePress, _isFirstStart) = (_shown, !_status.HasStarted());
+        _beforePress = _shown;
         bool hadFocus = AAction.IsKeyboardFocused || ASecond.IsKeyboardFocused;
         AAction.IsEnabled = ASecond.IsEnabled = false;
         try { await work(); }

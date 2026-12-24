@@ -138,6 +138,8 @@ internal sealed class TrayHost : ITrayHost, IPressOwner
 
     void IPressOwner.ShowBefore() { }
 
+    void IPressOwner.Started(bool first) { }
+
     void IPressOwner.Say(ControlResult result, ControlAction action)
     {
         _stopped = result == ControlResult.Done && action == ControlAction.Stop;

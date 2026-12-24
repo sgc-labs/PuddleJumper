@@ -11,6 +11,10 @@ public interface IPressOwner
     void ShowBefore();
 
     void Say(ControlResult result, ControlAction action);
+
+    /// <summary>Windows took a start.</summary>
+    /// <param name="first">Nobody had started sharing here before.</param>
+    void Started(bool first);
 }
 
 /// <summary>What a press needs from the PC.</summary>
@@ -34,10 +38,6 @@ public sealed class SharingPresses(ProxyStatus status, IPressOwner owner, PressP
 {
     private bool _starting;
 
-    /// <summary>Whether Windows took a start, also one that is slow.</summary>
-    public static bool IsStartTaken(ControlResult result, ControlAction action) =>
-        action == ControlAction.Start && result is ControlResult.Done or ControlResult.Changing;
-
     /// <summary>The whole press, up to the look that follows it. When it throws, call <see cref="End"/>.</summary>
     public async Task PressAsync(ControlAction action)
     {
@@ -49,7 +49,10 @@ public sealed class SharingPresses(ProxyStatus status, IPressOwner owner, PressP
         await parts.Look();
     }
 
-    /// <summary>Says "Starting up" at once: Windows' answer and the wait after it take a few seconds.</summary>
+    /// <summary>
+    /// Says "Starting up" at once: Windows' answer and the wait after it take a few seconds. Then <see cref="TakeAsync"/>, or
+    /// <see cref="End"/> when there is no answer.
+    /// </summary>
     public void Starting()
     {
         _starting = true;
@@ -59,10 +62,12 @@ public sealed class SharingPresses(ProxyStatus status, IPressOwner owner, PressP
     /// <summary>Tells the status what a request came to.</summary>
     public async Task TakeAsync(ControlResult result, ControlAction action)
     {
-        if (IsStartTaken(result, action))
+        if (action == ControlAction.Start && result is ControlResult.Done or ControlResult.Changing)   // Changing: taken, and slow
         {
             _starting = false;
+            bool first = !status.HasStarted();
             status.NoteStartAccepted(parts.Now());
+            owner.Started(first);
             return;
         }
         End();
