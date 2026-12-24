@@ -82,6 +82,7 @@ public partial class SettingsWindow : Window
         AutomationProperties.SetHelpText(ADay, "A day of the month from 1 to 28.");
         // Facts needed to use a control are in its help text too, so a screen reader that tabs to it hears them.
         AutomationProperties.SetHelpText(ASpeed, "From 1 to " + SnowflakeProxy.MaxMbit.ToString(CultureInfo.CurrentCulture) + ". " + SpeedGuideText);
+        foreach (TextBox box in new[] { APeople, AGB, ADay, ASpeed }) { _boxHelp[box] = AutomationProperties.GetHelpText(box); }
         // The battery choice shows only on a PC with a battery; hiding it leaves the saved value alone.
         BatteryShown = BatteryPresence.Reported();
         CancellationTokenSource cancel = new();
@@ -168,6 +169,12 @@ public partial class SettingsWindow : Window
     /// <summary>Said under the title to a standard account.</summary>
     internal const string StandardText = "Only an administrator can change how sharing works.";
 
+    /// <summary>What each number box says of itself while its number is right.</summary>
+    private readonly Dictionary<TextBox, string> _boxHelp = [];
+
+    /// <summary>Said by a box with a wrong number before what to type: Save is greyed out then, so the keyboard never comes to it.</summary>
+    internal const string CannotSaveYet = "You cannot save yet.";
+
     /// <summary>Save's help for a standard account, whose save never asks Windows for anything.</summary>
     internal const string StandardSaveHelp = "Saves your changes.";
 
@@ -186,6 +193,7 @@ public partial class SettingsWindow : Window
         ADeleteLogsRow.Visibility = ACountryButton.Visibility = Visibility.Collapsed;
         ARemoveTitle.Visibility = ARemoveAll.Visibility = Visibility.Collapsed;
         AutomationProperties.SetHelpText(ASave, StandardSaveHelp);
+        AutomationProperties.SetHelpText(ATheme, StandardText + " " + SnowflakeSummary.AskAnAdministrator);   // the keyboard starts there, below the note that says it
         Sync();
         ShowMetered();
         AReset.Visibility = Visibility.Collapsed;   // it asks for a save this account cannot make
@@ -455,6 +463,7 @@ public partial class SettingsWindow : Window
             APause.IsEnabled = AKeepLogs.IsEnabled = false;
             ADeleteLogsNote.Visibility = Visibility.Collapsed;   // there is no button for it to explain
         }
+        AutomationProperties.SetHelpText(AKeepLogs, ADeleteLogsNote.Visibility == Visibility.Visible ? DeleteLogsNoteText : string.Empty);   // Tab skips the greyed button and its note
         if (_replaced)
         {
             ATheme.IsEnabled = AOnTop.IsEnabled = ASignIn.IsEnabled = ACheckReleases.IsEnabled = AMetered.IsEnabled = false;
@@ -649,6 +658,7 @@ public partial class SettingsWindow : Window
         {
             bool here = looks && problem is not null && box.IsEnabled;
             InputError.SetHasError(box, here);
+            AutomationProperties.SetHelpText(box, here ? CannotSaveYet + " " + problem : _boxHelp[box]);
             bool opening = here && row.Visibility != Visibility.Visible;
             row.Visibility = here ? Visibility.Visible : Visibility.Collapsed;   // shown before it is said: a hidden line is not in what a screen reader sees
             if (opening && box.IsKeyboardFocusWithin)
