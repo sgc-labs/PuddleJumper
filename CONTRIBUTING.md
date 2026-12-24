@@ -42,7 +42,10 @@ It downloads the Go version it names, runs the tests, builds the program twice, 
 
 ```powershell
 dotnet restore PuddleJumper.sln --force-evaluate
+dotnet restore installer\PuddleJumper.Package.wixproj --force-evaluate
 ```
+
+Dependabot does not read the installer's `.wixproj` projects, so WiX and its extension are updated by hand.
 
 ## Commit messages
 

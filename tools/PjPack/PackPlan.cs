@@ -412,7 +412,7 @@ public static partial class PackPlan
     /// <summary>
     /// The three commands that make the setup program, in order: the MSI from the publish folder, the setup window, then the setup program carrying both.
     /// Each builds in Release, into the work folder, with the version given (never what a project would guess); the two WiX projects build from nothing
-    /// (<c>--no-incremental</c>, with their intermediate files in the work folder, <see cref="IntermediateDir"/>).
+    /// (<c>--no-incremental</c>, with their intermediate files in the work folder, <see cref="IntermediateDir"/>). The packages of the MSI and of the setup window must be the ones their lock files name.
     /// </summary>
     public static IReadOnlyList<PackStep> Steps(PackRequest request)
     {
@@ -423,12 +423,12 @@ public static partial class PackPlan
             new PackStep($"the MSI, {PackFacts.MsiName(request.Version)}",
             [
                 "build", Path.Combine(root, PackFacts.PackageProject), "-c", "Release", "--nologo", "--disable-build-servers", "--no-incremental",
-                "-p:BaseIntermediateOutputPath=" + IntermediateDir(request, "msi"),
+                "-p:BaseIntermediateOutputPath=" + IntermediateDir(request, "msi"), "-p:RestoreLockedMode=true",
                 "-p:PjVersion=" + request.Version, "-p:PjPublish=" + request.PublishDir, "-o", MsiDir(request),
             ]),
             new PackStep($"the setup window, {PackFacts.SetupWindow}",
             [
-                "publish", Path.Combine(root, PackFacts.SetupWindowProject), "-c", "Release", "-f", PackFacts.SetupWindowFramework, "--nologo", "--disable-build-servers",
+                "publish", Path.Combine(root, PackFacts.SetupWindowProject), "-c", "Release", "-f", PackFacts.SetupWindowFramework, "--nologo", "--disable-build-servers", "-p:RestoreLockedMode=true",
                 "-p:PjVersion=" + request.Version, "-p:ReleasePublish=true", "-p:UseArtifactsOutput=true", "-p:ArtifactsPath=" + Path.Combine(request.WorkDir, "artifacts"), "-o", SetupWindowDir(request),
             ]),
             new PackStep($"the setup program, {PackFacts.SetupName(request.Version)}",

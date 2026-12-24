@@ -2,6 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Diagnostics;
 using System.IO;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using PjPack;
@@ -413,6 +414,7 @@ public sealed class PjPackPlanTests : IDisposable
             Assert.Contains("--no-incremental", args);
             Assert.Equal(PackPlan.IntermediateDir(request, project), Property(args, "BaseIntermediateOutputPath"));
         }
+        foreach (IReadOnlyList<string> args in new[] { msi, window }) { Assert.Equal("true", Property(args, "RestoreLockedMode")); }   // the two that take packages
         Assert.NotEqual(PackPlan.IntermediateDir(request, "msi"), PackPlan.IntermediateDir(request, "setup"));
         Assert.Equal(Path.DirectorySeparatorChar, PackPlan.IntermediateDir(request, "msi")[^1]);   // MSBuild wants the folder to end in its separator
         foreach (string folder in new[] { PackPlan.MsiDir(request), PackPlan.SetupWindowDir(request), PackPlan.BundleDir(request), PackPlan.ReadBackDir(request), PackPlan.IntermediateDir(request, "msi") })
@@ -450,6 +452,32 @@ public sealed class PjPackPlanTests : IDisposable
         Assert.Contains("$(PjPublish)", package, StringComparison.Ordinal);
         Assert.Contains("$(PjMsi)", bundle, StringComparison.Ordinal);
         Assert.Contains("$(PjSetup)", bundle, StringComparison.Ordinal);
+    }
+
+    /// <summary>WiX's extension is taken only as the lock file has it: the version the project names, by its hash, whatever PC packs.</summary>
+    [Fact]
+    public void TheMsisPackageIsLockedByItsHash()
+    {
+        XElement project = XDocument.Load(Repo.File(PackFacts.PackageProject)).Root!;
+        const string Name = "packages.PuddleJumper.Package.lock.json";
+        Assert.Equal("$(MSBuildProjectDirectory)\\" + Name, project.Descendants("NuGetLockFilePath").Single().Value);
+        Assert.Equal("true", project.Descendants("RestorePackagesWithLockFile").Single().Value);
+        using JsonDocument locked = JsonDocument.Parse(File.ReadAllText(Repo.File("installer/" + Name)));
+        JsonProperty[] packages = [.. locked.RootElement.GetProperty("dependencies").EnumerateObject().SelectMany(t => t.Value.EnumerateObject())];
+        Assert.All(packages, p => Assert.NotEmpty(p.Value.GetProperty("contentHash").GetString()!));
+        XElement[] named = [.. project.Descendants("PackageReference")];
+        Assert.Equal(named.Select(p => (string)p.Attribute("Include")! + " " + (string)p.Attribute("Version")!), packages.Where(p => p.Value.GetProperty("type").GetString() == "Direct").Select(p => p.Name + " " + p.Value.GetProperty("resolved").GetString()));
+        Assert.NotEmpty(named);
+        Assert.Empty(XDocument.Load(Repo.File(PackFacts.BundleProject)).Descendants("PackageReference"));   // one that is added needs a lock file too
+    }
+
+    /// <summary>No package source, mapping or fallback folder of the PC's own is used: the first thing each part of the file does is to clear them.</summary>
+    [Fact]
+    public void PackagesComeFromNuGetOrgAlone()
+    {
+        XElement config = XDocument.Load(Repo.File("nuget.config")).Root!;
+        foreach (string part in new[] { "packageSources", "disabledPackageSources", "packageSourceMapping", "fallbackPackageFolders" }) { Assert.Equal("clear", config.Element(part)!.Elements().First().Name.LocalName); }
+        Assert.Equal("https://api.nuget.org/v3/index.json", (string?)Assert.Single(config.Descendants("add")).Attribute("value"));
     }
 
     [Fact]
