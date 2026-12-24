@@ -187,7 +187,7 @@ public static partial class SnowflakeConf
                 GeoIP = seen.GetValueOrDefault("GeoIP") == "geoip",
                 GeoIPv6 = seen.GetValueOrDefault("GeoIPv6") == "geoip6",
                 KeepLogs = seen.GetValueOrDefault("KeepLogs") != "0",
-                TestRun = seen.GetValueOrDefault("TestRun") == "1",
+                TestRun = seen.GetValueOrDefault("TestRun") == "1" || TestEndpoints.Any(e => seen.ContainsKey(e.Key)),   // only a test proxy has those lines
                 RateMbit = rate ?? 0,
             },
             LimitKnown: rate is not null && (cap == 0 || (cap is not null && day is not null && spread is not null)),

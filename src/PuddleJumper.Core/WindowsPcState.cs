@@ -19,13 +19,14 @@ internal sealed record FirewallRule(string Name, bool Enabled, int Direction, in
 internal readonly record struct ActiveProfile(bool? On, bool? UsesLocalRules);
 
 /// <summary>
-/// Keeps the answer of <see cref="WindowsPcState.OffOf"/> for five minutes. Behind it are two slow questions, and a firewall that is off, for another maker's say, stays off: they would be
-/// asked at every look. An answer is kept only while Windows' quick one is the same, so a firewall that is turned on again is seen at the next look, and only when every question was answered.
+/// Keeps two answers of <see cref="WindowsPcState.OffOf"/> for two minutes: that another maker's firewall is on, and that a policy has Windows Firewall on although this PC's own setting says off.
+/// Both can be so for good, and behind them are slow questions that would be asked at every look. No other answer is kept: another firewall may still be starting, and "Windows Firewall is off."
+/// asks the person to do something. A kept answer goes at once when Windows' quick one changes.
 /// </summary>
 /// <param name="clock">Milliseconds that only go forward.</param>
 internal sealed class KeptFirewallAnswer(Func<long> clock)
 {
-    private const long KeptFor = 5 * 60 * 1000;
+    private const long KeptFor = 2 * 60 * 1000;
 
     private readonly Lock _gate = new();
     private FirewallState? _wall;
@@ -37,12 +38,9 @@ internal sealed class KeptFirewallAnswer(Func<long> clock)
         lock (_gate)
         {
             if (clock() < _until && wall == _wall) { return _answer; }
-            bool told = true;
-            _answer = WindowsPcState.OffOf(
-                wall,
-                kind => { ActiveProfile inForce = active(kind); told &= inForce.On is not null; return inForce; },
-                () => { bool? on = another(); told &= on is not null; return on; });
-            (_wall, _until) = (wall, told ? clock() + KeptFor : long.MinValue);
+            bool byPolicy = false;
+            _answer = WindowsPcState.OffOf(wall, kind => { ActiveProfile inForce = active(kind); byPolicy |= inForce.On == true; return inForce; }, another);
+            (_wall, _until) = (wall, byPolicy || _answer == FirewallOff.AnotherIsOn ? clock() + KeptFor : long.MinValue);
             return _answer;
         }
     }

@@ -271,6 +271,7 @@ public sealed class SnowflakeConfTests
                 Assert.True(some.Settings.PauseOnMetered, damaged[i]);   // on, as a new installation has it, where nobody can tell any more
             }
         }
+        Assert.True(SnowflakeConf.Salvage(SnowflakeConf.Write(Whole with { TestRun = true }).Replace("TestRun=", "TestRux=", StringComparison.Ordinal)).Settings.TestRun);   // never the real servers
     }
 
     /// <summary>The same for a file with one line of it lost or turned to nothing readable.</summary>

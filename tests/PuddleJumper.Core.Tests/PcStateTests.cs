@@ -40,9 +40,12 @@ public sealed class PcStateTests
         Assert.Equal(FirewallOff.No, WindowsPcState.OffOf(Wall(Two, off: Two), p => new(p == Home, true), () => false));
     }
 
-    /// <summary>A firewall that stays off is not looked into every half minute: the two slow questions are asked again after five minutes, or once Windows' quick answer changes.</summary>
+    /// <summary>
+    /// Where another firewall is on, or a policy turns Windows' own on, Windows is not asked the two slow questions at every look: they are asked again after two minutes, or once its quick
+    /// answer changes. An answer that asks the person to do something, or that may change by itself in a moment, is never kept.
+    /// </summary>
     [Fact]
-    public void AFirewallThatStaysOffIsAskedAboutNowAndThen()
+    public void AnswersThatStaySoAreAskedForNowAndThen()
     {
         long clock = 1000;
         int asked = 0;
@@ -51,29 +54,28 @@ public sealed class PcStateTests
         FirewallOff Look(FirewallState? wall) => kept.Of(wall, _ => { asked++; return new(on, true); }, () => another);
         FirewallState off = Wall(off: FirewallProfiles.Private);
 
-        Assert.Equal(FirewallOff.AnotherIsOn, Look(off));
-        clock += 299_999;
-        another = false;
-        Assert.Equal((FirewallOff.AnotherIsOn, 1), (Look(Wall(off: FirewallProfiles.Private)), asked));   // the same answer, read again
+        Assert.Equal((FirewallOff.AnotherIsOn, 1), (Look(off), asked));
+        clock += 119_999;
+        Assert.Equal((FirewallOff.AnotherIsOn, 1), (Look(Wall(off: FirewallProfiles.Private)), asked));   // the same quick answer, read again
+        another = false;                                                                 // the other firewall was turned off
         clock += 1;
         Assert.Equal((FirewallOff.Off, 2), (Look(off), asked));
-        Assert.Equal((FirewallOff.No, 2), (Look(Wall()), asked));                        // turned on: seen at the next look, with nothing slow asked
-        Assert.Equal((FirewallOff.Off, 3), (Look(off), asked));
-        Assert.Equal(FirewallOff.Off, Look(Wall(FirewallProfiles.Public, off: FirewallProfiles.Public)));   // another network
-        Assert.Equal(4, asked);
+        another = true;                                                                  // it was only starting: seen at the next look
+        Assert.Equal((FirewallOff.AnotherIsOn, 3), (Look(off), asked));
+        Assert.Equal((FirewallOff.No, 3), (Look(Wall()), asked));                        // Windows' own is turned on: seen at the next look, with nothing slow asked
+        Assert.Equal((FirewallOff.AnotherIsOn, 4), (Look(off), asked));
+        Assert.Equal((FirewallOff.AnotherIsOn, 5), (Look(Wall(FirewallProfiles.Public, off: FirewallProfiles.Public)), asked));   // another network
 
-        // an answer Windows did not give in full is not kept: its Security Center starts a while after Windows
-        another = null;
-        Assert.Equal((FirewallOff.OffAndNoMoreKnown, 5), (Look(off), asked));
-        another = true;
-        Assert.Equal((FirewallOff.AnotherIsOn, 6), (Look(off), asked));
-        clock += 300_000;
+        another = null;                                                                  // Windows does not say
+        Assert.Equal((FirewallOff.OffAndNoMoreKnown, 6), (Look(off), asked));
         on = null;
         Assert.Equal((FirewallOff.No, 7), (Look(off), asked));
-        on = true;                                                                       // a policy turns it on: that is an answer
+        on = true;                                                                       // a policy turns it on
         Assert.Equal((FirewallOff.No, 8), (Look(off), asked));
         Assert.Equal((FirewallOff.No, 8), (Look(off), asked));
-        Assert.Equal((FirewallOff.No, 8), (Look(null), asked));
+        clock += 120_000;
+        Assert.Equal((FirewallOff.No, 9), (Look(off), asked));
+        Assert.Equal((FirewallOff.No, 9), (Look(null), asked));
     }
 
     /// <summary>Windows' own firewall is told by its settings program, not by its name, which Windows translates.</summary>
