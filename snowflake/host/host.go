@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -187,13 +188,18 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	}
 	h := &Host{
 		confPath:  confPath,
+		dataDir:   dataDirOf(confPath),
 		cfg:       cfg,
 		status:    newStatus(),
+		upstream:  sf.NewMetrics(),
 		now:       time.Now,
 		ctl:       make(chan string, 16),
 		ask:       make(chan ctlAsk, 16),
 		changed:   make(chan struct{}, 1),
 		runEv:     make(chan runEvent, 16),
+		srvDone:   make(chan struct{}),
+		srvStop:   make(chan struct{}),
+		statusKey: newStatusKey(),
 		gap:       restartGap,
 		startMost: stuckStart,
 		maxRuns:   maxRunsPerProcess,
@@ -202,13 +208,25 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	h.status.setSettings(sum)
 	countBridgeTraffic() // before any run dials the bridge
 	bridgeLimit.Set(cfg.RateMbit)
-	h.dataDir = dataDirOf(confPath)
 	if err := os.MkdirAll(h.dataDir, 0o750); err != nil {
 		return nil, err
 	}
 	clearLeftovers(h.dataDir)
-	var logErr error
-	h.logFile, logErr = newCappedFile(filepath.Join(h.dataDir, "snowflake.log"), maxLogSize, cfg.KeepLogs)
+	h.openLog(console)
+	now := h.now()
+	if err := h.openTotals(now); err != nil {
+		h.logFile.Close()
+		return nil, err
+	}
+	page := h.openStatusPage()
+	h.readChoice(now)
+	go h.serveStatus(page, cfg.MetricsPort, statusRetry)
+	return h, nil
+}
+
+func (h *Host) openLog(console io.Writer) {
+	var err error
+	h.logFile, err = newCappedFile(filepath.Join(h.dataDir, "snowflake.log"), maxLogSize, h.cfg.KeepLogs)
 	var out io.Writer = h.logFile
 	if console != nil {
 		// the terminal first: a log that cannot be opened must not keep the lines from it
@@ -216,23 +234,24 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	}
 	log.SetFlags(log.LstdFlags | log.LUTC)
 	log.SetOutput(&safelog.LogScrubber{Output: &logSink{out: out, st: h.status}})
-	if logErr != nil {
-		log.Printf("host: the log could not be opened, and is tried again at each line: %v", rootCause(logErr))
+	if err != nil {
+		log.Printf("host: the log could not be opened, and is tried again at each line: %v", rootCause(err))
 	}
+}
 
-	now := h.now()
-	h.ledger, err = loadLedgerPatiently(h.statePath(), now, cfg.CapGB, cfg.CapDay, time.Sleep)
-	if errors.Is(err, errStateUnread) {
-		// Starting at zero would write over the totals and start the data cap again. Windows starts the service again.
-		log.Printf("host: %v", err)
-		h.logFile.Close()
-		return nil, err
-	}
+// openTotals fails only when the totals are there and cannot be read: starting at zero would write over them and
+// start the data cap again. Windows starts the service again.
+func (h *Host) openTotals(now time.Time) error {
+	var err error
+	h.ledger, err = loadLedgerPatiently(h.statePath(), now, h.cfg.CapGB, h.cfg.CapDay, time.Sleep)
 	if err != nil {
 		log.Printf("host: %v", err)
 	}
+	if errors.Is(err, errStateUnread) {
+		return err
+	}
 	// A settings reset can take the cap too. The damaged file stays until the stop is saved, so that every start finds it.
-	if h.ledger.Lost() && (cfg.CapGB > 0 || stopSays(h.dataDir, resetText)) {
+	if h.ledger.Lost() && (h.cfg.CapGB > 0 || stopSays(h.dataDir, resetText)) {
 		h.pauseForLost()
 	} else {
 		h.ledger.LetGo()
@@ -241,8 +260,12 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	if err := h.ledger.RecordSince(h.statePath()); err != nil {
 		h.saveTotals(false) // tries again, and logs why
 	}
-	h.ledger.SetSpread(cfg.CapSpread)
-	h.upstream = sf.NewMetrics()
+	h.ledger.SetSpread(h.cfg.CapSpread)
+	return nil
+}
+
+// openStatusPage returns nil when another program has the port. Sharing does not need the page and starts without it.
+func (h *Host) openStatusPage() net.Listener {
 	hc := &hostCollector{
 		status:  h.status,
 		ledger:  h.ledger,
@@ -251,26 +274,20 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 		commit:  upstreamCommit,
 		up:      upstreamVersion(),
 	}
-	reg := newMetricsRegistry(h.upstream, hc, cfg.TestRun)
-	// Any program on the PC can take the port first. Sharing does not need the page, so it starts without it.
-	ln, lnErr := listenMetrics(cfg.MetricsPort)
-	h.statusKey = newStatusKey()
-	h.srv = newMetricsServer(metricsHandler(reg, cfg.MetricsPort, h.statusKey))
-	h.srvDone = make(chan struct{})
-	h.srvStop = make(chan struct{})
+	reg := newMetricsRegistry(h.upstream, hc, h.cfg.TestRun)
+	ln, err := listenMetrics(h.cfg.MetricsPort)
+	h.srv = newMetricsServer(metricsHandler(reg, h.cfg.MetricsPort, h.statusKey))
 	test := ""
-	if cfg.TestRun {
+	if h.cfg.TestRun {
 		test = "; TEST RUN: broker, relay, STUN and NAT probe on this PC's loopback address"
 	}
 	// no address in this line: the scrubber would hide the port with it
 	log.Printf("host: SGC Labs Snowflake host %s, proxy library %s (%s), metrics on the loopback address, port %d%s",
-		hostVersion, hc.up, upstreamCommit[:8], cfg.MetricsPort, test)
-	if lnErr != nil {
-		log.Printf("host: the status page is off until its port is free: %v", lnErr)
+		hostVersion, hc.up, upstreamCommit[:8], h.cfg.MetricsPort, test)
+	if err != nil {
+		log.Printf("host: the status page is off until its port is free: %v", err)
 	}
-	h.readChoice(now)
-	go h.serveStatus(ln, cfg.MetricsPort, statusRetry)
-	return h, nil
+	return ln
 }
 
 func (h *Host) statePath() string { return filepath.Join(h.dataDir, "state.json") }
@@ -328,19 +345,36 @@ func (h *Host) tick() {
 	h.checkUnsaved(now)
 	if now.Sub(h.lastSummary) >= hourlySummary {
 		h.lastSummary = now
-		v := h.status.View()
-		log.Printf("host: in the last hour %d connections ended, in %d KB, out %d KB; people now %d; NAT type %s; %s",
-			h.hourConn.Swap(0), h.hourIn.Swap(0)/1000, h.hourOut.Swap(0)/1000, v.Clients, v.NAT, v.State)
-		// the one line a lasting failure got would otherwise roll out of the capped log
-		h.sayAgain()
-		if h.ledger.PastUnread() {
-			log.Printf("host: the past months still cannot be read: their file is left as it is")
-		}
-		if unread, _ := h.ledger.DaysUnread(); unread {
-			log.Printf("host: the past days still cannot be read: their file is left as it is")
-		}
+		h.logHour()
 	}
-	// a stopped run's last traffic report comes within one summary interval
+	h.dropRetired(now)
+	if !h.choiceSaved {
+		h.saveChoice()
+	}
+	h.showWaiting()
+	// A recycle waits while the person has stopped sharing, or while the totals are only in memory and nothing runs:
+	// a new process would not know of a stop or of totals that could not be saved.
+	if !h.userPaused && !(h.unsavedPaused && h.cur == nil) {
+		h.recycleIfDue(now)
+	}
+}
+
+func (h *Host) logHour() {
+	v := h.status.View()
+	log.Printf("host: in the last hour %d connections ended, in %d KB, out %d KB; people now %d; NAT type %s; %s",
+		h.hourConn.Swap(0), h.hourIn.Swap(0)/1000, h.hourOut.Swap(0)/1000, v.Clients, v.NAT, v.State)
+	// the one line a lasting failure got would otherwise roll out of the capped log
+	h.sayAgain()
+	if h.ledger.PastUnread() {
+		log.Printf("host: the past months still cannot be read: their file is left as it is")
+	}
+	if unread, _ := h.ledger.DaysUnread(); unread {
+		log.Printf("host: the past days still cannot be read: their file is left as it is")
+	}
+}
+
+// dropRetired forgets the stopped runs whose last traffic report must have come: it does within one summary interval.
+func (h *Host) dropRetired(now time.Time) {
 	keep := h.retiring[:0]
 	for _, r := range h.retiring {
 		if now.Sub(r.stoppedAt) < 2*summaryInterval {
@@ -354,18 +388,9 @@ func (h *Host) tick() {
 		r.disp.RemoveSnowflakeEventListener(r.em)
 	}
 	h.retiring = keep
-	if !h.choiceSaved {
-		h.saveChoice()
-	}
-	h.showWaiting()
-	// A recycle waits while the person has stopped sharing, or while the totals are only in memory and nothing runs:
-	// a new process would not know of a stop or of totals that could not be saved.
-	if !h.userPaused && !(h.unsavedPaused && h.cur == nil) {
-		h.recycleIfDue(now)
-	}
 }
 
-// saveTotals logs a result only when it differs from the last, so a save that fails each minute does not fill the capped log.
+// saveTotals tries every save there is, and has logSave say how it went.
 func (h *Host) saveTotals(force bool) {
 	wasUnread, _ := h.ledger.DaysUnread()
 	// does nothing once it has worked
@@ -380,33 +405,40 @@ func (h *Host) saveTotals(force bool) {
 			h.unsavedSince = h.now()
 		}
 	}
-	err = errors.Join(sinceErr, pastErr, err)
+	h.logSave(errors.Join(sinceErr, pastErr, err))
+	if note, noted := h.ledger.TakePastNote(); noted {
+		logReadAgain("past months", note)
+	}
+	if unread, note := h.ledger.DaysUnread(); wasUnread && !unread {
+		logReadAgain("past days", note)
+	}
+}
+
+// logSave logs a result only when it differs from the last, so a save that fails each minute does not fill the capped log.
+func (h *Host) logSave(err error) {
 	said := ""
 	if err != nil {
 		said = err.Error()
 	}
-	if (said != h.saveSaid || h.saveAgain && err != nil) && h.saveLines.ok(h.now()) {
-		if err != nil {
-			log.Printf("host: could not save the totals: %v", err)
-		} else {
-			log.Printf("host: the totals are saved again")
-		}
-		h.saveSaid, h.saveAgain = said, false
+	news := said != h.saveSaid || h.saveAgain && err != nil
+	if !news || !h.saveLines.ok(h.now()) {
+		return
 	}
-	if note, noted := h.ledger.TakePastNote(); noted {
-		if note != nil {
-			log.Printf("host: %v", note)
-		} else {
-			log.Printf("host: the past months can be read again")
-		}
+	if err != nil {
+		log.Printf("host: could not save the totals: %v", err)
+	} else {
+		log.Printf("host: the totals are saved again")
 	}
-	if unread, note := h.ledger.DaysUnread(); wasUnread && !unread {
-		if note != nil {
-			log.Printf("host: %v", note)
-		} else {
-			log.Printf("host: the past days can be read again")
-		}
+	h.saveSaid, h.saveAgain = said, false
+}
+
+// logReadAgain says that a file could be read at last, or note, what was wrong with it.
+func logReadAgain(what string, note error) {
+	if note != nil {
+		log.Printf("host: %v", note)
+		return
 	}
+	log.Printf("host: the %s can be read again", what)
 }
 
 func (h *Host) desired() bool {
@@ -474,19 +506,7 @@ func (h *Host) shutdown() {
 	if r := h.cur; r != nil {
 		h.stopRun(r)
 		if r.stopped {
-			// let open connections close and Start return (one poll interval)
-			deadline := time.After(10 * time.Second)
-		wait:
-			for {
-				select {
-				case ev := <-h.runEv:
-					if ev.gen == r.gen && ev.kind == evExited {
-						break wait
-					}
-				case <-deadline:
-					break wait
-				}
-			}
+			h.waitForExit(r, 10*time.Second)
 		}
 	}
 	// no traffic report will come any more, so the connections that wait for one are counted now
@@ -500,4 +520,19 @@ func (h *Host) shutdown() {
 	h.stopStatus()
 	log.Printf("host: stopped")
 	h.logFile.Close()
+}
+
+// waitForExit lets open connections close and Start return, which takes one poll interval.
+func (h *Host) waitForExit(r *proxyRun, most time.Duration) {
+	deadline := time.After(most)
+	for {
+		select {
+		case ev := <-h.runEv:
+			if ev.gen == r.gen && ev.kind == evExited {
+				return
+			}
+		case <-deadline:
+			return
+		}
+	}
 }

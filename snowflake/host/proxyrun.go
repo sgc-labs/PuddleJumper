@@ -64,59 +64,68 @@ func (l *runListener) OnNewSnowflakeEvent(e event.SnowflakeEvent) {
 	if retired {
 		return
 	}
-	h := l.h
 	switch ev := e.(type) {
 	case event.EventOnCurrentNATTypeDetermined:
-		h.status.setNAT(ev.CurNATType)
-		go func() { h.runEv <- runEvent{gen: l.gen, kind: evStoppable} }()
-	case event.EventOnProxyClientConnected, event.EventOnProxyConnectionOver:
-		connected := false
-		if _, ok := ev.(event.EventOnProxyClientConnected); ok {
-			connected = true
-		}
-		if h.onClientEvent != nil {
-			h.onClientEvent(l.gen, connected)
-		}
-		// under the lock, so that no event lands after detach has set people now to 0
-		l.mu.Lock()
-		if !l.stopped && !l.retired {
-			h.status.clientEvent(connected)
-			if !connected {
-				// counted here until a report has it, so that today's count does not dip
-				h.ledger.Ended(1)
-				l.pending++
-			}
-		}
-		l.mu.Unlock()
+		l.h.status.setNAT(ev.CurNATType)
+		go func() { l.h.runEv <- runEvent{gen: l.gen, kind: evStoppable} }()
+	case event.EventOnProxyClientConnected:
+		l.client(true)
+	case event.EventOnProxyConnectionOver:
+		l.client(false)
 	case event.EventOnProxyConnectionFailed:
 		l.mu.Lock()
 		if !l.stopped && !l.retired {
-			h.status.connectionFailed()
+			l.h.status.connectionFailed()
 		}
 		l.mu.Unlock()
 	case event.EventOnProxyStats:
-		l.mu.Lock()
-		defer l.mu.Unlock()
-		if l.retired {
-			return
+		l.report(ev, stopped)
+	}
+}
+
+// client counts a person who connected or left.
+func (l *runListener) client(connected bool) {
+	h := l.h
+	if h.onClientEvent != nil {
+		h.onClientEvent(l.gen, connected)
+	}
+	// under the lock, so that no event lands after detach has set people now to 0
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.stopped || l.retired {
+		return
+	}
+	h.status.clientEvent(connected)
+	if !connected {
+		// counted here until a report has it, so that today's count does not dip
+		h.ledger.Ended(1)
+		l.pending++
+	}
+}
+
+// report adds the library's traffic report. The one after the stop is the run's last.
+func (l *runListener) report(ev event.EventOnProxyStats, stopped bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.retired {
+		return
+	}
+	if ev.InboundUnit == "KB" && ev.OutboundUnit == "KB" {
+		h := l.h
+		conns := int64(ev.ConnectionCount)
+		// the report has only the people's side: the bridge's is counted apart (bridgecount.go)
+		bIn, bOut := bridgeBytes.take()
+		in, out := relayTraffic(ev.InboundBytes, ev.OutboundBytes, bIn, bOut)
+		h.ledger.AddBytes(h.now(), in, out, conns)
+		if conns > 0 { // as AddBytes counts them
+			l.pending -= conns
 		}
-		if ev.InboundUnit == "KB" && ev.OutboundUnit == "KB" {
-			conns := int64(ev.ConnectionCount)
-			// the report has only the people's side: the bridge's is counted apart (bridgecount.go)
-			bIn, bOut := bridgeBytes.take()
-			in, out := relayTraffic(ev.InboundBytes, ev.OutboundBytes, bIn, bOut)
-			h.ledger.AddBytes(h.now(), in, out, conns)
-			if conns > 0 { // as AddBytes counts them
-				l.pending -= conns
-			}
-			h.hourIn.Add(in)
-			h.hourOut.Add(out)
-			h.hourConn.Add(conns)
-		}
-		if stopped {
-			// the report after the stop is the run's last
-			l.retire()
-		}
+		h.hourIn.Add(in)
+		h.hourOut.Add(out)
+		h.hourConn.Add(conns)
+	}
+	if stopped {
+		l.retire()
 	}
 }
 
