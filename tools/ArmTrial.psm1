@@ -12,6 +12,7 @@ function Get-ArmTrialPlan([switch]$Compare) {
         'clean-start'  = 'Nothing of Puddle Jumper is there before'
         'install'      = 'Quiet install'
         'programs'     = 'The installed programs are the x64 ones'
+        'no-tray'      = 'Started while Windows refuses tray icons, the app shows its window'
         'window'       = 'Started once, the app shows its window'
         'settings'     = 'A setting is saved through the helper'
         'start'        = 'Start sharing'
@@ -23,7 +24,7 @@ function Get-ArmTrialPlan([switch]$Compare) {
         'repair'       = 'Quiet repair, with the app''s program deleted first'
         'remove'       = 'Quiet uninstall, and what is left'
     }
-    if ($Compare) { $plan.Remove('broker') }
+    if ($Compare) { $plan.Remove('broker'); $plan.Remove('no-tray') }
     $plan
 }
 
@@ -66,6 +67,14 @@ function Get-OpenResult($Look) {
     $second = "a second start $(if ($Look.shownBySecondStart -eq $true) { 'showed it' } else { 'did not show it either' })"
     if (-not [int]$Look.processes) { return New-ArmResult 'fail' "the app ended without showing its window; $second" }
     New-ArmResult 'fail' "the app ran and showed no window in $($Look.seconds) s; $second"
+}
+
+# The app started while Windows' first sign-in page was open. $Before and $After: whether it was open, and tray icons refused, at the start and at the end.
+function Get-NoTrayResult([bool]$Before, [bool]$After, $Look, [string]$Saw) {
+    if (-not $Before) { return New-ArmResult 'not tried' "Windows' first sign-in page was not open with tray icons refused ($Saw)" }
+    $opened = Get-OpenResult $Look
+    if ($opened.result -ceq 'pass' -and -not $After) { return New-ArmResult 'not tried' 'the window opened, but tray icons were no longer refused by then' }
+    $opened
 }
 
 # The numbers of the sharing program's status page (docs\proxy-host-facts.md). A number the page does not give is $null.
@@ -133,14 +142,14 @@ function Get-StopProblem($Run, [string]$Service, [bool]$StopFile) {
 # Every step of the plan with its result; one that has none, or an unknown word, was not tried. The verdict:
 #   works        every step passed
 #   does not     a step failed
-#   not known    none failed, and at least one was not tried
+#   not known    none failed, and at least one was not tried ('no-tray' does not count here: GitHub's machine decides whether it can be)
 function Get-ArmVerdict($Plan, $Results) {
     $steps = @(foreach ($id in $Plan.Keys) {
             $of = @($Results | Where-Object { $_ -and [string]$_.step -ceq $id })
             $r = if ($of.Count -eq 1 -and [string]$of[0].result -cin 'pass', 'fail', 'not tried') { $of[0] } elseif ($of.Count) { [pscustomobject]@{ result = 'fail'; why = 'this step has no single result'; seconds = $null } } else { [pscustomobject]@{ result = 'not tried'; why = 'the trial ended before it'; seconds = $null } }
             [pscustomobject]@{ step = $id; what = $Plan[$id]; result = [string]$r.result; seconds = $r.seconds; why = [string]$r.why }
         })
-    $failed = @($steps | Where-Object { $_.result -ceq 'fail' }); $open = @($steps | Where-Object { $_.result -ceq 'not tried' })
+    $failed = @($steps | Where-Object { $_.result -ceq 'fail' }); $open = @($steps | Where-Object { $_.result -ceq 'not tried' -and $_.step -cne 'no-tray' })
     $verdict = if ($failed.Count) { 'does not' } elseif ($open.Count -or -not $steps.Count) { 'not known' } else { 'works' }
     [pscustomobject]@{ verdict = $verdict; exitCode = @{ 'works' = 0; 'does not' = 1; 'not known' = 3 }[$verdict]; steps = $steps }
 }
@@ -148,14 +157,17 @@ function Get-ArmVerdict($Plan, $Results) {
 # The run's summary, as Markdown lines.
 function Format-ArmSummary($Verdict, [string]$Version, [string]$Windows, [string[]]$Notes) {
     $count = { param($r) @($Verdict.steps | Where-Object { $_.result -ceq $r }).Count }
+    $unproved = [bool]@($Verdict.steps | Where-Object { $_.step -ceq 'no-tray' -and $_.result -ceq 'not tried' }).Count
     $head = switch ($Verdict.verdict) {
-        'works' { "Puddle Jumper $Version passed every step on $Windows" }
+        'works' { "Puddle Jumper $Version passed every step$(if ($unproved) { ' but one, which could not be tried,' }) on $Windows" }
         'does not' { "Puddle Jumper $Version does NOT pass on ${Windows}: $(& $count 'fail') failed, $(& $count 'not tried') could not be tried" }
         default { "Not known: nothing failed for Puddle Jumper $Version on $Windows, but $(& $count 'not tried') of $($Verdict.steps.Count) steps could not be tried" }
     }
-    "## $head"; ''; '| Step | Result | Seconds | Why |'; '|---|---|---|---|'
+    "## $head"; ''
+    if ($unproved) { '**The tray fix is not proved on Arm:** the app was not seen to open while Windows refuses tray icons.'; '' }
+    '| Step | Result | Seconds | Why |'; '|---|---|---|---|'
     foreach ($s in $Verdict.steps) { "| $($s.what) | $(if ($s.result -ceq 'not tried') { 'could not be tried' } else { $s.result }) | $($s.seconds) | $($s.why -replace '\|', '/' -replace '\s+', ' ' -replace '<', '&lt;') |" }
     if ($Notes) { ''; foreach ($n in $Notes) { "- $($n -replace '\s+', ' ' -replace '<', '&lt;')" } }
 }
 
-Export-ModuleMember -Function Get-ArmTrialPlan, Get-ArmVersionProblem, Get-ListedHash, Get-ProgramMachine, Get-ArmMachineProblem, Get-OpenResult, Read-SharingPage, New-ArmResult, Get-BrokerResult, Get-ArmServiceProblem, Get-SettingsResult, Get-StopProblem, Get-ArmVerdict, Format-ArmSummary
+Export-ModuleMember -Function Get-ArmTrialPlan, Get-ArmVersionProblem, Get-ListedHash, Get-ProgramMachine, Get-ArmMachineProblem, Get-OpenResult, Get-NoTrayResult, Read-SharingPage, New-ArmResult, Get-BrokerResult, Get-ArmServiceProblem, Get-SettingsResult, Get-StopProblem, Get-ArmVerdict, Format-ArmSummary

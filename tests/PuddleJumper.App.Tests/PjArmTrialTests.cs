@@ -184,10 +184,19 @@ public sealed class PjArmTrialTests : IDisposable
     }
 
     [Fact]
+    public void TheTrayFixIsProvedOnlyWhileWindowsRefusesIcons()
+    {
+        static object Case(bool before, bool after, bool shown) => new { before, after, look = new { shown, seconds = 120, processes = 1, shownBySecondStart = false } };
+        object cases = new[] { Case(true, true, true), Case(true, true, false), Case(true, false, false), Case(true, false, true), Case(false, false, true) };
+        Assert.Equal(["pass", "fail", "fail", "not tried", "not tried"], Judge("foreach ($c in $in.cases) { (Get-NoTrayResult $c.before $c.after $c.look 'x').result }", new { cases }));
+        Assert.Contains("(in front: 'explorer')", Assert.Single(Judge("(Get-NoTrayResult $false $false $null \"in front: 'explorer'\").why", new { })), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheComparisonIsForAnX64PcAndNeverLetsTheSharingProgramOut()
     {
         Assert.Equal(["0", "1", "1", "0"], Judge("foreach ($a in 9, 12) { $f = [pscustomobject]@{ architecture = $a; productType = 3; build = 26100 }; @(Get-ArmMachineProblem $f -Compare).Count; $f.productType = 1; @(Get-ArmMachineProblem $f).Count }", new { }));
-        Assert.Equal(["broker"], Judge("$c = @((Get-ArmTrialPlan -Compare).Keys); (Get-ArmTrialPlan).Keys | Where-Object { $c -cnotcontains $_ }", new { }));
+        Assert.Equal(["no-tray", "broker"], Judge("$c = @((Get-ArmTrialPlan -Compare).Keys); (Get-ArmTrialPlan).Keys | Where-Object { $c -cnotcontains $_ }", new { }));
     }
 
     // ---- the verdict ----
@@ -197,8 +206,8 @@ public sealed class PjArmTrialTests : IDisposable
     {
         const string Command = "$plan = Get-ArmTrialPlan; foreach ($c in $in.cases) { $r = @($plan.Keys | Where-Object { $_ -ne $c.without } | ForEach-Object { [pscustomobject]@{ step = $_; result = $(if ($_ -eq $c.step) { $c.result } else { 'pass' }); why = ''; seconds = 1 } }); if ($c.twice) { $r += $r[0] }; $v = Get-ArmVerdict $plan $r; \"$($v.verdict) $($v.exitCode) $($v.steps.Count -eq $plan.Count)\" }; $v = Get-ArmVerdict $plan @(); \"$($v.verdict) $($v.exitCode)\"";
         static object Case(string step = "", string result = "", string without = "", bool twice = false) => new { step, result, without, twice };
-        Assert.Equal(["works 0 True", "does not 1 True", "not known 3 True", "not known 3 True", "does not 1 True", "does not 1 True", "not known 3"],
-            Judge(Command, new { cases = new[] { Case(), Case("stop", "fail"), Case("broker", "not tried"), Case(without: "remove"), Case("stop", "Pass"), Case(twice: true) } }));
+        Assert.Equal(["works 0 True", "does not 1 True", "not known 3 True", "not known 3 True", "does not 1 True", "does not 1 True", "works 0 True", "does not 1 True", "not known 3"],
+            Judge(Command, new { cases = new[] { Case(), Case("stop", "fail"), Case("broker", "not tried"), Case(without: "remove"), Case("stop", "Pass"), Case(twice: true), Case("no-tray", "not tried"), Case("no-tray", "fail") } }));
     }
 
     [Fact]
@@ -207,9 +216,24 @@ public sealed class PjArmTrialTests : IDisposable
         const string Command = "$plan = Get-ArmTrialPlan; $r = @($plan.Keys | ForEach-Object { [pscustomobject]@{ step = $_; result = $(if ($_ -eq 'broker') { 'not tried' } else { 'pass' }); why = 'a|b <img>'; seconds = 1 } }); Format-ArmSummary (Get-ArmVerdict $plan $r) '0.9.2' 'Windows' @('a note')";
         string[] lines = Judge(Command, new { });
         Assert.StartsWith("## Not known: nothing failed", lines[0], StringComparison.Ordinal);
-        Assert.Contains("1 of 14 steps could not be tried", lines[0], StringComparison.Ordinal);
+        Assert.Contains("1 of 15 steps could not be tried", lines[0], StringComparison.Ordinal);
         Assert.Contains("could not be tried", Assert.Single(lines, l => l.Contains("broker", StringComparison.Ordinal)), StringComparison.Ordinal);
         Assert.DoesNotContain(lines, l => l.Contains("<img", StringComparison.Ordinal) || l.Contains("a|b", StringComparison.Ordinal));   // what an app or a server said cannot make markup
+    }
+
+    [Fact]
+    public void TheSummarySaysWhenTheTrayFixIsNotProved()
+    {
+        const string Command = "$plan = Get-ArmTrialPlan -Compare:$in.compare; $r = @($plan.Keys | ForEach-Object { [pscustomobject]@{ step = $_; result = $(if ($_ -eq 'no-tray') { $in.tray } else { 'pass' }); why = ''; seconds = 1 } }); Format-ArmSummary (Get-ArmVerdict $plan $r) '0.9.3' 'Windows' @()";
+        string[] untried = Judge(Command, new { compare = false, tray = "not tried" });
+        Assert.Equal("## Puddle Jumper 0.9.3 passed every step but one, which could not be tried, on Windows", untried[0]);
+        _ = Assert.Single(untried, l => l.Contains("The tray fix is not proved on Arm", StringComparison.Ordinal));
+        foreach (bool compare in new[] { false, true })
+        {
+            string[] passed = Judge(Command, new { compare, tray = "pass" });
+            Assert.Equal("## Puddle Jumper 0.9.3 passed every step on Windows", passed[0]);
+            Assert.DoesNotContain(passed, l => l.Contains("not proved", StringComparison.Ordinal));
+        }
     }
 
     // ---- the script ----

@@ -10,7 +10,8 @@ The setup file comes from the release's own page and must have the SHA-256 the r
 scripts (lib\sgc-shared\tools\lifecycle) and judged by its rules (SgcLifecycle.psm1, with docs\audit\lifecycle.json), as in the installer test of a release;
 ArmTrial.psm1 has the steps (Get-ArmTrialPlan) and judges what is this trial's own.
 
-Each step says pass, fail, or could not be tried. Only a run in which every step passed ends well.
+Each step says pass, fail, or could not be tried. Only a run in which every step passed ends well. One step may stay untried: 'no-tray' starts the app while
+Windows' first sign-in page is open, and GitHub's machine does not always have that page. The summary then says that the tray fix is not proved.
 
 What is shared: a firewall rule blocks the sharing program from every address, as in the installer test, but for one step. 'broker' lets it out until it has
 reached the Tor Project's broker once, eight minutes at most, and then blocks it again. In that time it is a real proxy, and the broker may send it a person.
@@ -20,8 +21,8 @@ With -Compare it runs on GitHub's x64 machine, to tell what is Arm's from what i
 What it writes names no address: every line goes through the shared library's Hide-Address. A picture is of the app's window alone, or, when the app shows none,
 of the screen, too small to read.
 
-Exit code: 0 every step passed, 1 a step failed, 2 the trial could not be made, 3 none failed but not every step could be tried. GitHub shows every one but 0 as
-a failed run, so the summary says which.
+Exit code: 0 every step passed ('no-tray' may be untried), 1 a step failed, 2 the trial could not be made, 3 none failed but not every step could be tried.
+GitHub shows every one but 0 as a failed run, so the summary says which.
 #>
 param(
     # the published version, such as 0.9.2
@@ -275,16 +276,18 @@ function Get-Front([int]$X = [ArmTrial.N]::GetSystemMetrics(0) / 2, [int]$Y = [A
 }
 function Test-Taskbar { [ArmTrial.N]::FindWindowW('Shell_TrayWnd', [IntPtr]::Zero) -ne [IntPtr]::Zero }
 function Get-DesktopWord { "taskbar: $(if (Test-Taskbar) { 'yes' } else { 'no' }), takes a tray icon: $(if ([ArmTrial.N]::TakesIcon()) { 'yes' } else { 'no' }), in front: '$((Get-Front).Name)'" }
+# The page is open and Windows refuses tray icons, as for a person who has just signed in for the first time.
+function Test-PageOpen { (Get-Front).Name -ceq 'WWAHost' -and -not [ArmTrial.N]::TakesIcon() }
 function Wait-PageGone([int]$Seconds) { for ($i = 0; $i -lt $Seconds -and (Get-Front).Name -ceq 'WWAHost'; $i++) { Start-Sleep -Seconds 1 }; (Get-Front).Name -cne 'WWAHost' }
 function Open-Desktop {
     $before = Get-DesktopWord
     $front = Get-Front
-    if ($front.Name -cne 'WWAHost') { return "The desktop at the start: $before. Nothing was closed." }
+    if ($front.Name -cne 'WWAHost') { return "The desktop after the install: $before. Nothing was closed." }
     foreach ($w in $front.Window, [ArmTrial.N]::FindWindowW('Shell_OOBEProxy', [IntPtr]::Zero)) { if ($w -ne [IntPtr]::Zero) { [void][ArmTrial.N]::PostMessageW($w, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) } }   # WM_CLOSE
     $how = 'closed'
     if (-not (Wait-PageGone 20)) { $how = 'ended'; Stop-Process -Id $front.Id -Force -ErrorAction SilentlyContinue; [void](Wait-PageGone 20) }
     for ($i = 0; $i -lt 60 -and -not [ArmTrial.N]::TakesIcon(); $i++) { Start-Sleep -Seconds 1 }
-    "The desktop at the start: $before. Windows' first sign-in page was $how. After that: $(Get-DesktopWord)."
+    "The desktop after the install: $before. Windows' first sign-in page was $how. After that: $(Get-DesktopWord)."
 }
 # The Start menu lies above every window, one kept on top too. The Windows key closes it, whichever window has the keyboard.
 function Close-StartMenu([int]$X, [int]$Y) {
@@ -293,7 +296,6 @@ function Close-StartMenu([int]$X, [int]$Y) {
         Start-Sleep -Seconds 2
     }
 }
-if (-not $noDesktop) { $notes.Add($(try { Open-Desktop } catch { "The desktop was not read: $($_.Exception.Message)" })); Say $notes[-1] }
 
 function Get-AppProcess { @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -match [string]$config.sharing.processPattern }) }
 function Get-AppWindow { @(Get-AppProcess | ForEach-Object { [ArmTrial.N]::Of($_.Id) }) }
@@ -325,11 +327,14 @@ function Get-AppDetail([datetime]$From) {
                     Select-Object -First 10 | ForEach-Object { "$($_.ProviderName) $($_.Id): $($_.Message)" } })
     }
 }
-# Starts the app once from nothing. The second start comes only after what Windows knew is kept: it asks the first copy to show itself.
-function Open-App([string]$Id) {
+function Stop-App {
     Get-AppProcess | Stop-Process -Force -ErrorAction SilentlyContinue
     for ($i = 0; $i -lt 20 -and @(Get-AppProcess).Count; $i++) { Start-Sleep -Milliseconds 500 }
     if (@(Get-AppProcess).Count) { throw 'the app that was open did not end' }
+}
+# Starts the app once from nothing. The second start comes only after what Windows knew is kept: it asks the first copy to show itself.
+function Open-App([string]$Id) {
+    Stop-App
     $from = Get-Date
     Start-Process -FilePath ([string]$config.app.program)
     $w = Wait-AppWindow 120
@@ -362,6 +367,17 @@ if (Test-Passed 'install') {
         }
         Join-Problems $wrong
     }
+
+    if (-not $Compare) {
+        Invoke-Step 'no-tray' {
+            if ($noDesktop) { return New-ArmResult 'not tried' $noDesktop }
+            $saw = Get-DesktopWord
+            if (-not (Test-PageOpen)) { return Get-NoTrayResult $false $false $null $saw }
+            try { $open = Open-App 'no-tray'; Get-NoTrayResult $true (Test-PageOpen) $open.look $saw } finally { Stop-App }
+        }
+    }
+    # the other steps are for an ordinary desktop
+    if (-not $noDesktop) { $notes.Add($(try { Open-Desktop } catch { "The desktop was not read: $($_.Exception.Message)" })); Say $notes[-1] }
 
     Invoke-Step 'window' {
         if ($noDesktop) { return New-ArmResult 'not tried' $noDesktop }
