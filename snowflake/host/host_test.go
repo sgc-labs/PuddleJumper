@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/common/event"
+	sf "gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/proxy/lib"
 )
 
 // A host without a proxy run: the decisions only.
@@ -325,20 +326,23 @@ func TestHostTodayNeverDipsWhenAConnectionEnds(t *testing.T) {
 		t.Fatalf("after the last report: day %d, pending %d, retired %v; want 4, 0 and retired", tot.DayConn, h.ledger.pending, lis.retired)
 	}
 
-	// a run whose last report never comes: retired by the tick, its pending given back
+	// a run whose last report never comes is dropped after two report intervals, and its pending given back
 	h.status.newRun()
 	lis2 := &runListener{h: h, gen: 2}
-	h.cur = &proxyRun{gen: 2, lis: lis2, stoppable: true}
+	run := &proxyRun{gen: 2, lis: lis2, disp: event.NewSnowflakeEventDispatcher(), em: sf.NewEventMetrics(sf.NewMetrics())}
+	h.cur = run
 	lis2.OnNewSnowflakeEvent(event.EventOnProxyClientConnected{})
 	lis2.OnNewSnowflakeEvent(event.EventOnProxyConnectionOver{})
 	today(5, "a second run's connection ended")
-	h.detach(h.cur)
-	lis2.mu.Lock()
-	lis2.retire() // what the tick does two report intervals after the stop
-	lis2.mu.Unlock()
+	h.detach(run)
+	run.stoppedAt, h.cur, h.retiring = now, nil, []*proxyRun{run}
+	h.dropRetired(now.Add(2*summaryInterval - time.Second))
+	today(5, "its last report may still come")
+	h.dropRetired(now.Add(2 * summaryInterval))
 	stats(lis2, 1) // too late: not counted
-	if tot, _ := h.ledger.Shown(now); tot.DayConn != 4 || h.ledger.pending != 0 {
-		t.Fatalf("after retiring a run with no last report: day %d, pending %d; want 4 and 0", tot.DayConn, h.ledger.pending)
+	if tot, _ := h.ledger.Shown(now); tot.DayConn != 4 || h.ledger.pending != 0 || len(h.retiring) != 0 {
+		t.Fatalf("after dropping a run with no last report: day %d, pending %d, runs %d; want 4, 0 and 0",
+			tot.DayConn, h.ledger.pending, len(h.retiring))
 	}
 }
 

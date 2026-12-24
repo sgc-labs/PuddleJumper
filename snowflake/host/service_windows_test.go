@@ -83,14 +83,14 @@ func startSvcWith(t *testing.T, dir string, args []string, conf string, onHost f
 // pause and resume send the control and read the two states Windows is told.
 func (x *svcHarness) pause() {
 	x.t.Helper()
-	x.req <- svc.ChangeRequest{Cmd: svc.Pause}
+	x.send(svc.ChangeRequest{Cmd: svc.Pause})
 	x.expect(svc.PausePending)
 	x.expect(svc.Paused)
 }
 
 func (x *svcHarness) resume() {
 	x.t.Helper()
-	x.req <- svc.ChangeRequest{Cmd: svc.Continue}
+	x.send(svc.ChangeRequest{Cmd: svc.Continue})
 	x.expect(svc.ContinuePending)
 	x.expect(svc.Running)
 }
@@ -98,7 +98,7 @@ func (x *svcHarness) resume() {
 // stop sends Stop and checks that it was a clean one.
 func (x *svcHarness) stop() {
 	x.t.Helper()
-	x.req <- svc.ChangeRequest{Cmd: svc.Stop}
+	x.send(svc.ChangeRequest{Cmd: svc.Stop})
 	x.expect(svc.StopPending)
 	if specific, code := x.result(); specific || code != 0 {
 		x.t.Fatalf("a stop returned (%v, %d), want a clean stop", specific, code)
@@ -109,6 +109,16 @@ func (x *svcHarness) write(conf string) {
 	x.t.Helper()
 	if err := os.WriteFile(x.conf, []byte(conf), 0o600); err != nil {
 		x.t.Fatal(err)
+	}
+}
+
+// send fails when nobody reads the control: a plain send would hold the test up for ever.
+func (x *svcHarness) send(c svc.ChangeRequest) {
+	x.t.Helper()
+	select {
+	case x.req <- c:
+	case <-time.After(10 * time.Second):
+		x.t.Fatalf("control %d was not read", c.Cmd)
 	}
 }
 
@@ -142,7 +152,7 @@ func (x *svcHarness) result() (bool, uint32) {
 
 func TestServiceControls(t *testing.T) {
 	x := startSvc(t, nil)
-	x.req <- svc.ChangeRequest{Cmd: svc.Interrogate, CurrentStatus: svc.Status{State: svc.Running, Accepts: accepted}}
+	x.send(svc.ChangeRequest{Cmd: svc.Interrogate, CurrentStatus: svc.Status{State: svc.Running, Accepts: accepted}})
 	x.expect(svc.Running)
 	x.pause()
 	x.resume()
@@ -150,9 +160,9 @@ func TestServiceControls(t *testing.T) {
 	// a new cap, read again on ParamChange
 	port := x.host.cfg.MetricsPort
 	x.write(fmt.Sprintf("MetricsPort=%d\nEnabled=0\nCapGB=5\n", port))
-	x.req <- svc.ChangeRequest{Cmd: svc.ParamChange, CurrentStatus: svc.Status{State: svc.Paused, Accepts: accepted}}
+	x.send(svc.ChangeRequest{Cmd: svc.ParamChange, CurrentStatus: svc.Status{State: svc.Paused, Accepts: accepted}})
 	x.expect(svc.Paused)
-	x.req <- svc.ChangeRequest{Cmd: svc.Stop}
+	x.send(svc.ChangeRequest{Cmd: svc.Stop})
 	x.expect(svc.StopPending)
 	if specific, code := x.result(); specific || code != 0 {
 		t.Fatalf("a stop returned (%v, %d), want a clean stop", specific, code)
@@ -169,7 +179,7 @@ func TestServiceStopDuringRecycle(t *testing.T) {
 		h.exitCode = exitRecycle // as if a recycle had been decided as the stop came
 		h.tickEvery = time.Hour
 	})
-	x.req <- svc.ChangeRequest{Cmd: svc.Shutdown}
+	x.send(svc.ChangeRequest{Cmd: svc.Shutdown})
 	x.expect(svc.StopPending)
 	if specific, code := x.result(); specific || code != 0 {
 		t.Fatalf("a shutdown returned (%v, %d), want a clean stop", specific, code)
@@ -204,7 +214,7 @@ func TestServiceRecycleWaitsForPause(t *testing.T) {
 		t.Fatalf("the host recycled while paused: %v", r)
 	case <-time.After(500 * time.Millisecond):
 	}
-	x.req <- svc.ChangeRequest{Cmd: svc.Continue}
+	x.send(svc.ChangeRequest{Cmd: svc.Continue})
 	x.expect(svc.ContinuePending)
 	// the host may recycle before Running is said, or just after
 	select {
@@ -283,7 +293,7 @@ func TestServiceStartArgument(t *testing.T) {
 	dir = t.TempDir()
 	x = startSvcIn(t, dir, []string{"Stopped", "start", "-stopped", ""}, func(h *Host) { h.tickEvery = time.Hour })
 	x.expect(svc.Running)
-	x.req <- svc.ChangeRequest{Cmd: svc.Interrogate, CurrentStatus: svc.Status{State: svc.Running, Accepts: accepted}}
+	x.send(svc.ChangeRequest{Cmd: svc.Interrogate, CurrentStatus: svc.Status{State: svc.Running, Accepts: accepted}})
 	x.expect(svc.Running) // and no Paused before it
 	x.stop()
 	if x.host.userPaused {
@@ -300,18 +310,18 @@ func TestServiceIgnoresOtherControls(t *testing.T) {
 	x := startSvc(t, func(h *Host) { h.tickEvery = time.Hour })
 	data := filepath.Join(filepath.Dir(x.conf), "data")
 	for _, c := range []svc.Cmd{128, 129, 200, 255, svc.NetBindAdd, svc.SessionChange, svc.PreShutdown} {
-		x.req <- svc.ChangeRequest{Cmd: c}
+		x.send(svc.ChangeRequest{Cmd: c})
 	}
-	x.req <- svc.ChangeRequest{Cmd: svc.Interrogate, CurrentStatus: svc.Status{State: svc.Running, Accepts: accepted}}
+	x.send(svc.ChangeRequest{Cmd: svc.Interrogate, CurrentStatus: svc.Status{State: svc.Running, Accepts: accepted}})
 	x.expect(svc.Running) // the next thing Windows is told is the answer to Interrogate
 	if stopped, _, _ := readStopped(data, time.Now()); stopped {
 		t.Fatal("a control the service does not name stopped sharing")
 	}
 	x.pause()
 	for _, c := range []svc.Cmd{128, 255} {
-		x.req <- svc.ChangeRequest{Cmd: c}
+		x.send(svc.ChangeRequest{Cmd: c})
 	}
-	x.req <- svc.ChangeRequest{Cmd: svc.Interrogate, CurrentStatus: svc.Status{State: svc.Paused, Accepts: accepted}}
+	x.send(svc.ChangeRequest{Cmd: svc.Interrogate, CurrentStatus: svc.Status{State: svc.Paused, Accepts: accepted}})
 	x.expect(svc.Paused)
 	x.stop()
 	if !x.host.userPaused {
@@ -337,7 +347,7 @@ func TestServiceAnswersOnlyOnceTheChoiceIsSaved(t *testing.T) {
 	t.Cleanup(func() { lstat = os.Lstat })
 	x := startSvc(t, func(h *Host) { h.tickEvery = time.Hour })
 	hold.Store(true)
-	x.req <- svc.ChangeRequest{Cmd: svc.Pause}
+	x.send(svc.ChangeRequest{Cmd: svc.Pause})
 	x.expect(svc.PausePending)
 	<-asked // the controller is saving
 	select {
@@ -356,7 +366,7 @@ func TestServiceAnswersOnlyOnceTheChoiceIsSaved(t *testing.T) {
 func TestServiceKeepsAPauseThatComesAsTheHostEnds(t *testing.T) {
 	dir := t.TempDir()
 	x, end := endingSvc(t, dir) // stands for the wait, of up to 10 s, for the run to end
-	x.req <- svc.ChangeRequest{Cmd: svc.Pause}
+	x.send(svc.ChangeRequest{Cmd: svc.Pause})
 	x.expect(svc.PausePending)
 	end()
 	if specific, code := x.result(); !specific || code != exitRecycle {
@@ -465,7 +475,7 @@ func TestServiceTakesAControlOnItsWayAsItEnds(t *testing.T) {
 		if s.State != svc.StopPending || s.Accepts != 0 {
 			t.Fatalf("the host ended: Windows was told state %d, accepts %d, want StopPending and none", s.State, s.Accepts)
 		}
-		x.req <- svc.ChangeRequest{Cmd: c.cmd}
+		x.send(svc.ChangeRequest{Cmd: c.cmd})
 		if specific, code := x.result(); specific != c.specific || code != c.code {
 			t.Fatalf("control %d: the service returned (%v, %d), want (%v, %d)", c.cmd, specific, code, c.specific, c.code)
 		}
@@ -483,14 +493,14 @@ func TestServiceEndsHoweverManyReloadsCome(t *testing.T) {
 		x, end := endingSvc(t, t.TempDir())
 		reload := svc.ChangeRequest{Cmd: svc.ParamChange, CurrentStatus: svc.Status{State: svc.Running, Accepts: accepted}}
 		for range cap(x.host.ctl) {
-			x.req <- reload
+			x.send(reload)
 			x.expect(svc.Running)
 		}
 		last, want := reload, uint32(exitRecycle)
 		if stop {
 			last, want = svc.ChangeRequest{Cmd: svc.Stop}, 0
 		}
-		x.req <- last // finds no place in the queue
+		x.send(last) // finds no place in the queue
 		end()
 		x.expect(svc.StopPending)
 		if _, code := x.result(); code != want {
@@ -513,13 +523,13 @@ func TestServiceStaysStoppedWhenTheStopCannotBeKept(t *testing.T) {
 	noStopFile(t)
 	for _, again := range []bool{false, true} {
 		x, end := endingSvc(t, t.TempDir())
-		x.req <- svc.ChangeRequest{Cmd: svc.Pause}
+		x.send(svc.ChangeRequest{Cmd: svc.Pause})
 		x.expect(svc.PausePending)
 		end()
 		x.expect(svc.StopPending)
 		wantSpecific, wantCode := false, uint32(0)
 		if again {
-			x.req <- svc.ChangeRequest{Cmd: svc.Continue}
+			x.send(svc.ChangeRequest{Cmd: svc.Continue})
 			wantSpecific, wantCode = true, exitRecycle
 		}
 		if specific, code := x.result(); specific != wantSpecific || code != wantCode {

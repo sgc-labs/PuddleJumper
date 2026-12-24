@@ -192,7 +192,7 @@ func TestServiceStaysPausedOverASettingsReset(t *testing.T) {
 	x.expect(svc.Running)
 	x.expect(svc.PausePending)
 	x.expect(svc.Paused)
-	x.req <- svc.ChangeRequest{Cmd: svc.Continue}
+	x.send(svc.ChangeRequest{Cmd: svc.Continue})
 	x.expect(svc.ContinuePending)
 	x.expect(svc.Paused)
 	holds(t, stop, resetText)
