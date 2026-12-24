@@ -11,7 +11,7 @@ namespace PuddleJumper.App.Tests;
 /// </summary>
 public sealed class ChangelogTests
 {
-    private static readonly string[] Parts = ["Highlights", "Added", "Changed", "Fixed"];
+    private static readonly string[] Parts = ["Highlights", "Added", "Changed", "Fixed", "Security"];
 
     /// <summary>One version's entry: its heading text, what follows the dash, and its parts with their lines.</summary>
     private sealed record Entry(string Version, string When, Dictionary<string, List<string>> Parts);

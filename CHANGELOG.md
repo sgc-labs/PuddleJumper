@@ -93,6 +93,10 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 - The tray menu could say sharing stays on after it had paused
 - The highlighted line in the tray menu was hard to see
 
+### Security
+
+- Another account on the PC could choose where Puddle Jumper looks for a file with administrator rights ([GHSA-698x-rp5h-xprm](https://github.com/sgc-labs/PuddleJumper/security/advisories/GHSA-698x-rp5h-xprm))
+
 ## [0.9.1] - 2026-12-22
 
 After updating, press **Update Snowflake…** to get the changes to sharing itself.
@@ -140,6 +144,10 @@ After updating, press **Update Snowflake…** to get the changes to sharing itse
 - The main window's figures wrapped badly at the largest text size
 - The sharing program could not save its crash log
 - The tray icon stayed after setup closed Puddle Jumper
+
+### Security
+
+- Setting up sharing, when cut short, could let another account choose the program Windows runs for it ([GHSA-xmxr-c569-qj6v](https://github.com/sgc-labs/PuddleJumper/security/advisories/GHSA-xmxr-c569-qj6v))
 
 ## [0.9.0] - 2026-12-14
 
