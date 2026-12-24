@@ -1,0 +1,9 @@
+version=1
+written=1798000200
+day=2026-12-23
+day_connections=1
+day_kb=100
+month_start=2026-12-01
+month_connections=8
+month_kb=1100
+servers=0
