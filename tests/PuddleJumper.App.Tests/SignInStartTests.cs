@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.IO;
+using System.Windows;
+using System.Windows.Controls.Primitives;
 using Microsoft.Win32;
+using PuddleJumper.Core;
+using Sgc.Core;
 using Sgc.TestSupport;
+using PjWindow = PuddleJumper.App.MainWindow;
 
 namespace PuddleJumper.App.Tests;
 
@@ -134,17 +139,54 @@ public sealed class SignInStartTests
         Assert.False(SignInStart.Asked([SignInStart.OnArgument, SignInStart.OffArgument]));
     }
 
-    [Fact]
-    public void OnlyAFirstStartWindowsTookTurnsItOn()
+    /// <summary>In the window and in the elevated run; whether it is the first is asked before the start is remembered.</summary>
+    [Theory]
+    [InlineData(false, ControlResult.Done, true)]
+    [InlineData(false, ControlResult.Changing, true)]   // taken, and slow
+    [InlineData(false, ControlResult.Refused, false)]
+    [InlineData(true, ControlResult.Done, false)]
+    public void OnlyAFirstStartWindowsTookTurnsItOn(bool startedBefore, ControlResult answer, bool turnsOn) => Sta.Run(() =>
     {
-        string main = File.ReadAllText(Repo.File("src/PuddleJumper.App/MainWindow.xaml.cs"));
-        const string Turn = "if (first) { _ = SignInStart.TurnOnAfterFirstStart(); }";
-        int turnOn = main.IndexOf(Turn, StringComparison.Ordinal);
-        Assert.True(turnOn > 0, "The first Start no longer turns Open Puddle Jumper when I sign in to Windows on");
-        Assert.Equal(1, main.Split("SignInStart.TurnOnAfterFirstStart()").Length - 1);
-        int first = main.LastIndexOf("bool first = !_status.HasStarted();", turnOn, StringComparison.Ordinal);
-        int done = main.LastIndexOf("if (action == ControlAction.Start && result is ControlResult.Done or ControlResult.Changing)", turnOn, StringComparison.Ordinal);
-        int accepted = main.LastIndexOf("press.Accepted();", turnOn, StringComparison.Ordinal);
-        Assert.True(first > 0 && done > first && accepted > done, "It is turned on only once Windows took this account's first Start, asked before that start is remembered");
+        Assert.Equal(turnsOn, TurnedOnByAStart(startedBefore, answer, SharingProgramState.UpToDate));
+        Assert.Equal(turnsOn, TurnedOnByAStart(startedBefore, answer, SharingProgramState.NeedsRepair));
+    });
+
+    private static bool TurnedOnByAStart(bool startedBefore, ControlResult answer, SharingProgramState program)
+    {
+        Sta.UseDispatcherContext();
+        bool started = startedBefore;
+        List<bool> written = [];
+        bool elevated = false;
+        PjWindow w = new(new ProxyStatus { HasShared = () => true, HasStarted = () => started, RememberStarted = () => started = true })
+        {
+            Read = _ => Task.FromResult<SnowflakeReading?>(null),
+            Probe = _ => Task.FromResult(ControlResult.NotRunning),
+            Settle = TimeSpan.Zero,
+            ReadSharingProgram = _ => Task.FromResult(program),
+            AskYesNo = _ => true,
+            RunAction = (_, _) => Task.FromResult(answer),
+            RunPutRight = async (start, cancel) =>
+            {
+                elevated = true;
+                _ = await start(cancel);
+                return new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false);
+            },
+        };
+        Action<bool>? before = SignInStart.TestWrite;
+        SignInStart.TestWrite = written.Add;
+        try
+        {
+            Task poll = w.PollAsync();
+            Assert.True(Sta.Until(() => poll.IsCompleted));
+            w.AAction.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Assert.True(Sta.Until(() => !w.IsActing));
+        }
+        finally
+        {
+            SignInStart.TestWrite = before;
+            w.Close();
+        }
+        Assert.Equal(program == SharingProgramState.NeedsRepair, elevated);
+        return written is [true];
     }
 }

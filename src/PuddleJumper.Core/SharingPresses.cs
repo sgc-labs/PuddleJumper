@@ -13,7 +13,7 @@ public interface IPressOwner
     void Say(ControlResult result, ControlAction action);
 
     /// <summary>Windows took a start.</summary>
-    /// <param name="first">Nobody had started sharing here before.</param>
+    /// <param name="first">This account had not started sharing before.</param>
     void Started(bool first);
 }
 
