@@ -20,7 +20,7 @@ public sealed class AsThePersonTests
     [
         ("Process.Start", new Regex(@"\bProcess\s*\.\s*Start\b", RegexOptions.CultureInvariant)),
         ("new Process", new Regex(@"\bnew\s+(System\s*\.\s*Diagnostics\s*\.\s*)?Process\s*[({]|\bProcess\s+\w+\s*=\s*new\s*[({]", RegexOptions.CultureInvariant)),
-        ("new ProcessStartInfo", new Regex(@"\bnew\s+(System\s*\.\s*Diagnostics\s*\.\s*)?ProcessStartInfo\b|\bProcessStartInfo\s+\w+\s*=\s*new\s*[({]", RegexOptions.CultureInvariant)),
+        ("new ProcessStartInfo", new Regex(@"\bnew\s+(System\s*\.\s*Diagnostics\s*\.\s*)?ProcessStartInfo\b|\bProcessStartInfo\s+\w+\s*(\([^)]*\)\s*=>|=)\s*new\s*[({]", RegexOptions.CultureInvariant)),
         ("UnelevatedShell", new Regex(@"\bUnelevatedShell\s*\.\s*\w+", RegexOptions.CultureInvariant)),
         ("ScExe.StartWithoutPrivileges", new Regex(@"\bScExe\s*\.\s*StartWithoutPrivileges\b", RegexOptions.CultureInvariant)),
         ("native start", new Regex(@"\b(CreateProcess\w*|ShellExecute\w*|WinExec)\b", RegexOptions.CultureInvariant)),
@@ -38,7 +38,7 @@ public sealed class AsThePersonTests
         // Starting again without administrator rights, through the desktop.
         ["src/PuddleJumper.App/UnelevatedStart.cs: UnelevatedShell"] = 1,
         // The licence and the other pages (online, or Notepad for the copy beside the app), handed to AsThePerson.Start.
-        ["src/PuddleJumper.App/AboutWindow.xaml.cs: new ProcessStartInfo"] = 6,
+        ["src/PuddleJumper.App/AboutWindow.xaml.cs: new ProcessStartInfo"] = 2,
         // Windows Security, opened with AsThePerson.Start.
         // The network page of Windows' Settings, while the PC is offline, through the same.
         ["src/PuddleJumper.App/MainWindow.xaml.cs: new ProcessStartInfo"] = 2,
@@ -97,11 +97,12 @@ public sealed class AsThePersonTests
             ProcessStartInfo e = new("y");
             // Process.Start("in a comment")
             /* new Process() */
+            static ProcessStartInfo H(string page) => new(page);
             string f = "Process.Start(";
             string g = @"new ProcessStartInfo(""z"")";
             """);
         int hits = Starts.Sum(s => s.Pattern.Count(code));
-        Assert.Equal(6, hits);   // the two Process.Start, the two new Process, the two new ProcessStartInfo; nothing in a comment or a string
+        Assert.Equal(7, hits);   // the two Process.Start, the two new Process, the three new ProcessStartInfo; nothing in a comment or a string
     }
 
     [Fact]
