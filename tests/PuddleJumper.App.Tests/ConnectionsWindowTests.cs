@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.Windows;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using PuddleJumper.Core;
 using Sgc.Shell;
+using Sgc.Shell.Design;
 using PjConnections = PuddleJumper.App.ConnectionsWindow;
 using PjMain = PuddleJumper.App.MainWindow;
 
@@ -26,6 +28,18 @@ public sealed class ConnectionsWindowTests
         Assert.Equal("Connections this month", w.ASince.Header);   // counting from the period start, which is the month
         Assert.Equal("44", w.ASince.Content);
         Assert.Equal(Visibility.Collapsed, w.ANothing.Visibility);
+        w.Close();
+    });
+
+    [Fact]
+    public void ItHasTheFamilysTitleBarWithItsNameAndSnaps() => Sta.Run(() =>
+    {
+        PjConnections w = ConnectionsScenes.With(ConnectionsScenes.Full);
+        WindowBar bar = Assert.IsType<WindowBar>(WindowBar.GetBar(w));
+        Looks.ShowOutOfSight(w);
+        Assert.Contains(Looks.Walk(bar).OfType<TextBlock>(), t => t.Text == "Connections" && t.IsVisible);
+        Assert.Equal(["Move window", "Minimise", "Close"], Looks.ControlView(w).Where(p => p.GetAutomationControlType() == AutomationControlType.Button).Select(p => p.GetName()).TakeLast(3));
+        Assert.True(WindowSnap.GetSnaps(w));
         w.Close();
     });
 

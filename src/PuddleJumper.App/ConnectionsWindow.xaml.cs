@@ -34,7 +34,7 @@ public partial class ConnectionsWindow : Window
     {
         BrandWindow.Prepare(this);   // a window with no application look (a test) wears one of its own
         InitializeComponent();
-        DialogLook.Follow(this, hideTitle: false);   // no band, so the title bar shows the name
+        WindowBar.Give(this, PuddleJumperMark.Image);
         ScrollAccess.FitToScreen(this);
         ScrollAccess.KeyboardReachable(AScroll, "Connections, scrolling text");
     }

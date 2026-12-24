@@ -5,7 +5,7 @@
         xmlns:d="clr-namespace:Sgc.Shell.Design;assembly=Sgc.Shell"
         Title="Connections" Width="512" SizeToContent="Height" MinHeight="200"
         Style="{DynamicResource Brand.Style.Window}"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize" shell:TextScale.Grows="True" shell:Placement.Remembers="connections"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanMinimize" shell:TextScale.Grows="True" shell:Placement.Remembers="connections" shell:WindowSnap.Snaps="True"
         FocusManager.FocusedElement="{Binding ElementName=AClose}">
     <!-- Connections: the totals, where connections came from, and the months that are over. Its numbers stay up to date while it is open. The content scrolls; Close stays
          in view, and Enter and Esc both press it. Styles are dynamic resources; BrandWindow.Prepare supplies them when a test builds the window without App.xaml. -->
