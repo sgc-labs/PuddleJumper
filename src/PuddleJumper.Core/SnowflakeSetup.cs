@@ -124,7 +124,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         private string _serviceSid = string.Empty;
         private string? _rulesBefore;
         private SpeedLimit? _oldTaken;
-        private bool _serviceMade, _sourceMade, _folderMade, _blockMade, _parentExisted = true, _clearLeft, _clearSource, _forgotten;
+        private bool _serviceMade, _sourceMade, _folderMade, _blockMade, _parentExisted = true, _clearLeft, _clearSource, _forgotten, _notSaved;
 
         public IReadOnlyList<ElevatedStep> Steps() =>
         [
@@ -296,6 +296,8 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
 
         private async Task UndoFolder(CancellationToken ct)
         {
+            // The folder is then all that has the settings and the stop. With no service nothing can start it, and the next run keeps what is in it.
+            if (_notSaved) { throw new IOException("What was kept could not be written again."); }
             if (_folderMade) { await setup.Files.RemoveAsync(setup.Root, ct).ConfigureAwait(false); }
             if (!_parentExisted) { _ = setup.Files.RemoveEmptyParent(setup.Root); }   // the folder above, if this setup made it and nothing else is in it
         }
@@ -421,8 +423,9 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         {
             if (_forgotten)
             {
-                try { install!.Again!.Save(); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // the rest is still undone
+                _notSaved = true;
+                try { install!.Again!.Save(); _notSaved = false; }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // the rest is still undone, but the folder stays
             }
             await UndoStart(ct).ConfigureAwait(false);
         }

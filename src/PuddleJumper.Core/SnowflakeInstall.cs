@@ -248,14 +248,14 @@ public sealed partial class SnowflakeInstall(
 
     /// <summary>
     /// What can be kept of sharing that is made again. Only a folder that is safe and whose marker proves it is Puddle Jumper's is read.
-    /// With no folder, a service that starts by itself or whose rules name somebody had settings, and they are lost; one whose making was cut short had none yet.
+    /// With no folder, or an empty one another account put there, a service that starts by itself or whose rules name somebody had settings, and they are lost; one whose making was cut short had none yet.
     /// </summary>
     /// <exception cref="IOException">Another program holds one of the files just now (<see cref="KeptSharing.IsHeld"/>).</exception>
     private KeptSharing Kept(bool serviceThere)
     {
         try
         {
-            if (!FolderIsOurs()) { return KeptSharing.Nothing(limitLost: serviceThere && !files.Exists(root) && (StartTypeNow() is not "demand" || ReaderNow(serviceThere) is not null)); }
+            if (!FolderIsOurs()) { return KeptSharing.Nothing(limitLost: serviceThere && (!files.Exists(root) || files.LeftEmptyByAnother(root)) && (StartTypeNow() is not "demand" || ReaderNow(serviceThere) is not null)); }
             bool unfinished = files.IsUnfinished(root);
             if (ReadConf() is not { } text) { return unfinished ? KeptSharing.Nothing(limitLost: false) : new KeptSharing(null, KeptRate(), LimitLost: true, KeptTotals()); }
             if (SnowflakeConf.TryParse(text, out SnowflakeSettings? sound, out _)) { return new KeptSharing(Listless(sound!), KeptRate(), LimitLost: false, KeptTotals()); }

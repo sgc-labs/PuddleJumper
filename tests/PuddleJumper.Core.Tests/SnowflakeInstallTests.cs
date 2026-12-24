@@ -852,6 +852,27 @@ public sealed class SnowflakeInstallTests
         HasEverything(pc);
     }
 
+    /// <summary>Two failures in one run: the rules are not kept, and what was kept cannot be written again. The folder is then all that has the limit.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARunThatCannotWriteItAgainLeavesTheFolder(bool limitLost)
+    {
+        FakePc pc = await ToBeMadeAgainAsync();
+        if (limitLost) { pc.StopContent = ProxyStop.SettingsReset; }
+        (pc.SdSetNotKept, pc.FailSaveOnceForgotten) = (true, true);
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.False(r.Undone);
+        Assert.Null(pc.SavedBeside);
+        Assert.Null(pc.ServiceState);   // nothing is left that could start
+        Assert.Equal(50, pc.Settings().CapGB);
+        (pc.SdSetNotKept, pc.FailSaveOnceForgotten) = (false, false);
+        Assert.True((await RunAsync(pc)).Done);
+        HasEverything(pc);
+        Assert.Equal(limitLost, ProxyStop.IsSettingsReset(pc.StopContent));
+    }
+
     [Theory]
     [InlineData("settings", false)]
     [InlineData("totals", false)]
@@ -939,6 +960,18 @@ public sealed class SnowflakeInstallTests
         Assert.True((await RunAsync(pc)).Done);
         Assert.Equal(ProxyStop.SettingsReset, pc.StopContent);
         Assert.Null(pc.SavedBeside);
+    }
+
+    /// <summary>Any account can make an empty folder where ours was: it does not hide that the settings are gone.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnEmptyFolderAnotherAccountMadeDoesNotHideALostLimit(bool byTheInstaller)
+    {
+        FakePc pc = await WithEarlierSetUpAsync("STOPPED");
+        (pc.Folder, pc.FolderUnsafe, pc.LeftEmpty, pc.StartType) = ([], "others can change it", true, "delayed-auto");
+        Assert.True((await RunAsync(pc, byTheInstaller: byTheInstaller)).Done);
+        Assert.Equal(ProxyStop.SettingsReset, pc.StopContent);
     }
 
     /// <summary>The service is then all that says there was a data limit: it stays until that is written down.</summary>

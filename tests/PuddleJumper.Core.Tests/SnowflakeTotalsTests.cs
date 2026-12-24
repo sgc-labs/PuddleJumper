@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.ComponentModel;
+using System.Security.AccessControl;
 using System.Text;
 using Sgc.Core.Tests;
 
@@ -78,6 +79,26 @@ public sealed class SnowflakeTotalsTests
             Assert.True(KeptSharing.IsHeld(Assert.ThrowsAny<IOException>(() => folder.ReadMarker(temp.Path))));
         }
         Assert.Null(folder.ReadMarker(temp.Path));   // this account can write it, so it decides nothing
+    }
+
+    /// <summary>Its rules let administrators in, so a refusal is another program's doing and worth another try.</summary>
+    [NotElevatedFact]
+    public void AMarkerThatWindowsRefusesToOpenIsHeldToo()
+    {
+        using TestFolder temp = new();
+        FileInfo marker = new(temp.Combine(SnowflakeLayout.MarkerName));
+        File.WriteAllText(marker.FullName, "app=PuddleJumper");
+        FileSecurity nobody = new();
+        nobody.SetSecurityDescriptorSddlForm("D:P", AccessControlSections.Access);
+        FileSecurity everybody = new();
+        everybody.SetSecurityDescriptorSddlForm("D:(A;;FA;;;WD)", AccessControlSections.Access);
+        marker.SetAccessControl(nobody);
+        try
+        {
+            ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
+            Assert.True(KeptSharing.IsHeld(Assert.ThrowsAny<IOException>(() => folder.ReadMarker(temp.Path))));
+        }
+        finally { marker.SetAccessControl(everybody); }   // or the test's folder cannot be taken away
     }
 
     /// <summary>What a stop's file says, read from a real one. A stop with no time is a person's from before; one that is empty is the setup program's own.</summary>

@@ -32,12 +32,15 @@ internal sealed partial class FakePc : IProxyStop, IProxyTotals, IProxyKept
 
     public bool FailSave { get; set; }
 
+    /// <summary>The disk fills up once the file was taken away: it cannot be written again.</summary>
+    public bool FailSaveOnceForgotten { get; set; }
+
     public bool FailForget { get; set; }
 
     void IProxyKept.Save(string root, byte[] content)
     {
         Log.Add("kept save");
-        if (FailSave) { throw new IOException("disk full"); }
+        if (FailSave || (FailSaveOnceForgotten && Log.Contains("kept forget"))) { throw new IOException("disk full"); }
         SavedBeside = content;
     }
 
