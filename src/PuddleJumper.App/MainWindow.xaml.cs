@@ -18,7 +18,7 @@ using Sgc.Shell.Design;
 namespace PuddleJumper.App;
 
 /// <summary>The main window: the state in a picture and words, its one action, and today's figure. It polls the local proxy only while on screen.</summary>
-public partial class MainWindow : Window
+public partial class MainWindow : Window, IPressOwner
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan NoteDuration = TimeSpan.FromSeconds(10);
@@ -30,6 +30,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _timer = new() { Interval = PollInterval };
     private readonly CancellationToken _closed;
     private readonly ProxyStatus _status;
+    private readonly SharingPresses _presses;
     private bool _asking;
     private bool _acting;
     private ControlAction _action;
@@ -71,6 +72,10 @@ public partial class MainWindow : Window
         ProgressClosed = WhenProgressClosed;
         CancellationTokenSource cancel = new();
         _closed = cancel.Token;
+        PressParts parts = new(
+            () => Clock(), (action, stop) => RunAction(action, stop), LookAgainAtSharingAsync,
+            () => AskAsync(waitIfBusy: true), () => Settle);
+        _presses = new(status, this, parts, _closed);
         ScrollAccess.KeyboardReachable(AScroll, "Status, scrolling text");
         ShowSummary(SnowflakeSummary.Looking, SnowflakeSummary.Looking.Line);   // not "not running" before the first answer
         _timer.Tick += async (_, _) => await AskAsync();
@@ -379,20 +384,17 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Start sharing or Stop sharing, where Windows asks nothing.</summary>
-    private Task SwitchAsync(ControlAction action) => PressAsync(async press =>
+    private Task SwitchAsync(ControlAction action) => PressAsync(async () =>
     {
         if (action == ControlAction.Start)
         {
             if (await StopIfFolderIsOpenAsync()) { return; }
             if (!await TorAgreedAsync(asksForPermission: false)) { Note(NothingChanged); return; }
-            press.Starting();
         }
-        ControlResult result = await RunAction(action, _closed);
-        await TakeAsync(result, action, press);
-        Note(HeroSays(result) ? string.Empty : SnowflakeServiceControl.Sentence(result, action));
-        await Task.Delay(Settle, _closed);   // the service takes a moment to change its page
-        await AskAsync(waitIfBusy: true);
-        if (result == ControlResult.DidNotStart && _note.Length == 0 && !HeroSays(result)) { Note(SnowflakeServiceControl.Sentence(result, action)); }   // the look may have given the reason as a new state and dropped the note with the old one
+        _didNotStart = false;
+        await _presses.PressAsync(action);
+        // the look may have given the reason as a new state and dropped the note with the old one
+        if (_didNotStart && _note.Length == 0 && !HeroSays(ControlResult.DidNotStart)) { SayResult(ControlResult.DidNotStart, action); }
     }, _ => Note(SnowflakeServiceControl.Sentence(ControlResult.Failed)));
 
     /// <summary>
@@ -402,7 +404,7 @@ public partial class MainWindow : Window
     private async Task PutRightAsync()
     {
         Helper helper = Helper.NotAsked;
-        await PressAsync(async press =>
+        await PressAsync(async () =>
         {
             if (await StopIfReplacedAsync()) { return; }   // this copy's helper could not finish
             if (await StopIfFolderIsOpenAsync()) { return; }
@@ -413,13 +415,17 @@ public partial class MainWindow : Window
             {
                 _ = _status.NoteProgram(SharingProgramState.UpToDate);   // its folder may now be closed to this account, and then no later look would say so
                 _status.NoteSettings(new ElevatedResult(true, null, Undone: false));
-                press.Starting();
+                _presses.Starting();
                 ControlResult result = await RunAction(ControlAction.Start, cancel);
                 started = result;
                 return result;
             }, _closed);
             helper = Helper.Answered;
-            if (started is { } answer) { await TakeAsync(answer, ControlAction.Start, press); }
+            if (started is { } answer)
+            {
+                await _presses.TakeAsync(answer, ControlAction.Start);
+                AfterTaken(answer, ControlAction.Start);
+            }
             else { await LookAgainAtSharingAsync(); }   // a run cut short may have changed what is there
             _status.NoteSettings(outcome.Result);
             NoteHowItEnded(outcome);
@@ -444,55 +450,58 @@ public partial class MainWindow : Window
 
     internal Func<Task<bool>> IsFolderOpen { get; set; } = SharingProgramReader.IsFolderOpenAsync;
 
-    /// <summary>"Starting up" from the moment of the press, taken back unless Windows accepts it.</summary>
-    private sealed class Press(MainWindow window)
+    private ProxyView? _beforePress;
+    private bool _isFirstStart;
+    private bool _didNotStart;
+
+    void IPressOwner.Show(ProxyView view) => ApplyView(view);
+
+    /// <summary>If the tray's own press still waits for Windows, "Starting up" stays.</summary>
+    void IPressOwner.ShowBefore()
     {
-        private readonly ProxyView? _before = window._shown;
-        private bool _starting;
+        if (_closed.IsCancellationRequested) { return; }
+        if (_status.IsStartWaiting && _status.Current is { } waiting) { ApplyView(waiting); }
+        else if (_beforePress is { } before) { ApplyView(before); }
+    }
 
-        /// <summary>Said at once: Windows' answer and the wait after it take a few seconds.</summary>
-        internal void Starting()
-        {
-            _starting = true;
-            window.ApplyView(window._status.NoteStartPressed(window.Clock()));
-        }
+    void IPressOwner.Say(ControlResult result, ControlAction action)
+    {
+        _didNotStart = result == ControlResult.DidNotStart;
+        AfterTaken(result, action);
+        if (HeroSays(result)) { Note(string.Empty); }
+        else { SayResult(result, action); }
+    }
 
-        internal void Accepted()
-        {
-            _starting = false;
-            window.StartAccepted(window.Clock());   // the clock the press was noted by
-        }
+    private void SayResult(ControlResult result, ControlAction action) => Note(SnowflakeServiceControl.Sentence(result, action));
 
-        /// <summary>Drops "Starting up" if it is still said. When the window was closed meanwhile, only the tray is told.</summary>
-        internal void End(bool closed = false)
-        {
-            if (!_starting) { return; }
-            _starting = false;
-            if (closed) { window._status.NoteStartNotAccepted(); }
-            else { window.NotStarted(_before); }
-        }
+    private void AfterTaken(ControlResult result, ControlAction action)
+    {
+        if (result == ControlResult.ProgramBlocked) { ShowProgramBlocked(); }
+        if (!SharingPresses.IsStartTaken(result, action)) { return; }
+        _probedAt = DateTimeOffset.MinValue;   // Windows is asked at the next poll, so a slow start is not taken for a failed one
+        if (_isFirstStart) { _ = SignInStart.TurnOnAfterFirstStart(); }   // so the app is in the tray after a restart too
     }
 
     /// <summary>One press at a time. Nothing <paramref name="work"/> throws goes unhandled, and the keyboard stays on the window's button.</summary>
-    private async Task PressAsync(Func<Press, Task> work, Action<Exception> failed)
+    private async Task PressAsync(Func<Task> work, Action<Exception> failed)
     {
         _acting = true;
+        (_beforePress, _isFirstStart) = (_shown, !_status.HasStarted());
         bool hadFocus = AAction.IsKeyboardFocused || ASecond.IsKeyboardFocused;
         AAction.IsEnabled = ASecond.IsEnabled = false;
-        Press press = new(this);
-        try { await work(press); }
+        try { await work(); }
         catch (OperationCanceledException) when (_closed.IsCancellationRequested)
         {
             // the window was closed while it worked
         }
         catch (Exception e)
         {
-            press.End();
+            _presses.End();
             failed(e);
         }
         finally
         {
-            press.End(closed: true);   // or the tray would go on saying "Starting up"
+            _presses.End();
             _acting = false;
             if (!_closed.IsCancellationRequested)
             {
@@ -501,28 +510,6 @@ public partial class MainWindow : Window
                 AHero.Alone = _main is null;
                 if (hadFocus) { RefusalFixes.FocusAfterProgress(this, () => _main is null ? AHero.Statement! : AAction); }   // a disabled button loses the keyboard
             }
-        }
-    }
-
-    private async Task TakeAsync(ControlResult result, ControlAction action, Press press)
-    {
-        bool first = !_status.HasStarted();
-        if (action == ControlAction.Start && result is ControlResult.Done or ControlResult.Changing)   // Changing: taken, and slow
-        {
-            press.Accepted();
-            if (first) { _ = SignInStart.TurnOnAfterFirstStart(); }   // so the app is in the tray after a restart too
-            return;
-        }
-        press.End();
-        switch (result)
-        {
-            case ControlResult.Done: _status.NoteStopDone(Clock()); break;   // a service that does not answer then says "Stopped"
-            case ControlResult.NotInstalled: _status.NoteNotInstalled(); break;
-            case ControlResult.SwitchedOff: _status.NoteSwitchedOff(); break;
-            case ControlResult.ProgramMissing: await LookAgainAtSharingAsync(); break;
-            case ControlResult.ProgramBlocked: ShowProgramBlocked(); break;
-            case ControlResult.DidNotStart when _status.NoteDidNotStart(Clock()) is { } view: ApplyView(view); break;   // said until the next press
-            default: break;
         }
     }
 
@@ -714,7 +701,7 @@ public partial class MainWindow : Window
     {
         Helper helper = Helper.NotAsked;
         bool opened = false;
-        await PressAsync(async _ =>
+        await PressAsync(async () =>
         {
             if (await StopIfReplacedAsync()) { return; }
             helper = Helper.Asked;
@@ -920,7 +907,7 @@ public partial class MainWindow : Window
     /// <summary>Said at once: the proxy will never answer a start that did not happen.</summary>
     private void ShowProgramBlocked()
     {
-        if (_status.NoteProgramBlocked(true) && _shown is { Reading: null } && !_asking) { ApplyView(_status.Show(null, Clock())); }
+        if (_shown is { Reading: null } && !_asking) { ApplyView(_status.Show(null, Clock())); }
     }
 
     /// <summary>Check again leads after this, and the line says where to allow the program.</summary>
@@ -1041,18 +1028,8 @@ public partial class MainWindow : Window
     internal static IEnumerable<string> AllNotes =>
         Enum.GetValues<ControlResult>().SelectMany(r => Enum.GetValues<ControlAction>().Select(a => SnowflakeServiceControl.Sentence(r, a))).Where(s => s.Length > 0).Distinct().Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, SecurityNotOpened, ElevatedProgressModel.NothingChangedLine, ElevatedProgressModel.PartDoneLine]);
 
-    internal void NoteStartAccepted(DateTimeOffset at) => StartAccepted(at);
-
-    /// <summary>Drops "Starting up" and shows the view from before the press. If the tray's own press still waits for Windows it stays.</summary>
-    private void NotStarted(ProxyView? before)
-    {
-        _status.NoteStartNotAccepted();
-        if (_status.IsStartWaiting && _status.Current is { } waiting) { ApplyView(waiting); }
-        else if (before is not null) { ApplyView(before); }
-    }
-
-    /// <summary>"Starting up" until the proxy answers. Windows is asked at the next poll, so a slow start is not taken for a failed one.</summary>
-    private void StartAccepted(DateTimeOffset at)
+    /// <summary>A start that Windows took, noted from outside a press.</summary>
+    internal void NoteStartAccepted(DateTimeOffset at)
     {
         _status.NoteStartAccepted(at);
         _probedAt = DateTimeOffset.MinValue;

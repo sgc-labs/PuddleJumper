@@ -11,11 +11,12 @@ namespace PuddleJumper.App;
 /// The tray icon. It follows the same <see cref="ProxyStatus"/> as the window. While the window is closed it asks the proxy itself; while it is open, the window's faster
 /// polling feeds that status. What a menu choice came to is said in a notification, since the window may be hidden.
 /// </summary>
-internal sealed class TrayHost : ITrayHost
+internal sealed class TrayHost : ITrayHost, IPressOwner
 {
     private readonly ProxyStatus _status;
     private readonly TrayParts _parts;
     private readonly TrayActions _actions;
+    private readonly SharingPresses _presses;
     private readonly CancellationTokenSource _stop = new();
     private const int NoBadge = -1;   // the icon drawn while still checking
     private Dictionary<int, System.Drawing.Icon> _icons = [];
@@ -38,6 +39,10 @@ internal sealed class TrayHost : ITrayHost
     {
         (_status, _parts, _actions) = (status, parts, actions);
         _now = parts.Now ?? (() => DateTimeOffset.Now);
+        CancellationToken stop = _stop.Token;
+        PressParts press = new(
+            _now, parts.Control, () => LookAtProgramAsync(stop), () => AskAsync(waitIfBusy: true), () => parts.Settle);
+        _presses = new(status, this, press, stop);
         _look = parts.Look();
         parts.Icon.Clicked += OnClicked;
         _status.Changed += Apply;
@@ -104,31 +109,14 @@ internal sealed class TrayHost : ITrayHost
         ControlAction offered = command == TrayCommand.Start ? ControlAction.Start : ControlAction.Stop;
         if (_acting || _status.Current?.Action != offered) { return; }   // not inside the try: a press turned away must not free the one still working
         _acting = true;
-        bool pressing = command == TrayCommand.Start;
-        if (pressing) { _ = _status.NoteStartPressed(_now()); }   // "Starting up" from the press, as in the window; raises Changed
         try
         {
-            CancellationToken stop = _stop.Token;
-            if (pressing && await FolderIsOpenAsync())
+            if (offered == ControlAction.Start && await FolderIsOpenAsync()) { Say(ElevatedReasons.OnShow(ElevatedWhy.FolderNotSafe)); }
+            else
             {
-                Say(ElevatedReasons.OnShow(ElevatedWhy.FolderNotSafe));
-                return;
+                await _presses.PressAsync(offered);
+                SayThatItComesBack();
             }
-            ControlResult result = await _parts.Control(offered, stop);
-            if (pressing && result is ControlResult.Done or ControlResult.Changing) { _status.NoteStartAccepted(_now()); }
-            else if (pressing) { _status.NoteStartNotAccepted(); }
-            if (result == ControlResult.DidNotStart) { _ = _status.NoteDidNotStart(_now()); }
-            pressing = false;
-            if (command == TrayCommand.Stop && result == ControlResult.Done) { _status.NoteStopDone(_now()); }   // a service that does not answer then says "Stopped"
-            if (result == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
-            if (result == ControlResult.SwitchedOff) { _status.NoteSwitchedOff(); }
-            if (result == ControlResult.ProgramMissing) { await LookAtProgramAsync(stop); }   // Start sharing then puts it back
-            if (result == ControlResult.ProgramBlocked) { _ = _status.NoteProgramBlocked(true); }   // Open then offers Windows Security
-            Say(SnowflakeServiceControl.Sentence(result, offered));
-            await Task.Delay(_parts.Settle, stop);
-            await AskAsync(waitIfBusy: true);
-            string untilARestart = SnowflakeSummary.StoppedUntilARestart.Line;
-            if (command == TrayCommand.Stop && result == ControlResult.Done && _status.Current?.Summary.Line == untilARestart) { Say(untilARestart); }   // an earlier sharing program: nothing else in the tray says that it comes back
         }
         catch (OperationCanceledException) when (_stop.IsCancellationRequested)
         {
@@ -140,10 +128,30 @@ internal sealed class TrayHost : ITrayHost
         }
         finally
         {
-            if (pressing) { _status.NoteStartNotAccepted(); }   // no "Starting up" for a press that was not accepted
+            _presses.End();
             _acting = false;
         }
     }
+
+    /// <summary>A status that changes is drawn by itself.</summary>
+    void IPressOwner.Show(ProxyView view) { }
+
+    void IPressOwner.ShowBefore() { }
+
+    void IPressOwner.Say(ControlResult result, ControlAction action)
+    {
+        _stopped = result == ControlResult.Done && action == ControlAction.Stop;
+        Say(SnowflakeServiceControl.Sentence(result, action));
+    }
+
+    /// <summary>After a stop of an earlier sharing program, which starts again with Windows: nothing else in the tray says so.</summary>
+    private void SayThatItComesBack()
+    {
+        string untilARestart = SnowflakeSummary.StoppedUntilARestart.Line;
+        if (_stopped && _status.Current?.Summary.Line == untilARestart) { Say(untilARestart); }
+    }
+
+    private bool _stopped;
 
     /// <summary>As the window's Start sharing: only an account that can approve the helper is held back.</summary>
     private async Task<bool> FolderIsOpenAsync() => _status.AccountCanApprove && _parts.IsFolderOpen is { } look && await look();
