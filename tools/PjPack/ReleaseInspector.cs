@@ -421,7 +421,7 @@ public static class ReleaseInspector
         problems.AddRange(closing);
         if (closing.Count == 0)
         {
-            report.Add($"An open copy of the app is closed before the files are replaced or removed: {AppClose.ActionName} asks every {AppClose.Target} on the installing person's desktop to end its session, waits up to {AppClose.TimeoutMilliseconds / 1000} s, and {AppClose.DeferredName} ends any copy still running, in any session, as the system (exit code {AppClose.TerminateExitCode}, no restart asked). After RemoveExistingProducts, before RemoveFiles and InstallFiles.");
+            report.Add($"An open copy of the app is closed before the files are replaced or removed: {AppClose.ActionName} asks every {AppClose.Target} on the installing person's desktop to end its session, waits up to {AppClose.TimeoutMilliseconds / 1000} s, and {AppClose.DeferredName} ends any copy still running, in any session, as the system (exit code {AppClose.TerminateExitCode}, no restart asked), then waits up to {AppClose.WaitMilliseconds / 1000} s for it to be gone. After RemoveExistingProducts, before RemoveFiles and InstallFiles.");
         }
     }
 

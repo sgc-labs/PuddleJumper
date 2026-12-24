@@ -8,7 +8,7 @@ namespace PjPack;
 /// How Puddle Jumper's MSI closes an open copy of the app before it replaces or removes its files (sgc-labs/PuddleJumper#139; <c>installer\Package.wxs</c>;
 /// docs\decisions.md): WiX's own <c>util:CloseApplication</c>. Its immediate action asks every window of every copy on the installing
 /// person's desktop to end its session, then waits; the deferred action it writes to the install's script ends, as the system, any copy still running,
-/// in any session. These are the rules the built MSI is held to (WiX's util extension 7.0.1, its source CloseApps.cpp and UtilExtension_Platform.wxi),
+/// in any session. That action does not wait for the copies it ended to be gone, so a second row makes it wait (sgc-labs/PuddleJumper#321). These are the rules the built MSI is held to (WiX's util extension 7.0.1, its source CloseApps.cpp and UtilExtension_Platform.wxi),
 /// so a change to the WiX source that breaks one fails the pack.
 /// </summary>
 public static class AppClose
@@ -52,12 +52,19 @@ public static class AppClose
     /// <summary>EndSessionMessage: WM_QUERYENDSESSION, then WM_ENDSESSION, with ENDSESSION_CLOSEAPP (CloseApps.cpp, CLOSEAPP_ATTRIBUTE_ENDSESSIONMESSAGE).</summary>
     public const int EndSessionMessage = 0x8;
 
+    /// <summary>
+    /// ElevatedEndSessionMessage, the second row's only attribute (CLOSEAPP_ATTRIBUTE_ELEVATEDENDSESSIONMESSAGE): the deferred action sends the message to any window it can still
+    /// reach, then waits for every copy to be gone, the ones the first row ended included. Without it Windows Installer can meet a file a copy still holds, and asks for a restart.
+    /// With TerminateProcess or RebootPrompt beside it the row would act on the first row's process numbers, which WiX does not clear between rows.
+    /// </summary>
+    public const int WaitForClosed = 0x10;
+
     /// <summary>TerminateProcess: any copy still running is ended by the deferred action (CLOSEAPP_ATTRIBUTE_TERMINATEPROCESS).</summary>
     public const int TerminateProcess = 0x20;
 
     /// <summary>
-    /// What must not be set: WM_CLOSE (0x1: the app's window only hides to the tray), RebootPrompt (0x2: the deferred action would ask for a restart instead
-    /// of ending the copy), the elevated messages (0x4, 0x10: sent as the system, they reach no one's desktop) and PromptToContinue (0x40: a question the
+    /// What must not be set in the first row: WM_CLOSE (0x1: the app's window only hides to the tray), RebootPrompt (0x2: the deferred action would ask for a restart instead
+    /// of ending the copy), the elevated messages (0x4, 0x10: the copies on the person's desktop have been asked already) and PromptToContinue (0x40: a question the
     /// setup window never shows).
     /// </summary>
     public const int Forbidden = 0x1 | 0x2 | 0x4 | 0x10 | 0x40;
@@ -68,22 +75,30 @@ public static class AppClose
     /// </summary>
     public const int TimeoutMilliseconds = 5000;
 
+    /// <summary>How long the second row waits, at most, for the copies to be gone, in milliseconds.</summary>
+    public const int WaitMilliseconds = 10000;
+
     /// <summary>The exit code an ended copy is given.</summary>
     public const int TerminateExitCode = 1;
 
     /// <summary>
-    /// What is wrong with the closing in these tables, each as a sentence; empty when it is there exactly as designed. Fail closed: a missing or second row,
+    /// What is wrong with the closing in these tables, each as a sentence; empty when it is there exactly as designed. Fail closed: a missing or third row,
     /// another program, a condition, a missing or forbidden setting, another wait, another type or another place is a problem.
     /// </summary>
     public static IReadOnlyList<string> Problems(IMsiTables msi)
     {
         ArgumentNullException.ThrowIfNull(msi);
         List<string> problems = [];
-        string[][] rows = [.. msi.Rows(Table, "CloseApplication", "Target", "Condition", "Attributes", "TerminateExitCode", "Timeout")];
-        if (rows.Length != 1) { problems.Add($"The MSI has {rows.Length} rows in {Table}, not 1 for {Target}: an open copy of the app would not be closed before its files are replaced (#139)."); }
+        string[][] rows = [.. msi.Rows(Table, "CloseApplication", "Target", "Condition", "Attributes", "TerminateExitCode", "Timeout", "Sequence", "Property")];
+        if (rows.Length != 2 || rows.Any(r => Number(r[6]) is null) || Number(rows[0][6]) == Number(rows[1][6]))
+        {
+            problems.Add($"The MSI has {rows.Length} rows in {Table}, not 2 in a set order for {Target}: an open copy of the app would not be closed, and gone, before its files are replaced (#139, #321).");
+        }
         else
         {
-            string[] row = rows[0];
+            if (rows.Any(r => r[7].Length > 0)) { problems.Add($"{Table} sets a property of the MSI: none is designed."); }
+            rows = [.. rows.OrderBy(r => Number(r[6]))];   // the order the action takes them in
+            string[] row = rows[0], wait = rows[1];
             if (!string.Equals(row[1], Target, StringComparison.OrdinalIgnoreCase)) { problems.Add($"{Table} closes '{row[1]}', not {Target}."); }
             if (row[2].Length > 0) { problems.Add($"{Table} closes {Target} only when '{row[2]}': it must close it every time."); }
             int attributes = Number(row[3]) ?? -1;
@@ -92,6 +107,10 @@ public static class AppClose
             if (attributes < 0 || (attributes & Forbidden) != 0) { problems.Add($"{Table} has attributes '{row[3]}': a restart prompt, WM_CLOSE, an elevated message or a question to continue is not designed."); }
             if (Number(row[4]) != TerminateExitCode) { problems.Add($"{Table} ends the app with exit code '{row[4]}', not {TerminateExitCode}."); }
             if (Number(row[5]) != TimeoutMilliseconds) { problems.Add($"{Table} waits '{row[5]}' ms, not {TimeoutMilliseconds}."); }
+            if (!string.Equals(wait[1], Target, StringComparison.OrdinalIgnoreCase) || wait[2].Length > 0 || Number(wait[3]) != WaitForClosed || Number(wait[5]) != WaitMilliseconds)
+            {
+                problems.Add($"{Table} does not wait for {Target} to be gone after ending it (target '{wait[1]}', condition '{wait[2]}', attributes '{wait[3]}', wait '{wait[5]}' ms): a file still held would ask for a restart.");
+            }
         }
 
         string[][] actions = [.. msi.Rows("CustomAction", "Action", "Type", "Source", "Target")];

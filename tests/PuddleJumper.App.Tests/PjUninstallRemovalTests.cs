@@ -106,7 +106,7 @@ public sealed class PjUninstallRemovalTests
         Assert.All(package.Descendants(wix + "RemoveFile"), f => Assert.Null(f.Attribute("Directory")));
         // no RemoveFolderEx or other extension element: the one from an extension is WiX's closing of an open copy of the app, which removes nothing
         System.Xml.Linq.XNamespace util = "http://wixtoolset.org/schemas/v4/wxs/util";
-        Assert.Equal(new[] { util + "CloseApplication" }, package.Descendants().Where(e => e.Name.Namespace != wix).Select(e => e.Name));
+        Assert.Equal(new[] { util + "CloseApplication", util + "CloseApplication" }, package.Descendants().Where(e => e.Name.Namespace != wix).Select(e => e.Name));
     }
 
     [Fact]
@@ -289,13 +289,19 @@ public sealed class PjAppCloseSourceTests
         System.Xml.Linq.XNamespace wix = "http://wixtoolset.org/schemas/v4/wxs";
         System.Xml.Linq.XNamespace util = "http://wixtoolset.org/schemas/v4/wxs/util";
         System.Xml.Linq.XDocument package = System.Xml.Linq.XDocument.Load(Repo.File("installer/Package.wxs"));
-        System.Xml.Linq.XElement close = Assert.Single(package.Descendants(util + "CloseApplication"));
-        Dictionary<string, string> attributes = close.Attributes().Where(a => a.Name.LocalName != "Id").ToDictionary(a => a.Name.LocalName, a => a.Value, StringComparer.Ordinal);
+        System.Xml.Linq.XElement[] rows = [.. package.Descendants(util + "CloseApplication")];
+        Assert.Equal(2, rows.Length);
+        Dictionary<string, string> attributes = rows[0].Attributes().Where(a => a.Name.LocalName != "Id").ToDictionary(a => a.Name.LocalName, a => a.Value, StringComparer.Ordinal);
         Assert.Equal(new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["Target"] = AppClose.Target, ["EndSessionMessage"] = "yes", ["RebootPrompt"] = "no", ["TerminateProcess"] = AppClose.TerminateExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            ["Timeout"] = (AppClose.TimeoutMilliseconds / 1000).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["Timeout"] = (AppClose.TimeoutMilliseconds / 1000).ToString(System.Globalization.CultureInfo.InvariantCulture), ["Sequence"] = "1",
         }, attributes);   // nothing else: no Condition, no CloseMessage, no ElevatedCloseMessage, no PromptToContinue
+        Assert.Equal(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Target"] = AppClose.Target, ["ElevatedEndSessionMessage"] = "yes", ["RebootPrompt"] = "no",
+            ["Timeout"] = (AppClose.WaitMilliseconds / 1000).ToString(System.Globalization.CultureInfo.InvariantCulture), ["Sequence"] = "2",
+        }, rows[1].Attributes().Where(a => a.Name.LocalName != "Id").ToDictionary(a => a.Name.LocalName, a => a.Value, StringComparer.Ordinal));   // it only waits: no TerminateProcess
 
         System.Xml.Linq.XElement placed = Assert.Single(package.Descendants(wix + "Custom"), c => ((string?)c.Attribute("Action") ?? "").Contains("Wix4CloseApplications", StringComparison.Ordinal));
         Assert.Equal("override Wix4CloseApplications_$(sys.BUILDARCHSHORT)", (string?)placed.Attribute("Action"));

@@ -117,7 +117,7 @@ The MSI has a new product code at each build, so it is not reproducible. The SHA
 
 Every install, update, repair and removal closes `PuddleJumper.App.exe` before files change (#139), with WiX's `util:CloseApplication`:
 
-- The app is asked first, as at sign-out, and has 5 seconds. Then any copy still running is ended, in any session and under any account.
+- The app is asked first, as at sign-out, and has 5 seconds. Then any copy still running is ended, in any session and under any account, and setup waits up to 10 seconds for it to be gone (#321).
 - It goes by name, so a copy running from another folder is closed too.
 - No restart is asked for. A helper at work during an update is not closed, and can still leave files for one.
 - Where a rule blocks WiX's DLL (AppLocker's DLL rules, App Control for Business), setup fails. WiX marks both actions so.

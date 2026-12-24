@@ -135,6 +135,7 @@ Any administrator of the PC may save then, because the one account named for sha
 
 **The MSI closes an open copy of the app before its files change, with WiX's `util:CloseApplication`** (10 Dec 2026, #139). An open copy hides in the tray, so nothing a person sees asks for it.
 - One row for `PuddleJumper.App.exe` with `EndSessionMessage`, `TerminateProcess` and a 5 second `Timeout`. It asks as Windows does at sign-out, then ends what is left, in any session, on every install, update, repair and removal. Sharing is its own process and is not touched.
+- **A second row that only waits** (24 Dec 2026, #321). WiX goes on as soon as it has ended a copy, and a file that copy still holds would ask for a restart, as it did in MALP. The row waits up to 10 seconds for every copy to be gone.
 - **By name, on purpose.** `CloseApplication` takes a file name only, and a path could not reach the beta's copy, whose file had been moved. Any program of that name is ended, wherever it is, and every page says so. What is lost is at most unsaved Settings changes.
 - **A quiet run ends the app too,** as Windows Installer itself does in a silent run (Microsoft Learn, "Using Windows Installer with Restart Manager").
 - **Its place** is after `RemoveExistingProducts` and before `RemoveFiles` and `InstallFiles`. ICE63 forbids it earlier. The pack holds the MSI to all of this (`tools/PjPack/AppClose.cs`).

@@ -81,10 +81,14 @@
          removal). The app hides to the tray instead of closing, so WiX's CloseApplication sends each copy WM_QUERYENDSESSION and
          WM_ENDSESSION with ENDSESSION_CLOSEAPP, which WPF treats as sign-out (App.SessionEnding), and ends any copy still running
          after 5 seconds, without asking for a restart. The sharing program is separate and keeps running.
+         WiX does not wait for a copy it ended to be gone, and a file it still holds would ask for a restart. So a second row, run after the
+         first by the same action, waits up to 10 seconds for every copy to be gone (WiX 7.0.1, CloseApps.cpp, SendApplicationMessage). It must
+         never end anything itself: WiX still holds the first row's process numbers when it runs.
          Scheduled after RemoveExistingProducts and before RemoveFiles and InstallFiles: nothing that writes to the script may sit between
          InstallInitialize and RemoveExistingProducts (ICE63). The 0.8.0 beta has no such step, so its open copy is closed here after
          Windows Installer moves its files aside. See docs/decisions.md. -->
-    <util:CloseApplication Id="PjCloseOpenApp" Target="PuddleJumper.App.exe" EndSessionMessage="yes" RebootPrompt="no" TerminateProcess="1" Timeout="5" />
+    <util:CloseApplication Id="PjCloseOpenApp" Target="PuddleJumper.App.exe" EndSessionMessage="yes" RebootPrompt="no" TerminateProcess="1" Timeout="5" Sequence="1" />
+    <util:CloseApplication Id="PjWaitForClosed" Target="PuddleJumper.App.exe" ElevatedEndSessionMessage="yes" RebootPrompt="no" Timeout="10" Sequence="2" />
 
     <!-- A complete removal removes sharing too: the installed helper, as the system, before the files go, never failing the removal.
          Not in an update (UPGRADINGPRODUCTCODE), a repair or an install. -->

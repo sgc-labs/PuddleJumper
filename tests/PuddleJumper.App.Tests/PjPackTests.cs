@@ -664,7 +664,8 @@ internal sealed class FakeMsi : IMsiTables
         msi.Add("CustomAction", ("Action", UninstallRemoval.ActionName), ("Type", UninstallRemoval.ActionType.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("Source", "HelperExe"), ("Target", UninstallRemoval.ActionTarget));
         msi.Add("CustomAction", ("Action", InstallReady.ActionName), ("Type", "3666"), ("Source", "HelperExe"), ("Target", "--ready-for-install [UserSID]"));
         // WiX's closing of an open copy, as the 7.0.1 util extension writes it (read back from a built MSI)
-        msi.Add(AppClose.Table, ("CloseApplication", "PjCloseOpenApp"), ("Target", PackFacts.MainExe), ("Attributes", "40"), ("TerminateExitCode", "1"), ("Timeout", "5000"));
+        msi.Add(AppClose.Table, ("CloseApplication", "PjCloseOpenApp"), ("Target", PackFacts.MainExe), ("Attributes", "40"), ("TerminateExitCode", "1"), ("Timeout", "5000"), ("Sequence", "1"));
+        msi.Add(AppClose.Table, ("CloseApplication", "PjWaitForClosed"), ("Target", PackFacts.MainExe), ("Attributes", "16"), ("Timeout", "10000"), ("Sequence", "2"));
         msi.Add("CustomAction", ("Action", AppClose.ActionName), ("Type", "1"), ("Source", AppClose.BinaryName), ("Target", "WixCloseApplications"));
         msi.Add("CustomAction", ("Action", AppClose.DeferredName), ("Type", "3073"), ("Source", AppClose.BinaryName), ("Target", "WixCloseApplicationsDeferred"));
         msi.Add("CustomAction", ("Action", AppClose.RebootCheckName), ("Type", "65"), ("Source", AppClose.BinaryName), ("Target", "WixCheckRebootRequired"));
@@ -1125,9 +1126,27 @@ public sealed class PjReleaseInspectorTests : IDisposable
         Assert.Contains(MsiProblems(FakeMsi.Real().Add("CustomAction", ("Action", "LaunchApplication"), ("Type", "18"), ("Source", "AppExe"), ("Target", ""))), p => p.Contains("LaunchApplication", StringComparison.Ordinal));
     }
 
+    /// <summary>WiX does not wait for a copy it ended, so a second row does: without it Windows Installer can meet a file still held, and asks for a restart (#321).</summary>
+    [Theory]
+    [InlineData("Attributes", "0", "does not wait")]
+    [InlineData("Attributes", "48", "does not wait")]                    // it ends programs too, by the first row's process numbers
+    [InlineData("Target", PackFacts.HelperExe, "does not wait")]
+    [InlineData("Timeout", "1", "does not wait")]
+    [InlineData("Condition", "REINSTALL", "does not wait")]
+    [InlineData("Property", "RUNNING", "sets a property")]
+    [InlineData("Sequence", "", "in a set order")]
+    [InlineData("Sequence", "1", "in a set order")]
+    [InlineData("Sequence", "0", "does not wait")]                       // the waiting before the ending
+    public void TheMsiMustWaitForTheEndedCopyToBeGone(string column, string value, string said) =>
+        Assert.Contains(MsiProblems(FakeMsi.Real().Set(AppClose.Table, "CloseApplication", "PjWaitForClosed", column, value)), p => p.Contains(said, StringComparison.Ordinal));
+
+    [Fact]
+    public void AnMsiWithoutTheWaitingRowIsRefused() =>
+        Assert.Contains(MsiProblems(FakeMsi.Real().Without(AppClose.Table, "CloseApplication", "PjWaitForClosed")), p => p.Contains("has 1 rows", StringComparison.Ordinal));
+
     /// <summary>
     /// An open copy of the app is closed before its files are replaced or removed: one row for the app, asked to end its session and ended if it
-    /// does not, after 5 s, with no restart asked, WM_CLOSE, elevated message or question; WiX's three actions as WiX makes them; the immediate one after
+    /// does not, after 5 s, with no restart asked, WM_CLOSE, elevated message or question; a second row after it that only waits; WiX's three actions as WiX makes them; the immediate one after
     /// RemoveExistingProducts (ICE63) and before RemoveFiles and InstallFiles, every time. Each way it could be wrong is a problem.
     /// </summary>
     [Fact]
@@ -1137,7 +1156,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
         void Fails(FakeMsi msi) => Assert.Contains(MsiProblems(msi), Closing);
         Assert.DoesNotContain(MsiProblems(FakeMsi.Real()), Closing);
         Fails(FakeMsi.Real().Without(AppClose.Table, "CloseApplication", "PjCloseOpenApp"));
-        Fails(FakeMsi.Real().Add(AppClose.Table, ("CloseApplication", "Another"), ("Target", PackFacts.MainExe), ("Attributes", "40"), ("TerminateExitCode", "1"), ("Timeout", "5000")));
+        Fails(FakeMsi.Real().Add(AppClose.Table, ("CloseApplication", "Another"), ("Target", PackFacts.MainExe), ("Attributes", "32"), ("TerminateExitCode", "1"), ("Timeout", "5000"), ("Sequence", "3")));
         Fails(FakeMsi.Real().Set(AppClose.Table, "CloseApplication", "PjCloseOpenApp", "Target", PackFacts.HelperExe));
         Fails(FakeMsi.Real().Set(AppClose.Table, "CloseApplication", "PjCloseOpenApp", "Condition", "NOT Installed"));
         Fails(FakeMsi.Real().Set(AppClose.Table, "CloseApplication", "PjCloseOpenApp", "Attributes", "42"));   // + a restart prompt
