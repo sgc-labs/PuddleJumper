@@ -235,7 +235,6 @@ public sealed partial class WindowLookTests
             PjMain main = Shown();
             main.AHero.IsOpen = true;   // what is behind Learn more is text too
             PuddleJumper.App.ConnectionsWindow connections = ConnectionsScenes.With(ConnectionsScenes.Full);
-            connections.APast.IsExpanded = true;
             settings.ASpeedInfo.IsChecked = true;   // and so is what is behind an "i"
             about.ASmallPrint.IsExpanded = true;   // and what is behind the small print
             foreach (Window w in new Window[] { about, settings, main, connections })

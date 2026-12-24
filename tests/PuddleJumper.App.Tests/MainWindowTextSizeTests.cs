@@ -239,6 +239,30 @@ public sealed class MainWindowTextSizeTests(ITestOutputHelper output)
     [MemberData(nameof(Sizes))]
     public void EveryTextSizeIsWholeWithoutANotice(int percent, bool warning) => Sta.Run(() => OnTheSmallScreen(percent, warning, newVersion: false));
 
+    /// <summary>In every state there is, at the largest text on the small screen, the state's buttons and the bar are whole and in view with nothing scrolled, and so is the headline.</summary>
+    [Fact]
+    public void EveryStatesButtonsAreInViewAtTheLargestText() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        using IDisposable size = TextScale.Force(225);
+        using IDisposable screen = ScrollAccess.UseWorkArea(_ => SmallScreen);
+        List<string> wrong = [];
+        foreach (Design.MainMockState state in Design.MainMockState.All)
+        {
+            PjMain w = Design.RealMainPicturesTests.Built(state);
+            ShowOnASmallScreen(w, BrandMode.Light);
+            Rect frame = new(Frame(w).RenderSize), view = Box(w.AScroll, w);
+            foreach (FrameworkElement part in new FrameworkElement[] { w.AAction, w.ASecond, w.ABar }.Where(p => p.IsVisible))
+            {
+                Rect box = Box(part, w);
+                if (!frame.Contains(Inflate(box, -0.5)) || box.Top < view.Bottom - 0.5) { wrong.Add($"{state.Name}: {part.Name} at {box} in {frame}"); }
+            }
+            if (Box(w.AHero, w).Top + HeadlineLine(w) > view.Bottom + 0.5) { wrong.Add($"{state.Name}: the headline is out of view ({view})"); }
+            w.Close();
+        }
+        Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong));
+    });
+
     /// <summary>With a new version's strip (PuddleJumper#21), which takes its room from the picture.</summary>
     [Theory]
     [MemberData(nameof(Sizes))]

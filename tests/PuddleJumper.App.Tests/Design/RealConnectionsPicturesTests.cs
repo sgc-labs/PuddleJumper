@@ -11,7 +11,7 @@ using Sgc.Shell.Design;
 namespace PuddleJumper.App.Tests.Design;
 
 /// <summary>
-/// The real Connections window: the figures alone, everything it can hold with Past months closed and open, and nothing to show.
+/// The real Connections window: the figures alone, the first and the third day, everything it can hold, and nothing to show.
 /// With <c>PJ_DESIGN_OUT</c> set they are written as <c>real-connections-*.png</c>.
 /// </summary>
 public sealed class RealConnectionsPicturesTests
@@ -38,13 +38,11 @@ public sealed class RealConnectionsPicturesTests
     };
 
     /// <summary>The window with a reading, in a colour set, no taller than a 1366x768 screen lets it be.</summary>
-    private static ConnectionsWindow Shown(SnowflakeReading? reading, BrandMode mode, bool open)
+    private static ConnectionsWindow Shown(SnowflakeReading? reading, BrandMode mode)
     {
         using IDisposable theme = BrandTheme.Force(mode);
         using IDisposable high = Contrast.Force(mode == BrandMode.HighContrast);
         ConnectionsWindow w = ConnectionsScenes.With(reading);
-        w.APast.IsExpanded = open;
-        w.MaxHeight = 720;
         if (mode == BrandMode.HighContrast)
         {
             foreach ((object key, Color colour) in Scenes.HighContrastBlack) { w.Resources[key] = colour; }
@@ -75,17 +73,17 @@ public sealed class RealConnectionsPicturesTests
         {
             using IDisposable size = TextScale.Force(text);
             SnowflakeReading full = ConnectionsScenes.Full with { PastMonths = Months };
-            foreach ((string name, SnowflakeReading? reading, bool open) in new (string, SnowflakeReading?, bool)[]
+            SnowflakeReading first = full with { ClientsNow = 0, DayConnections = 0, DayKB = 0, PeriodConnections = 0, PeriodKB = 0, PastMonths = [], Countries = [], PastDays = [] };
+            foreach ((string name, SnowflakeReading? reading) in new (string, SnowflakeReading?)[]
             {
-                ("figures", full with { PastMonths = [], Countries = [] }, false),
-                ("everything", full, false),
-                ("past-months", full, true),
-                ("nothing", null, false),
+                ("first-day", first),
+                ("third-day", full with { PastMonths = [], Countries = [], PastDays = ConnectionsScenes.Days(2) }),
+                ("everything", full),
+                ("nothing", null),
             })
             {
-                ConnectionsWindow w = Shown(reading, mode, open);
-                Assert.Equal(open, w.APast.IsExpanded);
-                if (open)
+                ConnectionsWindow w = Shown(reading, mode);
+                if (name == "everything")
                 {
                     Assert.Equal(Months.Length, w.APastRows.Children.Count);
                     Assert.True(w.APastCopy.IsVisible);
@@ -93,9 +91,9 @@ public sealed class RealConnectionsPicturesTests
                 Draw(w, name, mode, text);
                 if (w.AScroll.ScrollableHeight >= 1)
                 {
-                    w.AScroll.ScrollToEnd();
-                    w.UpdateLayout();
-                    Draw(w, name + "-bottom", mode, text);
+                    string file = $"real-connections-{name}-bottom{(text > 100 ? $"-{text}" : string.Empty)}-{Scenes.Slug(mode)}.png";
+                    BitmapSource bottom = Scenes.SaveScrolledTo(w, w.APast.IsVisible ? w.APastCopy : w.ADays, System.IO.Path.Combine(Scenes.OutFolder ?? System.IO.Path.Combine(AppContext.BaseDirectory, "pictures"), file), Scenes.Backdrop(mode));
+                    PictureChecks.AssertDrawnAndLegible(w, bottom, file);
                 }
                 w.Close();
             }

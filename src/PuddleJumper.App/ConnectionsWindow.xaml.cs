@@ -14,19 +14,46 @@ namespace PuddleJumper.App;
 /// <param name="Countries">The sentence on where connections came from, or empty.</param>
 /// <param name="Past">The finished months, newest first.</param>
 /// <param name="Checked">When it was looked at, to the minute, or empty where this account sees no numbers of now.</param>
-internal sealed record ConnectionNumbers(IReadOnlyList<SnowflakeSummary.Figure>? Figures, string Countries, IReadOnlyList<PastMonth> Past, string Checked)
+/// <param name="Days">What was counted on each day, today last, for the chart; null where this account sees none, or there is nothing to say of days.</param>
+/// <param name="Nothing">What the window says while there is nothing to show.</param>
+internal sealed record ConnectionNumbers(IReadOnlyList<SnowflakeSummary.Figure>? Figures, string Countries, IReadOnlyList<PastMonth> Past, string Checked, IReadOnlyList<DayCount>? Days, string Nothing)
 {
+    /// <summary>Said when sharing did not answer, or was never started.</summary>
+    internal const string NoneNow = "No numbers to show just now.";
+
+    /// <summary>Said on an account sharing's numbers are closed to.</summary>
+    internal const string NotHere = "Numbers are not shown on this Windows account.";
+
+    /// <summary>In the footer's place for the time, on an account that sees the hourly numbers.</summary>
+    internal const string Hourly = "Updated every hour";
+
     /// <summary>Whether there is anything to show.</summary>
     internal bool Any => Figures is not null || Countries.Length > 0 || Past.Count > 0;
 
     /// <summary>The numbers of a look at sharing.</summary>
     /// <param name="view">The look.</param>
     /// <param name="countsOn">Whether the proxy counts by country; nothing is said of countries while it does not.</param>
-    internal static ConnectionNumbers Of(ProxyView view, bool countsOn) => new(
-        view.Summary.IsFirstStart ? null : view.Figures,   // before the first Start there is nothing to count, and zeros would only be in the way
-        view.Reading is null || !countsOn ? string.Empty : CountryNames.Sentence(view.Reading.Countries),
-        view.Reading?.PastMonths ?? [],
-        view.Summary.HasNoSharingHere ? string.Empty : "Checked " + view.Taken.ToLocalTime().ToString("t", CultureInfo.CurrentCulture));
+    internal static ConnectionNumbers Of(ProxyView view, bool countsOn)
+    {
+        IReadOnlyList<SnowflakeSummary.Figure>? figures = view.Summary.IsFirstStart || view.Summary.IsCountLost ? null : view.Figures;   // before the first Start there is nothing to count, and after a lost count the zeros would say that nobody had connected
+        bool closed = view.Summary.HasNoSharingHere && !view.Summary.IsFirstStart;
+        return new(
+            figures,
+            view.Reading is null || !countsOn ? string.Empty : CountryNames.Sentence(view.Reading.Countries),
+            view.Reading?.PastMonths ?? [],
+            closed ? (figures is null ? string.Empty : Hourly) : "Checked " + view.Taken.ToLocalTime().ToString("t", CultureInfo.CurrentCulture),
+            figures is null || view.Reading is not { } reading ? null : DaysOf(reading, view.Taken.ToLocalTime().Date),
+            closed ? NotHere : NoneNow);
+    }
+
+    /// <summary>The finished days and today, which counts who is connected now, as its figure does. Null when nothing was counted on any of them and there are finished months: the chart would say "Nothing counted yet." beside them.</summary>
+    private static List<DayCount>? DaysOf(SnowflakeReading reading, DateTime today)
+    {
+        long open = reading.State == ProxyState.Running ? Math.Max(0, reading.ClientsNow) : 0;
+        List<DayCount> days = [.. reading.PastDays.Select(day => new DayCount(day.Day.ToDateTime(TimeOnly.MinValue), day.Connections, day.KB * 1000.0)).Where(day => day.Day < today)];
+        days.Add(new DayCount(today, Math.Max(0, reading.DayConnections) + open, Math.Max(0, reading.DayKB) * 1000.0));
+        return reading.PastMonths.Count > 0 && !days.Any(day => day.Counted) ? null : days;
+    }
 }
 
 /// <summary>The Connections window: the totals, where connections came from, and the past months with their Copy. It is told of each look the main window makes.</summary>
@@ -47,10 +74,12 @@ public partial class ConnectionsWindow : Window
     internal void Apply(ConnectionNumbers numbers)
     {
         ArgumentNullException.ThrowIfNull(numbers);
+        ANothing.Text = numbers.Nothing;
         ANothing.Visibility = numbers.Any ? Visibility.Collapsed : Visibility.Visible;
         ShowFigures(numbers.Figures);
         ACountries.Text = numbers.Countries;
         ACountries.Visibility = numbers.Countries.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        ShowDays(numbers.Days);
         ShowPast(numbers.Past);
         AChecked.Text = numbers.Checked;
     }
@@ -64,6 +93,18 @@ public partial class ConnectionsWindow : Window
         MainWindow.Fill(ASince, figures[1]);
     }
 
+    private IReadOnlyList<DayCount> _days = [];
+
+    /// <summary>Shows the days, or nothing where there are none to see. The same days again leave the chart alone, and so what a person points at in it.</summary>
+    private void ShowDays(IReadOnlyList<DayCount>? days)
+    {
+        ADays.Visibility = days is null ? Visibility.Collapsed : Visibility.Visible;
+        if (days is null || days.SequenceEqual(_days)) { return; }
+        _days = days;
+        ADays.Margin = new Thickness(0, days.Any(day => day.Counted) ? 24 : 8, 0, 0);   // a chart is a part of its own; "Nothing counted yet." belongs to the lines above it
+        ADays.Show(days, days[days.Count - 1].Day);
+    }
+
     /// <summary>The months on show, so the rows are made again only when they are different ones: a person reading them is not disturbed by each look at the proxy.</summary>
     private IReadOnlyList<PastMonth> _past = [];
 
@@ -71,7 +112,6 @@ public partial class ConnectionsWindow : Window
     private void ShowPast(IReadOnlyList<PastMonth> months)
     {
         APast.Visibility = months.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        if (months.Count == 0) { APast.IsExpanded = false; }
         if (months.SequenceEqual(_past)) { return; }
         _past = months;
         APastRows.Children.Clear();

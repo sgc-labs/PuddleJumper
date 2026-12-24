@@ -32,7 +32,17 @@ internal static class ConnectionsScenes
         PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero),
         PastMonths = [November, October],
         Countries = Countries,
+        PastDays = Days(29),
     };
+
+    /// <summary>Finished days up to yesterday, a few of them with nothing counted: the sharing program has no entry for those.</summary>
+    /// <param name="count">How many days back it begins.</param>
+    internal static PastDay[] Days(int count)
+    {
+        DateOnly today = DateOnly.FromDateTime(DateTime.Now);
+        long[] pattern = [3, 1, 2, 0, 4, 2, 1, 2, 1, 0, 3, 1, 2, 1];
+        return [.. Enumerable.Range(1, count).Reverse().Where(back => pattern[back % pattern.Length] > 0).Select(back => new PastDay(today.AddDays(-back), pattern[back % pattern.Length] * 90_000, pattern[back % pattern.Length]))];
+    }
 
     /// <summary>The window with a reading on show.</summary>
     /// <param name="reading">The reading, or null for sharing that did not answer.</param>

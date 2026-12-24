@@ -19,7 +19,6 @@ public sealed partial class AccessibleNamesTests
         yield return ("connections, everything", () =>
         {
             PjConnections w = ConnectionsScenes.With(ConnectionsScenes.Full);
-            w.APast.IsExpanded = true;
             w.APastCopy.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));   // and what it says when it has copied
             return w;
         });

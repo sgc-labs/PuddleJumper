@@ -48,8 +48,8 @@
 
                 <TextBlock Text="Figures" Style="{StaticResource ALabel}" />
                 <UniformGrid Columns="2">
-                    <d:StatTile Style="{StaticResource Brand.Style.Stat}" Header="Connections today" Content="5" Detail="350 KB data used" Margin="0,0,6,0" />
-                    <d:StatTile Style="{StaticResource Brand.Style.Stat}" Header="Connections this month" Content="41" Detail="4.6 MB data used" Margin="6,0,0,0" />
+                    <d:StatTile Style="{StaticResource Brand.Style.Stat}" Header="Today" Content="5" Detail="350 KB data used" Margin="0,0,6,0" />
+                    <d:StatTile Style="{StaticResource Brand.Style.Stat}" Header="This month" Content="41" Detail="4.6 MB data used" Margin="6,0,0,0" />
                 </UniformGrid>
 
                 <TextBlock Text="Progress" Style="{StaticResource ALabel}" />

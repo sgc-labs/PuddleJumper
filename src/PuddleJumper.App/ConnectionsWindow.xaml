@@ -3,12 +3,14 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:Sgc.Shell;assembly=Sgc.Shell"
         xmlns:d="clr-namespace:Sgc.Shell.Design;assembly=Sgc.Shell"
-        Title="Connections" Width="512" SizeToContent="Height" MinHeight="200"
+        Title="Puddle Jumper connections" Width="420" SizeToContent="Height" MinHeight="200" MaxHeight="662"
         Style="{DynamicResource Brand.Style.Window}"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanMinimize" shell:TextScale.Grows="True" shell:Placement.Remembers="connections" shell:WindowSnap.Snaps="True"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanMinimize" shell:TextScale.Grows="True" shell:TextScale.Column="True"
+        shell:Placement.Remembers="connections" shell:WindowSnap.Snaps="True"
         FocusManager.FocusedElement="{Binding ElementName=AClose}">
-    <!-- Connections: the totals, where connections came from, and the months that are over. Its numbers stay up to date while it is open. The content scrolls; Close stays
-         in view, and Enter and Esc both press it. Styles are dynamic resources; BrandWindow.Prepare supplies them when a test builds the window without App.xaml. -->
+    <!-- Connections (docs\design\puddle-jumper-design.md section 11.3): the totals, where connections came from, the last 30 days, and the months that are over. Its numbers stay up
+         to date while it is open. It is as tall as what it holds, up to what fits the smallest screen; then the page scrolls. Close stays in view, and Enter and Esc both press it.
+         Styles are dynamic resources; BrandWindow.Prepare supplies them when a test builds the window without App.xaml. -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
@@ -16,35 +18,43 @@
         </Grid.RowDefinitions>
 
         <ScrollViewer x:Name="AScroll" Style="{DynamicResource Brand.Style.ScrollViewer}" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-            <StackPanel Margin="28,24,28,20">
-                <!-- When there is nothing to show: sharing did not answer, or was never started. -->
-                <TextBlock x:Name="ANothing" Style="{DynamicResource Brand.Style.Text.Body}" Text="No numbers to show just now." TextAlignment="Center" TextWrapping="Wrap" />
+            <StackPanel Margin="28,24">
+                <TextBlock Style="{DynamicResource Brand.Style.Text.Title}" Text="Connections" d:Heading.Level="1" Margin="0,0,0,16" />
+
+                <!-- When there is nothing to show: sharing did not answer, was never started, or its numbers are closed to this account. -->
+                <TextBlock x:Name="ANothing" Style="{DynamicResource Brand.Style.Text.Body}" TextWrapping="Wrap" />
 
                 <!-- The two tiles share their row heights, so their figures stand level when one name takes two lines. -->
-                <Grid x:Name="AFigures" Visibility="Collapsed" Grid.IsSharedSizeScope="True">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="12" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <d:StatTile x:Name="AToday" Grid.Column="0" Style="{DynamicResource Brand.Style.Stat}"
-                                AutomationProperties.HelpText="Open and finished connections. Data sent and received." />
-                    <d:StatTile x:Name="ASince" Grid.Column="2" Style="{DynamicResource Brand.Style.Stat}"
-                                AutomationProperties.HelpText="Open and finished connections. Data sent and received." />
-                </Grid>
+                <StackPanel x:Name="AFigures" Visibility="Collapsed" Grid.IsSharedSizeScope="True">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <d:StatTile x:Name="AToday" Grid.Column="0" Style="{DynamicResource Brand.Style.Stat}"
+                                    AutomationProperties.HelpText="Open and finished connections. Data sent and received." />
+                        <d:StatTile x:Name="ASince" Grid.Column="2" Style="{DynamicResource Brand.Style.Stat}"
+                                    AutomationProperties.HelpText="Open and finished connections. Data sent and received." />
+                    </Grid>
+                    <TextBlock Style="{DynamicResource Brand.Style.Text.Secondary}" Text="One person can connect more than once." TextWrapping="Wrap" Margin="0,12,0,0" />
+                </StackPanel>
 
                 <!-- Where connections came from: here only while counting by country is on and there is something to say, and not at all otherwise. -->
-                <TextBlock x:Name="ACountries" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="0,12,0,0" Visibility="Collapsed" />
+                <TextBlock x:Name="ACountries" Style="{DynamicResource Brand.Style.Text.Secondary}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" />
 
-                <!-- The totals of the months that are over: closed until the person opens it, and not there before there is one. Its rows are made in code. -->
-                <d:Disclosure x:Name="APast" Header="Past months" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,12,0,0" HorizontalContentAlignment="Center" Visibility="Collapsed"
-                          AutomationProperties.Name="Past months">
-                    <StackPanel>
-                        <shell:EdgeRowList x:Name="APastRows" />
-                        <Button x:Name="APastCopy" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Copy past months" HorizontalAlignment="Center" Margin="0,8,0,0" Click="OnCopyPast" />
-                        <TextBlock x:Name="APastState" Style="{DynamicResource Brand.Style.Text.Secondary}" HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-                    </StackPanel>
-                </d:Disclosure>
+                <!-- Day by day, today among them; not there for an account that sees only the hourly numbers. -->
+                <d:DayChart x:Name="ADays" Margin="0,24,0,0" Visibility="Collapsed" />
+
+                <!-- The totals of the months that are over, and not there before there is one. Its rows are made in code. -->
+                <StackPanel x:Name="APast" Margin="0,24,0,0" Visibility="Collapsed">
+                    <TextBlock Style="{DynamicResource Brand.Style.Text.Subtitle}" Text="Past months" d:Heading.Level="2" Margin="0,0,0,8" />
+                    <shell:EdgeRowList x:Name="APastRows" />
+                    <WrapPanel Margin="0,12,0,0">
+                        <Button x:Name="APastCopy" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Copy past months" Margin="0,0,12,0" Click="OnCopyPast" />
+                        <TextBlock x:Name="APastState" Style="{DynamicResource Brand.Style.Text.Secondary}" VerticalAlignment="Center" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                    </WrapPanel>
+                </StackPanel>
             </StackPanel>
         </ScrollViewer>
 
@@ -52,7 +62,7 @@
             <shell:EdgeRow Gap="8">
                 <!-- when the numbers were looked at -->
                 <TextBlock x:Name="AChecked" Style="{DynamicResource Brand.Style.Text.Caption}" VerticalAlignment="Center" />
-                <Button x:Name="AClose" Content="Close" Style="{DynamicResource Brand.Style.Button.Primary}" IsDefault="True" IsCancel="True" />
+                <Button x:Name="AClose" Content="Close" Style="{DynamicResource Brand.Style.Button.Secondary}" IsDefault="True" IsCancel="True" />
             </shell:EdgeRow>
         </Border>
     </Grid>

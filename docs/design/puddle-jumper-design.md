@@ -263,7 +263,13 @@ Nothing here updates Snowflake: installing a newer Puddle Jumper does. How long 
 
 ### 11.3 Connections
 
-The numbers besides today's, out of the main window's way: the tiles for today and the month, the countries while they are counted, and **Past months**, closed, with **Copy past months**. The link to it is there only while there is something in it. Each look the main window makes brings it up to date while it is open. When sharing stops answering it says "No numbers to show just now." and keeps nothing old on show. Close, Enter and Esc close it. Its place is remembered like About's. Its footer says when the numbers were looked at.
+The numbers besides today's, out of the main window's way. 420 wide, as tall as what it holds up to 662, then the page scrolls. From the top: the tiles for today and the month, and that one person can connect more than once; the countries while they are counted; the last 30 days as bars; and **Past months** with **Copy past months**.
+
+- **The days** are the library's `DayChart`: connections and data in two rows, never two scales on one. Today is an outline, as it is still counting, and counts who is connected now, as its figure does. A connection counts on the day it ends. A day the sharing program has no entry for says "nothing counted", never why.
+- **Countries** are counted for as long as the sharing program runs, which a stop does not end, so the sentence says "Recent connections" and no more of when.
+- **Another account** sees the two tiles and "Updated every hour" in the footer. It gets no days, no past months and no word about them. With its numbers closed the window says "Numbers are not shown on this Windows account."
+- Each look the main window makes brings it up to date while it is open. When sharing stops answering it says "No numbers to show just now." and keeps nothing old on show. Its footer says when the numbers were looked at.
+- Close, Enter and Esc close it. Its place is remembered like About's.
 
 ### 11.4 Progress
 

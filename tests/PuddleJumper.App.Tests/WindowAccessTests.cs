@@ -146,7 +146,7 @@ public sealed partial class WindowAccessTests
         Assert.Equal(AutomationHeadingLevel.Level1, AutomationProperties.GetHeadingLevel(Looks.Walk(settings).OfType<TextBlock>().First(t => t.Text == "Settings")));
         Assert.Equal("Puddle Jumper settings", settings.Title);
         Assert.Equal("Puddle Jumper", new PjMain().Title);
-        Assert.Equal("Connections", new PuddleJumper.App.ConnectionsWindow().Title);
+        Assert.Equal("Puddle Jumper connections", new PuddleJumper.App.ConnectionsWindow().Title);
         Assert.Equal("Working", new ProgressWindow().Title);
         about.Close();
         settings.Close();

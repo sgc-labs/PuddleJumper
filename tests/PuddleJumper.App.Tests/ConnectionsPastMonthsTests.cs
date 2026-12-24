@@ -43,12 +43,11 @@ public sealed class ConnectionsPastMonthsTests
     });
 
     [Fact]
-    public void MonthsNewestFirstClosedAndClearedWithNoReading() => Sta.Run(() =>
+    public void MonthsNewestFirstAndClearedWithNoReading() => Sta.Run(() =>
     {
         PjConnections w = new();
         _ = ConnectionsScenes.Show(w, Reading(November, October));
         Assert.Equal(Visibility.Visible, w.APast.Visibility);
-        Assert.False(w.APast.IsExpanded);
         Assert.Equal([November.Line, October.Line], Rows(w));
         _ = ConnectionsScenes.Show(w, null);   // the proxy did not answer: nothing stale stays on screen
         Assert.Equal(Visibility.Collapsed, w.APast.Visibility);
@@ -61,12 +60,10 @@ public sealed class ConnectionsPastMonthsTests
     {
         PjConnections w = new();
         _ = ConnectionsScenes.Show(w, Reading(November));
-        w.APast.IsExpanded = true;
         UIElement row = w.APastRows.Children[0];
         Copy(w);
         _ = ConnectionsScenes.Show(w, Reading(November with { }));   // the next look at the proxy: equal, not the same object
         Assert.Same(row, w.APastRows.Children[0]);
-        Assert.True(w.APast.IsExpanded);
         Assert.Equal(PjConnections.PastCopied, w.APastState.Text);
         _ = ConnectionsScenes.Show(w, Reading(November, October));
         Assert.Equal(2, w.APastRows.Children.Count);
@@ -82,7 +79,6 @@ public sealed class ConnectionsPastMonthsTests
         List<string> copied = [];
         PjConnections w = new() { CopyToClipboard = text => { copied.Add(text); return works; } };
         _ = ConnectionsScenes.Show(w, Reading(November, October));
-        w.APast.IsExpanded = true;
         List<UIElement> said = [];
         int shown = 0;
         w.APastState.AddHandler(FrameworkElement.RequestBringIntoViewEvent, (RequestBringIntoViewEventHandler)((_, _) => shown++), handledEventsToo: true);

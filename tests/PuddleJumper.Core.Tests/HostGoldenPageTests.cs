@@ -101,7 +101,7 @@ public sealed class HostGoldenPageTests
     public void TheCountrySentenceUsesNamesNotCodes()
     {
         string s = CountryNames.Sentence(SnowflakeMetrics.Parse(Page("countries")).Countries);
-        Assert.Equal("Since sharing last started, connections have come from 5 countries, most from Iran, Russia and China. Some came from places that are not known.", s);
+        Assert.Equal("Recent connections came from 5 countries, most from Iran, Russia and China. Some came from places that are not known.", s);
         Assert.DoesNotContain("??", s, StringComparison.Ordinal);
         Assert.DoesNotContain("IR", s, StringComparison.Ordinal);
     }
@@ -183,7 +183,7 @@ public sealed class HostGoldenPageTests
         // the countries page: a period that started on 1 Dec (midnight at UTC+10, 30 Nov 14:00 UTC), totals made on 5 Dec
         SnowflakeReading r = SnowflakeMetrics.Parse(Page("countries"));
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1796452200), r.TotalsSince);
-        Assert.Equal("Connections " + SnowflakeSummary.Together("since " + r.TotalsSince!.Value.ToLocalTime().ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture)), SnowflakeSummary.Figures(r)[1].Label);
+        Assert.Equal("S" + SnowflakeSummary.Together("since " + r.TotalsSince!.Value.ToLocalTime().ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture))[1..], SnowflakeSummary.Figures(r)[1].Label);
     }
 
     [Fact]
@@ -195,7 +195,7 @@ public sealed class HostGoldenPageTests
         SnowflakeReading r = SnowflakeMetrics.Parse(beta);
         Assert.Null(r.TotalsSince);
         Assert.NotNull(r.PeriodStart);
-        Assert.Equal("Connections this month", SnowflakeSummary.Figures(r)[1].Label);   // no date to name: the period itself, from its start
+        Assert.Equal("This month", SnowflakeSummary.Figures(r)[1].Label);   // no date to name: the period itself, from its start
         Assert.Equal("Starting up", SnowflakeSummary.Of(r).Headline);
     }
 }

@@ -23,9 +23,9 @@ public sealed class ConnectionsWindowTests
         PjConnections w = ConnectionsScenes.With(ConnectionsScenes.Full);
         Assert.Equal(Visibility.Visible, w.AFigures.Visibility);
         Assert.True(Grid.GetIsSharedSizeScope(w.AFigures), "the two tiles share their row heights, so their figures stand level");
-        Assert.Equal("Connections today", w.AToday.Header);
+        Assert.Equal("Today", w.AToday.Header);
         Assert.Equal("8", w.AToday.Content);
-        Assert.Equal("Connections this month", w.ASince.Header);   // counting from the period start, which is the month
+        Assert.Equal("This month", w.ASince.Header);   // counting from the period start, which is the month
         Assert.Equal("44", w.ASince.Content);
         Assert.Equal(Visibility.Collapsed, w.ANothing.Visibility);
         w.Close();
@@ -53,7 +53,83 @@ public sealed class ConnectionsWindowTests
         Assert.Equal(Visibility.Collapsed, w.AFigures.Visibility);
         Assert.Equal(Visibility.Collapsed, w.ACountries.Visibility);
         Assert.Equal(Visibility.Collapsed, w.APast.Visibility);
+        Assert.Equal(Visibility.Collapsed, w.ADays.Visibility);
         w.Close();
+    });
+
+    /// <summary>The sharing program counts from zero there: "0 connections today" would be said beside "The data count was lost".</summary>
+    [Fact]
+    public void ALostCountShowsNoZeros() => Sta.Run(() =>
+    {
+        SnowflakeReading lost = new() { State = ProxyState.PausedForLostTotals, ClientsNow = 0, PeriodStart = DateTimeOffset.Now };
+        ProxyView view = new ProxyStatus { HasShared = () => true }.Show(lost, DateTimeOffset.Now);
+        Assert.True(view.Summary.IsCountLost);
+        ConnectionNumbers numbers = ConnectionNumbers.Of(view, countsOn: true);
+        Assert.Null(numbers.Figures);
+        Assert.Null(numbers.Days);
+        Assert.False(numbers.Any);
+        PjMain main = new(new ProxyStatus { HasShared = () => true });
+        main.ApplyView(view);
+        Assert.Equal((SnowflakeSummary.TotalsWereLost.Headline, string.Empty), (main.AHero.Headline, main.ABar.Figure));
+        main.Close();
+    });
+
+    /// <summary>The chart ends with today, which counts who is connected now, as today's figure does.</summary>
+    [Fact]
+    public void TheDaysEndWithTodayAsItsFigureSaysIt() => Sta.Run(() =>
+    {
+        PjConnections w = ConnectionsScenes.With(ConnectionsScenes.Full);
+        Assert.Equal(Visibility.Visible, w.ADays.Visibility);
+        Assert.Equal(30, w.ADays.Days.Count);
+        Assert.Equal(new DayCount(DateTime.Now.Date, 8, 350_000), w.ADays.Days[^1]);
+        Assert.Equal(new DayCount(DateTime.Now.Date.AddDays(-1), 1, 90_000_000), w.ADays.Days[^2]);
+        Assert.False(w.ADays.Days[^4].Counted);   // a day the sharing program has nothing of
+        w.Close();
+    });
+
+    /// <summary>With nothing counted yet it says so once; beside finished months it does not, and an account that sees only the hourly numbers gets no days and no word about them.</summary>
+    [Fact]
+    public void DaysAreThereOnlyWhereThereIsSomethingToSayOfThem() => Sta.Run(() =>
+    {
+        SnowflakeReading none = ConnectionsScenes.Full with { ClientsNow = 0, DayConnections = 0, DayKB = 0, PeriodConnections = 0, PeriodKB = 0, PastDays = [] };
+        PjConnections w = ConnectionsScenes.With(none with { PastMonths = [] });
+        Assert.Equal((Visibility.Visible, 0), (w.ADays.Visibility, w.ADays.Days.Count));
+        _ = ConnectionsScenes.Show(w, none);
+        Assert.Equal(Visibility.Collapsed, w.ADays.Visibility);
+
+        ProxyStatus other = new() { AccountCanApprove = false };
+        other.NoteDetails(new ServiceDetails(Closed: true, Numbers: new SharedNumbers(DateTimeOffset.UtcNow, 8, 350, new DateOnly(2026, 12, 1), 44, 4600)));
+        other.NoteStopped(false);
+        w.Apply(ConnectionNumbers.Of(other.Show(null, DateTimeOffset.Now), countsOn: true));
+        Assert.Equal(("8", "44", Visibility.Collapsed, "Updated every hour"), (w.AToday.Content, w.ASince.Content, w.ADays.Visibility, w.AChecked.Text));
+
+        other.NoteDetails(new ServiceDetails(Closed: true));
+        w.Apply(ConnectionNumbers.Of(other.Show(null, DateTimeOffset.Now), countsOn: true));
+        Assert.Equal((Visibility.Visible, "Numbers are not shown on this Windows account.", string.Empty), (w.ANothing.Visibility, w.ANothing.Text, w.AChecked.Text));
+        w.Close();
+    });
+
+    /// <summary>It is as tall as what it holds, up to what fits the smallest screen the family is made for; then the page scrolls and Close stays in view.</summary>
+    [Fact]
+    public void ItGrowsWithWhatItHoldsUpToItsMost() => Sta.Run(() =>
+    {
+        using IDisposable size = TextScale.Force(100);
+        using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-20000, -20000, 1920, 1032));
+        double Tall(SnowflakeReading? reading, bool scrolls)
+        {
+            PjConnections w = ConnectionsScenes.With(reading);
+            Looks.ShowOutOfSight(w);
+            Looks.Settle(w);
+            Assert.Equal(420, w.ActualWidth, 0.5);
+            Assert.Equal(scrolls, w.AScroll.ScrollableHeight > 1);
+            Assert.True(w.AClose.IsVisible);
+            double tall = w.ActualHeight;
+            w.Close();
+            return tall;
+        }
+        double nothing = Tall(null, scrolls: false), figures = Tall(ConnectionsScenes.Full with { PastDays = [], PastMonths = [ConnectionsScenes.November], DayConnections = 0, DayKB = 0, ClientsNow = 0 }, scrolls: false);
+        Assert.True(nothing < figures && figures < 662, $"{nothing}, {figures}");
+        Assert.Equal(662, Tall(ConnectionsScenes.Full, scrolls: true), 0.5);
     });
 
     [Fact]

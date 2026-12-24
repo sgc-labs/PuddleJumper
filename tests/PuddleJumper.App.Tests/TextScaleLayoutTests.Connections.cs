@@ -21,10 +21,5 @@ public sealed partial class TextScaleLayoutTests
         PjConnections w = ConnectionsScenes.With(ConnectionsScenes.Full);
         CheckNothingClipped(w, where + "Connections", scale, theme, workWidth, workHeight);
         w.Close();
-
-        PjConnections open = ConnectionsScenes.With(ConnectionsScenes.Full);
-        open.APast.IsExpanded = true;
-        CheckNothingClipped(open, where + "Connections, past months open", scale, theme, workWidth, workHeight);
-        open.Close();
     }
 }

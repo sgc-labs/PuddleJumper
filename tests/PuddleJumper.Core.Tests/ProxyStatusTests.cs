@@ -1284,7 +1284,7 @@ public sealed class ProxyStatusTests
             Assert.StartsWith("Numbers up to 14:00.", on.Summary.More, StringComparison.Ordinal);
             Assert.Equal(offered, on.Summary.SettingsAskFirst);
             Assert.True(on.Summary.HasNoSharingHere);
-            Assert.Equal(["Connections today", "Connections this month"], on.Figures!.Select(f => f.Label));
+            Assert.Equal(["Today", "This month"], on.Figures!.Select(f => f.Label));
             Assert.Equal(["8", "44"], on.Figures!.Select(f => f.Number));
             Assert.Equal(SnowflakeSummary.Figures(numbers), on.Figures);
             Assert.Contains("It may be paused", TrayModel.Of(on).Tooltip, StringComparison.Ordinal);

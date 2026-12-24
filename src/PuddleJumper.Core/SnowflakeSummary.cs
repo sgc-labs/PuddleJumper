@@ -205,6 +205,9 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>The same, said where a press of Start sharing ends without starting it.</summary>
     public const string SettingsWereResetSentence = "Settings were reset. Check them in Settings first.";
 
+    /// <summary>Whether this says that the count was lost: the zeros there are then are no figures.</summary>
+    public bool IsCountLost => Headline == TotalsWereLost.Headline;
+
     /// <summary>
     /// A data limit is set and how much of it is used was lost, so sharing waits (<see cref="ProxyState.PausedForLostTotals"/>). A start counts again from zero,
     /// which can take the month over the limit: the tray opens the window for it, where that is said, and does not start sharing.
@@ -390,7 +393,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     }
 
     /// <summary>One of the two figures in the main window: a label, the count, and the data sent and received.</summary>
-    /// <param name="Label">What the number counts and the time it covers: "Connections today", "Connections this month" (the period, from its start) or "Connections since 5 Dec" (when the proxy's totals were first made, later in the period),
+    /// <param name="Label">The time the number covers: "Today", "This month" (the period, from its start) or "Since 5 Dec" (when the proxy's totals were first made, later in the period),
     /// It always carries the unit and time, because at a large text size the line under it can scroll out of view,
     /// and the number must read as a count over that time, not as people connected now. It says connections, not people: one person can make several.</param>
     /// <param name="Number">Connections that ended in that time, plus those open now.</param>
@@ -405,7 +408,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// "Helping N people now" (a first-time sharer saw "Helping 2 people" beside "0 connections" and took it to mean nothing worked). When a connection ends, the
     /// headline drops it at once and the proxy adds it to its totals at its next report, at most 10 seconds later, so for those seconds the figures are one lower.
     /// The second figure says "this month" from the period's start, or "since" the later time the proxy's totals were first made: a PC set up on the 5th says
-    /// "Connections since 5 Dec", not "this month", which read as sharing since the 1st; "since 1 Dec" for the period itself read as a date sharing began. A proxy that does not say when its totals were made (one from before
+    /// "Since 5 Dec", not "This month", which read as sharing since the 1st; "since 1 Dec" for the period itself read as a date sharing began. A proxy that does not say when its totals were made (one from before
     /// it, such as the 0.8.0 beta's, or totals such a proxy made) keeps the period's start, and so does a time later than now (a clock that was ahead).
     /// </summary>
     /// <param name="reading">A reading.</param>
@@ -445,14 +448,15 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
 
     private static long Plus(long ended, long open) => ended > long.MaxValue - open ? long.MaxValue : ended + open;
 
-    /// <param name="when">The time the figure covers, as it follows "Connections": "today", "since 5 Dec" or "this month".</param>
+    /// <param name="when">The time the figure covers: "today", "since 5 Dec" or "this month".</param>
     /// <param name="spoken">The same time as a screen reader says it, which may add the date the label leaves out.</param>
     private static Figure Figure1(string when, string spoken, long connections, long kb)
     {
         int n = (int)Math.Min(connections, int.MaxValue);
         string data = Formats.FormatTotal(kb * 1000.0);
         string number = n < 0 ? "?" : n.ToString("N0", CultureInfo.CurrentCulture);
-        return new Figure("Connections " + Together(when), number, data + " data used", $"{Formats.FormatCount(n, "connection", "connections")} {spoken}, {data} data used");
+        string label = Together(when);
+        return new Figure(char.ToUpperInvariant(label[0]) + label[1..], number, data + " data used", $"{Formats.FormatCount(n, "connection", "connections")} {spoken}, {data} data used");
     }
 
     private static SnowflakeSummary Running(SnowflakeReading r, DateTimeOffset now)

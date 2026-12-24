@@ -37,7 +37,7 @@ public sealed class ConnectionsCountriesTests
         PjConnections w = new();
         _ = ConnectionsScenes.Show(w, Reading(Some));
         Assert.Equal(Visibility.Visible, w.ACountries.Visibility);
-        Assert.Equal("Since sharing last started, connections have come from 3 countries: Iran, Russia and China. Some came from places that are not known.", w.ACountries.Text);
+        Assert.Equal("Recent connections came from 3 countries: Iran, Russia and China. Some came from places that are not known.", w.ACountries.Text);
         w.Close();
     });
 

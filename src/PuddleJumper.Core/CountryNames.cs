@@ -57,8 +57,8 @@ public static class CountryNames
 
     /// <summary>
     /// One plain sentence about where connections came from, or empty when none have ended since the proxy started.
-    /// The counts are ended connections, not people. The proxy keeps them in memory, so they reset on each start
-    /// and the sentence says "since the proxy last started up".
+    /// The counts are ended connections, not people. The sharing program keeps them in memory for as long as it runs: a stop and a start leave them, a restart of the PC
+    /// or an update ends them. So the sentence names no time but "recent".
     /// Known countries are counted without the unknown ones, which are always stated separately and never hidden.
     /// </summary>
     /// <param name="counts">What the proxy's page says, one entry per country.</param>
@@ -68,7 +68,7 @@ public static class CountryNames
         List<CountryCount> known = [.. counts.Where(c => c.Code != Unknown && c.Connections > 0)];
         bool unknown = counts.Any(c => c.Code == Unknown && c.Connections > 0);
         if (known.Count == 0 && !unknown) { return string.Empty; }
-        const string Since = "Since sharing last started, connections have come from ";
+        const string Since = "Recent connections came from ";
         if (known.Count == 0) { return "The countries people connected from are not known."; }
         List<string> top = [.. known.OrderByDescending(c => c.Connections).ThenBy(c => Name(c.Code), StringComparer.Ordinal).Take(MaxNamed).Select(c => Name(c.Code))];
         string where = known.Count switch
