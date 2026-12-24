@@ -17,6 +17,7 @@ const (
 	StatePausedBattery = "paused_battery"
 	StatePausedMetered = "paused_metered"
 	StatePausedCap     = "paused_cap"
+	StatePausedUnsaved = "paused_unsaved"
 	StateOff           = "off"
 	StateError         = "error"
 )
@@ -51,6 +52,7 @@ type Status struct {
 	cost          string // Windows' last answer about the connection's cost (metered.go)
 	choiceSaved   bool   // the person's stop or start is in the data folder (choice.go)
 	stoppedSince  int64  // when the person stopped sharing (unix seconds, 0 not known or not stopped)
+	totalsUnsaved bool   // the last save of the totals failed, or the file there is to stay (saveTotals)
 }
 
 // natUnknown is what the library reports when a run's NAT check failed (nat.NATUnknown), and what
@@ -79,6 +81,7 @@ type StatusView struct {
 	Cost          string
 	ChoiceSaved   bool
 	StoppedSince  int64
+	TotalsUnsaved bool
 }
 
 func (s *Status) View() StatusView {
@@ -86,7 +89,7 @@ func (s *Status) View() StatusView {
 	defer s.mu.Unlock()
 	v := StatusView{State: s.state, NAT: s.nat, BrokerOK: s.brokerOK, BrokerLastOK: s.brokerLastOK, NameBlocked: s.nameBlocked,
 		BridgeOK: s.bridgeOK, BridgeRetryAt: s.bridgeRetryAt, Starts: s.starts, HTTPErrors: s.httpErrors, Settings: s.settings, Cost: s.cost,
-		ChoiceSaved: s.choiceSaved, StoppedSince: s.stoppedSince}
+		ChoiceSaved: s.choiceSaved, StoppedSince: s.stoppedSince, TotalsUnsaved: s.totalsUnsaved}
 	if s.bridgeFails > 1 {
 		v.ServerDown = s.bridgeBad
 	} else if s.brokerFails > 1 {
@@ -103,6 +106,13 @@ func (s *Status) View() StatusView {
 func (s *Status) setChoice(saved bool, since int64) {
 	s.mu.Lock()
 	s.choiceSaved, s.stoppedSince = saved, since
+	s.mu.Unlock()
+}
+
+// setTotalsSaved records whether the totals are in the data folder.
+func (s *Status) setTotalsSaved(saved bool) {
+	s.mu.Lock()
+	s.totalsUnsaved = !saved
 	s.mu.Unlock()
 }
 

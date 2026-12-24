@@ -27,5 +27,6 @@ sgc_snowflake_proxy_starts 1
 sgc_snowflake_rate_limit_mbit 20
 sgc_snowflake_settings{sha256="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"} 1
 sgc_snowflake_state{state="running"} 1
+sgc_snowflake_totals_saved 1
 sgc_snowflake_totals_since_seconds 1.795836605e+09
 sgc_snowflake_unopened_in_a_row 2

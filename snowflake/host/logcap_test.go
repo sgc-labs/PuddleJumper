@@ -177,7 +177,7 @@ func TestLogKeepsNoAddresses(t *testing.T) {
 	// upstream's own unscrubbed test strings (ptutil/safelog log_test.go), and the
 	// library's lines with addresses in them
 	inputs := []string{
-		"http: TLS handshake error from 198.51.100.23:38310: ", // upstream's string, with a documentation address
+		"http: TLS handshake error from 198.51.100.23:38310: ",                                     // upstream's string, with a documentation address
 		"http2: panic serving [2001:db8:f000:780:9097:75b1:519f:dbb8]:58344: interface conversion", // the same
 		"(1:2:3:4:c:d:e:f) {1:2:3:4:c:d:e:f}",
 		"error dialing relay: wss://snowflake.torproject.net/?client_ip=6201%3ac8%3A3004%3A%3A1234",

@@ -132,7 +132,7 @@ A separate network segment is the cautious place for such a PC.
 |---|---|
 | `C:\ProgramData\SGC Labs\Snowflake\snowflake.conf` | the settings |
 | `...\sgc-setup.txt`, `sgc-snowflake.exe`, `geoip`, `geoip6` | which app set it up, the program and the country lists |
-| `...\data\state.json`, `totals-since.json`, `past-months.json`, `past-days.json` | totals of connections and data, with up to 24 past months and the last 30 days, by date |
+| `...\data\state.json`, `totals-since.json`, `past-months.json`, `past-days.json` | totals of connections and data, with up to 24 past months and the last 30 days, by date, and the two dates of the last large jump of the date, as when the PC was off for days |
 | `...\data\state.json.bad` | a totals file that was damaged, kept aside. The next one replaces it |
 | `HKLM\SYSTEM\CurrentControlSet\Services\SgcSnowflake\Parameters`, value `Summary` | the day's and the month's connections and data, and whether the servers answered, for every account to read |
 | the same key, value `Waiting` | there only while sharing waits after a settings reset or lost totals: which of the two, for every account to read |

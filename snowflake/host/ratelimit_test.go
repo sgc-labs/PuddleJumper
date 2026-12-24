@@ -131,8 +131,9 @@ func TestSettingUpDoesNotWait(t *testing.T) {
 	c.SetWriteDeadline(time.Now().Add(10 * time.Second))
 	pieces := int(rateSetup / rateCost(1000) / 2)
 	for range pieces {
-		if _, err := c.Read(make([]byte, 1000)); errors.Is(err, os.ErrDeadlineExceeded) {
-			t.Fatal("a greeting that came in waited")
+		began := time.Now() // a read that waited gives what it has read, and no error
+		if _, err := c.Read(make([]byte, 1000)); err != nil || time.Since(began) > 5*time.Second {
+			t.Fatalf("a greeting that came in waited %v (%v)", time.Since(began), err)
 		}
 		if _, err := c.Write(make([]byte, 1000)); err != nil {
 			t.Fatalf("a greeting that went out waited: %v", err)

@@ -168,6 +168,8 @@ func (s *service) Execute(args []string, req <-chan svc.ChangeRequest, st chan<-
 					<-done
 				case <-done: // it was ending by itself, and no longer takes commands
 				}
+				// Nothing to drain here, unlike in ended: once Windows has sent a stop or a shutdown,
+				// it sends no other control (Microsoft Learn, LPHANDLER_FUNCTION_EX).
 				// A stop that was asked for is a clean stop, even if the host was about to
 				// recycle (code 3) at the same moment: reporting it as a failure would make
 				// the service manager start the service again (failureflag 1).

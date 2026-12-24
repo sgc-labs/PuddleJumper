@@ -66,6 +66,9 @@ const (
 	stuckStart = 10 * time.Minute
 	// After a run fails to start (an error from the library), wait this long before retrying.
 	errorRetry = 5 * time.Minute
+	// With a data cap set, sharing waits once the totals could not be saved for this long. The next
+	// process would count from the last save, so what is shared meanwhile could be shared twice.
+	unsavedMost = 5 * time.Minute
 
 	exitRecycle = 3
 )
@@ -121,6 +124,8 @@ type Host struct {
 	batteryPaused bool
 	meteredPaused bool
 	capPaused     bool
+	unsavedPaused bool      // the totals cannot be saved, with a data cap set (checkUnsaved)
+	unsavedSince  time.Time // the first failed save of state.json in a row, zero for none
 	battery       batteryDebounce
 	metered       meteredDebounce
 	cost          string // the last answer about the connection's cost (metered.go)
@@ -153,6 +158,9 @@ type Host struct {
 	saveSaid  string
 	saveAgain bool // say a failure that still stands once more (sayAgain)
 	saveLines sayLimit
+	// what the log last said about sharing that waits for a save (checkUnsaved)
+	waitSaid  bool
+	waitLines sayLimit
 
 	hourConn, hourIn, hourOut atomic.Int64
 
@@ -330,6 +338,7 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	if err := os.MkdirAll(h.dataDir, 0o750); err != nil {
 		return nil, err
 	}
+	clearLeftovers(h.dataDir)
 	var logErr error
 	h.logFile, logErr = newCappedFile(filepath.Join(h.dataDir, "snowflake.log"), maxLogSize, cfg.KeepLogs)
 	var out io.Writer = h.logFile
@@ -359,8 +368,9 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	} else {
 		h.ledger.LetGo()
 	}
+	h.status.setTotalsSaved(!h.ledger.Kept())
 	if err := h.ledger.RecordSince(h.statePath()); err != nil {
-		log.Printf("host: could not record when the totals were made: %v", err)
+		h.saveTotals(false) // once more, and it says why, on the page too
 	}
 	h.ledger.SetSpread(cfg.CapSpread)
 	h.upstream = sf.NewMetrics()
@@ -392,35 +402,43 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 var statusRetry = 5 * time.Second
 
 // serveStatus serves the status page until stopStatus, first waiting for the port when
-// ln is nil and for the key to be saved.
+// ln is nil and for the key to be saved. A page that stops by itself is served again.
 func (h *Host) serveStatus(ln net.Listener, port int, retry time.Duration) {
 	defer close(h.srvDone)
 	// The key is saved before the page serves anyone: until it is, nobody could send it.
 	saved := h.saveKey(true)
-	late := ln == nil || !saved
-	for ln == nil || !saved {
-		select {
-		case <-h.srvStop:
-			if ln != nil {
-				ln.Close()
+	var lines sayLimit
+	say := ln == nil || !saved // that the page is on: only after a line that it is not
+	for {
+		for ln == nil || !saved {
+			select {
+			case <-h.srvStop:
+				if ln != nil {
+					ln.Close()
+				}
+				return
+			case <-time.After(retry):
 			}
+			if !saved {
+				saved = h.saveKey(false)
+			}
+			if ln == nil {
+				if l, err := listenMetrics(port); err == nil {
+					ln = l
+				}
+			}
+		}
+		if say {
+			log.Printf("host: the status page is on")
+		}
+		err := h.srv.Serve(ln) // closes ln
+		if err == nil || errors.Is(err, http.ErrServerClosed) {
 			return
-		case <-time.After(retry):
 		}
-		if !saved {
-			saved = h.saveKey(false)
+		if say = lines.ok(time.Now()); say {
+			log.Printf("host: the status page stopped, and is tried again: %v", rootCause(err))
 		}
-		if ln == nil {
-			if l, err := listenMetrics(port); err == nil {
-				ln = l
-			}
-		}
-	}
-	if late {
-		log.Printf("host: the status page is on")
-	}
-	if err := h.srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		log.Printf("host: metrics server stopped: %v", err)
+		ln = nil
 	}
 }
 
@@ -633,6 +651,7 @@ func (h *Host) Run() int {
 	h.checkPower(now, true)
 	h.checkConnection(now)
 	h.checkCap(now)
+	h.checkUnsaved(now)
 	h.showWaiting()
 	h.reconcile()
 	for !h.quit {
@@ -734,6 +753,7 @@ func (h *Host) reload() {
 	h.checkPower(now, true)
 	h.checkConnection(now)
 	h.checkCap(now)
+	h.checkUnsaved(now)
 }
 
 // setKeepLogs switches the log file, and the crash log through onKeepLogs.
@@ -809,6 +829,7 @@ func (h *Host) tick() {
 		h.lastSave = now
 		h.saveTotals(false)
 	}
+	h.checkUnsaved(now)
 	if now.Sub(h.lastSummary) >= hourlySummary {
 		h.lastSummary = now
 		v := h.status.View()
@@ -846,7 +867,8 @@ func (h *Host) tick() {
 	// (saveChoice) is not lost to a new process. A start that could not be saved does not
 	// hold a recycle back, which is how a run that is stuck ends: the next process may then
 	// start stopped, the safe way round, and the person starts sharing again.
-	if !h.userPaused {
+	// Totals that are only in memory wait for a save in the same way, once nothing runs.
+	if !h.userPaused && !(h.unsavedPaused && h.cur == nil) {
 		h.recycleIfDue(now)
 	}
 }
@@ -860,7 +882,19 @@ func (h *Host) tick() {
 // (PuddleJumper#273).
 func (h *Host) saveTotals(force bool) {
 	wasUnread, _ := h.ledger.DaysUnread()
-	err := h.ledger.Save(h.statePath(), force)
+	// totals whose making could not be recorded at the start (NewHost): it does nothing for others
+	sinceErr := h.ledger.RecordSince(h.statePath())
+	pastErr, err := h.ledger.save(h.statePath(), force)
+	h.status.setTotalsSaved(err == nil && !h.ledger.Kept())
+	if err == nil {
+		h.unsavedSince = time.Time{}
+	} else {
+		sinceErr = nil // it tried the same save first
+		if h.unsavedSince.IsZero() {
+			h.unsavedSince = h.now()
+		}
+	}
+	err = errors.Join(sinceErr, pastErr, err)
 	said := ""
 	if err != nil {
 		said = err.Error()
@@ -983,9 +1017,29 @@ func (h *Host) checkMetered(now time.Time, hint connectionHint, err error) {
 	}
 }
 
+// checkUnsaved has sharing wait while the totals cannot be saved and a data cap is set (unsavedMost).
+// The save is tried again each minute, and sharing goes on by itself once it works.
+func (h *Host) checkUnsaved(now time.Time) {
+	// by Go's own clock: a PC's clock that is set forward makes no five minutes of one failed save
+	h.unsavedPaused = h.cfg.CapGB > 0 && !h.unsavedSince.IsZero() && now.Sub(h.unsavedSince) >= unsavedMost
+	// what was not said for the limit is said at a later look, so the last line is true
+	if h.unsavedPaused == h.waitSaid || !h.waitLines.ok(now) {
+		return
+	}
+	h.waitSaid = h.unsavedPaused
+	if h.unsavedPaused {
+		log.Printf("host: the totals could not be saved for %v, with a data cap set: paused until they are", unsavedMost)
+	} else {
+		log.Printf("host: sharing no longer waits for the totals to be saved: resuming")
+	}
+}
+
 func (h *Host) checkCap(now time.Time) {
 	was := h.capPaused
 	hit := h.ledger.CapHit(now)
+	if h.ledger.TakeFollowed() {
+		log.Printf("host: the clock was ahead and has been put right: the totals follow it, and what was counted stays")
+	}
 	h.capPaused = hit != CapNone
 	if h.capPaused != was {
 		switch {
@@ -1003,7 +1057,7 @@ func (h *Host) checkCap(now time.Time) {
 }
 
 func (h *Host) desired() bool {
-	return h.cfg.Enabled && !h.userPaused && !h.batteryPaused && !h.meteredPaused && !h.capPaused
+	return h.cfg.Enabled && !h.userPaused && !h.batteryPaused && !h.meteredPaused && !h.capPaused && !h.unsavedPaused
 }
 
 // smallerLimit reports whether a run with the people-at-once limit next would let fewer people in
@@ -1068,6 +1122,8 @@ func (h *Host) state() string {
 		return StatePausedUser
 	case h.capPaused:
 		return StatePausedCap
+	case h.unsavedPaused:
+		return StatePausedUnsaved
 	case h.batteryPaused:
 		return StatePausedBattery
 	case h.meteredPaused:

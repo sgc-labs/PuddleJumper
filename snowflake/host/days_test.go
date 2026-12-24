@@ -671,6 +671,20 @@ func TestPastDaysUnreadFileIsNotWrittenOver(t *testing.T) {
 	wantDays(t, mustLoad(t, path, now, 1), now, PastDay{"2026-12-01", 1, 1}, PastDay{"2026-12-02", 2, 1}, PastDay{"2026-12-03", 12, 2}, PastDay{"2026-12-04", 16, 1})
 }
 
+// folderAt makes a folder that is not empty at path, so that nothing can delete or replace it, and
+// returns what takes it away.
+func folderAt(t *testing.T, path string) (back func()) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Join(path, "held"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return func() {
+		if err := os.RemoveAll(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 // unreadable puts a folder in the file's place, and returns what puts the file back.
 func unreadable(t *testing.T, path string) (back func()) {
 	t.Helper()

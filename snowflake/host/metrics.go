@@ -66,6 +66,7 @@ var (
 	descCost        = prometheus.NewDesc("sgc_snowflake_connection_cost", "What Windows last said about how this PC's connection is charged: unmetered, metered, no_network or unknown; unchecked while pause on a metered connection is off.", []string{"cost"}, nil)
 	descSettings    = prometheus.NewDesc("sgc_snowflake_settings", "The SHA-256 of the settings file the host uses: the last one it read and took.", []string{"sha256"}, nil)
 	descChoiceSaved = prometheus.NewDesc("sgc_snowflake_choice_saved", "1 if the person's last stop or start of sharing is saved, so that a restart of the service or the PC keeps it; 0 if it holds only until then.", nil, nil)
+	descTotalsSaved = prometheus.NewDesc("sgc_snowflake_totals_saved", "1 if the last save of the totals worked; 0 if they are in memory only, so that a restart of the service or the PC loses what was counted since the last one.", nil, nil)
 	descStoppedAt   = prometheus.NewDesc("sgc_snowflake_stopped_since_seconds", "When the person stopped sharing (unix seconds). Absent when they have not, or when it is not known.", nil, nil)
 )
 
@@ -132,6 +133,11 @@ func (c *hostCollector) Collect(ch chan<- prometheus.Metric) {
 		saved = 1
 	}
 	gauge(descChoiceSaved, saved)
+	totals := 1.0
+	if v.TotalsUnsaved {
+		totals = 0
+	}
+	gauge(descTotalsSaved, totals)
 	if v.StoppedSince > 0 {
 		gauge(descStoppedAt, float64(v.StoppedSince))
 	}

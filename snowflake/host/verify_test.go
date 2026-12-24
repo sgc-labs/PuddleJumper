@@ -952,7 +952,7 @@ func TestVerifyFirstCheckThatNeverEnds(t *testing.T) {
 	defer close(release)
 	b, r := newFakeBroker(t), newFakeRelay(t)
 	b.probeURL = probe.URL
-	const limit = 40 * time.Second // past the library's 20 s wait for the answer's headers
+	const limit = 40 * time.Second // past the library's 30 s wait for the answer's headers
 	began := time.Now()
 	tr := startTestHost(t, b, r, 10, func(h *Host) { h.startMost = limit })
 	select {

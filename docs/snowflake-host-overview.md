@@ -2,7 +2,7 @@
 
 `snowflake\host` builds `sgc-snowflake.exe`, a Windows service that runs a Tor Snowflake proxy. The proxy itself is the Tor Project's `proxy/lib` package, v2.15.5 (commit `2a60d8d2`), used as a module dependency and not changed. Nothing from it is copied into this repository. `go.mod` and `go.sum` pin it. The host replaces only upstream's `proxy/main.go`: it starts and stops the library, reads the settings, counts traffic, keeps a log and serves a status page. `UPSTREAM.txt` lists which upstream flags map to what.
 
-The main package is 11,442 lines of Go: 4,450 of program and 6,992 of tests (every line of the `.go` files directly in `snowflake/host`, blank lines and comments included; `internal` and `soak` not counted). The Tor Project did not make this program. It is Windows-only; a few `_other.go` files stub the Windows calls so the portable parts build and test elsewhere.
+The main package is 18,536 lines of Go: 6,332 of program and 12,204 of tests (every line of the `.go` files directly in `snowflake/host`, blank lines and comments included; `internal` and `soak` not counted). The Tor Project did not make this program. It is Windows-only; a few `_other.go` files stub the Windows calls so the portable parts build and test elsewhere.
 
 ## Where to start reading
 
@@ -25,13 +25,17 @@ The rest can wait until a question sends you there.
 | `state.go` | `Ledger`: totals in and out, the day and month periods, the data cap, `state.json`. |
 | `past.go` | Up to 24 finished months, `past-months.json`. |
 | `days.go` | The last 30 days, `past-days.json`. |
+| `clockback.go` | Takes the month and the day back when the clock was ahead and has been put right. |
+| `leftover.go` | Clears the passing files that a write cut short left in `data`. |
 | `status.go` | `Status`: what the host knows now (state, NAT type, clients, errors). |
 | `metrics.go` | The status page: its own HTTP server and Prometheus registry. |
 | `brokername.go`, `brokername_windows.go` | While the broker cannot be reached: whether its name leads nowhere on this PC. |
 | `summary.go`, `summary_windows.go` | The day's and the month's numbers, and whether the servers answered, for every account on the PC, written to the registry once an hour. |
 | `waiting.go` | Which of two things sharing waits for, a settings reset or lost totals, for every account on the PC, in a second registry value. |
+| `network.go` | A network that was away and is back: asks for a fresh run when a check of the current one has not worked. |
 | `statuskey.go` | The status page's key: made at each start, saved to `data\status.key`, checked on each request. |
 | `bridgecount.go` | Counts bytes on the connection to the Tor bridge, which the library does not report. |
+| `ratelimit.go` | The speed limit, on the connection to the Tor bridge. |
 | `logcap.go` | The log: scrubbing and two files of at most 1 MB. |
 | `crashlog.go`, `crashacl_*.go` | Copies Go's crash output to a file and locks the file's access list. |
 | `power*.go`, `metered*.go` | Pause on battery, pause on a metered connection. |
@@ -45,7 +49,7 @@ The rest can wait until a question sends you there.
 
 `Host.Run` is the only goroutine that decides anything. It waits on three things: a command (`Control`), an event from the running proxy, and a ten-second tick. After each one it calls `reconcile`.
 
-`reconcile` asks `desired`: the proxy should run when `Enabled` is on and nothing has paused it. Five things can pause it: the person (Stop sharing, which is the service manager's pause, kept through a restart by `choice.go`, and after a settings reset not ended by a Continue until the settings are saved), totals that were lost while a data cap is set (kept the same way, until a person starts sharing), the battery, a metered connection and the data cap. If a run exists and is no longer wanted, `stopRun` stops it. If none exists and one is wanted, and the restart gap is over, `startRun` builds a fresh `SnowflakeProxy` and calls its `Start` in a goroutine. When `Start` returns, the controller gets an event.
+`reconcile` asks `desired`: the proxy should run when `Enabled` is on and nothing has paused it. Six things can pause it: the person (Stop sharing, which is the service manager's pause, kept through a restart by `choice.go`, and after a settings reset not ended by a Continue until the settings are saved), totals that were lost while a data cap is set (kept the same way, until a person starts sharing), the battery, a metered connection, the data cap, and totals that could not be saved for five minutes while a data cap is set. If a run exists and is no longer wanted, `stopRun` stops it. If none exists and one is wanted, and the restart gap is over, `startRun` builds a fresh `SnowflakeProxy` and calls its `Start` in a goroutine. When `Start` returns, the controller gets an event.
 
 `stopRun` waits until the library has finished its first NAT check, because its `Stop` closes a channel that `Start` creates late. A pause that is over by then stops nothing. Then it stops counting for that run and calls `Stop`.
 
@@ -53,7 +57,7 @@ The rest can wait until a question sends you there.
 
 **A run that dies on its own** puts the state at `error` and is retried after five minutes (`errorRetry`).
 
-**Recycling.** In four cases the host exits with code 3, so the service manager starts a clean process. The first is after 50 runs (`maxRunsPerProcess`). The second is after 200 HTTP error answers from the broker or relay (`maxHTTPErrors`). The third is when a stopped run has not returned after five minutes (`stuckStop`). The fourth is when a run's first NAT check has not ended after ten minutes (`stuckStart`). A recycle waits while the person has stopped sharing: nothing runs meanwhile, and a stop that could not be saved yet is not lost to a new process.
+**Recycling.** In four cases the host exits with code 3, so the service manager starts a clean process. The first is after 50 runs (`maxRunsPerProcess`). The second is after 200 HTTP error answers from the broker or the NAT probe (`maxHTTPErrors`). The third is when a stopped run has not returned after five minutes (`stuckStop`). The fourth is when a run's first NAT check has not ended after ten minutes (`stuckStart`). A recycle waits while the person has stopped sharing: nothing runs meanwhile, and a stop that could not be saved yet is not lost to a new process. It waits in the same way, once nothing runs, while the totals cannot be saved and a data cap is set.
 
 **Capacity.** A lower `Capacity` restarts the run at once. A higher one, or none, waits for the first moment nobody is connected (`checkLimit`, `reload`). Either way the stop starts the gap.
 
@@ -63,9 +67,9 @@ The rest can wait until a question sends you there.
 
 `snowflake.conf` sits beside the exe. It is `Key=Value`, at most 4096 bytes, printable ASCII. Unknown keys, repeated keys and out-of-range values are refused, and `MetricsPort` is required (`config.go`, `ParseConfig`). The host reads it at start and when the service manager sends a parameter change (`reload` in `host.go`). A bad file on reload is refused and the old settings stay. `MetricsPort`, `TestRun` and the test endpoints change only at the next start. The host never writes the file; `Config.Format` exists for the tests.
 
-The status page is Prometheus text on `127.0.0.1:<MetricsPort>`, at `/metrics` (`metrics.go`, `listenMetrics`). It accepts a request only when its `Host` header is `127.0.0.1:<port>` or `localhost:<port>` and it carries the key in `data\status.key` as `Authorization: Bearer <key>` (`statuskey.go`). The key is new at each start. If another program holds the port, or the key cannot be saved, the host runs without the page and starts it once both are in place (`serveStatus`). `docs\proxy-host-facts.md` lists the states and series.
+The status page is Prometheus text on `127.0.0.1:<MetricsPort>`, at `/metrics` (`metrics.go`, `listenMetrics`). It accepts a request only when its `Host` header is `127.0.0.1:<port>` or `localhost:<port>` and it carries the key in `data\status.key` as `Authorization: Bearer <key>` (`statuskey.go`). The key is new at each start. If another program holds the port, or the key cannot be saved, the host runs without the page and starts it once both are in place (`serveStatus`). A page that stops by itself is served again. `docs\proxy-host-facts.md` lists the states and series.
 
-Everything else the host writes goes to a `data` folder beside the settings file:
+The host writes two registry values for the other accounts on the PC (`summary.go`, `waiting.go`). Everything else it writes goes to a `data` folder beside the settings file:
 
 - `state.json`: totals in KB, saved every minute and at stop (`Ledger.Save`, written through a temporary file and a rename).
 - `totals-since.json`, `past-months.json`, `past-days.json`: when the totals began, the finished months and the last 30 days.

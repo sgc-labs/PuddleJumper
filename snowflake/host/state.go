@@ -18,7 +18,8 @@ import (
 
 // The data cap and the day and month totals. The host adds up each traffic report in bytes
 // (AddBytes) and keeps the totals in state.json in KB. The period and the day only move
-// forward, whatever the clock does, and a new CapDay keeps the period's traffic.
+// forward, but for a clock that was ahead and has been put right (clockback.go), and a new CapDay
+// keeps the period's traffic.
 // See docs/snowflake-host-design-notes.md, "Data cap and totals".
 
 // Spreading the cap (CapSpread): besides the month's cap, the proxy also stops for the rest
@@ -144,6 +145,14 @@ type Ledger struct {
 	daysDirty bool
 	daysErr   error
 	daysOld   time.Time
+	// skip: the dates the clock has skipped, nil for none; skipOver: a month has begun in its turn
+	// since the start, so an older skip in past-days.json counts no more; followed: the totals have
+	// followed the clock back, and the host has not taken it yet; stateFirst: and state.json does not
+	// say so yet, so it is written before the other files (all: clockback.go)
+	skip       *clockSkip
+	skipOver   bool
+	followed   bool
+	stateFirst bool
 }
 
 // Ended counts n connections that ended (or, negative, takes back a run's leftover when it
@@ -233,10 +242,12 @@ func NewLedger(now time.Time, capGB int64, capDay int) *Ledger {
 }
 
 // roll moves the totals forward into the period and day that contain now, if they are later
-// than the saved ones. It never moves them back (see the top of this file). It keeps now as
-// the clock's last reading, for Since. Caller holds mu.
+// than the saved ones. Only followBack moves them back. It keeps now as the clock's last
+// reading, for Since. Caller holds mu.
 func (l *Ledger) roll(now time.Time) {
 	l.seen = now.Unix()
+	l.followBack(now)
+	newPeriod := false
 	cur := PeriodStart(now, l.t.CapDay).Unix()
 	saved := periodDay(l.t.PeriodStart, l.t.CapDay, now.Location()).Unix()
 	if cur == saved && cur != l.t.PeriodStart { // the same period, seen from another time zone
@@ -248,7 +259,7 @@ func (l *Ledger) roll(now time.Time) {
 		l.t.MonthInKB, l.t.MonthOutKB, l.t.MonthConn = 0, 0, 0
 		l.t.PeriodStart = cur
 		l.carryIn, l.carryOut = 0, 0
-		l.dirty = true
+		l.dirty, newPeriod = true, true
 		// never earlier than before
 		if first := time.Unix(cur, 0).In(now.Location()).Format(dayLayout); first > l.from {
 			l.from = first
@@ -257,6 +268,7 @@ func (l *Ledger) roll(now time.Time) {
 	}
 	// YYYY-MM-DD strings compare in date order
 	if day := now.Format("2006-01-02"); day > l.t.Day {
+		l.noteSkip(l.t.Day, day, newPeriod)
 		l.t.DayInKB, l.t.DayOutKB, l.t.DayConn = 0, 0, 0
 		l.t.Day = day
 		l.carryIn, l.carryOut = 0, 0
@@ -636,7 +648,7 @@ func (l *Ledger) RecordSince(statePath string) error {
 		return err
 	}
 	l.mu.Lock()
-	l.made = nil
+	l.made, l.dropSince = nil, false
 	l.mu.Unlock()
 	return nil
 }
@@ -648,12 +660,22 @@ func (l *Ledger) Save(path string, force bool) error {
 	return errors.Join(pastErr, err)
 }
 
-// save is Save with state.json's error apart. What the files are to hold is taken at one moment, so
-// a period or a day that ends during the writing is in none. Each is written through a temporary file
+// Kept says whether the state.json on the disk is one that is to stay, so that the totals are in
+// memory only.
+func (l *Ledger) Kept() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.kept()
+}
+
+// save is Save with state.json's own error apart from the other files'. What the files are to hold
+// is taken at one moment, so a period or a day that ends during the writing is in none. Each is written through a temporary file
 // in the same folder, then renamed, so a crash never leaves a half-written file; and only when
 // something changed (state.json also when force is set). A since-file that is to be deleted
 // (dropSince) is deleted before state.json is written (see the top of this file). A state.json that
-// is to stay as it is (kept) is not written, nor its since-file touched.
+// is to stay as it is (kept) is not written, nor its since-file touched. Once the totals have
+// followed the clock back (stateFirst), state.json goes first, and the others only when it is there:
+// they no longer have what the old one needs. The new one needs nothing of them for the limit.
 func (l *Ledger) save(path string, force bool) (pastErr, err error) {
 	l.readPastAgain(path)
 	l.readDaysAgain(path)
@@ -662,6 +684,7 @@ func (l *Ledger) save(path string, force bool) (pastErr, err error) {
 	days, derr := l.daysData()
 	drop := l.dropSince
 	write := (l.dirty || force || drop) && !l.kept()
+	stateFirst := l.stateFirst && write
 	var data []byte
 	if write {
 		if data, err = json.MarshalIndent(l.t, "", "  "); err == nil {
@@ -669,7 +692,10 @@ func (l *Ledger) save(path string, force bool) (pastErr, err error) {
 		}
 	}
 	l.mu.Unlock()
-	pastErr = errors.Join(perr, l.writePast(path, past), derr, l.writeDays(path, days))
+	writeOthers := func() { pastErr = errors.Join(perr, l.writePast(path, past), derr, l.writeDays(path, days)) }
+	if !stateFirst {
+		writeOthers()
+	}
 	if !write || err != nil {
 		return pastErr, err
 	}
@@ -688,12 +714,20 @@ func (l *Ledger) save(path string, force bool) (pastErr, err error) {
 		}
 		return nil
 	})
+	l.mu.Lock()
 	if err != nil {
-		l.mu.Lock()
 		l.dirty = true
-		l.mu.Unlock()
+		if stateFirst { // the others wait for it
+			l.pastDirty, l.daysDirty = l.pastDirty || past != nil, l.daysDirty || days != nil
+		}
+	} else if stateFirst {
+		l.stateFirst = false
 	}
-	return pastErr, errors.Join(dropErr, err)
+	l.mu.Unlock()
+	if stateFirst && err == nil {
+		writeOthers()
+	}
+	return errors.Join(pastErr, dropErr), err
 }
 
 // writeReplacing writes data to path through a temporary file in the same folder (named by

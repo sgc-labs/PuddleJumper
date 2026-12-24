@@ -43,8 +43,11 @@ type daysRecord struct {
 	Version int `json:"version"`
 	// OwnTo: while state.json's day is no later than this date, its totals are not that date's
 	// alone, and the entries here are the whole count (Ledger.daysOwn). None on most PCs.
-	OwnTo string    `json:"ownTo,omitempty"`
-	Days  []PastDay `json:"days"` // oldest first, each date once
+	OwnTo string `json:"ownTo,omitempty"`
+	// Skipped is the largest skip of dates by the clock (clockback.go). It is not about the days: it
+	// is here because an older host refuses a state.json with a field it does not know.
+	Skipped *clockSkip `json:"skipped,omitempty"`
+	Days    []PastDay  `json:"days"` // oldest first, each date once
 }
 
 // DaysPath is the file of days that goes with the state.json at statePath.
@@ -96,6 +99,11 @@ func (l *Ledger) setDays(r daysRecord, err error) {
 		e.KB, e.Conn = min(e.KB+d.KB, pastMaxCount), min(e.Conn+d.Conn, pastMaxCount)
 	}
 	l.daysOwn = max(l.daysOwn, own)
+	if l.skip == nil && !l.skipOver && r.Skipped.ok(l.t.Day) {
+		l.skip = r.Skipped
+	} else if r.Skipped != nil {
+		l.daysDirty = true // one that counts no more does not wait in the file
+	}
 	l.trimDays()
 }
 
@@ -242,7 +250,7 @@ func (l *Ledger) daysData() ([]byte, error) {
 	if !l.daysDirty || errors.Is(l.daysErr, errPastUnread) || errors.Is(l.daysErr, errPastNewer) {
 		return nil, nil
 	}
-	data, err := json.MarshalIndent(daysRecord{Version: daysVersion, OwnTo: l.daysOwn, Days: append([]PastDay{}, l.days...)}, "", "  ")
+	data, err := json.MarshalIndent(daysRecord{Version: daysVersion, OwnTo: l.daysOwn, Skipped: l.skip, Days: append([]PastDay{}, l.days...)}, "", "  ")
 	if err != nil {
 		return nil, err
 	}

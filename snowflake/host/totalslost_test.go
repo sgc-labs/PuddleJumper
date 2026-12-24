@@ -249,9 +249,9 @@ func TestLostTotalsStayInPlaceUntilTheWaitIsKept(t *testing.T) {
 	stop()
 	holds(t, stoppedPath(data), lostText)
 	holds(t, state+badSuffix, "{")
-	absent(t, SincePath(state)) // it was the damaged totals'
-	if _, err := LoadLedger(state, time.Now(), 100, 1); err != nil {
-		t.Fatal(err)
+	// the damaged totals' own since-file went with them, and the new ones have theirs
+	if l, err := LoadLedger(state, time.Now(), 100, 1); err != nil || l.Since() == 0 {
+		t.Fatalf("counted since %d (%v)", l.Since(), err)
 	}
 }
 
