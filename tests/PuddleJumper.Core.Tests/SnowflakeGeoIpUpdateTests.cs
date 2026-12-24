@@ -516,9 +516,12 @@ public sealed class SnowflakeGeoIpUpdateTests
         Assert.Empty(Moves(pc));
 
         pc.ServiceState = "STOPPED";
-        pc.HeldFile = "marker";   // nor one whose marker another program holds
-        Assert.Equal(ElevatedWhy.FileInUse, (await RunAsync(pc)).Why);
-        Assert.Empty(Moves(pc));
+        foreach (string held in new[] { "marker", "settings" })
+        {
+            pc.HeldFile = held;   // nor one with a file another program holds
+            Assert.Equal(ElevatedWhy.FileInUse, (await RunAsync(pc)).Why);
+            Assert.Empty(Moves(pc));
+        }
     }
 
     [Fact]

@@ -13,6 +13,14 @@ public interface IProxyConf
     /// <summary>The file's bytes (at most 8 KB).</summary>
     byte[] Read(string root);
 
+    /// <summary>The same for a step's check, which asks for another try while another program holds the file.</summary>
+    /// <exception cref="ElevatedRefusal">Another program holds it just now.</exception>
+    sealed byte[] CheckedRead(string root)
+    {
+        try { return Read(root); }
+        catch (IOException e) when (KeptSharing.IsHeld(e)) { throw new ElevatedRefusal(ElevatedWhy.FileInUse); }
+    }
+
     /// <summary>Replaces the file's whole content: a cut at any moment leaves the old content or the new, never part of each.</summary>
     void Write(string root, byte[] bytes);
 
@@ -182,7 +190,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             // An earlier version's speed limit in Windows. When a new one is being set, Windows must say whether there is one: it could be the lower.
             if (changes.RateMbit is not null) { _limitNow = op._oldLimit.Find(); }
             else { _ = op._oldLimit.TryFind(out _limitNow); }
-            _oldBytes = op.Conf.Read(op.Root);
+            _oldBytes = op.Conf.CheckedRead(op.Root);
             if (!SnowflakeConf.TryParse(Encoding.ASCII.GetString(_oldBytes), out SnowflakeSettings? current, out _)) { throw new ElevatedRefusal(ElevatedWhy.SettingsNotUsable); }
             _current = current!;
             _new = changes.ApplyTo(_current);

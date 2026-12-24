@@ -1507,6 +1507,27 @@ public sealed class SnowflakeInstallTests
         Assert.Equal("RUNNING", pc.ServiceState);
     }
 
+    /// <summary>A record of ours left with no service is cleared and stays so.</summary>
+    [Theory]
+    [InlineData(EventSourceKind.Own, ElevatedRunner.PutBackButRepairs)]
+    [InlineData(EventSourceKind.None, ElevatedRunner.PutBack)]
+    public async Task AFirstSetUpThatFailsSaysWhetherItClearedARecordLeftBehind(EventSourceKind left, string said)
+    {
+        FakePc pc = new() { Source = left, Answer = "its status page does not answer" };
+        Assert.Equal(said, (await RunAsync(pc)).Reason);
+        Assert.Equal(EventSourceKind.None, pc.Source);
+    }
+
+    /// <summary>What was mended of a service Windows put back without its identity stays, also when the rest could not be.</summary>
+    [Fact]
+    public async Task AFailedRunThatBeganToMakeTheServiceWholeSaysThatRepairsStay()
+    {
+        FakePc pc = await PutBackBareAsync();
+        pc.FailCommand = "failureflag";
+        ElevatedResult r = await RunAsync(pc);
+        Assert.Equal((ElevatedRunner.PutBackButRepairs, false, false), (r.Reason, r.Undone, pc.HasIdentity));
+    }
+
     [Fact]
     public async Task RulesChangedBetweenTheCheckAndTheChangeAreNotWrittenOver()
     {

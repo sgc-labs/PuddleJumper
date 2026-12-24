@@ -11,6 +11,12 @@ internal sealed partial class FakePc : ISharedNumbersKey
     public bool Make(string service)
     {
         Log.Add("numbers key");
-        return !NumbersKeyFails && ServiceState is not null;
+        bool made = !NumbersKeyFails && ServiceState is not null;
+        HasNumbersKey |= made;
+        return made;
     }
+
+    public bool HasNumbersKey { get; set; }
+
+    public bool IsThere(string service) => HasNumbersKey;
 }

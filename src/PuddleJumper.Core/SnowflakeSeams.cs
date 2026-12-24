@@ -70,7 +70,8 @@ public interface IProxyFiles
     /// Gives an existing proxy folder, its data folder and the files that inherit from them the permissions <see cref="Create"/> sets.
     /// A file with its own permissions (the crash records) keeps them.
     /// </summary>
-    void ProtectFolders(string root, string serviceSid, string? userSid);
+    /// <param name="changed">Called for each one whose permissions were others.</param>
+    void ProtectFolders(string root, string serviceSid, string? userSid, Action? changed = null);
 
     /// <summary>The one person's account the folder's own permissions name, or null when they name none or several. Asked only of a folder of ours.</summary>
     /// <exception cref="IOException">They could not be read: whom they name is not known.</exception>

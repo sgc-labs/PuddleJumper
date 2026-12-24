@@ -125,13 +125,14 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         private string? _rulesBefore;
         private SpeedLimit? _oldTaken;
         private bool _serviceMade, _sourceMade, _folderMade, _blockMade, _parentExisted = true, _clearLeft, _clearSource, _forgotten, _notSaved;
+        private bool _emptyFolderLeft, _blockLeft, _takenAway;
 
         public IReadOnlyList<ElevatedStep> Steps() =>
         [
             new("Checking your computer", Check, Checks: true),
             .. setup.GeoIp is not null ? (ElevatedStep[])[new("Looking for the list of countries", FindLists, Checks: true)] : [],
             .. install?.ClearService is { } service ? (ElevatedStep[])[service] : [],
-            new(ClearStep, ClearLeft, Keeps: setup.Files.Exists(setup.Root)),   // what it cleared stays cleared; without a service of ours to clear, the first change: a failure here has nothing before it to undo
+            new(ClearStep, ClearLeft, Kept: HasTakenAway),   // without a service of ours to clear, the first change
             new("Adding sharing to Windows", MakeService, UndoService),
             new("Adding its record of what happens", MakeSource, UndoSource),
             new("Putting its files in their own folder", MakeFolder, UndoFolder),
@@ -169,7 +170,10 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             _parentExisted = setup.Files.ParentExists(setup.Root);   // a folder above the proxy's that this setup makes is taken away again if the setup fails
             // A home network block for this program may be left over from an interrupted removal; it is made again.
             // A block with that name for another program is not ours to replace.
-            if (setup.LookForBlock() is { } blocked && !setup.IsOurExe(blocked)) { throw new ElevatedRefusal(ElevatedWhy.NameInUse); }
+            string? blocked = setup.LookForBlock();
+            if (blocked is not null && !setup.IsOurExe(blocked)) { throw new ElevatedRefusal(ElevatedWhy.NameInUse); }
+            _blockLeft = blocked is not null;
+            _emptyFolderLeft = HasEmptyFolderLeft();
             try { _exe = setup.Exe.Read(); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new ElevatedRefusal(ElevatedWhy.ProgramNotAsBuilt); }   // missing, unreadable, or in a place others can change (UnsafePathException is an IOException)
             if (!SnowflakeLayout.IsPinned(_exe, setup.PinnedSha256)) { throw new ElevatedRefusal(ElevatedWhy.ProgramNotAsBuilt); }
@@ -239,15 +243,27 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         /// </summary>
         private async Task ClearLeft(CancellationToken ct)
         {
-            if (_clearSource && setup.Events.KindOf(setup.Service) == EventSourceKind.Own) { _ = setup.Events.RemoveOwn(setup.Service); }
+            if (_clearSource && setup.Events.KindOf(setup.Service) == EventSourceKind.Own)
+            {
+                _takenAway |= setup.Events.RemoveOwn(setup.Service);
+            }
             if (!_clearLeft || !setup.Files.Exists(setup.Root)) { return; }
             if (setup.Files.LeftEmptyByAnother(setup.Root) || setup.Files.FolderProblem(setup.Root) is not null || !LeftByUs())
             {
                 throw new InvalidOperationException("The folder changed after it was checked.");
             }
             install?.Again?.Save();   // a failure here leaves the folder as it was
+            _takenAway = true;   // before the call: it may fail half-way
             await setup.Files.RemoveAsync(setup.Root, ct).ConfigureAwait(false);
         }
+
+        /// <summary>
+        /// Whether something left from before is gone, in this step or a later one: a folder, a record, a speed limit or a firewall rule of
+        /// ours, or an empty folder that another account had made. None of it comes back when the set-up is undone.
+        /// </summary>
+        private bool HasTakenAway() => _takenAway || (_emptyFolderLeft && !HasEmptyFolderLeft());
+
+        private bool HasEmptyFolderLeft() => setup.Files.LeftEmptyByAnother(setup.Root) || setup.Files.ParentAloneIsUnsafe(setup.Root);
 
         private async Task MakeService(CancellationToken ct)
         {
@@ -329,7 +345,9 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         /// </summary>
         private void ClearLeftLimit()
         {
-            if (setup._oldLimit.TryFind(out SpeedLimit? left) && left is not null) { setup._oldLimit.Remove(); }
+            if (!setup._oldLimit.TryFind(out SpeedLimit? left) || left is null) { return; }
+            setup._oldLimit.Remove();
+            _takenAway = true;
         }
 
         private Task MakeBlock(CancellationToken ct)
@@ -337,6 +355,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             string name = SnowflakeProxy.HomeNetworkBlockName(setup.Service);
             _blockMade = true;   // before the calls: a rule half-made by a failure is still taken away
             setup.Blocks!.Remove(name);   // only one left by a removal cut short, for this program (Check refuses any other)
+            _takenAway |= _blockLeft;
             setup.Blocks.Create(name, Path.Combine(setup.Root, SnowflakeLayout.ExeName));
             return Task.CompletedTask;
         }

@@ -441,7 +441,7 @@ public sealed class SnowflakeSpeedLimitTests
         pc.FailRemoveLimit = true;
         ElevatedResult r = await UpdateAsync(pc);
         Assert.False(r.Done);
-        Assert.Equal(ElevatedRunner.PutBackButRepairs, r.Reason);
+        Assert.Equal(ElevatedRunner.PutBack, r.Reason);
         Assert.Equal(conf, pc.Folder[SnowflakeLayout.ConfName]);
         Assert.Equal(OldProgram, pc.ProgramInUse);
         Assert.Equal("RUNNING", pc.ServiceState);   // the earlier program refuses settings with the line, and would not be running

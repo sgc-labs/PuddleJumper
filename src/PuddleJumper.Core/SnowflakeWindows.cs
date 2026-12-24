@@ -368,14 +368,16 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     private const int FailuresGonePast = 5;
 
     /// <inheritdoc />
-    public void ProtectFolders(string root, string serviceSid, string? userSid) => ProtectFolders(root, serviceSid, userSid, before: null);
+    public void ProtectFolders(string root, string serviceSid, string? userSid, Action? changed = null) =>
+        ProtectFolders(root, serviceSid, userSid, changed, before: null);
 
     /// <summary>
     /// Both folders get their permissions first, so nothing a file does leaves one open. What fails is gone past, and thrown once everything else has its own.
     /// After <see cref="FailuresGonePast"/> of them no more files are tried: the sharing program can write in its data folder, and each file it holds costs a second.
     /// </summary>
+    /// <param name="changed">Called for each one whose permissions were others.</param>
     /// <param name="before">For tests: called with the name of the folder ("" for the proxy's own) or file about to be done.</param>
-    internal static void ProtectFolders(string root, string serviceSid, string? userSid, Action<string>? before)
+    internal static void ProtectFolders(string root, string serviceSid, string? userSid, Action? changed, Action<string>? before)
     {
         byte[] rootSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.RootSddl(serviceSid, userSid));
         byte[] dataSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.DataSddl(serviceSid, userSid));
@@ -386,12 +388,12 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         SafeNode? data = null;
         try
         {
-            Try(string.Empty, () => SafeFs.SetSecurity(folder, rootSecurity));   // before the files, so a file made from here on starts with the new ones
+            Try(string.Empty, () => Set(folder, rootSecurity));   // before the files, so a file made from here on starts with the new ones
             // The data folder's permissions are its own (protected), so the folder's change does not reach it or the files in it.
             Try("data", () =>
             {
                 data = SafeFs.OpenChild(folder, "data", directory: true, SafeAccess.SetSecurity);
-                SafeFs.SetSecurity(data, dataSecurity);
+                Set(data, dataSecurity);
             });
             Files(folder, SnowflakeLayoutRights.RootFileDacl(serviceSid, userSid));
             if (data is not null) { Files(data, SnowflakeLayoutRights.DataFileDacl(serviceSid, userSid)); }
@@ -413,11 +415,18 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
                     {
                         // Opened for its permissions only, which another program holding the file open cannot prevent.
                         using SafeNode file = SafeFs.OpenChild(node, entry.Name, directory: false, SafeAccess.SetSecurity);
-                        if (WithFolderRights(SafeFs.GetSecurity(file), fileRights) is { } changed) { SafeFs.SetSecurity(file, changed); }
+                        if (WithFolderRights(SafeFs.GetSecurity(file), fileRights) is { } wanted) { Set(file, wanted); }
                     }
                     catch (Exception e) when (SafeFs.IsNotThere(e)) { }   // gone since the list (the program writes its totals, and the app its settings, through a temporary file)
                 });
             }
+        }
+
+        void Set(SafeNode node, byte[] wanted)
+        {
+            if (SameRights(SafeFs.GetSecurity(node), wanted)) { return; }
+            SafeFs.SetSecurity(node, wanted);
+            changed?.Invoke();
         }
 
         void Try(string name, Action step)
@@ -434,6 +443,13 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
             }
         }
     }
+
+    /// <summary>
+    /// Whether two descriptors give the same. Windows may mark a protected list as "auto-inherited" too, which gives nobody anything.
+    /// </summary>
+    internal static bool SameRights(byte[] one, byte[] other) => Plain(one) == Plain(other);
+
+    private static string Plain(byte[] descriptor) => SafeFs.ToSddl(descriptor).Replace("D:PAI(", "D:P(", StringComparison.Ordinal);
 
     /// <summary>
     /// Replaces the permissions a file inherits from its folder with <paramref name="fileDacl"/>, keeping owner and group.

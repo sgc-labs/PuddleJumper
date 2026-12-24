@@ -355,11 +355,13 @@ public sealed class SnowflakeSettingsChangeTests
         Assert.DoesNotContain("conf write", pc.Log);
     }
 
-    [Fact]
-    public async Task AMarkerAnotherProgramHoldsAsksForAnotherTryAndNothingIsChanged()
+    [Theory]
+    [InlineData("marker")]
+    [InlineData("settings")]
+    public async Task AFileAnotherProgramHoldsAsksForAnotherTryAndNothingIsChanged(string held)
     {
         FakePc pc = await WithProxyAsync();
-        pc.HeldFile = "marker";
+        pc.HeldFile = held;
         ElevatedResult r = await RunAsync(pc, ("capacity", 25));
         Assert.Equal((false, ElevatedWhy.FileInUse), (r.Done, r.Why));
         Assert.DoesNotContain("conf write", pc.Log);

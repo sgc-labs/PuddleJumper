@@ -136,6 +136,35 @@ public sealed class SnowflakeParentFolderTests
         Assert.True((await SetUp(pc)).Done);   // "Try again" works: nothing is left in the way
     }
 
+    /// <summary>
+    /// What was left from before and is taken away does not come back, so a set-up that then fails does not say that everything was
+    /// undone.
+    /// </summary>
+    [Theory]
+    [InlineData("nothing")]
+    [InlineData("a speed limit")]
+    [InlineData("a firewall rule")]
+    [InlineData("an empty folder")]
+    public async Task ASetupThatFailsSaysWhetherSomethingLeftFromBeforeIsGone(string left)
+    {
+        FakePc pc = new() { Answer = "its status page does not answer" };
+        FakeHomeNetworkBlocks blocks = new();
+        string exe = Path.Combine(Root, SnowflakeLayout.ExeName);
+        switch (left)
+        {
+            case "a speed limit": pc.Limits[SnowflakeProxy.SpeedLimitName(Service)] = new SpeedLimit(exe, 5_000_000); break;
+            case "a firewall rule": blocks.Rules[SnowflakeProxy.HomeNetworkBlockName(Service)] = exe; break;
+            case "an empty folder": (pc.FolderRoot, pc.LeftEmpty) = (Root, true); break;
+        }
+        SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service,
+            delay: (_, _) => Task.CompletedTask, random: _ => 1, inventory: pc, limits: pc, blocks: blocks);
+        ElevatedRequest request = new(SnowflakeSetup.OperationName, SetupArgs(), Guid.NewGuid().ToString("D"));
+        ElevatedResult r = await ElevatedRunner.RunAsync(setup, request, _ => Task.CompletedTask, CancellationToken.None);
+        Assert.Equal(left == "nothing" ? (ElevatedRunner.PutBack, true) : (ElevatedRunner.PutBackButRepairs, false), (r.Reason, r.Undone));
+        Assert.Empty(pc.Limits);
+        Assert.Empty(blocks.Rules);
+    }
+
     [Fact]
     public async Task AClearingThatFailsChangesNothingElse()
     {

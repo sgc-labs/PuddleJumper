@@ -75,7 +75,7 @@ public sealed class SnowflakeGeoIpUpdate(IServiceManager sc, IProxyFiles files, 
             if (!SnowflakeLayout.IsPuddleJumpers(op.Files.CheckedMarker(op.Root), op.Service, op.Records)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             // The person is the one who set it up: the service lets them start, stop and pause it (the helper itself already refused any account but the app's).
             await _service.RequireThePersonsAsync(op.Service, userSid, ct).ConfigureAwait(false);
-            _oldConf = op.Conf.Read(op.Root);
+            _oldConf = op.Conf.CheckedRead(op.Root);
             if (!SnowflakeConf.TryParse(Encoding.ASCII.GetString(_oldConf), out SnowflakeSettings? current, out _)) { throw new ElevatedRefusal(ElevatedWhy.SettingsNotUsable); }
             _current = current!;
         }

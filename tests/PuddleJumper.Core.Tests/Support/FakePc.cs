@@ -323,13 +323,18 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     /// <summary>What <see cref="ProtectFolders"/> was last asked for, or null when it never was.</summary>
     public (string Root, string ServiceSid, string? UserSid)? FoldersProtected { get; set; }
 
-    public void ProtectFolders(string root, string serviceSid, string? userSid)
+    /// <summary>The folders let every account in, as an earlier version made them.</summary>
+    public bool FoldersLetEveryoneIn { get; set; }
+
+    public void ProtectFolders(string root, string serviceSid, string? userSid, Action? changed = null)
     {
-        (FoldersProtected, FolderReaderSid) = ((root, serviceSid, userSid), userSid);
-        if (ClosingFoldersFails && userSid is null) { throw new IOException("a file is held"); }
+        bool others = FoldersLetEveryoneIn || FolderReaderSid != userSid, closing = FolderReaderSid is not null && userSid is null;
+        (FoldersProtected, FolderReaderSid, FoldersLetEveryoneIn) = ((root, serviceSid, userSid), userSid, false);
+        if (others) { changed?.Invoke(); }
+        if (ClosingFoldersFails && closing) { throw new IOException("a file is held"); }
     }
 
-    /// <summary>One file cannot be given its permissions when the folders are closed to everybody.</summary>
+    /// <summary>One file keeps its permissions when folders that somebody could read are closed to everybody.</summary>
     public bool ClosingFoldersFails { get; set; }
 
     /// <summary>Windows gives an error when the folder's permissions are asked for.</summary>

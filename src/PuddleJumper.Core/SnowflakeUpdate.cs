@@ -130,11 +130,16 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         private SnowflakeSettings _current = SnowflakeSettings.Default(SnowflakePorts.Lowest);
         private byte[] _oldConf = [], _pinned = [];
         private Work _work = Work.Nothing;
-        private bool _lists, _exeMissing, _wasPaused, _stopTried, _startTried, _newWritten, _movedOld, _renaming, _movedNew, _confBad, _recoverStart, _answered, _restore, _blockMade;
+        private bool _lists, _exeMissing, _wasPaused, _stopTried, _startTried, _newWritten, _movedOld, _renaming, _movedNew;
+        private bool _recoverStart, _answered, _restore, _blockMade;
         private bool _stopMade, _stopKept, _up;
         private byte[]? _stopFound, _confBeforeLimit;
         private SpeedLimit? _limitTaken;
         private string _startType = "demand";
+        private ElevatedWhy _confProblem;
+
+        /// <summary>Something was put right that a failed run leaves as it is.</summary>
+        private bool _kept;
         private bool _bare;
 
         private bool Stopping => _work != Work.Nothing && _stopTried;
@@ -147,7 +152,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             new("Checking that this sharing is yours", Check, Checks: true),
             new("Looking at the sharing program", Look, Checks: true),
             new("Looking for a newer list of countries", Find, Checks: true),
-            new("Stopping sharing for a moment, if needed", Stop, UndoStop, Keeps: true),   // it closes the folders to everybody but one person, and that stays
+            new("Stopping sharing for a moment, if needed", Stop, UndoStop, Kept: () => _kept),
             new("Replacing the sharing program", Swap, UndoSwap),
             .. op.Blocks is not null ? (ElevatedStep[])[new(SnowflakeSetup.BlockStep, Block, UndoBlock)] : [],   // once the program is in its place (a run cut short has it missing until the swap) and before it starts
             new("Saving the list of countries", Save, UndoSave),
@@ -155,7 +160,8 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             .. op.StopFile is not null ? (ElevatedStep[])[new(KeepStep, Keep, UndoKeep)] : [],   // while the service is stopped, and before the new program starts
             new("Starting sharing again, if it was running", Start, UndoStart),
             .. op._oldLimit.TryFind(out SpeedLimit? limit) && limit is not null ? (ElevatedStep[])[new("Setting how fast it can send", Limit, UndoLimit)] : [],   // once the new program is in use: the old one refuses settings with the line
-            .. install is not null ? (ElevatedStep[])[new(SnowflakeSetup.WhoStep, Who, UndoWho, Keeps: true)] : [],   // once the new program is in use: nobody new can start the old one
+            // once the new program is in use: nobody new can start the old one
+            .. install is not null ? (ElevatedStep[])[new(SnowflakeSetup.WhoStep, Who, UndoWho, Kept: () => _kept)] : [],
             new("Removing the old sharing program", Remove, Irreversible: true),
         ];
 
@@ -185,10 +191,14 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             try
             {
                 _oldConf = op.Conf.Read(op.Root);
-                _confBad = !SnowflakeConf.TryParse(Encoding.ASCII.GetString(_oldConf), out SnowflakeSettings? current, out _);
-                if (!_confBad) { _current = current!; }
+                string text = Encoding.ASCII.GetString(_oldConf);
+                if (SnowflakeConf.TryParse(text, out SnowflakeSettings? current, out _)) { _current = current!; }
+                else { _confProblem = ElevatedWhy.SettingsNotUsable; }
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _confBad = true; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                _confProblem = KeptSharing.IsHeld(e) ? ElevatedWhy.FileInUse : ElevatedWhy.SettingsNotUsable;
+            }
             _wasPaused = state == "PAUSED";
             _up = state != "STOPPED";
             _stopFound = op.StopFile?.Read(op.Root);
@@ -238,10 +248,15 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             // Not undone either, and before the rules: an account that may start it finds a service that can share.
             if (_bare)
             {
+                _kept = true;   // before the calls: one may fail half-way
                 if (_service.Config(op.Service, ct)?.StartType == "auto") { await _service.RunAsync(SnowflakeServiceCommands.DelayedStart(op.Service), "starting it with Windows", ct).ConfigureAwait(false); }   // its delay was lost too
                 await _service.MakeOursAsync(op.Service, ct).ConfigureAwait(false);
             }
-            if (install.Records is { } records && !records.ProvesPuddleJumper(op.Service)) { records.Write(op.Service); }   // not undone: it says only what the checks already showed
+            if (install.Records is { } records && !records.ProvesPuddleJumper(op.Service))
+            {
+                _kept = true;
+                records.Write(op.Service);   // not undone: it says only what the checks already showed
+            }
             string updated = _rulesBefore!;
             foreach (string person in ServiceSddl.PeopleGranted(updated))
             {
@@ -292,7 +307,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
 
         private void RequireStartable(bool up)
         {
-            if (_confBad) { throw new ElevatedRefusal(ElevatedWhy.SettingsNotUsable); }
+            if (_confProblem != ElevatedWhy.None) { throw new ElevatedRefusal(_confProblem); }
             // Switched off in Windows while it was up: once stopped it could be started neither with the new program nor by the undo.
             if (up && _startType == "disabled") { throw new InvalidOperationException("Sharing is switched off in Windows."); }
         }
@@ -338,15 +353,16 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         {
             // Asked again before the first change: the look for newer lists came between.
             if (install?.Records?.NamesAnother(op.Service) == true) { throw new InvalidOperationException("The service was taken over while this was being checked."); }
-            // A proxy set up by an earlier version let every account read its folder and its data folder (see SnowflakeLayoutRights.RootSddl and DataSddl): closed here, in the
-            // first step that changes anything, whether or not there is a program to replace. The checks before it change nothing, so a refusal from them changes nothing.
-            // There is nothing to undo: a later failure is no reason to open them again.
-            // What the folders' rules were is not kept. Where neither they nor the service's rules named anybody, a failed run closes the
-            // folders to everybody again: an account that could read the settings and not change them would not be asked for permission again. Where they named
-            // several, they stay open to this one, and the next run sets both again.
-            _openedToSomeone = _nobodyBefore && _reader is not null;   // before the call: it may fail half-way
-            op.Files.ProtectFolders(op.Root, ServiceIdentity.Sid(op.Service), _reader);
-            _ = op.Numbers?.Make(op.Service);   // sharing set up by an earlier version has none; as in the set-up, a failure stops nothing, and there is nothing to undo
+            // A proxy set up by an earlier version let every account read its folder and its data folder (see
+            // SnowflakeLayoutRights.RootSddl and DataSddl): closed here, in the first step that changes anything, whether or not there is a
+            // program to replace. The checks before it change nothing, so a refusal from them changes nothing. There is nothing to undo: a
+            // later failure is no reason to open them again. What the folders' rules were is not kept. Where neither they nor the service's
+            // rules named anybody, a failed run leaves the folders closed to everybody: an account that could read the settings and not
+            // change them would not be asked for permission again. Where they named several, they stay open to this one, and the next run
+            // sets both again.
+            CloseFolders();
+            bool hadNumbers = op.Numbers?.IsThere(op.Service) == true;
+            if (op.Numbers?.Make(op.Service) == true && !hadNumbers) { _kept = true; }   // a failure stops nothing
             if (_work != Work.Swap) { return; }
             string? state = await SettledAsync(ct).ConfigureAwait(false);   // a start, a stop or a pause still going on is waited for, as the settings change waits for it
             if (state is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
@@ -362,6 +378,23 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             _wasPaused = state == "PAUSED";
             _stopTried = true;   // before the call: a stop that fails part-way is put back by starting it again
             await _service.StopAsync(op.Service, ct).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Folders that named nobody are closed to everybody first, which is how a failed run leaves them, and only then opened to this
+        /// account: what the first of the two changed is what stays.
+        /// </summary>
+        private void CloseFolders()
+        {
+            string sid = ServiceIdentity.Sid(op.Service);
+            if (!_nobodyBefore || _reader is null)
+            {
+                op.Files.ProtectFolders(op.Root, sid, _reader, () => _kept = true);
+                return;
+            }
+            op.Files.ProtectFolders(op.Root, sid, null, () => _kept = true);
+            _openedToSomeone = true;   // before the call: it may fail half-way
+            op.Files.ProtectFolders(op.Root, sid, _reader);
         }
 
         private async Task UndoStop(CancellationToken ct)
@@ -612,7 +645,8 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         /// </summary>
         private async Task Limit(CancellationToken ct)
         {
-            if (!op._oldLimit.TryFind(out SpeedLimit? old) || old is null || _confBad || !InUseIsPinned()) { return; }
+            if (_confProblem != ElevatedWhy.None || !op._oldLimit.TryFind(out SpeedLimit? old) || old is null) { return; }
+            if (!InUseIsPinned()) { return; }
             byte[] before = op.Conf.Read(op.Root);
             if (!SnowflakeConf.TryParse(Encoding.ASCII.GetString(before), out SnowflakeSettings? now, out _)) { return; }
             int counts = op._oldLimit.Counts(old), mbit = OldSpeedLimit.Lower(now!.RateMbit, counts);

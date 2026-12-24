@@ -153,6 +153,9 @@ public interface ISharedNumbersKey
     /// not work: the other accounts then see no numbers, which is no reason not to share.
     /// </summary>
     bool Make(string service);
+
+    /// <summary>Whether the service has the key. False too when that cannot be told.</summary>
+    bool IsThere(string service);
 }
 
 /// <summary>The key in the real registry. Needs an elevated process. Windows removes it with the service: DeleteService deletes the service's key and its subkeys.</summary>
@@ -199,6 +202,17 @@ public sealed class RegistrySharedNumbersKey : ISharedNumbersKey
             }
         }
         catch (Exception e) when (e is SecurityException or UnauthorizedAccessException or IOException or Win32Exception or InvalidOperationException) { return false; }
+    }
+
+    /// <inheritdoc />
+    public bool IsThere(string service)
+    {
+        try
+        {
+            using RegistryKey? parent = _hive.OpenSubKey(ServiceKeys.PathOf(service));
+            return parent?.GetSubKeyNames().Contains(SharedNumbers.KeyName, StringComparer.OrdinalIgnoreCase) == true;
+        }
+        catch (Exception e) when (e is SecurityException or UnauthorizedAccessException or IOException) { return false; }
     }
 
     /// <summary>The key itself, never what a link points to; null when there is none.</summary>

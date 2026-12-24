@@ -684,7 +684,8 @@ public sealed class SnowflakeWindowsTests
             FileInfo later = new(Path.Combine(data.FullName, "z.json"));   // after the one that fails, in the same folder
             File.WriteAllText(later.FullName, "{}");
 
-            IOException told = Assert.Throws<IOException>(() => ProxyFolder.ProtectFolders(temp.Path, ServiceSid, Me, name => { if (name == fails) { throw new IOException("failed at " + name); } }));
+            void Fail(string name) { if (name == fails) { throw new IOException("failed at " + name); } }
+            IOException told = Assert.Throws<IOException>(() => ProxyFolder.ProtectFolders(temp.Path, ServiceSid, Me, null, Fail));
 
             Assert.Equal("failed at " + fails, told.Message);
             Assert.Equal(fails.Length == 0, Who(root.GetAccessControl()).Contains(Users));
@@ -693,6 +694,56 @@ public sealed class SnowflakeWindowsTests
             if (fails is "data" or "state.json") { Assert.DoesNotContain(Users, Who(conf.GetAccessControl())); }
             if (fails == SnowflakeLayout.ConfName) { Assert.DoesNotContain(Users, Who(totals.GetAccessControl())); }
         }
+    }
+
+    /// <summary>The sharing program can hold every file in its data folder, and each costs a second.</summary>
+    [ElevatedFact]
+    public void AfterFiveFailuresNoMoreFilesAreTried()
+    {
+        using TestFolder temp = new();
+        foreach (int i in Enumerable.Range(1, 9)) { File.WriteAllText(Path.Combine(temp.Path, $"{i}.txt"), "x"); }
+        List<string> tried = [];
+        int changed = 0;
+        _ = Assert.Throws<IOException>(() => ProxyFolder.ProtectFolders(temp.Path, ServiceSid, Me, () => changed++, name =>
+        {
+            tried.Add(name);
+            if (name != "*") { throw new IOException("held"); }
+        }));
+        Assert.Equal(["", "data", "*", "1.txt", "2.txt", "3.txt"], tried);
+        Assert.Equal(0, changed);
+    }
+
+    /// <summary>
+    /// Folders that are as a set-up makes them are not written again, or every failed run would say that repairs were kept.
+    /// </summary>
+    [ElevatedFact]
+    public void FoldersThatAreAsASetUpMakesThemAreNotChanged()
+    {
+        using TestFolder temp = new();
+        string root = Path.Combine(AdminParent(temp), "Snowflake");
+        ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
+        folder.Create(root, ServiceSid, Me, Files);
+        File.WriteAllText(Path.Combine(root, "data", "state.json"), "{}");
+        Assert.Equal(0, Changed(Me));
+        Assert.True(Changed(null) >= 3);   // both folders and each file in them
+        Assert.Equal(0, Changed(null));
+
+        int Changed(string? reader)
+        {
+            int changed = 0;
+            folder.ProtectFolders(root, ServiceSid, reader, () => changed++);
+            return changed;
+        }
+    }
+
+    [Fact]
+    public void AListWindowsMarksAsInheritedGivesTheSameRights()
+    {
+        string sddl = SnowflakeLayoutRights.RootSddl(ServiceSid, Me);
+        byte[] made = SafeFs.FromSddl(sddl), marked = SafeFs.FromSddl(sddl.Replace("D:P(", "D:PAI(", StringComparison.Ordinal));
+        Assert.True(ProxyFolder.SameRights(made, marked));
+        Assert.False(ProxyFolder.SameRights(made, SafeFs.FromSddl(SnowflakeLayoutRights.RootSddl(ServiceSid, null))));
+        Assert.False(ProxyFolder.SameRights(made, SafeFs.FromSddl(sddl.Replace("D:P(", "D:(", StringComparison.Ordinal))));
     }
 
     private static string Me => System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
