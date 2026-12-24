@@ -105,3 +105,16 @@ go test -count=1 ./...
 ```
 
 The measurements in `verify_test.go` run only when `CHAPPAAI_SNOWFLAKE_VERIFY=1` is set, and take minutes. The soak run is described in `docs\dev\soak.md`.
+
+## Taking an update
+
+An update to the library, another module or Go changes the program's bytes. So it always needs a new pin, and then a new soak. An automatic pull request can do neither, and its check always fails. Take several together, by hand:
+
+1. In `snowflake\host`, with the pinned Go: `go get <module>@<version>`, then `go mod tidy`. Keep `github.com/pion/webrtc` and `github.com/pion/ice` at versions the proxy library compiles with.
+2. For the proxy library, compare `proxy/` in the two versions. Check every point under "Library behaviour the host depends on" in `UPSTREAM.txt` again. Put the new tag, commit and date there, and the commit in `host.go`.
+3. For Go, change the version and the zip's hash in `build.ps1`, and the `go` line of both `go.mod` files.
+4. Raise `hostVersion`.
+5. Run `snowflake\build.ps1 -Update`. It builds twice, tests, scans for known security holes and writes the new pins. Then make the list in `THIRD-PARTY-NOTICES.md` again, as that file says.
+6. Run the measurements in `verify_test.go`, and the soak.
+
+A security update to a module in the program is taken the same way, at once.
