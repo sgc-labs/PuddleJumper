@@ -53,7 +53,7 @@ public sealed partial class PjClaimsTests
             }
         }
         Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong));
-        foreach (string page in (string[])["src/PuddleJumper.App/SettingsWindow.xaml.cs", "docs/design/puddle-jumper-design.md", "docs/proxy-host-facts.md"]) { Assert.Contains(page, named); }   // it reads the lines it is for
+        foreach (string page in (string[])["src/PuddleJumper.App/SettingsWindow.Form.cs", "docs/design/puddle-jumper-design.md", "docs/proxy-host-facts.md"]) { Assert.Contains(page, named); }   // it reads the lines it is for
 
         // the tip stands once, in the note behind the switch's "i"
         Assert.StartsWith("Pauses when Windows calls the connection metered.", SettingsWindow.MeteredHelp, StringComparison.Ordinal);
