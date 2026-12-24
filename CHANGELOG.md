@@ -7,15 +7,27 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 ### Added
 
 - **Update**, which downloads a new version and starts its setup
+- Connections in a window of its own, with the last 30 days as bars
+- A title bar button that sends the window to a corner or the middle
+- Windows that line up with each other, and with the edge of the screen, when you drop them near
+- A theme in Settings: light, dark or the same as Windows
+- **Keep on top of other windows** in Settings
 - The numbers for today and this month, for every account on the PC while sharing is on
 - A speed limit on Windows Home
 - A message when this PC is offline
 - A message when Windows Firewall is off, or blocks sharing
 - A message when the Tor Project's server is blocked for this PC
 - A word in About when your version was withdrawn
+- A line at the end of a removal when files of sharing are left
 
 ### Changed
 
+- A smaller main window: how sharing is, and one button
+- A picture that shows when somebody is connected
+- **Learn more** opens its text in the window itself
+- The tray menu shows the state and opens Connections
+- A light title bar in light mode
+- A new setup window, drawn like the app's other windows
 - The speed limit holds what is received too, not only what is sent
 - With a data limit set, sharing waits for you when the data count was lost
 - After settings had to be reset, sharing waits until you save them
@@ -27,10 +39,11 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 - Sharing could stay idle for hours after the internet came back
 - Sharing could hang while it checked the network
 - A damaged totals file could let a month go over its data limit
-- Totals could stay unsaved without a word
+- With a data limit, totals could stay unsaved without a word
 - A clock that was ahead could hold the data limit for months
 - A damaged settings file could lose the speed limit without a word
 - A stop pressed just as sharing ended by itself could be lost
+- One thing a removal could not take could leave the rest behind too
 - A held Enter key could press more than one button
 - A press on the main window's button could be lost while Settings opened
 - "Updated to" could show after the same version was installed again

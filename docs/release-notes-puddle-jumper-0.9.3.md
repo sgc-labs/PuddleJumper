@@ -11,6 +11,9 @@ Puddle Jumper lets people in countries that censor the internet reach the Tor ne
 ### What's new
 
 - From this version on, **Update** in the app downloads a new version and starts its setup
+- A smaller main window, and Connections in a window of its own, with the last 30 days as bars
+- Windows line up when you drop them near each other, and a title bar button sends one to a corner
+- In Settings, choose light or dark, and whether the windows stay on top
 - Every account on the PC sees the numbers for today and this month while sharing is on
 - The speed limit works on Windows Home, and holds what is received too
 - Messages when this PC is offline, or when Windows Firewall or a filter blocks sharing
@@ -59,7 +62,8 @@ Made by SGC Labs. Free software (GPL-3.0-or-later). Not made or endorsed by the 
 
 ## Before this is final
 
-- Lines still to write, each with the part it describes: the new setup window; the new main window and what its corner button does; windows that snap together; the last 30 days as a chart; the choices of a theme and of staying in front, in Settings.
+- Two lines for the changelog wait until they have been tried on Windows 10 and 11: today's connections and data on pointing at the tray icon, and the keys on it in Windows 10.
+- The line on a clock that was ahead is read again with the final sharing program.
 - The sentence on where it was tested is 0.9.2's. It is put right from 0.9.3's own installer test record.
 - `Directory.Build.props` still says 0.9.2: the version line is a commit of its own, after the audit.
 
@@ -70,8 +74,8 @@ The Tor Project's Snowflake library is 2.15.5 (it was 2.15.4), unchanged. What i
 - It holds the speed limit itself, both ways, on every edition of Windows.
 - It starts afresh when the network is back after an outage, and after a first check that never ends.
 - With a data limit set, it waits for a start when the totals were lost. After a settings reset it waits until the settings are saved.
-- It says when the totals cannot be saved. With a data limit set, sharing then waits after 5 minutes.
-- A clock that was ahead and is put right no longer holds the data limit for months.
+- With a data limit set, sharing waits after 5 minutes when the totals cannot be saved, and the app says so.
+- From this version on, a clock that was ahead and is put right no longer holds the data limit for months. If sharing already waits for a later month, raise the data limit or take it away.
 - It keeps the totals of the last 30 days, and writes the day's and the month's numbers once an hour for every account to read.
 
 An update puts it in place of the old one, so sharing that is on stops for a moment and anyone connected moves to another volunteer's computer.
@@ -81,6 +85,9 @@ An update puts it in place of the old one, so sharing that is on stops for a mom
 | Sentence or fact | Source |
 |---|---|
 | Update downloads a new version and starts its setup, and an administrator says yes | `lib\sgc-shared\src\Sgc.Core\Updates`; `docs\for-it-departments.md`, on updates |
+| Connections, and the last 30 days as bars | `ConnectionsWindow.xaml.cs`; the design page, section 11 (#282) |
+| Windows line up; the title bar button | the library's `WindowSnap.cs`, `MoveWindowButton.cs` and `WindowCorner.cs` |
+| Theme and staying on top | `SettingsWindow.xaml` (`ATheme`, `AOnTop`) |
 | GitHub sees the address when Update is pressed | `PRIVACY.md`; the same page for IT departments, on addresses |
 | Every account sees the numbers for today and this month while sharing is on | `snowflake\host\summary.go`; `SharedNumbers.cs` (#293) |
 | The speed limit works on Windows Home, holds both ways, and is a guide | `snowflake\host\ratelimit.go`; `docs\snowflake-host-design-notes.md` (#94) |
