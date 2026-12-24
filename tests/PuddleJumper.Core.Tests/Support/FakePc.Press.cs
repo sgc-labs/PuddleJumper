@@ -15,6 +15,7 @@ internal sealed partial class FakePc
                 if (ServiceState != "STOPPED") { return 1056; }
                 if (request == ServiceRequest.StartStopped) { StopContent ??= []; }
                 ServiceState = RefusesItsSettings() ? "STOPPED" : StateOnStart();
+                _runsFrom = SnowflakeLayout.ExeName;
                 TakeConf();
                 return 0;
             case ServiceRequest.Pause:

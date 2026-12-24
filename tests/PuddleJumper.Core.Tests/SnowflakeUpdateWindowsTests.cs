@@ -41,6 +41,36 @@ public sealed class SnowflakeUpdateWindowsTests
         Assert.Empty(Directory.GetFiles(temp.Path));
     }
 
+    /// <summary>What the update relies on: Windows lets a program that runs be renamed, and not replaced, deleted or opened for writing, whatever its name.</summary>
+    [Fact]
+    public void AProgramThatRunsIsSeenToBeInUseWhereverItIsMoved()
+    {
+        using TestFolder temp = new();
+        string exe = temp.Combine(SnowflakeLayout.ExeName);
+        File.WriteAllBytes(exe, File.ReadAllBytes(Path.Combine(Environment.SystemDirectory, "ping.exe")));
+        ProxyProgramFiles files = new();
+        Assert.False(files.IsInUse(temp.Path, SnowflakeLayout.OldExeName));   // not there
+        Assert.False(files.IsInUse(temp.Path, SnowflakeLayout.ExeName));
+        using System.Diagnostics.Process runs = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, "-n 60 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false })!;
+        try
+        {
+            Assert.True(files.IsInUse(temp.Path, SnowflakeLayout.ExeName));
+            files.Rename(temp.Path, SnowflakeLayout.ExeName, SnowflakeLayout.OldExeName);
+            File.WriteAllBytes(temp.Combine(SnowflakeLayout.NewExeName), FakePc.ExeBytes);
+            Assert.True(files.IsInUse(temp.Path, SnowflakeLayout.OldExeName));
+            Assert.False(files.IsInUse(temp.Path, SnowflakeLayout.NewExeName));
+            _ = Assert.ThrowsAny<Exception>(() => files.Rename(temp.Path, SnowflakeLayout.NewExeName, SnowflakeLayout.OldExeName));
+            _ = Assert.ThrowsAny<Exception>(() => files.Delete(temp.Path, SnowflakeLayout.OldExeName));
+            Assert.False(runs.HasExited);
+        }
+        finally
+        {
+            runs.Kill();
+            runs.WaitForExit();
+        }
+        Assert.True(SpinWait.SpinUntil(() => !files.IsInUse(temp.Path, SnowflakeLayout.OldExeName), TimeSpan.FromSeconds(10)));
+    }
+
     [Theory]
     [InlineData("snowflake.conf")]
     [InlineData("sgc-setup.txt")]
@@ -55,6 +85,7 @@ public sealed class SnowflakeUpdateWindowsTests
         ProxyProgramFiles files = new();
         _ = Assert.ThrowsAny<ArgumentException>(() => files.Read(temp.Path, name));
         _ = Assert.ThrowsAny<ArgumentException>(() => files.Exists(temp.Path, name));
+        _ = Assert.ThrowsAny<ArgumentException>(() => files.IsInUse(temp.Path, name));
         _ = Assert.ThrowsAny<ArgumentException>(() => files.Delete(temp.Path, name));
         _ = Assert.ThrowsAny<ArgumentException>(() => files.Rename(temp.Path, name, SnowflakeLayout.OldExeName));
         _ = Assert.ThrowsAny<ArgumentException>(() => files.Rename(temp.Path, SnowflakeLayout.ExeName, name));

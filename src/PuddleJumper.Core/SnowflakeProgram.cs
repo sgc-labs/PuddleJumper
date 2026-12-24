@@ -17,6 +17,9 @@ public interface IProxyProgram
     /// <summary>True when there is a file of this name.</summary>
     bool Exists(string root, string name);
 
+    /// <summary>True while a program has the file open so that it cannot be written. A program that runs always has its own, by whatever name it was moved to.</summary>
+    bool IsInUse(string root, string name);
+
     /// <summary>Writes the file with the folder's permissions, or replaces its content, then reads it back to check. Only the new name is written; the running program is never changed in place.</summary>
     void Write(string root, string name, byte[] bytes);
 
@@ -56,6 +59,20 @@ public sealed class ProxyProgramFiles : IProxyProgram
         using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
         using SafeNode? file = OpenOrNull(folder, name, SafeAccess.None);
         return file is not null;
+    }
+
+    /// <inheritdoc />
+    public bool IsInUse(string root, string name)
+    {
+        RequireName(name);
+        using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
+        try
+        {
+            using SafeNode? file = OpenOrNull(folder, name, SafeAccess.ReadWrite);
+            return false;
+        }
+        catch (Exception e) when (KeptSharing.IsHeld(e)) { return true; }
+        catch (Exception e) when (KeptSharing.IsDenied(e)) { return false; }   // not known: as before it could be asked
     }
 
     /// <inheritdoc />

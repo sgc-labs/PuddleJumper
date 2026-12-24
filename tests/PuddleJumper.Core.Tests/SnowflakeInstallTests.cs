@@ -51,6 +51,29 @@ public sealed class SnowflakeInstallTests
         return pc;
     }
 
+    // ---- the earlier program still runs
+
+    /// <summary>Setup leaves the new program running, also when the start of the earlier one did not show yet, or a run cut short left it running.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task TheEarlierProgramIsNotLeftRunningByAnInstall(bool cutShort, bool byTheInstaller)
+    {
+        FakePc pc = await WithEarlierSetUpAsync(cutShort ? "RUNNING" : "STOPPED");
+        if (cutShort)
+        {
+            pc.Folder![SnowflakeLayout.ExeName] = FakePc.ExeBytes;
+            pc.Folder[SnowflakeLayout.OldExeName] = OldProgram;
+            pc.RunsMovedAside();
+        }
+        else { pc.ProgramMoving = () => pc.StartedUnseen(4); }
+        Assert.True((await RunAsync(pc, byTheInstaller: byTheInstaller)).Done);
+        Assert.Equal(("RUNNING", SnowflakeLayout.ExeName, FakePc.ExeBytes), (pc.ServiceState, pc.RunsFrom, pc.ProgramInUse));
+        Assert.DoesNotContain(SnowflakeLayout.OldExeName, pc.Folder!.Keys);
+    }
+
     // ---- nothing of ours on the PC
 
     [Fact]

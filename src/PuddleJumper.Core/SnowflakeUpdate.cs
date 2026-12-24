@@ -148,7 +148,10 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         private string _startType = "demand";
         private bool _bare;
 
-        private bool Stopping => _work == Work.Swap && _stopTried;
+        private bool Stopping => _work != Work.Nothing && _stopTried;
+
+        /// <summary>How long a start that does not show yet is waited for. A virus scan can hold the file as well, and is no reason to wait longer.</summary>
+        private static readonly TimeSpan UnseenLimit = TimeSpan.FromSeconds(10);
 
         public IReadOnlyList<ElevatedStep> Steps() =>
         [
@@ -293,10 +296,16 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             }
             else if (SnowflakeLayout.IsPinned(inUse, op.PinnedSha256)) { _work = leftovers ? Work.Tidy : Work.Nothing; }
             else { _work = Work.Swap; }
-            if (_work == Work.Swap && _confBad) { throw new ElevatedRefusal(ElevatedWhy.SettingsNotUsable); }
-            // Switched off in Windows while it was up: once stopped it could be started neither with the new program nor by the undo.
-            if (_work == Work.Swap && _up && _startType == "disabled") { throw new InvalidOperationException("Sharing is switched off in Windows."); }
+            // The earlier program still runs, moved aside by a run that was cut short: it is stopped and the new one started, which needs what a swap needs.
+            if (_work == Work.Swap || (_work == Work.Tidy && _up && op.Program.IsInUse(op.Root, SnowflakeLayout.OldExeName))) { RequireStartable(_up); }
             return Task.CompletedTask;
+        }
+
+        private void RequireStartable(bool up)
+        {
+            if (_confBad) { throw new ElevatedRefusal(ElevatedWhy.SettingsNotUsable); }
+            // Switched off in Windows while it was up: once stopped it could be started neither with the new program nor by the undo.
+            if (up && _startType == "disabled") { throw new InvalidOperationException("Sharing is switched off in Windows."); }
         }
 
         /// <summary>Looks for country lists to bring at the same stop. Missing or invalid lists do not fail the update.</summary>
@@ -457,11 +466,16 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             return Task.CompletedTask;
         }
 
-        private Task UndoSwap(CancellationToken ct)
+        private async Task UndoSwap(CancellationToken ct)
         {
-            // The old program goes back over whatever is at the program's name: the new one, which is not running,
-            // because the next undo step restarts the service only after this one is done.
-            // If the rename never happened there is no old file to put back.
+            // Windows does not replace a program that runs, and anybody signed in may have started the new one since the undo of the start.
+            if ((_movedNew || _renaming) && await SeenAsync(SnowflakeLayout.ExeName, ct).ConfigureAwait(false) is { } state && state != "STOPPED")
+            {
+                _wasPaused |= state == "PAUSED";
+                _stopTried |= !_restore;   // it was on, and is left on, where there is a program to go back to
+                await _service.StopAsync(op.Service, ct).ConfigureAwait(false);
+            }
+            // The old program goes back over whatever is at the program's name. If the rename never happened there is no old file to put back.
             if (_movedOld && op.Program.Exists(op.Root, SnowflakeLayout.OldExeName))
             {
                 op.Program.Rename(op.Root, SnowflakeLayout.OldExeName, SnowflakeLayout.ExeName);
@@ -472,7 +486,21 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             if (_restore && (_movedNew || (_renaming && !op.Program.Exists(op.Root, SnowflakeLayout.NewExeName) && InUseIsPinned()))) { op.Program.Delete(op.Root, SnowflakeLayout.ExeName); }
             if (_newWritten) { op.Program.Delete(op.Root, SnowflakeLayout.NewExeName); }
             _movedOld = _movedNew = _newWritten = _renaming = false;
-            return Task.CompletedTask;
+        }
+
+        /// <summary>
+        /// The service's state, once it is not between two. A program that was just started can run before Windows shows its service as started; its file is in
+        /// use from the first, so a stopped service with that file in use is asked about again for a while.
+        /// </summary>
+        private async Task<string?> SeenAsync(string name, CancellationToken ct)
+        {
+            string? state = await SettledAsync(ct).ConfigureAwait(false);
+            for (TimeSpan waited = TimeSpan.Zero; state == "STOPPED" && waited < UnseenLimit && op.Program.IsInUse(op.Root, name); waited += TimeSpan.FromSeconds(1))
+            {
+                await (op.Delay ?? Task.Delay)(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
+                state = await SettledAsync(ct).ConfigureAwait(false);
+            }
+            return state;
         }
 
         private bool InUseIsPinned() => op.Program.Read(op.Root, SnowflakeLayout.ExeName) is { } now && SnowflakeLayout.IsPinned(now, op.PinnedSha256);
@@ -536,11 +564,18 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             return Task.CompletedTask;
         }
 
-        /// <summary>Looked at after the swap and not before it: from the swap on, a start is one of the new program, so nothing is missed in between.</summary>
-        private async Task TakeStartedAsync(CancellationToken ct)
+        /// <summary>
+        /// Looked at after the swap and not before it: from the swap on, a start is one of the new program, so nothing is missed in between.
+        /// With nothing swapped, only the earlier program is of concern: a run that was cut short left it running.
+        /// </summary>
+        private async Task TakeStartedAsync(string? state, CancellationToken ct)
         {
-            if (_work != Work.Swap || _stopTried || _restore) { return; }   // stopped by this run, or no earlier program that could have been started
-            if (await SettledAsync(ct).ConfigureAwait(false) is not { } state || state == "STOPPED") { return; }
+            if (_stopTried || _restore || state is null or "STOPPED") { return; }   // stopped by this run, or no earlier program that could have been started
+            if (_work == Work.Tidy)
+            {
+                if (!op.Program.IsInUse(op.Root, SnowflakeLayout.OldExeName)) { return; }
+                RequireStartable(up: true);
+            }
             _wasPaused = state == "PAUSED";
             _stopTried = true;   // it was on: a failure from here on leaves it on
             if (op.StopFile is not null) { await Keep(ct).ConfigureAwait(false); }
@@ -548,7 +583,8 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
 
         private async Task Start(CancellationToken ct)
         {
-            await TakeStartedAsync(ct).ConfigureAwait(false);
+            if (_work == Work.Nothing) { return; }
+            await TakeStartedAsync(await SeenAsync(SnowflakeLayout.OldExeName, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
             if (!Stopping && !_recoverStart) { return; }
             _startTried = true;
             // An account that may start the service can have started the earlier program between the stop and the swap: it is stopped again, so what runs is the new one.
@@ -581,7 +617,10 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
 
         private async Task UndoStart(CancellationToken ct)
         {
-            if (_startTried) { await _service.StopAsync(op.Service, ct).ConfigureAwait(false); }   // so the old program can be put back, and the stop's undo starts it again
+            if (!_startTried) { return; }
+            // Paused with no stop of this run's: somebody pressed Stop meanwhile, which the earlier program may not know of when it is back.
+            if (!_stopKept && await _service.StateAsync(op.Service, ct).ConfigureAwait(false) == "PAUSED") { _wasPaused = true; }
+            await _service.StopAsync(op.Service, ct).ConfigureAwait(false);   // so the old program can be put back, and the stop's undo starts it again
         }
 
         /// <summary>

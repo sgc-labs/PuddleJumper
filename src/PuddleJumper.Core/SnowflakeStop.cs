@@ -9,7 +9,7 @@ namespace PuddleJumper.Core;
 /// <summary>
 /// The file in the proxy's data folder whose name is the person's stop: while it is there, the sharing program starts no proxy and tells Windows
 /// it is paused (snowflake\host\choice.go). The program makes it on a pause and deletes it on a continue. The helper makes or deletes it only while
-/// the service is stopped, so that a program put in place of an older one starts as the person left sharing. Only the word of a settings reset is cut while it may run.
+/// the service is stopped, or about to be, so that a program put in place of an older one starts as the person left sharing. Only the word of a settings reset is cut while it may run.
 /// Tests can swap this out to avoid touching ProgramData.
 /// </summary>
 public interface IProxyStop

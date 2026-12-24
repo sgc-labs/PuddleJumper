@@ -17,6 +17,19 @@ internal sealed partial class FakePc
     /// <summary>Run once, as the program in use is about to be moved aside for the new one.</summary>
     public Action? ProgramMoving { get; set; }
 
+    private int _unseen;
+
+    private string _becomes = "RUNNING";
+
+    /// <summary>Somebody starts sharing: its program runs, and Windows still says that the service is stopped for <paramref name="queries"/> questions.</summary>
+    public void StartedUnseen(int queries, string becomes = "RUNNING", string runsFrom = SnowflakeLayout.ExeName) => (_unseen, _becomes, _runsFrom) = (queries, becomes, runsFrom);
+
+    /// <summary>Run once, as the service has been told to stop.</summary>
+    public Action? Stopped { get; set; }
+
+    /// <summary>Run once, as a program that was started is waited for.</summary>
+    public Action? WaitedFor { get; set; }
+
     /// <summary>Somebody starts sharing, and presses Stop after one look at the service.</summary>
     public void StartedThenPaused() => (ServiceState, _pauseQueriesLeft) = ("RUNNING", 2);
 

@@ -117,6 +117,100 @@ public sealed class SnowflakeUpdateStopTests
         Assert.DoesNotContain(SnowflakeLayout.OldExeName, pc.Folder!.Keys);
     }
 
+    /// <summary>The earlier program can run for a moment before Windows shows its service as started: its file, which is in use, tells.</summary>
+    [Theory]
+    [InlineData("STOPPED", "RUNNING")]
+    [InlineData("STOPPED", "PAUSED")]
+    [InlineData("RUNNING", "RUNNING")]   // stopped by the run, and started by somebody since
+    public async Task AStartOfTheEarlierProgramThatDoesNotShowYetIsWaitedFor(string found, string becomes)
+    {
+        FakePc pc = await WithOldProgramAsync(found);
+        pc.ProgramMoving = () => pc.StartedUnseen(4, becomes);
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal(["sc stop", "sc start"], Moves(pc).Where(m => m.StartsWith("sc", StringComparison.Ordinal)).TakeLast(2));
+        Assert.Equal((becomes, SnowflakeLayout.ExeName, FakePc.ExeBytes), (pc.ServiceState, pc.RunsFrom, pc.ProgramInUse));
+        Assert.DoesNotContain(SnowflakeLayout.OldExeName, pc.Folder!.Keys);
+    }
+
+    /// <summary>A virus scan that holds the earlier program is no reason to start sharing, or to fail.</summary>
+    [Theory]
+    [InlineData("STOPPED")]
+    [InlineData("RUNNING")]
+    public async Task AnEarlierProgramHeldByAScanEndsTheWait(string state)
+    {
+        FakePc pc = await WithOldProgramAsync(state);
+        pc.ProgramMoving = () => pc.ScannedProgram = SnowflakeLayout.OldExeName;
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal(state == "STOPPED" ? [] : ["sc stop", "sc start"], Moves(pc));
+        Assert.Equal((state, FakePc.ExeBytes), (pc.ServiceState, pc.ProgramInUse));
+    }
+
+    /// <summary>A run cut short after the swap left the earlier program running: the next run starts the new one.</summary>
+    [Theory]
+    [InlineData("RUNNING")]
+    [InlineData("PAUSED")]
+    public async Task AnEarlierProgramThatStillRunsIsReplacedByTheNextRun(string state)
+    {
+        FakePc pc = await CutShortAsync(state);
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal(state == "PAUSED" ? ["stop make", "sc stop", "sc start"] : ["sc stop", "sc start"], Moves(pc));
+        Assert.Equal((state, SnowflakeLayout.ExeName), (pc.ServiceState, pc.RunsFrom));
+        Assert.DoesNotContain(SnowflakeLayout.OldExeName, pc.Folder!.Keys);
+    }
+
+    /// <summary>With settings the new program does not read, or a service that cannot be started again, nothing is stopped.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]   // its start does not show yet
+    public async Task AnEarlierProgramThatStillRunsIsLeftWhereTheNewOneCouldNotStart(bool badSettings, bool shows)
+    {
+        FakePc pc = await CutShortAsync(shows ? "RUNNING" : "STOPPED");
+        if (!shows) { pc.StartedUnseen(4, runsFrom: SnowflakeLayout.OldExeName); }
+        if (badSettings) { pc.Folder![SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes("Nonsense=1"); } else { pc.StartType = "disabled"; }
+        Assert.False((await RunAsync(pc)).Done);
+        Assert.Empty(Moves(pc));
+        Assert.Equal(("RUNNING", SnowflakeLayout.OldExeName), (pc.ServiceState, pc.RunsFrom));
+    }
+
+    private static async Task<FakePc> CutShortAsync(string state)
+    {
+        FakePc pc = await WithOldProgramAsync(state);
+        pc.Folder![SnowflakeLayout.ExeName] = FakePc.ExeBytes;
+        pc.Folder[SnowflakeLayout.OldExeName] = OldProgram;
+        pc.RunsMovedAside();
+        return pc;
+    }
+
+    /// <summary>Somebody presses Stop while the new program is waited for, and it does not answer: the earlier one, which may keep no stop, comes back stopped.</summary>
+    [Fact]
+    public async Task AStopPressedWhileTheNewProgramIsWaitedForOutlivesTheFailure()
+    {
+        FakePc pc = await WithOldProgramAsync("RUNNING");
+        pc.BrokenProgram = FakePc.ExeBytes;
+        pc.WaitedFor = () => pc.Send(Service, ServiceRequest.Pause);
+        ElevatedResult r = await RunAsync(pc);
+        Assert.Equal((false, ElevatedRunner.PutBack), (r.Done, r.Reason));
+        Assert.Equal(("PAUSED", OldProgram), (pc.ServiceState, pc.ProgramInUse));
+        Assert.NotNull(pc.StopContent);
+    }
+
+    /// <summary>Windows does not replace a program that runs: one started just as the earlier program goes back is stopped first, and sharing is left on.</summary>
+    [Theory]
+    [InlineData("RUNNING")]
+    [InlineData("STOPPED")]
+    public async Task ANewProgramStartedDuringTheUndoDoesNotKeepTheEarlierOneOut(string found)
+    {
+        FakePc pc = await WithOldProgramAsync(found);
+        pc.BrokenProgram = FakePc.ExeBytes;
+        if (found == "STOPPED") { pc.ProgramMoving = () => pc.ServiceState = "RUNNING"; }
+        pc.Stopped = () => pc.Stopped = () => pc.StartedUnseen(3);   // the second stop is the undo's
+        ElevatedResult r = await RunAsync(pc);
+        Assert.Equal((false, ElevatedRunner.PutBack), (r.Done, r.Reason));
+        Assert.Equal(("RUNNING", OldProgram), (pc.ServiceState, pc.ProgramInUse));
+    }
+
     [Fact]
     public async Task AStopPressedBetweenTheLookAndTheStartStays()
     {

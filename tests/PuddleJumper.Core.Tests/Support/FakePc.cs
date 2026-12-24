@@ -147,6 +147,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
         if (name == "MpsSvc") { return FirewallQueryRefused is { } error ? throw new Win32Exception(error) : FirewallService; }
         Log.Add("service status");
         if (QueryRefused is { } refused) { throw new Win32Exception(refused); }
+        if (_unseen != 0 && --_unseen == 0) { ServiceState = _becomes; }
         if (_stopQueriesLeft != 0 && ServiceState is { } s && s.EndsWith("_PENDING", StringComparison.Ordinal) && --_stopQueriesLeft == 0) { ServiceState = _settlesTo; }   // a change that was sent finishes after the set number of questions
         if (_pauseQueriesLeft != 0 && ServiceState == "RUNNING" && --_pauseQueriesLeft == 0) { ServiceState = "PAUSED"; }   // a program that read the stop file shows as paused a moment after its start
         return ServiceState is null ? null : new ServiceStatus(Code(ServiceState), ServiceState is "RUNNING" or "PAUSED" ? Pid : 0);
@@ -194,6 +195,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
                 if (ServiceState is not (null or "STOPPED")) { return Task.FromResult(new ScResult(1056, "An instance of the service is already running.")); }   // as Windows: only a stopped service starts, so a start sent while it is still stopping is lost
                 if (StartType == "disabled") { return Task.FromResult(new ScResult(1058, "The service cannot be started, either because it is disabled or because it has no enabled devices associated with it.")); }
                 ServiceState = StateOnStart();
+                _runsFrom = SnowflakeLayout.ExeName;
                 if (RefusesItsSettings()) { ServiceState = "STOPPED"; }
                 TakeConf();
                 if (StartThrowsAfterStarting is { } thrown) { throw thrown; }
@@ -217,6 +219,8 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
             case "stop":
                 ServiceState = StopTakesQueries > 0 ? "STOP_PENDING" : "STOPPED";
                 (_stopQueriesLeft, _settlesTo) = (StopTakesQueries, "STOPPED");
+                if (StopTakesQueries == 0) { _runsFrom = SnowflakeLayout.ExeName; }
+                if (Stopped is { } then) { Stopped = null; then(); }
                 return Task.FromResult(new ScResult(0, "stopped"));
             case "delete":
                 if (ServiceState is null) { return Task.FromResult(new ScResult(1060, OpenFailed)); }
@@ -391,6 +395,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     public Task<string> WaitUpAsync(string service, int port, TimeSpan limit, CancellationToken cancel)
     {
         Log.Add("wait up");
+        if (WaitedFor is { } then) { WaitedFor = null; then(); }
         return Task.FromResult(BrokenProgram is not null && ProgramInUse is { } running && running.AsSpan().SequenceEqual(BrokenProgram) ? "it did not answer" : Answer);
     }
 

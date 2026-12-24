@@ -38,7 +38,7 @@ internal sealed partial class FakePc
         (Log.PowerGoesAfter, Log.PowerWent) = (null, false);
         if (ServiceState is null) { return; }
         ServiceState = "STOPPED";
-        (_stopQueriesLeft, _pauseQueriesLeft) = (0, 0);
+        (_stopQueriesLeft, _pauseQueriesLeft, _unseen, _runsFrom) = (0, 0, 0, SnowflakeLayout.ExeName);
         if (StartType != "delayed-auto" || ProgramInUse is null || RefusesItsSettings()) { return; }
         if (Folder?.GetValueOrDefault(SnowflakeLayout.ConfName) is not { } conf || !SnowflakeConf.TryParse(Encoding.ASCII.GetString(conf), out SnowflakeSettings? settings, out _) || !settings!.Enabled) { return; }
         ServiceState = StateOnStart();
