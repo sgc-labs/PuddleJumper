@@ -211,6 +211,26 @@ delegate bool Each(IntPtr window, IntPtr data);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr window, StringBuilder text, int size);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr window, StringBuilder text, int size);
 [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr window, int what, out int value, int size);
+[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct ICON {
+    public int Size; public IntPtr Window; public uint Id, Flags, Message; public IntPtr Picture;
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Tip;
+    public uint State, StateMask; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)] public string Info;
+    public uint Version; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)] public string Title;
+    public uint InfoFlags; public Guid Item; public IntPtr Balloon;
+}
+[DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern bool Shell_NotifyIconW(uint what, ref ICON icon);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateWindowExW(uint more, string type, string title, uint style, int x, int y, int width, int height, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr data);
+[DllImport("user32.dll")] static extern bool DestroyWindow(IntPtr window);
+public static bool TakesIcon() {   // an icon of the script's own, taken away at once
+    IntPtr w = CreateWindowExW(0, "Static", null, 0, 0, 0, 0, 0, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+    if (w == IntPtr.Zero) { throw new InvalidOperationException("no window could be made for the test icon"); }
+    try {
+        ICON i = new ICON(); i.Size = Marshal.SizeOf(typeof(ICON)); i.Window = w; i.Id = 1; i.Flags = 1; i.Message = 0x8001;
+        bool taken = Shell_NotifyIconW(0, ref i);
+        if (taken) { Shell_NotifyIconW(2, ref i); }
+        return taken;
+    } finally { DestroyWindow(w); }
+}
 public static IntPtr At(int x, int y) { POINT p; p.X = x; p.Y = y; return GetAncestor(WindowFromPoint(p), 2); }
 public static W[] Of(int process) {
     List<W> all = new List<W>();
@@ -246,19 +266,26 @@ function Save-Picture([int]$Left, [int]$Top, [int]$Width, [int]$Height, [string]
 $noDesktop = ''
 try { if ([ArmTrial.N]::GetShellWindow() -eq [IntPtr]::Zero) { $noDesktop = 'this session has no Windows desktop' } else { $null = Save-Picture 0 0 200 200 '' } } catch { $noDesktop = "this session's screen cannot be seen: $($_.Exception.Message)" }
 
-# GitHub's Arm machine can start on Windows' first sign-in page, which has no taskbar (actions/runner-images#15364).
-function Test-Taskbar { [ArmTrial.N]::FindWindowW('Shell_TrayWnd', [IntPtr]::Zero) -ne [IntPtr]::Zero }
-function Wait-Taskbar([int]$Seconds) { for ($i = 0; $i -lt $Seconds -and -not (Test-Taskbar); $i++) { Start-Sleep -Seconds 1 }; Test-Taskbar }
-function Open-Desktop {
-    if (Test-Taskbar) { return 'The taskbar was there from the start.' }
-    $front = [ArmTrial.N]::At([int]([ArmTrial.N]::GetSystemMetrics(0) / 2), [int]([ArmTrial.N]::GetSystemMetrics(1) / 2))
-    $id = [uint32]0; [void][ArmTrial.N]::GetWindowThreadProcessId($front, [ref]$id)
-    $name = [string](Get-Process -Id $id -ErrorAction SilentlyContinue).Name
-    if ($name -cne 'WWAHost') { return "There was no taskbar, and '$name' was in front. Nothing was closed." }
-    foreach ($w in $front, [ArmTrial.N]::FindWindowW('Shell_OOBEProxy', [IntPtr]::Zero)) { if ($w -ne [IntPtr]::Zero) { [void][ArmTrial.N]::PostMessageW($w, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) } }   # WM_CLOSE
-    "There was no taskbar at the start: Windows' first sign-in page was open. After closing it there was $(if (Wait-Taskbar 60) { 'a' } else { 'still no' }) taskbar."
+# GitHub's Arm machine can start with Windows' first sign-in page over the desktop (actions/runner-images#15364).
+function Get-Front {
+    $w = [ArmTrial.N]::At([int]([ArmTrial.N]::GetSystemMetrics(0) / 2), [int]([ArmTrial.N]::GetSystemMetrics(1) / 2))
+    $id = [uint32]0; [void][ArmTrial.N]::GetWindowThreadProcessId($w, [ref]$id)
+    [pscustomobject]@{ Window = $w; Id = $id; Name = [string](Get-Process -Id $id -ErrorAction SilentlyContinue).Name }
 }
-if (-not $noDesktop) { $notes.Add($(try { Open-Desktop } catch { "Whether there is a taskbar was not read: $($_.Exception.Message)" })); Say $notes[-1] }
+function Test-Taskbar { [ArmTrial.N]::FindWindowW('Shell_TrayWnd', [IntPtr]::Zero) -ne [IntPtr]::Zero }
+function Get-DesktopWord { "taskbar: $(if (Test-Taskbar) { 'yes' } else { 'no' }), takes a tray icon: $(if ([ArmTrial.N]::TakesIcon()) { 'yes' } else { 'no' }), in front: '$((Get-Front).Name)'" }
+function Wait-PageGone([int]$Seconds) { for ($i = 0; $i -lt $Seconds -and (Get-Front).Name -ceq 'WWAHost'; $i++) { Start-Sleep -Seconds 1 }; (Get-Front).Name -cne 'WWAHost' }
+function Open-Desktop {
+    $before = Get-DesktopWord
+    $front = Get-Front
+    if ($front.Name -cne 'WWAHost') { return "The desktop at the start: $before. Nothing was closed." }
+    foreach ($w in $front.Window, [ArmTrial.N]::FindWindowW('Shell_OOBEProxy', [IntPtr]::Zero)) { if ($w -ne [IntPtr]::Zero) { [void][ArmTrial.N]::PostMessageW($w, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) } }   # WM_CLOSE
+    $how = 'closed'
+    if (-not (Wait-PageGone 20)) { $how = 'ended'; Stop-Process -Id $front.Id -Force -ErrorAction SilentlyContinue; [void](Wait-PageGone 20) }
+    for ($i = 0; $i -lt 60 -and -not [ArmTrial.N]::TakesIcon(); $i++) { Start-Sleep -Seconds 1 }
+    "The desktop at the start: $before. Windows' first sign-in page was $how. After that: $(Get-DesktopWord)."
+}
+if (-not $noDesktop) { $notes.Add($(try { Open-Desktop } catch { "The desktop was not read: $($_.Exception.Message)" })); Say $notes[-1] }
 
 function Get-AppProcess { @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -match [string]$config.sharing.processPattern }) }
 function Get-AppWindow { @(Get-AppProcess | ForEach-Object { [ArmTrial.N]::Of($_.Id) }) }
