@@ -187,19 +187,19 @@ Start ProgramMissing (NotSetUp), later
   a look later: Not running | Start sharing | says Snowflake is missing from this PC.
 Start ProgramBlocked, early, stop on file
   before: Stopped | Start sharing | says nothing
-  at once: Stopped | Start sharing | says Your antivirus stopped Snowflake from starting.
+  at once: Blocked by your antivirus | no choice | says Your antivirus stopped Snowflake from starting.
   after the look: Blocked by your antivirus | no choice | says Your antivirus stopped Snowflake from starting.
   a look later: Blocked by your antivirus | no choice | says Your antivirus stopped Snowflake from starting.
 Start ProgramBlocked, early
   not offered
 Start ProgramBlocked, later, stop on file
   before: Stopped | Start sharing | says nothing
-  at once: Stopped | Start sharing | says Your antivirus stopped Snowflake from starting.
+  at once: Blocked by your antivirus | no choice | says Your antivirus stopped Snowflake from starting.
   after the look: Blocked by your antivirus | no choice | says Your antivirus stopped Snowflake from starting.
   a look later: Blocked by your antivirus | no choice | says Your antivirus stopped Snowflake from starting.
 Start ProgramBlocked, later
   before: Not running | Start sharing | says nothing
-  at once: Not running | Start sharing | says Your antivirus stopped Snowflake from starting.
+  at once: Blocked by your antivirus | no choice | says Your antivirus stopped Snowflake from starting.
   after the look: Blocked by your antivirus | no choice | says Your antivirus stopped Snowflake from starting.
   a look later: Blocked by your antivirus | no choice | says Your antivirus stopped Snowflake from starting.
 Start SwitchedOff, early, stop on file

@@ -476,7 +476,6 @@ public partial class MainWindow : Window, IPressOwner
 
     private void AfterTaken(ControlResult result, ControlAction action)
     {
-        if (result == ControlResult.ProgramBlocked) { ShowProgramBlocked(); }
         if (!SharingPresses.IsStartTaken(result, action)) { return; }
         _probedAt = DateTimeOffset.MinValue;   // Windows is asked at the next poll, so a slow start is not taken for a failed one
         if (_isFirstStart) { _ = SignInStart.TurnOnAfterFirstStart(); }   // so the app is in the tray after a restart too
@@ -903,12 +902,6 @@ public partial class MainWindow : Window, IPressOwner
     };
 
     internal static Func<bool>? TestOpenWindowsSecurity { get; set; }
-
-    /// <summary>Said at once: the proxy will never answer a start that did not happen.</summary>
-    private void ShowProgramBlocked()
-    {
-        if (_shown is { Reading: null } && !_asking) { ApplyView(_status.Show(null, Clock())); }
-    }
 
     /// <summary>Check again leads after this, and the line says where to allow the program.</summary>
     private void OpenSecurityPressed()

@@ -75,7 +75,11 @@ public sealed class SharingPresses(ProxyStatus status, IPressOwner owner, PressP
                 await parts.LookAtProgram();   // Start sharing then puts it back
                 if (status.HasNothingToStart) { status.NoteStopped(true); }
                 break;
-            case ControlResult.ProgramBlocked: _ = status.NoteProgramBlocked(true); break;
+            case ControlResult.ProgramBlocked:
+                _ = status.NoteProgramBlocked(true);
+                // at once: the sharing program will never answer a start that did not happen
+                if (status.Current is { Reading: null }) { owner.Show(status.Show(null, parts.Now())); }
+                break;
             case ControlResult.DidNotStart:
                 if (status.NoteDidNotStart(parts.Now()) is { } view) { owner.Show(view); }   // until the next press
                 break;
