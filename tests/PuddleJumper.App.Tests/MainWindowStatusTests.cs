@@ -1124,7 +1124,7 @@ public sealed class MainWindowStatusTests
         opens = true;
         Click(w.AAction);
         Assert.Equal(2, opened);
-        Assert.Equal((SnowflakeSummary.ProgramBlocked.Headline, "Allow it in Protection history."), (w.AHero.Headline, w.AHero.Line));   // where in it, now that it is open
+        Assert.Equal((SnowflakeSummary.ProgramBlocked.Headline, "Allow it under history or quarantine."), (w.AHero.Headline, w.AHero.Line));   // where to look, now that it is open
         Assert.Equal((PjWindow.CheckAgainLabel, PjWindow.OpenSecurityLabel), (w.AAction.Content, w.ASecond.Content));   // and the look comes next
         Poll(w);
         Assert.Equal(PjWindow.CheckAgainLabel, w.AAction.Content);   // the next look at sharing leaves it so

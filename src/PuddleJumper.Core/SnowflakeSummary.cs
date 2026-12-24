@@ -276,7 +276,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
 
     /// <summary>
     /// The sharing program is gone, for example removed by an antivirus. Start sharing puts it back (<see cref="ControlAction.PutRight"/>).
-    /// Allowing it again is done in the antivirus (Microsoft Support, "Protection history in the Windows Security app").
+    /// Allowing it again is done in the antivirus (Microsoft Support, "Protection history in the Windows Security app"; other makers call it quarantine).
     /// </summary>
     public static SnowflakeSummary ProgramMissing { get; } = new(SummaryLevel.Problem, "Snowflake is missing", "Start sharing puts it back.")
     {
@@ -284,7 +284,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         About = "the missing program",
     };
 
-    private const string RemovedMore = "An antivirus may have removed it. If it goes again, allow it in Windows Security.";
+    private const string RemovedMore = "An antivirus may have removed it. If it goes again, allow it in your antivirus.";
 
     /// <summary>
     /// The sharing program and the app's own copy are both gone. Installing again restores the copy, so the download page is offered
@@ -307,17 +307,18 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
 
     /// <summary>
     /// An antivirus blocked the sharing program (<see cref="ControlResult.ProgramBlocked"/>). Only the person can allow it,
-    /// so Open Windows Security is offered (<see cref="ControlAction.OpenSecurity"/>).
+    /// so Open Windows Security is offered (<see cref="ControlAction.OpenSecurity"/>). It names another maker's antivirus and links to it
+    /// (Microsoft Learn, "Use limited periodic scanning in Microsoft Defender Antivirus"), so the words fit whichever one there is.
     /// </summary>
     public static SnowflakeSummary ProgramBlocked { get; } = new(SummaryLevel.Problem, "Blocked by your antivirus", "Allow " + SnowflakeLayout.ExeName + " in your antivirus.")
     {
-        More = SnowflakeLayout.ExeName + " is Puddle Jumper's sharing program. This is most likely a false alarm. In Windows Security, open Virus & threat protection, then Protection history, and allow it there. Then start sharing again.",
+        More = SnowflakeLayout.ExeName + " is Puddle Jumper's sharing program. This is most likely a false alarm. Windows Security shows which antivirus you have. Allow the file there, under history or quarantine. Then start sharing again.",
         Fix = NoticeAction.WindowsSecurity,
         About = "the antivirus block",
     };
 
     /// <summary>The same once Windows Security was opened from here: where in it, and Check again leads (<see cref="ControlAction.CheckAgain"/>).</summary>
-    public static SnowflakeSummary ProgramBlockedOpened { get; } = ProgramBlocked with { Line = "Allow it in Protection history." };
+    public static SnowflakeSummary ProgramBlockedOpened { get; } = ProgramBlocked with { Line = "Allow it under history or quarantine." };
 
     /// <summary>
     /// How a standard account gets what needs an administrator. It gives no Windows steps because they differ and the app cannot tell which account is a standard one.

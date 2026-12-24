@@ -82,15 +82,15 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
 
     /// <summary>The sharing program is gone, and the app's own copy can be put back.</summary>
     public static MainMockState ProgramMissing { get; } = new("program missing", SummaryLevel.Problem, "Snowflake is missing", "Start sharing puts it back.", "Start sharing", null,
-        "An antivirus may have removed it. If it goes again, allow it in Windows Security.");
+        "An antivirus may have removed it. If it goes again, allow it in your antivirus.");
 
     /// <summary>The sharing program is gone and so is the app's own copy.</summary>
     public static MainMockState ProgramAndCopyMissing { get; } = new("program and copy missing", SummaryLevel.Problem, "Snowflake is missing", "Install Puddle Jumper again.", "Open the download page", null,
-        "An antivirus may have removed it. If it goes again, allow it in Windows Security.");
+        "An antivirus may have removed it. If it goes again, allow it in your antivirus.");
 
     /// <summary>An antivirus would not let the sharing program start.</summary>
     public static MainMockState ProgramBlocked { get; } = new("program blocked", SummaryLevel.Problem, "Blocked by your antivirus", "Allow sgc-snowflake.exe in your antivirus.", "Open Windows Security", null,
-        "sgc-snowflake.exe is Puddle Jumper's sharing program. This is most likely a false alarm. In Windows Security, open Virus & threat protection, then Protection history, and allow it there. Then start sharing again.", Second: "Check again");
+        "sgc-snowflake.exe is Puddle Jumper's sharing program. This is most likely a false alarm. Windows Security shows which antivirus you have. Allow the file there, under history or quarantine. Then start sharing again.", Second: "Check again");
 
     /// <summary>What the app has been told, in each state that is known without a reading; null for every other state.</summary>
     internal static ProxyStatus? WithoutReading(string name)

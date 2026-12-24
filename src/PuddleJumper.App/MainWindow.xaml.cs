@@ -959,7 +959,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Windows Security's address, where a file an antivirus stopped can be allowed (Microsoft Learn, "Launch the Windows Settings app").
-    /// No documented address opens Protection history itself, so the words say where it is.
+    /// It names the antivirus in use, Windows' own or another. No documented address opens its list of stopped files, so the words say where that is.
     /// </summary>
     internal const string WindowsSecurityAddress = "ms-settings:windowsdefender";
 
