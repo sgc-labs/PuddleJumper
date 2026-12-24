@@ -236,6 +236,42 @@ public sealed class SnowflakeResetTests
         StillWaits(pc);
     }
 
+    // ---- from the reset to sharing
+
+    private static Task<ControlResult> PressStartAsync(FakePc pc) => SnowflakeServiceControl.SwitchSharingAsync(on: true, pc, pc.Send, Service, Now, CancellationToken.None);
+
+    /// <summary>
+    /// The whole way, against a program that refuses a Continue while the stop says that the settings were reset: no Start works before the save, and the first one after it does,
+    /// with the limit that was saved.
+    /// </summary>
+    [Theory]
+    [InlineData("settings damaged", "RUNNING", false, FakePc.UserSid)]
+    [InlineData("settings damaged", "STOPPED", false, FakePc.UserSid)]
+    [InlineData("settings damaged", "PAUSED", false, OtherAdministrator)]
+    [InlineData("folder gone", "STOPPED", true, FakePc.UserSid)]
+    public async Task AfterAResetStartWorksOnceTheSettingsAreSaved(string how, string state, bool byTheInstaller, string account)
+    {
+        FakePc pc = await WaitingAsync(state);
+        pc.StopContent = null;
+        if (how == "folder gone") { (pc.FolderRoot, pc.Folder) = (null, null); }
+        else { pc.Folder![SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes("not settings"); }
+        Assert.True((await PutRightAsync(pc, byTheInstaller)).Done);
+        StillWaits(pc);
+
+        Assert.Equal(ControlResult.DidNotStart, await PressStartAsync(pc));
+        StillWaits(pc);
+        pc.PowerBack();   // a restart of the PC changes nothing
+        Assert.Equal(ControlResult.DidNotStart, await PressStartAsync(pc));
+        StillWaits(pc);
+
+        Assert.True((await SaveAsync(pc, account, AfterReset, ("capGB", 20))).Done);
+        Assert.NotEqual("RUNNING", pc.ServiceState);   // saving shares nothing
+        Assert.Equal(ControlResult.Done, await PressStartAsync(pc));
+        Assert.Equal(("RUNNING", 20), (pc.ServiceState, pc.Settings().CapGB));
+        Assert.Null(pc.StopContent);
+        Assert.Equal(SnowflakeLayout.Sha256(pc.Folder![SnowflakeLayout.ConfName]), pc.TookSha);
+    }
+
     // ---- no repair, update or remake ends it
 
     [Theory]
