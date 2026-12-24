@@ -75,4 +75,4 @@ These are data files, not code. Puddle Jumper copies them, unchanged, into the p
 
 - `--verify` has run only on made-up keys and bundles. At the first real refresh, compare its answer with GnuPG once.
 - The tool does not look for a newer release or ask a second mirror. A person does.
-- That a real run loads the lists and counts a country was not measured (`docs\elevated-helper.md`, "Country lists").
+- That a real run loads the lists and counts a country was not measured (`lib\sgc-shared\docs\elevated-helper.md`, "Country lists").

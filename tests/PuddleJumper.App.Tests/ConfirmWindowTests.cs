@@ -32,7 +32,7 @@ public sealed class ConfirmWindowTests
     private static string HelpOf(UIElement element) => System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(element).GetHelpText();
 
     [Fact]
-    [Trait("Tier", "Slow")]   // the full run and the push run it; tests\check.ps1 -Quick leaves it out (docs\review-checklist.md)
+    [Trait("Tier", "Slow")]   // the full run and the push run it; tests\check.ps1 -Quick leaves it out (lib\sgc-shared\docs\review-checklist.md)
     public void EveryQuestionIsHeardAsTheWindowOpensAndTheButtonsSayOnlyWhatTheyDoAndTheKeepButtonSaysWhatItDoes() => Sta.Run(() =>
     {
         foreach (ConfirmCopies.Real q in ConfirmCopies.Questions)

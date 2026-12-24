@@ -38,7 +38,6 @@
 !/tools/
 /tools/*
 !/tools/Update-AuditScreens.ps1
-!/tools/Test-PersonalData.ps1
 !/tools/Get-GoLicences.ps1
 !/tools/Get-ReleaseSums.ps1
 !/tools/Invoke-VirusTotal.ps1
@@ -56,12 +55,7 @@
 /tests/*
 !/tests/check.ps1
 !/tests/check-parts.json
-!/tests/Sgc-CheckSteps.ps1
 !/tests/fast.ps1
-!/tests/Run-Hidden.ps1
-!/tests/Sgc-CheckGate.ps1
-!/tests/Test-PushGate.ps1
-!/tests/Test-AuditAttestation.ps1
 !/tests/Run-ElevatedTests.ps1
 !/tests/PuddleJumper.Core.Tests/
 !/tests/PuddleJumper.Core.Tests/**
@@ -120,16 +114,14 @@ obj/
 /.claude/commands/*
 !/.claude/commands/quality-loop.md
 !/.claude/commands/release-gate.md
-!/tests/Run-InContainer.ps1
 
-# the shared library, a git submodule (docs/repo-split-plan.md), and the script that keeps this repository's copies of its files equal to the library's
+# the shared library, a git submodule (docs/repo-split-plan.md)
 # and this repository's README
 !/README.md
 !/SECURITY.md
 !/CONTRIBUTING.md
 !/.gitmodules
 !/lib/
-!/tools/Sync-Shared.ps1
 !/tools/Build-RunnerTrial.ps1
 !/tools/InstallerOnRunner.psm1
 !/tools/Test-InstallerOnRunner.ps1

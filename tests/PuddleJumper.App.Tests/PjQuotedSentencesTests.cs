@@ -29,7 +29,7 @@ public sealed class PjQuotedSentencesTests
         "docs/release-puddle-jumper.md",
         "docs/proxy-host-facts.md",
         "docs/puddle-jumper-store-listing.md",
-        "docs/elevated-helper.md",
+        "lib/sgc-shared/docs/elevated-helper.md",
         .. Directory.EnumerateFiles(Repo.File("docs"), "release-notes-puddle-jumper-*.md").Select(f => "docs/" + Path.GetFileName(f)).Order(StringComparer.Ordinal),
     ];
 
@@ -71,7 +71,7 @@ public sealed class PjQuotedSentencesTests
             ["Tor"] = "a name",
             ["official"] = "a word that is never used",
         },
-        ["docs/elevated-helper.md"] = new(StringComparer.Ordinal)
+        ["lib/sgc-shared/docs/elevated-helper.md"] = new(StringComparer.Ordinal)
         {
             ["Firewall and network protection"] = "a page of Windows Security",
             ["Windows Firewall tools"] = "a page on Microsoft Learn",
@@ -279,12 +279,12 @@ public sealed class PjQuotedSentencesTests
     public void AnEntryIsSomeoneElsesOnlyInTheDocumentThatQuotesIt()
     {
         // short words such as "put back" or "proxy" are listed for the one place that quotes them; the same words quoted in another document must still be the app's
-        Assert.True(Listed(new("docs/elevated-helper.md", 1, "put back")));
+        Assert.True(Listed(new("lib/sgc-shared/docs/elevated-helper.md", 1, "put back")));
         Assert.False(Listed(new("docs/release-notes-puddle-jumper-0.9.0.md", 1, "put back")));
         Assert.True(Listed(new("docs/puddle-jumper-store-listing.md", 1, "proxy")));
         Assert.False(Listed(new("docs/proxy-host-facts.md", 1, "proxy")));
         Assert.True(Listed(new("docs/release-puddle-jumper.md", 1, "Windows protected your PC")));
-        Assert.False(Listed(new("docs/elevated-helper.md", 1, "Windows protected your PC")));
+        Assert.False(Listed(new("lib/sgc-shared/docs/elevated-helper.md", 1, "Windows protected your PC")));
         Assert.False(Listed(new("docs/release-puddle-jumper.md", 1, "off")));
     }
 
@@ -374,7 +374,7 @@ public sealed class PjQuotedSentencesTests
     {
         // A check that refuses for a reason on the list gives that reason's own sentence (ElevatedRunner.RunAsync); "It could not go ahead" is only for a check
         // with no listed reason. The country lists' check refuses with lists-missing (SnowflakeGeoIpUpdateTests.ASourceWithNoListsTouchesNothing).
-        string[] page = LinesOf("docs/elevated-helper.md");
+        string[] page = LinesOf("lib/sgc-shared/docs/elevated-helper.md");
         string geoip = page.Single(l => l.StartsWith("- `snowflake-geoip`:", StringComparison.Ordinal));   // the operations list
         Assert.Contains("`" + ElevatedReasons.NameOf(ElevatedWhy.ListsMissing) + "`", geoip, StringComparison.Ordinal);
         Assert.DoesNotContain(nameof(ElevatedRunner.CouldNotGoAhead), geoip, StringComparison.Ordinal);
@@ -427,7 +427,7 @@ public sealed class PjQuotedSentencesTests
                 && File.ReadAllText(f).Contains(nameof(ElevatedFlow), StringComparison.Ordinal)))
             .Select(d => Path.GetFileName(d)).Order(StringComparer.Ordinal)];
         Assert.Equal(["PuddleJumper.App"], users);
-        string what = LinesOf("docs/elevated-helper.md").SkipWhile(l => l != "## What it is for").Skip(1).First();
+        string what = LinesOf("lib/sgc-shared/docs/elevated-helper.md").SkipWhile(l => l != "## What it is for").Skip(1).First();
         Assert.DoesNotContain("the same for every app", what, StringComparison.Ordinal);
         Assert.Contains("Puddle Jumper is the only app with such runs so far", what, StringComparison.Ordinal);
     }

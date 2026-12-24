@@ -90,6 +90,15 @@ public sealed class WorkflowSecurityTests
     [Fact]
     public void MergeJobWaitsForBuildAndIsDependabotOnly() => Assert.Empty(WorkflowRules.MergeJobProblems(Read("build.yml"), DependabotGuard));
 
+    // -Tracked reads git's list by its bytes; a plain "git ls-files |" loses the files whose names have letters outside ASCII
+    [Fact]
+    public void TheBuildLooksForPersonalDataInEveryTrackedFile()
+    {
+        string[] runs = [.. WorkflowRules.Runs(Read("build.yml"))];
+        Assert.Single(runs, r => r.Contains(@"Test-PersonalData.ps1 -GenericOnly -Tracked", StringComparison.Ordinal));
+        Assert.DoesNotContain("git ls-files |", Read("build.yml"), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void SnowflakeRunsOnlyTheBuildScriptWithCheck() => Assert.Empty(WorkflowRules.SnowflakeCommandProblems(Read("snowflake.yml")));
 

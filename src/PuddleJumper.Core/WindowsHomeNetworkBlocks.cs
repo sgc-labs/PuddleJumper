@@ -84,7 +84,7 @@ public sealed partial class WindowsHomeNetworkBlocks : IHomeNetworkBlocks
             string? app = (string?)((dynamic)rule!).ApplicationName;
             // A rule with no program applies to every program, so it exists but is not ours.
             // A rule saved from the Windows Firewall window may spell the folder as %ProgramData%, so expand it with the PC's system values:
-            // the helper's own environment has no ProgramData (docs/elevated-helper.md).
+            // the helper's own environment has no ProgramData (lib/sgc-shared/docs/elevated-helper.md).
             return app is null ? string.Empty : SystemEnvironment.Expand(app);
         }
         catch (System.ComponentModel.Win32Exception e)

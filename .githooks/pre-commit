@@ -1,31 +1,18 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 SGC Labs contributors
-# Stops a commit that contains personal details (see tools/Test-PersonalData.ps1), and a version bump on a commit that has
-# not passed the pre-release gate (AGENTS.md section 7, sgc-labs/sgc-shared#47; tools/Test-ReleaseGate.ps1 -StagedBump, the
-# library's copy in an app). The gate reads what is staged itself, in every repository whose last commit or index holds the
-# rules, whatever git's attributes, the file's encoding or the work tree say.
-# started by an app's stub (stubs/.githooks): that stub must be the library's own
-if [ -n "$SGC_STUB" ] && [ "$(tr -d '\r' < "$SGC_STUB")" != "$(tr -d '\r' < "$(dirname "$0")/../stubs/.githooks/pre-commit")" ]; then
-    echo "pre-commit: refused: $SGC_STUB is not the shared library's. Run: powershell -NoProfile -ExecutionPolicy Bypass -File lib/sgc-shared/tools/Sync-AppFiles.ps1 -Repo . -Update" >&2
-    exit 1
-fi
-if git cat-file -e HEAD:docs/audit/release-gate.json 2>/dev/null || git cat-file -e :docs/audit/release-gate.json 2>/dev/null; then
-    gate=lib/sgc-shared/tools/Test-ReleaseGate.ps1
-    [ -f "$gate" ] || gate=tools/Test-ReleaseGate.ps1
-    if [ ! -f "$gate" ]; then
-        echo "pre-commit: refused: this repository has release rules, and tools/Test-ReleaseGate.ps1 is missing." >&2
-        exit 1
-    fi
-    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$gate" -StagedBump </dev/null >&2 || exit 1
-fi
-# The private list is required where git's setting sgc.requirePrivatePatterns is set (the maintainer's PC) to anything but false;
-# elsewhere a missing list is said and the generic rules still run (sgc-labs/sgc-shared#125).
-strict=
-if git config --get sgc.requirePrivatePatterns >/dev/null 2>&1; then
-    [ "$(git config --bool --get sgc.requirePrivatePatterns 2>/dev/null)" = false ] || strict=-RequirePrivate
-fi
-personal=tools/Test-PersonalData.ps1
-# (an app's stub: always the library's, never a copy left behind)
-{ [ -z "$SGC_STUB" ] && [ -f "$personal" ]; } || personal=lib/sgc-shared/tools/Test-PersonalData.ps1
-exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$personal" -Staged $strict
+# Runs the shared library's pre-commit hook from lib/sgc-shared. It refuses when the library is missing, edited, or not at the commit
+# that this commit pins: there is then no hook to trust. The same file is in every app; its master is the library's stubs/.
+lib=lib/sgc-shared
+no() { echo "pre-commit: refused: $1" >&2; exit 1; }
+# git hands a hook GIT_DIR and the like, which would point these commands at the app
+in_lib() { ( unset $(git rev-parse --local-env-vars); git -C "$lib" -c core.fsmonitor=false -c core.ignoreStat=false "$@" ); }
+[ -f "$lib/.githooks/pre-commit" ] && at=$(in_lib rev-parse --verify -q HEAD) &&
+    [ "$(in_lib rev-parse --is-inside-work-tree --show-prefix)" = true ] ||   # the top of a checkout of its own, not a plain folder of this one
+    no "the shared library is not in $lib. Run: git submodule update --init"
+# (a file git was told to take as unchanged is not marked H)
+[ -z "$(in_lib status --porcelain --untracked-files=all 2>&1; in_lib ls-files -v 2>&1 | grep -v '^H ')" ] ||
+    no "the shared library in $lib has edits. See them with: git -C $lib status. Undo them, or commit them in the library. (If it shows none, git was told not to look: git -C $lib ls-files -v names those files, the ones not marked H.)"
+pin=$(git rev-parse --verify -q ":$lib") || no "this commit pins no shared library at $lib."
+[ "$pin" = "$at" ] || no "the shared library is at $at, but this commit pins $pin. Run: git submodule update, or, to take it: git add $lib"
+SGC_STUB="$0" exec sh "$lib/.githooks/pre-commit" "$@"

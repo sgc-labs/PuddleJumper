@@ -32,7 +32,7 @@ public sealed class PjProseNamesTests
         yield return new("src/PuddleJumper.App/README.md", false, false);
         yield return new("docs/design/puddle-jumper-design.md", false, false);
         yield return new("docs/puddle-jumper-store-listing.md", false, false);
-        yield return new("docs/elevated-helper.md", false, false);
+        yield return new("lib/sgc-shared/docs/elevated-helper.md", false, false);
         yield return new("docs/packaging-puddle-jumper.md", false, false);
         yield return new("docs/geoip-lists.md", false, false);
         yield return new("docs/for-it-departments.md", false, false);
@@ -154,7 +154,7 @@ public sealed class PjProseNamesTests
             ["src/PuddleJumper.App/README.md"] = 1,   // 25 until the page's account of every window went
             ["docs/design/puddle-jumper-design.md"] = 27,   // 38 until the page stopped listing every word of the windows
             ["docs/puddle-jumper-store-listing.md"] = 5,   // 7 until the listing was shortened
-            ["docs/elevated-helper.md"] = 3,
+            ["lib/sgc-shared/docs/elevated-helper.md"] = 3,
             ["docs/packaging-puddle-jumper.md"] = 5,   // 6 until the Velopack installer's text went
             ["docs/geoip-lists.md"] = 2,   // 3 until the page was shortened: it names the two buttons once each
             ["docs/for-it-departments.md"] = 4,

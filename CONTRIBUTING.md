@@ -2,7 +2,7 @@
 
 - **Start with an issue**, so we can agree on the change before you spend time on it.
 - **Write for people who are not technical:** plain words, and a button for every fix.
-- **Every window works** with a keyboard, a screen reader, high contrast and large text. [docs/review-checklist.md](docs/review-checklist.md) has the full list.
+- **Every window works** with a keyboard, a screen reader, high contrast and large text. [The shared review checklist](https://github.com/sgc-labs/sgc-shared/blob/main/docs/review-checklist.md) has the full list.
 - **Add a test** that fails without your change. `tests\check.ps1` runs the checks, and the build treats warnings as errors.
 - **Keep personal details out** of code, tests and issues: names, addresses, IP addresses, keys and paths. The check catches some of them, not all.
 - **Shared code** in `lib/sgc-shared` is changed in [its own repository](https://github.com/sgc-labs/sgc-shared).

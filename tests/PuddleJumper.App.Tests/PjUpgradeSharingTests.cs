@@ -83,7 +83,7 @@ public sealed class PjUpgradeSharingTests
         Assert.Contains("an update replaces the sharing program in the same run", packaging, StringComparison.Ordinal);
         Assert.Contains($"| `CustomAction` | `{InstallReady.ActionName}`, type {InstallReady.ActionType}, source the `File` key of `PuddleJumper.Elevated.exe`, target `{InstallReady.ActionTarget}` |", packaging, StringComparison.Ordinal);
         Assert.Contains($"| `InstallExecuteSequence` | `{InstallReady.ActionName}`, condition `{InstallReady.Condition}`, after `InstallFiles` and before `InstallFinalize` |", packaging, StringComparison.Ordinal);
-        string helper = File.ReadAllText(Repo.File("docs/elevated-helper.md"));
+        string helper = File.ReadAllText(Repo.File("lib/sgc-shared/docs/elevated-helper.md"));
         Assert.Contains("Two things may start it: the installer, once an install or an update has succeeded", helper, StringComparison.Ordinal);
         Assert.Contains("Puddle Jumper's helper has two ways in without the app at the other end, `" + ElevatedUninstallJob.Argument + "` and `" + ElevatedInstallJob.Argument + "`", helper, StringComparison.Ordinal);
         // what a person is told: the app's page and the IT page

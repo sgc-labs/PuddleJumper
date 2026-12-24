@@ -31,7 +31,7 @@ public sealed class SnowflakeSourcesPinTests
     {
         // WriteThenRename replaces snowflake.conf over a file that Go's os.Open holds without delete sharing, which fails until it is closed again. That is
         // acceptable only because the file is open for the length of one small read, at start and when the service is told to reload; a timer that read it, or a read that kept it open, would
-        // make every settings change fail. docs/elevated-helper.md (F7f) says so and points here.
+        // make every settings change fail. lib/sgc-shared/docs/elevated-helper.md (F7f) says so and points here.
         string host = Path.Combine(RepoRoot.Path, "snowflake", "host");
         string all = string.Join('\n', Directory.GetFiles(host, "*.go").Where(f => !f.EndsWith("_test.go", StringComparison.Ordinal)).Select(File.ReadAllText)).Replace("\r\n", "\n", StringComparison.Ordinal);
         Assert.Equal(3, System.Text.RegularExpressions.Regex.Count(all, @"readConfigFile\("));   // the definition, NewHost and reload: no other reader of the file

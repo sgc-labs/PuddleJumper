@@ -8,7 +8,7 @@ namespace PuddleJumper.Core.Tests;
 /// <summary>
 /// The program swap on a real disk: renames by handle, the files made with the folder's permissions, and a whole update of a real
 /// proxy folder in an administrators-only place, with the service itself pretended. The tests that need an administrator are skipped, and say so, in an
-/// ordinary run; <c>tests\Run-InContainer.ps1 -Filter SnowflakeUpdateWindows</c> runs them in a Windows container.
+/// ordinary run; <c>lib\sgc-shared\tests\Run-InContainer.ps1 -Repo . -Filter SnowflakeUpdateWindows</c> runs them in a Windows container.
 /// </summary>
 public sealed class SnowflakeUpdateWindowsTests
 {

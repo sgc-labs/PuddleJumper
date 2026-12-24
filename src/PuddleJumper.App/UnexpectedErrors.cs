@@ -49,7 +49,7 @@ internal sealed class NoticeLimit
 /// proxy is being looked after and the proxy's helper runs unseen. A bug in a timer's callback or in the rest of an async method is
 /// caught here, counted, and said once an hour in a tray notification in plain words. The error's own text and stack are never read, so
 /// they can reach no message and no file; only <see cref="ErrorSource"/> and a count are kept. (The support log is written only by the
-/// elevated helper, in a folder only administrators can change, so the app has nowhere it may write one: see docs\elevated-helper.md.)
+/// elevated helper, in a folder only administrators can change, so the app has nowhere it may write one: see lib\sgc-shared\docs\elevated-helper.md.)
 /// Installed only by the running app (<see cref="Install"/>), never in a test host, so a test still sees its own failures.
 /// </summary>
 internal sealed class UnexpectedErrors : IDisposable

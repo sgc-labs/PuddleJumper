@@ -3,7 +3,7 @@
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>Puddle Jumper's elevated helper is built the way every app's is (docs/elevated-helper.md): the shared props, a Program.cs that is the call and an allowlist, nothing else.</summary>
+/// <summary>Puddle Jumper's elevated helper is built the way every app's is (lib/sgc-shared/docs/elevated-helper.md): the shared props, a Program.cs that is the call and an allowlist, nothing else.</summary>
 public sealed class ElevatedHelperProjectTests
 {
     [Fact]

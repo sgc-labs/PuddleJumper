@@ -6,7 +6,7 @@ using System.Text;
 
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>Which process listens on the proxy's port: the status page counts only when it is the proxy's own (docs/elevated-helper.md).</summary>
+/// <summary>Which process listens on the proxy's port: the status page counts only when it is the proxy's own (lib/sgc-shared/docs/elevated-helper.md).</summary>
 public sealed class ProxyListenersTests
 {
     private const string GoodPage = "sgc_snowflake_state{state=\"running\"} 1\nsgc_snowflake_clients 2\n";

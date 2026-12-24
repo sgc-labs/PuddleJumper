@@ -51,9 +51,9 @@ jobs:
           git submodule update --init --recursive
           git submodule status
 
-      - name: The shared files are the library's copies (tools\Sync-Shared.ps1)
+      - name: The files kept from the library are the library's (lib\sgc-shared\tools\Sync-AppFiles.ps1)
         shell: powershell
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\Sync-Shared.ps1
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File lib\sgc-shared\tools\Sync-AppFiles.ps1 -Repo .
 
       - name: Set up .NET (the SDK pinned in global.json)
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -87,7 +87,7 @@ jobs:
         if: ${{ !cancelled() }}
         shell: powershell
         run: |
-          & .\tools\Test-PersonalData.ps1 -GenericOnly -Tracked
+          & .\lib\sgc-shared\tools\Test-PersonalData.ps1 -GenericOnly -Tracked
           exit $LASTEXITCODE
 
       - name: Keep the test results

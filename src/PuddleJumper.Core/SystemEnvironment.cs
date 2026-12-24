@@ -7,7 +7,7 @@ namespace PuddleJumper.Core;
 
 /// <summary>
 /// Expands names such as %ProgramFiles% with Windows' own values for the whole PC, never this process's. The elevated helper is given a fixed
-/// environment that has no %ProgramFiles% or %ProgramData% (docs/elevated-helper.md, "The launcher"), and the person's environment is theirs to change,
+/// environment that has no %ProgramFiles% or %ProgramData% (lib/sgc-shared/docs/elevated-helper.md, "The launcher"), and the person's environment is theirs to change,
 /// so neither can say where a service's program or a firewall rule's program is. ExpandEnvironmentStringsForUser with no token uses the
 /// system variables only (Microsoft Learn, userenv.h).
 /// </summary>

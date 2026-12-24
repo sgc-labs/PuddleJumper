@@ -37,7 +37,7 @@ The window, the tray icon, Settings and About. What the app does is in the [fron
 ## Read more
 
 - [Sharing: what is known about it](../../docs/proxy-host-facts.md)
-- [The elevated helper](../../docs/elevated-helper.md)
+- [The elevated helper](https://github.com/sgc-labs/sgc-shared/blob/main/docs/elevated-helper.md)
 - [The country lists](../../docs/geoip-lists.md)
 - [For IT departments](../../docs/for-it-departments.md)
 - [The design](../../docs/design/puddle-jumper-design.md)

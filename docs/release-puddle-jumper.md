@@ -177,7 +177,7 @@ The table goes in #3. For each company that flags a file, a false-positive repor
 **Signing**, once SignPath accepts the project. It needs a build made by GitHub Actions, so the release workflow and its attestations come with it.
 - The order is WiX's: the setup window and the MSI are signed before the setup program is built. Then its engine is taken out (`wix burn detach`), signed and put back (`wix burn reattach`), and the whole setup program is signed last. Whether SignPath signs a WiX setup program is to ask with the application (#110).
 - With the programs go our own `PuddleJumper.App.dll`, `PuddleJumper.Core.dll`, `PuddleJumper.Elevated.dll`, `Sgc.Core.dll`, `Sgc.Shell.dll` and the setup window's `Sgc.Setup.dll`, and the tray icon library's `H.NotifyIcon.dll`, `H.NotifyIcon.Wpf.dll` and `H.GeneratedIcons.System.Drawing.dll`. Microsoft's files are signed already.
-- The app, the launcher and the helper are not signed until #13 is decided (`docs\elevated-helper.md`, "Gaps that remain").
+- The app, the launcher and the helper are not signed until #13 is decided (`lib\sgc-shared\docs\elevated-helper.md`, "Gaps that remain").
 
 **Where it is listed.** GitHub Releases only until 1.0.0. Then winget, AlternativeTo and the awesome-tor list, each saying the app is not made or endorsed by the Tor Project. Not the Microsoft Store: the app runs a Windows service. The text is `docs\puddle-jumper-store-listing.md`. Before the winget request, in the Windows 11 virtual machine, `winget install --manifest <folder>` and `winget uninstall --id SGCLabs.PuddleJumper --silent` must both exit 0 and leave nothing (#9).
 
