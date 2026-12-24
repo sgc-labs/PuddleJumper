@@ -31,8 +31,8 @@ public static class SnowflakeOperations
 
     /// <summary>
     /// Every sgc-snowflake.exe an earlier build was built with. Only these are called older ("a newer version is ready"); any other file
-    /// that is not <see cref="PinnedExeSha256"/> is a different version. When the pin changes, add the old pin here, or to the list above
-    /// when that program reads the <c>PauseOnMetered</c> line.
+    /// that is not <see cref="PinnedExeSha256"/> is a different version. The ones written out here are from before the
+    /// <c>PauseOnMetered</c> line: when the pin changes, the old pin goes into the list above.
     /// </summary>
     public static IReadOnlyList<string> EarlierExeSha256 { get; } =
     [

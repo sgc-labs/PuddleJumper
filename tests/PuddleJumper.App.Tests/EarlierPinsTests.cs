@@ -73,19 +73,16 @@ public sealed class EarlierPinsTests
 
     /// <summary>
     /// A settings change writes the <c>PauseOnMetered</c> line only for a program known to read it: the pinned one, or one in
-    /// <see cref="SnowflakeOperations.EarlierMeteredExeSha256"/>. Every program since the first that read the line reads it, so each
-    /// pin added to <see cref="SnowflakeOperations.EarlierExeSha256"/> after that one (new pins go at the end) must be in both lists.
-    /// One left out would have the pause on a limited-data connection refused for people who have not pressed Update Snowflake yet.
+    /// <see cref="SnowflakeOperations.EarlierMeteredExeSha256"/>. Every program since the first that read the line reads it, so the
+    /// programs from before it are a closed list and every later pin goes into the metered one.
     /// </summary>
     [Fact]
     public void EveryEarlierPinSinceTheFirstThatReadsTheLimitedDataLineIsInBothLists()
     {
-        List<string> earlier = [.. SnowflakeOperations.EarlierExeSha256];
-        int first = earlier.IndexOf(SnowflakeOperations.EarlierMeteredExeSha256[0]);
-        Assert.True(first >= 0, "the first program that read the line is not in EarlierExeSha256");
-        string[] missing = [.. earlier.Skip(first).Where(h => !SnowflakeOperations.EarlierMeteredExeSha256.Contains(h, StringComparer.Ordinal))];
-        Assert.True(missing.Length == 0, "add to SnowflakeOperations.EarlierMeteredExeSha256: " + string.Join(", ", missing));
-        Assert.DoesNotContain(SnowflakeOperations.PinnedExeSha256, SnowflakeOperations.EarlierMeteredExeSha256);
-        Assert.All(SnowflakeOperations.EarlierMeteredExeSha256, h => Assert.Contains(h, earlier));
+        IReadOnlyList<string> metered = SnowflakeOperations.EarlierMeteredExeSha256;
+        int before = SnowflakeOperations.EarlierExeSha256.Count - metered.Count;
+        Assert.True(before == 20, "a later pin goes into SnowflakeOperations.EarlierMeteredExeSha256, not the older ones");
+        Assert.Equal(metered, SnowflakeOperations.EarlierExeSha256.Skip(before));
+        Assert.DoesNotContain(SnowflakeOperations.PinnedExeSha256, metered);
     }
 }
