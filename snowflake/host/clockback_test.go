@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -236,6 +237,64 @@ func TestASecondWrongDateLateInTheWait(t *testing.T) {
 	})
 }
 
+// A second wrong date that stays is followed too, and the totals come back from it as from the first.
+func TestTheTotalsComeBackFromASecondWrongDate(t *testing.T) {
+	bothWays(t, func(t *testing.T, restart bool) {
+		p := newClockPC(t, june(1, 9), restart)
+		p.at(june(5, 9), 900_000)
+		p.at(time.Date(2026, 9, 9, 10, 0, 0, 0, time.Local), 20_000)
+		p.at(june(5, 10), 0)
+		p.at(june(6, 10), 0)
+		wrong := func(h int) time.Time { return time.Date(2026, 7, 20, h, 0, 0, 0, time.Local) }
+		for h := 0; h <= 25; h += 5 {
+			p.at(wrong(h), 0)
+		}
+		p.want(wrong(26), false, "2026-09-01", "2026-09-09", 20_000)
+		p.at(wrong(30), 5_000)
+		p.want(wrong(30), false, "2026-07-01", "2026-07-21", 5_000)
+		p.load(wrong(31))
+		p.at(june(7, 17), 0)
+		p.at(june(8, 17), 0)
+		p.want(june(9, 16), false, "2026-07-01", "2026-07-21", 5_000)
+		p.at(june(9, 17), 0)
+		p.want(june(9, 17), false, "2026-06-01", "2026-06-09", 925_000)
+		wantPast(t, p.l, june(9, 17))
+		p.at(june(31, 9), 0)
+		p.want(june(31, 9), false, "2026-07-01", "2026-07-01", 0)
+	})
+}
+
+// Of several gaps in one wait the largest is kept.
+func TestTheLargestGapIsKept(t *testing.T) {
+	bothWays(t, func(t *testing.T, restart bool) {
+		p := newClockPC(t, june(1, 9), restart)
+		p.at(june(5, 9), 0)
+		p.at(time.Date(2026, 9, 9, 10, 0, 0, 0, time.Local), 0)
+		p.at(june(5, 10), 0)
+		p.at(june(8, 10), 0) // off
+		for _, d := range []int{20, 23, 24, 25} {
+			p.at(time.Date(2026, 7, d, 10, 0, 0, 0, time.Local), 0)
+		}
+		if s := p.l.skip; s == nil || s.From != "2026-06-08" || s.To != "2026-07-20" {
+			t.Fatalf("the skip that is left: %+v", s)
+		}
+	})
+}
+
+// A wait in a file that stayed behind state.json says nothing about a jump.
+func TestAnOldWaitDoesNotMakeAJumpLonger(t *testing.T) {
+	p := aheadAndBack(t)
+	old := contents(t, DaysPath(p.path))[0]
+	for d := 9; d <= 20; d++ {
+		p.at(time.Date(2026, 9, d, 15, 0, 0, 0, time.Local), 0)
+	}
+	put(t, DaysPath(p.path), old)
+	p.load(time.Date(2026, 11, 5, 9, 0, 0, 0, time.Local))
+	if s := p.l.skip; s == nil || s.From != "2026-06-05" || s.To != "2026-09-09" {
+		t.Fatalf("the skip: %+v", s)
+	}
+}
+
 // A PC that is on at weekends only has its totals follow too, and the month before keeps its own.
 func TestAPCThatIsOnAtWeekendsFollows(t *testing.T) {
 	bothWays(t, func(t *testing.T, restart bool) {
@@ -252,7 +311,20 @@ func TestAPCThatIsOnAtWeekendsFollows(t *testing.T) {
 		if s, _ := p.l.Snapshot(june(35, 13)); s.DayInKB+s.DayOutKB != 0 {
 			t.Fatalf("today: %+v", s)
 		}
-		wantPast(t, p.l, june(35, 13), PastMonth{From: "2026-06-01", To: "2026-06-30", InKB: 1_000_000, Conn: 2})
+		june := PastMonth{From: "2026-06-01", To: "2026-06-30", InKB: 1_000_000, Conn: 2}
+		wantPast(t, p.l, time.Date(2026, 7, 5, 13, 0, 0, 0, time.Local), june)
+
+		at := func(m time.Month, d, h int) time.Time { return time.Date(2026, m, d, h, 0, 0, 0, time.Local) }
+		for d := 25; d <= 30; d++ { // back by more than the days off
+			p.at(at(6, d-1, 13), 0)
+		}
+		p.want(at(7, 5, 14), false, "2026-07-01", "2026-07-05", 200_000)
+		for d := 5; d <= 32; d++ {
+			p.at(at(7, d, 15), 0)
+		}
+		if p.l.skip != nil {
+			t.Fatalf("a month began in its turn, and the days off still count: %+v", p.l.skip)
+		}
 	})
 }
 
@@ -319,17 +391,26 @@ func TestTheNewMonthHasWhatItsDaysLost(t *testing.T) {
 	}
 }
 
-// A wait in the file without the date of its last look starts anew.
-func TestAWaitWithoutItsLastDateStartsAnew(t *testing.T) {
-	p := aheadAndBack(t)
-	text := contents(t, DaysPath(p.path))[0]
-	without := strings.Replace(text, `"seen": "2026-06-08"`, `"seen": ""`, 1)
-	if without == text {
-		t.Fatalf("this test says nothing: %s", text)
+// A wait in the file that lacks a part starts anew, and a jump is then measured from the saved day.
+func TestAWaitThatLacksAPartStartsAnew(t *testing.T) {
+	for _, part := range []string{`"seen": "2026-06-08"`, `"waitFrom": ` + strconv.FormatInt(june(7, 10).Unix(), 10)} {
+		p := aheadAndBack(t)
+		text := contents(t, DaysPath(p.path))[0]
+		without := strings.Replace(text, part, `"day": "2026-09-09"`, 1)
+		if without == text {
+			t.Fatalf("this test says nothing: %s", text)
+		}
+		put(t, DaysPath(p.path), without)
+		p.load(june(9, 11))
+		p.want(june(9, 11), false, "2026-09-01", "2026-09-09", 910_000)
+		if strings.Contains(part, "seen") {
+			put(t, DaysPath(p.path), without)
+			p.load(time.Date(2027, 2, 9, 9, 0, 0, 0, time.Local))
+			if s := p.l.skip; s == nil || s.From != "2026-09-09" || s.To != "2027-02-09" {
+				t.Fatalf("the skip: %+v", s)
+			}
+		}
 	}
-	put(t, DaysPath(p.path), without)
-	p.load(june(9, 11))
-	p.want(june(9, 11), false, "2026-09-01", "2026-09-09", 910_000)
 }
 
 // The person's time zone is no clock that was ahead: the farthest two are 26 hours apart, and every

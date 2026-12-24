@@ -43,22 +43,37 @@ type clockSkip struct {
 	// BackSince, or later when dates were missing in between
 	Seen     string `json:"seen,omitempty"`
 	WaitFrom int64  `json:"waitFrom,omitempty"`
+	// GapFrom and GapTo are the largest gap in the wait: the next skip, as GapTo may be a second wrong date
+	GapFrom string `json:"gapFrom,omitempty"`
+	GapTo   string `json:"gapTo,omitempty"`
 }
 
 // noWait ends the wait, if there is one, and says whether there was.
 func (s *clockSkip) noWait() bool {
 	was := s.BackSince != 0
-	s.BackSince, s.Day, s.Seen, s.WaitFrom = 0, "", "", 0
+	*s = clockSkip{From: s.From, To: s.To}
 	return was
 }
 
 // afterGap takes the dates since Seen out of the wait: the PC was off, or this date is a second wrong
 // one. Then clockWaitLeft is still to come, whatever was waited before.
-func (s *clockSkip) afterGap(now time.Time) {
+func (s *clockSkip) afterGap(now time.Time, today string) {
+	if daysApart(s.Seen, today) >= daysApart(s.GapFrom, s.GapTo) {
+		s.GapFrom, s.GapTo = s.Seen, today
+	}
 	from := time.Unix(s.WaitFrom, 0)
 	seen, _ := time.ParseInLocation(dayLayout, s.Seen, now.Location())
 	waited := max(0, min(seen.AddDate(0, 0, 1).Sub(from), now.Sub(from), clockWait-clockWaitLeft))
 	s.WaitFrom = now.Add(-waited).Unix()
+}
+
+// next is the skip that is left once the totals have followed the clock to today: nil without a gap.
+func (s *clockSkip) next(today string) *clockSkip {
+	gap := &clockSkip{From: s.GapFrom, To: s.GapTo}
+	if !gap.ok(today) {
+		return nil
+	}
+	return gap
 }
 
 // daysApart is how many days the date b is after the date a.
@@ -88,7 +103,7 @@ func (l *Ledger) noteSkip(from, to string, newPeriod bool) {
 	n := daysApart(from, to)
 	if s := l.skip; s != nil && s.BackSince != 0 {
 		// from is a wrong date here, or the clock was behind. Only a new month is worth the doubt
-		if n > 1 && newPeriod && isDay(s.Seen) && s.Seen < from {
+		if n > 1 && newPeriod && s.Day == from && isDay(s.Seen) && s.Seen < from {
 			from, n = s.Seen, daysApart(s.Seen, to)
 		}
 		l.daysDirty = s.noWait() || l.daysDirty
@@ -126,13 +141,14 @@ func (l *Ledger) followBack(now time.Time) {
 		return
 	}
 	if s.BackSince == 0 || s.WaitFrom < s.BackSince || now.Unix() < s.WaitFrom || s.Day != l.t.Day || !isDay(s.Seen) {
+		s.noWait()
 		s.BackSince, s.WaitFrom, s.Day, s.Seen, l.daysDirty = now.Unix(), now.Unix(), l.t.Day, today, true
 		l.daysOwn = max(l.daysOwn, l.t.Day) // for lostDays
 		return
 	}
 	if s.Seen != today {
 		if daysApart(s.Seen, today) > 1 {
-			s.afterGap(now)
+			s.afterGap(now, today)
 		}
 		s.Seen, l.daysDirty = today, true
 	}
@@ -161,7 +177,7 @@ func (l *Ledger) followBack(now time.Time) {
 	l.t.DayInKB, l.t.DayOutKB = l.bothWays(d.KB + lost)
 	l.t.DayConn = min(d.Conn, l.t.MonthConn)
 	l.carryIn, l.carryOut = 0, 0
-	l.skip, l.followed, l.stateFirst = nil, true, true
+	l.skip, l.followed, l.stateFirst = s.next(today), true, true
 	l.dirty, l.pastDirty, l.daysDirty = true, true, true
 }
 
