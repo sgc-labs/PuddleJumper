@@ -36,7 +36,7 @@ On a Windows account that has never started or stopped sharing (`StartedSharing`
 | Open About | The keyboard is on Close. Enter or Esc closes it |
 | Tab round | Every button is named by its label |
 | Open "Is it safe for me?" | Seven answers, each heard whole with its question first. "Open the legal FAQ" follows the one about the law. Close stays on the screen |
-| Open "Legal" | It is read, and Close stays on the screen |
+| Open "Licence and legal" | The three links, then the notice. It is read, and Close stays on the screen |
 | The logo | Heard once |
 
 ## 4. Text size and colours
@@ -151,7 +151,7 @@ On an installed build older than the newest release, with internet. Only this sh
 
 | Step | Expected |
 |---|---|
-| About, Check for a newer version | The button becomes "Update to 0.9.x", and the keyboard stays on it |
+| About, Check for a newer version | The button becomes "Update to 0.9.x", and the keyboard stays on it. A press starts the download, whose progress is under the button, and About stays open |
 | Main window, after that | A line with the same version and its size |
 | Update, with the window in front | The download shows its progress, then Windows asks for permission. After Yes the new version opens and says it was updated |
 | Update, then No to Windows | The line offers Update again, and `AppData\Local\SGC Labs\Puddle Jumper\Updates` has no setup file |

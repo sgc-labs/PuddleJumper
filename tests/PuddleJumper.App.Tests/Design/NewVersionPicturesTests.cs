@@ -19,6 +19,8 @@ namespace PuddleJumper.App.Tests.Design;
 /// </summary>
 public sealed class NewVersionPicturesTests
 {
+    private static readonly UpdateStep[] AboutSteps = [UpdateStep.Downloading, UpdateStep.Ready, UpdateStep.FailedCheck, UpdateStep.NotStarted];
+
     private static DateTimeOffset Taken => new(new DateTime(2026, 12, 2, 10, 42, 0, DateTimeKind.Unspecified), TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 12, 2, 10, 42, 0)));
 
     private static readonly SnowflakeReading Helping = new()
@@ -59,15 +61,34 @@ public sealed class NewVersionPicturesTests
     [MemberData(nameof(Modes))]
     public void AboutAfterItsButtonFoundANewerVersionIsDrawn(BrandMode mode) => Sta.Run(() =>
     {
-        Draw(mode, "about-new-version", () => Pressed(PjUpdates.StandIn(), w => w.AGetNew.Visibility == Visibility.Visible));
+        Draw(mode, "about-new-version", () => Pressed(PjUpdates.StandIn(ThisVersion, NextVersion), w => w.AGetNew.Visibility == Visibility.Visible));
         Draw(mode, "about-new-version-pageonly", () =>
         {
-            UpdateStandIn update = PjUpdates.StandIn();
+            UpdateStandIn update = PjUpdates.StandIn(ThisVersion, NextVersion);
             update.CanInstall = false;   // a copy that cannot install over itself: the page, and no Update
             AboutWindow w = Pressed(update, w => w.AGetNew.Visibility == Visibility.Visible);
-            Assert.Equal("Get newer version 0.9.1", w.AGetNew.Content);
+            Assert.Equal("Get newer version " + NextVersion, w.AGetNew.Content);
             return w;
         });
+    });
+
+    /// <summary>About while it updates, and when that went wrong: what the button and the line under it say at each step.</summary>
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void AboutWhileItUpdatesIsDrawn(BrandMode mode) => Sta.Run(() =>
+    {
+        foreach (UpdateStep step in AboutSteps)
+        {
+            using UpdateStandIn update = PjUpdates.StandIn(ThisVersion, NextVersion);
+            Draw(mode, "about-update-" + step.ToString().ToLowerInvariant(), () =>
+            {
+                update.GoTo(step);
+                AboutWindow w = new(_ => null, Path.GetTempPath(), () => true, new ReleaseNews(update.Update));
+                Assert.Equal(Visibility.Visible, w.ANewRow.Visibility);
+                Assert.Contains("Version " + ThisVersion, w.AVersion.Text, StringComparison.Ordinal);   // the version offered is above the one the picture shows
+                return w;
+            });
+        }
     });
 
     /// <summary>The button's other answers: while it asks, when this is the newest, and, each with the download page, when it could not check and when this version was withdrawn.</summary>
@@ -83,7 +104,7 @@ public sealed class NewVersionPicturesTests
         });
         Draw(mode, "about-check-newest", () =>
         {
-            AboutWindow w = Pressed(PjUpdates.StandIn("0.9.1", "0.9.1"), w => w.ACheckNew.IsEnabled);
+            AboutWindow w = Pressed(PjUpdates.StandIn(ThisVersion, ThisVersion), w => w.ACheckNew.IsEnabled);
             Assert.Equal(Visibility.Collapsed, w.AOpenPage.Visibility);
             return w;
         });
@@ -96,6 +117,14 @@ public sealed class NewVersionPicturesTests
             Assert.Equal(Visibility.Collapsed, w.AGetNew.Visibility);
             return w;
         });
+        Draw(mode, "about-check-installed", () =>
+        {
+            UpdateStandIn update = PjUpdates.StandIn(ThisVersion, NextVersion);
+            update.Installed = NextVersion;   // another account updated the app
+            AboutWindow w = Pressed(update, w => w.ACheckNew.IsEnabled);
+            Assert.Equal(Visibility.Visible, w.AOpenNew.Visibility);
+            return w;
+        });
         Draw(mode, "about-check-withdrawn", () =>
         {
             UpdateStandIn update = PjUpdates.StandIn(newest: "0.8.9");
@@ -106,11 +135,19 @@ public sealed class NewVersionPicturesTests
         });
     });
 
+    // the program's own version, which About shows, and the next one: a picture never offers an older version, whatever this one is
+    private static string ThisVersion { get; } = typeof(AboutWindow).Assembly.GetName().Version!.ToString(3);
+
+    private static string NextVersion { get; } = Next(new Version(ThisVersion));
+
+    private static string Next(Version now) => new Version(now.Major, now.Minor, now.Build + 1).ToString();
+
     private static AboutWindow Pressed(UpdateStandIn update, Func<AboutWindow, bool> until)
     {
         AboutWindow w = new(_ => null, Path.GetTempPath(), () => true, new ReleaseNews(update.Update));
         w.ACheckNew.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.True(Sta.Until(() => until(w)));
+        if (w.AGetNew.Visibility == Visibility.Visible) { Assert.Contains("Version " + ThisVersion, w.AVersion.Text, StringComparison.Ordinal); }
         return w;
     }
 

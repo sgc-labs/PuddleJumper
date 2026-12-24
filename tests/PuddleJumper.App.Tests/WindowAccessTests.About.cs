@@ -35,12 +35,13 @@ public sealed partial class WindowAccessTests
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-10000, -10000, 1920, 4000));   // a screen with room for all of About, whatever screen this PC has
         PjAbout w = AboutOn(4000);
         Assert.Same(w.AClose, Looks.Focused(w));   // it starts on Close: Enter or Esc leaves
-        // Tab goes round from Close down the page, and the small print's disclosure comes last, before Close again. All of About is in view, so the scrolling
+        // Tab goes round from Close down the page, and the two buttons for getting help come last, before Close again. All of About is in view, so the scrolling
         // area is not a stop (it is one exactly when there is something to scroll to: OnAScreenTooSmallForAbout... below, and the pixel test after it)
         Assert.False(ScrollAccess.NeedsScrolling(w.AScroll.ScrollableHeight), $"{w.AScroll.ScrollableHeight} out of view on a screen 4000 tall");
         Assert.False(w.AScroll.IsTabStop);
         Assert.False(w.AScroll.Focusable);
-        Assert.Equal(["Check for a newer version", "Is it safe for me", "What's new", "Licence", "Source code", "Other software", "Save a log file", "Report a problem", "Legal"], TabOrder(w));
+        Assert.Equal(["Check for a newer version", "Is it safe for me", "What's new", "Licence and legal", "Save a log file", "Report a problem"], TabOrder(w).Where(n => n != "Move window"));
+        Assert.Equal("Move window", TabOrder(w)[0]);   // the title bar's own button, after the last of the window's
         Assert.Same(w.AClose, Looks.Focused(w));   // and it ends back on Close
         w.Close();
     });
@@ -53,10 +54,10 @@ public sealed partial class WindowAccessTests
         Looks.ShowOutOfSight(w);
         Assert.True(ScrollAccess.NeedsScrolling(w.AScroll.ScrollableHeight), $"{w.AScroll.ScrollableHeight} out of view: the test is only worth something if About scrolls");
         Assert.True(w.AScroll.IsTabStop && w.AScroll.Focusable);
-        string[] order = TabOrder(w);
+        string[] order = [.. TabOrder(w).Where(n => n != "Move window")];
         Assert.Equal("About Puddle Jumper, scrolling text", order[0]);
-        Assert.Equal("Legal", order[^1]);
-        Assert.Equal(10, order.Length);   // and "Is it safe for me", "What's new" and "Report a problem"
+        Assert.Equal("Report a problem", order[^1]);
+        Assert.Equal(7, order.Length);
         Assert.Same(w.AClose, Looks.Focused(w));
         Assert.True(w.AClose.TransformToAncestor(w).TransformBounds(new Rect(w.AClose.RenderSize)).Bottom <= w.RenderSize.Height + 0.5);   // Close is in the window, below the scrolling area
         w.Close();
@@ -102,7 +103,7 @@ public sealed partial class WindowAccessTests
         Assert.False(scroll.IsTabStop);
         Assert.False(scroll.Focusable);
         Assert.Equal(Visibility.Collapsed, scroll.ComputedVerticalScrollBarVisibility);
-        Assert.Equal("Check for a newer version", TabOrder(w)[0]);   // Tab goes from Close straight to the page, whose first button is under the version
+        Assert.Equal("Check for a newer version", TabOrder(w).First(n => n != "Move window"));   // Tab goes from Close and the title bar straight to the page, whose first button is under the version
         w.Close();
 
         height = natural - 6;   // a few units too short: a line's foot is out of view, and the keyboard must reach it
@@ -112,7 +113,7 @@ public sealed partial class WindowAccessTests
         Assert.True(hidden > 3, $"{hidden} units out of view");
         Assert.True(scroll.IsTabStop && scroll.Focusable);
         Assert.Equal(Visibility.Visible, scroll.ComputedVerticalScrollBarVisibility);
-        Assert.Equal("About Puddle Jumper, scrolling text", TabOrder(w)[0]);
+        Assert.Equal("About Puddle Jumper, scrolling text", TabOrder(w).First(n => n != "Move window"));
         w.Close();
     });
 
@@ -130,6 +131,22 @@ public sealed partial class WindowAccessTests
         w.Close();
         Assert.True(Looks.DialogEndedByKey(About(), Looks.Esc));    // typed as the keyboard does: it ends
         Assert.True(Looks.DialogEndedByKey(About(), Looks.Enter));  // Close has the keyboard, so Enter presses it
+    });
+
+    [Fact]
+    public void EnterClosesAboutAlsoWhileTheUpdateIsTheBlueButton() => Sta.Run(() =>
+    {
+        using UpdateStandIn update = PjUpdates.StandIn();
+        update.GoTo(UpdateStep.Found);
+        PjAbout Found() => new(_ => null, Path.GetTempPath(), () => true, new ReleaseNews(update.Update));
+        PjAbout w = Found();
+        Assert.True(w.AClose.IsDefault && w.AClose.IsCancel);
+        Assert.False(w.AGetNew.IsDefault);
+        Looks.ShowOutOfSight(w);
+        Assert.Same(w.AClose, Looks.Focused(w));   // never on the update: a key pressed as the window opens starts nothing
+        w.Close();
+        Assert.True(Looks.DialogEndedByKey(Found(), Looks.Enter));
+        Assert.Equal(0, update.Downloads);
     });
 
     [Fact]

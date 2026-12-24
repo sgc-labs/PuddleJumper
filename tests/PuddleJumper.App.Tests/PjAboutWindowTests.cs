@@ -11,6 +11,7 @@ using PjAbout = PuddleJumper.App.AboutWindow;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>Puddle Jumper's About window: the notice GPL-3.0 asks for, the licence, source and notices, and a plain line when one cannot be opened.</summary>
+[Collection("TextScale")]   // the text size is process-wide
 [Trait("Screen", "Size")]   // also run on the runner's small screen emulated (tests\check.ps1, Sgc.TestSupport's ScreenLimits)
 public sealed class PjAboutWindowTests
 {
@@ -23,7 +24,7 @@ public sealed class PjAboutWindowTests
     public void ItShowsTheVersionTheNoticeAndWhatSharingMeans() => Sta.Run(() =>
     {
         PjAbout w = new(_ => null, Path.GetTempPath());
-        Assert.Equal(PjAbout.Sentence, w.AWhat.Text);                  // the one sentence on show; the setup notice keeps the longer account of what it is
+        Assert.Equal(PjAbout.Sentence, w.AWhat.Text.Replace('\u00A0', ' '));                  // the one sentence on show; the setup notice keeps the longer account of what it is
         Assert.Equal("Tor is a trademark of The Tor Project, Inc.", w.ANotAffiliated.Text);
         Assert.StartsWith("Version ", w.AVersion.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("+", w.AVersion.Text, StringComparison.Ordinal);
@@ -76,22 +77,71 @@ public sealed class PjAboutWindowTests
     [Fact]
     public void IfSomethingCannotBeOpenedItSaysWhereToFindIt() => Sta.Run(() =>
     {
-        PjAbout w = new(_ => throw new Win32Exception(1155), Path.GetTempPath());
+        bool fails = true;
+        PjAbout w = new(_ => fails ? throw new Win32Exception(1155) : null, Path.GetTempPath());
         Assert.Equal(Visibility.Collapsed, w.AProblem.Visibility);
         Click(w.ASource);
         Assert.Equal(Visibility.Visible, w.AProblem.Visibility);
-        Assert.EndsWith("\n" + PjAbout.SourceOnline, w.AProblem.Text, StringComparison.Ordinal);   // on its own line, not broken after "https://"
+        Assert.Equal(PjAbout.DidNotOpenText + "\n" + PjAbout.SourceOnline, w.AProblem.Text);   // the address on its own line, not broken after "https://"
         Assert.Equal(Visibility.Visible, ((System.Windows.Controls.Grid)w.AProblem.Parent).Visibility);   // the diamond beside it shows with it
+        Assert.Equal(Visibility.Collapsed, w.AReportAbout.Visibility);   // in the place of the line under the two buttons
+        fails = false;
+        Click(w.ASource);
+        Assert.Equal((Visibility.Collapsed, Visibility.Collapsed, Visibility.Visible), (w.AProblem.Visibility, w.AProblemRow.Visibility, w.AReportAbout.Visibility));
         w.Close();
     });
 
-    /// <summary>When the three link buttons wrap, the rows keep 8 px apart, as the buttons do across (DESIGN_SYSTEM §5).</summary>
     [Fact]
-    public void TheLinkButtonsKeepTheirGapWhenTheyWrap() => Sta.Run(() =>
+    public void NothingMovesSidewaysWhenThereIsAScrollBar() => Sta.Run(() =>
     {
-        PjAbout w = new(_ => throw new Win32Exception(1155), Path.GetTempPath());
-        foreach (System.Windows.Controls.Button link in new[] { w.ALicence, w.ASource, w.ANotices }) { Assert.Equal(new Thickness(4, 0, 4, 8), link.Margin); }
-        Assert.Equal(-8, ((System.Windows.Controls.WrapPanel)w.ALicence.Parent).Margin.Bottom);
+        double tall = 3000;
+        using IDisposable screen = Sgc.Shell.ScrollAccess.UseWorkArea(_ => new Rect(-10000, -10000, 1000, tall));
+        PjAbout w = About();
+        Looks.ShowOutOfSight(w);
+        Looks.Settle(w);
+        tall = w.ActualHeight + 12;   // room for the window as it opens, and not for the answers
+        Sgc.Shell.ScrollAccess.FitToScreen(w);
+        Assert.Equal(Visibility.Collapsed, w.AScroll.ComputedVerticalScrollBarVisibility);
+        double[] before = Lefts();
+        w.ASafe.IsExpanded = true;
+        Looks.Settle(w);
+        w.AScroll.ScrollToTop();
+        Looks.Settle(w);
+        Assert.Equal(Visibility.Visible, w.AScroll.ComputedVerticalScrollBarVisibility);
+        Assert.Equal(before, Lefts());
+        Assert.True(Looks.Placed(w.AAnswers, w.AScroll).Right <= Looks.Viewport(w.AScroll).Right - 12, "the answers go under the scroll bar");
+        w.Close();
+
+        double[] Lefts() => [.. new FrameworkElement[] { w.AMark, w.ACheckNew, w.AWhat, w.AReport }.Select(e => Math.Round(Looks.Placed(e, w.AScroll).Left, 1))];
+    });
+
+    /// <summary>The link is far up a window that scrolls, and the line for a page that did not open is at its foot: it comes into view.</summary>
+    [Fact]
+    public void WhatCameOfAPressIsScrolledIntoView() => Sta.Run(() =>
+    {
+        using IDisposable screen = Sgc.Shell.ScrollAccess.UseWorkArea(_ => new Rect(-10000, -10000, 1000, 420));
+        PjAbout w = new(_ => throw new Win32Exception(1155), Path.GetTempPath(), () => true);
+        Looks.ShowOutOfSight(w);
+        w.ASafe.IsExpanded = true;
+        Looks.Settle(w);   // the answers scroll into view by themselves, a moment after they open
+        w.AScroll.ScrollToTop();
+        w.UpdateLayout();
+        Rect seen = Looks.Viewport(w.AScroll);
+        Assert.False(seen.Contains(Looks.Placed(w.AReportAbout, w.AScroll)), "the place of the line is in view already: the test is worth nothing");
+        Click(w.ALegalFaq);
+        Looks.Settle(w);
+        Rect at = Looks.Placed(w.AProblemRow, w.AScroll);
+        Assert.True(at.Top >= seen.Top - 1 && at.Bottom <= seen.Bottom + 1, $"the line is at {at.Top:0} to {at.Bottom:0}, and {seen.Top:0} to {seen.Bottom:0} is in view");
+        w.Close();
+    });
+
+    [Fact]
+    public void TheLinksToLicenceSourceAndNoticesComeFirstInLicenceAndLegal() => Sta.Run(() =>
+    {
+        PjAbout w = About();
+        System.Windows.Controls.StackPanel print = (System.Windows.Controls.StackPanel)w.ASmallPrint.Content;
+        System.Windows.Controls.WrapPanel links = Assert.IsType<System.Windows.Controls.WrapPanel>(print.Children[0]);   // wraps at large text, never off the edge
+        Assert.Equal(new UIElement[] { w.ALicence, w.ASource, w.ANotices }, links.Children.Cast<UIElement>());
         w.Close();
     });
 
@@ -351,6 +401,19 @@ public sealed class PjAboutWindowTests
         }
     });
 
+    [Fact]
+    public void InHighContrastTheMarkIsNotDrawnAgainForNothing() => Sta.Run(() =>
+    {
+        using IDisposable on = Sgc.Shell.Contrast.Force(true);
+        PjAbout w = Moving(() => false);   // motion is wanted, and the one-colour mark is still: that is no reason to draw it again
+        w.Show();
+        PuddleJumper.App.PuddleJumperMark mark = w.Mark!;
+        SettingChanged(w, nameof(SystemParameters.ClientAreaAnimation));
+        w.RefreshMotion();
+        Assert.Same(mark, w.Mark);
+        w.Close();
+    });
+
     // ---- the family's look ----
 
     private static Style Resolved(FrameworkElement owner, string key) => (Style)owner.FindResource(key);
@@ -374,10 +437,35 @@ public sealed class PjAboutWindowTests
     public void EachButtonHasItsBrandStyle() => Sta.Run(() =>
     {
         PjAbout w = About();
-        foreach (System.Windows.Controls.Button quiet in new[] { w.ALicence, w.ASource, w.ANotices }) { Assert.Same(Resolved(w, "Brand.Style.Button.Quiet"), quiet.Style); }
-        Assert.Same(Resolved(w, "Brand.Style.Button.Secondary"), w.AReport.Style);
+        foreach (System.Windows.Controls.Button link in new[] { w.ALicence, w.ASource, w.ANotices, w.AAllChanges, w.ALegalFaq }) { Assert.Same(Resolved(w, "Brand.Style.Button.Link"), link.Style); }
+        // and so is any other way out of a part that opens: one kind of link looks one way
+        foreach (System.Windows.Controls.ContentControl part in new System.Windows.Controls.ContentControl[] { w.ASafe, w.ANews, w.ASmallPrint })
+        {
+            Assert.All(Inside((DependencyObject)part.Content).OfType<System.Windows.Controls.Button>(), b => Assert.Same(Resolved(w, "Brand.Style.Button.Link"), b.Style));
+        }
+        foreach (System.Windows.Controls.Button help in new[] { w.AReport, w.AReportProblem }) { Assert.Same(Resolved(w, "Brand.Style.Button.Secondary"), help.Style); }
         Assert.Same(Resolved(w, "Brand.Style.Button.Primary"), w.AClose.Style);
         Assert.Same(Resolved(w, "Brand.Style.Window"), w.Style);
+        w.Close();
+    });
+
+    private static IEnumerable<DependencyObject> Inside(DependencyObject part) => LogicalTreeHelper.GetChildren(part).OfType<DependencyObject>().SelectMany(c => Inside(c).Prepend(c));
+
+    /// <summary>With a part open the window scrolls: the banner's dark colour still reaches the edge, behind the bar.</summary>
+    [Fact]
+    public void TheBannerGoesOnBehindTheScrollBar() => Sta.Run(() =>
+    {
+        PjAbout w = About();
+        Looks.ShowOutOfSight(w);
+        Assert.Same(w.FindResource("Brand.Header"), w.ABehind.Fill);
+        Assert.Same(w.AScroll.Parent, w.ABehind.Parent);
+        System.Windows.Controls.Grid cell = (System.Windows.Controls.Grid)w.AScroll.Parent;
+        Assert.True(cell.Children.IndexOf(w.ABehind) < cell.Children.IndexOf(w.AScroll));   // under it, so it hides nothing
+        w.AScroll.VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Visible;
+        Looks.Settle(w);
+        System.Windows.Controls.Primitives.ScrollBar bar = (System.Windows.Controls.Primitives.ScrollBar)w.AScroll.Template.FindName("PART_VerticalScrollBar", w.AScroll);
+        System.Windows.Media.Geometry? clip = ((UIElement)bar.Template.FindName("ATrack", bar)).Clip;
+        Assert.Equal(w.ABanner.ActualHeight, clip!.Bounds.Top, 1.0);
         w.Close();
     });
 
@@ -391,7 +479,7 @@ public sealed class PjAboutWindowTests
         Assert.False(w.ASmallPrint.IsExpanded);
         Assert.False(w.ALegal.IsVisible);
         Assert.False(w.ANotAffiliated.IsVisible);
-        Assert.Equal("Legal", w.ASmallPrint.Header);
+        Assert.Equal("Licence and legal", w.ASmallPrint.Header);
         w.ASmallPrint.IsExpanded = true;
         w.UpdateLayout();
         Assert.True(w.ALegal.IsVisible && w.ASnowflake.IsVisible && w.ANotAffiliated.IsVisible);
@@ -420,8 +508,8 @@ public sealed class PjAboutWindowTests
         Sgc.Shell.Design.DisclosureHeader header = Assert.IsType<Sgc.Shell.Design.DisclosureHeader>(w.ASmallPrint.Template.FindName("AHeader", w.ASmallPrint));
         Assert.True(header.Focusable && header.IsTabStop);             // a stop for Tab
         AutomationPeer peer = UIElementAutomationPeer.CreatePeerForElement(header);
-        Assert.Equal("Legal", peer.GetName());
-        Assert.Equal("Legal", System.Windows.Automation.AutomationProperties.GetName(w.ASmallPrint));
+        Assert.Equal("Licence and legal", peer.GetName());
+        Assert.Equal("Licence and legal", System.Windows.Automation.AutomationProperties.GetName(w.ASmallPrint));
         // a screen reader is told expanded or collapsed (not on or off), and it follows the window
         System.Windows.Automation.Provider.IExpandCollapseProvider state = (System.Windows.Automation.Provider.IExpandCollapseProvider)peer.GetPattern(PatternInterface.ExpandCollapse)!;
         Assert.Null(peer.GetPattern(PatternInterface.Toggle));
@@ -481,68 +569,43 @@ public sealed class PjAboutWindowTests
     });
 
     [Fact]
-    public void TitleBarIsBrandColouredAndTitleIsKept() => Sta.Run(() =>
+    public void ItHasTheFamilysTitleBarWithItsNameAndSnaps() => Sta.Run(() =>
     {
-        List<(IntPtr Window, int Attribute, int Value, int Result)> set = [];
-        using IDisposable watch = Sgc.Shell.Design.BrandTitleBar.Watch(set);   // takes any Windows as one that can colour a title bar, and tells what is set
         PjAbout w = About();
-        Assert.Equal("About Puddle Jumper", w.Title);                // the banner says the name; the title bar's text is drawn in the bar's colour, the title stays
+        Sgc.Shell.Design.WindowBar bar = Assert.IsType<Sgc.Shell.Design.WindowBar>(Sgc.Shell.Design.WindowBar.GetBar(w));
         Looks.ShowOutOfSight(w);
         Assert.Equal("About Puddle Jumper", w.Title);
-        IntPtr handle = new System.Windows.Interop.WindowInteropHelper(w).Handle;
-        Assert.NotEqual(IntPtr.Zero, handle);
-        int Value(int attribute) => set.Last(s => s.Window == handle && s.Attribute == attribute).Value;
-        Assert.Equal(Sgc.Shell.Design.BrandTitleBar.LightSky, Value(Sgc.Shell.Design.BrandTitleBar.AttributeCaptionColor));   // as light as the banner
-        Assert.Equal(Sgc.Shell.Design.BrandTitleBar.LightSky, Value(Sgc.Shell.Design.BrandTitleBar.AttributeTextColor));      // the title's colour is the bar's: not seen, still there
-        Assert.Equal(Sgc.Shell.Design.BrandTitleBar.Default, Value(Sgc.Shell.Design.BrandTitleBar.AttributeBorderColor));
-        Assert.Equal(0, Value(Sgc.Shell.Design.BrandTitleBar.AttributeUseImmersiveDarkMode));
+        Assert.Contains(Looks.Walk(bar).OfType<System.Windows.Controls.TextBlock>(), t => t.Text == "About Puddle Jumper" && t.IsVisible);
+        Assert.Equal(["Move window", "Minimise", "Close"], Looks.ControlView(w).Where(p => p.GetAutomationControlType() == AutomationControlType.Button).Select(p => p.GetName()).TakeLast(3));
+        Assert.True(Sgc.Shell.WindowSnap.GetSnaps(w));
         w.Close();
     });
 
-    [Fact]
-    public void HighContrastTogglesTitleBarToWindowsColoursAndBack() => Sta.Run(() =>
+    [Theory]
+    [InlineData(100, 420)]
+    [InlineData(125, 420)]
+    [InlineData(150, 630)]
+    [InlineData(225, 630)]
+    public void ItGrowsOnceAt150Text(int percent, double wide) => Sta.Run(() =>
     {
-        List<(IntPtr Window, int Attribute, int Value, int Result)> set = [];
-        using IDisposable watch = Sgc.Shell.Design.BrandTitleBar.Watch(set);
-        using IDisposable off = Sgc.Shell.Contrast.Force(false);
+        using IDisposable text = Sgc.Shell.TextScale.Force(percent);
+        using IDisposable screen = Sgc.Shell.ScrollAccess.UseWorkArea(_ => new Rect(-10000, -10000, 1920, 4000));
         PjAbout w = About();
         Looks.ShowOutOfSight(w);
-        IntPtr handle = new System.Windows.Interop.WindowInteropHelper(w).Handle;
-        int Last(int attribute) => set.Last(s => s.Window == handle && s.Attribute == attribute).Value;
-        Assert.Equal(Sgc.Shell.Design.BrandTitleBar.LightSky, Last(Sgc.Shell.Design.BrandTitleBar.AttributeCaptionColor));
-        using (Sgc.Shell.Contrast.Force(true))
-        {
-            SettingChanged(w, nameof(SystemParameters.HighContrast));
-            Assert.Equal(Sgc.Shell.Design.BrandTitleBar.Default, Last(Sgc.Shell.Design.BrandTitleBar.AttributeCaptionColor));   // Windows' own
-            Assert.Equal(Sgc.Shell.Design.BrandTitleBar.Default, Last(Sgc.Shell.Design.BrandTitleBar.AttributeTextColor));
-            Assert.Equal(0, Last(Sgc.Shell.Design.BrandTitleBar.AttributeUseImmersiveDarkMode));
-        }
-        SettingChanged(w, nameof(SystemParameters.HighContrast));
-        Assert.Equal(Sgc.Shell.Design.BrandTitleBar.LightSky, Last(Sgc.Shell.Design.BrandTitleBar.AttributeCaptionColor));
+        Assert.Equal(wide, w.ActualWidth, 1.0);
         w.Close();
     });
 
     [Fact]
     public void OnOlderWindowsTheBannerShowsTheName() => Sta.Run(() =>
     {
-        using IDisposable older = Sgc.Shell.Design.BrandTitleBar.PretendOlderWindows();   // Windows 10: above a band the title bar draws no title and no icon on every Windows (DESIGN_SYSTEM.md section 5), so the band says the name once
+        using IDisposable older = Sgc.Shell.Design.BrandTitleBar.PretendOlderWindows();   // Windows 10: the band says the name there too
         PjAbout w = About();
-        Assert.Equal("About Puddle Jumper", w.Title);   // the window's name, for the taskbar and a screen reader, though the title bar does not draw it
+        Assert.Equal("About Puddle Jumper", w.Title);   // the window's name, for its title bar and a screen reader
         Looks.ShowOutOfSight(w);
         System.Windows.Controls.TextBlock name = Assert.IsType<System.Windows.Controls.TextBlock>(w.ABanner.Template.FindName("AName", w.ABanner));
         Assert.Equal(Visibility.Visible, name.Visibility);
         Assert.True(w.AMark.IsVisible);   // the mark stays
-        w.Close();
-    });
-
-    [Fact]
-    public void WithAColouredTitleBarTheBannerShowsTheName() => Sta.Run(() =>
-    {
-        using IDisposable watch = Sgc.Shell.Design.BrandTitleBar.Watch([]);   // any Windows as one that can
-        PjAbout w = About();
-        Looks.ShowOutOfSight(w);
-        System.Windows.Controls.TextBlock name = Assert.IsType<System.Windows.Controls.TextBlock>(w.ABanner.Template.FindName("AName", w.ABanner));
-        Assert.Equal(Visibility.Visible, name.Visibility);
         w.Close();
     });
 
@@ -557,7 +620,7 @@ public sealed class PjAboutWindowTests
         Looks.ShowOutOfSight(w);
         IntPtr handle = new System.Windows.Interop.WindowInteropHelper(w).Handle;
         (IntPtr Window, int Attribute, int Value, int Result)[] mine = [.. set.Where(s => s.Window == handle)];
-        Assert.Equal(5, mine.Length);                       // dark mode, caption, text and border, and no small icon or title drawn
+        Assert.NotEmpty(mine);
         Assert.All(mine, s => Assert.Equal(0, s.Result));   // what Windows answered: S_OK for each, so the numbers are attributes it knows
         w.Close();
     });

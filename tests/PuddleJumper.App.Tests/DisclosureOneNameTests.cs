@@ -34,7 +34,7 @@ public sealed partial class DisclosureOneNameTests
         PeriodKB = 4600,
     };
 
-    private static void ShowAndOpenAndClose(Window w, Expander expander, string name)
+    private static void ShowAndOpenAndClose(Window w, Expander expander, string name, params Button[] inside)
     {
         Looks.ShowOutOfSight(w);
         Looks.Settle(w);
@@ -62,7 +62,9 @@ public sealed partial class DisclosureOneNameTests
         Assert.True(expander.IsExpanded);
         Assert.Equal(ExpandCollapseState.Expanded, provider.ExpandCollapseState);
         Assert.Single(Looks.ControlView(w), p => p.GetName() == name);
-        Assert.Single(Looks.TabStops(w), s => s is DependencyObject d && (ReferenceEquals(d, expander) || expander.IsAncestorOf(d)));
+        List<IInputElement> opened = [.. Looks.TabStops(w).Where(s => s is DependencyObject d && (ReferenceEquals(d, expander) || expander.IsAncestorOf(d)))];
+        Assert.Equal(inside, opened.Skip(1));   // the header, then only the buttons that opened with it
+        Assert.Same(stops.Single(s => s is DependencyObject d && expander.IsAncestorOf(d)), opened[0]);
         provider.Collapse();
         Assert.False(expander.IsExpanded);
         w.Close();

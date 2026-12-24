@@ -95,13 +95,80 @@ public sealed class PjAboutSupportReportTests
             Assert.Contains("Entry 1: Starting sharing for the first time, 2 Dec 2026 10:15 UTC", text, StringComparison.Ordinal);
             Assert.Contains("Step 2 of 2 (Starting sharing): did not work, it took too long, 30.0 s", text, StringComparison.Ordinal);
             Assert.Contains("Made 3 Dec 2026 08:30 UTC", text, StringComparison.Ordinal);
-            Assert.Equal(Visibility.Visible, w.AReportState.Visibility);
+            Assert.Equal((Visibility.Visible, Visibility.Collapsed), (w.AReportState.Visibility, w.AReportAbout.Visibility));   // in the place of the line under the buttons
             Assert.StartsWith("Saved.", w.AReportState.Text, StringComparison.Ordinal);
             Assert.True(w.AReport.IsEnabled);
             w.Close();
         }
         finally { Directory.Delete(dir, recursive: true); }
     });
+
+    /// <summary>The window can be closed while the log is read: nothing is asked, said or given the keyboard then, whether the reading works out or not.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ClosedWhileTheLogIsReadItAsksAndSaysNothing(bool fails) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        string dir = NewFolder();
+        using ManualResetEventSlim reading = new(), closed = new();
+        try
+        {
+            PlaceLog(dir, Log);
+            bool asked = false;
+            PjAbout w = Window(dir, _ => { asked = true; return Path.Combine(dir, "mine.txt"); });
+            w.SharingPart = () =>
+            {
+                reading.Set();
+                Assert.True(closed.Wait(TimeSpan.FromSeconds(30)));
+                return fails ? throw new InvalidOperationException("not to be read") : Sharing;
+            };
+            w.Show();
+            Task saving = w.SaveReportSafelyAsync();
+            Assert.True(Sta.Until(() => reading.IsSet));
+            w.Close();
+            closed.Set();
+            Finish(saving);
+            Assert.False(asked);
+            LeftAlone(w);
+        }
+        finally
+        {
+            closed.Set();
+            Directory.Delete(dir, recursive: true);
+        }
+    });
+
+    /// <summary>Closed while the file is written: the file the person chose is there, and nothing is said into the closed window.</summary>
+    [Fact]
+    public void ClosedWhileTheFileIsWrittenItSaysNothingAndTheFileIsWhole() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        string dir = NewFolder();
+        try
+        {
+            PlaceLog(dir, Log);
+            string target = Path.Combine(dir, "mine.txt");
+            PjAbout? w = null;
+            w = Window(dir, suggested =>
+            {
+                _ = w!.Dispatcher.BeginInvoke(w.Close);   // the window's thread comes to it before it hears that the file is written
+                return target;
+            });
+            w.Show();
+            Finish(w.SaveReportSafelyAsync());
+            Assert.EndsWith(Sharing, File.ReadAllText(target), StringComparison.Ordinal);
+            LeftAlone(w);
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    });
+
+    private static void LeftAlone(PjAbout w)
+    {
+        Assert.Null(PresentationSource.FromVisual(w));   // it is closed
+        Assert.Equal((string.Empty, Visibility.Collapsed), (w.AReportState.Text, w.AReportState.Visibility));
+        Assert.False(w.AReport.IsEnabled);               // as the press left it: neither switched on nor given the keyboard
+    }
 
     [Fact]
     public void TheRecordEndsWithTheSharingProgram() => Sta.Run(() =>
@@ -253,6 +320,7 @@ public sealed class PjAboutSupportReportTests
             w.AReportState.Visibility = Visibility.Visible;
             Finish(w.SaveReportAsync());
             Assert.Equal(Visibility.Collapsed, w.AReportState.Visibility);   // the earlier answer is not left standing beside this one
+            Assert.Equal(Visibility.Visible, w.AReportAbout.Visibility);
             Assert.Empty(Directory.GetFiles(dir, "*.txt"));
             Assert.True(w.AReport.IsEnabled);
             w.Close();
@@ -387,7 +455,7 @@ public sealed class PjAboutSupportReportTests
         try
         {
             Assert.Equal("Report a problem", w.AReportProblem.Content);
-            Assert.Same(w.FindResource("Brand.Style.Button.Link"), w.AReportProblem.Style);   // a link beside the button, which stays the only button of the two
+            Assert.Same(w.AReport.Style, w.AReportProblem.Style);   // a pair
             Assert.Same(w.AReport.Parent, w.AReportProblem.Parent);
             // said on the window before the press, and to a screen reader on the link itself
             Assert.Contains("Reports are public.", w.AReportAbout.Text, StringComparison.Ordinal);

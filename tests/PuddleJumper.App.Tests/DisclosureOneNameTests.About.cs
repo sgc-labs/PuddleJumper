@@ -15,9 +15,9 @@ namespace PuddleJumper.App.Tests;
 public sealed partial class DisclosureOneNameTests
 {
     [Fact]
-    public void LegalAndWhatIsSharedInAboutIsOneButton() => Sta.Run(() =>
+    public void LicenceAndLegalInAboutIsOneButton() => Sta.Run(() =>
     {
         PjAbout w = new(_ => null, Path.GetTempPath(), () => true);
-        ShowAndOpenAndClose(w, w.ASmallPrint, "Legal");
+        ShowAndOpenAndClose(w, w.ASmallPrint, "Licence and legal", w.ALicence, w.ASource, w.ANotices);
     });
 }

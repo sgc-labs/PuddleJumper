@@ -70,7 +70,7 @@ public sealed class PjSafetyAnswersTests
         w.ForStandardAccount();
         Assert.Equal(answers.Select(a => a.Text), w.Answers);
         int legal = w.AAnswers.Children.IndexOf(w.ALegalFaq);
-        Assert.Equal(SafetyAnswers.Legal.Text, System.Windows.Automation.AutomationProperties.GetName((TextBlock)w.AAnswers.Children[legal - 1]));
+        Assert.Equal(SafetyAnswers.Legal.Reply, ((TextBlock)w.AAnswers.Children[legal - 1]).Text);
         w.Close();
     });
 
@@ -106,7 +106,7 @@ public sealed class PjSafetyAnswersTests
     }
 
     [Fact]
-    public void AboutShowsAnswersFoldedWithBoldQuestions() => Sta.Run(() =>
+    public void AboutShowsAnswersFoldedUnderTheirQuestions() => Sta.Run(() =>
     {
         PjAbout w = new(_ => null, Path.GetTempPath(), () => true);
         Assert.Equal(SafetyAnswers.Header, w.ASafe.Header);
@@ -115,24 +115,24 @@ public sealed class PjSafetyAnswersTests
         Assert.False(w.ASafe.IsExpanded);   // closed: About's words on show stay few
         Assert.Equal(SafetyAnswers.All.Select(a => a.Text), w.Answers);
         TextBlock[] lines = [.. w.AAnswers.Children.OfType<TextBlock>()];
-        for (int i = 0; i < lines.Length; i++)
+        Assert.Equal(SafetyAnswers.All.Count * 2, lines.Length);
+        for (int i = 0; i < SafetyAnswers.All.Count; i++)
         {
-            Run[] runs = [.. lines[i].Inlines.OfType<Run>()];
-            Assert.Equal(SafetyAnswers.All[i].Question, runs[0].Text);
-            Assert.Equal(FontWeights.SemiBold, runs[0].FontWeight);
-            Assert.Equal(SafetyAnswers.All[i].Text, string.Concat(runs.Select(r => r.Text)));
+            (TextBlock question, TextBlock answer) = (lines[i * 2], lines[(i * 2) + 1]);
+            Assert.Equal((SafetyAnswers.All[i].Question, SafetyAnswers.All[i].Reply), (question.Text, answer.Text));
+            Assert.Same(w.FindResource("Brand.Style.Text.Subtitle"), question.Style);
+            Assert.Same(w.FindResource("Brand.Style.Text.Secondary"), answer.Style);
+            Assert.Equal(2, Sgc.Shell.Design.Heading.GetLevel(question));   // a screen reader goes from question to question
         }
         // the legal FAQ's button straight under the answer about the law
-        int legal = w.AAnswers.Children.IndexOf(lines[SafetyAnswers.All.ToList().IndexOf(SafetyAnswers.Legal)]);
+        int legal = w.AAnswers.Children.IndexOf(lines[(SafetyAnswers.All.ToList().IndexOf(SafetyAnswers.Legal) * 2) + 1]);
         Assert.Same(w.ALegalFaq, w.AAnswers.Children[legal + 1]);
         Assert.Equal(SafetyAnswers.LegalFaqButton, w.ALegalFaq.Content);
         Assert.Equal(SafetyAnswers.LegalFaqHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.ALegalFaq));
         // it sits above the small print
         StackPanel body = (StackPanel)w.ASafe.Parent;
         Assert.True(body.Children.IndexOf(w.ASafe) < body.Children.IndexOf(w.ASmallPrint));
-        // and above the links to the developers' pages: the question comes before them
         Assert.True(body.Children.IndexOf(w.AWhat) < body.Children.IndexOf(w.ASafe));
-        Assert.True(body.Children.IndexOf(w.ASafe) < body.Children.IndexOf((UIElement)w.ALicence.Parent));
         w.Close();
     });
 

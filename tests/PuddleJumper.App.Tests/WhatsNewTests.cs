@@ -492,14 +492,14 @@ public sealed class WhatsNewTests
             Assert.False(w.ANews.IsExpanded);   // closed: About's words on show stay few
             Assert.Equal(["It says what changed after an update.", "The VersionSeen value. See the decisions."], w.Changes);
             TextBlock line = w.ANewsLines.Children.OfType<TextBlock>().First();
-            Assert.Same(w.FindResource("Brand.Style.Text.Caption"), line.Style);
+            Assert.Same(w.FindResource("Brand.Style.Text.Secondary"), line.Style);
             Run[] runs = [.. line.Inlines.OfType<Run>()];
             Assert.Equal(["It says ", "what changed", " after an update."], runs.Select(r => r.Text));
             Assert.Equal([FontWeights.Normal, FontWeights.SemiBold, FontWeights.Normal], runs.Select(r => r.FontWeight));
-            // under "Is it safe for me?", above the links
+            // under "Is it safe for me?", above the licence
             StackPanel body = (StackPanel)w.ANews.Parent;
             Assert.True(body.Children.IndexOf(w.ASafe) < body.Children.IndexOf(w.ANews));
-            Assert.True(body.Children.IndexOf(w.ANews) < body.Children.IndexOf((UIElement)w.ALicence.Parent));
+            Assert.True(body.Children.IndexOf(w.ANews) < body.Children.IndexOf(w.ASmallPrint));
 
             Assert.Equal("All changes", w.AAllChanges.Content);
             Assert.Equal("Opens the list of every change, in every version, in your browser.", AutomationProperties.GetHelpText(w.AAllChanges));
@@ -517,13 +517,23 @@ public sealed class WhatsNewTests
     });
 
     [Fact]
+    public void AboutShowsTheFirstFourLinesAndAllChangesHasTheRest() => Sta.Run(() =>
+    {
+        PjAbout w = new(_ => null, Path.GetTempPath(), () => true);
+        w.ShowChanges(WhatsNew.For("## [0.9.2] - 2027-01-10\n### Added\n- One.\n- Two.\n- Three.\n- Four.\n- Five.", V("0.9.2")));
+        Assert.Equal(["One.", "Two.", "Three.", "Four."], w.Changes);
+        Assert.Equal("All changes", w.AAllChanges.Content);
+        w.Close();
+    });
+
+    [Fact]
     public void AboutHasWhatTheRunningVersionAdded() => Sta.Run(() =>
     {
         PjAbout w = new(_ => null, Path.GetTempPath(), () => true);
         try
         {
             Assert.Equal(WhatsNew.Running is null ? Visibility.Collapsed : Visibility.Visible, w.ANews.Visibility);
-            Assert.Equal(WhatsNew.Running?.Added.Select(WhatsNew.Spoken) ?? [], w.Changes);
+            Assert.Equal(WhatsNew.Running?.Added.Take(PjAbout.MostNews).Select(WhatsNew.Spoken) ?? [], w.Changes);
         }
         finally
         {

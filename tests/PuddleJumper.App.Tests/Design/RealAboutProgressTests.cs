@@ -41,8 +41,8 @@ public sealed class RealAboutProgressTests
         AboutWindow w = About();
         w.ShowChanges(WhatsNewTests.SampleEntry);   // a version that only fixes things has none, and two words fewer
         int shown = Shown(w);
-        Assert.True(shown <= 48, $"{shown} words on show in the real About window, budget 48");   // 57 until #301; the link "Report a problem" is 3 of them (#308), the closed "What's new" is 2 of them (#266)
-        Assert.True(shown >= 47, $"{shown} words is more than one under the budget of 48: set the budget to the true number");
+        Assert.True(shown <= 45, $"{shown} words on show in the real About window, budget 45");   // "Report a problem" is 3 of them (#308), the closed "What's new" is 2 of them (#266)
+        Assert.True(shown >= 44, $"{shown} words is more than one under the budget of 45: set the budget to the true number");
         Assert.False(w.ANews.IsExpanded || w.ANewsLines.IsVisible);           // there, and closed too
         Assert.False(w.ASmallPrint.IsExpanded);                               // closed until a person opens it
         Assert.False(w.ALegal.IsVisible || w.ASnowflake.IsVisible || w.ANotAffiliated.IsVisible);
@@ -60,14 +60,14 @@ public sealed class RealAboutProgressTests
         AboutWindow w = About();
         AboutMock mock = new();
         Assert.Equal(mock.AWhat.Text, w.AWhat.Text);
-        foreach ((Button real, Button drawn) in new[] { (w.ALicence, mock.ALicence), (w.ASource, mock.ASource), (w.ANotices, mock.ANotices), (w.AReport, mock.AReport), (w.ACheckNew, mock.ACheckNew), (w.AClose, mock.AClose) })
+        foreach ((Button real, Button drawn) in new[] { (w.ALicence, mock.ALicence), (w.ASource, mock.ASource), (w.ANotices, mock.ANotices), (w.AReport, mock.AReport), (w.AReportProblem, mock.AReportProblem), (w.ACheckNew, mock.ACheckNew), (w.AClose, mock.AClose) })
         {
             Assert.Equal(drawn.Content, real.Content);
             Assert.Equal(System.Windows.Automation.AutomationProperties.GetName(drawn), System.Windows.Automation.AutomationProperties.GetName(real));
             Assert.Equal(System.Windows.Automation.AutomationProperties.GetHelpText(drawn), System.Windows.Automation.AutomationProperties.GetHelpText(real));
         }
         Assert.Equal(mock.ASmallPrint.Header, w.ASmallPrint.Header);
-        Assert.Equal("Legal", w.ASmallPrint.Header);
+        Assert.Equal("Licence and legal", w.ASmallPrint.Header);
         // the three paragraphs of the mock-up's small print, word for word, in the real window's
         string[] drawnPrint = [.. ((StackPanel)mock.ASmallPrint.Content).Children.OfType<TextBlock>().Select(t => t.Text)];
         string[] realPrint = [w.ALegal.Text, w.ASnowflake.Text, w.ANotAffiliated.Text];
@@ -77,7 +77,7 @@ public sealed class RealAboutProgressTests
         // and the answers behind "Is it safe for me?", with the legal FAQ's button in the same place
         Assert.Equal(mock.ASafe.Header, w.ASafe.Header);
         Assert.Equal(SafetyAnswers.Header, w.ASafe.Header);
-        Assert.Equal(w.Answers, ((StackPanel)mock.ASafe.Content).Children.OfType<TextBlock>().Select(t => string.Concat(t.Inlines.OfType<System.Windows.Documents.Run>().Select(r => r.Text))));   // a line built from runs has no Text of its own
+        Assert.Equal(w.Answers, mock.AAnswers.Children.OfType<TextBlock>().Select(t => t.Text).Chunk(2).Select(pair => string.Join(' ', pair)));
         Assert.Equal(mock.AAnswers.Children.IndexOf(mock.ALegalFaq), w.AAnswers.Children.IndexOf(w.ALegalFaq));
         Assert.Equal(mock.ALegalFaq.Content, w.ALegalFaq.Content);
         Assert.Equal(System.Windows.Automation.AutomationProperties.GetHelpText(mock.ALegalFaq), System.Windows.Automation.AutomationProperties.GetHelpText(w.ALegalFaq));
@@ -88,9 +88,10 @@ public sealed class RealAboutProgressTests
     public void TheSentenceOnShowIsTheDesignsAndItIsNotTheLongerAccountTheSetupNoticeKeeps() => Sta.Run(() =>
     {
         AboutWindow w = About();
-        Assert.Equal("Lets people whose internet is censored connect through this PC.", w.AWhat.Text);
-        Assert.Equal(AboutWindow.Sentence, w.AWhat.Text);
-        Assert.True(w.AWhat.Text.Split(' ').Length <= 14);
+        Assert.Equal(AboutWindow.Sentence, w.AWhat.Text.Replace('\u00A0', ' '));
+        Assert.EndsWith(" censored connect\u00A0through\u00A0this\u00A0PC.", w.AWhat.Text, StringComparison.Ordinal);   // two lines of about the same length, not one word on the second
+        Assert.Equal("Lets people whose internet is censored connect through this PC.", System.Windows.Automation.AutomationProperties.GetName(w.AWhat));   // heard with plain spaces
+        Assert.True(AboutWindow.Sentence.Split(' ').Length <= 14);
         Assert.DoesNotContain("proxy", w.AWhat.Text, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Stargate", w.AWhat.Text, StringComparison.OrdinalIgnoreCase);
         w.Close();
@@ -319,12 +320,12 @@ public sealed class RealAboutProgressTests
     /// The window as it is drawn for a person, in one set and at one scale (the real theme of high contrast cannot be switched on from a test, so its colours are stood in):
     /// held to the height of a 1366x768 laptop screen with every scroll area at its top, or (<paramref name="whole"/>) as tall as it wants to be, to compare sizes.
     /// </summary>
-    private static RenderTargetBitmap Shot(BrandMode mode, Func<Window> make, Action<Window>? then = null, double scale = 1, bool whole = false) => Take(mode, make, then, scale, whole, bottom: false)!;
+    private static BitmapSource Shot(BrandMode mode, Func<Window> make, Action<Window>? then = null, double scale = 1, bool whole = false) => Take(mode, make, then, scale, whole, bottom: false)!;
 
     /// <summary>The same window held to a laptop screen and scrolled to its end; null when nothing in it scrolls.</summary>
-    private static RenderTargetBitmap? ShotBottom(BrandMode mode, Func<Window> make, Action<Window>? then = null, double scale = 1) => Take(mode, make, then, scale, whole: false, bottom: true);
+    private static BitmapSource? ShotBottom(BrandMode mode, Func<Window> make, Action<Window>? then = null, double scale = 1) => Take(mode, make, then, scale, whole: false, bottom: true);
 
-    private static RenderTargetBitmap? Take(BrandMode mode, Func<Window> make, Action<Window>? then, double scale, bool whole, bool bottom)
+    private static BitmapSource? Take(BrandMode mode, Func<Window> make, Action<Window>? then, double scale, bool whole, bool bottom)
     {
         using IDisposable brand = BrandTheme.Force(mode);
         using IDisposable contrast = Contrast.Force(mode == BrandMode.HighContrast);
@@ -336,10 +337,21 @@ public sealed class RealAboutProgressTests
         then?.Invoke(w);
         Settle(w);
         PictureChecks.AssertOneMainButton(w, $"{w.GetType().Name} {mode}");
-        RenderTargetBitmap? picture = whole ? Scenes.ShotOf(w, scale) : Scenes.LaptopShot(w, scale, bottom);
+        BitmapSource? picture = w is AboutWindow   // it has the family's own title bar, which is part of the window: the whole of it is drawn
+            ? whole ? Looks.Picture(w, scale, Scenes.Backdrop(mode)) : Scenes.LaptopPicture(w, scale, Scenes.Backdrop(mode), bottom)
+            : whole ? Scenes.ShotOf(w, scale) : Scenes.LaptopShot(w, scale, bottom);
         w.Close();
         return picture;
     }
+
+    /// <summary>About's own picture as a cell of a sheet, with no frame drawn round it.</summary>
+    private static Border AboutCell(BitmapSource shot) => new()
+    {
+        Child = new Image { Source = shot, Stretch = Stretch.None, SnapsToDevicePixels = true },
+        Margin = new Thickness(0, 0, 28, 28),
+        VerticalAlignment = VerticalAlignment.Top,
+        HorizontalAlignment = HorizontalAlignment.Left,
+    };
 
     [Theory]
     [MemberData(nameof(Modes))]
@@ -349,9 +361,9 @@ public sealed class RealAboutProgressTests
         Assert.True(Shot(mode, About, w => ((AboutWindow)w).ASafe.IsExpanded = true, whole: true).PixelHeight > Shot(mode, About, whole: true).PixelHeight, "opening the answers makes room for them");
         Scenes.Sheet(mode, "real-about", s =>
         [
-            Scenes.Cell(mode, "About Puddle Jumper", Shot(mode, About, scale: s), hideTitle: true, resize: ResizeMode.NoResize),
-            Scenes.Cell(mode, "About Puddle Jumper", Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s), hideTitle: true, resize: ResizeMode.NoResize),
-            Scenes.Cell(mode, "About Puddle Jumper", Shot(mode, About, w => ((AboutWindow)w).ASafe.IsExpanded = true, s), hideTitle: true, resize: ResizeMode.NoResize),   // the answers, #89
+            AboutCell(Shot(mode, About, scale: s)),
+            AboutCell(Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s)),
+            AboutCell(Shot(mode, About, w => ((AboutWindow)w).ASafe.IsExpanded = true, s)),   // the answers, #89
         ]);
         // the same windows scrolled to their end: what a laptop screen hides below the fold
         Scenes.Sheet(mode, "real-about-bottom", s => AboutBottoms(mode, s));
@@ -364,9 +376,9 @@ public sealed class RealAboutProgressTests
         using IDisposable size = TextScale.Force(225);
         Scenes.Sheet(BrandMode.Light, "real-about-225", s =>
         [
-            Scenes.Cell(BrandMode.Light, "About Puddle Jumper", Shot(BrandMode.Light, About, scale: s), hideTitle: true, resize: ResizeMode.NoResize),
-            Scenes.Cell(BrandMode.Light, "About Puddle Jumper", Shot(BrandMode.Light, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s), hideTitle: true, resize: ResizeMode.NoResize),
-            Scenes.Cell(BrandMode.Light, "About Puddle Jumper", Shot(BrandMode.Light, About, w => ((AboutWindow)w).ASafe.IsExpanded = true, s), hideTitle: true, resize: ResizeMode.NoResize),
+            AboutCell(Shot(BrandMode.Light, About, scale: s)),
+            AboutCell(Shot(BrandMode.Light, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s)),
+            AboutCell(Shot(BrandMode.Light, About, w => ((AboutWindow)w).ASafe.IsExpanded = true, s)),
         ], width: 3600);
         Scenes.Sheet(BrandMode.Light, "real-about-225-bottom", s => AboutBottoms(BrandMode.Light, s), width: 3600);
     });
@@ -377,9 +389,25 @@ public sealed class RealAboutProgressTests
         Action<Window>?[] opens = [null, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, w => ((AboutWindow)w).ASafe.IsExpanded = true];
         foreach (Action<Window>? open in opens)
         {
-            if (ShotBottom(mode, About, open, scale) is { } shot) { yield return Scenes.Cell(mode, "About Puddle Jumper", shot, hideTitle: true, resize: ResizeMode.NoResize); }
+            if (ShotBottom(mode, About, open, scale) is { } shot) { yield return AboutCell(shot); }
         }
     }
+
+    /// <summary>What a press in About came to: a log file saved, a page that did not open, and at large text the second.</summary>
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void AboutAfterAPressIsDrawn(BrandMode mode) => Sta.Run(() =>
+    {
+        static AboutWindow NoBrowser() => new(_ => throw new System.ComponentModel.Win32Exception(1155), Path.GetTempPath(), () => true);
+        static void Press(Window w) => ((AboutWindow)w).OnReportProblem(w, new RoutedEventArgs());
+        Scenes.Sheet(mode, "real-about-after", s =>
+        [
+            AboutCell(Shot(mode, NoBrowser, Press, s)),
+            AboutCell(Shot(mode, About, w => ((AboutWindow)w).ShowReportState(SupportReportFile.Saved), s)),
+        ]);
+        using IDisposable size = TextScale.Force(225);
+        Scenes.Sheet(mode, "real-about-after-225", s => [AboutCell(ShotBottom(mode, NoBrowser, Press, s)!)]);
+    });
 
     /// <summary>
     /// The kept pictures <c>docs\design\dialogs-*.png</c>: the same six cells in the same order as the gallery's mock-up sheet, but each is the
@@ -391,12 +419,12 @@ public sealed class RealAboutProgressTests
     {
         Scenes.Sheet(mode, "dialogs", s =>
         [
-            Scenes.Cell(mode, "About Puddle Jumper", Shot(mode, About, scale: s), hideTitle: true, resize: ResizeMode.NoResize),
+            AboutCell(Shot(mode, About, scale: s)),
             Scenes.Cell(mode, "Puddle Jumper", Shot(mode, () => new ConfirmWindow(PuddleJumper.App.MainWindow.AppName, ConfirmWords.RemoveApp()), scale: s), hideTitle: false, resize: ResizeMode.NoResize),
             Scenes.Cell(mode, "Puddle Jumper", Shot(mode, Working, scale: s), hideTitle: false, resize: ResizeMode.NoResize),
             Scenes.Cell(mode, "Puddle Jumper: Settings are saved", Shot(mode, Done, scale: s), hideTitle: false, resize: ResizeMode.NoResize),
             Scenes.Cell(mode, "Puddle Jumper: Settings were not saved", Shot(mode, () => Failed(), scale: s), hideTitle: false, resize: ResizeMode.NoResize),
-            Scenes.Cell(mode, "About Puddle Jumper", Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s), hideTitle: true, resize: ResizeMode.NoResize),
+            AboutCell(Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s)),
         ]);
     });
 

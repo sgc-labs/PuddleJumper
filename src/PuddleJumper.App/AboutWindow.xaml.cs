@@ -17,8 +17,8 @@ using Sgc.Shell.Design;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// The About window: the mark, name and version, the licence, source and notices, the support report button, and answers to "Is it safe for me?".
-/// The small print (the GPL-3.0 notice, and that it is not the Tor Project's) sits behind a closed disclosure.
+/// The About window: the mark, name and version, the update to a newer version, answers to "Is it safe for me?", what is new, and the buttons for getting help.
+/// The licence, source, notices and small print (the GPL-3.0 notice, and that it is not the Tor Project's) sit behind a closed disclosure.
 /// </summary>
 public partial class AboutWindow : Window
 {
@@ -28,6 +28,9 @@ public partial class AboutWindow : Window
 
     /// <summary>The one line About shows on what Puddle Jumper is. The design caps the window at 59 words (section 10), so the fuller account is behind Learn more in the main window before the first start.</summary>
     internal const string Sentence = "Lets people whose internet is censored connect through this PC.";
+
+    /// <summary>The words of <see cref="Sentence"/> that stay on one line.</summary>
+    private const string LastOfTheSentence = "connect through this PC.";
 
     /// <summary>Whose Snowflake is, and that Puddle Jumper is not the Tor Project's; shown in the small print.</summary>
     internal const string SnowflakeText = "Puddle Jumper uses Snowflake, from the Tor Project, but is not made or endorsed by the Tor Project.";
@@ -41,7 +44,7 @@ public partial class AboutWindow : Window
     /// <summary>GitHub's page of forms for this repository: a problem, or a security problem in private.</summary>
     internal const string ReportOnline = SourceOnline + "/issues/new/choose";
 
-    /// <summary>The line under Save a log file and Report a problem, true of both: the file is only written, and the link only opens a page. A report on GitHub is public.</summary>
+    /// <summary>The line under Save a log file and Report a problem, true of both: the file is only written, and the other button only opens a page. A report on GitHub is public.</summary>
     internal const string ReportLine = "Nothing is sent by itself. Reports are public.";
 
     /// <summary>The notices for other software, opened when the file is not beside the program.</summary>
@@ -78,7 +81,9 @@ public partial class AboutWindow : Window
         News = news;
         BrandWindow.Prepare(this);   // a window with no application look (a test) wears one of its own
         InitializeComponent();
-        BrandWindow.ColourTitleBar(this, hideTitle: true);   // the banner says the name, so the title bar's text is drawn in its own colour (the window keeps its Title)
+        WindowBar.Give(this, PuddleJumperMark.Image, over: BarOver.Band);
+        AOpenNew.Content = UpdatedWhileOpen.Button;
+        AOpenNew.Click += (_, _) => OpenNewVersion();
         _start = start;
         _programDir = programDir;
         _prefersStill = prefersStill;
@@ -86,41 +91,45 @@ public partial class AboutWindow : Window
         _closing = closing.Token;
         _close = closing.Cancel;
         _updateChanged = (_, _) => ShowNewer();
+        UpdateNotice notice = new(News.Update, () => OpenDownloadPage());   // before the window's own handler: its words are the new ones when that is called
+        (_notice, _noticeDone) = (notice, notice.Dispose);
         News.Update.Changed += _updateChanged;
         ShowNewer();   // one found before the window was made is on show from the start
         _motionChanged = OnSystemParameterChanged;
         _tierChanged = (_, _) => RefreshMotion();
         _seen = BrandMotion.WatchSeen(this, UpdateMotion);   // shown or hidden, minimised or restored, the PC locked or disconnected: the mark moves only while someone can see it
         AVersion.Text = "Version " + VersionOf(typeof(AboutWindow).Assembly);
-        AWhat.Text = Sentence;
+        AWhat.Text = Sentence.Replace(LastOfTheSentence, LastOfTheSentence.Replace(' ', '\u00A0'), StringComparison.Ordinal);   // the line breaks before it, not one word from the end
+        AutomationProperties.SetName(AWhat, Sentence);
         AReportAbout.Text = ReportLine;
         ALegal.Text = LegalText;
         ASnowflake.Text = SnowflakeText;
         AddAnswers(SafetyAnswers.All);
         ShowChanges(WhatsNew.Running);
         ScrollAccess.FitToScreen(this);
+        ABehind.Follow(AScroll, ABanner);
         ScrollAccess.KeyboardReachable(AScroll, "About Puddle Jumper, scrolling text");
         SetMark();
     }
 
-    /// <summary>Fills "Is it safe for me?" with one line per answer, the question in bold, and puts the legal FAQ button right under the answer about the law.</summary>
+    /// <summary>Fills "Is it safe for me?": each question a heading with its answer under it, and the legal FAQ button right under the answer about the law.</summary>
     private void AddAnswers(IReadOnlyList<SafetyAnswers.Answer> answers)
     {
         AAnswers.Children.Clear();
-        bool first = true;
         foreach (SafetyAnswers.Answer answer in answers)
         {
-            TextBlock line = DialogLook.Line(this, "Brand.Style.Text.Caption", string.Empty, top: first ? 0 : 8);
-            line.Inlines.Add(new System.Windows.Documents.Run(answer.Question) { FontWeight = FontWeights.SemiBold });
-            line.Inlines.Add(new System.Windows.Documents.Run(" " + answer.Reply));
-            AutomationProperties.SetName(line, answer.Text);   // a line built from runs has no Text of its own: a screen reader is given the whole line as its name
-            _ = AAnswers.Children.Add(line);
+            TextBlock question = DialogLook.Line(this, "Brand.Style.Text.Subtitle", answer.Question, top: AAnswers.Children.Count == 0 ? 4 : 12);
+            Heading.SetLevel(question, 2);
+            _ = AAnswers.Children.Add(question);
+            _ = AAnswers.Children.Add(DialogLook.Line(this, "Brand.Style.Text.Secondary", answer.Reply, top: 2));
             if (answer == SafetyAnswers.Legal) { _ = AAnswers.Children.Add(ALegalFaq); }
-            first = false;
         }
     }
 
-    /// <summary>Fills "What's new" with the lines of <paramref name="entry"/>, the file's bold kept. Hidden when there is none (a build of its own, or a version that added nothing).</summary>
+    /// <summary>The most lines "What's new" shows: the rest are behind All changes.</summary>
+    internal const int MostNews = 4;
+
+    /// <summary>Fills "What's new" with the first lines of <paramref name="entry"/>, the file's bold kept. Hidden when there is none (a build of its own, or a version that added nothing).</summary>
     internal void ShowChanges(WhatsNew? entry)
     {
         ANewsLines.Children.Clear();
@@ -128,9 +137,9 @@ public partial class AboutWindow : Window
         if (entry is null) { return; }
         ANews.Header = WhatsNew.Title;
         AutomationProperties.SetName(ANews, WhatsNew.Title);
-        foreach (string text in entry.Added)
+        foreach (string text in entry.Added.Take(MostNews))
         {
-            TextBlock line = DialogLook.Line(this, "Brand.Style.Text.Caption", string.Empty, top: ANewsLines.Children.Count == 0 ? 0 : 8);
+            TextBlock line = DialogLook.Line(this, "Brand.Style.Text.Secondary", string.Empty, top: ANewsLines.Children.Count == 0 ? 4 : 8);
             foreach ((string words, bool bold) in WhatsNew.Spans(text))
             {
                 line.Inlines.Add(new System.Windows.Documents.Run(words) { FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal });
@@ -162,8 +171,8 @@ public partial class AboutWindow : Window
     /// <summary>Makes the answers the ones a standard account gets (<see cref="SafetyAnswers.ForStandardAccount"/>).</summary>
     internal void ForStandardAccount() => AddAnswers(SafetyAnswers.ForStandardAccount);
 
-    /// <summary>The lines behind "Is it safe for me?", top to bottom, each as a screen reader is given it (the button under the answer about the law left out).</summary>
-    internal IReadOnlyList<string> Answers => [.. AAnswers.Children.OfType<TextBlock>().Select(AutomationProperties.GetName)];
+    /// <summary>The questions behind "Is it safe for me?", each with its answer, top to bottom.</summary>
+    internal IReadOnlyList<string> Answers => [.. AAnswers.Children.OfType<TextBlock>().Select(t => t.Text).Chunk(2).Select(pair => string.Join(' ', pair))];
 
     /// <summary>The mark now shown, moving or still.</summary>
     internal PuddleJumperMark? Mark { get; private set; }
@@ -171,11 +180,11 @@ public partial class AboutWindow : Window
     /// <summary>True while the window listens for Windows' animation settings changing: from shown until closed.</summary>
     internal bool IsWatchingMotionSettings => _watching;
 
-    /// <summary>Redraws the mark only when the animation settings now want the other kind, so a moving mark does not restart its cycle.</summary>
+    /// <summary>Redraws the mark only when it would then look different, so a moving mark does not restart its cycle: in high contrast it is still whatever the animation settings say.</summary>
     internal void RefreshMotion()
     {
         if (!_watching || Mark is null) { return; }
-        if (_prefersStill() != Mark.IsStill) { SetMark(); }
+        if ((_markHigh || _prefersStill()) != Mark.IsStill) { SetMark(); }
     }
 
     /// <inheritdoc />
@@ -201,6 +210,7 @@ public partial class AboutWindow : Window
         _seen = null;
         _close();                                     // a check still asking is let go: nothing is said into a closed window
         News.Update.Changed -= _updateChanged;        // the news outlives the window: it lets go of it
+        _noticeDone();
         Mark?.Stop();                                 // nothing keeps animating once it is closed
         Mark = null;
         AMark.Child = null;
@@ -217,11 +227,10 @@ public partial class AboutWindow : Window
         UpdateMotion();
     }
 
-    /// <summary>High contrast went on or off while the window is open: the title bar and the mark are drawn again, in one colour or in its own.</summary>
+    /// <summary>High contrast went on or off while the window is open: the mark is drawn again, in one colour or in its own.</summary>
     private void RedrawMark()
     {
         if (!_watching || Contrast.IsHigh == _markHigh) { return; }   // not when nothing changed: a moving mark does not start its cycle again
-        BrandWindow.ColourTitleBar(this, hideTitle: true);            // high contrast gets Windows' own title bar, and the brand's comes back with it
         SetMark();
     }
 
@@ -260,14 +269,32 @@ public partial class AboutWindow : Window
         try
         {
             using Process? _ = _start(info);
-            AProblemRow.Visibility = AProblem.Visibility = Visibility.Collapsed;
+            ShowResult(null);
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException)
         {
-            AProblemRow.Visibility = AProblem.Visibility = Visibility.Visible;   // shown before it is said: a hidden line is not in what a screen reader sees
-            // The address starts its own line, so it never breaks right after "https://".
-            LiveRegion.Say(AProblem, "It could not be opened here. You can find it at\n" + online, always: true);   // again, if it happens again
+            ShowResult(AProblem);   // shown before it is said: a hidden line is not in what a screen reader sees
+            LiveRegion.Say(AProblem, DidNotOpenText + "\n" + online, always: true);   // again, if it happens again. The address starts its own line, so it never breaks right after its two slashes
+            InView(AProblemRow);
         }
+    }
+
+    /// <summary>Said when a page or file did not open, with its address on a line of its own under it.</summary>
+    internal const string DidNotOpenText = "The page did not open. Try again, or go to";
+
+    /// <summary>Puts what a press came to in the place of the line under the two buttons for getting help, or brings that line back. Only one of them is ever on show.</summary>
+    private void ShowResult(FrameworkElement? result)
+    {
+        AReportState.Visibility = result == AReportState ? Visibility.Visible : Visibility.Collapsed;
+        AProblemRow.Visibility = AProblem.Visibility = result == AProblem ? Visibility.Visible : Visibility.Collapsed;
+        AReportAbout.Visibility = result is null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Scrolls a result into view: the button may be in view while the line under it is not, or, for a link further up, neither.</summary>
+    private static void InView(FrameworkElement result)
+    {
+        result.UpdateLayout();
+        result.BringIntoView();
     }
 
     /// <summary>Asks the person where to save the report, offering a name; the path chosen, or null when they cancel. The real one is Windows' own save box.</summary>
@@ -300,23 +327,24 @@ public partial class AboutWindow : Window
         try { await SaveReportAsync(); }
         catch (Exception)
         {
-            ShowReportState(SupportReportFile.NotSaved);   // never an unhandled error from a button
+            if (!_closing.IsCancellationRequested) { ShowReportState(SupportReportFile.NotSaved); }   // never an unhandled error from a button
         }
     }
 
     /// <summary>
     /// Saves the support report where the person chooses. Reads the log and writes the file off the UI thread,
-    /// and asks nothing when there is nothing to report.
+    /// and asks nothing when there is nothing to report. Closed meanwhile, the window asks and says nothing more; a file the person chose is still written.
     /// </summary>
     internal async Task SaveReportAsync()
     {
         AReport.IsEnabled = false;   // not twice at once
-        AReportState.Visibility = Visibility.Collapsed;   // what the last press came to is not left up beside the next
+        ShowResult(null);   // what the last press came to is not left up beside the next
         try
         {
             string version = VersionOf(typeof(AboutWindow).Assembly);
             DateTime now = UtcNow();
             string? report = await Task.Run(() => SupportReportFile.Make(_programDir, version, now, LogsAreOff, LogCheck, SharingPart));
+            if (_closing.IsCancellationRequested) { return; }
             if (report is null)
             {
                 ShowReportState(SupportReportFile.NothingBecauseOff);
@@ -324,12 +352,16 @@ public partial class AboutWindow : Window
             }
             string? path = (ChooseFile ?? ChooseWithSaveBox)(SupportReportFile.SuggestedName);
             if (path is null) { return; }   // they cancelled: nothing to say
-            ShowReportState(await Task.Run(() => SupportReportFile.Write(path, report)));
+            string cameTo = await Task.Run(() => SupportReportFile.Write(path, report));
+            if (!_closing.IsCancellationRequested) { ShowReportState(cameTo); }
         }
         finally
         {
-            AReport.IsEnabled = true;
-            _ = AReport.Focus();   // keyboard focus stays on the button that was pressed
+            if (!_closing.IsCancellationRequested)
+            {
+                AReport.IsEnabled = true;
+                _ = AReport.Focus();   // keyboard focus stays on the button that was pressed
+            }
         }
     }
 
@@ -360,12 +392,13 @@ public partial class AboutWindow : Window
         InitialDirectory = SupportReportFile.StartFolder(documents),
     };
 
-    private void ShowReportState(string sentence)
+    internal void ShowReportState(string sentence)
     {
         // Show it before saying it: a screen reader skips a collapsed block, and WPF raises no
         // live-region change for a Text change by itself. Always, since the same sentence can repeat.
-        AReportState.Visibility = Visibility.Visible;
+        ShowResult(AReportState);
         LiveRegion.Say(AReportState, sentence, always: true);
+        InView(AReportState);
     }
 
     /// <summary>Shown while About checks for a newer version.</summary>
@@ -378,9 +411,6 @@ public partial class AboutWindow : Window
 
     /// <summary>Said by a copy whose own version was withdrawn, when nothing newer is out.</summary>
     internal const string WithdrawnText = "This version was withdrawn.";
-
-    /// <summary>Said by an older copy that still runs after another account updated the app.</summary>
-    internal const string OpenAgainText = "The newest version is installed. Quit Puddle Jumper, then open it again.";
 
     /// <summary>The app's news of a newer version, shared with the main window and the tray; its own when About is opened by itself (a test).</summary>
     internal ReleaseNews News { get; }
@@ -396,29 +426,59 @@ public partial class AboutWindow : Window
     /// <summary>Whether the button for the newer version only opens the download page: this copy cannot update itself, or the setup could not be started.</summary>
     private bool OnlyThePage => News.Update.Step is UpdateStep.PageOnly or UpdateStep.NotStarted;
 
+    /// <summary>What a screen reader says the button does when it opens the download page.</summary>
+    internal const string GetVersionHelp = "Opens the download page in your browser.";
+
+    /// <summary>What a screen reader says of the button that updates: a newer version is out, and what comes after the press.</summary>
+    internal static string UpdateHelp(ReleaseVersion newer) => $"Version {newer} is out. Windows asks for your permission.";
+
+    private readonly INotice _notice;   // the update in words, the same as the main window's
+    private readonly Action _noticeDone;
+    private string? _toldOfUpdate;           // what was last said of it under the button; null when the line there is not of the update
+
     /// <summary>
-    /// Replaces the check button with the one for the newer version, and back when there is none any more. Keyboard focus on the check moves with it,
-    /// so a screen reader reads the new button. The main window announces finds by the timed check.
+    /// Replaces the check button with the one for the newer version, and back when there is none any more, with how far the update is under it. Keyboard focus on
+    /// the check moves with it, so a screen reader reads the new button. The main window announces finds by the timed check.
     /// </summary>
     private void ShowNewer()
     {
-        if (News.Update.Step == UpdateStep.None || News.Update.Version is not { } newer)
+        UpdateStep step = News.Update.Step;
+        ReleaseVersion? newer = step == UpdateStep.None ? null : News.Update.Version;
+        bool wasOnCheck = ACheckNew.IsKeyboardFocused || AOpenPage.IsKeyboardFocused || AOpenNew.IsKeyboardFocused, wasOnGet = AGetNew.IsKeyboardFocused;
+        if (newer is not null)
         {
-            bool wasOnGet = AGetNew.IsKeyboardFocused;
-            ACheckNew.Visibility = Visibility.Visible;
-            AGetNew.Visibility = Visibility.Collapsed;
-            if (wasOnGet) { _ = ACheckNew.Focus(); }
+            AGetNew.Content = OnlyThePage ? GetVersionText(newer) : UpdateText(newer);
+            AutomationProperties.SetHelpText(AGetNew, OnlyThePage ? GetVersionHelp : UpdateHelp(newer));
+            AOpenPage.Visibility = AOpenNew.Visibility = Visibility.Collapsed;
+        }
+        AGetNew.IsEnabled = step is not (UpdateStep.Downloading or UpdateStep.SetupStarting or UpdateStep.SetupOpen);   // on its way already
+        (newer is null ? ACheckNew : AGetNew).Visibility = Visibility.Visible;   // shown before it takes the focus, so it can
+        (newer is null ? AGetNew : ACheckNew).Visibility = Visibility.Collapsed;
+        // one blue button in the window: the update while it can be pressed, else Close, which Enter presses in either case
+        AClose.SetResourceReference(StyleProperty, newer is not null && AGetNew.IsEnabled ? "Brand.Style.Button.Secondary" : "Brand.Style.Button.Primary");
+        ShowProgress(step);
+        if (newer is null) { if (wasOnGet) { _ = ACheckNew.Focus(); } }
+        else if (wasOnCheck) { _ = AGetNew.Focus(); }
+        else if (wasOnGet && !AGetNew.IsEnabled) { _ = AClose.Focus(); }
+    }
+
+    /// <summary>How far the update is, under its button; nothing while it only waits for the press. A screen reader hears each step once, and no percentages.</summary>
+    private void ShowProgress(UpdateStep step)
+    {
+        NoticeWords? words = step is UpdateStep.None or UpdateStep.Found or UpdateStep.PageOnly ? null : _notice.Words;
+        if (words is null)
+        {
+            if (_toldOfUpdate is not null || step != UpdateStep.None) { ANewState.Visibility = ANewRow.Visibility = Visibility.Collapsed; }   // a check's own answer stays
+            _toldOfUpdate = null;
             return;
         }
-        bool wasOnCheck = ACheckNew.IsKeyboardFocused || AOpenPage.IsKeyboardFocused;
-        AGetNew.Content = OnlyThePage ? GetVersionText(newer) : UpdateText(newer);
-        AutomationProperties.SetHelpText(AGetNew, OnlyThePage ? MainWindow.DownloadPageHelp : string.Empty);
-        AGetNew.IsEnabled = News.Update.Step is not (UpdateStep.Downloading or UpdateStep.SetupStarting or UpdateStep.SetupOpen);   // on its way already: the main window's line says how far
-        AGetNew.Visibility = Visibility.Visible;   // shown before it takes the focus, so it can
-        ACheckNew.Visibility = Visibility.Collapsed;
-        ANewState.Visibility = ANewRow.Visibility = AOpenPage.Visibility = Visibility.Collapsed;
-        if (wasOnCheck) { _ = AGetNew.Focus(); }
+        if (words.News == _toldOfUpdate) { ANewState.Text = words.Text; return; }   // only the number is another
+        _toldOfUpdate = words.News;
+        ShowNewState(words.Text, step is UpdateStep.Stopped or UpdateStep.FailedCheck or UpdateStep.NoSpace or UpdateStep.NotStarted ? SummaryLevel.Problem : null);
     }
+
+    /// <summary>Opens the installed copy and ends this one, when an installer replaced the app while it was open. Tests replace it.</summary>
+    internal Action OpenNewVersion { get; set; } = UpdatedWhileOpen.OpenNew;
 
     /// <summary>Opens the fixed download page; the main window's own when it opens About.</summary>
     internal Action OpenDownloadPage { get; init; } = MainWindow.OpenTheDownloadPage;
@@ -436,8 +496,8 @@ public partial class AboutWindow : Window
     {
         if (!ACheckNew.IsEnabled) { return; }
         ACheckNew.IsEnabled = false;   // not twice at once
-        AOpenPage.Visibility = Visibility.Collapsed;
-        ShowNewState(CheckingText, SummaryLevel.Paused);
+        AOpenPage.Visibility = AOpenNew.Visibility = Visibility.Collapsed;
+        ShowNewState(CheckingText, null);
         string said;
         try
         {
@@ -446,7 +506,7 @@ public partial class AboutWindow : Window
             said = answer switch   // "newest" only when that is known; a newer one is shown below
             {
                 UpdateAnswer.UpToDate => NewestText,
-                UpdateAnswer.OpenAgain => OpenAgainText,
+                UpdateAnswer.OpenAgain => UpdatedWhileOpen.Sentence,
                 UpdateAnswer.Withdrawn => WithdrawnText,
                 _ => CouldNotCheckText,
             };
@@ -460,41 +520,41 @@ public partial class AboutWindow : Window
         if (News.Update.Step != UpdateStep.None)
         {
             ShowNewer();
-            FocusUnlessMoved(AGetNew);   // the pressed button is gone, so the keyboard goes to the one in its place, which says the newer version
+            if (!FocusUnlessMoved(AGetNew)) { LiveRegion.Announce(AGetNew); }   // the pressed button is gone, so the keyboard goes to the one in its place, which says the newer version; a person who moved on is told
             return;
         }
-        FocusUnlessMoved(ACheckNew);   // keyboard focus stays on the button that was pressed
-        ShowNewState(said, said == NewestText ? SummaryLevel.Good : SummaryLevel.Warning);
+        bool openNew = said == UpdatedWhileOpen.Sentence;
+        AOpenNew.Visibility = openNew ? Visibility.Visible : Visibility.Collapsed;   // before it takes the focus, so it can
+        _ = FocusUnlessMoved(openNew ? AOpenNew : ACheckNew);   // keyboard focus stays on the button that was pressed, or goes to the one the answer asks for
+        ShowNewState(said, said switch { NewestText => SummaryLevel.Good, UpdatedWhileOpen.Sentence => SummaryLevel.Warning, _ => SummaryLevel.Problem });
         AOpenPage.Visibility = said is CouldNotCheckText or WithdrawnText ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>
     /// Puts the keyboard on <paramref name="to"/>, unless the person moved it to something else in the window while it asked (which can take ten seconds). Where
-    /// About scrolls, Windows moves it from the pressed button, which is off while it asks, to the scrolling area: that is not the person's doing.
+    /// About scrolls, Windows moves it from the pressed button, which is off while it asks, to the scrolling area: that is not the person's doing. False when they moved it.
     /// </summary>
-    private void FocusUnlessMoved(Button to)
+    private bool FocusUnlessMoved(Button to)
     {
-        if (FocusManager.GetFocusedElement(this) is UIElement { IsEnabled: true, IsVisible: true } now && now != this && now != ACheckNew && now != AScroll) { return; }
+        if (FocusManager.GetFocusedElement(this) is UIElement { IsEnabled: true, IsVisible: true } now && now != this && now != ACheckNew && now != AScroll) { return now == to; }
         _ = to.Focus();
+        return true;
     }
 
-    /// <summary>Says what the check is doing or came to, with a shape beside the words: a ring while it asks, a disc for "newest", a triangle for "could not check".</summary>
-    private void ShowNewState(string sentence, SummaryLevel level)
+    /// <summary>Says what the check or the update is doing or came to. A shape goes with what went well or wrong, none with what is still going on.</summary>
+    private void ShowNewState(string sentence, SummaryLevel? level)
     {
-        ANewMark.Level = level;
+        if (level is { } shape) { ANewMark.Level = shape; }
+        ANewMark.Visibility = level is null ? Visibility.Collapsed : Visibility.Visible;
         ANewState.Visibility = ANewRow.Visibility = Visibility.Visible;
         LiveRegion.Say(ANewState, sentence, always: true);   // again, if the same answer comes again on the next press
     }
 
-    /// <summary>
-    /// The button for the newer version. The update is shown by the main window's line, so About closes and leaves it to that; a copy that cannot
-    /// update itself opens the download page instead, and About stays.
-    /// </summary>
+    /// <summary>The button for the newer version: starts the update, whose steps are then said under it, or opens the download page for a copy that cannot update itself.</summary>
     private void OnGetNew(object sender, RoutedEventArgs e)
     {
         if (OnlyThePage) { OpenDownloadPage(); return; }
         AppUpdate update = News.Update;
-        Close();
         _ = update.Step switch
         {
             UpdateStep.Ready => update.InstallAsync(),

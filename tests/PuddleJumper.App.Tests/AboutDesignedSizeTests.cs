@@ -17,11 +17,8 @@ namespace PuddleJumper.App.Tests;
 [Collection("TextScale")]   // the text size is process-wide: these draw at 100%, so never beside a test that sets another size
 public sealed class AboutDesignedSizeTests(ITestOutputHelper output)
 {
-    /// <summary>The usable height of a 1366x768 screen at 100%: what the taskbar leaves.</summary>
-    private const double LaptopHeight = 720;
-
-    /// <summary>Room kept for Windows' frame, which differs between PCs, as in <see cref="MainWindowDesignedSizeTests"/>: 41.3 and 43 have been met, in high contrast.</summary>
-    private const double TallestFrame = 44;
+    /// <summary>The most a window of the family is high: 92% of the 720 a 1366x768 screen has at 100% (DESIGN_SYSTEM.md section 5). Its own title bar is in it.</summary>
+    private const double Tallest = 662;
 
     public static TheoryData<BrandMode> Modes => new() { BrandMode.Light, BrandMode.Dark, BrandMode.HighContrast };
 
@@ -40,9 +37,9 @@ public sealed class AboutDesignedSizeTests(ITestOutputHelper output)
             Assert.True(w.ANews.IsVisible && w.ASmallPrint.IsVisible && w.AReportAbout.IsVisible, "a part of About is not shown");
             Assert.False(w.ASafe.IsExpanded || w.ANews.IsExpanded || w.ASmallPrint.IsExpanded);
             Assert.True(w.AScroll.ScrollableHeight < 0.01, $"{w.AScroll.ScrollableHeight} out of view on a screen with room for all of it");
-            double inside = ((FrameworkElement)w.Content).ActualHeight, room = LaptopHeight - TallestFrame;
-            output.WriteLine($"About, {mode}: {w.AScroll.ExtentHeight:0.##} of content, {inside:0.##} with the footer, in a window {w.ActualHeight:0.##} tall; {room - inside:0.##} to spare");
-            Assert.True(inside <= room, $"About, {mode}: {inside:0.##} tall inside its frame, {room} at most: on a small laptop it would scroll");
+            output.WriteLine($"About, {mode}: {w.AScroll.ExtentHeight:0.##} of content in a window {w.ActualWidth:0.##} by {w.ActualHeight:0.##}; {Tallest - w.ActualHeight:0.##} to spare");
+            Assert.True(w.ActualHeight <= Tallest, $"About, {mode}: {w.ActualHeight:0.##} tall, {Tallest} at most: on a small laptop it would scroll");
+            Assert.Equal(420, w.ActualWidth, 1.0);
         }
         finally { w.Close(); }
     });

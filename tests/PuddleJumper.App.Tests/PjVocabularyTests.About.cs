@@ -40,6 +40,7 @@ public sealed partial class PjVocabularyTests
     {
         yield return AboutWindow.SnowflakeText;
         yield return AboutWindow.Sentence;
+        yield return AboutWindow.DidNotOpenText;
         foreach (SafetyAnswers.Answer answer in SafetyAnswers.All.Concat(SafetyAnswers.ForStandardAccount)) { yield return answer.Text; }
     }
 }

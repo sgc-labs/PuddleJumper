@@ -182,7 +182,7 @@ public sealed class PjProseNamesTests
         {
             PuddleJumper.App.SupportReportFile.ButtonLabel, "Save", "Close", "Settings", "About", "Licence", "Source code", "Other software", "Learn more",
             "Start sharing", "Stop sharing", "Open the new version", "Keep logs", "Delete logs",
-            "Remove Puddle Jumper", "Keep it", "Legal",
+            "Remove Puddle Jumper", "Keep it", "Licence and legal",
             "Add the list of countries", "Update the list of countries", "About Puddle Jumper", "Close Puddle Jumper", "Open Puddle Jumper",
             "Limit people at once", "Spread it across the month", "Pause on battery", "Countries", "Privacy",
         })
@@ -203,7 +203,7 @@ public sealed class PjProseNamesTests
         {
             PuddleJumper.App.SupportReportFile.ButtonLabel, "Save", "Close", "Settings", "About", "Licence", "Source code", "Other software", "Learn more",
             "Start sharing", "Stop sharing", "Open the new version", "Keep logs", "Delete logs",
-            "Remove Puddle Jumper", "Keep it", "Legal", "Fix it",
+            "Remove Puddle Jumper", "Keep it", "Licence and legal", "Fix it",
             "Add the list of countries", "Update the list of countries", "About Puddle Jumper", "Close Puddle Jumper", "Open Puddle Jumper",
             "Limit people at once", "Spread it across the month", "Pause on battery", "Limit data each month", "Limit speed",
         })

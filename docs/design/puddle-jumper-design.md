@@ -289,13 +289,14 @@ There is no Details button. The log file (About, Save a log file) holds what the
 
 ### 11.5 About
 
-The banner, with one sentence under it. The buttons are **Check for a newer version**, **Licence**, **Source code**, **Other software** and **Save a log file**, with the link **Report a problem** beside it. One line under those two says that nothing is sent by itself and that reports are public. Closed, all of it fits a 1366x768 screen with no scroll bar (`AboutDesignedSizeTests`). Behind closed headings are **Is it safe for me?**, **What's new** and **Legal**.
+The banner, one sentence, then two groups. The first is what opens and closes: **Is it safe for me?**, **What's new** and **Licence and legal**. The second is getting help, a pair of buttons with one line under them that says that nothing is sent by itself and that reports are public. What a press came to stands in that line's place and is scrolled into view. The buttons are **Check for a newer version**, **Save a log file**, **Report a problem** and **Close**. Closed, all of it fits a 1366x768 screen with no scroll bar (`AboutDesignedSizeTests`). With something open there is one, and the banner's dark colour goes on behind it to the window's edge.
 
 - **Is it safe for me?** has the seven questions a beginner asks before sharing. The README has the same answers, word for word. It is in About because that is the one window a person can open both before the first start and after.
+- **Links and buttons.** Every way out of a part that opens is a link (`Brand.Style.Button.Link`): the FAQ, all changes, the licence, the source, other software.
 - **No legal advice.** The answer about the law points to the Tor Project's copy of the EFF's FAQ and says what it covers.
-- **What's new** has the lines the changelog lists as added in the running version, and **All changes**, a link to the whole changelog. It is not there when nothing was added.
-- **Legal** has the copyright and no-warranty line, that Puddle Jumper uses Snowflake and is not made or endorsed by the Tor Project, and the trademark line. Here, and where its program is missing or blocked, are the only places the app names Snowflake, apart from the changelog's own lines (`PjVocabularyTests`).
-- **Check for a newer version** asks even when the timed check is off, since the person asked. When it finds one, **Update to** and the version takes its place; when it could not check it says so and offers the download page.
+- **What's new** has the first four lines the changelog lists as added in the running version, and **All changes**, a link to the whole changelog. It is not there when nothing was added.
+- **Licence and legal** has the links **Licence**, **Source code** and **Other software**, then the copyright and no-warranty line, that Puddle Jumper uses Snowflake and is not made or endorsed by the Tor Project, and the trademark line. Here, and where its program is missing or blocked, are the only places the app names Snowflake, apart from the changelog's own lines (`PjVocabularyTests`).
+- **Check for a newer version** asks even when the timed check is off, since the person asked. When it finds one, **Update to** and the version takes its place as the window's one blue button, and Close is a plain one; Enter still closes. A press starts the update, About stays open and says each step under the button. A copy that cannot update itself has **Get newer version** in its place, which opens the download page. When it could not check it says so and offers that page. When the app was updated while it was open, it says so with **Open the new version**.
 
 ### 11.6 Questions
 

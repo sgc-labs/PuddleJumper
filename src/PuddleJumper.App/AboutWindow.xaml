@@ -4,21 +4,33 @@
         xmlns:shell="clr-namespace:Sgc.Shell;assembly=Sgc.Shell"
         xmlns:d="clr-namespace:Sgc.Shell.Design;assembly=Sgc.Shell"
         xmlns:app="clr-namespace:PuddleJumper.App"
-        Title="About Puddle Jumper" Width="440" SizeToContent="Height" MinHeight="260"
+        Title="About Puddle Jumper" Width="420" SizeToContent="Height" MinHeight="260" shell:TextScale.Column="True"
         Style="{DynamicResource Brand.Style.Window}"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize" shell:Placement.Remembers="about"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanMinimize" shell:Placement.Remembers="about" shell:WindowSnap.Snaps="True"
         FocusManager.FocusedElement="{Binding ElementName=AClose}">
-    <!-- About (docs\design\puddle-jumper-design.md section 11.5): the banner with the moving mark, name and version, one sentence,
-         three links, the troubleshooting record and the small print behind a disclosure. The content scrolls; Close stays in view.
-         Enter and Esc both press Close. Styles are dynamic resources; BrandWindow.Prepare supplies them when a test builds the window without App.xaml. -->
+    <!-- About (docs\design\puddle-jumper-design.md section 11.5): the family's title bar, the band with the moving mark, name and version, one sentence, then two groups:
+         what opens and closes, and the two buttons for getting help with what came of them. The content scrolls; Close stays in view.
+         Enter and Esc both press Close, also while the button for a newer version is the blue one. Styles are dynamic resources; BrandWindow.Prepare supplies them when a test builds the window without App.xaml. -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
+        <!-- the banner's colour goes on behind the scroll bar, to the window's edge -->
+        <shell:ScrolledBand x:Name="ABehind" Grid.Row="0" Fill="{DynamicResource Brand.Header}" />
         <ScrollViewer x:Name="AScroll" Style="{DynamicResource Brand.Style.ScrollViewer}" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <!-- the 12 px scroll bar stands over the empty right margin instead of taking its width, so nothing moves sideways when a part is opened -->
             <StackPanel>
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ComputedVerticalScrollBarVisibility, ElementName=AScroll}" Value="Visible">
+                                <Setter Property="Margin" Value="0,0,-12,0" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
                 <!-- The mark is the app's own, and it moves (in code, PuddleJumperMark) unless Windows asks for stillness. -->
                 <d:BrandHeader x:Name="ABanner" Style="{DynamicResource Brand.Style.Banner}" Title="Puddle Jumper">
                     <d:BrandHeader.Mark>
@@ -30,10 +42,16 @@
                     <d:BrandHeader.Actions>
                         <StackPanel>
                             <TextBlock x:Name="AVersion" TextAlignment="Center" TextWrapping="Wrap" />
-                            <Button x:Name="ACheckNew" Content="Check for a newer version" Style="{DynamicResource Brand.Style.Button.Header.Edged}" HorizontalAlignment="Center" Margin="0,12,0,0" Click="OnCheckNew"
+                            <Button x:Name="ACheckNew" Content="Check for a newer version" Style="{DynamicResource Brand.Style.Button.Header.Edged}" HorizontalAlignment="Center" Margin="0,8,0,0" Click="OnCheckNew"
                                     AutomationProperties.HelpText="Asks GitHub, which sees your internet address." />
-                            <Button x:Name="AGetNew" Style="{DynamicResource Brand.Style.Button.Header.Edged}" HorizontalAlignment="Center" Margin="0,12,0,0" Click="OnGetNew" Visibility="Collapsed" />
-                            <!-- What the check came to: a shape and the words, so it is never said by colour alone. The row, and with it the words, shows only once a check has answered. -->
+                            <Button x:Name="AGetNew" Style="{DynamicResource Brand.Style.Button.Header.Primary}" HorizontalAlignment="Center" Margin="0,8,0,0" Click="OnGetNew" Visibility="Collapsed"
+                                    AutomationProperties.LiveSetting="Polite" />
+                            <!-- Only after a check that could not be made: the page has every version, and the person can look there. -->
+                            <Button x:Name="AOpenPage" Content="Open the download page" Style="{DynamicResource Brand.Style.Button.Header.Edged}" HorizontalAlignment="Center" Margin="0,8,0,0" Click="OnOpenPage"
+                                    AutomationProperties.HelpText="Opens the download page in your browser." Visibility="Collapsed" />
+                            <!-- Only when an installer replaced the app while it was open: the copy that is installed opens and this one ends. Its words are the app's own for it (UpdatedWhileOpen). -->
+                            <Button x:Name="AOpenNew" Style="{DynamicResource Brand.Style.Button.Header.Edged}" HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed" />
+                            <!-- What the check came to, or how far the update is: the words, and a shape where it went well or wrong, so it is never said by colour alone. -->
                             <Grid x:Name="ANewRow" HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
@@ -43,61 +61,69 @@
                                 <TextBlock x:Name="ANewState" Grid.Column="1" TextAlignment="Center" TextWrapping="Wrap"
                                            AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
                             </Grid>
-                            <!-- Only after a check that could not be made: the page has every version, and the person can look there. -->
-                            <Button x:Name="AOpenPage" Content="Open the download page" Style="{DynamicResource Brand.Style.Button.Header.Edged}" HorizontalAlignment="Center" Margin="0,8,0,0" Click="OnOpenPage"
-                                    AutomationProperties.HelpText="Opens in your browser." Visibility="Collapsed" />
                         </StackPanel>
                     </d:BrandHeader.Actions>
                 </d:BrandHeader>
 
-                <StackPanel Margin="28,24,28,20">
+                <StackPanel Margin="28,16,28,16">
                     <TextBlock x:Name="AWhat" Style="{DynamicResource Brand.Style.Text.Body}" TextAlignment="Center" HorizontalAlignment="Center" />
 
-                    <!-- A beginner's questions before they share, one line each, the question in bold (SafetyAnswers, filled in by the code), and the Tor Project's
-                         legal FAQ under the answer about the law. Right under what the app is, above the links to the developers' pages. Closed until the person opens it. -->
-                    <d:Disclosure x:Name="ASafe" Header="Is it safe for me?" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,8,0,0" HorizontalContentAlignment="Center"
+                    <!-- A beginner's questions before they share, each a heading with its answer under it (SafetyAnswers, filled in by the code), and the Tor Project's
+                         legal FAQ under the answer about the law. Closed until the person opens it. -->
+                    <d:Disclosure x:Name="ASafe" Header="Is it safe for me?" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,16,0,0" HorizontalContentAlignment="Center"
                               AutomationProperties.Name="Is it safe for me">
                         <StackPanel x:Name="AAnswers">
-                            <Button x:Name="ALegalFaq" Content="Open the legal FAQ" Style="{DynamicResource Brand.Style.Button.Quiet}" HorizontalAlignment="Left" Margin="0,4,0,0" Click="OnLegalFaq"
+                            <Button x:Name="ALegalFaq" Content="Open the legal FAQ" Style="{DynamicResource Brand.Style.Button.Link}" Margin="0,4,0,4" Click="OnLegalFaq"
                                     AutomationProperties.HelpText="Opens in your browser." />
                         </StackPanel>
                     </d:Disclosure>
 
                     <!-- What this version added, from the changelog built into the program (WhatsNew, filled in by the code), then the page with every change.
                          There only when this version added something. Closed until the person opens it, or the main window's What's new opens it. -->
-                    <d:Disclosure x:Name="ANews" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,8,0,0" HorizontalContentAlignment="Center" Visibility="Collapsed">
+                    <d:Disclosure x:Name="ANews" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,4,0,0" HorizontalContentAlignment="Center" Visibility="Collapsed">
                         <StackPanel>
                             <StackPanel x:Name="ANewsLines" />
-                            <Button x:Name="AAllChanges" Content="All changes" Style="{DynamicResource Brand.Style.Button.Link}" Margin="0,4,0,0" Click="OnAllChanges"
+                            <Button x:Name="AAllChanges" Content="All changes" Style="{DynamicResource Brand.Style.Button.Link}" Margin="0,4,0,4" Click="OnAllChanges"
                                     AutomationProperties.HelpText="Opens the list of every change, in every version, in your browser." />
                         </StackPanel>
                     </d:Disclosure>
 
-                    <!-- a wrapping row: with a long translation or a big font the three buttons go onto a second line, never off the edge -->
-                    <WrapPanel HorizontalAlignment="Center" Margin="0,12,0,-8">
-                        <Button x:Name="ALicence" Content="Licence" Style="{DynamicResource Brand.Style.Button.Quiet}" Margin="4,0,4,8" Click="OnLicence"
-                                AutomationProperties.HelpText="GNU GPL, version 3 or later." />
-                        <Button x:Name="ASource" Content="Source code" Style="{DynamicResource Brand.Style.Button.Quiet}" Margin="4,0,4,8" Click="OnSource"
-                                AutomationProperties.HelpText="Opens in your browser." />
-                        <Button x:Name="ANotices" Content="Other software" Style="{DynamicResource Brand.Style.Button.Quiet}" Margin="4,0,4,8" Click="OnNotices"
-                                AutomationProperties.HelpText="Software it uses, and the licences." />
-                    </WrapPanel>
-                    <!-- One line under the two says what is true of both. The labels stay short and the detail is the help text, so a screen reader
-                         and voice commands use the same name as the button. A wrapping row, as the one above. -->
-                    <WrapPanel HorizontalAlignment="Center" Margin="0,8,0,-8">
-                        <Button x:Name="AReport" Content="Save a log file" Style="{DynamicResource Brand.Style.Button.Secondary}" Margin="8,0,8,8" Click="OnReport"
+                    <!-- The licence, the source and other software's notices, then the small print: the notice GPL-3.0 asks for, whose Snowflake is, and that this is not the
+                         Tor Project's. Who sees the address and where the data goes is in the answers above. Closed until the person opens it. -->
+                    <d:Disclosure x:Name="ASmallPrint" Header="Licence and legal" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,4,0,0" HorizontalContentAlignment="Center"
+                              AutomationProperties.Name="Licence and legal">
+                        <StackPanel>
+                            <!-- a wrapping row: at large text a link goes onto the next line, never off the edge -->
+                            <WrapPanel>
+                                <Button x:Name="ALicence" Content="Licence" Style="{DynamicResource Brand.Style.Button.Link}" Margin="0,0,24,0" Click="OnLicence"
+                                        AutomationProperties.HelpText="GNU GPL, version 3 or later." />
+                                <Button x:Name="ASource" Content="Source code" Style="{DynamicResource Brand.Style.Button.Link}" Margin="0,0,24,0" Click="OnSource"
+                                        AutomationProperties.HelpText="Opens in your browser." />
+                                <Button x:Name="ANotices" Content="Other software" Style="{DynamicResource Brand.Style.Button.Link}" Click="OnNotices"
+                                        AutomationProperties.HelpText="Software it uses, and the licences." />
+                            </WrapPanel>
+                            <TextBlock x:Name="ALegal" Style="{DynamicResource Brand.Style.Text.Caption}" Margin="0,8,0,0" />
+                            <TextBlock x:Name="ASnowflake" Style="{DynamicResource Brand.Style.Text.Caption}" Margin="0,8,0,0" />
+                            <TextBlock x:Name="ANotAffiliated" Style="{DynamicResource Brand.Style.Text.Caption}" Margin="0,8,0,0"
+                                       Text="Tor is a trademark of The Tor Project, Inc." />
+                        </StackPanel>
+                    </d:Disclosure>
+
+                    <!-- Getting help. One line under the two says what is true of both; what a press came to stands in its place. The labels stay short and the detail is the
+                         help text, so a screen reader and voice commands use the same name as the button. At large text the two stand under each other. -->
+                    <d:CentredRow Gap="8" Margin="0,16,0,0">
+                        <Button x:Name="AReport" Content="Save a log file" Style="{DynamicResource Brand.Style.Button.Secondary}" Click="OnReport"
                                 AutomationProperties.Name="Save a log file"
                                 AutomationProperties.HelpText="A text file for someone helping you. Nothing is sent." />
-                        <Button x:Name="AReportProblem" Content="Report a problem" Style="{DynamicResource Brand.Style.Button.Link}" VerticalAlignment="Center" Margin="8,0,8,8" Click="OnReportProblem"
+                        <Button x:Name="AReportProblem" Content="Report a problem" Style="{DynamicResource Brand.Style.Button.Secondary}" Click="OnReportProblem"
                                 AutomationProperties.HelpText="Opens the forms on GitHub in your browser. Reports are public." />
-                    </WrapPanel>
+                    </d:CentredRow>
                     <TextBlock x:Name="AReportAbout" Style="{DynamicResource Brand.Style.Text.Secondary}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0" />
-                    <TextBlock x:Name="AReportState" Style="{DynamicResource Brand.Style.Text.Body}" TextAlignment="Center" Margin="0,12,0,0"
+                    <TextBlock x:Name="AReportState" Style="{DynamicResource Brand.Style.Text.Body}" TextAlignment="Center" Margin="0,8,0,0"
                                AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
-                    <!-- What went wrong opening one of them. A box a person can select and copy from (the address is in it), announced to a screen
-                         reader when it appears. It looks like text; its name is the sentence itself, which is what a screen reader reads out, and it is announced as text, not as a field to type in
-                         (StatusText). A diamond goes with it, so it is not said by colour alone. -->
-                    <Grid x:Name="AProblemRow" HorizontalAlignment="Center" Margin="0,12,0,0" Visibility="Collapsed">
+                    <!-- A page that did not open. A box a person can select and copy from (the address is in it), announced to a screen reader when it appears. It looks like text;
+                         its name is the sentence itself, and it is announced as text, not as a field to type in (StatusText). A diamond goes with it, so it is not said by colour alone. -->
+                    <Grid x:Name="AProblemRow" HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
@@ -110,18 +136,6 @@
                                  AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"
                                  Visibility="Collapsed" />
                     </Grid>
-
-                    <!-- The small print: the notice GPL-3.0 asks for, whose Snowflake is, and that this is not the Tor Project's. Who sees the address and where the data goes
-                         is in the answers above. Closed until the person opens it. -->
-                    <d:Disclosure x:Name="ASmallPrint" Header="Legal" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,8,0,0" HorizontalContentAlignment="Center"
-                              AutomationProperties.Name="Legal">
-                        <StackPanel>
-                            <TextBlock x:Name="ALegal" Style="{DynamicResource Brand.Style.Text.Caption}" />
-                            <TextBlock x:Name="ASnowflake" Style="{DynamicResource Brand.Style.Text.Caption}" Margin="0,8,0,0" />
-                            <TextBlock x:Name="ANotAffiliated" Style="{DynamicResource Brand.Style.Text.Caption}" Margin="0,8,0,0"
-                                       Text="Tor is a trademark of The Tor Project, Inc." />
-                        </StackPanel>
-                    </d:Disclosure>
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

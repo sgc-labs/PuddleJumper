@@ -71,14 +71,12 @@ public partial class AboutMock : UserControl
         ABanner.Mark = Scenes.Mark(96);
         AVersion.Text = "Version " + AboutWindow.VersionOf(typeof(AboutWindow).Assembly);   // the version this build is, as About shows it
         ASnowflake.Text = AboutWindow.SnowflakeText;   // the real window's words
-        // the answers behind "Is it safe for me?", the real window's words and look: the question in bold, the legal FAQ under the answer about the law
+        // the answers behind "Is it safe for me?", the real window's words and look: each question a heading with its answer under it, the legal FAQ under the answer about the law
         AAnswers.Children.Remove(ALegalFaq);
         foreach (SafetyAnswers.Answer answer in SafetyAnswers.All)
         {
-            TextBlock line = new() { Style = (Style)FindResource("Brand.Style.Text.Caption"), Margin = new Thickness(0, AAnswers.Children.Count == 0 ? 0 : 8, 0, 0) };
-            line.Inlines.Add(new System.Windows.Documents.Run(answer.Question) { FontWeight = FontWeights.SemiBold });
-            line.Inlines.Add(new System.Windows.Documents.Run(" " + answer.Reply));
-            _ = AAnswers.Children.Add(line);
+            _ = AAnswers.Children.Add(new TextBlock { Text = answer.Question, Style = (Style)FindResource("Brand.Style.Text.Subtitle"), Margin = new Thickness(0, AAnswers.Children.Count == 0 ? 4 : 12, 0, 0) });
+            _ = AAnswers.Children.Add(new TextBlock { Text = answer.Reply, Style = (Style)FindResource("Brand.Style.Text.Secondary"), Margin = new Thickness(0, 2, 0, 0) });
             if (answer == SafetyAnswers.Legal) { _ = AAnswers.Children.Add(ALegalFaq); }
         }
         ASmallPrint.IsExpanded = smallPrintOpen;
