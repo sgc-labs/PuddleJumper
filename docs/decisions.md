@@ -37,21 +37,15 @@ Any administrator of the PC may save then, because the one account named for sha
 
 ## Who can see what
 
-**The status page is read only from the sharing service's own process** (17 Dec 2026).
-- Each request opens a fresh connection to `127.0.0.1`. Before sending anything the app asks Windows which process holds the other end (`GetExtendedTcpTable`), and goes on only when that is the service's process (`QueryServiceStatusEx`).
-- The program's socket is left without `SO_EXCLUSIVEADDRUSE`. Windows already refuses a second account a bind to the same specific address and port, and Go sets no `SO_REUSEADDR` on Windows (Microsoft Learn, "Using SO_REUSEADDR and SO_EXCLUSIVEADDRUSE"). The process check is what tells the app's reading from another listener's.
-
-**The status page needs a key, new at every start** (19 Dec 2026).
-- The sharing program makes 32 random bytes and writes them as 64 hex characters to `data\status.key`, through a temporary file and a rename. The page starts only once the key is written.
-- A request must send `Authorization: Bearer <key>` (RFC 6750, section 2.1). A header is used, not the address, so the key is in no address and no log line. The compare takes the same time whatever the key. A wrong host name, a missing key and a wrong key get the same 403.
-- The app reads the key through handles that follow no link. A file it cannot read, or one that is not exactly a key, means no reading.
+**The status page is read only from the sharing service's own process, with a key that is new at every start** (17 and 19 Dec 2026). What each side checks is in `docs/proxy-host-facts.md`, "Where and how".
+- The key goes in a header (`Authorization: Bearer`, RFC 6750, section 2.1) and not in the address, so it is in no address and no log line. A wrong host name, a missing key and a wrong key get the same 403.
+- The program's socket is left without `SO_EXCLUSIVEADDRUSE`. Windows already refuses a second account a bind to the same specific address and port, and Go sets no `SO_REUSEADDR` on Windows (Microsoft Learn, "Using SO_REUSEADDR and SO_EXCLUSIVEADDRUSE"). The check of the process is what tells the app's reading from another listener's.
 
 **Every account may see how many connections there were and how much was passed on, today and this month, and whether the Tor Project's servers answered** (23 Dec 2026, #293).
 - Nothing else is opened to them: not the folder, the settings, the logs or the status page, and not how near a limit is. Two settings can be read from the numbers: the day the month starts on, and a data limit once it is reached, because the numbers then stand still just above it.
 - The app shows them only while sharing is on. The number of people connected now is left out: read again and again, it would show when somebody was helped.
 - The sharing program writes the numbers to one registry value of its own service. A file would need its own folder with its own rights beside the closed one, and a rename for each write. A registry value is replaced in one call, Windows removes it with the service, and its key can be opened for writing to this one service and no other.
 - Why sharing waits is a second value there, one of two fixed words: a settings reset or lost totals. Without it, an account that cannot read the stop would see only that sharing is stopped. It is shown only while the service is paused, and nothing is decided by it.
-- The key is `Parameters`, where Windows has a service keep its own data. Nobody reads a setting from it, so a value there cannot change what sharing does.
 - It is written once an hour, on the hour. A number that changed as people came and went would tell anyone signed in when somebody connected. So does a write at a start or a wake, which is why there is none.
 - The servers are named because an account that cannot read the status page otherwise sees "Sharing" while nothing can get through. Only the state at the hour is written, and a server counts as failed after a minute, not at the first try.
 - **Known gaps.** The value does not name the servers when one fails while people are connected, and it can say for up to a day that they answer after the relay is gone, because the relay is checked at a run's start and then once a day. On a day, or in a month, with one connection, everyone can see that there was one. Whoever reads the numbers every hour sees in which hour a connection ended. For up to an hour after a start or a wake there are no fresh numbers.
@@ -61,7 +55,7 @@ Any administrator of the PC may save then, because the one account named for sha
 ## Removing
 
 **A removal takes only sharing proven to be Puddle Jumper's** (19 Dec 2026). Chappa'ai can set up the same Snowflake service and folder.
-- The folder's `sgc-setup.txt` must name this service, say `kind=snowflake` and have exactly one `app=` line, `app=PuddleJumper`. The helper leaves anything else as it is, and so it does when the service's own `SgcApp` record names another app.
+- What counts as proof is in `docs/elevated-operations.md`, "Is it Puddle Jumper's at all?". The helper leaves anything else as it is.
 - The trade-off: a folder whose proof file a cut-short setup left unfinished is refused too.
 
 **An uninstall does not leave sharing on with no app to stop it** (22 Dec 2026). After the helper, Windows Installer's own `ServiceControl` step stops and deletes the service, and the removal fails if it cannot.
@@ -70,23 +64,22 @@ Any administrator of the PC may save then, because the one account named for sha
 - **Rejected:** a removal that asks for a repair first when the helper's file is gone; a second program carried in the MSI.
 
 **A complete removal takes the app's own registry values with it** (15 Dec 2026). A value nobody can see is not something a person agreed to keep.
-- The elevated step deletes `CheckForNewVersions`, `StartAtSignIn`, `VersionSeen`, `StartedSharing`, `Theme`, `KeepOnTop` and the sign-in entry for every account signed in at the time, and the two keys when empty (`PersonalValues`). It writes nothing there.
+- The elevated step deletes them, and the sign-in entry, for every account signed in at the time (`PersonalValues`). It writes nothing there.
 - An account that is not signed in keeps its values. An update and a repair do not touch them.
 
 **A stopped or failed removal's page never says that nothing was changed** (10, 13 and 19 Dec 2026). Sharing may already be gone by then. A stopped one says "Sharing may be off.", a failed one "Sharing may be on.", with "Open Puddle Jumper"; a failed one also has "Try again". The exception is a removal whose package never ran, after a "no" to Windows or where Windows refuses outright (error 1260): nothing was changed.
 
 **When Windows' removal cannot be started from Settings, the notice offers "Open installed apps"** (13 Dec 2026). The button is left out when opening that list is what failed.
 
-**An update keeps the support log** (14 Dec 2026). The `RemoveFile` row on `current\support` names only `helper.lock`; the helper that a complete removal starts deletes the log. The pack holds the MSI to it (`tools/PjPack/SupportLogKept.cs`). An update from a version whose row named every file still loses the log, and so does an update from the 0.8.0 beta.
+**An update keeps the support log** (14 Dec 2026). The pack holds the MSI to it (`tools/PjPack/SupportLogKept.cs`). An update from a version whose own removal row named every file still loses the log, and so does an update from the 0.8.0 beta.
 
 ## The app
 
-**What's new is read from the changelog built into the program, and offered once after an update** (22 Dec 2026, #266). `CHANGELOG.md` is a resource of the app, so About can never say something the changelog does not. About's closed **What's new** has the **Added** lines of the running version and a link to all changes. After an update the main window's footer says "Updated to 0.9.x.", with **What's new** and **Hide**, in the place of the time.
+**What's new is read from the changelog built into the program, and offered once after an update** (22 Dec 2026, #266). `CHANGELOG.md` is a resource of the app, so About can never say something the changelog does not. About's closed **What's new** has the **Added** lines of the running version and a link to all changes. After an update the main window says "Updated to 0.9.x." in its notice strip, with **What's new** and **Hide**.
 - An update that added nothing has the note too. What's new is in it, and in About, only when the version added something.
-- The note is in the footer because the window does not grow (#282, #290): a card above the figures made it scroll. A problem keeps the footer to itself, and the note waits. It never takes the main button's place or the keyboard.
+- The window does not grow for it (#282, #290). While something is wrong with sharing the note waits. It never takes the main button's place or the keyboard.
 - An update is told from a new install by `VersionSeen`, the last version the person has seen started, in `HKCU\Software\SGC Labs\Puddle Jumper`. With no such value nothing is shown: a new install, the same version installed again and an update from 0.9.1 or older look the same. A removal leaves the value of an account that is not signed in, so a newer version installed later counts as an update for that person: it is newer than the one they saw last.
 - The version is written once the note has been on screen, so a start in the tray keeps it for when the window is opened. An older version put back over a newer one shows nothing.
-- Removal deletes `VersionSeen` with the person's other values.
 
 **Telling people a newer version is out reads GitHub's Atom feed of releases** (15 Dec 2026). **Open the download page** goes to a fixed address (`RefusalFixes.DownloadPage`), never to a link from the answer.
 - **Why the feed.** `releases/latest` leaves out pre-releases, and every 0.9.x is one. The API's list has them, but calls without a sign-in share 60 an hour between everyone behind one internet address (https://docs.github.com/en/rest/releases/releases, read 15 Dec 2026). The feed has pre-releases, is not under that limit and leaves drafts out.
@@ -97,7 +90,7 @@ Any administrator of the PC may save then, because the one account named for sha
 - **The choice** is each person's own: off writes `CheckForNewVersions` = 0 in `HKCU\Software\SGC Labs\Puddle Jumper`. No setting for a whole PC was added; that waits for someone to ask.
 
 **The app downloads its own update and starts its setup, after a click** (23 Dec 2026, sgc-labs/sgc-shared#165). Nobody pays for a download they did not ask for, no setup file waits on the disk, and a withdrawn release is not installed. The code and its reasons are the library's (`lib/sgc-shared/docs/decisions.md`, 23 Dec 2026). A copy that is not the installed one, or runs as administrator, gets the download page instead.
-- **What is checked.** The size and SHA-256 that GitHub's API gives for the setup file, and its hash in the release's `SHA256SUMS.txt`. Both must be there and agree. This proves the file is the one we published on GitHub, the same one a person would get by hand; it does not protect against a taken-over GitHub account.
+- **What is checked** proves that the file is the one we published on GitHub, the same one a person would get by hand. It does not protect against a taken-over GitHub account.
 - **The API's limit** of 60 calls an hour is met only when a newer version is out. At the limit the app offers the download page.
 
 **The installed copy removes the 0.8.0 beta's per-user copy at each start** (12 and 13 Dec 2026). The update's setup window removes it only for the person who ran it (`EarlierBetaLeftovers`).
@@ -110,7 +103,7 @@ Any administrator of the PC may save then, because the one account named for sha
 ## The setup program
 
 **The setup window's choices are under Options** (15 Dec 2026, #111). SignPath's privacy terms ask the installer to say what is sent and to offer to turn it off. A switch on the page itself was far too prominent for what it asks.
-- A first install's page has a closed **Options** link: the **Privacy policy** link, **Check for new versions** (on), **Open Puddle Jumper when I sign in to Windows** (on) and **Add a desktop shortcut** (off). There is no choice of folder.
+- What stands there is in `docs/design/puddle-jumper-design.md`, 11.9. There is no choice of folder.
 - An update, a repair and a quiet or passive run neither show, read nor save a choice.
 - A choice is saved only after the job succeeded.
 
@@ -127,7 +120,7 @@ Any administrator of the PC may save then, because the one account named for sha
 **The setup program checks for .NET Framework 4.8 itself** (9 and 10 Dec 2026, #130). .NET's own message cannot be switched off and would hold a quiet run open with nobody to answer.
 - Without 4.8, an install, update or repair changes nothing and ends with 1654. A run with a window asks once whether to open Microsoft's page, with No as the default. A quiet or passive run shows nothing. A removal goes on without the window.
 - The configuration names no 4.8 version, and the build and PjPack refuse one that does.
-- Not yet run on a PC without 4.8 (#117). Until it is, no page says what such a PC sees.
+- Seen on Windows 10 version 1607, which has no 4.8, on 13 Dec 2026: it ended with 1654. Not tried on version 1809.
 
 **Too old a Windows is refused by the setup engine** (14 Dec 2026). The 0.9.0 setup crashed after its "needs a newer Windows" page on Windows 7 SP1. The bundle now carries `Condition="WindowsBuildNumber >= 14393"`, which WiX checks before any window. Not tried on Windows 7, 8 or 8.1.
 
@@ -136,7 +129,7 @@ Any administrator of the PC may save then, because the one account named for sha
 **The MSI closes an open copy of the app before its files change, with WiX's `util:CloseApplication`** (10 Dec 2026, #139). An open copy hides in the tray, so nothing a person sees asks for it.
 - One row for `PuddleJumper.App.exe` with `EndSessionMessage`, `TerminateProcess` and a 5 second `Timeout`. It asks as Windows does at sign-out, then ends what is left, in any session, on every install, update, repair and removal. Sharing is its own process and is not touched.
 - **A second row that only waits** (24 Dec 2026, #321). WiX goes on as soon as it has ended a copy, and a file that copy still holds would ask for a restart, as it did in MALP. The row waits up to 10 seconds for every copy to be gone.
-- **By name, on purpose.** `CloseApplication` takes a file name only, and a path could not reach the beta's copy, whose file had been moved. Any program of that name is ended, wherever it is, and every page says so. What is lost is at most unsaved Settings changes.
+- **By name, on purpose.** `CloseApplication` takes a file name only. Any program of that name is ended, wherever it is, and every page says so. What is lost is at most unsaved Settings changes.
 - **A quiet run ends the app too,** as Windows Installer itself does in a silent run (Microsoft Learn, "Using Windows Installer with Restart Manager").
 - **Its place** is after `RemoveExistingProducts` and before `RemoveFiles` and `InstallFiles`. ICE63 forbids it earlier. The pack holds the MSI to all of this (`tools/PjPack/AppClose.cs`).
 - **Its DLL** is loaded by Windows Installer from a temporary file, and a failure fails the run. Where a rule blocks that DLL, the install fails; the IT page says so.
