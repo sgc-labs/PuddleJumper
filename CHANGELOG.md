@@ -2,7 +2,7 @@
 
 Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases).
 
-## [0.9.2] - not released yet
+## [0.9.2] - 2026-12-24
 
 ### Added
 
@@ -31,6 +31,9 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 
 ### Fixed
 
+- Setting up or updating sharing could look for a file where another account chose
+- The warning about a Tor bridge could be missing on some PCs
+- **Cancel** pressed late in an update could remove Puddle Jumper with its settings
 - An open window could miss that sharing's files were gone
 - A start or a change that failed could leave sharing in the wrong state
 - The window could say sharing continues at midnight when it waits for next month

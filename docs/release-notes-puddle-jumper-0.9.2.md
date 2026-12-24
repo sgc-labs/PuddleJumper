@@ -1,6 +1,6 @@
 # Puddle Jumper 0.9.2 (pre-release): release notes
 
-Not published yet. Everything between the two rules below is the text of the release page; the checksum goes into the copy that is published, not here. Everything outside the rules is for whoever publishes it.
+**Released 24 Dec 2026** as a pre-release. Everything between the two rules below is the text of the release page. Everything outside the rules is for whoever publishes it.
 
 ---
 
@@ -19,6 +19,10 @@ Puddle Jumper lets people in countries that censor the internet reach the Tor ne
 - Fewer words in every window
 
 The [changelog](https://github.com/sgc-labs/PuddleJumper/blob/main/CHANGELOG.md) has the rest.
+
+This version fixes a security flaw in earlier versions, on PCs that also run Tor as a Windows service, such as a relay.
+
+[Security advisories](https://github.com/sgc-labs/PuddleJumper/security/advisories) say more.
 
 ### Before you share
 
@@ -53,7 +57,7 @@ From 0.9.0 or the 0.8.0 beta, pausing on a metered connection stays off until yo
 - An antivirus may wrongly flag it. Take it out of quarantine only if your download matches the SHA-256 below.
 
 `Get-FileHash "$HOME\Downloads\PuddleJumperSetup-0.9.2.exe"` in PowerShell should print:
-`<SHA-256 of PuddleJumperSetup-0.9.2.exe>`
+`7E84B94BC138AD09E604DD6E0EFC17F6443BF19C5DA1F0051B79EA12BBC86BE4`
 
 Made by SGC Labs. Free software (GPL-3.0-or-later). Not made or endorsed by the Tor Project.
 
@@ -81,4 +85,5 @@ An update puts it in place of the old one, so sharing that is on stops for a mom
 | Pausing on a metered connection stays off after an update from 0.9.0 | A settings file without the key never pauses (`docs\proxy-host-facts.md`, on metered connections) |
 | A Microsoft Entra account can't change the settings | `docs\for-it-departments.md`; `AppPeerRule.HasUserSidShape` |
 | The library is unchanged; build 6 | `snowflake\host\go.mod`; `hostVersion` in `snowflake\host\host.go` |
-| Where it was tested | 0.9.1's sources, and 0.9.2's installer test record, which has to pass on the published setup program in both virtual machines before it is published |
+| The security flaw in earlier versions | The security advisory GHSA-698x-rp5h-xprm |
+| Where it was tested | 0.9.1's sources, and 0.9.2's installer test, which passed on the published setup program in both virtual machines |

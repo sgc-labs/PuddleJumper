@@ -114,7 +114,7 @@ Never restart a real Tor bridge or relay for these checks.
 ## 10. The checksums and Defender
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -Command "& .\tools\Get-ReleaseSums.ps1 -Setup dist\PuddleJumper\releases\PuddleJumperSetup-0.9.2.exe -Also LICENSE,THIRD-PARTY-NOTICES.md -Out SHA256SUMS.txt"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& .\tools\Get-ReleaseSums.ps1 -Setup dist\PuddleJumper\releases\PuddleJumperSetup-0.9.3.exe -Also LICENSE,THIRD-PARTY-NOTICES.md -Out SHA256SUMS.txt"
 ```
 
 The script takes each file out of the setup program itself, without installing it, so the list is of what the setup program puts on a PC:
@@ -138,9 +138,9 @@ Before the tag, make and check every file. From the moment the tag is pushed, Gi
 First cut the page's text out of the notes. Only the lines between the two rules are published:
 
 ```powershell
-$lines = Get-Content -Encoding UTF8 docs\release-notes-puddle-jumper-0.9.2.md
+$lines = Get-Content -Encoding UTF8 docs\release-notes-puddle-jumper-0.9.3.md
 $rules = @(0..($lines.Count - 1) | Where-Object { $lines[$_] -eq '---' })
-[System.IO.File]::WriteAllLines((Join-Path $PWD 'dist\PuddleJumper\release-text-0.9.2.md'), $lines[($rules[0] + 1)..($rules[1] - 1)])
+[System.IO.File]::WriteAllLines((Join-Path $PWD 'dist\PuddleJumper\release-text-0.9.3.md'), $lines[($rules[0] + 1)..($rules[1] - 1)])
 ```
 
 Open that file, put the setup program's SHA-256 in its place, and check it. It says the release is not signed and what Windows will show: "Windows protected your PC", then More info and Run anyway. Smart App Control blocks unsigned programs and offers no exception.
@@ -148,13 +148,13 @@ Open that file, put the setup program's SHA-256 in its place, and check it. It s
 Then, on the pushed `main` commit:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File lib\sgc-shared\tools\Start-ReleaseAttestation.ps1 -Repo . -Installer dist\PuddleJumper\releases\PuddleJumperSetup-0.9.2.exe
-git tag -s puddle-jumper-v0.9.2 -m "Puddle Jumper 0.9.2"
-git push origin puddle-jumper-v0.9.2
-gh release create puddle-jumper-v0.9.2 --draft --prerelease --title "Puddle Jumper 0.9.2" --notes-file dist\PuddleJumper\release-text-0.9.2.md dist\PuddleJumper\releases\PuddleJumperSetup-0.9.2.exe SHA256SUMS.txt LICENSE THIRD-PARTY-NOTICES.md
-gh release download puddle-jumper-v0.9.2 --dir dist\PuddleJumper\draft-check
-gh release edit puddle-jumper-v0.9.2 --draft=false
-gh release verify puddle-jumper-v0.9.2
+powershell -NoProfile -ExecutionPolicy Bypass -File lib\sgc-shared\tools\Start-ReleaseAttestation.ps1 -Repo . -Installer dist\PuddleJumper\releases\PuddleJumperSetup-0.9.3.exe
+git tag -s puddle-jumper-v0.9.3 -m "Puddle Jumper 0.9.3"
+git push origin puddle-jumper-v0.9.3
+gh release create puddle-jumper-v0.9.3 --draft --prerelease --title "Puddle Jumper 0.9.3" --notes-file dist\PuddleJumper\release-text-0.9.3.md dist\PuddleJumper\releases\PuddleJumperSetup-0.9.3.exe SHA256SUMS.txt LICENSE THIRD-PARTY-NOTICES.md
+gh release download puddle-jumper-v0.9.3 --dir dist\PuddleJumper\draft-check
+gh release edit puddle-jumper-v0.9.3 --draft=false
+gh release verify puddle-jumper-v0.9.3
 ```
 
 - The first line runs the whole local gate, then starts the `audit` check on GitHub that the tag rule asks for. Never start that workflow by hand: such a run is not accepted.

@@ -2,7 +2,7 @@
 
 A release is one file: a setup program built with WiX 7.0.1 around an MSI, with the family's setup window. It is not signed.
 
-The setup programs published as 0.9.0 (14 Dec 2026) and 0.9.1 (22 Dec 2026) were installed, repaired, upgraded and removed in the Windows 10 22H2 and Windows 11 test machines, and passed. From 0.9.2 the installer also gets sharing ready (#278). That was tried there on builds made before the release.
+The setup programs published as 0.9.0 (14 Dec 2026), 0.9.1 (22 Dec 2026) and 0.9.2 (24 Dec 2026) were installed, repaired, upgraded and removed in the Windows 10 22H2 and Windows 11 test machines, and passed. From 0.9.2 the installer also gets sharing ready (#278), and that was tried there with the published setup program too.
 
 ## Build it
 
