@@ -213,6 +213,7 @@ The words of each state are in `SnowflakeSummary`. This is when each is said, wh
 | Stopped until this PC restarts | an earlier sharing program is still in use, which keeps no stop | Start sharing |
 | Settings were reset | the settings were damaged, so the data limit could not be read back. The tray offers no Start sharing. Every account is told, and any administrator may open Settings and save. A limit may be gone, so sharing starts only once the settings are saved | Open Settings |
 | The data count was lost | a data limit was set, and how much of it is used is not known any more: the file with the totals was damaged, or a newer version wrote it. The tray offers no Start sharing: it opens the window, where Learn more says that this month can go over the limit | Start sharing |
+| Data count not saved | a data limit is set, and the totals could not be saved for five minutes. Sharing goes on by itself once they can be | Stop sharing |
 | Switched off | the service is disabled in Windows, or sharing's settings say it is off | Start sharing |
 | Snowflake is missing | the program is not at its name. Start sharing puts it back from Puddle Jumper's copy, or, with no copy, the person installs again | Start sharing, or Open the download page |
 | Blocked by your antivirus | Windows answered a start with "virus infected". A missing program comes first | Check again and Open Windows Security. Once Windows Security was opened the line says where to look in the antivirus, whoever makes it, and Check again is the main one |

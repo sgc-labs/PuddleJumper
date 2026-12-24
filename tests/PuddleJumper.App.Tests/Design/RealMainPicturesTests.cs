@@ -42,6 +42,7 @@ public sealed class RealMainPicturesTests
         "helping" => Reading(ProxyState.Running, people: 3),
         "stopped" => Reading(ProxyState.PausedByUser, empty: true) with { Stop = new StopFound(true, Taken.AddDays(-2)) },
         "warning" => Reading(ProxyState.Running, brokerOk: false),
+        "count not saved" => Reading(ProxyState.PausedUntilSaved),
         "problem" => Reading(ProxyState.Error),
         "update" => Reading(ProxyState.Unknown),
         _ => null,

@@ -50,6 +50,10 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
     public static MainMockState TotalsLost { get; } = new("totals lost", SummaryLevel.Warning, "The data count was lost", "Start sharing to count again from zero.", "Start sharing", null,
         SnowflakeSummary.TotalsWereLost.More);
 
+    /// <summary>A data limit is set, and the count it needs cannot be saved: sharing waits, and goes on by itself.</summary>
+    public static MainMockState CountNotSaved { get; } = new("count not saved", SummaryLevel.Warning, "Data count not saved", "Sharing continues once it can be saved.", "Stop sharing", "5",
+        "The data limit needs that count. The disk may be full, or another program may be using the file.");
+
     /// <summary>Sharing is switched off in Windows.</summary>
     public static MainMockState SwitchedOff { get; } = new("switched off", SummaryLevel.Paused, "Switched off", "Nobody can connect through this PC.", "Start sharing", null, string.Empty);
 
@@ -132,5 +136,5 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
     }
 
     /// <summary>The states the pictures show.</summary>
-    public static IReadOnlyList<MainMockState> All { get; } = [ReadyToStart, NeedsAdministrator, SharingHourly, SharingNoNumbers, StoppedNoNumbers, StartingSoon, Ready, Limited, Helping, Stopped, Warning, Problem, Update, NeedsPuttingRight, SettingsReset, TotalsLost, SwitchedOff, ProgramMissing, ProgramAndCopyMissing, ProgramBlocked];
+    public static IReadOnlyList<MainMockState> All { get; } = [ReadyToStart, NeedsAdministrator, SharingHourly, SharingNoNumbers, StoppedNoNumbers, StartingSoon, Ready, Limited, Helping, Stopped, Warning, Problem, Update, NeedsPuttingRight, SettingsReset, TotalsLost, CountNotSaved, SwitchedOff, ProgramMissing, ProgramAndCopyMissing, ProgramBlocked];
 }

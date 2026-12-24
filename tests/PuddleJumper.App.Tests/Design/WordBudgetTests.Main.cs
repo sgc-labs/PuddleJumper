@@ -46,6 +46,7 @@ public sealed partial class WordBudgetTests
         ["warning, limited"] = Counted(ProxyState.Running, nat: "moderate", brokerOk: false),
         ["warning, tries again"] = Counted(ProxyState.Running, nat: "moderate", bridgeOk: false),
         ["warning, unreachable"] = Counted(ProxyState.Running, nat: "moderate", unopened: 6),   // #85
+        ["count not saved"] = Counted(ProxyState.PausedUntilSaved),
         ["problem"] = Counted(ProxyState.Error),
     };
 
@@ -101,6 +102,7 @@ public sealed partial class WordBudgetTests
     [InlineData("switched off", 12)]
     [InlineData("settings reset", 15)]
     [InlineData("totals lost", 18)]
+    [InlineData("count not saved", 20)]
     [InlineData("ready", 15)]
     [InlineData("limited", 17)]
     [InlineData("helping", 16)]
@@ -134,6 +136,7 @@ public sealed partial class WordBudgetTests
     [InlineData("needs administrator", 5, 13)]
     [InlineData("settings reset", 5, 16)]
     [InlineData("totals lost", 5, 34)]
+    [InlineData("count not saved", 5, 19)]
     [InlineData("ready", 5, 41)]
     [InlineData("limited", 5, 56)]
     [InlineData("helping", 5, 41)]
