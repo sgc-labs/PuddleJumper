@@ -31,7 +31,7 @@ Other people's data, encrypted. It goes to the Tor Project's Snowflake server an
 | A log of crashes, in two files that are about 1.3 MB at most together. The newest crash can hold internet addresses, yours or other people's, until the sharing program next starts | the same folder |
 | A random key for sharing's status page, made new each time the sharing program starts | the same folder |
 | A note of each change made with your permission, 32 KB at most, with no names, paths or addresses. Every account on the PC can read it | `Program Files\PuddleJumper\current\support` |
-| Whether it opens when you sign in, whether it checks for new versions, whether you have started or stopped sharing before, and the last version you opened | your own part of the Windows registry |
+| Whether it opens when you sign in, its theme, whether its windows stay on top, whether it checks for new versions, whether you have started or stopped sharing before, and the last version you opened | your own part of the Windows registry |
 | Where you last left its windows, and their size | `AppData\Local\SGC Labs\Puddle Jumper` |
 | A new version's setup file, until soon after the update | `AppData\Local\SGC Labs\Puddle Jumper\Updates` |
 | A log file, only if you press **Save a log file** in About | where you choose |

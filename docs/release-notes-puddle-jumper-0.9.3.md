@@ -11,9 +11,9 @@ Puddle Jumper lets people in countries that censor the internet reach the Tor ne
 ### What's new
 
 - From this version on, **Update** in the app downloads a new version and starts its setup
-- Every account on the PC sees the numbers for today and this month
+- Every account on the PC sees the numbers for today and this month while sharing is on
 - The speed limit works on Windows Home, and holds what is received too
-- Messages when this PC is offline, or when a firewall or a filter blocks sharing
+- Messages when this PC is offline, or when Windows Firewall or a filter blocks sharing
 - Sharing goes on by itself sooner after the internet was away
 
 The [changelog](https://github.com/sgc-labs/PuddleJumper/blob/main/CHANGELOG.md) has the rest.
@@ -70,6 +70,8 @@ The Tor Project's Snowflake library is 2.15.5 (it was 2.15.4), unchanged. What i
 - It holds the speed limit itself, both ways, on every edition of Windows.
 - It starts afresh when the network is back after an outage, and after a first check that never ends.
 - With a data limit set, it waits for a start when the totals were lost. After a settings reset it waits until the settings are saved.
+- It says when the totals cannot be saved. With a data limit set, sharing then waits after 5 minutes.
+- A clock that was ahead and is put right no longer holds the data limit for months.
 - It keeps the totals of the last 30 days, and writes the day's and the month's numbers once an hour for every account to read.
 
 An update puts it in place of the old one, so sharing that is on stops for a moment and anyone connected moves to another volunteer's computer.
@@ -80,7 +82,7 @@ An update puts it in place of the old one, so sharing that is on stops for a mom
 |---|---|
 | Update downloads a new version and starts its setup, and an administrator says yes | `lib\sgc-shared\src\Sgc.Core\Updates`; `docs\for-it-departments.md`, on updates |
 | GitHub sees the address when Update is pressed | `PRIVACY.md`; the same page for IT departments, on addresses |
-| Every account sees the numbers for today and this month | `snowflake\host\summary.go`; `SharedNumbers.cs` (#293) |
+| Every account sees the numbers for today and this month while sharing is on | `snowflake\host\summary.go`; `SharedNumbers.cs` (#293) |
 | The speed limit works on Windows Home, holds both ways, and is a guide | `snowflake\host\ratelimit.go`; `docs\snowflake-host-design-notes.md` (#94) |
 | The messages about this PC | `PcState.cs`; `SnowflakeSummary.cs` (#82) |
 | Sharing goes on sooner after an outage | `snowflake\host\network.go` |

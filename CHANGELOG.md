@@ -7,7 +7,7 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 ### Added
 
 - **Update**, which downloads a new version and starts its setup
-- The numbers for today and this month, for every account on the PC
+- The numbers for today and this month, for every account on the PC while sharing is on
 - A speed limit on Windows Home
 - A message when this PC is offline
 - A message when Windows Firewall is off, or blocks sharing
@@ -26,6 +26,8 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 - Sharing could stay idle for hours after the internet came back
 - Sharing could hang while it checked the network
 - A damaged totals file could let a month go over its data limit
+- Totals could stay unsaved without a word
+- A clock that was ahead could hold the data limit for months
 - A damaged settings file could lose the speed limit without a word
 - A stop pressed just as sharing ended by itself could be lost
 - A held Enter key could press more than one button
