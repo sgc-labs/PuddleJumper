@@ -192,7 +192,7 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
         }
         foreach (TextBox box in new[] { w.APeople, w.AGB, w.ASpeed })
         {
-            Assert.True(box.ActualHeight >= 36 * percent / 100.0 - 0.6, $"{percent}%: {box.Name} is {box.ActualHeight:0.#} tall, short of the control height at this text size");
+            Assert.True(box.ActualHeight >= 36.0 * percent / 100 - 0.6, $"{percent}%: {box.Name} is {box.ActualHeight:0.#} tall, short of the control height at this text size");
         }
         w.Close();
     });

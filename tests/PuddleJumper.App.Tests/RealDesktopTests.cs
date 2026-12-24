@@ -232,15 +232,18 @@ public sealed class RealDesktopTests
         {
             dc.DrawRectangle(new SolidColorBrush(back), null, new Rect(0, 0, width, height));
             RenderOptions.SetBitmapScalingMode(sheet, BitmapScalingMode.NearestNeighbor);
+            const double magnify = zoom;
+            const double rowStep = (32 * magnify) + pad;
             for (int row = 0; row < levels.Length; row++)
             {
                 double x = pad;
                 foreach (int size in sizes)
                 {
                     BitmapSource icon = PuddleJumper.App.TrayIconImage.Render(levels[row], look.At(size));
-                    dc.DrawImage(icon, new Rect(x, pad + (row * (32 * zoom + pad)), icon.PixelWidth * zoom, icon.PixelHeight * zoom));
+                    double top = pad + (row * rowStep);
+                    dc.DrawImage(icon, new Rect(x, top, icon.PixelWidth * magnify, icon.PixelHeight * magnify));
                     if (size == look.Size) { say(tag + " tray icon " + levels[row] + " at " + size + " px: " + PixelPalette(icon)); }
-                    x += (size * zoom) + pad;
+                    x += (size * magnify) + pad;
                 }
             }
         }

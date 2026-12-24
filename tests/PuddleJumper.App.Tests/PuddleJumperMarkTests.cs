@@ -89,7 +89,8 @@ public sealed class PuddleJumperMarkTests
         Rect box = Rect.Empty;
         for (int i = 0; i < width * height; i++)
         {
-            if (pixels[(i * 4) + 3] > 0) { box.Union(new Rect(i % width, i / width, 1, 1)); }
+            int column = i % width, row = i / width;
+            if (pixels[(i * 4) + 3] > 0) { box.Union(new Rect(column, row, 1, 1)); }
         }
         return box;
     }

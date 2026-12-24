@@ -102,7 +102,7 @@ public sealed class PuddleJumperTrayIconTests
                 checkedPixels++;
             }
         }
-        Assert.True(checkedPixels > size * size * 0.5);
+        Assert.True(checkedPixels > 0.5 * size * size);
     });
 
     [Theory]
@@ -335,7 +335,7 @@ public sealed class PuddleJumperTrayIconTests
                     sum += pixels[(y * at) + x].A / 255.0;
                 }
             }
-            return sum / (at * at);
+            return sum / at / at;
         }
         double want = Ink(24), got = Ink(size);
         Assert.True(Math.Abs(got - want) < 0.03 * want, $"{size} px: {got:0.0000} of each pixel inked, against {want:0.0000} at 24");

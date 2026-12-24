@@ -136,7 +136,7 @@ internal static class Program
         long t0 = Stopwatch.GetTimestamp();
         await Task.Delay(TimeSpan.FromSeconds(seconds));
         ulong cycles = Cycles() - c0;
-        return 100 * cycles / hz / Stopwatch.GetElapsedTime(t0).TotalSeconds;
+        return 100.0 * cycles / hz / Stopwatch.GetElapsedTime(t0).TotalSeconds;
     }
 
     // GetCurrentProcess gives a pseudo-handle that needs no closing, so no Process object is left to dispose.

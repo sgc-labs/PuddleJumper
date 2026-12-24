@@ -125,7 +125,8 @@ public sealed class DesignGalleryTests
         menu.Arrange(new Rect(menu.DesiredSize));
         menu.UpdateLayout();
         Assert.Equal(items.Count, menu.Items.OfType<MenuItem>().Count());
-        Assert.True(menu.ActualWidth > 100 && menu.ActualHeight > 30 * items.Count, $"the menu is not laid out ({menu.ActualWidth}x{menu.ActualHeight})");
+        bool laidOut = menu.ActualWidth > 100 && menu.ActualHeight > 30.0 * items.Count;
+        Assert.True(laidOut, $"the menu is not laid out ({menu.ActualWidth}x{menu.ActualHeight})");
         System.Windows.Media.Imaging.RenderTargetBitmap shot = new((int)Math.Floor(menu.ActualWidth * scale), (int)Math.Floor(menu.ActualHeight * scale), 96 * scale, 96 * scale, System.Windows.Media.PixelFormats.Pbgra32);
         shot.Render(menu);
         shot.Freeze();
