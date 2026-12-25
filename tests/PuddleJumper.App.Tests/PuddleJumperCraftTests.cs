@@ -119,7 +119,7 @@ public sealed class PuddleJumperCraftTests
             byte[] bytes = new byte[side * side * 4];
             shot.CopyPixels(bytes, side * 4, 0);
             int seen = Enumerable.Range(0, side * side).Count(i => bytes[(i * 4) + 3] > 128);
-            Assert.InRange(seen / (double)(side * side), 0.15, 0.75);
+            Assert.InRange(seen / ((double)side * side), 0.15, 0.75);
         }
     });
 
