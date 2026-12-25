@@ -127,12 +127,13 @@ internal sealed class ShellTrayIcon : ITrayIcon
         _keys = new TrayKeys(() => Clicked?.Invoke(), () => _icon.TrayIcon.Id, _icon.ShowContextMenu, () => _icon.ContextMenu);
         _icon.TrayLeftMouseUp += (_, _) => _keys.Click();
         _icon.TrayKeyboardKeySelect += (_, _) => _keys.Select();
-        _icon.TrayKeyboardContextMenu += (_, _) => _keys.Menu();
+        _icon.TrayKeyboardContextMenu += (_, _) => MenuByKey();
         _icon.TrayBalloonTipClicked += (_, _) => _keys.Notice();   // what a notification tells of is in the window
         _icon.PreviewTrayContextMenuOpen += (_, e) =>
         {
             if (!_keys.MenuOpens()) { e.Handled = true; return; }   // the same press again
             _card!.IsOpen = false;
+            if (!_byKey) { Notify(string.Empty, string.Empty); }   // empty takes our notice off the menu (Microsoft Learn, NOTIFYICONDATA)
             // A new right-click means the last menu is gone, even if its Closed event never came (IsOpen stuck true). Waiting entries go in
             // now, or a stale menu would keep the first ones for good.
             if (_waiting is { } entries) { Apply(entries, force: true); }
@@ -147,6 +148,18 @@ internal sealed class ShellTrayIcon : ITrayIcon
         _following = BrandTheme.FollowWhile(null, RefreshLook);
         _lookedAt = LookNow(BrandTheme.Current);
         _settle = new DispatcherTimer(SettleAfter,DispatcherPriority.Normal, (_, _) => RestyleIfMoved(BrandTheme.Current), Dispatcher.CurrentDispatcher) { IsEnabled = false };
+    }
+
+    private bool _byKey;
+    private bool _noticed;
+
+    private void MenuByKey()
+    {
+        _byKey = true;
+        try { _keys.Menu(); }
+        finally { _byKey = false; }
+        // Windows 10 can keep a notice after an empty one, so it goes with the icon; not before the menu is up, as the icon has the keyboard
+        if (_noticed && _icon.ContextMenu is { IsOpen: true }) { PutAgain(); }
     }
 
     /// <summary>What the menu's colours come from.</summary>
@@ -344,6 +357,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
     {
         _card.IsOpen = false;   // Windows does not take it away with a taskbar that is gone
         _ = _icon.TrayIcon.TryRemove();
+        _noticed = false;
         _keeper.Put();
     }
 
@@ -443,7 +457,11 @@ internal sealed class ShellTrayIcon : ITrayIcon
     public void Notify(string title, string text)
     {
         if (!IsThere) { return; }
-        try { _icon.ShowNotification(title, text, NotificationIcon.None); }
+        try
+        {
+            _icon.ShowNotification(title, text, NotificationIcon.None);
+            _noticed = text.Length > 0;
+        }
         catch (InvalidOperationException e) { Log("no notification: " + e.Message); }
     }
 

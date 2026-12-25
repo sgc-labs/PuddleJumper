@@ -2,7 +2,9 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Windows;
 using System.Windows.Controls;
+using H.NotifyIcon;
 using PuddleJumper.Core;
 using Sgc.Shell;
 using Xunit;
@@ -73,12 +75,19 @@ public sealed class TrayIconRefusedTests
     /// <summary>Tests run on a desktop with no taskbar. In view there is the person's own, and no icon is put in that.</summary>
     private sealed class NoTaskbarFactAttribute : FactAttribute
     {
-        public NoTaskbarFactAttribute()
-        {
-            nint taskbar = 0;
-            Sta.Run(() => taskbar = Native.FindWindowW(Taskbar.Name, null));   // on the desktop the tests run on
-            if (taskbar != 0) { Skip = "this desktop has a taskbar"; }
-        }
+        public NoTaskbarFactAttribute() => Skip = WhyNot();
+    }
+
+    private sealed class NoTaskbarTheoryAttribute : TheoryAttribute
+    {
+        public NoTaskbarTheoryAttribute() => Skip = WhyNot();
+    }
+
+    private static string? WhyNot()
+    {
+        nint taskbar = 0;
+        Sta.Run(() => taskbar = Native.FindWindowW(Taskbar.Name, null));   // on the desktop the tests run on
+        return taskbar == 0 ? null : "this desktop has a taskbar";
     }
 
     [NoTaskbarFact]
@@ -153,11 +162,90 @@ public sealed class TrayIconRefusedTests
         Assert.False(card.IsOpen);
     });
 
+    private static void OpenMenu(ShellTrayIcon icon, bool byKey)
+    {
+        if (byKey) { icon.Taskbar.RaiseEvent(new RoutedEventArgs(TaskbarIcon.TrayKeyboardContextMenuEvent)); }
+        else { icon.Taskbar.ShowContextMenu(default); }
+    }
+
+    [NoTaskbarTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OurNoticeGoesWhenTheMenuOpens(bool byKey) => Sta.Run(() =>
+    {
+        using ShellTrayIcon icon = new() { TipIsTheNameAlone = false, Log = _ => { } };
+        using Taskbar bar = new();
+        int clicks = 0;
+        icon.Clicked += () => clicks++;
+        icon.SetMenu([new TrayMenuItem("Open Puddle Jumper", TrayCommand.Open)], _ => { });
+        icon.SetToolTip("Puddle Jumper - Sharing");
+        icon.Show();
+        icon.Notify(string.Empty, "Still here.");
+        Assert.Equal(["Still here."], bar.Notices);
+        try
+        {
+            OpenMenu(icon, byKey);
+            OpenMenu(icon, byKey: true);   // the same press again, or the end of the right click
+            Assert.True(icon.Menu!.IsOpen);
+            Assert.Equal(byKey ? ["Still here."] : ["Still here.", string.Empty], bar.Notices);
+            Assert.Equal(byKey ? 2 : 1, bar.Adds);   // Windows takes the notice away with its icon
+            Assert.True(icon.IsThere);
+            Assert.Equal("Puddle Jumper - Sharing", icon.Taskbar.TrayIcon.ToolTip);
+            Assert.Equal(0, clicks);
+        }
+        finally { icon.Menu!.IsOpen = false; }
+    });
+
+    [NoTaskbarFact]
+    public void AMenuByKeyWithNoNoticeLeavesTheIconAlone() => Sta.Run(() =>
+    {
+        using ShellTrayIcon icon = new() { Log = _ => { } };
+        using Taskbar bar = new();
+        icon.SetMenu([new TrayMenuItem("Open Puddle Jumper", TrayCommand.Open)], _ => { });
+        icon.Show();
+        try
+        {
+            OpenMenu(icon, byKey: true);
+            Assert.True(icon.Menu!.IsOpen);
+            Assert.Equal(1, bar.Adds);
+        }
+        finally { icon.Menu!.IsOpen = false; }
+    });
+
+    [NoTaskbarTheory]
+    [InlineData(false, "no notification: Show notification failed.")]
+    [InlineData(true, "no tray icon yet: TryCreate failed.")]
+    public void TheMenuOpensAlsoWhenWindowsRefuses(bool byKey, string said) => Sta.Run(() =>
+    {
+        List<string> log = [];
+        using ShellTrayIcon icon = new() { Log = log.Add };
+        using Taskbar bar = new();
+        icon.SetMenu([new TrayMenuItem("Open Puddle Jumper", TrayCommand.Open)], _ => { });
+        icon.Show();
+        icon.Notify(string.Empty, "Still here.");
+        bar.Refuses = true;
+        try
+        {
+            OpenMenu(icon, byKey);
+            Assert.True(icon.Menu!.IsOpen);
+            Assert.Equal([said], log);
+            bar.Refuses = false;
+            icon.Show();
+            Assert.True(icon.IsThere);
+        }
+        finally { icon.Menu!.IsOpen = false; }
+    });
+
     /// <summary>A window that answers Shell_NotifyIcon as Windows' taskbar does.</summary>
     private sealed class Taskbar : IDisposable
     {
         internal const string Name = "Shell_TrayWnd";
         private const uint CopyData = 0x4A;
+        private const int InfoFlag = 0x10;       // NIF_INFO
+        private const int Add = 0;               // NIM_ADD
+        private const int MessageAt = 4;         // where shell32 puts the message, uFlags and szInfo; no document says so
+        private const int FlagsAt = 20;
+        private const int InfoAt = 296;
         private readonly Native.WndProc _proc;
         private readonly nint _window;
         private bool _gone;
@@ -168,6 +256,9 @@ public sealed class TrayIconRefusedTests
             {
                 if (message != CopyData) { return Native.DefWindowProcW(window, message, w, l); }
                 Asked++;
+                nint sent = Marshal.ReadIntPtr(l, 2 * nint.Size);
+                if (Marshal.ReadInt32(sent, MessageAt) == Add) { Adds++; }
+                if ((Marshal.ReadInt32(sent, FlagsAt) & InfoFlag) != 0) { Notices.Add(Marshal.PtrToStringUni(sent + InfoAt) ?? string.Empty); }
                 return Refuses ? 0 : 1;
             };
             Native.WndClass type = new() { Proc = Marshal.GetFunctionPointerForDelegate(_proc), Name = Name };
@@ -177,6 +268,11 @@ public sealed class TrayIconRefusedTests
         }
 
         internal int Asked { get; private set; }
+
+        /// <summary>The text of each notification asked for; an empty one takes the last away.</summary>
+        internal List<string> Notices { get; } = [];
+
+        internal int Adds { get; private set; }
 
         internal bool Refuses { get; set; }
 
