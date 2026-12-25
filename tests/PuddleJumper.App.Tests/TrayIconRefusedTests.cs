@@ -2,6 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Windows.Controls;
 using PuddleJumper.Core;
 using Sgc.Shell;
 using Xunit;
@@ -137,6 +138,19 @@ public sealed class TrayIconRefusedTests
         Assert.Equal(["Puddle Jumper", "Puddle Jumper"], atTheAdd);   // Windows 10 asks when the scaling changes
         Assert.True(icon.IsThere);
         Assert.Equal("Puddle Jumper - Sharing", icon.Taskbar.TrayIcon.ToolTip);
+    });
+
+    [NoTaskbarFact]
+    public void TheCardGoesWithATaskbarThatIsMadeAgain() => Sta.Run(() =>
+    {
+        using ShellTrayIcon icon = new() { Log = _ => { } };
+        using Taskbar bar = new();
+        icon.Show();
+        ToolTip card = Assert.IsType<ToolTip>(icon.Taskbar.TrayToolTip);
+        card.IsOpen = true;
+        _ = Native.SendMessageW(icon.Taskbar.TrayIcon.MessageWindow.Handle, Native.RegisterWindowMessageW("TaskbarCreated"), 0, 0);
+        Assert.True(icon.IsThere);
+        Assert.False(card.IsOpen);
     });
 
     /// <summary>A window that answers Shell_NotifyIcon as Windows' taskbar does.</summary>

@@ -342,6 +342,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
     /// <summary>Takes the icon away and adds it as it is now, or keeps trying.</summary>
     private void PutAgain()
     {
+        _card.IsOpen = false;   // Windows does not take it away with a taskbar that is gone
         _ = _icon.TrayIcon.TryRemove();
         _keeper.Put();
     }
