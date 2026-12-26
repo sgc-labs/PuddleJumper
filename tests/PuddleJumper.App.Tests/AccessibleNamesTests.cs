@@ -72,4 +72,18 @@ public sealed partial class AccessibleNamesTests
         Assert.True(seen > 300, "only " + seen + " elements were walked: the windows were not built");
         Assert.True(bad.Count == 0, "names that end like a sentence:\n" + string.Join("\n", bad));
     });
+
+    [Fact]
+    public void NoWindowGivesAScreenReaderCode() => Sta.Run(() =>
+    {
+        List<string> bad = [];
+        foreach ((string name, Func<Window> make) in Windows())
+        {
+            Window w = make();
+            Looks.ShowOutOfSight(w);
+            bad.AddRange(Looks.CodeInWords(w).Select(words => name + ": " + words));
+            w.Close();
+        }
+        Assert.True(bad.Count == 0, "code instead of words:\n" + string.Join("\n", bad));
+    });
 }
