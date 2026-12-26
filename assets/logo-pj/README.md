@@ -38,7 +38,6 @@ The tray's own colours and rules are in [`tray-spec.md`](tray-spec.md).
 | `lockup*.svg` | the mark with the name, on dark and `-light`. `-text` has live text, `-animated` moves (still when reduced motion is asked for) |
 | `png\`, `PuddleJumper.ico` | the icon at each size |
 | `preview.png`, `preview.html` | everything on one page. The page also loads the sister apps' marks, which are not in this repository |
-| `installer\` | pictures for the pages of the first MSI. Nothing uses them since the setup window replaced those pages |
 
 ## Rebuild order
 
