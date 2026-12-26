@@ -86,6 +86,7 @@ public sealed class PersonalWritesTests
             Looks.ShowOutOfSight(w);
             Assert.All([w.ATheme, w.AOnTop, w.ASignIn, w.ACheckReleases], (System.Windows.Controls.Control c) => Assert.Equal(!held, c.IsEnabled));
             Assert.Same(w.FindResource(held ? "Brand.TextDisabled" : "Brand.Text"), w.AThemeLabel.Foreground);
+            Assert.Same(w.FindResource(held ? "Brand.TextDisabled" : "Brand.TextSecondary"), w.ASignInNote.Foreground);
             Assert.Equal(held, w.AStandardNote.IsVisible);
             Assert.Equal(held ? UnelevatedStart.RestartFailedNote : string.Empty, w.AStandardNote.Text);
             Assert.True(w.ALimitPeople.IsEnabled && w.ASave.IsEnabled);

@@ -45,6 +45,7 @@ public partial class SettingsWindow
             ASave.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = false;
         }
         AThemeLabel.SetResourceReference(TextBlock.ForegroundProperty, !_replaced && !_ownOff ? "Brand.Text" : "Brand.TextDisabled");
+        ASignInNote.SetResourceReference(TextBlock.ForegroundProperty, !_replaced && !_ownOff ? "Brand.TextSecondary" : "Brand.TextDisabled");
         // the box's own words are greyed with it, as a switch's are
         ADayLabel.SetResourceReference(TextBlock.ForegroundProperty, MonthOn ? "Brand.Text" : "Brand.TextDisabled");
         // and so is each box's unit
