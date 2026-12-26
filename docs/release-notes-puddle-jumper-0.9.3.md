@@ -6,7 +6,7 @@ A draft, not published. Everything between the two rules below is the text of th
 
 ## Puddle Jumper 0.9.3
 
-Puddle Jumper lets people in countries that censor the internet reach the Tor network through your PC. This is a pre-release: [tell us](https://github.com/sgc-labs/PuddleJumper/issues) what goes wrong.
+Puddle Jumper lets people in countries that censor the internet reach the Tor network through your PC. It runs a Snowflake proxy in the background, so you don't need to keep a browser open. This is a pre-release: [tell us](https://github.com/sgc-labs/PuddleJumper/issues) what goes wrong.
 
 ### What's new
 
