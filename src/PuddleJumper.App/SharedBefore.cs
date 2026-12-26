@@ -53,10 +53,11 @@ internal static class SharedBefore
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return 0; }
     }
 
-    /// <summary>Writes it in the key given.</summary>
+    /// <summary>Writes it in the key given, where this copy may.</summary>
     internal static void Remember(RegistryKey user, int what)
     {
         ArgumentNullException.ThrowIfNull(user);
+        if (!PersonalWrites.Allowed) { return; }
         try
         {
             using RegistryKey key = user.CreateSubKey(SnowflakeOperations.PersonalKeyPath, writable: true);

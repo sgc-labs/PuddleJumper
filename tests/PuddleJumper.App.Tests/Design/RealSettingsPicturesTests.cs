@@ -25,7 +25,7 @@ public sealed class RealSettingsPicturesTests
     public static TheoryData<BrandMode> Modes => new() { BrandMode.Light, BrandMode.Dark, BrandMode.HighContrast };
 
     /// <summary>The real window in a set, shown out of sight and as tall as it wants to be (the picture is the whole of it).</summary>
-    internal static SettingsWindow Shown(BrandMode mode, bool notesOpen, bool problem, bool standard = false, bool? signIn = null, SharingProgramState sharing = SharingProgramState.UpToDate, int speedMbit = 0)
+    internal static SettingsWindow Shown(BrandMode mode, bool notesOpen, bool problem, bool standard = false, bool? signIn = null, SharingProgramState sharing = SharingProgramState.UpToDate, int speedMbit = 0, bool ownOff = false)
     {
         using IDisposable theme = BrandTheme.Force(mode);
         using IDisposable high = Contrast.Force(mode == BrandMode.HighContrast);
@@ -49,6 +49,7 @@ public sealed class RealSettingsPicturesTests
             w.ReadCountries = (_, _) => Task.FromResult<GeoIpReport?>(new GeoIpReport(GeoIpState.Current, new DateTime(2026, 12, 1), Fixable: false));
         }
         if (standard) { w.ForStandardAccount(); }
+        if (ownOff) { w.WithoutOwnChoices(UnelevatedStart.RestartFailedNote); }
         Looks.ShowOutOfSight(w);
         if (problem)
         {
@@ -108,6 +109,22 @@ public sealed class RealSettingsPicturesTests
             w.Close();
         }
         Assert.True(heights[true] > heights[false], "opening the notes should add their sentences to the window");
+    });
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void TheRealSettingsWindowOfACopyWithAdministratorRightsDraws(BrandMode mode) => Sta.Run(() =>
+    {
+        SettingsWindow w = Shown(mode, notesOpen: false, problem: false, signIn: true, ownOff: true);
+        BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
+        AssertDrawn(picture, w);
+        Assert.Equal(Visibility.Visible, w.AStandardNote.Visibility);
+        if (Scenes.OutFolder is { } folder)
+        {
+            string file = System.IO.Path.Join(folder, $"real-settings-administrator-{Scenes.Slug(mode)}.png");
+            Scenes.SaveWindow(w, picture, file, Scenes.Backdrop(mode));
+        }
+        w.Close();
     });
 
     [Theory]

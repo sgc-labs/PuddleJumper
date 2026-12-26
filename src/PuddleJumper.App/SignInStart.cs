@@ -99,12 +99,19 @@ internal static class SignInStart
         }
     }
 
+    /// <summary>At each start the entry is written for where the program is now, by the installed copy where it may.</summary>
+    internal static void Refresh(bool owns, Action refresh)
+    {
+        ArgumentNullException.ThrowIfNull(refresh);
+        if (owns && PersonalWrites.Allowed) { refresh(); }
+    }
+
     /// <summary>The logic of <see cref="TurnOnAfterFirstStart()"/> with injectable read and write, for tests.</summary>
     /// <param name="read">Whether it is on; null when this copy does not offer the choice.</param>
     /// <param name="write">Turns it on or off.</param>
     internal static bool TurnOnAfterFirstStart(Func<bool?> read, Action<bool> write)
     {
-        if (read() is not false) { return false; }
+        if (!PersonalWrites.Allowed || read() is not false) { return false; }
         try
         {
             write(true);

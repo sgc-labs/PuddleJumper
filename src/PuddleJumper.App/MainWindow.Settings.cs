@@ -222,6 +222,7 @@ public partial class MainWindow
         window.ReadSpeed = speed;
         window.NotTheSavedOnes = ReferenceEquals(current, SnowflakeSetup.StartingSettings);
         if (!_status.AccountCanApprove) { window.ForStandardAccount(); }   // Remove included
+        if (PersonalWrites.WhyNot is { } why) { window.WithoutOwnChoices(why); }
         // sharing waits for this save, also with nothing changed
         if (NewestView()?.Action == ControlAction.OpenSettings) { window.AfterReset(); }
         window.ShowCost(_shown?.Reading?.ConnectionCost ?? ConnectionCost.NotReported);

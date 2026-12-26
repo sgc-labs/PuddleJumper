@@ -17,7 +17,8 @@ internal static class Program
         if (ReleaseChoice.Asked(args) is { } check) { return MaySave(outcome) ? Save(() => ReleaseChoice.Write(check)) : 1; }
         // Only the installed copy starts at sign-in.
         if (SignInStart.Asked(args) is { } start) { return MaySave(outcome) && SignInStart.Owns() ? Save(() => SignInStart.Write(start)) : 1; }
-        App app = new() { StartNote = UnelevatedStart.NoteFor(outcome) };
+        PersonalWrites.WhyNot = UnelevatedStart.NoteFor(outcome);
+        App app = new() { StartNote = PersonalWrites.WhyNot };
         app.InitializeComponent();
         return app.Run();
     }

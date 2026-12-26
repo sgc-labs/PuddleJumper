@@ -181,7 +181,29 @@ public partial class SettingsWindow : Window
     /// <summary>A standard account's save never asks Windows for anything.</summary>
     internal const string StandardSaveHelp = "Saves your changes.";
 
-    private bool _standard;
+    private bool _standard, _ownOff;
+
+    /// <summary>
+    /// Before the window is shown, for a copy that may not write the person's own choices: they are greyed, and why is said.
+    /// </summary>
+    internal void WithoutOwnChoices(string why)
+    {
+        _ownOff = true;
+        SayAtTheTop(why);
+        Sync();
+    }
+
+    private void SayAtTheTop(string why)
+    {
+        bool alone = AStandardNote.Visibility != Visibility.Visible;
+        AStandardNote.Text = alone ? why : AStandardNote.Text + Environment.NewLine + why;
+        AStandardNote.Visibility = Visibility.Visible;
+        if (!alone) { return; }
+        SourceInitialized += (_, _) => LiveRegion.WhenOpened(AStandardNote, heard =>
+        {
+            if (heard) { LiveRegion.Announce(AStandardNote); }   // the keyboard starts below it
+        });
+    }
 
     /// <summary>
     /// Before the window is shown: the sharing choices are read-only, and nothing the helper would refuse is offered. The person's own
@@ -190,15 +212,10 @@ public partial class SettingsWindow : Window
     internal void ForStandardAccount()
     {
         _standard = true;
-        AStandardNote.Text = StandardText + Environment.NewLine + SnowflakeSummary.AskAnAdministrator;
-        AStandardNote.Visibility = Visibility.Visible;
+        SayAtTheTop(StandardText + Environment.NewLine + SnowflakeSummary.AskAnAdministrator);
         ADeleteLogsRow.Visibility = ACountryButton.Visibility = Visibility.Collapsed;
         ARemoveTitle.Visibility = ARemoveAll.Visibility = Visibility.Collapsed;
         AutomationProperties.SetHelpText(ASave, StandardSaveHelp);
-        SourceInitialized += (_, _) => LiveRegion.WhenOpened(AStandardNote, heard =>
-        {
-            if (heard) { LiveRegion.Announce(AStandardNote); }   // the keyboard starts below it
-        });
         Sync();
         ShowMetered();
         AReset.Visibility = Visibility.Collapsed;   // it asks for a save this account cannot make

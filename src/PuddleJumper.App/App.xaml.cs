@@ -69,7 +69,7 @@ public partial class App : Application, IDisposable
             () => new MainWindowHost(new MainWindow(proxy, news)),
             actions => new TrayHost(proxy, TrayParts.Real(), actions),
             changed => new LookWatcher(Dispatcher, changed),
-            () => { if (ownsSignIn) { startup.Refresh(exe, SignInEntry.ProgramName); } },
+            () => SignInStart.Refresh(ownsSignIn, () => startup.Refresh(exe, SignInEntry.ProgramName)),
             Shutdown));
         SessionEnding += (_, _) => _shell.OnSessionEnding();   // never hold Windows up
         if (!_shell.Start(e.Args)) { Shutdown(); return; }   // another copy is running

@@ -38,12 +38,13 @@ public partial class SettingsWindow
         }
         // Tab skips the greyed button and its note
         AutomationProperties.SetHelpText(AKeepLogs, ADeleteLogsNote.Visibility == Visibility.Visible ? DeleteLogsNoteText : string.Empty);
+        if (_ownOff || _replaced) { ATheme.IsEnabled = AOnTop.IsEnabled = ASignIn.IsEnabled = ACheckReleases.IsEnabled = false; }
         if (_replaced)
         {
-            ATheme.IsEnabled = AOnTop.IsEnabled = ASignIn.IsEnabled = ACheckReleases.IsEnabled = AMetered.IsEnabled = false;
+            AMetered.IsEnabled = false;
             ASave.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = false;
         }
-        AThemeLabel.SetResourceReference(TextBlock.ForegroundProperty, !_replaced ? "Brand.Text" : "Brand.TextDisabled");
+        AThemeLabel.SetResourceReference(TextBlock.ForegroundProperty, !_replaced && !_ownOff ? "Brand.Text" : "Brand.TextDisabled");
         // the box's own words are greyed with it, as a switch's are
         ADayLabel.SetResourceReference(TextBlock.ForegroundProperty, MonthOn ? "Brand.Text" : "Brand.TextDisabled");
         // and so is each box's unit
