@@ -145,17 +145,21 @@ public sealed class SnowflakeLifecycleWindowsTests
             Assert.Equal(EventSourceKind.Own, events.KindOf(service));
             Assert.Null(AdminOnly.Check(root));
             Assert.NotNull(SnowflakeProxy.ReadStatusKey(statusKey));   // the key the wait above needed is where this proxy keeps it
-            Assert.Equal(5_000_000, limits.Find(SnowflakeProxy.SpeedLimitName(service))?.BitsPerSecond);
+            Assert.Null(limits.Find(SnowflakeProxy.SpeedLimitName(service)));   // the program holds its limit itself
             Assert.Equal(lists.V4, File.ReadAllBytes(Path.Join(root, GeoIpLists.V4Name)));
             Assert.Equal(lists.V6, File.ReadAllBytes(Path.Join(root, GeoIpLists.V6Name)));
             Assert.Null(AdminOnly.Check(Path.Join(root, GeoIpLists.V4Name)));
             Assert.True(SnowflakeConf.TryParse(File.ReadAllText(Path.Join(root, SnowflakeLayout.ConfName)), out SnowflakeSettings? written, out _) && written!.GeoIP && written.GeoIPv6);
+            Assert.Equal(5, written.RateMbit);
 
             SnowflakeSettingsChange settings = new(sc, files, new ProxyConfFile(), new ProxyStatusReader(statusKey), runtime, root, new RegistryServiceRecords(), new ProxyStopFile(), service, limits: limits);
             ElevatedResult changed = await RunAsync(settings, said, ("userSid", "S-1-5-21-1-2-3-1001"), ("capacity", 4), ("rateMbit", 2));
             Assert.True(changed.Done, changed.Reason + " | " + string.Join("; ", said));
             Assert.Equal("RUNNING", await control.StateAsync(service, CancellationToken.None));
-            Assert.Equal(2_000_000, limits.Find(SnowflakeProxy.SpeedLimitName(service))?.BitsPerSecond);
+            Assert.Null(limits.Find(SnowflakeProxy.SpeedLimitName(service)));
+            string conf = File.ReadAllText(Path.Join(root, SnowflakeLayout.ConfName));
+            Assert.True(SnowflakeConf.TryParse(conf, out SnowflakeSettings? after, out _));
+            Assert.Equal((4, 2), (after!.Capacity, after.RateMbit));
             Assert.Equal(lists.V4, File.ReadAllBytes(Path.Join(root, GeoIpLists.V4Name)));   // a change of settings leaves the lists alone
 
             // a newer pair is put in and the proxy, which reads its lists only when it starts, is started again

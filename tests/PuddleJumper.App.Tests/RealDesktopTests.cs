@@ -43,12 +43,8 @@ public sealed class RealDesktopFactAttribute : FactAttribute
 /// tray icons and menu drawn and photographed in it, and then, in a <c>finally</c> that cannot be skipped, the exact previous state put back
 /// and checked (flags, scheme, and every colour Windows keeps) with a loud failure if it did not come back. Never run by check.ps1.
 /// <para>
-/// What a run on a real desktop found: Windows turns high contrast back off exactly (flags, every colour and theme value), but the
-/// switch itself writes four values under <c>HKCU\Control Panel\Accessibility\HighContrast</c> that no call puts back: "High Contrast Scheme"
-/// and "Previous High Contrast Scheme MUI Value" become the scheme's name, and "Previous High Contrast Scheme MUI Ptr" and "LastUpdatedThemeId"
-/// are made. They only record which scheme the hotkey last used, so the desktop looks and behaves as before, but they are not what was there:
-/// the first run on a PC reports that as a failed restore, which is true. A PC that has already switched once has them, so a second run
-/// should find them unchanged (not tried: the run was limited to one).
+/// Windows' own call turns high contrast off again, but leaves four values that record which scheme was last used
+/// (<c>HKCU\Control Panel\Accessibility\HighContrast</c>), so the test puts those back itself.
 /// </para>
 /// </summary>
 [Collection("TextScale")]
@@ -143,6 +139,7 @@ public sealed class RealDesktopTests
                     {
                         Switch(before.On, before.Scheme, before.Flags, attempt == 1 ? SendChange : SendChange | UpdateIniFile);
                         Pump(1500);
+                        before.PutLastSchemeBack();
                         restored = Snapshot.Take().SameAs(before, out string difference);
                         say("Restore attempt " + attempt + ": " + (restored ? "exactly as before" : "NOT the same: " + difference));
                     }
@@ -376,6 +373,49 @@ public sealed class RealDesktopTests
 
         internal Dictionary<string, string> Registry { get; private init; } = [];
 
+        private const string LastScheme = @"Control Panel\Accessibility\HighContrast";
+
+        private static readonly string[] LastSchemeValues =
+        [
+            "High Contrast Scheme",
+            "Previous High Contrast Scheme MUI Value",
+            "Previous High Contrast Scheme MUI Ptr",
+            "LastUpdatedThemeId",
+        ];
+
+        private readonly (string Name, object? Value, RegistryValueKind Kind)[] _lastScheme = ReadLastScheme();
+
+        private static (string Name, object? Value, RegistryValueKind Kind)[] ReadLastScheme()
+        {
+            using RegistryKey? key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(LastScheme);
+            return [.. LastSchemeValues.Select(name =>
+                key?.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) is { } value
+                    ? (name, value, key.GetValueKind(name))
+                    : (name, (object?)null, RegistryValueKind.None))];
+        }
+
+        /// <summary>Writes the values that record the last scheme as they were, and deletes one that was not there.</summary>
+        internal void PutLastSchemeBack()
+        {
+            using RegistryKey? key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(LastScheme, writable: true);
+            foreach ((string name, object? value, RegistryValueKind kind) in _lastScheme)
+            {
+                if (value is null) { key?.DeleteValue(name, throwOnMissingValue: false); }
+                else { key?.SetValue(name, value, kind); }
+            }
+        }
+
+        /// <summary>The colours windows are drawn with now, not only those Windows has stored.</summary>
+        private static Dictionary<string, string> InUse() => new()
+        {
+            ["in use|window"] = SystemColors.WindowColor.ToString(CultureInfo.InvariantCulture),
+            ["in use|window text"] = SystemColors.WindowTextColor.ToString(CultureInfo.InvariantCulture),
+            ["in use|button"] = SystemColors.ControlColor.ToString(CultureInfo.InvariantCulture),
+            ["in use|button text"] = SystemColors.ControlTextColor.ToString(CultureInfo.InvariantCulture),
+            ["in use|selection"] = SystemColors.HighlightColor.ToString(CultureInfo.InvariantCulture),
+            ["in use|link"] = SystemColors.HotTrackColor.ToString(CultureInfo.InvariantCulture),
+        };
+
         internal static Snapshot Take()
         {
             IntPtr buffer = Marshal.AllocHGlobal(1024);
@@ -384,7 +424,7 @@ public sealed class RealDesktopTests
                 Marshal.WriteInt16(buffer, 0);
                 NativeMethods.HighContrast hc = new() { Size = (uint)Marshal.SizeOf<NativeMethods.HighContrast>(), Scheme = buffer };
                 if (!NativeMethods.SystemParametersInfo(SpiGetHighContrast, hc.Size, ref hc, 0)) { throw new Win32Exception(Marshal.GetLastWin32Error()); }
-                Dictionary<string, string> values = [];
+                Dictionary<string, string> values = InUse();
                 foreach (string path in Keys)
                 {
                     using RegistryKey? key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(path);
@@ -408,7 +448,7 @@ public sealed class RealDesktopTests
             List<string> differences = [];
             if (On != other.On) { differences.Add("on " + On + " vs " + other.On); }
             if (Flags != other.Flags) { differences.Add("flags 0x" + Flags.ToString("X", CultureInfo.InvariantCulture) + " vs 0x" + other.Flags.ToString("X", CultureInfo.InvariantCulture)); }
-            if (Scheme != other.Scheme) { differences.Add("scheme '" + Scheme + "' vs '" + other.Scheme + "'"); }
+            if (On && Scheme != other.Scheme) { differences.Add("scheme '" + Scheme + "' vs '" + other.Scheme + "'"); }
             foreach (string k in Registry.Keys.Union(other.Registry.Keys))
             {
                 if (Registry.GetValueOrDefault(k) != other.Registry.GetValueOrDefault(k)) { differences.Add(k + ": '" + Registry.GetValueOrDefault(k) + "' vs '" + other.Registry.GetValueOrDefault(k) + "'"); }
