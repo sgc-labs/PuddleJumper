@@ -43,6 +43,24 @@ public sealed class ConnectionsWindowTests
         w.Close();
     });
 
+    /// <summary>Close is the one main button, as in About, and what the page holds is in its middle whether or not it scrolls.</summary>
+    [Fact]
+    public void CloseIsTheMainButtonAndThePageIsInTheMiddle() => Sta.Run(() =>
+    {
+        PjConnections w = ConnectionsScenes.With(ConnectionsScenes.Full);
+        Looks.ShowOutOfSight(w);
+        Assert.Equal(["Close"], WindowRules.MainButtons(w));
+        foreach (double height in (ReadOnlySpan<double>)[2000, 400])
+        {
+            w.MaxHeight = height;
+            Looks.Settle(w);
+            Assert.Equal(height < 1000, w.AScroll.ComputedVerticalScrollBarVisibility == Visibility.Visible);
+            Rect held = w.AFigures.TransformToAncestor(w.AScroll).TransformBounds(new Rect(w.AFigures.RenderSize));
+            Assert.Equal((28, 28), (held.Left, w.AScroll.ActualWidth - held.Right));
+        }
+        w.Close();
+    });
+
     [Fact]
     public void NoAnswerSaysThereAreNoNumbers() => Sta.Run(() =>
     {
