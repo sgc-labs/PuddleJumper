@@ -57,6 +57,7 @@ public sealed class DialogWindowPictureTests
     public void TheRealConfirmationsDrawInEverySet(BrandMode mode) => Sta.Run(() =>
     {
         using IDisposable forced = BrandTheme.Force(mode);
+        using IDisposable contrast = Contrast.Force(mode == BrandMode.HighContrast);
         foreach ((string name, ConfirmCopy copy, bool open) in Confirmations())
         {
             ConfirmWindow w = Question(copy);
