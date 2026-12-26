@@ -366,6 +366,40 @@ public sealed class SnowflakeSpeedLimitTests
     }
 
     [Fact]
+    public async Task TheSpeedHasAStepOnlyWhereAnOldLimitMayBe()
+    {
+        const string step = "Setting how fast it can send";
+        FakePc pc = await WithProxyAsync(null);
+        string[] Say() => [.. Change(pc).Plan(Args(("userSid", FakePc.UserSid), ("rateMbit", 9))).Select(s => s.Say)];
+        Assert.DoesNotContain(step, Say());
+        pc.Limits[Name] = Another;
+        Assert.DoesNotContain(step, Say());
+        pc.Limits[Name] = Ours(5);
+        Assert.Contains(step, Say());
+        pc.FindLimitFault = new UnauthorizedAccessException();
+        Assert.Contains(step, Say());
+    }
+
+    /// <summary>Windows cannot say while the steps are listed and can once they run.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(9)]
+    public async Task AnOldLimitFoundLateIsStillTakenAway(int mbit)
+    {
+        FakePc pc = await WithOldLimitAsync(5);
+        pc.FindLimitFault = new UnauthorizedAccessException();
+        ElevatedRequest request = new(SnowflakeSettingsChange.OperationName, Args(("userSid", FakePc.UserSid), ("rateMbit", mbit)), Guid.NewGuid().ToString("D"));
+        ElevatedResult r = await ElevatedRunner.RunAsync(Change(pc), request, _ =>
+        {
+            pc.FindLimitFault = null;
+            return Task.CompletedTask;
+        }, CancellationToken.None);
+        Assert.True(r.Done);
+        Assert.Equal(mbit, pc.Settings().RateMbit);
+        Assert.Empty(pc.Limits);
+    }
+
+    [Fact]
     public async Task AnEarlierProgramNeverGetsTheLine()
     {
         FakePc pc = await WithOldLimitAsync(5, oldProgram: true);

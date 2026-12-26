@@ -19,8 +19,8 @@
 # - Version information: before each build, the generator in snowflake\verinfo (its
 #   own module, pinned the same way) writes host\rsrc_windows_amd64.syso, which go build links
 #   in; the script deletes it afterwards. The version is the program's own: the Snowflake
-#   version in host\go.mod, then hostVersion from host.go. The exe must then say "Puddle Jumper
-#   sharing".
+#   version in host\go.mod, then hostVersion from host.go. The exe must then say
+#   "Tor Snowflake, run by Puddle Jumper".
 # - Writes snowflake\sgc-snowflake.exe and snowflake\THIRD-PARTY-NOTICES.txt (the licence
 #   and notice files of Go and of every module in the exe, as `go version -m` lists them),
 #   which ship together and are not tracked: the notices quote the modules' copyright lines

@@ -153,7 +153,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
                 new("Saving your settings", Save, Restore),
             ];
             // Only the changes in this save appear in the progress window. The two steps below do nothing when the save leaves them alone.
-            if (changes.RateMbit is not null) { steps.Add(new("Setting how fast it can send", Limit, UndoLimit)); }
+            if (changes.RateMbit is not null && MayHaveOldLimit) { steps.Add(new("Setting how fast it can send", Limit, UndoLimit)); }
             if (changes.Enabled is not null) { steps.Add(new("Setting whether it starts with Windows", StartType, UndoStartType)); }
             steps.Add(new("Making Puddle Jumper use them", Apply, UndoApply));
             // Last, so nothing is deleted if an earlier step failed: the proxy lets go of its logs only after it has taken the new file. A
@@ -161,6 +161,9 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             if (changes.DeleteLogs) { steps.Add(new ElevatedStep(DeleteLogsStep, DeleteKept, Irreversible: true)); }
             return steps;
         }
+
+        /// <summary>Whether an earlier version's speed limit is in Windows, or Windows does not say.</summary>
+        private bool MayHaveOldLimit => !op._oldLimit.TryFind(out SpeedLimit? limit) || limit is not null;
 
         private async Task DeleteKept(CancellationToken ct)
         {
