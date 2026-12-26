@@ -126,11 +126,11 @@ public sealed partial class WindowAccessTests
         w.Close();
     });
 
-    /// <summary>A state with neither a button nor Settings: the keyboard goes to About, not to a Settings that is hidden in the same moment.</summary>
+    /// <summary>A state with neither a button nor Settings: the keyboard goes to the statement, not to a Settings that is hidden in the same moment.</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void TheKeyboardGoesToAboutWhenSettingsGoesAwayToo(bool fromTheAction) => Sta.Run(() =>
+    public void TheKeyboardGoesToTheStatementWhenSettingsGoesAwayToo(bool fromTheAction) => Sta.Run(() =>
     {
         PjMain w = new();
         w.Apply(Running, DateTimeOffset.Now);
@@ -139,7 +139,7 @@ public sealed partial class WindowAccessTests
         w.ApplyView(new ProxyView(null, SnowflakeSummary.StartingUp with { HasNoSharingHere = true }, ControlAction.None, DateTimeOffset.Now));
         Assert.False(w.AAction.IsVisible);
         Assert.False(w.ASettings.IsVisible);
-        Assert.Same(w.AAction.IsVisible ? w.AAction : w.AHero.Statement, Looks.Focused(w));
+        Assert.Same(w.AHero.Statement, Looks.Focused(w));
         w.Close();
     });
 

@@ -66,7 +66,8 @@ public sealed partial class MainWindowStatusTests
         Sta.UseDispatcherContext();
         DateTimeOffset now = Taken;
         bool pressed = false;
-        PjWindow w = new(new ProxyStatus { HasShared = () => true })
+        ProxyStatus status = new() { HasShared = () => true };
+        PjWindow w = new(status)
         {
             Clock = () => now,
             Settle = TimeSpan.FromHours(1),   // no look after the press
@@ -81,6 +82,7 @@ public sealed partial class MainWindowStatusTests
         Assert.Equal("Sharing is not ready yet", w.AHero.Headline);
         Click(w.AAction);
         Assert.True(Sta.Until(() => w.AHero.Line.Contains("missing", StringComparison.Ordinal)));
+        Assert.True(status.IsStopped);
         Assert.Equal("Not running", w.AHero.Headline);
         w.Close();
     });

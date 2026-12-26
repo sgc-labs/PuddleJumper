@@ -757,6 +757,7 @@ public sealed class SnowflakeWindowsTests
 
     [Theory]
     [InlineData("D:(A;;FA;;;BA)(A;;FA;;;BU)", "D:AI(A;ID;FA;;;BA)")]   // one entry more
+    [InlineData("D:AI(A;ID;FA;;;BA)(A;ID;FA;;;BU)", "D:AI(A;ID;FA;;;BA)")]   // and one that its folder gives
     [InlineData("D:(A;;FA;;;BU)", "D:AI(A;ID;FA;;;BA)")]               // another account
     [InlineData("D:(A;;FR;;;BA)", "D:AI(A;ID;FA;;;BA)")]               // another right
     [InlineData("D:(D;;FA;;;BA)", "D:AI(A;ID;FA;;;BA)")]               // denied, not allowed

@@ -651,7 +651,7 @@ public sealed class ReleaseCheckTests
         Assert.Equal(Visibility.Collapsed, w.ACheckNew.Visibility);
         w.Close();
         update.Newest = "0.9.2";
-        _ = update.Check();
+        Assert.Equal(UpdateAnswer.Newer, update.Check());
         Assert.Equal("Update to 0.9.1", w.AGetNew.Content);   // a closed window is not told
     });
 

@@ -215,11 +215,13 @@ public sealed class TrayIconRefusedTests
     });
 
     [NoTaskbarTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AMenuWithNoNoticeLeavesTheIconAlone(bool byKey) => Sta.Run(() =>
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void AMenuWithNoNoticeLeavesTheIconAlone(bool byKey, bool windows11) => Sta.Run(() =>
     {
-        using ShellTrayIcon icon = new() { EmptyTakesNoticesOff = false, Log = _ => { } };
+        using ShellTrayIcon icon = new() { EmptyTakesNoticesOff = windows11, Log = _ => { } };
         using Taskbar bar = new();
         icon.SetMenu([new TrayMenuItem("Open Puddle Jumper", TrayCommand.Open)], _ => { });
         icon.Show();

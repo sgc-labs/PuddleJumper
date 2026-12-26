@@ -27,6 +27,7 @@ public sealed partial class TextScaleTests
             StatusHero statement = (StatusHero)w.AHero.Statement!;
             TextBlock headline = (TextBlock)statement.Template.FindName("AHeadline", statement);   // the statement draws its headline in its own template
             double plain = headline.FontSize;
+            Assert.Equal(28, plain);
             TextScale.Reader = () => 150;
             TextScale.Refresh();   // what Windows' message, or its registry key changing, does
             Assert.True(Sta.Until(() => Math.Abs(headline.FontSize - (plain * 1.5)) < 0.01), "the headline did not follow: " + headline.FontSize);
@@ -60,7 +61,7 @@ public sealed partial class TextScaleTests
         {
             PjMain big = ShownMain();
             double wide = big.Width;
-            Assert.True(wide > 420 * 1.45, "the window is only " + wide + " wide");
+            Assert.InRange(wide, 420 * 1.45, (screenWidth * 0.92) + 0.5);
             Assert.Equal(Math.Min(376 * 1.625, tall), big.Height, 0.5);
             // and it follows a change while open
             using (TextScale.Force(100))

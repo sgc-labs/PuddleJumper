@@ -921,7 +921,7 @@ public sealed partial class MainWindowStatusTests
         w.Close();
     });
 
-    /// <summary>What was counted is still there to see while sharing waits for a person, and so is the way to the past months.</summary>
+    /// <summary>What was counted is still there to see while sharing waits for a person, unless the count itself was lost.</summary>
     [Fact]
     public void AfterAResetTheFigureStaysAndAfterALostCountThereIsNone() => Sta.Run(() =>
     {
