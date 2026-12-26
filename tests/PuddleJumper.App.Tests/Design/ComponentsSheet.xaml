@@ -9,7 +9,6 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="pack://application:,,,/Sgc.Shell;component/Design/BrandStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
-            <ScaleTransform x:Key="ASmall" ScaleX="0.62" ScaleY="0.62" />
             <Style x:Key="ALabel" TargetType="TextBlock" BasedOn="{StaticResource Brand.Style.Text.Section}">
                 <Setter Property="Margin" Value="0,24,0,8" />
             </Style>
@@ -38,12 +37,12 @@
                 <TextBlock Text="Caption 12: small print, units, time" Style="{StaticResource Brand.Style.Text.Caption}" Margin="0,6,0,0" />
                 <TextBlock Text="0123456789" Style="{StaticResource Brand.Style.Text.Numeric}" Margin="0,6,0,0" />
 
-                <TextBlock Text="Status hero: working, not helping, warning, not working" Style="{StaticResource ALabel}" />
-                <UniformGrid Columns="4">
-                    <d:StatusHero Style="{StaticResource Brand.Style.Hero}" Level="Good" Headline="Ready" LayoutTransform="{StaticResource ASmall}" />
-                    <d:StatusHero Style="{StaticResource Brand.Style.Hero}" Level="Paused" Headline="Paused" LayoutTransform="{StaticResource ASmall}" />
-                    <d:StatusHero Style="{StaticResource Brand.Style.Hero}" Level="Warning" Headline="Warning" LayoutTransform="{StaticResource ASmall}" />
-                    <d:StatusHero Style="{StaticResource Brand.Style.Hero}" Level="Problem" Headline="Stopped" LayoutTransform="{StaticResource ASmall}" />
+                <TextBlock Text="State line: working, not helping, warning, not working" Style="{StaticResource ALabel}" />
+                <UniformGrid Columns="2">
+                    <d:StateLine Level="Good" Headline="Working" Line="Waiting for someone to connect." Margin="0,0,6,12" />
+                    <d:StateLine Level="Paused" Headline="Paused" Line="Start sharing when you are ready." Margin="6,0,0,12" />
+                    <d:StateLine Level="Warning" Headline="Warning" Line="Some people cannot connect." Details="What opens." Margin="0,0,6,0" />
+                    <d:StateLine Level="Problem" Headline="Stopped" Line="It did not start." Fix="Try again" Margin="6,0,0,0" />
                 </UniformGrid>
 
                 <TextBlock Text="Figures" Style="{StaticResource ALabel}" />
@@ -51,6 +50,9 @@
                     <d:StatTile Style="{StaticResource Brand.Style.Stat}" Header="Today" Content="5" Detail="350 KB data used" Margin="0,0,6,0" />
                     <d:StatTile Style="{StaticResource Brand.Style.Stat}" Header="This month" Content="41" Detail="4.6 MB data used" Margin="6,0,0,0" />
                 </UniformGrid>
+
+                <TextBlock Text="Chart by day" Style="{StaticResource ALabel}" />
+                <d:DayChart x:Name="ADays" />
 
                 <TextBlock Text="Progress" Style="{StaticResource ALabel}" />
                 <ProgressBar Style="{StaticResource Brand.Style.ProgressBar}" Value="0.35" AutomationProperties.Name="Example, 35 percent" />
@@ -63,19 +65,13 @@
                     <Button Style="{StaticResource Brand.Style.Button.Secondary}" Content="Secondary" Margin="0,0,10,10" />
                     <Button Style="{StaticResource Brand.Style.Button.Quiet}" Content="Quiet" Margin="0,0,10,10" />
                     <Button Style="{StaticResource Brand.Style.Button.QuietDanger}" Content="Quiet danger…" Margin="0,0,10,10" />
+                    <Button Style="{StaticResource Brand.Style.Button.Link}" Content="Link" Margin="0,0,0,10" />
                 </WrapPanel>
                 <WrapPanel>
                     <Button Style="{StaticResource Brand.Style.Button.Primary}" Content="Disabled" IsEnabled="False" Margin="0,0,10,10" />
                     <Button Style="{StaticResource Brand.Style.Button.Secondary}" Content="Disabled" IsEnabled="False" Margin="0,0,10,10" />
                     <Button Style="{StaticResource Brand.Style.Button.Quiet}" Content="Disabled" IsEnabled="False" Margin="0,0,10,10" />
                 </WrapPanel>
-                <Border Background="{DynamicResource Brand.Header}" CornerRadius="8" Padding="12,8" HorizontalAlignment="Left">
-                    <StackPanel Orientation="Horizontal">
-                        <Button Style="{StaticResource Brand.Style.Button.Header}" Content="Header link" Margin="0,0,8,0" />
-                        <Button Style="{StaticResource Brand.Style.Button.Header}" Content="Another" />
-                    </StackPanel>
-                </Border>
-
                 <TextBlock Text="Switch" Style="{StaticResource ALabel}" />
                 <StackPanel>
                     <CheckBox Style="{StaticResource Brand.Style.Switch}" Content="On" IsChecked="True" />
@@ -95,13 +91,23 @@
                 </Expander>
                 <Expander Header="Learn more" Style="{StaticResource Brand.Style.Disclosure}" />
 
-                <TextBlock Text="Header and banner" Style="{StaticResource ALabel}" />
-                <d:BrandHeader x:Name="AHeader" Style="{StaticResource Brand.Style.Header}" Title="Puddle Jumper" />
-                <d:BrandHeader x:Name="ABanner" Style="{StaticResource Brand.Style.Banner}" Title="Puddle Jumper" Margin="0,12,0,0">
+                <TextBlock Text="About's banner, with the buttons it can hold" Style="{StaticResource ALabel}" />
+                <d:BrandHeader x:Name="ABanner" Style="{StaticResource Brand.Style.Banner}" Title="Puddle Jumper">
                     <d:BrandHeader.Actions>
-                        <TextBlock x:Name="AVersion" />
+                        <StackPanel>
+                            <TextBlock x:Name="AVersion" HorizontalAlignment="Center" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+                                <Button Style="{StaticResource Brand.Style.Button.Header}" Content="Link" Margin="0,0,8,0" />
+                                <Button Style="{StaticResource Brand.Style.Button.Header.Edged}" Content="Edged" Margin="0,0,8,0" />
+                                <Button Style="{StaticResource Brand.Style.Button.Header.Primary}" Content="Primary" />
+                            </StackPanel>
+                        </StackPanel>
                     </d:BrandHeader.Actions>
                 </d:BrandHeader>
+
+                <TextBlock Text="Notice strip and bottom bar" Style="{StaticResource ALabel}" />
+                <d:NoticeStrip x:Name="AStrip" />
+                <d:BottomBar Figure="5" FigureWords="connections today" SettingsAsks="True" />
 
                 <TextBlock Text="Menu, focus ring, radius" Style="{StaticResource ALabel}" />
                 <StackPanel Orientation="Horizontal">

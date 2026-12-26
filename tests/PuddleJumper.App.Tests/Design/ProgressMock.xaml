@@ -14,7 +14,7 @@
     <!-- The window shown while Windows' permission and the helper's steps are under way: the step in words, the bar, and no button until it ends. -->
     <StackPanel>
         <StackPanel Margin="28,32,28,24">
-            <d:StatusHero x:Name="AHero" Style="{StaticResource Brand.Style.Hero}" Margin="0,0,0,24" Visibility="Collapsed" />
+            <d:StatusHero x:Name="AHero" Margin="0,0,0,24" Visibility="Collapsed" />
             <TextBlock x:Name="ASay" Style="{StaticResource Brand.Style.Text.Subtitle}" AutomationProperties.LiveSetting="Polite" />
             <ProgressBar x:Name="ABar" Style="{StaticResource Brand.Style.ProgressBar}" Margin="0,16,0,0" AutomationProperties.Name="Progress" />
         </StackPanel>

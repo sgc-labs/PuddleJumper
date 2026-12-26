@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Sgc.Core;
 using Sgc.Shell;
+using Sgc.Shell.Design;
 
 namespace PuddleJumper.App.Tests.Design;
 
@@ -28,6 +29,7 @@ public partial class ProgressMock : UserControl
     public ProgressMock(ProgressStage stage)
     {
         InitializeComponent();
+        AHero.Style = BrandParts.Style("StateLine.Statement");
         Stage = stage;
         switch (stage)
         {

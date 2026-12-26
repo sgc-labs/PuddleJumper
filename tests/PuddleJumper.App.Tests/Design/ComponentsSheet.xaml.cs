@@ -3,6 +3,8 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using Sgc.Core;
+using Sgc.Shell.Design;
 
 namespace PuddleJumper.App.Tests.Design;
 
@@ -20,9 +22,12 @@ public partial class ComponentsSheet : UserControl
     public ComponentsSheet()
     {
         InitializeComponent();
-        AHeader.Mark = Scenes.Mark();
         ABanner.Mark = Scenes.Mark(96);
         AVersion.Text = "Version " + AboutWindow.VersionOf(typeof(AboutWindow).Assembly);   // the version this build is, as About shows it
+        DateTime today = new(2026, 12, 8);
+        IEnumerable<int> days = Enumerable.Range(0, 30);
+        ADays.Show(days.Select(back => new DayCount(today.AddDays(-back), 40 + (back * 7 % 60), (2 + (back % 5)) * 1e8)), today);
+        AStrip.Follow(new Offer());
         foreach (string name in Swatched)
         {
             Border chip = new() { Width = 40, Height = 28, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1) };
@@ -34,5 +39,18 @@ public partial class ComponentsSheet : UserControl
             cell.Children.Add(label);
             ASwatches.Children.Add(cell);
         }
+    }
+
+    private sealed class Offer : INotice
+    {
+        public NoticeWords? Words { get; } = new("Version 1.2.3 is out.", new NoticeLink("Get it", "version 1.2.3"));
+
+        public event EventHandler? Changed
+        {
+            add { }
+            remove { }
+        }
+
+        public void Press(NoticeLink link) { }
     }
 }
