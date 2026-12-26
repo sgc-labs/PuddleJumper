@@ -327,7 +327,7 @@
         </ScrollViewer>
 
         <!-- At most two fifths of the window (StripsShare), then it scrolls, so the choices keep room at the biggest text size. -->
-        <ScrollViewer x:Name="AStrips" Style="{DynamicResource Brand.Style.ScrollViewer}" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <ScrollViewer x:Name="AStrips" Style="{DynamicResource Brand.Style.ScrollViewer}" shell:ScrollAccess.BarOver="True" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
         <StackPanel Margin="28,0">
             <!-- First, so it is in view when the strip scrolls to the top. A shape as well as a colour: a diamond for a problem, a ring for
                  "nothing was changed". -->

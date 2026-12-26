@@ -137,6 +137,8 @@ public sealed class MainWindowTextSizeTests(ITestOutputHelper output)
             Border track = Assert.IsType<Border>(scrolls.Template.FindName("ATrack", scrolls));
             Assert.True(track.ActualHeight > 40, $"{where}: the bar's track is {track.ActualHeight:0.#} long");
             Assert.Equal(0, Math.Max(0, scrolls.Track.Thumb.ActualHeight - track.ActualHeight), 0.5);   // the thumb is inside the track
+            Rect held = Looks.Placed(w.AHero, w.AScroll);
+            Assert.Equal(held.Left, w.AScroll.ActualWidth - held.Right, 0.5);   // the bar lies in the margin, so the words stay in the middle
         }
         w.AScroll.ScrollToTop();
         w.UpdateLayout();

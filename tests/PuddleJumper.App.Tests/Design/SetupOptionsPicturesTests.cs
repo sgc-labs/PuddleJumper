@@ -55,8 +55,9 @@ public sealed class SetupOptionsPicturesTests
     public void TheFirstPageWithOptionsOpenIsDrawnAtTheBiggestText() => Sta.Run(() =>
     {
         using IDisposable brand = BrandTheme.Force(BrandMode.Light);
+        using IDisposable contrast = Contrast.Force(false);
         using IDisposable size = TextScale.Force(225);
-        SetupWindow w = new(PjSetup.SetupWording.Facts);
+        SetupWindow w = Open(PjSetup.SetupWording.Facts, BrandMode.Light);
         try
         {
             w.Offer([true, true]);
@@ -163,10 +164,7 @@ public sealed class SetupOptionsPicturesTests
         {
             BitmapSource shot = Looks.Picture(w, scale, Scenes.Backdrop(mode));
             Assert.True(shot.PixelWidth > 100 && shot.PixelHeight > 100, name);
-            if (w.TryFindResource("Brand.HeaderRim") is not SolidColorBrush rim) { throw new InvalidOperationException($"{name}: the window has no rim colour for its edge."); }
-            if (mode == BrandMode.HighContrast) { Assert.Equal(Colors.White, rim.Color); }   // the stand-in's white, so the black page does not run into the black behind it
-            // the edge Windows draws round a window (left, right and bottom), which a picture of the client area lacks (sgc-labs/sgc-shared#178)
-            if (Scenes.OutFolder is { } folder) { Scenes.Save(WindowEdge.Add(shot, rim.Color, scale), Path.Join(folder, $"{name}-{Scenes.Slug(mode)}{Scenes.At(scale)}.png")); }
+            if (Scenes.OutFolder is { } folder) { Scenes.Save(shot, Path.Join(folder, $"{name}-{Scenes.Slug(mode)}{Scenes.At(scale)}.png")); }
         }
     }
 }

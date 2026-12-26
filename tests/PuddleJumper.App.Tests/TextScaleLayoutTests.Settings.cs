@@ -199,6 +199,7 @@ public sealed partial class TextScaleLayoutTests
             Rect said = Box(w.AProblem, w);
             Assert.True(said.Top >= strip.Top - 0.5 && said.Bottom <= strip.Bottom + 0.5,
                 where + "the message (" + said + ") is outside the visible part of the strip (" + strip + "; scrollable " + w.AStrips.ScrollableHeight + ")");
+            Assert.Equal(28, strip.Right - said.Right, 0.5);   // a scroll bar lies in the margin
         }
         w.Close();
     }));
