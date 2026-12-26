@@ -62,7 +62,7 @@ public partial class App : Application, IDisposable
         _ = UpdateLeftovers.Start(ownsSignIn, new UpdateFolder(ReleaseCheck.Source).RemoveLeftovers, Task.Delay, EarlierBetaLeftovers.TraceLine, _ending.Token);
         // Decided before any window is made. A copy that could not start again without administrator rights (a start note) writes nothing.
         VersionSeen.AtStart(news, mayWrite: StartNote is null);
-        Placement.Use(SupportReportFile.AppName);   // setup deletes this file under the same name (SetupWording.Facts)
+        KeepWindowPlaces(Placement.Use);
         _shell = new AppShell<IMainWindowHost>(PjShell.Parts(
             // The setup asks this copy to close before it replaces or removes the program, by the same lock name (SetupWording.Facts).
             (show, close) => SingleInstance.TryAcquire(PjShell.OneCopyName, () => Dispatcher.BeginInvoke(show), () => Dispatcher.BeginInvoke(close)),
@@ -78,6 +78,16 @@ public partial class App : Application, IDisposable
         news.Found += (_, _) => { if (_shell is { WindowOpen: false } shell && news.Update.Version is { } newer) { shell.Say(news.Update.Step == UpdateStep.Ready ? TrayReady(newer) : TrayNewer(newer)); } };
         _releases = new ReleaseWatch(news.Update);
         _ = _releases.RunAsync();
+    }
+
+    /// <summary>
+    /// Where the windows were is kept in a file of the person's, which setup deletes under the same name (SetupWording.Facts). A copy that
+    /// may not write opens them at their designed place.
+    /// </summary>
+    internal static void KeepWindowPlaces(Action<string> use)
+    {
+        ArgumentNullException.ThrowIfNull(use);
+        if (PersonalWrites.Allowed) { use(SupportReportFile.AppName); }
     }
 
     internal static string TrayNewer(ReleaseVersion newer)

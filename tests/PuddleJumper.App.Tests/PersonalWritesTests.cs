@@ -61,6 +61,16 @@ public sealed class PersonalWritesTests
         Assert.Equal(["on", "refresh"], wrote);
     }
 
+    [Fact]
+    public void WindowPlacesAreKeptOnlyWhereTheyMayBe()
+    {
+        List<string> kept = [];
+        using (new HeldBack()) { App.KeepWindowPlaces(kept.Add); }
+        Assert.Empty(kept);
+        App.KeepWindowPlaces(kept.Add);
+        Assert.Equal([SupportReportFile.AppName], kept);
+    }
+
     /// <summary>The main window gives Settings the reason; what sharing does can still be changed and saved.</summary>
     [Fact]
     public void SettingsGreysTheFourOwnChoicesAndSaysWhy() => Sta.Run(() =>
