@@ -1,5 +1,5 @@
 {
-  "notes": "Drawn from the real windows and the real tray menu, and (setup-*) the setup window from its .NET Framework 4.8 build, the one the setup program ships. A name with -225 is at 225% text size. Every window is drawn no taller than the usable height of a 1366x768 laptop screen (720 pixels at 100%). A name with -bottom is a window that scrolls there, drawn scrolled to its end. A name with -open has Learn more open. A name with -past-months has Past months open. High contrast is drawn with a stand-in for Windows' \"High contrast black\" theme.",
+  "notes": "Drawn from the real windows and the real tray menu. The setup window is drawn in two ways: its Options, Remove, installed and updated screens (setup-options-*, setup-remove-*, setup-installed-*, setup-updated-*) by the app's tests, the rest (setup-*) from its .NET Framework 4.8 build, the one the setup program ships. A name with -225 is at 225% text size. Every window is drawn no taller than the usable height of a 1366x768 laptop screen (720 pixels at 100%). A name with -bottom is a window that scrolls there, drawn scrolled to its end. A name with -open has Learn more open. High contrast is drawn with a stand-in for Windows' \"High contrast black\" theme.",
   "layouts": [
     {
       "name": "Confirm dialog",
@@ -22,7 +22,6 @@
         "real-main-ready",
         "real-main-paused-metered-open",
         "real-main-stopped-225",
-        "real-main-stopped-225-bottom",
         "real-main-warning"
       ],
       "states": [
@@ -35,25 +34,23 @@
       "name": "Connections",
       "show": [
         "real-connections-everything",
-        "real-connections-past-months",
+        "real-connections-everything-bottom",
         "real-connections-nothing",
-        "real-connections-past-months-225",
-        "real-connections-past-months-225-bottom"
+        "real-connections-everything-225",
+        "real-connections-everything-225-bottom"
       ],
       "states": [
         "real-connections-*"
       ]
     },
     {
-      "name": "Main window at its smallest",
+      "name": "Main window by text size",
       "show": [
-        "main-smallest-100",
-        "main-smallest-100-card",
-        "main-smallest-225",
-        "main-smallest-225-bottom"
+        "main-text-100",
+        "main-text-225"
       ],
       "states": [
-        "main-smallest-*"
+        "main-text-*"
       ]
     },
     {
