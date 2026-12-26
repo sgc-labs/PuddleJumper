@@ -53,7 +53,8 @@ public sealed partial class DesignGalleryTests
     {
         foreach ((SnowflakeReading? reading, SnowflakeSummary summary, ControlAction action) in TrayStates)
         {
-            TrayModel model = TrayModel.Of(new ProxyView(reading, summary, action, DateTimeOffset.Now) { StartsInWindow = summary.IsFirstStart });
+            ProxyView view = new(reading, summary, action, ConnectionsScenes.Taken) { StartsInWindow = summary.IsFirstStart };
+            TrayModel model = TrayModel.Of(view);
             (System.Windows.Media.Imaging.RenderTargetBitmap menu, System.Windows.Media.Imaging.RenderTargetBitmap card) = TrayShots(mode, model, scale);
             StackPanel both = new() { VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left };
             foreach (System.Windows.Media.Imaging.RenderTargetBitmap shot in new[] { menu, card })

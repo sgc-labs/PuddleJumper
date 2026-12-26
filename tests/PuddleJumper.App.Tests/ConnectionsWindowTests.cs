@@ -96,13 +96,12 @@ public sealed class ConnectionsWindowTests
     [Fact]
     public void TheDaysEndWithTodayAsItsFigureSaysIt() => Sta.Run(() =>
     {
-        DateTime noon = ConnectionsScenes.Full.PastDays[^1].Day.ToDateTime(new TimeOnly(12, 0)).AddDays(1);   // the day the pictures' days were made for, also when midnight passes
-        PjConnections w = new();
-        w.Apply(ConnectionNumbers.Of(new ProxyStatus().Show(ConnectionsScenes.Full, new DateTimeOffset(noon)), countsOn: true));
+        DateTime today = ConnectionsScenes.Taken.Date;
+        PjConnections w = ConnectionsScenes.With(ConnectionsScenes.Full);
         Assert.Equal(Visibility.Visible, w.ADays.Visibility);
         Assert.Equal(30, w.ADays.Days.Count);
-        Assert.Equal(new DayCount(noon.Date, 8, 350_000), w.ADays.Days[^1]);
-        Assert.Equal(new DayCount(noon.Date.AddDays(-1), 1, 90_000_000), w.ADays.Days[^2]);
+        Assert.Equal(new DayCount(today, 8, 350_000), w.ADays.Days[^1]);
+        Assert.Equal(new DayCount(today.AddDays(-1), 1, 90_000_000), w.ADays.Days[^2]);
         Assert.False(w.ADays.Days[^4].Counted);   // a day the sharing program has nothing of
         w.Close();
     });

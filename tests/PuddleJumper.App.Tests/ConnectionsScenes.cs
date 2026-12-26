@@ -8,6 +8,11 @@ namespace PuddleJumper.App.Tests;
 /// <summary>The Connections window as the app fills it: from a look at sharing, by the same rules.</summary>
 internal static class ConnectionsScenes
 {
+    /// <summary>When the look at sharing was taken, on this PC's clock: always the same, so the pictures are too.</summary>
+    internal static DateTimeOffset Taken => new(s_taken, TimeZoneInfo.Local.GetUtcOffset(s_taken));
+
+    private static readonly DateTime s_taken = new(2026, 12, 24, 10, 42, 0, DateTimeKind.Unspecified);
+
     /// <summary>A month that is over.</summary>
     internal static readonly PastMonth November = new(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), 350, 12);
 
@@ -39,7 +44,7 @@ internal static class ConnectionsScenes
     /// <param name="count">How many days back it begins.</param>
     internal static PastDay[] Days(int count)
     {
-        DateOnly today = DateOnly.FromDateTime(DateTime.Now);
+        DateOnly today = DateOnly.FromDateTime(s_taken);
         long[] pattern = [3, 1, 2, 0, 4, 2, 1, 2, 1, 0, 3, 1, 2, 1];
         return [.. Enumerable.Range(1, count).Reverse().Where(back => pattern[back % pattern.Length] > 0).Select(back => new PastDay(today.AddDays(-back), pattern[back % pattern.Length] * 90_000, pattern[back % pattern.Length]))];
     }
@@ -52,7 +57,7 @@ internal static class ConnectionsScenes
     /// <summary>Shows a reading in a window that is already there.</summary>
     internal static PjConnections Show(PjConnections w, SnowflakeReading? reading, bool countsOn = true)
     {
-        w.Apply(ConnectionNumbers.Of(new ProxyStatus().Show(reading, DateTimeOffset.Now), countsOn));
+        w.Apply(ConnectionNumbers.Of(new ProxyStatus().Show(reading, Taken), countsOn));
         return w;
     }
 }
