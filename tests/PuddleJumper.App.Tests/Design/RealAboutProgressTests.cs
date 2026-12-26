@@ -131,7 +131,7 @@ public sealed class RealAboutProgressTests
     private static ProgressWindow Working(ProgressHeadlines headlines)
     {
         ProgressWindow w = new("Puddle Jumper") { Headlines = headlines };
-        w.Step(new ElevatedProgress(3, 6, "Setting the speed limit"));
+        w.Step(new ElevatedProgress(3, 6, "Saving your settings"));
         return w;
     }
 
@@ -233,7 +233,7 @@ public sealed class RealAboutProgressTests
             {
                 if (fix is not null && reason == ElevatedLauncher.NotTheHelper) { continue; }   // the launcher gives it with no button (a fix goes only with a folder that is not safe or a refusal on the list)
                 ProgressWindow w = new("Puddle Jumper");
-                w.Step(new ElevatedProgress(2, 4, "Setting the speed limit"));
+                w.Step(new ElevatedProgress(2, 4, "Saving your settings"));
                 w.End(new ElevatedResult(false, reason, AllPutBack(reason), WhyOf(reason)), fix, fix is null ? null : _ => { });
                 int words = Shown(w);
                 Assert.True(words <= FailedBudget, $"{words} words on show for: {reason}");

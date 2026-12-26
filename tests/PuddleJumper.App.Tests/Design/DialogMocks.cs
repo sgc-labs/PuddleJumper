@@ -34,7 +34,7 @@ public partial class ProgressMock : UserControl
         switch (stage)
         {
             case ProgressStage.Working:
-                ASay.Text = "Setting the speed limit…";
+                ASay.Text = "Saving your settings…";
                 ABar.Value = 0.5;
                 break;
             case ProgressStage.Done:
