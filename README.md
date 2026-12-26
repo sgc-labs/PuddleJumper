@@ -9,7 +9,7 @@
 
 Puddle Jumper is a Windows app for [Snowflake](https://snowflake.torproject.org/), the Tor Project's volunteer network. While it runs, people in countries that censor the internet can reach the Tor network through your PC. The sites they visit see a Tor server's address, not yours.
 
-It is free and has no accounts or telemetry. You press one button: no relay to run, no router to set up.
+It runs a Snowflake proxy in the background, so you don't need to keep a browser open. You press one button: no relay to run, no router to set up. It is free and has no accounts or telemetry.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/main-window-dark.png">
@@ -57,6 +57,8 @@ Also in the app: About, under **Is it safe for me?**
 - **What if I take this PC to work, school or abroad?** Press Stop sharing before you go. It stays off, even after a restart.
 
 To report a problem, [open a public issue](https://github.com/sgc-labs/PuddleJumper/issues/new/choose), or press **Report a problem** in About.
+
+If you like Puddle Jumper, a star helps other people find it.
 
 [PRIVACY.md](PRIVACY.md) lists what it shares, keeps and contacts. For IT departments, there is [a page of its own](docs/for-it-departments.md).
 
