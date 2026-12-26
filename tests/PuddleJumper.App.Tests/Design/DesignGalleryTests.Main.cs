@@ -21,9 +21,9 @@ public sealed partial class DesignGalleryTests
         foreach (MainMockState state in MainMockState.All)
         {
             MainWindow w = RealMainPicturesTests.Shown(state, mode);
-            System.Windows.Media.Imaging.RenderTargetBitmap shot = Scenes.LaptopShot(w, scale)!;
+            System.Windows.Media.Imaging.BitmapSource shot = Scenes.LaptopPicture(w, scale, Scenes.Backdrop(mode), bottom: false)!;
             w.Close();
-            yield return Scenes.Cell(mode, "Puddle Jumper", shot, hideTitle: true);
+            yield return Scenes.Cell(shot);
         }
     }
 }

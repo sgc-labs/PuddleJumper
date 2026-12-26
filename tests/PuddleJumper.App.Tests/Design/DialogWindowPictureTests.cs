@@ -9,12 +9,13 @@ using System.Windows.Media.Imaging;
 using Sgc.Shell;
 using Sgc.Shell.Design;
 using Sgc.TestSupport;
+using PjMain = PuddleJumper.App.MainWindow;
 
 namespace PuddleJumper.App.Tests.Design;
 
 /// <summary>
-/// The setup notice and the confirmation questions as the real windows draw them (not the mock-ups), in every colour set.
-/// Set <c>PJ_DESIGN_OUT</c> to a folder to write <c>real-setup-notice-*.png</c> and <c>real-confirm-*.png</c>; without it the
+/// The confirmation questions and notices as the real windows draw them (not the mock-ups), in every colour set.
+/// Set <c>PJ_DESIGN_OUT</c> to a folder to write <c>real-confirm-*.png</c>; without it the
 /// tests only check that the windows draw in every set, the high contrast one with Windows' own colours stood in.
 /// </summary>
 public sealed class DialogWindowPictureTests
@@ -48,6 +49,9 @@ public sealed class DialogWindowPictureTests
         w.Close();
     }
 
+    private static ConfirmWindow Question(ConfirmCopy copy, double most = double.PositiveInfinity) =>
+        Scenes.AsInTheApp(() => new ConfirmWindow(PjMain.AppName, copy) { MaxHeight = most });
+
     [Theory]
     [MemberData(nameof(Modes))]
     public void TheRealConfirmationsDrawInEverySet(BrandMode mode) => Sta.Run(() =>
@@ -55,12 +59,18 @@ public sealed class DialogWindowPictureTests
         using IDisposable forced = BrandTheme.Force(mode);
         foreach ((string name, ConfirmCopy copy, bool open) in Confirmations())
         {
-            ConfirmWindow w = new(PuddleJumper.App.MainWindow.AppName, copy);
+            ConfirmWindow w = Question(copy);
             w.AMore.IsExpanded = open;
             Draw(w, mode, name);
         }
-        Draw(ConfirmWindow.Notice(PuddleJumper.App.MainWindow.AppName, AppUninstall.PressUninstall.Statement, AppUninstall.PressUninstall.Text, AppUninstall.PressUninstall.Fix), mode, "real-confirm-notice");
-        Draw(ConfirmWindow.Notice(PuddleJumper.App.MainWindow.AppName, AppUninstall.CouldNotStart.Statement, AppUninstall.CouldNotStart.Text, AppUninstall.CouldNotStart.Fix), mode, "real-confirm-notice-fix");
+        foreach ((string name, UninstallNotice said) in new[]
+        {
+            ("real-confirm-notice", AppUninstall.PressUninstall),
+            ("real-confirm-notice-fix", AppUninstall.CouldNotStart),
+        })
+        {
+            Draw(Scenes.AsInTheApp(() => ConfirmWindow.Notice(PjMain.AppName, said.Statement, said.Text, said.Fix)), mode, name);
+        }
     });
 
     /// <summary>The confirmations drawn, each by its picture's name, with its Learn more closed or open: two on their own, then every question the app really asks both ways.</summary>
@@ -90,7 +100,7 @@ public sealed class DialogWindowPictureTests
         foreach ((string name, ConfirmCopy copy, bool open) in drawn)
         {
             text.Append('\n').Append("## ").Append(name).Append("\n\n");
-            text.Append("- Window title: ").Append(PuddleJumper.App.MainWindow.AppName).Append('\n');
+            text.Append("- Window title: ").Append(PjMain.AppName).Append('\n');
             text.Append("- Question: ").Append(copy.Question).Append('\n');
             if (!string.IsNullOrWhiteSpace(copy.Line)) { text.Append("- Line: ").Append(copy.Line).Append('\n'); }
             text.Append("- Buttons: ").Append(copy.Yes).Append(", ").Append(copy.No).Append('\n');
@@ -105,9 +115,9 @@ public sealed class DialogWindowPictureTests
     {
         using IDisposable forced = BrandTheme.Force(BrandMode.Light);
         ConfirmCopies.Real tor = ConfirmCopies.Questions.First(q => q.Name == "Tor unreadable warning");
-        ConfirmWindow warning = new(PuddleJumper.App.MainWindow.AppName, tor.Copy) { MaxHeight = 240 };
+        ConfirmWindow warning = Question(tor.Copy, 240);
         Draw(warning, BrandMode.Light, "real-confirm-small");
-        ConfirmWindow again = new(PuddleJumper.App.MainWindow.AppName, tor.Copy) { MaxHeight = 240 };
+        ConfirmWindow again = Question(tor.Copy, 240);
         Looks.ShowOutOfSight(again);
         Assert.Contains(Looks.Walk(again).OfType<System.Windows.Controls.ScrollViewer>(), s => s.ScrollableHeight > 0);   // it really scrolls here
         Assert.True(again.ANo.TransformToAncestor(again).TransformBounds(new Rect(again.ANo.RenderSize)).Bottom <= again.RenderSize.Height);   // the buttons are not scrolled away
@@ -118,7 +128,7 @@ public sealed class DialogWindowPictureTests
     public void TheRealWindowsAlsoDrawAtTheLargestText() => Sta.Run(() =>
     {
         using IDisposable forced = BrandTheme.Force(BrandMode.Light);
-        ConfirmWindow open = new(PuddleJumper.App.MainWindow.AppName, ConfirmWords.RemoveApp());
+        ConfirmWindow open = Question(ConfirmWords.RemoveApp());
         open.AMore.IsExpanded = true;
         Draw(open, BrandMode.Light, "real-confirm-225", 225);
     });

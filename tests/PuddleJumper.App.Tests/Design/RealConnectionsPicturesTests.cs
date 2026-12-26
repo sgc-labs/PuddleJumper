@@ -91,9 +91,10 @@ public sealed class RealConnectionsPicturesTests
                 Draw(w, name, mode, text);
                 if (w.AScroll.ScrollableHeight >= 1)
                 {
-                    string file = $"real-connections-{name}-bottom{(text > 100 ? $"-{text}" : string.Empty)}-{Scenes.Slug(mode)}.png";
-                    BitmapSource bottom = Scenes.SaveScrolledTo(w, w.APast.IsVisible ? w.APastCopy : w.ADays, System.IO.Path.Join(Scenes.OutFolder ?? System.IO.Path.Join(AppContext.BaseDirectory, "pictures"), file), Scenes.Backdrop(mode));
-                    PictureChecks.AssertDrawnAndLegible(w, bottom, file);
+                    w.AScroll.ScrollToEnd();
+                    w.UpdateLayout();
+                    BitmapSource bottom = Looks.Picture(w, 1, Scenes.Backdrop(mode));
+                    PictureChecks.AssertDrawnAndLegible(w, bottom, $"{name}-bottom-{Scenes.Slug(mode)}-{text}");
                 }
                 w.Close();
             }

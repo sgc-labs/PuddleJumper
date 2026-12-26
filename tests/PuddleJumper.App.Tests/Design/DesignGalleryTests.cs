@@ -91,7 +91,8 @@ public sealed partial class DesignGalleryTests
             part.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             part.Arrange(new Rect(part.DesiredSize));
             part.UpdateLayout();
-            System.Windows.Media.Imaging.RenderTargetBitmap shot = new((int)Math.Floor(part.ActualWidth * scale), (int)Math.Floor(part.ActualHeight * scale), 96 * scale, 96 * scale, System.Windows.Media.PixelFormats.Pbgra32);
+            int wide = (int)Math.Ceiling(part.ActualWidth * scale), high = (int)Math.Ceiling(part.ActualHeight * scale);
+            System.Windows.Media.Imaging.RenderTargetBitmap shot = new(wide, high, 96 * scale, 96 * scale, System.Windows.Media.PixelFormats.Pbgra32);
             shot.Render(part);
             shot.Freeze();
             return shot;

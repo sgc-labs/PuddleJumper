@@ -328,7 +328,7 @@ public sealed class RealAboutProgressTests
     {
         using IDisposable brand = BrandTheme.Force(mode);
         using IDisposable contrast = Contrast.Force(mode == BrandMode.HighContrast);
-        Window w = make();
+        Window w = Scenes.AsInTheApp(make);
         if (mode == BrandMode.HighContrast)
         {
             foreach ((object key, Color colour) in Scenes.HighContrastBlack) { w.Resources[key] = colour; }
@@ -336,21 +336,12 @@ public sealed class RealAboutProgressTests
         then?.Invoke(w);
         Settle(w);
         PictureChecks.AssertOneMainButton(w, $"{w.GetType().Name} {mode}");
-        BitmapSource? picture = w is AboutWindow   // it has the family's own title bar, which is part of the window: the whole of it is drawn
-            ? whole ? Looks.Picture(w, scale, Scenes.Backdrop(mode)) : Scenes.LaptopPicture(w, scale, Scenes.Backdrop(mode), bottom)
-            : whole ? Scenes.ShotOf(w, scale) : Scenes.LaptopShot(w, scale, bottom);
+        BitmapSource? picture = whole
+            ? Looks.Picture(w, scale, Scenes.Backdrop(mode))
+            : Scenes.LaptopPicture(w, scale, Scenes.Backdrop(mode), bottom);
         w.Close();
         return picture;
     }
-
-    /// <summary>About's own picture as a cell of a sheet, with no frame drawn round it.</summary>
-    private static Border AboutCell(BitmapSource shot) => new()
-    {
-        Child = new Image { Source = shot, Stretch = Stretch.None, SnapsToDevicePixels = true },
-        Margin = new Thickness(0, 0, 28, 28),
-        VerticalAlignment = VerticalAlignment.Top,
-        HorizontalAlignment = HorizontalAlignment.Left,
-    };
 
     [Theory]
     [MemberData(nameof(Modes))]
@@ -360,9 +351,9 @@ public sealed class RealAboutProgressTests
         Assert.True(Shot(mode, About, w => ((AboutWindow)w).ASafe.IsExpanded = true, whole: true).PixelHeight > Shot(mode, About, whole: true).PixelHeight, "opening the answers makes room for them");
         Scenes.Sheet(mode, "real-about", s =>
         [
-            AboutCell(Shot(mode, About, scale: s)),
-            AboutCell(Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s)),
-            AboutCell(Shot(mode, About, w => ((AboutWindow)w).ASafe.IsExpanded = true, s)),   // the answers, #89
+            Scenes.Cell(Shot(mode, About, scale: s)),
+            Scenes.Cell(Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s)),
+            Scenes.Cell(Shot(mode, About, w => ((AboutWindow)w).ASafe.IsExpanded = true, s)),   // the answers, #89
         ]);
         // the same windows scrolled to their end: what a laptop screen hides below the fold
         Scenes.Sheet(mode, "real-about-bottom", s => AboutBottoms(mode, s));
@@ -375,9 +366,9 @@ public sealed class RealAboutProgressTests
         using IDisposable size = TextScale.Force(225);
         Scenes.Sheet(BrandMode.Light, "real-about-225", s =>
         [
-            AboutCell(Shot(BrandMode.Light, About, scale: s)),
-            AboutCell(Shot(BrandMode.Light, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s)),
-            AboutCell(Shot(BrandMode.Light, About, w => ((AboutWindow)w).ASafe.IsExpanded = true, s)),
+            Scenes.Cell(Shot(BrandMode.Light, About, scale: s)),
+            Scenes.Cell(Shot(BrandMode.Light, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s)),
+            Scenes.Cell(Shot(BrandMode.Light, About, w => ((AboutWindow)w).ASafe.IsExpanded = true, s)),
         ], width: 3600);
         Scenes.Sheet(BrandMode.Light, "real-about-225-bottom", s => AboutBottoms(BrandMode.Light, s), width: 3600);
     });
@@ -388,7 +379,7 @@ public sealed class RealAboutProgressTests
         Action<Window>?[] opens = [null, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, w => ((AboutWindow)w).ASafe.IsExpanded = true];
         foreach (Action<Window>? open in opens)
         {
-            if (ShotBottom(mode, About, open, scale) is { } shot) { yield return AboutCell(shot); }
+            if (ShotBottom(mode, About, open, scale) is { } shot) { yield return Scenes.Cell(shot); }
         }
     }
 
@@ -401,11 +392,11 @@ public sealed class RealAboutProgressTests
         static void Press(Window w) => ((AboutWindow)w).OnReportProblem(w, new RoutedEventArgs());
         Scenes.Sheet(mode, "real-about-after", s =>
         [
-            AboutCell(Shot(mode, NoBrowser, Press, s)),
-            AboutCell(Shot(mode, About, w => ((AboutWindow)w).ShowReportState(SupportReportFile.Saved), s)),
+            Scenes.Cell(Shot(mode, NoBrowser, Press, s)),
+            Scenes.Cell(Shot(mode, About, w => ((AboutWindow)w).ShowReportState(SupportReportFile.Saved), s)),
         ]);
         using IDisposable size = TextScale.Force(225);
-        Scenes.Sheet(mode, "real-about-after-225", s => [AboutCell(ShotBottom(mode, NoBrowser, Press, s)!)]);
+        Scenes.Sheet(mode, "real-about-after-225", s => [Scenes.Cell(ShotBottom(mode, NoBrowser, Press, s)!)]);
     });
 
     /// <summary>
@@ -417,12 +408,12 @@ public sealed class RealAboutProgressTests
     {
         Scenes.Sheet(mode, "dialogs", s =>
         [
-            AboutCell(Shot(mode, About, scale: s)),
-            Scenes.Cell(mode, "Puddle Jumper", Shot(mode, () => new ConfirmWindow(PuddleJumper.App.MainWindow.AppName, ConfirmWords.RemoveApp()), scale: s), hideTitle: false, resize: ResizeMode.NoResize),
-            Scenes.Cell(mode, "Puddle Jumper", Shot(mode, Working, scale: s), hideTitle: false, resize: ResizeMode.NoResize),
-            Scenes.Cell(mode, "Puddle Jumper: Settings are saved", Shot(mode, Done, scale: s), hideTitle: false, resize: ResizeMode.NoResize),
-            Scenes.Cell(mode, "Puddle Jumper: Settings were not saved", Shot(mode, () => Failed(), scale: s), hideTitle: false, resize: ResizeMode.NoResize),
-            AboutCell(Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s)),
+            Scenes.Cell(Shot(mode, About, scale: s)),
+            Scenes.Cell(Shot(mode, () => new ConfirmWindow(PuddleJumper.App.MainWindow.AppName, ConfirmWords.RemoveApp()), scale: s)),
+            Scenes.Cell(Shot(mode, Working, scale: s)),
+            Scenes.Cell(Shot(mode, Done, scale: s)),
+            Scenes.Cell(Shot(mode, () => Failed(), scale: s)),
+            Scenes.Cell(Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s)),
         ]);
     });
 
@@ -433,11 +424,11 @@ public sealed class RealAboutProgressTests
         ElevatedFix fix = RefusalFixes.InstallAgain;
         Scenes.Sheet(mode, "real-progress", s =>
         [
-            Scenes.Cell(mode, "Puddle Jumper", Shot(mode, WaitedLong, scale: s), hideTitle: false, resize: ResizeMode.NoResize),
-            Scenes.Cell(mode, "Puddle Jumper", Shot(mode, Working, scale: s), hideTitle: false, resize: ResizeMode.NoResize),
-            Scenes.Cell(mode, "Puddle Jumper: Settings are saved", Shot(mode, Done, scale: s), hideTitle: false, resize: ResizeMode.NoResize),
-            Scenes.Cell(mode, "Puddle Jumper: Settings were not saved", Shot(mode, () => Failed(), scale: s), hideTitle: false, resize: ResizeMode.NoResize),
-            Scenes.Cell(mode, "Puddle Jumper: Settings were not saved", Shot(mode, () => Failed(fix), scale: s), hideTitle: false, resize: ResizeMode.NoResize),
+            Scenes.Cell(Shot(mode, WaitedLong, scale: s)),
+            Scenes.Cell(Shot(mode, Working, scale: s)),
+            Scenes.Cell(Shot(mode, Done, scale: s)),
+            Scenes.Cell(Shot(mode, () => Failed(), scale: s)),
+            Scenes.Cell(Shot(mode, () => Failed(fix), scale: s)),
         ]);
     });
 
@@ -463,7 +454,7 @@ public sealed class RealAboutProgressTests
 
     private static Border[] FirewallCells(BrandMode mode, double scale) =>
     [
-        Scenes.Cell(mode, "Puddle Jumper: Sharing did not start", Shot(mode, FirewallStopped, scale: scale), hideTitle: false, resize: ResizeMode.NoResize),
-        Scenes.Cell(mode, "Puddle Jumper: Sharing did not start", Shot(mode, FirewallStopped, w => ((ProgressWindow)w).AMore.IsExpanded = true, scale), hideTitle: false, resize: ResizeMode.NoResize),
+        Scenes.Cell(Shot(mode, FirewallStopped, scale: scale)),
+        Scenes.Cell(Shot(mode, FirewallStopped, w => ((ProgressWindow)w).AMore.IsExpanded = true, scale)),
     ];
 }

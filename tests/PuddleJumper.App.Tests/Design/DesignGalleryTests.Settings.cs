@@ -21,9 +21,9 @@ public sealed partial class DesignGalleryTests
         foreach (bool open in new[] { false, true })
         {
             SettingsWindow w = RealSettingsPicturesTests.Shown(mode, open, problem: false);
-            System.Windows.Media.Imaging.RenderTargetBitmap shot = Scenes.LaptopShot(w, scale)!;
+            System.Windows.Media.Imaging.BitmapSource shot = Scenes.LaptopPicture(w, scale, Scenes.Backdrop(mode), bottom: false)!;
             w.Close();
-            yield return Scenes.Cell(mode, w.Title, shot, hideTitle: false);
+            yield return Scenes.Cell(shot);
         }
     }
 
@@ -37,10 +37,9 @@ public sealed partial class DesignGalleryTests
         foreach (bool open in new[] { false, true })
         {
             SettingsWindow w = RealSettingsPicturesTests.Shown(mode, open, problem: false);
-            System.Windows.Media.Imaging.RenderTargetBitmap? shot = Scenes.LaptopShot(w, scale, bottom: true);
-            string title = w.Title;
+            System.Windows.Media.Imaging.BitmapSource? shot = Scenes.LaptopPicture(w, scale, Scenes.Backdrop(mode), bottom: true);
             w.Close();
-            if (shot is not null) { yield return Scenes.Cell(mode, title, shot, hideTitle: false); }
+            if (shot is not null) { yield return Scenes.Cell(shot); }
         }
     }
 }

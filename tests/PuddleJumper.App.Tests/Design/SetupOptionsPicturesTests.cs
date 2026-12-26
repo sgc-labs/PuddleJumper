@@ -161,7 +161,7 @@ public sealed class SetupOptionsPicturesTests
         w.UpdateLayout();
         foreach (double scale in Scenes.Scales)
         {
-            RenderTargetBitmap shot = Scenes.ShotOf(w, scale);
+            BitmapSource shot = Looks.Picture(w, scale, Scenes.Backdrop(mode));
             Assert.True(shot.PixelWidth > 100 && shot.PixelHeight > 100, name);
             if (w.TryFindResource("Brand.HeaderRim") is not SolidColorBrush rim) { throw new InvalidOperationException($"{name}: the window has no rim colour for its edge."); }
             if (mode == BrandMode.HighContrast) { Assert.Equal(Colors.White, rim.Color); }   // the stand-in's white, so the black page does not run into the black behind it

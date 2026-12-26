@@ -48,8 +48,16 @@ internal static class Scenes
         return host;
     }
 
-    /// <summary>A window's mock-up in its frame, wearing a set.</summary>
-    internal static Border Framed(BrandMode mode, string title, FrameworkElement body, bool hideTitle = false, ResizeMode resize = ResizeMode.CanResize) => Host(mode, new MockFrame(title, body, hideTitle, resize));
+    /// <summary>
+    /// Makes a window as it is in the app: a question and the progress window get the family's title bar from the app's mark (App.xaml.cs).
+    /// </summary>
+    internal static T AsInTheApp<T>(Func<T> make) where T : Window
+    {
+        Func<ImageSource>? was = BrandWindow.AppMarkForTest;
+        BrandWindow.AppMarkForTest = PuddleJumperMark.Image;
+        try { return make(); }
+        finally { BrandWindow.AppMarkForTest = was; }
+    }
 
     /// <summary>A picture of <paramref name="root"/> (laid out on its own) on a backdrop, with <paramref name="margin"/> of backdrop around it.</summary>
     internal static BitmapSource Picture(FrameworkElement root, BrandMode mode, double margin = 28, double scale = 1)
@@ -197,9 +205,6 @@ internal static class Scenes
     /// </summary>
     internal static BitmapSource? LaptopPicture(Window window, double scale, Color backdrop, bool bottom) => LaptopWith(window, scale, bottom, () => Looks.Picture(window, scale, backdrop));
 
-    /// <summary>What a shown window holds (<see cref="ShotOf"/>), held to a laptop screen with its scroll areas at their top or (<paramref name="bottom"/>) at their end; null for <paramref name="bottom"/> when nothing scrolls.</summary>
-    internal static RenderTargetBitmap? LaptopShot(Window window, double scale, bool bottom = false) => LaptopWith(window, scale, bottom, () => ShotOf(window, scale));
-
     private static T? LaptopWith<T>(Window window, double scale, bool bottom, Func<T> draw) where T : class
     {
         double was = HoldToLaptop(window, scale);
@@ -249,72 +254,14 @@ internal static class Scenes
         if (bottom150 is not null) { Save(bottom150, Path.Join(folder, stem + "-bottom" + At(1.5) + ".png")); }
     }
 
-    /// <summary>
-    /// A shown window's picture as a laptop screen shows it, scrolled from the top until <paramref name="part"/> is in view: at 100%, and written to <paramref name="path"/> with, when pictures
-    /// are asked for, the same at 150% beside it (<c>name-150.png</c>). Fails where the part is not in view, or the scrolling changed nothing: it would be the picture of the top once more.
-    /// </summary>
-    internal static BitmapSource SaveScrolledTo(Window window, FrameworkElement part, string path, Color backdrop)
+    /// <summary>A window's picture as a cell of a sheet.</summary>
+    internal static Border Cell(BitmapSource shot) => new()
     {
-        BitmapSource? first = null;
-        foreach (double scale in Scales)
-        {
-            BitmapSource top = LaptopPicture(window, scale, backdrop, bottom: false)!;
-            BitmapSource scrolled = LaptopWith(window, scale, bottom: false, () =>
-            {
-                part.BringIntoView();
-                window.UpdateLayout();
-                DependencyObject above = VisualTreeHelper.GetParent(part);
-                while (above is not ScrollViewer) { above = VisualTreeHelper.GetParent(above); }
-                ScrollViewer area = (ScrollViewer)above;
-                Rect box = part.TransformToAncestor(area).TransformBounds(new Rect(part.RenderSize));
-                double seen = Math.Min(box.Bottom, area.ViewportHeight) - Math.Max(box.Top, 0);
-                Xunit.Assert.True(seen >= Math.Min(box.Height, area.ViewportHeight) - 1, $"{Path.GetFileName(path)}: {seen:0} of the part's {box.Height:0} is in view");
-                return Looks.Picture(window, scale, backdrop);
-            })!;
-            string file = Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path) + At(scale) + ".png");
-            Xunit.Assert.False(SamePixels(top, scrolled), $"{Path.GetFileName(file)}: the same picture as the window's top");
-            Save(scrolled, file);
-            first ??= scrolled;
-        }
-        return first!;
-    }
-
-    private static bool SamePixels(BitmapSource one, BitmapSource other)
-    {
-        if (one.PixelWidth != other.PixelWidth || one.PixelHeight != other.PixelHeight) { return false; }
-        return Pixels(one).AsSpan().SequenceEqual(Pixels(other));
-
-        static byte[] Pixels(BitmapSource picture)
-        {
-            FormatConvertedBitmap plain = new(picture, PixelFormats.Bgra32, null, 0);
-            byte[] pixels = new byte[plain.PixelWidth * plain.PixelHeight * 4];
-            plain.CopyPixels(pixels, plain.PixelWidth * 4, 0);
-            return pixels;
-        }
-    }
-
-    /// <summary>What a shown window holds, drawn at <paramref name="scale"/>: its own page colour, then its content (the frame is drawn around it by a sheet, as Windows would).</summary>
-    internal static RenderTargetBitmap ShotOf(Window window, double scale = 1) => Looks.AtScale(window, scale, () =>   // laid out for the picture's scale
-    {
-        FrameworkElement content = (FrameworkElement)window.Content;
-        RenderTargetBitmap picture = new((int)Math.Floor(content.ActualWidth * scale), (int)Math.Floor(content.ActualHeight * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);   // whole pixels only: a fractional width leaves a last column part drawn (as sgc-labs/sgc-shared#57)
-        DrawingVisual page = new();
-        using (DrawingContext dc = page.RenderOpen()) { dc.DrawRectangle(window.Background, null, new Rect(0, 0, content.ActualWidth, content.ActualHeight)); }
-        picture.Render(page);
-        picture.Render(content);
-        picture.Freeze();
-        return picture;
-    });
-
-    /// <summary>A shot in a drawn window frame with its title, for a sheet; the shot keeps its own size whatever its scale.</summary>
-    internal static Border Cell(BrandMode mode, string title, BitmapSource shot, bool hideTitle, ResizeMode resize = ResizeMode.CanResize)
-    {
-        Border framed = Framed(mode, title, new Image { Source = shot, Stretch = Stretch.None, SnapsToDevicePixels = true }, hideTitle, resize);
-        framed.Margin = new Thickness(0, 0, 28, 28);
-        framed.VerticalAlignment = VerticalAlignment.Top;
-        framed.HorizontalAlignment = HorizontalAlignment.Left;
-        return framed;
-    }
+        Child = new Image { Source = shot, Stretch = Stretch.None, SnapsToDevicePixels = true },
+        Margin = new Thickness(0, 0, 28, 28),
+        VerticalAlignment = VerticalAlignment.Top,
+        HorizontalAlignment = HorizontalAlignment.Left,
+    };
 
     /// <summary>
     /// Draws a sheet of <paramref name="cells"/> at every scale in <see cref="Scales"/> (each made anew for its scale) and writes it as
