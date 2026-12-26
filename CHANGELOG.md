@@ -50,6 +50,7 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 - The tray menu did not answer the keyboard after a right click
 - Enter, Space and Shift+F10 did nothing on the tray icon in Windows 10
 - A right click on the tray icon could open the window, not the menu, in Windows 10
+- A Puddle Jumper notification could cover the tray menu
 - "Updated to" could show after the same version was installed again
 - About could open higher than where it was left
 

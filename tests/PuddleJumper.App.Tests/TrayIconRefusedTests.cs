@@ -168,12 +168,29 @@ public sealed class TrayIconRefusedTests
         else { icon.Taskbar.ShowContextMenu(default); }
     }
 
-    [NoTaskbarTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void OurNoticeGoesWhenTheMenuOpens(bool byKey) => Sta.Run(() =>
+    /// <summary>The menu's state at each add of the icon.</summary>
+    private static List<bool> MenuIsUpAtEachAdd(ShellTrayIcon icon)
     {
-        using ShellTrayIcon icon = new() { TipIsTheNameAlone = false, Log = _ => { } };
+        List<bool> menuIsUp = [];
+        Action<TaskbarIcon> add = icon.AddToTray;
+        icon.AddToTray = taskbar =>
+        {
+            menuIsUp.Add(taskbar.ContextMenu is { IsOpen: true });
+            add(taskbar);
+        };
+        return menuIsUp;
+    }
+
+    /// <summary>It lies over the menu's last entries. On Windows 10 it goes with the icon, which is put back.</summary>
+    [NoTaskbarTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void OurNoticeGoesWhenTheMenuOpens(bool byKey, bool windows11) => Sta.Run(() =>
+    {
+        using ShellTrayIcon icon = new() { TipIsTheNameAlone = false, EmptyTakesNoticesOff = windows11, Log = _ => { } };
+        List<bool> menuIsUp = MenuIsUpAtEachAdd(icon);
         using Taskbar bar = new();
         int clicks = 0;
         icon.Clicked += () => clicks++;
@@ -187,8 +204,9 @@ public sealed class TrayIconRefusedTests
             OpenMenu(icon, byKey);
             OpenMenu(icon, byKey: true);   // the same press again, or the end of the right click
             Assert.True(icon.Menu!.IsOpen);
-            Assert.Equal(byKey ? ["Still here."] : ["Still here.", string.Empty], bar.Notices);
-            Assert.Equal(byKey ? 2 : 1, bar.Adds);   // Windows takes the notice away with its icon
+            Assert.Equal(windows11 ? ["Still here.", string.Empty] : ["Still here."], bar.Notices);
+            Assert.Equal(windows11 ? [false] : [false, true], menuIsUp);
+            Assert.Equal(menuIsUp.Count, bar.Adds);
             Assert.True(icon.IsThere);
             Assert.Equal("Puddle Jumper - Sharing", icon.Taskbar.TrayIcon.ToolTip);
             Assert.Equal(0, clicks);
@@ -196,16 +214,18 @@ public sealed class TrayIconRefusedTests
         finally { icon.Menu!.IsOpen = false; }
     });
 
-    [NoTaskbarFact]
-    public void AMenuByKeyWithNoNoticeLeavesTheIconAlone() => Sta.Run(() =>
+    [NoTaskbarTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AMenuWithNoNoticeLeavesTheIconAlone(bool byKey) => Sta.Run(() =>
     {
-        using ShellTrayIcon icon = new() { Log = _ => { } };
+        using ShellTrayIcon icon = new() { EmptyTakesNoticesOff = false, Log = _ => { } };
         using Taskbar bar = new();
         icon.SetMenu([new TrayMenuItem("Open Puddle Jumper", TrayCommand.Open)], _ => { });
         icon.Show();
         try
         {
-            OpenMenu(icon, byKey: true);
+            OpenMenu(icon, byKey);
             Assert.True(icon.Menu!.IsOpen);
             Assert.Equal(1, bar.Adds);
         }
@@ -213,12 +233,14 @@ public sealed class TrayIconRefusedTests
     });
 
     [NoTaskbarTheory]
-    [InlineData(false, "no notification: Show notification failed.")]
-    [InlineData(true, "no tray icon yet: TryCreate failed.")]
-    public void TheMenuOpensAlsoWhenWindowsRefuses(bool byKey, string said) => Sta.Run(() =>
+    [InlineData(false, false, "no tray icon yet: TryCreate failed.")]
+    [InlineData(true, false, "no tray icon yet: TryCreate failed.")]
+    [InlineData(false, true, "no notification: Show notification failed.", "no tray icon yet: TryCreate failed.")]
+    [InlineData(true, true, "no notification: Show notification failed.", "no tray icon yet: TryCreate failed.")]
+    public void TheMenuOpensAlsoWhenWindowsRefuses(bool byKey, bool windows11, params string[] said) => Sta.Run(() =>
     {
         List<string> log = [];
-        using ShellTrayIcon icon = new() { Log = log.Add };
+        using ShellTrayIcon icon = new() { EmptyTakesNoticesOff = windows11, Log = log.Add };
         using Taskbar bar = new();
         icon.SetMenu([new TrayMenuItem("Open Puddle Jumper", TrayCommand.Open)], _ => { });
         icon.Show();
@@ -228,7 +250,7 @@ public sealed class TrayIconRefusedTests
         {
             OpenMenu(icon, byKey);
             Assert.True(icon.Menu!.IsOpen);
-            Assert.Equal([said], log);
+            Assert.Equal(said, log);
             bar.Refuses = false;
             icon.Show();
             Assert.True(icon.IsThere);

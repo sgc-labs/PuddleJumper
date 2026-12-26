@@ -127,16 +127,21 @@ internal sealed class ShellTrayIcon : ITrayIcon
         _keys = new TrayKeys(() => Clicked?.Invoke(), () => _icon.TrayIcon.Id, _icon.ShowContextMenu, () => _icon.ContextMenu);
         _icon.TrayLeftMouseUp += (_, _) => _keys.Click();
         _icon.TrayKeyboardKeySelect += (_, _) => _keys.Select();
-        _icon.TrayKeyboardContextMenu += (_, _) => MenuByKey();
+        _icon.TrayKeyboardContextMenu += (_, _) => _keys.Menu();
         _icon.TrayBalloonTipClicked += (_, _) => _keys.Notice();   // what a notification tells of is in the window
         _icon.PreviewTrayContextMenuOpen += (_, e) =>
         {
             if (!_keys.MenuOpens()) { e.Handled = true; return; }   // the same press again
             _card!.IsOpen = false;
-            if (!_byKey) { Notify(string.Empty, string.Empty); }   // empty takes our notice off the menu (Microsoft Learn, NOTIFYICONDATA)
+            if (EmptyTakesNoticesOff) { Notify(string.Empty, string.Empty); }   // off the menu (Microsoft Learn, NOTIFYICONDATA)
             // A new right-click means the last menu is gone, even if its Closed event never came (IsOpen stuck true). Waiting entries go in
             // now, or a stale menu would keep the first ones for good.
             if (_waiting is { } entries) { Apply(entries, force: true); }
+        };
+        // otherwise a notice goes with the icon; not before the menu is up, as the icon can have the keyboard
+        _icon.TrayContextMenuOpen += (_, _) =>
+        {
+            if (_noticed) { PutAgain(); }
         };
         _card = NewCard();
         _icon.PreviewTrayToolTipOpen += (_, _) =>
@@ -150,17 +155,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
         _settle = new DispatcherTimer(SettleAfter,DispatcherPriority.Normal, (_, _) => RestyleIfMoved(BrandTheme.Current), Dispatcher.CurrentDispatcher) { IsEnabled = false };
     }
 
-    private bool _byKey;
     private bool _noticed;
-
-    private void MenuByKey()
-    {
-        _byKey = true;
-        try { _keys.Menu(); }
-        finally { _byKey = false; }
-        // Windows 10 can keep a notice after an empty one, so it goes with the icon; not before the menu is up, as the icon has the keyboard
-        if (_noticed && _icon.ContextMenu is { IsOpen: true }) { PutAgain(); }
-    }
 
     /// <summary>What the menu's colours come from.</summary>
     private readonly record struct Look(BrandMode Mode, WindowsColours Colours, ResourceDictionary? Tokens);
@@ -258,6 +253,9 @@ internal sealed class ShellTrayIcon : ITrayIcon
 
     /// <summary>Windows 11 names the icon by its tip when it is added or moved, and never again: a state would grow old there.</summary>
     internal bool TipIsTheNameAlone { get; init; } = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
+
+    /// <summary>Windows 10 can keep a notice after an empty one (seen in the test machines).</summary>
+    internal bool EmptyTakesNoticesOff { get; init; } = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
 
     /// <summary>Held until the icon is in the tray: Windows 11 keeps the words of the add in the icon's name for good.</summary>
     private string _tip = string.Empty;
