@@ -13,7 +13,7 @@ It runs a Snowflake proxy in the background, so you don't need to keep a browser
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/main-window-dark.png">
-  <img src="docs/images/main-window-light.png" alt="Puddle Jumper's main window: Helping 3 people, with the connections and data for today and this month" width="373">
+  <img src="docs/images/main-window-light.png" alt="Puddle Jumper's main window: Helping 3 people now. Sharing is working. A Stop sharing button, 8 connections today, and links to Settings and About" width="420">
 </picture>
 
 Puddle Jumper is a pre-release. It is not made, endorsed or supported by the Tor Project.
