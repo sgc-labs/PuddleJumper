@@ -92,6 +92,19 @@ public sealed class ConnectionsWindowTests
         main.Close();
     });
 
+    /// <summary>The pictures' own numbers: this month's days make the month, and the days before it fit in the last one.</summary>
+    [Fact]
+    public void TheSampleAddsUp()
+    {
+        SnowflakeReading full = ConnectionsScenes.Full;
+        ILookup<bool, PastDay> days = full.PastDays.ToLookup(day => day.Day > ConnectionsScenes.November.To);
+        Assert.Equal(full.PeriodConnections, full.DayConnections + days[true].Sum(day => day.Connections));
+        Assert.Equal(full.PeriodKB, full.DayKB + days[true].Sum(day => day.KB));
+        Assert.InRange(days[false].Sum(day => day.Connections), 1, ConnectionsScenes.November.Connections);
+        Assert.InRange(days[false].Sum(day => day.KB), 1, ConnectionsScenes.November.KB);
+        Assert.InRange(full.Countries.Sum(country => country.Connections), 1, full.PeriodConnections);
+    }
+
     /// <summary>The chart ends with today, which counts who is connected now, as today's figure does.</summary>
     [Fact]
     public void TheDaysEndWithTodayAsItsFigureSaysIt() => Sta.Run(() =>
@@ -100,8 +113,8 @@ public sealed class ConnectionsWindowTests
         PjConnections w = ConnectionsScenes.With(ConnectionsScenes.Full);
         Assert.Equal(Visibility.Visible, w.ADays.Visibility);
         Assert.Equal(30, w.ADays.Days.Count);
-        Assert.Equal(new DayCount(today, 8, 350_000), w.ADays.Days[^1]);
-        Assert.Equal(new DayCount(today.AddDays(-1), 1, 90_000_000), w.ADays.Days[^2]);
+        Assert.Equal(new DayCount(today, 8, 1_200_000_000), w.ADays.Days[^1]);
+        Assert.Equal(new DayCount(today.AddDays(-1), 1, 60_000_000), w.ADays.Days[^2]);
         Assert.False(w.ADays.Days[^4].Counted);   // a day the sharing program has nothing of
         w.Close();
     });

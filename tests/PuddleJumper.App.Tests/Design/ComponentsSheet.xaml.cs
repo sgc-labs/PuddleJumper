@@ -3,6 +3,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using PuddleJumper.Core;
 using Sgc.Core;
 using Sgc.Shell.Design;
 
@@ -24,9 +25,8 @@ public partial class ComponentsSheet : UserControl
         InitializeComponent();
         ABanner.Mark = Scenes.Mark(96);
         AVersion.Text = "Version " + AboutWindow.VersionOf(typeof(AboutWindow).Assembly);   // the version this build is, as About shows it
-        DateTime today = new(2026, 12, 8);
-        IEnumerable<int> days = Enumerable.Range(0, 30);
-        ADays.Show(days.Select(back => new DayCount(today.AddDays(-back), 40 + (back * 7 % 60), (2 + (back % 5)) * 1e8)), today);
+        ProxyView view = new ProxyStatus().Show(ConnectionsScenes.Full, ConnectionsScenes.Taken);
+        ADays.Show(ConnectionNumbers.Of(view, countsOn: true).Days ?? [], ConnectionsScenes.Taken.Date);
         AStrip.Follow(new Offer());
         foreach (string name in Swatched)
         {

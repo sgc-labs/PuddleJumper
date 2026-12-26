@@ -47,8 +47,8 @@
 
                 <TextBlock Text="Figures" Style="{StaticResource ALabel}" />
                 <UniformGrid Columns="2">
-                    <d:StatTile Style="{StaticResource Brand.Style.Stat}" Header="Today" Content="5" Detail="350 KB data used" Margin="0,0,6,0" />
-                    <d:StatTile Style="{StaticResource Brand.Style.Stat}" Header="This month" Content="41" Detail="4.6 MB data used" Margin="6,0,0,0" />
+                    <d:StatTile Style="{StaticResource Brand.Style.Stat}" Header="Today" Content="8" Detail="1.2 GB data used" Margin="0,0,6,0" />
+                    <d:StatTile Style="{StaticResource Brand.Style.Stat}" Header="This month" Content="44" Detail="4.6 GB data used" Margin="6,0,0,0" />
                 </UniformGrid>
 
                 <TextBlock Text="Chart by day" Style="{StaticResource ALabel}" />
@@ -107,7 +107,7 @@
 
                 <TextBlock Text="Notice strip and bottom bar" Style="{StaticResource ALabel}" />
                 <d:NoticeStrip x:Name="AStrip" />
-                <d:BottomBar Figure="5" FigureWords="connections today" SettingsAsks="True" />
+                <d:BottomBar Figure="8" FigureWords="connections today" SettingsAsks="True" />
 
                 <TextBlock Text="Menu, focus ring, radius" Style="{StaticResource ALabel}" />
                 <StackPanel Orientation="Horizontal">

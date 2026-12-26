@@ -19,7 +19,7 @@ public sealed class RealConnectionsPicturesTests
     /// <summary>Two whole months and a first month that started part way through, newest first, as the proxy gives them.</summary>
     private static readonly PastMonth[] Months =
     [
-        new(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), 3_486_000, 52),
+        ConnectionsScenes.November,
         new(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 31), 12_900_000, 1_284),
         new(new DateOnly(2026, 9, 15), new DateOnly(2026, 9, 30), 940_000, 218),
     ];
@@ -73,11 +73,32 @@ public sealed class RealConnectionsPicturesTests
         {
             using IDisposable size = TextScale.Force(text);
             SnowflakeReading full = ConnectionsScenes.Full with { PastMonths = Months };
-            SnowflakeReading first = full with { ClientsNow = 0, DayConnections = 0, DayKB = 0, PeriodConnections = 0, PeriodKB = 0, PastMonths = [], Countries = [], PastDays = [] };
+            SnowflakeReading first = full with
+            {
+                TotalsSince = ConnectionsScenes.Taken,
+                ClientsNow = 0,
+                DayConnections = 0,
+                DayKB = 0,
+                PeriodConnections = 0,
+                PeriodKB = 0,
+                PastMonths = [],
+                Countries = [],
+                PastDays = [],
+            };
+            PastDay[] two = ConnectionsScenes.Days(2);
+            SnowflakeReading third = full with
+            {
+                TotalsSince = ConnectionsScenes.Taken.AddDays(-2),
+                PeriodConnections = full.DayConnections + two.Sum(day => day.Connections),
+                PeriodKB = full.DayKB + two.Sum(day => day.KB),
+                PastMonths = [],
+                Countries = [],
+                PastDays = two,
+            };
             foreach ((string name, SnowflakeReading? reading) in new (string, SnowflakeReading?)[]
             {
                 ("first-day", first),
-                ("third-day", full with { PastMonths = [], Countries = [], PastDays = ConnectionsScenes.Days(2) }),
+                ("third-day", third),
                 ("everything", full),
                 ("nothing", null),
             })
