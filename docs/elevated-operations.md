@@ -37,7 +37,7 @@ It looks at the PC and does the one thing that fits:
 | What it finds | What it does |
 |---|---|
 | No service | Sets sharing up with the starting settings and leaves it stopped. A folder of ours left from before is cleared first; its settings, speed limit and totals are kept when they can be read |
-| A service of ours whose folder is gone or empty, or whose making was cut short | Takes it away and sets sharing up again |
+| A service of ours whose folder is gone or empty, whose making was cut short, or whose data folder holds something the sharing program does not leave there | Takes it away and sets sharing up again |
 | Settings that are gone or cannot be understood | Writes them again with what could be read. Only behind **Start sharing**, never from the installer. When a data limit may have been lost, sharing then waits for the person |
 | A service and a folder of ours | Puts the pinned program in place if another is there, sets the permissions this version uses, and adds a missing home network rule. Sharing that was on stays on, and sharing that was stopped stays stopped |
 | Anything not proved ours | Refuses |

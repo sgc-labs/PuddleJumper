@@ -62,12 +62,14 @@ public sealed class SnowflakeSetupPiecesTests
     }
 
     [Fact]
-    public void DataFileGetsDataRightsAndAProtectedOneIsLeft()
+    public void DataFileGetsDataRightsAndAProtectedOneOnlyWhereAsked()
     {
         static byte[] Binary(string sddl) => SafeFs.FromSddl(sddl);
         byte[] changed = ProxyFolder.WithFolderRights(Binary("O:LSG:SYD:AI(A;ID;0x1200a9;;;BU)"), SnowflakeLayoutRights.DataFileDacl(Sid, User))!;
         Assert.Equal($"O:LSG:SYD:AI(A;ID;FA;;;BA)(A;ID;FA;;;SY)(A;ID;0x1301bf;;;{Sid})(A;ID;WD;;;{Sid})(A;ID;0x1200a9;;;{User})(A;ID;RC;;;OW)", SafeFs.ToSddl(changed));
-        Assert.Null(ProxyFolder.WithFolderRights(Binary("O:LSG:SYD:P(A;;FA;;;BA)(A;;FA;;;SY)"), SnowflakeLayoutRights.DataFileDacl(Sid, User)));
+        byte[] own = Binary("O:LSG:SYD:P(D;;FA;;;WD)");
+        Assert.Null(ProxyFolder.WithFolderRights(own, SnowflakeLayoutRights.DataFileDacl(Sid, User)));
+        Assert.Equal(changed, ProxyFolder.WithFolderRights(own, SnowflakeLayoutRights.DataFileDacl(Sid, User), evenItsOwn: true));
     }
 
     [Theory]

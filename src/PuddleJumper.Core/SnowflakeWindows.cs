@@ -380,6 +380,18 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         return SafeFs.ListChildren(data).All(e => string.Equals(e.Name, ProxyStop.FileName, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <inheritdoc />
+    public bool BlocksAStart(string root)
+    {
+        try
+        {
+            using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
+            using SafeNode data = SafeFs.OpenChild(folder, ProxyStop.DataFolder, directory: true);
+            return ProxyData.BlocksAStart(data, Path.Join(root, ProxyStop.DataFolder));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     /// <summary>
     /// How many failures <see cref="ProtectFolders(string, string, string?)"/> goes past before it leaves the files that are left.
     /// </summary>
@@ -392,7 +404,8 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     /// <summary>
     /// Both folders get their permissions first, so nothing a file does leaves one open. What fails is thrown once everything else has its
     /// own. After <see cref="FailuresGonePast"/> failures no more files are tried: the sharing program can write in its data folder, and
-    /// each file it holds costs a second.
+    /// each file it holds costs a second. For the same reason a file in there that fails is left as it is, and what a start depends on goes
+    /// first.
     /// </summary>
     /// <param name="changed">Called for each one whose permissions were others.</param>
     /// <param name="before">For tests: called with the name of the folder ("" for the proxy's own) or file about to be done.</param>
@@ -414,17 +427,17 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
                 data = SafeFs.OpenChild(folder, "data", directory: true, SafeAccess.SetSecurity);
                 Set(data, dataSecurity);
             });
-            Files(folder, SnowflakeLayoutRights.RootFileDacl(serviceSid, userSid));
-            if (data is not null) { Files(data, SnowflakeLayoutRights.DataFileDacl(serviceSid, userSid)); }
+            Files(folder, SnowflakeLayoutRights.RootFileDacl(serviceSid, userSid), inData: false);
+            if (data is not null) { Files(data, SnowflakeLayoutRights.DataFileDacl(serviceSid, userSid), inData: true); }
         }
         finally { data?.Dispose(); }
         failed?.Throw();
 
-        void Files(SafeNode node, string fileRights)
+        void Files(SafeNode node, string fileRights, bool inData)
         {
             IReadOnlyList<SafeEntry> entries = [];
             Try("*", () => entries = [.. SafeFs.ListChildren(node)]);
-            foreach (SafeEntry entry in entries)
+            foreach (SafeEntry entry in entries.OrderBy(e => inData && ProxyData.IsNeededToStart(e.Name) ? 0 : 1))
             {
                 if (failures >= FailuresGonePast) { return; }
                 // the data folder has its own; the program makes no other folder or link
@@ -435,11 +448,12 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
                     {
                         // Opened for its permissions only, which another program holding the file open cannot prevent.
                         using SafeNode file = SafeFs.OpenChild(node, entry.Name, directory: false, SafeAccess.SetSecurity);
-                        if (WithFolderRights(SafeFs.GetSecurity(file), fileRights) is { } wanted) { Set(file, wanted); }
+                        bool evenItsOwn = inData && ProxyData.IsNeededToStart(entry.Name);
+                        if (WithFolderRights(SafeFs.GetSecurity(file), fileRights, evenItsOwn) is { } wanted) { Set(file, wanted); }
                     }
                     // gone since the list (the program writes its totals, and the app its settings, through a temporary file)
                     catch (Exception e) when (SafeFs.IsNotThere(e)) { }
-                });
+                }, goPast: inData);
             }
         }
 
@@ -450,7 +464,7 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
             changed?.Invoke();
         }
 
-        void Try(string name, Action step)
+        void Try(string name, Action step, bool goPast = false)
         {
             try
             {
@@ -459,7 +473,7 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
             {
-                failed ??= ExceptionDispatchInfo.Capture(e);
+                if (!goPast) { failed ??= ExceptionDispatchInfo.Capture(e); }
                 failures++;
             }
         }
@@ -482,14 +496,15 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
 
     /// <summary>
     /// Replaces the permissions a file inherits from its folder with <paramref name="fileDacl"/>, keeping owner and group.
-    /// Returns null for a file with permissions of its own, which keeps them.
+    /// Returns null for a file with permissions of its own, which keeps them unless <paramref name="evenItsOwn"/>.
     /// </summary>
-    internal static byte[]? WithFolderRights(byte[] current, string fileDacl)
+    internal static byte[]? WithFolderRights(byte[] current, string fileDacl, bool evenItsOwn = false)
     {
         RawSecurityDescriptor now = new(current, 0);
-        if ((now.ControlFlags & ControlFlags.DiscretionaryAclProtected) != 0) { return null; }
+        if (!evenItsOwn && (now.ControlFlags & ControlFlags.DiscretionaryAclProtected) != 0) { return null; }
         now.DiscretionaryAcl = new RawSecurityDescriptor(fileDacl).DiscretionaryAcl;
-        now.SetFlags(now.ControlFlags | ControlFlags.DiscretionaryAclPresent | ControlFlags.DiscretionaryAclAutoInherited);
+        now.SetFlags((now.ControlFlags & ~ControlFlags.DiscretionaryAclProtected)
+            | ControlFlags.DiscretionaryAclPresent | ControlFlags.DiscretionaryAclAutoInherited);
         byte[] changed = new byte[now.BinaryLength];
         now.GetBinaryForm(changed, 0);
         return changed;

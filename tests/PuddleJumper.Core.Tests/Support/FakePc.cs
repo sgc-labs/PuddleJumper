@@ -293,7 +293,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     public void Create(string root, string serviceSid, string? userSid, IReadOnlyDictionary<string, byte[]> files)
     {
         Log.Add("folder create");
-        (Unfinished, LeftEmpty) = (false, false);   // the one another account made is replaced
+        (Unfinished, LeftEmpty, Blocked, StopIsAFolder) = (false, false, false, false);   // the one another account made is replaced
         if (ThrowOnCreateFolder) { throw new IOException("disk full"); }
         FolderReaderSid = userSid;
         ParentFolderExists = true;   // made if it was not there

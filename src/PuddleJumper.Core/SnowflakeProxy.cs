@@ -89,7 +89,9 @@ public static class SnowflakeProxy
     /// <summary>
     /// Where the proxy whose folder is <paramref name="root"/> (the folder of its snowflake.conf) saves its status page's key.
     /// </summary>
-    public static string StatusKeyIn(string root) => Path.Join(root, "data", "status.key");
+    public static string StatusKeyIn(string root) => Path.Join(root, "data", StatusKeyName);
+
+    internal const string StatusKeyName = "status.key";
 
     /// <summary>A key's length: 32 random bytes written as lower-case hex.</summary>
     internal const int StatusKeyLength = 64;

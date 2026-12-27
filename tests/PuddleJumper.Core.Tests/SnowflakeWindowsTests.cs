@@ -685,9 +685,10 @@ public sealed class SnowflakeWindowsTests
             File.WriteAllText(later.FullName, "{}");
 
             void Fail(string name) { if (name == fails) { throw new IOException("failed at " + name); } }
-            IOException told = Assert.Throws<IOException>(() => ProxyFolder.ProtectFolders(temp.Path, ServiceSid, Me, null, Fail));
+            Exception? told = Record.Exception(() => ProxyFolder.ProtectFolders(temp.Path, ServiceSid, Me, null, Fail));
 
-            Assert.Equal("failed at " + fails, told.Message);
+            // a file the service can have put there keeps no update out
+            Assert.Equal(fails == "state.json" ? null : "failed at " + fails, told?.Message);
             Assert.Equal(fails.Length == 0, Who(root.GetAccessControl()).Contains(Users));
             Assert.Equal(fails == "data", Who(data.GetAccessControl()).Contains(Users));
             if (fails == "state.json") { Assert.DoesNotContain(Users, Who(later.GetAccessControl())); }
