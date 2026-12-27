@@ -32,6 +32,8 @@ It works on 64-bit Windows 10 and Windows 11, on an Intel or AMD processor. Inst
 
 **To update,** press **Update** in the app (0.9.3 or later), or run the new version's installer. Sharing is updated too, and stays on or stopped as it was. If sharing was removed, it is set up again and left stopped.
 
+**To close it completely,** right-click its icon and choose **Close Puddle Jumper**. If sharing is on, it stays on: press **Stop sharing** first to end that too.
+
 **To remove it,** press **Remove Puddle Jumper…** in its Settings, or use Windows Settings > Apps. Sharing that another SGC Labs app set up stays.
 
 ## Features
