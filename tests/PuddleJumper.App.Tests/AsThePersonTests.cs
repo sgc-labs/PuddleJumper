@@ -39,9 +39,8 @@ public sealed class AsThePersonTests
         ["src/PuddleJumper.App/UnelevatedStart.cs: UnelevatedShell"] = 1,
         // The licence and the other pages (online, or Notepad for the copy beside the app), handed to AsThePerson.Start.
         ["src/PuddleJumper.App/AboutWindow.xaml.cs: new ProcessStartInfo"] = 2,
-        // Windows Security, opened with AsThePerson.Start.
-        // The network page of Windows' Settings, while the PC is offline, through the same.
-        ["src/PuddleJumper.App/MainWindow.Notices.cs: new ProcessStartInfo"] = 2,
+        // Windows Security, the network page of Windows' Settings and the download page, all opened in one place with AsThePerson.Start.
+        ["src/PuddleJumper.App/MainWindow.Notices.cs: new ProcessStartInfo"] = 1,
         // Windows' list of installed apps, and the setup program's own removal.
         ["src/PuddleJumper.App/AppUninstall.cs: new ProcessStartInfo"] = 2,
         // Settings' removal: the list of installed apps through AsThePerson.Start; the setup program with this copy's rights,
@@ -111,7 +110,7 @@ public sealed class AsThePersonTests
         string about = CodeOnly(AppSource.Of("AboutWindow"));
         string fixes = CodeOnly(File.ReadAllText(Path.Join(Repo.Root, "src", "PuddleJumper.App", "RefusalFixes.cs")));
         Assert.Contains("this(AsThePerson.Start, AppContext.BaseDirectory, PuddleJumperMark.PrefersStill, news)", about, StringComparison.Ordinal);
-        Assert.Contains("Apply(fix, App.HandOver, AsThePerson.Start)", fixes, StringComparison.Ordinal);
+        Assert.Contains("Apply(fix, App.HandOver, AsThePerson.Start, TellOver(owner))", fixes, StringComparison.Ordinal);
     }
 
     /// <summary>The code with its comments and the insides of its strings and characters blanked, line breaks kept.</summary>

@@ -197,7 +197,8 @@ internal static class RefusalFixes
 
     /// <summary>The statement and the line under it when the fix's page did not open: the progress window is closed by then.</summary>
     internal static (string Statement, string Line) PageNotOpened { get; } =
-        ("The download page did not open", "In your browser, go to\n" + DownloadPage["https://".Length..]);
+        ("The download page did not open", "In your browser, go to\n"
+            + new Uri(DownloadPage).GetComponents(UriComponents.Host | UriComponents.Path, UriFormat.Unescaped));
 
     /// <summary>The same for Windows Security, whose firewall page turns the firewall on.</summary>
     internal static (string Statement, string Line) SecurityNotOpened { get; } =
