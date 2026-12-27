@@ -55,16 +55,24 @@ internal static class RefusalFixes
             SettingsResetWatch watch = new(progress);
             return await ThenStart(await ElevatedLauncher.RunAsync(helper, operation, args, new RunAsHelperStarter(KeepsSupportLog(args)), watch.Report, c, findFix: Find, installAgain: InstallAgain), start, c, () => settingsWereReset || watch.Seen);
         },
-            cancel, MainWindow.AppName, fix => Apply(fix, App.HandOver, AsThePerson.Start, TellOver(owner)), headlines ?? HeadlinesFor(operation));
+            cancel, MainWindow.AppName, fix => _ = ApplyAsync(fix, App.HandOver, AsThePerson.Start, TellOver(owner)),
+            headlines ?? HeadlinesFor(operation));
     }
 
     /// <summary>
     /// Tells what a fix came to, over the window its run was started from, once <see cref="AfterProgress"/> has given that window its
-    /// keyboard back: a window that is held does not take it.
+    /// keyboard back: a window that is held does not take it. Nothing is told once that window is closed, since the answer can be late.
     /// </summary>
-    internal static Action<string, string> TellOver(Window owner) => (statement, line) =>
-        owner.Dispatcher.BeginInvoke(DispatcherPriority.Input,
-            () => ConfirmWindow.Tell(MainWindow.AppName, owner, statement, line, null));
+    internal static Action<string, string> TellOver(Window owner)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        bool closed = false;
+        owner.Closed += (_, _) => closed = true;
+        return (statement, line) => owner.Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            if (!closed) { ConfirmWindow.Tell(MainWindow.AppName, owner, statement, line, null); }
+        });
+    }
 
     /// <summary>
     /// Passes the helper's progress on, and remembers whether it had to reset the settings (<see cref="SnowflakeInstall.ResetStep"/>).
@@ -206,10 +214,11 @@ internal static class RefusalFixes
 
     /// <summary>
     /// What the fix's button does; <paramref name="handOver"/> starts the installed copy and ends this one, or says that it could not.
-    /// <paramref name="start"/> opens an address, and <paramref name="tell"/> says that none opened.
+    /// <paramref name="start"/> opens an address, off the window's thread (<see cref="PageOpener"/>), and <paramref name="tell"/> says that
+    /// none opened.
     /// </summary>
-    internal static void Apply(
-        ElevatedFix fix, Func<string, bool> handOver, Func<ProcessStartInfo, Process?> start, Action<string, string> tell)
+    internal static async Task ApplyAsync(ElevatedFix fix, Func<string, bool> handOver, Func<ProcessStartInfo, Process?> start,
+        Action<string, string> tell, PageOpener? pages = null)
     {
         ArgumentNullException.ThrowIfNull(tell);
         ArgumentNullException.ThrowIfNull(fix);
@@ -220,12 +229,16 @@ internal static class RefusalFixes
             _ = handOver(fix.Target);
             return;
         }
-        // the handle is let go at once: the browser carries on without it
-        try { using Process? _ = start(new ProcessStartInfo(fix.Target) { UseShellExecute = true }); }
-        catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+        if (await (pages ?? new PageOpener()).OpenAsync(fix.Target, Opens) != false) { return; }
+        (string statement, string line) = fix.Kind == ElevatedFixKind.OpenFirewallSettings ? SecurityNotOpened : PageNotOpened;
+        tell(statement, line);
+
+        bool Opens()
         {
-            (string statement, string line) = fix.Kind == ElevatedFixKind.OpenFirewallSettings ? SecurityNotOpened : PageNotOpened;
-            tell(statement, line);
+            // the handle is let go at once: the browser carries on without it
+            try { using Process? _ = start(new ProcessStartInfo(fix.Target) { UseShellExecute = true }); }
+            catch (Exception e) when (e is Win32Exception or InvalidOperationException) { return false; }
+            return true;
         }
     }
 

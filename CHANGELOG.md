@@ -47,6 +47,7 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 - A stop pressed just as sharing ended by itself could be lost
 - One thing a removal could not take could leave the rest behind too
 - A held Enter key could press more than one button
+- The window could stop answering for some seconds while Windows opened a page
 - A press on the main window's button could be lost while Settings opened
 - The tray menu did not answer the keyboard after a right click
 - The tray menu could close by itself the first time it was opened

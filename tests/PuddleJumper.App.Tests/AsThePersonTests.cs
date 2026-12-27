@@ -110,7 +110,7 @@ public sealed class AsThePersonTests
         string about = CodeOnly(AppSource.Of("AboutWindow"));
         string fixes = CodeOnly(File.ReadAllText(Path.Join(Repo.Root, "src", "PuddleJumper.App", "RefusalFixes.cs")));
         Assert.Contains("this(AsThePerson.Start, AppContext.BaseDirectory, PuddleJumperMark.PrefersStill, news)", about, StringComparison.Ordinal);
-        Assert.Contains("Apply(fix, App.HandOver, AsThePerson.Start, TellOver(owner))", fixes, StringComparison.Ordinal);
+        Assert.Contains("ApplyAsync(fix, App.HandOver, AsThePerson.Start, TellOver(owner))", fixes, StringComparison.Ordinal);
     }
 
     /// <summary>The code with its comments and the insides of its strings and characters blanked, line breaks kept.</summary>

@@ -94,7 +94,7 @@ public sealed class PcNoticeTests
         using IDisposable listening = LiveRegion.Watch(said);
         MainWindow w = On(Off, Helping);
         List<NoticeAction> opened = [];
-        w.OpenPcSettings = page => { opened.Add(page); return Task.FromResult(true); };
+        w.OpenPcSettings = page => { opened.Add(page); return true; };
         try
         {
             Assert.Equal(("Helping 3 people now", "Sharing is working."), (w.AHero.Headline, w.AHero.Line));
@@ -128,7 +128,7 @@ public sealed class PcNoticeTests
         Sta.UseDispatcherContext();
         MainWindow w = state == "off" ? On(Off, Helping) : On(state == "blocked" ? Blocked : Offline, NoServer);
         Button link = state == "off" ? w.AStrip.Line.First : w.AAction;
-        w.OpenPcSettings = _ => Task.FromResult(false);
+        w.OpenPcSettings = _ => false;
         try
         {
             Looks.ShowOutOfSight(w);
@@ -174,7 +174,7 @@ public sealed class PcNoticeTests
         {
             MainWindow w = On(pc, r);
             List<NoticeAction> opened = [];
-            w.OpenPcSettings = page => { opened.Add(page); return Task.FromResult(true); };
+            w.OpenPcSettings = page => { opened.Add(page); return true; };
             try
             {
                 Looks.ShowOutOfSight(w);
@@ -206,7 +206,7 @@ public sealed class PcNoticeTests
         _ = watch.Look(false, Taken);
         watch.Looking!.Wait();
         DateTimeOffset now = Taken;
-        MainWindow w = new(new ProxyStatus { Pc = watch }, new ReleaseNews()) { Clock = () => now, OpenPcSettings = _ => Task.FromResult(true) };
+        MainWindow w = new(new ProxyStatus { Pc = watch }, new ReleaseNews()) { Clock = () => now, OpenPcSettings = _ => true };
         w.Apply(Helping, now);
         try
         {

@@ -180,7 +180,7 @@ public sealed partial class SettingsWindowTests
         Sta.UseDispatcherContext();
         SettingsWindow w = Make(new Probe());
         ElevatedOutcome refused = new(new ElevatedResult(false, "no", Undone: true), Declined: false, RefusalFixes.InstallAgain);
-        void Fix(ElevatedFix fix) => RefusalFixes.Apply(fix, _ => false, _ => throw new InvalidOperationException("no browser"), RefusalFixes.TellOver(w));
+        void Fix(ElevatedFix fix) => _ = RefusalFixes.ApplyAsync(fix, _ => false, _ => throw new InvalidOperationException("no browser"), RefusalFixes.TellOver(w));
         w.RunSave = _ =>
         {
             FocusManager.SetFocusedElement(w, null);   // as in the window in front, where the greyed Save loses the keyboard

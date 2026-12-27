@@ -20,7 +20,7 @@ public sealed class UpdateStepsTests
         {
             using UpdateStandIn update = PjUpdates.StandIn();
             update.GoTo(step);
-            using UpdateNotice notice = new(update.Update, () => { });
+            using UpdateNotice notice = new(update.Update, () => Task.FromResult(true));
             NoticeWords? words = notice.Words;
             StripNotice? strip = NoticeRules.Update(words);
             Assert.Equal(step == UpdateStep.None, strip is null);
@@ -49,7 +49,7 @@ public sealed class UpdateStepsTests
     {
         using UpdateStandIn update = PjUpdates.StandIn();
         update.GoTo(UpdateStep.Found);
-        using UpdateNotice notice = new(update.Update, () => { });
+        using UpdateNotice notice = new(update.Update, () => Task.FromResult(true));
         PjUpdates.Settle();
         Assert.Equal(NoticeAction.UpdateFirst, NoticeRules.Update(notice.Words)!.First!.Does);
         notice.Press(notice.Words!.First!);

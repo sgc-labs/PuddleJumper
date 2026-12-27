@@ -58,7 +58,7 @@ public partial class MainWindow : Window, IPressOwner
         _status = status;
         News = news;
         BrandWindow.Prepare(this);   // a test has no application look
-        MainNotice notice = new(News, () => OpenDownloadPage(), Do);
+        MainNotice notice = new(News, DownloadPageOpensAsync, Do);
         _notice = notice;   // Learn more asks it what waits
         InitializeComponent();
         WindowBar.Give(this, PuddleJumperMark.Image, over: BarOver.Picture);

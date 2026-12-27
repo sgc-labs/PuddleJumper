@@ -20,9 +20,9 @@ internal sealed class MainNotice : INotice, IDisposable
 
     /// <summary>Starts following the app's update.</summary>
     /// <param name="news">The app's news: the update, and whether this is the first start after one.</param>
-    /// <param name="openPage">Opens the download page.</param>
+    /// <param name="openPage">Opens the download page. False when it did not open.</param>
     /// <param name="does">Does what a link asks for that is not the update's own.</param>
-    internal MainNotice(ReleaseNews news, Action openPage, Action<NoticeAction> does)
+    internal MainNotice(ReleaseNews news, Func<Task<bool>> openPage, Action<NoticeAction> does)
     {
         ArgumentNullException.ThrowIfNull(news);
         ArgumentNullException.ThrowIfNull(does);
@@ -43,6 +43,9 @@ internal sealed class MainNotice : INotice, IDisposable
 
     /// <summary>Whether the note after an update is the one on show.</summary>
     internal bool IsUpdatedNote => _shown?.Second?.Does == NoticeAction.Hide;
+
+    /// <summary>Whether a link on show does this.</summary>
+    internal bool Offers(NoticeAction action) => _shown?.First?.Does == action || _shown?.Second?.Does == action;
 
     /// <summary>The state the window shows now, and whether sharing runs with an earlier version's program.</summary>
     internal void Follow(SnowflakeSummary summary, bool earlierProgram)
