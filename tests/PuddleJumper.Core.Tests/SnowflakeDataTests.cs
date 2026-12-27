@@ -147,14 +147,11 @@ public sealed class SnowflakeDataTests
     {
         using TestFolder temp = new();
         string data = Laid(temp);
-        foreach (int i in Enumerable.Range(1, 9))
-        {
-            File.WriteAllText(Path.Join(data, $"a{i}"), "x");
-            Host.MakeHardLink(Path.Join(data, $"b{i}"), Path.Join(data, $"a{i}"));
-        }
-        string second = ListOf(Path.Join(data, "a1"));
+        foreach (int i in Enumerable.Range(1, 9)) { File.WriteAllText(Path.Join(data, $"a{i}"), "x"); }
+        string second = ListOf(data, "a1");   // now: a file with a second name is not opened
+        foreach (int i in Enumerable.Range(1, 9)) { Host.MakeHardLink(Path.Join(data, $"b{i}"), Path.Join(data, $"a{i}")); }
         SetList(new FileInfo(Path.Join(data, "crash.log")), "D:P(A;;FA;;;BA)(A;;FA;;;SY)");
-        string crash = ListOf(Path.Join(data, "crash.log"));
+        string crash = ListOf(data, "crash.log");
         SetList(new FileInfo(Path.Join(data, "state.json")), $"D:P(D;;FA;;;{ServiceSid})(A;;FA;;;BA)(A;;FA;;;SY)");
         SetList(new FileInfo(Path.Join(data, "status.key")), Nobody);
         SetList(new FileInfo(Path.Join(data, "stopped")), Nobody);
@@ -169,8 +166,9 @@ public sealed class SnowflakeDataTests
             Assert.All(rules, r => Assert.Equal(AccessControlType.Allow, r.AccessControlType));
             Assert.Contains(rules, r => r.IdentityReference.Value == ServiceSid && r.FileSystemRights.HasFlag(FileSystemRights.Modify));
         }
-        Assert.Equal(second, ListOf(Path.Join(data, "a1")));
-        Assert.Equal(crash, ListOf(Path.Join(data, "crash.log")));
+        File.Delete(Path.Join(data, "b1"));
+        Assert.Equal(second, ListOf(data, "a1"));
+        Assert.Equal(crash, ListOf(data, "crash.log"));
     }
 
     /// <summary>
@@ -190,7 +188,9 @@ public sealed class SnowflakeDataTests
         }
         string helper = temp.Combine("helper");
         AdminOnly.CreateFolder(helper);
-        using (IDisposable? taken = HelperLock.TryTake(helper))
+        // The folders above a test's own are the person's, so only what the lock makes is looked at.
+        static string? Check(string path) => path.EndsWith("helper", StringComparison.Ordinal) ? null : AdminOnly.Check(path);
+        using (IDisposable? taken = HelperLock.TryTake(helper, Check, elevated: true))
         {
             Assert.NotNull(taken);
             await new ProxyFolder(delay: (_, _) => Task.CompletedTask).RemoveAsync(root, CancellationToken.None);
@@ -222,6 +222,11 @@ public sealed class SnowflakeDataTests
         folder.SetAccessControl(security);
     }
 
-    private static string ListOf(string path) =>
-        new FileInfo(path).GetAccessControl().GetSecurityDescriptorSddlForm(AccessControlSections.Access);
+    /// <summary>As it is stored: .NET marks entries as inherited or not by what the folder has now.</summary>
+    private static string ListOf(string folder, string name)
+    {
+        using SafeNode data = SafeFs.OpenRoot(folder, directory: true);
+        using SafeNode file = SafeFs.OpenChild(data, name, directory: false);
+        return SafeFs.ToSddl(SafeFs.GetSecurity(file));
+    }
 }
