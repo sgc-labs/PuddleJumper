@@ -18,6 +18,7 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 - A message when this PC is offline
 - A message when Windows Firewall is off, or blocks sharing
 - A message when the Tor Project's server is blocked for this PC
+- A message when sharing is not up to date, with a button to update it
 - A note in About when your version was withdrawn
 - A line at the end of a removal when files of sharing are left
 

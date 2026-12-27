@@ -16,6 +16,7 @@ internal sealed class MainNotice : INotice, IDisposable
     private readonly Action<NoticeAction> _does;
     private SnowflakeSummary _summary = SnowflakeSummary.Looking;
     private StripNotice? _shown;
+    private bool _earlierProgram, _updatingSharing;
 
     /// <summary>Starts following the app's update.</summary>
     /// <param name="news">The app's news: the update, and whether this is the first start after one.</param>
@@ -43,10 +44,17 @@ internal sealed class MainNotice : INotice, IDisposable
     /// <summary>Whether the note after an update is the one on show.</summary>
     internal bool IsUpdatedNote => _shown?.Second?.Does == NoticeAction.Hide;
 
-    /// <summary>The state the window shows now.</summary>
-    internal void Follow(SnowflakeSummary summary)
+    /// <summary>The state the window shows now, and whether sharing runs with an earlier version's program.</summary>
+    internal void Follow(SnowflakeSummary summary, bool earlierProgram)
     {
-        _summary = summary;
+        (_summary, _earlierProgram) = (summary, earlierProgram);
+        Look();
+    }
+
+    /// <summary>While the run that replaces that program goes, nothing is said of it.</summary>
+    internal void WhileUpdatingSharing(bool updating)
+    {
+        _updatingSharing = updating;
         Look();
     }
 
@@ -54,7 +62,7 @@ internal sealed class MainNotice : INotice, IDisposable
     internal void Look()
     {
         StripNotice? updated = _news.UpdatedNoteWanted && _news.Updated is { } now ? NoticeRules.Updated(now, added: _news.Added is not null) : null;
-        WindowNotices all = NoticeRules.Pick(_summary, NoticeRules.Update(_update.Words), updated);
+        WindowNotices all = NoticeRules.Pick(_summary, NoticeRules.Update(_update.Words), updated, _earlierProgram && !_updatingSharing);
         (_shown, Waiting) = (all.Notice, all.Waiting);
         NoticeWords? words = _shown is null ? null : new(_shown.Text, Link(_shown.First), Link(_shown.Second))
         {

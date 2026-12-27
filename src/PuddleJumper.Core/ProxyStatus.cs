@@ -261,6 +261,10 @@ public sealed class ProxyStatus
         _ => MayControl() ? true : null,
     };
 
+    /// <summary>Sharing goes on with a program an earlier version came with, and this account can have it replaced.</summary>
+    public bool RunsEarlierProgram =>
+        AccountCanApprove && _program == SharingProgramState.UpdateReady && Current is { Action: ControlAction.Stop };
+
     /// <summary>
     /// The view as this account gets it: nothing that needs an administrator for a standard one, no Start or Stop without Windows' right to
     /// them. For an administrator Start becomes <see cref="ControlAction.PutRight"/> where a plain start would leave an earlier sharing

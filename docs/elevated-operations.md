@@ -30,7 +30,7 @@ Each has its checks first. A check that refuses changes nothing. A request with 
 Left alone for want of proof: a service from before 0.9.1, or from one cut short between making the service and writing the value, whose folder is gone; and a folder with files but no `sgc-setup.txt`.
 
 ## Setting up, and putting right
-Two things may start it: the installer, once an install or an update has succeeded, and a person who presses **Start sharing** when something must be put right and says yes to Windows' prompt. The app never starts it by itself. The reasons are in [`packaging-puddle-jumper.md`](packaging-puddle-jumper.md), "An upgrade and the sharing program".
+Two things may start it: the installer, once an install or an update has succeeded, and a person who presses **Start sharing** when something must be put right, or **Update sharing**, and says yes to Windows' prompt. The app never starts it by itself. The reasons are in [`packaging-puddle-jumper.md`](packaging-puddle-jumper.md), "An upgrade and the sharing program".
 
 It looks at the PC and does the one thing that fits:
 

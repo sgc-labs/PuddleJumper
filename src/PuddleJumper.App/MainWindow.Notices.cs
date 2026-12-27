@@ -92,6 +92,7 @@ public partial class MainWindow
                 OpenAbout(showNews: true);
                 break;
             case NoticeAction.WindowsSecurity: OpenSecurityPressed(); break;
+            case NoticeAction.UpdateSharing: _ = PutRightFromTrayAsync(); break;
             case NoticeAction.FirewallSettings or NoticeAction.FirewallRules or NoticeAction.NetworkSettings:
                 _ = PcSettingsPressedAsync(action);
                 break;

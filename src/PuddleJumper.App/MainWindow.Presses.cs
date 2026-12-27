@@ -61,6 +61,7 @@ public partial class MainWindow
     private async Task PutRightAsync()
     {
         Helper helper = Helper.NotAsked;
+        _notice.WhileUpdatingSharing(true);
         await PressAsync(async () =>
         {
             if (await StopIfReplacedAsync()) { return; }   // this copy's helper could not finish
@@ -91,6 +92,7 @@ public partial class MainWindow
             await Task.Delay(Settle, _closed);
             await AskAsync(waitIfBusy: true);
         }, _ => NoteFailedBefore(helper));
+        if (!_closed.IsCancellationRequested) { _notice.WhileUpdatingSharing(false); }
     }
 
     /// <summary>

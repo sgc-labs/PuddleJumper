@@ -203,6 +203,26 @@ public sealed class ProxyStatusTests
         Assert.Equal(ControlAction.Start, Standard(p => _ = p.NoteProgram(state)).Show(StoppedReading(new StopFound(true)), T).Action);
     }
 
+    [Theory]
+    [InlineData(SharingProgramState.UpdateReady, true)]
+    [InlineData(SharingProgramState.Different, false)]   // it may be a newer app's
+    [InlineData(SharingProgramState.NeedsRepair, false)]
+    [InlineData(SharingProgramState.UpToDate, false)]
+    [InlineData(SharingProgramState.Unknown, false)]
+    public void OnlyAnEarlierProgramOfOursThatRunsIsSpokenOfAndOnlyToWhoCanReplaceIt(SharingProgramState program, bool spokenOf)
+    {
+        foreach (bool canApprove in new[] { true, false })
+        {
+            ProxyStatus s = new() { AccountCanApprove = canApprove, MayControl = () => true };
+            _ = s.Show(Running(), T);
+            Assert.False(s.RunsEarlierProgram);   // not looked at yet
+            _ = s.NoteProgram(program);
+            Assert.Equal(spokenOf && canApprove, s.RunsEarlierProgram);
+            _ = s.Show(StoppedReading(new StopFound(true)), T);
+            Assert.False(s.RunsEarlierProgram);
+        }
+    }
+
     /// <summary>
     /// A program that read them earlier goes on with damaged settings, so nothing but the helper's own word leads to the run that writes
     /// them again.

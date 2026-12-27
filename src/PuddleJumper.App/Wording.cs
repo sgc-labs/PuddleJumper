@@ -61,7 +61,7 @@ internal static class SwitchNotes
     internal const string StartHelp = "It can take a few minutes to start.";
 
     /// <summary>What Start does where something has to be put right first.</summary>
-    internal const string PutRightHelp = "Windows asks for your permission.";
+    internal const string PutRightHelp = Core.NoticeRules.AsksWindows;
 
     /// <summary>
     /// What Stop does: the run is ended, so anyone connected is dropped. For how long is what the window says once it is stopped: an

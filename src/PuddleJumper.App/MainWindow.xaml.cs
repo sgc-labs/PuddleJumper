@@ -175,7 +175,7 @@ public partial class MainWindow : Window, IPressOwner
         ConnectionNumbers numbers = ConnectionNumbers.Of(view, CountsOn);
         ShowToday(numbers);
         _connections?.Apply(numbers);
-        _notice.Follow(summary);
+        _notice.Follow(summary, _status.RunsEarlierProgram);
         bool actionHadFocus = AAction.IsKeyboardFocused || ASecond.IsKeyboardFocused;
         ShowButtons();
         bool settingsHadFocus = ASettings.IsKeyboardFocused;
