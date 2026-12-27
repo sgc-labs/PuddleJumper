@@ -2,6 +2,7 @@
 # Copyright (C) 2026 SGC Labs contributors
 version: 2
 # monthly, grouped: each pull request is a Windows build; security updates still come at once
+# a new version is proposed only a week after it was published
 updates:
   # no gitsubmodule entry: the shared library's pin (lib/sgc-shared) moves only by a deliberate commit that runs this repository's full check
   # the pinned actions in .github/workflows
@@ -9,11 +10,12 @@ updates:
     directory: "/"
     schedule:
       interval: "monthly"
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]
   # the .NET projects' packages, grouped so related updates arrive together
-  # a new version is proposed only a week after it was published; security updates do not wait
   - package-ecosystem: "nuget"
     directory: "/"
     schedule:
@@ -42,6 +44,8 @@ updates:
     directory: "/snowflake/verinfo"
     schedule:
       interval: "monthly"
+    cooldown:
+      default-days: 7
     groups:
       verinfo-modules:
         patterns: ["*"]
@@ -50,6 +54,8 @@ updates:
     directory: "/snowflake/host"
     schedule:
       interval: "monthly"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 0
     groups:
       go-modules:
