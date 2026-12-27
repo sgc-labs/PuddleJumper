@@ -145,18 +145,33 @@ public sealed class RefusalFixesTests : IDisposable
         }
     }
 
-    private static void NothingToTell(string statement, string line) => Assert.Fail($"{statement}: {line}");
+    private static void NothingToTell(RefusalFixes.FixNotOpened said) => Assert.Fail(said.ToString());
+
+    [Fact]
+    public async Task OnlyAPageIsOpenedOffTheWindowsThread()
+    {
+        int window = Environment.CurrentManagedThreadId, copy = 0;
+        Task handed = RefusalFixes.Away(new ElevatedFix(ElevatedFixKind.OpenInstalledCopy, @"C:\x\y.exe"), () => copy = Environment.CurrentManagedThreadId);
+        Assert.True(handed.IsCompleted);
+        Assert.Equal(window, copy);
+        using ManualResetEventSlim letGo = new();
+        Task opening = RefusalFixes.Away(RefusalFixes.InstallAgain, () => letGo.Wait(TimeSpan.FromSeconds(20)));
+        Assert.False(opening.IsCompleted);   // the window is not held while Windows takes its time
+        letGo.Set();
+        await opening;
+    }
 
     [Theory]
-    [InlineData(false, "The download page did not open", "In your browser, go to\ngithub.com/sgc-labs/PuddleJumper/releases")]
-    [InlineData(true, "Windows Security did not open", "Search Start for Windows Security.")]
-    public void AFixWhosePageDoesNotOpenSaysWhereToGo(bool firewall, string statement, string line)
+    [InlineData(false, "The download page did not open", "In your browser, go to", "github.com/sgc-labs/PuddleJumper/releases")]
+    [InlineData(true, "Windows Security did not open", "Search Start for Windows Security.", "")]
+    public void AFixWhosePageDoesNotOpenSaysWhereToGo(bool firewall, string statement, string line, string address)
     {
-        List<(string, string)> told = [];
+        List<RefusalFixes.FixNotOpened> told = [];
+        RefusalFixes.FixNotOpened said = new(statement, line, address);
         ElevatedFix fix = firewall ? ElevatedFix.FirewallSettings : RefusalFixes.InstallAgain;
-        RefusalFixes.Apply(fix, _ => true, _ => throw new Win32Exception(1155), (s, l) => told.Add((s, l)));
-        RefusalFixes.Apply(fix, _ => true, _ => throw new InvalidOperationException("no browser"), (s, l) => told.Add((s, l)));
-        Assert.Equal([(statement, line), (statement, line)], told);
+        RefusalFixes.Apply(fix, _ => true, _ => throw new Win32Exception(1155), told.Add);
+        RefusalFixes.Apply(fix, _ => true, _ => throw new InvalidOperationException("no browser"), told.Add);
+        Assert.Equal([said, said], told);
     }
 
     [Fact]

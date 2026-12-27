@@ -55,16 +55,27 @@ internal static class RefusalFixes
             SettingsResetWatch watch = new(progress);
             return await ThenStart(await ElevatedLauncher.RunAsync(helper, operation, args, new RunAsHelperStarter(KeepsSupportLog(args)), watch.Report, c, findFix: Find, installAgain: InstallAgain), start, c, () => settingsWereReset || watch.Seen);
         },
-            cancel, MainWindow.AppName, fix => Apply(fix, App.HandOver, AsThePerson.Start, TellOver(owner)), headlines ?? HeadlinesFor(operation));
+            cancel, MainWindow.AppName, fix => _ = Away(fix, () => Apply(fix, App.HandOver, AsThePerson.Start, TellOver(owner))), headlines ?? HeadlinesFor(operation));
+    }
+
+    /// <summary>Opens a page off the window's thread, as Windows can take seconds; the installed copy is handed over on it.</summary>
+    internal static Task Away(ElevatedFix fix, Action apply)
+    {
+        if (fix.Kind != ElevatedFixKind.OpenInstalledCopy) { return Task.Run(apply); }
+        apply();
+        return Task.CompletedTask;
     }
 
     /// <summary>
     /// Tells what a fix came to, over the window its run was started from, once <see cref="AfterProgress"/> has given that window its
     /// keyboard back: a window that is held does not take it.
     /// </summary>
-    internal static Action<string, string> TellOver(Window owner) => (statement, line) =>
+    internal static Action<FixNotOpened> TellOver(Window owner) => said =>
         owner.Dispatcher.BeginInvoke(DispatcherPriority.Input,
-            () => ConfirmWindow.Tell(MainWindow.AppName, owner, statement, line, null));
+            () => ConfirmWindow.Tell(MainWindow.AppName, owner, said.Statement, said.Line, null, said.Address));
+
+    /// <summary>What is told when a fix's page did not open; the address, if any, can be copied.</summary>
+    internal sealed record FixNotOpened(string Statement, string Line, string Address = "");
 
     /// <summary>
     /// Passes the helper's progress on, and remembers whether it had to reset the settings (<see cref="SnowflakeInstall.ResetStep"/>).
@@ -196,20 +207,19 @@ internal static class RefusalFixes
     }
 
     /// <summary>The statement and the line under it when the fix's page did not open: the progress window is closed by then.</summary>
-    internal static (string Statement, string Line) PageNotOpened { get; } =
-        ("The download page did not open", "In your browser, go to\n"
-            + new Uri(DownloadPage).GetComponents(UriComponents.Host | UriComponents.Path, UriFormat.Unescaped));
+    internal static FixNotOpened PageNotOpened { get; } = new("The download page did not open", "In your browser, go to",
+        new Uri(DownloadPage).GetComponents(UriComponents.Host | UriComponents.Path, UriFormat.Unescaped));
 
     /// <summary>The same for Windows Security, whose firewall page turns the firewall on.</summary>
-    internal static (string Statement, string Line) SecurityNotOpened { get; } =
-        ("Windows Security did not open", "Search Start for Windows Security.");
+    internal static FixNotOpened SecurityNotOpened { get; } =
+        new("Windows Security did not open", "Search Start for Windows Security.");
 
     /// <summary>
     /// What the fix's button does; <paramref name="handOver"/> starts the installed copy and ends this one, or says that it could not.
     /// <paramref name="start"/> opens an address, and <paramref name="tell"/> says that none opened.
     /// </summary>
     internal static void Apply(
-        ElevatedFix fix, Func<string, bool> handOver, Func<ProcessStartInfo, Process?> start, Action<string, string> tell)
+        ElevatedFix fix, Func<string, bool> handOver, Func<ProcessStartInfo, Process?> start, Action<FixNotOpened> tell)
     {
         ArgumentNullException.ThrowIfNull(tell);
         ArgumentNullException.ThrowIfNull(fix);
@@ -224,8 +234,7 @@ internal static class RefusalFixes
         try { using Process? _ = start(new ProcessStartInfo(fix.Target) { UseShellExecute = true }); }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException)
         {
-            (string statement, string line) = fix.Kind == ElevatedFixKind.OpenFirewallSettings ? SecurityNotOpened : PageNotOpened;
-            tell(statement, line);
+            tell(fix.Kind == ElevatedFixKind.OpenFirewallSettings ? SecurityNotOpened : PageNotOpened);
         }
     }
 
