@@ -633,6 +633,8 @@ public sealed partial class PjSetupWordingTests
         Assert.DoesNotContain("opening", W.NotOpenedYet, StringComparison.OrdinalIgnoreCase);
         // a button that did not work says so, and says where to go
         Assert.Equal("{name} did not open. Open it from the Start menu.", W.NotOpened);
+        // after an update that failed, the page has a button that tries again
+        Assert.Equal("{name} did not open again.", W.NotOpenedAgain);
     }
 
     /// <summary>
@@ -663,7 +665,7 @@ public sealed partial class PjSetupWordingTests
         // what a button opens, when it could not be (sgc-shared's UnelevatedShell), with each name it is said with: a line like any other
         foreach (string name in new[] { PjSetup.SetupWording.Facts.AppName, W.SettingsName })
         {
-            foreach (string line in new[] { W.NotOpened, W.NotOpenedYet })
+            foreach (string line in new[] { W.NotOpened, W.NotOpenedYet, W.NotOpenedAgain })
             {
                 string said = line.Replace("{name}", name, StringComparison.Ordinal);
                 all.Add(said);
