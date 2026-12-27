@@ -145,7 +145,7 @@ public sealed partial class MainWindowStatusTests
     {
         // DESIGN_SYSTEM section 12: a state this version does not know has the button that fixes it: the page the newer version is downloaded from, as the refused-permission fix opens
         int opened = 0;
-        var w = new PjWindow { OpenDownloadPage = () => opened++ };
+        var w = new PjWindow { OpenDownloadPage = () => { opened++; return Task.CompletedTask; } };
         w.Apply(Reading(ProxyState.Unknown), Taken);
         Assert.Equal(("Cannot check sharing", "It may still be on. Update Puddle Jumper to see."), (w.AHero.Headline, w.AHero.Line));
         Assert.Equal(Visibility.Visible, w.AAction.Visibility);
@@ -1270,7 +1270,7 @@ public sealed partial class MainWindowStatusTests
         int opened = 0;
         (PjWindow w, Action<TimeSpan> pass) = Stopped((_, _) => Task.FromResult(ControlResult.ProgramBlocked));
         bool opens = false;
-        w.OpenWindowsSecurity = () => { opened++; return opens; };
+        w.OpenWindowsSecurity = () => { opened++; return Task.FromResult(opens); };
         Poll(w);
         Assert.Equal("Start sharing", w.AAction.Content);
         Click(w.AAction);

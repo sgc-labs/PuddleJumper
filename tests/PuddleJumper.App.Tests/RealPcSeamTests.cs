@@ -91,8 +91,8 @@ public sealed class RealPcSeamTests
             Assert.Equal(0, main.ReadSpeedMbit());
             Assert.Null(main.CheckTor());
             main.OpenNewVersion();
-            main.OpenDownloadPage();
-            _ = main.OpenWindowsSecurity();
+            main.OpenDownloadPage().GetAwaiter().GetResult();
+            Assert.True(main.OpenWindowsSecurity().GetAwaiter().GetResult());
             _ = new ConnectionsWindow().CopyToClipboard("x");
             settings.OpenNewVersion();
             Dictionary<string, JsonElement> none = [];

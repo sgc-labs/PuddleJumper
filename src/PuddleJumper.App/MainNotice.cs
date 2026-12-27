@@ -21,7 +21,7 @@ internal sealed class MainNotice : INotice, IDisposable
     /// <param name="news">The app's news: the update, and whether this is the first start after one.</param>
     /// <param name="openPage">Opens the download page.</param>
     /// <param name="does">Does what a link asks for that is not the update's own.</param>
-    internal MainNotice(ReleaseNews news, Action openPage, Action<NoticeAction> does)
+    internal MainNotice(ReleaseNews news, Func<Task> openPage, Action<NoticeAction> does)
     {
         ArgumentNullException.ThrowIfNull(news);
         ArgumentNullException.ThrowIfNull(does);

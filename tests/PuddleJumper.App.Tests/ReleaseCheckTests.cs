@@ -666,7 +666,7 @@ public sealed class ReleaseCheckTests
     {
         using UpdateStandIn update = PjUpdates.StandIn();
         using ReleaseNews news = new(update.Update);
-        PjWindow w = new(new ProxyStatus(), news) { OpenDownloadPage = () => Assert.Fail("the page was opened") };
+        PjWindow w = new(new ProxyStatus(), news) { OpenDownloadPage = () => throw new InvalidOperationException("the page was opened") };
         try
         {
             w.Apply(new SnowflakeReading { State = ProxyState.Running, ClientsNow = 3, BrokerOk = true, BridgeOk = true }, DateTimeOffset.Now);   // while nothing is known of sharing, or something is wrong, it waits
@@ -698,7 +698,7 @@ public sealed class ReleaseCheckTests
         update.GoTo(UpdateStep.PageOnly);
         using ReleaseNews news = new(update.Update);
         int opened = 0;
-        PjWindow w = new(new ProxyStatus(), news) { OpenDownloadPage = () => opened++ };
+        PjWindow w = new(new ProxyStatus(), news) { OpenDownloadPage = () => { opened++; return Task.CompletedTask; } };
         try
         {
             w.Apply(new SnowflakeReading { State = ProxyState.Running, ClientsNow = 3, BrokerOk = true, BridgeOk = true }, DateTimeOffset.Now);   // while nothing is known of sharing, or something is wrong, it waits

@@ -123,7 +123,7 @@ public partial class AboutWindow
     /// <summary>When an installer replaced the app while it was open.</summary>
     internal Action OpenNewVersion { get; set; } = UpdatedWhileOpen.OpenNew;
 
-    private void OpenDownloadPage() => OpenPage(RefusalFixes.DownloadPage);
+    private Task OpenDownloadPage() => OpenPageAsync(RefusalFixes.DownloadPage);
 
     private readonly CancellationToken _closing;
 
@@ -197,7 +197,7 @@ public partial class AboutWindow
     /// </summary>
     private void OnGetNew(object sender, RoutedEventArgs e)
     {
-        if (OnlyThePage) { OpenDownloadPage(); return; }
+        if (OnlyThePage) { _ = OpenDownloadPage(); return; }
         AppUpdate update = News.Update;
         _ = update.Step switch
         {
@@ -207,5 +207,5 @@ public partial class AboutWindow
         };
     }
 
-    private void OnOpenPage(object sender, RoutedEventArgs e) => OpenDownloadPage();
+    private void OnOpenPage(object sender, RoutedEventArgs e) => _ = OpenDownloadPage();
 }

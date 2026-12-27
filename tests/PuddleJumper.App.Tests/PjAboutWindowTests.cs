@@ -98,6 +98,36 @@ public sealed class PjAboutWindowTests
     });
 
     [Fact]
+    public void APageIsOpenedOffTheWindowsThread() => Sta.Run(() =>
+    {
+        PjAbout w = new(new ReleaseNews());
+        int window = Environment.CurrentManagedThreadId;
+        Assert.True(w.Away(() => Environment.CurrentManagedThreadId != window).GetAwaiter().GetResult());
+        w.Close();
+    });
+
+    /// <summary>Windows can take seconds: a second press opens nothing more, and a closed window says nothing.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALateAnswerIsSaidOnlyInAnOpenWindow(bool closed) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        TaskCompletionSource<bool> answer = new();
+        int asked = 0;
+        PjAbout w = new(_ => null, Path.GetTempPath()) { Away = _ => { asked++; return answer.Task; } };
+        Click(w.ASource);
+        Click(w.ASource);
+        Assert.Equal(1, asked);
+        if (closed) { w.Close(); }
+        answer.SetResult(false);
+        bool Said() => w.AProblem.Visibility == Visibility.Visible;
+        _ = Sta.Until(Said, TimeSpan.FromMilliseconds(250));
+        Assert.Equal(!closed, Said());
+        w.Close();
+    });
+
+    [Fact]
     public void NothingMovesSidewaysWhenThereIsAScrollBar() => Sta.Run(() =>
     {
         double tall = 3000;

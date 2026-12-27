@@ -36,6 +36,7 @@ public sealed partial class PjVocabularyTests
         yield return SwitchNotes.PutRightHelp;
         yield return MainWindow.OpenSettingsLabel;
         yield return MainWindow.SecurityNotOpened;
+        yield return MainWindow.FirewallSettingsNotOpened;
         yield return MainWindow.WindowsSettingsNotOpened;
         yield return MainWindow.DownloadPageNotOpened;
         yield return RefusalFixes.PageNotOpened.Statement;

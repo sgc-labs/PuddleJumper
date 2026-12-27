@@ -63,7 +63,8 @@ public partial class AboutWindow : Window
     public AboutWindow() : this(new ReleaseNews()) { }
 
     /// <param name="news">Shared with the main window and the tray.</param>
-    internal AboutWindow(ReleaseNews news) : this(AsThePerson.Start, AppContext.BaseDirectory, PuddleJumperMark.PrefersStill, news) { }
+    internal AboutWindow(ReleaseNews news) : this(AsThePerson.Start, AppContext.BaseDirectory, PuddleJumperMark.PrefersStill, news) =>
+        Away = Task.Run;   // Windows can take seconds to open a page
 
     /// <param name="start">Opens a file or address: <see cref="AsThePerson.Start"/> outside the tests, so never with administrator
     /// rights.</param>
@@ -271,12 +272,23 @@ public partial class AboutWindow : Window
 
     private static ProcessStartInfo Page(string address) => new(address) { UseShellExecute = true };
 
-    private void OpenPage(string address) => Open(Page(address), address);
+    private Task OpenPageAsync(string address) => OpenAsync(Page(address), address);
 
-    /// <summary>A file that does not open has its page tried too, so what is said of the page is true.</summary>
-    private void Open(ProcessStartInfo info, string online)
+    /// <summary>Runs a start off the window's thread; at once in a window that is given its start.</summary>
+    internal Func<Func<bool>, Task<bool>> Away { get; init; } = opens => Task.FromResult(opens());
+
+    private bool _opening;
+
+    /// <summary>One at a time. A file that does not open has its page tried too, so what is said of the page is true.</summary>
+    private async Task OpenAsync(ProcessStartInfo info, string online)
     {
-        if (Opens(info) || (info.FileName != online && Opens(Page(online)))) { ShowResult(null); return; }
+        if (_opening) { return; }
+        _opening = true;
+        bool opened;
+        try { opened = await Away(() => Opens(info) || (info.FileName != online && Opens(Page(online)))); }
+        finally { _opening = false; }
+        if (_closing.IsCancellationRequested) { return; }
+        if (opened) { ShowResult(null); return; }
         ShowResult(AProblem);   // shown before it is said: a screen reader does not see a hidden line
         // on its own line an address does not break after its slashes
         LiveRegion.Say(AProblem, DidNotOpenText + "\n" + online, always: true);
@@ -438,15 +450,15 @@ public partial class AboutWindow : Window
     /// <summary>For a copy whose own version was withdrawn, when nothing newer is out.</summary>
     internal const string WithdrawnText = "This version was withdrawn.";
 
-    internal void OnLicence(object sender, RoutedEventArgs e) => Open(StartFor(_programDir, "LICENSE", LicenceOnline), LicenceOnline);
+    internal void OnLicence(object sender, RoutedEventArgs e) => _ = OpenAsync(StartFor(_programDir, "LICENSE", LicenceOnline), LicenceOnline);
 
-    internal void OnSource(object sender, RoutedEventArgs e) => OpenPage(SourceOnline);
+    internal void OnSource(object sender, RoutedEventArgs e) => _ = OpenPageAsync(SourceOnline);
 
-    internal void OnReportProblem(object sender, RoutedEventArgs e) => OpenPage(ReportOnline);
+    internal void OnReportProblem(object sender, RoutedEventArgs e) => _ = OpenPageAsync(ReportOnline);
 
-    internal void OnAllChanges(object sender, RoutedEventArgs e) => OpenPage(ChangesOnline);
+    internal void OnAllChanges(object sender, RoutedEventArgs e) => _ = OpenPageAsync(ChangesOnline);
 
-    internal void OnLegalFaq(object sender, RoutedEventArgs e) => OpenPage(SafetyAnswers.LegalFaq);
+    internal void OnLegalFaq(object sender, RoutedEventArgs e) => _ = OpenPageAsync(SafetyAnswers.LegalFaq);
 
-    internal void OnNotices(object sender, RoutedEventArgs e) => Open(StartFor(_programDir, "THIRD-PARTY-NOTICES.md", NoticesOnline), NoticesOnline);
+    internal void OnNotices(object sender, RoutedEventArgs e) => _ = OpenAsync(StartFor(_programDir, "THIRD-PARTY-NOTICES.md", NoticesOnline), NoticesOnline);
 }

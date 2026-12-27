@@ -120,8 +120,8 @@ public sealed class PcNoticeTests
 
     /// <summary>From the strip and from the main button, and each time it happens.</summary>
     [Theory]
-    [InlineData("off", MainWindow.SecurityNotOpened)]
-    [InlineData("blocked", MainWindow.SecurityNotOpened)]
+    [InlineData("off", MainWindow.FirewallSettingsNotOpened)]
+    [InlineData("blocked", MainWindow.FirewallSettingsNotOpened)]
     [InlineData("offline", MainWindow.WindowsSettingsNotOpened)]
     public void APageOfWindowsThatDoesNotOpenIsSaidEachTime(string state, string note) => Sta.Run(() =>
     {
@@ -141,6 +141,34 @@ public sealed class PcNoticeTests
                 Assert.True(Sta.Until(() => said.Count(e => ReferenceEquals(e, w.AHero.Statement)) == tries), $"try {tries} was not said");
                 Assert.Equal(note, w.AHero.Line);
             }
+        }
+        finally { w.Close(); }
+    });
+
+    /// <summary>Windows can take seconds: a second press opens nothing more, and the answer belongs to what was pressed.</summary>
+    [Theory]
+    [InlineData("same", true)]
+    [InlineData("another state", false)]
+    [InlineData("closed", false)]
+    public void ALateAnswerIsSaidOnlyWhereItWasAsked(string then, bool said) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        MainWindow w = On(Offline, NoServer);
+        TaskCompletionSource<bool> answer = new();
+        int asked = 0;
+        w.OpenPcSettings = _ => { asked++; return answer.Task; };
+        try
+        {
+            Looks.ShowOutOfSight(w);
+            Click(w.AAction);
+            Click(w.AAction);
+            Assert.Equal(1, asked);
+            if (then == "closed") { w.Close(); }
+            else if (then != "same") { w.Apply(Helping, Taken.AddMinutes(1)); }
+            answer.SetResult(false);
+            bool Said() => w.AHero.Line == MainWindow.WindowsSettingsNotOpened;
+            _ = Sta.Until(Said, TimeSpan.FromMilliseconds(250));
+            Assert.Equal(said, Said());
         }
         finally { w.Close(); }
     });
