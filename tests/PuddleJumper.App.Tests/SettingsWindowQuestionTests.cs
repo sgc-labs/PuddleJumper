@@ -7,6 +7,7 @@ using System.Windows.Automation.Provider;
 using System.Windows.Input;
 using System.Windows.Threading;
 using PuddleJumper.Core;
+using Sgc.Core;
 using Sgc.TestSupport;
 using PjWindow = PuddleJumper.App.MainWindow;
 using Sgc.Shell;
@@ -170,6 +171,39 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(["About enabled False, for a screen reader False"], seen);
         Assert.True(main.AAbout.IsEnabled);              // and back
         main.Close();
+    });
+
+    [Fact]
+    public void AfterAFixThatDidNotOpenTheKeyboardIsBackOnTheButton() => Sta.Run(() =>
+    {
+        using IDisposable room = ScreenLimits.ShowingOutOfSight();
+        Sta.UseDispatcherContext();
+        SettingsWindow w = Make(new Probe());
+        ElevatedOutcome refused = new(new ElevatedResult(false, "no", Undone: true), Declined: false, RefusalFixes.InstallAgain);
+        void Fix(ElevatedFix fix) => RefusalFixes.Apply(fix, _ => false, _ => throw new InvalidOperationException("no browser"), RefusalFixes.TellOver(w));
+        w.RunSave = _ =>
+        {
+            FocusManager.SetFocusedElement(w, null);   // as in the window in front, where the greyed Save loses the keyboard
+            return ElevatedFlow.RunAsync(w, (_, _) => Task.FromResult(refused), CancellationToken.None, "Puddle Jumper", Fix);
+        };
+        Looks.ShowOutOfSight(w);
+        w.APeople.Text = "25";
+        FocusManager.SetFocusedElement(w, w.ASave);
+        Click(w.ASave);
+        ProgressWindow? progress = null;
+        Assert.True(Sta.Until(() => (progress = w.OwnedWindows.OfType<ProgressWindow>().FirstOrDefault(o => o.IsVisible)) is not null && !w.IsBusy));
+        List<bool> held = [];
+        using Stopper driver = Drive(() =>
+        {
+            if (QuestionOver(w) is not { } notice) { return; }
+            held.Add(ModalOwner.IsHeld(w));
+            notice.Close();
+        }, () => { Dispatcher.ExitAllFrames(); });
+        Click(progress!.AFix);
+        Assert.True(Sta.Until(() => held.Count > 0 && !ModalOwner.IsHeld(w)));
+        Assert.Equal([true], held);
+        Assert.Same(w.ASave, FocusManager.GetFocusedElement(w));
+        w.Close();
     });
 
     [Fact]

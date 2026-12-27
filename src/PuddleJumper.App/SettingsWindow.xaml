@@ -8,7 +8,7 @@
         Style="{DynamicResource Brand.Style.Window}"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanMinimize" shell:TextScale.Grows="True" shell:Placement.Remembers="settings" shell:WindowSnap.Snaps="True"
         FocusManager.FocusedElement="{Binding ElementName=ALimitPeople}">
-    <!-- docs\design\puddle-jumper-design.md section 11.2. The choices scroll on a small screen or with big text; errors, refusals and
+    <!-- docs\design\puddle-jumper-design.md section 11.2. The choices scroll on a small screen or with big text; messages and
          notices sit outside the scrolling part so they stay visible. A notice is the first thing in the window, so it is seen before
          anything is touched. Sub-rows are indented by a 44 spacer that grows with the text plus a fixed 12 gap, so they line up with the
          switch text at every size. Styles are dynamic resources: BrandWindow.Prepare supplies them when a test has no App.xaml. -->
@@ -312,7 +312,7 @@
                         <StackPanel x:Name="ACountryNotes" Margin="20,0,20,12" Visibility="Collapsed">
                             <TextBlock x:Name="ACountryText" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" />
                         </StackPanel>
-                        <!-- there only when it fixes something; its edge as Delete logs -->
+                        <!-- there only when it fixes something -->
                         <Button x:Name="ACountryButton" Style="{DynamicResource Brand.Style.Button.Quiet}" HorizontalAlignment="Left" Margin="20,0,20,8" Visibility="Collapsed"
                                 AutomationProperties.HelpText="Windows asks for your permission." />
                     </StackPanel>

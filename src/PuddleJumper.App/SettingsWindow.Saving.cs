@@ -33,7 +33,6 @@ public partial class SettingsWindow
         // an earlier message is about a change that can no longer be made; one about a save still under way stays
         if (!_busy) { ClearStatus(); }
         DressButtons();
-        ShowMetered();
         LiveRegion.Say(AStaleText, UpdatedWhileOpen.Sentence, always: true);
         UpdateLayout();   // a button is laid out before it can take the keyboard
         _ = AOpenNew.Focus();   // the box a person was typing in is off now too

@@ -81,6 +81,20 @@ public sealed partial class SettingsWindowTests
         w.Close();
     });
 
+    /// <summary>While another window holds this one IsEnabled is false for all of it, which is not a greyed switch.</summary>
+    [Fact]
+    public void ALineIsNotGreyedByAWindowOverSettings() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        SettingsWindow w = Make(new Probe(), Now with { PauseOnMetered = true });
+        w.ShowCost(ConnectionCost.Unknown);
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => w.AMeteredNote.IsVisible && w.AMetered.IsEnabled));
+        using (ModalOwner.Hold(w)) { w.ALimitMonth.IsChecked = w.ALimitMonth.IsChecked != true; }
+        Assert.Same(w.FindResource("Brand.TextSecondary"), w.AMeteredNote.Foreground);
+        w.Close();
+    });
+
     [Fact]
     public void TheDayOfTheMonthIsGreyedOnlyWhileItsBoxIs() => Sta.Run(() =>
     {

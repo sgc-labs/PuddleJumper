@@ -158,13 +158,13 @@ public partial class SettingsWindow
     /// </summary>
     private void ShowMetered()
     {
-        bool usable = ProgramKnowsThem;
-        AMetered.IsEnabled = usable && !_standard && !_replaced;
+        bool usable = ProgramKnowsThem, on = usable && !_standard && !_replaced;
+        AMetered.IsEnabled = on;
         string note = ProgramNote is { Length: > 0 } why ? why : !_standard && _cost == ConnectionCost.Unknown ? MeteredUnknownText : string.Empty;
         AMeteredNote.Text = note;
         AMeteredNote.Visibility = note.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         // while the program cannot do it the note says why the switch is greyed, and stays
-        AMeteredNote.SetResourceReference(TextBlock.ForegroundProperty, usable && !AMetered.IsEnabled ? "Brand.TextDisabled" : "Brand.TextSecondary");
+        AMeteredNote.SetResourceReference(TextBlock.ForegroundProperty, usable && !on ? "Brand.TextDisabled" : "Brand.TextSecondary");
         AutomationProperties.SetHelpText(AMetered, note.Length > 0 ? MeteredHelp + " " + note : MeteredHelp);
         AutomationProperties.SetHelpText(AMeteredInfo, !usable ? note : string.Empty);   // as for the speed limit
     }

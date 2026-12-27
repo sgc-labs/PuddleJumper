@@ -55,10 +55,16 @@ internal static class RefusalFixes
             SettingsResetWatch watch = new(progress);
             return await ThenStart(await ElevatedLauncher.RunAsync(helper, operation, args, new RunAsHelperStarter(KeepsSupportLog(args)), watch.Report, c, findFix: Find, installAgain: InstallAgain), start, c, () => settingsWereReset || watch.Seen);
         },
-            cancel, MainWindow.AppName, fix => Apply(fix, App.HandOver, AsThePerson.Start, Tell), headlines ?? HeadlinesFor(operation));
-
-        void Tell(string statement, string line) => _ = ConfirmWindow.Tell(MainWindow.AppName, owner, statement, line, null);
+            cancel, MainWindow.AppName, fix => Apply(fix, App.HandOver, AsThePerson.Start, TellOver(owner)), headlines ?? HeadlinesFor(operation));
     }
+
+    /// <summary>
+    /// Tells what a fix came to, over the window its run was started from, once <see cref="AfterProgress"/> has given that window its
+    /// keyboard back: a window that is held does not take it.
+    /// </summary>
+    internal static Action<string, string> TellOver(Window owner) => (statement, line) =>
+        owner.Dispatcher.BeginInvoke(DispatcherPriority.Input,
+            () => ConfirmWindow.Tell(MainWindow.AppName, owner, statement, line, null));
 
     /// <summary>
     /// Passes the helper's progress on, and remembers whether it had to reset the settings (<see cref="SnowflakeInstall.ResetStep"/>).

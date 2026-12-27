@@ -217,7 +217,6 @@ public partial class SettingsWindow : Window
         ARemoveTitle.Visibility = ARemoveAll.Visibility = Visibility.Collapsed;
         AutomationProperties.SetHelpText(ASave, StandardSaveHelp);
         Sync();
-        ShowMetered();
         AReset.Visibility = Visibility.Collapsed;   // it asks for a save this account cannot make
         _form.AfterReset = false;
         FocusManager.SetFocusedElement(this, ATheme);
