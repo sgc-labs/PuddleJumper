@@ -42,11 +42,11 @@ Every pairing the design uses is in sgc-shared's `BrandContrast.Pairings`. Its `
 
 ## 5. Type
 
-Segoe UI Variable where Windows has it, Segoe UI otherwise. Every style follows Windows' Text size, and the layout grows with it. Neighbours differ by one size step at most. No all capitals, no italics. A window has at most one `Hero` and three sizes.
+Segoe UI Variable where Windows has it, Segoe UI otherwise. Every style follows Windows' Text size, and the layout grows with it. Neighbours differ by one size step at most. No all capitals, no italics. A window has at most one `Hero` and four sizes, besides the figure and the words in a tile.
 
 ## 6. Spacing
 
-A 4 point grid (`Brand.Space.1` to `.7`). Windows have a 28 px side gutter, card rows 20 px. The smallest control is 36 px high.
+A 4 point grid. Windows have a 28 px side gutter, card rows 20 px. The smallest control is 36 px high.
 
 ## 7. Motion
 

@@ -76,7 +76,7 @@ public sealed partial class TextScaleLayoutTests
     }));
 
     /// <summary>
-    /// The words of Settings' labels never touch the number box beside them (a 12 px gutter, Brand.Space.3, on the 4 px grid): measured at 100% and 225% text, the right edge of each label's
+    /// The words of Settings' labels never touch the number box beside them (a 12 px gutter, on the 4 px grid): measured at 100% and 225% text, the right edge of each label's
     /// words is at least 12 px short of its box's left edge, and the four boxes still share one left edge (DESIGN_SYSTEM.md section 4).
     /// </summary>
     [Theory]
