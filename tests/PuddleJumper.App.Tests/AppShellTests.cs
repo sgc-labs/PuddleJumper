@@ -213,9 +213,9 @@ public sealed class AppShellTests
         Assert.False(rig.Window.Close());            // not closed: cancelled
         Assert.False(rig.Window.IsVisible);          // hidden
         Assert.Equal([PjShell.ClosedToTrayNote], rig.Tray.Said);
-        Assert.Equal("Still here, by the clock or under its arrow: right-click it or press Shift+F10 to close.", PjShell.ClosedToTrayNote);   // as the design gives it (11.7), and it says how to close
-        Assert.Contains("right-click it or press Shift+F10 to close", PjShell.ClosedToTrayNote, StringComparison.Ordinal);   // a beginner is told once how to quit, and never again
-        Assert.Contains("by the clock or under its arrow", PjShell.ClosedToTrayNote, StringComparison.Ordinal);   // and where the icon is: Windows 11 starts a new one hidden under the arrow
+        Assert.Equal("Still here, by the clock or under the little arrow.", PjShell.ClosedToTrayNote);   // Windows 11 starts a new icon hidden under the arrow
+        Assert.DoesNotContain("click", PjShell.ClosedToTrayNote, StringComparison.OrdinalIgnoreCase);   // on Windows 11 the note lies over the icon and would take the click
+        Assert.DoesNotContain("press", PjShell.ClosedToTrayNote, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("haring", PjShell.ClosedToTrayNote, StringComparison.Ordinal);   // sharing may be stopped: the note says nothing of it
         Assert.Single(PjShell.ClosedToTrayNote.Split(". "));   // one sentence (DESIGN_SYSTEM section 8), with no symbol for a word and no contraction
         Assert.DoesNotContain("^", PjShell.ClosedToTrayNote, StringComparison.Ordinal);

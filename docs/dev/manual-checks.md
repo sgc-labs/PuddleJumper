@@ -144,7 +144,7 @@ The app reads numbers from Windows and none of its translated words (#58). It ha
 | Switch Windows between light and dark, with the menu open and with it closed | The menu follows, and an open one stays open |
 | Right-click half a second after Puddle Jumper starts, and again after 5 seconds | It opens each time. An open menu does not change under you |
 | Hover the icon | "Puddle Jumper - " and the headline. With Narrator, the current words only and not two joined |
-| Close the window | One notification says that Puddle Jumper is still there and how to close it |
+| Close the window | One notification says that Puddle Jumper is still there and where its icon is. A click on it opens the window |
 
 ## 12. A newer version on GitHub
 
