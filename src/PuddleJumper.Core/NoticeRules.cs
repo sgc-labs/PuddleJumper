@@ -71,6 +71,9 @@ public sealed record StripNotice(string Text, NoticeButton? First = null, Notice
 
     /// <summary>Whether it waits while the state needs a fix. An update the person started never does.</summary>
     public bool CanWait { get; init; }
+
+    /// <summary>What Learn more says of it while it waits (<see cref="NoticeWords.Waiting"/>).</summary>
+    public string Waiting { get; init; } = Text;
 }
 
 /// <summary>What the main window has to say beside its ordinary state: at most one fix and at most one notice.</summary>
@@ -117,6 +120,7 @@ public static class NoticeRules
             Again = words.Again,
             Progress = words.Progress,
             CanWait = words.CanWait,
+            Waiting = words.Waiting,
         };
 
     /// <summary>The first start after an update to this version.</summary>
@@ -150,7 +154,7 @@ public static class NoticeRules
             : fix is not null || summary.IsLooking || summary.Level == SummaryLevel.Problem ? null
             : firewall is { First: not null } ? firewall
             : update ?? updated ?? firewall;
-        return new(fix, shown, update is null || shown == update ? string.Empty : update.Text);
+        return new(fix, shown, update is null || shown == update ? string.Empty : update.Waiting);
     }
 
     private static NoticeButton? Button(NoticeLink? link, NoticeAction does) => link is null ? null : new(link.Label, link.About, link.Help, does);

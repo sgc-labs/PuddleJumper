@@ -42,6 +42,50 @@ public sealed class PcNoticeTests
 
     private static void Click(Button b) => b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
+    /// <summary>What is wrong with the PC stands before a download page that did not open; Learn more then names the version, not the press.</summary>
+    [Fact]
+    public void AFailedDownloadPageStandsBehindAFirewallThatIsOff() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        using UpdateStandIn update = PjUpdates.StandIn();
+        update.GoTo(UpdateStep.PageOnly);
+        using ReleaseNews news = new(update.Update);
+        PcState pc = new();
+        PcWatch watch = new(_ => pc);
+        MainWindow w = new(new ProxyStatus { Pc = watch }, news) { Clock = () => Taken, OpenDownloadPage = () => throw new InvalidOperationException("no browser") };
+        void See(PcState now, int minutes, SnowflakeReading? reading = null)
+        {
+            pc = now;
+            _ = watch.Look(true, Taken.AddMinutes(minutes));
+            watch.Looking?.Wait();
+            w.Apply(reading ?? Helping, Taken.AddMinutes(minutes));
+        }
+        void Press(Button link)
+        {
+            PjUpdates.Settle();
+            Click(link);
+        }
+        try
+        {
+            See(new(), 0);
+            Press(w.AStrip.Line.First);
+            Assert.Equal("The download page did not open.", w.Notice());
+            See(Off, 1);
+            Assert.Equal("Windows Firewall is off.", w.Notice());
+            Assert.EndsWith("Version 0.9.1 is out. " + MainWindow.FromAbout, w.AHero.Details, StringComparison.Ordinal);
+            See(Blocked, 2, NoneReachUs);
+            Assert.Equal(string.Empty, w.Notice());
+            Assert.EndsWith("Version 0.9.1 is out. " + MainWindow.FromAbout, w.AHero.Details, StringComparison.Ordinal);
+            See(new(), 3);
+            Assert.Equal("The download page did not open.", w.Notice());
+            Press(w.AStrip.Line.First);
+            Assert.Equal("The download page did not open.", w.Notice());
+            Press(w.AStrip.Line.Second);
+            Assert.Equal(string.Empty, w.Notice());
+        }
+        finally { w.Close(); }
+    });
+
     [Fact]
     public void AFirewallThatIsOffIsSaidInTheStripWithOneLink() => Sta.Run(() =>
     {
