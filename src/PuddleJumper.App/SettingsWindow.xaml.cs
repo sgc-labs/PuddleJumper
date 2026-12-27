@@ -65,6 +65,7 @@ public partial class SettingsWindow : Window
         BrandWindow.Prepare(this);   // a test has no application look
         InitializeComponent();
         WindowBar.Give(this, PuddleJumperMark.Image);
+        GreyWordsWithTheirBoxes();
         Confirm = copy => ConfirmWindow.Ask(MainWindow.AppName, this, copy);
         Tell = notice => ConfirmWindow.Tell(MainWindow.AppName, this, notice.Statement, notice.Text, notice.Fix);
         ScrollAccess.FitToScreen(this);

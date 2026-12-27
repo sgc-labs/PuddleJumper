@@ -43,16 +43,25 @@ public partial class SettingsWindow
         {
             ASave.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = false;
         }
-        AThemeLabel.SetResourceReference(TextBlock.ForegroundProperty, !_replaced && !_ownOff ? "Brand.Text" : "Brand.TextDisabled");
         ASignInNote.SetResourceReference(TextBlock.ForegroundProperty, !_replaced && !_ownOff ? "Brand.TextSecondary" : "Brand.TextDisabled");
-        // the box's own words are greyed with it, as a switch's are
-        ADayLabel.SetResourceReference(TextBlock.ForegroundProperty, MonthOn ? "Brand.Text" : "Brand.TextDisabled");
-        // and so is each box's unit
-        APeopleUnit.SetResourceReference(TextBlock.ForegroundProperty, PeopleOn ? "Brand.TextSecondary" : "Brand.TextDisabled");
-        AGBUnit.SetResourceReference(TextBlock.ForegroundProperty, MonthOn ? "Brand.TextSecondary" : "Brand.TextDisabled");
         ShowSpeed();
         ShowMetered();
         _ = ShowFieldErrors();   // a switch takes its box's problem with it, or brings one
+    }
+
+    /// <summary>A box's label and unit are greyed whenever the box is, also while another window holds this one.</summary>
+    private void GreyWordsWithTheirBoxes()
+    {
+        foreach ((UIElement box, TextBlock words, string ink) in new (UIElement, TextBlock, string)[]
+        {
+            (APeople, APeopleUnit, "Brand.TextSecondary"), (AGB, AGBUnit, "Brand.TextSecondary"), (ADay, ADayLabel, "Brand.Text"),
+            (ASpeed, ASpeedUnit, "Brand.TextSecondary"), (ATheme, AThemeLabel, "Brand.Text"),
+        })
+        {
+            void Ink() => words.SetResourceReference(TextBlock.ForegroundProperty, box.IsEnabled ? ink : "Brand.TextDisabled");
+            Ink();
+            box.IsEnabledChanged += (_, _) => Ink();
+        }
     }
 
     /// <summary>An opened note is announced: a screen reader is not looking where it appears.</summary>
@@ -143,7 +152,6 @@ public partial class SettingsWindow
         }
         ALimitSpeed.IsEnabled = usable && !_standard && !_replaced;
         ASpeed.IsEnabled = SpeedOn;
-        ASpeedUnit.SetResourceReference(TextBlock.ForegroundProperty, SpeedOn ? "Brand.TextSecondary" : "Brand.TextDisabled");
         string note = _speedKnown ? ProgramNote : _speedComes ? string.Empty : SpeedUnknownText;
         ASpeedUnknown.Text = note;
         ASpeedUnknown.Visibility = note.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
