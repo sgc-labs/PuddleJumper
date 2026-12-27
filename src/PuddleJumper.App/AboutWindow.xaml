@@ -91,11 +91,11 @@
                             <!-- wraps at large text; the 4 under each link keeps 8 between two outlines -->
                             <WrapPanel>
                                 <Button x:Name="ALicence" Content="Licence" Style="{DynamicResource Brand.Style.Button.Link}" Margin="0,0,24,4" Click="OnLicence"
-                                        AutomationProperties.HelpText="GNU GPL, version 3 or later." />
+                                        AutomationProperties.HelpText="Opens the GNU GPL, version 3 or later." />
                                 <Button x:Name="ASource" Content="Source code" Style="{DynamicResource Brand.Style.Button.Link}" Margin="0,0,24,4" Click="OnSource"
                                         AutomationProperties.HelpText="Opens in your browser." />
                                 <Button x:Name="ANotices" Content="Other software" Style="{DynamicResource Brand.Style.Button.Link}" Margin="0,0,0,4" Click="OnNotices"
-                                        AutomationProperties.HelpText="Software it uses, and the licences." />
+                                        AutomationProperties.HelpText="Opens the list of software it uses, with the licences." />
                             </WrapPanel>
                             <TextBlock x:Name="ALegal" Style="{DynamicResource Brand.Style.Text.Caption}" Margin="0,4,0,0" />
                             <TextBlock x:Name="ASnowflake" Style="{DynamicResource Brand.Style.Text.Caption}" Margin="0,8,0,0" />

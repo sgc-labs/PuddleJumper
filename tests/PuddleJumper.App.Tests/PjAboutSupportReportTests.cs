@@ -506,6 +506,17 @@ public sealed class PjAboutSupportReportTests
     });
 
     [Fact]
+    public void EveryLinkInLicenceAndLegalSaysThatItOpensSomething() => Sta.Run(() =>
+    {
+        PjAbout w = Window(Path.GetTempPath(), _ => null);
+        foreach (System.Windows.Controls.Button b in new[] { w.ALicence, w.ASource, w.ANotices })
+        {
+            Assert.StartsWith("Opens ", AutomationProperties.GetHelpText(b), StringComparison.Ordinal);
+        }
+        w.Close();
+    });
+
+    [Fact]
     public void AboutButtonsAreNamedByLabelWithHelpText() => Sta.Run(() =>
     {
         // a short name that is the label on the button: a voice command says what it sees, and a reader does not read the detail twice
