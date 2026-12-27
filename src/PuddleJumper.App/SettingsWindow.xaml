@@ -130,10 +130,13 @@
                         <Grid x:Name="ADayError" Margin="20,0,20,8" Visibility="Collapsed">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <d:StateMark Style="{DynamicResource Brand.Style.StateMark}" Level="Problem" Margin="0,0,8,0" VerticalAlignment="Top" />
-                            <TextBlock x:Name="ADayErrorText" Grid.Column="1" Style="{DynamicResource Brand.Style.Text.FieldError}" AutomationProperties.LiveSetting="Assertive" />
+                            <!-- starts where its label does -->
+                            <Border Width="44" Height="1" Margin="0,0,12,0" shell:TextScale.Zoom="True" />
+                            <d:StateMark x:Name="ADayErrorMark" Grid.Column="1" Style="{DynamicResource Brand.Style.StateMark}" Level="Problem" Margin="0,0,8,0" VerticalAlignment="Top" />
+                            <TextBlock x:Name="ADayErrorText" Grid.Column="2" Style="{DynamicResource Brand.Style.Text.FieldError}" AutomationProperties.LiveSetting="Assertive" />
                         </Grid>
                         <Grid Margin="20,0,20,4">
                             <Grid.ColumnDefinitions>
