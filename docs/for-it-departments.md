@@ -78,7 +78,7 @@ The app runs as the signed-in person. For each change it starts a helper, `Puddl
 - A standard account can start and stop sharing, and nothing more. If something must be put right first, the app says an administrator has to start it.
 - It accepts only local, Microsoft and Active Directory accounts. Microsoft Entra work or school accounts are refused, and so is every change while Windows' Administrator protection is on.
 
-**A known gap:** another program running as the same person can start the helper itself, with .NET options that load that program's own code once the person approves the prompt. While nothing is signed, that gives it nothing it could not get by asking for a prompt of its own ([issue 13](https://github.com/sgc-labs/PuddleJumper/issues/13)).
+**A known gap:** another program running as the same person can start the helper itself, with .NET options that load that program's own code once the person approves the prompt. While nothing is signed, that gives it nothing it could not get by asking for a prompt of its own ([issue 13](https://github.com/sgc-labs/PuddleJumper/issues/13)). More known gaps are listed in the shared library's [page about the helper](https://github.com/sgc-labs/sgc-shared/blob/main/docs/elevated-helper.md#gaps-that-remain).
 
 ## Network
 
@@ -125,6 +125,7 @@ The rule does not cover:
 - public IPv6 addresses of devices on another subnet, or on the same one if Windows was not told the subnet
 - a device that the router forwards a port to, reached through the public address
 - any other address your network or VPN uses
+- any program but `sgc-snowflake.exe`. The sharing program starts no other, but someone who had taken it over might
 
 A separate network segment is the cautious place for such a PC.
 
@@ -198,7 +199,7 @@ A switch it does not know is ignored.
 
 Nothing updates by itself. The app says when a newer version is out, and **Update** downloads its setup, checks it against the size and hash GitHub gives, and starts it, which needs an administrator. **Check for new versions**, or the registry value above, turns the automatic check off.
 
-To update, run the newer setup program. It replaces the sharing program too, and keeps settings and totals. If it could not, the update still succeeds, and the old program stays until an administrator stops sharing and presses **Start sharing**.
+To update, run the newer setup program. It replaces the sharing program too, and keeps settings and totals. If it could not, the update still succeeds, and the old program stays until an administrator presses **Update sharing** in the app, or **Start sharing** while it is stopped.
 
 ## Limits
 
