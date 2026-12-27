@@ -151,9 +151,11 @@ public partial class SettingsWindow
             _form.SendsAlways |= !outcome.Result.Undone && !outcome.Declined;
             string? left = OwnChoice.PutBack(written);   // the window says nothing was changed, so this must be true of them too
             SayNotDone(outcome);
+            _saveNotDone = outcome.Declined ? string.Empty : AProblem.Text;
             if (left is not null) { Say(left, isProblem: true); }   // Windows would not even put them back
         }, failed: () =>
         {
+            _saveNotDone = AProblem.Text;
             if (OwnChoice.PutBack(written) is { } left) { Say(left, isProblem: true); }
         }, leftIfFailedThrows: () => OwnChoice.OnlySaved([.. written.Where(o => o.StaysSaved).Select(o => o.Name)]));
     }

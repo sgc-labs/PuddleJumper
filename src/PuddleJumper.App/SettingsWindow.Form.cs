@@ -250,9 +250,14 @@ public partial class SettingsWindow
             first ??= box;
         }
         _invalid = first is not null;
+        // it says to press Save again, which is off now
+        if (_invalid && _saveNotDone.Length > 0 && AProblem.Text == _saveNotDone) { ClearStatus(); }
         ASave.IsEnabled = !_busy && !_replaced && !_invalid && !SaveWaits;
         return first;
     }
+
+    /// <summary>What was said of the last save that did not finish.</summary>
+    private string _saveNotDone = string.Empty;
 
     /// <summary>
     /// Says a sentence in the strip above the footer and announces it, even when repeated. A problem gets a diamond and the danger colour,
