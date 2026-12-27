@@ -25,7 +25,7 @@
         <StackPanel Margin="28,24,28,24">
             <TextBlock Text="Settings" Style="{StaticResource Brand.Style.Text.Title}" AutomationProperties.HeadingLevel="Level1" />
 
-            <TextBlock Text="Limits" Style="{StaticResource Brand.Style.Text.Section}" Margin="0,20,0,8" AutomationProperties.HeadingLevel="Level2" />
+            <TextBlock Text="Limits" Style="{StaticResource Brand.Style.Text.Section}" Margin="0,24,0,8" AutomationProperties.HeadingLevel="Level2" />
             <ContentControl Style="{StaticResource Brand.Style.Card}" Padding="0">
                 <StackPanel>
                     <shell:EdgeRow Style="{StaticResource ARow}">
@@ -95,7 +95,7 @@
                 </StackPanel>
             </ContentControl>
 
-            <TextBlock Text="Window" Style="{StaticResource Brand.Style.Text.Section}" Margin="0,20,0,8" AutomationProperties.HeadingLevel="Level2" />
+            <TextBlock Text="Window" Style="{StaticResource Brand.Style.Text.Section}" Margin="0,24,0,8" AutomationProperties.HeadingLevel="Level2" />
             <ContentControl Style="{StaticResource Brand.Style.Card}" Padding="0">
                 <StackPanel>
                     <shell:EdgeRow Gap="12" Margin="20,4">
@@ -109,7 +109,7 @@
                 </StackPanel>
             </ContentControl>
 
-            <TextBlock Text="Privacy" Style="{StaticResource Brand.Style.Text.Section}" Margin="0,20,0,8" AutomationProperties.HeadingLevel="Level2" />
+            <TextBlock Text="Privacy" Style="{StaticResource Brand.Style.Text.Section}" Margin="0,24,0,8" AutomationProperties.HeadingLevel="Level2" />
             <ContentControl Style="{StaticResource Brand.Style.Card}" Padding="0">
                 <StackPanel>
                     <shell:EdgeRow Style="{StaticResource ARow}">
@@ -131,7 +131,7 @@
                 </StackPanel>
             </ContentControl>
 
-            <TextBlock Text="Countries" Style="{StaticResource Brand.Style.Text.Section}" Margin="0,20,0,8" AutomationProperties.HeadingLevel="Level2" />
+            <TextBlock Text="Countries" Style="{StaticResource Brand.Style.Text.Section}" Margin="0,24,0,8" AutomationProperties.HeadingLevel="Level2" />
             <ContentControl Style="{StaticResource Brand.Style.Card}" Padding="0">
                 <StackPanel>
                 <shell:EdgeRow Style="{StaticResource ARow}">
@@ -145,7 +145,7 @@
                 </StackPanel>
             </ContentControl>
 
-            <TextBlock Text="Remove" Style="{StaticResource Brand.Style.Text.Section}" Margin="0,20,0,4" AutomationProperties.HeadingLevel="Level2" />
+            <TextBlock Text="Remove" Style="{StaticResource Brand.Style.Text.Section}" Margin="0,24,0,4" AutomationProperties.HeadingLevel="Level2" />
             <WrapPanel>
                 <Button x:Name="ARemoveAll" Style="{StaticResource Brand.Style.Button.QuietDanger}" Content="Remove Puddle Jumper…"
                         AutomationProperties.HelpText="Removes sharing too. Asks first." />
