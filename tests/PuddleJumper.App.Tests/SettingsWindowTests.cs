@@ -853,6 +853,24 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
+    public void NothingMoreIsSaidOnceTheFixOpensTheList() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { PressesFix = true };
+        SettingsWindow w = Make(p);
+        w.UninstallPlan = Package;
+        w.StartUninstall = plan =>
+        {
+            p.Uninstalls.Add(plan);
+            return plan == Page ? UninstallStart.OpenedInstalledApps : UninstallStart.Failed;
+        };
+        Click(w.ARemoveAll);
+        Assert.True(Sta.Until(() => p.Uninstalls.Count == 2));
+        Assert.Equal(AppUninstall.CouldNotStart, Assert.Single(p.Told));
+        w.Close();
+    });
+
+    [Fact]
     public void RemovingPressedTwiceStartsOnce() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();

@@ -55,11 +55,11 @@ public sealed class NewVersionPicturesTests
                 return w;
             });
         }
+        using UpdateStandIn noPage = PjUpdates.StandIn();
         Draw(mode, "main-new-version-nopage", () =>
         {
-            UpdateStandIn update = PjUpdates.StandIn();
-            update.GoTo(UpdateStep.PageOnly);
-            MainWindow w = new(new ProxyStatus(), new ReleaseNews(update.Update)) { OpenDownloadPage = () => throw new InvalidOperationException("no browser") };
+            noPage.GoTo(UpdateStep.PageOnly);
+            MainWindow w = new(new ProxyStatus(), new ReleaseNews(noPage.Update)) { OpenDownloadPage = () => throw new InvalidOperationException("no browser") };
             w.Apply(Helping, Taken);
             PjUpdates.Settle();
             w.AStrip.Line.First.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
