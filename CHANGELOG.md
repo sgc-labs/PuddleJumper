@@ -48,6 +48,7 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 - A held Enter key could press more than one button
 - A press on the main window's button could be lost while Settings opened
 - The tray menu did not answer the keyboard after a right click
+- The tray menu could close by itself the first time it was opened
 - Enter, Space and Shift+F10 did nothing on the tray icon in Windows 10
 - A right click on the tray icon could open the window, not the menu, in Windows 10
 - A Puddle Jumper notification could cover the tray menu
