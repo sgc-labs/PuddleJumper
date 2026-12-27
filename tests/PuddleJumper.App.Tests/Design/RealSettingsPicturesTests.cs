@@ -25,11 +25,11 @@ public sealed class RealSettingsPicturesTests
     public static TheoryData<BrandMode> Modes => new() { BrandMode.Light, BrandMode.Dark, BrandMode.HighContrast };
 
     /// <summary>The real window in a set, shown out of sight and as tall as it wants to be (the picture is the whole of it).</summary>
-    internal static SettingsWindow Shown(BrandMode mode, bool notesOpen, bool problem, bool standard = false, bool? signIn = null, SharingProgramState sharing = SharingProgramState.UpToDate, int speedMbit = 0, bool ownOff = false)
+    internal static SettingsWindow Shown(BrandMode mode, bool notesOpen, bool problem, bool standard = false, bool? signIn = null, SharingProgramState sharing = SharingProgramState.UpToDate, int speedMbit = 0, bool ownOff = false, SnowflakeSettings? settings = null)
     {
         using IDisposable theme = BrandTheme.Force(mode);
         using IDisposable high = Contrast.Force(mode == BrandMode.HighContrast);
-        SettingsWindow w = SettingsWindowTests.ShippedWindow(() => new(Now, speedMbit, signIn: signIn) { ReadSharingProgram = _ => Task.FromResult(sharing) });   // a sign-in choice only from the installed copy (MainWindow.NewSettingsWindow): null hides the switch; the Countries card is hidden, as in the app (#249)
+        SettingsWindow w = SettingsWindowTests.ShippedWindow(() => new(settings ?? Now, speedMbit, signIn: signIn) { ReadSharingProgram = _ => Task.FromResult(sharing) });   // a sign-in choice only from the installed copy (MainWindow.NewSettingsWindow): null hides the switch; the Countries card is hidden, as in the app (#249)
         SettingsScenes.Whole(w);
         if (mode == BrandMode.HighContrast)
         {
@@ -131,7 +131,9 @@ public sealed class RealSettingsPicturesTests
     [MemberData(nameof(Modes))]
     public void TheRealSettingsWindowOfAStandardAccountDraws(BrandMode mode) => Sta.Run(() =>
     {
-        SettingsWindow w = Shown(mode, notesOpen: false, problem: false, standard: true);
+        // with every limit on, so that the lines under the switches are there
+        SnowflakeSettings limited = Now with { CapGB = 100, CapSpread = true };
+        SettingsWindow w = Shown(mode, notesOpen: false, problem: false, standard: true, speedMbit: 10, settings: limited);
         BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
         AssertDrawn(picture, w);
         Assert.Equal(Visibility.Visible, w.AStandardNote.Visibility);

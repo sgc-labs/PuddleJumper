@@ -41,7 +41,6 @@ public partial class SettingsWindow
         if (_ownOff || _replaced) { ATheme.IsEnabled = AOnTop.IsEnabled = ASignIn.IsEnabled = ACheckReleases.IsEnabled = false; }
         if (_replaced)
         {
-            AMetered.IsEnabled = false;
             ASave.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = false;
         }
         AThemeLabel.SetResourceReference(TextBlock.ForegroundProperty, !_replaced && !_ownOff ? "Brand.Text" : "Brand.TextDisabled");
@@ -52,6 +51,7 @@ public partial class SettingsWindow
         APeopleUnit.SetResourceReference(TextBlock.ForegroundProperty, PeopleOn ? "Brand.TextSecondary" : "Brand.TextDisabled");
         AGBUnit.SetResourceReference(TextBlock.ForegroundProperty, MonthOn ? "Brand.TextSecondary" : "Brand.TextDisabled");
         ShowSpeed();
+        ShowMetered();
         _ = ShowFieldErrors();   // a switch takes its box's problem with it, or brings one
     }
 
@@ -75,6 +75,7 @@ public partial class SettingsWindow
         string share = on && TryNumber(AGB.Text, out int gb) && gb is >= 1 and <= 999999 ? SnowflakeSettingsForm.DailyShareText(gb) : string.Empty;
         ASpreadNote.Text = !on ? string.Empty : share.Length == 0 ? SpreadWithoutAmount : $"That is {share}, then it stops until midnight.";
         ASpreadNote.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        ASpreadNote.SetResourceReference(TextBlock.ForegroundProperty, MonthOn ? "Brand.Text" : "Brand.TextDisabled");
     }
 
     /// <summary>For when no amount is typed yet.</summary>
@@ -147,6 +148,7 @@ public partial class SettingsWindow
         ASpeedUnknown.Text = note;
         ASpeedUnknown.Visibility = note.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         ASpeedGuide.Visibility = usable && ALimitSpeed.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        ASpeedGuide.SetResourceReference(TextBlock.ForegroundProperty, SpeedOn ? "Brand.TextSecondary" : "Brand.TextDisabled");
         AutomationProperties.SetHelpText(ALimitSpeed, note.Length > 0 ? SpeedGuideText + " " + note : SpeedGuideText);
         AutomationProperties.SetHelpText(ASpeedInfo, note);   // Tab skips the greyed switch and lands on its "i"
     }
@@ -161,6 +163,8 @@ public partial class SettingsWindow
         string note = ProgramNote is { Length: > 0 } why ? why : !_standard && _cost == ConnectionCost.Unknown ? MeteredUnknownText : string.Empty;
         AMeteredNote.Text = note;
         AMeteredNote.Visibility = note.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        // while the program cannot do it the note says why the switch is greyed, and stays
+        AMeteredNote.SetResourceReference(TextBlock.ForegroundProperty, usable && !AMetered.IsEnabled ? "Brand.TextDisabled" : "Brand.TextSecondary");
         AutomationProperties.SetHelpText(AMetered, note.Length > 0 ? MeteredHelp + " " + note : MeteredHelp);
         AutomationProperties.SetHelpText(AMeteredInfo, !usable ? note : string.Empty);   // as for the speed limit
     }
@@ -259,20 +263,8 @@ public partial class SettingsWindow
         AMark.Level = isProblem ? SummaryLevel.Problem : SummaryLevel.Paused;
         AProblem.SetResourceReference(Control.ForegroundProperty, isProblem ? "Brand.DangerText" : "Brand.Text");
         AProblem.Visibility = Visibility.Visible;   // shown before it is said, as above
-        AStrips.ScrollToTop();   // the newest message is first in the strip
+        AStrips.ScrollToTop();
         LiveRegion.Say(AProblem, sentence, always: true);
-        KeepTheKeyboardInView();
-    }
-
-    /// <summary>Moves the keyboard to the message when scrolling to the top pushed the strip button it was on out of sight.</summary>
-    private void KeepTheKeyboardInView()
-    {
-        if (Keyboard.FocusedElement is not FrameworkElement focused || !focused.IsDescendantOf(AStrips) || ReferenceEquals(focused, AProblem)) { return; }
-        UpdateLayout();
-        Rect viewport = new(0, 0, AStrips.ViewportWidth, AStrips.ViewportHeight);
-        Rect box = focused.TransformToAncestor(AStrips).TransformBounds(new Rect(focused.RenderSize));
-        // measured inside the strip's scrolled content: the strip's own coordinates are the viewport's
-        if (box.Top < viewport.Top - 0.5 || box.Bottom > viewport.Bottom + 0.5) { _ = AProblem.Focus(); }
     }
 
     private void ClearStatus()

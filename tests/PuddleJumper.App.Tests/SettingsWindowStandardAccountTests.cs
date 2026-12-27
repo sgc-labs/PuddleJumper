@@ -48,6 +48,39 @@ public sealed partial class SettingsWindowTests
         w.Close();
     });
 
+    /// <summary>A line about what a greyed switch does; one that says why it is greyed stays as it is.</summary>
+    [Theory]
+    [InlineData("own")]
+    [InlineData("standard")]
+    [InlineData("replaced")]
+    public void ALineUnderASwitchIsGreyedWithIt(string who) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new();
+        SnowflakeSettings all = Now with { CapGB = 300, CapSpread = true, PauseOnMetered = true };
+        SettingsWindow w = Make(p, all, speed: 10);
+        if (who == "standard") { w.ForStandardAccount(); }
+        w.ShowCost(ConnectionCost.Unknown);
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => w.ASpeedGuide.IsVisible));
+        if (who == "replaced")
+        {
+            p.Version.Replaced = true;
+            w.AKeepLogs.IsChecked = false;
+            Click(w.ADeleteLogs);
+            Assert.True(Sta.Until(() => w.AStale.IsVisible));
+        }
+        bool on = who == "own";
+        Assert.Equal((on, on, on), (w.ASpread.IsEnabled, w.ALimitSpeed.IsEnabled, w.AMetered.IsEnabled));
+        Assert.True(w.ASpreadNote.IsVisible && w.ASpeedGuide.IsVisible);
+        Assert.Same(w.FindResource(on ? "Brand.Text" : "Brand.TextDisabled"), w.ASpreadNote.Foreground);
+        object ink = w.FindResource(on ? "Brand.TextSecondary" : "Brand.TextDisabled");
+        Assert.Same(ink, w.ASpeedGuide.Foreground);
+        Assert.Equal(who != "standard", w.AMeteredNote.IsVisible);
+        if (who != "standard") { Assert.Same(ink, w.AMeteredNote.Foreground); }
+        w.Close();
+    });
+
     [Fact]
     public void TheDayOfTheMonthIsGreyedOnlyWhileItsBoxIs() => Sta.Run(() =>
     {
