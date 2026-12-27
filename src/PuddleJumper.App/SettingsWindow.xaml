@@ -59,10 +59,10 @@
                         </Style>
                     </Border.Style>
                 </Border>
-                <TextBlock Text="Settings" Style="{DynamicResource Brand.Style.Text.Title}" AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock Text="Settings" Style="{DynamicResource Brand.Style.Text.Title}" d:Heading.Level="1" />
                 <TextBlock x:Name="AStandardNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
 
-                <TextBlock x:Name="ALimitsTitle" Text="Limits" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,24,0,8" AutomationProperties.HeadingLevel="Level2" />
+                <TextBlock x:Name="ALimitsTitle" Text="Limits" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,24,0,8" d:Heading.Level="2" />
                 <ContentControl x:Name="ALimitsCard" Style="{DynamicResource Brand.Style.Card}" Padding="0">
                     <StackPanel>
                         <Grid Margin="20,4">
@@ -215,7 +215,7 @@
                 </ContentControl>
 
                 <!-- The same section in every app of the family. All of it is saved without permission. -->
-                <TextBlock x:Name="AWindowTitle" Text="Window" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,24,0,8" AutomationProperties.HeadingLevel="Level2" />
+                <TextBlock x:Name="AWindowTitle" Text="Window" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,24,0,8" d:Heading.Level="2" />
                 <ContentControl x:Name="AWindowCard" Style="{DynamicResource Brand.Style.Card}" Padding="0">
                     <StackPanel>
                         <shell:EdgeRow Gap="12" Margin="20,4">
@@ -242,7 +242,7 @@
                     </StackPanel>
                 </ContentControl>
 
-                <TextBlock x:Name="ALogsTitle" Text="Privacy" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,24,0,8" AutomationProperties.HeadingLevel="Level2" />
+                <TextBlock x:Name="ALogsTitle" Text="Privacy" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,24,0,8" d:Heading.Level="2" />
                 <ContentControl Style="{DynamicResource Brand.Style.Card}" Padding="0">
                     <StackPanel>
                         <Grid x:Name="AKeepLogsRow" Margin="20,4">
@@ -284,7 +284,7 @@
                     </StackPanel>
                 </ContentControl>
 
-                <TextBlock x:Name="ACountriesTitle" Text="Countries" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,24,0,8" AutomationProperties.HeadingLevel="Level2" />
+                <TextBlock x:Name="ACountriesTitle" Text="Countries" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,24,0,8" d:Heading.Level="2" />
                 <ContentControl x:Name="ACountriesCard" Style="{DynamicResource Brand.Style.Card}" Padding="0">
                     <StackPanel>
                         <Grid Margin="20,4">
@@ -310,7 +310,7 @@
                     </StackPanel>
                 </ContentControl>
 
-                <TextBlock x:Name="ARemoveTitle" Text="Remove" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,24,0,4" AutomationProperties.HeadingLevel="Level2" />
+                <TextBlock x:Name="ARemoveTitle" Text="Remove" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,24,0,4" d:Heading.Level="2" />
                 <!-- an outline and no fill, so it cannot be mistaken for the way to leave -->
                 <Button x:Name="ARemoveAll" Style="{DynamicResource Brand.Style.Button.QuietDanger}" Content="Remove Puddle Jumper…" HorizontalAlignment="Left" Margin="0,0,0,12" Visibility="Collapsed"
                         AutomationProperties.Name="Remove Puddle Jumper"
