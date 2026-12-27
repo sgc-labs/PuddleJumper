@@ -51,13 +51,14 @@ public sealed class SetupOptionsPicturesTests
         finally { w.MayClose = true; w.Close(); }
     });
 
-    [Fact]
-    public void TheFirstPageWithOptionsOpenIsDrawnAtTheBiggestText() => Sta.Run(() =>
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void TheFirstPageWithOptionsOpenIsDrawnAtTheBiggestText(BrandMode mode) => Sta.Run(() =>
     {
-        using IDisposable brand = BrandTheme.Force(BrandMode.Light);
-        using IDisposable contrast = Contrast.Force(false);
+        using IDisposable brand = BrandTheme.Force(mode);
+        using IDisposable contrast = Contrast.Force(mode == BrandMode.HighContrast);
         using IDisposable size = TextScale.Force(225);
-        SetupWindow w = Open(PjSetup.SetupWording.Facts, BrandMode.Light);
+        SetupWindow w = Open(PjSetup.SetupWording.Facts, mode);
         try
         {
             w.Offer([true, true]);
@@ -65,7 +66,7 @@ public sealed class SetupOptionsPicturesTests
             Looks.ShowOutOfSight(w);
             PressOptions(w);
             Looks.Settle(w);
-            Save(w, "setup-options-open-225", BrandMode.Light);
+            Save(w, "setup-options-open-225", mode);
         }
         finally { w.MayClose = true; w.Close(); }
     });

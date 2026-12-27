@@ -56,7 +56,13 @@ internal sealed class MainNotice : INotice, IDisposable
         StripNotice? updated = _news.UpdatedNoteWanted && _news.Updated is { } now ? NoticeRules.Updated(now, added: _news.Added is not null) : null;
         WindowNotices all = NoticeRules.Pick(_summary, NoticeRules.Update(_update.Words), updated);
         (_shown, Waiting) = (all.Notice, all.Waiting);
-        NoticeWords? words = _shown is null ? null : new(_shown.Text, Link(_shown.First), Link(_shown.Second)) { News = _shown.News, Progress = _shown.Progress, CanWait = _shown.CanWait };
+        NoticeWords? words = _shown is null ? null : new(_shown.Text, Link(_shown.First), Link(_shown.Second))
+        {
+            News = _shown.News,
+            Again = _shown.Again,
+            Progress = _shown.Progress,
+            CanWait = _shown.CanWait,
+        };
         if (words == Words) { return; }
         Words = words;
         Changed?.Invoke(this, EventArgs.Empty);

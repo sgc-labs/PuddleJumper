@@ -110,7 +110,7 @@ public sealed class RefusalFixesTests : IDisposable
     {
         string? handedTo = null;
         int opened = 0;
-        RefusalFixes.Apply(new ElevatedFix(ElevatedFixKind.OpenInstalledCopy, @"C:\Program Files\PuddleJumper\current\PuddleJumper.App.exe"), p => { handedTo = p; return true; }, _ => { opened++; return null; });
+        RefusalFixes.Apply(new ElevatedFix(ElevatedFixKind.OpenInstalledCopy, @"C:\Program Files\PuddleJumper\current\PuddleJumper.App.exe"), p => { handedTo = p; return true; }, _ => { opened++; return null; }, NothingToTell);
         Assert.Equal(@"C:\Program Files\PuddleJumper\current\PuddleJumper.App.exe", handedTo);
         Assert.Equal(0, opened);
     }
@@ -120,7 +120,7 @@ public sealed class RefusalFixesTests : IDisposable
     {
         ProcessStartInfo? started = null;
         string? handedTo = null;
-        RefusalFixes.Apply(new ElevatedFix(ElevatedFixKind.GetInstaller, RefusalFixes.DownloadPage), p => { handedTo = p; return true; }, s => { started = s; return null; });
+        RefusalFixes.Apply(new ElevatedFix(ElevatedFixKind.GetInstaller, RefusalFixes.DownloadPage), p => { handedTo = p; return true; }, s => { started = s; return null; }, NothingToTell);
         Assert.Null(handedTo);
         Assert.Equal(RefusalFixes.DownloadPage, started!.FileName);
         Assert.True(started.UseShellExecute);   // the address is given to Windows, which opens the person's own browser
@@ -130,7 +130,7 @@ public sealed class RefusalFixesTests : IDisposable
     public void TheHandleOfTheProgramThatOpenedThePageIsLetGo()
     {
         using Watched handle = new();
-        RefusalFixes.Apply(new ElevatedFix(ElevatedFixKind.GetInstaller, RefusalFixes.DownloadPage), _ => true, _ => handle);
+        RefusalFixes.Apply(new ElevatedFix(ElevatedFixKind.GetInstaller, RefusalFixes.DownloadPage), _ => true, _ => handle, NothingToTell);
         Assert.True(handle.LetGo);
     }
 
@@ -145,11 +145,23 @@ public sealed class RefusalFixesTests : IDisposable
         }
     }
 
-    [Fact]
-    public void ABrowserThatWillNotOpenIsNotACrash()
+    private static void NothingToTell(string statement, string line) => Assert.Fail($"{statement}: {line}");
+
+    [Theory]
+    [InlineData(false, "The download page did not open", "In your browser, go to\ngithub.com/sgc-labs/PuddleJumper/releases")]
+    [InlineData(true, "Windows Security did not open", "Search Start for Windows Security.")]
+    public void AFixWhosePageDoesNotOpenSaysWhereToGo(bool firewall, string statement, string line)
     {
-        RefusalFixes.Apply(new ElevatedFix(ElevatedFixKind.GetInstaller, RefusalFixes.DownloadPage), _ => true, _ => throw new Win32Exception(1155));
+        List<(string, string)> told = [];
+        ElevatedFix fix = firewall ? ElevatedFix.FirewallSettings : RefusalFixes.InstallAgain;
+        RefusalFixes.Apply(fix, _ => true, _ => throw new Win32Exception(1155), (s, l) => told.Add((s, l)));
+        RefusalFixes.Apply(fix, _ => true, _ => throw new InvalidOperationException("no browser"), (s, l) => told.Add((s, l)));
+        Assert.Equal([(statement, line), (statement, line)], told);
     }
+
+    [Fact]
+    public void AnInstalledCopyThatDoesNotOpenIsToldOnlyByWhoOpensIt() =>
+        RefusalFixes.Apply(new ElevatedFix(ElevatedFixKind.OpenInstalledCopy, @"C:\x\y.exe"), _ => false, _ => null, NothingToTell);
 
     [Fact]
     public void CouldNotOpenIsShortNamesStartMenuNotHelper()

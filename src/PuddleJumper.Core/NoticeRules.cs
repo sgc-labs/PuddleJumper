@@ -63,6 +63,9 @@ public sealed record StripNotice(string Text, NoticeButton? First = null, Notice
     /// <summary>What a screen reader is told: the sentence without what changes all the time in it.</summary>
     public string News { get; init; } = Text;
 
+    /// <summary>Which time in a row the same news came (<see cref="NoticeWords.Again"/>).</summary>
+    public int Again { get; init; }
+
     /// <summary>How much of a download is done, from 0 to 1; null when nothing is downloading.</summary>
     public double? Progress { get; init; }
 
@@ -108,7 +111,13 @@ public static class NoticeRules
     /// <see cref="NoticeWords.First"/> or <see cref="NoticeWords.Second"/>.</param>
     public static StripNotice? Update(NoticeWords? words) => words is null
         ? null
-        : new(words.Text, Button(words.First, NoticeAction.UpdateFirst), Button(words.Second, NoticeAction.UpdateSecond)) { News = words.News, Progress = words.Progress, CanWait = words.CanWait };
+        : new(words.Text, Button(words.First, NoticeAction.UpdateFirst), Button(words.Second, NoticeAction.UpdateSecond))
+        {
+            News = words.News,
+            Again = words.Again,
+            Progress = words.Progress,
+            CanWait = words.CanWait,
+        };
 
     /// <summary>The first start after an update to this version.</summary>
     /// <param name="version">This version.</param>

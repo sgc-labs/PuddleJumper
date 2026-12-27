@@ -55,7 +55,9 @@ internal static class RefusalFixes
             SettingsResetWatch watch = new(progress);
             return await ThenStart(await ElevatedLauncher.RunAsync(helper, operation, args, new RunAsHelperStarter(KeepsSupportLog(args)), watch.Report, c, findFix: Find, installAgain: InstallAgain), start, c, () => settingsWereReset || watch.Seen);
         },
-            cancel, MainWindow.AppName, Apply, headlines ?? HeadlinesFor(operation));
+            cancel, MainWindow.AppName, fix => Apply(fix, App.HandOver, AsThePerson.Start, Tell), headlines ?? HeadlinesFor(operation));
+
+        void Tell(string statement, string line) => _ = ConfirmWindow.Tell(MainWindow.AppName, owner, statement, line, null);
     }
 
     /// <summary>
@@ -187,17 +189,22 @@ internal static class RefusalFixes
         }
     }
 
-    /// <summary>
-    /// What the fix's button does, in the real app (the installed copy replaces this one; the download page opens in the browser).
-    /// </summary>
-    internal static void Apply(ElevatedFix fix) => Apply(fix, App.HandOver, AsThePerson.Start);
+    /// <summary>The statement and the line under it when the fix's page did not open: the progress window is closed by then.</summary>
+    internal static (string Statement, string Line) PageNotOpened { get; } =
+        ("The download page did not open", "In your browser, go to\n" + DownloadPage["https://".Length..]);
+
+    /// <summary>The same for Windows Security, whose firewall page turns the firewall on.</summary>
+    internal static (string Statement, string Line) SecurityNotOpened { get; } =
+        ("Windows Security did not open", "Search Start for Windows Security.");
 
     /// <summary>
-    /// What the fix's button does; <paramref name="handOver"/> starts the installed copy and ends this one, <paramref name="start"/> opens
-    /// an address.
+    /// What the fix's button does; <paramref name="handOver"/> starts the installed copy and ends this one, or says that it could not.
+    /// <paramref name="start"/> opens an address, and <paramref name="tell"/> says that none opened.
     /// </summary>
-    internal static void Apply(ElevatedFix fix, Func<string, bool> handOver, Func<ProcessStartInfo, Process?> start)
+    internal static void Apply(
+        ElevatedFix fix, Func<string, bool> handOver, Func<ProcessStartInfo, Process?> start, Action<string, string> tell)
     {
+        ArgumentNullException.ThrowIfNull(tell);
         ArgumentNullException.ThrowIfNull(fix);
         ArgumentNullException.ThrowIfNull(handOver);
         ArgumentNullException.ThrowIfNull(start);
@@ -208,7 +215,11 @@ internal static class RefusalFixes
         }
         // the handle is let go at once: the browser carries on without it
         try { using Process? _ = start(new ProcessStartInfo(fix.Target) { UseShellExecute = true }); }
-        catch (Exception e) when (e is Win32Exception or InvalidOperationException) { /* no browser to open it in: the page's address is on the About window */ }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+        {
+            (string statement, string line) = fix.Kind == ElevatedFixKind.OpenFirewallSettings ? SecurityNotOpened : PageNotOpened;
+            tell(statement, line);
+        }
     }
 
     /// <summary>

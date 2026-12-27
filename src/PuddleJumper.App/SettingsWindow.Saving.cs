@@ -180,14 +180,16 @@ public partial class SettingsWindow
             case UninstallStart.Failed:
                 // The fix opens Windows' list of installed apps, so it is not offered when that is what failed.
                 UninstallNotice said = plan.Kind == UninstallKind.InstalledAppsPage ? AppUninstall.ListDidNotOpen : AppUninstall.CouldNotStart;
-                try
-                {
-                    if (Tell(said)) { _ = StartUninstall(new AppUninstallPlan(UninstallKind.InstalledAppsPage, null)); }
-                }
-                catch (Exception) { }   // the notice has said the way there
+                if (Tell(said) && !OpensInstalledApps()) { _ = Tell(AppUninstall.ListDidNotOpen); }
                 break;
             case UninstallStart.Started: break;
         }
+    }
+
+    private bool OpensInstalledApps()
+    {
+        try { return StartUninstall(new AppUninstallPlan(UninstallKind.InstalledAppsPage, null)) == UninstallStart.OpenedInstalledApps; }
+        catch (Exception) { return false; }
     }
 
     /// <summary>Told how each run of the helper ended: the main window's Start sharing puts right what Save cannot.</summary>

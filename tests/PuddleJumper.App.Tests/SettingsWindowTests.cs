@@ -841,9 +841,11 @@ public sealed partial class SettingsWindowTests
         AppUninstallPlan plan = result == UninstallStart.OpenedInstalledApps ? Page : Package;
         w.UninstallPlan = plan;
         Click(w.ARemoveAll);
-        Assert.True(Sta.Until(() => p.Told.Count == 1));
-        UninstallNotice said = Assert.Single(p.Told);
-        Assert.Equal(result == UninstallStart.Failed ? AppUninstall.CouldNotStart : AppUninstall.PressUninstall, said);
+        // a list that does not open from the fix either is said too
+        UninstallNotice[] told = result != UninstallStart.Failed ? [AppUninstall.PressUninstall]
+            : pressesFix ? [AppUninstall.CouldNotStart, AppUninstall.ListDidNotOpen] : [AppUninstall.CouldNotStart];
+        Assert.True(Sta.Until(() => p.Told.Count == told.Length));
+        Assert.Equal(told, p.Told);
         // the fix, pressed, opens Windows' list of installed apps; the list already open is not opened twice
         AppUninstallPlan[] started = pressesFix ? [plan, new AppUninstallPlan(UninstallKind.InstalledAppsPage, null)] : [plan];
         Assert.Equal(started, p.Uninstalls.ToArray());

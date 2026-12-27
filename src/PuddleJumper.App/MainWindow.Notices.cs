@@ -40,14 +40,23 @@ public partial class MainWindow
         finally { _connections = null; }
     }
 
-    /// <summary>The button of a state this version does not know: only a newer version can read it.</summary>
+    /// <summary>
+    /// For the strip, and for the button of a state this version does not know, which only a newer version can read. Throws
+    /// <see cref="InvalidOperationException"/> when the page did not open.
+    /// </summary>
     internal Action OpenDownloadPage { get; set; } = OpenTheDownloadPage;
 
     internal static void OpenTheDownloadPage()
     {
         if (TestOpenDownloadPage is { } fake) { fake(); return; }
         RealPc.Counts.Reached(RealPcSeam.DownloadPage);
-        RefusalFixes.Apply(RefusalFixes.InstallAgain);
+        if (!Opens(RefusalFixes.DownloadPage)) { throw new InvalidOperationException(DownloadPageNotOpened); }
+    }
+
+    private void DownloadPagePressed()
+    {
+        try { OpenDownloadPage(); }
+        catch (InvalidOperationException) { Note(DownloadPageNotOpened); }
     }
 
     internal const string DownloadPageHelp = "Opens in your browser.";
@@ -84,11 +93,16 @@ public partial class MainWindow
                 break;
             case NoticeAction.WindowsSecurity: OpenSecurityPressed(); break;
             case NoticeAction.FirewallSettings or NoticeAction.FirewallRules or NoticeAction.NetworkSettings:
-                _status.Pc?.Soon(Clock());   // what is said goes soon after the setting is changed
-                OpenPcSettings(action);
+                _ = PcSettingsPressedAsync(action);
                 break;
             default: break;
         }
+    }
+
+    private async Task PcSettingsPressedAsync(NoticeAction page)
+    {
+        _status.Pc?.Soon(Clock());   // what is said goes soon after the setting is changed
+        if (!await OpenPcSettings(page)) { Note(page == NoticeAction.NetworkSettings ? WindowsSettingsNotOpened : SecurityNotOpened); }
     }
 
     private void PutAwayUpdatedNote()
@@ -101,20 +115,28 @@ public partial class MainWindow
     /// <summary>The network page of Windows' Settings (Microsoft Learn, "Launch Windows Settings").</summary>
     internal const string NetworkSettingsAddress = "ms-settings:network-status";
 
-    /// <summary>
-    /// Opens Windows' own page for a notice. When nothing opens nothing more is said: the words on show say what to change.
-    /// </summary>
-    internal Action<NoticeAction> OpenPcSettings { get; set; } = action =>
+    /// <summary>Opens Windows' own page for a notice, off the window's thread. False when it did not open.</summary>
+    internal Func<NoticeAction, Task<bool>> OpenPcSettings { get; set; } = action =>
     {
-        if (TestOpenPcSettings is { } fake) { fake(action); return; }
+        if (TestOpenPcSettings is { } fake) { return Task.FromResult(fake(action)); }
         RealPc.Counts.Reached(RealPcSeam.PcSettings);
-        // off the window's thread, as it asks
-        if (action != NoticeAction.NetworkSettings) { _ = Task.Run(ElevatedFix.FirewallSettings.OpenAsThePerson); return; }
-        try { _ = AsThePerson.Start(new ProcessStartInfo(NetworkSettingsAddress) { UseShellExecute = true }); }
-        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { }
+        return Task.Run(() => Opens(action == NoticeAction.NetworkSettings ? NetworkSettingsAddress : ElevatedFix.FirewallSettings.Target));
     };
 
-    internal static Action<NoticeAction>? TestOpenPcSettings { get; set; }
+    internal static Func<NoticeAction, bool>? TestOpenPcSettings { get; set; }
+
+    /// <summary>
+    /// Opens an address, never with administrator rights a copy may carry on with. False when nothing on this PC handles it.
+    /// </summary>
+    private static bool Opens(string address)
+    {
+        try
+        {
+            using Process? _ = AsThePerson.Start(new ProcessStartInfo(address) { UseShellExecute = true });
+            return true;
+        }
+        catch (InvalidOperationException) { return false; }
+    }
 
     /// <summary>
     /// Windows Security, where a file an antivirus stopped can be allowed (Microsoft Learn, "Launch the Windows Settings app"). It names
@@ -131,13 +153,7 @@ public partial class MainWindow
     {
         if (TestOpenWindowsSecurity is { } fake) { return fake(); }
         RealPc.Counts.Reached(RealPcSeam.WindowsSecurity);
-        try
-        {
-            // never with administrator rights a copy may carry on with
-            _ = AsThePerson.Start(new ProcessStartInfo(WindowsSecurityAddress) { UseShellExecute = true });
-            return true;
-        }
-        catch (InvalidOperationException) { return false; }   // nothing on this PC handles the address
+        return Opens(WindowsSecurityAddress);
     };
 
     internal static Func<bool>? TestOpenWindowsSecurity { get; set; }
@@ -158,6 +174,10 @@ public partial class MainWindow
     internal static readonly TimeSpan SecondPress = TimeSpan.FromMilliseconds(500);
 
     internal const string SecurityNotOpened = "Windows Security did not open. Try again.";
+
+    internal const string WindowsSettingsNotOpened = "Windows Settings did not open. Try again.";
+
+    internal const string DownloadPageNotOpened = "The download page did not open. Try again.";
 
     /// <summary>
     /// Forgets the block and looks again. A program the antivirus took away is then said to be missing; otherwise Start sharing is offered.
@@ -222,7 +242,7 @@ public partial class MainWindow
     /// full what to do; a test counts them.
     /// </summary>
     internal static IEnumerable<string> AllNotes =>
-        Enum.GetValues<ControlResult>().SelectMany(r => Enum.GetValues<ControlAction>().Select(a => SnowflakeServiceControl.Sentence(r, a))).Where(s => s.Length > 0).Distinct().Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, SecurityNotOpened, ElevatedProgressModel.NothingChangedLine, ElevatedProgressModel.PartDoneLine]);
+        Enum.GetValues<ControlResult>().SelectMany(r => Enum.GetValues<ControlAction>().Select(a => SnowflakeServiceControl.Sentence(r, a))).Where(s => s.Length > 0).Distinct().Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, SecurityNotOpened, WindowsSettingsNotOpened, DownloadPageNotOpened, ElevatedProgressModel.NothingChangedLine, ElevatedProgressModel.PartDoneLine]);
 
     /// <summary>A start that Windows took, noted from outside a press.</summary>
     internal void NoteStartAccepted(DateTimeOffset at)

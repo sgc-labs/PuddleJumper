@@ -8,6 +8,7 @@ using System.Windows.Input;
 using Microsoft.Win32;
 using PuddleJumper.Core;
 using Sgc.Core;
+using Sgc.Shell;
 using Sgc.TestSupport;
 using PjAbout = PuddleJumper.App.AboutWindow;
 using PjWindow = PuddleJumper.App.MainWindow;
@@ -706,6 +707,36 @@ public sealed class ReleaseCheckTests
             PjUpdates.Settle();
             Click(w.AStrip.Line.First);
             Assert.Equal((1, 0), (opened, update.Downloads));
+        }
+        finally
+        {
+            w.Close();
+        }
+    });
+
+    [Fact]
+    public void ADownloadPageThatDoesNotOpenIsSaidInTheLineEachTime() => Sta.Run(() =>
+    {
+        using UpdateStandIn update = PjUpdates.StandIn();
+        update.GoTo(UpdateStep.PageOnly);
+        using ReleaseNews news = new(update.Update);
+        PjWindow w = new(new ProxyStatus(), news) { OpenDownloadPage = () => throw new InvalidOperationException("no browser") };
+        try
+        {
+            w.Apply(new SnowflakeReading { State = ProxyState.Running, ClientsNow = 3, BrokerOk = true, BridgeOk = true }, DateTimeOffset.Now);
+            Looks.ShowOutOfSight(w);
+            List<UIElement> said = [];
+            using IDisposable listening = LiveRegion.Watch(said);
+            // the line is said once as its window opens
+            Assert.True(Sta.Until(() => said.Contains(w.AStrip.Line.Text)));
+            said.Clear();
+            for (int tries = 1; tries <= 3; tries++)
+            {
+                PjUpdates.Settle();
+                Click(w.AStrip.Line.First);
+                Assert.Equal("The download page did not open.", Said(w));
+                Assert.Equal(tries, said.Count(e => ReferenceEquals(e, w.AStrip.Line.Text)));
+            }
         }
         finally
         {

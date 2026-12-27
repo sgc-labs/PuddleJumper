@@ -159,6 +159,25 @@ public sealed partial class MainWindowStatusTests
     });
 
     [Fact]
+    public void ADownloadPageThatDoesNotOpenIsSaidUnderTheHeadlineEachTime() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        var w = new PjWindow { OpenDownloadPage = () => throw new InvalidOperationException("no browser") };
+        w.Apply(Reading(ProxyState.Unknown), Taken);
+        Looks.ShowOutOfSight(w);
+        Looks.Settle(w);
+        List<UIElement> said = [];
+        using IDisposable listening = LiveRegion.Watch(said);
+        for (int tries = 1; tries <= 2; tries++)
+        {
+            Click(w.AAction);
+            Assert.True(Sta.Until(() => said.Count(e => ReferenceEquals(e, w.AHero.Statement)) == tries), $"try {tries} was not said");
+            Assert.Equal(("Cannot check sharing", PjWindow.DownloadPageNotOpened), (w.AHero.Headline, w.AHero.Line));
+        }
+        w.Close();
+    });
+
+    [Fact]
     public void ANoteIsTimedByTheWindowsOwnClock() => Sta.Run(() =>
     {
         // every time the window keeps (a note's end, a start Windows took, when it last looked at the counts) comes from Clock, never the PC's clock

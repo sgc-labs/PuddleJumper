@@ -68,6 +68,8 @@ public sealed class DialogWindowPictureTests
         {
             ("real-confirm-notice", AppUninstall.PressUninstall),
             ("real-confirm-notice-fix", AppUninstall.CouldNotStart),
+            ("real-confirm-notice-page", new(RefusalFixes.PageNotOpened.Statement, RefusalFixes.PageNotOpened.Line, null)),
+            ("real-confirm-notice-security", new(RefusalFixes.SecurityNotOpened.Statement, RefusalFixes.SecurityNotOpened.Line, null)),
         })
         {
             Draw(Scenes.AsInTheApp(() => ConfirmWindow.Notice(PjMain.AppName, said.Statement, said.Text, said.Fix)), mode, name);

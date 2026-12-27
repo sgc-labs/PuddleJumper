@@ -50,7 +50,7 @@ public sealed class PcNoticeTests
         using IDisposable listening = LiveRegion.Watch(said);
         MainWindow w = On(Off, Helping);
         List<NoticeAction> opened = [];
-        w.OpenPcSettings = opened.Add;
+        w.OpenPcSettings = page => { opened.Add(page); return Task.FromResult(true); };
         try
         {
             Assert.Equal(("Helping 3 people now", "Sharing is working."), (w.AHero.Headline, w.AHero.Line));
@@ -70,6 +70,33 @@ public sealed class PcNoticeTests
             Assert.Single(said, e => ReferenceEquals(e, w.AStrip.Line.Text));   // once
             Click(w.AStrip.Line.First);
             Assert.Equal([NoticeAction.FirewallSettings], opened);
+        }
+        finally { w.Close(); }
+    });
+
+    /// <summary>From the strip and from the main button, and each time it happens.</summary>
+    [Theory]
+    [InlineData("off", MainWindow.SecurityNotOpened)]
+    [InlineData("blocked", MainWindow.SecurityNotOpened)]
+    [InlineData("offline", MainWindow.WindowsSettingsNotOpened)]
+    public void APageOfWindowsThatDoesNotOpenIsSaidEachTime(string state, string note) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        MainWindow w = state == "off" ? On(Off, Helping) : On(state == "blocked" ? Blocked : Offline, NoServer);
+        Button link = state == "off" ? w.AStrip.Line.First : w.AAction;
+        w.OpenPcSettings = _ => Task.FromResult(false);
+        try
+        {
+            Looks.ShowOutOfSight(w);
+            Looks.Settle(w);
+            List<UIElement> said = [];
+            using IDisposable listening = LiveRegion.Watch(said);
+            for (int tries = 1; tries <= 2; tries++)
+            {
+                Click(link);
+                Assert.True(Sta.Until(() => said.Count(e => ReferenceEquals(e, w.AHero.Statement)) == tries), $"try {tries} was not said");
+                Assert.Equal(note, w.AHero.Line);
+            }
         }
         finally { w.Close(); }
     });
@@ -103,7 +130,7 @@ public sealed class PcNoticeTests
         {
             MainWindow w = On(pc, r);
             List<NoticeAction> opened = [];
-            w.OpenPcSettings = opened.Add;
+            w.OpenPcSettings = page => { opened.Add(page); return Task.FromResult(true); };
             try
             {
                 Looks.ShowOutOfSight(w);
@@ -135,7 +162,7 @@ public sealed class PcNoticeTests
         _ = watch.Look(false, Taken);
         watch.Looking!.Wait();
         DateTimeOffset now = Taken;
-        MainWindow w = new(new ProxyStatus { Pc = watch }, new ReleaseNews()) { Clock = () => now, OpenPcSettings = _ => { } };
+        MainWindow w = new(new ProxyStatus { Pc = watch }, new ReleaseNews()) { Clock = () => now, OpenPcSettings = _ => Task.FromResult(true) };
         w.Apply(Helping, now);
         try
         {

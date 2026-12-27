@@ -659,7 +659,7 @@ public sealed partial class PjSetupWordingTests
     [Fact]
     public void NoScreenUsesAWordTheFamilysVoiceForbids()
     {
-        List<string> all = [W.Preparing, W.CancelButton, W.CloseButton, W.RemoveButton, W.RemoveButtonSpoken, W.LicenceLink, W.PrivacyLink, W.LearnMoreButton, W.CheckingStatus, W.GoHelp, W.SettingsName];
+        List<string> all = [W.Preparing, W.CancelButton, W.CloseButton, W.RemoveButton, W.RemoveButtonSpoken, W.LicenceLink, W.PrivacyLink, W.PageNotOpened, W.LearnMoreButton, W.CheckingStatus, W.GoHelp, W.SettingsName];
         // what a button opens, when it could not be (sgc-shared's UnelevatedShell), with each name it is said with: a line like any other
         foreach (string name in new[] { PjSetup.SetupWording.Facts.AppName, W.SettingsName })
         {

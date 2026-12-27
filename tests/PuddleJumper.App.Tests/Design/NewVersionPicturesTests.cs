@@ -55,6 +55,16 @@ public sealed class NewVersionPicturesTests
                 return w;
             });
         }
+        Draw(mode, "main-new-version-nopage", () =>
+        {
+            UpdateStandIn update = PjUpdates.StandIn();
+            update.GoTo(UpdateStep.PageOnly);
+            MainWindow w = new(new ProxyStatus(), new ReleaseNews(update.Update)) { OpenDownloadPage = () => throw new InvalidOperationException("no browser") };
+            w.Apply(Helping, Taken);
+            PjUpdates.Settle();
+            w.AStrip.Line.First.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            return w;
+        });
     });
 
     [Theory]

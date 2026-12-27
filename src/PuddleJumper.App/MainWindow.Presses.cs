@@ -26,7 +26,7 @@ public partial class MainWindow
         if (offer.Page != NoticeAction.None) { Do(offer.Page); return; }
         switch (offer.Does)
         {
-            case ControlAction.GetUpdate: OpenDownloadPage(); return;
+            case ControlAction.GetUpdate: DownloadPagePressed(); return;
             case ControlAction.OpenSecurity: OpenSecurityPressed(); return;
             case ControlAction.CheckAgain:
                 TimeSpan since = Clock() - _securityOpened;
