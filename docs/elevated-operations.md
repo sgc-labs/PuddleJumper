@@ -3,7 +3,7 @@
 
 # What Puddle Jumper does with administrator rights
 
-The app itself never has them. Its helper does, for one job at a time. How the two talk, who checks whom and what is still open is in the shared library's page, `lib/sgc-shared/docs/elevated-helper.md`. This page is about the jobs, which are in `PuddleJumper.Core`.
+The app itself does not need them; a copy started with them tries to start again without ([The app at start](packaging-puddle-jumper.md#the-app-at-start)). Its helper has them, for one job at a time. How the two talk, who checks whom and what is still open is in the shared library's page, `lib/sgc-shared/docs/elevated-helper.md`. This page is about the jobs, which are in `PuddleJumper.Core`.
 
 Puddle Jumper's helper has two ways in without the app at the other end, `--remove-for-uninstall` and `--ready-for-install`. Only Windows Installer uses them. Everything else comes from a button and Windows' own prompt.
 

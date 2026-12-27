@@ -57,7 +57,7 @@ internal sealed class NoticeLimit
 /// </summary>
 internal sealed class UnexpectedErrors : IDisposable
 {
-    /// <summary>What the tray says, once an hour at most. It names About's button as it is written there.</summary>
+    /// <summary>What the tray says, once an hour at most.</summary>
     internal const string Notice = "Puddle Jumper hit a problem. If this keeps happening, close it from the tray and open it again.";
 
     /// <summary>The shortest time between two notices.</summary>

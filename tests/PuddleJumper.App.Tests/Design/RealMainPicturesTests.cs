@@ -45,6 +45,11 @@ public sealed class RealMainPicturesTests
         "count not saved" => Reading(ProxyState.PausedUntilSaved),
         "problem" => Reading(ProxyState.Error),
         "update" => Reading(ProxyState.Unknown),
+        "data limit reached" => Reading(ProxyState.PausedByCap),
+        "paused on battery" => Reading(ProxyState.PausedOnBattery),
+        "connections failing" => Reading(ProxyState.Running) with { UnopenedInARow = 6 },
+        "no new connections" => Reading(ProxyState.Running, people: 3, brokerOk: false),
+        "stopped until a restart" => Reading(ProxyState.PausedByUser, empty: true) with { Stop = new StopFound(false) },
         _ => null,
     };
 
@@ -61,6 +66,14 @@ public sealed class RealMainPicturesTests
             MainWindow soon = new(status, news);
             soon.ApplyView(status.Observe(null, Taken, forWindow: true)!);
             return soon;
+        }
+        if (state == MainMockState.NotReadyYet)
+        {
+            ProxyStatus status = new();
+            _ = status.Observe(null, Taken, forWindow: true);
+            MainWindow silent = new(status, news);
+            silent.ApplyView(status.Observe(null, Taken + ProxyStatus.WindowPatience, forWindow: true)!);
+            return silent;
         }
         if (MainMockState.WithoutReading(state.Name) is { } known)
         {
@@ -80,7 +93,8 @@ public sealed class RealMainPicturesTests
         return data;
     }
 
-    private static readonly MainMockState[] Biggest = [MainMockState.ReadyToStart, MainMockState.Warning, MainMockState.Stopped, MainMockState.SharingHourly];
+    private static readonly MainMockState[] Biggest =
+        [MainMockState.ReadyToStart, MainMockState.Warning, MainMockState.Stopped, MainMockState.SharingHourly, MainMockState.LimitReached];
 
     public static TheoryData<BrandMode> Modes => new() { BrandMode.Light, BrandMode.Dark, BrandMode.HighContrast };
 

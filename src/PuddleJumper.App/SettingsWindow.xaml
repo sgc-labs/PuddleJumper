@@ -318,7 +318,7 @@
                     </StackPanel>
                 </ContentControl>
 
-                <TextBlock x:Name="ARemoveTitle" Text="Remove" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,20,0,4" AutomationProperties.HeadingLevel="Level2" />
+                <TextBlock x:Name="ARemoveTitle" Text="Remove" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,20,0,8" AutomationProperties.HeadingLevel="Level2" />
                 <!-- an outline and no fill, so it cannot be mistaken for the way to leave -->
                 <Button x:Name="ARemoveAll" Style="{DynamicResource Brand.Style.Button.QuietDanger}" Content="Remove Puddle Jumper…" HorizontalAlignment="Left" Margin="0,0,0,12" Visibility="Collapsed"
                         AutomationProperties.Name="Remove Puddle Jumper"
