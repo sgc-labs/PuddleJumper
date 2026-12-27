@@ -19,19 +19,8 @@
 
         <!-- the banner's colour goes on behind the scroll bar, to the window's edge -->
         <shell:ScrolledBand x:Name="ABehind" Grid.Row="0" Fill="{DynamicResource Brand.Header}" />
-        <ScrollViewer x:Name="AScroll" Style="{DynamicResource Brand.Style.ScrollViewer}" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-            <!-- the 12 px scroll bar stands over the empty right margin instead of taking its width, so nothing moves sideways when a part
-                 is opened -->
+        <ScrollViewer x:Name="AScroll" Style="{DynamicResource Brand.Style.ScrollViewer}" shell:ScrollAccess.BarOver="True" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <StackPanel>
-                <StackPanel.Style>
-                    <Style TargetType="StackPanel">
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding ComputedVerticalScrollBarVisibility, ElementName=AScroll}" Value="Visible">
-                                <Setter Property="Margin" Value="0,0,-12,0" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </StackPanel.Style>
                 <!-- The mark moves (PuddleJumperMark) unless Windows asks for stillness. -->
                 <d:BrandHeader x:Name="ABanner" Style="{DynamicResource Brand.Style.Banner}" Title="Puddle Jumper">
                     <d:BrandHeader.Mark>

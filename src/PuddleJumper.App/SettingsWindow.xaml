@@ -40,20 +40,9 @@
             </ContentControl>
         </Grid>
 
-        <ScrollViewer x:Name="AScroll" Style="{DynamicResource Brand.Style.ScrollViewer}" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-            <!-- The columns of every row (number, unit, "i") are one size in every card, so the boxes line up. The 12 px scroll bar sits in
-                 the right margin, so the choices keep one width whether or not they scroll. -->
-            <StackPanel Grid.IsSharedSizeScope="True">
-                <StackPanel.Style>
-                    <Style TargetType="StackPanel">
-                        <Setter Property="Margin" Value="28,0,28,24" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding ComputedVerticalScrollBarVisibility, ElementName=AScroll}" Value="Visible">
-                                <Setter Property="Margin" Value="28,0,16,24" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </StackPanel.Style>
+        <ScrollViewer x:Name="AScroll" Style="{DynamicResource Brand.Style.ScrollViewer}" shell:ScrollAccess.BarOver="True" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <!-- the columns of every row (number, unit, "i") are one size in every card, so the boxes line up -->
+            <StackPanel Grid.IsSharedSizeScope="True" Margin="28,0,28,24">
                 <!-- 24 above the heading, or 12 under a notice, which has its own 12 below it -->
                 <Border x:Name="ATop">
                     <Border.Style>
