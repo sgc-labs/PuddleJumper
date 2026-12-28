@@ -56,7 +56,7 @@ Once the install has succeeded, Windows Installer runs the app's helper as the s
 
 | What | Detail |
 |---|---|
-| Service | `SgcSnowflake`, shown as "SGC Labs Snowflake proxy". It starts with Windows, delayed, and Windows restarts it if it fails. While sharing is stopped it connects to nothing outside the PC. Chappa'ai, another SGC Labs app, uses the same service |
+| Service | `SgcSnowflake`, shown as "SGC Labs Snowflake proxy". It starts with Windows, delayed, and Windows restarts it if it fails. While sharing is stopped it connects to nothing outside the PC |
 | Account | `NT AUTHORITY\LocalService`, with its own service SID and one privilege, `SeChangeNotifyPrivilege` |
 | Program | `C:\ProgramData\SGC Labs\Snowflake\sgc-snowflake.exe`, whose SHA-256 must be the one this version was built with |
 | Who can start and stop sharing | everyone signed in at the PC, standard accounts included. The service itself can be stopped by administrators and the one account below, and changed or deleted only by administrators |
