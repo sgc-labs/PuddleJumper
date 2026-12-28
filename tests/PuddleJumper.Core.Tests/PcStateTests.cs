@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.Net.NetworkInformation;
+
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>
@@ -201,6 +203,71 @@ public sealed class PcStateTests
         Assert.Equal(offline, WindowsPcState.IsOffline(v4, v6, connectivity, WindowsPcState.ProxyUse.None));
         Assert.Equal(offline && connectivity == 1, WindowsPcState.IsOffline(v4, v6, connectivity, WindowsPcState.ProxyUse.LookedFor));   // it may be online through one it finds, unless there is no connection at all
         Assert.False(WindowsPcState.IsOffline(v4, v6, connectivity, WindowsPcState.ProxyUse.SetOrNotKnown));   // it may be online through the proxy
+    }
+
+    private const int HasWay = 0, NoWay = 1231;
+
+    /// <summary>What is made of the way out when Windows names this adapter, on a PC with these.</summary>
+    private static WindowsPcState.Way Named(uint named, params WindowsPcState.Adapter[] adapters) =>
+        WindowsPcState.Route(System.Net.IPAddress.Parse("203.0.113.1"), _ => (HasWay, named), _ => adapters);
+
+    [Theory]
+    [InlineData(OperationalStatus.Down, WindowsPcState.Way.None)]             // the cable is out, or Wi-Fi is off
+    [InlineData(OperationalStatus.NotPresent, WindowsPcState.Way.None)]
+    [InlineData(OperationalStatus.LowerLayerDown, WindowsPcState.Way.None)]
+    [InlineData(OperationalStatus.Up, WindowsPcState.Way.There)]
+    [InlineData(OperationalStatus.Unknown, WindowsPcState.Way.There)]
+    [InlineData(OperationalStatus.Dormant, WindowsPcState.Way.There)]         // comes up when something is sent
+    [InlineData(OperationalStatus.Testing, WindowsPcState.Way.There)]
+    internal void AnAdapterThatIsDownIsNoWayOut(OperationalStatus state, WindowsPcState.Way way)
+    {
+        WindowsPcState.Adapter named = new(7, state, HasWay);
+        WindowsPcState.Adapter wifi = new(8, OperationalStatus.Down, HasWay);   // off, and Windows keeps its way
+        WindowsPcState.Adapter inner = new(9, OperationalStatus.Up, NoWay);     // a virtual machine's switch
+        Assert.Equal(way, Named(7, named));
+        Assert.Equal(way, Named(7, wifi, inner, named));
+    }
+
+    [Theory]
+    [InlineData(OperationalStatus.Up)]
+    [InlineData(OperationalStatus.Unknown)]
+    [InlineData(OperationalStatus.Dormant)]
+    public void AnotherAdapterWithAWayOutIsOneWhicheverWindowsNames(OperationalStatus state)
+    {
+        WindowsPcState.Adapter down = new(7, OperationalStatus.Down, HasWay), live = new(9, state, HasWay);
+        Assert.Equal(WindowsPcState.Way.There, Named(7, down, live));
+        Assert.Equal(WindowsPcState.Way.There, Named(9, down, live));
+    }
+
+    [Theory]
+    [InlineData(1231, true)]
+    [InlineData(1232, true)]
+    [InlineData(1168, true)]
+    [InlineData(50, true)]       // no such family on this PC
+    [InlineData(0, false)]
+    [InlineData(2, false)]       // the adapter has just gone
+    [InlineData(87, false)]
+    public void OnlyAnAnswerThatSaysSoIsNoWay(int answer, bool none)
+    {
+        WindowsPcState.Adapter down = new(7, OperationalStatus.Down, HasWay), live = new(9, OperationalStatus.Up, answer);
+        Assert.Equal(none ? WindowsPcState.Way.None : WindowsPcState.Way.There, Named(7, down, live));
+        WindowsPcState.Way asked = WindowsPcState.Route(System.Net.IPAddress.Loopback, _ => (answer, 9), _ => [live]);
+        Assert.Equal(answer == 0 ? WindowsPcState.Way.There : none ? WindowsPcState.Way.None : WindowsPcState.Way.NotKnown, asked);
+    }
+
+    [Fact]
+    public void AnAdapterThatIsNoLongerThereSaysNothingOfTheWayOut()
+    {
+        Assert.Equal(WindowsPcState.Way.There, Named(7));
+        Assert.Equal(WindowsPcState.Way.There, Named(7, new WindowsPcState.Adapter(8, OperationalStatus.Down, HasWay)));
+    }
+
+    [Fact]
+    public void WindowsIsAskedForAWayOverEachAdapter()
+    {
+        IReadOnlyCollection<WindowsPcState.Adapter> found = [];
+        _ = WindowsPcState.Route(System.Net.IPAddress.Loopback, _ => (HasWay, 1), address => found = WindowsPcState.Adapters(address));
+        Assert.Contains(found, a => a is { State: OperationalStatus.Up, Answer: 0 });   // the PC's own, always there
     }
 
     /// <summary>The reads of Windows work, with no administrator; they change nothing. What they find is this PC's and is checked only for being an answer.</summary>
