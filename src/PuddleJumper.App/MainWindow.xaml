@@ -25,7 +25,7 @@
             <!-- The words under it say the same, so a screen reader does not meet it. -->
             <d:RingPicture x:Name="APicture" RingX="104" RingSize="40" />
             <!-- Scrolls when the text is big, so nothing is cut off, and the keyboard can reach it then. -->
-            <ScrollViewer x:Name="AScroll" Style="{DynamicResource Brand.Style.ScrollViewer}" shell:ScrollAccess.BarOver="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <ScrollViewer x:Name="AScroll" Style="{DynamicResource Brand.Style.ScrollViewer}" shell:ScrollAccess.BarOver="True" shell:ScrollAccess.Foot="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                 <d:StateLine x:Name="AHero" Margin="28,8,28,0" />
             </ScrollViewer>
         </d:PictureRoom>

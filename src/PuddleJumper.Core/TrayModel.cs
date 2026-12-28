@@ -108,10 +108,10 @@ public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyLis
         if (summary.OffersSettings) { menu.Add(new("Settings", TrayCommand.Settings)); }
         menu.Add(new("About Puddle Jumper", TrayCommand.About));
         menu.Add(new(sharingOn ? CloseWhileSharing : Close, TrayCommand.Exit));
-        // The headline does not name the app, so prefix it. Trailing dots and ellipses are cut so every state reads the same way for a
-        // screen reader.
-        string state = summary.Headline.TrimEnd('…', '.', ' ');
-        return new TrayModel(Fit("Puddle Jumper - " + state), summary.IsLooking ? null : summary.Level, menu) { State = state };
+        // The headline does not name the app, so prefix it. The icon's name ends without dots, so a screen reader reads every state the
+        // same way; the menu and the card show "Checking…" as the window does.
+        string state = summary.Headline.TrimEnd('.', ' ');
+        return new TrayModel(Fit("Puddle Jumper - " + state.TrimEnd('…')), summary.IsLooking ? null : summary.Level, menu) { State = state };
     }
 
     private static string Fit(string text) =>

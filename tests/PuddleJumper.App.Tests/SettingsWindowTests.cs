@@ -875,7 +875,7 @@ public sealed partial class SettingsWindowTests
     {
         SettingsWindow w = Make(new Probe());
         Assert.Equal(SettingsWindow.SpeedNoteText, w.ASpeedNote.Text);
-        Assert.Equal("Limits what Puddle Jumper sends.", w.ASpeedNote.Text);   // no unit and no reason
+        Assert.Equal("Limits what Puddle Jumper sends and receives.", w.ASpeedNote.Text);   // no unit and no reason
         w.Close();
     });
 

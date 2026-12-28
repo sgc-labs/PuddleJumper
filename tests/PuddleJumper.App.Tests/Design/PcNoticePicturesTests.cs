@@ -68,6 +68,9 @@ public sealed class PcNoticePicturesTests
             // no button for a name: what blocks it is not known
             Assert.Equal(what is not ("name-blocked" or "earlier-program"), w.ShowsFirewall() || w.ASecond.IsVisible);
             Assert.Equal(earlier, w.Notice() == NoticeRules.EarlierProgram.Text);
+            // the foot must not make a text scroll that fits
+            if (what is "name-blocked") { Assert.False(ScrollAccess.GetFootShown(w.AScroll) || w.AScroll.IsTabStop); }
+            if (what is "blocked") { Assert.Equal(text > 100, ScrollAccess.GetMoreBelow(w.AScroll)); }
             string file = $"pc-{what}{(text > 100 ? $"-{text}" : string.Empty)}-{Scenes.Slug(mode)}";
             foreach (double scale in Scenes.Scales)
             {

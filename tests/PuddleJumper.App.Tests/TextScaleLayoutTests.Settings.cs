@@ -65,8 +65,9 @@ public sealed partial class TextScaleLayoutTests
         Assert.True(words > track + 40, "the words start " + (words - track) + " after the switch");
         Assert.Equal(words, Left(w.ADayLabel), 0.6);
         Assert.Equal(words, Left(w.ASpread), 0.6);                                   // a switch inside a switch's row starts where the words above start
-        Assert.Equal(words, Left(w.ASpreadNote), 0.6);
-        Assert.Equal(words, Left(w.ASpreadInfoNote), 0.6);
+        double nested = Left(Visuals(w.ASpread).OfType<TextBlock>().Single());
+        Assert.Equal(nested, Left(w.ASpreadNote), 0.6);                               // and its own notes where its own words start
+        Assert.Equal(nested, Left(w.ASpreadInfoNote), 0.6);
         Assert.Equal(words, Left(w.ADeleteLogs), 0.6);                               // the button's edge, not its words: an outline on no column looks like a mistake
         Assert.Equal(words, Left(w.ASignInNote), 0.6);
         Assert.Equal(words, Left(w.ADeleteLogsNote), 0.6);                        // on show while the logs are kept

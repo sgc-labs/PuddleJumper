@@ -4,6 +4,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using PuddleJumper.Core;
@@ -264,6 +265,70 @@ public sealed class MainWindowTextSizeTests(ITestOutputHelper output)
         }
         Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong));
     });
+
+    /// <summary>
+    /// Learn more, opened in every state on the small screen: it starts at the top, a text that is longer than its room ends 16 above the first button, and the keyboard alone reaches its
+    /// end and Show less again.
+    /// </summary>
+    [Theory]
+    [InlineData(100)]
+    [InlineData(150)]
+    [InlineData(225)]
+    public void LearnMoreStartsAtTheTopAndEndsClearOfTheButtonsAndTheKeyboardReachesAllOfIt(int percent) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        using IDisposable size = TextScale.Force(percent);
+        using IDisposable screen = ScrollAccess.UseWorkArea(_ => SmallScreen);
+        int longer = 0;
+        foreach (Design.MainMockState state in Design.MainMockState.All)
+        {
+            PjMain w = Design.RealMainPicturesTests.Built(state);
+            ShowOnASmallScreen(w, BrandMode.Light);
+            if (w.AHero.Details.Length == 0)
+            {
+                w.Close();
+                continue;
+            }
+            w.AHero.IsOpen = true;
+            Looks.Settle(w);
+            Assert.Equal(0, w.AScroll.VerticalOffset);
+            bool scrolls = ScrollAccess.NeedsScrolling(w.AScroll.ScrollableHeight);
+            Assert.Equal(scrolls, ScrollAccess.GetFootShown(w.AScroll));
+            if (scrolls)
+            {
+                longer++;
+                double end = Box(w.AScroll, w).Top + w.AScroll.ViewportHeight;
+                double button = new[] { w.AAction, w.ASecond }.Where(b => b.IsVisible).Select(b => Box(b, w).Top).DefaultIfEmpty(Box(w.ABar, w).Top).Min();
+                Assert.True(button - end >= 15.5, $"{state.Name}: the text ends {button - end:0.#} above the button");
+                Assert.True(ScrollAccess.GetMoreBelow(w.AScroll));
+
+                LearnMoreLink less = Visuals(w.AHero).OfType<LearnMoreLink>().Single();
+                UIElement[] stops = [.. Looks.TabStops(w).OfType<UIElement>()];
+                Assert.Contains(w.AScroll, stops);
+                Assert.Contains(less, stops);
+                for (int i = 0; i < 40 && ScrollAccess.GetMoreBelow(w.AScroll); i++)
+                {
+                    PressPageDown(w.AScroll);
+                    w.UpdateLayout();
+                }
+                Assert.False(ScrollAccess.GetMoreBelow(w.AScroll), $"{state.Name}: Page Down does not reach the end");
+                Assert.True(Box(w.AHero, w).Bottom <= Box(w.AScroll, w).Top + w.AScroll.ViewportHeight + 1.5, $"{state.Name}: the last line is cut off");
+                less.BringIntoView();   // as WPF does for what gets the keyboard
+                w.UpdateLayout();
+                Rect link = Box(less, w), view = Box(w.AScroll, w);
+                Assert.True(link.Top >= view.Top - 0.5 && link.Bottom <= view.Bottom + 0.5, $"{state.Name}: Show less ({link}) stays out of view ({view})");
+            }
+            w.Close();
+        }
+        output.WriteLine($"{percent}%: {longer} states scroll");
+        Assert.True(percent < 225 || longer > 0, "nothing scrolls, so this proves nothing");
+    });
+
+    private static void PressPageDown(UIElement target)
+    {
+        PresentationSource source = PresentationSource.FromVisual(target)!;
+        target.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, Key.PageDown) { RoutedEvent = Keyboard.KeyDownEvent });
+    }
 
     /// <summary>With a new version's strip (PuddleJumper#21), which takes its room from the picture.</summary>
     [Theory]

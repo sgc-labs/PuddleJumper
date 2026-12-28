@@ -103,8 +103,8 @@ public partial class SettingsWindow
         else { ACountryState.Text = line; }
     }
 
-    /// <summary>What is received is the same data on its other side, so it is held too.</summary>
-    internal const string SpeedNoteText = "Limits what Puddle Jumper sends.";
+    /// <summary>One limit for both: what is received is the same data on its other side.</summary>
+    internal const string SpeedNoteText = "Limits what Puddle Jumper sends and receives.";
 
     /// <summary>
     /// Keep this as true as the code. With logs off, the proxy's log and crash record stop being written and the helper writes no support

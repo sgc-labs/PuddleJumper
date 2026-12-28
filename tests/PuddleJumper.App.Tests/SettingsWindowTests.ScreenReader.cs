@@ -22,7 +22,7 @@ public sealed partial class SettingsWindowTests
             Assert.Contains(SettingsWindow.SpeedGuideText, HelpOf(control), StringComparison.Ordinal);
         }
         Assert.Contains("1 to", HelpOf(w.ASpeed), StringComparison.Ordinal);                  // the range is still there
-        Assert.Contains("what Puddle Jumper sends", w.ASpeedNote.Text, StringComparison.Ordinal);   // what the limit is on, behind the "i"
+        Assert.Contains("what Puddle Jumper sends and receives", w.ASpeedNote.Text, StringComparison.Ordinal);   // what the limit is on, behind the "i"
         Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, System.Windows.Automation.AutomationProperties.GetLiveSetting(w.ASpeedGuide));
         List<UIElement> said = [];
         using (LiveRegion.Watch(said))
