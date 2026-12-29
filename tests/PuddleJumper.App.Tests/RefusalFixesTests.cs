@@ -106,31 +106,31 @@ public sealed class RefusalFixesTests : IDisposable
     }
 
     [Fact]
-    public void OpeningTheInstalledCopyOnlyHandsOver()
+    public async Task OpeningTheInstalledCopyOnlyHandsOver()
     {
         string? handedTo = null;
         int opened = 0;
-        RefusalFixes.Apply(new ElevatedFix(ElevatedFixKind.OpenInstalledCopy, @"C:\Program Files\PuddleJumper\current\PuddleJumper.App.exe"), p => { handedTo = p; return true; }, _ => { opened++; return null; }, NothingToTell);
+        await RefusalFixes.ApplyAsync(new ElevatedFix(ElevatedFixKind.OpenInstalledCopy, @"C:\Program Files\PuddleJumper\current\PuddleJumper.App.exe"), p => { handedTo = p; return true; }, _ => { opened++; return null; }, NothingToTell);
         Assert.Equal(@"C:\Program Files\PuddleJumper\current\PuddleJumper.App.exe", handedTo);
         Assert.Equal(0, opened);
     }
 
     [Fact]
-    public void DownloadButtonOpensThePageAndStartsNoProgram()
+    public async Task DownloadButtonOpensThePageAndStartsNoProgram()
     {
         ProcessStartInfo? started = null;
         string? handedTo = null;
-        RefusalFixes.Apply(new ElevatedFix(ElevatedFixKind.GetInstaller, RefusalFixes.DownloadPage), p => { handedTo = p; return true; }, s => { started = s; return null; }, NothingToTell);
+        await RefusalFixes.ApplyAsync(new ElevatedFix(ElevatedFixKind.GetInstaller, RefusalFixes.DownloadPage), p => { handedTo = p; return true; }, s => { started = s; return null; }, NothingToTell);
         Assert.Null(handedTo);
         Assert.Equal(RefusalFixes.DownloadPage, started!.FileName);
         Assert.True(started.UseShellExecute);   // the address is given to Windows, which opens the person's own browser
     }
 
     [Fact]
-    public void TheHandleOfTheProgramThatOpenedThePageIsLetGo()
+    public async Task TheHandleOfTheProgramThatOpenedThePageIsLetGo()
     {
         using Watched handle = new();
-        RefusalFixes.Apply(new ElevatedFix(ElevatedFixKind.GetInstaller, RefusalFixes.DownloadPage), _ => true, _ => handle, NothingToTell);
+        await RefusalFixes.ApplyAsync(new ElevatedFix(ElevatedFixKind.GetInstaller, RefusalFixes.DownloadPage), _ => true, _ => handle, NothingToTell);
         Assert.True(handle.LetGo);
     }
 
@@ -145,38 +145,23 @@ public sealed class RefusalFixesTests : IDisposable
         }
     }
 
-    private static void NothingToTell(RefusalFixes.FixNotOpened said) => Assert.Fail(said.ToString());
-
-    [Fact]
-    public async Task OnlyAPageIsOpenedOffTheWindowsThread()
-    {
-        int window = Environment.CurrentManagedThreadId, copy = 0;
-        Task handed = RefusalFixes.Away(new ElevatedFix(ElevatedFixKind.OpenInstalledCopy, @"C:\x\y.exe"), () => copy = Environment.CurrentManagedThreadId);
-        Assert.True(handed.IsCompleted);
-        Assert.Equal(window, copy);
-        using ManualResetEventSlim letGo = new();
-        Task opening = RefusalFixes.Away(RefusalFixes.InstallAgain, () => letGo.Wait(TimeSpan.FromSeconds(20)));
-        Assert.False(opening.IsCompleted);   // the window is not held while Windows takes its time
-        letGo.Set();
-        await opening;
-    }
+    private static void NothingToTell(string statement, string line) => Assert.Fail($"{statement}: {line}");
 
     [Theory]
-    [InlineData(false, "The download page did not open", "In your browser, go to", "github.com/sgc-labs/PuddleJumper/releases")]
-    [InlineData(true, "Windows Security did not open", "Search Start for Windows Security.", "")]
-    public void AFixWhosePageDoesNotOpenSaysWhereToGo(bool firewall, string statement, string line, string address)
+    [InlineData(false, "The download page did not open", "In your browser, go to\ngithub.com/sgc-labs/PuddleJumper/releases")]
+    [InlineData(true, "Windows Security did not open", "Search Start for Windows Security.")]
+    public async Task AFixWhosePageDoesNotOpenSaysWhereToGo(bool firewall, string statement, string line)
     {
-        List<RefusalFixes.FixNotOpened> told = [];
-        RefusalFixes.FixNotOpened said = new(statement, line, address);
+        List<(string, string)> told = [];
         ElevatedFix fix = firewall ? ElevatedFix.FirewallSettings : RefusalFixes.InstallAgain;
-        RefusalFixes.Apply(fix, _ => true, _ => throw new Win32Exception(1155), told.Add);
-        RefusalFixes.Apply(fix, _ => true, _ => throw new InvalidOperationException("no browser"), told.Add);
-        Assert.Equal([said, said], told);
+        await RefusalFixes.ApplyAsync(fix, _ => true, _ => throw new Win32Exception(1155), (s, l) => told.Add((s, l)));
+        await RefusalFixes.ApplyAsync(fix, _ => true, _ => throw new InvalidOperationException("no browser"), (s, l) => told.Add((s, l)));
+        Assert.Equal([(statement, line), (statement, line)], told);
     }
 
     [Fact]
-    public void AnInstalledCopyThatDoesNotOpenIsToldOnlyByWhoOpensIt() =>
-        RefusalFixes.Apply(new ElevatedFix(ElevatedFixKind.OpenInstalledCopy, @"C:\x\y.exe"), _ => false, _ => null, NothingToTell);
+    public Task AnInstalledCopyThatDoesNotOpenIsToldOnlyByWhoOpensIt() =>
+        RefusalFixes.ApplyAsync(new ElevatedFix(ElevatedFixKind.OpenInstalledCopy, @"C:\x\y.exe"), _ => false, _ => null, NothingToTell);
 
     [Fact]
     public void CouldNotOpenIsShortNamesStartMenuNotHelper()

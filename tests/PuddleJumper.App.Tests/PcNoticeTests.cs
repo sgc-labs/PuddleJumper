@@ -94,7 +94,7 @@ public sealed class PcNoticeTests
         using IDisposable listening = LiveRegion.Watch(said);
         MainWindow w = On(Off, Helping);
         List<NoticeAction> opened = [];
-        w.OpenPcSettings = page => { opened.Add(page); return Task.FromResult(true); };
+        w.OpenPcSettings = page => { opened.Add(page); return true; };
         try
         {
             Assert.Equal(("Helping 3 people now", "Sharing is working."), (w.AHero.Headline, w.AHero.Line));
@@ -120,15 +120,15 @@ public sealed class PcNoticeTests
 
     /// <summary>From the strip and from the main button, and each time it happens.</summary>
     [Theory]
-    [InlineData("off", MainWindow.FirewallSettingsNotOpened)]
-    [InlineData("blocked", MainWindow.FirewallSettingsNotOpened)]
+    [InlineData("off", MainWindow.SecurityNotOpened)]
+    [InlineData("blocked", MainWindow.SecurityNotOpened)]
     [InlineData("offline", MainWindow.WindowsSettingsNotOpened)]
     public void APageOfWindowsThatDoesNotOpenIsSaidEachTime(string state, string note) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         MainWindow w = state == "off" ? On(Off, Helping) : On(state == "blocked" ? Blocked : Offline, NoServer);
         Button link = state == "off" ? w.AStrip.Line.First : w.AAction;
-        w.OpenPcSettings = _ => Task.FromResult(false);
+        w.OpenPcSettings = _ => false;
         try
         {
             Looks.ShowOutOfSight(w);
@@ -141,34 +141,6 @@ public sealed class PcNoticeTests
                 Assert.True(Sta.Until(() => said.Count(e => ReferenceEquals(e, w.AHero.Statement)) == tries), $"try {tries} was not said");
                 Assert.Equal(note, w.AHero.Line);
             }
-        }
-        finally { w.Close(); }
-    });
-
-    /// <summary>Windows can take seconds: a second press opens nothing more, and the answer belongs to what was pressed.</summary>
-    [Theory]
-    [InlineData("same", true)]
-    [InlineData("another state", false)]
-    [InlineData("closed", false)]
-    public void ALateAnswerIsSaidOnlyWhereItWasAsked(string then, bool said) => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        MainWindow w = On(Offline, NoServer);
-        TaskCompletionSource<bool> answer = new();
-        int asked = 0;
-        w.OpenPcSettings = _ => { asked++; return answer.Task; };
-        try
-        {
-            Looks.ShowOutOfSight(w);
-            Click(w.AAction);
-            Click(w.AAction);
-            Assert.Equal(1, asked);
-            if (then == "closed") { w.Close(); }
-            else if (then != "same") { w.Apply(Helping, Taken.AddMinutes(1)); }
-            answer.SetResult(false);
-            bool Said() => w.AHero.Line == MainWindow.WindowsSettingsNotOpened;
-            _ = Sta.Until(Said, TimeSpan.FromMilliseconds(250));
-            Assert.Equal(said, Said());
         }
         finally { w.Close(); }
     });
@@ -202,7 +174,7 @@ public sealed class PcNoticeTests
         {
             MainWindow w = On(pc, r);
             List<NoticeAction> opened = [];
-            w.OpenPcSettings = page => { opened.Add(page); return Task.FromResult(true); };
+            w.OpenPcSettings = page => { opened.Add(page); return true; };
             try
             {
                 Looks.ShowOutOfSight(w);
@@ -234,7 +206,7 @@ public sealed class PcNoticeTests
         _ = watch.Look(false, Taken);
         watch.Looking!.Wait();
         DateTimeOffset now = Taken;
-        MainWindow w = new(new ProxyStatus { Pc = watch }, new ReleaseNews()) { Clock = () => now, OpenPcSettings = _ => Task.FromResult(true) };
+        MainWindow w = new(new ProxyStatus { Pc = watch }, new ReleaseNews()) { Clock = () => now, OpenPcSettings = _ => true };
         w.Apply(Helping, now);
         try
         {

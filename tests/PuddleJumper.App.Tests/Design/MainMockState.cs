@@ -96,6 +96,51 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
     public static MainMockState ProgramBlocked { get; } = new("program blocked", SummaryLevel.Problem, "Blocked by your antivirus", "Allow sgc-snowflake.exe in your antivirus.", "Open Windows Security", null,
         "sgc-snowflake.exe is Puddle Jumper's sharing program. This is likely a false alarm. Windows Security shows which antivirus you have. Allow the file there, under history or quarantine. Then start sharing again.", Second: "Check again");
 
+    /// <summary>Start sharing was pressed, and Windows has not answered yet.</summary>
+    public static MainMockState StartingUp { get; } =
+        new("starting up", SummaryLevel.Paused, "Starting up", "This can take a few minutes.", null, null, string.Empty);
+
+    /// <summary>Nothing has answered for a few seconds, and Windows has not said that sharing is stopped.</summary>
+    public static MainMockState NotReadyYet { get; } =
+        new("not ready yet", SummaryLevel.Paused, "Sharing is not ready yet", "Wait a minute, or press Start sharing.",
+            "Start sharing", null, string.Empty);
+
+    /// <summary>The data limit is reached, and which of the two it was is not known: the longest line.</summary>
+    public static MainMockState LimitReached { get; } =
+        new("data limit reached", SummaryLevel.Paused, "Data limit reached",
+            "Sharing continues at midnight, or when the next month starts.", "Stop sharing", "5", string.Empty);
+
+    /// <summary>A laptop that is not plugged in.</summary>
+    public static MainMockState OnBattery { get; } =
+        new("paused on battery", SummaryLevel.Paused, "Paused on battery", "It continues when this PC is plugged in.",
+            "Stop sharing", "5", string.Empty);
+
+    /// <summary>Start was pressed and accepted, and nothing answers.</summary>
+    public static MainMockState DidNotStay { get; } =
+        new("did not stay on", SummaryLevel.Problem, "Did not stay on", "Press Start sharing to try again.", "Start sharing", null,
+            "If this keeps happening, save a log file from About.");
+
+    /// <summary>Windows took the press and the sharing program did not.</summary>
+    public static MainMockState DidNotStart { get; } =
+        new("did not start", SummaryLevel.Problem, "Sharing did not start", "Puddle Jumper cannot tell why.",
+            "Start sharing", null, string.Empty);
+
+    /// <summary>The last people who were sent here could not connect.</summary>
+    public static MainMockState Failing { get; } =
+        new("connections failing", SummaryLevel.Warning, "Connections are failing", "People cannot reach this PC just now.",
+            "Stop sharing", "5",
+            "The last 6 people could not connect. A firewall, an antivirus, a VPN or the network may be blocking them.");
+
+    /// <summary>People are connected, and a Tor Project server did not answer.</summary>
+    public static MainMockState NoNewConnections { get; } =
+        new("no new connections", SummaryLevel.Warning, "No new connections", "Helping 3 people now.", "Stop sharing", "8",
+            "A request to the Tor Project failed. This usually clears by itself.", RingState.On);
+
+    /// <summary>Stopped, with an earlier sharing program, which keeps a stop only while it runs.</summary>
+    public static MainMockState StoppedUntilARestart { get; } =
+        new("stopped until a restart", SummaryLevel.Paused, "Stopped", "Stopped until this PC restarts.",
+            "Start sharing", "0", string.Empty);
+
     /// <summary>What the app has been told, in each state that is known without a reading; null for every other state.</summary>
     internal static ProxyStatus? WithoutReading(string name)
     {
@@ -131,10 +176,14 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
         else if (name == ProgramMissing.Name) { _ = status.NoteProgram(SharingProgramState.Missing); }
         else if (name == ProgramAndCopyMissing.Name) { _ = status.NoteProgram(SharingProgramState.NoCopy); }
         else if (name == ProgramBlocked.Name) { _ = status.NoteProgramBlocked(true); }
+        else if (name == StartingUp.Name) { _ = status.NoteStartPressed(DateTimeOffset.UnixEpoch); }
+        else if (name == DidNotStay.Name) { status.NoteStartAccepted(DateTimeOffset.UnixEpoch); }
+        else if (name == DidNotStart.Name) { _ = status.NoteDidNotStart(DateTimeOffset.UnixEpoch); }
         else { return null; }
         return status;
     }
 
     /// <summary>The states the pictures show.</summary>
-    public static IReadOnlyList<MainMockState> All { get; } = [ReadyToStart, NeedsAdministrator, SharingHourly, SharingNoNumbers, StoppedNoNumbers, StartingSoon, Ready, Limited, Helping, Stopped, Warning, Problem, Update, NeedsPuttingRight, SettingsReset, TotalsLost, CountNotSaved, SwitchedOff, ProgramMissing, ProgramAndCopyMissing, ProgramBlocked];
+    public static IReadOnlyList<MainMockState> All { get; } = [ReadyToStart, NeedsAdministrator, SharingHourly, SharingNoNumbers, StoppedNoNumbers, StartingSoon, Ready, Limited, Helping, Stopped, Warning, Problem, Update, NeedsPuttingRight, SettingsReset, TotalsLost, CountNotSaved, SwitchedOff, ProgramMissing, ProgramAndCopyMissing, ProgramBlocked,
+        StartingUp, NotReadyYet, LimitReached, OnBattery, DidNotStay, DidNotStart, Failing, NoNewConnections, StoppedUntilARestart];
 }

@@ -118,6 +118,12 @@ public interface IProxyFiles
     bool IsUnfinished(string root) => false;
 
     /// <summary>
+    /// Whether the data folder holds something the sharing program does not leave there, where a start or our look at it depends on it.
+    /// Only looks; false for what cannot be told just now.
+    /// </summary>
+    bool BlocksAStart(string root) => false;
+
+    /// <summary>
     /// Deletes the folder and all in it, links as links, retrying a while: the proxy lets go of its files a moment after it stops. A file
     /// that stays does not keep the others, and fails the call. The marker goes last, so a removal cut short leaves either the marker or an
     /// empty folder.

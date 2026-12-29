@@ -21,7 +21,7 @@ public sealed class PcNoticePicturesTests
     public static TheoryData<string, BrandMode, int> Cases()
     {
         TheoryData<string, BrandMode, int> cases = [];
-        foreach (string what in new[] { "firewall-off", "another-firewall", "offline", "blocked", "name-blocked" })
+        foreach (string what in new[] { "firewall-off", "another-firewall", "offline", "blocked", "name-blocked", "earlier-program" })
         {
             foreach (int text in new[] { 100, 225 })
             {
@@ -43,14 +43,16 @@ public sealed class PcNoticePicturesTests
             "firewall-off" => new() { Firewall = FirewallOff.Off },
             "another-firewall" => new() { Firewall = FirewallOff.AnotherIsOn },
             "offline" => new() { Offline = true },
-            "name-blocked" => PcState.None,
+            "name-blocked" or "earlier-program" => PcState.None,
             _ => new() { Blocked = new("Block unknown programs", null) },
         };
-        bool well = pc.Firewall != FirewallOff.No;
+        bool earlier = what == "earlier-program", well = pc.Firewall != FirewallOff.No || earlier;
         PcWatch watch = new(_ => pc);
         _ = watch.Look(true, Taken);
         watch.Looking!.Wait();
-        MainWindow w = new(new ProxyStatus { Pc = watch }, new ReleaseNews());
+        ProxyStatus status = new() { Pc = watch };
+        if (earlier) { _ = status.NoteProgram(SharingProgramState.UpdateReady); }
+        MainWindow w = new(status, new ReleaseNews());
         try
         {
             w.Apply(new SnowflakeReading
@@ -63,7 +65,12 @@ public sealed class PcNoticePicturesTests
             w.MaxHeight = Scenes.LaptopWorkHeight;
             w.AHero.IsOpen = what is "another-firewall" or "blocked" or "name-blocked";
             Looks.Settle(w);
-            Assert.Equal(what != "name-blocked", (w.ShowsFirewall() || w.ASecond.IsVisible));   // no button: what blocks it is not known
+            // no button for a name: what blocks it is not known
+            Assert.Equal(what is not ("name-blocked" or "earlier-program"), w.ShowsFirewall() || w.ASecond.IsVisible);
+            Assert.Equal(earlier, w.Notice() == NoticeRules.EarlierProgram.Text);
+            // the foot must not make a text scroll that fits
+            if (what is "name-blocked") { Assert.False(ScrollAccess.GetFootShown(w.AScroll) || w.AScroll.IsTabStop); }
+            if (what is "blocked") { Assert.Equal(text > 100, ScrollAccess.GetMoreBelow(w.AScroll)); }
             string file = $"pc-{what}{(text > 100 ? $"-{text}" : string.Empty)}-{Scenes.Slug(mode)}";
             foreach (double scale in Scenes.Scales)
             {

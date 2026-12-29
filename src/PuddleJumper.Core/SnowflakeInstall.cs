@@ -153,13 +153,22 @@ public sealed partial class SnowflakeInstall(
 
     /// <summary>
     /// Whether sharing of ours is there but its making was cut short (<see cref="IProxyFiles.IsUnfinished"/>, or what it was to be given
-    /// still waits), so it is cleared and set up again. Only a safe folder whose own marker proves it is Puddle Jumper's.
+    /// still waits), or its data folder holds what a start could fail on (<see cref="IProxyFiles.BlocksAStart"/>), so it is cleared
+    /// and set up again. Only a safe folder whose own marker proves it is Puddle Jumper's.
     /// </summary>
     private bool MustBeMadeAgain()
     {
-        try { return FolderIsOurs() && (files.IsUnfinished(root) || SavedBefore() is not null); }
+        try
+        {
+            if (!FolderIsOurs()) { return false; }
+            // Seen once, it counts for the whole run: the running program may put it right before the steps look again.
+            _blocked = _blocked || files.BlocksAStart(root);
+            return _blocked || files.IsUnfinished(root) || SavedBefore() is not null;
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException && !KeptSharing.IsHeld(e)) { return false; }
     }
+
+    private bool _blocked;
 
     private bool FolderIsOurs() =>
         files.Exists(root) && !files.LeftEmptyByAnother(root) && files.FolderProblem(root) is null && SnowflakeLayout.MarkerProvesPuddleJumper(files.ReadMarker(root), service);
@@ -212,13 +221,17 @@ public sealed partial class SnowflakeInstall(
 
     /// <summary>
     /// Whether a folder of ours holds a stop that waits for the settings to be saved, or may hold one. That wait goes on when sharing is
-    /// made again.
+    /// made again. One that cannot be read because it is no plain file counts as an
+    /// ordinary stop, also one with a second name.
     /// </summary>
     private bool SaysReset()
     {
         try { return FolderIsOurs() && ProxyStop.IsSettingsReset(stop.Read(root)); }
         catch (Exception e) when (SafeFs.IsNotThere(e)) { return false; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException && !KeptSharing.IsHeld(e)) { return true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException && !KeptSharing.IsHeld(e))
+        {
+            return !files.BlocksAStart(root);
+        }
     }
 
     /// <summary>

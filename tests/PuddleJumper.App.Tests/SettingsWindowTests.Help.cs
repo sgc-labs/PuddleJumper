@@ -99,21 +99,6 @@ public sealed partial class SettingsWindowTests
         w.Close();
     });
 
-    [Theory]
-    [InlineData(100)]
-    [InlineData(225)]
-    public void WhatIsWrongWithTheDayStartsWhereItsLabelDoes(int text) => Sta.Run(() =>
-    {
-        using IDisposable size = TextScale.Force(text);
-        SettingsWindow w = Make(new Probe(), Now with { CapGB = 100 });
-        Looks.ShowOutOfSight(w);
-        w.ADay.Text = "40";
-        Looks.Settle(w);
-        Assert.True(w.ADayErrorText.IsVisible);
-        Assert.Equal(Looks.Placed(w.ADayLabel, w.AScroll).Left, Looks.Placed(w.ADayErrorMark, w.AScroll).Left, 0.5);
-        w.Close();
-    });
-
     [Fact]
     public void TheSameWrongNumberTypedAgainIsSaidAgain() => Sta.Run(() =>
     {

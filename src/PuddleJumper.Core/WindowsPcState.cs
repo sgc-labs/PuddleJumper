@@ -3,6 +3,7 @@
 using System.Buffers.Binary;
 using System.Management;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 
@@ -263,9 +264,10 @@ public static class WindowsPcState
     /// <summary>
     /// Offline is said only when there is no way out over IPv4 and none over IPv6, and Windows says there is no connection, or a local one
     /// only. "No internet" from Windows alone is not enough: that is told by reaching a Microsoft server, which a web filter can stop. A
-    /// virtual adapter leads nowhere by itself, so it does not hide that the PC is offline; a VPN that keeps its way out while the network
-    /// under it is gone does. A PC that goes through a proxy may have no way out of its own and be online: nothing is said where one is
-    /// set, and where Windows looks for one by itself (its usual setting) only when there is no connection at all.
+    /// virtual adapter leads nowhere by itself, but it hides that the PC is offline where Windows looks for a proxy; a VPN that keeps its
+    /// way out while the network under it is gone always does. A PC that goes through a proxy may have no way out of its own and be online:
+    /// nothing is said where one is set, and where Windows looks for one by itself (its usual setting) only when there is no connection at
+    /// all.
     /// </summary>
     internal static bool IsOffline(Way v4, Way v6, int connectivity, ProxyUse proxy) =>
         v4 == Way.None && v6 == Way.None && (connectivity == NoConnection || (connectivity == LocalOnly && proxy == ProxyUse.None)) && proxy != ProxyUse.SetOrNotKnown;
@@ -311,24 +313,65 @@ public static class WindowsPcState
         static bool Any(IntPtr text) => !string.IsNullOrWhiteSpace(Marshal.PtrToStringUni(text));
     }
 
-    internal static Way Route(IPAddress to)
+    internal static Way Route(IPAddress to) =>
+        Route(to, address => (NativeMethods.GetBestInterfaceEx(address, out uint named), named), Adapters);
+
+    /// <summary>Whether there is a way to an address, by what Windows answers.</summary>
+    /// <param name="to">The address.</param>
+    /// <param name="best">Windows' answer for the address, and the adapter it names.</param>
+    /// <param name="adapters">This PC's adapters, asked about the address.</param>
+    internal static Way Route(IPAddress to, Func<byte[], (int Answer, uint Named)> best, Func<byte[], IReadOnlyCollection<Adapter>> adapters)
     {
         // SOCKADDR_IN and SOCKADDR_IN6 (ws2def.h, ws2ipdef.h): the family, then the port, then, for IPv6, the flow, then the address
         bool six = to.AddressFamily == AddressFamily.InterNetworkV6;
-        byte[] address = new byte[six ? 28 : 16];
+        byte[] address = new byte[28];
         BinaryPrimitives.WriteUInt16LittleEndian(address, (ushort)(six ? 23 : 2));
         to.GetAddressBytes().CopyTo(address, six ? 8 : 4);
         try
         {
-            return NativeMethods.GetBestInterfaceEx(address, out _) switch
-            {
-                0 => Way.There,
-                // ERROR_NETWORK_UNREACHABLE, ERROR_HOST_UNREACHABLE, ERROR_NOT_FOUND; ERROR_NOT_SUPPORTED: this PC has no such family
-                1231 or 1232 or 1168 or 50 => Way.None,
-                _ => Way.NotKnown,
-            };
+            (int answer, uint named) = best(address);
+            if (answer == 0) { return WayBy(named, adapters(address)); }
+            return IsNoWay(answer) ? Way.None : Way.NotKnown;
         }
+        catch (NetworkInformationException) { return Way.NotKnown; }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { return Way.NotKnown; }
+    }
+
+    // ERROR_NETWORK_UNREACHABLE, ERROR_HOST_UNREACHABLE, ERROR_NOT_FOUND; ERROR_NOT_SUPPORTED: this PC has no such family
+    private static bool IsNoWay(int answer) => answer is 1231 or 1232 or 1168 or 50;
+
+    /// <summary>A network adapter: its state, and Windows' answer when asked for a way to the address over it.</summary>
+    internal readonly record struct Adapter(uint Index, OperationalStatus State, int Answer)
+    {
+        internal bool HasWay => !IsNoWay(Answer);
+
+        internal bool IsDown => State is OperationalStatus.Down or OperationalStatus.NotPresent or OperationalStatus.LowerLayerDown;
+    }
+
+    /// <summary>
+    /// Windows may still name an adapter that has lost its connection. That is no way out, unless another that may be up has one.
+    /// </summary>
+    internal static Way WayBy(uint named, IReadOnlyCollection<Adapter> adapters)
+    {
+        bool down = adapters.Any(a => a.Index == named && a.IsDown);
+        bool another = adapters.Any(a => a.HasWay && !a.IsDown);
+        return down && !another ? Way.None : Way.There;
+    }
+
+    internal static IReadOnlyCollection<Adapter> Adapters(byte[] address)
+    {
+        bool six = address[0] == 23;
+        List<Adapter> found = [];
+        byte[] route = new byte[104], source = new byte[28];   // MIB_IPFORWARD_ROW2, SOCKADDR_INET
+        foreach (NetworkInterface one in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            if (!one.Supports(six ? NetworkInterfaceComponent.IPv6 : NetworkInterfaceComponent.IPv4)) { continue; }
+            IPInterfaceProperties has = one.GetIPProperties();
+            uint index = (uint)(six ? has.GetIPv6Properties().Index : has.GetIPv4Properties().Index);
+            int answer = NativeMethods.GetBestRoute2(IntPtr.Zero, index, IntPtr.Zero, address, 0, route, source);
+            found.Add(new Adapter(index, one.OperationalStatus, answer));
+        }
+        return found;
     }
 
     private static int Connectivity()
@@ -346,6 +389,10 @@ public static class WindowsPcState
         [DllImport("iphlpapi.dll", ExactSpelling = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         internal static extern int GetBestInterfaceEx(byte[] destination, out uint index);
+
+        [DllImport("iphlpapi.dll", ExactSpelling = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        internal static extern int GetBestRoute2(IntPtr luid, uint index, IntPtr from, byte[] to, uint sort, byte[] route, byte[] source);
 
         [DllImport("iphlpapi.dll", ExactSpelling = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

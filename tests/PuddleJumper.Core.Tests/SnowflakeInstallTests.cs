@@ -392,6 +392,38 @@ public sealed class SnowflakeInstallTests
     }
 
     [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task SharingThatCouldNotStartOnItsDataIsMadeAgainWithItsSettings(bool byTheInstaller, bool onlyAtTheFirstLook)
+    {
+        FakePc pc = await WithEarlierSetUpAsync();
+        pc.Folder![SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes(SnowflakeConf.Write(pc.Settings() with { CapGB = 77 }));
+        pc.Totals["state.json"] = MonthSoFar;
+        (pc.Blocked, pc.BlockedOnce) = (true, onlyAtTheFirstLook);
+        Assert.True((await RunAsync(pc, byTheInstaller: byTheInstaller)).Done);
+        Assert.Contains("sc delete", pc.Log);
+        Assert.Equal(("PAUSED", "delayed-auto"), (pc.ServiceState, pc.StartType));
+        Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
+        Assert.Equal((77, FakePc.UserSid), (pc.Settings().CapGB, pc.FolderReaderSid));
+        Assert.Equal(MonthSoFar, pc.Totals["state.json"]);
+    }
+
+    /// <summary>A folder in the stop's place is no stop that waits for the settings: nobody is told that they were reset.</summary>
+    [Fact]
+    public async Task AFolderInTheStopsPlaceBecomesAnOrdinaryStop()
+    {
+        FakePc pc = await WithEarlierSetUpAsync();
+        (pc.Blocked, pc.StopIsAFolder) = (true, true);
+        List<string> said = [];
+        Assert.True((await RunAsync(pc, said: said)).Done);
+        Assert.Equal("PAUSED", pc.ServiceState);
+        Assert.Equal(ProxyStop.NoTime, pc.StopContent);
+        Assert.DoesNotContain(SnowflakeInstall.ResetStep, said);
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task AServiceWindowsPutBackBareGetsAllItHadAndNothingElseChanges(bool byTheInstaller)

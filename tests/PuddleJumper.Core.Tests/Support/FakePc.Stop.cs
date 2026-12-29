@@ -71,6 +71,24 @@ internal sealed partial class FakePc : IProxyStop, IProxyTotals, IProxyKept
 
     public bool IsUnfinished(string root) => Unfinished;
 
+    /// <summary>
+    /// Something in the data folder keeps the program from starting (<see cref="IProxyFiles.BlocksAStart"/>); a new folder has none.
+    /// </summary>
+    public bool Blocked { get; set; }
+
+    /// <summary>The program puts it right by itself after the first look.</summary>
+    public bool BlockedOnce { get; set; }
+
+    public bool BlocksAStart(string root)
+    {
+        bool now = Blocked;
+        if (BlockedOnce) { Blocked = false; }
+        return now;
+    }
+
+    /// <summary>A folder has the stop's name, so reading it is refused.</summary>
+    public bool StopIsAFolder { get; set; }
+
     private int _pauseQueriesLeft;
 
     private bool ReadsStop => StopContent is not null && !StopNeverShows && ProgramInUse is { } running && running.AsSpan().SequenceEqual(ExeBytes);
@@ -83,7 +101,8 @@ internal sealed partial class FakePc : IProxyStop, IProxyTotals, IProxyKept
         return StopShowsAfterQueries > 0 ? "RUNNING" : "PAUSED";
     }
 
-    byte[]? IProxyStop.Read(string root) => HeldFile == "stop" ? throw Held() : StopContent;
+    byte[]? IProxyStop.Read(string root) => HeldFile == "stop" ? throw Held()
+        : StopIsAFolder ? throw new IOException("Cannot open it (error 5).", new System.ComponentModel.Win32Exception(5)) : StopContent;
 
     /// <summary>A stop somebody makes between the look for one and the making: the name is taken, by this.</summary>
     public byte[]? StopMadeMeanwhile { get; set; }

@@ -18,6 +18,7 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 - A message when this PC is offline
 - A message when Windows Firewall is off, or blocks sharing
 - A message when the Tor Project's server is blocked for this PC
+- A message when sharing is not up to date, with a button to update it
 - A note in About when your version was withdrawn
 - A line at the end of a removal when files of sharing are left
 
@@ -46,6 +47,7 @@ Newest first. Downloads are on the [Releases page](https://github.com/sgc-labs/P
 - A stop pressed just as sharing ended by itself could be lost
 - One thing a removal could not take could leave the rest behind too
 - A held Enter key could press more than one button
+- The window could stop answering for some seconds while Windows opened a page
 - A press on the main window's button could be lost while Settings opened
 - The tray menu did not answer the keyboard after a right click
 - The tray menu could close by itself the first time it was opened

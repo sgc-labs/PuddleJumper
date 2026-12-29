@@ -46,7 +46,7 @@ Windows Settings > Accessibility > Text size, at 225%, 150% and 100%, each in li
 | Step | Expected |
 |---|---|
 | Change the size with a window open | The window and the tray menu grow without a restart |
-| Main window | The figures start in view, and the footer button can be reached |
+| Main window | Today's figure is in view, and Settings and About in the bar at the bottom can be reached |
 | Settings, with every note open and a wrong number typed | Nothing is cut off, and the choices still have room to scroll |
 | About with both parts open; the main window with Learn more open; a question | The buttons stay on the screen |
 | A very long figure | It shrinks, then is cut with an ellipsis. The tooltip shows it whole, by pointer and by keyboard |
@@ -69,7 +69,7 @@ With sharing on and "Open Puddle Jumper when I sign in to Windows" on, restart, 
 
 | Time after Puddle Jumper started | Tray | Window, if you open it |
 |---|---|---|
-| First seconds | "Puddle Jumper - Checking", no badge, no Start sharing and no Settings | "Checking…" |
+| First seconds | "Checking" on the card and no badge. The menu has no Start sharing and no Settings. The icon's own name is "Puddle Jumper - Checking", on Windows 11 "Puddle Jumper" alone | "Checking…" |
 | Until 3 minutes | Still "Checking" | "Starting soon", or "Sharing is not ready yet" after 15 seconds |
 | Sharing answers | The state's headline within 30 seconds | Within 5 seconds |
 | After 3 minutes with no answer | "Not running" and Start sharing | "Not running" |
@@ -104,8 +104,8 @@ Then the note after an update. `VersionSeen` is in `HKCU\Software\SGC Labs\Puddl
 
 | Step | Expected |
 |---|---|
-| Set `VersionSeen` to 0.9.1, install a version that added something, and open the window | "Updated to 0.9.x." with What's new and Hide, on one row with the button. Nothing new scrolls. A screen reader says it once |
-| Press What's new | The time is back. About opens with its What's new open and in view, the keyboard on its header. All changes opens the changelog |
+| Set `VersionSeen` to 0.9.1, install a version that added something, and open the window | "Updated to 0.9.x." with What's new and Hide, in the strip under the title bar. Nothing new scrolls. A screen reader says it once |
+| Press What's new | The strip is gone. About opens with its What's new open and in view, the keyboard on its header. All changes opens the changelog |
 | Close and open the app again | No note. `VersionSeen` names the running version |
 | The same with a version that added nothing | The note has Hide only |
 | Install on a clean account, and open the window | No note. `VersionSeen` is written |
@@ -143,7 +143,7 @@ The app reads numbers from Windows and none of its translated words (#58). It ha
 | Right-click the icon | Our own menu, dark, grown with the text. Record how it fits a small or second screen |
 | Switch Windows between light and dark, with the menu open and with it closed | The menu follows, and an open one stays open |
 | Right-click half a second after Puddle Jumper starts, and again after 5 seconds | It opens each time. An open menu does not change under you |
-| Hover the icon | "Puddle Jumper - " and the headline. With Narrator, the current words only and not two joined |
+| Hover the icon | The card: Puddle Jumper, the headline and, where they are known, today's figures. The icon's own name is "Puddle Jumper - " and the headline, on Windows 11 "Puddle Jumper" alone. With Narrator, the current words only and not two joined |
 | Close the window | One notification says that Puddle Jumper is still there and where its icon is. A click on it opens the window |
 
 ## 12. A newer version on GitHub

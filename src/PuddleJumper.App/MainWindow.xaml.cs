@@ -58,7 +58,7 @@ public partial class MainWindow : Window, IPressOwner
         _status = status;
         News = news;
         BrandWindow.Prepare(this);   // a test has no application look
-        MainNotice notice = new(News, () => OpenDownloadPage(), Do);
+        MainNotice notice = new(News, DownloadPageOpensAsync, Do);
         _notice = notice;   // Learn more asks it what waits
         InitializeComponent();
         WindowBar.Give(this, PuddleJumperMark.Image, over: BarOver.Picture);
@@ -175,7 +175,7 @@ public partial class MainWindow : Window, IPressOwner
         ConnectionNumbers numbers = ConnectionNumbers.Of(view, CountsOn);
         ShowToday(numbers);
         _connections?.Apply(numbers);
-        _notice.Follow(summary);
+        _notice.Follow(summary, _status.RunsEarlierProgram);
         bool actionHadFocus = AAction.IsKeyboardFocused || ASecond.IsKeyboardFocused;
         ShowButtons();
         bool settingsHadFocus = ASettings.IsKeyboardFocused;

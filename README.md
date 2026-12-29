@@ -34,7 +34,7 @@ It works on 64-bit Windows 10 and Windows 11, on an Intel or AMD processor. Inst
 
 **To close it completely,** right-click its icon and choose **Close Puddle Jumper**. If sharing is on, it stays on: press **Stop sharing** first to end that too.
 
-**To remove it,** press **Remove Puddle Jumper…** in its Settings, or use Windows Settings > Apps. Sharing that another SGC Labs app set up stays.
+**To remove it,** press **Remove Puddle Jumper…** in its Settings, or use Windows Settings > Apps.
 
 ## Features
 

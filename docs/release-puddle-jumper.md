@@ -20,7 +20,7 @@ If `SnowflakeOperations.PinnedExeSha256` is not the previous release's, the rele
 Whether or not it changed, check "The rule it sets for every later release" in the packaging page. An update that could not replace the program leaves the old one in use, so the settings file, the status page and `data\state.json` must still work with:
 
 - the pin of every earlier release (`git log -p -- src/PuddleJumper.Core/SnowflakeOperations.cs`);
-- the one Chappa'ai installs.
+- the one Chappa'ai's old script installed.
 
 ## 2. Run the checks
 

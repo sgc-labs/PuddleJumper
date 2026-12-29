@@ -33,7 +33,7 @@ Any administrator of the PC may save then, because the one account named for sha
 
 **The country lists ship inside the install, unchanged, under CC BY-SA 4.0** (2 Dec 2026, `docs\geoip-lists.md`). Nothing elevated touches the network.
 
-**The sharing service belongs to neither app, so its names are SGC Labs'** (5 Dec 2026). The service is `SgcSnowflake`, its folder `ProgramData\SGC Labs\Snowflake` and its program `sgc-snowflake.exe`. Chappa'ai can set up the same one.
+**The sharing service belongs to neither app, so its names are SGC Labs'** (5 Dec 2026). The service is `SgcSnowflake`, its folder `ProgramData\SGC Labs\Snowflake` and its program `sgc-snowflake.exe`. Chappa'ai's old script could set up the same one.
 
 ## Who can see what
 
@@ -54,7 +54,7 @@ Any administrator of the PC may save then, because the one account named for sha
 
 ## Removing
 
-**A removal takes only sharing proven to be Puddle Jumper's** (19 Dec 2026). Chappa'ai can set up the same Snowflake service and folder.
+**A removal takes only sharing proven to be Puddle Jumper's** (19 Dec 2026). Chappa'ai's old script could set up the same Snowflake service and folder.
 - What counts as proof is in `docs/elevated-operations.md`, "Is it Puddle Jumper's at all?". The helper leaves anything else as it is.
 - The trade-off: a folder whose proof file a cut-short setup left unfinished is refused too.
 

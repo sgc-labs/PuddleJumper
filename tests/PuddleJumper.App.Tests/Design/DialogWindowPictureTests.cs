@@ -68,17 +68,11 @@ public sealed class DialogWindowPictureTests
         {
             ("real-confirm-notice", AppUninstall.PressUninstall),
             ("real-confirm-notice-fix", AppUninstall.CouldNotStart),
+            ("real-confirm-notice-page", new(RefusalFixes.PageNotOpened.Statement, RefusalFixes.PageNotOpened.Line, null)),
+            ("real-confirm-notice-security", new(RefusalFixes.SecurityNotOpened.Statement, RefusalFixes.SecurityNotOpened.Line, null)),
         })
         {
             Draw(Scenes.AsInTheApp(() => ConfirmWindow.Notice(PjMain.AppName, said.Statement, said.Text, said.Fix)), mode, name);
-        }
-        foreach ((string name, RefusalFixes.FixNotOpened said) in new[]
-        {
-            ("real-confirm-notice-page", RefusalFixes.PageNotOpened),
-            ("real-confirm-notice-security", RefusalFixes.SecurityNotOpened),
-        })
-        {
-            Draw(Scenes.AsInTheApp(() => ConfirmWindow.Notice(PjMain.AppName, said.Statement, said.Line, null, said.Address)), mode, name);
         }
     });
 

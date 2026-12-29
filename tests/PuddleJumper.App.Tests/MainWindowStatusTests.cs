@@ -145,7 +145,7 @@ public sealed partial class MainWindowStatusTests
     {
         // DESIGN_SYSTEM section 12: a state this version does not know has the button that fixes it: the page the newer version is downloaded from, as the refused-permission fix opens
         int opened = 0;
-        var w = new PjWindow { OpenDownloadPage = () => { opened++; return Task.CompletedTask; } };
+        var w = new PjWindow { OpenDownloadPage = () => opened++ };
         w.Apply(Reading(ProxyState.Unknown), Taken);
         Assert.Equal(("Cannot check sharing", "It may still be on. Update Puddle Jumper to see."), (w.AHero.Headline, w.AHero.Line));
         Assert.Equal(Visibility.Visible, w.AAction.Visibility);
@@ -588,21 +588,54 @@ public sealed partial class MainWindowStatusTests
         }
     });
 
-    [Fact]
-    public void AnEarlierProgramThatRunsIsNotMentioned() => Sta.Run(() =>
+    /// <summary>
+    /// Sharing runs on beside the line. Its button replaces the program: the line is away while that goes, and back after a no or a failure.
+    /// </summary>
+    [Theory]
+    [InlineData("done")]
+    [InlineData("no")]
+    [InlineData("failed")]
+    public void AnEarlierProgramThatRunsIsUpdatedFromTheStrip(string how) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        PjWindow w = new()
+        SharingProgramState state = SharingProgramState.UpdateReady;
+        SnowflakeReading? reading = Reading();
+        TaskCompletionSource<ElevatedOutcome> held = new();
+        int runs = 0, starts = 0;
+        PjWindow w = new(new ProxyStatus { MayControl = () => true, HasShared = () => true })
         {
-            Read = _ => Task.FromResult<SnowflakeReading?>(Reading()),
-            Probe = _ => Task.FromResult(ControlResult.Done),
-            ReadSharingProgram = _ => Task.FromResult(SharingProgramState.UpdateReady),
+            Read = _ => Task.FromResult<SnowflakeReading?>(reading),
+            Probe = _ => Task.FromResult(reading is null ? ControlResult.NotRunning : ControlResult.Done),
+            ReadSharingProgram = _ => Task.FromResult(state),
+            Settle = TimeSpan.Zero,
+            RunPutRight = async (start, cancel) => { runs++; return await RefusalFixes.ThenStart(await held.Task, start, cancel); },
+            RunAction = (_, _) => { starts++; reading = Reading(); return Task.FromResult(ControlResult.Done); },
         };
         w.Apply(Reading(), Taken);
+        Assert.Equal(string.Empty, w.Notice());
         Wait(w.CheckSharingAsync());
-        Assert.Equal("Helping 3 people now", w.AHero.Headline);
-        Assert.Equal("Stop sharing", w.AAction.Content);
-        Assert.Null(w.AAction.ContentTemplate);
+        Looks.ShowOutOfSight(w);
+        Assert.Equal(("Helping 3 people now", "Stop sharing"), (w.AHero.Headline, w.AAction.Content));
+        Assert.Equal(("Sharing is not up to date.", "Update sharing"), (w.Notice(), w.AStrip.Line.First.Content));
+        Click(w.AStrip.Line.First);
+        Assert.True(w.IsActing);
+        reading = null;   // the run stops sharing
+        Poll(w);
+        Assert.Equal(string.Empty, w.Notice());
+        Assert.False(w.AAction.IsEnabled);
+        (state, reading) = how == "done" ? (SharingProgramState.UpToDate, null) : (state, Reading());
+        held.SetResult(how switch
+        {
+            "done" => PutRightDone,
+            "no" => new(new ElevatedResult(false, "no", Undone: true), Declined: true),
+            _ => Failed("It could not be stopped.", undone: true),
+        });
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Poll(w);
+        Assert.Equal((1, how == "done" ? 1 : 0), (runs, starts));
+        Assert.Equal(how == "done" ? string.Empty : "Sharing is not up to date.", w.Notice());
+        if (how != "done") { Assert.Equal(how == "no" ? "Nothing was changed." : "It could not be stopped.", w.AHero.Line); }
+        Assert.Equal(("Helping 3 people now", "Stop sharing"), (w.AHero.Headline, w.AAction.Content));
         w.Close();
     });
 
@@ -1270,7 +1303,7 @@ public sealed partial class MainWindowStatusTests
         int opened = 0;
         (PjWindow w, Action<TimeSpan> pass) = Stopped((_, _) => Task.FromResult(ControlResult.ProgramBlocked));
         bool opens = false;
-        w.OpenWindowsSecurity = () => { opened++; return Task.FromResult(opens); };
+        w.OpenWindowsSecurity = () => { opened++; return opens; };
         Poll(w);
         Assert.Equal("Start sharing", w.AAction.Content);
         Click(w.AAction);

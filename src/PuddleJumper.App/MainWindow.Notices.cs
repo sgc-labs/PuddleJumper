@@ -44,42 +44,45 @@ public partial class MainWindow
     /// For the strip, and for the button of a state this version does not know, which only a newer version can read. Throws
     /// <see cref="InvalidOperationException"/> when the page did not open.
     /// </summary>
-    internal Func<Task> OpenDownloadPage { get; set; } = OpenTheDownloadPageAsync;
+    internal Action OpenDownloadPage { get; set; } = OpenTheDownloadPage;
 
-    private static async Task OpenTheDownloadPageAsync()
+    internal static void OpenTheDownloadPage()
     {
         if (TestOpenDownloadPage is { } fake) { fake(); return; }
         RealPc.Counts.Reached(RealPcSeam.DownloadPage);
-        if (!await Task.Run(() => Opens(RefusalFixes.DownloadPage))) { throw new InvalidOperationException(DownloadPageNotOpened); }
+        if (!Opens(RefusalFixes.DownloadPage)) { throw new InvalidOperationException(DownloadPageNotOpened); }
     }
 
-    private void DownloadPagePressed() => _ = OpenAsync(async () =>
-    {
-        await OpenDownloadPage();
-        return true;
-    }, DownloadPageNotOpened);
+    internal PageOpener Pages { get; } = new();
 
-    private bool _opening;
+    private async Task DownloadPagePressedAsync() =>
+        _ = await OpenedAsync(
+            RefusalFixes.DownloadPage, DownloadPageOpens, DownloadPageNotOpened, () => IsOffered(ControlAction.GetUpdate));
+
+    /// <summary>For the strip, which says itself that it did not open.</summary>
+    private async Task<bool> DownloadPageOpensAsync() => await Pages.OpenAsync(RefusalFixes.DownloadPage, DownloadPageOpens) ?? true;
+
+    private bool DownloadPageOpens()
+    {
+        try { OpenDownloadPage(); }
+        catch (InvalidOperationException) { return false; }
+        return true;
+    }
+
+    private bool IsOffered(ControlAction does) => _main?.Does == does || _second?.Does == does;
 
     /// <summary>
-    /// Opens a page off the window's thread, one at a time: Windows can take seconds. That it did not open is said only of the state it was
-    /// pressed in.
+    /// Opens a page for a button. That it did not open is said only while <paramref name="stillOffered"/> holds and nothing newer was said,
+    /// since the answer can be late.
     /// </summary>
-    private async Task OpenAsync(Func<Task<bool>> opens, string notOpened, Action? opened = null)
+    /// <returns>True when it opened and this window is still there.</returns>
+    private async Task<bool> OpenedAsync(string page, Func<bool> opens, string notOpened, Func<bool> stillOffered)
     {
-        if (_opening) { return; }
-        _opening = true;
-        (SummaryLevel, string, ControlAction) pressedIn = (AHero.Level, AHero.Headline, _action);
-        bool did = false;
-        try { did = await opens(); }
-        catch (InvalidOperationException)
-        {
-            // said below
-        }
-        finally { _opening = false; }
-        if (_closed.IsCancellationRequested) { return; }
-        if (did) { opened?.Invoke(); }
-        else if (pressedIn == (AHero.Level, AHero.Headline, _action)) { Note(notOpened); }
+        int said = _noteNumber;
+        bool? opened = await Pages.OpenAsync(page, opens);
+        if (_closed.IsCancellationRequested) { return false; }
+        if (opened == false && said == _noteNumber && !_acting && stillOffered()) { Note(notOpened); }
+        return opened == true;
     }
 
     internal const string DownloadPageHelp = "Opens in your browser.";
@@ -114,18 +117,22 @@ public partial class MainWindow
                 PutAwayUpdatedNote();
                 OpenAbout(showNews: true);
                 break;
-            case NoticeAction.WindowsSecurity: OpenSecurityPressed(); break;
+            case NoticeAction.WindowsSecurity: _ = OpenSecurityPressedAsync(); break;
+            case NoticeAction.UpdateSharing: _ = PutRightFromTrayAsync(); break;
             case NoticeAction.FirewallSettings or NoticeAction.FirewallRules or NoticeAction.NetworkSettings:
-                PcSettingsPressed(action);
+                _ = PcSettingsPressedAsync(action);
                 break;
             default: break;
         }
     }
 
-    private void PcSettingsPressed(NoticeAction page)
+    private async Task PcSettingsPressedAsync(NoticeAction page)
     {
         _status.Pc?.Soon(Clock());   // what is said goes soon after the setting is changed
-        _ = OpenAsync(() => OpenPcSettings(page), page == NoticeAction.NetworkSettings ? WindowsSettingsNotOpened : FirewallSettingsNotOpened);
+        bool network = page == NoticeAction.NetworkSettings;
+        _ = await OpenedAsync(network ? NetworkSettingsAddress : ElevatedFix.FirewallSettings.Target, () => OpenPcSettings(page),
+            network ? WindowsSettingsNotOpened : SecurityNotOpened,
+            () => _main?.Page == page || _second?.Page == page || _notice.Offers(page));
     }
 
     private void PutAwayUpdatedNote()
@@ -138,12 +145,12 @@ public partial class MainWindow
     /// <summary>The network page of Windows' Settings (Microsoft Learn, "Launch Windows Settings").</summary>
     internal const string NetworkSettingsAddress = "ms-settings:network-status";
 
-    /// <summary>Opens Windows' own page for a notice, off the window's thread. False when it did not open.</summary>
-    internal Func<NoticeAction, Task<bool>> OpenPcSettings { get; set; } = action =>
+    /// <summary>Opens Windows' own page for a notice. False when it did not open.</summary>
+    internal Func<NoticeAction, bool> OpenPcSettings { get; set; } = action =>
     {
-        if (TestOpenPcSettings is { } fake) { return Task.FromResult(fake(action)); }
+        if (TestOpenPcSettings is { } fake) { return fake(action); }
         RealPc.Counts.Reached(RealPcSeam.PcSettings);
-        return Task.Run(() => Opens(action == NoticeAction.NetworkSettings ? NetworkSettingsAddress : ElevatedFix.FirewallSettings.Target));
+        return Opens(action == NoticeAction.NetworkSettings ? NetworkSettingsAddress : ElevatedFix.FirewallSettings.Target);
     };
 
     internal static Func<NoticeAction, bool>? TestOpenPcSettings { get; set; }
@@ -172,21 +179,23 @@ public partial class MainWindow
     internal const string CheckAgainLabel = "Check again";
 
     /// <summary>False when it did not open.</summary>
-    internal Func<Task<bool>> OpenWindowsSecurity { get; set; } = () =>
+    internal Func<bool> OpenWindowsSecurity { get; set; } = () =>
     {
-        if (TestOpenWindowsSecurity is { } fake) { return Task.FromResult(fake()); }
+        if (TestOpenWindowsSecurity is { } fake) { return fake(); }
         RealPc.Counts.Reached(RealPcSeam.WindowsSecurity);
-        return Task.Run(() => Opens(WindowsSecurityAddress));
+        return Opens(WindowsSecurityAddress);
     };
 
     internal static Func<bool>? TestOpenWindowsSecurity { get; set; }
 
     /// <summary>Check again leads after this, and the line says where to allow the program.</summary>
-    private void OpenSecurityPressed() => _ = OpenAsync(() => OpenWindowsSecurity(), SecurityNotOpened, opened: () =>
+    private async Task OpenSecurityPressedAsync()
     {
+        if (!await OpenedAsync(WindowsSecurityAddress, OpenWindowsSecurity, SecurityNotOpened, () => _status.IsProgramBlocked)) { return; }
+        if (!_status.NoteSecurityOpened()) { return; }   // open already, or no longer blocked
         _securityOpened = Clock();
-        if (_status.NoteSecurityOpened() && _shown is { Reading: null } && !_asking) { ApplyView(_status.Show(null, Clock())); }
-    });
+        if (_shown is { Reading: null } && !_asking && !_acting) { ApplyView(_status.Show(null, Clock())); }
+    }
 
     private DateTimeOffset _securityOpened = DateTimeOffset.MinValue;
 
@@ -196,8 +205,6 @@ public partial class MainWindow
     internal static readonly TimeSpan SecondPress = TimeSpan.FromMilliseconds(500);
 
     internal const string SecurityNotOpened = "Windows Security did not open. Try again.";
-
-    internal const string FirewallSettingsNotOpened = "Firewall settings did not open. Try again.";
 
     internal const string WindowsSettingsNotOpened = "Windows Settings did not open. Try again.";
 
@@ -266,7 +273,7 @@ public partial class MainWindow
     /// full what to do; a test counts them.
     /// </summary>
     internal static IEnumerable<string> AllNotes =>
-        Enum.GetValues<ControlResult>().SelectMany(r => Enum.GetValues<ControlAction>().Select(a => SnowflakeServiceControl.Sentence(r, a))).Where(s => s.Length > 0).Distinct().Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, SecurityNotOpened, FirewallSettingsNotOpened, WindowsSettingsNotOpened, DownloadPageNotOpened, ElevatedProgressModel.NothingChangedLine, ElevatedProgressModel.PartDoneLine]);
+        Enum.GetValues<ControlResult>().SelectMany(r => Enum.GetValues<ControlAction>().Select(a => SnowflakeServiceControl.Sentence(r, a))).Where(s => s.Length > 0).Distinct().Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, SecurityNotOpened, WindowsSettingsNotOpened, DownloadPageNotOpened, ElevatedProgressModel.NothingChangedLine, ElevatedProgressModel.PartDoneLine]);
 
     /// <summary>A start that Windows took, noted from outside a press.</summary>
     internal void NoteStartAccepted(DateTimeOffset at)

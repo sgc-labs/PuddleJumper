@@ -124,7 +124,7 @@ public sealed class TrayModelTests
         // the window has no Settings button yet either: nothing is known about whether anything is set up
         TrayModel m = TrayModel.Of(SnowflakeSummary.Looking, ControlAction.None);
         Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.Exit], m.Menu.Select(i => i.Command).ToArray());
-        Assert.Equal(("Puddle Jumper - Checking", "Checking…"), (m.Tooltip, m.State));
+        Assert.Equal("Puddle Jumper - Checking", m.Tooltip);
         Assert.Null(m.Level);   // no badge: the paused ring would say it is paused
     }
 
@@ -197,7 +197,7 @@ public sealed class TrayModelTests
         {
             TrayModel m = TrayModel.Of(s, ControlAction.None);
             Assert.Equal("Puddle Jumper - " + m.State.TrimEnd('…'), m.Tooltip);
-            Assert.Equal(s.Headline, m.State);
+            Assert.Equal(s.Headline, m.State);   // word for word as in the window, "Checking…" with its ellipsis
             Assert.DoesNotContain(". ", m.State, StringComparison.Ordinal);
         }
     }

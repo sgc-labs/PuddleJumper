@@ -65,6 +65,33 @@ public sealed class SnowflakeTotalsTests
         Assert.Equal(whole[..carried.Length], carried);
     }
 
+    /// <summary>With no content the sharing program finds the month damaged, so a data limit does not start again unsaid.</summary>
+    [Theory]
+    [InlineData("folder")]
+    [InlineData("second name")]
+    public void AMonthThatIsThereAndCannotBeReadIsCarriedOverWithNoContent(string what)
+    {
+        using TestFolder temp = new();
+        string data = Directory.CreateDirectory(temp.Combine(ProxyStop.DataFolder)).FullName;
+        foreach (string name in new[] { "state.json", "past-days.json" })
+        {
+            string path = Path.Join(data, name);
+            if (what == "folder") { _ = Directory.CreateDirectory(path); }
+            else
+            {
+                File.WriteAllBytes(path, Month);
+                Host.MakeHardLink(Path.Join(data, "second " + name), path);
+            }
+        }
+        ProxyTotalsFiles totals = new() { OpenToRead = root => SafeFs.OpenRoot(root, directory: true) };
+        KeyValuePair<string, byte[]> found = Assert.Single(totals.Read(temp.Path));
+        Assert.Equal("state.json", found.Key);
+        Assert.Empty(found.Value);
+        Dictionary<string, byte[]> carried = new() { [found.Key] = found.Value };
+        KeptSharing kept = KeptSharing.Nothing(limitLost: false) with { Totals = carried };
+        Assert.Empty(KeptSharing.From(kept.ToBytes())!.Totals["state.json"]);
+    }
+
     /// <summary>A held marker says nothing about whose the folder is; one that is gone, or that others could write, is none.</summary>
     [Fact]
     public void AMarkerThatIsHeldIsAnErrorAndOneThatIsGoneIsNone()

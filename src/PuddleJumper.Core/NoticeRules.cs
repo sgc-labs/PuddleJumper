@@ -28,6 +28,9 @@ public enum NoticeAction
     /// <summary>Puts the notice after an update away.</summary>
     Hide,
 
+    /// <summary>Puts the sharing program that comes with this version in the place of an earlier one.</summary>
+    UpdateSharing,
+
     /// <summary>
     /// The first link of the app's update of itself: the library's <see cref="UpdateNotice"/> says what it does at each step.
     /// </summary>
@@ -91,19 +94,23 @@ public static class NoticeRules
     /// <summary>What a screen reader says after the button while a rule blocks sharing.</summary>
     public const string RulesHelp = "Opens Windows Security. The rule is in Advanced settings.";
 
+    /// <summary>What a screen reader says after a button whose press goes to Windows' permission question.</summary>
+    public const string AsksWindows = "Windows asks for your permission.";
+
     /// <summary>The button while this PC is offline.</summary>
     public const string OpenNetworkLabel = "Open network settings";
 
     /// <summary>The button while an antivirus stops the sharing program.</summary>
     public const string OpenSecurityLabel = "Open Windows Security";
 
-    /// <summary>The button for a page of Windows', or null for <see cref="NoticeAction.None"/> and for what is not such a page.</summary>
+    /// <summary>The button that puts something on this PC right, or null for what does not.</summary>
     public static NoticeButton? PcButton(NoticeAction action) => action switch
     {
         NoticeAction.FirewallSettings => new(ElevatedFix.FirewallSettings.ButtonText, string.Empty, ElevatedFix.FirewallSettings.HelpText, action),
         NoticeAction.FirewallRules => new(ElevatedFix.FirewallSettings.ButtonText, string.Empty, RulesHelp, action),
         NoticeAction.NetworkSettings => new(OpenNetworkLabel, string.Empty, "Opens Windows Settings.", action),
         NoticeAction.WindowsSecurity => new(OpenSecurityLabel, string.Empty, string.Empty, action),
+        NoticeAction.UpdateSharing => new("Update sharing", string.Empty, AsksWindows, action),
         _ => null,
     };
 
@@ -133,18 +140,24 @@ public static class NoticeRules
         return new("Updated to " + version.Text + ".", added ? new("What's new", about, string.Empty, NoticeAction.WhatsNew) : null, new("Hide", about, string.Empty, NoticeAction.Hide)) { CanWait = true };
     }
 
+    /// <summary>Sharing goes on with an earlier version's program, which an update could not replace.</summary>
+    public static StripNotice EarlierProgram { get; } =
+        new("Sharing is not up to date.", PcButton(NoticeAction.UpdateSharing)) { CanWait = true };
+
     /// <summary>
     /// What to say. The fix is the state's own. The notice is the first that is true of: an update the person started; Windows Firewall
-    /// off, with a button to turn it on; a new version; the note after an update; and Windows Firewall off with nothing to press, which can
-    /// be true for good where another maker's firewall is used, and would keep the others away. All but the first wait while the state is
-    /// not known yet or something is wrong with sharing itself.
+    /// off, with a button to turn it on; a new version; an earlier sharing program; the note after an update; and Windows Firewall off with
+    /// nothing to press, which can be true for good where another maker's firewall is used, and would keep the others away. All but the
+    /// first wait while the state is not known yet or something is wrong with sharing itself.
     /// </summary>
     /// <param name="summary">The state as the window shows it, with what is known of the PC in it (<see cref="PcNotices.Apply"/>).</param>
     /// <param name="update">What there is to say of a new version or of its download, or null: also for a version that Later put away. The
     /// person started it when it cannot wait.</param>
     /// <param name="updated">The note of the first start after an update (<see cref="Updated"/>), until the person puts it away; null
     /// otherwise.</param>
-    public static WindowNotices Pick(SnowflakeSummary summary, StripNotice? update, StripNotice? updated)
+    /// <param name="earlierProgram">Whether sharing runs with an earlier version's program
+    /// (<see cref="ProxyStatus.RunsEarlierProgram"/>).</param>
+    public static WindowNotices Pick(SnowflakeSummary summary, StripNotice? update, StripNotice? updated, bool earlierProgram = false)
     {
         ArgumentNullException.ThrowIfNull(summary);
         StateFix? fix = summary.Fix is { } page ? new(summary.Headline, summary.Line, PcButton(page)) : null;
@@ -153,7 +166,7 @@ public static class NoticeRules
             update is { CanWait: false } ? update
             : fix is not null || summary.IsLooking || summary.Level == SummaryLevel.Problem ? null
             : firewall is { First: not null } ? firewall
-            : update ?? updated ?? firewall;
+            : update ?? (earlierProgram ? EarlierProgram : updated ?? firewall);
         return new(fix, shown, update is null || shown == update ? string.Empty : update.Waiting);
     }
 

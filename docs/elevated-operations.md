@@ -3,7 +3,7 @@
 
 # What Puddle Jumper does with administrator rights
 
-The app itself never has them. Its helper does, for one job at a time. How the two talk, who checks whom and what is still open is in the shared library's page, `lib/sgc-shared/docs/elevated-helper.md`. This page is about the jobs, which are in `PuddleJumper.Core`.
+The app itself does not need them; a copy started with them tries to start again without ([The app at start](packaging-puddle-jumper.md#the-app-at-start)). Its helper has them, for one job at a time. How the two talk, who checks whom and what is still open is in the shared library's page, `lib/sgc-shared/docs/elevated-helper.md`. This page is about the jobs, which are in `PuddleJumper.Core`.
 
 Puddle Jumper's helper has two ways in without the app at the other end, `--remove-for-uninstall` and `--ready-for-install`. Only Windows Installer uses them. Everything else comes from a button and Windows' own prompt.
 
@@ -30,14 +30,14 @@ Each has its checks first. A check that refuses changes nothing. A request with 
 Left alone for want of proof: a service from before 0.9.1, or from one cut short between making the service and writing the value, whose folder is gone; and a folder with files but no `sgc-setup.txt`.
 
 ## Setting up, and putting right
-Two things may start it: the installer, once an install or an update has succeeded, and a person who presses **Start sharing** when something must be put right and says yes to Windows' prompt. The app never starts it by itself. The reasons are in [`packaging-puddle-jumper.md`](packaging-puddle-jumper.md), "An upgrade and the sharing program".
+Two things may start it: the installer, once an install or an update has succeeded, and a person who presses **Start sharing** when something must be put right, or **Update sharing**, and says yes to Windows' prompt. The app never starts it by itself. The reasons are in [`packaging-puddle-jumper.md`](packaging-puddle-jumper.md), "An upgrade and the sharing program".
 
 It looks at the PC and does the one thing that fits:
 
 | What it finds | What it does |
 |---|---|
 | No service | Sets sharing up with the starting settings and leaves it stopped. A folder of ours left from before is cleared first; its settings, speed limit and totals are kept when they can be read |
-| A service of ours whose folder is gone or empty, or whose making was cut short | Takes it away and sets sharing up again |
+| A service of ours whose folder is gone or empty, whose making was cut short, or whose data folder holds something the sharing program does not leave there | Takes it away and sets sharing up again |
 | Settings that are gone or cannot be understood | Writes them again with what could be read. Only behind **Start sharing**, never from the installer. When a data limit may have been lost, sharing then waits for the person |
 | A service and a folder of ours | Puts the pinned program in place if another is there, sets the permissions this version uses, and adds a missing home network rule. Sharing that was on stays on, and sharing that was stopped stays stopped |
 | Anything not proved ours | Refuses |

@@ -63,8 +63,7 @@ public partial class AboutWindow : Window
     public AboutWindow() : this(new ReleaseNews()) { }
 
     /// <param name="news">Shared with the main window and the tray.</param>
-    internal AboutWindow(ReleaseNews news) : this(AsThePerson.Start, AppContext.BaseDirectory, PuddleJumperMark.PrefersStill, news) =>
-        Away = Task.Run;   // Windows can take seconds to open a page
+    internal AboutWindow(ReleaseNews news) : this(AsThePerson.Start, AppContext.BaseDirectory, PuddleJumperMark.PrefersStill, news) { }
 
     /// <param name="start">Opens a file or address: <see cref="AsThePerson.Start"/> outside the tests, so never with administrator
     /// rights.</param>
@@ -92,7 +91,8 @@ public partial class AboutWindow : Window
             closing.Dispose();
         };
         _updateChanged = (_, _) => ShowNewer();
-        UpdateNotice notice = new(News.Update, OpenDownloadPage);   // before the window's own handler, which reads its words
+        // only its words and Cancel are used: the page has its own button here
+        UpdateNotice notice = new(News.Update, () => Task.FromResult(true));   // before the window's own handler, which reads its words
         (_notice, _noticeDone) = (notice, notice.Dispose);
         News.Update.Changed += _updateChanged;
         ShowNewer();   // one found before the window was made
@@ -272,23 +272,17 @@ public partial class AboutWindow : Window
 
     private static ProcessStartInfo Page(string address) => new(address) { UseShellExecute = true };
 
-    private Task OpenPageAsync(string address) => OpenAsync(Page(address), address);
+    internal PageOpener Pages { get; } = new();
 
-    /// <summary>Runs a start off the window's thread; at once in a window that is given its start.</summary>
-    internal Func<Func<bool>, Task<bool>> Away { get; init; } = opens => Task.FromResult(opens());
+    private void OpenPage(string address) => _ = OpenAsync(Page(address), address);
 
-    private bool _opening;
-
-    /// <summary>One at a time. A file that does not open has its page tried too, so what is said of the page is true.</summary>
+    /// <summary>A file that does not open has its page tried too, so what is said of the page is true.</summary>
     private async Task OpenAsync(ProcessStartInfo info, string online)
     {
-        if (_opening) { return; }
-        _opening = true;
-        bool opened;
-        try { opened = await Away(() => Opens(info) || (info.FileName != online && Opens(Page(online)))); }
-        finally { _opening = false; }
-        if (_closing.IsCancellationRequested) { return; }
-        if (opened) { ShowResult(null); return; }
+        int shown = _resultsShown;
+        bool? opened = await Pages.OpenAsync(online, () => Opens(info) || (info.FileName != online && Opens(Page(online))));
+        if (opened is null || _closing.IsCancellationRequested || shown != _resultsShown) { return; }   // something newer is on show
+        if (opened == true) { ShowResult(null); return; }
         ShowResult(AProblem);   // shown before it is said: a screen reader does not see a hidden line
         // on its own line an address does not break after its slashes
         LiveRegion.Say(AProblem, DidNotOpenText + "\n" + online, always: true);
@@ -308,9 +302,12 @@ public partial class AboutWindow : Window
     /// <summary>With the address on a line of its own under it.</summary>
     internal const string DidNotOpenText = "The page did not open. Try again, or go to";
 
+    private int _resultsShown;
+
     /// <summary>In the place of the line under the two buttons for getting help; null brings that line back.</summary>
     private void ShowResult(FrameworkElement? result)
     {
+        if (result is not null) { _resultsShown++; }
         AReportState.Visibility = result == AReportState ? Visibility.Visible : Visibility.Collapsed;
         AProblemRow.Visibility = AProblem.Visibility = result == AProblem ? Visibility.Visible : Visibility.Collapsed;
         AReportAbout.Visibility = result is null ? Visibility.Visible : Visibility.Collapsed;
@@ -450,15 +447,17 @@ public partial class AboutWindow : Window
     /// <summary>For a copy whose own version was withdrawn, when nothing newer is out.</summary>
     internal const string WithdrawnText = "This version was withdrawn.";
 
-    internal void OnLicence(object sender, RoutedEventArgs e) => _ = OpenAsync(StartFor(_programDir, "LICENSE", LicenceOnline), LicenceOnline);
+    internal void OnLicence(object sender, RoutedEventArgs e) =>
+        _ = OpenAsync(StartFor(_programDir, "LICENSE", LicenceOnline), LicenceOnline);
 
-    internal void OnSource(object sender, RoutedEventArgs e) => _ = OpenPageAsync(SourceOnline);
+    internal void OnSource(object sender, RoutedEventArgs e) => OpenPage(SourceOnline);
 
-    internal void OnReportProblem(object sender, RoutedEventArgs e) => _ = OpenPageAsync(ReportOnline);
+    internal void OnReportProblem(object sender, RoutedEventArgs e) => OpenPage(ReportOnline);
 
-    internal void OnAllChanges(object sender, RoutedEventArgs e) => _ = OpenPageAsync(ChangesOnline);
+    internal void OnAllChanges(object sender, RoutedEventArgs e) => OpenPage(ChangesOnline);
 
-    internal void OnLegalFaq(object sender, RoutedEventArgs e) => _ = OpenPageAsync(SafetyAnswers.LegalFaq);
+    internal void OnLegalFaq(object sender, RoutedEventArgs e) => OpenPage(SafetyAnswers.LegalFaq);
 
-    internal void OnNotices(object sender, RoutedEventArgs e) => _ = OpenAsync(StartFor(_programDir, "THIRD-PARTY-NOTICES.md", NoticesOnline), NoticesOnline);
+    internal void OnNotices(object sender, RoutedEventArgs e) =>
+        _ = OpenAsync(StartFor(_programDir, "THIRD-PARTY-NOTICES.md", NoticesOnline), NoticesOnline);
 }

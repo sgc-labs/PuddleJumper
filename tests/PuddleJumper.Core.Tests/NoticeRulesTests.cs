@@ -79,6 +79,10 @@ public sealed class NoticeRulesTests
         Assert.Equal(updated with { First = null }, NoticeRules.Updated(Running, added: false));   // nothing to read about: only the way out
         Assert.Equal((FirewallText, FirewallButton, null), (wall.Text, wall.First, wall.Second));   // it stays for as long as it is true
         Assert.Equal((FirewallText, null, null), (bare.Text, bare.First, bare.Second));
+        StripNotice earlier = NoticeRules.EarlierProgram;
+        Assert.Equal(("Sharing is not up to date.", null, true), (earlier.Text, earlier.Second, earlier.CanWait));
+        NoticeButton button = new("Update sharing", string.Empty, "Windows asks for your permission.", NoticeAction.UpdateSharing);
+        Assert.Equal(button, earlier.First);
     }
 
     /// <summary>An update says the library's words, with nothing of them changed or left out; its two links are told apart by what they do.</summary>
@@ -154,8 +158,11 @@ public sealed class NoticeRulesTests
             string? without = note is null ? alone : updated;
             WindowNotices plain = NoticeRules.Pick(summary, null, note);
             Assert.Equal((fix, without, string.Empty), (plain.Fix is not null, plain.Notice?.Text, plain.Waiting));
+            string? shown = NoticeRules.Pick(summary, null, note, earlierProgram: true).Notice?.Text;
+            Assert.Equal(offerShown ? NoticeRules.EarlierProgram.Text : alone, shown);
             foreach (StripNotice offer in Offers())
             {
+                Assert.Equal(NoticeRules.Pick(summary, offer, note), NoticeRules.Pick(summary, offer, note, earlierProgram: true));
                 WindowNotices said = NoticeRules.Pick(summary, offer, note);
                 Assert.Equal(plain.Fix, said.Fix);
                 Assert.Equal(offerShown ? offer.Text : alone, said.Notice?.Text);
