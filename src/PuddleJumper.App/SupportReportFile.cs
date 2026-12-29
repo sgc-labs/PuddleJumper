@@ -28,10 +28,8 @@ internal static class SupportReportFile
     /// </summary>
     internal const string Saved = "Saved. It says what was done and when, and how sharing has run. It has no folders, account or computer names, or addresses.";
 
-    /// <summary>Said when the file could not be written where the person chose.</summary>
     internal const string NotSaved = "The log file could not be saved there. Try another folder.";
 
-    /// <summary>The name offered in the save box.</summary>
     internal const string SuggestedName = "Puddle Jumper log file.txt";
 
     /// <summary>
@@ -40,7 +38,6 @@ internal static class SupportReportFile
     /// </summary>
     internal static string? StartFolder(string documents) => string.IsNullOrWhiteSpace(documents) ? null : documents;
 
-    /// <summary>The app's name as the report prints it.</summary>
     internal const string AppName = "Puddle Jumper";
 
     /// <summary>
@@ -53,8 +50,7 @@ internal static class SupportReportFile
     /// install. Null only when the helper has nothing to report and logs are turned off.
     /// </summary>
     /// <param name="logsOff">Whether logs are turned off in Settings; asked only when the helper has nothing to report.</param>
-    /// <param name="check">Folder trust check; tests may replace it.</param>
-    /// <param name="sharing">Builds the sharing program's part; tests may replace it.</param>
+    /// <param name="check">Whether the log's folder can be trusted.</param>
     internal static string? Make(string helperFolder, string version, DateTime nowUtc, Func<bool> logsOff, Func<string, string?>? check = null, Func<string>? sharing = null)
     {
         string? helper = SupportReport.Build(SupportLogStore.ReadFrom(helperFolder, check), AppName, version, nowUtc);
@@ -66,7 +62,7 @@ internal static class SupportReportFile
     private static string WithoutHelper(string version, DateTime nowUtc) =>
         $"Log file from {AppName}, version {version}\r\nMade {nowUtc.ToString("d MMM yyyy HH:mm", CultureInfo.InvariantCulture)} UTC\r\n\r\n{NoHelperLog}\r\n";
 
-    /// <summary>Writes the report as plain text (ASCII, so any editor opens it); the sentence to show the person.</summary>
+    /// <returns>The sentence to show the person.</returns>
     internal static string Write(string path, string report)
     {
         try

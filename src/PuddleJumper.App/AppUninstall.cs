@@ -10,7 +10,6 @@ namespace PuddleJumper.App;
 /// <summary>How Puddle Jumper will take itself off this PC.</summary>
 internal enum UninstallKind
 {
-    /// <summary>The app's own setup program, as Windows keeps it, is asked to uninstall.</summary>
     Package,
 
     /// <summary>
@@ -25,16 +24,13 @@ internal enum UninstallKind
 /// </summary>
 internal sealed record AppUninstallPlan(UninstallKind Kind, string? SetupPath);
 
-/// <summary>What starting the removal of the app came to.</summary>
 internal enum UninstallStart
 {
-    /// <summary>Windows Installer was started for the app's package; it carries on after this program ends.</summary>
+    /// <summary>The setup program carries on after this program ends.</summary>
     Started,
 
-    /// <summary>Windows' Installed apps page was opened; the person presses Uninstall there.</summary>
     OpenedInstalledApps,
 
-    /// <summary>Nothing could be started.</summary>
     Failed,
 }
 
@@ -59,13 +55,10 @@ internal static partial class AppUninstall
     /// <summary>Windows' own page for removing apps (Installed apps on Windows 11, Apps and features on Windows 10).</summary>
     internal const string InstalledAppsAddress = "ms-settings:appsfeatures";
 
-    /// <summary>The label of the button that goes ahead.</summary>
     internal const string YesLabel = "Remove Puddle Jumper";
 
-    /// <summary>The label of the button that changes nothing.</summary>
     internal const string NoLabel = "Keep it";
 
-    /// <summary>The button that opens Windows' list of installed apps (<see cref="InstalledAppsAddress"/>).</summary>
     internal const string OpenInstalledAppsLabel = "Open installed apps";
 
     /// <summary>
@@ -75,17 +68,11 @@ internal static partial class AppUninstall
     internal static readonly UninstallNotice PressUninstall = new("One more step",
         "Find Puddle Jumper in Windows' list of installed apps, then uninstall it there.", null);
 
-    /// <summary>
-    /// What the person is told when the setup program's removal could not be started, with the button that opens Windows' list of installed
-    /// apps.
-    /// </summary>
+    /// <summary>The setup program could not be started.</summary>
     internal static readonly UninstallNotice CouldNotStart = new("Puddle Jumper was not removed",
         "Nothing was changed. Uninstall it from Windows' list of installed apps.", OpenInstalledAppsLabel);
 
-    /// <summary>
-    /// What the person is told when Windows' list of installed apps itself did not open: no button, so the line names the way there by
-    /// Start's search.
-    /// </summary>
+    /// <summary>Windows' list itself did not open: no button would help, so the line names the way there by Start's search.</summary>
     internal static readonly UninstallNotice ListDidNotOpen = new("Puddle Jumper was not removed",
         "Search Start for Add or remove programs, then uninstall it there.", null);
 
@@ -100,11 +87,7 @@ internal static partial class AppUninstall
         Plan(AppContext.BaseDirectory, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), SetupRegistrations.CachedSetups,
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), File.Exists);
 
-    /// <summary>
-    /// The plan for a copy running from <paramref name="appDir"/>. <paramref name="cachedSetups"/> gives the setup programs Windows keeps
-    /// for the entries with an upgrade code, <paramref name="programData"/> is the ProgramData folder, and <paramref name="exists"/> says
-    /// whether a file is there.
-    /// </summary>
+    /// <param name="cachedSetups">The setup programs Windows keeps for the entries with this upgrade code.</param>
     internal static AppUninstallPlan? Plan(string appDir, string programFiles, Func<string, IReadOnlyList<string>> cachedSetups, string programData, Func<string, bool> exists)
     {
         ArgumentNullException.ThrowIfNull(cachedSetups);
@@ -138,9 +121,6 @@ internal static partial class AppUninstall
         return full[cache.Length..].Split(Path.DirectorySeparatorChar) is [{ Length: > 0 }, { Length: > 4 }];
     }
 
-    /// <summary>
-    /// True when <paramref name="appDir"/> is the folder the installer puts the app in (<c>Program Files\PuddleJumper\current</c>).
-    /// </summary>
     internal static bool IsInstalledCopy(string appDir, string programFiles)
     {
         if (string.IsNullOrEmpty(appDir) || string.IsNullOrEmpty(programFiles) || !Path.IsPathFullyQualified(appDir) || !Path.IsPathFullyQualified(programFiles)) { return false; }
@@ -167,9 +147,6 @@ internal static partial class AppUninstall
         };
     }
 
-    /// <summary>
-    /// Starts what the plan says. <paramref name="start"/> is <see cref="Process.Start(ProcessStartInfo)"/> outside the tests.
-    /// </summary>
     internal static UninstallStart Start(AppUninstallPlan plan, string programData, Func<ProcessStartInfo, Process?> start)
     {
         ArgumentNullException.ThrowIfNull(plan);
@@ -190,7 +167,6 @@ internal static partial class AppUninstall
         }
     }
 
-    /// <summary>Reads Windows' list of installed apps for the setup's own entries.</summary>
     private static class SetupRegistrations
     {
         private const string Uninstall = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";

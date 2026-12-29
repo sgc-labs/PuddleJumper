@@ -37,7 +37,7 @@ internal interface IMainWindowHost : IShellWindow
 /// </summary>
 internal static class PjShell
 {
-    /// <summary>What the person is told the first time the window is closed to the tray.</summary>
+    /// <summary>Said the first time the window is closed to the tray.</summary>
     internal const string ClosedToTrayNote = "Still here, by the clock or under the little arrow.";
 
     /// <summary>
@@ -46,14 +46,11 @@ internal static class PjShell
     /// </summary>
     internal const string OneCopyName = "SGCLabs.PuddleJumper";
 
-    /// <summary>Builds the shell's parts. createTray makes the tray icon from its menu's entries.</summary>
     /// <param name="acquireSingleInstance">Takes the one-copy lock; returns null when another copy has it. Its callbacks show the window (a
     /// second copy asked) and close the app as Close in the tray menu does (the setup asked, just before it replaces or removes the
     /// program).</param>
-    /// <param name="createWindow">Makes the main window without showing it.</param>
     /// <param name="watchLook">Calls back when Windows' theme, high contrast or scaling may have changed.</param>
     /// <param name="refreshStartup">If start-with-Windows is on, points it at this program.</param>
-    /// <param name="shutdown">Ends the app.</param>
     internal static ShellParts<IMainWindowHost> Parts(
         Func<Action, Action, IDisposable?> acquireSingleInstance,
         Func<IMainWindowHost> createWindow,
@@ -63,8 +60,6 @@ internal static class PjShell
         Action shutdown) =>
         new(acquireSingleInstance, createWindow, shell => createTray(TrayActionsFor(shell)), watchLook, refreshStartup, shutdown, ClosedToTrayNote);
 
-    /// <summary>The tray menu's entries: each reaches the window through the shell, the window first and then what opens over it.</summary>
-    /// <param name="shell">The shell.</param>
     internal static TrayActions TrayActionsFor(AppShell<IMainWindowHost> shell)
     {
         ArgumentNullException.ThrowIfNull(shell);
@@ -85,7 +80,6 @@ internal sealed class MainWindowHost : IMainWindowHost
 {
     private readonly MainWindow _window;
 
-    /// <summary>Wraps the window and forwards its closing.</summary>
     internal MainWindowHost(MainWindow window)
     {
         _window = window;

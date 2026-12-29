@@ -18,8 +18,6 @@ internal sealed class MainNotice : INotice, IDisposable
     private StripNotice? _shown;
     private bool _earlierProgram, _updatingSharing;
 
-    /// <summary>Starts following the app's update.</summary>
-    /// <param name="news">The app's news: the update, and whether this is the first start after one.</param>
     /// <param name="openPage">Opens the download page. False when it did not open.</param>
     /// <param name="does">Does what a link asks for that is not the update's own.</param>
     internal MainNotice(ReleaseNews news, Func<Task<bool>> openPage, Action<NoticeAction> does)
@@ -41,10 +39,8 @@ internal sealed class MainNotice : INotice, IDisposable
     /// <summary>What there is to say of a new version while the strip does not say it, for Learn more; empty otherwise.</summary>
     internal string Waiting { get; private set; } = string.Empty;
 
-    /// <summary>Whether the note after an update is the one on show.</summary>
     internal bool IsUpdatedNote => _shown?.Second?.Does == NoticeAction.Hide;
 
-    /// <summary>Whether a link on show does this.</summary>
     internal bool Offers(NoticeAction action) => _shown?.First?.Does == action || _shown?.Second?.Does == action;
 
     /// <summary>The state the window shows now, and whether sharing runs with an earlier version's program.</summary>
@@ -61,7 +57,6 @@ internal sealed class MainNotice : INotice, IDisposable
         Look();
     }
 
-    /// <summary>Looks again at what there is to say.</summary>
     internal void Look()
     {
         StripNotice? updated = _news.UpdatedNoteWanted && _news.Updated is { } now ? NoticeRules.Updated(now, added: _news.Added is not null) : null;

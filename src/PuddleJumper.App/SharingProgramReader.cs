@@ -10,7 +10,6 @@ namespace PuddleJumper.App;
 /// </summary>
 internal static class SharingProgramReader
 {
-    /// <summary>What a window reads instead of the PC; null in the app.</summary>
     internal static Func<CancellationToken, Task<SharingProgramState>>? TestReader { get; set; }
 
     /// <summary>How many times the real PC was read; a test asserts it stays 0 (<see cref="RealPcSeam.SharingProgram"/>).</summary>

@@ -13,7 +13,6 @@ public sealed class SnowflakeSettingsForm
     private readonly SnowflakeSettings _original;
     private int _originalSpeed;
 
-    /// <summary>The form for the settings now in use.</summary>
     public SnowflakeSettingsForm(SnowflakeSettings original, int speedMbit = 0)
     {
         ArgumentNullException.ThrowIfNull(original);
@@ -39,19 +38,15 @@ public sealed class SnowflakeSettingsForm
         SpeedMbit = _originalSpeed > 0 ? _originalSpeed : 10;
     }
 
-    /// <summary>Whether the number of people at once is limited (off means no limit).</summary>
     public bool LimitPeople { get; set; }
 
-    /// <summary>How many people may use the proxy at once, from 1 to 200 (when limited).</summary>
     public int People { get; set; }
 
-    /// <summary>Whether a monthly amount of data is the most it may use.</summary>
     public bool LimitMonth { get; set; }
 
-    /// <summary>The monthly amount, in GB (when limited).</summary>
     public int MonthGB { get; set; }
 
-    /// <summary>The day of the month the allowance starts again, from 1 to 28.</summary>
+    /// <summary>The day the allowance starts again: from 1 to 28, which every month has.</summary>
     public int MonthStartsOnDay { get; set; }
 
     /// <summary>
@@ -73,22 +68,21 @@ public sealed class SnowflakeSettingsForm
             : string.Create(System.Globalization.CultureInfo.CurrentCulture, $"about {Math.Max(1, (long)Math.Round(kb / 1000.0))} MB a day");
     }
 
-    /// <summary>Whether the most it may use for people, both ways together, is limited (off means no limit).</summary>
+    /// <summary>Counts both ways together.</summary>
     public bool LimitSpeed { get; set; }
 
-    /// <summary>The most it may use for people, both ways together, in megabits a second, from 1 to 10000 (when limited).</summary>
+    /// <summary>In megabits a second, both ways together.</summary>
     public int SpeedMbit { get; set; }
 
-    /// <summary>Whether it pauses while the PC runs on battery.</summary>
     public bool PauseOnBattery { get; set; }
 
-    /// <summary>Whether it pauses while Windows reports the connection as metered.</summary>
+    /// <summary>Metered as Windows reports it.</summary>
     public bool PauseOnMetered { get; set; }
 
-    /// <summary>Whether the proxy's log, crash log and the helper's support log are kept. On unless the person turns it off.</summary>
+    /// <summary>The proxy's log, its crash log and the helper's support log.</summary>
     public bool KeepLogs { get; set; }
 
-    /// <summary>True when the logs kept so far are to be deleted with this save (only ever while <see cref="KeepLogs"/> is off).</summary>
+    /// <summary>Counts only while <see cref="KeepLogs"/> is off.</summary>
     public bool DeleteKept { get; set; }
 
     /// <summary>True when this save turns logs off where they are on now: the moment to offer to delete what is kept.</summary>
@@ -115,18 +109,13 @@ public sealed class SnowflakeSettingsForm
     /// </summary>
     public bool SendsSpeed { get; set; } = true;
 
-    /// <summary>
-    /// What is wrong with the number of people, or null. A number behind a switch that is off is never a problem, here and below.
-    /// </summary>
+    /// <summary>Null when nothing is wrong. A number behind a switch that is off is never a problem, here and below.</summary>
     public string? PeopleProblem => LimitPeople && People is < 1 or > 200 ? "Type a number from 1 to 200." : null;
 
-    /// <summary>What is wrong with the monthly amount, or null.</summary>
     public string? MonthProblem => LimitMonth && MonthGB is < 1 or > 999999 ? "Type a number from 1 to 999999." : null;
 
-    /// <summary>What is wrong with the day the month starts on, or null.</summary>
     public string? DayProblem => LimitMonth && MonthStartsOnDay is < 1 or > 28 ? "Type a day from 1 to 28." : null;
 
-    /// <summary>What is wrong with the speed limit, or null.</summary>
     public string? SpeedProblem => LimitSpeed && SpeedMbit is < 1 or > SnowflakeProxy.MaxMbit ? "Type a number from 1 to 10000." : null;
 
     /// <summary>The first thing that is wrong with the choices, or null when they can be saved.</summary>
@@ -170,10 +159,9 @@ public sealed class SnowflakeSettingsForm
         int gb = LimitMonth ? MonthGB : 0;
         if (capacity != _original.Capacity) { changes["capacity"] = JsonSerializer.SerializeToElement(capacity); }
         if (gb != _original.CapGB) { changes["capGB"] = JsonSerializer.SerializeToElement(gb); }
-        // with the monthly limit off its box is greyed out: what is in it is not a choice
+        // with the monthly limit off the boxes for the day and the spread are greyed out: what is in them is not a choice
         int day = LimitMonth ? MonthStartsOnDay : _original.CapDay;
         if (day != _original.CapDay) { changes["capDay"] = JsonSerializer.SerializeToElement(day); }
-        // like the day: with the limit off its box is greyed out, so it is not a choice
         bool spread = LimitMonth ? SpreadMonth : _original.CapSpread;
         if (spread != _original.CapSpread) { changes["capSpread"] = JsonSerializer.SerializeToElement(spread); }
         if (PauseOnBattery != _original.PauseOnBattery) { changes["pauseOnBattery"] = JsonSerializer.SerializeToElement(PauseOnBattery); }

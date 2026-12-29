@@ -16,13 +16,10 @@ internal static class TrayIconImage
 {
     private static readonly Lazy<TrayMarkSet> Set = new(Load);
 
-    /// <summary>The pixel maps and their colours, read once from the program itself.</summary>
     internal static TrayMarkSet Marks => Set.Value;
 
-    /// <summary>The colour of the badge's mark for a level.</summary>
     internal static Color DotColour(SummaryLevel level) => TrayIconPainter.DotColour(level);
 
-    /// <summary>The icon with the badge for a level, as a frozen picture of the look's size.</summary>
     internal static BitmapSource Render(SummaryLevel level, TrayLook look) => TrayIconPainter.Render(Marks, level, look);
 
     /// <summary>

@@ -21,7 +21,6 @@
         <shell:ScrolledBand x:Name="ABehind" Grid.Row="0" Fill="{DynamicResource Brand.Header}" />
         <ScrollViewer x:Name="AScroll" Style="{DynamicResource Brand.Style.ScrollViewer}" shell:ScrollAccess.BarOver="True" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <StackPanel>
-                <!-- The mark moves (PuddleJumperMark) unless Windows asks for stillness. -->
                 <d:BrandHeader x:Name="ABanner" Style="{DynamicResource Brand.Style.Banner}" Title="Puddle Jumper">
                     <d:BrandHeader.Mark>
                         <shell:MarkView x:Name="AMark" Stretch="Uniform"
@@ -56,7 +55,6 @@
                             <!-- Only after a check that could not be made: the page has every version. -->
                             <Button x:Name="AOpenPage" Content="Open the download page" Style="{DynamicResource Brand.Style.Button.Link}" d:LinkSign.Kind="OpensOutside" HorizontalAlignment="Center" Margin="0,4,0,0" Click="OnOpenPage"
                                     AutomationProperties.HelpText="Opens in your browser." Visibility="Collapsed" />
-                            <!-- Only while it downloads. -->
                             <Button x:Name="ACancel" Style="{DynamicResource Brand.Style.Button.Header.Edged}" HorizontalAlignment="Center" Margin="0,8,0,0" Click="OnCancel" Visibility="Collapsed" />
                         </StackPanel>
                     </d:BrandHeader.Actions>

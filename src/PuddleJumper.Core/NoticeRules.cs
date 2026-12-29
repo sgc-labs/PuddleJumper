@@ -40,31 +40,24 @@ public enum NoticeAction
     UpdateSecond,
 }
 
-/// <summary>A notice's button.</summary>
-/// <param name="Label">Its words.</param>
 /// <param name="About">What it is about, for a screen reader, which can meet the button without its sentence; empty where the label says
 /// it.</param>
 /// <param name="Help">What the press does, where the label does not say it; empty otherwise.</param>
-/// <param name="Does">What the press does.</param>
 public sealed record NoticeButton(string Label, string About, string Help, NoticeAction Does)
 {
-    /// <summary>Whether it opens a page in the browser.</summary>
     public bool Outside { get; init; }
 }
 
 /// <summary>
 /// What the window itself says when sharing is stopped or hindered by something the person, or whoever looks after the PC, can put right.
 /// </summary>
-/// <param name="Headline">What is wrong.</param>
-/// <param name="Sentence">What it means, or what to do.</param>
 /// <param name="Button">Opens the place to put it right; null where this account cannot, or where the place is not known. Learn more then
 /// says who can.</param>
 public sealed record StateFix(string Headline, string Sentence, NoticeButton? Button);
 
 /// <summary>What the main window's one line for notices says: a sentence and at most two buttons.</summary>
-/// <param name="Text">The sentence.</param>
-/// <param name="First">What the notice asks for, or null.</param>
-/// <param name="Second">The way out, or null.</param>
+/// <param name="First">What the notice asks for.</param>
+/// <param name="Second">The way out.</param>
 public sealed record StripNotice(string Text, NoticeButton? First = null, NoticeButton? Second = null)
 {
     /// <summary>What a screen reader is told: the sentence without what changes all the time in it.</summary>
@@ -101,10 +94,8 @@ public static class NoticeRules
     /// <summary>What a screen reader says after a button whose press goes to Windows' permission question.</summary>
     public const string AsksWindows = "Windows asks for your permission.";
 
-    /// <summary>The button while this PC is offline.</summary>
     public const string OpenNetworkLabel = "Open network settings";
 
-    /// <summary>The button while an antivirus stops the sharing program.</summary>
     public const string OpenSecurityLabel = "Open Windows Security";
 
     /// <summary>The button that puts something on this PC right, or null for what does not.</summary>
@@ -135,7 +126,6 @@ public static class NoticeRules
         };
 
     /// <summary>The first start after an update to this version.</summary>
-    /// <param name="version">This version.</param>
     /// <param name="added">Whether it added something to read about; without that there is only Hide.</param>
     public static StripNotice Updated(ReleaseVersion version, bool added)
     {
