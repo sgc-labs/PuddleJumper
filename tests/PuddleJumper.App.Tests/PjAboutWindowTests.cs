@@ -18,7 +18,7 @@ public sealed class PjAboutWindowTests
     private static void Click(System.Windows.Controls.Primitives.ButtonBase b) => b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 
     private static readonly string[] WhoSeesTheAddress =
-        ["The people you help", "the Tor Project's servers", "servers run by Google and BlackBerry: they tell this PC its own address", "GitHub, for new versions of Puddle Jumper", "Sites those people visit cannot see it."];
+        ["The people you help", "the Tor Project's servers", "two servers run by Google and BlackBerry, which tell this PC its address", "GitHub, for new versions", "Sites those people visit cannot."];
 
     [Fact]
     public void ItShowsTheVersionTheNoticeAndWhatSharingMeans() => Sta.Run(() =>
