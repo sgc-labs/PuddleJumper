@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"time"
@@ -15,6 +16,8 @@ import (
 // sinceName is the file beside state.json that says when the totals were first made.
 // See docs/snowflake-host-design-notes.md, "When counting began".
 const sinceName = "totals-since.json"
+
+const maxSinceSize = 4 * 1024
 
 const sinceVersion = 1
 
@@ -32,11 +35,13 @@ func SincePath(statePath string) string { return filepath.Join(filepath.Dir(stat
 // readSince returns the time in the since-file, or 0 when it gives none for the totals t. drop says
 // that the file is of other totals and must go; one that cannot be read or is malformed stays.
 func readSince(path string, t Totals, now time.Time) (since int64, drop bool) {
-	data, err := os.ReadFile(path)
+	f, err := os.Open(path)
 	if err != nil {
 		return 0, false
 	}
-	if len(data) > 4*1024 {
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, maxSinceSize+1))
+	if err != nil || len(data) > maxSinceSize {
 		return 0, false
 	}
 	var r sinceRecord

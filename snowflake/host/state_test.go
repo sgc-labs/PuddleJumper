@@ -12,6 +12,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -1196,5 +1197,27 @@ func TestNewHostRecordsWhenTheTotalsWereMade(t *testing.T) {
 	}
 	if again := start(); again != first {
 		t.Fatalf("second start: since %d, want %d", again, first)
+	}
+}
+
+// A file of any size in the since-file's place costs no more memory than a good one.
+func TestSinceFileIsNotReadPastItsLimit(t *testing.T) {
+	path := filepath.Join(t.TempDir(), sinceName)
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(f.Truncate(32<<20), f.Close()); err != nil {
+		t.Fatal(err)
+	}
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	since, drop := readSince(path, Totals{}, time.Now())
+	runtime.ReadMemStats(&after)
+	if since != 0 || drop {
+		t.Fatalf("since %d, drop %v", since, drop)
+	}
+	if used := after.TotalAlloc - before.TotalAlloc; used > 1<<20 {
+		t.Fatalf("%d bytes read into memory", used)
 	}
 }
