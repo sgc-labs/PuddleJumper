@@ -103,7 +103,8 @@ func (l *runListener) client(connected bool) {
 	}
 }
 
-// report adds the library's traffic report. The one after the stop is the run's last.
+// report adds the library's traffic report. The run ends with the first one after the stop that leaves nobody uncounted: one can come
+// before the connections are closed, without their people.
 func (l *runListener) report(ev event.EventOnProxyStats, stopped bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -124,7 +125,7 @@ func (l *runListener) report(ev event.EventOnProxyStats, stopped bool) {
 		h.hourOut.Add(out)
 		h.hourConn.Add(conns)
 	}
-	if stopped {
+	if stopped && l.pending <= 0 {
 		l.retire()
 	}
 }
