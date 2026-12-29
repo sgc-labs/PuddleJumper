@@ -250,20 +250,20 @@ public sealed class ProxyStatus
         : StopLasts is null ? SnowflakeSummary.StoppedForNow : SnowflakeSummary.StoppedUntilARestart;
 
     /// <summary>
-    /// Whether the sharing program in use keeps a stop through a restart: no for an earlier version's, null where that is not known. Where
-    /// a look cannot tell, an account that may start and stop sharing is taken to have the program that keeps it, since everyone signed in
-    /// may only once that is in use. The account an earlier version was set up for may too, but it can read the folder, so a look tells it.
+    /// Whether the sharing program in use, or the one Start sharing would put in place, keeps a stop through a restart: no for one not
+    /// known to, null where the program could not be looked at.
     /// </summary>
-    private bool? StopLasts => _program switch
+    public bool? StopLasts => _program switch
     {
-        SharingProgramState.UpdateReady => false,
-        SharingProgramState.Different => null,
-        _ => MayControl() ? true : null,
+        SharingProgramState.UpdateReady or SharingProgramState.Different => false,
+        SharingProgramState.Unknown => _details.KeepsStops ? true : null,
+        _ => true,
     };
 
     /// <summary>Sharing goes on with a program an earlier version came with, and this account can have it replaced.</summary>
     public bool RunsEarlierProgram =>
-        AccountCanApprove && _program == SharingProgramState.UpdateReady && Current is { Action: ControlAction.Stop };
+        AccountCanApprove && _program is SharingProgramState.UpdateReady or SharingProgramState.UpdateReadyKeepsStop
+        && Current is { Action: ControlAction.Stop };
 
     /// <summary>
     /// The view as this account gets it: nothing that needs an administrator for a standard one, no Start or Stop without Windows' right to
@@ -275,7 +275,8 @@ public sealed class ProxyStatus
         if (AccountCanApprove)
         {
             bool old = _settingsDamaged
-                || _program is SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair or SharingProgramState.Different
+                || _program is SharingProgramState.UpdateReady or SharingProgramState.UpdateReadyKeepsStop
+                    or SharingProgramState.NeedsRepair or SharingProgramState.Different
                 // nothing here can say that its settings are damaged, and the helper mends them
                 || (_details.Closed && summary.Headline == SnowflakeSummary.NotStaying.Headline);
             if (action == ControlAction.Start && (old || !MayControl())) { action = ControlAction.PutRight; }

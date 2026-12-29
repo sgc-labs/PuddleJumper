@@ -405,8 +405,8 @@ public sealed class PuddleJumperMarkTests
     public void AnimatesNoMoreThanChappaaiMark() => Sta.Run(() =>
     {
         // as cheap to draw as Chappa'ai's: the same 20 frames a second, and fewer things moving each frame. Chappa'ai's mark is another app's code, so what it
-        // does is written here as numbers (Chappa'ai's own tests pin the same ones: 20 frames a second, a 12 second cycle, 35 things moving each frame)
-        const int ChappaaiFrameRate = 20, ChappaaiThingsMoving = 35;
+        // does is written here as numbers (Chappa'ai's own tests pin the same ones: 20 frames a second, a 12 second cycle, 34 things moving each frame)
+        const int ChappaaiFrameRate = 20, ChappaaiThingsMoving = 34;
         PjMark m = InColour(still: false);
         Assert.Equal(ChappaaiFrameRate, PjMark.FrameRate);
         Assert.Equal(20, Timeline.GetDesiredFrameRate(m.Story!));

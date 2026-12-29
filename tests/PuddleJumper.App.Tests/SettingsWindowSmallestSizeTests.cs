@@ -102,12 +102,12 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
         w.UpdateLayout();
 
         // the words of a label beside a number box keep the 12 px gutter from it, the day's label too
-        foreach ((FrameworkElement label, TextBox box) in new (FrameworkElement, TextBox)[] { (w.ALimitPeople, w.APeople), (w.ALimitMonth, w.AGB), (w.ADayLabel, w.ADay), (w.ALimitSpeed, w.ASpeed) })
+        foreach ((TextBlock words, TextBox box) in new (TextBlock, TextBox)[] { (w.APeopleWords, w.APeople), (w.AMonthWords, w.AGB), (w.ADayLabel, w.ADay), (w.ASpeedWords, w.ASpeed) })
         {
-            if (!label.IsVisible) { continue; }
-            label.BringIntoView();
+            if (!words.IsVisible) { continue; }
+            words.BringIntoView();
             w.UpdateLayout();
-            TextBlock words = label as TextBlock ?? Visuals(label).OfType<TextBlock>().Single();
+            if (Box(box, w).Top >= Box(words, w).Bottom - 0.5) { continue; }   // no room beside them: the box is on a line of its own
             double wordsRight = Box(words, w).Left + Math.Min(words.RenderSize.Width, words.DesiredSize.Width);
             Assert.True(Box(box, w).Left - wordsRight >= 12 - 0.6, $"{where}: the words of '{words.Text}' end {Box(box, w).Left - wordsRight:0.#} px before {box.Name}");
         }
@@ -173,8 +173,8 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
     });
 
     /// <summary>
-    /// Every row of Settings' cards is one height at every text size: a row with only a switch (Pause on battery, Open Puddle Jumper when I sign in to Windows) is as tall as one that ends in a number box
-    /// and the "i", because the switch and the box keep their smallest height in step with the text (TextScale.MinHeight).
+    /// Every row of Settings' cards is one height at every text size, or two lines of it at the largest: a row with only a switch (Pause on battery, Open Puddle Jumper when I sign in to Windows) is as tall as one that ends in a number box
+    /// and a switch, because the switch, the box and the "i" keep their heights in step with the text (TextScale).
     /// </summary>
     public static TheoryData<int, BrandMode> SizesAndLooks()
     {
@@ -197,19 +197,18 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
         PjLooks.Dress(w, mode);
         SettingsScenes.Whole(w);
         Looks.ShowOutOfSight(w);
-        FrameworkElement[] rows = new CheckBox[] { w.ALimitPeople, w.ALimitMonth, w.ALimitSpeed, w.APause, w.AMetered, w.AOnTop, w.ASignIn, w.AKeepLogs }
-            .Where(s => s.IsVisible).Select(s => (FrameworkElement)s.Parent).ToArray();
+        CheckBox[] switches = [w.ALimitPeople, w.ALimitMonth, w.ASpread, w.ALimitSpeed, w.APause, w.AMetered, w.AOnTop, w.AKeepLogs, w.ACheckReleases];
+        FrameworkElement[] rows = [.. switches.Where(s => s.IsVisible).Select(s => s.Parent as EdgeRow ?? (FrameworkElement)s)];
         Assert.True(rows.Length >= 4, $"{percent}%: only {rows.Length} rows are on show");
-        double height = w.ALimitPeople.Parent is FrameworkElement first ? first.ActualHeight : 0;
+        double height = 32.0 * percent / 100, twoLines = (2 * height) + 12;   // at the largest text a number box goes under its words
         foreach (FrameworkElement row in rows)
         {
-            string name = ((CheckBox)((Panel)row).Children[0]).Content.ToString()!;
-            output.WriteLine($"{percent}%: '{name}' row {row.ActualHeight:0.#}");
-            Assert.Equal(height, row.ActualHeight, 0.6);
+            output.WriteLine($"{percent}%: {row.Name} row {row.ActualHeight:0.#}");
+            Assert.Equal(percent > 150 && row.ActualHeight > height + 1 ? twoLines : height, row.ActualHeight, 0.7);
         }
         foreach (TextBox box in new[] { w.APeople, w.AGB, w.ASpeed })
         {
-            Assert.True(box.ActualHeight >= 36.0 * percent / 100 - 0.6, $"{percent}%: {box.Name} is {box.ActualHeight:0.#} tall, short of the control height at this text size");
+            Assert.True(box.ActualHeight >= 32.0 * percent / 100 - 0.6, $"{percent}%: {box.Name} is {box.ActualHeight:0.#} tall, short of the control height at this text size");
         }
         w.Close();
     });

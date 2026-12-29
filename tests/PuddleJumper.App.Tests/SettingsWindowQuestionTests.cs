@@ -269,59 +269,29 @@ public sealed partial class SettingsWindowTests
         main.Close();
     });
 
-    // every window that is open under a question is held, not only the one it was asked from. With Settings open and About shown over the main window (the tray's About),
-    // Windows disables Settings under About, but a screen reader's Invoke on Settings' Cancel (now Close) closed Settings under it, and the tray could then open a second Settings inside the first one's wait.
+    /// <summary>One second window at a time: the tray's About, with Settings open, brings Settings forward, and the main window stays off.</summary>
     [Fact]
-    public void AboutSwitchesSettingsOffUntilClosed() => Sta.Run(() =>
+    public void AboutAskedForOverSettingsBringsSettingsForward() => Sta.Run(() =>
     {
         using IDisposable room = ScreenLimits.ShowingOutOfSight();
         Probe p = new();
         List<SettingsWindow> made = [];
         PjWindow main = MainWithSettings(p, made.Add);
         using Closer closeMain = Closing(main);
-        Func<Window, bool?> real = main.ShowModal;
-        main.ShowModal = about => { OutOfSight(about); return real(about); };   // the real wait, with About where nobody sees it
         List<string> seen = [];
-        int step = 0;
-        bool? settingsOpenUnderAbout = null;
         using Stopper driver = Drive(() =>
         {
-            if (made.Count == 1 && made[0].IsVisible && step == 0) { step = 1; main.ShowAbout(); }   // the tray's About, with Settings open: it blocks until About is closed
-            else if (made.Count == 1 && step == 1 && main.OwnedWindows.OfType<AboutWindow>().FirstOrDefault(a => a.IsVisible) is { } about)
-            {
-                step = 2;
-                SettingsWindow settings = made[0];
-                seen.Add($"Settings' Close for a screen reader {PeerOf(settings.AClose).IsEnabled()}, Save {PeerOf(settings.ASave).IsEnabled()}");
-                try { Invoke(settings.AClose); seen.Add("Close was pressed"); }
-                catch (ElementNotEnabledException) { seen.Add("Close cannot be pressed"); }
-                try { Invoke(settings.ARemoveAll); seen.Add("Remove was pressed"); }
-                catch (ElementNotEnabledException) { seen.Add("Remove cannot be pressed"); }
-                settings.Close();                                 // asked to close under About
-                settingsOpenUnderAbout = settings.IsVisible;
-                about.Close();
-            }
-            else if (made.Count == 1 && step == 2 && made[0].IsVisible && main.OwnedWindows.OfType<AboutWindow>().All(a => !a.IsVisible))
-            {
-                step = 3;
-                SettingsWindow settings = made[0];
-                seen.Add($"after About: Close {PeerOf(settings.AClose).IsEnabled()}, Save {PeerOf(settings.ASave).IsEnabled()}, Remove {PeerOf(settings.ARemoveAll).IsEnabled()}, held {ModalOwner.IsHeld(settings)}");
-                Invoke(settings.AClose);                         // now it works, and closes Settings
-            }
+            if (made.Count != 1 || !made[0].IsVisible || seen.Count > 0) { return; }
+            main.ShowAbout();
+            seen.Add($"About {main.OwnedWindows.OfType<AboutWindow>().Any()}, Settings {made[0].IsVisible}, main held {ModalOwner.IsHeld(main)}, its About {main.AAbout.IsEnabled}");
+            Invoke(made[0].AClose);
         }, () => { Dispatcher.ExitAllFrames(); });
         Task first = main.OpenSettingsAsync();
         Assert.True(Sta.Until(() => first.IsCompleted, TimeSpan.FromSeconds(20)), "Settings did not close: " + string.Join(" / ", seen));
-        Assert.Equal(
-        [
-            "Settings' Close for a screen reader False, Save False",
-            "Close cannot be pressed",
-            "Remove cannot be pressed",
-            "after About: Close True, Save True, Remove True, held False",
-        ], seen);
-        Assert.Equal(true, settingsOpenUnderAbout);               // Settings did not close under About
+        Assert.Equal(["About False, Settings True, main held True, its About False"], seen);
         Assert.False(main.SettingsIsOpen);
-        Assert.True(main.AAbout.IsEnabled);                       // and the main window is back, once Settings is closed too
+        Assert.True(main.AAbout.IsEnabled);
         Assert.False(ModalOwner.IsHeld(main));
-        _ = Assert.Single(made);                                  // no second Settings was made
         main.Close();
     });
 
@@ -333,14 +303,14 @@ public sealed partial class SettingsWindowTests
         PjWindow main = new() { Read = _ => Task.FromResult<SnowflakeReading?>(null), Probe = _ => Task.FromResult(ControlResult.NotInstalled) };
         Looks.ShowOutOfSight(main);
         using Closer closeMain = Closing(main);
-        Func<Window, bool?> real = main.ShowModal;
         bool throwing = false;
-        main.ShowModal = about =>
+        using IDisposable shows = SecondWindow.UseShow(about =>
         {
             OutOfSight(about);
-            if (!throwing) { return real(about); }
-            using (ModalOwner.Hold(about.Owner)) { Assert.False(main.AAbout.IsEnabled); throw new InvalidOperationException("the wait failed"); }   // the hold the real wait takes, ended by an exception
-        };
+            if (!throwing) { return about.ShowDialog(); }
+            Assert.False(main.AAbout.IsEnabled);
+            throw new InvalidOperationException("the wait failed");
+        });
         List<string> seen = [];
         using Stopper driver = Drive(() =>
         {

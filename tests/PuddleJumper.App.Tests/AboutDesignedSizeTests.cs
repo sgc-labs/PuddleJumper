@@ -34,8 +34,8 @@ public sealed class AboutDesignedSizeTests(ITestOutputHelper output)
         {
             w.ShowChanges(WhatsNewTests.SampleEntry);   // a version that only fixes things has none, and is shorter
             MainWindowDesignedSizeTests.ShowAsDesigned(w, mode);
-            Assert.True(w.ANews.IsVisible && w.ASmallPrint.IsVisible && w.AReportAbout.IsVisible, "a part of About is not shown");
-            Assert.False(w.ASafe.IsExpanded || w.ANews.IsExpanded || w.ASmallPrint.IsExpanded);
+            Assert.True(w.ANews.IsVisible && w.ALegal.IsVisible && w.AReportAbout.IsVisible, "a part of About is not shown");
+            Assert.False(w.AAnswers.IsVisible || w.ANewsPart.IsVisible);
             Assert.True(w.AScroll.ScrollableHeight < 0.01, $"{w.AScroll.ScrollableHeight} out of view on a screen with room for all of it");
             output.WriteLine($"About, {mode}: {w.AScroll.ExtentHeight:0.##} of content in a window {w.ActualWidth:0.##} by {w.ActualHeight:0.##}; {Tallest - w.ActualHeight:0.##} to spare");
             Assert.True(w.ActualHeight <= Tallest, $"About, {mode}: {w.ActualHeight:0.##} tall, {Tallest} at most: on a small laptop it would scroll");

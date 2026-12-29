@@ -159,7 +159,12 @@ internal static partial class AppUninstall
         // running as an administrator. A "no" to Windows' question shows on the setup's own page, which a passive run keeps open.
         // "/passive": the person already said yes here. "/norestart": the setup never restarts the PC. "/startedbyapp": somebody is there,
         // so a last page that names files left behind stays open. The app exits right after this so its own files are not held.
-        return new ProcessStartInfo(setupPath, "/uninstall /passive /norestart /startedbyapp") { UseShellExecute = true };
+        // System32: a working folder is held open, and the app's own is one that the setup removes.
+        return new ProcessStartInfo(setupPath, "/uninstall /passive /norestart /startedbyapp")
+        {
+            UseShellExecute = true,
+            WorkingDirectory = Environment.SystemDirectory,
+        };
     }
 
     /// <summary>

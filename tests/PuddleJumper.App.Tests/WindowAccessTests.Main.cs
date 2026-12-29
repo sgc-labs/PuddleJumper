@@ -30,7 +30,7 @@ public sealed partial class WindowAccessTests
         Assert.Equal("AAction", Peer(w.AAction).GetAutomationId());
         Assert.Equal("Working", Peer(w.AHero.Statement!).GetItemStatus());   // the shape is a picture: the level is said in words
         Assert.Empty(Peer(w.AHero.Statement!).GetChildren() ?? []);
-        w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);
+        w.Apply(Running with { State = ProxyState.PausedByUser, Stop = new StopFound(true, TimeNotKnown: true) }, DateTimeOffset.Now);
         Assert.Equal("Stopped. It stays off until you start it.", Peer(w.AHero.Statement!).GetName());
         Assert.Equal("Not helping right now", Peer(w.AHero.Statement!).GetItemStatus());
         w.Close();
@@ -164,7 +164,7 @@ public sealed partial class WindowAccessTests
         w.Apply(Running, DateTimeOffset.Now.AddSeconds(5));          // the same statement, a new poll: the same words, and nothing said
         Assert.Equal(first, peer.GetName());
         Assert.False(Sta.Until(() => said.Count > 1, TimeSpan.FromMilliseconds(400)), Said(said));
-        w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);
+        w.Apply(Running with { State = ProxyState.PausedByUser, Stop = new StopFound(true, TimeNotKnown: true) }, DateTimeOffset.Now);
         Assert.True(Sta.Until(() => said.Count == 2), Said(said));
         Assert.NotEqual(first, peer.GetName());
         Assert.Contains("It stays off until you start it.", peer.GetName(), StringComparison.Ordinal);   // stopped has a line to say

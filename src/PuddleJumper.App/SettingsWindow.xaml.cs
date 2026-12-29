@@ -6,7 +6,6 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using PuddleJumper.Core;
@@ -20,6 +19,8 @@ namespace PuddleJumper.App;
 /// Puddle Jumper's settings. Saving and removing run the elevated helper, behind Windows' permission question. What needs the person's
 /// attention is said in a strip above the footer, outside the scrolling part, and announced to a screen reader.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable",
+    Justification = "A window is not disposed: the theme on trial ends as it closes.")]
 public partial class SettingsWindow : Window
 {
     private readonly SnowflakeSettingsForm _form;
@@ -33,8 +34,9 @@ public partial class SettingsWindow : Window
     /// <summary>The person's own choices, saved without permission. The sign-in one is there only in a copy that offers it.</summary>
     private readonly List<OwnChoice> _own = [];
 
-    /// <summary>The theme on its button, not in use until it is saved.</summary>
+    /// <summary>The theme on its button, on show at once and kept by Save.</summary>
     private ThemeChoice _theme;
+    private readonly ThemeTrial _trial = new();
 
     /// <summary>
     /// True while the person closes the window. Only then is anything asked: closing after a save, a removal or app exit must not stop on a
@@ -65,6 +67,8 @@ public partial class SettingsWindow : Window
         BrandWindow.Prepare(this);   // a test has no application look
         InitializeComponent();
         WindowBar.Give(this, PuddleJumperMark.Image);
+        GiveWordsTheirSwitches();
+        GreyWordsWithTheirBoxes();
         Confirm = copy => ConfirmWindow.Ask(MainWindow.AppName, this, copy);
         Tell = notice => ConfirmWindow.Tell(MainWindow.AppName, this, notice.Statement, notice.Text, notice.Fix);
         ScrollAccess.FitToScreen(this);
@@ -94,14 +98,14 @@ public partial class SettingsWindow : Window
         ShowCost(ConnectionCost.NotReported);
         AKeepLogs.IsChecked = _form.KeepLogs;
         ASignIn.IsChecked = signIn == true;
-        ASignInRow.Visibility = signIn is null ? Visibility.Collapsed : Visibility.Visible;
+        ASignIn.Visibility = signIn is null ? Visibility.Collapsed : Visibility.Visible;
         ACheckReleases.IsChecked = checkReleases;
         ShowTheme(theme ?? AppLook.Theme);
         AOnTop.IsChecked = onTop ?? AppLook.OnTop;
-        ATheme.Choices = () => [.. ThemeWords.Select(t => new Choice(t.Words, t.Theme == _theme, () => { ShowTheme(t.Theme); PermissionSentenceIsOld(); }))];
+        ATheme.Choices = () => [.. ThemeWords.Select(t => new Choice(t.Words, t.Theme == _theme, () => TryTheme(t.Theme)))];
         if (signIn is { } opens) { _own.Add(new OwnChoice<bool>("sign-in", opens, () => ASignIn.IsChecked == true, on => WriteSignIn(on))); }
         _own.Add(new OwnChoice<bool>("new-version", checkReleases, () => ACheckReleases.IsChecked == true, on => WriteReleaseChoice(on)));
-        _own.Add(new OwnChoice<ThemeChoice>("theme", _theme, () => _theme, chosen => WriteTheme(chosen)));
+        _own.Add(new OwnChoice<ThemeChoice>("theme", _theme, () => _theme, KeepTheme));
         _own.Add(new OwnChoice<bool>("on-top", AOnTop.IsChecked == true, () => AOnTop.IsChecked == true, on => WriteOnTop(on)));
         ALogsNote.Text = LogsNoteText;
         AReleasesNote.Text = ReleasesNoteText;
@@ -130,14 +134,16 @@ public partial class SettingsWindow : Window
         ASpread.Checked += (_, _) => { if (ASpreadNote.Visibility == Visibility.Visible) { LiveRegion.Announce(ASpreadNote); } };
         // here too
         ALimitSpeed.Checked += (_, _) => { if (!_filling && ASpeedGuide.Visibility == Visibility.Visible) { LiveRegion.Announce(ASpeedGuide); } };
-        foreach ((ToggleButton glyph, UIElement note) in new (ToggleButton, UIElement)[]
+        foreach ((InfoGlyphButton glyph, FrameworkElement note) in new (InfoGlyphButton, FrameworkElement)[]
         {
-            (APeopleInfo, APeopleNote), (AMonthInfo, AMonthNote), (ASpreadInfo, ASpreadInfoNote), (ASpeedInfo, ASpeedNote), (AMeteredInfo, AMeteredAbout), (ALogsInfo, ALogsNote), (AReleasesInfo, AReleasesNote), (ACountryInfo, ACountryNotes),
+            (APeopleInfo, APeopleNote), (AMonthInfo, AMonthNote), (ASpreadInfo, ASpreadInfoNote), (ASpeedInfo, ASpeedNote),
+            (AMeteredInfo, AMeteredAbout), (ALogsInfo, ALogsNote), (AReleasesInfo, AReleasesNote), (ACountryInfo, ACountryNotes),
         })
         {
-            glyph.Checked += (_, _) => ShowNote(note, open: true);
-            glyph.Unchecked += (_, _) => ShowNote(note, open: false);
+            glyph.Note = note;
         }
+        // what opens there is a panel, which a screen reader does not read
+        ACountryInfo.Checked += (_, _) => { if (ACountryText.Visibility == Visibility.Visible) { LiveRegion.Announce(ACountryText); } };
         ADeleteLogs.Click += async (_, _) => await SaveAsync(deleteKept: true);
         AGB.TextChanged += (_, _) => ShowSpreadNote();
         AOpenNew.Click += (_, _) => OpenNewVersion();
@@ -158,6 +164,7 @@ public partial class SettingsWindow : Window
         Closed += (_, _) =>
         {
             StopPermissionTimer();
+            _trial.Dispose();   // a theme that was not saved goes
             cancel.Cancel();
             cancel.Dispose();
         };
@@ -354,6 +361,21 @@ public partial class SettingsWindow : Window
         ATheme.Words = ThemeWords.First(t => t.Theme == theme).Words;
     }
 
+    private void TryTheme(ThemeChoice theme)
+    {
+        ShowTheme(theme);
+        _trial.Show(theme);
+        PermissionSentenceIsOld();
+    }
+
+    /// <summary>A theme put back after a save that failed is the saved one again, and the one on the button stays on show.</summary>
+    private void KeepTheme(ThemeChoice theme)
+    {
+        WriteTheme(theme);
+        _trial.Keep(theme);
+        _trial.Show(_theme);
+    }
+
     /// <summary>True once this copy was found replaced: nothing in the window can be saved or run then.</summary>
     private bool _replaced;
 
@@ -409,12 +431,8 @@ public partial class SettingsWindow : Window
     /// </summary>
     internal bool BatteryShown
     {
-        get => APauseRow.Visibility == Visibility.Visible;
-        private set
-        {
-            APauseRow.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
-            APauseDivider.Visibility = APauseRow.Visibility;
-        }
+        get => APause.Visibility == Visibility.Visible;
+        private set => APause.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Saves these changes through the helper.</summary>

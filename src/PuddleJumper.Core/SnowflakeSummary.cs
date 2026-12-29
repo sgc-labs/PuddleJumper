@@ -193,10 +193,10 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     public const string FirstStartLine = "People whose internet is censored will connect through this PC. They can see its internet address.";
 
     /// <summary>The rest of what a person might refuse over. About answers more, under "Is it safe for me?".</summary>
-    public const string FirstStartMore = "The Tor Project's servers see the address too, and so do two run by Google and BlackBerry.\r\n\r\n"
-        + "What people send is encrypted, and Puddle Jumper cannot read it. They cannot reach your files.\r\n\r\n"
-        + "Sharing carries on after a restart. There is no data limit unless one is set in Settings.\r\n\r\n"
-        + "Puddle Jumper opens when you sign in, unless that is turned off.";
+    public const string FirstStartMore = "The Tor Project's servers see the address too. So do two run by Google and BlackBerry, which tell this PC its address.\r\n\r\n"
+        + "What people send is encrypted: Puddle Jumper cannot read it. They cannot reach your files.\r\n\r\n"
+        + "Sharing carries on after a restart. There is no data limit unless you set one.\r\n\r\n"
+        + "Puddle Jumper opens at sign-in, unless that is turned off.";
 
     /// <summary>Nobody has started sharing from this Windows account yet.</summary>
     public static SnowflakeSummary ReadyToStart { get; } = new(SummaryLevel.Paused, "Ready to start", FirstStartLine) { More = FirstStartMore, StartsInWindow = true, IsFirstStart = true, About = "how sharing works" };

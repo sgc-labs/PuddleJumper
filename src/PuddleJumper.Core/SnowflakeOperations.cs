@@ -8,11 +8,25 @@ namespace PuddleJumper.Core;
 public static class SnowflakeOperations
 {
     /// <summary>The one sgc-snowflake.exe this version may install. Change it together with the program (snowflake\SHA256SUMS).</summary>
-    public const string PinnedExeSha256 = "34186ec996a9e75e61911152ff68253569cd5e51d0a3e022f1ea93e31a8fe977";
+    public const string PinnedExeSha256 = "c79c2c93eead692fb3e6bf2f88a98e9c005c61e580e733b3b1a3d25fef5bb957";
 
     /// <summary>
-    /// Earlier programs that read the <c>PauseOnMetered</c> line. When the pin changes and the old program reads that line, add the old pin
-    /// here in the same commit, or a settings change would silently turn the pause off.
+    /// Earlier programs that keep a stop through a restart. When the pin changes, the old pin goes in here in the same commit: a program
+    /// that is not here is taken to forget a stop.
+    /// </summary>
+    public static IReadOnlyList<string> EarlierKeepsStopExeSha256 { get; } =
+    [
+        "1d962ee7fc1883cf421d50402866a3aab74f510b34385c4310d1b03f9e9ebaa7",
+        "ce7ce12ac1c2d3f0bae89f53dc3094bf351a12bd42e6baa8eb4e2486401cf272",
+        "84990f9999a3eeb52af0fba75268819759acbb45385c6df9f45e19ec743eb8b0",
+        "d118a64777049f7a9f67a662f47ed78187bb474ffbc7acdd96fa8039aa6fa74a",
+        "34186ec996a9e75e61911152ff68253569cd5e51d0a3e022f1ea93e31a8fe977",
+        "0ec29448c0490841b1eba5c4aa1f1d370d8351b92ff41682994c5635bb68ff6c",
+    ];
+
+    /// <summary>
+    /// Earlier programs that read the <c>PauseOnMetered</c> line: a settings change would silently turn the pause off for one that is
+    /// missing here.
     /// </summary>
     public static IReadOnlyList<string> EarlierMeteredExeSha256 { get; } =
     [
@@ -23,16 +37,13 @@ public static class SnowflakeOperations
         "d9d6c89c014d492bd3d3ca00e1b5595d2d84bbee5e903b81ed0da6d225993c73",
         "8d978aa3d3bf7fbf7fe75f9eaeac7c0c29c63f992681f969e3d29ed74d10d103",
         "8b517c92887f58bb80310baa2e654b7976f7c763e0faee4bebc771ac3def2023",
-        "1d962ee7fc1883cf421d50402866a3aab74f510b34385c4310d1b03f9e9ebaa7",
-        "ce7ce12ac1c2d3f0bae89f53dc3094bf351a12bd42e6baa8eb4e2486401cf272",
-        "84990f9999a3eeb52af0fba75268819759acbb45385c6df9f45e19ec743eb8b0",
-        "d118a64777049f7a9f67a662f47ed78187bb474ffbc7acdd96fa8039aa6fa74a",
+        .. EarlierKeepsStopExeSha256,
     ];
 
     /// <summary>
     /// Every sgc-snowflake.exe an earlier build was built with. Only these are called older ("a newer version is ready"); any other file
     /// that is not <see cref="PinnedExeSha256"/> is a different version. The ones written out here are from before the
-    /// <c>PauseOnMetered</c> line: when the pin changes, the old pin goes into the list above.
+    /// <c>PauseOnMetered</c> line: when the pin changes, the old pin goes into the first list.
     /// </summary>
     public static IReadOnlyList<string> EarlierExeSha256 { get; } =
     [

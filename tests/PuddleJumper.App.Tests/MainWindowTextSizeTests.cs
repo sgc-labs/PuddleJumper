@@ -104,9 +104,9 @@ public sealed class MainWindowTextSizeTests(ITestOutputHelper output)
             Assert.True(bar.Contains(Inflate(links[i], -0.5)), $"{where}: a link ({links[i]}) is not inside the bar ({bar})");
             for (int j = 0; j < i; j++) { Assert.False(links[i].IntersectsWith(Inflate(links[j], -1)), $"{where}: two links of the bar overlap ({links[j]}, {links[i]})"); }
         }
-        if (links[1].Top < links[2].Bottom && links[2].Top < links[1].Bottom)   // side by side: the gap keeps their high contrast boxes apart (sgc-labs/sgc-shared#178, DESIGN_SYSTEM.md)
+        if (links[1].Top < links[2].Bottom && links[2].Top < links[1].Bottom)   // side by side: two buttons stand 8 apart (DESIGN_SYSTEM.md, section 5)
         {
-            Assert.True(links[2].Left - links[1].Right >= 15.5, $"{where}: Settings and About are {links[2].Left - links[1].Right} apart; the words of two links sit 16 apart");
+            Assert.True(links[2].Left - links[1].Right >= 7.5, $"{where}: Settings and About are {links[2].Left - links[1].Right} apart; two buttons stand 8 apart");
         }
 
         // The part that scrolls holds the statement. In every state it shows the headline from its start, and the statement is whole once scrolled to.

@@ -20,7 +20,12 @@ internal static class SharingProgramReader
     {
         if (TestReader is { } fake) { return fake(cancel); }
         RealPc.Counts.Reached(RealPcSeam.SharingProgram);
-        try { return SharingProgramUpdate.CheckAsync(SnowflakeProxy.RootPath, SnowflakeOperations.PinnedExeSha256, SnowflakeOperations.InstalledExePath(AppContext.BaseDirectory), SnowflakeOperations.EarlierExeSha256, cancel); }
+        try
+        {
+            return SharingProgramUpdate.CheckAsync(SnowflakeProxy.RootPath, SnowflakeOperations.PinnedExeSha256,
+                SnowflakeOperations.InstalledExePath(AppContext.BaseDirectory), SnowflakeOperations.EarlierExeSha256,
+                SnowflakeOperations.EarlierKeepsStopExeSha256, cancel);
+        }
         // nothing is offered on a guess
         catch (Exception e) when (e is not OutOfMemoryException) { return Task.FromResult(SharingProgramState.Unknown); }
     }
@@ -29,11 +34,12 @@ internal static class SharingProgramReader
     /// Whether others can change sharing's folder, looked at on a background thread. No while tests read a fake program instead of the
     /// PC.
     /// </summary>
-    internal static Task<bool> IsFolderOpenAsync()
+    /// <param name="helperFollows">As for <see cref="SharingProgramUpdate.IsOpenToOthers(string, bool)"/>.</param>
+    internal static Task<bool> IsFolderOpenAsync(bool helperFollows)
     {
         if (TestReader is not null) { return Task.FromResult(false); }
         RealPc.Counts.Reached(RealPcSeam.SharingProgram);
-        return Task.Run(() => SharingProgramUpdate.IsOpenToOthers(SnowflakeProxy.RootPath));
+        return Task.Run(() => SharingProgramUpdate.IsOpenToOthers(SnowflakeProxy.RootPath, helperFollows));
     }
 
     /// <summary>

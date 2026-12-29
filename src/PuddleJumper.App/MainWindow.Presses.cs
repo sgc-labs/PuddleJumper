@@ -45,7 +45,7 @@ public partial class MainWindow
     {
         if (action == ControlAction.Start)
         {
-            if (await StopIfFolderIsOpenAsync()) { return; }
+            if (await StopIfFolderIsOpenAsync(helperFollows: false)) { return; }
             if (!await TorAgreedAsync(asksForPermission: false)) { Note(NothingChanged); return; }
         }
         _didNotStart = false;
@@ -65,7 +65,7 @@ public partial class MainWindow
         await PressAsync(async () =>
         {
             if (await StopIfReplacedAsync()) { return; }   // this copy's helper could not finish
-            if (await StopIfFolderIsOpenAsync()) { return; }
+            if (await StopIfFolderIsOpenAsync(helperFollows: true)) { return; }
             if (!await TorAgreedAsync(asksForPermission: true)) { Note(NothingChanged); return; }
             helper = Helper.Asked;
             ControlResult? started = null;
@@ -96,19 +96,19 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Where others can change sharing's folder the helper refuses every run, so it is said without asking Windows. Looked at on each
-    /// press, so a mended folder is seen. Only for an account that can approve the helper: the others' Start never went through it.
+    /// Where others can change sharing's folder nothing is started, and the helper would refuse every run, so it is said without asking
+    /// Windows. Looked at on each press, so a mended folder is seen.
     /// </summary>
-    private async Task<bool> StopIfFolderIsOpenAsync()
+    private async Task<bool> StopIfFolderIsOpenAsync(bool helperFollows)
     {
-        if (!_status.AccountCanApprove || !await IsFolderOpen()) { return false; }
+        if (!await IsFolderOpen(helperFollows)) { return false; }
         Note(FolderNeedsChecking, FailureNoteDuration, ElevatedReasons.Say(ElevatedWhy.FolderNotSafe));
         return true;
     }
 
     internal const string FolderNeedsChecking = "The SGC Labs folder needs checking.";
 
-    internal Func<Task<bool>> IsFolderOpen { get; set; } = SharingProgramReader.IsFolderOpenAsync;
+    internal Func<bool, Task<bool>> IsFolderOpen { get; set; } = SharingProgramReader.IsFolderOpenAsync;
 
     private ProxyView? _beforePress;
 

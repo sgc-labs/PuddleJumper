@@ -60,7 +60,7 @@ internal static class TrayIconImage
     private static List<TrayPixelMap> Maps(Func<int, string> file)
     {
         List<TrayPixelMap> maps = [];
-        foreach (int size in new[] { 16, 20, 24 })
+        foreach (int size in new[] { 16, 20, 24, 32 })
         {
             string name = $"PuddleJumper.maps.{file(size)}.txt";
             using Stream stream = typeof(TrayIconImage).Assembly.GetManifestResourceStream(name)

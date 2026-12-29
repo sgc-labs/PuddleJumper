@@ -113,6 +113,7 @@ public sealed class AppUninstallTests
         Assert.Equal(Setup, info.FileName);
         Assert.Equal("/uninstall /passive /norestart " + Sgc.Core.SetupStart.ByTheApp, info.Arguments);   // progress only: the person has answered the app already, and no restart by itself
         Assert.True(info.UseShellExecute);
+        Assert.Equal(Environment.SystemDirectory, info.WorkingDirectory);   // else it holds the folder it removes
         // never "runas": the setup window is a .NET Framework program, and an elevated one would take the variables of HKCU\Environment; WiX's engine asks
         // Windows' permission itself, for its own elevated part only
         Assert.Equal("", info.Verb);

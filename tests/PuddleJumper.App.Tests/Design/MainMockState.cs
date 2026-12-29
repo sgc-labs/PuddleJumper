@@ -98,7 +98,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
 
     /// <summary>Start sharing was pressed, and Windows has not answered yet.</summary>
     public static MainMockState StartingUp { get; } =
-        new("starting up", SummaryLevel.Paused, "Starting up", "This can take a few minutes.", null, null, string.Empty);
+        new("starting up", SummaryLevel.Paused, "Starting up", "This can take a few minutes.", null, null, string.Empty, RingState.Filling);
 
     /// <summary>Nothing has answered for a few seconds, and Windows has not said that sharing is stopped.</summary>
     public static MainMockState NotReadyYet { get; } =
@@ -164,7 +164,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
         else if (name == SharingHourly.Name || name == SharingNoNumbers.Name || name == StoppedNoNumbers.Name)
         {
             SharedNumbers hourly = new(new DateTimeOffset(new DateTime(2026, 12, 2, 10, 0, 0, DateTimeKind.Local)), 5, 350, new DateOnly(2026, 12, 1), 41, 4600);
-            status.NoteDetails(new ServiceDetails(Closed: true, Numbers: name == SharingHourly.Name ? hourly : null));
+            status.NoteDetails(new ServiceDetails(Closed: true, Numbers: name == SharingHourly.Name ? hourly : null, KeepsStops: true));
             if (name != StoppedNoNumbers.Name) { status.NoteStopped(false); } else { status.NotePaused(); }
         }
         else if (name == NeedsPuttingRight.Name)

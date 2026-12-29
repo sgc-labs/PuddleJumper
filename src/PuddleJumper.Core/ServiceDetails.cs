@@ -65,8 +65,10 @@ public sealed record StopFound(bool There, DateTimeOffset? Since = null, bool Se
 /// (<see cref="ServiceConfig.HasIdentity"/>).</param>
 /// <param name="Numbers">The hourly numbers, read only where the folder is closed to this account and the service is on.</param>
 /// <param name="NoPlaceForNumbers">There is no key for the hourly numbers, so none will come. Looked at only where they are read.</param>
+/// <param name="KeepsStops">The service's rules show that the program in use keeps a stop through a restart. Looked at only where the folder
+/// is closed to this account, which can see no more of the program.</param>
 public sealed record ServiceDetails(bool Closed = false, bool SwitchedOff = false, bool StartsSoon = false, StopFound? Stop = null, bool SettingsDamaged = false, bool NobodyNamed = false, bool NoIdentity = false, SharedNumbers? Numbers = null,
-    bool NoPlaceForNumbers = false)
+    bool NoPlaceForNumbers = false, bool KeepsStops = false)
 {
     /// <summary>Nothing more is known.</summary>
     public static ServiceDetails None { get; } = new();
@@ -89,8 +91,19 @@ public static partial class SnowflakeServiceControl
         {
             bool closed = SnowflakeProxy.SettingsRefused();
             return new ServiceDetails(closed, off, soon, !closed ? StopFound.Read() : probed == ControlResult.Paused ? SharingWaits.Read() : null, stopped && !closed && SnowflakeProxy.SettingsDamaged(), closed && NobodyNamed(() => WindowsServiceQuery.Rules(SnowflakeProxy.ServiceName)),
-                bare, closed && probed == ControlResult.Done ? SharedNumbers.Read() : null, closed && probed == ControlResult.Done && !SharedNumbers.HasAPlace());
+                bare, closed && probed == ControlResult.Done ? SharedNumbers.Read() : null, closed && probed == ControlResult.Done && !SharedNumbers.HasAPlace(),
+                closed && KeepsStops(() => WindowsServiceQuery.Rules(SnowflakeProxy.ServiceName)));
         }, cancel).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Whether the service's rules let everyone signed in start it. A set-up or an update writes that rule once its own program is in use,
+    /// and the first version that wrote it was also the first whose program keeps a stop.
+    /// </summary>
+    internal static bool KeepsStops(Func<string?> rules)
+    {
+        try { return rules()?.Contains(ServiceSddl.EveryoneRule, StringComparison.Ordinal) is true; }
+        catch (System.ComponentModel.Win32Exception) { return false; }
     }
 
     /// <summary>Whether the service's rules name no person's account. False when there are none to read or they cannot be read.</summary>

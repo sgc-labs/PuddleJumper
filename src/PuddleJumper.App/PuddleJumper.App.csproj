@@ -14,12 +14,15 @@
     <EmbeddedResource Include="..\..\assets\logo-pj\src\map-16.txt" LogicalName="PuddleJumper.maps.map-16.txt" />
     <EmbeddedResource Include="..\..\assets\logo-pj\src\map-20.txt" LogicalName="PuddleJumper.maps.map-20.txt" />
     <EmbeddedResource Include="..\..\assets\logo-pj\src\map-24.txt" LogicalName="PuddleJumper.maps.map-24.txt" />
+    <EmbeddedResource Include="..\..\assets\logo-pj\src\map-32.txt" LogicalName="PuddleJumper.maps.map-32.txt" />
     <EmbeddedResource Include="..\..\assets\logo-pj\src\map-16-light.txt" LogicalName="PuddleJumper.maps.map-16-light.txt" />
     <EmbeddedResource Include="..\..\assets\logo-pj\src\map-20-light.txt" LogicalName="PuddleJumper.maps.map-20-light.txt" />
     <EmbeddedResource Include="..\..\assets\logo-pj\src\map-24-light.txt" LogicalName="PuddleJumper.maps.map-24-light.txt" />
+    <EmbeddedResource Include="..\..\assets\logo-pj\src\map-32-light.txt" LogicalName="PuddleJumper.maps.map-32-light.txt" />
     <EmbeddedResource Include="..\..\assets\logo-pj\src\map-mono-16.txt" LogicalName="PuddleJumper.maps.map-mono-16.txt" />
     <EmbeddedResource Include="..\..\assets\logo-pj\src\map-mono-20.txt" LogicalName="PuddleJumper.maps.map-mono-20.txt" />
     <EmbeddedResource Include="..\..\assets\logo-pj\src\map-mono-24.txt" LogicalName="PuddleJumper.maps.map-mono-24.txt" />
+    <EmbeddedResource Include="..\..\assets\logo-pj\src\map-mono-32.txt" LogicalName="PuddleJumper.maps.map-mono-32.txt" />
     <!-- for About's "What's new" and the main window's note after an update (WhatsNew.cs) -->
     <EmbeddedResource Include="..\..\CHANGELOG.md" LogicalName="CHANGELOG.md" />
   </ItemGroup>

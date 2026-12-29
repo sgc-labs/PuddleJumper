@@ -145,18 +145,19 @@ public sealed class RefusalFixesTests : IDisposable
         }
     }
 
-    private static void NothingToTell(string statement, string line) => Assert.Fail($"{statement}: {line}");
+    private static void NothingToTell(RefusalFixes.FixNotOpened said) => Assert.Fail(said.ToString());
 
     [Theory]
-    [InlineData(false, "The download page did not open", "In your browser, go to\ngithub.com/sgc-labs/PuddleJumper/releases")]
-    [InlineData(true, "Windows Security did not open", "Search Start for Windows Security.")]
-    public async Task AFixWhosePageDoesNotOpenSaysWhereToGo(bool firewall, string statement, string line)
+    [InlineData(false, "The download page did not open", "In your browser, go to", "github.com/sgc-labs/PuddleJumper/releases")]
+    [InlineData(true, "Windows Security did not open", "Search Start for Windows Security.", "")]
+    public async Task AFixWhosePageDoesNotOpenSaysWhereToGo(bool firewall, string statement, string line, string address)
     {
-        List<(string, string)> told = [];
+        List<RefusalFixes.FixNotOpened> told = [];
+        RefusalFixes.FixNotOpened said = new(statement, line, address);
         ElevatedFix fix = firewall ? ElevatedFix.FirewallSettings : RefusalFixes.InstallAgain;
-        await RefusalFixes.ApplyAsync(fix, _ => true, _ => throw new Win32Exception(1155), (s, l) => told.Add((s, l)));
-        await RefusalFixes.ApplyAsync(fix, _ => true, _ => throw new InvalidOperationException("no browser"), (s, l) => told.Add((s, l)));
-        Assert.Equal([(statement, line), (statement, line)], told);
+        await RefusalFixes.ApplyAsync(fix, _ => true, _ => throw new Win32Exception(1155), told.Add);
+        await RefusalFixes.ApplyAsync(fix, _ => true, _ => throw new InvalidOperationException("no browser"), told.Add);
+        Assert.Equal([said, said], told);
     }
 
     [Fact]

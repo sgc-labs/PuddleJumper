@@ -14,7 +14,7 @@ namespace PuddleJumper.App;
 /// </summary>
 internal static class SupportReportFile
 {
-    /// <summary>The label on the button in About, and the title of the save box.</summary>
+    /// <summary>The name of the button in About (its label ends in an ellipsis), and the title of the save box.</summary>
     internal const string ButtonLabel = "Save a log file";
 
     /// <summary>

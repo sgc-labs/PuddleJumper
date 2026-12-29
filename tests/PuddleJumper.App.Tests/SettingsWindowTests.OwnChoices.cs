@@ -2,6 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using PuddleJumper.Core;
 using Sgc.Core;
 using Sgc.Shell;
@@ -27,6 +28,47 @@ public sealed partial class SettingsWindowTests
         Assert.True(w.HasUnsavedChanges);
         Choose(w, "Same as Windows");
         Assert.False(w.HasUnsavedChanges);
+        w.Close();
+    });
+
+    [Fact]
+    public void AThemeIsOnShowAsItIsChosenAndGoesWithoutSave() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        ThemeChoice before = AppLook.Theme;
+        SettingsWindow w = Make(new Probe());
+        Looks.ShowOutOfSight(w);
+        Choose(w, "Dark");
+        Assert.Equal(ThemeChoice.Dark, AppLook.Theme);
+        Choose(w, "Light");
+        Assert.Equal(ThemeChoice.Light, AppLook.Theme);
+        w.Close();
+        Assert.Equal(before, AppLook.Theme);
+
+        Probe p = new();
+        w = Make(p);
+        Looks.ShowOutOfSight(w);
+        try
+        {
+            Choose(w, "Dark");
+            Click(w.ASave);
+            Assert.True(Sta.Until(() => p.Closed));
+            Assert.Equal(ThemeChoice.Dark, AppLook.Theme);   // saved: it stays
+        }
+        finally { AppLook.UseTheme(before); }
+    });
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(225)]
+    public void EveryNoteOpensRightUnderItsRow(int percent) => Sta.Run(() =>
+    {
+        using IDisposable size = TextScale.Force(percent);
+        SettingsWindow w = Make(new Probe(), Now with { CapGB = 100, CapSpread = true });
+        Looks.ShowOutOfSight(w);
+        InfoGlyphButton[] glyphs = [.. Looks.Walk(w).OfType<InfoGlyphButton>().Where(g => g.IsVisible)];
+        Assert.True(glyphs.Length >= 7, $"{glyphs.Length} info glyphs");
+        Assert.Empty(WindowRules.NotesAwayFromTheirRow(w, glyphs.Select(g => ((ToggleButton)g, (FrameworkElement)Tree.Above<EdgeRow>(g), g.Note))));
         w.Close();
     });
 
@@ -60,7 +102,7 @@ public sealed partial class SettingsWindowTests
         SettingsWindow w = Make(p);
         Choose(w, "Light");
         w.AOnTop.IsChecked = true;
-        Assert.Empty(p.ThemeWrites);   // chosen, not yet in use
+        Assert.Empty(p.ThemeWrites);   // on show, not yet saved
         Click(w.ASave);
         Assert.True(Sta.Until(() => p.Closed));
         Assert.Equal([ThemeChoice.Light], p.ThemeWrites);

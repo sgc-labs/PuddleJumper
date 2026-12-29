@@ -94,7 +94,7 @@ public sealed class TorOnPcTests
         Assert.All(all, s => Assert.DoesNotContain("runs", TorOnPc.Headline(s), StringComparison.Ordinal));
         // the buttons carry the choice (Start sharing anyway, Do not share), so no warning offers going ahead as well
         Assert.All(all, s => Assert.DoesNotContain("go ahead", s, StringComparison.Ordinal));
-        Assert.All(all, s => Assert.Contains("do not share here.", s, StringComparison.Ordinal));
+        Assert.All(all, s => Assert.Contains("do not start sharing on this internet connection.", s, StringComparison.Ordinal));
         Assert.All(all, s => Assert.DoesNotContain("set Puddle Jumper up", s, StringComparison.Ordinal));
     }
 
@@ -108,7 +108,7 @@ public sealed class TorOnPcTests
         Assert.All(all, s => Assert.DoesNotContain("relay", s, StringComparison.OrdinalIgnoreCase));
         Assert.All(all, s => Assert.Contains("bridge", s, StringComparison.Ordinal));
         Assert.Equal("A Tor bridge gives people whose internet is censored a private way into Tor.", TorOnPc.LearnMore);
-        Assert.All(all, s => Assert.Contains("should stay secret, and everyone you help can see this PC's address.", s, StringComparison.Ordinal));
+        Assert.All(all, s => Assert.Contains("should stay secret, and everyone you help can see your internet address.", s, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public sealed class TorOnPcTests
         Assert.NotEqual(TorOnPc.UnreadableWarning, TorOnPc.CouldNotCheckWarning);
         Assert.DoesNotContain("Tor is set up", TorOnPc.CouldNotCheckWarning, StringComparison.Ordinal);
         Assert.StartsWith("If this PC has a Tor bridge", TorOnPc.CouldNotCheckWarning, StringComparison.Ordinal);
-        Assert.Contains("If you are not sure, do not share here.", TorOnPc.CouldNotCheckWarning, StringComparison.Ordinal);
+        Assert.Contains("If you are not sure, do not start sharing on this internet connection.", TorOnPc.CouldNotCheckWarning, StringComparison.Ordinal);
         Assert.DoesNotContain("relay", TorOnPc.CouldNotCheckWarning, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -136,7 +136,7 @@ public sealed class TorOnPcTests
     {
         Assert.Equal("Tor is set up on this PC after all", TorOnPc.Headline(TorOnPc.FoundAfterAllWarning));
         Assert.Contains("Nothing was changed.", TorOnPc.FoundAfterAllWarning, StringComparison.Ordinal);
-        Assert.Contains("If you are not sure, do not share here", TorOnPc.FoundAfterAllWarning, StringComparison.Ordinal);
+        Assert.Contains("If you are not sure, do not start sharing on this internet connection", TorOnPc.FoundAfterAllWarning, StringComparison.Ordinal);
         Assert.DoesNotContain("relay", TorOnPc.FoundAfterAllWarning, StringComparison.OrdinalIgnoreCase);
         Assert.StartsWith("This may be a Tor bridge.", TorOnPc.FoundAfterAllWarning, StringComparison.Ordinal);   // it is shown for TorFoundNotChecked, and for an older helper's TorBridgeNotConfirmed when the app's second look still cannot see a bridge, so it never says that there is one
     }

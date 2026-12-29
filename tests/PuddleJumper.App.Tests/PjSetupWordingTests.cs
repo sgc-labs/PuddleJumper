@@ -218,8 +218,8 @@ public sealed partial class PjSetupWordingTests
         Assert.Equal(2, options.Choices.Count);
         SetupChoice versions = options.Choices[0], signIn = options.Choices[1];
 
-        Assert.Equal("Check for new versions", versions.Label);
-        Assert.Contains("Content=\"" + versions.Label + "\"", settings, StringComparison.Ordinal);
+        Assert.Equal("Let Puddle Jumper check for new versions", versions.Label);   // who
+        Assert.StartsWith("Once installed.", versions.Line, StringComparison.Ordinal);   // when: setup itself asks nobody
         Assert.Equal(ReleaseChoice.KeyPath, versions.Key);
         Assert.Equal(ReleaseChoice.ValueName, versions.Value);
         Assert.Equal(ReleaseChoice.OnArgument, versions.OnArguments);
@@ -242,7 +242,7 @@ public sealed partial class PjSetupWordingTests
         Assert.Equal("In Settings, choose whether it opens at sign-in.", signIn.NotSaved);   // the name with "Set" and "in Settings" is over eight words
         foreach ((SetupChoice choice, string inSettings) in new[] { (versions, "Check for new versions"), (signIn, "Open Puddle Jumper when I sign in to Windows") })
         {
-            Assert.Contains("Content=\"" + inSettings + "\"", settings, StringComparison.Ordinal);
+            Assert.Contains("Text=\"" + inSettings + "\"", settings, StringComparison.Ordinal);
             Assert.True(choice.Line.Split(' ').Length <= 8, choice.Line);
         }
 
@@ -391,7 +391,7 @@ public sealed partial class PjSetupWordingTests
         Assert.Contains(PjSetup.SetupWording.What, W.Install.Facts);
         Assert.StartsWith(PjSetup.SetupWording.What, PuddleJumper.Core.SnowflakeSummary.FirstStartLine, StringComparison.Ordinal);
         Assert.StartsWith("They can see this PC's internet address.", PjSetup.SetupWording.NoFiles, StringComparison.Ordinal);
-        // whose Snowflake is and that the Tor Project did not make the app (DESIGN_SYSTEM.md section 11), as About's small print says it
+        // whose Snowflake is and that the Tor Project did not make the app (DESIGN_SYSTEM.md section 11), as About's legal lines say it
         string tor = W.Install.LearnMore.Single(s => s.Contains("Tor Project", StringComparison.Ordinal));
         foreach (string said in new[] { tor, AboutWindow.SnowflakeText })
         {
@@ -633,6 +633,8 @@ public sealed partial class PjSetupWordingTests
         Assert.DoesNotContain("opening", W.NotOpenedYet, StringComparison.OrdinalIgnoreCase);
         // a button that did not work says so, and says where to go
         Assert.Equal("{name} did not open. Open it from the Start menu.", W.NotOpened);
+        // after an update that failed, the page has a button that tries again
+        Assert.Equal("{name} did not open again.", W.NotOpenedAgain);
     }
 
     /// <summary>
@@ -663,7 +665,7 @@ public sealed partial class PjSetupWordingTests
         // what a button opens, when it could not be (sgc-shared's UnelevatedShell), with each name it is said with: a line like any other
         foreach (string name in new[] { PjSetup.SetupWording.Facts.AppName, W.SettingsName })
         {
-            foreach (string line in new[] { W.NotOpened, W.NotOpenedYet })
+            foreach (string line in new[] { W.NotOpened, W.NotOpenedYet, W.NotOpenedAgain })
             {
                 string said = line.Replace("{name}", name, StringComparison.Ordinal);
                 all.Add(said);

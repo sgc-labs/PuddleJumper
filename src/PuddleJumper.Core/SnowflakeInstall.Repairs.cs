@@ -118,12 +118,21 @@ public sealed partial class SnowflakeInstall
 
         internal async Task UndoSwitchOn(CancellationToken ct)
         {
-            if (_confWas is { } was && !op.Conf.Read(op.Root).AsSpan().SequenceEqual(was))
+            try
             {
-                op.Conf.Write(op.Root, was);
-                await ReadAgain(ct).ConfigureAwait(false);
+                if (_confWas is { } was && !op.Conf.Read(op.Root).AsSpan().SequenceEqual(was))
+                {
+                    op.Conf.Write(op.Root, was);
+                    await ReadAgain(ct).ConfigureAwait(false);
+                }
             }
-            if (_typeWas is { } type) { await _service.RunAsync(SnowflakeServiceCommands.StartType(op.Service, type), "putting the start type back", ct).ConfigureAwait(false); }
+            finally   // settings that cannot be put back leave no service switched on that somebody switched off
+            {
+                if (_typeWas is { } type)
+                {
+                    await _service.RunAsync(SnowflakeServiceCommands.StartType(op.Service, type), "putting the start type back", ct).ConfigureAwait(false);
+                }
+            }
         }
 
         /// <summary>A program that is up reads its settings when told; one that is not, when it starts.</summary>

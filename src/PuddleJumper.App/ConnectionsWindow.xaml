@@ -5,8 +5,8 @@
         xmlns:d="clr-namespace:Sgc.Shell.Design;assembly=Sgc.Shell"
         Title="Puddle Jumper connections" Width="420" SizeToContent="Height" MinHeight="200" MaxHeight="662"
         Style="{DynamicResource Brand.Style.Window}"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanMinimize" shell:TextScale.Grows="True" shell:TextScale.Column="True"
-        shell:Placement.Remembers="connections" shell:WindowSnap.Snaps="True"
+        ShowInTaskbar="False" ResizeMode="CanMinimize" shell:TextScale.Grows="True" shell:TextScale.Column="True"
+        shell:WindowSnap.Snaps="True"
         FocusManager.FocusedElement="{Binding ElementName=AClose}">
     <!-- Connections (docs\design\puddle-jumper-design.md section 11.3). Its numbers stay up to date while it is open. It is as tall as what
          it holds, up to what fits the smallest screen; then the page scrolls. Close stays in view, and Enter and Esc both press it. Styles
@@ -17,19 +17,8 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <ScrollViewer x:Name="AScroll" Style="{DynamicResource Brand.Style.ScrollViewer}" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-            <StackPanel>
-                <!-- the 12 px scroll bar sits in the right margin, as in Settings -->
-                <StackPanel.Style>
-                    <Style TargetType="StackPanel">
-                        <Setter Property="Margin" Value="28,24" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding ComputedVerticalScrollBarVisibility, ElementName=AScroll}" Value="Visible">
-                                <Setter Property="Margin" Value="28,24,16,24" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </StackPanel.Style>
+        <ScrollViewer x:Name="AScroll" Style="{DynamicResource Brand.Style.ScrollViewer}" shell:ScrollAccess.BarOver="True" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel Margin="28,24">
                 <TextBlock Style="{DynamicResource Brand.Style.Text.Title}" Text="Connections" d:Heading.Level="1" Margin="0,0,0,16" />
 
                 <!-- When there is nothing to show: sharing did not answer, was never started, or its numbers are closed to this

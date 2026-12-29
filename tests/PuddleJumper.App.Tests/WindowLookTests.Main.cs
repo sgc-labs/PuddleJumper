@@ -47,6 +47,7 @@ public sealed partial class WindowLookTests
             (Running with { State = ProxyState.PausedByUser }, RingState.Off),
             (Running with { State = ProxyState.PausedOnBattery }, RingState.Off),
             (Running with { State = ProxyState.Error }, RingState.Off),
+            (Running with { State = ProxyState.Starting, ClientsNow = 0 }, RingState.Filling),
         ];
         foreach ((SnowflakeReading reading, RingState picture) in cases)
         {
@@ -55,6 +56,15 @@ public sealed partial class WindowLookTests
         }
         w.Apply(null, DateTimeOffset.Now);
         Assert.Equal(RingState.Off, w.APicture.State);
+        w.Close();
+    });
+
+    /// <summary>The ring fills from the press on, before sharing answers, and nobody knows how long that takes.</summary>
+    [Fact]
+    public void TheRingFillsFromThePressOnStart() => Sta.Run(() =>
+    {
+        PjMain w = Design.RealMainPicturesTests.Built(Design.MainMockState.StartingUp);
+        Assert.Equal((RingState.Filling, null), (w.APicture.State, w.APicture.Fill));
         w.Close();
     });
 

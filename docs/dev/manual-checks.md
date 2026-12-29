@@ -36,7 +36,6 @@ On a Windows account that has never started or stopped sharing (`StartedSharing`
 | Open About | The keyboard is on Close. Enter or Esc closes it |
 | Tab round | Every button is named by its label |
 | Open "Is it safe for me?" | Seven answers, each heard whole with its question first. "Open the legal FAQ" follows the one about the law. Close stays on the screen |
-| Open "Licence and legal" | The three links, then the notice. It is read, and Close stays on the screen |
 | The logo | Heard once |
 
 ## 4. Text size and colours
@@ -144,7 +143,7 @@ The app reads numbers from Windows and none of its translated words (#58). It ha
 | Switch Windows between light and dark, with the menu open and with it closed | The menu follows, and an open one stays open |
 | Right-click half a second after Puddle Jumper starts, and again after 5 seconds | It opens each time. An open menu does not change under you |
 | Hover the icon | The card: Puddle Jumper, the headline and, where they are known, today's figures. The icon's own name is "Puddle Jumper - " and the headline, on Windows 11 "Puddle Jumper" alone. With Narrator, the current words only and not two joined |
-| Close the window | One notification says that Puddle Jumper is still there and how to close it |
+| Close the window | One notification says that Puddle Jumper is still there and where its icon is. A click on it opens the window |
 
 ## 12. A newer version on GitHub
 

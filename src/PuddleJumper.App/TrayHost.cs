@@ -159,8 +159,8 @@ internal sealed class TrayHost : ITrayHost, IPressOwner
 
     private bool _stopped;
 
-    /// <summary>As the window's Start sharing: only an account that can approve the helper is held back.</summary>
-    private async Task<bool> FolderIsOpenAsync() => _status.AccountCanApprove && _parts.IsFolderOpen is { } look && await look();
+    /// <summary>As the window's Start sharing.</summary>
+    private async Task<bool> FolderIsOpenAsync() => _parts.IsFolderOpen is { } look && await look();
 
     /// <summary>Asks the proxy once, unless an ask is already under way.</summary>
     /// <param name="waitIfBusy">True after a press: an ask under way is older than the change, so it is waited for, 4 seconds at most, and

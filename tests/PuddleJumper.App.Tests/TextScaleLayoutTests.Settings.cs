@@ -41,43 +41,7 @@ public sealed partial class TextScaleLayoutTests
     }));
 
     /// <summary>
-    /// The sub-rows of Settings (the month's start day, Spread it across the month, the notes under it, Delete logs) start where the words of the switch above them start, MEASURED at every
-    /// text size: the switch's track grows with the text and the gap after it does not, so the indent has to be made the same way (it was a plain 58, right only at 100%).
-    /// </summary>
-    [Theory]
-    [InlineData(100)]
-    [InlineData(125)]
-    [InlineData(150)]
-    [InlineData(200)]
-    [InlineData(225)]
-    public void SubRowsLineUpWithTheirSwitchWords(int percent) => Sta.Run(() => PjLooks.Each(mode =>
-    {
-        using IDisposable size = TextScale.Force(percent);
-        PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20, signIn: true);   // the spread note is on show, and the note under the sign-in switch
-        PjLooks.Dress(w, mode);
-        w.ASpreadInfo.IsChecked = true;                                       // and the note behind its glyph
-        SettingsScenes.Whole(w);
-        Looks.ShowOutOfSight(w);
-        Assert.Equal(Visibility.Visible, w.ASpreadNote.Visibility);
-        double Left(FrameworkElement e) => Box(e, w).Left;
-        double words = Left(Visuals(w.ALimitMonth).OfType<TextBlock>().Single());   // where the words of "Limit data each month" start
-        double track = Left(w.ALimitMonth);                                         // and where its switch starts, which is where its sub-rows' switches start
-        Assert.True(words > track + 40, "the words start " + (words - track) + " after the switch");
-        Assert.Equal(words, Left(w.ADayLabel), 0.6);
-        Assert.Equal(words, Left(w.ASpread), 0.6);                                   // a switch inside a switch's row starts where the words above start
-        double nested = Left(Visuals(w.ASpread).OfType<TextBlock>().Single());
-        Assert.Equal(nested, Left(w.ASpreadNote), 0.6);                               // and its own notes where its own words start
-        Assert.Equal(nested, Left(w.ASpreadInfoNote), 0.6);
-        Assert.Equal(words, Left(w.ADeleteLogs), 0.6);                               // the button's edge, not its words: an outline on no column looks like a mistake
-        Assert.Equal(words, Left(w.ASignInNote), 0.6);
-        Assert.Equal(words, Left(w.ADeleteLogsNote), 0.6);                        // on show while the logs are kept
-        // and the other cards' switches put their words in the same place, so the whole window has one left edge for words
-        Assert.Equal(words, Left(Visuals(w.ALimitSpeed).OfType<TextBlock>().Single()), 0.6);
-        w.Close();
-    }));
-
-    /// <summary>
-    /// The words of Settings' labels never touch the number box beside them (a 12 px gutter, Brand.Space.3, on the 4 px grid): measured at 100% and 225% text, the right edge of each label's
+    /// The words of Settings' labels never touch the number box beside them (a 12 px gutter, on the 4 px grid): measured at 100% and 225% text, the right edge of each label's
     /// words is at least 12 px short of its box's left edge, and the four boxes still share one left edge (DESIGN_SYSTEM.md section 4).
     /// </summary>
     [Theory]
@@ -94,20 +58,21 @@ public sealed partial class TextScaleLayoutTests
         Looks.ShowOutOfSight(w);
         (FrameworkElement Label, TextBox Box)[] pairs =
         [
-            (Visuals(w.ALimitPeople).OfType<TextBlock>().Single(), w.APeople),
-            (Visuals(w.ALimitMonth).OfType<TextBlock>().Single(), w.AGB),
+            (w.APeopleWords, w.APeople),
+            (w.AMonthWords, w.AGB),
             (w.ADayLabel, w.ADay),
-            (Visuals(w.ALimitSpeed).OfType<TextBlock>().Single(), w.ASpeed),
+            (w.ASpeedWords, w.ASpeed),
         ];
         foreach ((FrameworkElement label, TextBox box) in pairs)
         {
+            if (Box(box, w).Top >= Box(label, w).Bottom - 0.5) { continue; }   // no room beside them: the box is on a line of its own
             double wordsRight = Box(label, w).Left + Math.Min(label.RenderSize.Width, ((TextBlock)label).DesiredSize.Width);
             double clearance = Box(box, w).Left - wordsRight;
             Assert.True(clearance >= 12 - 0.6, box.Name + ": the words end " + clearance + " px before the box at " + percent + "%");
         }
 
         double left = Box(w.APeople, w).Left;
-        foreach (TextBox box in new[] { w.AGB, w.ADay, w.ASpeed }) { Assert.Equal(left, Box(box, w).Left, 0.6); }
+        foreach (TextBox box in new[] { w.AGB, w.ADay, w.ASpeed }) { Assert.Equal(left, Box(box, w).Left, 0.7); }   // one pixel at 150% scaling
         w.Close();
     }));
 
@@ -151,10 +116,10 @@ public sealed partial class TextScaleLayoutTests
         Assert.Equal(Visibility.Visible, w.AScroll.ComputedVerticalScrollBarVisibility);   // the choices are taller than the window at any height it has
         TextBlock[] labels =
         [
-            Visuals(w.ALimitPeople).OfType<TextBlock>().Single(),
-            Visuals(w.ALimitMonth).OfType<TextBlock>().Single(),
+            w.APeopleWords,
+            w.AMonthWords,
             w.ADayLabel,
-            Visuals(w.ALimitSpeed).OfType<TextBlock>().Single(),
+            w.ASpeedWords,
         ];
         foreach (TextBlock label in labels)
         {

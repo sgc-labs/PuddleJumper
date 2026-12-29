@@ -96,6 +96,21 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
+    public void TheWordsBesideABoxAreGreyedWithItUnderAnotherWindow() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        SettingsWindow w = SharingRead(Make(new Probe(), Now with { CapGB = 100 }, speed: 8));
+        Looks.ShowOutOfSight(w);
+        TextBlock[] words = [w.APeopleUnit, w.AGBUnit, w.ADayLabel, w.ASpeedUnit, w.AThemeLabel];
+        System.Windows.Media.Brush[] before = [.. words.Select(t => t.Foreground)];
+        object grey = w.FindResource("Brand.TextDisabled");
+        Assert.DoesNotContain(grey, before);
+        using (ModalOwner.Hold(w)) { Assert.All(words, t => Assert.Same(grey, t.Foreground)); }
+        Assert.Equal(before, words.Select(t => t.Foreground));
+        w.Close();
+    });
+
+    [Fact]
     public void TheDayOfTheMonthIsGreyedOnlyWhileItsBoxIs() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();

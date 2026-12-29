@@ -246,7 +246,8 @@ public partial class MainWindow : Window, IPressOwner
     internal const string FromAbout = "Get it from About.";
 
     /// <summary>
-    /// The craft comes through while people are helped, stands by the lit ring while nobody has come yet, and by the dark ring otherwise.
+    /// The ring fills while sharing starts. The craft waits before the lit ring while nobody has come yet and goes through it while people
+    /// are helped; otherwise it stands by the dark one.
     /// The first time people come through after sharing was off is the one signature moment (DESIGN_SYSTEM.md section 9.3); later changes
     /// only fade.
     /// </summary>
@@ -268,6 +269,7 @@ public partial class MainWindow : Window, IPressOwner
     internal static RingState PictureOf(ProxyView view)
     {
         ArgumentNullException.ThrowIfNull(view);
+        if (view.Summary.Headline == SnowflakeSummary.StartingUp.Headline) { return RingState.Filling; }   // from the press on
         if (view.Reading is not { State: ProxyState.Running } reading || view.Summary.Fix is not null) { return RingState.Off; }
         return reading.ClientsNow > 0 ? RingState.On : view.Summary.Level == SummaryLevel.Good ? RingState.Lit : RingState.Off;
     }

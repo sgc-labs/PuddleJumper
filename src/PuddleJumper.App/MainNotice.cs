@@ -100,7 +100,7 @@ internal sealed class MainNotice : INotice, IDisposable
         _update.Dispose();
     }
 
-    private static NoticeLink? Link(NoticeButton? button) => button is null ? null : new(button.Label, button.About, button.Help);
+    private static NoticeLink? Link(NoticeButton? button) => button is null ? null : new(button.Label, button.About, button.Help) { Outside = button.Outside };
 
     private void OnUpdateChanged(object? sender, EventArgs e) => Look();
 }

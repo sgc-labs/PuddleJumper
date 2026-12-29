@@ -10,7 +10,7 @@ namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// Puddle Jumper is one thing to the person: it is what shares, and "the proxy" is never a second thing in any text they read.
-/// "Snowflake" is said where the app says what it is and whose technology it uses: the setup notice (and the README) and, behind About's small print,
+/// "Snowflake" is said where the app says what it is and whose technology it uses: the setup notice (and the README) and, behind About's legal lines,
 /// the paragraph that says what Snowflake is. The update of the program names it too, and so may the changelog's lines behind About's What's new. Everywhere else the person is told about "sharing". Code, comments and the developer documents keep their
 /// own words; these tests read only what a person reads.
 /// </summary>
@@ -198,11 +198,10 @@ public sealed partial class PjVocabularyTests
         }
         AboutWindow about = new(_ => null, Path.GetTempPath(), () => true);
         string[] mentions = [.. WindowTexts(about).Where(t => t.Contains("Snowflake", StringComparison.OrdinalIgnoreCase))];
-        Assert.Contains(AboutWindow.SnowflakeText, mentions);
-        Assert.All(mentions, text => Assert.Contains(text, (string[])[AboutWindow.SnowflakeText, .. about.Changes]));   // and the changelog's own lines behind "What's new"
+        Assert.Contains(AboutWindow.TorText, mentions);
+        Assert.All(mentions, text => Assert.Contains(text, (string[])[AboutWindow.TorText, .. about.Changes]));   // and the changelog's own lines behind "What's new"
         Assert.DoesNotContain("Snowflake", about.AWhat.Text, StringComparison.Ordinal);   // the one sentence on show says "sharing"
-        Assert.False(about.ASmallPrint.IsExpanded || about.ASnowflake.IsVisible);          // closed until the person opens the small print
-        Assert.False(about.ANews.IsExpanded || about.ANewsLines.IsVisible);                // and so is what changed
+        Assert.False(about.ANews.IsChecked == true || about.ANewsPart.IsVisible);   // closed until the person opens it
         Assert.DoesNotContain("Snowflake", WhatsNew.Title, StringComparison.Ordinal);
         about.Close();
     });

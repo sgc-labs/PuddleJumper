@@ -73,7 +73,7 @@ Puddle Jumper asks GitHub for its [list of releases](https://github.com/sgc-labs
 
 - The request has no account, no cookie and nothing that identifies you or your PC. GitHub sees your internet address, as any website does.
 - When one is out, it also reads that release's details. It downloads the new version only when you press **Update**.
-- To turn off the automatic check, use **Check for new versions** in Settings, or under **Options** when you first install.
+- To turn off the automatic check, turn off **Check for new versions** in Settings, or **Let Puddle Jumper check for new versions** under **Options** when you first install.
 
 Any other web page opens only when you press a button or a link for it. **Report a problem** in About opens GitHub's forms, and what you post there is public.
 

@@ -18,14 +18,14 @@ public sealed class PjAboutWindowTests
     private static void Click(System.Windows.Controls.Primitives.ButtonBase b) => b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 
     private static readonly string[] WhoSeesTheAddress =
-        ["The people you help", "the Tor Project's servers", "servers run by Google and BlackBerry that help find this address", "GitHub, for new versions of Puddle Jumper", "Sites those people visit cannot."];
+        ["The people you help", "the Tor Project's servers", "two servers run by Google and BlackBerry, which tell this PC its address", "GitHub, for new versions", "Sites those people visit cannot."];
 
     [Fact]
     public void ItShowsTheVersionTheNoticeAndWhatSharingMeans() => Sta.Run(() =>
     {
         PjAbout w = new(_ => null, Path.GetTempPath());
         Assert.Equal(PjAbout.Sentence, w.AWhat.Text.Replace('\u00A0', ' '));                  // the one sentence on show; the setup notice keeps the longer account of what it is
-        Assert.Equal("Tor is a trademark of The Tor Project, Inc.", w.ANotAffiliated.Text);
+        Assert.EndsWith(" Tor is a trademark of The Tor Project, Inc.", w.ASnowflake.Text.Replace('\u00A0', ' '), StringComparison.Ordinal);
         Assert.StartsWith("Version ", w.AVersion.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("+", w.AVersion.Text, StringComparison.Ordinal);
         Assert.Contains("ABSOLUTELY NO WARRANTY", w.ALegal.Text, StringComparison.Ordinal);
@@ -109,7 +109,7 @@ public sealed class PjAboutWindowTests
         Sgc.Shell.ScrollAccess.FitToScreen(w);
         Assert.Equal(Visibility.Collapsed, w.AScroll.ComputedVerticalScrollBarVisibility);
         double[] before = Lefts();
-        w.ASafe.IsExpanded = true;
+        w.ASafe.IsChecked = true;
         Looks.Settle(w);
         w.AScroll.ScrollToTop();
         Looks.Settle(w);
@@ -128,7 +128,7 @@ public sealed class PjAboutWindowTests
         using IDisposable screen = Sgc.Shell.ScrollAccess.UseWorkArea(_ => new Rect(-10000, -10000, 1000, 420));
         PjAbout w = new(_ => throw new Win32Exception(1155), Path.GetTempPath(), () => true);
         Looks.ShowOutOfSight(w);
-        w.ASafe.IsExpanded = true;
+        w.ASafe.IsChecked = true;
         Looks.Settle(w);   // the answers scroll into view by themselves, a moment after they open
         w.AScroll.ScrollToTop();
         w.UpdateLayout();
@@ -142,22 +142,20 @@ public sealed class PjAboutWindowTests
     });
 
     [Fact]
-    public void TheLinksToLicenceSourceAndNoticesComeFirstInLicenceAndLegal() => Sta.Run(() =>
+    public void TheLinksToLicenceSourceAndNoticesStandInOneRow() => Sta.Run(() =>
     {
         PjAbout w = About();
-        System.Windows.Controls.StackPanel print = (System.Windows.Controls.StackPanel)w.ASmallPrint.Content;
-        System.Windows.Controls.WrapPanel links = Assert.IsType<System.Windows.Controls.WrapPanel>(print.Children[0]);   // wraps at large text, never off the edge
+        Sgc.Shell.ButtonRow links = Assert.IsType<Sgc.Shell.ButtonRow>(w.ALicence.Parent);   // wraps at large text, never off the edge
         Assert.Equal(new UIElement[] { w.ALicence, w.ASource, w.ANotices }, links.Children.Cast<UIElement>());
         w.Close();
     });
 
     [Fact]
-    public void ButtonsThatStandUnderEachOtherKeepEightBetweenTheirOutlines() => Sta.Run(() =>
+    public void WhatStandsUnderEachOtherKeepsItsOutlinesApart() => Sta.Run(() =>
     {
         const double Outline = 2;   // a link's outline stands this far inside its height
         PjAbout w = About();
         Looks.ShowOutOfSight(w);
-        w.ASmallPrint.IsExpanded = true;
         foreach (FrameworkElement one in new[] { w.ALicence, w.AReport })
         {
             ((FrameworkElement)one.Parent).Width = 150;   // one on each line, as at large text
@@ -165,7 +163,7 @@ public sealed class PjAboutWindowTests
         Looks.Settle(w);
         Assert.Equal(8, Between(w.ALicence, w.ASource) + (2 * Outline), 0.5);
         Assert.Equal(8, Between(w.ASource, w.ANotices) + (2 * Outline), 0.5);
-        Assert.Equal(8, Between(w.AReport, w.AReportProblem), 0.5);
+        Assert.Equal(6, Between(w.AReport, w.AReportProblem) + Outline, 0.5);   // a button over a link
         w.Close();
 
         double Between(FrameworkElement upper, FrameworkElement lower) =>
@@ -452,8 +450,8 @@ public sealed class PjAboutWindowTests
         Assert.Same(Resolved(w, "Brand.Style.Banner"), w.ABanner.Style);
         Assert.Same(w.AMark, w.ABanner.Mark);                        // the mark in the band is the one the window moves
         Assert.Equal("Puddle Jumper", w.ABanner.Title);
-        Assert.Same(w.AVersion.Parent, w.ABanner.Actions);           // the version sits under the name, in the band's muted colour, with the newer version's button under it
-        Assert.Same(w.AVersion, ((System.Windows.Controls.StackPanel)w.ABanner.Actions!).Children[0]);
+        Assert.Same(w.AVersionRow, ((System.Windows.Controls.StackPanel)w.ABanner.Actions!).Children[0]);   // under the name
+        Assert.Same(w.AVersion, w.AVersionRow.Children[0]);
         w.Show();
         Assert.True(w.Mark!.IsMoving);                               // in motion, as before, while shown
         Assert.Same(w.Mark.Root, w.AMark.Child);
@@ -464,13 +462,17 @@ public sealed class PjAboutWindowTests
     public void EachButtonHasItsBrandStyle() => Sta.Run(() =>
     {
         PjAbout w = About();
-        foreach (System.Windows.Controls.Button link in new[] { w.ALicence, w.ASource, w.ANotices, w.AAllChanges, w.ALegalFaq }) { Assert.Same(Resolved(w, "Brand.Style.Button.Link"), link.Style); }
-        // and so is any other way out of a part that opens: one kind of link looks one way
-        foreach (System.Windows.Controls.ContentControl part in new System.Windows.Controls.ContentControl[] { w.ASafe, w.ANews, w.ASmallPrint })
+        foreach (System.Windows.Controls.Button link in new[] { w.ALicence, w.ASource, w.ANotices, w.AAllChanges, w.ALegalFaq, w.AReportProblem })
         {
-            Assert.All(Inside((DependencyObject)part.Content).OfType<System.Windows.Controls.Button>(), b => Assert.Same(Resolved(w, "Brand.Style.Button.Link"), b.Style));
+            Assert.Same(Resolved(w, "Brand.Style.Button.Link"), link.Style);
+            Assert.Equal(Sgc.Shell.Design.LinkSignKind.OpensOutside, Sgc.Shell.Design.LinkSign.GetKind(link));   // each opens in the browser
         }
-        foreach (System.Windows.Controls.Button help in new[] { w.AReport, w.AReportProblem }) { Assert.Same(Resolved(w, "Brand.Style.Button.Secondary"), help.Style); }
+        // and so is any other way out of a part that opens: one kind of link looks one way
+        foreach (FrameworkElement part in new[] { w.AAnswers, w.ANewsPart })
+        {
+            Assert.All(Inside(part).OfType<System.Windows.Controls.Button>(), b => Assert.Same(Resolved(w, "Brand.Style.Button.Link"), b.Style));
+        }
+        Assert.Same(Resolved(w, "Brand.Style.Button.Secondary"), w.AReport.Style);
         Assert.Same(Resolved(w, "Brand.Style.Button.Primary"), w.AClose.Style);
         Assert.Same(Resolved(w, "Brand.Style.Window"), w.Style);
         w.Close();
@@ -499,31 +501,27 @@ public sealed class PjAboutWindowTests
     private static PjAbout About() => new(_ => null, Path.GetTempPath(), () => true);
 
     [Fact]
-    public void SmallPrintStartsClosedAndKeepsEveryFact() => Sta.Run(() =>
+    public void TheLegalLinesStandOpenAtTheFoot() => Sta.Run(() =>
     {
         PjAbout w = About();
         Looks.ShowOutOfSight(w);
-        Assert.False(w.ASmallPrint.IsExpanded);
-        Assert.False(w.ALegal.IsVisible);
-        Assert.False(w.ANotAffiliated.IsVisible);
-        Assert.Equal("Licence and legal", w.ASmallPrint.Header);
-        w.ASmallPrint.IsExpanded = true;
-        w.UpdateLayout();
-        Assert.True(w.ALegal.IsVisible && w.ASnowflake.IsVisible && w.ANotAffiliated.IsVisible);
+        Assert.True(w.ALegal.IsVisible && w.ASnowflake.IsVisible);
+        Assert.All(new[] { w.ALegal, w.ASnowflake }, t => Assert.Same(Resolved(w, "Brand.Style.Text.Caption"), t.Style));
         // the notice GPL-3.0 asks for, whose Snowflake is and who did not make the app
         Assert.Equal(PjAbout.LegalText, w.ALegal.Text);
-        // whose Snowflake is: the one paragraph in About that names it, before the line on the name Tor
-        Assert.Equal(PjAbout.SnowflakeText, w.ASnowflake.Text);
+        // whose Snowflake is, who did not make the app, and whose name Tor is: one paragraph
+        Assert.Equal(PjAbout.TorText, w.ASnowflake.Text);
         Assert.Contains("Snowflake, from the Tor Project", w.ASnowflake.Text, StringComparison.Ordinal);
         Assert.Contains("not made or endorsed by the Tor Project", w.ASnowflake.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("official", w.ASnowflake.Text, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("proxy", w.ASnowflake.Text, StringComparison.OrdinalIgnoreCase);
-        Assert.True(PuddleJumper.App.AboutWindow.SnowflakeText.Split(' ').Length <= 34, "a short paragraph");
-        System.Windows.Controls.StackPanel print = (System.Windows.Controls.StackPanel)w.ASmallPrint.Content;
-        Assert.True(print.Children.IndexOf(w.ALegal) < print.Children.IndexOf(w.ASnowflake) && print.Children.IndexOf(w.ASnowflake) < print.Children.IndexOf(w.ANotAffiliated));
+        Assert.True(PjAbout.TorText.Split(' ').Length <= 34, "a short paragraph");
+        System.Windows.Controls.StackPanel print = (System.Windows.Controls.StackPanel)w.ALegal.Parent;
+        Assert.Same(w.ASnowflake, print.Children[^1]);   // the foot of the page
+        Assert.Same(w.ALegal, print.Children[^2]);
         Assert.Contains("ABSOLUTELY NO WARRANTY", w.ALegal.Text, StringComparison.Ordinal);
         Assert.Contains("redistribute it", w.ALegal.Text, StringComparison.Ordinal);
-        Assert.Contains("Tor is a trademark of The Tor Project, Inc.", w.ANotAffiliated.Text, StringComparison.Ordinal);
+        Assert.Contains("Tor is a trademark of The Tor Project, Inc.", w.ASnowflake.Text.Replace('\u00A0', ' '), StringComparison.Ordinal);
         w.Close();
     });
 
@@ -532,31 +530,30 @@ public sealed class PjAboutWindowTests
     {
         PjAbout w = About();
         Looks.ShowOutOfSight(w);
-        Sgc.Shell.Design.DisclosureHeader header = Assert.IsType<Sgc.Shell.Design.DisclosureHeader>(w.ASmallPrint.Template.FindName("AHeader", w.ASmallPrint));
+        Sgc.Shell.Design.DisclosureHeader header = w.ASafe;
         Assert.True(header.Focusable && header.IsTabStop);             // a stop for Tab
         AutomationPeer peer = UIElementAutomationPeer.CreatePeerForElement(header);
-        Assert.Equal("Licence and legal", peer.GetName());
-        Assert.Equal("Licence and legal", System.Windows.Automation.AutomationProperties.GetName(w.ASmallPrint));
+        Assert.Equal("Is it safe for me", peer.GetName());
         // a screen reader is told expanded or collapsed (not on or off), and it follows the window
         System.Windows.Automation.Provider.IExpandCollapseProvider state = (System.Windows.Automation.Provider.IExpandCollapseProvider)peer.GetPattern(PatternInterface.ExpandCollapse)!;
         Assert.Null(peer.GetPattern(PatternInterface.Toggle));
         Assert.Equal(System.Windows.Automation.ExpandCollapseState.Collapsed, state.ExpandCollapseState);
         _ = header.Focus();
-        Assert.True(Looks.Press(w, System.Windows.Input.Key.Space));   // the real key: it opens the small print, and does not press Close
-        Assert.True(w.ASmallPrint.IsExpanded);
+        Assert.True(Looks.Press(w, System.Windows.Input.Key.Space));   // the real key: it opens the answers, and does not press Close
+        Assert.True(w.AAnswers.IsVisible);
         Assert.True(w.IsVisible);
         Assert.Equal(System.Windows.Automation.ExpandCollapseState.Expanded, state.ExpandCollapseState);
         Assert.True(Looks.Press(w, System.Windows.Input.Key.Enter));   // Enter closes it again; it does not press Close either, though Close is the window's default button
-        Assert.False(w.ASmallPrint.IsExpanded);
+        Assert.False(w.ASafe.IsChecked);
         Assert.True(w.IsVisible);
         Assert.Equal(System.Windows.Automation.ExpandCollapseState.Collapsed, state.ExpandCollapseState);
         w.Close();
     });
 
     [Fact]
-    public void OpeningTheSmallPrintNeverPushesCloseOffTheScreen() => Sta.Run(() =>
+    public void OpeningTheAnswersNeverPushesCloseOffTheScreen() => Sta.Run(() =>
     {
-        // a screen 800 tall that is not there, with About sitting low on it: the small print adds height, and the window moves up to make room for it (700 until
+        // a screen 800 tall that is not there, with About sitting low on it: the answers add height, and the window moves up to make room for it (700 until
         // #89's "Is it safe for me?" made About, closed, as tall as that screen, where opening anything could add no height)
         Rect screen = new(-10000, -10000, 1000, 800);
         using IDisposable area = Sgc.Shell.ScrollAccess.UseWorkArea(_ => screen);
@@ -569,12 +566,12 @@ public sealed class PjAboutWindowTests
         w.UpdateLayout();
         Assert.Equal(screen.Height, w.MaxHeight);   // what FitToScreen itself makes of this screen: never taller than it, scrolling inside it instead
         double closedHeight = w.ActualHeight;
-        Assert.True(closedHeight < screen.Height - 20, $"closed, About ({closedHeight}) is shorter than the screen ({screen.Height}), or opening the small print could not add height");
+        Assert.True(closedHeight < screen.Height - 20, $"closed, About ({closedHeight}) is shorter than the screen ({screen.Height}), or opening the answers could not add height");
         w.Top = screen.Bottom - closedHeight - 10;   // sitting low on the screen, with a little room under it
         Assert.True(w.Top + closedHeight <= screen.Bottom + 0.5, "closed, it fits: " + closedHeight);
-        w.ASmallPrint.IsExpanded = true;
+        w.ASafe.IsChecked = true;
         w.UpdateLayout();
-        Assert.True(w.ActualHeight > closedHeight, $"the small print adds height: {closedHeight} closed, {w.ActualHeight} open");
+        Assert.True(w.ActualHeight > closedHeight, $"the answers add height: {closedHeight} closed, {w.ActualHeight} open");
         Rect close = w.AClose.TransformToAncestor(w).TransformBounds(new Rect(w.AClose.RenderSize));
         double closeBottom = w.Top + (w.ActualHeight - w.RenderSize.Height) + close.Bottom;   // the window's own frame above the content, then Close inside it
         Assert.True(SeenFrame.Of(w).Bottom <= screen.Bottom + 0.5, "the window ends at " + SeenFrame.Of(w).Bottom + " on a screen that ends at " + screen.Bottom);

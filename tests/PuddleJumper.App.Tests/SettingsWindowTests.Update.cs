@@ -253,6 +253,27 @@ public sealed partial class SettingsWindowTests
         w.Close();
     });
 
+    [Theory]
+    [InlineData("Save", false)]
+    [InlineData("Countries", true)]
+    public void AWrongNumberTakesAwayTheWordsThatSayToPressSaveAgain(string which, bool stays) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { SaveDone = false, CountryDone = false, Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
+        SettingsWindow w = Make(p, Now with { CapGB = 100 });
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => w.ACountryButton.Visibility == Visibility.Visible));
+        if (which == "Save") { w.APause.IsChecked = false; }
+        Click(which == "Save" ? w.ASave : w.ACountryButton);
+        Assert.True(Sta.Until(() => !w.IsBusy && w.AProblem.Visibility == Visibility.Visible));
+        w.AGB.Text = "200";
+        Assert.True(w.AProblem.IsVisible);   // Save can still be pressed
+        w.AGB.Text = "0";
+        Assert.False(w.ASave.IsEnabled);
+        Assert.Equal(stays, w.AProblem.IsVisible);
+        w.Close();
+    });
+
     /// <summary>The program may hold what the file no longer says after a save that was not wholly put back: Save then asks even with nothing changed.</summary>
     [Theory]
     [InlineData(false, 2)]

@@ -346,6 +346,31 @@ func TestHostTodayNeverDipsWhenAConnectionEnds(t *testing.T) {
 	}
 }
 
+// A report can come between the stop and the closing of the connections: their people are in the one after it.
+func TestHostAReportBeforeTheConnectionsCloseLosesNobody(t *testing.T) {
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
+	h := testHost(t, "MetricsPort=9981\n", now)
+	h.status.newRun()
+	lis := &runListener{h: h, gen: 1}
+	h.cur = &proxyRun{gen: 1, lis: lis, stoppable: true}
+	stats := func(conns int) {
+		lis.OnNewSnowflakeEvent(event.EventOnProxyStats{ConnectionCount: conns, InboundUnit: "KB", OutboundUnit: "KB"})
+	}
+	lis.OnNewSnowflakeEvent(event.EventOnProxyClientConnected{})
+	lis.OnNewSnowflakeEvent(event.EventOnProxyClientConnected{})
+	h.detach(h.cur)
+	stats(0)
+	if lis.retired {
+		t.Fatal("the run ended with two people in no report")
+	}
+	lis.OnNewSnowflakeEvent(event.EventOnProxyConnectionOver{})
+	lis.OnNewSnowflakeEvent(event.EventOnProxyConnectionOver{})
+	stats(2)
+	if tot, _ := h.ledger.Snapshot(now); tot.DayConn != 2 || h.ledger.pending != 0 || !lis.retired {
+		t.Fatalf("day %d, pending %d, retired %v; want 2, 0 and retired", tot.DayConn, h.ledger.pending, lis.retired)
+	}
+}
+
 // The service stopping drops the people connected, and no last report comes to count them.
 // Today (the day's count plus people now) must stay level through the stop and the restart that reads the totals.
 func TestHostTodayNeverDipsWhenTheServiceStops(t *testing.T) {

@@ -33,6 +33,11 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     /// <summary>Windows says the service's rules were set and does not keep them.</summary>
     public bool SdSetNotKept { get; set; }
 
+    /// <summary>The service's rules are set once, and from then on Windows neither shows nor changes them.</summary>
+    public bool RulesLockOnceSet { get; set; }
+
+    private bool _rulesLocked;
+
     /// <summary>When set, the service's rules become these once they have been shown this many times (someone else changes them in between).</summary>
     public (int Shows, string Sddl)? SddlAfterShows { get; set; }
 
@@ -174,6 +179,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
         string cmd = args[0];
         Log.Add("sc " + cmd);
         if (cmd == FailCommand) { return Task.FromResult(new ScResult(5, "Access is denied.")); }
+        if (_rulesLocked && cmd is ("sdshow" or "sdset")) { return Task.FromResult(new ScResult(5, "Access is denied.")); }
         switch (cmd)
         {
             case "create":
@@ -196,6 +202,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
                 return Task.FromResult(new ScResult(0, "\r\n" + shown + "\r\n"));
             case "sdset":
                 if (!SdSetNotKept) { Sddl = args[2]; }
+                _rulesLocked = RulesLockOnceSet;
                 return Task.FromResult(new ScResult(0, "[SC] SetServiceObjectSecurity SUCCESS"));
             case "start":
                 if (ServiceState is not (null or "STOPPED")) { return Task.FromResult(new ScResult(1056, "An instance of the service is already running.")); }   // as Windows: only a stopped service starts, so a start sent while it is still stopping is lost

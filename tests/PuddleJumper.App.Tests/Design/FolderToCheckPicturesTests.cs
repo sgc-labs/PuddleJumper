@@ -29,7 +29,7 @@ public sealed class FolderToCheckPicturesTests
         using IDisposable size = TextScale.Force(text);
         using IDisposable brand = BrandTheme.Force(mode);
         using IDisposable contrast = Contrast.Force(mode == BrandMode.HighContrast);
-        MainWindow w = new(new ProxyStatus(), new ReleaseNews()) { Clock = () => Taken, IsFolderOpen = () => Task.FromResult(true) };
+        MainWindow w = new(new ProxyStatus(), new ReleaseNews()) { Clock = () => Taken, IsFolderOpen = _ => Task.FromResult(true) };
         try
         {
             w.Apply(new SnowflakeReading { State = ProxyState.PausedByUser, Stop = new StopFound(true, Taken) }, Taken);

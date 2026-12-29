@@ -424,19 +424,17 @@ public sealed partial class TrayHostTests
     }
 
     /// <summary>
-    /// A folder that others can change holds back a Start that could be approved, until it is mended. A standard account's Start never
-    /// went through the helper.
+    /// A folder that others can change holds back every account's Start until it is mended.
     /// </summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task AFolderOthersCanChangeHoldsAnAdministratorsStartBack(bool administrator)
+    public async Task AFolderOthersCanChangeHoldsAStartBack(bool administrator)
     {
         bool open = true;
         using Rig rig = new Rig(administrator) { IsFolderOpen = () => Task.FromResult(open) }.Build();
         await rig.Host.RunAsync(TrayCommand.Start);
-        Assert.Equal(administrator ? 0 : 1, rig.Controls.Count);
-        if (!administrator) { return; }
+        Assert.Empty(rig.Controls);
         Assert.Equal(ElevatedReasons.OnShow(ElevatedWhy.FolderNotSafe), rig.Icon.Notes[^1]);
         Assert.Contains("Start sharing", rig.Icon.MenuText);
         open = false;

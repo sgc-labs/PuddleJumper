@@ -23,6 +23,9 @@ public enum SharingProgramState
     /// </summary>
     UpdateReady,
 
+    /// <summary>As <see cref="UpdateReady"/>, for a program known to keep a stop through a restart.</summary>
+    UpdateReadyKeepsStop,
+
     /// <summary>
     /// An update was cut short between its two renames: the program is missing and the old one sits beside it, so sharing cannot start.
     /// Start sharing or the next install finishes the job. Offered only when the bundled program is the pinned one, as for
@@ -84,33 +87,68 @@ public static class SharingProgramUpdate
     /// <param name="cancel">Stops the reading; the result is then <see cref="SharingProgramState.Unknown"/>.</param>
     /// <param name="earlierSha256">Hashes of programs earlier versions came with. A match gives
     /// <see cref="SharingProgramState.UpdateReady"/>; any other program gives <see cref="SharingProgramState.Different"/>.</param>
-    public static Task<SharingProgramState> CheckAsync(string proxyRoot, string pinnedSha256, string? installedExe = null, IReadOnlyCollection<string>? earlierSha256 = null, CancellationToken cancel = default) =>
-        Task.Run(() => Check(proxyRoot, pinnedSha256, installedExe, earlierSha256, cancel), CancellationToken.None);
+    /// <param name="keepsStopSha256">Those of them that keep a stop through a restart.</param>
+    public static Task<SharingProgramState> CheckAsync(
+        string proxyRoot,
+        string pinnedSha256,
+        string? installedExe = null,
+        IReadOnlyCollection<string>? earlierSha256 = null,
+        IReadOnlyCollection<string>? keepsStopSha256 = null,
+        CancellationToken cancel = default) =>
+        Task.Run(() => Check(proxyRoot, pinnedSha256, installedExe, earlierSha256, keepsStopSha256, cancel), CancellationToken.None);
 
     /// <summary>
     /// Whether another account or program can change sharing's folder or the one above it, by the helper's own rule: the helper then
-    /// refuses every run. False for a folder this account cannot look at, and for an empty one, which a set-up replaces.
+    /// refuses every run. False for an empty folder, which a set-up replaces. A set-up lets one person read sharing's folder, the one in
+    /// the service's rules: refused to them it counts as open, and refused to anybody else it is as it should be.
     /// </summary>
-    public static bool IsOpenToOthers(string proxyRoot) => IsOpenToOthers(proxyRoot, RightsOf);
+    /// <param name="proxyRoot">Sharing's folder.</param>
+    /// <param name="helperFollows">The helper runs next. It may look into a folder closed to this account, and puts its rights
+    /// right.</param>
+    public static bool IsOpenToOthers(string proxyRoot, bool helperFollows = false) =>
+        IsOpenToOthers(proxyRoot, RightsOf,
+            () => !helperFollows && NamesOnly(() => WindowsServiceQuery.Rules(SnowflakeProxy.ServiceName), ThisAccount));
 
-    internal static bool IsOpenToOthers(string proxyRoot, Func<string, byte[]> rightsOf)
+    internal static bool IsOpenToOthers(string proxyRoot, Func<string, byte[]> rightsOf, Func<bool> mayRead)
     {
         ArgumentNullException.ThrowIfNull(proxyRoot);
-        if (!HasSomethingInIt(proxyRoot)) { return false; }
-        if (OthersCanChange(proxyRoot, parent: false, rightsOf)) { return true; }
+        bool open = false, refused = false;
+        try { open = AdminOnly.CheckDescriptor(proxyRoot, rightsOf(proxyRoot), parent: false) is not null; }
+        catch (UnsafePathException) { return true; }   // a link, which the helper refuses too
+        catch (Exception e) when (KeptSharing.IsDenied(e)) { refused = true; }
+        catch (Exception e) when (e is not OutOfMemoryException) { }   // not known: as if it had not been looked at
+        try
+        {
+            if (!Directory.EnumerateFileSystemEntries(proxyRoot).Any()) { return false; }
+        }
+        catch (Exception e) when (KeptSharing.IsDenied(e)) { refused = true; }
+        catch (Exception e) when (KeptSharing.IsHeld(e)) { }   // a program can keep it from being listed, but not its rights from being read
+        catch (IOException) { return false; }
+        if (open || (refused && mayRead())) { return true; }
         return Path.GetDirectoryName(proxyRoot) is { } above && OthersCanChange(above, parent: true, rightsOf);
     }
 
-    private static byte[] RightsOf(string folder)
+    /// <summary>Whether the service's rules name this account and no other person. False when they cannot be read.</summary>
+    internal static bool NamesOnly(Func<string?> rules, Func<string?> account)
     {
-        using SafeNode node = SafeFs.OpenRoot(folder, directory: true);
-        return SafeFs.GetSecurity(node);
+        try
+        {
+            return rules() is { } sddl && ServiceSddl.PeopleNamed(sddl) is [string one]
+                && string.Equals(one, account(), StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException) { return false; }
     }
 
-    private static bool HasSomethingInIt(string folder)
+    private static string? ThisAccount()
     {
-        try { return Directory.EnumerateFileSystemEntries(folder).Any(); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+        using System.Security.Principal.WindowsIdentity me = System.Security.Principal.WindowsIdentity.GetCurrent();
+        return me.User?.Value;
+    }
+
+    internal static byte[] RightsOf(string folder)
+    {
+        using SafeNode node = SafeFs.OpenRootForPermissions(folder);
+        return SafeFs.GetSecurity(node);
     }
 
     /// <summary>Each folder on its own: the one above sharing's is closed to this account, which stops a look down the path.</summary>
@@ -126,8 +164,15 @@ public static class SharingProgramUpdate
     /// look.</param>
     /// <param name="earlierSha256">Hashes of programs earlier versions came with. A match gives
     /// <see cref="SharingProgramState.UpdateReady"/>; any other program gives <see cref="SharingProgramState.Different"/>.</param>
+    /// <param name="keepsStopSha256">Those of them that keep a stop through a restart.</param>
     /// <param name="cancel">If cancelled, the result is <see cref="SharingProgramState.Unknown"/>.</param>
-    public static SharingProgramState Check(string proxyRoot, string pinnedSha256, string? installedExe = null, IReadOnlyCollection<string>? earlierSha256 = null, CancellationToken cancel = default)
+    public static SharingProgramState Check(
+        string proxyRoot,
+        string pinnedSha256,
+        string? installedExe = null,
+        IReadOnlyCollection<string>? earlierSha256 = null,
+        IReadOnlyCollection<string>? keepsStopSha256 = null,
+        CancellationToken cancel = default)
     {
         try
         {
@@ -157,7 +202,9 @@ public static class SharingProgramUpdate
             }
             if (string.Equals(inUse, pinnedSha256, StringComparison.Ordinal)) { return SharingProgramState.UpToDate; }
             if (!Offerable(pinnedSha256, installedExe, cancel)) { return SharingProgramState.Unknown; }
-            return earlierSha256 is not null && earlierSha256.Contains(inUse, StringComparer.Ordinal) ? SharingProgramState.UpdateReady : SharingProgramState.Different;
+            if (earlierSha256?.Contains(inUse, StringComparer.Ordinal) is not true) { return SharingProgramState.Different; }
+            bool keepsStop = keepsStopSha256?.Contains(inUse, StringComparer.Ordinal) is true;
+            return keepsStop ? SharingProgramState.UpdateReadyKeepsStop : SharingProgramState.UpdateReady;
         }
         catch (Exception)
         {
@@ -174,13 +221,28 @@ public static class SharingProgramUpdate
         try
         {
             if (string.IsNullOrEmpty(proxyRoot) || !Path.IsPathFullyQualified(proxyRoot)) { return SharingProgramPresence.Unknown; }
-            if (!Directory.Exists(proxyRoot)) { return SharingProgramPresence.NoFolder; }
-            bool there = Path.Exists(Path.Join(proxyRoot, SnowflakeLayout.ExeName));
+            // as in Check: Directory.Exists and Path.Exists are false too for what this account may not look at
+            if (!IsThere(proxyRoot, out FileAttributes kind) || (kind & FileAttributes.Directory) == 0) { return SharingProgramPresence.NoFolder; }
+            bool there = IsThere(Path.Join(proxyRoot, SnowflakeLayout.ExeName), out _);
             return there ? SharingProgramPresence.Program : SharingProgramPresence.NoProgram;
         }
         catch (Exception)
         {
             return SharingProgramPresence.Unknown;
+        }
+    }
+
+    private static bool IsThere(string path, out FileAttributes kind)
+    {
+        try
+        {
+            kind = File.GetAttributes(path);
+            return true;
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            kind = default;
+            return false;
         }
     }
 

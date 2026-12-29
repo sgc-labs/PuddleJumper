@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using PuddleJumper.Core;
 using Sgc.Core;
 using Sgc.Shell;
+using Sgc.Shell.Design;
 using PuddleJumper.App;
 
 namespace PuddleJumper.App.Tests;
@@ -204,6 +205,25 @@ public sealed partial class SettingsWindowTests
 
     [Theory]
     [InlineData(100)]
+    [InlineData(150)]
+    [InlineData(225)]
+    public void TheLargestNumberFitsInItsBox(int percent) => Sta.Run(() =>
+    {
+        using IDisposable size = TextScale.Force(percent);
+        SettingsWindow w = Make(new Probe());
+        Looks.ShowOutOfSight(w);
+        (w.ALimitPeople.IsChecked, w.ALimitMonth.IsChecked, w.ALimitSpeed.IsChecked) = (true, true, true);
+        foreach ((TextBox box, string most) in new[] { (w.APeople, "200"), (w.AGB, "999999"), (w.ADay, "28"), (w.ASpeed, "10000") })
+        {
+            box.Text = most;
+            Looks.Settle(w);
+            Assert.True(box.ViewportWidth > 0 && box.ExtentWidth <= box.ViewportWidth, $"{box.Name}: {most} takes {box.ExtentWidth:0.#} of {box.ViewportWidth:0.#}");
+        }
+        w.Close();
+    });
+
+    [Theory]
+    [InlineData(100)]
     [InlineData(225)]
     public void NumberBoxesLineUp(int percent) => Sta.Run(() =>
     {
@@ -215,8 +235,8 @@ public sealed partial class SettingsWindowTests
             w.ALimitMonth.IsChecked = true;
             Looks.Settle(w);
             double Left(FrameworkElement e) => e.TranslatePoint(new Point(0, 0), w).X;
-            Assert.InRange(Left(w.ADay) - Left(w.AGB), -0.5, 0.5);
-            Assert.InRange(Left(w.AGB) - Left(w.APeople), -0.5, 0.5);
+            Assert.InRange(Left(w.ADay) - Left(w.AGB), -0.7, 0.7);   // one pixel at 150% scaling
+            Assert.InRange(Left(w.AGB) - Left(w.APeople), -0.7, 0.7);
             w.Close();
         }
     });
@@ -340,7 +360,7 @@ public sealed partial class SettingsWindowTests
         Assert.Contains("stay on this PC", w.ALogsNote.Text, StringComparison.Ordinal);
         Assert.Equal("Keep logs", Name(w.AKeepLogs));   // the name is the words on the switch
         Assert.Equal("Windows asks for your permission.", System.Windows.Automation.AutomationProperties.GetHelpText(w.ADeleteLogs));
-        Assert.Equal(System.Windows.Automation.AutomationHeadingLevel.Level2, System.Windows.Automation.AutomationProperties.GetHeadingLevel(w.ALogsTitle));
+        Assert.Equal(System.Windows.Automation.AutomationHeadingLevel.Level1, System.Windows.Automation.AutomationProperties.GetHeadingLevel(w.ALogsTitle));
         w.Close();
     });
 
@@ -849,6 +869,24 @@ public sealed partial class SettingsWindowTests
         // the fix, pressed, opens Windows' list of installed apps; the list already open is not opened twice
         AppUninstallPlan[] started = pressesFix ? [plan, new AppUninstallPlan(UninstallKind.InstalledAppsPage, null)] : [plan];
         Assert.Equal(started, p.Uninstalls.ToArray());
+        w.Close();
+    });
+
+    [Fact]
+    public void NothingMoreIsSaidOnceTheFixOpensTheList() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { PressesFix = true };
+        SettingsWindow w = Make(p);
+        w.UninstallPlan = Package;
+        w.StartUninstall = plan =>
+        {
+            p.Uninstalls.Add(plan);
+            return plan == Page ? UninstallStart.OpenedInstalledApps : UninstallStart.Failed;
+        };
+        Click(w.ARemoveAll);
+        Assert.True(Sta.Until(() => p.Uninstalls.Count == 2));
+        Assert.Equal(AppUninstall.CouldNotStart, Assert.Single(p.Told));
         w.Close();
     });
 
@@ -1443,7 +1481,7 @@ public sealed partial class SettingsWindowTests
         Assert.False(InsideScroller(w.AClose));
         Rect remove = InClient(w.ARemoveAll, w), save = InClient(w.ASave, w);
         Assert.True(remove.Bottom <= save.Top + 0.5 || InsideScroller(w.ARemoveAll));
-        Assert.Contains(Looks.Walk(w).OfType<TextBlock>(), t => t.Text == "Remove" && System.Windows.Automation.AutomationProperties.GetHeadingLevel(t) == System.Windows.Automation.AutomationHeadingLevel.Level2);
+        Assert.Contains(Looks.Walk(w).OfType<TextBlock>(), t => t.Text == "Remove" && System.Windows.Automation.AutomationProperties.GetHeadingLevel(t) == System.Windows.Automation.AutomationHeadingLevel.Level1);
         w.Close();
     });
 
@@ -1478,16 +1516,24 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void NumberBoxesShareAColumnAndGlyphsSitRightOfThem() => Sta.Run(() =>
+    public void NumberBoxesShareAColumnAndGlyphsStandRightAfterTheirWords() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe());
         Looks.ShowOutOfSight(w);
         Rect[] boxes = [.. new[] { w.APeople, w.AGB, w.ADay, w.ASpeed }.Select(b => InClient(b, w))];
         Assert.All(boxes, b => Assert.Equal(boxes[0].Left, b.Left, 0.5));      // one column
         Assert.All(boxes, b => Assert.Equal(boxes[0].Width, b.Width, 0.5));
-        Rect[] glyphs = [.. new[] { w.APeopleInfo, w.AMonthInfo, w.ASpreadInfo, w.ASpeedInfo, w.AMeteredInfo, w.ALogsInfo, w.ACountryInfo }.Select(g => InClient(g, w))];
-        Assert.All(glyphs, g => Assert.Equal(glyphs[0].Left, g.Left, 0.5));    // the "i" is the last column of every row
-        Assert.All(glyphs, g => Assert.True(g.Left > boxes[0].Right));
+        foreach ((TextBlock words, FrameworkElement glyph) in new (TextBlock, FrameworkElement)[]
+        {
+            (w.APeopleWords, w.APeopleInfo), (w.AMonthWords, w.AMonthInfo), (w.ASpreadWords, w.ASpreadInfo), (w.ASpeedWords, w.ASpeedInfo),
+            (w.AMeteredWords, w.AMeteredInfo), (w.ALogsWords, w.ALogsInfo), (w.AReleasesWords, w.AReleasesInfo),
+        })
+        {
+            Assert.Equal(InClient(words, w).Right, InClient(glyph, w).Left, 0.5);
+        }
+        Assert.All(new[] { w.APeopleInfo, w.AMonthInfo, w.ASpeedInfo }, g => Assert.True(InClient(g, w).Right <= boxes[0].Left - 12 + 0.5, g.Name + " reaches the number boxes"));
+        Switch[] switches = [w.ALimitPeople, w.ALimitMonth, w.ASpread, w.ALimitSpeed, w.APause, w.AMetered, w.AOnTop, w.AKeepLogs, w.ACheckReleases];
+        Assert.All(switches.Where(s => s.IsVisible), s => Assert.Equal(InClient(w.ALimitPeople, w).Right, InClient(s, w).Right, 0.5));
         w.Close();
     });
 
@@ -1497,14 +1543,14 @@ public sealed partial class SettingsWindowTests
         SettingsWindow w = Make(new Probe());
         w.UninstallPlan = Page;
         Looks.ShowOutOfSight(w);
-        TextBlock heading = Looks.Walk(w).OfType<TextBlock>().First(t => t.Text == "Remove" && System.Windows.Automation.AutomationProperties.GetHeadingLevel(t) == System.Windows.Automation.AutomationHeadingLevel.Level2);
+        TextBlock heading = Looks.Walk(w).OfType<TextBlock>().First(t => t.Text == "Remove" && System.Windows.Automation.AutomationProperties.GetHeadingLevel(t) == System.Windows.Automation.AutomationHeadingLevel.Level1);
         Assert.Equal(InClient(heading, w).Left, InClient(w.ARemoveAll, w).Left, 0.5);   // the box's edge, not its words, is on the column
         w.Close();
     });
 
     /// <summary>Inside a card, the countries' fix button has its edge on the card's 20 px inset, under the words of the row's line, as Delete logs has it under its switch's words.</summary>
     [Fact]
-    public void TheCountriesButtonsEdgeStandsUnderTheWordsAboveIt() => Sta.Run(() =>
+    public void TheCountriesButtonEndsWhereTheSwitchesEnd() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
@@ -1512,7 +1558,7 @@ public sealed partial class SettingsWindowTests
         SettingsScenes.Whole(w);
         Looks.ShowOutOfSight(w);
         Assert.True(Sta.Until(() => w.ACountryButton.IsVisible));
-        Assert.Equal(InClient(w.ACountryState, w).Left, InClient(w.ACountryButton, w).Left, 0.6);
+        Assert.Equal(InClient(w.ALimitPeople, w).Right, InClient(w.ACountryButton, w).Right, 0.6);
         w.Close();
     });
 }

@@ -69,7 +69,7 @@ public sealed class PjAboutSupportReportTests
     {
         // the shared helper runner says "save a log file from About" (Sgc.Core.Tests checks the sentences): it must stay true for this app
         string about = File.ReadAllText(Repo.File("src/PuddleJumper.App/AboutWindow.xaml"));
-        Assert.Contains("Content=\"Save a log file\"", about, StringComparison.Ordinal);
+        Assert.Contains("Content=\"Save a log file…\"", about, StringComparison.Ordinal);
         // and the sentences name the button by the name the app gives it (SupportReportFile.ButtonLabel), the failed run's and the run that threw included
         foreach (string sentence in new[] { Sgc.Core.ElevatedRunner.NotAllPutBack, Sgc.Core.ElevatedRunner.StoppedNotAllPutBack, Sgc.Core.ElevatedRunner.CouldNotGoAhead, Sgc.Shell.ElevatedFlow.DidNotFinish })
         {
@@ -456,7 +456,7 @@ public sealed class PjAboutSupportReportTests
             string target = Path.Join(dir, "pressed.txt");
             PjAbout w = Window(dir, _ => target);
             // the name is the label that is on the button (a voice command says what it sees), the help text says what it does and that nothing is sent
-            Assert.Equal("Save a log file", w.AReport.Content);
+            Assert.Equal(SupportReportFile.ButtonLabel + "…", w.AReport.Content);   // it asks where to save it
             Assert.Equal("Save a log file", AutomationProperties.GetName(w.AReport));
             string help = AutomationProperties.GetHelpText(w.AReport);
             Assert.Contains("Nothing is sent.", help, StringComparison.Ordinal);   // what the file holds is said when it is saved (SupportReportFile.Saved)
@@ -481,7 +481,8 @@ public sealed class PjAboutSupportReportTests
         try
         {
             Assert.Equal("Report a problem", w.AReportProblem.Content);
-            Assert.Same(w.AReport.Style, w.AReportProblem.Style);   // a pair
+            Assert.Same(w.FindResource("Brand.Style.Button.Link"), w.AReportProblem.Style);   // it opens the browser
+            Assert.Equal(Sgc.Shell.Design.LinkSignKind.OpensOutside, Sgc.Shell.Design.LinkSign.GetKind(w.AReportProblem));
             Assert.Same(w.AReport.Parent, w.AReportProblem.Parent);
             // said on the window before the press, and to a screen reader on the link itself
             Assert.Contains("Reports are public.", w.AReportAbout.Text, StringComparison.Ordinal);
@@ -506,6 +507,17 @@ public sealed class PjAboutSupportReportTests
     });
 
     [Fact]
+    public void EveryLinkInLicenceAndLegalSaysThatItOpensSomething() => Sta.Run(() =>
+    {
+        PjAbout w = Window(Path.GetTempPath(), _ => null);
+        foreach (System.Windows.Controls.Button b in new[] { w.ALicence, w.ASource, w.ANotices })
+        {
+            Assert.StartsWith("Opens ", AutomationProperties.GetHelpText(b), StringComparison.Ordinal);
+        }
+        w.Close();
+    });
+
+    [Fact]
     public void AboutButtonsAreNamedByLabelWithHelpText() => Sta.Run(() =>
     {
         // a short name that is the label on the button: a voice command says what it sees, and a reader does not read the detail twice
@@ -513,7 +525,7 @@ public sealed class PjAboutSupportReportTests
         foreach (System.Windows.Controls.Button b in new[] { w.ALicence, w.ASource, w.ANotices, w.AReport, w.AReportProblem })
         {
             string name = AutomationProperties.GetName(b);
-            Assert.True(name.Length == 0 || name == (string)b.Content, $"{b.Name} is named '{name}', not by its label '{b.Content}'");
+            Assert.True(name.Length == 0 || name == ((string)b.Content).TrimEnd('…'), $"{b.Name} is named '{name}', not by its label '{b.Content}'");
             Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetHelpText(b)), $"{b.Name} has no help text");
         }
         w.Close();
@@ -546,13 +558,12 @@ public sealed class PjAboutSupportReportTests
     });
 
     [Fact]
-    public void LineUnderButtonMatchesDesignAndMockUp() => Sta.Run(() =>
+    public void LineUnderButtonMatchesTheDesign() => Sta.Run(() =>
     {
-        // the exact words, so the design document, the mock-up and the window cannot drift apart (8 words, in About's budget)
+        // the exact words, so the design document and the window cannot drift apart (8 words, in About's budget)
         const string Line = "Nothing is sent by itself. Reports are public.";
         Assert.Equal(Line, PjAbout.ReportLine);
         Assert.Equal(8, Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length);
-        Assert.Equal(Line, new Design.AboutMock().AReportAbout.Text);
     });
 
     [Fact]

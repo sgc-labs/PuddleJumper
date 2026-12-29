@@ -43,26 +43,35 @@ public partial class SettingsWindow
         {
             ASave.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = false;
         }
-        AThemeLabel.SetResourceReference(TextBlock.ForegroundProperty, !_replaced && !_ownOff ? "Brand.Text" : "Brand.TextDisabled");
         ASignInNote.SetResourceReference(TextBlock.ForegroundProperty, !_replaced && !_ownOff ? "Brand.TextSecondary" : "Brand.TextDisabled");
-        // the box's own words are greyed with it, as a switch's are
-        ADayLabel.SetResourceReference(TextBlock.ForegroundProperty, MonthOn ? "Brand.Text" : "Brand.TextDisabled");
-        // and so is each box's unit
-        APeopleUnit.SetResourceReference(TextBlock.ForegroundProperty, PeopleOn ? "Brand.TextSecondary" : "Brand.TextDisabled");
-        AGBUnit.SetResourceReference(TextBlock.ForegroundProperty, MonthOn ? "Brand.TextSecondary" : "Brand.TextDisabled");
         ShowSpeed();
         ShowMetered();
         _ = ShowFieldErrors();   // a switch takes its box's problem with it, or brings one
     }
 
-    /// <summary>An opened note is announced: a screen reader is not looking where it appears.</summary>
-    private static void ShowNote(UIElement note, bool open)
+    private void GiveWordsTheirSwitches()
     {
-        note.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        if (!open) { return; }
-        foreach (TextBlock sentence in note is TextBlock own ? [own] : note is Panel panel ? panel.Children.OfType<TextBlock>().Where(t => t.Visibility == Visibility.Visible) : [])
+        SwitchWords.SetOf(APeopleWords, ALimitPeople);
+        SwitchWords.SetOf(AMonthWords, ALimitMonth);
+        SwitchWords.SetOf(ASpreadWords, ASpread);
+        SwitchWords.SetOf(ASpeedWords, ALimitSpeed);
+        SwitchWords.SetOf(AMeteredWords, AMetered);
+        SwitchWords.SetOf(ALogsWords, AKeepLogs);
+        SwitchWords.SetOf(AReleasesWords, ACheckReleases);
+    }
+
+    /// <summary>A box's label and unit are greyed whenever the box is, also while another window holds this one.</summary>
+    private void GreyWordsWithTheirBoxes()
+    {
+        foreach ((UIElement box, TextBlock words, string ink) in new (UIElement, TextBlock, string)[]
         {
-            LiveRegion.Announce(sentence);
+            (APeople, APeopleUnit, "Brand.TextSecondary"), (AGB, AGBUnit, "Brand.TextSecondary"), (ADay, ADayLabel, "Brand.Text"),
+            (ASpeed, ASpeedUnit, "Brand.TextSecondary"), (ATheme, AThemeLabel, "Brand.Text"),
+        })
+        {
+            void Ink() => words.SetResourceReference(TextBlock.ForegroundProperty, box.IsEnabled ? ink : "Brand.TextDisabled");
+            Ink();
+            box.IsEnabledChanged += (_, _) => Ink();
         }
     }
 
@@ -122,7 +131,8 @@ public partial class SettingsWindow
     /// yet, or for an account that changes none of them: no note names a button this account does not have.
     /// </summary>
     private string ProgramNote => _standard || !_sharingLooked || ProgramKnowsThem ? string.Empty
-        : _sharing is SharingProgramState.UpdateReady or SharingProgramState.Different or SharingProgramState.NeedsRepair && !ReplacedLeads ? MeteredFirstText : MeteredUnavailableText;
+        : _sharing is SharingProgramState.UpdateReady or SharingProgramState.UpdateReadyKeepsStop or SharingProgramState.Different
+            or SharingProgramState.NeedsRepair && !ReplacedLeads ? MeteredFirstText : MeteredUnavailableText;
 
     /// <summary>Only the program that comes with this version knows the metered choice and the speed limit.</summary>
     private bool ProgramKnowsThem => _sharing is SharingProgramState.UpToDate;
@@ -143,7 +153,6 @@ public partial class SettingsWindow
         }
         ALimitSpeed.IsEnabled = usable && !_standard && !_replaced;
         ASpeed.IsEnabled = SpeedOn;
-        ASpeedUnit.SetResourceReference(TextBlock.ForegroundProperty, SpeedOn ? "Brand.TextSecondary" : "Brand.TextDisabled");
         string note = _speedKnown ? ProgramNote : _speedComes ? string.Empty : SpeedUnknownText;
         ASpeedUnknown.Text = note;
         ASpeedUnknown.Visibility = note.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -250,9 +259,14 @@ public partial class SettingsWindow
             first ??= box;
         }
         _invalid = first is not null;
+        // it says to press Save again, which is off now
+        if (_invalid && _saveNotDone.Length > 0 && AProblem.Text == _saveNotDone) { ClearStatus(); }
         ASave.IsEnabled = !_busy && !_replaced && !_invalid && !SaveWaits;
         return first;
     }
+
+    /// <summary>What was said of the last save that did not finish.</summary>
+    private string _saveNotDone = string.Empty;
 
     /// <summary>
     /// Says a sentence in the strip above the footer and announces it, even when repeated. A problem gets a diamond and the danger colour,

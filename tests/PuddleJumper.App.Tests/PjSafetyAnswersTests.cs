@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using PuddleJumper.Core;
+using Sgc.Shell;
 using PjAbout = PuddleJumper.App.AboutWindow;
 using PjWindow = PuddleJumper.App.MainWindow;
 
@@ -39,7 +40,7 @@ public sealed class PjSafetyAnswersTests
     public void AnswersStickToWhatCodeAndTorBackNoLegalAdvice()
     {
         string all = string.Join(" ", SafetyAnswers.All.Select(a => a.Text));
-        Assert.DoesNotContain("Snowflake", all, StringComparison.OrdinalIgnoreCase);   // About names it only in its small print and in What's new (PjVocabularyTests)
+        Assert.DoesNotContain("Snowflake", all, StringComparison.OrdinalIgnoreCase);   // About names it only in its legal lines and in What's new (PjVocabularyTests)
         Assert.DoesNotContain("proxy", all, StringComparison.OrdinalIgnoreCase);
         // the law: no answer of our own, and the page it points to described as what it is
         Assert.StartsWith("Puddle Jumper cannot tell you", SafetyAnswers.Legal.Reply, StringComparison.Ordinal);
@@ -51,7 +52,7 @@ public sealed class PjSafetyAnswersTests
         Assert.EndsWith("Stop sharing while a VPN is connected.", SafetyAnswers.All[4].Reply, StringComparison.Ordinal);
         // data: Settings has the limits it sends a person to
         string settings = File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml"));
-        foreach (string name in new[] { "Limit data each month", "Limit people at once", "Limit speed" }) { Assert.Contains($"Content=\"{name}\"", settings, StringComparison.Ordinal); }
+        foreach (string name in new[] { "Limit data each month", "Limit people at once", "Limit speed" }) { Assert.Contains($"Text=\"{name}\"", settings, StringComparison.Ordinal); }
         // travel: a stop lasts through a restart, so the button in the window and the tray is all it takes
         Assert.Equal("Press " + PuddleJumper.Core.TrayModel.StopSharing + " before you go. It stays off, even after a restart.", SafetyAnswers.All[^1].Reply);
     }
@@ -67,7 +68,7 @@ public sealed class PjSafetyAnswersTests
         Assert.Contains("unless an administrator sets a limit", answers[2].Reply, StringComparison.Ordinal);
         Assert.Equal([2], Enumerable.Range(0, answers.Count).Where(i => answers[i] != SafetyAnswers.All[i]));   // only the limits are an administrator's
         PjAbout w = new(_ => null, Path.GetTempPath(), () => true);
-        w.ForStandardAccount();
+        w.AddAnswers(answers);
         Assert.Equal(answers.Select(a => a.Text), w.Answers);
         int legal = w.AAnswers.Children.IndexOf(w.ALegalFaq);
         Assert.Equal(SafetyAnswers.Legal.Reply, ((TextBlock)w.AAnswers.Children[legal - 1]).Text);
@@ -80,13 +81,46 @@ public sealed class PjSafetyAnswersTests
     [InlineData(false)]
     public void AboutIsOpenedForTheAccount(bool canApprove) => Sta.Run(() =>
     {
-        PjWindow main = new(new ProxyStatus { AccountCanApprove = canApprove });
+        ProxyStatus status = new() { AccountCanApprove = canApprove };
+        _ = status.NoteProgram(SharingProgramState.UpToDate);
+        PjWindow main = new(status);
         IReadOnlyList<string> shown = [];
-        main.ShowModal = window => { shown = ((PjAbout)window).Answers; window.Close(); return true; };
+        using IDisposable shows = SecondWindow.UseShow(window => { shown = ((PjAbout)window).Answers; window.Close(); return true; });
         Looks.ShowOutOfSight(main);
         Click(main.AAbout);
         Assert.Equal((canApprove ? SafetyAnswers.All : SafetyAnswers.ForStandardAccount).Select(a => a.Text), shown);
         main.Close();
+    });
+
+    private static readonly bool[] BothKindsOfAccount = [true, false];
+
+    /// <summary>About promises that a stop lasts only where the sharing program in use is known to keep it.</summary>
+    [Theory]
+    [InlineData(SharingProgramState.UpToDate, false, "It stays off, even after a restart.")]
+    [InlineData(SharingProgramState.UpdateReadyKeepsStop, false, "It stays off, even after a restart.")]
+    [InlineData(SharingProgramState.UpdateReady, false, SafetyAnswers.StopBeforeYouGoAndAgain)]
+    [InlineData(SharingProgramState.Different, false, SafetyAnswers.StopBeforeYouGoAndAgain)]
+    [InlineData(SharingProgramState.Unknown, false, SafetyAnswers.StopFirst)]                    // it could not be looked at
+    [InlineData(SharingProgramState.Unknown, true, "It stays off, even after a restart.")]       // another account's, whose service's rules say it
+    public void AboutSaysWhetherAStopLastsWithTheProgramInUse(SharingProgramState program, bool rulesSayIt, string ends) => Sta.Run(() =>
+    {
+        foreach (bool canApprove in BothKindsOfAccount)
+        {
+            ProxyStatus status = new() { AccountCanApprove = canApprove };
+            PjWindow main = new(status) { ReadSharingProgram = _ => Task.FromResult(program) };
+            _ = status.NoteProgram(program);
+            ServiceDetails details = new(Closed: rulesSayIt, KeepsStops: rulesSayIt);
+            main.Details = (_, _) => Task.FromResult(details);
+            status.NoteDetails(details);
+            IReadOnlyList<string> shown = [];
+            using IDisposable shows = SecondWindow.UseShow(window => { shown = ((PjAbout)window).Answers; window.Close(); return true; });
+            Looks.ShowOutOfSight(main);
+            Click(main.AAbout);
+            Assert.EndsWith(ends, shown[^1], StringComparison.Ordinal);
+            Assert.Equal((canApprove ? SafetyAnswers.All : SafetyAnswers.ForStandardAccount).SkipLast(1).Select(a => a.Text), shown.SkipLast(1));
+            main.Close();
+        }
+        Assert.Equal(18, SafetyAnswers.StopBeforeYouGoAndAgain.Split(' ').Length);
     });
 
     [Fact]
@@ -109,9 +143,9 @@ public sealed class PjSafetyAnswersTests
     public void AboutShowsAnswersFoldedUnderTheirQuestions() => Sta.Run(() =>
     {
         PjAbout w = new(_ => null, Path.GetTempPath(), () => true);
-        Assert.Equal("Is it safe for me?", w.ASafe.Header);
+        Assert.Equal("Is it safe for me?", w.ASafe.Content);
         Assert.Equal("Is it safe for me", System.Windows.Automation.AutomationProperties.GetName(w.ASafe));   // the header without its question mark
-        Assert.False(w.ASafe.IsExpanded);   // closed: About's words on show stay few
+        Assert.False(w.ASafe.IsChecked);   // closed: About's words on show stay few
         Assert.Equal(SafetyAnswers.All.Select(a => a.Text), w.Answers);
         TextBlock[] lines = [.. w.AAnswers.Children.OfType<TextBlock>()];
         Assert.Equal(SafetyAnswers.All.Count * 2, lines.Length);
@@ -128,10 +162,10 @@ public sealed class PjSafetyAnswersTests
         Assert.Same(w.ALegalFaq, w.AAnswers.Children[legal + 1]);
         Assert.Equal("Open the legal FAQ", w.ALegalFaq.Content);
         Assert.Equal("Opens in your browser.", System.Windows.Automation.AutomationProperties.GetHelpText(w.ALegalFaq));
-        // it sits above the small print
-        StackPanel body = (StackPanel)w.ASafe.Parent;
-        Assert.True(body.Children.IndexOf(w.ASafe) < body.Children.IndexOf(w.ASmallPrint));
-        Assert.True(body.Children.IndexOf(w.AWhat) < body.Children.IndexOf(w.ASafe));
+        // under its heading, above the legal lines
+        StackPanel body = (StackPanel)w.AAnswers.Parent;
+        Assert.Equal(body.Children.IndexOf((UIElement)w.ASafe.Parent) + 1, body.Children.IndexOf(w.AAnswers));
+        Assert.True(body.Children.IndexOf(w.AAnswers) < body.Children.IndexOf(w.ALegal));
         w.Close();
     });
 

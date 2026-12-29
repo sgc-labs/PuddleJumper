@@ -132,7 +132,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
     {
         private string? _reader = install is null ? userSid : null;
         private string? _rulesBefore;
-        private bool _nobodyBefore, _openedToSomeone;
+        private bool _nobodyBefore, _openedToSomeone, _staysOpenToEveryone;
 
         private readonly SnowflakeService _service = new(op.Sc, op.Delay);
         private readonly GeoIpRefresh? _refresh = op.GeoIp is null ? null : new GeoIpRefresh(op.Conf, op.Lists, op.GeoIp, op.Root);
@@ -303,7 +303,20 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         private async Task UndoWho(CancellationToken ct)
         {
             if (_rulesBefore is null) { return; }
-            await _service.RunAsync(SnowflakeServiceCommands.SdSet(op.Service, _rulesBefore), "putting the service's permissions back", ct).ConfigureAwait(false);
+            _staysOpenToEveryone = !_rulesBefore.Contains(ServiceSddl.EveryoneRule, StringComparison.Ordinal);
+            try
+            {
+                await _service.RunAsync(SnowflakeServiceCommands.SdSet(op.Service, _rulesBefore), "putting the service's permissions back", ct).ConfigureAwait(false);
+                _staysOpenToEveryone = false;
+            }
+            finally { if (_staysOpenToEveryone) { _staysOpenToEveryone = await MayBeOpenToEveryoneAsync(ct).ConfigureAwait(false); } }
+        }
+
+        /// <summary>False only when Windows shows rules without everyone's.</summary>
+        private async Task<bool> MayBeOpenToEveryoneAsync(CancellationToken ct)
+        {
+            ScResult now = await op.Sc.RunAsync(SnowflakeServiceCommands.SdShow(op.Service), ct).ConfigureAwait(false);
+            return !now.Ok || now.Output.Contains(ServiceSddl.EveryoneRule, StringComparison.Ordinal);
         }
 
         private Task Look(CancellationToken ct)
@@ -518,6 +531,8 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
 
         private async Task UndoSwap(CancellationToken ct)
         {
+            // Everyone's rule is for a program that keeps a stop, and other accounts tell it by that rule: the earlier one stays beside.
+            if (_staysOpenToEveryone && _movedNew) { return; }
             // Windows does not replace a program that runs, and anybody signed in may have started the new one since the undo of the start.
             if ((_movedNew || _renaming) && await SeenAsync(SnowflakeLayout.ExeName, ct).ConfigureAwait(false) is { } state && state != "STOPPED")
             {
@@ -610,6 +625,8 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         /// <summary>A file with anything but what this run wrote is somebody's stop, and stays.</summary>
         private Task UndoKeep(CancellationToken ct)
         {
+            // the new program stays, and so does the stop it reads
+            if (_staysOpenToEveryone) { return Task.CompletedTask; }
             // its start only: a write cut short
             if (_stopMade && op.StopFile!.Read(op.Root) is { } made && ProxyStop.TimeNotKnown.AsSpan().StartsWith(made)) { op.StopFile.Delete(op.Root); }
             _stopMade = _stopKept = false;

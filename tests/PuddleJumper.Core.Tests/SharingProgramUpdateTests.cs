@@ -55,6 +55,28 @@ public sealed class SharingProgramUpdateTests
         Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(root.Path, Pin, bad, Earlier));   // the helper would refuse: no button either way
     }
 
+    /// <summary>Only an earlier program known to keep a stop is taken to: one of ours that is not in that list, and any other, is not.</summary>
+    [Fact]
+    public void AnEarlierProgramKeepsAStopOnlyWhereThatIsKnown()
+    {
+        using TestFolder root = new();
+        _ = Program(root, SnowflakeLayout.ExeName, Older);
+        Assert.Equal(SharingProgramState.UpdateReadyKeepsStop, SharingProgramUpdate.Check(root.Path, Pin, earlierSha256: Earlier, keepsStopSha256: Earlier));
+        Assert.Equal(SharingProgramState.UpdateReady, SharingProgramUpdate.Check(root.Path, Pin, earlierSha256: Earlier, keepsStopSha256: []));
+        Assert.Equal(SharingProgramState.Different, SharingProgramUpdate.Check(root.Path, Pin, earlierSha256: [], keepsStopSha256: Earlier));
+    }
+
+    /// <summary>The programs of the releases, by the start of their hash.</summary>
+    [Theory]
+    [InlineData("8b517c92", false)]   // 0.9.1
+    [InlineData("1d962ee7", true)]    // 0.9.2
+    [InlineData("34186ec9", true)]    // 0.9.3
+    public void TheProgramsOfTheReleasesAreKnownToKeepAStopOrNot(string start, bool keeps)
+    {
+        string released = Assert.Single(SnowflakeOperations.EarlierExeSha256, h => h.StartsWith(start, StringComparison.Ordinal));
+        Assert.Equal(keeps, SnowflakeOperations.EarlierKeepsStopExeSha256.Contains(released, StringComparer.Ordinal));
+    }
+
     [Fact]
     public void EarlierPinsAreUniqueHashesNotTheCurrent()
     {
@@ -88,7 +110,11 @@ public sealed class SharingProgramUpdateTests
             System.Security.AccessControl.InheritanceFlags.ContainerInherit | System.Security.AccessControl.InheritanceFlags.ObjectInherit, System.Security.AccessControl.PropagationFlags.None, System.Security.AccessControl.AccessControlType.Deny);
         closed.AddAccessRule(deny);
         info.SetAccessControl(closed);
-        try { Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(proxy, Pin)); }
+        try
+        {
+            Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(proxy, Pin));
+            Assert.Equal(SharingProgramPresence.Unknown, SharingProgramUpdate.Presence(proxy));
+        }
         finally { _ = closed.RemoveAccessRule(deny); info.SetAccessControl(closed); }
         Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(proxy, Pin));
         Assert.Equal(SharingProgramState.NotSetUp, SharingProgramUpdate.Check(Path.Join(proxy, "none", "here"), Pin));
@@ -290,6 +316,98 @@ public sealed class SharingProgramUpdateTests
         }
     }
 
+    /// <summary>A PC as it should be holds nobody's Start back, whoever presses it and whomever the service's rules name.</summary>
+    [Fact]
+    public void AHealthyPcHoldsNobodyBack()
+    {
+        UnauthorizedAccessException closed = new();
+        foreach (string rights in RightsByVersion) { Assert.False(IsOpen(rights, closed, Rules(Me)), "the person named: " + rights); }
+        Assert.False(IsOpen(closed, closed, Rules(Another)), "somebody else is named");
+        Assert.False(IsOpen(closed, closed, Rules()), "nobody is named");
+        Assert.False(IsOpen(closed, closed, Rules(Me, Another)), "two are named, and the folder may be the other's");
+        Assert.False(IsOpen(closed, closed, null), "there is no service");
+        Assert.False(IsOpen(closed, closed, "no rules"));
+        Assert.False(IsOpen(new IOException(), closed, Rules(Me)), "it could not be read for another reason");
+        Assert.True(IsOpen(new IOException(), Above + OpenedToUsers, Rules(Me)), "and the one above is still looked at");
+    }
+
+    /// <summary>A set-up lets the one person it names read the folder, so somebody else has closed it.</summary>
+    [Fact]
+    public void AFolderClosedToTheOnePersonNamedIsCalledOpen()
+    {
+        UnauthorizedAccessException closed = new();
+        IOException asSafeFsSaysIt = new("refused", new System.ComponentModel.Win32Exception(5));   // of one that may be listed
+        Assert.True(IsOpen(closed, closed, Rules(Me)));
+        Assert.True(IsOpen(asSafeFsSaysIt, asSafeFsSaysIt, Rules(Me)));
+        Assert.False(IsOpen(asSafeFsSaysIt, asSafeFsSaysIt, Rules(Another)));
+    }
+
+    /// <summary>The same on a real folder that this account may not look into.</summary>
+    [NotElevatedFact]
+    public void ARealFolderThisAccountMayNotLookIntoIsOpenOnlyWhenItIsTheOneNamed()
+    {
+        using TestFolder root = new();
+        _ = Program(root, SnowflakeLayout.ExeName, Current);
+        SetRights(root.Path, "D:P(A;OICI;FA;;;SY)");
+        try
+        {
+            _ = Assert.Throws<UnauthorizedAccessException>(() => Directory.GetFileSystemEntries(root.Path));
+            // the folder is the tests' own and not an administrator's, so the rights are given
+            foreach (bool named in new[] { false, true })
+            {
+                Assert.Equal(named, SharingProgramUpdate.IsOpenToOthers(root.Path, _ => SafeFs.FromSddl(Above), () => named));
+            }
+        }
+        finally { SetRights(root.Path, "D:P(A;OICI;FA;;;" + Me + ")"); }
+    }
+
+    /// <summary>A program that keeps a folder to itself hides neither its rights nor that it is there.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AFolderThatAProgramHoldsIsStillLookedAt(bool safe)
+    {
+        using TestFolder root = new();
+        _ = Program(root, SnowflakeLayout.ExeName, Current);
+        using SafeNode held = SafeFs.OpenFromDrive(root.Path, true, SafeAccess.None, 0, null);
+        Exception listing = Assert.ThrowsAny<IOException>(() => Directory.GetFileSystemEntries(root.Path));
+        Assert.True(KeptSharing.IsHeld(listing));
+        // the folder is the tests' own, so rights that only a set-up can give are given
+        Assert.Equal(!safe, SharingProgramUpdate.IsOpenToOthers(root.Path,
+            folder => folder == root.Path && !safe ? SharingProgramUpdate.RightsOf(folder) : SafeFs.FromSddl(Above), () => false));
+    }
+
+    /// <summary>A link is refused even when it leads nowhere: what it leads to can come later.</summary>
+    [Fact]
+    public void ALinkThatLeadsNowhereIsCalledOpen()
+    {
+        using TestFolder root = new();
+        string link = Path.Join(root.Path, "link"), target = Path.Join(root.Path, "target");
+        Directory.CreateDirectory(target);
+        Host.MakeJunction(link, target);
+        Directory.Delete(target);
+        Assert.True(SharingProgramUpdate.IsOpenToOthers(link));
+    }
+
+    /// <summary>Windows does not always give the rules or the account, and that is no reason to hold a Start back.</summary>
+    [Fact]
+    public void RulesOrAnAccountThatCannotBeReadNameNobody()
+    {
+        Assert.False(SharingProgramUpdate.NamesOnly(() => throw new System.ComponentModel.Win32Exception(5), () => Me));
+        Assert.False(SharingProgramUpdate.NamesOnly(() => throw new InvalidOperationException(), () => Me));
+        Assert.False(SharingProgramUpdate.NamesOnly(() => Rules(Me), () => throw new System.Security.SecurityException()));
+    }
+
+    private const string Another = "S-1-5-21-1111111111-2222222222-3333333333-1001";
+
+    /// <summary>A service's rules as a set-up leaves them: everyone may start it, and these people see its numbers.</summary>
+    private static string Rules(params string[] people)
+    {
+        string rules = ServiceSddl.WithEveryone("D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCLCSWLOCRRC;;;IU)", grant: true);
+        foreach (string sid in people) { rules = ServiceSddl.WithUser(rules, sid, grant: true, ServiceSddl.StartStopPauseRights); }
+        return rules;
+    }
+
     [Fact]
     public void ALinkInPlaceOfEitherFolderIsCalledOpen()
     {
@@ -299,11 +417,12 @@ public sealed class SharingProgramUpdateTests
     }
 
     /// <summary>The whole check, on rights given as text or on what looking at the folder throws.</summary>
-    private static bool IsOpen(object own, object above)
+    private static bool IsOpen(object own, object above, string? rules = null)
     {
         using TestFolder root = new();
         _ = Program(root, SnowflakeLayout.ExeName, Current);
-        return SharingProgramUpdate.IsOpenToOthers(root.Path, folder => Rights(folder == root.Path ? own : above));
+        return SharingProgramUpdate.IsOpenToOthers(
+            root.Path, folder => Rights(folder == root.Path ? own : above), () => SharingProgramUpdate.NamesOnly(() => rules, () => Me));
 
         static byte[] Rights(object of) => of is string sddl ? SafeFs.FromSddl(sddl) : throw (Exception)of;
     }

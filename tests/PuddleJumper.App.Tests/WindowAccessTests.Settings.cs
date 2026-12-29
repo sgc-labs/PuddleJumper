@@ -48,7 +48,7 @@ public sealed partial class WindowAccessTests
         Assert.DoesNotContain("Remove Puddle Jumper", TabOrder(w));   // a copy that is not installed has no app to remove
         w.UninstallPlan = new PuddleJumper.App.AppUninstallPlan(PuddleJumper.App.UninstallKind.InstalledAppsPage, null);
         w.UpdateLayout();
-        Assert.Equal(["Remove Puddle Jumper", "Close", "Save", "Move window"], TabOrder(w).Where(NotTheScrollArea).TakeLast(4));
+        Assert.Equal(["Remove Puddle Jumper", "Close settings", "Save", "Move window"], TabOrder(w).Where(NotTheScrollArea).TakeLast(4));
         w.Close();
     });
 
@@ -60,7 +60,7 @@ public sealed partial class WindowAccessTests
         Assert.Same(w.ALimitPeople, Looks.Focused(w));   // the first choice
         Assert.Equal(
             ["Limit people at once, how many", "About limiting people at once", "Limit data each month", "About the monthly limit", "About spreading it across the month", "Limit speed", "About the speed limit",
-             "Pause on battery", "Pause on a limited-data connection", "About pausing on a limited-data connection", "Theme, Same as Windows", "Keep on top of other windows", "Keep logs", "About logs", "Check for new versions", "About checking for new versions", "About country counts", "Check again", "Close", "Save", "Move window"],
+             "Pause on battery", "Pause on a limited-data connection", "About pausing on a limited-data connection", "Theme, Same as Windows", "Keep on top of other windows", "Keep logs", "About logs", "Check for new versions", "About checking for new versions", "About country counts", "Check again", "Close settings", "Save", "Move window"],
             TabOrder(w).Where(NotTheScrollArea));   // the month, day and speed boxes are off, so Tab goes past them, and so is the button that deletes logs while they are kept
         w.AKeepLogs.IsChecked = false;
         w.ALimitPeople.Focus();

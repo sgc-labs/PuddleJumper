@@ -17,11 +17,16 @@ public sealed partial class PjVocabularyTests
         int all = settings.IndexOf("Content=\"Remove Puddle Jumper…\"", StringComparison.Ordinal);
         Assert.True(all > 0);
         Assert.DoesNotContain("Remove sharing", settings, StringComparison.Ordinal);   // sharing is removed with the app, never on its own
-        Assert.EndsWith("Style=\"{DynamicResource Brand.Style.Button.QuietDanger}\" ", settings[..all], StringComparison.Ordinal);
+        Assert.Contains(Quiet, Button(settings, all), StringComparison.Ordinal);
         int logs = settings.IndexOf("Content=\"Delete logs…\"", StringComparison.Ordinal);
         Assert.True(logs > 0);
-        Assert.EndsWith("Style=\"{DynamicResource Brand.Style.Button.QuietDanger}\" ", settings[..logs], StringComparison.Ordinal);
+        Assert.Contains(Quiet, Button(settings, logs), StringComparison.Ordinal);
     }
+
+    private const string Quiet = "Style=\"{DynamicResource Brand.Style.Button.QuietDanger}\"";
+
+    /// <summary>The markup of the button that a place in it belongs to, up to that place.</summary>
+    private static string Button(string markup, int at) => markup[markup.LastIndexOf("<Button ", at, StringComparison.Ordinal)..at];
 
     private static IEnumerable<string> SettingsSentences()
     {

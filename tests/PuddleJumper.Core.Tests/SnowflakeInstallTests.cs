@@ -410,6 +410,59 @@ public sealed class SnowflakeInstallTests
         Assert.Equal(MonthSoFar, pc.Totals["state.json"]);
     }
 
+    /// <summary>The program writes its totals as it stops: those are carried over, unless they cannot be read then.</summary>
+    [Theory]
+    [InlineData("written", "{\"month\":43}")]
+    [InlineData("held", "{\"month\":41}")]
+    [InlineData("damaged", "{\"month\":41}")]
+    [InlineData("gone", "{\"month\":41}")]
+    public async Task WhatWasSharedUntilTheStopIsCarriedOver(string atTheStop, string carried)
+    {
+        FakePc pc = await WithEarlierSetUpAsync();
+        pc.Totals["state.json"] = MonthSoFar;
+        pc.Blocked = true;
+        pc.Stopped = () =>
+        {
+            pc.Totals["state.json"] = atTheStop == "damaged" ? [] : Encoding.ASCII.GetBytes("{\"month\":43}");
+            if (atTheStop == "gone") { pc.Totals.Clear(); }
+            if (atTheStop == "held") { pc.HeldFile = "totals"; }
+        };
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Contains("sc delete", pc.Log);
+        Assert.Equal(carried, Encoding.ASCII.GetString(pc.Totals["state.json"]));
+    }
+
+    [Fact]
+    public async Task TotalsFirstWrittenAtTheStopAreCarriedOverToo()
+    {
+        FakePc pc = await WithEarlierSetUpAsync();
+        (pc.Totals, pc.Blocked) = ([], true);
+        pc.Stopped = () => pc.Totals["state.json"] = MonthSoFar;
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Contains("sc delete", pc.Log);
+        Assert.Equal(MonthSoFar, pc.Totals["state.json"]);
+    }
+
+    /// <summary>What was kept for a remake that failed would take the place of the totals and settings of the months after it.</summary>
+    [Theory]
+    [InlineData("stop", false)]
+    [InlineData("delete", false)]
+    [InlineData("delete", true)]
+    public async Task ARemakeThatFailsWhileSharingStaysKeepsNoCopyOfItsOwn(string fails, bool fromAnEarlierRun)
+    {
+        FakePc pc = await WithEarlierSetUpAsync();
+        pc.Totals["state.json"] = MonthSoFar;
+        pc.Blocked = true;
+        byte[] earlier = new KeptSharing(pc.Settings(), 0, LimitLost: false, new Dictionary<string, byte[]>(pc.Totals)).ToBytes();
+        if (fromAnEarlierRun) { pc.SavedBeside = earlier; }
+        pc.FailCommand = fails;
+        Assert.False((await RunAsync(pc)).Done);
+        Assert.Contains("kept save", pc.Log);
+        Assert.NotNull(pc.ServiceState);
+        Assert.Equal(MonthSoFar, pc.Totals["state.json"]);
+        Assert.Equal(fromAnEarlierRun, pc.SavedBeside is not null);   // an earlier run's may be all there is
+    }
+
     /// <summary>A folder in the stop's place is no stop that waits for the settings: nobody is told that they were reset.</summary>
     [Fact]
     public async Task AFolderInTheStopsPlaceBecomesAnOrdinaryStop()
@@ -1390,6 +1443,39 @@ public sealed class SnowflakeInstallTests
         Assert.False((await RunAsync(pc)).Done);
         Assert.Equal("disabled", pc.StartType);
         Assert.Equal(off, pc.Folder[SnowflakeLayout.ConfName]);
+    }
+
+    /// <summary>A service somebody switched off is not left switched on because the settings could not be put back.</summary>
+    [Fact]
+    public async Task TheStartTypeIsPutBackEvenWhenTheSettingsCannotBe()
+    {
+        FakePc pc = await WithEarlierSetUpAsync("STOPPED");
+        pc.StartType = "disabled";
+        pc.Folder![SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes(SnowflakeConf.Write(pc.Settings() with { Enabled = false }));
+        pc.SdSetNotKept = true;                                       // a later step fails
+        int writes = 0;
+        pc.ConfWriting = () => pc.ConfWriteFails = ++writes > 1;      // and the undo cannot write
+        ElevatedResult r = await RunAsync(pc);
+        Assert.Equal((false, false), (r.Done, r.Undone));
+        Assert.True(writes > 1);
+        Assert.Equal("disabled", pc.StartType);
+    }
+
+    /// <summary>Other accounts tell by everyone's rule that a stop lasts, so an earlier program never comes back under it.</summary>
+    [Theory]
+    [InlineData("RUNNING", false)]
+    [InlineData("PAUSED", false)]
+    [InlineData("RUNNING", true)]
+    [InlineData("PAUSED", true)]
+    public async Task AnUndoneUpdatePutsTheEarlierProgramBackOnlyWithTheEarlierRules(string state, bool rulesStay)
+    {
+        FakePc pc = await WithEarlierSetUpAsync(state);
+        pc.Sddl = ServiceSddl.WithEveryone(pc.Sddl, grant: false);   // as 0.9.1 left them
+        (pc.RulesLockOnceSet, pc.FailCommand) = (rulesStay, rulesStay ? null : "sdset");
+        Assert.False((await RunAsync(pc)).Done);
+        Assert.Equal(rulesStay, SnowflakeServiceControl.KeepsStops(() => pc.Sddl));
+        Assert.Equal(rulesStay ? FakePc.ExeBytes : OldProgram, pc.ProgramInUse);
+        if (rulesStay && state == "PAUSED") { Assert.NotNull(pc.StopContent); }
     }
 
     [Fact]

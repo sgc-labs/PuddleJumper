@@ -63,14 +63,14 @@ internal static class RefusalFixes
     /// Tells what a fix came to, over the window its run was started from, once <see cref="AfterProgress"/> has given that window its
     /// keyboard back: a window that is held does not take it. Nothing is told once that window is closed, since the answer can be late.
     /// </summary>
-    internal static Action<string, string> TellOver(Window owner)
+    internal static Action<FixNotOpened> TellOver(Window owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
         bool closed = false;
         owner.Closed += (_, _) => closed = true;
-        return (statement, line) => owner.Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        return said => owner.Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
         {
-            if (!closed) { ConfirmWindow.Tell(MainWindow.AppName, owner, statement, line, null); }
+            if (!closed) { ConfirmWindow.Tell(MainWindow.AppName, owner, said.Statement, said.Line, null, said.Address); }
         });
     }
 
@@ -203,14 +203,19 @@ internal static class RefusalFixes
         }
     }
 
-    /// <summary>The statement and the line under it when the fix's page did not open: the progress window is closed by then.</summary>
-    internal static (string Statement, string Line) PageNotOpened { get; } =
-        ("The download page did not open", "In your browser, go to\n"
-            + new Uri(DownloadPage).GetComponents(UriComponents.Host | UriComponents.Path, UriFormat.Unescaped));
+    /// <summary>
+    /// What is said when the fix's page did not open; the address, where there is one, can be copied. The progress window is closed by then.
+    /// </summary>
+    internal readonly record struct FixNotOpened(string Statement, string Line, string Address = "");
+
+    /// <summary>For the download page.</summary>
+    internal static FixNotOpened PageNotOpened { get; } =
+        new("The download page did not open", "In your browser, go to",
+            new Uri(DownloadPage).GetComponents(UriComponents.Host | UriComponents.Path, UriFormat.Unescaped));
 
     /// <summary>The same for Windows Security, whose firewall page turns the firewall on.</summary>
-    internal static (string Statement, string Line) SecurityNotOpened { get; } =
-        ("Windows Security did not open", "Search Start for Windows Security.");
+    internal static FixNotOpened SecurityNotOpened { get; } =
+        new("Windows Security did not open", "Search Start for Windows Security.");
 
     /// <summary>
     /// What the fix's button does; <paramref name="handOver"/> starts the installed copy and ends this one, or says that it could not.
@@ -218,7 +223,7 @@ internal static class RefusalFixes
     /// none opened.
     /// </summary>
     internal static async Task ApplyAsync(ElevatedFix fix, Func<string, bool> handOver, Func<ProcessStartInfo, Process?> start,
-        Action<string, string> tell, PageOpener? pages = null)
+        Action<FixNotOpened> tell, PageOpener? pages = null)
     {
         ArgumentNullException.ThrowIfNull(tell);
         ArgumentNullException.ThrowIfNull(fix);
@@ -230,8 +235,7 @@ internal static class RefusalFixes
             return;
         }
         if (await (pages ?? new PageOpener()).OpenAsync(fix.Target, Opens) != false) { return; }
-        (string statement, string line) = fix.Kind == ElevatedFixKind.OpenFirewallSettings ? SecurityNotOpened : PageNotOpened;
-        tell(statement, line);
+        tell(fix.Kind == ElevatedFixKind.OpenFirewallSettings ? SecurityNotOpened : PageNotOpened);
 
         bool Opens()
         {

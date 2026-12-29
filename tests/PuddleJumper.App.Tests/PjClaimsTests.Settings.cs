@@ -14,7 +14,9 @@ public sealed partial class PjClaimsTests
         // this check lived in the shared library's PrivacySwitchTests until the split (sgc-labs/sgc-shared 3754a95) and was
         // removed there with nothing in its place; it now names the switch as Settings shows it ("Keep logs"), not its earlier name
         string readme = Flat(Readme);
-        Assert.Contains("Content=\"Keep logs\"", Read("src/PuddleJumper.App/SettingsWindow.xaml"), StringComparison.Ordinal);
+        string settings = Read("src/PuddleJumper.App/SettingsWindow.xaml");
+        Assert.Matches("<TextBlock x:Name=\"ALogsWords\" Text=\"Keep logs\"", settings);   // what is seen beside it
+        Assert.Matches("<d:Switch x:Name=\"AKeepLogs\"[^>]* AutomationProperties.Name=\"Keep logs\"", settings);   // what is heard
         Assert.True(new SnowflakeSettings(10, 2000, 0, 1, false, true).KeepLogs);   // on by default
         Assert.Contains("**Keep logs** in Settings turns the logs off.", ItPage, StringComparison.Ordinal);
         foreach (string file in new[] { @"data\snowflake.log`", "`snowflake.log.1`", @"data\crash.log`", "`crash.log.1`", @"support\support.log`" }) { Assert.Contains(file, ItPage, StringComparison.Ordinal); }

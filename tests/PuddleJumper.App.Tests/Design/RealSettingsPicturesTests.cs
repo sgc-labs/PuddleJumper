@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
@@ -61,7 +62,7 @@ public sealed class RealSettingsPicturesTests
         }
         if (notesOpen)
         {
-            foreach (ToggleButton glyph in Looks.Walk(w).OfType<ToggleButton>().Where(t => t.Style == t.TryFindResource("Brand.Style.InfoGlyph"))) { glyph.IsChecked = true; }
+            foreach (InfoGlyphButton glyph in Looks.Walk(w).OfType<InfoGlyphButton>()) { glyph.IsChecked = true; }
             w.UpdateLayout();
         }
         return w;
@@ -104,7 +105,7 @@ public sealed class RealSettingsPicturesTests
             AssertDrawn(picture, w);
             heights[open] = picture.PixelHeight;
             // the notes behind the "i" buttons are sentences that were not on show, so the open window is taller, and shows the one shape for open
-            Assert.Equal(open, Looks.Walk(w).OfType<ToggleButton>().Where(IsGlyph).All(g => g.IsChecked == true));
+            Assert.Equal(open, Looks.Walk(w).OfType<InfoGlyphButton>().All(g => g.IsChecked == true));
             if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Join(folder, $"real-settings-{(open ? "open" : "closed")}-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
             w.Close();
         }
@@ -148,10 +149,10 @@ public sealed class RealSettingsPicturesTests
         // the installed copy, as MainWindow.NewSettingsWindow opens it: the "Window" card has its last row, with the switch on
         SettingsWindow w = Shown(mode, notesOpen: false, problem: false, signIn: true);
         BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
-        AssertDrawn(picture, w, [w.ALimitPeople, w.ASignIn, w.ASignInNote, w.AKeepLogs]);
-        Assert.All(new FrameworkElement[] { w.AWindowTitle, w.AWindowCard, w.ASignInRow }, e => Assert.Equal(Visibility.Visible, e.Visibility));
+        AssertDrawn(picture, w, [w.APeopleWords, w.ASignIn, w.ASignInNote, w.ALogsWords]);
+        Assert.All(new FrameworkElement[] { w.AWindowTitle, w.AWindowCard, w.ASignIn }, e => Assert.Equal(Visibility.Visible, e.Visibility));
         Assert.True(w.ASignIn.IsChecked);
-        Assert.Equal("Open Puddle Jumper when I sign in to Windows", w.ASignIn.Content);
+        Assert.Equal("Open Puddle Jumper when I sign in to Windows", AutomationProperties.GetName(w.ASignIn));
         if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Join(folder, $"real-settings-sign-in-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
         w.Close();
     });
@@ -180,7 +181,7 @@ public sealed class RealSettingsPicturesTests
     {
         // the other pictures are of a copy with no sign-in choice: its row, with the line above it, is not drawn there
         SettingsWindow w = Shown(BrandMode.Light, notesOpen: false, problem: false);
-        Assert.Equal(Visibility.Collapsed, w.ASignInRow.Visibility);
+        Assert.Equal(Visibility.Collapsed, w.ASignIn.Visibility);
         Assert.All(new FrameworkElement[] { w.AWindowTitle, w.ATheme, w.AOnTop }, e => Assert.True(e.IsVisible));
         w.Close();
     });
@@ -245,7 +246,7 @@ public sealed class RealSettingsPicturesTests
         // 4.5 is the WCAG minimum for text, and the label is measured on the words alone, not the switch beside them
         foreach ((string name, FrameworkElement element) in new (string, FrameworkElement)[]
         {
-            ("a label", TextOf(w.ALimitPeople)), ("another label", TextOf(w.APause)), ("a note behind an i", w.ASpeedNote), ("the wrong-number message", w.APeopleErrorText), ("the logs note", w.ALogsNote),
+            ("a label", w.APeopleWords), ("another label", TextOf(w.APause)), ("a note behind an i", w.ASpeedNote), ("the wrong-number message", w.APeopleErrorText), ("the logs note", w.ALogsNote),
         })
         {
             (double best, int marks) = Measure(pixels, Inside(element, w));
@@ -260,7 +261,7 @@ public sealed class RealSettingsPicturesTests
     {
         // the test above is worth something only if a faded text fails it: here one does
         SettingsWindow w = Shown(BrandMode.Light, notesOpen: false, problem: false);
-        FrameworkElement label = TextOf(w.ALimitPeople);
+        FrameworkElement label = w.APeopleWords;
         label.Opacity = 0.3;
         Looks.LayOutAt(w, 1);
         BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(BrandMode.Light));
@@ -282,7 +283,7 @@ public sealed class RealSettingsPicturesTests
             Looks.LayOutAt(w, 1);
             BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
             Looks.Pixels pixels = new(picture);
-            foreach (ToggleButton glyph in Looks.Walk(w).OfType<ToggleButton>().Where(IsGlyph).Where(g => g.IsVisible))   // the hidden Countries card has none to draw
+            foreach (InfoGlyphButton glyph in Looks.Walk(w).OfType<InfoGlyphButton>().Where(g => g.IsVisible))   // the hidden Countries card has none to draw
             {
                 FrameworkElement icon = (FrameworkElement)glyph.Template.FindName("AIcon", glyph);
                 Visibility Part(string name) => ((UIElement)glyph.Template.FindName(name, glyph)).Visibility;
@@ -360,8 +361,6 @@ public sealed class RealSettingsPicturesTests
         }
     });
 
-    private static bool IsGlyph(ToggleButton t) => t.Style == t.TryFindResource("Brand.Style.InfoGlyph");
-
     /// <summary>The box an element takes in the window's picture, the title bar with it, in device-independent pixels.</summary>
     private static System.Windows.Rect Inside(FrameworkElement element, SettingsWindow w) =>
         element.TransformToAncestor((Visual)VisualTreeHelper.GetChild(w, 0)).TransformBounds(new System.Windows.Rect(element.RenderSize));
@@ -418,7 +417,7 @@ public sealed class RealSettingsPicturesTests
         Color back = pixels.At(2, 2);
         int marks = pixels.NotBackground(back, 0, 0, pixels.Width, pixels.Height);
         Assert.True(marks > pixels.Width * pixels.Height / 40, $"the picture of {w.Title} is nearly blank ({marks} marks)");
-        foreach (FrameworkElement text in (words ?? [w.ALimitPeople, w.APause, w.AKeepLogs]).Select(TextOf))
+        foreach (FrameworkElement text in (words ?? [w.APeopleWords, w.APause, w.ALogsWords]).Select(TextOf))
         {
             Assert.True(Measure(pixels, Inside(text, w)).Marks >= 20, $"the words of {text.Name} or its switch are not drawn in the picture of {w.Title}");
         }

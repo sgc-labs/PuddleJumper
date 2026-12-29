@@ -445,9 +445,10 @@ public sealed partial class MainWindowStatusTests
     /// The helper would refuse the run, so Windows is not asked. Looked at on each press: a folder that was mended is seen.
     /// </summary>
     [Theory]
-    [InlineData(SharingProgramState.UpToDate)]
-    [InlineData(SharingProgramState.NeedsRepair)]
-    public void StartSaysThatOthersCanChangeTheFolderUntilItIsMended(SharingProgramState found) => Sta.Run(() =>
+    [InlineData(SharingProgramState.UpToDate, true)]
+    [InlineData(SharingProgramState.NeedsRepair, true)]
+    [InlineData(SharingProgramState.UpToDate, false)]
+    public void StartSaysThatOthersCanChangeTheFolderUntilItIsMended(SharingProgramState found, bool administrator) => Sta.Run(() =>
     {
         bool open = true;
         List<string> order = [];
@@ -455,8 +456,12 @@ public sealed partial class MainWindowStatusTests
         {
             order.Add("put right");
             return await RefusalFixes.ThenStart(PutRightDone, start, cancel);
-        });
-        w.IsFolderOpen = () => Task.FromResult(open);
+        }, new ProxyStatus { AccountCanApprove = administrator });
+        w.IsFolderOpen = helperFollows =>
+        {
+            Assert.Equal(found == SharingProgramState.NeedsRepair, helperFollows);
+            return Task.FromResult(open);
+        };
         w.RunAction = (action, _) => { order.Add(action.ToString()); return Task.FromResult(ControlResult.Done); };
         w.AskYesNo = _ => throw new InvalidOperationException("nothing is asked for a start that cannot be");
         for (int press = 1; press <= 2; press++)
@@ -695,7 +700,7 @@ public sealed partial class MainWindowStatusTests
         {
             Read = _ => Task.FromResult<SnowflakeReading?>(null),
             Probe = _ => Task.FromResult(now),
-            Details = (_, _) => Task.FromResult(new ServiceDetails(Closed: true)),
+            Details = (_, _) => Task.FromResult(new ServiceDetails(Closed: true, KeepsStops: true)),
             Clock = () => clock,
             Settle = TimeSpan.Zero,
             RunAction = (action, _) => { asked.Add(action); now = action == ControlAction.Stop ? ControlResult.Paused : ControlResult.Done; return Task.FromResult(ControlResult.Done); },
@@ -1123,7 +1128,7 @@ public sealed partial class MainWindowStatusTests
         Assert.True(w.AAbout.IsEnabled);
         Assert.Equal("About", System.Windows.Automation.AutomationProperties.GetName(w.AAbout));
         string about = System.IO.File.ReadAllText(Repo.File("src/PuddleJumper.App/AboutWindow.xaml"));
-        Assert.Contains("Content=\"" + PuddleJumper.App.SupportReportFile.ButtonLabel + "\"", about, StringComparison.Ordinal);
+        Assert.Contains("Content=\"" + PuddleJumper.App.SupportReportFile.ButtonLabel + "…\"", about, StringComparison.Ordinal);
         w.Close();
     });
 
@@ -1455,17 +1460,17 @@ public sealed partial class MainWindowStatusTests
     [Fact]
     public void StopSharingKeepsItsPlaceWhileANewVersionIsOutAndAfterItIsPutAway() => Sta.Run(() =>
     {
-        // DESIGN_SYSTEM.md section 5: a waiting update is a link in the strip and never takes the button's place; Stop sharing alone is outlined
+        // DESIGN_SYSTEM.md section 5: a waiting update is a line in the strip with small buttons and never takes the button's place
         PjWindow w = WithNews(() => Reading());
-        Style main = (Style)w.FindResource("Brand.Style.Button.Secondary"), link = (Style)w.FindResource("Brand.Style.Button.Link");
+        Style main = (Style)w.FindResource("Brand.Style.Button.Secondary"), small = (Style)w.FindResource("Brand.Style.Button.Small");
         try
         {
             for (int i = 0; i < 2; i++)   // a new reading keeps it so
             {
                 w.Apply(Reading(), Taken);
                 Assert.Same(main, w.AAction.Style);
-                Assert.Same(link, w.AStrip.Line.First.Style);
-                Assert.Same(link, w.AStrip.Line.Second.Style);
+                Assert.Same(small, w.AStrip.Line.First.Style);
+                Assert.Same(small, w.AStrip.Line.Second.Style);
             }
             PjUpdates.Settle();
             Click(w.AStrip.Line.Second);
