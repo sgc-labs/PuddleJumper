@@ -148,14 +148,14 @@
                             </d:UnderSwitch>
                             <d:InfoGlyphButton x:Name="ASpreadInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About spreading it across the month" />
                         </Grid>
-                        <!-- on show, not behind the "i": a person ticking "Spread it across the month" must see that sharing stops for the
-                             day -->
                         <d:UnderSwitch Nested="True" Margin="20,0,20,4">
-                            <TextBlock x:Name="ASpreadNote" Style="{DynamicResource Brand.Style.Text.Body}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-                        </d:UnderSwitch>
-                        <d:UnderSwitch Nested="True" Margin="20,0,20,12">
                             <TextBlock x:Name="ASpreadInfoNote" Text="Unused data does not carry over."
                                        Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                        </d:UnderSwitch>
+                        <!-- on show, not behind the "i": a person ticking "Spread it across the month" must see that sharing stops for the
+                             day -->
+                        <d:UnderSwitch Nested="True" Margin="20,0,20,12">
+                            <TextBlock x:Name="ASpreadNote" Style="{DynamicResource Brand.Style.Text.Body}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         </d:UnderSwitch>
                         <Separator Style="{DynamicResource Brand.Style.Divider}" />
 
@@ -179,6 +179,9 @@
                                 <TextBlock x:Name="ASpeedErrorText" Style="{DynamicResource Brand.Style.Text.FieldError}" AutomationProperties.LiveSetting="Assertive" />
                             </d:FieldProblem>
                         </Grid>
+                        <d:UnderSwitch Margin="20,0,20,12">
+                            <TextBlock x:Name="ASpeedNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                        </d:UnderSwitch>
                         <!-- on show, not behind the "i": a person needs to know why the switch is greyed out -->
                         <d:UnderSwitch Margin="20,0,20,12">
                             <TextBlock x:Name="ASpeedUnknown"
@@ -187,9 +190,6 @@
                         <!-- on show while the limit is on: many very small messages can go past it -->
                         <d:UnderSwitch Margin="20,0,20,12">
                             <TextBlock x:Name="ASpeedGuide" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-                        </d:UnderSwitch>
-                        <d:UnderSwitch Margin="20,0,20,12">
-                            <TextBlock x:Name="ASpeedNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         </d:UnderSwitch>
                         <Separator x:Name="APauseDivider" Style="{DynamicResource Brand.Style.Divider}" />
 
@@ -206,13 +206,13 @@
                             <CheckBox x:Name="AMetered" Style="{DynamicResource Brand.Style.Switch}" Content="Pause on a limited-data connection" VerticalAlignment="Center" />
                             <d:InfoGlyphButton x:Name="AMeteredInfo" Grid.Column="1" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About pausing on a limited-data connection" />
                         </Grid>
+                        <d:UnderSwitch Margin="20,0,20,12">
+                            <TextBlock x:Name="AMeteredAbout" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                        </d:UnderSwitch>
                         <!-- greyed out, or Windows did not say whether the connection is metered: the connection does not pause sharing
                              then -->
                         <d:UnderSwitch Margin="20,0,20,12">
                             <TextBlock x:Name="AMeteredNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-                        </d:UnderSwitch>
-                        <d:UnderSwitch Margin="20,0,20,12">
-                            <TextBlock x:Name="AMeteredAbout" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         </d:UnderSwitch>
                     </StackPanel>
                 </ContentControl>
@@ -304,10 +304,10 @@
                                        AutomationProperties.Name="Checking the list of countries…" AutomationProperties.LiveSetting="Polite" />
                             <d:InfoGlyphButton x:Name="ACountryInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About country counts" />
                         </Grid>
-                        <TextBlock x:Name="ACountryReason" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,8" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-                        <StackPanel x:Name="ACountryNotes" Margin="20,0,20,12" Visibility="Collapsed">
+                        <StackPanel x:Name="ACountryNotes" Margin="20,0,20,8" Visibility="Collapsed">
                             <TextBlock x:Name="ACountryText" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" />
                         </StackPanel>
+                        <TextBlock x:Name="ACountryReason" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         <!-- there only when it fixes something -->
                         <Button x:Name="ACountryButton" Style="{DynamicResource Brand.Style.Button.Quiet}" HorizontalAlignment="Left" Margin="20,0,20,8" Visibility="Collapsed"
                                 AutomationProperties.HelpText="Windows asks for your permission." />

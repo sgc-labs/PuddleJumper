@@ -15,7 +15,7 @@ using Sgc.Shell.Design;
 
 namespace PuddleJumper.App;
 
-/// <summary>The small print (the GPL-3.0 notice, and that the app is not the Tor Project's) sits behind a closed disclosure.</summary>
+/// <summary>What the app is, its version, who to ask, and the legal lines, always on show.</summary>
 public partial class AboutWindow : Window
 {
     /// <summary>The notice GPL-3.0 section 0 asks for.</summary>
@@ -78,6 +78,7 @@ public partial class AboutWindow : Window
         BrandWindow.Prepare(this);   // a test has no application look
         InitializeComponent();
         WindowBar.Give(this, PuddleJumperMark.Image, over: BarOver.Band);
+        (ASafe.Opens, ANews.Opens) = (AAnswers, ANewsPart);
         AOpenNew.Content = UpdatedWhileOpen.Button;
         AOpenNew.Click += (_, _) => OpenNewVersion();
         _start = start;
@@ -138,7 +139,7 @@ public partial class AboutWindow : Window
         ANewsLines.Children.Clear();
         ANews.Visibility = entry is null ? Visibility.Collapsed : Visibility.Visible;
         if (entry is null) { return; }
-        ANews.Header = WhatsNew.Title;
+        ANews.Content = WhatsNew.Title;
         AutomationProperties.SetName(ANews, WhatsNew.Title);
         foreach (string text in entry.Added.Take(MostNews))
         {
@@ -159,16 +160,13 @@ public partial class AboutWindow : Window
     internal bool OpensWhatsNew { get; init; }
 
     /// <summary>
-    /// Opens "What's new" with the keyboard on its header; nothing when the window has no entry. The keyboard goes there first: that
-    /// scrolls the header into view, which after the opening would undo the disclosure's own scroll to what it opened (sgc-shared's
-    /// ScrollAccess.RevealWhenOpened).
+    /// Opens "What's new" with the keyboard on its heading; nothing when the window has no entry.
     /// </summary>
     internal void OpenWhatsNew()
     {
         if (ANews.Visibility != Visibility.Visible) { return; }
-        ANews.ApplyTemplate();
-        if (ANews.Template?.FindName("AHeader", ANews) is UIElement header) { FocusManager.SetFocusedElement(this, header); }
-        ANews.IsExpanded = true;
+        FocusManager.SetFocusedElement(this, ANews);
+        ANews.IsChecked = true;
     }
 
     internal void ForStandardAccount() => AddAnswers(SafetyAnswers.ForStandardAccount);
