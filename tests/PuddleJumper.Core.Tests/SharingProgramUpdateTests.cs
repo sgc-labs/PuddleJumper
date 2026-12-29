@@ -88,7 +88,11 @@ public sealed class SharingProgramUpdateTests
             System.Security.AccessControl.InheritanceFlags.ContainerInherit | System.Security.AccessControl.InheritanceFlags.ObjectInherit, System.Security.AccessControl.PropagationFlags.None, System.Security.AccessControl.AccessControlType.Deny);
         closed.AddAccessRule(deny);
         info.SetAccessControl(closed);
-        try { Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(proxy, Pin)); }
+        try
+        {
+            Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(proxy, Pin));
+            Assert.Equal(SharingProgramPresence.Unknown, SharingProgramUpdate.Presence(proxy));
+        }
         finally { _ = closed.RemoveAccessRule(deny); info.SetAccessControl(closed); }
         Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(proxy, Pin));
         Assert.Equal(SharingProgramState.NotSetUp, SharingProgramUpdate.Check(Path.Join(proxy, "none", "here"), Pin));

@@ -202,8 +202,9 @@ public static class SharingProgramUpdate
         try
         {
             if (string.IsNullOrEmpty(proxyRoot) || !Path.IsPathFullyQualified(proxyRoot)) { return SharingProgramPresence.Unknown; }
-            if (!Directory.Exists(proxyRoot)) { return SharingProgramPresence.NoFolder; }
-            bool there = Path.Exists(Path.Join(proxyRoot, SnowflakeLayout.ExeName));
+            // as in Check: Directory.Exists and Path.Exists are false too for what this account may not look at
+            if (!IsThere(proxyRoot, out FileAttributes kind) || (kind & FileAttributes.Directory) == 0) { return SharingProgramPresence.NoFolder; }
+            bool there = IsThere(Path.Join(proxyRoot, SnowflakeLayout.ExeName), out _);
             return there ? SharingProgramPresence.Program : SharingProgramPresence.NoProgram;
         }
         catch (Exception)
@@ -231,6 +232,20 @@ public static class SharingProgramUpdate
             while ((got = stream.Read(buffer, 0, buffer.Length)) > 0)
             {
                 cancel.ThrowIfCancellationRequested();
+    private static bool IsThere(string path, out FileAttributes kind)
+    {
+        try
+        {
+            kind = File.GetAttributes(path);
+            return true;
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            kind = default;
+            return false;
+        }
+    }
+
                 total += got;
                 if (total > MaxBytes) { return null; }   // it grew while it was read
                 hash.AppendData(buffer, 0, got);
