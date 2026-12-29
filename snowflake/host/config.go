@@ -25,7 +25,7 @@ type Config struct {
 	CapGB          int64 // a month, in and out together; 0 = none
 	CapDay         int   // the day the month starts again, 1 to 28
 	CapSpread      bool  // also stop for the day at DailyShareKB
-	RateMbit       int   // the most the PC sends for people; 0 = no limit
+	RateMbit       int   // the most for people, both directions in one budget; 0 = no limit
 	PauseOnBattery bool
 	PauseOnMetered bool   // while Windows says that the connection is metered
 	GeoIP          string // file name beside the conf, "" for none

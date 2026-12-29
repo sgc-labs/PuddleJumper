@@ -73,10 +73,10 @@ public sealed class SnowflakeSettingsForm
             : string.Create(System.Globalization.CultureInfo.CurrentCulture, $"about {Math.Max(1, (long)Math.Round(kb / 1000.0))} MB a day");
     }
 
-    /// <summary>Whether the most it may send is limited (off means no limit).</summary>
+    /// <summary>Whether the most it may use for people, both ways together, is limited (off means no limit).</summary>
     public bool LimitSpeed { get; set; }
 
-    /// <summary>The most it may send, in megabits a second, from 1 to 10000 (when limited).</summary>
+    /// <summary>The most it may use for people, both ways together, in megabits a second, from 1 to 10000 (when limited).</summary>
     public int SpeedMbit { get; set; }
 
     /// <summary>Whether it pauses while the PC runs on battery.</summary>
