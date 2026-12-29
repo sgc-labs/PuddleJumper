@@ -9,21 +9,20 @@ using System.Text.RegularExpressions;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// The two country lists (tor's <c>geoip</c> and <c>geoip6</c>) as installed in the proxy's folder. Without them the proxy counts every
-/// visitor's country as "??".
+/// The two country lists (tor's <c>geoip</c> and <c>geoip6</c>). Without them the proxy counts every visitor's country as "??".
 /// </summary>
 /// <param name="V4">Lines of <c>low,high,CC</c>, with addresses as whole numbers.</param>
 /// <param name="V6">Lines of <c>low,high,CC</c>, with addresses as IPv6 text.</param>
-/// <param name="From">Where the lists came from, for the record only. Never shown to the user.</param>
+/// <param name="From">For the record only, never shown.</param>
 public sealed record GeoIpFiles(byte[] V4, byte[] V6, string From)
 {
-    /// <summary>The lists of a tor relay on this PC.</summary>
+    /// <summary>From a tor relay on this PC.</summary>
     public const string FromRelay = "relay";
 
-    /// <summary>The lists that came with the app, checked against the hashes this version pins.</summary>
+    /// <summary>Came with the app, checked against the hashes this version pins.</summary>
     public const string FromInstalled = "installed";
 
-    /// <summary>When the older of the two lists was made (from its header), or null when either header does not say.</summary>
+    /// <summary>The older of the two lists' dates; null when either header does not say.</summary>
     public DateTime? Generated
     {
         get
@@ -34,13 +33,9 @@ public sealed record GeoIpFiles(byte[] V4, byte[] V6, string From)
     }
 }
 
-/// <summary>
-/// The only pair of lists a build may install from its own files, as the SHA-256 of each in 64 lowercase hex digits. A list that does not
-/// match its hash is never used.
-/// </summary>
+/// <summary>The SHA-256 of the only two lists a build may install from its own files.</summary>
 public sealed partial class GeoIpPin
 {
-    /// <summary>Pins these two hashes.</summary>
     /// <exception cref="ArgumentException">Either is not 64 lowercase hex digits.</exception>
     public GeoIpPin(string v4Sha256, string v6Sha256)
     {
@@ -49,13 +44,10 @@ public sealed partial class GeoIpPin
         V6Sha256 = v6Sha256;
     }
 
-    /// <summary>The IPv4 list's SHA-256.</summary>
     public string V4Sha256 { get; }
 
-    /// <summary>The IPv6 list's SHA-256.</summary>
     public string V6Sha256 { get; }
 
-    /// <summary>True when both lists are exactly the pinned ones.</summary>
     public bool Matches(GeoIpFiles files)
     {
         ArgumentNullException.ThrowIfNull(files);
@@ -69,45 +61,45 @@ public sealed partial class GeoIpPin
 }
 
 /// <summary>
-/// Where the country lists come from. A source returns lists only after checking their origin (pinned hash, administrators-only folder or
-/// signature); <see cref="GeoIpLists.Problem(GeoIpFiles)"/> then checks the proxy can read them. Returns null when it has none, and throws
-/// <see cref="IOException"/> or <see cref="InvalidOperationException"/> when it has lists that are wrong.
+/// A source returns lists only after checking their origin (pinned hash, administrators-only folder or signature);
+/// <see cref="GeoIpLists.Problem(GeoIpFiles)"/> then checks the proxy can read them.
 /// </summary>
 public interface IGeoIpSource
 {
-    /// <summary>The lists, or null when this source has none.</summary>
+    /// <summary>Null when this source has none.</summary>
+    /// <exception cref="IOException">It has lists that are wrong.</exception>
+    /// <exception cref="InvalidOperationException">The same.</exception>
     Task<GeoIpFiles?> FetchAsync(CancellationToken cancel);
 }
 
 /// <summary>
-/// Checks a country list as strictly as the proxy reads it. The proxy's geoip library (the version pinned in the host's go.sum) takes every
-/// line not starting with <c>#</c> as <c>low,high,CC</c>, indexes the first character of every line (so a blank line panics), and uses
-/// binary search (so lines must be in order). A list that breaks this could crash the proxy.
+/// Checks a country list as strictly as the proxy's geoip library reads it (the version pinned in the host's go.sum): it takes every line
+/// not starting with <c>#</c> as <c>low,high,CC</c>, indexes the first character of every line, so a blank one panics, and uses binary
+/// search, so lines must be in order. A list that breaks this could crash the proxy.
 /// </summary>
 public static class GeoIpLists
 {
-    /// <summary>The file names beside the proxy's settings: the host's <c>GeoIP</c> and <c>GeoIPv6</c> keys name them.</summary>
+    /// <summary>The host's <c>GeoIP</c> and <c>GeoIPv6</c> keys name them.</summary>
     public const string V4Name = "geoip", V6Name = "geoip6";
 
-    /// <summary>A list is at least 100 KB (the real ones are about 10 MB and 16 MB) and at most 64 MB.</summary>
+    /// <summary>The real ones are about 10 MB and 16 MB.</summary>
     public const int MinBytes = 100 * 1024, MaxBytes = 64 * 1024 * 1024;
 
-    /// <summary>A list has at least this many ranges.</summary>
     public const int LeastRanges = 1000;
 
-    /// <summary>The longest a line may be: an IPv6 range is at most 82 characters, a comment may be longer.</summary>
+    /// <summary>An IPv6 range is at most 82 characters.</summary>
     public const int MaxLineBytes = 100, MaxCommentBytes = 1000;
 
-    /// <summary>How far into a list its header is looked for.</summary>
+    /// <summary>How far into a list its date is looked for.</summary>
     public const int HeaderBytes = 8192;
 
-    /// <summary>After this long a list is reported as old (country lists are remade about monthly).</summary>
+    /// <summary>Country lists are remade about monthly.</summary>
     public static readonly TimeSpan OldAfter = TimeSpan.FromDays(180);
 
     private const string GeneratedPrefix = "# Generated: ";
     private const string GeneratedFormat = "ddd, dd MMM yyyy HH:mm:ss 'GMT'";
 
-    /// <summary>Why this pair is not usable, or null. Each list must pass <see cref="Problem(ReadOnlySpan{byte}, bool)"/>.</summary>
+    /// <summary>Why this pair is not usable, or null.</summary>
     public static string? Problem(GeoIpFiles files)
     {
         ArgumentNullException.ThrowIfNull(files);
@@ -116,7 +108,7 @@ public static class GeoIpLists
             : null;
     }
 
-    /// <summary>Why these bytes are not a list the proxy can read, as a plain phrase, or null when every line is fine.</summary>
+    /// <summary>Why the proxy cannot read this list, or null.</summary>
     public static string? Problem(ReadOnlySpan<byte> bytes, bool v6)
     {
         if (bytes.Length < MinBytes) { return "is too small to be a country list"; }
@@ -158,9 +150,7 @@ public static class GeoIpLists
         return ranges < LeastRanges ? "has too few ranges to be a country list" : null;
     }
 
-    /// <summary>
-    /// Like <c>Problem</c>, but for the first bytes of a list only (its header and first range). Returns null when they look fine.
-    /// </summary>
+    /// <summary>As <c>Problem</c>, for the first bytes of a list only: its header and first range.</summary>
     public static string? HeadProblem(ReadOnlySpan<byte> head, bool v6)
     {
         ReadOnlySpan<byte> rest = head;
@@ -179,7 +169,7 @@ public static class GeoIpLists
         return "has no ranges at its start";
     }
 
-    /// <summary>When a list was made, from its <c># Generated:</c> header line, or null when it has none or it is not a date.</summary>
+    /// <summary>From the <c># Generated:</c> header line; null when there is none or it is not a date.</summary>
     public static DateTime? GeneratedOn(ReadOnlySpan<byte> bytes)
     {
         ReadOnlySpan<byte> rest = bytes.Length > HeaderBytes ? bytes[..HeaderBytes] : bytes;
@@ -217,9 +207,7 @@ public static class GeoIpLists
 
     private static bool IsCountryByte(byte b) => b is (>= (byte)'A' and <= (byte)'Z') or (byte)'?';
 
-    /// <summary>
-    /// A whole number of at most 10 digits that fits 32 bits, with no sign, space or leading zero (the proxy reads it with ParseUint).
-    /// </summary>
+    /// <summary>At most 32 bits, with no sign, space or leading zero: the proxy reads it with ParseUint.</summary>
     private static bool TryNumber4(ReadOnlySpan<byte> text, out UInt128 value)
     {
         value = 0;
@@ -235,7 +223,7 @@ public static class GeoIpLists
         return true;
     }
 
-    /// <summary>IPv6 text of hex digits and colons only (no dotted ending, no zone), as an address.</summary>
+    /// <summary>Hex digits and colons only: no dotted ending, no zone.</summary>
     private static bool TryAddress6(ReadOnlySpan<byte> text, out UInt128 value)
     {
         value = 0;
@@ -255,39 +243,32 @@ public static class GeoIpLists
     }
 }
 
-/// <summary>What the proxy's country lists are: whether they are there, how old, and whether a newer pair can be had.</summary>
 public enum GeoIpState
 {
-    /// <summary>The proxy has no lists (its settings do not name them, or the files are not there).</summary>
+    /// <summary>The settings do not name them, or the files are not there.</summary>
     NotThere,
 
-    /// <summary>The settings name them and the files are there, but they do not start like a list.</summary>
+    /// <summary>They do not start like a list.</summary>
     Unreadable,
 
-    /// <summary>They are there, and not old (or their age cannot be told).</summary>
+    /// <summary>Not old, or their age cannot be told.</summary>
     Current,
 
-    /// <summary>They are there, and made more than <see cref="GeoIpLists.OldAfter"/> ago, and no newer pair can be had.</summary>
+    /// <summary>Older than <see cref="GeoIpLists.OldAfter"/>, and no newer pair can be had.</summary>
     Old,
 
-    /// <summary>They are there, and a pair made later can be had.</summary>
+    /// <summary>A pair made later can be had.</summary>
     UpdateAvailable,
 }
 
-/// <summary>
-/// The state of a proxy's country lists, and the sentence that says it. Read from the first few KB of each file, so an app that is not
-/// elevated can ask as often as it likes.
-/// </summary>
-/// <param name="State">What it is.</param>
-/// <param name="Generated">When the older list was made, or null when that is not known.</param>
-/// <param name="Fixable">True when there is a button to press: lists can be had and these are missing, unreadable or older than
-/// them.</param>
+/// <summary>Read from the first few KB of each file, so an app that is not elevated can ask as often as it likes.</summary>
+/// <param name="Generated">When the older list was made; null when not known.</param>
+/// <param name="Fixable">There is a button to press: lists can be had, and these are missing, unreadable or older.</param>
 public sealed record GeoIpReport(GeoIpState State, DateTime? Generated, bool Fixable)
 {
-    /// <summary>What the list is for, said while there is none to read; the line under the row says what is wrong with it.</summary>
+    /// <summary>Said while there is no list to read.</summary>
     public const string WhatItIsFor = "Counts the people you help by country. Sharing works the same without it.";
 
-    /// <summary>The plain sentence for the person (no path, no file name, no jargon).</summary>
     public string Sentence => State switch
     {
         GeoIpState.NotThere or GeoIpState.Unreadable => WhatItIsFor,
@@ -296,25 +277,22 @@ public sealed record GeoIpReport(GeoIpState State, DateTime? Generated, bool Fix
         _ => Generated is { } made ? $"Puddle Jumper's list of countries is from {Date(made)}." : "Puddle Jumper has a list of countries.",
     };
 
-    /// <summary>True when the proxy has a readable country list. Without one it works the same and counts everyone as unknown.</summary>
+    /// <summary>Without a list sharing works the same and counts everyone as unknown.</summary>
     public bool CountsOn => State is GeoIpState.Current or GeoIpState.Old or GeoIpState.UpdateAvailable;
 
-    /// <summary>The line Settings shows above <see cref="Sentence"/>, stated as a fact because there is no switch for it.</summary>
+    /// <summary>Above <see cref="Sentence"/> in Settings, stated as a fact because there is no switch for it.</summary>
     public string Headline => CountsOn ? CountingLine : NotCountingLine;
 
-    /// <summary>What Settings says while the proxy counts by country.</summary>
     public const string CountingLine = "Counting which countries people connect from.";
 
-    /// <summary>What Settings says while it does not (no list of countries, or one it cannot read).</summary>
     public const string NotCountingLine = "Not counting which countries people connect from.";
 
-    /// <summary>What the button says, or empty when there is none.</summary>
+    /// <summary>Empty when there is no button.</summary>
     public string ButtonText => !Fixable ? string.Empty : State == GeoIpState.UpdateAvailable ? "Update the list of countries" : "Add the list of countries";
 
-    /// <summary>Works out the state of a proxy's lists from its settings and the start of each list file.</summary>
-    /// <param name="settings">The proxy's settings, or null if they could not be read.</param>
-    /// <param name="v4Head">First bytes of the IPv4 list, or null if the file is missing.</param>
-    /// <param name="v6Head">First bytes of the IPv6 list, or null if the file is missing.</param>
+    /// <param name="settings">Null if they could not be read.</param>
+    /// <param name="v4Head">The first bytes; null if the file is missing.</param>
+    /// <param name="v6Head">The first bytes; null if the file is missing.</param>
     /// <param name="available">Lists a source can supply now, or null.</param>
     public static GeoIpReport Of(SnowflakeSettings? settings, byte[]? v4Head, byte[]? v6Head, GeoIpFiles? available, DateTime nowUtc)
     {
@@ -328,7 +306,6 @@ public sealed record GeoIpReport(GeoIpState State, DateTime? Generated, bool Fix
         return new GeoIpReport(GeoIpState.Current, made, Fixable: false);
     }
 
-    /// <summary>The state of the lists in this folder, by reading only the start of each file.</summary>
     public static GeoIpReport Read(IProxyLists lists, string root, SnowflakeSettings? settings, GeoIpFiles? available, DateTime nowUtc)
     {
         ArgumentNullException.ThrowIfNull(lists);
@@ -341,6 +318,6 @@ public sealed record GeoIpReport(GeoIpState State, DateTime? Generated, bool Fix
         return Of(settings, four, six, available, nowUtc);
     }
 
-    // the PC's language, as the totals use
+    // in the PC's language, as the totals
     private static string Date(DateTime when) => when.ToString("d MMM yyyy", CultureInfo.CurrentCulture);
 }

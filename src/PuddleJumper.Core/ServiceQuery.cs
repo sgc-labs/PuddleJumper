@@ -11,18 +11,15 @@ using Sgc.Core;
 
 namespace PuddleJumper.Core;
 
-/// <summary>A service's state and process ID, as numbers so nothing depends on the PC's language.</summary>
-/// <param name="State">Windows state number: 1 stopped, 2 start pending, 3 stop pending, 4 running, 5 continue pending, 6 pause pending, 7
-/// paused.</param>
-/// <param name="ProcessId">The service's process ID, or 0 when it has none.</param>
+/// <summary>As numbers, so nothing depends on the PC's language.</summary>
+/// <param name="State">1 stopped, 2 start pending, 3 stop pending, 4 running, 5 continue pending, 6 pause pending, 7 paused.</param>
+/// <param name="ProcessId">0 when the service has no process.</param>
 public sealed record ServiceStatus(int State, int ProcessId)
 {
     /// <summary>It runs in a process of Windows that must never end.</summary>
     public bool InSystemProcess { get; init; }
 
-    /// <summary>
-    /// The state as sc.exe names it (RUNNING, STOPPED, PAUSED, START_PENDING...), or null for a number Windows does not document.
-    /// </summary>
+    /// <summary>As sc.exe names it, or null for a number Windows does not document.</summary>
     public string? StateName => State switch
     {
         1 => "STOPPED",
@@ -36,24 +33,21 @@ public sealed record ServiceStatus(int State, int ProcessId)
     };
 }
 
-/// <summary>A service's command line and start type, as Windows stores them.</summary>
-/// <param name="ImagePath">The command line, unchanged.</param>
-/// <param name="StartCode">Windows start type: 2 automatic, 3 manual, 4 disabled (0 and 1 are for drivers).</param>
-/// <param name="Delayed">True when an automatic start is delayed until after boot.</param>
+/// <summary>As Windows stores them.</summary>
+/// <param name="StartCode">2 automatic, 3 manual, 4 disabled (0 and 1 are for drivers).</param>
+/// <param name="Delayed">An automatic start waits until a while after Windows has started.</param>
 public sealed record ServiceConfig(string ImagePath, int StartCode, bool Delayed)
 {
     /// <summary>
     /// False only when Windows says the service has no identity of its own (service SID type none). Sharing's folder opens to nothing else,
-    /// so a service without it cannot share: Windows Installer puts a service back that way when a removal is undone.
+    /// so such a service cannot share: Windows Installer puts a service back that way when a removal is undone.
     /// </summary>
     public bool HasIdentity { get; init; } = true;
 
     /// <summary>Set to run in a process of its own, not in one it shares with other services.</summary>
     public bool OwnProcess { get; init; } = true;
 
-    /// <summary>
-    /// The start type as <c>sc config start=</c> takes it (auto, delayed-auto, demand, disabled), or null for a type this does not know.
-    /// </summary>
+    /// <summary>As <c>sc config start=</c> takes it, or null for a type this does not know.</summary>
     public string? StartType => StartCode switch
     {
         2 => Delayed ? "delayed-auto" : "auto",
@@ -63,16 +57,14 @@ public sealed record ServiceConfig(string ImagePath, int StartCode, bool Delayed
     };
 }
 
-/// <summary>
-/// Reads service state and settings through Windows service functions, not sc.exe output, which is translated on non-English Windows.
-/// </summary>
+/// <summary>Asks Windows' service functions, not sc.exe, whose output is translated on non-English Windows.</summary>
 public interface IServiceQuery
 {
-    /// <summary>The service's state and process, or null when there is no such service.</summary>
+    /// <summary>Null when there is no such service.</summary>
     /// <exception cref="Win32Exception">Windows would not say (for example access denied).</exception>
     ServiceStatus? Status(string name);
 
-    /// <summary>The service's command line and start type, or null when there is no such service.</summary>
+    /// <summary>Null when there is no such service.</summary>
     /// <exception cref="Win32Exception">Windows would not say (for example access denied).</exception>
     ServiceConfig? Config(string name);
 }
@@ -94,23 +86,17 @@ public interface IServiceManager : IScRunner, IServiceQuery
     bool EndLeftOver(string name, string root, IServiceProcess? own) => true;
 }
 
-/// <summary>
-/// The real service manager: changes go through System32's sc.exe (judged by exit code), reads go through
-/// <see cref="WindowsServiceQuery"/>.
-/// </summary>
+/// <summary>Changes go through System32's sc.exe and are judged by its exit code.</summary>
 public sealed class WindowsServiceManager : IServiceManager
 {
     private readonly ScExe _sc = new();
     private readonly WindowsServiceQuery _query = new();
     private readonly ServiceProcessEnder _ender = new();
 
-    /// <inheritdoc />
     public Task<ScResult> RunAsync(IReadOnlyList<string> args, CancellationToken cancel) => _sc.RunAsync(args, cancel);
 
-    /// <inheritdoc />
     public ServiceStatus? Status(string name) => _query.Status(name);
 
-    /// <inheritdoc />
     public ServiceConfig? Config(string name) => _query.Config(name);
 
     /// <inheritdoc />
@@ -121,10 +107,7 @@ public sealed class WindowsServiceManager : IServiceManager
         _ender.End(ServiceIdentity.Sid(name), root, Path.Join(root, ProxyStop.DataFolder), own);
 }
 
-/// <summary>
-/// Reads a service through advapi32 with query rights only, so any account the service's permissions allow can. One that does not exist
-/// reads as null.
-/// </summary>
+/// <summary>Reads a service with query rights only, so any account that the service's permissions allow can.</summary>
 public sealed class WindowsServiceQuery : IServiceQuery
 {
     private const uint ScManagerConnect = 0x0001;
@@ -142,7 +125,6 @@ public sealed class WindowsServiceQuery : IServiceQuery
     private const int MaxConfigBytes = 64 * 1024;   // QueryServiceConfigW never needs more than 8 KB
     private const int ConfigReads = 3;   // reads of the settings, each with the size the one before said it needs
 
-    /// <inheritdoc />
     public ServiceStatus? Status(string name)
     {
         using SafeServiceHandle? service = Open(name, ServiceQueryStatus);
@@ -156,7 +138,6 @@ public sealed class WindowsServiceQuery : IServiceQuery
         };
     }
 
-    /// <inheritdoc />
     public ServiceConfig? Config(string name)
     {
         using SafeServiceHandle? service = Open(name, ServiceQueryConfig);
@@ -165,7 +146,7 @@ public sealed class WindowsServiceQuery : IServiceQuery
         int error = Marshal.GetLastPInvokeError();
         if (error != ErrorInsufficientBuffer) { throw new Win32Exception(error); }
 
-        // the settings can grow between the size query and the read, as when an administrator edits the command line
+        // they can grow between the size query and the read, as when an administrator edits the command line
         for (int attempt = 1; ; attempt++)
         {
             if (needed is <= 0 or > MaxConfigBytes) { throw new Win32Exception(ErrorInsufficientBuffer); }
@@ -194,7 +175,7 @@ public sealed class WindowsServiceQuery : IServiceQuery
         }
     }
 
-    /// <summary>The service's rules as SDDL (the DACL only), or null when there is no such service.</summary>
+    /// <summary>The service's DACL as SDDL, or null when there is no such service.</summary>
     /// <exception cref="Win32Exception">Windows did not say, for example because this account may not read them.</exception>
     public static string? Rules(string name)
     {
@@ -226,7 +207,7 @@ public sealed class WindowsServiceQuery : IServiceQuery
         return !NativeMethods.QueryServiceConfig2W(service, ServiceConfigServiceSidInfo, info, info.Length, out _) || BitConverter.ToInt32(info, 0) != 0;
     }
 
-    /// <summary>Opens the service with these rights only, or null when there is no such service.</summary>
+    /// <summary>Null when there is no such service.</summary>
     private static SafeServiceHandle? Open(string name, uint rights)
     {
         ArgumentNullException.ThrowIfNull(name);
@@ -289,7 +270,6 @@ public sealed class WindowsServiceQuery : IServiceQuery
         internal static extern bool CloseServiceHandle(IntPtr handle);
     }
 
-    /// <summary>A handle from the service manager, closed with CloseServiceHandle.</summary>
     private sealed class SafeServiceHandle : SafeHandleZeroOrMinusOneIsInvalid
     {
         public SafeServiceHandle()
@@ -301,14 +281,12 @@ public sealed class WindowsServiceQuery : IServiceQuery
     }
 }
 
-/// <summary>
-/// A service's own identity (its service SID), worked out the way Windows does, so it needs no sc.exe and no translated label.
-/// </summary>
+/// <summary>A service's own identity (its service SID), worked out as Windows does.</summary>
 public static class ServiceIdentity
 {
     /// <summary>
-    /// The service SID: S-1-5-80 plus the SHA-1 of the upper-cased service name (UTF-16), as five little-endian 32-bit numbers. Only plain
-    /// names (ASCII letters, digits, '_' and '-') are accepted, so upper-casing here matches Windows.
+    /// S-1-5-80 plus the SHA-1 of the upper-cased name (UTF-16), as five little-endian 32-bit numbers. Only plain names (ASCII letters,
+    /// digits, '_' and '-') are accepted, so upper-casing here matches Windows.
     /// </summary>
     /// <exception cref="ArgumentException">The name is not a plain service name.</exception>
     public static string Sid(string serviceName)

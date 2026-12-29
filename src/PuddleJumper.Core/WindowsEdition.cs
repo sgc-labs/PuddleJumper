@@ -4,18 +4,13 @@ using Microsoft.Win32;
 
 namespace PuddleJumper.Core;
 
-/// <summary>
-/// Detects Windows Home, which ignores the PC's local Group Policy store, where the speed limit is kept, so the limit has no effect there.
-/// </summary>
+/// <summary>Windows Home ignores the PC's local Group Policy store, where a Windows speed limit is kept.</summary>
 public static class WindowsEdition
 {
-    /// <summary>
-    /// True if <paramref name="editionId"/> (the EditionID under HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion) is a Home edition.
-    /// These all start with "Core". False for null.
-    /// </summary>
+    /// <summary>Home editions all start with "Core" (EditionID under HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion).</summary>
     public static bool IsHome(string? editionId) => editionId is not null && editionId.StartsWith("Core", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>True on Windows Home; false otherwise or when Windows does not say.</summary>
+    /// <summary>False when Windows does not say.</summary>
     public static bool ThisPcIsHome()
     {
         try

@@ -4,23 +4,22 @@ using System.Text;
 
 namespace PuddleJumper.Core;
 
-/// <summary>One option of a torrc: its name without the "+" or "/" tor allows before it, and its value ("" for none).</summary>
+/// <param name="Option">Without the "+" or "/" that tor allows before it.</param>
+/// <param name="Value">"" for none.</param>
 public readonly record struct TorrcLine(string Option, string Value)
 {
-    /// <summary>True when this line sets <paramref name="option"/>. Tor does not look at the case of a name.</summary>
+    /// <summary>Tor does not look at the case of a name.</summary>
     public bool Is(string option) => string.Equals(Option, option, StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>
-/// Reads the lines of a torrc by the rules of tor's own reader (parse_config_line_from_str_verbose in tor's src/lib/encoding/confline.c and
-/// unescape_string in cstring.c; the manual's "THE CONFIGURATION FILE FORMAT"). An unquoted value ends at the line's end or at a "#"; a
-/// backslash at the end of a line carries it on to the next. A quoted value ends at its closing quote and may hold "#" and C-style escapes.
+/// Reads a torrc by the rules of tor's own reader (parse_config_line_from_str_verbose in src/lib/encoding/confline.c and unescape_string in
+/// cstring.c; the manual's "THE CONFIGURATION FILE FORMAT").
 /// </summary>
 public static class Torrc
 {
     private const char Quote = '"', Escape = '\\', Comment = '#', LineEnd = '\n';
 
-    /// <summary>The lines of <paramref name="text"/> in order.</summary>
     /// <param name="whole">False when a quoted value is not one tor takes. Tor refuses such a file; the lines before it are still
     /// given.</param>
     public static IReadOnlyList<TorrcLine> Read(string text, out bool whole)
@@ -82,9 +81,7 @@ public static class Torrc
         return carriedOn ? Joined(all[start..end]) : all[start..end];
     }
 
-    /// <summary>
-    /// A value carried on, in one piece. Its end was trimmed first, as tor does, so a backslash before nothing but space stays in it.
-    /// </summary>
+    /// <summary>Its end was trimmed first, as tor does, so a backslash before nothing but space stays in it.</summary>
     private static string Joined(string value)
     {
         StringBuilder joined = new();
@@ -102,10 +99,7 @@ public static class Torrc
         return joined.ToString();
     }
 
-    /// <summary>
-    /// A quoted value, or null for one tor refuses: not closed on its line, an escape it does not know, or something after it that is not a
-    /// comment.
-    /// </summary>
+    /// <summary>Null for one tor refuses: not closed on its line, an escape it does not know, or more after it than a comment.</summary>
     private static string? Quoted(string all, ref int at)
     {
         using MemoryStream value = new();   // an escape gives one byte, and tor's texts are UTF-8
@@ -131,7 +125,7 @@ public static class Torrc
         return Encoding.UTF8.GetString(value.ToArray());
     }
 
-    /// <summary>The byte an escape stands for, moving <paramref name="i"/> past it; null for one tor does not know.</summary>
+    /// <summary>Moves <paramref name="i"/> past the escape; null for one tor does not know.</summary>
     private static byte? Unescape(string all, ref int i)
     {
         char kind = i + 1 < all.Length ? all[i + 1] : LineEnd;

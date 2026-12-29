@@ -11,28 +11,26 @@ public enum ProxyState
     /// <summary>A state this version does not know.</summary>
     Unknown,
 
-    /// <summary>Started, not yet polling for people to help.</summary>
+    /// <summary>Not yet polling for people to help.</summary>
     Starting,
 
-    /// <summary>Running: polling the broker and helping whoever is sent.</summary>
+    /// <summary>Polling the broker and helping whoever is sent.</summary>
     Running,
 
-    /// <summary>Paused by the person.</summary>
     PausedByUser,
 
-    /// <summary>Paused while the PC runs on battery.</summary>
     PausedOnBattery,
 
-    /// <summary>Paused while Windows reports a metered connection; resumes a minute after it stops.</summary>
+    /// <summary>Goes on a minute after Windows stops reporting a metered connection.</summary>
     PausedOnMetered,
 
-    /// <summary>Paused because the data cap for this period is used.</summary>
+    /// <summary>The data cap for this period is used.</summary>
     PausedByCap,
 
-    /// <summary>Paused because a data limit is set and how much of it is used was lost. Only the person's start ends it.</summary>
+    /// <summary>A data limit is set and how much of it is used was lost. Only the person's start ends it.</summary>
     PausedForLostTotals,
 
-    /// <summary>Paused because a data limit is set and the totals cannot be saved. It goes on by itself once they can be.</summary>
+    /// <summary>A data limit is set and the totals cannot be saved. It goes on by itself once they can be.</summary>
     PausedUntilSaved,
 
     /// <summary>Switched off in its settings.</summary>
@@ -43,75 +41,58 @@ public enum ProxyState
 }
 
 /// <summary>
-/// What Windows last told the proxy about how this PC's connection is charged (<c>sgc_snowflake_connection_cost</c>). The proxy only asks
+/// What Windows last told the proxy about how this PC's connection is charged (<c>sgc_snowflake_connection_cost</c>). The proxy asks only
 /// while pausing on metered connections is on.
 /// </summary>
 public enum ConnectionCost
 {
-    /// <summary>
-    /// The page does not say: a proxy program from before the setting, which would also refuse a settings file that has it.
-    /// </summary>
+    /// <summary>A proxy program from before the setting, which would also refuse a settings file that has it.</summary>
     NotReported,
 
-    /// <summary>The setting is off, so the cost is not looked at.</summary>
+    /// <summary>The setting is off.</summary>
     NotChecked,
 
-    /// <summary>Windows says the connection is not metered.</summary>
     Unmetered,
 
-    /// <summary>Windows says the connection is metered (charged by the amount used, or with a data limit) or roaming.</summary>
+    /// <summary>Charged by the amount used, with a data limit, or roaming.</summary>
     Metered,
 
-    /// <summary>Windows says this PC has no network.</summary>
     NoNetwork,
 
-    /// <summary>Windows does not say (or could not be asked): sharing carries on as if it were not metered.</summary>
+    /// <summary>Windows does not say: sharing carries on as if it were not metered.</summary>
     Unknown,
 }
 
-/// <summary>
-/// Which kinds of visitor the network suits, from the NAT type the proxy library found. See <c>docs\proxy-host-facts.md</c>.
-/// </summary>
+/// <summary>Which kinds of visitor the network suits, from the NAT type (<c>docs\proxy-host-facts.md</c>).</summary>
 public enum NetworkReach
 {
-    /// <summary>Not found out yet (the check has not run, or it did not finish), or a type this version does not know.</summary>
+    /// <summary>The check has not run or did not finish, or gave a type this version does not know.</summary>
     NotKnown,
 
-    /// <summary>Every kind of visitor: the library's <c>open</c>, or its older <c>unrestricted</c>.</summary>
     EveryKind,
 
-    /// <summary>Fewer kinds of visitor: the library's <c>moderate</c> or <c>strict</c>, or its older <c>restricted</c>.</summary>
     FewerKinds,
 }
 
-/// <summary>One reading of the Snowflake host's local metrics page. Times are null when the host has none (never, or none due).</summary>
+/// <summary>One reading of the Snowflake host's local metrics page. A time is null when the host has none.</summary>
 public sealed record SnowflakeReading
 {
-    /// <summary>The host's state.</summary>
     public ProxyState State { get; init; }
 
-    /// <summary>People connected through the proxy now.</summary>
     public long ClientsNow { get; init; }
 
-    /// <summary>
-    /// While <see cref="State"/> is <see cref="ProxyState.PausedByUser"/>: the person's stop as kept on file, or null when it could not be
-    /// read.
-    /// </summary>
+    /// <summary>The person's stop as kept on file, while paused by it; null when it could not be read.</summary>
     public StopFound? Stop { get; init; }
 
     /// <summary>
-    /// People matched with this proxy whose connection did not open, in a row since the last one that did, in this run
-    /// (<c>sgc_snowflake_unopened_in_a_row</c>). 0 when the proxy does not report it.
+    /// People matched with this proxy whose connection did not open, since the last one that did (<c>sgc_snowflake_unopened_in_a_row</c>).
+    /// 0 when the proxy does not report it.
     /// </summary>
     public long UnopenedInARow { get; init; }
 
-    /// <summary>
-    /// The NAT type as the proxy library names it: "unknown", "open", "moderate" or "strict", or the older "unrestricted" and "restricted".
-    /// Use <see cref="Reach"/> for what it means.
-    /// </summary>
+    /// <summary>As the proxy library names it: "open", "moderate" or "strict", or the older "unrestricted" and "restricted".</summary>
     public string NatType { get; init; } = "unknown";
 
-    /// <summary>Which kinds of visitor the proxy's network suits, from <see cref="NatType"/>.</summary>
     public NetworkReach Reach => NatType switch
     {
         "open" or "unrestricted" => NetworkReach.EveryKind,
@@ -119,100 +100,85 @@ public sealed record SnowflakeReading
         _ => NetworkReach.NotKnown,
     };
 
-    /// <summary>Whether the last poll of the Tor Project's broker worked; null before the first poll.</summary>
+    /// <summary>Whether the last poll of the Tor Project's broker worked; null before the first.</summary>
     public bool? BrokerOk { get; init; }
 
-    /// <summary>When a broker poll last worked.</summary>
     public DateTimeOffset? BrokerLastOk { get; init; }
 
     /// <summary>
-    /// Several name lookups in a row on this PC gave only addresses that lead nowhere for the broker
-    /// (<c>sgc_snowflake_broker_name_blocked</c>). False says nothing: the proxy does not know, or is from before the line.
+    /// Several name lookups in a row gave only addresses that lead nowhere for the broker (<c>sgc_snowflake_broker_name_blocked</c>). False
+    /// says nothing: the proxy may not know, or be from before the line.
     /// </summary>
     public bool BrokerNameBlocked { get; init; }
 
     /// <summary>Whether the Snowflake bridge answered the last check; null before the first check.</summary>
     public bool? BridgeOk { get; init; }
 
-    /// <summary>When the proxy checks the bridge again after a failure.</summary>
     public DateTimeOffset? BridgeRetryAt { get; init; }
 
-    /// <summary>Traffic relayed today (local time), in KB, both ways together, with the people helped and with Tor.</summary>
+    /// <summary>Traffic relayed today (local time), both ways together, with the people helped and with Tor.</summary>
     public long DayKB { get; init; }
 
-    /// <summary>Traffic relayed in this cap period, in KB, both ways together, with the people helped and with Tor.</summary>
+    /// <summary>The same for this cap period.</summary>
     public long PeriodKB { get; init; }
 
     /// <summary>Client connections that ended today (local time).</summary>
     public long DayConnections { get; init; }
 
-    /// <summary>Client connections that ended in this cap period.</summary>
+    /// <summary>The same for this cap period.</summary>
     public long PeriodConnections { get; init; }
 
-    /// <summary>When this cap period started.</summary>
     public DateTimeOffset? PeriodStart { get; init; }
 
     /// <summary>
-    /// When the proxy's totals were first made (<c>sgc_snowflake_totals_since_seconds</c>). Nothing was counted before then, unless the
-    /// PC's clock was ahead. Null with older proxies, whose page has no such line.
+    /// When the totals were first made (<c>sgc_snowflake_totals_since_seconds</c>). Nothing was counted before then, unless the PC's clock
+    /// was ahead. Null with older proxies.
     /// </summary>
     public DateTimeOffset? TotalsSince { get; init; }
 
-    /// <summary>The data cap for a period, in and out together, in KB; 0 for none.</summary>
+    /// <summary>For a period, in and out together; 0 for none.</summary>
     public long CapKB { get; init; }
 
     /// <summary>
-    /// The speed limit the program holds now, in megabits a second, 0 for none (<c>sgc_snowflake_rate_limit_mbit</c>). Null when the page
-    /// has no such line: an earlier program, which holds none itself.
+    /// The speed limit the program holds now, 0 for none (<c>sgc_snowflake_rate_limit_mbit</c>). Null for an earlier program, which holds
+    /// none itself.
     /// </summary>
     public int? RateMbit { get; init; }
 
-    /// <summary>Proxy runs started since the host started.</summary>
+    /// <summary>Proxy runs since the host started.</summary>
     public long Starts { get; init; }
 
     /// <summary>
-    /// Connections that have ended, by country (<c>tor_snowflake_proxy_connections_total{country}</c>). The counter restarts at zero with
-    /// the proxy, so it is not the month's total. "??" means the country is unknown.
+    /// Connections that have ended, by country; "??" is an unknown one. The counter restarts at zero with the proxy, so it is not the
+    /// month's total.
     /// </summary>
     public IReadOnlyList<CountryCount> Countries { get; init; } = [];
 
-    /// <summary>The host's version, from sgc_snowflake_info; empty if absent.</summary>
+    /// <summary>The host's, from sgc_snowflake_info; empty if absent.</summary>
     public string Version { get; init; } = string.Empty;
 
     /// <summary>
-    /// Finished months, newest first, at most <see cref="PuddleJumper.Core.PastMonths.Most"/> (<c>sgc_snowflake_past_month_kb</c> and
-    /// <c>sgc_snowflake_past_month_connections</c>). Empty until the first month ends, and for older proxies.
+    /// Finished months, newest first, at most <see cref="PuddleJumper.Core.PastMonths.Most"/>. Empty until the first month ends, and for
+    /// older proxies.
     /// </summary>
     public IReadOnlyList<PastMonth> PastMonths { get; init; } = [];
 
-    /// <summary>
-    /// Days the proxy has a count for, oldest first (<c>sgc_snowflake_past_day_kb</c> and <c>sgc_snowflake_past_day_connections</c>). A day
-    /// on which nothing was shared is not among them. Empty for older proxies.
-    /// </summary>
+    /// <summary>Oldest first. A day on which nothing was shared is not among them. Empty for older proxies.</summary>
     public IReadOnlyList<PastDay> PastDays { get; init; } = [];
 
-    /// <summary>
-    /// What Windows last said about how this PC's connection is charged, or <see cref="ConnectionCost.NotReported"/> when the page does not
-    /// say.
-    /// </summary>
     public ConnectionCost ConnectionCost { get; init; }
 
-    /// <summary>
-    /// SHA-256 of the settings file the host last read and accepted (64 lowercase hex digits). Empty when the page has none.
-    /// </summary>
+    /// <summary>Of the settings file the host last read and accepted, as 64 lowercase hex digits. Empty when the page has none.</summary>
     public string SettingsSha256 { get; init; } = string.Empty;
 }
 
 /// <summary>
-/// Reads the Snowflake host's metrics page (127.0.0.1 only, Prometheus text) as a <see cref="SnowflakeReading"/>. A page without
-/// sgc_snowflake_state is not the host's.
+/// Reads the Snowflake host's metrics page (127.0.0.1 only, Prometheus text). A page without sgc_snowflake_state is not the host's.
 /// </summary>
 public static partial class SnowflakeMetrics
 {
-    /// <summary>Said when the page is not the Snowflake host's.</summary>
     public const string NotHostMessage = "the metrics port has no sgc_snowflake_state, so it is not SGC Labs' Snowflake host";
 
-    /// <summary>The page as a reading.</summary>
     /// <exception cref="FormatException">The page is not the Snowflake host's.</exception>
     public static SnowflakeReading Parse(string? text)
     {
@@ -220,7 +186,7 @@ public static partial class SnowflakeMetrics
         return reading!;
     }
 
-    /// <summary>The page as a reading, or false when it is not the Snowflake host's.</summary>
+    /// <summary>False when the page is not the Snowflake host's.</summary>
     public static bool TryParse(string? text, out SnowflakeReading? reading)
     {
         reading = null;
@@ -241,8 +207,7 @@ public static partial class SnowflakeMetrics
             if (!TrySplit(line, out string name, out Dictionary<string, string> labels, out double value)) { continue; }
             if (country)
             {
-                // the library's counter of ended connections by country: one line each, the label a two-character code (anything else is
-                // skipped)
+                // one line for each country; a label that is no two-character code is skipped
                 if (name == CountryCounter && value >= 1 && labels.TryGetValue("country", out string? code) && CountryCode().IsMatch(code) && (countries.Count < MaxCountries || countries.ContainsKey(code.ToUpperInvariant())))
                 {
                     string key = code.ToUpperInvariant();
@@ -351,11 +316,10 @@ public static partial class SnowflakeMetrics
         _ => ConnectionCost.Unknown,   // "unknown", or an answer this version does not know: not metered, as the proxy treats it
     };
 
-    /// <summary>The days a line about a month that is over is for, or null when they are not two days in order.</summary>
+    /// <summary>The days of a finished month, or null when they are not two days in order.</summary>
     private static (DateOnly From, DateOnly To)? Days(Dictionary<string, string> labels) =>
         Date(labels, "from") is { } first && Date(labels, "to") is { } last && first <= last ? (first, last) : null;
 
-    /// <summary>The day in a label, or null when it is missing or is not one.</summary>
     private static DateOnly? Date(Dictionary<string, string> labels, string name) =>
         labels.TryGetValue(name, out string? text) && DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly day) ? day : null;
 
@@ -377,14 +341,13 @@ public static partial class SnowflakeMetrics
     private static DateTimeOffset? Time(Dictionary<string, double> values, string name) =>
         values.TryGetValue(name, out double v) && v > 0 && v < 253402300799 ? DateTimeOffset.FromUnixTimeSeconds((long)v) : null;
 
-    /// <summary>name{label="value",...} number, or name number. Anything else is skipped.</summary>
     [GeneratedRegex(@"^[0-9a-f]{64}\z", RegexOptions.CultureInvariant)]
     private static partial Regex Sha256Text();
 
-    /// <summary>The proxy library's counter of ended connections, with one line per country.</summary>
+    /// <summary>The proxy library's counter of ended connections.</summary>
     private const string CountryCounter = "tor_snowflake_proxy_connections_total";
 
-    /// <summary>The most countries read from one page (there are fewer than 300 codes; a page with more is not the proxy's).</summary>
+    /// <summary>There are fewer than 300 codes: a page with more is not the proxy's.</summary>
     private const int MaxCountries = 300;
 
     [GeneratedRegex(@"^[A-Za-z0-9?]{2}\z", RegexOptions.CultureInvariant)]

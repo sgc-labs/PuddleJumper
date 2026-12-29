@@ -4,16 +4,11 @@ using Sgc.Core;
 
 namespace PuddleJumper.Core;
 
-/// <summary>
-/// Names the shared library needs but cannot know. Both programs (the window and the elevated helper) must set them before the library says
-/// anything.
-/// </summary>
+/// <summary>The window and the elevated helper must both give the shared library these names before it says anything.</summary>
 public static class LibraryNames
 {
-    /// <summary>The app's name, as its sentences say it.</summary>
     public const string AppName = "Puddle Jumper";
 
-    /// <summary>Gives the library the app's name and the Windows policy name of its speed limit (<c>SgcLabs-SgcSnowflake</c>).</summary>
     public static void Give()
     {
         AppIdentity.Name = AppName;

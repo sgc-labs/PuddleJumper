@@ -6,9 +6,8 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// The part of a GeoIP list update that does not touch the service: find a newer pair, save it, and point the settings at it. Each step can
-/// be undone. <see cref="SnowflakeGeoIpUpdate"/> and <see cref="SnowflakeUpdate"/> stop and start the service around it, so one stop covers
-/// both.
+/// The part of a country list update that does not touch the service. <see cref="SnowflakeGeoIpUpdate"/> and <see cref="SnowflakeUpdate"/>
+/// stop and start the service around it, so one stop covers both.
 /// </summary>
 internal sealed class GeoIpRefresh(IProxyConf conf, IProxyLists lists, IGeoIpSource source, string root)
 {
@@ -18,16 +17,13 @@ internal sealed class GeoIpRefresh(IProxyConf conf, IProxyLists lists, IGeoIpSou
     private byte[]? _old4, _old6;
     private bool _wrote4, _wrote6, _wroteConf;
 
-    /// <summary>True when a pair is to be written.</summary>
     public bool WriteFiles { get; private set; }
 
-    /// <summary>True when the settings are to be told to use the lists.</summary>
     public bool SetFlags { get; private set; }
 
-    /// <summary>True when there is nothing to save and nothing to tell the settings.</summary>
     public bool NothingToDo => !WriteFiles && !SetFlags;
 
-    /// <summary>Looks for a pair newer than the one in place (or any, if none) and decides what to write.</summary>
+    /// <summary>Looks for a pair newer than the one in place, or any if there is none.</summary>
     /// <exception cref="ElevatedRefusal">The source has no usable lists.</exception>
     public async Task FindAsync(SnowflakeSettings current, byte[] oldConf, CancellationToken cancel)
     {
@@ -53,7 +49,6 @@ internal sealed class GeoIpRefresh(IProxyConf conf, IProxyLists lists, IGeoIpSou
         return had is null || made > had;
     }
 
-    /// <summary>Writes the pair (when one is to be written).</summary>
     public void Save()
     {
         if (!WriteFiles) { return; }
@@ -63,7 +58,7 @@ internal sealed class GeoIpRefresh(IProxyConf conf, IProxyLists lists, IGeoIpSou
         lists.Write(root, GeoIpLists.V6Name, _new.V6);
     }
 
-    /// <summary>Puts back, newest first and each as it was: what was there, or taken away when there was nothing.</summary>
+    /// <summary>Newest first.</summary>
     public void UndoSave()
     {
         if (_wrote6) { PutBack(GeoIpLists.V6Name, _old6); _wrote6 = false; }
@@ -76,7 +71,6 @@ internal sealed class GeoIpRefresh(IProxyConf conf, IProxyLists lists, IGeoIpSou
         else { lists.Write(root, name, was); }
     }
 
-    /// <summary>Tells the settings to use the lists (when they do not already).</summary>
     public void Flags()
     {
         if (!SetFlags) { return; }
@@ -85,7 +79,6 @@ internal sealed class GeoIpRefresh(IProxyConf conf, IProxyLists lists, IGeoIpSou
         conf.Write(root, Encoding.ASCII.GetBytes(SnowflakeConf.Write(_current with { GeoIP = true, GeoIPv6 = true })));
     }
 
-    /// <summary>Puts the settings file back as it was.</summary>
     public void UndoFlags()
     {
         if (_wroteConf) { conf.Write(root, _oldConf); _wroteConf = false; }

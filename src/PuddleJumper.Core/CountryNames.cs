@@ -5,24 +5,19 @@ using System.Globalization;
 
 namespace PuddleJumper.Core;
 
-/// <summary>Ended connections from one country, as the proxy counts them.</summary>
-/// <param name="Code">Upper-case two-letter code from the proxy's list, or <see cref="CountryNames.Unknown"/>.</param>
-/// <param name="Connections">Connections from there that have ended.</param>
+/// <summary>Connections from one country that have ended.</summary>
+/// <param name="Code">Two upper-case letters, or <see cref="CountryNames.Unknown"/>.</param>
 public readonly record struct CountryCount(string Code, long Connections);
 
 /// <summary>
-/// Country names for the two-letter codes in the lists the proxy ships (assets\geoip, from Tor), and the one plain sentence about them. The
-/// table is the ISO 3166-1 codes in English, and the few extra codes the lists use. A code with no name is shown as its two letters, never
-/// hidden.
+/// Names for the two-letter codes in the lists the proxy ships (assets\geoip, from Tor): ISO 3166-1, and the few extra codes the lists use.
+/// A code with no name is shown as its two letters, never hidden.
 /// </summary>
 public static class CountryNames
 {
-    /// <summary>
-    /// What the proxy's counter says when the country is not known: the lists were not there, or the address is in none of their ranges.
-    /// </summary>
+    /// <summary>The proxy's own word when the lists are not there, or the address is in none of their ranges.</summary>
     public const string Unknown = "??";
 
-    /// <summary>What the person reads for <see cref="Unknown"/>.</summary>
     public const string UnknownText = "places that are not known";
 
     private const string Table =
@@ -46,13 +41,9 @@ public static class CountryNames
     /// <summary>The most countries the sentence names.</summary>
     public const int MaxNamed = 3;
 
-    /// <summary>Every code that has a name.</summary>
     public static IReadOnlyCollection<string> Codes => Names.Keys;
 
-    /// <summary>
-    /// The name for a code (with "the" where English says it), or the code itself when there is no name; <see cref="UnknownText"/> for
-    /// <see cref="Unknown"/>.
-    /// </summary>
+    /// <summary>With "the" where English says it, or the code itself when there is no name.</summary>
     public static string Name(string code)
     {
         ArgumentNullException.ThrowIfNull(code);
@@ -61,11 +52,10 @@ public static class CountryNames
     }
 
     /// <summary>
-    /// One plain sentence about where connections came from, or empty when none have ended since the proxy started. The counts are ended
-    /// connections, not people. The sharing program keeps them in memory: a stop and a start leave them, a restart of the PC or an update
-    /// ends them, so the sentence names no time but "recent". Unknown countries are always stated separately.
+    /// Where connections came from, in one sentence; empty when none have ended. The counts are connections, not people. The sharing
+    /// program keeps them in memory (a restart of the PC or an update ends them, a stop does not), so the sentence names no time but
+    /// "recent". Unknown countries are always stated separately.
     /// </summary>
-    /// <param name="counts">What the proxy's page says, one entry per country.</param>
     public static string Sentence(IReadOnlyList<CountryCount> counts)
     {
         ArgumentNullException.ThrowIfNull(counts);

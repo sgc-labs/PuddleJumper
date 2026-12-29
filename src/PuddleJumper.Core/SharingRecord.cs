@@ -9,20 +9,17 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// The troubleshooting part of the record about the sharing program: what Windows says of its service, whether Windows Firewall lets the
-/// home network rule work, its status page, and its own logs when kept. All of it is read without administrator rights. It is written from
-/// closed lists only: the log is read only for whole fixed lines of the program's own (<see cref="HostEvent"/>), which are counted, and no
-/// text is copied. The crash log needs administrator rights to open, so the record notes only whether a non-empty one is there and when it
-/// last changed.
+/// The support report's part about the sharing program, read without administrator rights and written from closed lists only: of the log,
+/// whole fixed lines (<see cref="HostEvent"/>) are counted and no text is copied. The crash log needs administrator rights to open, so only
+/// whether there is one, and when it last changed, is noted.
 /// </summary>
 public static partial class SharingRecord
 {
-    /// <summary>The most of one log file read: the program caps each at 1 MB.</summary>
+    /// <summary>The program caps each log file at 1 MB.</summary>
     internal const int MaxLogBytes = 2 << 20;
 
     private const string DateFormat = "d MMM yyyy HH:mm";
 
-    /// <summary>The record's part about the sharing program on this PC.</summary>
     public static string ThisPc() => Section(Gather(new WindowsServiceQuery(), SnowflakeProxy.ServiceName, SnowflakeProxy.RootPath, SnowflakeProxy.ConfPath, ReadPage, WindowsHomeNetworkBlocks.ReadState) with
     {
         UnknownError = SnowflakeServiceControl.LastUnknownError,
@@ -30,7 +27,7 @@ public static partial class SharingRecord
 
     private static SnowflakeReading? ReadPage() => SnowflakeProxy.ReadAsync().GetAwaiter().GetResult();
 
-    /// <summary>Reads the facts. Errors are not thrown; anything unreadable is recorded as such.</summary>
+    /// <summary>Throws nothing: what cannot be read is recorded as such.</summary>
     internal static SharingFacts Gather(IServiceQuery windows, string service, string root, string confPath, Func<SnowflakeReading?> page, Func<FirewallState?> firewall)
     {
         ArgumentNullException.ThrowIfNull(windows);
@@ -75,7 +72,7 @@ public static partial class SharingRecord
         return new SharingFacts { WindowsSaid = said, Status = status, Config = config, Firewall = wall, Reading = reading,LogState = state, Log = log, CrashRecords = crashes, NewestCrash = newestCrash };
     }
 
-    /// <summary>The log and the one before it, read through handles that follow no link, and counted.</summary>
+    /// <summary>The log and the one before it, through handles that follow no link.</summary>
     private static (SharingLogState, SharingLog?) ReadLog(string root)
     {
         try
@@ -112,8 +109,7 @@ public static partial class SharingRecord
     }
 
     /// <summary>
-    /// Counts non-empty crash records and finds when the newest changed, from the folder listing only: only administrators, SYSTEM and the
-    /// service can open them. Null if the folder cannot be listed.
+    /// From the folder's list only: administrators, SYSTEM and the service alone can open them. Null if it cannot be listed.
     /// </summary>
     private static (int?, DateTime?) ListCrashRecords(string root)
     {
@@ -124,7 +120,6 @@ public static partial class SharingRecord
             using SafeNode data = SafeFs.OpenChild(folder, "data", directory: true);
             int count = 0;
             DateTime? newest = null;
-            // sizes and times from the folder's list: no file is opened
             foreach (FileInfo file in new DirectoryInfo(Path.Join(root, "data")).EnumerateFiles())
             {
                 if (file.Name is not ("crash.log" or "crash.log.1") || (file.Attributes & FileAttributes.ReparsePoint) != 0 || file.Length == 0) { continue; }
@@ -145,9 +140,8 @@ public static partial class SharingRecord
 #pragma warning restore CA1031
     }
 
-    /// <summary>
-    /// Counts the fixed lines of the log before the newest one (<paramref name="older"/>, snowflake.log.1) and the newest (snowflake.log).
-    /// </summary>
+    /// <param name="older">snowflake.log.1.</param>
+    /// <param name="newer">snowflake.log.</param>
     internal static SharingLog Count(byte[]? older, byte[]? newer)
     {
         List<(HostEvent Event, DateTime At)> events = [];
@@ -196,9 +190,7 @@ public static partial class SharingRecord
         };
     }
 
-    /// <summary>
-    /// The fixed line a message is, or null for any other line (pion's, the library's, the hourly summary, an error's own text).
-    /// </summary>
+    /// <summary>Null for any line that is not a fixed one, such as pion's, the library's, or an error's own text.</summary>
     internal static HostEvent? Read(string message) => message switch
     {
         "host: paused" => HostEvent.Paused,
@@ -225,7 +217,7 @@ public static partial class SharingRecord
         _ => null,
     };
 
-    /// <summary>The record's part, CRLF line endings, starting with a blank line so it follows the helper's part.</summary>
+    /// <summary>Starts with a blank line, so that it follows the helper's part.</summary>
     public static string Section(SharingFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
@@ -292,8 +284,8 @@ public static partial class SharingRecord
     }
 
     /// <summary>
-    /// Whether the home network rule can work: it does nothing while the firewall is off or a group policy blocks locally made rules.
-    /// FirewallEnabled reads the PC's own setting, which a group policy can override (Microsoft Learn), so it is reported as a setting.
+    /// The home network rule does nothing while the firewall is off or a group policy blocks locally made rules. FirewallEnabled is the
+    /// PC's own setting, which a group policy can override (Microsoft Learn), so it is reported as a setting.
     /// </summary>
     private static void FirewallLines(FirewallState? wall, Action<string> line)
     {
@@ -326,7 +318,7 @@ public static partial class SharingRecord
         });
     }
 
-    /// <summary>A kind of network, in Windows' own words.</summary>
+    /// <summary>In Windows' own words.</summary>
     internal static string Say(FirewallProfiles kind) => kind switch
     {
         FirewallProfiles.Domain => "domain",
@@ -358,7 +350,6 @@ public static partial class SharingRecord
         if (log.Last is { } last) { line($"  The newest line: {Say(last.Event)}, {Time(last.At)}."); }
     }
 
-    /// <summary>The service's state, in words, from Windows' number.</summary>
     internal static string Say(ServiceStatus status) => status.State switch
     {
         1 => "stopped",
@@ -371,7 +362,6 @@ public static partial class SharingRecord
         _ => "in a state this version does not know",
     };
 
-    /// <summary>What a Start or a Stop tried, with Windows' error number.</summary>
     internal static string Say(UnknownServiceError unknown)
     {
         string tried = unknown.Tried switch
@@ -385,7 +375,6 @@ public static partial class SharingRecord
         return $"{tried} failed with Windows error {unknown.Error.ToString(CultureInfo.InvariantCulture)}, {Time(unknown.At)}.";
     }
 
-    /// <summary>When Windows starts the service, from its start type.</summary>
     internal static string StartSentence(ServiceConfig config) => config.StartType switch
     {
         "auto" => "Windows starts it when Windows starts.",
@@ -395,7 +384,6 @@ public static partial class SharingRecord
         _ => "It has a start type this version does not know.",
     };
 
-    /// <summary>The status page's state, in words.</summary>
     internal static string Say(ProxyState state) => state switch
     {
         ProxyState.Starting => "starting",
@@ -411,7 +399,6 @@ public static partial class SharingRecord
         _ => "in a state this version does not know",
     };
 
-    /// <summary>A fixed line of the log, in words.</summary>
     internal static string Say(HostEvent e) => e switch
     {
         HostEvent.Began => "the sharing program started",

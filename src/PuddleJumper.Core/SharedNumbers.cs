@@ -12,43 +12,37 @@ using Microsoft.Win32.SafeHandles;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// The numbers every Windows account on the PC may see: the connections that ended and the data passed on, today and this month, and
-/// whether the Tor Project's servers answered. The sharing program writes them once an hour, on the hour
-/// (<c>snowflake\host\summary.go</c>), to one value of its service's own key; it never writes how many people are connected.
+/// The numbers every Windows account on the PC may see. The sharing program writes them on the hour (<c>snowflake\host\summary.go</c>) to
+/// one value of its service's own key; it never writes how many people are connected.
 /// </summary>
-/// <param name="Written">When they were written: the start of an hour.</param>
+/// <param name="Written">The start of an hour.</param>
 /// <param name="DayConnections">Connections that ended today.</param>
-/// <param name="DayKB">Data sent and received today, in KB.</param>
+/// <param name="DayKB">Data sent and received today.</param>
 /// <param name="MonthStart">The day the running month's count began.</param>
-/// <param name="MonthConnections">Connections that ended since then.</param>
-/// <param name="MonthKB">Data sent and received since then, in KB.</param>
 public sealed partial record SharedNumbers(DateTimeOffset Written, long DayConnections, long DayKB, DateOnly MonthStart, long MonthConnections, long MonthKB)
 {
     /// <summary>
-    /// Whether the Tor Project's servers answered when the numbers were written; null when that was not said. Only false is used: true can
-    /// be up to a day old.
+    /// Whether the Tor Project's servers answered; null when that was not said. Only false is used: true can be up to a day old.
     /// </summary>
     public bool? ServersAnswered { get; init; }
 
-    /// <summary>The key under the service's own, and the value in it.</summary>
+    /// <summary>The key is under the service's own.</summary>
     public const string KeyName = "Parameters", ValueName = "Summary";
 
-    /// <summary>The one version of the text this app reads.</summary>
+    /// <summary>The one version of the text that this app reads.</summary>
     internal const string Version = "1";
 
     /// <summary>The text is nine short lines at most: anything much longer is not it.</summary>
     internal const int MaxChars = 4096;
 
-    /// <summary>
-    /// How old they may be. They are written each hour, so older ones are from sharing that has not run for a while, or a PC that slept.
-    /// </summary>
+    /// <summary>They are written each hour: older ones are from sharing that has not run for a while, or a PC that slept.</summary>
     internal static readonly TimeSpan MaxAge = TimeSpan.FromHours(2);
 
     private const string Servers = "servers";
 
     private const string DayFormat = "yyyy-MM-dd";
 
-    /// <summary>Reads them, or null when there are none to show.</summary>
+    /// <summary>Null when there are none to show.</summary>
     public static SharedNumbers? Read() => Read(Registry.LocalMachine, SnowflakeProxy.ServiceName, DateTimeOffset.Now);
 
     internal static SharedNumbers? Read(RegistryKey hive, string service, DateTimeOffset now)
@@ -75,8 +69,8 @@ public sealed partial record SharedNumbers(DateTimeOffset Written, long DayConne
     }
 
     /// <summary>
-    /// The numbers in the text, or null when it is another version's, says something twice, leaves something out, or is not of today. A
-    /// line it does not know is skipped, and so is one about the servers that is not clear.
+    /// Null for a text of another version, one that says something twice or leaves something out, and one that is not of today. A line it
+    /// does not know is skipped, and so is one about the servers that is not clear.
     /// </summary>
     internal static SharedNumbers? Parse(IReadOnlyList<string> lines, DateTimeOffset now)
     {
@@ -104,9 +98,8 @@ public sealed partial record SharedNumbers(DateTimeOffset Written, long DayConne
 }
 
 /// <summary>
-/// Why sharing waits for a person, as every Windows account may read it (<c>snowflake\host\waiting.go</c>): a second value beside
-/// <see cref="SharedNumbers"/>. Nothing may be decided by it, and it counts only while Windows says the service is paused, since a crash
-/// can leave an old one behind.
+/// Why sharing waits for a person, as every Windows account may read it (<c>snowflake\host\waiting.go</c>). Nothing may be decided by it,
+/// and it counts only while Windows says the service is paused: a crash can leave an old one behind.
 /// </summary>
 internal static class SharingWaits
 {
@@ -114,7 +107,7 @@ internal static class SharingWaits
 
     private const string Version = "version=1", Reset = "reason=settings-reset", Lost = "reason=totals-lost";
 
-    /// <summary>The stop it stands for, or null when it says nothing or something this version does not know.</summary>
+    /// <summary>Null when it says nothing, or something this version does not know.</summary>
     public static StopFound? Read() => Read(Registry.LocalMachine, SnowflakeProxy.ServiceName);
 
     internal static StopFound? Read(RegistryKey hive, string service)
@@ -134,10 +127,8 @@ internal static class SharingWaits
     }
 }
 
-/// <summary>Where Windows keeps a service.</summary>
 internal static partial class ServiceKeys
 {
-    /// <summary>The path of the service's own key, under the machine's.</summary>
     public static string PathOf(string service)
     {
         ArgumentNullException.ThrowIfNull(service);
@@ -148,7 +139,6 @@ internal static partial class ServiceKeys
     private static partial Regex PlainName();
 }
 
-/// <summary>The key the sharing program writes <see cref="SharedNumbers"/> in.</summary>
 public interface ISharedNumbersKey
 {
     /// <summary>
@@ -158,14 +148,11 @@ public interface ISharedNumbersKey
     /// </summary>
     bool Make(string service);
 
-    /// <summary>Whether the service has the key. False too when that cannot be told.</summary>
+    /// <summary>False too when that cannot be told.</summary>
     bool IsThere(string service);
 }
 
-/// <summary>
-/// The key in the real registry. Needs an elevated process. Windows removes it with the service: DeleteService deletes the service's key
-/// and its subkeys.
-/// </summary>
+/// <summary>The key in the real registry. Needs an elevated process. Windows removes it with the service.</summary>
 public sealed class RegistrySharedNumbersKey : ISharedNumbersKey
 {
     private const int OpenLink = 0x8;   // REG_OPTION_OPEN_LINK: a link is opened itself, not what it points to
@@ -175,15 +162,13 @@ public sealed class RegistrySharedNumbersKey : ISharedNumbersKey
     private readonly RegistryKey _hive = Registry.LocalMachine;
     private readonly Func<string, string> _sddl = service => SnowflakeLayoutRights.NumbersKeySddl(ServiceIdentity.Sid(service));
 
-    /// <summary>The real registry.</summary>
     public RegistrySharedNumbersKey()
     {
     }
 
-    /// <summary>For tests: a key of the test's own in place of the machine's, and rights that need no administrator.</summary>
+    /// <summary>For tests: a key of the test's own, and rights that need no administrator.</summary>
     internal RegistrySharedNumbersKey(RegistryKey hive, Func<string, string> sddl) => (_hive, _sddl) = (hive, sddl);
 
-    /// <inheritdoc />
     public bool Make(string service)
     {
         RegistrySecurity rights = new();
@@ -212,7 +197,6 @@ public sealed class RegistrySharedNumbersKey : ISharedNumbersKey
         catch (Exception e) when (e is SecurityException or UnauthorizedAccessException or IOException or Win32Exception or InvalidOperationException) { return false; }
     }
 
-    /// <inheritdoc />
     public bool IsThere(string service)
     {
         try

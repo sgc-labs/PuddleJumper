@@ -6,40 +6,38 @@ namespace PuddleJumper.Core;
 
 /// <summary>
 /// The files in the proxy's data folder that hold what was shared: this month's totals, which the data limit counts with, when counting
-/// began, and the days and months before. They are carried over, never read for meaning: the sharing program checks each as it starts and
+/// began, and the days and months before. They are carried over, never read for meaning: the sharing program checks each as it starts, and
 /// begins again at zero for one that is damaged.
 /// </summary>
 public interface IProxyTotals
 {
     /// <summary>
-    /// File name to content, for each that is there and can be read. Empty when there are none. This month's totals that are there and
-    /// cannot be read have no content, which the sharing program finds damaged: left out, a data limit would start again unsaid.
+    /// File name to content, for each that can be read. This month's totals that are there and cannot be read come with no content, which
+    /// the sharing program finds damaged: left out, a data limit would start again unsaid.
     /// </summary>
     /// <exception cref="IOException">Another program holds one just now (<see cref="KeptSharing.IsHeld"/>): left out, it would be
     /// lost.</exception>
     IReadOnlyDictionary<string, byte[]> Read(string root);
 
-    /// <summary>Puts them in the data folder of a proxy that has not run yet. One whose name is taken is left as it is.</summary>
+    /// <summary>For a proxy that has not run yet. A file whose name is taken is left as it is.</summary>
     void Put(string root, IReadOnlyDictionary<string, byte[]> files);
 }
 
-/// <summary>The totals in the proxy's real data folder, by handles that follow no link, as <see cref="ProxyStopFile"/> does.</summary>
+/// <summary>By handles that follow no link, as <see cref="ProxyStopFile"/>.</summary>
 public sealed class ProxyTotalsFiles : IProxyTotals
 {
     /// <summary>
-    /// The files and the most bytes the sharing program reads of each (statePath, sinceName, pastName and daysName in snowflake\host).
+    /// The most bytes are those the sharing program reads of each (statePath, sinceName, pastName and daysName in snowflake\host).
     /// </summary>
     internal static readonly IReadOnlyList<(string Name, int Most)> Names = [("state.json", 64 * 1024), ("totals-since.json", 4 * 1024), ("past-months.json", 64 * 1024), ("past-days.json", 64 * 1024)];
 
     private const string FileSddl = "O:BAG:SY";
 
     /// <summary>
-    /// Opens the folder the totals are read in: only one that nobody but administrators can change, all the way up. A test swaps it, as its
-    /// own folder is not one.
+    /// Only a folder that nobody but administrators can change, all the way up. A test swaps it: its own folder is not one.
     /// </summary>
     internal Func<string, SafeNode> OpenToRead { get; init; } = root => AdminOnly.OpenChecked(root, directory: true);
 
-    /// <inheritdoc />
     public IReadOnlyDictionary<string, byte[]> Read(string root)
     {
         Dictionary<string, byte[]> found = new(StringComparer.Ordinal);
@@ -66,7 +64,6 @@ public sealed class ProxyTotalsFiles : IProxyTotals
         return found;
     }
 
-    /// <inheritdoc />
     public void Put(string root, IReadOnlyDictionary<string, byte[]> files)
     {
         ArgumentNullException.ThrowIfNull(files);

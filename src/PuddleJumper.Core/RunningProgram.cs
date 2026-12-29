@@ -5,31 +5,25 @@ using System.IO;
 
 namespace PuddleJumper.Core;
 
-/// <summary>Size, last-write time (UTC) and version of a program file. Version is empty when the file has none.</summary>
+/// <param name="Version">Empty when the file has none.</param>
 public sealed record ProgramFileFacts(long Length, DateTime LastWriteUtc, string Version);
 
-/// <summary>Looks at a program's file (replaceable in tests, so the detector can be driven through every case).</summary>
 public interface IProgramFileReader
 {
-    /// <summary>
-    /// The facts of the file at <paramref name="path"/>, or null when there is no such file. Throws when it cannot be looked at (no
-    /// permission, the disk went away).
-    /// </summary>
+    /// <summary>Null when there is no such file. Throws when it cannot be looked at (no permission, the disk went away).</summary>
     ProgramFileFacts? Read(string path);
 }
 
-/// <summary>The real disk: one look at the file's size and time, and one at its version resource.</summary>
 public sealed class DiskProgramFileReader : IProgramFileReader
 {
-    /// <inheritdoc />
     public ProgramFileFacts? Read(string path)
     {
         try
         {
-            // FileInfo.Exists is also false for a file that cannot be looked at: this throws for one, and says which it is
+            // FileInfo.Exists is also false for a file that cannot be looked at; this throws for one
             if (File.GetAttributes(path).HasFlag(FileAttributes.Directory)) { return null; }
-            // GetVersionInfo gives an empty version, not an error, for a file that cannot be opened: opening it here throws. Shared with
-            // all, as the program itself is running
+            // GetVersionInfo gives an empty version, not an error, for a file that cannot be opened; this throws. Shared with all, as the
+            // program itself is running.
             using FileStream opened = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             FileInfo file = new(path);
             long length = file.Length;
@@ -42,24 +36,21 @@ public sealed class DiskProgramFileReader : IProgramFileReader
     }
 }
 
-/// <summary>What <see cref="RunningProgram.Check"/> found.</summary>
 public enum ProgramFileState
 {
-    /// <summary>The file at the path is the one that was running at the start.</summary>
     Unchanged,
 
-    /// <summary>The file at the path is no longer the one that was running at the start: it is gone, or another one is there.</summary>
+    /// <summary>The file is gone, or another one is there.</summary>
     Replaced,
 
-    /// <summary>Nothing can be said: the file could not be looked at (at the start or now), so nothing is claimed either way.</summary>
+    /// <summary>The file could not be looked at, at the start or now, so nothing is claimed either way.</summary>
     Unknown,
 }
 
 /// <summary>
-/// Detects that the program file this run started from has been replaced, as by an upgrade run in another session. At start it records the
-/// file's size, last-write time and version; the file counts as replaced if any one differs or the path is gone, as an upgrade replaces the
-/// whole <c>current</c> folder. Version is compared because an installer may give files fixed times. A file that cannot be read gives
-/// <see cref="ProgramFileState.Unknown"/>, so the user is never told a newer version is installed on a guess. Never throws.
+/// Detects that the program file this run started from has been replaced, as by an upgrade in another session: its size, last-write time or
+/// version differs, or the path is gone. Version is compared because an installer may give files fixed times. The person is never told on a
+/// guess that a newer version is installed. Never throws.
 /// </summary>
 public sealed class RunningProgram
 {
@@ -73,19 +64,13 @@ public sealed class RunningProgram
         _atStart = atStart;
     }
 
-    /// <summary>The path the program was started from, as given.</summary>
+    /// <summary>As given.</summary>
     public string Path { get; }
 
-    /// <summary>
-    /// What the file was at the start, or null when it could not be looked at then (every check then says
-    /// <see cref="ProgramFileState.Unknown"/>).
-    /// </summary>
+    /// <summary>Null when the file could not be looked at then.</summary>
     public ProgramFileFacts? AtStart => _atStart;
 
-    /// <summary>
-    /// Records the file at <paramref name="path"/> as it is now. Never throws: an unreadable path gives a detector that always says
-    /// Unknown.
-    /// </summary>
+    /// <summary>Never throws: for an unreadable path every check says <see cref="ProgramFileState.Unknown"/>.</summary>
     public static RunningProgram Remember(string? path, IProgramFileReader? reader = null)
     {
         reader ??= new DiskProgramFileReader();
@@ -99,10 +84,8 @@ public sealed class RunningProgram
         return new RunningProgram(full, reader, facts);
     }
 
-    /// <summary>Remembers this process's own program file (<see cref="Environment.ProcessPath"/>).</summary>
     public static RunningProgram RememberThisProgram() => Remember(Environment.ProcessPath);
 
-    /// <summary>Looks at the file now and says whether it is still the one that was running at the start.</summary>
     public ProgramFileState Check()
     {
         if (_atStart is null) { return ProgramFileState.Unknown; }
@@ -118,7 +101,7 @@ public sealed class RunningProgram
         }
     }
 
-    /// <summary>True only when the file is known to have been replaced (false for "not sure").</summary>
+    /// <summary>False for "not sure".</summary>
     public bool HasBeenReplaced() => Check() == ProgramFileState.Replaced;
 
     private static bool Same(ProgramFileFacts a, ProgramFileFacts b) =>

@@ -18,7 +18,6 @@ public interface IPressOwner
 }
 
 /// <summary>What a press needs from the PC.</summary>
-/// <param name="Request">Asks Windows to start or stop sharing.</param>
 /// <param name="LookAtProgram">Looks whether the sharing program is there, and tells the status.</param>
 /// <param name="Look">Asks the sharing program, and tells the status.</param>
 /// <param name="Settle">How long sharing takes to change what it says of itself.</param>
@@ -30,15 +29,14 @@ public sealed record PressParts(
     Func<TimeSpan> Settle);
 
 /// <summary>
-/// Start sharing and Stop sharing, one press at a time. The window has one of these and the tray another, on the same status: their
-/// presses may overlap, and <see cref="ProxyStatus"/> counts them.
+/// Start sharing and Stop sharing, one press at a time. The window has one of these and the tray another, on the same status: their presses
+/// may overlap, and <see cref="ProxyStatus"/> counts them.
 /// </summary>
-/// <param name="closed">Cancelled when the owner goes away.</param>
 public sealed class SharingPresses(ProxyStatus status, IPressOwner owner, PressParts parts, CancellationToken closed)
 {
     private bool _starting;
 
-    /// <summary>The whole press, up to the look that follows it. When it throws, call <see cref="End"/>.</summary>
+    /// <summary>Up to the look that follows the press. When it throws, call <see cref="End"/>.</summary>
     public async Task PressAsync(ControlAction action)
     {
         if (action == ControlAction.Start) { Starting(); }
@@ -50,8 +48,8 @@ public sealed class SharingPresses(ProxyStatus status, IPressOwner owner, PressP
     }
 
     /// <summary>
-    /// Says "Starting up" at once: Windows' answer and the wait after it take a few seconds. Then <see cref="TakeAsync"/>, or
-    /// <see cref="End"/> when there is no answer.
+    /// Said at once: Windows' answer and the wait after it take a few seconds. Then comes <see cref="TakeAsync"/>, or <see cref="End"/>
+    /// when there is no answer.
     /// </summary>
     public void Starting()
     {

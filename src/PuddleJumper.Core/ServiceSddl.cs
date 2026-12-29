@@ -7,35 +7,33 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// Edits a service's SDDL so the user's account gets the rights setup gives it: query, start, stop, read, and pause/continue for a
-/// Snowflake proxy, never the right to change the service configuration. Other rules, the DACL flags, owner, group and SACL are left as
-/// they were.
+/// Edits a service's SDDL so that an account gets the rights setup gives it, never the right to change the service's configuration. Other
+/// rules, the DACL flags, owner, group and SACL are left as they were.
 /// </summary>
 public static partial class ServiceSddl
 {
-    /// <summary>query, start, stop and read: CC LC SW RP WP LO RC (a relay's rights).</summary>
+    /// <summary>A relay's rights: query, start, stop and read.</summary>
     public const string StartStopRights = "CCLCSWRPWPLORC";
 
-    /// <summary>The same plus pause and continue (DT): a Snowflake proxy's rights.</summary>
+    /// <summary>A Snowflake proxy's rights: the same plus pause and continue (DT).</summary>
     public const string StartStopPauseRights = "CCLCSWRPWPDTLORC";
 
     /// <summary>
-    /// What everyone signed in at the PC gets on a Snowflake proxy's service when sharing is theirs to start and stop: query, start, and
-    /// pause and continue (CC LC SW RP DT LO RC). No stop (WP), no change, no delete, no writing of its rules.
+    /// For everyone signed in at the PC, on a Snowflake proxy's service: query, start, and pause and continue. No stop (WP), no change, no
+    /// delete, no writing of its rules.
     /// </summary>
     public const string EveryoneRights = "CCLCSWRPDTLORC";
 
-    /// <summary>Everyone signed in at the PC, as Windows writes the group in SDDL: the Interactive group (S-1-5-4).</summary>
+    /// <summary>The Interactive group (S-1-5-4).</summary>
     public const string Everyone = "IU";
 
-    /// <summary>The rule <see cref="WithEveryone"/> adds.</summary>
     public static string EveryoneRule => $"(A;;{EveryoneRights};;;{Everyone})";
 
     /// <summary>
-    /// Removes that one rule from the service's SDDL and, if <paramref name="grant"/> is true, adds it back. Windows' own rule for the
-    /// group (fewer rights, written differently) and every other rule are left as they were.
+    /// Removes that one rule and, if <paramref name="grant"/> is true, adds it back. Windows' own rule for the group has fewer rights, is
+    /// written differently, and stays.
     /// </summary>
-    /// <exception cref="ArgumentException">The SDDL is not a service SDDL.</exception>
+    /// <exception cref="ArgumentException">Not a service SDDL.</exception>
     public static string WithEveryone(string sddl, bool grant)
     {
         ArgumentNullException.ThrowIfNull(sddl);
@@ -47,7 +45,7 @@ public static partial class ServiceSddl
     }
 
     /// <summary>
-    /// The account as Windows writes it in SDDL: this PC's built-in Administrator (RID 500) is LA, its Guest LG, any other account its SID.
+    /// As Windows writes it in SDDL: the built-in Administrator (RID 500) is LA, the Guest LG, any other account its SID.
     /// </summary>
     public static string Trustee(string userSid)
     {
@@ -55,14 +53,10 @@ public static partial class ServiceSddl
         return new RawSecurityDescriptor("O:" + userSid).GetSddlForm(AccessControlSections.Owner)[2..];
     }
 
-    /// <summary>
-    /// Removes every rule for the account from the service's SDDL and, if <paramref name="grant"/> is true, adds one back.
-    /// </summary>
-    /// <param name="sddl">The current SDDL, as printed by <c>sc sdshow</c>.</param>
-    /// <param name="userSid">SID of a local or domain user account.</param>
+    /// <summary>Removes every rule for the account and, if <paramref name="grant"/> is true, adds one back.</summary>
+    /// <param name="sddl">As printed by <c>sc sdshow</c>.</param>
     /// <param name="rights"><see cref="StartStopRights"/> or <see cref="StartStopPauseRights"/>.</param>
-    /// <exception cref="ArgumentException">The SID is not a user account, the SDDL is not a service SDDL, or the rights are not
-    /// allowed.</exception>
+    /// <exception cref="ArgumentException">Not a user account, not a service SDDL, or other rights.</exception>
     public static string WithUser(string sddl, string userSid, bool grant, string rights = StartStopRights)
     {
         ArgumentNullException.ThrowIfNull(sddl);
@@ -77,12 +71,10 @@ public static partial class ServiceSddl
     }
 
     /// <summary>
-    /// The accounts the service's rules let start and stop it as setup lets a person: every allow rule (<c>A</c>, no flags) whose rights
-    /// are exactly <see cref="StartStopPauseRights"/> or <see cref="StartStopRights"/>, as Windows writes the account
-    /// (<see cref="Trustee"/>). Windows' own rules for a service never have exactly these rights.
+    /// The accounts, as <see cref="Trustee"/> writes them, whose allow rule (<c>A</c>, no flags) has exactly
+    /// <see cref="StartStopPauseRights"/> or <see cref="StartStopRights"/>. Windows' own rules for a service never have exactly these.
     /// </summary>
-    /// <param name="sddl">The current SDDL, as printed by <c>sc sdshow</c>.</param>
-    /// <exception cref="ArgumentException">The SDDL is not a service SDDL.</exception>
+    /// <exception cref="ArgumentException">Not a service SDDL.</exception>
     public static IReadOnlyList<string> PeopleGranted(string sddl)
     {
         ArgumentNullException.ThrowIfNull(sddl);
@@ -97,8 +89,8 @@ public static partial class ServiceSddl
         return people;
     }
 
-    /// <summary>The SIDs of the people's accounts among <see cref="PeopleGranted"/>; a rule for anything else names nobody.</summary>
-    /// <exception cref="ArgumentException">The SDDL is not a service SDDL.</exception>
+    /// <summary>The SIDs among <see cref="PeopleGranted"/> that are people's accounts.</summary>
+    /// <exception cref="ArgumentException">Not a service SDDL.</exception>
     public static IReadOnlyList<string> PeopleNamed(string sddl)
     {
         List<string> people = [];
@@ -110,11 +102,8 @@ public static partial class ServiceSddl
         return [.. people.Distinct(StringComparer.OrdinalIgnoreCase)];   // one person may have two rules
     }
 
-    /// <summary>
-    /// The account's SID from the way Windows writes it in a rule (<see cref="Trustee"/>: a SID, or LA or LG for this PC's built-in
-    /// accounts).
-    /// </summary>
-    /// <exception cref="ArgumentException">It is not a local or domain user account.</exception>
+    /// <summary>The account's SID from what <see cref="Trustee"/> writes.</summary>
+    /// <exception cref="ArgumentException">Not a local or domain user account.</exception>
     public static string SidOf(string trustee)
     {
         ArgumentNullException.ThrowIfNull(trustee);
@@ -129,7 +118,7 @@ public static partial class ServiceSddl
     private static void RequireUser(string userSid)
     {
         ArgumentNullException.ThrowIfNull(userSid);
-        // the elevated helper's own rule for an account, not a second one that could differ
+        // The elevated helper's own rule for an account: a second one could differ.
         if (!AppPeerRule.HasUserSidShape(userSid)) { throw new ArgumentException($"Not a local or domain user account: '{userSid}'.", nameof(userSid)); }
     }
 

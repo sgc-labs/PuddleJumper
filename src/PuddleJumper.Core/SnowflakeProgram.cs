@@ -5,54 +5,43 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// The sharing program in the proxy's folder, plus the two names it has beside itself during an update
-/// (<see cref="SnowflakeLayout.NewExeName"/>, <see cref="SnowflakeLayout.OldExeName"/>). Only these three names are ever used. Reads are
-/// capped at 64 MB.
+/// The sharing program in the proxy's folder, and the two names it has beside itself during an update
+/// (<see cref="SnowflakeLayout.NewExeName"/>, <see cref="SnowflakeLayout.OldExeName"/>). No other name is ever used.
 /// </summary>
 public interface IProxyProgram
 {
-    /// <summary>The whole file (at most 64 MB), or null when there is none.</summary>
+    /// <summary>At most 64 MB; null when there is none.</summary>
     byte[]? Read(string root, string name);
 
-    /// <summary>True when there is a file of this name.</summary>
     bool Exists(string root, string name);
 
     /// <summary>
-    /// True while a program has the file open so that it cannot be written. A program that runs always has its own, by whatever name it was
-    /// moved to.
+    /// True while a program has the file open so that it cannot be written. One that runs always has its own, by whatever name it was moved
+    /// to.
     /// </summary>
     bool IsInUse(string root, string name);
 
-    /// <summary>
-    /// Writes the file with the folder's permissions, or replaces its content, then reads it back to check. Only the new name is written;
-    /// the running program is never changed in place.
-    /// </summary>
+    /// <summary>Writes the new name, the only one written, with the folder's permissions, and reads it back.</summary>
     void Write(string root, string name, byte[] bytes);
 
-    /// <summary>
-    /// Renames a file to another of the three names in one step, replacing the file that has that name (if any), or with
-    /// <paramref name="replace"/> false failing when there is one.
-    /// </summary>
+    /// <summary>In one step. With <paramref name="replace"/> false it fails when there is a file of that name.</summary>
     void Rename(string root, string from, string newName, bool replace = true);
 
-    /// <summary>Deletes the file; nothing happens when there is none.</summary>
+    /// <summary>Nothing happens when there is none.</summary>
     void Delete(string root, string name);
 }
 
 /// <summary>
-/// The sharing program in the proxy's real folder. Every step uses handles that do not follow links. New files take the folder's
-/// permissions: administrators change them; the service and the person read and run them. Each write is read back before it counts.
+/// By handles that do not follow links. New files take the folder's permissions: administrators change them; the service and the person
+/// read and run them.
 /// </summary>
 public sealed class ProxyProgramFiles : IProxyProgram
 {
-    /// <summary>The most bytes the program may have.</summary>
     public const int MaxBytes = 64 * 1024 * 1024;
 
-    // Only the owner is set (to administrators, not whoever runs this): the permissions are inherited from the folder, as setup's own files
-    // are.
+    // Only the owner is set (administrators, not whoever runs this): the permissions are inherited from the folder.
     private const string FileSddl = "O:BAG:SY";
 
-    /// <inheritdoc />
     public byte[]? Read(string root, string name)
     {
         RequireName(name);
@@ -61,7 +50,6 @@ public sealed class ProxyProgramFiles : IProxyProgram
         return file is null ? null : SafeFs.ReadAll(file, MaxBytes);
     }
 
-    /// <inheritdoc />
     public bool Exists(string root, string name)
     {
         RequireName(name);
@@ -70,7 +58,6 @@ public sealed class ProxyProgramFiles : IProxyProgram
         return file is not null;
     }
 
-    /// <inheritdoc />
     public bool IsInUse(string root, string name)
     {
         RequireName(name);
@@ -84,7 +71,6 @@ public sealed class ProxyProgramFiles : IProxyProgram
         catch (Exception e) when (KeptSharing.IsDenied(e)) { return false; }   // not known: as before it could be asked
     }
 
-    /// <inheritdoc />
     public void Write(string root, string name, byte[] bytes)
     {
         if (name != SnowflakeLayout.NewExeName) { throw new ArgumentException($"Only {SnowflakeLayout.NewExeName} is written: '{name}'.", nameof(name)); }
@@ -98,7 +84,6 @@ public sealed class ProxyProgramFiles : IProxyProgram
         if (!SafeFs.ReadAll(file, bytes.Length + 1).AsSpan().SequenceEqual(bytes)) { throw new IOException("The new program was not written as given."); }
     }
 
-    /// <inheritdoc />
     public void Rename(string root, string from, string newName, bool replace = true)
     {
         RequireName(from);
@@ -107,7 +92,6 @@ public sealed class ProxyProgramFiles : IProxyProgram
         SafeFs.RenameChild(folder, from, newName, replace);
     }
 
-    /// <inheritdoc />
     public void Delete(string root, string name)
     {
         RequireName(name);

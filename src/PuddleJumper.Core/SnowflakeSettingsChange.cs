@@ -7,85 +7,71 @@ using Sgc.Core;
 
 namespace PuddleJumper.Core;
 
-/// <summary>The proxy's settings file, read and replaced through one handle, never by a path the service account could swap.</summary>
+/// <summary>The proxy's settings file, never reached by a path the service account could swap.</summary>
 public interface IProxyConf
 {
     /// <summary>The file's bytes (at most 8 KB).</summary>
     byte[] Read(string root);
 
-    /// <summary>The same for a step's check, which asks for another try while another program holds the file.</summary>
-    /// <exception cref="ElevatedRefusal">Another program holds it just now.</exception>
+    /// <exception cref="ElevatedRefusal">Another program holds it just now: worth another try.</exception>
     sealed byte[] CheckedRead(string root)
     {
         try { return Read(root); }
         catch (IOException e) when (KeptSharing.IsHeld(e)) { throw new ElevatedRefusal(ElevatedWhy.FileInUse); }
     }
 
-    /// <summary>Replaces the file's whole content: a cut at any moment leaves the old content or the new, never part of each.</summary>
+    /// <summary>A cut at any moment leaves the old content or the new, never part of each.</summary>
     void Write(string root, byte[] bytes);
 
     /// <summary>As <see cref="Write"/>, and makes the file where there is none: only for settings that were lost.</summary>
     void Restore(string root, byte[] bytes);
 }
 
-/// <summary>The proxy's own status page.</summary>
 public interface IProxyStatus
 {
-    /// <summary>
-    /// The page as a reading, or null when the proxy does not answer, or when anything but the process <paramref name="processId"/> listens
-    /// on the port.
-    /// </summary>
+    /// <summary>Null when the proxy does not answer, or when any process but <paramref name="processId"/> listens on the port.</summary>
     Task<SnowflakeReading?> ReadAsync(int port, int processId, CancellationToken cancel);
 }
 
 /// <summary>
-/// Changes a Snowflake proxy's settings without restarting its service: it rewrites the settings file and asks the running proxy to reread
-/// it. The change counts as done only when the status page shows the new file's SHA-256; a file the proxy refuses leaves the old hash
-/// there. If any step fails, the earlier steps are undone, newest first.
+/// Changes a Snowflake proxy's settings without restarting its service. The change counts as done only when the status page shows the new
+/// file's SHA-256: a file the proxy refuses leaves the old hash there. If any step fails, the earlier steps are undone, newest first.
 /// <para>After a settings reset sharing waits for a save (<see cref="ProxyStop.SettingsReset"/>), and only a request that says
 /// <see cref="AfterResetArgument"/> ends that wait. Any administrator of the PC may make it while the stop says so, since the one account
-/// may be a standard one or somebody's who never signs in, and one that changes nothing counts. The wait ends last, once the settings are
-/// saved and a program that is up has taken them, so a run that fails leaves it. It never starts sharing.</para>
+/// may be a standard one or somebody's who never signs in, and one that changes nothing counts. The wait ends last, so a run that fails
+/// leaves it. It never starts sharing.</para>
 /// </summary>
-/// <param name="files">The proxy's folder; checked, never changed here.</param>
-/// <param name="records">The record on the service that says whose it is; read, never written here.</param>
-/// <param name="stop">The file that keeps the person's stop: read, and made an ordinary one after a settings reset.</param>
-/// <param name="program">Read only to learn which program is installed. Older programs refuse a settings file with an unknown line, so
-/// <c>PauseOnMetered</c> and <c>RateMbit</c> are added only for a program known to read them, and never without both this and
-/// <paramref name="pinnedSha256"/>. A line already there is kept unless the request turns it off.</param>
-/// <param name="pinnedSha256">The SHA-256 of the program this app was built with.</param>
+/// <param name="stop">Read, and made an ordinary one after a settings reset.</param>
+/// <param name="program">Older programs refuse a settings file with an unknown line, so <c>PauseOnMetered</c> and <c>RateMbit</c> are added
+/// only for a program known to read them. A line already there is kept unless the request turns it off.</param>
+/// <param name="pinnedSha256">Of the program this app was built with.</param>
 public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles files, IProxyConf conf, IProxyStatus status, IProxyRuntime runtime, string root, IServiceRecords records, IProxyStop stop,
     string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null, IKeptLogs? logs = null,
     IProxyProgram? program = null, string? pinnedSha256 = null, IReadOnlyCollection<string>? earlierMeteredSha256 = null, Func<bool>? home = null) : IElevatedOperation
 {
     private readonly OldSpeedLimit _oldLimit = new(limits, service, root, home);
 
-    /// <summary>The name on the allowlist.</summary>
     public const string OperationName = SupportVocabulary.SettingsOperationName;
 
-    /// <summary>
-    /// The last step of a run that deletes the logs kept so far: the progress window shows it, and the support log names it.
-    /// </summary>
+    /// <summary>The progress window shows it, and the support log names it.</summary>
     public const string DeleteLogsStep = SupportVocabulary.DeleteLogsStepSentence;
 
     /// <summary>
-    /// The argument, always true, of a save made in a window that showed the settings as a reset left them. It goes with the data limit the
-    /// window showed, changed or not, so no window ends a wait on a limit nobody saw.
+    /// Always true: the save was made in a window that showed the settings as a reset left them. It goes with the data limit the window
+    /// showed, changed or not, so no window ends a wait on a limit nobody saw.
     /// </summary>
     public const string AfterResetArgument = "afterReset";
 
-    /// <summary>How long a service that is starting, stopping, pausing or continuing has to settle before nothing is changed.</summary>
+    /// <summary>For a service on its way to another state; after it, nothing is changed.</summary>
     public static readonly TimeSpan SettleLimit = TimeSpan.FromSeconds(30);
 
-    /// <summary>How long the proxy has to show that it took the new file.</summary>
+    /// <summary>For the proxy to show that it took the new file.</summary>
     public static readonly TimeSpan TakeLimit = TimeSpan.FromSeconds(15);
 
     private static readonly string[] Optional = ["capacity", "capGB", "capDay", "capSpread", "pauseOnBattery", "enabled", "rateMbit", "keepLogs", "deleteLogs", "pauseOnMetered", AfterResetArgument];
 
-    /// <inheritdoc />
     public string Name => OperationName;
 
-    /// <inheritdoc />
     public IReadOnlyList<ElevatedStep> Plan(IReadOnlyDictionary<string, JsonElement> args)
     {
         ElevatedArgs.Keys(args, ["userSid"], Optional);
@@ -152,17 +138,18 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
                 new("Waiting for Puddle Jumper to be ready", Settle, Checks: true),
                 new("Saving your settings", Save, Restore),
             ];
-            // Only the changes in this save appear in the progress window. The two steps below do nothing when the save leaves them alone.
+            // The progress window shows only the changes of this save. The two steps below do nothing when it leaves them alone.
             if (changes.RateMbit is not null && MayHaveOldLimit) { steps.Add(new("Setting how fast it can send", Limit, UndoLimit)); }
             if (changes.Enabled is not null) { steps.Add(new("Setting whether it starts with Windows", StartType, UndoStartType)); }
             steps.Add(new("Making Puddle Jumper use them", Apply, UndoApply));
             // Last, so nothing is deleted if an earlier step failed: the proxy lets go of its logs only after it has taken the new file. A
-            // run cut short says it could not be finished, and the same button finishes it.
+            // run
+            // cut short says it could not be finished, and the same button finishes it.
             if (changes.DeleteLogs) { steps.Add(new ElevatedStep(DeleteLogsStep, DeleteKept, Irreversible: true)); }
             return steps;
         }
 
-        /// <summary>Whether an earlier version's speed limit is in Windows, or Windows does not say.</summary>
+        /// <summary>True too when Windows does not say.</summary>
         private bool MayHaveOldLimit => !op._oldLimit.TryFind(out SpeedLimit? limit) || limit is not null;
 
         private async Task DeleteKept(CancellationToken ct)
@@ -173,8 +160,8 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
         }
 
         /// <summary>
-        /// The very last thing a run does, so nothing after it can fail and put the old settings back with the wait over. If the settings
-        /// are no longer the ones this run saved, they may have been reset again.
+        /// The very last thing a run does, so nothing after it can fail and put the old settings back with the wait over. Settings that are
+        /// no longer the ones this run saved may have been reset again.
         /// </summary>
         private void EndWait()
         {
@@ -183,7 +170,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             op.Stop.EndReset(op.Root);
         }
 
-        /// <summary>What the settings file holds once this run has saved: the file as it was found when nothing in it changes.</summary>
+        /// <summary>The file as it was found, when nothing in it changes.</summary>
         private byte[] Saved => _changed ? _newBytes : _oldBytes;
 
         private async Task Check(CancellationToken ct)
@@ -195,26 +182,27 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             if (!SnowflakeLayout.IsPuddleJumpers(op.Files.CheckedMarker(op.Root), op.Service, op.Records)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             _endsWait = afterReset && WaitsForASave();
             // The service lets the person who set it up start, stop and pause it (the helper itself already refused any account but the
-            // app's). While sharing waits for a save it may be any account that can approve the helper as itself, which is an
-            // administrator's.
+            // app's).
+            // While sharing waits for a save it may be any account that can approve the helper as itself, which is an administrator's.
             if (!_endsWait) { await _service.RequireThePersonsAsync(op.Service, userSid, ct).ConfigureAwait(false); }
-            // An earlier version's speed limit in Windows. When a new one is being set, Windows must say whether there is one: it could be
-            // the lower.
+            // When a new speed limit is being set, Windows must say whether it holds an old one: that could be the lower.
             if (changes.RateMbit is not null) { _limitNow = op._oldLimit.Find(); }
             else { _ = op._oldLimit.TryFind(out _limitNow); }
             _oldBytes = op.Conf.CheckedRead(op.Root);
             if (!SnowflakeConf.TryParse(Encoding.ASCII.GetString(_oldBytes), out SnowflakeSettings? current, out _)) { throw new ElevatedRefusal(ElevatedWhy.SettingsNotUsable); }
             _current = current!;
             _new = changes.ApplyTo(_current);
-            // The program of an earlier version refuses a settings file with a line it does not know, and would not start again after a
-            // restart. A line already in the file stays: the program there has read it before.
+            // An earlier version's program refuses a settings file with a line it does not know, and would not start again after a restart.
+            // A
+            // line already in the file stays: the program there has read it before.
             if (_new.PauseOnMetered && !_current.PauseOnMetered && !op.ProgramReadsMetered()) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
-            // The speed limit's line is newer still: only the program this app was built with is known to read it.
+            // newer still: only the program this app was built with is known to read it
             if (_new.RateMbit > 0 && _current.RateMbit == 0 && !op.ProgramIsPinned()) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (changes.RateMbit is null && _limitNow is not null)
             {
                 // Nothing was asked of the speed limit, so what holds now goes on: the program takes the Windows one over where it can, or
-                // that one is left alone.
+                // that one
+                // is left alone.
                 if (op.ProgramIsPinned()) { _new = _new with { RateMbit = OldSpeedLimit.Lower(_current.RateMbit, op._oldLimit.Counts(_limitNow)) }; }
                 else { _limitNow = null; }
             }
@@ -223,8 +211,8 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
         }
 
         /// <summary>
-        /// Read by the helper itself, never taken from the request. A stop that cannot be read lets nobody in, and the save fails: one told
-        /// as done while sharing goes on waiting would be believed.
+        /// Read by the helper itself, never taken from the request. A stop that cannot be read fails the save: one told as done while
+        /// sharing goes on waiting would be believed.
         /// </summary>
         private bool WaitsForASave()
         {
@@ -244,10 +232,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             _pid = await _service.ProcessIdAsync(op.Service, ct).ConfigureAwait(false);
         }
 
-        /// <summary>
-        /// The service's state once it is not on its way to another; the state it was still in when the time was up; or null when there is
-        /// no service.
-        /// </summary>
+        /// <summary>The state it was still in when the time was up; null when there is no service.</summary>
         private async Task<string?> SettledAsync(CancellationToken ct)
         {
             string? state = null;
@@ -370,8 +355,8 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
         private async Task Use(CancellationToken ct)
         {
             // Anybody signed in may have started it since it was seen stopped, on the settings from before the save. After a reset such a
-            // start is refused at once: the wait may end only on settings that are known to be in use. Any other save waits for the program
-            // and asks it.
+            // start
+            // is refused at once: the wait may end only on settings known to be in use. Any other save waits for the program and asks it.
             if (_endsWait && !_running && changes.Enabled != false && await _service.StateAsync(op.Service, ct).ConfigureAwait(false) != "STOPPED") { throw new ElevatedRefusal(ElevatedWhy.ProxyBusy); }
             if (!_running && _changed && changes.Enabled != false) { await LookAgainAsync(ct).ConfigureAwait(false); }
             if (changes.Enabled == false)
@@ -383,7 +368,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             // a wait ends only on settings the program is seen to have
             if (_running && (_changed || _endsWait || await HasOthersAsync(ct).ConfigureAwait(false)))
             {
-                // settled, as a program that starts held by a stop is up for a moment before it is paused
+                // a program that starts held by a stop is up for a moment before it is paused
                 if (await SettledAsync(ct).ConfigureAwait(false) is not ("RUNNING" or "PAUSED")) { throw new InvalidOperationException("Puddle Jumper is no longer running."); }
                 await _service.RunAsync(SnowflakeServiceCommands.ParamChange(op.Service), "asking Puddle Jumper to read its settings again", ct).ConfigureAwait(false);
                 if (await TookAsync(Saved, _new, _pid, ct).ConfigureAwait(false) != true) { throw new TimeoutException("Puddle Jumper did not show that it took the new settings."); }
@@ -403,7 +388,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
         }
 
         /// <summary>
-        /// Whether the program's page shows other settings than the file: the undo of an earlier save did not reach it. A page that names
+        /// Whether the page shows other settings than the file: the undo of an earlier save did not reach the program. A page that names
         /// none says nothing.
         /// </summary>
         private async Task<bool> HasOthersAsync(CancellationToken ct) =>
@@ -422,8 +407,8 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
                 if (_startedByUs) { await _service.StopAsync(op.Service, ct).ConfigureAwait(false); }
             }
             if (!_stopTried) { return; }
-            // The step may have failed after the stop was sent: a proxy that was running is running again, and one that was paused is
-            // started and paused again.
+            // The step may have failed after the stop was sent: a proxy that was running runs again, and one that was paused is started and
+            // paused again.
             string? now = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
             for (TimeSpan waited = TimeSpan.Zero; now is not null && now.EndsWith("_PENDING", StringComparison.Ordinal) && waited <= SettleLimit; waited += TimeSpan.FromSeconds(1))
             {
@@ -435,7 +420,8 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             if (_stateBefore is "RUNNING" or "PAUSED" && now == "STOPPED")
             {
                 // A service cannot be started paused: a proxy that was paused shares from its start until its page answers and it is
-                // paused, and is never left sharing.
+                // paused, and
+                // is never left sharing.
                 _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);
                 string why = await op.Runtime.WaitUpAsync(op.Service, _new.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false);
                 if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start again: {why}.{await HeldAsync(wasPaused, ct).ConfigureAwait(false)}"); }
@@ -448,7 +434,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
         }
 
         /// <summary>
-        /// After a start that could not be confirmed: a proxy that was paused is left paused, or else stopped, and the failure says which.
+        /// After a start that could not be confirmed, one that was paused is left paused, or else stopped, and the failure says which.
         /// </summary>
         private async Task<string> HeldAsync(bool wasPaused, CancellationToken ct)
         {
@@ -459,8 +445,8 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
         }
 
         /// <summary>
-        /// Whether the program's status page shows that it has these settings, within <see cref="TakeLimit"/>, or twice that when the page
-        /// is slow to answer; null when no page answered at all.
+        /// Whether the status page shows these settings, within <see cref="TakeLimit"/>, or twice that when the page is slow to answer;
+        /// null when no page answered at all.
         /// </summary>
         private async Task<bool?> TookAsync(byte[] bytes, SnowflakeSettings settings, int pid, CancellationToken ct)
         {
@@ -505,7 +491,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
 
     private bool ProgramIsPinned() => ProgramIsOneOf([]);
 
-    /// <summary>True for the program this app was built with or one of the earlier ones given.</summary>
+    /// <summary>The program this app was built with, or one of <paramref name="earlier"/>.</summary>
     private bool ProgramIsOneOf(IReadOnlyCollection<string> earlier)
     {
         if (program is null || pinnedSha256 is null) { return false; }
@@ -521,18 +507,16 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
 }
 
 /// <summary>
-/// The settings file on disk, opened relative to the proxy's folder so a link cannot redirect it. A write replaces the old file in one step
+/// Opened relative to the proxy's folder, so a link cannot redirect it. A write replaces the old file in one step
 /// (<see cref="WriteThenRename"/>), so a cut leaves a whole file.
 /// </summary>
 public sealed class ProxyConfFile : IProxyConf
 {
     private const int MaxBytes = 8192;
 
-    // Only the owner is set (to administrators, not whoever runs this): the permissions are inherited from the folder, as setup's own files
-    // are.
+    // Only the owner is set (to administrators, not whoever runs this): the permissions are inherited from the folder.
     private const string FileSddl = "O:BAG:SY";
 
-    /// <inheritdoc />
     public byte[] Read(string root)
     {
         using SafeNode folder = AdminOnly.OpenChecked(root, directory: true);   // only administrators can change it, all the way up
@@ -540,10 +524,8 @@ public sealed class ProxyConfFile : IProxyConf
         return SafeFs.ReadAll(file, MaxBytes);
     }
 
-    /// <inheritdoc />
     public void Write(string root, byte[] bytes) => Replace(root, bytes, mustBeThere: true);
 
-    /// <inheritdoc />
     public void Restore(string root, byte[] bytes) => Replace(root, bytes, mustBeThere: false);
 
     private static void Replace(string root, byte[] bytes, bool mustBeThere)
@@ -561,14 +543,11 @@ public sealed class ProxyConfFile : IProxyConf
     }
 }
 
-/// <summary>The proxy's status page on 127.0.0.1.</summary>
-/// <param name="statusKeyPath">The status page's key of the proxy being read: by default the installed proxy's
-/// (<see cref="SnowflakeProxy.StatusKeyPath"/>).</param>
+/// <param name="statusKeyPath">By default the installed proxy's (<see cref="SnowflakeProxy.StatusKeyPath"/>).</param>
 public sealed class ProxyStatusReader(string? statusKeyPath = null) : IProxyStatus
 {
     private readonly string _statusKeyPath = statusKeyPath ?? SnowflakeProxy.StatusKeyPath;
 
-    /// <inheritdoc />
     public Task<SnowflakeReading?> ReadAsync(int port, int processId, CancellationToken cancel)
     {
         string? problem;

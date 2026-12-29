@@ -6,22 +6,19 @@ using System.Runtime.InteropServices;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// Expands names such as %ProgramFiles% with Windows' own values for the whole PC, never this process's. The elevated helper is given a
-/// fixed environment without %ProgramFiles% or %ProgramData% (lib/sgc-shared/docs/elevated-helper.md, "The launcher"), and the person's
-/// environment is theirs to change. ExpandEnvironmentStringsForUser with no token uses the system variables only (Microsoft Learn,
-/// userenv.h).
+/// Expands names such as %ProgramFiles% with Windows' own values for the whole PC, never this process's. The elevated helper gets a fixed
+/// environment without them (lib/sgc-shared/docs/elevated-helper.md, "The launcher"), and the person's environment is theirs to change.
 /// </summary>
 public static class SystemEnvironment
 {
     /// <summary>
-    /// The room for an expanded string, in characters with its ending null: a command line can be no longer (Microsoft Learn,
-    /// CreateProcessW). The function gives no size it would need, so the room is fixed.
+    /// A command line can be no longer (Microsoft Learn, CreateProcessW). The function does not say what size it would need.
     /// </summary>
     private const int MaxChars = 32_767;
 
     /// <summary>
-    /// The text with every system variable in it replaced by its value. A name that is not a system variable is left as written, as Windows
-    /// does. Throws <see cref="Win32Exception"/> if Windows does not expand it (for one, a result that does not fit).
+    /// A name that is not a system variable is left as written, as Windows does. Throws <see cref="Win32Exception"/> if Windows does not
+    /// expand the text, as for a result that does not fit.
     /// </summary>
     public static string Expand(string text)
     {

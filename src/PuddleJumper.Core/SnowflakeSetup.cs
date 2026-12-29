@@ -8,79 +8,62 @@ namespace PuddleJumper.Core;
 
 /// <summary>
 /// Sets up a Snowflake proxy as a low-privilege Windows service. If a step fails, the earlier steps are undone, newest first. Without a
-/// usable pair of country lists from <paramref name="geoIp"/> the proxy counts every country as unknown.
+/// usable pair of country lists the proxy counts every country as unknown.
 /// </summary>
 public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IProxyFiles files, IProxyRuntime runtime, ISnowflakeExeSource exe, string pinnedSha256, string root,
     string service = SnowflakeProxy.ServiceName, Func<DateTime>? now = null, Func<TimeSpan, CancellationToken, Task>? delay = null, Func<int, int>? random = null, IPcInventory? inventory = null, ISpeedLimits? limits = null, IGeoIpSource? geoIp = null,
     IHomeNetworkBlocks? blocks = null, IServiceRecords? records = null, Func<bool>? home = null, ISharedNumbersKey? numbers = null) : IElevatedOperation
 {
-    /// <summary>The speed limit an earlier version left in Windows.</summary>
     private readonly OldSpeedLimit _oldLimit = new(limits, service, root, home);
 
-    /// <summary>The name on the allowlist.</summary>
     public const string OperationName = SupportVocabulary.SetupOperationName;
 
     /// <summary>
-    /// Whether a new proxy pauses on a metered connection when the request does not say, so an app that does not ask does not use up a
-    /// phone's data. A proxy set up before this setting keeps sharing there.
+    /// For a request that does not say, so an app that does not ask does not use up a phone's data. A proxy set up before this setting
+    /// keeps sharing there.
     /// </summary>
     public const bool PauseOnMeteredUnlessSaid = true;
 
-    /// <summary>How long the proxy has to answer before the setup counts as failed.</summary>
+    /// <summary>For the proxy to answer, before the setup counts as failed.</summary>
     public static readonly TimeSpan StartLimit = TimeSpan.FromSeconds(30);
 
     private const string DisplayName = "SGC Labs Snowflake proxy";
 
-    /// <summary>
-    /// The step that makes the home network block. The update reuses this text for proxies set up before the block existed.
-    /// </summary>
+    /// <summary>The update reuses this text, for proxies set up before the block existed.</summary>
     internal const string BlockStep = "Keeping it off your home network";
 
-    /// <summary>
-    /// The step that takes away a folder of ours left by a set-up or removal cut short. On most set-ups there is none, and it does nothing.
-    /// </summary>
+    /// <summary>Takes away a folder of ours left by a set-up or removal cut short. Mostly there is none, and it does nothing.</summary>
     internal const string ClearStep = "Clearing what was left from before, if needed";
 
-    /// <summary>The step that names who may start and stop sharing, in a set-up the setup program runs.</summary>
+    /// <summary>Names who may start and stop sharing, in a set-up the setup program runs.</summary>
     internal const string WhoStep = "Setting who may start and stop it";
 
-    /// <summary>The step that puts the stop in place, so that nothing is shared until Start sharing is pressed.</summary>
+    /// <summary>Puts the stop in place, so that nothing is shared until Start sharing is pressed.</summary>
     internal const string StoppedStep = "Leaving it stopped until you start it";
 
-    /// <summary>The last step of a set-up the setup program runs.</summary>
+    /// <summary>Starts it for the first time, held by the stop, in a set-up the setup program runs.</summary>
     internal const string ReadyStep = "Getting it ready to start";
 
-    /// <summary>The settings a set-up by the setup program starts with. The port is chosen when it runs.</summary>
+    /// <summary>For a set-up that asks nothing. The port is chosen when it runs.</summary>
     public static SnowflakeSettings StartingSettings { get; } = new(10, SnowflakePorts.Lowest, 0, 1, PauseOnBattery: true, Enabled: true, PauseOnMetered: PauseOnMeteredUnlessSaid);
 
-    /// <inheritdoc />
     public string Name => OperationName;
 
     /// <summary>
-    /// The steps of a set-up that asks nothing: the one the setup program runs, and the app's Start sharing when sharing is missing. The
-    /// same steps in the same order as <see cref="Plan"/>, with <see cref="StartingSettings"/> and no speed limit, and with these
-    /// differences:
-    /// <list type="bullet">
-    /// <item>The person's stop is put in the data folder (<paramref name="stop"/>) before the service is told to start with Windows and
-    /// before it is first started, so the program comes up stopped until Start sharing is pressed.</item>
-    /// <item><paramref name="readerSid"/> is the one account that may read the folders, or null for none.</item>
-    /// <item>Everyone signed in at the PC may start, pause and continue the service
-    /// (<see cref="ServiceSddl.EveryoneRule"/>).</item>
-    /// <item>Tor on the PC does not refuse it: nothing is shared yet, and the app asks about a bridge when Start sharing is pressed.
-    /// Another Snowflake proxy, or services that cannot be read, still do.</item>
-    /// <item><paramref name="keep"/> and <paramref name="keepRateMbit"/> are the settings and the speed limit of a folder of ours whose
-    /// service is gone, used in place of the starting ones (the port is chosen again). The speed limit is an earlier version's in Windows,
-    /// 0 for none; the lower of it and the settings' own is used. Null is one Windows did not tell: it is left as it is.</item>
-    /// <item><paramref name="stopContent"/> is what the stop says (<see cref="ProxyStop.NoTime"/> when null).</item>
-    /// <item><paramref name="putTotals"/> puts what was shared before in the new data folder, before the program first runs.</item>
-    /// <item><paramref name="again"/> saves what was kept before anything is cleared, and takes that away once the new sharing holds
-    /// it.</item>
-    /// <item><paramref name="clearService"/> takes away a service of ours that is made again, once every check that can refuse has
-    /// passed.</item>
-    /// <item><paramref name="besideAnother"/> goes on beside another Snowflake proxy: for sharing of ours that was whole and is made
-    /// again.</item>
-    /// </list>
+    /// A set-up that asks nothing: the setup program's, and Start sharing when sharing is missing. The steps of <see cref="Plan"/>, but the
+    /// person's stop is in place before the service may start, so it comes up stopped, and everyone signed in may start, pause and continue
+    /// it (<see cref="ServiceSddl.EveryoneRule"/>). Tor on the PC does not refuse it: nothing is shared yet, and the app asks when Start
+    /// sharing is pressed. Another Snowflake proxy, or services that cannot be read, still do.
     /// </summary>
+    /// <param name="readerSid">The one account that may read the folders, or null for none.</param>
+    /// <param name="keep">The settings of sharing that is made again, in place of the starting ones; the port is chosen again.</param>
+    /// <param name="keepRateMbit">An earlier version's speed limit in Windows, 0 for none; the lower of it and the settings' own is used.
+    /// Null is one Windows did not tell: it is left as it is.</param>
+    /// <param name="stopContent">What the stop says; null is <see cref="ProxyStop.NoTime"/>.</param>
+    /// <param name="putTotals">Puts what was shared before in the new data folder, before the program first runs.</param>
+    /// <param name="again">Saves what was kept before anything is cleared, and takes that away once the new sharing holds it.</param>
+    /// <param name="clearService">Takes away a service of ours that is made again, once every check that can refuse has passed.</param>
+    /// <param name="besideAnother">Goes on beside another Snowflake proxy: for sharing of ours that was whole and is made again.</param>
     internal IReadOnlyList<ElevatedStep> PlanForInstall(string? readerSid, IProxyStop stop, SnowflakeSettings? keep = null, int? keepRateMbit = 0,
         byte[]? stopContent = null, Action? putTotals = null, WhileMadeAgain? again = null, ElevatedStep? clearService = null,
         bool besideAnother = false)
@@ -95,17 +78,16 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             new ForInstall(stop, stopContent ?? ProxyStop.NoTime, putTotals, again, LeavesLimit: keepRateMbit is null, clearService, besideAnother)).Steps();
     }
 
-    /// <summary>What a set-up by the setup program does differently (<see cref="PlanForInstall"/>).</summary>
+    /// <summary>What <see cref="PlanForInstall"/> does differently.</summary>
     private sealed record ForInstall(IProxyStop Stop, byte[] StopContent, Action? PutTotals, WhileMadeAgain? Again,
         bool LeavesLimit, ElevatedStep? ClearService,
         bool BesideAnother);
 
     /// <summary>What was kept of sharing that is made again, outside its folder while that is cleared.</summary>
-    /// <param name="Save">Writes it; done again it writes the same.</param>
-    /// <param name="Forget">Takes it away.</param>
+    /// <param name="Save">Done again, it writes the same.</param>
+    /// <param name="Forget">Takes away what was saved.</param>
     internal sealed record WhileMadeAgain(Action Save, Action Forget);
 
-    /// <inheritdoc />
     public IReadOnlyList<ElevatedStep> Plan(IReadOnlyDictionary<string, JsonElement> args)
     {
         ElevatedArgs.Keys(args, ["userSid", "capacity", "capGB", "capDay", "pauseOnBattery"], "rateMbit", "torWarningAccepted", "torNotCheckedAccepted", "pauseOnMetered");
@@ -148,9 +130,9 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             // file with it.
             .. install is not null ? (ElevatedStep[])[new(StoppedStep, LeaveStopped)] : [],
             .. setup.Blocks is not null ? (ElevatedStep[])[new(BlockStep, MakeBlock, UndoBlock)] : [],
-            // The setup program's service starts first, as the system, and gets its rules last: until the program is seen stopped, only an
-            // administrator can start it, so no other account can get in the way of that first start. The service's undo takes the rules
-            // with it.
+            // Started first, as the system, and given its rules last: until the program is seen stopped, only an administrator can start
+            // it,
+            // so no other account can get in the way of that first start. The service's undo takes the rules with it.
             .. install is null
                 ? (ElevatedStep[])[new("Letting you start and pause it", GrantUser), new("Starting sharing", Start, UndoStart)]
                 : [new(ReadyStep, StartAndForget, SaveAndUndoStart), new(WhoStep, GrantUser, UndoGrant)],
@@ -170,29 +152,29 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
                 if (!LeftByUs()) { throw new ElevatedRefusal(ElevatedWhy.FolderInTheWay); }
                 _clearLeft = true;
             }
-            // A record of ours left with no service (deleted by hand, or a removal cut short) is cleared with the folder by a set-up that
-            // asks nothing: there is no button left to clear it with.
+            // A record of ours left with no service (deleted by hand, or a removal cut short) is cleared by a set-up that asks nothing:
+            // there
+            // is no button left to clear it with.
             EventSourceKind source = setup.Events.KindOf(setup.Service);
             _clearSource = install is not null && source == EventSourceKind.Own;
             if (source != EventSourceKind.None && !_clearSource) { throw new ElevatedRefusal(ElevatedWhy.NameInUse); }
             if (setup.Files.ParentProblem(setup.Root) is not null) { throw new ElevatedRefusal(Unsafe()); }
             // a folder above the proxy's that this setup makes is taken away again if the setup fails
             _parentExisted = setup.Files.ParentExists(setup.Root);
-            // A home network block for this program, left by an interrupted removal, is made again. One with that name for another program
-            // is not ours to replace.
+            // A block for this program, left by an interrupted removal, is made again. One of that name for another program is not ours.
             string? blocked = setup.LookForBlock();
             if (blocked is not null && !setup.IsOurExe(blocked)) { throw new ElevatedRefusal(ElevatedWhy.NameInUse); }
             _blockLeft = blocked is not null;
             _emptyFolderLeft = HasEmptyFolderLeft();
             try { _exe = setup.Exe.Read(); }
-            // missing, unreadable, or in a place others can change (UnsafePathException is an IOException)
+            // UnsafePathException, for a place others can change, is an IOException
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new ElevatedRefusal(ElevatedWhy.ProgramNotAsBuilt); }
             if (!SnowflakeLayout.IsPinned(_exe, setup.PinnedSha256)) { throw new ElevatedRefusal(ElevatedWhy.ProgramNotAsBuilt); }
             CheckBesideThisPc(out List<int> taken);
             _port = SnowflakePorts.Pick([.. setup.Runtime.ListeningPorts(), .. taken], setup.Runtime.ReservedPorts(), setup.Random);
         }
 
-        /// <summary>Looks for the country lists. Missing or invalid lists are not a failure: the app can offer to add them later.</summary>
+        /// <summary>Missing or invalid lists are not a failure: the app can offer to add them later.</summary>
         private async Task FindLists(CancellationToken ct)
         {
             try
@@ -207,9 +189,8 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         }
 
         /// <summary>
-        /// Refuses beside a Tor bridge or another Snowflake proxy, and collects the ports they use. If the services cannot all be read,
-        /// setup fails before changing anything (<see cref="ElevatedWhy.CouldNotCheckPc"/>): an unread service could be either one, and the
-        /// person's yes to the Tor question does not cover another proxy.
+        /// Refuses beside a Tor bridge or another Snowflake proxy, and collects the ports they use. Services that cannot all be read refuse
+        /// too: one of them could be either, and the person's yes to the Tor question does not cover another proxy.
         /// </summary>
         private void CheckBesideThisPc(out List<int> taken)
         {
@@ -221,9 +202,9 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             try { (tors, proxies, proxyPorts) = (pc.TorServices(), pc.SnowflakeServices(), pc.SnowflakePorts()); }
             // WindowsPcInventory's one failure for a services key, list or value it could not read
             catch (UnauthorizedAccessException) { throw new ElevatedRefusal(ElevatedWhy.CouldNotCheckPc); }
-            // torWarningAccepted covers the bridge warning (any Tor); torNotCheckedAccepted covers Tor whose settings could not be checked,
-            // never a bridge we can see. Without the matching yes, the refusal says what was found so the app can ask again. A set-up by
-            // the setup program shares nothing until Start sharing is pressed, and the app asks then: Tor does not refuse it.
+            // torWarningAccepted covers any Tor; torNotCheckedAccepted covers Tor whose settings could not be checked, never a bridge we
+            // can
+            // see. A set-up by the setup program shares nothing until Start sharing is pressed, and the app asks then.
             TorYes needed = install is null ? TorOnPc.YesNeeded(tors) : TorYes.None;
             if (needed == TorYes.Bridge && !bridgeAccepted) { throw new ElevatedRefusal(ElevatedWhy.TorBridgeFound); }
             if (needed == TorYes.NotChecked && !notCheckedAccepted) { throw new ElevatedRefusal(ElevatedWhy.TorFoundNotChecked); }
@@ -236,10 +217,9 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         }
 
         /// <summary>
-        /// True when the admin-only folder already there is this program's: its marker proves it
-        /// (<see cref="SnowflakeLayout.MarkerProvesPuddleJumper"/>), or it has no marker and is empty (a removal takes the marker last). A
-        /// removal goes by the same rule. A marker that is not ours to trust counts as none, so a folder holding it is not empty; one that
-        /// another program holds, or that Windows refuses to open, stops the run to be tried again.
+        /// Ours when its marker says so, or when it has no marker and is empty (a removal takes the marker last). A marker that is not ours
+        /// to trust counts as none, so a folder holding it is not empty; one that cannot be opened just now stops the run, to be tried
+        /// again.
         /// </summary>
         private bool LeftByUs()
         {
@@ -248,8 +228,8 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         }
 
         /// <summary>
-        /// Takes away the folder of ours that Check found, so the new one is made clean. It is looked at again first: anything that changed
-        /// since is not deleted. There is no undo: a set-up that fails after this leaves no folder, so the next try goes ahead.
+        /// Looks again first: a folder that changed since Check is not deleted. There is no undo: a set-up that fails after this leaves no
+        /// folder, so the next try goes ahead.
         /// </summary>
         private async Task ClearLeft(CancellationToken ct)
         {
@@ -268,8 +248,8 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         }
 
         /// <summary>
-        /// Whether something left from before is gone, in this step or a later one: a folder, a record, a speed limit or a firewall rule of
-        /// ours, or an empty folder that another account had made. None of it comes back when the set-up is undone.
+        /// Whether something left from before is gone, in this step or a later one, an empty folder that another account had made included.
+        /// None of it comes back when the set-up is undone.
         /// </summary>
         private bool HasTakenAway() => _takenAway || (_emptyFolderLeft && !HasEmptyFolderLeft());
 
@@ -284,7 +264,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             await _service.MakeOursAsync(setup.Service, ct).ConfigureAwait(false);
             // worked out as Windows does, not read from sc showsid, whose label Windows translates
             _serviceSid = ServiceIdentity.Sid(setup.Service);
-            // without it only the numbers for the other accounts are missing, so the set-up goes on; it goes with the service
+            // without it only the numbers for the other accounts are missing, so the set-up goes on; the key goes with the service
             _ = setup.Numbers?.Make(setup.Service);
         }
 
@@ -292,7 +272,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
 
         private Task MakeSource(CancellationToken ct)
         {
-            // before the call: a source left half-made by a failure is this tool's (it carries the mark first) and the undo must remove it
+            // before the call: a source left half-made by a failure is ours (it carries the mark first), and the undo must remove it
             _sourceMade = true;
             setup.Events.Create(setup.Service);
             return Task.CompletedTask;
@@ -334,9 +314,9 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         }
 
         /// <summary>
-        /// The program is up: once it reports the speed limit it was given, an earlier version's in Windows goes. When it does not report
-        /// it, the one in Windows stays and still holds sharing back; the set-up fails where that one is not known to be there, or is
-        /// higher than what was asked for.
+        /// Once the program reports the speed limit it was given, an earlier version's in Windows goes. When it does not, the one in
+        /// Windows stays and still holds sharing back; the set-up fails where that one is not known to be there, or is higher than what was
+        /// asked for.
         /// </summary>
         private async Task HandOverLimit(CancellationToken ct)
         {
@@ -355,9 +335,9 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         }
 
         /// <summary>
-        /// No limit was asked for, so one left by an interrupted removal goes, or the new proxy would keep the old rate. If Windows cannot
-        /// answer about limits, setup goes on. One that is found but cannot be removed stops it, or sharing would be slowed with no word of
-        /// it.
+        /// No limit was asked for, so one left by an interrupted removal goes, or it would hold the new proxy to the old rate. If Windows
+        /// cannot answer about limits, setup goes on. One that is found and cannot be removed stops it, or sharing would be slowed with no
+        /// word of it.
         /// </summary>
         private void ClearLeftLimit()
         {
@@ -408,7 +388,9 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             }
         }
 
-        /// <summary>The rules Windows gave the service, so nobody but an administrator can start it while the rest is undone.</summary>
+        /// <summary>
+        /// Back to the rules Windows gave the service, so nobody but an administrator can start it while the rest is undone.
+        /// </summary>
         private async Task UndoGrant(CancellationToken ct)
         {
             if (_rulesBefore is not { } before) { return; }
@@ -416,9 +398,8 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         }
 
         /// <summary>
-        /// Puts the person's stop in the new data folder, and the totals that were kept. The stop has no time: sharing has not been started
-        /// yet. It is there before <see cref="Start"/> tells Windows to start the service by itself, so no start shares before Start
-        /// sharing is pressed.
+        /// Before <see cref="Start"/> tells Windows to start the service by itself, so no start shares before Start sharing is pressed. The
+        /// stop has no time: sharing has not been started yet.
         /// </summary>
         private Task LeaveStopped(CancellationToken ct)
         {
@@ -429,17 +410,17 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
 
         private async Task Start(CancellationToken ct)
         {
-            // Set to start with Windows only now that the folder is there with its program. Until here a set-up cut short (power, a
-            // restart) would leave Windows to start a program that is not there yet, and any account could make the folders above it and
-            // put one there.
-            // Never set to start by itself without the stop.
+            // Set to start with Windows only now that the folder is there with its program. Before, a set-up cut short (power, a restart)
+            // would
+            // leave Windows to start a program that is not there yet, and any account could make the folders above it and put one there.
+            // Nor is it ever set to start by itself without the stop.
             if (install is not null && install.Stop.Read(setup.Root) is null) { throw new InvalidOperationException("The stop is not in place."); }
             await _service.RunAsync(SnowflakeServiceCommands.DelayedStart(setup.Service), "starting it with Windows", ct).ConfigureAwait(false);
             // a refusal shows as the proxy not answering
             _ = await setup.Sc.RunAsync(SnowflakeServiceCommands.Start(setup.Service), ct).ConfigureAwait(false);
             string why = await setup.Runtime.WaitUpAsync(setup.Service, _port, StartLimit, ct).ConfigureAwait(false);
             if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start: {why}."); }
-            // It must also show as stopped: one that shares here would share with nobody having pressed Start.
+            // one that shares here would share with nobody having pressed Start
             if (install is not null && !await _service.ShowsPausedAsync(setup.Service, ct).ConfigureAwait(false)) { throw new InvalidOperationException("Sharing did not stay stopped."); }
             await HandOverLimit(ct).ConfigureAwait(false);
         }
@@ -473,8 +454,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             // Before the folder is taken away, so an undo cut short leaves no service that Windows starts with no folder.
             try
             {
-                // Windows is asked how it is set now: a change it made and then reported as failed is undone too, and one it refused is
-                // left alone.
+                // Asked now: a change Windows made and then reported as failed is undone too, and one it refused is left alone.
                 if (_service.Config(setup.Service, ct)?.StartType is not "demand") { await _service.RunAsync(SnowflakeServiceCommands.StartType(setup.Service, "demand"), "setting it back to start by hand", ct).ConfigureAwait(false); }
             }
             finally
@@ -485,7 +465,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         }
     }
 
-    /// <summary>A free port for the status page, for settings whose own was lost.</summary>
+    /// <summary>For settings whose own port was lost.</summary>
     internal int FreePort() => SnowflakePorts.Pick(runtime.ListeningPorts(), runtime.ReservedPorts(), random);
 
     private IServiceManager Sc => sc;
@@ -504,7 +484,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
 
     /// <summary>
     /// The program the home network block is for, or null for none. Windows Firewall has to answer before anything is changed, so
-    /// <see cref="SnowflakeInstall"/> asks too, in the first check of each run that changes something before these checks.
+    /// <see cref="SnowflakeInstall"/> asks too, in the first check of each run.
     /// </summary>
     internal string? LookForBlock() => blocks is null ? null : FirewallService.FindBlock(blocks, service, sc);
 

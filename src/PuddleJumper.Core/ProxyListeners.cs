@@ -6,31 +6,30 @@ using System.Runtime.InteropServices;
 
 namespace PuddleJumper.Core;
 
-/// <summary>A TCP port that a process listens on, and the address it listens on.</summary>
 public sealed record TcpListenerEntry(IPAddress Address, int Port, int ProcessId);
 
 /// <summary>One end of a TCP connection on this PC, with the process that holds it.</summary>
 public sealed record TcpConnectionEntry(IPAddress Local, int LocalPort, IPAddress Remote, int RemotePort, int ProcessId);
 
 /// <summary>
-/// Reads Windows' TCP tables to find which process listens on a port or holds a connection. The proxy's status page is trusted only if the
-/// proxy's own process took the connection to 127.0.0.1, which is looked up before anything is sent on it
-/// (<see cref="ServerOf(int, int)"/>). Another program on the port is not the proxy, however well it imitates the page.
+/// Which process listens on a port or holds a connection, from Windows' TCP tables. The proxy's status page is trusted only if the proxy's
+/// own process took the connection to 127.0.0.1, which is looked up before anything is sent on it. Another program on the port is not the
+/// proxy, however well it imitates the page.
 /// </summary>
 public static class ProxyListeners
 {
     private const int AfInet = 2, AfInet6 = 23, TableOwnerPidListener = 3, TableOwnerPidConnections = 4, NoError = 0, InsufficientBuffer = 122;
 
-    /// <summary>The TCP listeners on this PC, with their owners (IPv4 and IPv6).</summary>
+    /// <summary>IPv4 and IPv6.</summary>
     /// <exception cref="Win32Exception">Windows would not say.</exception>
     public static IReadOnlyList<TcpListenerEntry> Read() => [.. Table(AfInet, TableOwnerPidListener, ParseV4), .. Table(AfInet6, TableOwnerPidListener, ParseV6)];
 
     /// <summary>
-    /// Returns null when <paramref name="processId"/> takes connections to 127.0.0.1:<paramref name="port"/>, listens there alone, and
-    /// listens on the port nowhere but on this PC; otherwise returns why not, as a plain sentence. Windows gives a connection to a listener
-    /// on the exact address before one on every address (0.0.0.0), and another account's program cannot listen on the exact address the
-    /// proxy holds (Microsoft Learn, "Using SO_REUSEADDR and SO_EXCLUSIVEADDRUSE"). So a program on the same port at another address (every
-    /// address, [::1], 127.0.0.2) is no reason to doubt the proxy's page.
+    /// Null when <paramref name="processId"/> takes connections to 127.0.0.1:<paramref name="port"/>, listens there alone, and listens on
+    /// the port nowhere but on this PC; otherwise why not. Windows gives a connection to a listener on the exact address before one on
+    /// every address (0.0.0.0), and another account's program cannot listen on the exact address the proxy holds (Microsoft Learn, "Using
+    /// SO_REUSEADDR and SO_EXCLUSIVEADDRUSE"). So a program on the same port at another address (every address, [::1], 127.0.0.2) is no
+    /// reason to doubt the proxy's page.
     /// </summary>
     public static string? Problem(IEnumerable<TcpListenerEntry> listeners, int port, int processId)
     {
@@ -45,17 +44,13 @@ public static class ProxyListeners
     }
 
     /// <summary>
-    /// The process at the other end of this program's connection from 127.0.0.1:<paramref name="localPort"/> to
-    /// 127.0.0.1:<paramref name="port"/>, from Windows' row for that end (the same two addresses the other way round). 0 when there is no
-    /// such row.
+    /// The process at the other end of this program's own connection from 127.0.0.1:<paramref name="localPort"/>, from Windows' row for
+    /// that end; 0 when there is none.
     /// </summary>
     /// <exception cref="Win32Exception">Windows would not say.</exception>
     public static int ServerOf(int port, int localPort) => ServerOf(Table(AfInet, TableOwnerPidConnections, ParseConnectionsV4), port, localPort);
 
-    /// <summary>
-    /// As <see cref="ServerOf(int, int)"/>, from rows already read. Two rows for the one connection (which Windows never gives) are no
-    /// answer.
-    /// </summary>
+    /// <summary>Two rows for the one connection, which Windows never gives, are no answer.</summary>
     public static int ServerOf(IEnumerable<TcpConnectionEntry> connections, int port, int localPort)
     {
         ArgumentNullException.ThrowIfNull(connections);
@@ -63,10 +58,7 @@ public static class ProxyListeners
         return ends.Length == 1 ? ends[0].ProcessId : 0;
     }
 
-    /// <summary>
-    /// The rows of an IPv4 <c>MIB_TCPTABLE_OWNER_PID</c> of connections: the same six numbers as <see cref="ParseV4"/>, with the remote end
-    /// kept.
-    /// </summary>
+    /// <summary><c>MIB_TCPTABLE_OWNER_PID</c>, as in <see cref="ParseV4"/>, with the remote end kept.</summary>
     internal static IReadOnlyList<TcpConnectionEntry> ParseConnectionsV4(byte[] table)
     {
         ArgumentNullException.ThrowIfNull(table);
@@ -81,8 +73,8 @@ public static class ProxyListeners
     }
 
     /// <summary>
-    /// The rows of an IPv4 <c>MIB_TCPTABLE_OWNER_PID</c>: a count, then per row the state, local address, local port, remote address,
-    /// remote port and owning process (six 32-bit numbers).
+    /// <c>MIB_TCPTABLE_OWNER_PID</c>: a count, then per row the state, local address, local port, remote address, remote port and owning
+    /// process (six 32-bit numbers).
     /// </summary>
     internal static IReadOnlyList<TcpListenerEntry> ParseV4(byte[] table)
     {
@@ -98,8 +90,8 @@ public static class ProxyListeners
     }
 
     /// <summary>
-    /// The rows of an IPv6 <c>MIB_TCP6TABLE_OWNER_PID</c>: a count, then per row the local address (16 bytes), its scope, the local port,
-    /// the remote address (16 bytes), its scope, the remote port, the state and the owning process.
+    /// <c>MIB_TCP6TABLE_OWNER_PID</c>: a count, then per row the local address (16 bytes), its scope, the local port, the remote address
+    /// (16 bytes), its scope, the remote port, the state and the owning process.
     /// </summary>
     internal static IReadOnlyList<TcpListenerEntry> ParseV6(byte[] table)
     {
@@ -121,7 +113,7 @@ public static class ProxyListeners
         return count < 0 || (long)count * rowBytes + 4 > table.Length ? throw new InvalidDataException("The TCP table is shorter than it says.") : count;
     }
 
-    // the port is in network order, in the low 16 bits of a 32-bit number
+    // in network order, in the low 16 bits of a 32-bit number
     private static int Port(byte[] table, int at) => (table[at] << 8) | table[at + 1];
 
     private static List<T> Table<T>(int family, int tableClass, Func<byte[], IReadOnlyList<T>> parse)

@@ -5,16 +5,13 @@ using Sgc.Core;
 
 namespace PuddleJumper.Core;
 
-/// <summary>Totals for one finished month. The proxy stores no address, country or time of day with them.</summary>
-/// <param name="From">First day counted.</param>
-/// <param name="To">Last day of the month. A month starts on the day the person chose.</param>
-/// <param name="KB">Traffic relayed in KB, both directions, with the people helped and with Tor.</param>
-/// <param name="Connections">Client connections that ended.</param>
+/// <summary>One finished month. The proxy stores no address, country or time of day with it.</summary>
+/// <param name="To">The last day. A month starts on the day the person chose.</param>
+/// <param name="KB">Both directions, with the people helped and with Tor.</param>
+/// <param name="Connections">Those that ended.</param>
 public sealed record PastMonth(DateOnly From, DateOnly To, long KB, long Connections)
 {
-    /// <summary>
-    /// The month's name when the days are exactly one calendar month ("November 2026"), otherwise the days ("15 Nov to 14 Dec 2026").
-    /// </summary>
+    /// <summary>"November 2026" for exactly one calendar month, else "15 Nov to 14 Dec 2026".</summary>
     public string Title
     {
         get
@@ -25,21 +22,20 @@ public sealed record PastMonth(DateOnly From, DateOnly To, long KB, long Connect
         }
     }
 
-    /// <summary>What it came to: "1,200 connections, 350 MB data used".</summary>
+    /// <summary>"1,200 connections, 350 MB data used".</summary>
     public string Detail => Formats.FormatCount((int)Math.Min(Connections, int.MaxValue), "connection", "connections") + ", " + Formats.FormatTotal(KB * 1000.0) + " data used";
 
-    /// <summary>The whole line, as it is copied and as a screen reader is given it.</summary>
+    /// <summary>As it is copied, and as a screen reader is given it.</summary>
     public string Line => Title + ": " + Detail;
 }
 
-/// <summary>The months that are over, as text to copy.</summary>
 public static class PastMonths
 {
-    /// <summary>The most months read from one page: as many as the proxy keeps (<c>snowflake/host/past.go</c>).</summary>
+    /// <summary>As many as the proxy keeps (<c>snowflake/host/past.go</c>).</summary>
     public const int Most = 24;
 
-    /// <summary>The months, newest first, one to a line under a heading; empty when there are none.</summary>
-    /// <param name="months">The months, newest first.</param>
+    /// <summary>One to a line under a heading; empty when there are none.</summary>
+    /// <param name="months">Newest first.</param>
     public static string CopyText(IReadOnlyList<PastMonth> months)
     {
         ArgumentNullException.ThrowIfNull(months);

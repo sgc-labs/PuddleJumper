@@ -7,25 +7,23 @@ using System.Text.RegularExpressions;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// Sets the PC's speed limits as Windows QoS policies in the local policy store, using the same management interface as the NetQos
-/// commands. No PowerShell is started, so the process environment cannot change what runs. Policies from a domain with the same name are
-/// never read or changed. Changing anything needs an elevated process.
+/// Speed limits as Windows QoS policies in the local policy store, through the management interface the NetQos commands use. No PowerShell
+/// is started, so the process environment cannot change what runs. Policies from a domain with the same name are never read or changed.
+/// Changing anything needs an elevated process.
 /// </summary>
 public sealed partial class WindowsSpeedLimits : ISpeedLimits
 {
     private const string Scope = @"\\.\root\StandardCimv2", Class = "MSFT_NetQosPolicySettingData", LocalStore = "GPO:localhost";
 
-    /// <summary>Whether this is Windows' speed limit management failing to answer, rather than a fault here.</summary>
+    /// <summary>Windows' speed limit management failed to answer, rather than a fault here.</summary>
     public static bool IsLookupFailure(Exception e) => e is ManagementException or COMException or UnauthorizedAccessException;
 
-    /// <inheritdoc />
     public SpeedLimit? Find(string name)
     {
         using ManagementObject? policy = Get(name);
         return policy is null ? null : new SpeedLimit((string?)policy["AppPathNameMatchCondition"] ?? string.Empty, Convert.ToInt64(policy["ThrottleRateAction"], System.Globalization.CultureInfo.InvariantCulture));
     }
 
-    /// <inheritdoc />
     public void Create(string name, string exePath, long bitsPerSecond)
     {
         CheckName(name);
@@ -44,7 +42,6 @@ public sealed partial class WindowsSpeedLimits : ISpeedLimits
         made.Put(new PutOptions { Type = PutType.CreateOnly });
     }
 
-    /// <inheritdoc />
     public void SetRate(string name, long bitsPerSecond)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bitsPerSecond);
@@ -53,7 +50,6 @@ public sealed partial class WindowsSpeedLimits : ISpeedLimits
         policy.Put();
     }
 
-    /// <inheritdoc />
     public void Remove(string name)
     {
         using ManagementObject? policy = Get(name);
@@ -64,7 +60,7 @@ public sealed partial class WindowsSpeedLimits : ISpeedLimits
     {
         CheckName(name);
         ManagementScope scope = Connect();
-        // the name is a checked plain name: nothing to escape
+        // a checked plain name: nothing to escape
         using ManagementObjectSearcher searcher = new(scope, new ObjectQuery($"SELECT * FROM {Class} WHERE Name = '{name}'"));
         ManagementObject? found = null;
         using ManagementObjectCollection all = searcher.Get();

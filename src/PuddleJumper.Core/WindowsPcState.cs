@@ -9,23 +9,20 @@ using System.Runtime.InteropServices;
 
 namespace PuddleJumper.Core;
 
-/// <summary>A Windows Firewall rule, as far as telling whether it stops the sharing program needs (netfw.h, INetFwRule).</summary>
-/// <param name="Program">The program it is for, or null for every program.</param>
-/// <param name="Service">The service it is for, or null for any.</param>
-/// <param name="OnlySome">It is for some adapters, one Store app or some people only.</param>
+/// <summary>What telling whether a Windows Firewall rule stops the sharing program needs (netfw.h, INetFwRule).</summary>
+/// <param name="Program">Null for every program.</param>
+/// <param name="Service">Null for any.</param>
+/// <param name="OnlySome">For some adapters, one Store app or some people only.</param>
 internal sealed record FirewallRule(string Name, bool Enabled, int Direction, int Action, int Profiles, int Protocol, string? Program, string? Service,
     string? RemoteAddresses, string? LocalAddresses, string? RemotePorts, string? LocalPorts, string? InterfaceTypes, bool OnlySome = false);
 
-/// <summary>
-/// What Windows Firewall really does for one kind of network, with every policy counted in (MSFT_NetFirewallProfile, the active store).
-/// </summary>
+/// <summary>What Windows Firewall really does for one kind of network, with every policy counted in (the active store).</summary>
 internal readonly record struct ActiveProfile(bool? On, bool? UsesLocalRules);
 
 /// <summary>
 /// Keeps two answers of <see cref="WindowsPcState.OffOf"/> for two minutes: that another maker's firewall is on, and that a policy has
 /// Windows Firewall on although this PC's own setting says off. Both can be so for good, and the questions behind them are slow. No other
-/// answer is kept: another firewall may still be starting, and "Windows Firewall is off." asks the person to do something. A kept answer
-/// goes at once when Windows' quick one changes.
+/// is kept: another firewall may still be starting, and "Windows Firewall is off." asks the person to do something.
 /// </summary>
 /// <param name="clock">Milliseconds that only go forward.</param>
 internal sealed class KeptFirewallAnswer(Func<long> clock)
@@ -50,15 +47,11 @@ internal sealed class KeptFirewallAnswer(Func<long> clock)
     }
 }
 
-/// <summary>
-/// Reads <see cref="PcState"/> from Windows. It needs no administrator and changes nothing. What Windows does not say for certain is left
-/// out.
-/// </summary>
+/// <summary>Needs no administrator and changes nothing. What Windows does not say for certain is left out.</summary>
 public static class WindowsPcState
 {
     private const int Outbound = 2, Block = 0, AnyProtocol = 256, TcpProtocol = 6, UdpProtocol = 17;
 
-    /// <summary>What Windows says now.</summary>
     /// <param name="failing">Sharing is failing: also looks for the reason.</param>
     public static PcState Read(bool failing)
     {
@@ -72,12 +65,8 @@ public static class WindowsPcState
 
     private static readonly KeptFirewallAnswer Kept = new(() => Environment.TickCount64);
 
-    /// <summary>
-    /// What blocks sharing, by rules read just now: a rule read before is named only while it is there, as the person may have just taken
-    /// it away.
-    /// </summary>
-    /// <param name="rulesForNow">The rules, read again whatever is kept when asked to; and whether they are ones read before.</param>
-    /// <param name="blockedOf"><see cref="BlockedOf"/> for this PC.</param>
+    /// <summary>A rule read before is named only while it is there, as the person may have just taken it away.</summary>
+    /// <param name="rulesForNow">The rules, read again when asked to; and whether they are ones read before.</param>
     internal static FirewallBlock BlockedNow(Func<bool, (IReadOnlyList<FirewallRule> Rules, bool Kept)> rulesForNow, Func<Func<IEnumerable<FirewallRule>>, FirewallBlock> blockedOf)
     {
         bool kept = false;
@@ -89,7 +78,7 @@ public static class WindowsPcState
     /// Whether Windows Firewall is certainly off for every network this PC is on. This PC's own setting is asked first, since that is
     /// quick; a policy can overrule it, so only what is really in force counts. Its setting is one for IPv4 and IPv6.
     /// </summary>
-    /// <param name="another">Whether another maker's firewall is on, or null when Windows does not say.</param>
+    /// <param name="another">Whether another maker's firewall is on; null when Windows does not say.</param>
     internal static FirewallOff OffOf(FirewallState? wall, Func<FirewallProfiles, ActiveProfile> active, Func<bool?> another)
     {
         if (wall is not { Current: { } current } || current == FirewallProfiles.None || wall.Off != current || !Each(current).All(p => active(p).On == false)) { return FirewallOff.No; }
@@ -99,9 +88,9 @@ public static class WindowsPcState
     private static IEnumerable<FirewallProfiles> Each(FirewallProfiles of) => new[] { FirewallProfiles.Domain, FirewallProfiles.Private, FirewallProfiles.Public }.Where(p => (of & p) != 0);
 
     /// <summary>
-    /// What Windows Firewall stops the sharing program sending, by a rule made on this PC: an enabled outbound block for that program, or
-    /// for every program, on every network this PC is on, to any address and port. A narrower rule, such as the home network's, is not
-    /// named, as sharing may still work beside it.
+    /// A rule made on this PC that stops the sharing program: an enabled outbound block for that program, or for every program, on every
+    /// network this PC is on, to any address and port. A narrower rule, such as the home network's, is not named, as sharing may still work
+    /// beside it.
     /// </summary>
     internal static FirewallBlock BlockedOf(FirewallState? wall, Func<FirewallProfiles, ActiveProfile> active, Func<IEnumerable<FirewallRule>> rules, string program, string service)
     {
@@ -128,10 +117,7 @@ public static class WindowsPcState
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or ArgumentException) { return false; }
     }
 
-    /// <summary>
-    /// What is really in force for a kind of network. Asking Windows' management interface takes a moment, so only once there is something
-    /// to confirm.
-    /// </summary>
+    /// <summary>Asking Windows' management interface takes a moment, so only once there is something to confirm.</summary>
     internal static ActiveProfile Active(FirewallProfiles kind)
     {
         try
@@ -163,10 +149,9 @@ public static class WindowsPcState
 
     /// <summary>
     /// The rules that block something going out, kept for five minutes: there can be a thousand rules, and reading them takes half a
-    /// second.
+    /// second. What could not be read is not kept.
     /// </summary>
-    /// <param name="again">Reads them now, whatever is kept.</param>
-    /// <returns>The rules, and whether they are ones read before. What could not be read is not kept: the next look tries again.</returns>
+    /// <returns>The rules, and whether they are ones read before.</returns>
     private static (IReadOnlyList<FirewallRule> Rules, bool Kept) RulesForNow(bool again)
     {
         lock (RulesGate)
@@ -180,7 +165,7 @@ public static class WindowsPcState
         }
     }
 
-    /// <summary>The rules made on this PC that block something going out; the others are not read whole.</summary>
+    /// <summary>The rules that block something going out; the others are not read whole.</summary>
     /// <param name="all">Every rule, for a test that they can be read.</param>
     internal static IEnumerable<FirewallRule> Rules(bool all = false)
     {
@@ -200,7 +185,7 @@ public static class WindowsPcState
         finally { _ = Marshal.ReleaseComObject(policy); }
     }
 
-    /// <summary>One of Windows' rules (INetFwRule3).</summary>
+    /// <summary>From an INetFwRule3.</summary>
     internal static FirewallRule RuleOf(dynamic rule)
     {
         bool some = rule.Interfaces is not null || !string.IsNullOrEmpty((string?)rule.LocalAppPackageId) || !string.IsNullOrEmpty((string?)rule.LocalUserAuthorizedList) || !string.IsNullOrEmpty((string?)rule.LocalUserOwner);
@@ -245,15 +230,13 @@ public static class WindowsPcState
         }
     }
 
-    /// <summary>
-    /// Whether one of these registered firewalls (its state, 0 for on, and what opens its settings) is on and is not Windows' own.
-    /// </summary>
+    /// <param name="firewalls">The state, 0 for on, and what opens the settings.</param>
     internal static bool IsAnother(IEnumerable<(int State, string? Path)> firewalls) =>
         firewalls.Any(f => f.State == 0 && !string.IsNullOrWhiteSpace(f.Path) && !f.Path.TrimEnd().EndsWith("firewall.cpl", StringComparison.OrdinalIgnoreCase));
 
     // ---- offline ----
 
-    /// <summary>Whether Windows has a way to an address.</summary>
+    /// <summary>To an address.</summary>
     internal enum Way
     {
         NotKnown,
@@ -263,11 +246,10 @@ public static class WindowsPcState
 
     /// <summary>
     /// Offline is said only when there is no way out over IPv4 and none over IPv6, and Windows says there is no connection, or a local one
-    /// only. "No internet" from Windows alone is not enough: that is told by reaching a Microsoft server, which a web filter can stop. A
-    /// virtual adapter leads nowhere by itself, but it hides that the PC is offline where Windows looks for a proxy; a VPN that keeps its
-    /// way out while the network under it is gone always does. A PC that goes through a proxy may have no way out of its own and be online:
-    /// nothing is said where one is set, and where Windows looks for one by itself (its usual setting) only when there is no connection at
-    /// all.
+    /// only. "No internet" from Windows alone is not enough: that is told by reaching a Microsoft server, which a web filter can stop. A PC
+    /// that goes through a proxy may have no way out of its own and be online: nothing is said where one is set, and where Windows looks
+    /// for one by itself (its usual setting) only when there is no connection at all. There a virtual adapter, which leads nowhere, hides
+    /// that the PC is offline; a VPN that keeps its way out while the network under it is gone always does.
     /// </summary>
     internal static bool IsOffline(Way v4, Way v6, int connectivity, ProxyUse proxy) =>
         v4 == Way.None && v6 == Way.None && (connectivity == NoConnection || (connectivity == LocalOnly && proxy == ProxyUse.None)) && proxy != ProxyUse.SetOrNotKnown;
@@ -275,7 +257,6 @@ public static class WindowsPcState
     // NL_NETWORK_CONNECTIVITY_LEVEL_HINT (nldef.h); 0 also for a moment as Windows starts
     private const int NotTold = 0, NoConnection = 1, LocalOnly = 2;
 
-    /// <summary>How Windows is set to use a proxy.</summary>
     internal enum ProxyUse
     {
         /// <summary>One is set, for this person or for the PC, or Windows does not say.</summary>
@@ -287,9 +268,7 @@ public static class WindowsPcState
         None,
     }
 
-    /// <summary>
-    /// Reads the settings for this person (WinINet's) and for the PC (WinHTTP's). Only the settings: nothing is looked for on the network.
-    /// </summary>
+    /// <summary>This person's settings (WinINet's) and the PC's (WinHTTP's): nothing is looked for on the network.</summary>
     internal static ProxyUse Proxy()
     {
         NativeMethods.PersonsProxy person = default;
@@ -316,8 +295,6 @@ public static class WindowsPcState
     internal static Way Route(IPAddress to) =>
         Route(to, address => (NativeMethods.GetBestInterfaceEx(address, out uint named), named), Adapters);
 
-    /// <summary>Whether there is a way to an address, by what Windows answers.</summary>
-    /// <param name="to">The address.</param>
     /// <param name="best">Windows' answer for the address, and the adapter it names.</param>
     /// <param name="adapters">This PC's adapters, asked about the address.</param>
     internal static Way Route(IPAddress to, Func<byte[], (int Answer, uint Named)> best, Func<byte[], IReadOnlyCollection<Adapter>> adapters)
@@ -340,7 +317,7 @@ public static class WindowsPcState
     // ERROR_NETWORK_UNREACHABLE, ERROR_HOST_UNREACHABLE, ERROR_NOT_FOUND; ERROR_NOT_SUPPORTED: this PC has no such family
     private static bool IsNoWay(int answer) => answer is 1231 or 1232 or 1168 or 50;
 
-    /// <summary>A network adapter: its state, and Windows' answer when asked for a way to the address over it.</summary>
+    /// <param name="Answer">Windows' answer when asked for a way to the address over this adapter.</param>
     internal readonly record struct Adapter(uint Index, OperationalStatus State, int Answer)
     {
         internal bool HasWay => !IsNoWay(Answer);
@@ -349,7 +326,7 @@ public static class WindowsPcState
     }
 
     /// <summary>
-    /// Windows may still name an adapter that has lost its connection. That is no way out, unless another that may be up has one.
+    /// Windows may still name an adapter that has lost its connection: no way out, unless another that may be up has one.
     /// </summary>
     internal static Way WayBy(uint named, IReadOnlyCollection<Adapter> adapters)
     {

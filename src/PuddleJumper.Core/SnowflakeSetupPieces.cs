@@ -7,17 +7,14 @@ using Sgc.Core;
 
 namespace PuddleJumper.Core;
 
-/// <summary>
-/// What a Snowflake proxy's folder says about who may do what (from tools\Snowflake-Setup.ps1), as security descriptor text.
-/// </summary>
+/// <summary>Who may do what in a Snowflake proxy's folder, as security descriptor text.</summary>
 public static partial class SnowflakeLayoutRights
 {
     private const string ReadRights = "0x1200a9", ChangeRights = "0x1301bf";
 
     /// <summary>
-    /// Security descriptor for the proxy's folder. Administrators and SYSTEM get full control; the service and the user who set up sharing
-    /// (<paramref name="userSid"/>) can only read. It is protected, so nothing is inherited. With no such account (null: a set-up by the
-    /// setup program that found no person to name), nobody else is named, and no group ever is.
+    /// The service and the one account named can only read, and nothing is inherited from above. No group is ever named, and nobody at all
+    /// when <paramref name="userSid"/> is null.
     /// </summary>
     public static string RootSddl(string serviceSid, string? userSid)
     {
@@ -25,9 +22,7 @@ public static partial class SnowflakeLayoutRights
         return $"O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;{ReadRights};;;{serviceSid}){Reader("OICI", userSid)}";
     }
 
-    /// <summary>
-    /// The one person's account that a folder's permissions name (<see cref="RootSddl"/>), or null when they name none or several.
-    /// </summary>
+    /// <summary>The one person's account that a folder's permissions name, or null when they name none or several.</summary>
     public static string? ReaderIn(byte[] descriptor)
     {
         RawAcl? rules = new RawSecurityDescriptor(descriptor, 0).DiscretionaryAcl;
@@ -36,12 +31,10 @@ public static partial class SnowflakeLayoutRights
         return people is [string one] ? one : null;
     }
 
-    /// <summary>The one person's read rule, or nothing when there is no such person.</summary>
     private static string Reader(string flags, string? userSid) => userSid is null ? string.Empty : $"(A;{flags};{ReadRights};;;{ServiceSddl.Trustee(userSid)})";
 
     /// <summary>
-    /// The permissions a file in the proxy's folder has from it (<see cref="RootSddl"/>), for a file that was there before the folder's
-    /// were changed.
+    /// What a file has from the folder (<see cref="RootSddl"/>), for one that was there before the folder's permissions were changed.
     /// </summary>
     public static string RootFileDacl(string serviceSid, string? userSid)
     {
@@ -50,11 +43,10 @@ public static partial class SnowflakeLayoutRights
     }
 
     /// <summary>
-    /// SDDL for the data folder. The service writes its totals and log there, and the user who set up sharing (<paramref name="userSid"/>)
-    /// may read them for the support record. The folder's owner may only read its permissions. No other account may read it: a reader can
-    /// hold a file open so the service cannot read its totals or write its log. The service may set permissions on the files inside, not on
-    /// the folder, so it can give each new crash record its own list. Windows refuses that when new files inherit the owner's limit and the
-    /// service has no such right from the folder.
+    /// The service writes its totals and log here, and the one account named may read them for the support record. No other account may
+    /// read it: a reader can hold a file open so the service cannot read its totals or write its log. The folder's owner may only read its
+    /// permissions. The service may set permissions on the files inside, not on the folder, so that it can give each new crash record its
+    /// own; Windows refuses that when new files inherit the owner's limit and the service has no such right from the folder.
     /// </summary>
     public static string DataSddl(string serviceSid, string? userSid)
     {
@@ -63,8 +55,7 @@ public static partial class SnowflakeLayoutRights
     }
 
     /// <summary>
-    /// The permissions a file in the data folder has from it (<see cref="DataSddl"/>), for a file that was there before the folder's were
-    /// changed.
+    /// What a file has from the folder (<see cref="DataSddl"/>), for one that was there before the folder's permissions were changed.
     /// </summary>
     public static string DataFileDacl(string serviceSid, string? userSid)
     {
@@ -73,8 +64,8 @@ public static partial class SnowflakeLayoutRights
     }
 
     /// <summary>
-    /// SDDL for the key with the numbers every account may see (<see cref="SharedNumbers"/>). Every account can read it; the service can
-    /// also set values in it, but not delete it, change its rights or make keys. Nothing is inherited from the service's key.
+    /// For the key with <see cref="SharedNumbers"/>. Every account can read it; the service can also set values in it, but not delete it,
+    /// change its rights or make keys. Nothing is inherited from the service's key.
     /// </summary>
     public static string NumbersKeySddl(string serviceSid)
     {
@@ -92,22 +83,19 @@ public static partial class SnowflakeLayoutRights
     private static partial Regex ServiceSid();
 }
 
-/// <summary>Picks the port a new proxy's status page listens on (127.0.0.1 only).</summary>
+/// <summary>The port of a new proxy's status page, on 127.0.0.1 only.</summary>
 public static class SnowflakePorts
 {
-    /// <summary>The lowest and highest port picked: above the well-known ports and below Windows' outgoing range (49152 and up).</summary>
+    /// <summary>Above the well-known ports and below Windows' outgoing range (49152 and up).</summary>
     public const int Lowest = 10000, Highest = 40000;
 
-    /// <summary>Ports tor's usual setups use: never picked, so a proxy never takes one a relay or a browser expects.</summary>
+    /// <summary>What tor's usual setups use: a proxy never takes one that a relay or a browser expects.</summary>
     public static readonly IReadOnlyList<int> TorPorts = [9001, 9030, 9040, 9050, 9051, 9150, 9151];
 
-    /// <summary>
-    /// Picks a port from 10000 to 40000 that nothing listens on and Windows has not reserved: random ones first, then every port once from
-    /// a random start.
-    /// </summary>
+    /// <summary>Tries random ports first, then every port once from a random start.</summary>
     /// <param name="taken">Ports in use, or set to be used by a tor relay or another proxy.</param>
     /// <param name="excluded">Port ranges Windows reserves (Hyper-V, WinNAT), inclusive.</param>
-    /// <param name="random">Returns a number from 0 up to but not including its argument. Defaults to a cryptographic source.</param>
+    /// <param name="random">Gives a number below its argument. By default from a cryptographic source.</param>
     /// <exception cref="InvalidOperationException">No port in the range is free.</exception>
     public static int Pick(IEnumerable<int> taken, IEnumerable<(int From, int To)> excluded, Func<int, int>? random = null)
     {

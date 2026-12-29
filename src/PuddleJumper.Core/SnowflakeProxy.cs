@@ -10,25 +10,22 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// Finds the local Snowflake proxy and asks it how it is. The proxy's settings are in a folder only administrators can change; this reads
-/// them without following a link, takes the metrics port from them, and reads the proxy's page on 127.0.0.1 only. A failure gives no
-/// reading instead of an exception.
+/// Finds the local Snowflake proxy and asks it how it is, on 127.0.0.1 only. Its settings are in a folder only administrators can change,
+/// and are read without following a link. A failure gives no reading instead of an exception.
 /// </summary>
 public static class SnowflakeProxy
 {
-    /// <summary>The Windows service's name.</summary>
     public const string ServiceName = "SgcSnowflake";
 
-    /// <summary>The most a speed limit may be set to, in megabits a second.</summary>
     public const int MaxMbit = 10000;
 
-    /// <summary>The name of the speed limit for a service: each service its own, so a test never touches the real one's.</summary>
+    /// <summary>Each service has its own, so a test never touches the real one's.</summary>
     public static string SpeedLimitName(string service) => "SgcLabs-" + service;
 
     /// <summary>
-    /// The number an earlier version's Windows speed limit still holds sharing to, in whole megabits a second; 0 when there is none, when
-    /// the name is another program's, and on Windows Home, which never applies one. Throws what
-    /// <see cref="WindowsSpeedLimits.IsLookupFailure"/> knows when Windows does not say.
+    /// What an earlier version's Windows speed limit still holds sharing to; 0 when there is none, when the name is another program's, and
+    /// on Windows Home, which never applies one. Throws what <see cref="WindowsSpeedLimits.IsLookupFailure"/> knows when Windows does not
+    /// say.
     /// </summary>
     public static int OldSpeedMbit(ISpeedLimits limits, bool home)
     {
@@ -37,29 +34,25 @@ public static class SnowflakeProxy
         return old.Counts(old.Find());
     }
 
-    /// <summary>
-    /// The speed limit in force when the program holds one and Windows may still hold an old one: the lower, where 0 is none.
-    /// </summary>
+    /// <summary>The lower of the program's own limit and an old one that Windows may still hold, where 0 is none.</summary>
     public static int SpeedInForce(int programMbit, int oldMbit) => OldSpeedLimit.Lower(programMbit, oldMbit);
 
-    /// <summary>
-    /// The firewall rule name that keeps a service's program off the home network. Each service has its own, like the speed limit.
-    /// </summary>
+    /// <summary>The firewall rule that keeps the program off the home network. Each service has its own.</summary>
     public static string HomeNetworkBlockName(string service) => "SgcLabs-" + service + "-HomeNetwork";
 
     /// <summary>
-    /// Addresses the sharing program may never send to, in Windows Firewall syntax. LocalSubnet covers this PC's subnets; it misses other
-    /// home subnets and the rest of a network where Windows got a single address, and has a public IPv6 home subnet only when Windows is
-    /// told it is on-link. The list adds 0.0.0.0/8, private IPv4 (RFC 1918), link-local, shared address space (RFC 6598, used by some
-    /// VPNs), multicast, broadcast, and IPv6 unique local, site-local, link-local, multicast and local-use NAT64 (RFC 8215). The people
-    /// served use public addresses, so none is lost.
+    /// Where the sharing program may never send to, in Windows Firewall's words. LocalSubnet misses other home subnets, the rest of a
+    /// network where Windows got a single address, and a public IPv6 home subnet that Windows was not told is on-link. So the list adds
+    /// 0.0.0.0/8, private IPv4 (RFC 1918), link-local, shared address space (RFC 6598, used by some VPNs), multicast, broadcast, and IPv6
+    /// unique local, site-local, link-local, multicast and local-use NAT64 (RFC 8215). The people served use public addresses, so none is
+    /// lost.
     /// </summary>
     public const string HomeNetworkAddresses = "LocalSubnet,0.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10,224.0.0.0/4,255.255.255.255,fc00::/7,fec0::/10,fe80::/10,ff00::/8,64:ff9b:1::/48";
 
-    /// <summary>The most a settings file or a metrics page may be before it is refused.</summary>
+    /// <summary>Anything larger is refused.</summary>
     internal const int MaxConfBytes = 4096, MaxPageBytes = 1 << 20;
 
-    /// <summary>A client for one fetch, so a pooled connection is never reused for a fetch that expects a different process.</summary>
+    /// <summary>One client for each fetch, so a pooled connection is never used for a fetch that expects a different process.</summary>
     private static HttpClient ClientFor(int processId) => new(new SocketsHttpHandler
     {
         UseProxy = false,                 // the page is on this PC: never through a proxy server
@@ -67,38 +60,34 @@ public static class SnowflakeProxy
         UseCookies = false,
         ConnectTimeout = TimeSpan.FromSeconds(2),
         ConnectCallback = (context, cancel) => ConnectToOwnAsync(context, processId, cancel),
-        // each fetch its own connection, checked as it is made: never one kept from an earlier fetch
         PooledConnectionLifetime = TimeSpan.Zero,
     })
     {
         Timeout = TimeSpan.FromSeconds(4),
     };
 
-    /// <summary>The settings file: %ProgramData%\SGC Labs\Snowflake\snowflake.conf, with ProgramData from Windows' records.</summary>
     public static string ConfPath => Path.Join(RootPath, "snowflake.conf");
 
-    /// <summary>The proxy's folder: %ProgramData%\SGC Labs\Snowflake, with ProgramData from Windows' records.</summary>
+    /// <summary>%ProgramData%\SGC Labs\Snowflake, with ProgramData from Windows' records, not from the environment.</summary>
     public static string RootPath => Path.Join(MachineFolders.Get(MachineFolder.ProgramData), "SGC Labs", "Snowflake");
 
     /// <summary>
-    /// The status page's key: the proxy makes a new one each time it starts and saves it in its data folder, which only administrators, the
-    /// system, the service and the account that set sharing up can read. The page answers only a request that carries it.
+    /// The status page answers only a request that carries this key. The proxy makes a new one at each start, in its data folder, which
+    /// only administrators, the system, the service and the account that set sharing up can read.
     /// </summary>
     public static string StatusKeyPath => StatusKeyIn(RootPath);
 
-    /// <summary>
-    /// Where the proxy whose folder is <paramref name="root"/> (the folder of its snowflake.conf) saves its status page's key.
-    /// </summary>
+    /// <param name="root">The folder of the proxy's snowflake.conf.</param>
     public static string StatusKeyIn(string root) => Path.Join(root, "data", StatusKeyName);
 
     internal const string StatusKeyName = "status.key";
 
-    /// <summary>A key's length: 32 random bytes written as lower-case hex.</summary>
+    /// <summary>32 random bytes as lower-case hex.</summary>
     internal const int StatusKeyLength = 64;
 
     /// <summary>
-    /// The key in the file at <paramref name="path"/>, or null when it is missing, cannot be read (another account set sharing up), or is
-    /// not exactly <see cref="StatusKeyLength"/> lower-case hex characters.
+    /// Null when it is missing, cannot be read (another account set sharing up), or is not exactly <see cref="StatusKeyLength"/> lower-case
+    /// hex characters.
     /// </summary>
     internal static string? ReadStatusKey(string path)
     {
@@ -117,8 +106,8 @@ public static class SnowflakeProxy
     }
 
     /// <summary>
-    /// The metrics port named in a settings file (1024 to 65535), or null. It is read as strictly as the proxy reads it: key at the start
-    /// of a line, plain digits only, and the key given once.
+    /// Null when there is no port from 1024 to 65535. As strict as the proxy: the key at the start of a line and only once, plain digits
+    /// only.
     /// </summary>
     public static int? ReadMetricsPort(string? confText)
     {
@@ -136,7 +125,7 @@ public static class SnowflakeProxy
         }
         return found;
     }
-    /// <summary>The port in the installed settings file, or null when there is none or it cannot be read safely.</summary>
+    /// <summary>Null when there is no settings file or it cannot be read safely.</summary>
     public static int? ReadInstalledPort()
     {
         try
@@ -151,12 +140,11 @@ public static class SnowflakeProxy
     }
 
     /// <summary>
-    /// Whether Windows denies this account a read of the installed settings file, as when another Windows account set up sharing. A missing
-    /// file or any other failure is not a refusal.
+    /// Whether Windows denies this account a read of the settings file, as when another Windows account set up sharing. A missing file or
+    /// any other failure is not a refusal.
     /// </summary>
     public static bool SettingsRefused() => SettingsRefused(ConfPath);
 
-    /// <summary>Whether Windows refuses this account a read of the file at <paramref name="path"/> (ERROR_ACCESS_DENIED, 5).</summary>
     internal static bool SettingsRefused(string path)
     {
         try
@@ -175,8 +163,7 @@ public static class SnowflakeProxy
     }
 
     /// <summary>
-    /// Whether the installed settings file is gone from a folder that is there, or is read and is no settings file. False when it cannot be
-    /// told.
+    /// Whether the settings file is gone from a folder that is there, or is no settings file. False when it cannot be told.
     /// </summary>
     public static bool SettingsDamaged() => SettingsDamaged(RootPath);
 
@@ -200,19 +187,19 @@ public static class SnowflakeProxy
     }
 
     /// <summary>
-    /// Fetches the proxy's reading from 127.0.0.1:<paramref name="port"/>. Null if nothing answers, the page is not the proxy's, or a
-    /// process other than <paramref name="processId"/> (the service) took the connection. The page's key (<see cref="StatusKeyPath"/>) goes
-    /// in the Authorization header, never in the address, and only once the service's process is known to have taken the connection.
+    /// Null if nothing answers, the page is not the proxy's, or a process other than <paramref name="processId"/> (the service) took the
+    /// connection. The page's key goes in the Authorization header, never in the address, and only once the service's process is known to
+    /// have taken the connection.
     /// </summary>
     public static Task<SnowflakeReading?> FetchAsync(int port, int processId, CancellationToken cancel = default) => FetchAsync(port, processId, StatusKeyPath, FetchLimit, cancel);
 
-    /// <summary>The longest the whole fetch, headers and body, may take.</summary>
+    /// <summary>For the whole fetch, headers and body.</summary>
     internal static readonly TimeSpan FetchLimit = TimeSpan.FromSeconds(4);
 
     internal static async Task<SnowflakeReading?> FetchAsync(int port, int processId, string keyPath, TimeSpan limit, CancellationToken cancel)
     {
         if (port is < 1024 or > 65535 || processId <= 0) { return null; }
-        // read for each fetch: the service makes a new key each time it starts
+        // the service makes a new key each time it starts
         string? key = await Task.Run(() => ReadStatusKey(keyPath), CancellationToken.None).ConfigureAwait(false);
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         timeout.CancelAfter(limit);   // HttpClient's own timeout ends at the headers; this one covers the body too
@@ -244,9 +231,8 @@ public static class SnowflakeProxy
     }
 
     /// <summary>
-    /// Connects to 127.0.0.1 and asks Windows which process took the connection before sending anything. Any process but
-    /// <paramref name="expected"/> is refused, so a program listening beside the proxy, or one that took its port while it was stopped, is
-    /// never read as the proxy.
+    /// Asks Windows which process took the connection before anything is sent. Any but <paramref name="expected"/> is refused, so a program
+    /// that listens beside the proxy, or took its port while it was stopped, is never read as the proxy.
     /// </summary>
     private static async ValueTask<Stream> ConnectToOwnAsync(SocketsHttpConnectionContext context, int expected, CancellationToken cancel)
     {
@@ -279,15 +265,15 @@ public static class SnowflakeProxy
     }
 
     /// <summary>
-    /// Reads the proxy using the installed settings, or returns null. The port must belong to the service
-    /// (<see cref="ProxyListeners.Problem"/>), and the service's process must take the connection.
+    /// The port must belong to the service (<see cref="ProxyListeners.Problem"/>), and the service's process must take the connection; else
+    /// null.
     /// </summary>
     public static async Task<SnowflakeReading?> ReadAsync(CancellationToken cancel = default) =>
         await Task.Run(OwnPort, CancellationToken.None).ConfigureAwait(false) is { } own   // file and Windows work off the UI thread
             ? WithStop(await FetchAsync(own.Port, own.ProcessId, cancel).ConfigureAwait(false), StopFound.Read)
             : null;
 
-    /// <summary>A reading of stopped sharing, with what the stop's file says; any other reading as it is, the file not read.</summary>
+    /// <summary>Adds what the stop's file says to a reading of stopped sharing. For any other the file is not read.</summary>
     internal static SnowflakeReading? WithStop(SnowflakeReading? reading, Func<StopFound?> read)
     {
         ArgumentNullException.ThrowIfNull(read);
@@ -298,8 +284,7 @@ public static class SnowflakeProxy
         ReadInstalledPort() is { } port && ServicesProcess(port, new WindowsServiceQuery().Status, ProxyListeners.Read) is { } pid ? (port, pid) : null;
 
     /// <summary>
-    /// The service's process when it is what takes connections to <paramref name="port"/> on 127.0.0.1, else null. Windows not saying
-    /// counts as no.
+    /// The service's process when it is what takes connections to the port on 127.0.0.1, else null. Windows not saying counts as no.
     /// </summary>
     internal static int? ServicesProcess(int port, Func<string, ServiceStatus?> status, Func<IReadOnlyList<TcpListenerEntry>> listeners)
     {

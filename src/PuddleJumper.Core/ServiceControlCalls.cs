@@ -5,17 +5,13 @@ using Microsoft.Win32.SafeHandles;
 
 namespace PuddleJumper.Core;
 
-/// <summary>What the person's own button asks the service to do.</summary>
 internal enum ServiceRequest
 {
     Start,
     Pause,
     Continue,
 
-    /// <summary>
-    /// Start, with the one argument the sharing program takes: it comes up stopped and keeps that (the person's Stop sharing while it was
-    /// not running).
-    /// </summary>
+    /// <summary>Start, with the one argument the sharing program takes: it comes up stopped and keeps that.</summary>
     StartStopped,
 }
 
@@ -25,9 +21,8 @@ internal enum ServiceRequest
 internal sealed record UnknownServiceError(ServiceRequest? Tried, int Error, DateTime At);
 
 /// <summary>
-/// Starts, pauses and continues a Windows service by calling the service manager directly, so failures come back as Windows error numbers.
-/// Each call opens the service with only the right it needs (<c>SERVICE_START</c> or <c>SERVICE_PAUSE_CONTINUE</c>), which the service's
-/// permissions grant to the user's account.
+/// Starts, pauses and continues a service through the service manager, so failures come back as Windows error numbers. Each call opens the
+/// service with only the right it needs.
 /// </summary>
 internal static class ServiceControlCalls
 {
@@ -38,16 +33,10 @@ internal static class ServiceControlCalls
     private const int ControlContinue = 3;              // SERVICE_CONTROL_CONTINUE
     private const int StatusBytes = 28;                 // SERVICE_STATUS: seven 32-bit numbers
 
-    /// <summary>
-    /// The start argument of <see cref="ServiceRequest.StartStopped"/>: the sharing program's <c>startStoppedArg</c>
-    /// (snowflake/host/choice.go). It takes no other.
-    /// </summary>
+    /// <summary><c>startStoppedArg</c> in snowflake/host/choice.go.</summary>
     internal const string StartStoppedArgument = "stopped";
 
-    /// <summary>
-    /// Sends the request. Returns 0 if Windows accepted it, else the Windows error number (see
-    /// <see cref="SnowflakeServiceControl.ResultOf"/>).
-    /// </summary>
+    /// <summary>0 if Windows accepted it, else Windows' error number.</summary>
     internal static int Send(string service, ServiceRequest request)
     {
         ArgumentNullException.ThrowIfNull(service);
@@ -67,8 +56,8 @@ internal static class ServiceControlCalls
     }
 
     /// <summary>
-    /// Checks whether this account may start and pause the service, by opening it with those rights and sending nothing. Returns 0 if
-    /// allowed, else the Windows error number (5 means access denied).
+    /// Whether this account may start and pause the service, by opening it with those rights and sending nothing: 0, or Windows' error
+    /// number.
     /// </summary>
     internal static int Rights(string service)
     {

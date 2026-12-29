@@ -5,38 +5,33 @@ using System.Text.RegularExpressions;
 
 namespace PuddleJumper.Core;
 
-/// <summary>The settings of a Snowflake proxy, as snowflake.conf holds them (same keys and ranges the Go host parses).</summary>
+/// <summary>What snowflake.conf holds, with the keys and ranges that the Go host parses.</summary>
 /// <remarks>
-/// <para>Capacity is 0 (no limit) to 200. MetricsPort is the status page port on 127.0.0.1, 1024 to 65535. CapGB is 0 (none) to 999999,
-/// with 1 GB = 1,000,000 KB. CapDay, the day a period starts, is 1 to 28. CapSpread also stops for the day once a thirtieth of the cap is
-/// used (<see cref="DailyShareKB"/>). RateMbit is the speed limit the program itself holds, in megabits a second, 0 (none) to
-/// <see cref="SnowflakeProxy.MaxMbit"/>; written only when there is one, since an earlier program refuses a file with the line.</para>
-/// <para>Enabled false makes the host report "off". GeoIP and GeoIPv6 mean the country files geoip and geoip6 sit beside the conf. TestRun
-/// points broker, relay, STUN and NAT probe at a closed port on 127.0.0.1, so nothing leaves the PC. KeepLogs (on when the conf does not
-/// say) controls data\snowflake.log and data\crash.log. The totals in data\state.json are kept either way.</para>
+/// <para>0 is no limit for Capacity, CapGB (1 GB = 1,000,000 KB) and RateMbit. CapDay is the day a period starts. CapSpread also stops for
+/// the day once a thirtieth of the cap is used (<see cref="DailyShareKB"/>).</para>
+/// <para>With Enabled off the host reports "off". GeoIP and GeoIPv6 mean that the country files geoip and geoip6 are beside the conf.
+/// TestRun points every server at a closed port on 127.0.0.1, so nothing leaves the PC. The totals are kept whatever KeepLogs says.</para>
 /// <para>PauseOnMetered is off when the conf does not say, so older proxies behave as before; new ones get it on
-/// (<see cref="SnowflakeSetup.PauseOnMeteredUnlessSaid"/>). CapSpread and PauseOnMetered are written only when on.</para>
+/// (<see cref="SnowflakeSetup.PauseOnMeteredUnlessSaid"/>).</para>
 /// </remarks>
 public sealed record SnowflakeSettings(int Capacity, int MetricsPort, int CapGB, int CapDay, bool PauseOnBattery, bool Enabled, bool GeoIP = false, bool GeoIPv6 = false, bool TestRun = false, bool KeepLogs = true, bool CapSpread = false, bool PauseOnMetered = false, int RateMbit = 0)
 {
     /// <summary>
-    /// A day's share of a monthly cap of <paramref name="capGB"/> GB: a thirtieth, rounded down, in KB. 1 GB is 1,000,000 KB here
-    /// (decimal). Matches DailyShareKB in snowflake\host\state.go. 0 for no cap.
+    /// A day's share of a monthly cap: a thirtieth, rounded down, as DailyShareKB in snowflake\host\state.go. 0 for no cap.
     /// </summary>
     public static long DailyShareKB(int capGB) => capGB <= 0 ? 0 : capGB * 1_000_000L / 30;
 
-    /// <summary>The settings for a new proxy (10 at once, no cap, switched on); the port is chosen at setup.</summary>
+    /// <summary>For a new proxy; the port is chosen at setup.</summary>
     public static SnowflakeSettings Default(int metricsPort) => new(10, metricsPort, 0, 1, false, true);
 }
 
 /// <summary>
-/// Writes and reads snowflake.conf as strictly as the host does (see <c>ParseConfig</c> in snowflake/host/config.go), so nothing else can
-/// reach the file: ASCII, at most 4 KB, one Key=Value per line, known keys once each, numbers in range with no sign or leading zero, test
-/// endpoints only for a test proxy.
+/// Writes and reads snowflake.conf as strictly as the host does (<c>ParseConfig</c> in snowflake/host/config.go), so nothing else can reach
+/// the file: ASCII, at most 4 KB, one Key=Value a line, known keys once each, numbers in range with no sign or leading zero, test endpoints
+/// only for a test proxy.
 /// </summary>
 public static partial class SnowflakeConf
 {
-    /// <summary>The most bytes a conf may have.</summary>
     public const int MaxBytes = 4096;
 
     private static readonly (string Key, int Low, int High)[] Ranges =
@@ -46,7 +41,7 @@ public static partial class SnowflakeConf
 
     private const string RateKey = "RateMbit";
 
-    /// <summary>The keys <see cref="Write"/> puts in only when there is something to say.</summary>
+    /// <summary>The keys that <see cref="Write"/> puts in only when there is something to say.</summary>
     private static readonly string[] SometimesWritten = ["CapSpread", "PauseOnMetered", RateKey, "GeoIP", "GeoIPv6", "KeepLogs", "TestRun"];
 
     private static readonly (string Key, string Value)[] TestEndpoints =
@@ -54,7 +49,6 @@ public static partial class SnowflakeConf
         ("Broker", "http://127.0.0.1:9/"), ("Relay", "ws://127.0.0.1:9/"), ("Stun", "stun:127.0.0.1:9"), ("NatProbe", "http://127.0.0.1:9/"),
     ];
 
-    /// <summary>The conf text for settings, CRLF lines.</summary>
     /// <exception cref="ArgumentException">A value is out of its range.</exception>
     public static string Write(SnowflakeSettings s)
     {
@@ -69,7 +63,7 @@ public static partial class SnowflakeConf
             text.Append(key).Append('=').Append(values[i]).Append("\r\n");
         }
         if (s.CapSpread) { text.Append("CapSpread=1\r\n"); }   // only when on, as the proxy's own Format writes it
-        // the same: a conf from before the setting is the file it always was
+        // the same: a conf from before the setting stays the file it was
         if (s.PauseOnMetered) { text.Append("PauseOnMetered=1\r\n"); }
         if (s.RateMbit is < 0 or > SnowflakeProxy.MaxMbit) { throw new ArgumentException($"{RateKey}: {s.RateMbit} is not a whole number from 0 to {SnowflakeProxy.MaxMbit}."); }
         // the same: an earlier program refuses the line
@@ -85,7 +79,7 @@ public static partial class SnowflakeConf
         return text.ToString();
     }
 
-    /// <summary>The settings in a conf, or false (with a reason) when it is not one <see cref="Write"/> could have made.</summary>
+    /// <summary>False, with a reason, for a text that <see cref="Write"/> could not have made.</summary>
     public static bool TryParse(string? text, out SnowflakeSettings? settings, out string why)
     {
         settings = null;
@@ -136,21 +130,19 @@ public static partial class SnowflakeConf
         return true;
     }
 
-    /// <summary>What can still be read of a settings file that is not one, for <see cref="Salvage"/>.</summary>
-    /// <param name="Settings">Every setting whose line is whole and in range; the starting one for any other. Its port is the lowest one
-    /// when <paramref name="PortKnown"/> is false.</param>
-    /// <param name="LimitKnown">Whether the monthly data limit, its day and its spreading, and the speed limit, are what the person set.
-    /// False when any of them may be lost.</param>
-    /// <param name="PortKnown">Whether the status page's port could be read.</param>
+    /// <summary>What can still be read of a damaged settings file (<see cref="Salvage"/>).</summary>
+    /// <param name="Settings">The starting value for any setting whose line is not whole and in range; the lowest port when
+    /// <paramref name="PortKnown"/> is false.</param>
+    /// <param name="LimitKnown">False when the monthly data limit, its day, its spreading or the speed limit may be lost.</param>
     public sealed record Salvaged(SnowflakeSettings Settings, bool LimitKnown, bool PortKnown);
 
     /// <summary>
-    /// Reads each line of a damaged settings file by itself. A line that was cut short (the last one, with no line end), is out of range or
-    /// is given twice with two values is not read. A line that is only written when its setting is on counts as "off" only where nothing
-    /// else is damaged; a name that is not one of ours is damage too, as it may be such a line with a letter wrong. A test proxy stays one:
-    /// it must never contact the real servers.
+    /// Reads each line of a damaged settings file by itself. A line that was cut short (the last one, with no line end), is out of range,
+    /// or is given twice with two values is not read. A line that is written only when its setting is on counts as "off" only where nothing
+    /// else is damaged; an unknown name is damage too, as it may be such a line with a letter wrong. A test proxy stays one: it must never
+    /// contact the real servers.
     /// </summary>
-    /// <param name="text">The file's text, or null when there is no file.</param>
+    /// <param name="text">Null when there is no file.</param>
     public static Salvaged Salvage(string? text)
     {
         SnowflakeSettings start = SnowflakeSetup.StartingSettings;
@@ -206,7 +198,7 @@ public static partial class SnowflakeConf
             PortKnown: port is not null);
     }
 
-    /// <summary>The whole number a value is, or null when it is not one (a sign, a leading zero) or is out of its range.</summary>
+    /// <summary>Null for a sign, a leading zero, or a number out of range.</summary>
     private static int? InRange(string value, int low, int high) =>
         Number().IsMatch(value) && int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int n) && n >= low && n <= high ? n : null;
 

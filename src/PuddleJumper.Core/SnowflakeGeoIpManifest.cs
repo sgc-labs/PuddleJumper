@@ -6,27 +6,21 @@ using System.Text.RegularExpressions;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// The SHA256SUMS manifest for the two bundled country lists in <c>assets\geoip</c>, in sha256sum format (64 lowercase hex digits, two
-/// spaces, file name). It must list exactly those two files. It is embedded at build time when the file is in the repository, and
-/// <see cref="SnowflakeOperations.BundledGeoIpPin"/> is read from it. Without it there is no pin and the bundled lists are not used.
-/// tools\GeoIpExtract writes it with <see cref="Write"/>, so the format is defined only here.
+/// The SHA256SUMS manifest of the two bundled country lists, in sha256sum format. It is embedded at build time when <c>assets\geoip</c> has
+/// one. Without it there is no pin and the bundled lists are not used. tools\GeoIpExtract writes it with <see cref="Write"/>, so the format
+/// is defined only here.
 /// </summary>
 public static partial class GeoIpManifest
 {
-    /// <summary>The manifest's name in the repository folder <c>assets\geoip</c>.</summary>
     public const string FileName = "SHA256SUMS";
 
-    /// <summary>The name the manifest is embedded under in this assembly.</summary>
     public const string ResourceName = "Sgc.geoip.SHA256SUMS";
 
     private static readonly Lazy<GeoIpPin?> Built = new(() => FromResource(typeof(GeoIpManifest).Assembly));
 
-    /// <summary>
-    /// The pair this build was made with, or null when it carries none (no manifest was embedded, or it is not one this code accepts).
-    /// </summary>
+    /// <summary>Null when this build carries no manifest, or one this code does not accept.</summary>
     public static GeoIpPin? Bundled => Built.Value;
 
-    /// <summary>The manifest for these two lists, as it is written to the file (LF line ends, a final one).</summary>
     /// <exception cref="ArgumentException">Either is not 64 lowercase hex digits.</exception>
     public static string Write(string v4Sha256, string v6Sha256)
     {
@@ -34,7 +28,7 @@ public static partial class GeoIpManifest
         return $"{v4Sha256}  {GeoIpLists.V4Name}\n{v6Sha256}  {GeoIpLists.V6Name}\n";
     }
 
-    /// <summary>The pin a manifest's text says, or null when the text is anything else than exactly the two lines.</summary>
+    /// <summary>Null when the text is anything else than exactly the two lines.</summary>
     public static GeoIpPin? Parse(string? text)
     {
         if (string.IsNullOrEmpty(text) || text.Length > 1024) { return null; }
@@ -53,8 +47,7 @@ public static partial class GeoIpManifest
         return lines == 2 && four is not null && six is not null ? new GeoIpPin(four, six) : null;
     }
 
-    /// <summary>The pin in the manifest embedded in an assembly, or null when it has none or it is not valid.</summary>
-    /// <param name="assembly">The assembly that may carry the manifest.</param>
+    /// <summary>Null when the assembly has no manifest, or it is not valid.</summary>
     public static GeoIpPin? FromResource(Assembly assembly)
     {
         ArgumentNullException.ThrowIfNull(assembly);

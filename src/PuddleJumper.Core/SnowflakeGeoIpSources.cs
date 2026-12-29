@@ -3,38 +3,33 @@
 
 namespace PuddleJumper.Core;
 
-/// <summary>The country lists in the proxy's folder, so setup and the update can be tested without touching ProgramData.</summary>
+/// <summary>The country lists in the proxy's folder.</summary>
 public interface IProxyLists
 {
-    /// <summary>The whole file (at most 64 MB), or null when there is none.</summary>
+    /// <summary>At most 64 MB; null when there is none.</summary>
     byte[]? Read(string root, string name);
 
-    /// <summary>The first bytes of the file (at most <paramref name="count"/>), or null when there is none.</summary>
+    /// <summary>Null when there is none.</summary>
     byte[]? ReadHead(string root, string name, int count);
 
-    /// <summary>Makes the file with the folder's permissions, or replaces the whole content of the one that is there.</summary>
+    /// <summary>With the folder's permissions.</summary>
     void Write(string root, string name, byte[] bytes);
 
-    /// <summary>Deletes the file; nothing happens when there is none.</summary>
+    /// <summary>Nothing happens when there is none.</summary>
     void Delete(string root, string name);
 }
 
-/// <summary>Files read from where only administrators can change them, for the sources of country lists.</summary>
+/// <summary>Reads only what administrators alone can change.</summary>
 public interface IGeoIpFileReader
 {
-    /// <summary>The file's bytes (at most 64 MB), or null when there is no such file.</summary>
+    /// <summary>At most 64 MB; null when there is no such file.</summary>
     /// <exception cref="UnsafePathException">The file, or a folder above it, can be changed by others, or is a link.</exception>
-    /// <exception cref="IOException">The file cannot be read.</exception>
     byte[]? Read(string path);
 }
 
-/// <summary>
-/// Reads the lists shipped with the app (<c>snowflake\geoip</c> and <c>geoip6</c>), but only if they match the pair this build pins. With
-/// no pin it returns nothing.
-/// </summary>
+/// <summary>The lists that came with the app, only if they match the pair this build pins. With no pin it returns nothing.</summary>
 public sealed class PinnedGeoIpSource(IGeoIpFileReader reader, string v4Path, string v6Path, GeoIpPin? pin) : IGeoIpSource
 {
-    /// <inheritdoc />
     public Task<GeoIpFiles?> FetchAsync(CancellationToken cancel)
     {
         if (pin is null) { return Task.FromResult<GeoIpFiles?>(null); }
@@ -47,12 +42,11 @@ public sealed class PinnedGeoIpSource(IGeoIpFileReader reader, string v4Path, st
 }
 
 /// <summary>
-/// Reads the lists of a tor relay on this PC: the files its torrc names, or those beside its tor.exe. Files are read only from places that
-/// only administrators can change, and only if the proxy can parse them.
+/// The lists of a tor relay on this PC: the files its torrc names, or those beside its tor.exe. Only from places that only administrators
+/// can change, and only if the proxy can parse them.
 /// </summary>
 public sealed class RelayGeoIpSource(IPcInventory inventory, IGeoIpFileReader reader) : IGeoIpSource
 {
-    /// <inheritdoc />
     public Task<GeoIpFiles?> FetchAsync(CancellationToken cancel)
     {
         foreach (TorService tor in inventory.TorServices())
@@ -65,9 +59,9 @@ public sealed class RelayGeoIpSource(IPcInventory inventory, IGeoIpFileReader re
     }
 
     /// <summary>
-    /// Lists where to look for one of a relay's list files, best first. If the torrc names the file, only that path is returned, and
-    /// nothing when others than administrators can change that torrc. Otherwise it tries beside tor.exe, in a data folder beside it, and in
-    /// the data folder one level up (the Tor Expert Bundle layout).
+    /// Where to look for one of a relay's lists, best first. If the torrc names the file, only that path, and nothing when others than
+    /// administrators can change that torrc. Otherwise beside tor.exe, in a data folder beside it, and in the data folder one level up (the
+    /// Tor Expert Bundle layout).
     /// </summary>
     public static IReadOnlyList<string> Candidates(TorService tor, string name, string option)
     {
@@ -101,17 +95,16 @@ public sealed class RelayGeoIpSource(IPcInventory inventory, IGeoIpFileReader re
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
             {
-                // not usable (a link, or others can change it, or cannot be read): the next place
+                // a link, or others can change it, or it cannot be read: the next place
             }
         }
         return null;
     }
 }
 
-/// <summary>Returns the lists from the first source that has a usable pair. A source with nothing, or with bad files, is skipped.</summary>
+/// <summary>From the first source that has a usable pair. One with nothing, or with bad files, is skipped.</summary>
 public sealed class FirstGeoIpSource(params IGeoIpSource[] sources) : IGeoIpSource
 {
-    /// <inheritdoc />
     public async Task<GeoIpFiles?> FetchAsync(CancellationToken cancel)
     {
         foreach (IGeoIpSource source in sources)
@@ -124,7 +117,7 @@ public sealed class FirstGeoIpSource(params IGeoIpSource[] sources) : IGeoIpSour
             }
             catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException)
             {
-                // the next source (a relay's lists when this PC's services cannot all be read, too)
+                // the next source, also when this PC's services cannot all be read for a relay's lists
             }
         }
         return null;

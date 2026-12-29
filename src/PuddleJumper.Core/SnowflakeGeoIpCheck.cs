@@ -6,15 +6,13 @@ using System.Security;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// What the app (never elevated) shows about the proxy's country lists, as a <see cref="GeoIpReport"/>. A build that carries no pair, a PC
-/// whose files cannot be read, or a folder the app is not installed in (a development build, where others can change the files) mean "no
-/// pair can be had", so there is no button.
+/// What the app, never elevated, shows about the proxy's country lists. A build that carries no pair, a PC whose files cannot be read, or a
+/// folder the app is not installed in (a development build, where others can change the files) mean "no pair can be had", so there is no
+/// button.
 /// </summary>
 public static class GeoIpCheck
 {
-    /// <summary>
-    /// Returns the report for this proxy, or null when its settings or lists could not be read. The app then says it could not check.
-    /// </summary>
+    /// <summary>Null when the settings or lists could not be read: the app then says it could not check.</summary>
     public static async Task<GeoIpReport?> ReadAsync(SnowflakeSettings? settings, IProxyLists lists, IGeoIpSource source, string root, DateTime nowUtc, CancellationToken cancel)
     {
         ArgumentNullException.ThrowIfNull(lists);
@@ -40,9 +38,7 @@ public static class GeoIpCheck
         }
     }
 
-    /// <summary>
-    /// Builds the report for the proxy installed on this PC, using the same source as the helper in <paramref name="appFolder"/>.
-    /// </summary>
+    /// <summary>From the same source as the helper in <paramref name="appFolder"/>.</summary>
     public static Task<GeoIpReport?> ForThisPcAsync(SnowflakeSettings? settings, string appFolder, CancellationToken cancel) =>
         ReadAsync(settings, new ProxyLists(), SnowflakeOperations.GeoIpSource(appFolder, new WindowsPcInventory()), SnowflakeProxy.RootPath, DateTime.UtcNow, cancel);
 

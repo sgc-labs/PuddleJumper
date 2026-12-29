@@ -20,8 +20,7 @@ internal static class ProxyData
     /// Whether a name that a start, or our look at it, depends on holds what the sharing program does not leave there. Sharing is then made
     /// again. It can come back while the program that left it still runs: after a restart, the next update or Start sharing gets through.
     /// </summary>
-    /// <param name="data">The data folder.</param>
-    /// <param name="path">Its path, for what is asked by path: a file with a second name is not opened.</param>
+    /// <param name="path">The data folder's path, for what is asked by path: a file with a second name is not opened.</param>
     internal static bool BlocksAStart(SafeNode data, string path) => SafeFs.ListChildren(data).Any(e => Blocks(data, path, e));
 
     private static bool Blocks(SafeNode data, string path, SafeEntry entry)
