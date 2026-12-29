@@ -6,12 +6,11 @@
         xmlns:app="clr-namespace:PuddleJumper.App"
         Title="Puddle Jumper settings" Width="512" Height="662"
         Style="{DynamicResource Brand.Style.Window}"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanMinimize" shell:TextScale.Grows="True" shell:Placement.Remembers="settings" shell:WindowSnap.Snaps="True"
+        ShowInTaskbar="False" ResizeMode="CanMinimize" shell:TextScale.Grows="True" shell:WindowSnap.Snaps="True"
         FocusManager.FocusedElement="{Binding ElementName=ALimitPeople}">
     <!-- docs\design\puddle-jumper-design.md section 11.2. The choices scroll on a small screen or with big text; messages and
          notices sit outside the scrolling part so they stay visible. A notice is the first thing in the window, so it is seen before
-         anything is touched. Sub-rows are indented by a 44 spacer that grows with the text plus a fixed 12 gap, so they line up with the
-         switch text at every size. Styles are dynamic resources: BrandWindow.Prepare supplies them when a test has no App.xaml. -->
+         anything is touched. Styles are dynamic resources: BrandWindow.Prepare supplies them when a test has no App.xaml. -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -40,283 +39,259 @@
             </ContentControl>
         </Grid>
 
-        <ScrollViewer x:Name="AScroll" Style="{DynamicResource Brand.Style.ScrollViewer}" shell:ScrollAccess.BarOver="True" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-            <!-- the columns of every row (number, unit, "i") are one size in every card, so the boxes line up -->
-            <StackPanel Grid.IsSharedSizeScope="True" Margin="28,0,28,24">
-                <!-- 24 above the heading, or 12 under a notice, which has its own 12 below it -->
+        <ScrollViewer x:Name="AScroll" Style="{DynamicResource Brand.Style.ScrollViewer}" shell:ScrollAccess.BarOver="True" Grid.Row="1"
+                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel Margin="28,0,28,24">
+                <!-- 16 above the first card, 4 of it under a notice, which has its own 12 below it -->
                 <Border x:Name="ATop">
                     <Border.Style>
                         <Style TargetType="Border">
-                            <Setter Property="Height" Value="24" />
+                            <Setter Property="Height" Value="16" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding Visibility, ElementName=AStale}" Value="Visible">
-                                    <Setter Property="Height" Value="12" />
+                                    <Setter Property="Height" Value="4" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding Visibility, ElementName=AReset}" Value="Visible">
-                                    <Setter Property="Height" Value="12" />
+                                    <Setter Property="Height" Value="4" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
                     </Border.Style>
                 </Border>
-                <TextBlock Text="Settings" Style="{DynamicResource Brand.Style.Text.Title}" d:Heading.Level="1" />
-                <TextBlock x:Name="AStandardNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
+                <TextBlock x:Name="AStandardNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="0,0,0,16"
+                           AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
 
-                <TextBlock x:Name="ALimitsTitle" Text="Limits" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,24,0,8" d:Heading.Level="2" />
+                <TextBlock x:Name="ALimitsTitle" Text="Limits" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,0,0,8"
+                           d:Heading.Level="1" />
                 <ContentControl x:Name="ALimitsCard" Style="{DynamicResource Brand.Style.Card}" Padding="0">
-                    <StackPanel>
-                        <Grid Margin="20,4">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="Number" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="Unit" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="Info" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <CheckBox x:Name="ALimitPeople" Style="{DynamicResource Brand.Style.Switch}" Content="Limit people at once" VerticalAlignment="Center" />
-                            <TextBox x:Name="APeople" Grid.Column="1" Style="{DynamicResource Brand.Style.TextBox}" shell:TextScale.Width="76" Margin="12,0,0,0" TextAlignment="Right"
-                                     VerticalAlignment="Center" AutomationProperties.Name="Limit people at once, how many" />
-                            <TextBlock x:Name="APeopleUnit" Grid.Column="2" Text="people" Style="{DynamicResource Brand.Style.Text.Secondary}" shell:TextScale.Width="44" Margin="8,0,4,0" VerticalAlignment="Center" />
-                            <d:InfoGlyphButton x:Name="APeopleInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About limiting people at once" />
-                            <d:FieldProblem x:Name="APeopleError" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,0,0,4" Visibility="Collapsed">
-                                <TextBlock x:Name="APeopleErrorText" Style="{DynamicResource Brand.Style.Text.FieldError}" AutomationProperties.LiveSetting="Assertive" />
+                    <d:CardRows>
+                        <!-- in a row the keyboard goes to the switch first, then to the number it turns on, then to the "i". The clear margin
+                             round the "i" lies in the gap after it, so at 150% text the longest row stays on one line -->
+                        <StackPanel>
+                            <shell:EdgeRow KeyboardNavigation.TabNavigation="Local" Gap="12" Margin="16,8">
+                                <DockPanel HorizontalAlignment="Left" Margin="0,0,-8,0">
+                                    <d:InfoGlyphButton x:Name="APeopleInfo" DockPanel.Dock="Right" Style="{DynamicResource Brand.Style.InfoGlyph.InRow}"
+                                                       AutomationProperties.Name="About limiting people at once" />
+                                    <TextBlock x:Name="APeopleWords" Text="Limit people at once" Style="{DynamicResource Brand.Style.Text.Body}"
+                                               VerticalAlignment="Center" />
+                                </DockPanel>
+                                <TextBox x:Name="APeople" TabIndex="1" Style="{DynamicResource Brand.Style.NumberBox.InRow}"
+                                         AutomationProperties.Name="Limit people at once, how many" />
+                                <TextBlock x:Name="APeopleUnit" Text="people" Style="{DynamicResource Brand.Style.Text.Secondary}"
+                                           shell:TextScale.Width="42" />
+                                <d:Switch x:Name="ALimitPeople" TabIndex="0" Style="{DynamicResource Brand.Style.Switch.AtEnd}"
+                                          AutomationProperties.Name="Limit people at once" />
+                            </shell:EdgeRow>
+                            <d:FieldProblem x:Name="APeopleError" Margin="16,0,16,8" Visibility="Collapsed">
+                                <TextBlock x:Name="APeopleErrorText" Style="{DynamicResource Brand.Style.Text.FieldError}"
+                                           AutomationProperties.LiveSetting="Assertive" />
                             </d:FieldProblem>
-                        </Grid>
-                        <d:UnderSwitch Margin="20,0,20,12">
-                            <TextBlock x:Name="APeopleNote" Text="A change can stop sharing for at least 3 minutes. A higher limit waits until nobody is connected." Style="{DynamicResource Brand.Style.Text.Secondary}"
-                                       Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-                        </d:UnderSwitch>
-                        <Separator Style="{DynamicResource Brand.Style.Divider}" />
+                            <TextBlock x:Name="APeopleNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="16,0,16,8"
+                                       Text="A change can stop sharing for at least 3 minutes. A higher limit waits until nobody is connected." />
+                        </StackPanel>
 
-                        <Grid Margin="20,4">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="Number" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="Unit" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="Info" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <CheckBox x:Name="ALimitMonth" Style="{DynamicResource Brand.Style.Switch}" Content="Limit data each month" VerticalAlignment="Center" />
-                            <TextBox x:Name="AGB" Grid.Column="1" Style="{DynamicResource Brand.Style.TextBox}" shell:TextScale.Width="76" Margin="12,0,0,0" TextAlignment="Right"
-                                     VerticalAlignment="Center" AutomationProperties.Name="Limit data each month, in gigabytes" />
-                            <TextBlock x:Name="AGBUnit" Grid.Column="2" Text="GB" Style="{DynamicResource Brand.Style.Text.Secondary}" shell:TextScale.Width="44" Margin="8,0,4,0" VerticalAlignment="Center" />
-                            <d:InfoGlyphButton x:Name="AMonthInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About the monthly limit" />
-                            <d:FieldProblem x:Name="AGBError" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,0,0,4" Visibility="Collapsed">
-                                <TextBlock x:Name="AGBErrorText" Style="{DynamicResource Brand.Style.Text.FieldError}" AutomationProperties.LiveSetting="Assertive" />
+                        <!-- the limit with what depends on it: no line between them, and the words one step in -->
+                        <StackPanel>
+                            <shell:EdgeRow KeyboardNavigation.TabNavigation="Local" Gap="12" Margin="16,8">
+                                <DockPanel HorizontalAlignment="Left" Margin="0,0,-8,0">
+                                    <d:InfoGlyphButton x:Name="AMonthInfo" DockPanel.Dock="Right" Style="{DynamicResource Brand.Style.InfoGlyph.InRow}"
+                                                       AutomationProperties.Name="About the monthly limit" />
+                                    <TextBlock x:Name="AMonthWords" Text="Limit data each month" Style="{DynamicResource Brand.Style.Text.Body}"
+                                               VerticalAlignment="Center" />
+                                </DockPanel>
+                                <TextBox x:Name="AGB" TabIndex="1" Style="{DynamicResource Brand.Style.NumberBox.InRow}"
+                                         AutomationProperties.Name="Limit data each month, in gigabytes" />
+                                <TextBlock x:Name="AGBUnit" Text="GB" Style="{DynamicResource Brand.Style.Text.Secondary}"
+                                           shell:TextScale.Width="42" />
+                                <d:Switch x:Name="ALimitMonth" TabIndex="0" Style="{DynamicResource Brand.Style.Switch.AtEnd}"
+                                          AutomationProperties.Name="Limit data each month" />
+                            </shell:EdgeRow>
+                            <d:FieldProblem x:Name="AGBError" Margin="16,0,16,8" Visibility="Collapsed">
+                                <TextBlock x:Name="AGBErrorText" Style="{DynamicResource Brand.Style.Text.FieldError}"
+                                           AutomationProperties.LiveSetting="Assertive" />
                             </d:FieldProblem>
-                        </Grid>
-                        <d:UnderSwitch Margin="20,0,20,12">
-                            <TextBlock x:Name="AMonthNote" Text="Data passed on, both ways. Your provider counts more." Style="{DynamicResource Brand.Style.Text.Secondary}"
-                                       Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-                        </d:UnderSwitch>
-                        <Grid Margin="20,0,20,4">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="Number" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="Unit" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="Info" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <d:UnderSwitch VerticalAlignment="Center">
-                                <TextBlock x:Name="ADayLabel" Text="Count months from day" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center" />
-                            </d:UnderSwitch>
-                            <TextBox x:Name="ADay" Grid.Column="1" Style="{DynamicResource Brand.Style.TextBox}" shell:TextScale.Width="76" Margin="12,0,0,0" TextAlignment="Right"
-                                     VerticalAlignment="Center" AutomationProperties.Name="Count months from day" AutomationProperties.LabeledBy="{Binding ElementName=ADayLabel}" />
-                            <d:FieldProblem x:Name="ADayError" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,0,0,4" Visibility="Collapsed">
-                                <TextBlock x:Name="ADayErrorText" Style="{DynamicResource Brand.Style.Text.FieldError}" AutomationProperties.LiveSetting="Assertive" />
+                            <TextBlock x:Name="AMonthNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="16,0,16,8"
+                                       Text="Data passed on, both ways. Your provider counts more." />
+                            <shell:EdgeRow Gap="12" Margin="32,0,16,8">
+                                <TextBlock x:Name="ADayLabel" Text="Count months from day" Style="{DynamicResource Brand.Style.Text.Body}" />
+                                <TextBox x:Name="ADay" Style="{DynamicResource Brand.Style.NumberBox.InRow}"
+                                         AutomationProperties.Name="Count months from day"
+                                         AutomationProperties.LabeledBy="{Binding ElementName=ADayLabel}" />
+                                <!-- the room of the unit and the switch, so the box stands on the column of the others -->
+                                <Border shell:TextScale.Width="86" Margin="24,0,0,0" />
+                            </shell:EdgeRow>
+                            <d:FieldProblem x:Name="ADayError" Margin="32,0,16,8" Visibility="Collapsed">
+                                <TextBlock x:Name="ADayErrorText" Style="{DynamicResource Brand.Style.Text.FieldError}"
+                                           AutomationProperties.LiveSetting="Assertive" />
                             </d:FieldProblem>
-                        </Grid>
-                        <Grid Margin="20,0,20,4">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="Number" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="Unit" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="Info" />
-                            </Grid.ColumnDefinitions>
-                            <d:UnderSwitch Grid.ColumnSpan="3">
-                                <CheckBox x:Name="ASpread" Style="{DynamicResource Brand.Style.Switch}" Content="Spread it across the month" VerticalAlignment="Center"
+                            <shell:EdgeRow KeyboardNavigation.TabNavigation="Local" Gap="12" Margin="32,0,16,8">
+                                <DockPanel HorizontalAlignment="Left">
+                                    <d:InfoGlyphButton x:Name="ASpreadInfo" DockPanel.Dock="Right" Style="{DynamicResource Brand.Style.InfoGlyph.InRow}"
+                                                       AutomationProperties.Name="About spreading it across the month" />
+                                    <TextBlock x:Name="ASpreadWords" Text="Spread it across the month"
+                                               Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <d:Switch x:Name="ASpread" TabIndex="0" Style="{DynamicResource Brand.Style.Switch.AtEnd}"
+                                          AutomationProperties.Name="Spread it across the month"
                                           AutomationProperties.HelpText="Stops each day at 1/30 of the monthly amount." />
-                            </d:UnderSwitch>
-                            <d:InfoGlyphButton x:Name="ASpreadInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About spreading it across the month" />
-                        </Grid>
-                        <!-- on show, not behind the "i": a person ticking "Spread it across the month" must see that sharing stops for the
-                             day -->
-                        <d:UnderSwitch Nested="True" Margin="20,0,20,4">
-                            <TextBlock x:Name="ASpreadNote" Style="{DynamicResource Brand.Style.Text.Body}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-                        </d:UnderSwitch>
-                        <d:UnderSwitch Nested="True" Margin="20,0,20,12">
+                            </shell:EdgeRow>
                             <TextBlock x:Name="ASpreadInfoNote" Text="Unused data does not carry over."
-                                       Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-                        </d:UnderSwitch>
-                        <Separator Style="{DynamicResource Brand.Style.Divider}" />
+                                       Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="32,0,16,8" />
+                            <!-- on show, not behind the "i": who turns it on must see that sharing stops for the day -->
+                            <TextBlock x:Name="ASpreadNote" Style="{DynamicResource Brand.Style.Text.Body}" Margin="32,0,16,8" Visibility="Collapsed"
+                                       AutomationProperties.LiveSetting="Polite" />
+                        </StackPanel>
 
-                        <Grid Margin="20,4">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="Number" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="Unit" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="Info" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <CheckBox x:Name="ALimitSpeed" Style="{DynamicResource Brand.Style.Switch}" Content="Limit speed" VerticalAlignment="Center" />
-                            <TextBox x:Name="ASpeed" Grid.Column="1" Style="{DynamicResource Brand.Style.TextBox}" shell:TextScale.Width="76" Margin="12,0,0,0" TextAlignment="Right"
-                                     VerticalAlignment="Center" AutomationProperties.Name="Limit speed, in megabits a second" />
-                            <TextBlock x:Name="ASpeedUnit" Grid.Column="2" Text="Mbps" Style="{DynamicResource Brand.Style.Text.Secondary}" shell:TextScale.Width="44" Margin="8,0,4,0" VerticalAlignment="Center" />
-                            <d:InfoGlyphButton x:Name="ASpeedInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About the speed limit" />
-                            <d:FieldProblem x:Name="ASpeedError" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,0,0,4" Visibility="Collapsed">
-                                <TextBlock x:Name="ASpeedErrorText" Style="{DynamicResource Brand.Style.Text.FieldError}" AutomationProperties.LiveSetting="Assertive" />
+                        <StackPanel>
+                            <shell:EdgeRow KeyboardNavigation.TabNavigation="Local" Gap="12" Margin="16,8">
+                                <DockPanel HorizontalAlignment="Left" Margin="0,0,-8,0">
+                                    <d:InfoGlyphButton x:Name="ASpeedInfo" DockPanel.Dock="Right" Style="{DynamicResource Brand.Style.InfoGlyph.InRow}"
+                                                       AutomationProperties.Name="About the speed limit" />
+                                    <TextBlock x:Name="ASpeedWords" Text="Limit speed" Style="{DynamicResource Brand.Style.Text.Body}"
+                                               VerticalAlignment="Center" />
+                                </DockPanel>
+                                <TextBox x:Name="ASpeed" TabIndex="1" Style="{DynamicResource Brand.Style.NumberBox.InRow}"
+                                         AutomationProperties.Name="Limit speed, in megabits a second" />
+                                <TextBlock x:Name="ASpeedUnit" Text="Mbps" Style="{DynamicResource Brand.Style.Text.Secondary}"
+                                           shell:TextScale.Width="42" />
+                                <d:Switch x:Name="ALimitSpeed" TabIndex="0" Style="{DynamicResource Brand.Style.Switch.AtEnd}"
+                                          AutomationProperties.Name="Limit speed" />
+                            </shell:EdgeRow>
+                            <d:FieldProblem x:Name="ASpeedError" Margin="16,0,16,8" Visibility="Collapsed">
+                                <TextBlock x:Name="ASpeedErrorText" Style="{DynamicResource Brand.Style.Text.FieldError}"
+                                           AutomationProperties.LiveSetting="Assertive" />
                             </d:FieldProblem>
-                        </Grid>
-                        <!-- on show, not behind the "i": a person needs to know why the switch is greyed out -->
-                        <d:UnderSwitch Margin="20,0,20,12">
-                            <TextBlock x:Name="ASpeedUnknown"
-                                       Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-                        </d:UnderSwitch>
-                        <!-- on show while the limit is on: many very small messages can go past it -->
-                        <d:UnderSwitch Margin="20,0,20,12">
-                            <TextBlock x:Name="ASpeedGuide" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-                        </d:UnderSwitch>
-                        <d:UnderSwitch Margin="20,0,20,12">
-                            <TextBlock x:Name="ASpeedNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-                        </d:UnderSwitch>
-                        <Separator x:Name="APauseDivider" Style="{DynamicResource Brand.Style.Divider}" />
+                            <TextBlock x:Name="ASpeedNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="16,0,16,8" />
+                            <!-- on show, not behind the "i": a person needs to know why the switch is greyed out -->
+                            <TextBlock x:Name="ASpeedUnknown" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="16,0,16,8"
+                                       Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                            <!-- on show while the limit is on: many very small messages can go past it -->
+                            <TextBlock x:Name="ASpeedGuide" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="16,0,16,8"
+                                       Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                        </StackPanel>
 
-                        <!-- hidden with its divider on a PC with no battery; the saved value stays -->
-                        <Grid x:Name="APauseRow" Margin="20,4">
-                            <CheckBox x:Name="APause" Style="{DynamicResource Brand.Style.Switch}" Content="Pause on battery" VerticalAlignment="Center" />
-                        </Grid>
-                        <Separator Style="{DynamicResource Brand.Style.Divider}" />
-                        <Grid Margin="20,4">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="Info" />
-                            </Grid.ColumnDefinitions>
-                            <CheckBox x:Name="AMetered" Style="{DynamicResource Brand.Style.Switch}" Content="Pause on a limited-data connection" VerticalAlignment="Center" />
-                            <d:InfoGlyphButton x:Name="AMeteredInfo" Grid.Column="1" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About pausing on a limited-data connection" />
-                        </Grid>
-                        <!-- greyed out, or Windows did not say whether the connection is metered: the connection does not pause sharing
-                             then -->
-                        <d:UnderSwitch Margin="20,0,20,12">
-                            <TextBlock x:Name="AMeteredNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-                        </d:UnderSwitch>
-                        <d:UnderSwitch Margin="20,0,20,12">
-                            <TextBlock x:Name="AMeteredAbout" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-                        </d:UnderSwitch>
-                    </StackPanel>
+                        <!-- hidden on a PC with no battery; the saved value stays -->
+                        <d:Switch x:Name="APause" Style="{DynamicResource Brand.Style.Switch.AtEnd}" Content="Pause on battery" Margin="16,8" />
+
+                        <StackPanel>
+                            <shell:EdgeRow KeyboardNavigation.TabNavigation="Local" Gap="12" Margin="16,8">
+                                <DockPanel HorizontalAlignment="Left">
+                                    <d:InfoGlyphButton x:Name="AMeteredInfo" DockPanel.Dock="Right" Style="{DynamicResource Brand.Style.InfoGlyph.InRow}"
+                                                       AutomationProperties.Name="About pausing on a limited-data connection" />
+                                    <TextBlock x:Name="AMeteredWords" Text="Pause on a limited-data connection"
+                                               Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <d:Switch x:Name="AMetered" TabIndex="0" Style="{DynamicResource Brand.Style.Switch.AtEnd}"
+                                          AutomationProperties.Name="Pause on a limited-data connection" />
+                            </shell:EdgeRow>
+                            <TextBlock x:Name="AMeteredAbout" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="16,0,16,8" />
+                            <!-- greyed out, or Windows did not say whether the connection is metered: the connection does not pause sharing
+                                 then -->
+                            <TextBlock x:Name="AMeteredNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="16,0,16,8"
+                                       Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                        </StackPanel>
+                    </d:CardRows>
                 </ContentControl>
 
                 <!-- The same section in every app of the family. All of it is saved without permission. -->
-                <TextBlock x:Name="AWindowTitle" Text="Window" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,24,0,8" d:Heading.Level="2" />
+                <TextBlock x:Name="AWindowTitle" Text="Window" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,16,0,8"
+                           d:Heading.Level="1" />
                 <ContentControl x:Name="AWindowCard" Style="{DynamicResource Brand.Style.Card}" Padding="0">
-                    <StackPanel>
-                        <shell:EdgeRow Gap="12" Margin="20,4">
-                            <TextBlock x:Name="AThemeLabel" Text="Theme" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center" />
-                            <d:ChoiceButton x:Name="ATheme" Label="Theme" />
+                    <d:CardRows>
+                        <shell:EdgeRow Gap="12" Margin="16,8">
+                            <TextBlock x:Name="AThemeLabel" Text="Theme" Style="{DynamicResource Brand.Style.Text.Body}" />
+                            <d:ChoiceButton x:Name="ATheme" Label="Theme" Style="{DynamicResource Brand.Style.ChoiceButton.InRow}" />
                         </shell:EdgeRow>
-                        <Separator Style="{DynamicResource Brand.Style.Divider}" />
-                        <Grid Margin="20,4">
-                            <CheckBox x:Name="AOnTop" Style="{DynamicResource Brand.Style.Switch}" Content="Keep on top of other windows" VerticalAlignment="Center" />
-                        </Grid>
+                        <d:Switch x:Name="AOnTop" Style="{DynamicResource Brand.Style.Switch.AtEnd}" Content="Keep on top of other windows"
+                                  Margin="16,8" />
                         <!-- only in the installed copy -->
-                        <StackPanel x:Name="ASignInRow">
-                            <Separator Style="{DynamicResource Brand.Style.Divider}" />
-                            <Grid Margin="20,4">
-                                <CheckBox x:Name="ASignIn" Style="{DynamicResource Brand.Style.Switch}" Content="Open Puddle Jumper when I sign in to Windows" VerticalAlignment="Center"
-                                          AutomationProperties.HelpText="This does not change sharing." />
-                            </Grid>
-                            <!-- on show (rule 8): the switch is only about opening the app, and leaves sharing as it is -->
-                            <d:UnderSwitch Margin="20,0,20,12">
-                                <TextBlock x:Name="ASignInNote" Text="This does not change sharing." Style="{DynamicResource Brand.Style.Text.Secondary}" />
-                            </d:UnderSwitch>
-                        </StackPanel>
-                    </StackPanel>
+                        <d:Switch x:Name="ASignIn" Style="{DynamicResource Brand.Style.Switch.AtEnd}" Margin="16,8"
+                                  AutomationProperties.Name="Open Puddle Jumper when I sign in to Windows"
+                                  AutomationProperties.HelpText="This does not change sharing.">
+                            <StackPanel>
+                                <TextBlock Text="Open Puddle Jumper when I sign in to Windows" Style="{DynamicResource Brand.Style.Text.Body}"
+                                           Foreground="{Binding Foreground, ElementName=ASignIn}" />
+                                <!-- on show (rule 8): the switch is only about opening the app, and leaves sharing as it is -->
+                                <TextBlock x:Name="ASignInNote" Text="This does not change sharing."
+                                           Style="{DynamicResource Brand.Style.Text.Secondary}" />
+                            </StackPanel>
+                        </d:Switch>
+                    </d:CardRows>
                 </ContentControl>
 
-                <TextBlock x:Name="ALogsTitle" Text="Privacy" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,24,0,8" d:Heading.Level="2" />
+                <TextBlock x:Name="ALogsTitle" Text="Privacy" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,16,0,8"
+                           d:Heading.Level="1" />
                 <ContentControl Style="{DynamicResource Brand.Style.Card}" Padding="0">
-                    <StackPanel>
-                        <Grid x:Name="AKeepLogsRow" Margin="20,4">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="Number" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="Unit" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="Info" />
-                            </Grid.ColumnDefinitions>
-                            <CheckBox x:Name="AKeepLogs" Grid.ColumnSpan="3" Style="{DynamicResource Brand.Style.Switch}" Content="Keep logs" VerticalAlignment="Center" />
-                            <d:InfoGlyphButton x:Name="ALogsInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About logs" />
-                        </Grid>
-                        <d:UnderSwitch Margin="20,0,20,12">
-                            <TextBlock x:Name="ALogsNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-                        </d:UnderSwitch>
-                        <!-- the button's edge is on the column of the switch's words -->
-                        <d:UnderSwitch x:Name="ADeleteLogsRow" Margin="20,0,20,8" HorizontalAlignment="Left">
-                            <Button x:Name="ADeleteLogs" Style="{DynamicResource Brand.Style.Button.QuietDanger}" Content="Delete logs…" AutomationProperties.Name="Delete logs"
+                    <d:CardRows>
+                        <StackPanel>
+                            <shell:EdgeRow KeyboardNavigation.TabNavigation="Local" Gap="12" Margin="16,8">
+                                <DockPanel HorizontalAlignment="Left">
+                                    <d:InfoGlyphButton x:Name="ALogsInfo" DockPanel.Dock="Right" Style="{DynamicResource Brand.Style.InfoGlyph.InRow}"
+                                                       AutomationProperties.Name="About logs" />
+                                    <TextBlock x:Name="ALogsWords" Text="Keep logs" Style="{DynamicResource Brand.Style.Text.Body}"
+                                               VerticalAlignment="Center" />
+                                </DockPanel>
+                                <d:Switch x:Name="AKeepLogs" TabIndex="0" Style="{DynamicResource Brand.Style.Switch.AtEnd}"
+                                          AutomationProperties.Name="Keep logs" />
+                            </shell:EdgeRow>
+                            <TextBlock x:Name="ALogsNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="16,0,16,8" />
+                        </StackPanel>
+                        <DockPanel x:Name="ADeleteLogsRow" Margin="16,8">
+                            <Button x:Name="ADeleteLogs" DockPanel.Dock="Right" Style="{DynamicResource Brand.Style.Button.QuietDanger}" MinHeight="32"
+                                    Padding="16,4" Content="Delete logs…" AutomationProperties.Name="Delete logs"
                                     AutomationProperties.HelpText="Windows asks for your permission." />
-                        </d:UnderSwitch>
-                        <!-- on show: a person needs to know why the button is greyed out -->
-                        <d:UnderSwitch Margin="20,0,20,12">
-                            <TextBlock x:Name="ADeleteLogsNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-                        </d:UnderSwitch>
-                        <Separator x:Name="ALogsDivider" Style="{DynamicResource Brand.Style.Divider}" />
-
+                            <!-- on show: a person needs to know why the button is greyed out -->
+                            <TextBlock x:Name="ADeleteLogsNote" Style="{DynamicResource Brand.Style.Text.Secondary}" VerticalAlignment="Center"
+                                       Margin="0,0,12,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                        </DockPanel>
                         <!-- the one time the app asks the internet by itself -->
-                        <Grid Margin="20,4">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="Number" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="Unit" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="Info" />
-                            </Grid.ColumnDefinitions>
-                            <CheckBox x:Name="ACheckReleases" Grid.ColumnSpan="3" Style="{DynamicResource Brand.Style.Switch}" Content="Check for new versions" VerticalAlignment="Center" />
-                            <d:InfoGlyphButton x:Name="AReleasesInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About checking for new versions" />
-                        </Grid>
-                        <d:UnderSwitch Margin="20,0,20,12">
-                            <TextBlock x:Name="AReleasesNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-                        </d:UnderSwitch>
-                    </StackPanel>
+                        <StackPanel>
+                            <shell:EdgeRow KeyboardNavigation.TabNavigation="Local" Gap="12" Margin="16,8">
+                                <DockPanel HorizontalAlignment="Left">
+                                    <d:InfoGlyphButton x:Name="AReleasesInfo" DockPanel.Dock="Right" Style="{DynamicResource Brand.Style.InfoGlyph.InRow}"
+                                                       AutomationProperties.Name="About checking for new versions" />
+                                    <TextBlock x:Name="AReleasesWords" Text="Check for new versions" Style="{DynamicResource Brand.Style.Text.Body}"
+                                               VerticalAlignment="Center" />
+                                </DockPanel>
+                                <d:Switch x:Name="ACheckReleases" TabIndex="0" Style="{DynamicResource Brand.Style.Switch.AtEnd}"
+                                          AutomationProperties.Name="Check for new versions" />
+                            </shell:EdgeRow>
+                            <TextBlock x:Name="AReleasesNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="16,0,16,8" />
+                        </StackPanel>
+                    </d:CardRows>
                 </ContentControl>
 
-                <TextBlock x:Name="ACountriesTitle" Text="Countries" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,24,0,8" d:Heading.Level="2" />
+                <TextBlock x:Name="ACountriesTitle" Text="Countries" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,16,0,8"
+                           d:Heading.Level="1" />
                 <ContentControl x:Name="ACountriesCard" Style="{DynamicResource Brand.Style.Card}" Padding="0">
                     <StackPanel>
-                        <Grid Margin="20,4">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="Number" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="Unit" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="Info" />
-                            </Grid.ColumnDefinitions>
-                            <!-- A fact, not a setting: no On or Off, which would look like a switch with no switch. -->
-                            <TextBlock x:Name="ACountryState" Grid.ColumnSpan="3" Text="Checking the list of countries…" Style="{DynamicResource Brand.Style.Text.Body}"
-                                       TextWrapping="Wrap" VerticalAlignment="Center" Padding="0,8" Margin="0,0,8,0"
-                                       AutomationProperties.Name="Checking the list of countries…" AutomationProperties.LiveSetting="Polite" />
-                            <d:InfoGlyphButton x:Name="ACountryInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About country counts" />
-                        </Grid>
-                        <TextBlock x:Name="ACountryReason" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,8" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-                        <StackPanel x:Name="ACountryNotes" Margin="20,0,20,12" Visibility="Collapsed">
+                        <shell:EdgeRow Margin="16,8">
+                            <DockPanel HorizontalAlignment="Left">
+                                <d:InfoGlyphButton x:Name="ACountryInfo" DockPanel.Dock="Right" Style="{DynamicResource Brand.Style.InfoGlyph.InRow}"
+                                                   AutomationProperties.Name="About country counts" />
+                                <!-- A fact, not a setting: no On or Off, which would look like a switch with no switch. -->
+                                <TextBlock x:Name="ACountryState" Text="Checking the list of countries…" Style="{DynamicResource Brand.Style.Text.Body}"
+                                           VerticalAlignment="Center" AutomationProperties.Name="Checking the list of countries…"
+                                           AutomationProperties.LiveSetting="Polite" />
+                            </DockPanel>
+                        </shell:EdgeRow>
+                        <StackPanel x:Name="ACountryNotes" Margin="16,0,16,8">
                             <TextBlock x:Name="ACountryText" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" />
                         </StackPanel>
+                        <TextBlock x:Name="ACountryReason" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="16,0,16,8"
+                                   Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         <!-- there only when it fixes something -->
-                        <Button x:Name="ACountryButton" Style="{DynamicResource Brand.Style.Button.Quiet}" HorizontalAlignment="Left" Margin="20,0,20,8" Visibility="Collapsed"
+                        <Button x:Name="ACountryButton" Style="{DynamicResource Brand.Style.Button.InRow}" HorizontalAlignment="Right"
+                                Margin="16,0,16,8" Visibility="Collapsed"
                                 AutomationProperties.HelpText="Windows asks for your permission." />
                     </StackPanel>
                 </ContentControl>
 
-                <TextBlock x:Name="ARemoveTitle" Text="Remove" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,24,0,4" d:Heading.Level="2" />
+                <TextBlock x:Name="ARemoveTitle" Text="Remove" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,16,0,8"
+                           d:Heading.Level="1" />
                 <!-- an outline and no fill, so it cannot be mistaken for the way to leave -->
-                <Button x:Name="ARemoveAll" Style="{DynamicResource Brand.Style.Button.QuietDanger}" Content="Remove Puddle Jumper…" HorizontalAlignment="Left" Margin="0,0,0,12" Visibility="Collapsed"
+                <Button x:Name="ARemoveAll" Style="{DynamicResource Brand.Style.Button.QuietDanger}" MinHeight="32" Padding="16,4"
+                        Content="Remove Puddle Jumper…" HorizontalAlignment="Left" Visibility="Collapsed"
                         AutomationProperties.Name="Remove Puddle Jumper"
                         AutomationProperties.HelpText="Removes sharing too. Asks first." />
             </StackPanel>
@@ -343,7 +318,7 @@
 
         <Border Grid.Row="3" Style="{DynamicResource Brand.Style.FooterBar}">
             <shell:ButtonRow>
-                <Button x:Name="AClose" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Close" IsCancel="True" />
+                <Button x:Name="AClose" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Close settings" IsCancel="True" />
                 <Button x:Name="ASave" Style="{DynamicResource Brand.Style.Button.Primary}" Content="Save" IsDefault="True"
                         AutomationProperties.HelpText="Windows may ask for your permission." />
             </shell:ButtonRow>

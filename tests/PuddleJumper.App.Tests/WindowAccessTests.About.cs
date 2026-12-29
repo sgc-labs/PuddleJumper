@@ -40,7 +40,7 @@ public sealed partial class WindowAccessTests
         Assert.False(ScrollAccess.NeedsScrolling(w.AScroll.ScrollableHeight), $"{w.AScroll.ScrollableHeight} out of view on a screen 4000 tall");
         Assert.False(w.AScroll.IsTabStop);
         Assert.False(w.AScroll.Focusable);
-        Assert.Equal(["Check for a newer version", "Is it safe for me", "What's new", "Licence and legal", "Save a log file", "Report a problem"], TabOrder(w).Where(n => n != "Move window"));
+        Assert.Equal(["Check for a newer version", "Is it safe for me", "What's new", "Licence", "Source code", "Other software", "Save a log file", "Report a problem"], TabOrder(w).Where(n => n != "Move window"));
         Assert.Equal("Move window", TabOrder(w)[0]);   // the title bar's own button, after the last of the window's
         Assert.Same(w.AClose, Looks.Focused(w));   // and it ends back on Close
         w.Close();
@@ -57,7 +57,7 @@ public sealed partial class WindowAccessTests
         string[] order = [.. TabOrder(w).Where(n => n != "Move window")];
         Assert.Equal("About Puddle Jumper, scrolling text", order[0]);
         Assert.Equal("Report a problem", order[^1]);
-        Assert.Equal(7, order.Length);
+        Assert.Equal(9, order.Length);
         Assert.Same(w.AClose, Looks.Focused(w));
         Assert.True(w.AClose.TransformToAncestor(w).TransformBounds(new Rect(w.AClose.RenderSize)).Bottom <= w.RenderSize.Height + 0.5);   // Close is in the window, below the scrolling area
         w.Close();

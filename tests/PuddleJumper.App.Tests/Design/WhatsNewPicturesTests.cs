@@ -97,7 +97,7 @@ public sealed class WhatsNewPicturesTests
             Looks.ShowOutOfSight(w);
             w.OpenWhatsNew();
             Looks.Settle(w);
-            Assert.True(w.ANews.IsExpanded);
+            Assert.True(w.ANews.IsChecked);
             string file = $"about-whats-new{Size(text)}-{Scenes.Slug(mode)}";
             foreach (double scale in Scenes.Scales)
             {

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Globalization;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using PuddleJumper.Core;
@@ -120,6 +121,16 @@ public sealed class RealMainPicturesTests
             Assert.Equal(state.Action, w.AAction.IsVisible ? w.AAction.Content : null);
             Assert.Equal(state.Second, w.ASecond.IsVisible ? w.ASecond.Content : null);
             Assert.Equal(state.Today, w.AFigure.IsVisible ? w.ABar.Figure : null);
+            Button more = Assert.IsAssignableFrom<Button>(w.AHero.Template.FindName("AMore", w.AHero));
+            Assert.Equal(state.Learn.Length > 0, more.IsVisible);
+            if (more.IsVisible)
+            {
+                // the chevron of what unfolds words, down and then up
+                Assert.Equal((LinkSignKind.Unfolds, false), (LinkSign.GetKind(more), LinkSign.GetOpen(more)));
+                Assert.True(Assert.IsAssignableFrom<UIElement>(more.Template.FindName("ASignRoom", more)).IsVisible);
+                w.AHero.IsOpen = true;
+                Assert.True(LinkSign.GetOpen(more));
+            }
             w.Close();
         }
         finally

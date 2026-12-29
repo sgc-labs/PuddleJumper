@@ -1128,7 +1128,7 @@ public sealed partial class MainWindowStatusTests
         Assert.True(w.AAbout.IsEnabled);
         Assert.Equal("About", System.Windows.Automation.AutomationProperties.GetName(w.AAbout));
         string about = System.IO.File.ReadAllText(Repo.File("src/PuddleJumper.App/AboutWindow.xaml"));
-        Assert.Contains("Content=\"" + PuddleJumper.App.SupportReportFile.ButtonLabel + "\"", about, StringComparison.Ordinal);
+        Assert.Contains("Content=\"" + PuddleJumper.App.SupportReportFile.ButtonLabel + "…\"", about, StringComparison.Ordinal);
         w.Close();
     });
 
@@ -1460,17 +1460,17 @@ public sealed partial class MainWindowStatusTests
     [Fact]
     public void StopSharingKeepsItsPlaceWhileANewVersionIsOutAndAfterItIsPutAway() => Sta.Run(() =>
     {
-        // DESIGN_SYSTEM.md section 5: a waiting update is a link in the strip and never takes the button's place; Stop sharing alone is outlined
+        // DESIGN_SYSTEM.md section 5: a waiting update is a line in the strip with small buttons and never takes the button's place
         PjWindow w = WithNews(() => Reading());
-        Style main = (Style)w.FindResource("Brand.Style.Button.Secondary"), link = (Style)w.FindResource("Brand.Style.Button.Link");
+        Style main = (Style)w.FindResource("Brand.Style.Button.Secondary"), small = (Style)w.FindResource("Brand.Style.Button.Small");
         try
         {
             for (int i = 0; i < 2; i++)   // a new reading keeps it so
             {
                 w.Apply(Reading(), Taken);
                 Assert.Same(main, w.AAction.Style);
-                Assert.Same(link, w.AStrip.Line.First.Style);
-                Assert.Same(link, w.AStrip.Line.Second.Style);
+                Assert.Same(small, w.AStrip.Line.First.Style);
+                Assert.Same(small, w.AStrip.Line.Second.Style);
             }
             PjUpdates.Settle();
             Click(w.AStrip.Line.Second);

@@ -61,7 +61,7 @@ public sealed class PjStoreListingTests
     }
 
     /// <summary>
-    /// The same rule in the app: About says Snowflake too, in the place a person reads more (its small print), while the words before the first Start keep plain words,
+    /// The same rule in the app: About says Snowflake too, in the place a person reads more (its legal lines), while the words before the first Start keep plain words,
     /// and About keeps the sentence that the Tor Project does not make or endorse it.
     /// </summary>
     [Fact]

@@ -11,7 +11,7 @@ using PjSetup = setup::PuddleJumper.Setup;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// Where About opens: centred on the window that opened it and wholly on that window's screen, or where it was last left.
+/// Where About opens: centred on the window that opened it and wholly on that window's screen.
 /// These windows are on the real screen, not a made-up one (ScrollAccess.UseWorkArea): WPF centres an owned window on its owner and then keeps it inside the usable area of the
 /// real screen nearest the owner, so a made-up area changes nothing, and an owner placed far off every screen would pull About onto the real one. They run on the hidden
 /// desktop that window tests run on, where nobody sees them.
@@ -62,17 +62,17 @@ public sealed partial class PjWindowPlaceTests : IDisposable
     private static void AssertCentredOn(Window owner, Window w)
     {
         AssertCentredAcross(owner, w);
-        Assert.Equal(owner.Top + (owner.ActualHeight / 2), w.Top + (w.ActualHeight / 2), 2.0);
+        Rect over = SeenFrame.Of(owner), seen = SeenFrame.Of(w);   // the frames a person sees: Windows' invisible border is only at the bottom
+        Assert.Equal(over.Top + (over.Height / 2), seen.Top + (seen.Height / 2), 2.0);
     }
 
     [Fact]
-    public void OnlyTheAppsFourWindowsAreRemembered() => Sta.Run(() =>
+    public void OnlyTheMainWindowsPlaceIsRemembered() => Sta.Run(() =>
     {
         Assert.Equal("main", Placement.GetRemembers(new PjMain()));
-        Assert.Equal("about", Placement.GetRemembers(new PjAbout(_ => null, Path.GetTempPath(), () => true)));
         string[] remembered = [.. Directory.GetFiles(Repo.File("src/PuddleJumper.App"), "*Window.xaml")
             .Where(f => File.ReadAllText(f).Contains("Placement.Remembers=", StringComparison.Ordinal)).Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal)];
-        Assert.Equal(["AboutWindow.xaml", "ConnectionsWindow.xaml", "MainWindow.xaml", "SettingsWindow.xaml"], remembered);
+        Assert.Equal(["MainWindow.xaml"], remembered);
     });
 
     [Fact]

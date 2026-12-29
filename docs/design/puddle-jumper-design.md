@@ -133,12 +133,13 @@ The words of each state are in `SnowflakeSummary`. This is when each is said, wh
 
 ### 11.2 Settings
 
-Cards of switches and number boxes, then Window, Privacy and Remove. One size, 512 by 662, less on a small screen. **Close** and **Save** are in a footer that is always in view. `TextScaleLayoutTests` measures the columns at 100% to 225%.
+Cards of switches and number boxes, then Window, Privacy and Remove. One size, 512 by 662, less on a small screen. **Close settings** and **Save** are in a footer that is always in view. In a row the words and their "i" are on the left, the number box, its unit and the switch on the right. `TextScaleLayoutTests` measures the columns at 100% to 225%.
 
 - **Names.** A box is named by its visible label first, so a voice command says what is on screen. A name never ends in a full stop or an ellipsis (`AccessibleNamesTests`).
 - **What went wrong** can be selected and copied but reports itself as text (`StatusText`). The cost: a screen reader cannot go through it by character. **Not tried:** whether copying can be done by ear, with Narrator or NVDA. If not, it can be made a field again.
-- **A wrong number** is said under its own box as it is typed. It says what to type, and does not blame. Save is off until all are mended.
-- **It says Close and not Cancel:** a person who opened Settings to look has nothing to cancel. With changes that Save would write, it asks first.
+- **A wrong number** is said under its own row as it is typed. It says what to type, and does not blame. Save is off until all are mended.
+- **It says Close settings and not Cancel:** a person who opened Settings to look has nothing to cancel. With changes that Save would write, it asks first.
+- **The theme** is shown at once in every open window (`ThemeTrial`). Save keeps it; closing without Save puts the saved one back.
 - **Delete logs** works once Keep logs is off. It saves the window's other changes too, and says so.
 - **Pause on battery** is shown when Windows reports a battery or gives no answer. Hiding it never changes what is saved.
 - **A limited-data connection** is Windows' "metered". Windows often does not mark a phone's hotspot, so the switch's note says to set that, and nothing promises a pause there. When Windows cannot tell, a line says so.
@@ -170,12 +171,12 @@ There is no Details button. The log file (About, Save a log file) says what the 
 
 ### 11.5 About
 
-The banner, one sentence, then two groups. The first opens and closes: **Is it safe for me?**, **What's new** and **Licence and legal**. The second is getting help, with one line under the buttons that says that nothing is sent by itself and that reports are public. What a press came to stands in that line's place and is scrolled into view. The buttons are **Check for a newer version**, **Save a log file**, **Report a problem** and **Close**. Closed, all of it fits a 1366x768 screen with no scroll bar (`AboutDesignedSizeTests`). With something open there is one, and the banner's colour goes on behind it.
+The banner, one sentence, then what opens and closes, one at a time: **Is it safe for me?** and **What's new**. Under them are the links **Licence**, **Source code** and **Other software**, then getting help, with one line under it that says that nothing is sent by itself and that reports are public. What a press came to stands in that line's place and is scrolled into view. The buttons are **Check for a newer version**, **Save a log file**, **Report a problem** and **Close**. Closed, all of it fits a 1366x768 screen with no scroll bar (`AboutDesignedSizeTests`). With something open there is one, and the banner's colour goes on behind it.
 
 - **Is it safe for me?** has the seven questions a beginner asks before sharing. The README has the same answers, word for word. It is in About because that is the one window a person can open both before the first start and after.
 - **No legal advice.** The answer about the law points to the Tor Project's copy of the EFF's FAQ and says what it covers.
 - **What's new** has the first four lines the changelog lists as added in the running version, and **All changes**. It is not there when nothing was added.
-- **Licence and legal** has the links **Licence**, **Source code** and **Other software**, the copyright and no-warranty line, that Puddle Jumper uses Snowflake and is not made or endorsed by the Tor Project, and the trademark line. Here, and where its program is missing or blocked, are the only places the app names Snowflake, apart from the changelog's own lines (`PjVocabularyTests`).
+- **The legal lines** stand open at the foot, so nothing looks hidden: the copyright and no-warranty line, that Puddle Jumper uses Snowflake and is not made or endorsed by the Tor Project, and the trademark line. Here, and where its program is missing or blocked, are the only places the app names Snowflake, apart from the changelog's own lines (`PjVocabularyTests`).
 - **Check for a newer version** asks even when the timed check is off, since the person asked. When it finds one, **Update to** and the version takes its place as the window's one blue button. Enter closes unless the keyboard is on another button. A press starts the update, and About says each step under the button, with **Cancel** while it downloads. An update that turns out to be no longer needed ends in the check's own answer. A copy that cannot update itself has **Get newer version**, which opens the download page. When it could not check it says so and offers that page. When the app was updated while it was open, it says so with **Open the new version**, then the blue one. A page that does not open is answered with its address.
 
 ### 11.6 Questions
@@ -205,6 +206,8 @@ The menu begins with the state, as text. Then come **Open Puddle Jumper**, the o
 ### 11.8 Windows on the screen
 
 One rule, in `ScreenFollower`, for the usable area of the screen the window is on: its size comes from the size it was designed at and the text size, held to 92% of the area and never below the window's own smallest; then it is moved just far enough that all of it is in view. Nothing is resized or moved while the person drags the window or while it is minimised. A size the person chose is kept.
+
+Only the main window opens where it was left. About, Settings and Connections open in the middle of the window that asked, and lock it until they close (`SecondWindow`). Asked for one while another is open, the open one comes forward.
 
 A scroll area is a keyboard stop only when there is something to scroll to. A Learn more that opens near the foot is scrolled into view once, and its header stays in sight while it has the keyboard.
 

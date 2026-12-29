@@ -233,7 +233,7 @@ public sealed partial class WindowLookTests
             main.AHero.IsOpen = true;   // what is behind Learn more is text too
             PuddleJumper.App.ConnectionsWindow connections = ConnectionsScenes.With(ConnectionsScenes.Full);
             settings.ASpeedInfo.IsChecked = true;   // and so is what is behind an "i"
-            about.ASmallPrint.IsExpanded = true;   // and what is behind the small print
+            about.ASafe.IsChecked = true;   // and About's answers
             foreach (Window w in new Window[] { about, settings, main, connections })
             {
                 UseHighContrastColours(w);

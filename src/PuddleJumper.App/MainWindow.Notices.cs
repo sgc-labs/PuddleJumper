@@ -27,17 +27,14 @@ public partial class MainWindow
 
     private void OpenConnections()
     {
-        if (_connections is { } open)
+        _ = SecondWindow.Show(() =>
         {
-            if (open.WindowState == WindowState.Minimized) { open.WindowState = WindowState.Normal; }
-            _ = open.Activate();
-            return;
-        }
-        _connections = new ConnectionsWindow { Owner = this };
-        // from the tray this window may never have looked
-        if (NewestView() is { } view) { _connections.Apply(ConnectionNumbers.Of(view, CountsOn)); }
-        try { _ = ShowModal(_connections); }
-        finally { _connections = null; }
+            _connections = new ConnectionsWindow();
+            _connections.Closed += (_, _) => _connections = null;
+            // from the tray this window may never have looked
+            if (NewestView() is { } view) { _connections.Apply(ConnectionNumbers.Of(view, CountsOn)); }
+            return _connections;
+        }, this);
     }
 
     /// <summary>
@@ -248,16 +245,12 @@ public partial class MainWindow
 
     private void OpenAbout(bool showNews = false)
     {
-        if (_about is { } open)
+        _ = SecondWindow.Show(() =>
         {
-            if (open.WindowState == WindowState.Minimized) { open.WindowState = WindowState.Normal; }
-            _ = open.Activate();
-            return;
-        }
-        _about = new AboutWindow(News) { Owner = this, OpensWhatsNew = showNews };
-        if (!_status.AccountCanApprove) { _about.ForStandardAccount(); }   // no answer may name a button this account does not have
-        try { _ = ShowModal(_about); }
-        finally { _about = null; }
+            AboutWindow about = new(News) { OpensWhatsNew = showNews };
+            if (!_status.AccountCanApprove) { about.ForStandardAccount(); }   // no answer may name a button this account does not have
+            return about;
+        }, this);
     }
 
     internal const string NothingChanged = "Nothing was changed.";

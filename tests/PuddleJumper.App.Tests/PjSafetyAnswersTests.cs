@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using PuddleJumper.Core;
+using Sgc.Shell;
 using PjAbout = PuddleJumper.App.AboutWindow;
 using PjWindow = PuddleJumper.App.MainWindow;
 
@@ -39,7 +40,7 @@ public sealed class PjSafetyAnswersTests
     public void AnswersStickToWhatCodeAndTorBackNoLegalAdvice()
     {
         string all = string.Join(" ", SafetyAnswers.All.Select(a => a.Text));
-        Assert.DoesNotContain("Snowflake", all, StringComparison.OrdinalIgnoreCase);   // About names it only in its small print and in What's new (PjVocabularyTests)
+        Assert.DoesNotContain("Snowflake", all, StringComparison.OrdinalIgnoreCase);   // About names it only in its legal lines and in What's new (PjVocabularyTests)
         Assert.DoesNotContain("proxy", all, StringComparison.OrdinalIgnoreCase);
         // the law: no answer of our own, and the page it points to described as what it is
         Assert.StartsWith("Puddle Jumper cannot tell you", SafetyAnswers.Legal.Reply, StringComparison.Ordinal);
@@ -51,7 +52,7 @@ public sealed class PjSafetyAnswersTests
         Assert.EndsWith("Stop sharing while a VPN is connected.", SafetyAnswers.All[4].Reply, StringComparison.Ordinal);
         // data: Settings has the limits it sends a person to
         string settings = File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml"));
-        foreach (string name in new[] { "Limit data each month", "Limit people at once", "Limit speed" }) { Assert.Contains($"Content=\"{name}\"", settings, StringComparison.Ordinal); }
+        foreach (string name in new[] { "Limit data each month", "Limit people at once", "Limit speed" }) { Assert.Contains($"Text=\"{name}\"", settings, StringComparison.Ordinal); }
         // travel: a stop lasts through a restart, so the button in the window and the tray is all it takes
         Assert.Equal("Press " + PuddleJumper.Core.TrayModel.StopSharing + " before you go. It stays off, even after a restart.", SafetyAnswers.All[^1].Reply);
     }
@@ -82,7 +83,7 @@ public sealed class PjSafetyAnswersTests
     {
         PjWindow main = new(new ProxyStatus { AccountCanApprove = canApprove });
         IReadOnlyList<string> shown = [];
-        main.ShowModal = window => { shown = ((PjAbout)window).Answers; window.Close(); return true; };
+        using IDisposable shows = SecondWindow.UseShow(window => { shown = ((PjAbout)window).Answers; window.Close(); return true; });
         Looks.ShowOutOfSight(main);
         Click(main.AAbout);
         Assert.Equal((canApprove ? SafetyAnswers.All : SafetyAnswers.ForStandardAccount).Select(a => a.Text), shown);
@@ -109,9 +110,9 @@ public sealed class PjSafetyAnswersTests
     public void AboutShowsAnswersFoldedUnderTheirQuestions() => Sta.Run(() =>
     {
         PjAbout w = new(_ => null, Path.GetTempPath(), () => true);
-        Assert.Equal("Is it safe for me?", w.ASafe.Header);
+        Assert.Equal("Is it safe for me?", w.ASafe.Content);
         Assert.Equal("Is it safe for me", System.Windows.Automation.AutomationProperties.GetName(w.ASafe));   // the header without its question mark
-        Assert.False(w.ASafe.IsExpanded);   // closed: About's words on show stay few
+        Assert.False(w.ASafe.IsChecked);   // closed: About's words on show stay few
         Assert.Equal(SafetyAnswers.All.Select(a => a.Text), w.Answers);
         TextBlock[] lines = [.. w.AAnswers.Children.OfType<TextBlock>()];
         Assert.Equal(SafetyAnswers.All.Count * 2, lines.Length);
@@ -128,10 +129,10 @@ public sealed class PjSafetyAnswersTests
         Assert.Same(w.ALegalFaq, w.AAnswers.Children[legal + 1]);
         Assert.Equal("Open the legal FAQ", w.ALegalFaq.Content);
         Assert.Equal("Opens in your browser.", System.Windows.Automation.AutomationProperties.GetHelpText(w.ALegalFaq));
-        // it sits above the small print
-        StackPanel body = (StackPanel)w.ASafe.Parent;
-        Assert.True(body.Children.IndexOf(w.ASafe) < body.Children.IndexOf(w.ASmallPrint));
-        Assert.True(body.Children.IndexOf(w.AWhat) < body.Children.IndexOf(w.ASafe));
+        // under its heading, above the legal lines
+        StackPanel body = (StackPanel)w.AAnswers.Parent;
+        Assert.Equal(body.Children.IndexOf((UIElement)w.ASafe.Parent) + 1, body.Children.IndexOf(w.AAnswers));
+        Assert.True(body.Children.IndexOf(w.AAnswers) < body.Children.IndexOf(w.ALegal));
         w.Close();
     });
 

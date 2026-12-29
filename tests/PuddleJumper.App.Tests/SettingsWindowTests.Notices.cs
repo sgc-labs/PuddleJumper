@@ -266,8 +266,8 @@ public sealed partial class SettingsWindowTests
     });
 
     /// <summary>
-    /// A card scrolled up is cut off 12 below a notice, never right against it, wherever the choices are scrolled to; and with the choices at their top the heading stands 24 below the notice.
-    /// Without a notice the heading keeps its 24 from the bar.
+    /// A card scrolled up is cut off 12 below a notice, never right against it, wherever the choices are scrolled to; and with the choices at their top the first heading stands 16 below the notice.
+    /// Without a notice it keeps its 16 from the bar.
     /// </summary>
     [Theory]
     [InlineData("replaced", 100)]
@@ -280,8 +280,8 @@ public sealed partial class SettingsWindowTests
         using IDisposable size = TextScale.Force(percent);
         SettingsWindow w = Make(new Probe());
         Looks.ShowOutOfSight(w);
-        TextBlock heading = Looks.Walk(w).OfType<TextBlock>().First(t => t.Text == "Settings" && System.Windows.Automation.AutomationProperties.GetHeadingLevel(t) == System.Windows.Automation.AutomationHeadingLevel.Level1);
-        Assert.Equal(24, InClient(heading, w).Top, 0.6);
+        TextBlock heading = w.ALimitsTitle;
+        Assert.Equal(16, InClient(heading, w).Top, 0.6);
 
         if (which == "reset") { w.AfterReset(); }
         else { w.ShowUpdatedWhileOpen(replaced: true); }
@@ -291,7 +291,7 @@ public sealed partial class SettingsWindowTests
         Assert.True(w.AScroll.ScrollableHeight > 100, "the choices do not scroll, so this proves nothing");
         w.AScroll.ScrollToTop();
         w.UpdateLayout();
-        Assert.Equal(24, InClient(heading, w).Top - InClient(notice, w).Bottom, 0.6);
+        Assert.Equal(16, InClient(heading, w).Top - InClient(notice, w).Bottom, 0.6);
         foreach (double part in (ReadOnlySpan<double>)[0, 0.5, 1])
         {
             w.AScroll.ScrollToVerticalOffset(w.AScroll.ScrollableHeight * part);

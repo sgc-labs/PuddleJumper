@@ -12,6 +12,7 @@ public sealed partial class PjWindowPlaceTests
     private static PjAbout OpenAbout(Window owner)
     {
         PjAbout about = new(_ => null, Path.GetTempPath(), () => true) { Owner = owner, ShowActivated = false };
+        SecondWindow.Place(about, owner);   // as the main window opens it
         about.Show();
         about.UpdateLayout();
         return about;
@@ -71,25 +72,14 @@ public sealed partial class PjWindowPlaceTests
     });
 
     [UnseenRealScreenFact]
-    public void AboutReopensWhereLeftUnlessItsScreenIsGone() => Sta.Run(() =>
+    public void AboutLeftElsewhereOpensInTheMiddleAgain() => Sta.Run(() =>
     {
         Window owner = OwnerInTheMiddle();
-        Placement.PixelRect screen = new(-100_000, -100_000, 100_000, 100_000);
-        using (Placement.UseFile(PlacesFile, _ => screen))
-        {
-            PjAbout first = OpenAbout(owner);
-            AssertCentredOn(owner, first);
-            (first.Left, first.Top) = (Main.Left + 30, Main.Top + 20);
-            first.Close();
-        }
-        using (Placement.UseFile(PlacesFile, _ => screen))   // the app was started again: the place comes from the file
-        {
-            PjAbout again = OpenAbout(owner);
-            Assert.Equal(Main.Left + 30, again.Left, 1.0);
-            Assert.Equal(Main.Top + 20, again.Top, 1.0);
-            again.Close();
-        }
-        using (Placement.UseFile(PlacesFile, _ => null)) { AssertCentredOn(owner, OpenAbout(owner)); }
+        using IDisposable places = Placement.UseFile(PlacesFile, _ => new Placement.PixelRect(-100_000, -100_000, 100_000, 100_000));
+        PjAbout first = OpenAbout(owner);
+        (first.Left, first.Top) = (Main.Left + 30, Main.Top + 20);
+        first.Close();
+        AssertCentredOn(owner, OpenAbout(owner));
         owner.Close();
     });
 }

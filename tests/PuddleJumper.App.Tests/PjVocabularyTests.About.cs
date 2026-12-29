@@ -13,13 +13,13 @@ public sealed partial class PjVocabularyTests
     [Fact]
     public void SnowflakeIsNamedOnlyInAllowedSentences()
     {
-        // allowed: About (its small print: whose Snowflake is; the changelog's lines behind What's new), and what is said of the program itself
+        // allowed: About (its legal lines: whose Snowflake is; the changelog's lines behind What's new), and what is said of the program itself
         foreach ((string file, string value) in XamlTexts())
         {
             if (file is "AboutWindow.xaml" || OfTheProgram.Contains(value)) { continue; }
             Assert.False(value.Contains("Snowflake", StringComparison.OrdinalIgnoreCase), $"{file}: \"{value}\"");
         }
-        string[] allowed = [AboutWindow.SnowflakeText, .. OfTheProgram];
+        string[] allowed = [AboutWindow.TorText, .. OfTheProgram];
         foreach (string sentence in Sentences())
         {
             // the speed limit's own name, as Windows shows it, is a name to look for, not the word in a sentence
@@ -38,7 +38,7 @@ public sealed partial class PjVocabularyTests
 
     private static IEnumerable<string> AboutSentences()
     {
-        yield return AboutWindow.SnowflakeText;
+        yield return AboutWindow.TorText;
         yield return AboutWindow.Sentence;
         yield return AboutWindow.DidNotOpenText;
         foreach (SafetyAnswers.Answer answer in SafetyAnswers.All.Concat(SafetyAnswers.ForStandardAccount)) { yield return answer.Text; }

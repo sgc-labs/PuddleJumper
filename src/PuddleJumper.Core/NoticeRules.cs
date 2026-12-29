@@ -46,7 +46,11 @@ public enum NoticeAction
 /// it.</param>
 /// <param name="Help">What the press does, where the label does not say it; empty otherwise.</param>
 /// <param name="Does">What the press does.</param>
-public sealed record NoticeButton(string Label, string About, string Help, NoticeAction Does);
+public sealed record NoticeButton(string Label, string About, string Help, NoticeAction Does)
+{
+    /// <summary>Whether it opens a page in the browser.</summary>
+    public bool Outside { get; init; }
+}
 
 /// <summary>
 /// What the window itself says when sharing is stopped or hindered by something the person, or whoever looks after the PC, can put right.
@@ -170,5 +174,7 @@ public static class NoticeRules
         return new(fix, shown, update is null || shown == update ? string.Empty : update.Waiting);
     }
 
-    private static NoticeButton? Button(NoticeLink? link, NoticeAction does) => link is null ? null : new(link.Label, link.About, link.Help, does);
+    private static NoticeButton? Button(NoticeLink? link, NoticeAction does) => link is null
+        ? null
+        : new(link.Label, link.About, link.Help, does) { Outside = link.Outside };
 }

@@ -22,11 +22,14 @@ public sealed partial class TextScaleLayoutTests
         CheckNothingClipped(about, where + "About", scale, theme, workWidth, workHeight);
         about.Close();
 
-        PjAbout openAbout = new(_ => null, Path.GetTempPath(), () => true);
-        openAbout.ShowChanges(WhatsNewTests.SampleEntry);
-        openAbout.ASafe.IsExpanded = openAbout.ANews.IsExpanded = openAbout.ASmallPrint.IsExpanded = true;
-        CheckNothingClipped(openAbout, where + "About, every part open", scale, theme, workWidth, workHeight);
-        openAbout.Close();
+        foreach (bool answers in (ReadOnlySpan<bool>)[true, false])   // one part is open at a time
+        {
+            PjAbout openAbout = new(_ => null, Path.GetTempPath(), () => true);
+            openAbout.ShowChanges(WhatsNewTests.SampleEntry);
+            (answers ? openAbout.ASafe : openAbout.ANews).IsChecked = true;
+            CheckNothingClipped(openAbout, where + (answers ? "About, the answers open" : "About, What's new open"), scale, theme, workWidth, workHeight);
+            openAbout.Close();
+        }
 
         CheckAboutsUpdate("downloading", update => update.GoTo(UpdateStep.Downloading), w => w.ACancel);
         CheckAboutsUpdate("failed", update => update.GoTo(UpdateStep.FailedCheck), w => w.AGetNew);

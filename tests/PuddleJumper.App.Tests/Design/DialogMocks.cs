@@ -62,29 +62,6 @@ public partial class ProgressMock : UserControl
     public ProgressStage Stage { get; }
 }
 
-/// <summary>About as a mock-up (gallery only).</summary>
-public partial class AboutMock : UserControl
-{
-    /// <summary>Makes the mock-up; <paramref name="smallPrintOpen"/> opens the legal disclosure.</summary>
-    /// <param name="smallPrintOpen">Whether the disclosure is open.</param>
-    public AboutMock(bool smallPrintOpen = false)
-    {
-        InitializeComponent();
-        ABanner.Mark = Scenes.Mark(96);
-        AVersion.Text = "Version " + AboutWindow.VersionOf(typeof(AboutWindow).Assembly);   // the version this build is, as About shows it
-        ASnowflake.Text = AboutWindow.SnowflakeText;   // the real window's words
-        // the answers behind "Is it safe for me?", the real window's words and look: each question a heading with its answer under it, the legal FAQ under the answer about the law
-        AAnswers.Children.Remove(ALegalFaq);
-        foreach (SafetyAnswers.Answer answer in SafetyAnswers.All)
-        {
-            _ = AAnswers.Children.Add(new TextBlock { Text = answer.Question, Style = (Style)FindResource("Brand.Style.Text.Section"), Margin = new Thickness(0, AAnswers.Children.Count == 0 ? 4 : 12, 0, 0) });
-            _ = AAnswers.Children.Add(new TextBlock { Text = answer.Reply, Style = (Style)FindResource("Brand.Style.Text.Secondary"), Margin = new Thickness(0, 4, 0, 0) });
-            if (answer == SafetyAnswers.Legal) { _ = AAnswers.Children.Add(ALegalFaq); }
-        }
-        ASmallPrint.IsExpanded = smallPrintOpen;
-    }
-}
-
 /// <summary>A confirmation as a mock-up (gallery only).</summary>
 public partial class ConfirmMock : UserControl
 {

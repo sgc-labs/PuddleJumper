@@ -75,7 +75,7 @@ public sealed class SettingsCloseTests
     public void TheButtonSaysClose() => Sta.Run(() =>
     {
         (PjSettings w, _) = Settings(answer: true);
-        Assert.Equal("Close", w.AClose.Content);
+        Assert.Equal("Close settings", w.AClose.Content);
         Assert.True(w.AClose.IsCancel && !w.AClose.IsDefault);   // Esc still closes; Enter still saves
         Assert.Empty(AutomationProperties.GetHelpText(w.AClose));   // its label says it, and an unsaved change is asked about
         w.Close();
