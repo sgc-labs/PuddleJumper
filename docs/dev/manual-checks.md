@@ -2,7 +2,7 @@
 
 What only a real PC can show: a screen reader, a second monitor, a slow start, another language of Windows. Run them on the installed copy. A virtual machine is fine for all but 5.
 
-Write down what you saw. When something is wrong, record the exact words on screen or spoken, the time, and a picture. "Record" means nobody knows yet what happens. The install and removal checks of a release are in [`packaging-puddle-jumper.md`](../packaging-puddle-jumper.md).
+Write down what you saw. When something is wrong, record the exact words on screen or spoken, the time, and a picture. "Record" means nobody knows yet what happens. The install and removal checks of a release are in 13.
 
 ## 1. Narrator: Settings
 
@@ -173,3 +173,34 @@ On an installed build older than the newest release, with internet. Only this sh
 | A standard account's setup, approved with an administrator's password | The choices are in the standard account's registry |
 | `/quiet`, on a clean PC and over an install | No choice is added or changed |
 | Remove the app, signed in as the person who chose | The shortcut and the registry values are gone |
+
+## 13. The setup program, before each release
+
+In the virtual machines, on Windows 10 and Windows 11, recorded as the lifecycle record.
+
+**Install**
+- By the window, and with `/quiet /norestart` as the system. Look at the Start menu entry, the entry in Windows' list of apps, and `icacls` on the install folder and each folder above it.
+- As an administrator, and as a standard account: who is asked what.
+- An older setup program over a newer one: refused.
+- Windows 10 without its updates: refused. With them: the app starts.
+- Without .NET Framework 4.8: Windows' own message, with No as the default, and Yes opening Microsoft's page. Quietly: exit code 1654 and nothing changed. Seen on Windows 10 1607 on 13 Dec 2026. The install after the 4.8 update is still to run.
+- winget's silent install and removal.
+
+**Getting sharing ready (#278)**
+- After a first install by the window, and one quietly as the system: the service, its rules, the folder, the home network rule and the event log source are there. Sharing is stopped, and still is after a restart. Nothing connects to the internet before someone presses **Start sharing**.
+- Who is named to see the numbers after each, and after a standard account typed an administrator's password.
+- When the helper cannot do it, and with rollback turned off by policy: the install succeeds, and the **Start sharing** button puts it right.
+- Start and stop from a second account and a standard one, with no permission question.
+
+**Update and repair**
+- From 0.9.1, and between two builds, with the app open, once with sharing on and once stopped: the sharing program is the new one, sharing is as it was, settings and totals are kept.
+- The same with sharing that another app set up: left as it is.
+- Over the 0.8.0 beta, with it open: replaced, sharing kept, one entry in Windows' list, no restart asked.
+- A repair, by the window and quietly: sharing is not touched.
+- Cancel in the middle: what the window says, and whether the app opens again.
+- With a second copy open in another person's session. In every run the old process is gone, the exit code is 0 and not 3010, and the MSI's log has no files-in-use or restart lines.
+
+**Remove**
+- From Windows' list of apps, from Settings in the app, and quietly. Nothing of Puddle Jumper's is left but `windows.json` after a quiet removal.
+- A "no" to Windows' permission question.
+- While sharing is really helping people.

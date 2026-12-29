@@ -107,4 +107,4 @@ Every line is a number, a time or a phrase from a fixed list, so it holds no fol
 ## What was not run
 With the real service or a real install, these have not been run: a replacement that fails or is cut short with the real service; the totals compared before and after; a paused sharing, or a stopped and disabled service; a newer pair of country lists put in by a real update; that the real sharing program loads the two lists and counts a country; that an update keeps the support log; Windows' own save box for the log file.
 
-Before each release the list in [`packaging-puddle-jumper.md`](packaging-puddle-jumper.md), "Still to run in the virtual machines", is run on the exact setup program.
+Before each release section 13 of [`manual-checks.md`](dev/manual-checks.md) is run on the exact setup program.

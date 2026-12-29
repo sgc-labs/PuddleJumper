@@ -131,7 +131,7 @@ public sealed class PjReleaseSumsTests
     public void ReleasePagePointsToTheOneListOfLibrariesToSign()
     {
         string packaging = File.ReadAllText(Repo.File("docs/packaging-puddle-jumper.md"));
-        string signing = packaging[packaging.IndexOf("## Signing", StringComparison.Ordinal)..packaging.IndexOf("## Still to run in the virtual machines", StringComparison.Ordinal)];
+        string signing = packaging[packaging.IndexOf("## Signing", StringComparison.Ordinal)..packaging.IndexOf("## Not done", StringComparison.Ordinal)];
         string[] libraries = [.. System.Text.RegularExpressions.Regex.Matches(signing, "`([A-Za-z.]+\\.dll)`").Select(m => m.Groups[1].Value).Distinct()];
         Assert.Equal(9, libraries.Length);   // our five, the tray icon library's three, the setup window's Sgc.Setup.dll; Sgc.Shell.dll is named for both
         string page = File.ReadAllText(Repo.File("docs/release-puddle-jumper.md"));

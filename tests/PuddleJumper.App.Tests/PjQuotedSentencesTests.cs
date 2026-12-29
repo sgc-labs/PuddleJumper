@@ -79,7 +79,6 @@ public sealed class PjQuotedSentencesTests
             ["Support log"] = "a section of the helper page",
             ["An upgrade and the sharing program"] = "a section of the packaging page",
             ["Uninstall and the proxy"] = "a section of the packaging page",
-            ["Still to run in the virtual machines"] = "a list in the packaging page",
         },
     };
 
