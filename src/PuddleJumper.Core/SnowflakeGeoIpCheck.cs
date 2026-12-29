@@ -7,8 +7,8 @@ namespace PuddleJumper.Core;
 
 /// <summary>
 /// What the app, never elevated, shows about the proxy's country lists. A build that carries no pair, a PC whose files cannot be read, or a
-/// folder the app is not installed in (a development build, where others can change the files) mean "no pair can be had", so there is no
-/// button.
+/// folder the app is not installed in (a development build, where others can change the files) mean "no pair can be had", so there
+/// is no button.
 /// </summary>
 public static class GeoIpCheck
 {

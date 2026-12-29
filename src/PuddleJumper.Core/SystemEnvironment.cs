@@ -12,7 +12,8 @@ namespace PuddleJumper.Core;
 public static class SystemEnvironment
 {
     /// <summary>
-    /// A command line can be no longer (Microsoft Learn, CreateProcessW). The function does not say what size it would need.
+    /// A command line can be no longer (Microsoft Learn, CreateProcessW). ExpandEnvironmentStringsForUser does not say what size it
+    /// needs, so the room is fixed.
     /// </summary>
     private const int MaxChars = 32_767;
 
@@ -25,6 +26,7 @@ public static class SystemEnvironment
         ArgumentNullException.ThrowIfNull(text);
         if (!text.Contains('%', StringComparison.Ordinal)) { return text; }
         char[] buffer = new char[MaxChars];
+        // no token: the system variables only, never the person's (Microsoft Learn, userenv.h)
         if (!NativeMethods.ExpandEnvironmentStringsForUserW(IntPtr.Zero, text, buffer, buffer.Length))
         {
             throw new Win32Exception(Marshal.GetLastPInvokeError());

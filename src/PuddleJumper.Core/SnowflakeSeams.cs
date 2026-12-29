@@ -59,8 +59,8 @@ public interface IProxyFiles
     /// <summary>
     /// Creates the proxy folder with its permissions set at creation, its data folder and the given files. None of them may already exist.
     /// </summary>
-    /// <param name="userSid">The account that runs setup. Besides the service, administrators and the system, only it may read the
-    /// folders.</param>
+    /// <param name="userSid">The account that runs setup. Besides the service, administrators and the system, only it
+    /// may read the folders.</param>
     /// <param name="files">File name to content.</param>
     void Create(string root, string serviceSid, string? userSid, IReadOnlyDictionary<string, byte[]> files);
 

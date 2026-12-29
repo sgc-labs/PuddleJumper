@@ -37,7 +37,7 @@ internal sealed partial class WhatsNew
     /// <summary>About has the version at its top, so it is not said again.</summary>
     internal const string Title = "What's new";
 
-    /// <summary>Null when <paramref name="changelog"/> has no entry for it, or nothing in the entry was added.</summary>
+    /// <summary>Null when <paramref name="changelog"/> has no entry for <paramref name="version"/>, or nothing in the entry was added.</summary>
     internal static WhatsNew? For(string changelog, ReleaseVersion version)
     {
         ArgumentNullException.ThrowIfNull(changelog);

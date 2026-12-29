@@ -48,7 +48,7 @@ public sealed class SharingPresses(ProxyStatus status, IPressOwner owner, PressP
     }
 
     /// <summary>
-    /// Said at once: Windows' answer and the wait after it take a few seconds. Then comes <see cref="TakeAsync"/>, or <see cref="End"/>
+    /// Shows the start at once: Windows' answer and the wait after it take a few seconds. Then comes <see cref="TakeAsync"/>, or <see cref="End"/>
     /// when there is no answer.
     /// </summary>
     public void Starting()

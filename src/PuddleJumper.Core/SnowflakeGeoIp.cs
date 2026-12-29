@@ -90,7 +90,7 @@ public static class GeoIpLists
     /// <summary>An IPv6 range is at most 82 characters.</summary>
     public const int MaxLineBytes = 100, MaxCommentBytes = 1000;
 
-    /// <summary>How far into a list its date is looked for.</summary>
+    /// <summary>How much of a list's start is read for its date and first range.</summary>
     public const int HeaderBytes = 8192;
 
     /// <summary>Country lists are remade about monthly.</summary>

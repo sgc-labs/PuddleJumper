@@ -14,7 +14,7 @@ internal static class ConfirmWords
     /// <summary>For turning logs off while keeping the old ones: everything else is still saved.</summary>
     internal const string KeepWhatIsThere = "Keep what is there";
 
-    /// <summary>For the button that deletes the logs: nothing is saved.</summary>
+    /// <summary>The "no" when the button that deletes the logs asked: nothing is saved.</summary>
     internal const string KeepThem = "Keep the logs";
 
     internal const string DoNotSave = "Do not save";
@@ -80,8 +80,8 @@ internal static class ConfirmWords
     /// <param name="warning">Shown whole as the line (<c>SnowflakeSettingsForm.Warning</c>).</param>
     internal static ConfirmCopy SaveDisconnects(string warning, string no) => new("Lower how many people at once?", warning, string.Empty, "Save the change", no, GoesAheadIsMain: true, AsksForPermission: true);
 
-    /// <param name="warning">Shown whole, never cut (<see cref="TorOnPc.Warning"/>). The heading says what was found and is not a
-    /// question.</param>
+    /// <param name="warning">Shown whole, never cut (<see cref="TorOnPc.Warning"/>). The heading says what was
+    /// found, and is not a question.</param>
     /// <param name="asksForPermission">The yes goes straight to Windows' permission prompt (<see cref="ControlAction.PutRight"/>).</param>
     internal static ConfirmCopy TorOnThisPc(string warning, bool asksForPermission = false)
     {

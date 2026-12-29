@@ -55,7 +55,7 @@ public static partial class SnowflakeLayout
     public static bool MarkerProvesPuddleJumper(string? text, string service) =>
         MarkerIsFor(text, service) && Lines(text!).Where(l => l.StartsWith("app=", StringComparison.OrdinalIgnoreCase)).ToArray() is [SetUpByPuddleJumperLine];
 
-    /// <summary>As both apps' older markers. Only then may the service's own record say whose it is.</summary>
+    /// <summary>Both apps' older markers name none. Only then may the service's own record say whose it is.</summary>
     public static bool MarkerNamesNoApp(string? text, string service) =>
         MarkerIsFor(text, service) && !Lines(text!).Any(l => l.StartsWith("app=", StringComparison.OrdinalIgnoreCase));
 

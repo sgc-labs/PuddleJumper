@@ -44,8 +44,8 @@ public partial class AboutWindow
     private string? _toldOfUpdate;           // what was last said of it under the button; null when the line there is not of the update
 
     /// <summary>
-    /// Swaps the check button for the one for the newer version, or back. The keyboard focus moves with it, so a screen reader reads the
-    /// new button.
+    /// Swaps the check button for the one for the newer version, or back. Keyboard focus on the old button moves with
+    /// it, so a screen reader reads the new one.
     /// </summary>
     private void ShowNewer()
     {

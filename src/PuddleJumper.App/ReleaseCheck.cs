@@ -34,8 +34,8 @@ internal static class ReleaseCheck
 }
 
 /// <summary>
-/// Settings' "Check for new versions", on unless the person turns it off. Off is stored as HKEY_CURRENT_USER\Software\SGC Labs\Puddle
-/// Jumper, CheckForNewVersions = 0; on deletes the value.
+/// Settings' "Check for new versions", on unless the person turns it off. Off is stored as CheckForNewVersions = 0 in
+/// HKEY_CURRENT_USER\Software\SGC Labs\Puddle Jumper; on deletes the value.
 /// </summary>
 internal static class ReleaseChoice
 {
@@ -239,8 +239,8 @@ internal static class UpdateLeftovers
 }
 
 /// <summary>
-/// Checks for a new version at random times, so installed copies do not all ask at once. The person's choice is read before each check. A
-/// failed check is silent.
+/// Checks for a new version at random times, so installed copies do not all ask at once, and one PC does not ask at the same hour each day. The
+/// person's choice is read before each check. A failed check is silent.
 /// </summary>
 internal sealed class ReleaseWatch : IDisposable
 {

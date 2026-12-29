@@ -15,7 +15,7 @@ namespace PuddleJumper.Core;
 /// </summary>
 public static partial class SharingRecord
 {
-    /// <summary>The program caps each log file at 1 MB.</summary>
+    /// <summary>The most read of one log file, with room to spare: the program caps each at 1 MB.</summary>
     internal const int MaxLogBytes = 2 << 20;
 
     private const string DateFormat = "d MMM yyyy HH:mm";
@@ -109,7 +109,8 @@ public static partial class SharingRecord
     }
 
     /// <summary>
-    /// From the folder's list only: administrators, SYSTEM and the service alone can open them. Null if it cannot be listed.
+    /// From the folder's list only: administrators, SYSTEM and the service alone can open a crash log. Null if the folder cannot be
+    /// listed.
     /// </summary>
     private static (int?, DateTime?) ListCrashRecords(string root)
     {

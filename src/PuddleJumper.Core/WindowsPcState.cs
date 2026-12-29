@@ -9,7 +9,7 @@ using System.Runtime.InteropServices;
 
 namespace PuddleJumper.Core;
 
-/// <summary>What telling whether a Windows Firewall rule stops the sharing program needs (netfw.h, INetFwRule).</summary>
+/// <summary>The parts of a Windows Firewall rule that tell whether it stops the sharing program (netfw.h, INetFwRule).</summary>
 /// <param name="Program">Null for every program.</param>
 /// <param name="Service">Null for any.</param>
 /// <param name="OnlySome">For some adapters, one Store app or some people only.</param>
@@ -89,8 +89,8 @@ public static class WindowsPcState
 
     /// <summary>
     /// A rule made on this PC that stops the sharing program: an enabled outbound block for that program, or for every program, on every
-    /// network this PC is on, to any address and port. A narrower rule, such as the home network's, is not named, as sharing may still work
-    /// beside it.
+    /// network this PC is on, to any address and port. A narrower rule, such as the home network's, is not named, as sharing
+    /// may still work beside it.
     /// </summary>
     internal static FirewallBlock BlockedOf(FirewallState? wall, Func<FirewallProfiles, ActiveProfile> active, Func<IEnumerable<FirewallRule>> rules, string program, string service)
     {
@@ -236,7 +236,7 @@ public static class WindowsPcState
 
     // ---- offline ----
 
-    /// <summary>To an address.</summary>
+    /// <summary>Whether Windows has a way to an address.</summary>
     internal enum Way
     {
         NotKnown,

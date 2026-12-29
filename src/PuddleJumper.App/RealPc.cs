@@ -76,7 +76,7 @@ internal enum RealPcSeam
     /// <summary>The theme, and whether the windows stay in front (<see cref="WindowChoice"/>).</summary>
     WindowChoice,
 
-    /// <summary>The last version seen started, and whether the file of the windows' places is kept (<see cref="VersionSeen"/>).</summary>
+    /// <summary>The last version seen started (<see cref="VersionSeen"/>).</summary>
     VersionSeen,
 
     /// <summary>Written by "Copy" under Past months (<see cref="ConnectionsWindow.CopyToClipboard"/>).</summary>

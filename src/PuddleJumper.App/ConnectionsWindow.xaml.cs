@@ -87,7 +87,7 @@ public partial class ConnectionsWindow : Window
         AChecked.Text = numbers.Checked;
     }
 
-    /// <summary>No figures when the proxy did not answer: its numbers would be a guess.</summary>
+    /// <summary>Hidden while there are none: zeros would be a guess.</summary>
     private void ShowFigures(IReadOnlyList<SnowflakeSummary.Figure>? figures)
     {
         AFigures.Visibility = figures is null ? Visibility.Collapsed : Visibility.Visible;

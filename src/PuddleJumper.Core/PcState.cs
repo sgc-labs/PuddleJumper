@@ -30,8 +30,7 @@ public enum FailingTraffic
 }
 
 /// <summary>
-/// The first Windows Firewall rule, for each kind of traffic, that stops the sharing program sending wherever it goes; null where none
-/// does.
+/// The first Windows Firewall rule, for each kind of traffic, that stops the sharing program sending wherever it goes; null for none.
 /// </summary>
 public readonly record struct FirewallBlock(string? Tcp, string? Udp);
 

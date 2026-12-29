@@ -22,8 +22,8 @@ internal abstract class OwnChoice(string name)
     internal abstract bool Save();
 
     /// <summary>
-    /// Writes back what was saved before; the window keeps the unsaved choice. False when Windows refused, and then the new one stays
-    /// saved.
+    /// Writes back what was saved before; the window keeps the unsaved choice. False when Windows refused: the new one
+    /// then stays saved.
     /// </summary>
     internal abstract bool PutBack();
 

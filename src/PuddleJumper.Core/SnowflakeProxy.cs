@@ -24,8 +24,8 @@ public static class SnowflakeProxy
 
     /// <summary>
     /// What an earlier version's Windows speed limit still holds sharing to; 0 when there is none, when the name is another program's, and
-    /// on Windows Home, which never applies one. Throws what <see cref="WindowsSpeedLimits.IsLookupFailure"/> knows when Windows does not
-    /// say.
+    /// on Windows Home, which never applies one. When Windows does not say, throws what
+    /// <see cref="WindowsSpeedLimits.IsLookupFailure"/> knows.
     /// </summary>
     public static int OldSpeedMbit(ISpeedLimits limits, bool home)
     {
@@ -41,11 +41,11 @@ public static class SnowflakeProxy
     public static string HomeNetworkBlockName(string service) => "SgcLabs-" + service + "-HomeNetwork";
 
     /// <summary>
-    /// Where the sharing program may never send to, in Windows Firewall's words. LocalSubnet misses other home subnets, the rest of a
-    /// network where Windows got a single address, and a public IPv6 home subnet that Windows was not told is on-link. So the list adds
-    /// 0.0.0.0/8, private IPv4 (RFC 1918), link-local, shared address space (RFC 6598, used by some VPNs), multicast, broadcast, and IPv6
-    /// unique local, site-local, link-local, multicast and local-use NAT64 (RFC 8215). The people served use public addresses, so none is
-    /// lost.
+    /// Where the sharing program may never send to, in Windows Firewall's words. LocalSubnet misses other home subnets, and the rest of
+    /// a network where Windows got a single address. So the list adds 0.0.0.0/8, private IPv4 (RFC 1918), link-local, shared address space
+    /// (RFC 6598, used by some VPNs), multicast, broadcast, and IPv6 unique local, site-local, link-local, multicast and local-use NAT64
+    /// (RFC 8215). Still open: a public IPv6 home subnet that Windows was not told is on-link. The people served use public addresses, so
+    /// the list loses none of them.
     /// </summary>
     public const string HomeNetworkAddresses = "LocalSubnet,0.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10,224.0.0.0/4,255.255.255.255,fc00::/7,fec0::/10,fe80::/10,ff00::/8,64:ff9b:1::/48";
 
@@ -86,8 +86,8 @@ public static class SnowflakeProxy
     internal const int StatusKeyLength = 64;
 
     /// <summary>
-    /// Null when it is missing, cannot be read (another account set sharing up), or is not exactly <see cref="StatusKeyLength"/> lower-case
-    /// hex characters.
+    /// Null when it is missing, cannot be read (another account set sharing up), or is not exactly
+    /// <see cref="StatusKeyLength"/> lower-case hex characters.
     /// </summary>
     internal static string? ReadStatusKey(string path)
     {
@@ -106,8 +106,8 @@ public static class SnowflakeProxy
     }
 
     /// <summary>
-    /// Null when there is no port from 1024 to 65535. As strict as the proxy: the key at the start of a line and only once, plain digits
-    /// only.
+    /// Null when there is no port from 1024 to 65535. As strict as the proxy: the key at the start of a line, only once,
+    /// and plain digits.
     /// </summary>
     public static int? ReadMetricsPort(string? confText)
     {
@@ -265,8 +265,7 @@ public static class SnowflakeProxy
     }
 
     /// <summary>
-    /// The port must belong to the service (<see cref="ProxyListeners.Problem"/>), and the service's process must take the connection; else
-    /// null.
+    /// Null unless the port belongs to the service (<see cref="ProxyListeners.Problem"/>) and the service's process takes the connection.
     /// </summary>
     public static async Task<SnowflakeReading?> ReadAsync(CancellationToken cancel = default) =>
         await Task.Run(OwnPort, CancellationToken.None).ConfigureAwait(false) is { } own   // file and Windows work off the UI thread

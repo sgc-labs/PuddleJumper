@@ -31,7 +31,7 @@ public partial class App : Application, IDisposable
         LibraryNames.Give();   // the library's sentences name the app they are in, and the library does not know which that is
         ThisProgram.Remember();   // first, so a window can tell later that an upgrade replaced this file
         base.OnStartup(e);
-        // Not in test hosts.
+        // never installed in test hosts, so that a test sees its own failures
         _errors = UnexpectedErrors.Install(Dispatcher, text => _shell?.Say(text));
         TextScale.Watch();
         WindowChoice.Apply();   // before the look, or the first window would start in Windows' colours and change
@@ -55,10 +55,10 @@ public partial class App : Application, IDisposable
         StartWithWindows startup = new(SnowflakeOperations.StartEntryName);   // the name the installer's removal takes away
         // only the installed copy
         bool ownsSignIn = SignInEntry.Owns(exe, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
-        // The 0.8.0 beta's small per-user copy. Before the window and tray icon, so a failure there cannot leave it undone. A second copy
-        // that only wakes the first starts it too: running twice is safe.
+        // Removes the 0.8.0 beta's small per-user copy. Before the window and tray icon, so a failure there cannot leave that undone. A
+        // second copy that only wakes the first does it too: running twice is safe.
         EarlierBetaLeftovers.Start(ownsSignIn, VelopackLeftovers.RemoveForThisPerson, EarlierBetaLeftovers.TraceLine);
-        // The setup may still be at work with these files, so it tries again later.
+        // Removes what an update left. The setup may still hold those files, so the removal is tried again later.
         _ = UpdateLeftovers.Start(ownsSignIn, new UpdateFolder(ReleaseCheck.Source).RemoveLeftovers, Task.Delay, EarlierBetaLeftovers.TraceLine, _ending.Token);
         // Decided before any window is made. A copy that could not start again without administrator rights (a start note) writes nothing.
         VersionSeen.AtStart(news, mayWrite: StartNote is null);

@@ -21,7 +21,7 @@ public enum SharingLogState
     /// <summary>Turned off in Settings: neither the log nor the crash log is read.</summary>
     TurnedOff,
 
-    /// <summary>The settings file could not be read, so whether logs are kept is not known: nothing is read.</summary>
+    /// <summary>The settings file is there but could not be read, so whether logs are kept is not known: nothing is read.</summary>
     ChoiceNotKnown,
 }
 
@@ -147,7 +147,7 @@ public sealed record SharingFacts
     /// <summary>The newest Windows error of a Start or a Stop, since the app was opened, that the app has no words for.</summary>
     internal UnknownServiceError? UnknownError { get; init; }
 
-    /// <summary>The home network rule; null when Windows Firewall could not be asked.</summary>
+    /// <summary>Whether Windows Firewall lets the home network rule work; null when it could not be asked.</summary>
     public FirewallState? Firewall { get; init; }
 
     /// <summary>Null when the status page did not answer.</summary>

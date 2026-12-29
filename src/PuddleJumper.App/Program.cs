@@ -11,8 +11,8 @@ internal static class Program
         // An elevated installer or prompt may start us with its own rights: restart as the person, before the one-copy lock and any window.
         StartOutcome outcome = UnelevatedStart.Resolve(args, UnelevatedStart.ReadToken(), new DesktopShellStarter(), Environment.ProcessPath ?? string.Empty);
         if (outcome == StartOutcome.Ended) { return 0; }
-        // Setup saves each choice by starting this program as the person. A copy still elevated writes nothing: it could be led to write
-        // somewhere else.
+        // Setup saves each choice by starting this program as the person. A copy still elevated writes nothing: it could be led
+        // to write somewhere else.
         if (ReleaseChoice.Asked(args) is { } check) { return MaySave(outcome) ? Save(() => ReleaseChoice.Write(check)) : 1; }
         // Only the installed copy starts at sign-in.
         if (SignInStart.Asked(args) is { } start) { return MaySave(outcome) && SignInStart.Owns() ? Save(() => SignInStart.Write(start)) : 1; }
