@@ -102,7 +102,7 @@ The words of each state are in `SnowflakeSummary`. This is when each is said, wh
 | Did not stay on | a start was accepted, and then Windows says it stopped, or nothing answers for three minutes | Start sharing |
 | Cannot check sharing | Windows says the service runs, and its status page does not answer | Stop sharing |
 | Sharing did not start | a start was refused and nothing says why. It gives way to the next state that is known | Start sharing |
-| Stopped, with no line | it cannot be told whether the stop lasts through a restart | Start sharing |
+| Stopped, with its day or no line | it cannot be told whether the stop lasts through a restart | Start sharing |
 | Stopped until this PC restarts | the sharing program in use is from 0.9.1 or before, or one the app does not know: those may forget a stop | Start sharing |
 | Settings were reset | the settings were damaged, so the data limit could not be read back. A limit may be gone, so sharing starts only once the settings are saved. Every account is told, and any administrator may save them. The tray offers no Start sharing | Open Settings |
 | The data count was lost | a data limit was set, and the file with the totals was damaged or a newer version wrote it. Learn more says that this month can go over the limit. The tray opens the window and offers no Start sharing | Start sharing |

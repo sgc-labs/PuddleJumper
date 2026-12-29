@@ -94,7 +94,7 @@ public sealed class PjSafetyAnswersTests
 
     private static readonly bool[] BothKindsOfAccount = [true, false];
 
-    /// <summary>About promises that a stop lasts only where the sharing program in use is known to keep it.</summary>
+    /// <summary>About and the main window promise that a stop lasts only where the sharing program in use is known to keep it.</summary>
     [Theory]
     [InlineData(SharingProgramState.UpToDate, false, "It stays off, even after a restart.")]
     [InlineData(SharingProgramState.UpdateReadyKeepsStop, false, "It stays off, even after a restart.")]
@@ -102,7 +102,7 @@ public sealed class PjSafetyAnswersTests
     [InlineData(SharingProgramState.Different, false, SafetyAnswers.StopBeforeYouGoAndAgain)]
     [InlineData(SharingProgramState.Unknown, false, SafetyAnswers.StopFirst)]                    // it could not be looked at
     [InlineData(SharingProgramState.Unknown, true, "It stays off, even after a restart.")]       // another account's, whose service's rules say it
-    public void AboutSaysWhetherAStopLastsWithTheProgramInUse(SharingProgramState program, bool rulesSayIt, string ends) => Sta.Run(() =>
+    public void BothWindowsSayWhetherAStopLastsWithTheProgramInUse(SharingProgramState program, bool rulesSayIt, string ends) => Sta.Run(() =>
     {
         foreach (bool canApprove in BothKindsOfAccount)
         {
@@ -117,6 +117,13 @@ public sealed class PjSafetyAnswersTests
             Looks.ShowOutOfSight(main);
             Click(main.AAbout);
             Assert.EndsWith(ends, shown[^1], StringComparison.Ordinal);
+            // an account that goes by the rules cannot read the folder, so it never has a reading
+            if (rulesSayIt) { status.NotePaused(); }
+            StopFound stop = new(true, TimeNotKnown: true);
+            main.Apply(rulesSayIt ? null : new SnowflakeReading { State = ProxyState.PausedByUser, Stop = stop }, DateTimeOffset.Now);
+            string line = main.AHero.Line;   // the main window never says another thing than About
+            Assert.Equal((ends.Contains("stays off", StringComparison.Ordinal), ends == SafetyAnswers.StopBeforeYouGoAndAgain, ends == SafetyAnswers.StopFirst),
+                (line == SnowflakeSummary.StaysOff, line == SnowflakeSummary.StoppedUntilARestart.Line, line.Length == 0));
             Assert.Equal((canApprove ? SafetyAnswers.All : SafetyAnswers.ForStandardAccount).SkipLast(1).Select(a => a.Text), shown.SkipLast(1));
             main.Close();
         }

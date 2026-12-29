@@ -246,8 +246,7 @@ public sealed class ProxyStatus
         stop is { SettingsReset: true } && !HasShared() ? SnowflakeSummary.SettingsWereReset with { More = SnowflakeSummary.SettingsWereReset.More + "\r\n\r\n" + SnowflakeSummary.FirstStartLine + "\r\n\r\n" + SnowflakeSummary.FirstStartMore } :
         stop is { TotalsLost: true } && !HasShared() ? SnowflakeSummary.TotalsWereLost with { More = SnowflakeSummary.TotalsWereLost.More + "\r\n\r\n" + SnowflakeSummary.FirstStartLine + "\r\n\r\n" + SnowflakeSummary.FirstStartMore } :
         stop is not { There: false } and not { Since: not null } and not { TimeNotKnown: true } && !HasShared() ? SnowflakeSummary.ReadyToStart
-        : stop is not null || StopLasts is true ? SnowflakeSummary.Stopped(stop)
-        : StopLasts is null ? SnowflakeSummary.StoppedForNow : SnowflakeSummary.StoppedUntilARestart;
+        : SnowflakeSummary.Stopped(stop, StopLasts);
 
     /// <summary>
     /// Whether the sharing program in use, or the one Start sharing would put in place, keeps a stop through a restart: no for one not

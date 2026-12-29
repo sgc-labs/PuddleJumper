@@ -22,7 +22,9 @@ public sealed partial class WindowAccessTests
     [Fact]
     public void TheHeroSaysItsLevelInWordsAndHidesItsPicture() => Sta.Run(() =>
     {
-        PjMain w = new();
+        ProxyStatus status = new();
+        _ = status.NoteProgram(SharingProgramState.UpToDate);
+        PjMain w = new(status);
         w.Apply(Running, DateTimeOffset.Now);
         Assert.Equal("Helping 3 people now. " + SnowflakeSummary.HelpingLine, Peer(w.AHero.Statement!).GetName());
         Assert.Equal("AHero", Peer(w.AHero.Statement!).GetAutomationId());   // the installer test finds the state by it (docs/audit/lifecycle.json)

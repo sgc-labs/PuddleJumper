@@ -149,12 +149,19 @@ public sealed class ProxyStatusTests
 
     private static readonly DateTimeOffset StoppedAt = new(2026, 12, 21, 12, 0, 0, TimeSpan.Zero);
 
+    /// <summary>With the program that comes with this version in use, which keeps a stop.</summary>
+    private static ProxyStatus UpToDate(ProxyStatus s)
+    {
+        _ = s.NoteProgram(SharingProgramState.UpToDate);
+        return s;
+    }
+
     private static SnowflakeReading StoppedReading(StopFound? stop) => new() { State = ProxyState.PausedByUser, Stop = stop };
 
     [Fact]
     public void AStopSaysSinceWhenAndThatItStaysOff()
     {
-        ProxyStatus s = new() { HasShared = () => false };   // a time on the stop is a person's: never "Ready to start"
+        ProxyStatus s = UpToDate(new() { HasShared = () => false });   // a time on the stop is a person's: never "Ready to start"
         ProxyView v = s.Show(StoppedReading(new StopFound(true, StoppedAt)), T);
         Assert.Equal("Stopped", v.Summary.Headline);
         Assert.StartsWith("Since ", v.Summary.Line, StringComparison.Ordinal);
@@ -173,7 +180,7 @@ public sealed class ProxyStatusTests
         Assert.Equal(SnowflakeSummary.FirstStartLine, never.Summary.Line);
         Assert.Equal(ControlAction.Start, never.Action);
         Assert.True(never.Summary.StartsInWindow);
-        ProxyView before = new ProxyStatus { HasShared = () => true }.Show(reading, T);
+        ProxyView before = UpToDate(new() { HasShared = () => true }).Show(reading, T);
         Assert.Equal("Stopped", before.Summary.Headline);
         Assert.Equal("It stays off until you start it.", before.Summary.Line);
     }
@@ -544,6 +551,28 @@ public sealed class ProxyStatusTests
         if (line.Length == 0) { Assert.DoesNotContain("stays off", said.Line, StringComparison.Ordinal); }
     }
 
+    /// <summary>A stop on file is kept only by a program that reads the file: with any other, the day is all that is known.</summary>
+    [Theory]
+    [InlineData(SharingProgramState.UpToDate, "Since 21 Dec. It stays off until you start it.", "It stays off until you start it.")]
+    [InlineData(SharingProgramState.UpdateReadyKeepsStop, "Since 21 Dec. It stays off until you start it.", "It stays off until you start it.")]
+    [InlineData(SharingProgramState.UpdateReady, "Stopped until this PC restarts.", "Stopped until this PC restarts.")]
+    [InlineData(SharingProgramState.Different, "Stopped until this PC restarts.", "Stopped until this PC restarts.")]
+    [InlineData(SharingProgramState.Unknown, "Since 21 Dec.", "")]
+    public void AStopOnFileIsPromisedOnlyWithAProgramKnownToKeepIt(SharingProgramState program, string withADay, string without)
+    {
+        System.Globalization.CultureInfo before = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("en-AU");
+        try
+        {
+            ProxyStatus s = new();
+            _ = s.NoteProgram(program);
+            Assert.Equal(withADay, s.Show(StoppedReading(new StopFound(true, StoppedAt)), T).Summary.Line.Replace((char)0xA0, ' '));
+            Assert.Equal(without, s.Show(StoppedReading(new StopFound(true, TimeNotKnown: true)), T).Summary.Line);
+            Assert.Equal(SnowflakeSummary.SettingsWereReset, s.Show(StoppedReading(new StopFound(true, SettingsReset: true)), T).Summary);
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = before; }
+    }
+
     [Theory]
     [InlineData(SharingProgramState.UpToDate, "Since ")]
     [InlineData(SharingProgramState.UpdateReadyKeepsStop, "Since ")]
@@ -564,7 +593,7 @@ public sealed class ProxyStatusTests
     [Fact]
     public void AStopWithoutAKnownTimeIsAPersonsAndNamesNoDay()
     {
-        SnowflakeSummary said = new ProxyStatus { HasShared = () => false }.Show(StoppedReading(new StopFound(true, TimeNotKnown: true)), T).Summary;
+        SnowflakeSummary said = UpToDate(new() { HasShared = () => false }).Show(StoppedReading(new StopFound(true, TimeNotKnown: true)), T).Summary;
         Assert.Equal(("Stopped", "It stays off until you start it."), (said.Headline, said.Line));
     }
 

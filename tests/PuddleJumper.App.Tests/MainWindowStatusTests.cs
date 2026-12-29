@@ -345,7 +345,9 @@ public sealed partial class MainWindowStatusTests
         Sta.UseDispatcherContext();
         SnowflakeReading? answer = Reading();
         List<ControlAction> asked = [];
-        var w = new PjWindow
+        ProxyStatus status = new();
+        _ = status.NoteProgram(SharingProgramState.UpToDate);
+        var w = new PjWindow(status)
         {
             Read = _ => Task.FromResult<SnowflakeReading?>(answer),
             Probe = _ => Task.FromResult(ControlResult.Paused),

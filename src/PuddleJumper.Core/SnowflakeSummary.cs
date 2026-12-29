@@ -180,14 +180,19 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
 
     /// <summary>A person stopped sharing: never battery, a limited-data connection or the data limit.</summary>
     /// <param name="stop">What the stop's file says, or null when this account cannot tell.</param>
-    public static SnowflakeSummary Stopped(StopFound? stop) => stop switch
+    /// <param name="lasts">As <see cref="ProxyStatus.StopLasts"/>: a stop on file lasts only with a program that reads it.</param>
+    public static SnowflakeSummary Stopped(StopFound? stop, bool? lasts = true) => stop switch
     {
         { SettingsReset: true } => SettingsWereReset,
         { TotalsLost: true } => TotalsWereLost,
         { There: false } => StoppedUntilARestart,
-        { Since: { } since } => new(SummaryLevel.Paused, "Stopped", "Since " + since.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture).Replace(' ', (char)0xA0) + ". " + StaysOff),
-        _ => new(SummaryLevel.Paused, "Stopped", StaysOff),
+        _ when lasts is false => StoppedUntilARestart,
+        { Since: { } since } => new(SummaryLevel.Paused, "Stopped", SinceDay(since) + (lasts is true ? " " + StaysOff : string.Empty)),
+        _ => lasts is true ? new(SummaryLevel.Paused, "Stopped", StaysOff) : StoppedForNow,
     };
+
+    private static string SinceDay(DateTimeOffset since) =>
+        "Since " + since.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture).Replace(' ', (char)0xA0) + ".";
 
     /// <summary>Told before a person starts sharing for the first time.</summary>
     public const string FirstStartLine = "People whose internet is censored will connect through this PC. They can see its internet address.";

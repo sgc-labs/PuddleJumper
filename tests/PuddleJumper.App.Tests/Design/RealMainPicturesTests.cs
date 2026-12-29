@@ -82,7 +82,9 @@ public sealed class RealMainPicturesTests
             told.ApplyView(known.Show(null, Taken));
             return told;
         }
-        MainWindow w = new(new ProxyStatus(), news);
+        ProxyStatus read = new();
+        _ = read.NoteProgram(SharingProgramState.UpToDate);
+        MainWindow w = new(read, news);
         w.Apply(ReadingOf(state), Taken);
         return w;
     }
