@@ -1,17 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 SGC Labs contributors
-# Builds the lockups from mark.svg: outlined wordmark (lockup*.svg, for distribution) and a live-text source
-# (lockup*-text.svg). The tile's left edge is Chappa'ai's (48.38 in 640 x 200, translate 35.38), so the family's lockups
-# share a left edge when stacked.
-#   wordmark  'Puddle Jumper' in Segoe UI Semibold 96 px, letter-spacing -1.5 (Chappa'ai's and MALP's settings), set on two
-#             lines, 'Puddle' over 'Jumper', left edges on the same ink. On one line the name is 627 px wide at 96 px,
-#             and would have to shrink to 50 px to keep the family's margins; on two lines each word is narrower
-#             than the first lockup's wordmark (285 and 314 against 327), so the letters keep the family's size and the right margin stays
-#             at least Chappa'ai's 48.38. The two lines are 84 px apart (baseline to baseline) and the ink block is centred
-#             on the tile, so it runs the tile's height.
-#   colour    #F2F4F6 on dark, #1E2227 on light, as Chappa'ai's and MALP's. No tagline: the name says what it is.
-#   -Lines 1  sets the name on one line instead, at the largest size that keeps the left edge and Chappa'ai's margins (for
-#             comparison only; the shipped lockups are two lines).
+# Builds the lockups from mark.svg: outlined (lockup*.svg, for distribution) and with live text (lockup*-text.svg).
+# The left edge, 48.38, and the letters, Segoe UI Semibold 96 px spaced -1.5, are the family's, so lockups line up when
+# stacked. The name is on two lines, because on one it would have to shrink to 50 px. -Lines 1 draws that, to compare.
 param([string]$Dir = $PSScriptRoot, [string]$OutDir = $PSScriptRoot, [int]$Lines = 2)
 Add-Type -AssemblyName System.Drawing
 $inv = [Globalization.CultureInfo]::InvariantCulture

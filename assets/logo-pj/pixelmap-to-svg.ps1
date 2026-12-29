@@ -1,10 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 SGC Labs contributors
 # Turns a character pixel map into a crisp SVG: one <rect> per horizontal run, every edge on a whole pixel.
-# U is the ring's surface on a transparent tray: the large mark's translucent blue (#338CED at 28%), so it sits on any
-# taskbar. N is the same surface already laid over the tile (#24405E), for the .ico entries. C is the craft's canopy
-# (the same #24405E, but its own letter so the checks can tell craft from ring) and E its engine glow (#E76624, the only
-# orange in the mark). A letter not listed here is an error.
+# U is the ring's surface, see-through for the tray; N is the same laid over the tile, for the .ico. C, the canopy, has N's
+# colour but its own letter, so the checks can tell craft from ring. A letter not listed here is an error.
 param([string]$MapFile, [string]$OutFile, [string]$Comment = '')
 $pal = @{ 'B'='#338CED'; 'U'='#338CED" fill-opacity=".28'; 'N'='#24405E'; 'W'='#F2F4F6'; 'D'='#2B3037'
           'K'='#1E2227'; 'S'='#A3A9AF'; 'L'='#6B737C'; 'C'='#24405E'; 'E'='#E76624'; '#'='currentColor' }

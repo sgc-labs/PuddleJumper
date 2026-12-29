@@ -1,24 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 SGC Labs contributors
-# Writes the vector marks from one geometry: mark.svg (256 app icon), mark-48.svg (heavier details for 48 px)
-# and mark-mono.svg (currentColor).
-#
-# Geometry (256 units), on the same tile as Chappa'ai and MALP (16..240, rx 52, 2 unit #2B3037 rim), with faint stars
-# that are not mirrored and not where the others' are. The mark runs on the family diagonal, bottom-left to top-right,
-# and the bottom-right corner stays clear, as Chappa'ai's and MALP's do.
-#   ring   a ring seen at an angle: an ellipse (rx 50, ry 20, stroke 11) centred at (80,154) and turned 45 degrees, so its
-#          long axis runs top-left to bottom-right, across the path, and its short axis along it. The ring is one flat
-#          blue #338CED all round (one colour holds better at tray size, and the small maps match it). Inside the ring,
-#          the surface: a flat ellipse in #338CED at 28%, no ripples.
-#   craft  a small winged craft seen from above, centred 84 units out of the ring along the path (at (139.4,94.6)) and
-#          turned -45 degrees, so its nose points at the top-right. In its own frame (nose toward +x): a light #F2F4F6
-#          fuselage 100 long and 24 wide with a pointed nose and a square tail; a dark #24405E canopy bubble set back from
-#          the nose; two short swept wings with clipped tips (span 72), light, with a slate #6B737C strip along each
-#          leading edge; a slate nozzle across the tail and a small orange #E76624 engine glow behind it. The wings make
-#          the outline a craft (a cross, wider than it is deep at the wings) rather than a stick, a bar or a capsule.
-#          It is clipped to the far side of the ring's plane (the line through the centre along the ring's long axis),
-#          so if it were moved back it would come out of the surface and never cover the ring's near half; at 84 it is
-#          well out and the clip changes nothing.
+# Writes mark.svg (the 256 app icon), mark-48.svg (heavier details) and mark-mono.svg (currentColor) from one geometry.
+# README.md says what to keep when changing it. Units are 256 to a side, on the family's tile (16..240, rx 52). The ring is
+# centred at (80,154) and turned 45 degrees; the craft is 84 units out from it along the path, drawn nose toward +x.
 param([string]$Dir = $PSScriptRoot)
 $inv = [Globalization.CultureInfo]::InvariantCulture
 function F([double]$v) { $v.ToString('0.##', $inv) }
@@ -65,10 +49,8 @@ $svg = $head + "  <!-- 48 px: mark.svg with ring stroke 15, leading edges 10, tw
   $tile + $stars48 + (Ring 15 $C.blue "$($C.blue)`" fill-opacity=`".28" 'ring') + (Craft 10 'pj') + "</svg>`n"
 Set-Content (Join-Path $Dir 'mark-48.svg') $svg -NoNewline
 
-# mark-mono.svg: one colour, no tile, no surface. The craft is mark.svg's hull and wings, unchanged; the canopy and a
-# 4 unit line behind each leading edge are real cut-outs (a mask), so the craft keeps its parts. The engine glow is
-# left out, so nothing trails behind the craft. The ring is drawn as a thin, flat wall (rx 48, ry 13, stroke 6) with
-# its centre moved 10 units back along the path, so a clearly wider gap lies between ring and craft than in mark.svg.
+# mark-mono.svg: one colour, no tile, no surface. The canopy and a line behind each leading
+# edge are cut out, so the craft keeps its parts. The ring is thinner and set 10 units back, for a clearly wider gap.
 $mrx = 48; $mry = 13; $mw = 6; $mback = 10
 $mcx = $cx - $mback * $k; $mcy = $cy + $mback * $k
 $mask = "  <defs>`n    <mask id=`"cuts`" maskUnits=`"userSpaceOnUse`" x=`"0`" y=`"0`" width=`"256`" height=`"256`">`n      <rect width=`"256`" height=`"256`" fill=`"#fff`"/>`n" +

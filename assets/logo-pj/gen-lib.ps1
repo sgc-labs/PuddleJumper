@@ -62,9 +62,8 @@ function Test-Gap($g, [string]$name) {
         if ($d -lt $best) { $best = $d; $pair = "ring ($($a[0]),$($a[1])), craft ($($b[0]),$($b[1]))" } } }
     "{0}: {1} clear pixels between ring and craft ({2})" -f $name, $best, $pair
 }
-# How each part hangs together: the pieces each part makes when pixels count as joined only along an edge (a corner
-# alone does not join them), and any pixel with no edge-neighbour in its part. The craft (W, D, L, C, E) and the ring
-# (B, U, N) should each be one piece; in a mono map (#) the ring and the craft make two.
+# The pieces each part is in, joined along edges and not at corners, and any pixel on its own. The craft and the ring should
+# each be one piece; in a mono map (#) they make two.
 function Test-Joins($g, [string]$name) {
     $n = $g.Count; $parts = [ordered]@{ ring = 'BUN'; craft = 'WDLCE'; mono = '#' }; $out = @()
     foreach ($k in $parts.Keys) {
