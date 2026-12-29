@@ -1,38 +1,12 @@
-# What a person sees when Update Snowflake runs
+# What a person being helped sees when the sharing program is replaced
 
-Update Snowflake stops the sharing program, swaps it for the new one and starts it again. This test checks what that does to a person who is using it at that moment. Before it, the app said they "reconnect", and nobody had checked.
+An update stops the sharing program, puts in the new one and starts it. This test shows that the person's session carries on, over another volunteer: nothing is lost, nothing comes out of order, and nothing arrives for 9 to 13 seconds (five rounds of each case on 9 Dec 2026, with Snowflake v2.15.4). The app's words about it rest on this. Run it when the Snowflake version changes.
 
-## What it runs
+It runs the Tor Project's own client and server code against the shipped `sgc-snowflake.exe`, all on 127.0.0.1 and never elevated, in four cases: started again at once, after 10 s, not at all with another volunteer there, and paused with another volunteer there (`-only paused` runs that one alone).
 
-Everything runs on this PC, on 127.0.0.1, as the signed-in user, never elevated:
+It does not show how long a whole update takes, how long the real broker needs to find another volunteer, or what a person's apps do meanwhile.
 
-- **The person:** the real Snowflake client code (`client/lib`, Snowflake v2.15.5, the version the program is built from). It sends a numbered record every 50 ms and reads each one back.
-- **The bridge:** the real Snowflake server code (`server/lib`, v2.15.5), which sends back everything it gets.
-- **The volunteer:** the shipped `snowflake\sgc-snowflake.exe`, in its local test mode (`TestRun=1`, as the soak test uses), stopped the way Windows stops the service.
-- **A stand-in broker and STUN:** the broker matches a person to whichever program is asking for people, over the same messages the real broker uses.
-
-Each round has four cases:
-
-1. The program is stopped and started again at once, as an update does.
-2. It is stopped and started again 10 s later.
-3. A second copy of the program is running, as another volunteer would be, and this one is not started again.
-4. The same, but this one is paused, as the Pause button does: the program stays up and its proxy stops (`-only paused` runs this case alone).
-
-For each case it records whether the person's session carried on, the longest time nothing came back, whether any record went missing or out of order, and how long the stop took.
-
-## What it found (9 Dec 2026, five rounds of each case, with v2.15.4)
-
-In every case the person's session carried on. Nothing was lost and nothing arrived out of order. Nothing came back for 12 s when the program was started again at once. The gap was 13 s when it was started again 10 s later. It was 9.3 s when another volunteer took over, after a stop or a pause. Then the stream carried on as before. The five rounds of each case agreed to within 0.2 s. The pause comes from the client's own timers, not from this PC. The person's own Snowflake does this. It keeps one session to the bridge across any number of volunteers. When one goes, it asks the broker for another. This is the client's Turbo Tunnel design, in the `client/lib` code this test runs. So the app now says that anyone being helped "moves to another volunteer's computer after a short pause". Its Learn more says they were moved to another volunteer's computer.
-
-## What it does not show
-
-- **How long the update takes.** That is the stop, the swap, the start, and the wait for the program's page, all under the real service manager. The test times only the program's own stop (about 2 to 3 s here). So the app no longer says "under a minute".
-- **The real network.** Here the broker answers at once and nothing crosses the internet. Out there the pause also includes the real broker finding another volunteer.
-- **What the person's apps do during the pause.** Tor's own connection to the bridge travels inside the session, so it stays open. A page that waits longer than its own time limit may still give up.
-
-## Running it again
-
-The Snowflake modules come from the Go module proxy, checked against `go.sum` and Go's checksum database. The toolchain is the pinned one `snowflake\build.ps1` leaves in `.build\snowflake`. From the repository folder, in PowerShell:
+The Snowflake modules come from the Go module proxy, checked against `go.sum` and Go's checksum database. The toolchain is the pinned one `snowflake\build.ps1` leaves in `.build\snowflake`. From the repository folder:
 
 ```powershell
 $env:GOTOOLCHAIN = 'local'; $env:GOFLAGS = '-mod=readonly'; $env:CGO_ENABLED = '0'
