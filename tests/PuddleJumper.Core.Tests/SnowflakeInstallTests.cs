@@ -1392,6 +1392,22 @@ public sealed class SnowflakeInstallTests
         Assert.Equal(off, pc.Folder[SnowflakeLayout.ConfName]);
     }
 
+    /// <summary>A service somebody switched off is not left switched on because the settings could not be put back.</summary>
+    [Fact]
+    public async Task TheStartTypeIsPutBackEvenWhenTheSettingsCannotBe()
+    {
+        FakePc pc = await WithEarlierSetUpAsync("STOPPED");
+        pc.StartType = "disabled";
+        pc.Folder![SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes(SnowflakeConf.Write(pc.Settings() with { Enabled = false }));
+        pc.SdSetNotKept = true;                                       // a later step fails
+        int writes = 0;
+        pc.ConfWriting = () => pc.ConfWriteFails = ++writes > 1;      // and the undo cannot write
+        ElevatedResult r = await RunAsync(pc);
+        Assert.Equal((false, false), (r.Done, r.Undone));
+        Assert.True(writes > 1);
+        Assert.Equal("disabled", pc.StartType);
+    }
+
     [Fact]
     public async Task ASharingFolderOfOursBesideAServiceThatRunsAnotherProgramIsNotCleared()
     {
