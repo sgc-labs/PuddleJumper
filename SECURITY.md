@@ -12,4 +12,4 @@ Say which version you have, what you did and what happened. You do not need to w
 
 **Supported:** only the newest release, until version 1.0.
 
-**In scope:** everything in this repository: the app, its elevated helper, the installer, the sharing program and the scripts. Problems in Tor, Windows or the Snowflake library belong with those projects. Tell us too if the way we use them makes one worse.
+**In scope:** everything in this repository: the app, its elevated helper, the installer, the sharing program and the scripts. Problems in Tor, Windows or the Snowflake library belong with those projects. Tell us too if the way we use them makes one worse. [The page for reviewers](docs/security-reviewers.md) says where to start.

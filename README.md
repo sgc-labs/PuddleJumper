@@ -80,6 +80,7 @@ dotnet build PuddleJumper.sln -c Release
 
 - [CONTRIBUTING.md](CONTRIBUTING.md): the tests, the sharing program (written in Go) and sending a change
 - [SECURITY.md](SECURITY.md): reporting a security problem in private
+- [For security reviewers](docs/security-reviewers.md): what runs with which rights, and what was checked
 - [How SGC Labs apps are built](https://github.com/sgc-labs/sgc-shared/blob/main/docs/how-apps-are-built.md): who writes the code and how it is checked
 
 ## Licence

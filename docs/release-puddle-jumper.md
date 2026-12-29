@@ -179,7 +179,7 @@ The table goes in #3. For each company that flags a file, a false-positive repor
 
 ## 13. After the release
 
-**Every public page, in the same piece of work.** A public page describes what is on the Releases page, not unreleased work. Read each again: `README.md` (version, file name, the Windows it works on, how to update), `src\PuddleJumper.App\README.md`, `SECURITY.md`, `CONTRIBUTING.md`, `THIRD-PARTY-NOTICES.md`, `docs\for-it-departments.md`, the shared library's `README.md` and notices, and the organisation's profile page. The pages of older releases stay as published.
+**Every public page, in the same piece of work.** A public page describes what is on the Releases page, not unreleased work. Read each again: `README.md` (version, file name, the Windows it works on, how to update), `src\PuddleJumper.App\README.md`, `SECURITY.md`, `CONTRIBUTING.md`, `THIRD-PARTY-NOTICES.md`, `docs\for-it-departments.md`, `docs\security-reviewers.md`, the shared library's `README.md` and notices, and the organisation's profile page. The pages of older releases stay as published.
 
 **Signing**, once SignPath accepts the project. It needs a build made by GitHub Actions, so the release workflow and its attestations come with it.
 - The order, and what is not to be signed yet, are in the packaging page, "Signing".
