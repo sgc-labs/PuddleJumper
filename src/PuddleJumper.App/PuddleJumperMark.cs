@@ -26,7 +26,10 @@ namespace PuddleJumper.App;
 /// </summary>
 public sealed class PuddleJumperMark
 {
-    /// <summary>The snow moves under a pixel a frame in the About banner: more frames cost more and show nothing new.</summary>
+    /// <summary>
+    /// The snow moves under a pixel a frame in the About banner, and the craft is faster for under two seconds in twelve: more frames would
+    /// cost more and add little.
+    /// </summary>
     public const int FrameRate = 20;
 
     /// <summary>The far side of the ring's plane (mark.svg's pj-far): the craft is drawn only there.</summary>

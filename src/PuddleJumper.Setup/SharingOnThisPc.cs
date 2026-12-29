@@ -21,7 +21,7 @@ internal enum SharingOnThisPc
     /// <summary>Windows would not say. The pages use words true either way.</summary>
     Unknown,
 
-    /// <summary>Puddle Jumper is not installed, or its last step could not put sharing in.</summary>
+    /// <summary>No sharing service: Puddle Jumper is not installed, or its last step could not put sharing in.</summary>
     None,
 
     /// <summary>A person stopped it, it was never started, it is switched off, or it did not start.</summary>
@@ -96,7 +96,7 @@ internal static class SharingService
         : state is Stopped or Paused ? SharingOnThisPc.Stopped
         : switchedOff ? SharingOnThisPc.DidNotClose : SharingOnThisPc.Running;
 
-    /// <summary>Whether Puddle Jumper made the service. False when it cannot be read.</summary>
+    /// <summary>Whether the service's record says Puddle Jumper made it. False too when that cannot be read.</summary>
     internal static bool RecordOf(RegistryKey hive) =>
         ValueOf(hive, RecordName) is string app && string.Equals(app, RecordValue, StringComparison.Ordinal);
 
