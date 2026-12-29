@@ -45,7 +45,7 @@ public partial class MainWindow : Window, IPressOwner
     {
     }
 
-    /// <summary>Creates the window on a status the tray shares, so the two never disagree.</summary>
+    /// <summary>The tray shares the status, so the two never disagree.</summary>
     public MainWindow(ProxyStatus status)
         : this(status, new ReleaseNews())
     {

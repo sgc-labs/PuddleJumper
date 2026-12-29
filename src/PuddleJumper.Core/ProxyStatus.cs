@@ -100,7 +100,6 @@ public sealed class ProxyStatus
     private bool _everRead;
     private int _misses;
 
-    /// <summary>Raised when a new view is worked out.</summary>
     public event Action<ProxyView>? Changed;
 
     public ProxyView? Current { get; private set; }

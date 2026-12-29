@@ -189,13 +189,11 @@ public partial class MainWindow
         return warning is null || AskYesNo(ConfirmWords.TorOnThisPc(warning, asksForPermission));
     }
 
-    /// <summary>Tells whether an upgrade replaced this copy while it was open.</summary>
     internal IProgramReplaced ProgramCheck { get; set; } = ThisProgram.Check;
 
-    /// <summary>Asks whether to open the new version; true for yes.</summary>
+    /// <summary>True for yes.</summary>
     internal Func<bool> OfferNewVersion { get; set; } = null!;
 
-    /// <summary>Opens the installed copy and ends this one.</summary>
     internal Action OpenNewVersion { get; set; } = UpdatedWhileOpen.OpenNew;
 
     /// <summary>
@@ -227,7 +225,6 @@ public partial class MainWindow
 
     internal const string AppName = "Puddle Jumper";
 
-    /// <summary>The warning to show before sharing beside Tor, or null.</summary>
     internal Func<string?> CheckTor { get; set; } = () =>
     {
         if (TestCheckTor is { } fake) { return fake(); }
@@ -256,7 +253,6 @@ public partial class MainWindow
 
     private bool AskInWindow(ConfirmCopy copy) => ConfirmWindow.Ask(AppName, this, copy);
 
-    /// <summary>What a press does to the service.</summary>
     internal Func<ControlAction, CancellationToken, Task<ControlResult>> RunAction { get; set; } = (action, cancel) =>
     {
         if (TestRunAction is { } fake) { return fake(action, cancel); }

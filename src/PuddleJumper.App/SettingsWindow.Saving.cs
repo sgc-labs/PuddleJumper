@@ -14,10 +14,8 @@ namespace PuddleJumper.App;
 
 public partial class SettingsWindow
 {
-    /// <summary>Tells whether an upgrade replaced this copy while it was open.</summary>
     internal IProgramReplaced ProgramCheck { get; set; } = ThisProgram.Check;
 
-    /// <summary>Opens the installed copy and ends this one.</summary>
     internal Action OpenNewVersion { get; set; } = UpdatedWhileOpen.OpenNew;
 
     /// <summary>

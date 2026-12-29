@@ -32,18 +32,9 @@ namespace PuddleJumper.Core;
 /// <item><term>A service that is not provably Puddle Jumper's</term><description>Refused; nothing is changed.</description></item>
 /// </list> The look is made when the plan is: it only reads, and the steps of the plan it chooses check again before they change anything.
 /// </summary>
-/// <param name="setup">The set-up, for a PC with no sharing.</param>
-/// <param name="update">The update, for sharing that is there.</param>
-/// <param name="sc">The service manager.</param>
 /// <param name="events">The event log sources: a leftover service's is taken away with it.</param>
-/// <param name="files">The proxy's folder.</param>
 /// <param name="conf">The settings file, read to keep the settings of a folder whose service is gone.</param>
-/// <param name="stop">The file that keeps the person's stop.</param>
-/// <param name="records">The record on the service that says it is Puddle Jumper's.</param>
-/// <param name="root">The proxy's folder.</param>
-/// <param name="service">The service's name.</param>
 /// <param name="limits">The PC's speed limits, or null where there are none to keep.</param>
-/// <param name="delay">Waits between looks at the service; the tests pass one that does not wait.</param>
 /// <param name="administratorProtectionOn">Whether Windows' administrator protection is on; by default Windows is asked.</param>
 /// <param name="byTheInstaller"> True for the run the setup program starts, with nobody there to approve it. The account the setup program
 /// ran as becomes the reader only of sharing this run sets up: any run of Windows Installer that reached the helper could name an account,
@@ -57,21 +48,19 @@ public sealed partial class SnowflakeInstall(
     string root, string service = SnowflakeProxy.ServiceName, ISpeedLimits? limits = null, Func<TimeSpan, CancellationToken, Task>? delay = null,
     Func<bool>? administratorProtectionOn = null, bool byTheInstaller = false, IProxyTotals? totals = null, IProxyKept? saved = null, Func<bool>? home = null) : IElevatedOperation
 {
-    /// <summary>The name on the allowlist.</summary>
     public const string OperationName = "snowflake-install";
 
-    /// <summary>The step that takes away a service of ours whose folder is gone.</summary>
     internal const string LeftoverStep = "Clearing the sharing left in Windows";
 
-    /// <summary>The step that writes damaged settings again with everything that could be read, the data limit among it.</summary>
+    /// <summary>Writes damaged settings again with everything that could be read, the data limit among it.</summary>
     public const string RepairStep = "Repairing the settings";
 
     /// <summary>
-    /// The step of a run that could not read the data limit back. The app looks for it: sharing is then not started by the same press.
+    /// For a run that could not read the data limit back. The app looks for it: sharing is then not started by the same press.
     /// </summary>
     public const string ResetStep = "Resetting the settings";
 
-    /// <summary>The step that switches on sharing that was switched off in Windows or in its settings.</summary>
+    /// <summary>For sharing that was switched off in Windows or in its settings.</summary>
     public const string SwitchOnStep = "Switching sharing on";
 
     /// <summary>The argument, always true, of a run that only opens the numbers and settings to the account that approved it.</summary>
@@ -79,13 +68,10 @@ public sealed partial class SnowflakeInstall(
 
     private const string OursStep = "Checking that this sharing is yours";
 
-    /// <inheritdoc />
     public string Name => OperationName;
 
-    /// <summary>True for the run the setup program starts.</summary>
     internal bool ByTheInstaller => byTheInstaller;
 
-    /// <inheritdoc />
     public IReadOnlyList<ElevatedStep> Plan(IReadOnlyDictionary<string, JsonElement> args)
     {
         ElevatedArgs.Keys(args, [], "userSid", OpenSettingsArgument);
@@ -362,7 +348,6 @@ public sealed partial class SnowflakeInstall(
 
     private IReadOnlyDictionary<string, byte[]> KeptTotals() => totals?.Read(root) ?? new Dictionary<string, byte[]>();
 
-    /// <summary>The settings file's text, or null when there is none.</summary>
     private string? ReadConf()
     {
         try { return Encoding.ASCII.GetString(conf.Read(root)); }

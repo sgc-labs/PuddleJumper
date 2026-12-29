@@ -4,10 +4,9 @@ using System.Text.RegularExpressions;
 
 namespace PuddleJumper.Core;
 
-/// <summary>
-/// A Windows service that runs tor.exe, with its torrc path and the torrc text (null if missing or not fully read).
-/// </summary>
-/// <param name="Torrc">The torrc path from the service's command line, or empty.</param>
+/// <summary>A Windows service that runs tor.exe.</summary>
+/// <param name="Torrc">The path on the service's command line, or empty.</param>
+/// <param name="Text">Null when the torrc is missing or was not fully read.</param>
 /// <param name="SaysMore">True when the service's command line gives tor more than a torrc (<see cref="TorOnPc.SaysMore"/>), or tor has a
 /// file of defaults or may have one (<see cref="WindowsPcInventory.DefaultsAreThere"/>), so the torrc alone does not say what tor
 /// is.</param>
@@ -38,7 +37,6 @@ public interface IPcInventory
     /// <summary>Every service that runs tor.exe, stopped ones too (a bridge's address stays its address while it is stopped).</summary>
     IReadOnlyList<TorService> TorServices();
 
-    /// <summary>The names of the services that run an sgc-snowflake.exe.</summary>
     IReadOnlyList<string> SnowflakeServices();
 
     /// <summary>The status-page ports of the Snowflake proxies on this PC, running or not.</summary>
@@ -101,17 +99,15 @@ public static partial class TorOnPc
         return kinds.Contains("unknown") ? TorYes.NotChecked : TorYes.None;
     }
 
-    /// <summary>
-    /// The warning for Tor set up as a bridge, shown when the app or the helper (<c>ElevatedWhy.TorBridgeFound</c>) finds one.
-    /// </summary>
+    /// <summary>Shown when the app or the helper (<c>ElevatedWhy.TorBridgeFound</c>) finds one.</summary>
     public const string BridgeWarning = "A bridge's address should stay secret, and everyone you help can see your internet address. We recommend you do not start sharing on this internet connection.";
 
-    /// <summary>The warning for Tor whose settings could not be read or fully checked: Tor is known to be here.</summary>
+    /// <summary>Tor is known to be here.</summary>
     public const string UnreadableWarning = "Its settings could not be fully checked, so it may be a bridge. A bridge's address should stay secret, and everyone you help can see your internet address. If you are not sure, do not start sharing on this internet connection.";
 
     /// <summary>
-    /// The warning for when the app cannot read this PC's services at all, so it cannot tell whether Tor is here. Without it the helper's
-    /// own check, which reads them with administrator rights, would refuse until the person had seen a warning and send them round again.
+    /// For when the app cannot read this PC's services at all. Without it the helper's own check, which reads them with administrator
+    /// rights, would refuse until the person had seen a warning and send them round again.
     /// </summary>
     public const string CouldNotCheckWarning = "If this PC has a Tor bridge, its address should stay secret, and everyone you help can see your internet address. If you are not sure, do not start sharing on this internet connection.";
 
@@ -124,8 +120,7 @@ public static partial class TorOnPc
     public const string FoundAfterAllWarning = "This may be a Tor bridge. A bridge's address should stay secret, and everyone you help can see your internet address. If you are not sure, do not start sharing on this internet connection. Nothing was changed.";
 
     /// <summary>
-    /// The heading over <paramref name="warning"/>: what was found. A bridge's settings count whether its service runs or is stopped, so
-    /// the bridge's heading says the PC has one, not that it runs one.
+    /// A bridge's settings count whether its service runs or is stopped, so its heading says the PC has one, not that it runs one.
     /// </summary>
     /// <exception cref="ArgumentException">For text that is not one of the four warnings.</exception>
     public static string Headline(string warning) => warning switch
@@ -137,7 +132,7 @@ public static partial class TorOnPc
         _ => throw new ArgumentException("not one of the Tor warnings", nameof(warning)),
     };
 
-    /// <summary>What a bridge is, in plain words, behind Learn more under every warning, since each says the word.</summary>
+    /// <summary>Behind Learn more under every warning, since each says the word.</summary>
     public const string LearnMore = "A Tor bridge gives people whose internet is censored a private way into Tor.";
 
     /// <summary>

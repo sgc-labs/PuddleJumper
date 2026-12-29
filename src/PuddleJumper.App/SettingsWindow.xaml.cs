@@ -165,7 +165,6 @@ public partial class SettingsWindow : Window
 
     internal const string StandardText = "Only an administrator can change how sharing works.";
 
-    /// <summary>What each number box says of itself while its number is right.</summary>
     private readonly Dictionary<TextBox, string> _boxHelp = [];
 
     /// <summary>
@@ -393,15 +392,12 @@ public partial class SettingsWindow : Window
     /// </summary>
     internal bool HasUnsavedChanges => (!_standard && (!ReadFormQuietly() || _form.Edits() is not null)) || _own.Any(o => o.Changed);
 
-    /// <summary>Writes the person's Run entry.</summary>
     internal Action<bool> WriteSignIn { get; init; } = SignInStart.Write;
 
     internal Action<bool> WriteReleaseChoice { get; init; } = ReleaseChoice.Write;
 
-    /// <summary>Writes the theme and puts it to work.</summary>
     internal Action<ThemeChoice> WriteTheme { get; init; } = WindowChoice.WriteTheme;
 
-    /// <summary>Writes the choice and puts it to work.</summary>
     internal Action<bool> WriteOnTop { get; init; } = WindowChoice.WriteOnTop;
 
     /// <summary>The title bar's X, Alt+F4 and the window menu's Close all come as the window's "close" command.</summary>
@@ -423,7 +419,6 @@ public partial class SettingsWindow : Window
         private set => APause.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    /// <summary>Saves these changes through the helper.</summary>
     internal Func<IReadOnlyDictionary<string, JsonElement>, Task<ElevatedOutcome>> RunSave { get; set; }
 
     /// <summary>What Remove Puddle Jumper will do, or null when this is not the installed copy and there is no button.</summary>
@@ -455,7 +450,7 @@ public partial class SettingsWindow : Window
     /// <summary>For every window a test makes; null in the app. The other Test hooks here work the same way.</summary>
     internal static Func<AppUninstallPlan, UninstallStart>? TestStartUninstall { get; set; }
 
-    /// <summary>Tells the person something in an app window; true when the notice's fix was pressed.</summary>
+    /// <summary>True when the notice's fix was pressed.</summary>
     internal Func<UninstallNotice, bool> Tell { get; set; }
 
     /// <summary>

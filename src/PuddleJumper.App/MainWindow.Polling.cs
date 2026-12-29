@@ -16,7 +16,6 @@ namespace PuddleJumper.App;
 
 public partial class MainWindow
 {
-    /// <summary>Whether the proxy's service exists.</summary>
     internal Func<CancellationToken, Task<ControlResult>> Probe { get; set; } = cancel =>
     {
         if (TestProbe is { } fake) { return fake(cancel); }
@@ -29,7 +28,6 @@ public partial class MainWindow
     /// </summary>
     internal static Func<CancellationToken, Task<ControlResult>>? TestProbe { get; set; }
 
-    /// <summary>What more there is to know about the service in the state <see cref="Probe"/> found.</summary>
     internal Func<ControlResult, CancellationToken, Task<ServiceDetails>> Details { get; set; } = (probed, cancel) =>
     {
         if (TestDetails is { } fake) { return fake(probed, cancel); }

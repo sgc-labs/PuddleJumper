@@ -269,7 +269,6 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
             : sharing with { More = NumbersUpTo(numbers) + "\r\n\r\n" + sharing.More };
     }
 
-    /// <summary>When the hourly numbers were written, as a person reads a time.</summary>
     internal static string TimeOf(SharedNumbers numbers)
     {
         ArgumentNullException.ThrowIfNull(numbers);
@@ -287,7 +286,6 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         About = "this account",
     };
 
-    /// <summary>Start was pressed and accepted, and sharing still does not answer.</summary>
     public static SnowflakeSummary NotStaying { get; } = new(SummaryLevel.Problem, "Did not stay on", "Press Start sharing to try again.") { More = SupportMore, About = Problem };
 
     /// <summary>

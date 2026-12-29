@@ -153,7 +153,6 @@ public partial class MainWindow
 
     internal bool SettingsIsOpen => _settingsOpen;
 
-    /// <summary>The settings in the proxy's file, or null.</summary>
     internal Func<SnowflakeSettings?> ReadSettings { get; set; } = () =>
     {
         if (TestReadSettings is { } fake) { return fake(); }

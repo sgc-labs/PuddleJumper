@@ -19,20 +19,16 @@ namespace PuddleJumper.App;
 /// </summary>
 internal static class RefusalFixes
 {
-    /// <summary>The folder the installer makes in Program Files.</summary>
     internal const string InstallFolderName = "PuddleJumper";
 
-    /// <summary>The app, inside that folder, as the installer lays it out (the Start menu entry runs it).</summary>
+    /// <summary>As the installer lays it out.</summary>
     internal const string InstalledApp = @"current\PuddleJumper.App.exe";
 
-    /// <summary>
-    /// Where the installer is downloaded from: the releases of the project's own page (the same place the About window's source link goes).
-    /// </summary>
     internal const string DownloadPage = AboutWindow.SourceOnline + "/releases";
 
     /// <summary>
-    /// What the person is told when the installed copy could not be started. The copy that says it stays open, and the Start menu would
-    /// only bring that one forward, so it is closed first; closing its window alone leaves it in the tray.
+    /// The copy that says it stays open, and the Start menu would only bring that one forward, so it is closed first; closing its window
+    /// alone leaves it in the tray.
     /// </summary>
     internal const string CouldNotOpen = "Puddle Jumper could not open the installed copy. Close Puddle Jumper in the tray menu, then open it from the Start menu.";
 
@@ -80,7 +76,6 @@ internal static class RefusalFixes
     /// </summary>
     internal sealed class SettingsResetWatch(Action<ElevatedProgress> next)
     {
-        /// <summary>True once the step was announced.</summary>
         internal bool Seen { get; private set; }
 
         internal void Report(ElevatedProgress progress)
@@ -121,31 +116,25 @@ internal static class RefusalFixes
     /// <summary>The headline over <see cref="StillOnItsWay"/>.</summary>
     internal const string NotStartedYet = "Sharing has not started yet";
 
-    /// <summary>How it ends after Start sharing.</summary>
     internal static ProgressHeadlines StartSharing { get; } = new("Sharing has started", "Sharing did not start");
 
-    /// <summary>How it ends after Settings, where no account saw them yet.</summary>
+    /// <summary>For an account that did not see them yet.</summary>
     internal static ProgressHeadlines OpenSettings { get; } = new("Settings are open to you", "Settings did not open");
 
-    /// <summary>How it ends after Save in Settings.</summary>
     internal static ProgressHeadlines Saved { get; } = new("Settings are saved", "Settings were not saved");
 
     /// <summary>
-    /// How it ends after Delete logs, when deleting them is all the save does. They go one at a time and are not put back, so a run that
-    /// fails may have deleted some.
+    /// When deleting them is all the save does. They go one at a time and are not put back, so a run that fails may have deleted some.
     /// </summary>
     internal static ProgressHeadlines LogsDeleted { get; } = new("The logs are deleted", "Not all logs were deleted");
 
     /// <summary>Every job's headlines, for the tests that hold them to the wording rules.</summary>
     internal static IReadOnlyList<ProgressHeadlines> AllHeadlines { get; } = [StartSharing, OpenSettings, Saved, LogsDeleted];
 
-    /// <summary>
-    /// The headlines for a save in Settings: deleting the logs, when that is all it does (logs turned off with them), else a save.
-    /// </summary>
     internal static ProgressHeadlines SaveHeadlinesFor(IReadOnlyDictionary<string, JsonElement> changes) =>
         changes.ContainsKey("deleteLogs") && changes.Keys.All(k => k is "deleteLogs" or "keepLogs") ? LogsDeleted : Saved;
 
-    /// <summary>The headlines for an operation the helper runs; a settings change is a save.</summary>
+    /// <summary>A settings change is a save.</summary>
     internal static ProgressHeadlines HeadlinesFor(string operation) => operation switch
     {
         SnowflakeInstall.OperationName => StartSharing,
@@ -253,8 +242,6 @@ internal static class RefusalFixes
     /// Does <paramref name="then"/> once the progress window a run left on screen is closed, or at once when there is none. The window it
     /// belongs to is held until then: a control's Focus() would bring it over the progress window, where Enter would start the run again.
     /// </summary>
-    /// <param name="owner">The window the run was started from.</param>
-    /// <param name="then">What to do.</param>
     internal static void AfterProgress(Window owner, Action then)
     {
         ArgumentNullException.ThrowIfNull(owner);

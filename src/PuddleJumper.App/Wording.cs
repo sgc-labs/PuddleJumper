@@ -8,14 +8,13 @@ namespace PuddleJumper.App;
 /// </summary>
 internal static class SafetyAnswers
 {
-    /// <summary>One question, shown in bold, and its answer.</summary>
     internal sealed record Answer(string Question, string Reply)
     {
         /// <summary>The whole line, as a screen reader is given it.</summary>
         internal string Text => Question + " " + Reply;
     }
 
-    /// <summary>The question about the law, after which About offers the legal FAQ.</summary>
+    /// <summary>After it About offers the legal FAQ.</summary>
     internal static Answer Legal { get; } = new("Is it legal where I live?", "Puddle Jumper cannot tell you: laws differ by country. The Tor Project's legal FAQ covers United States law only. It is not legal advice.");
 
     /// <summary>The answers, top to bottom, as an account that can approve gets them; the README gives the same.</summary>
@@ -30,7 +29,6 @@ internal static class SafetyAnswers
         new("What if I take this PC to work, school or abroad?", StopBeforeYouGo),
     ];
 
-    /// <summary>The answers for an account, and for the sharing program in use.</summary>
     /// <param name="canApprove">The account can approve Windows' question.</param>
     /// <param name="stopLasts">As <see cref="PuddleJumper.Core.ProxyStatus.StopLasts"/>.</param>
     internal static IReadOnlyList<Answer> For(bool canApprove, bool? stopLasts)
@@ -46,7 +44,7 @@ internal static class SafetyAnswers
     /// <summary>With an earlier sharing program, or one the app does not know.</summary>
     internal const string StopBeforeYouGoAndAgain = "Press Stop sharing before you go. Sharing starts again when this PC restarts, so press it again then.";
 
-    /// <summary>What to do before this PC goes to a network sharing is not for: a stop lasts until the person starts it.</summary>
+    /// <summary>A stop lasts until the person starts it.</summary>
     private const string StopBeforeYouGo = "Press Stop sharing before you go. It stays off, even after a restart.";
 
     /// <summary>

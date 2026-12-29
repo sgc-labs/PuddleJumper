@@ -190,7 +190,7 @@ public partial class SettingsWindow
     /// <summary>For when Windows' speed rule could not be read.</summary>
     internal const string SpeedUnknownText = "Could not read the speed limit. Close and reopen Settings.";
 
-    /// <summary>Reads the form without a message or moving the keyboard; false when a number is not one.</summary>
+    /// <summary>Without a message or moving the keyboard; false when a number is not one.</summary>
     private bool ReadFormQuietly()
     {
         _form.LimitPeople = ALimitPeople.IsChecked == true;
@@ -216,7 +216,7 @@ public partial class SettingsWindow
         return _form.Problem is null;
     }
 
-    /// <summary>Reads the form; false, with the problem shown, when a number is not one.</summary>
+    /// <summary>False, with the problem shown, when a number is not one.</summary>
     private bool ReadForm()
     {
         if (ReadFormQuietly())
@@ -274,7 +274,6 @@ public partial class SettingsWindow
         return first;
     }
 
-    /// <summary>What was said of the last save that did not finish.</summary>
     private string _saveNotDone = string.Empty;
 
     /// <summary>

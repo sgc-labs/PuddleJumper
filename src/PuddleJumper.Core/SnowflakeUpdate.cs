@@ -24,18 +24,9 @@ namespace PuddleJumper.Core;
 /// is never taken away: only the person's start, or after a settings reset only a save of the settings, ends a stop. An earlier program
 /// kept a pause only in memory; the one that goes back after a failure is started and then paused again.</para>
 /// </summary>
-/// <param name="sc">The service manager: sc.exe for changes, Windows' own answers for reads.</param>
-/// <param name="files">The proxy's folder (checked, never changed here).</param>
-/// <param name="conf">The settings file.</param>
-/// <param name="program">The sharing program in the proxy's folder.</param>
 /// <param name="installed">The program that comes with the app, read from a place only administrators can change.</param>
 /// <param name="pinnedSha256">The only program that may be put in place.</param>
-/// <param name="lists">The lists in the proxy's folder.</param>
 /// <param name="geoIp">Where the country lists come from, or null to bring none.</param>
-/// <param name="runtime">Waiting for a proxy that was started.</param>
-/// <param name="root">The proxy's folder.</param>
-/// <param name="service">The service's name.</param>
-/// <param name="delay">Waits (replaceable in tests).</param>
 /// <param name="blocks">The PC's home network blocks, or null to leave them.</param>
 /// <param name="stop">The file that keeps the person's stop, or null to leave it (a paused proxy is then started and paused again).</param>
 /// <param name="limits">The PC's speed limits, where an earlier version's is looked for, or null to leave them.</param>
@@ -48,13 +39,10 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
 
     public const string OperationName = SupportVocabulary.UpdateOperationName;
 
-    /// <summary>The step that makes the stop file match how sharing was left.</summary>
     public const string KeepStep = "Keeping sharing as you left it";
 
-    /// <inheritdoc />
     public string Name => OperationName;
 
-    /// <inheritdoc />
     public IReadOnlyList<ElevatedStep> Plan(IReadOnlyDictionary<string, JsonElement> args)
     {
         ElevatedArgs.Keys(args, ["userSid"]);
@@ -94,10 +82,9 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
 
     private enum Work
     {
-        /// <summary>The program in use is the right one and nothing is beside it.</summary>
         Nothing,
 
-        /// <summary>The program in use is the right one and an earlier run left a file beside it.</summary>
+        /// <summary>An earlier run left a file beside the right program.</summary>
         Tidy,
 
         Swap,
@@ -481,7 +468,6 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             return state;
         }
 
-        /// <summary>Starts it if it is stopped, waits for it to answer, and pauses it again if it was paused.</summary>
         private async Task BringBackAsync(string failure, CancellationToken ct)
         {
             string? state = await SettledAsync(ct).ConfigureAwait(false);
@@ -777,9 +763,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             TryDelete(SnowflakeLayout.NewExeName);   // never run, so never needed
         }
 
-        /// <summary>
-        /// With the right program in place and a file beside it: true only when the service is running or paused and its page answers.
-        /// </summary>
+        /// <summary>With the right program in place and a file beside it: whether its page answers.</summary>
         private async Task<bool> AnsweringAsync(CancellationToken ct)
         {
             try

@@ -11,10 +11,8 @@ public enum SharingProgramState
     /// <summary>The state could not be told (unreadable, too big, or the bundled copy is not the pinned one). Nothing is offered.</summary>
     Unknown = 0,
 
-    /// <summary>Sharing is not set up on this PC.</summary>
     NotSetUp,
 
-    /// <summary>The program in use is the one that comes with this app.</summary>
     UpToDate,
 
     /// <summary>
@@ -55,16 +53,12 @@ public enum SharingProgramState
 /// <summary>What <see cref="SharingProgramUpdate.Presence"/> finds on disk: whether sharing's folder and its program are there.</summary>
 public enum SharingProgramPresence
 {
-    /// <summary>It could not tell.</summary>
     Unknown = 0,
 
-    /// <summary>Sharing's folder is not there.</summary>
     NoFolder,
 
-    /// <summary>The folder is there and the program is in it.</summary>
     Program,
 
-    /// <summary>The folder is there and the program is not.</summary>
     NoProgram,
 }
 
@@ -80,7 +74,6 @@ public static class SharingProgramUpdate
     public const long MaxBytes = 64L * 1024 * 1024;
 
     /// <summary>Reads the state on a background thread, since hashing a large file is slow.</summary>
-    /// <param name="proxyRoot">The proxy's folder.</param>
     /// <param name="pinnedSha256">SHA-256 of the program this version comes with.</param>
     /// <param name="installedExe">The bundled program; it must be the pinned one for an update to be offered. Null means do not
     /// look.</param>
@@ -102,7 +95,6 @@ public static class SharingProgramUpdate
     /// refuses every run. False for an empty folder, which a set-up replaces. A set-up lets one person read sharing's folder, the one in
     /// the service's rules: refused to them it counts as open, and refused to anybody else it is as it should be.
     /// </summary>
-    /// <param name="proxyRoot">Sharing's folder.</param>
     /// <param name="helperFollows">The helper runs next. It may look into a folder closed to this account, and puts its rights
     /// right.</param>
     public static bool IsOpenToOthers(string proxyRoot, bool helperFollows = false) =>
