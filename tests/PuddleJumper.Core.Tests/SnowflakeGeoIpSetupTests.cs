@@ -89,7 +89,7 @@ public sealed class SnowflakeGeoIpSetupTests
     public async Task OneUnreadableListDropsBothAndSetupGoesOn()
     {
         byte[] blank = GeoIpTestLists.WithLine(GeoIpTestLists.Make(false, Made), 10, string.Empty);
-        FakePc pc = new() { Offered = new GeoIpFiles(blank, GeoIpTestLists.Make(true, Made), GeoIpFiles.FromInstalled) };
+        FakePc pc = new() { Offered = new GeoIpFiles(blank, GeoIpTestLists.Make(true, Made)) };
         (ElevatedResult r, _) = await SetUpAsync(pc, pc);
         Assert.True(r.Done);
         Assert.DoesNotContain(GeoIpLists.V4Name, pc.Folder!.Keys);

@@ -40,8 +40,6 @@ public sealed partial class WordBudgetTests
         ["Delete the logs (button, other changes saved with it)"] = (23, 0),
         ["Open the new version"] = (22, 0),
         ["Close Settings without saving"] = (13, 0),
-        ["Update the list of countries"] = (25, 0),
-        ["Add the list of countries"] = (25, 0),
         ["Changed number of people"] = (28, 0),
         ["Tor bridge warning"] = (40, 14),
         ["Tor unreadable warning"] = (56, 14),

@@ -214,12 +214,12 @@ public partial class SettingsWindow
     /// <param name="failed">Puts things back when <paramref name="work"/> throws.</param>
     /// <param name="leftIfFailedThrows">When <paramref name="failed"/> throws too: which of the person's own choices stay as saved, or
     /// null.</param>
-    private async Task RunBusyAsync(Func<Task> work, Action? failed = null, Func<string?>? leftIfFailedThrows = null)
+    private async Task RunBusyAsync(Func<Task> work, Action failed, Func<string?> leftIfFailedThrows)
     {
         _busy = true;
         _ifThrown = new ElevatedResult(false, ElevatedRunner.CouldNotGoAhead, Undone: true);
         IInputElement? had = FocusManager.GetFocusedElement(this);   // a disabled button loses the keyboard
-        ASave.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = ADeleteLogs.IsEnabled = false;
+        ASave.IsEnabled = ARemoveAll.IsEnabled = ADeleteLogs.IsEnabled = false;
         // a change that is starting is not dropped by a press meant for one that is done; the title bar still closes the window
         AClose.IsEnabled = false;
         ClearStatus();
@@ -234,11 +234,11 @@ public partial class SettingsWindow
             if (!_closed.IsCancellationRequested && _ifThrown is { } result)
             {
                 SayNotDone(new ElevatedOutcome(result, Declined: false));
-                try { failed?.Invoke(); }
+                try { failed(); }
                 catch (Exception)
                 {
                     // say only those still as saved
-                    if (leftIfFailedThrows?.Invoke() is { } left) { Say(left, isProblem: true); }
+                    if (leftIfFailedThrows() is { } left) { Say(left, isProblem: true); }
                 }
             }
         }
@@ -247,7 +247,7 @@ public partial class SettingsWindow
             _busy = false;
             if (!_closed.IsCancellationRequested)
             {
-                ASave.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = AClose.IsEnabled = true;
+                ASave.IsEnabled = ARemoveAll.IsEnabled = AClose.IsEnabled = true;
                 Sync();
                 // The button that was pressed, Save when that one is gone, or the new version's button.
                 RefusalFixes.FocusAfterProgress(this, () => had is UIElement { IsVisible: true, IsEnabled: true } element ? element : _replaced ? AOpenNew : ASave);

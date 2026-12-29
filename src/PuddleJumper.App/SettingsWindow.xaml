@@ -261,32 +261,6 @@
                     </d:CardRows>
                 </ContentControl>
 
-                <TextBlock x:Name="ACountriesTitle" Text="Countries" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,16,0,8"
-                           d:Heading.Level="1" />
-                <ContentControl x:Name="ACountriesCard" Style="{DynamicResource Brand.Style.Card}" Padding="0">
-                    <StackPanel>
-                        <shell:EdgeRow Margin="16,8">
-                            <DockPanel HorizontalAlignment="Left">
-                                <d:InfoGlyphButton x:Name="ACountryInfo" DockPanel.Dock="Right" Style="{DynamicResource Brand.Style.InfoGlyph.InRow}"
-                                                   AutomationProperties.Name="About country counts" />
-                                <!-- A fact, not a setting: no On or Off, which would look like a switch with no switch. -->
-                                <TextBlock x:Name="ACountryState" Text="Checking the list of countries…" Style="{DynamicResource Brand.Style.Text.Body}"
-                                           VerticalAlignment="Center" AutomationProperties.Name="Checking the list of countries…"
-                                           AutomationProperties.LiveSetting="Polite" />
-                            </DockPanel>
-                        </shell:EdgeRow>
-                        <StackPanel x:Name="ACountryNotes" Margin="16,0,16,8">
-                            <TextBlock x:Name="ACountryText" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" />
-                        </StackPanel>
-                        <TextBlock x:Name="ACountryReason" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="16,0,16,8"
-                                   Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-                        <!-- there only when it fixes something -->
-                        <Button x:Name="ACountryButton" Style="{DynamicResource Brand.Style.Button.InRow}" HorizontalAlignment="Right"
-                                Margin="16,0,16,8" Visibility="Collapsed"
-                                AutomationProperties.HelpText="Windows asks for your permission." />
-                    </StackPanel>
-                </ContentControl>
-
                 <TextBlock x:Name="ARemoveTitle" Text="Remove" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,16,0,8"
                            d:Heading.Level="1" />
                 <!-- an outline and no fill, so it cannot be mistaken for the way to leave -->

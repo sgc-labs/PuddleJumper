@@ -24,12 +24,9 @@ public sealed partial class SettingsWindowTests
     public void AStandardAccountSeesTheChoicesAboutSharingAndIsOfferedNothingThatOnlyAnAdministratorCanDo() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        Probe p = new() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
-        SettingsWindow w = Standard(p, speed: 10);
+        SettingsWindow w = Standard(new Probe(), speed: 10);
         w.UninstallPlan = new AppUninstallPlan(UninstallKind.Package, null);
         Looks.ShowOutOfSight(w);
-        Assert.True(Sta.Until(() => p.Looked.Count == 1));
-        Settle(Looked(w));
         Assert.Equal(PuddleJumper.App.SettingsWindow.StandardText + Environment.NewLine + PuddleJumper.Core.SnowflakeSummary.AskAnAdministrator, w.AStandardNote.Text);
         Assert.True(w.AStandardNote.IsVisible);
         Assert.All(new Control[] { w.ALimitPeople, w.APeople, w.ALimitMonth, w.AGB, w.ADay, w.ASpread, w.ALimitSpeed, w.ASpeed, w.APause, w.AMetered, w.AKeepLogs }, c => Assert.False(c.IsEnabled, c.Name));

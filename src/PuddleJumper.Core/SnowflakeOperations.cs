@@ -71,8 +71,8 @@ public static class SnowflakeOperations
     ];
 
     /// <summary>
-    /// From the embedded manifest <c>assets\geoip\SHA256SUMS</c>, or null if none: the bundled country lists are never used then, and the
-    /// app says country counts are off. Change the manifest, the lists and THIRD-PARTY-NOTICES.md together.
+    /// From the embedded manifest <c>assets\geoip\SHA256SUMS</c>, or null if none: the bundled country lists are never used then, and
+    /// the app says nothing of countries. Change the manifest, the lists and THIRD-PARTY-NOTICES.md together.
     /// </summary>
     public static GeoIpPin? BundledGeoIpPin => GeoIpManifest.Bundled;
 
@@ -80,14 +80,6 @@ public static class SnowflakeOperations
 
     public static (string V4, string V6) InstalledGeoIpPaths(string appFolder) =>
         (Path.Join(appFolder, "snowflake", GeoIpLists.V4Name), Path.Join(appFolder, "snowflake", GeoIpLists.V6Name));
-
-    /// <summary>A tor relay's country lists on this PC if present, else the bundled pair.</summary>
-    public static IGeoIpSource GeoIpSource(string appFolder, IPcInventory inventory)
-    {
-        AdminOnlyFileReader reader = new();
-        (string four, string six) = InstalledGeoIpPaths(appFolder);
-        return new FirstGeoIpSource(new RelayGeoIpSource(inventory, reader), new PinnedGeoIpSource(reader, four, six, BundledGeoIpPin));
-    }
 
     /// <summary>From the helper's own folder, and no others.</summary>
     internal static IGeoIpSource ShippedGeoIpSource(string appFolder)
@@ -97,9 +89,9 @@ public static class SnowflakeOperations
     }
 
     /// <summary>
-    /// For the setup program, and for the app's Start sharing behind Windows' prompt. The country lists are the ones the app ships, never a
-    /// Tor relay's. The setup program's run, which nobody approves, also opens no torrc and no other proxy's settings
-    /// (<see cref="RegistryOnlyInventory"/>), and never names a reader for sharing that is already there.
+    /// For the setup program, and for the app's Start sharing behind Windows' prompt. The setup program's run, which nobody
+    /// approves, also opens no torrc and no other proxy's settings (<see cref="RegistryOnlyInventory"/>), and never names a reader for
+    /// sharing that is already there.
     /// </summary>
     /// <param name="appFolder">The folder the helper runs from, already checked admin-only.</param>
     public static SnowflakeInstall PutSharingRight(string appFolder, bool byTheInstaller)
@@ -176,13 +168,11 @@ public static class SnowflakeOperations
         string root = SnowflakeProxy.RootPath;
         WindowsSpeedLimits limits = new();
         RegistryServiceRecords records = new();
-        IGeoIpSource geoIp = GeoIpSource(appFolder, new WindowsPcInventory());
         IElevatedOperation[] operations =
         [
             PutSharingRight(appFolder, byTheInstaller: false),
             new SnowflakeSettingsChange(sc, files, new ProxyConfFile(), new ProxyStatusReader(), new WindowsProxyRuntime(sc), root, records, new ProxyStopFile(), limits: limits, logs: new KeptLogFiles(appFolder),
                 program: new ProxyProgramFiles(), pinnedSha256: PinnedExeSha256),
-            new SnowflakeGeoIpUpdate(sc, files, new ProxyConfFile(), new ProxyLists(), geoIp, new WindowsProxyRuntime(sc), root, records),
         ];
         return operations.ToDictionary(o => o.Name, StringComparer.Ordinal);
     }

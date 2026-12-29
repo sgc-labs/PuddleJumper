@@ -6,8 +6,8 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// The part of a country list update that does not touch the service. <see cref="SnowflakeGeoIpUpdate"/> and <see cref="SnowflakeUpdate"/>
-/// stop and start the service around it, so one stop covers both.
+/// Puts newer country lists in, and back. It does not touch the service: <see cref="SnowflakeUpdate"/> stops and starts it around this,
+/// because the proxy reads its lists only when it starts.
 /// </summary>
 internal sealed class GeoIpRefresh(IProxyConf conf, IProxyLists lists, IGeoIpSource source, string root)
 {

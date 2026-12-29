@@ -35,7 +35,6 @@ public sealed partial class ScreenReaderTreeTests
         Node problem = peers.First(n => n.Name == SettingsScenes.ProblemSaid);
         Assert.Equal("Assertive", problem.Live);
         Assert.Contains(peers, n => n.Name == "Limits" && n.Heading == "Level1");
-        Assert.Contains(peers, n => n.Name == "Countries" && n.Heading == "Level1");
         // each box is named by what it is for, not by the words beside it
         foreach (string box in BoxNames)
         {

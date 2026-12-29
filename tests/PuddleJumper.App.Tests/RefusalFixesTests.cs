@@ -240,13 +240,11 @@ public sealed class RefusalFixesTests : IDisposable
     {
         // The progress window's statement says what was or was not done (#253), never a bare "Done"
         Assert.Equal(RefusalFixes.StartSharing, RefusalFixes.HeadlinesFor(PuddleJumper.Core.SnowflakeInstall.OperationName));
-        Assert.Equal(RefusalFixes.Countries, RefusalFixes.HeadlinesFor(PuddleJumper.Core.SnowflakeGeoIpUpdate.OperationName));
         Assert.Equal(RefusalFixes.Saved, RefusalFixes.HeadlinesFor(PuddleJumper.Core.SnowflakeSettingsChange.OperationName));
         Assert.Equal(ProgressHeadlines.Plain, RefusalFixes.HeadlinesFor("something-new"));
         Assert.Equal(("Sharing has started", "Sharing did not start"), (RefusalFixes.StartSharing.Done, RefusalFixes.StartSharing.Failed));
         Assert.Equal(("Settings are saved", "Settings were not saved"), (RefusalFixes.Saved.Done, RefusalFixes.Saved.Failed));
         Assert.Equal(("The logs are deleted", "Not all logs were deleted"), (RefusalFixes.LogsDeleted.Done, RefusalFixes.LogsDeleted.Failed));
-        Assert.Equal(("The list of countries is updated", "The list of countries was not updated"), (RefusalFixes.Countries.Done, RefusalFixes.Countries.Failed));
         foreach (ProgressHeadlines job in RefusalFixes.AllHeadlines)
         {
             foreach (string line in new[] { job.Done, job.Failed })

@@ -72,7 +72,7 @@ There is no supported unattended way to start sharing. Nothing is shared until a
 
 ## Administrator rights
 
-The app runs as the signed-in person. For each change it starts a helper, `PuddleJumper.Elevated.exe`, and Windows asks for permission unless UAC is set not to ask. The helper does one of three jobs and ends: put sharing in place or right, change its settings, or update its country lists. Windows Installer also starts it, as the system, to get sharing ready, update it or remove it. Starting and stopping needs no permission.
+The app runs as the signed-in person. For each change it starts a helper, `PuddleJumper.Elevated.exe`, and Windows asks for permission unless UAC is set not to ask. The helper does one of two jobs and ends: put sharing in place or right, or change its settings. Windows Installer also starts it, as the system, to get sharing ready, update it or remove it. Starting and stopping needs no permission.
 
 - It takes only a job and its settings from the app, never a file name or a command line, over a pipe closed to the network.
 - It refuses to run from a folder that others can change.

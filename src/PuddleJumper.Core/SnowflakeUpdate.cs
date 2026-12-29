@@ -12,8 +12,8 @@ namespace PuddleJumper.Core;
 /// the installer and Start sharing run it.
 /// <para>Settings, totals, permissions and start-up are left alone, except that a proxy without a home network block gets one, and an
 /// earlier version's speed limit in Windows moves into the settings (<see cref="OldSpeedLimit"/>). A paused proxy is paused again; a
-/// stopped one stays stopped. The shipped country lists are added at the same stop when <see cref="SnowflakeGeoIpUpdate"/> would. Any
-/// failure undoes the changes newest first and restarts the old program.</para>
+/// stopped one stays stopped. The shipped country lists go in at the same stop when there is no usable pair, or
+/// an older one (<see cref="GeoIpRefresh"/>). Any failure undoes the changes newest first and restarts the old program.</para>
 /// <para>A run that was cut short is finished by the next one: a missing program with the old one beside it is restored first; a missing
 /// program with nothing beside it (removed by antivirus, say) is replaced by the pinned one. The service is restarted if sharing was on.
 /// The old program is never deleted before the new one answers. If it cannot be deleted it stays (up to

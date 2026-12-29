@@ -5,16 +5,13 @@ using System.Text.RegularExpressions;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// A Windows service that runs tor.exe, with its torrc path, the torrc text (null if missing or not fully read) and its tor.exe path.
+/// A Windows service that runs tor.exe, with its torrc path and the torrc text (null if missing or not fully read).
 /// </summary>
 /// <param name="Torrc">The torrc path from the service's command line, or empty.</param>
-/// <param name="Exe">The tor.exe path from the service's command line, or empty if it could not be found.</param>
-/// <param name="AdminOnlyTorrc">True when only administrators can change the torrc the text was read from, and every folder above it. A
-/// file it names is used only then.</param>
 /// <param name="SaysMore">True when the service's command line gives tor more than a torrc (<see cref="TorOnPc.SaysMore"/>), or tor has a
 /// file of defaults or may have one (<see cref="WindowsPcInventory.DefaultsAreThere"/>), so the torrc alone does not say what tor
 /// is.</param>
-public sealed record TorService(string Name, string Torrc, string? Text, string Exe = "", bool AdminOnlyTorrc = false, bool SaysMore = false);
+public sealed record TorService(string Name, string Torrc, string? Text, bool SaysMore = false);
 
 /// <summary>
 /// What a yes to a Tor warning covers when the app passes it to the setup. A yes to the bridge warning covers any Tor, a yes to unreadable

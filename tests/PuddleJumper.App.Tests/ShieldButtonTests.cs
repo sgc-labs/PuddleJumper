@@ -37,8 +37,6 @@ public sealed class ShieldButtonTests
         { "RemoveApp", ConfirmWords.RemoveApp(), true },
         { "RemoveApp (helping nobody)", ConfirmWords.RemoveApp(helping: false), true },
         { "DeleteLogs", ConfirmWords.DeleteLogs(ConfirmWords.KeepThem), true },
-        { "Add countries", ConfirmWords.UpdateCountries("Add the list of countries"), true },
-        { "Update countries", ConfirmWords.UpdateCountries("Update the list of countries"), true },
         { "CloseUnsaved", ConfirmWords.CloseUnsaved, false },
         { "OpenNewVersion", ConfirmWords.OpenNewVersion, false },
         { "SaveDisconnects", ConfirmWords.SaveDisconnects("Fewer people can be helped at once.", "Do not save"), true },

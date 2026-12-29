@@ -75,10 +75,10 @@ internal static class GeoIpTestLists
     }
 
     /// <summary>A pair of lists with the real header, made on this date.</summary>
-    public static GeoIpFiles IpFirePair(DateTime generated) => new(MakeIpFire(false, generated), MakeIpFire(true, generated), GeoIpFiles.FromInstalled);
+    public static GeoIpFiles IpFirePair(DateTime generated) => new(MakeIpFire(false, generated), MakeIpFire(true, generated));
 
     /// <summary>A pair of lists made on this date.</summary>
-    public static GeoIpFiles Pair(DateTime? generated, string from = GeoIpFiles.FromInstalled, string country = "AU") => new(Make(false, generated, country: country), Make(true, generated, country: country), from);
+    public static GeoIpFiles Pair(DateTime? generated, string country = "AU") => new(Make(false, generated, country: country), Make(true, generated, country: country));
 
     /// <summary>The list with one line replaced by another (the line counted from 1 in the file).</summary>
     public static byte[] WithLine(byte[] list, int lineNumber, string replacement)

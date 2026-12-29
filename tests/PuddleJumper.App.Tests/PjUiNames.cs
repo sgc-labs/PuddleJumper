@@ -88,7 +88,7 @@ internal static class PjUiNames
         Add(MainWindow.OpenSecurityLabel, pressed: true);
         Add(MainWindow.CheckAgainLabel, pressed: true);
         // the bar's links and the state line's are the family's; the notices' come from the code
-        foreach (string link in new[] { "Settings", "About", "Learn more", "Show less" }) { Add(link, pressed: true); }
+        foreach (string link in new[] { "Settings", "About", "Learn more", "Show less", "Update" }) { Add(link, pressed: true); }   // ReleaseCheckTests holds Update to the strip
         Assert.True(ReleaseVersion.TryParse("1.0.0", out ReleaseVersion? any));
         StripNotice updated = NoticeRules.Updated(any!, added: true);
         foreach (NoticeButton? button in new[] { updated.First, updated.Second }.Concat(Enum.GetValues<NoticeAction>().Select(NoticeRules.PcButton))) { if (button is not null) { Add(button.Label, pressed: true); } }
@@ -108,11 +108,6 @@ internal static class PjUiNames
             Add(copy.Yes, pressed: true);
             Add(copy.No, pressed: true);
         }
-        foreach (GeoIpState state in Enum.GetValues<GeoIpState>())
-        {
-            Add(new GeoIpReport(state, new DateTime(2026, 11, 13, 0, 0, 0, DateTimeKind.Utc), true).ButtonText, pressed: true);
-        }
-        Add(SettingsWindow.CheckAgain, pressed: true);   // the same button, when the window could not look
         foreach (ElevatedFixKind kind in Enum.GetValues<ElevatedFixKind>())
         {
             ElevatedFix fix = kind switch
@@ -139,8 +134,6 @@ internal static class PjUiNames
         ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true),
         ConfirmWords.OpenNewVersion,
         ConfirmWords.CloseUnsaved,
-        ConfirmWords.UpdateCountries("Update the list of countries"),
-        ConfirmWords.UpdateCountries("Add the list of countries"),
         ConfirmWords.SaveDisconnects("x", "Do not save"),
     ];
 }

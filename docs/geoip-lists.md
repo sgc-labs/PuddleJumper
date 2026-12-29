@@ -7,9 +7,8 @@ Puddle Jumper counts the people it helps by country, using the Tor Project's two
 - `assets\geoip` holds four files, written together by `tools\GeoIpExtract`: the two lists, `SHA256SUMS` (the pin) and `NOTICE.txt` (where they came from).
 - The build puts the pin inside `PuddleJumper.Core`. `src\PuddleJumper.Publish.targets` is the only place that copies the lists into the install.
 - Installing Puddle Jumper puts the lists in the sharing program's folder, and an update that replaces the sharing program puts newer ones in. The helper does it. It uses the install's pair only when both files match the pin and only administrators can change the folder. It uses no network.
-- `snowflake-geoip` adds or updates the lists for sharing that is already set up. A person would press **Add the list of countries** or **Update the list of countries** in Settings, but Settings hides that part for now (#249). For that button, the lists of a Tor relay on the same PC are tried first, and only when administrators alone can change them, every folder above them and the relay's settings file.
 - Every list is checked before it is written, whatever it came from (`GeoIpLists.Problem`): its size, its lines and the order of its ranges. A blank line is refused, because the sharing program's reader crashes on one.
-- The sharing program reads the lists only when it starts. So a newer pair stops it for a moment, and the people connected at that moment move to another volunteer. The app says so before it asks.
+- The sharing program reads the lists only when it starts. So a newer pair goes in while sharing is stopped to replace the program, and only then: with the same `sgc-snowflake.exe`, sharing that is already set up keeps the lists it has, damaged or missing ones too.
 - Without the lists sharing works the same, and every person counts as `??`.
 
 The pin catches a damaged or mixed-up install. It does not guard against someone who can change the installed program, since the pin is in there too.
@@ -30,6 +29,8 @@ A monthly check (`.github/workflows/geoip-freshness.yml`) opens an issue when To
 
 3. Read the header of each list again. The licence must still be CC BY-SA 4.0.
 4. Put the new version and date in `THIRD-PARTY-NOTICES.md` (below), and commit it together with `assets\geoip`. `GeoIpShippingTests` fails if they do not match.
+
+A release with new lists and the same `sgc-snowflake.exe` gives them only to people who set up sharing afresh.
 
 The tool refuses without `--key`: a saved copy of the key could still trust a signing key the Tor Project has withdrawn.
 
@@ -71,7 +72,7 @@ In **Go programs, and the data they use**, before `### Snowflake proxy and its G
 
 **Tor's country lists (`geoip`, `geoip6`)**, from the Tor Expert Bundle {version}, converted by the Tor Project from the IPFire Location database, made {date}. IPFire Project, https://location.ipfire.org/. Licence: Creative Commons Attribution-ShareAlike 4.0 International, https://creativecommons.org/licenses/by-sa/4.0/. The files are shipped unchanged, with their headers.
 
-These are data files, not code. Puddle Jumper copies them, unchanged, into the proxy's folder (or, when a tor relay on this PC has a pair of its own, that relay's pair, also unchanged), where the proxy reads them to count the people it helps by country. They are not part of the program's own code and were not changed or added to.
+These are data files, not code. Puddle Jumper copies them, unchanged, into the proxy's folder, where the proxy reads them to count the people it helps by country. They are not part of the program's own code and were not changed or added to.
 ```
 
 ## Not checked yet

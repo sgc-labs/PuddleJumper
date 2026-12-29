@@ -144,12 +144,6 @@ public sealed class PjQuotedSentencesTests
         foreach (ElevatedWhy why in ElevatedReasons.All) { yield return ElevatedReasons.Say(why); }
         foreach (SupportStep step in Enum.GetValues<SupportStep>()) { yield return SupportVocabulary.SentenceOf(step); }   // the progress window's sentences
         foreach (SupportError e in Enum.GetValues<SupportError>()) { yield return RecordWords(e); }
-        foreach (GeoIpState state in Enum.GetValues<GeoIpState>())
-        {
-            GeoIpReport report = new(state, new DateTime(2026, 11, 13, 0, 0, 0, DateTimeKind.Utc), true);
-            yield return report.Headline;
-            yield return report.Sentence;
-        }
         yield return CountryNames.Sentence([new CountryCount("AU", 1)]);
         // the words the windows' XAML sets itself (the notes behind a setting's "i", the help a screen reader gives)
         foreach (string file in Directory.EnumerateFiles(Repo.Src("PuddleJumper.App"), "*.xaml", SearchOption.AllDirectories))
@@ -346,11 +340,8 @@ public sealed class PjQuotedSentencesTests
     public void HelperPageGivesTheRefusingChecksReason()
     {
         // A check that refuses for a reason on the list gives that reason's own sentence (ElevatedRunner.RunAsync); "It could not go ahead" is only for a check
-        // with no listed reason. The country lists' check refuses with lists-missing (SnowflakeGeoIpUpdateTests.ASourceWithNoListsTouchesNothing).
+        // with no listed reason.
         string[] page = LinesOf("lib/sgc-shared/docs/elevated-helper.md");
-        string geoip = LinesOf("docs/elevated-operations.md").Single(l => l.StartsWith("- `snowflake-geoip`:", StringComparison.Ordinal));   // the operations list
-        Assert.Contains("`" + ElevatedReasons.NameOf(ElevatedWhy.ListsMissing) + "`", geoip, StringComparison.Ordinal);
-        Assert.DoesNotContain(nameof(ElevatedRunner.CouldNotGoAhead), geoip, StringComparison.Ordinal);
         string[] mentions = [.. page.Where(l => l.Contains(nameof(ElevatedRunner) + "." + nameof(ElevatedRunner.CouldNotGoAhead), StringComparison.Ordinal))];   // the runner's sentence; the support log's outcome word of the same name is not it
         Assert.NotEmpty(mentions);
         Assert.All(mentions, l => Assert.Contains("no reason on the list", l, StringComparison.Ordinal));
@@ -385,7 +376,7 @@ public sealed class PjQuotedSentencesTests
     [Fact]
     public void HighContrastCheckNamesTheWholeQuestionWindow()
     {
-        // the question window asks more than the removals: the Tor question, Lower how many people at once?, Update Snowflake?, Delete the logs?, the countries and Open the new version?
+        // the question window asks more than the removals: the Tor question, Lower how many people at once?, Update Snowflake?, Delete the logs? and Open the new version?
         Assert.Contains(ConfirmCopies.Questions, q => !q.Copy.Question.StartsWith("Remove", StringComparison.Ordinal));
         string check = LinesOf("docs/release-puddle-jumper.md").Single(l => l.StartsWith("- **High contrast switched while running**", StringComparison.Ordinal));
         Assert.Contains("the question window", check, StringComparison.Ordinal);
@@ -442,8 +433,8 @@ public sealed class PjQuotedSentencesTests
     [Fact]
     public void DocsCountTheHelpersJobsLikeTheAllowlist()
     {
-        Assert.Equal(3, SnowflakeOperations.Allowlist(AppContext.BaseDirectory).Count);
-        Assert.Contains("The helper does one of three jobs and ends", File.ReadAllText(Repo.File("docs/for-it-departments.md")), StringComparison.Ordinal);
+        Assert.Equal(2, SnowflakeOperations.Allowlist(AppContext.BaseDirectory).Count);
+        Assert.Contains("The helper does one of two jobs and ends", File.ReadAllText(Repo.File("docs/for-it-departments.md")), StringComparison.Ordinal);
         Assert.All(Documents(), d => Assert.DoesNotContain("four jobs", File.ReadAllText(Repo.File(d)), StringComparison.OrdinalIgnoreCase));
     }
 }

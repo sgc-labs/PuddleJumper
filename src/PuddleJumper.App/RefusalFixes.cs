@@ -136,11 +136,8 @@ internal static class RefusalFixes
     /// </summary>
     internal static ProgressHeadlines LogsDeleted { get; } = new("The logs are deleted", "Not all logs were deleted");
 
-    /// <summary>How it ends after adding or updating the list of countries.</summary>
-    internal static ProgressHeadlines Countries { get; } = new("The list of countries is updated", "The list of countries was not updated");
-
     /// <summary>Every job's headlines, for the tests that hold them to the wording rules.</summary>
-    internal static IReadOnlyList<ProgressHeadlines> AllHeadlines { get; } = [StartSharing, OpenSettings, Saved, LogsDeleted, Countries];
+    internal static IReadOnlyList<ProgressHeadlines> AllHeadlines { get; } = [StartSharing, OpenSettings, Saved, LogsDeleted];
 
     /// <summary>
     /// The headlines for a save in Settings: deleting the logs, when that is all it does (logs turned off with them), else a save.
@@ -152,7 +149,6 @@ internal static class RefusalFixes
     internal static ProgressHeadlines HeadlinesFor(string operation) => operation switch
     {
         SnowflakeInstall.OperationName => StartSharing,
-        SnowflakeGeoIpUpdate.OperationName => Countries,
         SnowflakeSettingsChange.OperationName => Saved,
         _ => ProgressHeadlines.Plain,
     };

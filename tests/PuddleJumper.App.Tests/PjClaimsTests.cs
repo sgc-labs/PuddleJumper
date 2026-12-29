@@ -86,9 +86,9 @@ public sealed partial class PjClaimsTests
     {
         Assert.DoesNotContain("only those three things", Flat(Readme), StringComparison.Ordinal);
         Assert.DoesNotContain("It does only those", Flat(Readme), StringComparison.Ordinal);
-        Assert.Contains("It does one of three jobs and ends: putting sharing in place or right, settings and country lists.", Flat(Readme), StringComparison.Ordinal);
-        Assert.Contains("The helper does one of three jobs and ends: put sharing in place or right, change its settings, or update its country lists.", ItPage, StringComparison.Ordinal);
-        Assert.Equal(3, SnowflakeOperations.Allowlist(AppContext.BaseDirectory).Count);
+        Assert.Contains("It does one of two jobs and ends: putting sharing in place or right, and changing settings.", Flat(Readme), StringComparison.Ordinal);
+        Assert.Contains("The helper does one of two jobs and ends: put sharing in place or right, or change its settings.", ItPage, StringComparison.Ordinal);
+        Assert.Equal(2, SnowflakeOperations.Allowlist(AppContext.BaseDirectory).Count);
         // and what Windows Installer starts it for
         Assert.Contains("Windows Installer starts the same helper to get sharing ready at an install or update, and to remove it.", Flat(Readme), StringComparison.Ordinal);
         Assert.Contains("Windows Installer also starts it, as the system, to get sharing ready, update it or remove it.", ItPage, StringComparison.Ordinal);

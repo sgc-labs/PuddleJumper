@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
-using System.Globalization;
 using System.IO;
 using System.Reflection;
 using PuddleJumper.Core;
@@ -71,42 +70,13 @@ public sealed class GeoIpBuildOutputTests
     }
 
     [Fact]
-    public void TheSettingsWindowSaysCountryCountsAreOnForTheListsTheBuildCarriesAndOffWithAButtonBeforeTheyAreAdded()
-    {
-        DateTime now = new(2026, 12, 2, 0, 0, 0, DateTimeKind.Utc);
-        SnowflakeSettings named = new(10, 12000, 0, 1, false, true, GeoIP: true, GeoIPv6: true);
-        if (!RepositoryHasTheLists)
-        {
-            // a build without them: off, and nothing to press because there is no pair to add
-            GeoIpReport none = GeoIpReport.Of(null, null, null, null, now);
-            Assert.Equal((GeoIpReport.NotCountingLine, string.Empty), (none.Headline, none.ButtonText));
-            return;
-        }
-
-        string snowflake = Path.Join(AppOutput(), "snowflake");
-        byte[] four = File.ReadAllBytes(Path.Join(snowflake, "geoip")), six = File.ReadAllBytes(Path.Join(snowflake, "geoip6"));
-        GeoIpFiles carried = new(four, six, GeoIpFiles.FromInstalled);
-
-        // a proxy that was set up with this pair: on, from the date in the lists' own headers, and no button
-        GeoIpReport on = GeoIpReport.Of(named, four[..GeoIpLists.HeaderBytes], six[..GeoIpLists.HeaderBytes], carried, now);
-        Assert.Equal(GeoIpState.Current, on.State);
-        Assert.Equal((GeoIpReport.CountingLine, string.Empty), (on.Headline, on.ButtonText));
-        Assert.Equal(carried.Generated, on.Generated);
-        string date = Assert.NotNull(on.Generated).ToString("d MMM yyyy", CultureInfo.InvariantCulture);
-        Assert.Equal($"Puddle Jumper's list of countries is from {date}.", on.Sentence);
-
-        // a proxy set up without lists: off, with the button that adds this pair
-        GeoIpReport off = GeoIpReport.Of(null, null, null, carried, now);
-        Assert.Equal((GeoIpReport.NotCountingLine, "Add the list of countries"), (off.Headline, off.ButtonText));
-    }
-
-    [Fact]
     public void WhatTheAppCarriesIsExactlyWhatItsPinNames()
     {
         if (!RepositoryHasTheLists) { Assert.Null(SnowflakeOperations.BundledGeoIpPin); return; }
         string snowflake = Path.Join(AppOutput(), "snowflake");
-        GeoIpFiles carried = new(File.ReadAllBytes(Path.Join(snowflake, "geoip")), File.ReadAllBytes(Path.Join(snowflake, "geoip6")), GeoIpFiles.FromInstalled);
+        GeoIpFiles carried = new(File.ReadAllBytes(Path.Join(snowflake, "geoip")), File.ReadAllBytes(Path.Join(snowflake, "geoip6")));
         Assert.True(SnowflakeOperations.BundledGeoIpPin!.Matches(carried));   // the helper would accept the files the build carries
         Assert.Null(GeoIpLists.Problem(carried));
+        Assert.NotNull(carried.Generated);   // a pair whose date cannot be told never takes the place of an older one
     }
 }

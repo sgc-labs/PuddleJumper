@@ -131,7 +131,7 @@ public sealed class PjProseNamesTests
             ["docs/puddle-jumper-store-listing.md"] = 5,   // 7 until the listing was shortened
             ["docs/elevated-operations.md"] = 3,
             ["docs/packaging-puddle-jumper.md"] = 5,   // 6 until the Velopack installer's text went
-            ["docs/geoip-lists.md"] = 2,   // 3 until the page was shortened: it names the two buttons once each
+            ["docs/geoip-lists.md"] = 0,   // it names no button
             ["docs/for-it-departments.md"] = 4,
             ["docs/release-puddle-jumper.md"] = 1,
         };
@@ -156,8 +156,8 @@ public sealed class PjProseNamesTests
             PuddleJumper.App.SupportReportFile.ButtonLabel, "Save", "Close", "Settings", "About", "Licence", "Source code", "Other software", "Learn more",
             "Start sharing", "Stop sharing", "Open the new version", "Keep logs", "Delete logs",
             "Remove Puddle Jumper", "Keep it", "Is it safe for me?",
-            "Add the list of countries", "Update the list of countries", "About Puddle Jumper", "Close Puddle Jumper", "Open Puddle Jumper",
-            "Limit people at once", "Spread it across the month", "Pause on battery", "Countries", "Privacy",
+            "About Puddle Jumper", "Close Puddle Jumper", "Open Puddle Jumper",
+            "Limit people at once", "Spread it across the month", "Pause on battery", "Privacy",
         })
         {
             Assert.Contains(UiNameScan.Key(name), PjUiNames.Real);
@@ -178,7 +178,7 @@ public sealed class PjProseNamesTests
             PuddleJumper.App.SupportReportFile.ButtonLabel, "Save", "Close", "Settings", "About", "Licence", "Source code", "Other software", "Learn more",
             "Start sharing", "Stop sharing", "Open the new version", "Keep logs", "Delete logs",
             "Remove Puddle Jumper", "Keep it", "Is it safe for me?", "Fix it",
-            "Add the list of countries", "Update the list of countries", "About Puddle Jumper", "Close Puddle Jumper", "Open Puddle Jumper",
+            "About Puddle Jumper", "Close Puddle Jumper", "Open Puddle Jumper",
             "Limit people at once", "Spread it across the month", "Pause on battery", "Limit data each month", "Limit speed",
         })
         {

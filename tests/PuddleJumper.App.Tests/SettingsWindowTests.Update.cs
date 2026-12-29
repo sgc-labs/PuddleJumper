@@ -88,14 +88,12 @@ public sealed partial class SettingsWindowTests
     [InlineData("Save")]
     [InlineData("Remove Puddle Jumper")]
     [InlineData("Delete logs")]
-    [InlineData("Countries")]
     public void NoButtonActsOnAReplacedCopyAndFocusGoesToTheFix(string which) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        Probe p = new() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
+        Probe p = new();
         SettingsWindow w = Make(p);
         Looks.ShowOutOfSight(w);
-        Settle(Looked(w));
         Assert.True(Sta.Until(() => p.SharingReads >= 1));
         p.Version.Replaced = true;   // an upgrade ran while the window was open
         List<UIElement> said = [];
@@ -105,8 +103,7 @@ public sealed partial class SettingsWindowTests
             {
                 case "Save": w.APause.IsChecked = false; Click(w.ASave); break;
                 case "Remove Puddle Jumper": w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null); Click(w.ARemoveAll); break;
-                case "Delete logs": w.AKeepLogs.IsChecked = false; Click(w.ADeleteLogs); break;
-                default: Click(w.ACountryButton); break;
+                default: w.AKeepLogs.IsChecked = false; Click(w.ADeleteLogs); break;
             }
             Assert.True(Sta.Until(() => w.AStale.Visibility == Visibility.Visible));
             Assert.Contains(w.AStaleText, said);
@@ -115,7 +112,6 @@ public sealed partial class SettingsWindowTests
         Assert.Empty(p.Asked);                 // no question the person could not follow through on
         Assert.Empty(p.Saved);
         Assert.Empty(p.Uninstalls);
-        Assert.Equal(0, p.CountryRuns);
         Assert.False(p.Closed);
         Assert.False(w.ASave.IsEnabled || w.ARemoveAll.IsEnabled);   // greyed out with the rest, not left busy
         Assert.True(w.AClose.IsEnabled && w.AOpenNew.IsEnabled);
@@ -131,9 +127,8 @@ public sealed partial class SettingsWindowTests
         SettingsWindow w = Make(p, Now with { Capacity = 10 });
         Looks.ShowOutOfSight(w);
         Assert.True(Sta.Until(() => p.SharingReads >= 1 && w.AStale.Visibility == Visibility.Visible));
-        Settle(Looked(w));
         Control[] off = [w.ALimitPeople, w.APeople, w.ALimitMonth, w.ALimitSpeed, w.APause, w.AMetered, w.ASignIn, w.AKeepLogs,
-            w.ACheckReleases, w.ADeleteLogs, w.ACountryButton, w.ARemoveAll, w.ASave];
+            w.ACheckReleases, w.ADeleteLogs, w.ARemoveAll, w.ASave];
         Assert.All(off, c => Assert.False(c.IsEnabled, c.Name));   // nothing changed here could be saved
         Assert.True(w.AClose.IsEnabled && w.AOpenNew.IsEnabled);
         Assert.Same(w.AOpenNew, Looks.Focused(w));
@@ -232,45 +227,36 @@ public sealed partial class SettingsWindowTests
         w.Close();
     });
 
-    [Theory]
-    [InlineData("Save")]
-    [InlineData("Countries")]
-    public void EveryHelperButtonSaysTheShortLineIfUnfinished(string which) => Sta.Run(() =>
+    [Fact]
+    public void AnUnfinishedSaveSaysTheShortLine() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        Probe p = new() { SaveDone = false, CountryDone = false, Failure = new ElevatedResult(false, ElevatedRunner.NotAllPutBack, Undone: false), Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
+        Probe p = new() { SaveDone = false, Failure = new ElevatedResult(false, ElevatedRunner.NotAllPutBack, Undone: false) };
         SettingsWindow w = Make(p);
         Looks.ShowOutOfSight(w);
-        Assert.True(Sta.Until(() => w.ACountryButton.Visibility == Visibility.Visible));
-        switch (which)
-        {
-            case "Save": w.APause.IsChecked = false; Click(w.ASave); break;
-            default: Click(w.ACountryButton); break;
-        }
+        w.APause.IsChecked = false;
+        Click(w.ASave);
         Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled));
         Assert.Equal("It may be only part done. Press the same button to try\u00A0again.", w.AProblem.Text);
         Assert.DoesNotContain("not every change could be put back", w.AProblem.Text, StringComparison.Ordinal);   // not the whole reason
         w.Close();
     });
 
-    [Theory]
-    [InlineData("Save", false)]
-    [InlineData("Countries", true)]
-    public void AWrongNumberTakesAwayTheWordsThatSayToPressSaveAgain(string which, bool stays) => Sta.Run(() =>
+    [Fact]
+    public void AWrongNumberTakesAwayTheWordsThatSayToPressSaveAgain() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        Probe p = new() { SaveDone = false, CountryDone = false, Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
+        Probe p = new() { SaveDone = false };
         SettingsWindow w = Make(p, Now with { CapGB = 100 });
         Looks.ShowOutOfSight(w);
-        Assert.True(Sta.Until(() => w.ACountryButton.Visibility == Visibility.Visible));
-        if (which == "Save") { w.APause.IsChecked = false; }
-        Click(which == "Save" ? w.ASave : w.ACountryButton);
+        w.APause.IsChecked = false;
+        Click(w.ASave);
         Assert.True(Sta.Until(() => !w.IsBusy && w.AProblem.Visibility == Visibility.Visible));
         w.AGB.Text = "200";
         Assert.True(w.AProblem.IsVisible);   // Save can still be pressed
         w.AGB.Text = "0";
         Assert.False(w.ASave.IsEnabled);
-        Assert.Equal(stays, w.AProblem.IsVisible);
+        Assert.False(w.AProblem.IsVisible);
         w.Close();
     });
 
@@ -308,9 +294,9 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void ASaveAndTheCountryListsAreSentForTheAccountTheAppRunsAs()
+    public void ASaveIsSentForTheAccountTheAppRunsAs()
     {
-        // the helper refuses a change of settings or of the country lists without the account
+        // the helper refuses a change of settings without the account
         Dictionary<string, System.Text.Json.JsonElement> changes = new() { ["capacity"] = System.Text.Json.JsonSerializer.SerializeToElement(20) };
         Dictionary<string, System.Text.Json.JsonElement> sent = SettingsWindow.ForThePerson(changes, "S-1-5-21-1-2-3-1001");
         Assert.Equal(["capacity", "userSid"], sent.Keys.Order());
@@ -320,7 +306,6 @@ public sealed partial class SettingsWindowTests
         // only the text shows what is sent: the real run asks Windows for permission
         string code = AppSource.Of("SettingsWindow");
         Assert.Contains("SnowflakeSettingsChange.OperationName, ForThePerson(changes, UserSid())", code, StringComparison.Ordinal);
-        Assert.Contains("SnowflakeGeoIpUpdate.OperationName, ForThePerson(new Dictionary<string, JsonElement>(), UserSid())", code, StringComparison.Ordinal);
         // removing is Windows' own list of apps, or the setup program: neither window asks the helper to remove anything
         string main = AppSource.Of("MainWindow");
         Assert.DoesNotContain("SnowflakeRemove", code + main, StringComparison.Ordinal);
@@ -468,41 +453,6 @@ public sealed partial class SettingsWindowTests
         w.Close();
     });
 
-    [Theory]
-    [InlineData(GeoIpState.NotThere, false, "There is no list of countries on this PC.")]
-    [InlineData(GeoIpState.NotThere, true, "")]    // a button adds it, and says so
-    [InlineData(GeoIpState.Unreadable, false, "The list of countries could not be read.")]
-    [InlineData(GeoIpState.Unreadable, true, "The list of countries could not be read.")]
-    [InlineData(GeoIpState.Old, false, "The list of countries may be out of date.")]
-    [InlineData(GeoIpState.UpdateAvailable, true, "")]
-    [InlineData(GeoIpState.Current, false, "")]
-    public void WhyCountsAreOffIsShownUnderTheRow(GeoIpState state, bool fixable, string reason) => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        Probe p = new() { Report = new GeoIpReport(state, state is GeoIpState.NotThere or GeoIpState.Unreadable ? null : Made, fixable) };
-        SettingsWindow w = Make(p);
-        Looks.ShowOutOfSight(w);
-        Settle(Looked(w));
-        Assert.Equal(reason, w.ACountryReason.Visibility == Visibility.Visible ? w.ACountryReason.Text : string.Empty);
-        Assert.Equal(reason.Length > 0, w.ACountryReason.IsVisible);
-        Assert.Equal(Visibility.Collapsed, w.ACountryNotes.Visibility);   // the long sentence is still behind the "i"
-        w.Close();
-    });
-
-    [Fact]
-    public void TheCountryButtonSaysWindowsAsksAndItsQuestionThatSharingStops() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        Probe p = new() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
-        SettingsWindow w = Make(p);
-        Settle(Looked(w));
-        Assert.Equal(ConfirmWindow.AsksForPermissionHelp, HelpOf(w.ACountryButton));
-        string question = ConfirmWords.UpdateCountries(p.Report.ButtonText).Line;   // always asked before anything is done
-        Assert.Contains("stops for a moment", question, StringComparison.Ordinal);
-        Assert.Contains("moves to another volunteer", question, StringComparison.Ordinal);
-        w.Close();
-    });
-
     // ---- the words a voice control says are in the names (Label in Name)
 
     [Fact]
@@ -552,7 +502,6 @@ public sealed partial class SettingsWindowTests
         SettingsWindow w = Make(p);
         w.Clock = () => now[0];
         Looks.ShowOutOfSight(w);
-        Settle(Looked(w));
         w.APause.IsChecked = false;
         Click(w.ASave);
         Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled));

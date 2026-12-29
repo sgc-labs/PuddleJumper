@@ -19,7 +19,7 @@ The main window, Connections, Settings, About and the tray icon. What the app do
 - The app reads the service's status page, which listens on `127.0.0.1` (this PC only). It sees counts, never who the people are.
 - **Start sharing** and **Stop sharing** talk to the service directly, for everyone signed in at the PC. The sharing program keeps a stop on file, so it stays off through a restart.
 - At most one account sees all the numbers, and the settings. The others see whether it is sharing, the button, and, while it is on, the connections and data of today and this month, updated once an hour.
-- For anything that needs administrator rights the app starts the helper. It does one of three jobs and ends: putting sharing in place or right, settings and country lists. Windows Installer starts the same helper to get sharing ready at an install or update, and to remove it.
+- For anything that needs administrator rights the app starts the helper. It does one of two jobs and ends: putting sharing in place or right, and changing settings. Windows Installer starts the same helper to get sharing ready at an install or update, and to remove it.
 - A copy started with administrator rights tries to start itself again without them, unless UAC is off or it is the built-in Administrator.
 - Sharing starts only from the installed copy in `Program Files`, not from a folder you can change.
 - Installing a newer version replaces the sharing program too. Sharing stays on or stopped, with its settings and totals. If it could not be replaced, an administrator's next **Start sharing** does it.
@@ -32,7 +32,6 @@ The main window, Connections, Settings, About and the tray icon. What the app do
 - The app looks for Tor on this PC the first time you press **Start sharing** on your account. A bridge added later is not noticed.
 - It does not look for a VPN, or for the Snowflake browser extension. Its limits cover only its own sharing.
 - **Keep logs** writes `KeepLogs=0` to `snowflake.conf` when it is off, and the helper is started with `--support-log off`.
-- Settings hides its Countries card for now (#249).
 
 ## Read more
 

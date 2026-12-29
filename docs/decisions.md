@@ -29,7 +29,7 @@ Any administrator of the PC may save then, because the one account named for sha
 
 **An undone change leaves stopped sharing stopped** (17 Dec 2026). When a change is undone and the status page does not answer afterwards, the helper pauses it again, or else stops the service, and the failure says which.
 
-**Settings hides the Countries card for now** (20 Dec 2026, #249). `SettingsWindow.ShowCountriesCard` is false in the app and true in the tests, which also hold that the shipped window shows none of it.
+**No Countries card in Settings** (30 Dec 2026, #347). The lists ship with the app and go in when sharing is set up or its program is replaced, so the helper has one job fewer to do as administrator. The cost: newer lists, or a repair of damaged ones, wait for the next new sharing program.
 
 **The country lists ship inside the install, unchanged, under CC BY-SA 4.0** (2 Dec 2026, `docs\geoip-lists.md`). Nothing elevated touches the network.
 

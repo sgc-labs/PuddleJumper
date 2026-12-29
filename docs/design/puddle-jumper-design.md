@@ -144,7 +144,6 @@ Cards of switches and number boxes, then Window, Privacy and Remove. One size, 5
 - **Pause on battery** is shown when Windows reports a battery or gives no answer. Hiding it never changes what is saved.
 - **A limited-data connection** is Windows' "metered". Windows often does not mark a phone's hotspot, so the switch's note says to set that, and nothing promises a pause there. When Windows cannot tell, a line says so.
 - **The person's own choices** (the theme, Keep on top of other windows, Open Puddle Jumper when I sign in to Windows, Check for new versions) need no permission. One that Windows refuses is named, and the ones saved before it are put back. A standard account can change these and only see the rest.
-- **Countries** has no switch, since it is a fact and not a setting. The card is hidden for now (PuddleJumper#249).
 - **After a settings reset** the notice says to check the data limit and press Save. The keyboard starts at that limit. Save is on though nothing was changed, sends every setting, and is what ends the wait.
 - **The speed limit** can take a moment to read. The window opens without it, with its row greyed, and fills it in.
 - **Updated while it was open.** A notice at the top, with one button. "Not sure" is never "replaced". Start sharing and Stop sharing are not held back: stopping is a safety action, and neither uses this copy's helper.

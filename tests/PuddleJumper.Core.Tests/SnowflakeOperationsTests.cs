@@ -8,10 +8,10 @@ namespace PuddleJumper.Core.Tests;
 public sealed class SnowflakeOperationsTests
 {
     [Fact]
-    public void AllowlistIsTheThreeOperationsUnderCommandLineNames()
+    public void AllowlistIsTheTwoOperationsUnderCommandLineNames()
     {
         IReadOnlyDictionary<string, IElevatedOperation> all = SnowflakeOperations.Allowlist(@"C:\Program Files\Puddle Jumper");
-        Assert.Equal(["snowflake-geoip", "snowflake-install", "snowflake-settings"], all.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["snowflake-install", "snowflake-settings"], all.Keys.Order(StringComparer.Ordinal));
         Assert.All(all, p => Assert.Equal(p.Key, p.Value.Name));
         Assert.All(all.Keys, name => Assert.Matches("^[a-z0-9-]{1,40}$", name));   // a name the helper's command line accepts
     }

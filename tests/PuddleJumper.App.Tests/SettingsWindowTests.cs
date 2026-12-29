@@ -48,9 +48,6 @@ public sealed partial class SettingsWindowTests
     /// <summary>What a screen reader calls a control.</summary>
     private static string Name(UIElement e) => (System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(e) ?? throw new InvalidOperationException()).GetName();
 
-    /// <summary>The line a screen reader is told for the row of country counts: the same line the row shows.</summary>
-    private static string CountryHeadline(SettingsWindow w) => w.CountryHeadline;
-
     private sealed class Probe
     {
         public List<IReadOnlyDictionary<string, JsonElement>> Saved { get; } = [];
@@ -106,21 +103,6 @@ public sealed partial class SettingsWindowTests
 
         public bool SaveDone { get; set; } = true;
 
-        /// <summary>What the check of the country lists finds (null: it could not look).</summary>
-        public GeoIpReport? Report { get; set; } = new GeoIpReport(GeoIpState.NotThere, null, Fixable: false);
-
-        public Exception? ReadThrows { get; set; }
-
-        public TaskCompletionSource? HoldRead { get; set; }
-
-        public TaskCompletionSource? HoldRun { get; set; }
-
-        public List<SnowflakeSettings> Looked { get; } = [];
-
-        public int CountryRuns { get; set; }
-
-        public bool CountryDone { get; set; } = true;
-
         /// <summary>What each notice told the person.</summary>
         public List<UninstallNotice> Told { get; } = [];
 
@@ -165,39 +147,24 @@ public sealed partial class SettingsWindowTests
             ReadSharingProgram = _ => { p.SharingReads++; return Task.FromResult(p.Sharing); },
             StartUninstall = plan => { p.Uninstalls.Add(plan); return p.UninstallResult; },
             Confirm = copy => { p.Asked.Add(copy); return p.Yes; },
-            ReadCountries = async (settings, _) =>
-            {
-                p.Looked.Add(settings);
-                if (p.HoldRead is { } hold) { await hold.Task; }
-                return p.ReadThrows is { } e ? throw e : p.Report;
-            },
-            RunCountries = async () =>
-            {
-                p.CountryRuns++;
-                if (p.HoldRun is { } hold) { await hold.Task; }
-                return Result(p, p.CountryDone);
-            },
         };
         w.Closed += (_, _) => p.Closed = true;
         return w;
     }
 
     /// <summary>The main window hears how each run ended, a refused one too.</summary>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void EachRunOfTheHelperIsToldToTheMainWindow(bool countries) => Sta.Run(() =>
+    [Fact]
+    public void EachRunOfTheHelperIsToldToTheMainWindow() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        Probe p = new() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
         ElevatedOutcome refused = new(new ElevatedResult(false, "x", Undone: true, ElevatedWhy.SettingsNotUsable), Declined: false);
         List<ElevatedWhy> told = [];
-        SettingsWindow w = Make(p);
-        (w.HelperEnded, w.RunSave, w.RunCountries) = (r => told.Add(r.Why), _ => Task.FromResult(refused), () => Task.FromResult(refused));
+        SettingsWindow w = Make(new Probe());
+        (w.HelperEnded, w.RunSave) = (r => told.Add(r.Why), _ => Task.FromResult(refused));
         Looks.ShowOutOfSight(w);
         Looks.Settle(w);
-        if (!countries) { w.APeople.Text = "25"; }
-        (countries ? w.ACountryButton : w.ASave).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        w.APeople.Text = "25";
+        Click(w.ASave);
         Assert.True(Sta.Until(() => told.Count == 1));
         Assert.Equal([ElevatedWhy.SettingsNotUsable], told);
         w.Close();
@@ -550,37 +517,6 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void TheCountryRowNeverSaysOnOffOrSetting() => Sta.Run(() =>
-    {
-        // no On or Off, nothing called a setting, in any of the row's four states; the words are pinned here as they are shown
-        Sta.UseDispatcherContext();
-        Probe p = new() { Report = new GeoIpReport(GeoIpState.Current, Made, Fixable: false) };
-        SettingsWindow w = Make(p);
-        List<string> seen = [];
-        void Look()
-        {
-            Assert.Equal(w.ACountryState.Text, CountryHeadline(w));
-            string[] words = w.ACountryState.Text.TrimEnd('.', '…').Split(' ');
-            Assert.DoesNotContain("on", words, StringComparer.OrdinalIgnoreCase);
-            Assert.DoesNotContain("off", words, StringComparer.OrdinalIgnoreCase);
-            Assert.DoesNotContain("setting", w.ACountryState.Text, StringComparison.OrdinalIgnoreCase);
-            seen.Add(w.ACountryState.Text);
-        }
-        Look();   // checking
-        Settle(Looked(w));
-        Look();   // counting
-        p.Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: false);
-        Settle(Looked(w));
-        Look();   // not counting
-        p.Report = null;
-        Settle(Looked(w));
-        Look();   // could not check
-        Assert.Equal(["Checking the list of countries…", "Counting which countries people connect from.", "Not counting which countries people connect from.", "Could not check the list of countries."], seen);
-        Assert.DoesNotContain("this setting", System.Windows.Automation.AutomationProperties.GetHelpText(w.ACountryInfo), StringComparison.OrdinalIgnoreCase);   // (it may name the Settings window: "reopen Settings")
-        w.Close();
-    });
-
-    [Fact]
     public void LoweringHowManyPeopleWarnsFirstAndANoSavesNothing() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
@@ -735,18 +671,14 @@ public sealed partial class SettingsWindowTests
         w.Close();
     });
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AThrowFromAButtonIsSaidNeverLeftUnhandled(bool fromTheSave) => Sta.Run(() =>
+    [Fact]
+    public void AThrowFromAButtonIsSaidNeverLeftUnhandled() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        SettingsWindow w = Make(new Probe() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) });
-        Settle(Looked(w));
+        SettingsWindow w = Make(new Probe());
         w.RunSave = _ => Task.FromException<ElevatedOutcome>(new InvalidOperationException());
-        w.RunCountries = () => Task.FromException<ElevatedOutcome>(new InvalidOperationException());
-        if (fromTheSave) { w.APause.IsChecked = false; Click(w.ASave); }
-        else { Click(w.ACountryButton); }
+        w.APause.IsChecked = false;
+        Click(w.ASave);
         Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled));
         Assert.Equal(ElevatedProgressModel.FailureLine(new ElevatedResult(false, ElevatedFlow.DidNotFinish, Undone: false)), w.AProblem.Text);
         w.Close();
@@ -941,265 +873,6 @@ public sealed partial class SettingsWindowTests
         Assert.True(Sta.Until(() => p.Saved.Count == 1 || p.Closed));
         Assert.Equal(Visibility.Collapsed, w.AProblem.Visibility);
         Assert.Equal(["pauseOnBattery"], p.Saved[0].Keys.Order(StringComparer.Ordinal));
-    });
-
-    [Fact]
-    public void TheRowSaysWhetherItCounts() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        Probe p = new() { Report = new GeoIpReport(GeoIpState.Current, Made, Fixable: false) };
-        SettingsWindow w = Make(p);
-        Settle(w.LoadCountriesAsync());
-        Assert.Equal(GeoIpReport.CountingLine, CountryHeadline(w));
-        p.Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: false);
-        Settle(w.LoadCountriesAsync());
-        Assert.Equal(GeoIpReport.NotCountingLine, CountryHeadline(w));
-        w.Close();
-    });
-
-    // ---- the list of countries
-
-    private static readonly DateTime Made = new(2026, 11, 13, 4, 47, 8, DateTimeKind.Utc);
-
-    private static async Task Looked(SettingsWindow w) => await w.LoadCountriesAsync();
-
-    private static void Settle(Task task) => Assert.True(Sta.Until(() => task.IsCompleted));
-
-    [Fact]
-    public void WhileItLooksTheWindowSaysSoAndOffersNothing() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        Probe p = new() { HoldRead = new TaskCompletionSource() };
-        SettingsWindow w = Make(p);
-        Task looking = Looked(w);
-        Assert.Equal(SettingsWindow.CheckingCountries, CountryHeadline(w));
-        Assert.Equal(Visibility.Collapsed, w.ACountryButton.Visibility);
-        Assert.Equal(Visibility.Collapsed, w.ACountryText.Visibility);
-        p.HoldRead.SetResult();
-        Settle(looking);
-        Assert.Equal(GeoIpReport.NotCountingLine, CountryHeadline(w));
-        w.Close();
-    });
-
-    [Fact]
-    public void WithNoListCountsAreOffWithAReasonAndNoButton() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        Probe p = new();   // what a build that carries no pair finds
-        SettingsWindow w = Make(p);
-        Settle(Looked(w));
-        Assert.Equal(GeoIpReport.NotCountingLine, CountryHeadline(w));
-        Assert.Equal(Visibility.Visible, w.ACountryText.Visibility);
-        Assert.Contains("works the same without it", w.ACountryText.Text, StringComparison.Ordinal);
-        Assert.Equal(Visibility.Visible, w.ACountryReason.Visibility);   // why it is off is on show, not only behind the "i"
-        Assert.Equal("There is no list of countries on this PC.", w.ACountryReason.Text);
-        Assert.Equal(Visibility.Collapsed, w.ACountryButton.Visibility);
-        Assert.Equal(Visibility.Collapsed, w.AProblem.Visibility);   // not an error
-        w.Close();
-    });
-
-    [Fact]
-    public void ACurrentListShowsItsDateAndNoButton() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        Probe p = new() { Report = new GeoIpReport(GeoIpState.Current, Made, Fixable: false) };
-        SettingsWindow w = Make(p);
-        Settle(Looked(w));
-        Assert.Equal(GeoIpReport.CountingLine, CountryHeadline(w));
-        Assert.Equal("Puddle Jumper's list of countries is from 13 Nov 2026.", w.ACountryText.Text);
-        Assert.Equal(Visibility.Collapsed, w.ACountryReason.Visibility);   // counts are on and the list is current: nothing to explain
-        Assert.Equal(Visibility.Collapsed, w.ACountryButton.Visibility);
-        w.Close();
-    });
-
-    [Fact]
-    public void WhenANewerListCanBeHadTheButtonSaysAddOrUpdate() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        Probe add = new() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
-        SettingsWindow a = Make(add);
-        Settle(Looked(a));
-        Assert.Equal(Visibility.Visible, a.ACountryButton.Visibility);
-        Assert.Equal("Add the list of countries…", a.ACountryButton.Content);
-        a.Close();
-        Probe update = new() { Report = new GeoIpReport(GeoIpState.UpdateAvailable, Made, Fixable: true) };
-        SettingsWindow u = Make(update);
-        Settle(Looked(u));
-        Assert.Equal(GeoIpReport.CountingLine, CountryHeadline(u));
-        Assert.Equal("Update the list of countries…", u.ACountryButton.Content);
-        u.Close();
-    });
-
-    [Fact]
-    public void UpdatingCountriesWarnsAndANoDoesNothing() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        Probe p = new() { Report = new GeoIpReport(GeoIpState.UpdateAvailable, Made, Fixable: true), Yes = false };
-        SettingsWindow w = Make(p);
-        Settle(Looked(w));
-        Click(w.ACountryButton);
-        Assert.True(Sta.Until(() => p.Asked.Count == 1));
-        Assert.Equal(ConfirmWords.UpdateCountries("Update the list of countries"), p.Asked[0]);   // the design's words, buttons included
-        Assert.Equal("Update the list of countries?", p.Asked[0].Question);
-        Assert.Contains("stops for a moment", p.Asked[0].Line, StringComparison.Ordinal);
-        Assert.Contains("moves to another volunteer", p.Asked[0].Line, StringComparison.Ordinal);
-        Assert.DoesNotContain("paused", p.Asked[0].Line, StringComparison.Ordinal);
-        Assert.Equal(0, p.CountryRuns);
-        Assert.Single(p.Looked);   // nothing was looked at again
-        w.Close();
-    });
-
-    [Fact]
-    public void AYesUpdatesTheCountriesAndLooksAgain() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        Probe p = new() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
-        SettingsWindow w = Make(p);
-        Settle(Looked(w));
-        Assert.False(p.Looked[0].GeoIP);
-        p.Report = new GeoIpReport(GeoIpState.Current, Made, Fixable: false);   // what the next look finds
-        Click(w.ACountryButton);
-        Assert.True(Sta.Until(() => p.Looked.Count == 2 && CountryHeadline(w) == GeoIpReport.CountingLine));
-        Assert.Equal(1, p.CountryRuns);
-        Assert.True(p.Looked[1].GeoIP && p.Looked[1].GeoIPv6);
-        Assert.Equal(Visibility.Collapsed, w.ACountryButton.Visibility);
-        Assert.True(w.ASave.IsEnabled && w.ARemoveAll.IsEnabled);
-        Assert.False(p.Closed);   // the window stays: the person may have more to change
-        w.Close();
-    });
-
-    [Fact]
-    public void ACountryRunLocksButtonsAndAFailureLooksNoFurther() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        Probe p = new() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true), HoldRun = new TaskCompletionSource(), CountryDone = false };
-        SettingsWindow w = Make(p);
-        Settle(Looked(w));
-        Click(w.ACountryButton);
-        Assert.True(Sta.Until(() => p.CountryRuns == 1));
-        Assert.False(w.ACountryButton.IsEnabled);
-        Assert.False(w.ASave.IsEnabled);
-        Assert.False(w.ARemoveAll.IsEnabled);
-        Click(w.ACountryButton);   // a second press while it works
-        p.HoldRun.SetResult();
-        Assert.True(Sta.Until(() => w.ACountryButton.IsEnabled));
-        Assert.Equal(1, p.CountryRuns);
-        Assert.Single(p.Looked);                      // it did not work, so nothing changed and nothing is looked at again
-        Assert.Equal(Visibility.Visible, w.ACountryButton.Visibility);
-        Assert.Equal(GeoIpReport.NotCountingLine, CountryHeadline(w));
-        w.Close();
-    });
-
-    [Fact]
-    public void AnUncheckableCountryListOffersToCheckAgain() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        Probe nothing = new() { Report = null };
-        SettingsWindow w = Make(nothing);
-        Settle(Looked(w));
-        Assert.Equal(SettingsWindow.CountriesNotChecked, CountryHeadline(w));
-        Assert.Equal(SettingsWindow.CountriesNotCheckedNote, w.ACountryText.Text);   // what the list is for, behind the "i"
-        Assert.Equal(Visibility.Collapsed, w.ACountryReason.Visibility);   // what to do is the button
-        Assert.Equal(Visibility.Visible, w.ACountryButton.Visibility);
-        Assert.Equal(SettingsWindow.CheckAgain, w.ACountryButton.Content);
-        Assert.Empty(System.Windows.Automation.AutomationProperties.GetHelpText(w.ACountryButton));   // it only looks: nothing is asked
-        nothing.Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true);
-        w.ACountryButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-        Assert.True(Sta.Until(() => CountryHeadline(w) == GeoIpReport.NotCountingLine));   // it looked again
-        Assert.Empty(nothing.Asked);   // and asked nothing, and changed nothing
-        Assert.Equal(0, nothing.CountryRuns);
-        Assert.Equal(Sgc.Shell.ConfirmWindow.AsksForPermissionHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.ACountryButton));
-        w.Close();
-        Probe broken = new() { ReadThrows = new InvalidOperationException("boom") };
-        SettingsWindow b = Make(broken);
-        Settle(Looked(b));
-        Assert.Equal(SettingsWindow.CountriesNotChecked, CountryHeadline(b));
-        b.Close();
-    });
-
-    [Fact]
-    public void ClosingWhileCheckingCountriesShowsNothing() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        Probe p = new() { HoldRead = new TaskCompletionSource(), Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
-        SettingsWindow w = Make(p);
-        Task looking = Looked(w);
-        w.Close();
-        p.HoldRead.SetResult();
-        Settle(looking);
-        Assert.Equal(SettingsWindow.CheckingCountries, CountryHeadline(w));   // never shown once the window is closed
-    });
-
-    // ---- what the window finds as it opens is read with it, not announced as if it had changed
-
-    [Fact]
-    public void OpeningIsSilentAndACountryChangeIsAnnounced() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        // counts off or may be old, with each reason on show; and a look that could not be made: none is a change, so a screen reader is told nothing as the window opens
-        foreach (Probe quiet in new[]
-        {
-            new Probe { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: false) },
-            new Probe { Report = new GeoIpReport(GeoIpState.Old, Made, Fixable: false) },
-            new Probe { Report = new GeoIpReport(GeoIpState.Old, Made, Fixable: true) },
-            new Probe { Report = new GeoIpReport(GeoIpState.Unreadable, null, Fixable: false) },
-            new Probe { Report = new GeoIpReport(GeoIpState.Unreadable, null, Fixable: true) },
-            new Probe { Report = null },
-            new Probe { ReadThrows = new InvalidOperationException("boom") },
-        })
-        {
-            SettingsWindow q = Make(quiet);
-            List<UIElement> heard = [];
-            using (LiveRegion.Watch(heard)) { Settle(Looked(q)); }
-            Assert.Empty(heard);
-            bool couldNotLook = quiet.Report is null || quiet.ReadThrows is not null;
-            Assert.Equal(Visibility.Visible, couldNotLook ? q.ACountryButton.Visibility : q.ACountryReason.Visibility);   // the reason, or Check again when it could not look, still on show
-            Assert.NotEqual(SettingsWindow.CheckingCountries, CountryHeadline(q));
-            q.Close();
-        }
-
-        // a list can be added: opening is silent, adding it changes the row, and the change is announced, then why it may be old when that is new too
-        Probe p = new() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
-        SettingsWindow w = Make(p);
-        List<UIElement> said = [];
-        using (LiveRegion.Watch(said))
-        {
-            Settle(Looked(w));
-            Assert.Empty(said);
-            Assert.Equal(GeoIpReport.NotCountingLine, w.ACountryState.Text);
-            p.Report = new GeoIpReport(GeoIpState.Old, Made, Fixable: false);   // what the look after the update finds
-            Click(w.ACountryButton);
-            Assert.True(Sta.Until(() => p.Looked.Count == 2 && w.ACountryState.Text == GeoIpReport.CountingLine));
-        }
-        Assert.Contains(w.ACountryState, said);    // "Checking the list…" and then the line that it counts are changes the person made happen
-        Assert.Contains(w.ACountryReason, said);   // and the reason it may be old appears with them
-        w.Close();
-    });
-
-    // ---- the row of country counts shows one plain line, a fact and not a setting, and keeps the rest behind its "i"
-
-    [Fact]
-    public void TheCountryRowIsOneLineAndHelpOnlyWithAFix() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        Probe p = new() { Report = new GeoIpReport(GeoIpState.UpdateAvailable, Made, Fixable: true) };
-        SettingsWindow w = Make(p);
-        Assert.Equal(SettingsWindow.CheckingCountries, w.ACountryState.Text);
-        Settle(Looked(w));
-        Assert.Equal(GeoIpReport.CountingLine, w.ACountryState.Text);
-        Assert.Equal(GeoIpReport.CountingLine, CountryHeadline(w));        // what a screen reader is told
-        Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, System.Windows.Automation.AutomationProperties.GetLiveSetting(w.ACountryState));
-        Assert.Equal(Visibility.Collapsed, w.ACountryNotes.Visibility);   // the sentence and the note are behind the "i"
-        Assert.Equal(Visibility.Visible, w.ACountryButton.Visibility);    // the fix itself is a button on the row
-        w.ACountryInfo.IsChecked = true;
-        Assert.Equal(Visibility.Visible, w.ACountryNotes.Visibility);
-        p.Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: false);
-        Settle(Looked(w));
-        Assert.Equal(GeoIpReport.NotCountingLine, w.ACountryState.Text);
-        p.Report = null;
-        Settle(Looked(w));
-        Assert.Equal(SettingsWindow.CountriesNotChecked, w.ACountryState.Text);
-        w.Close();
     });
 
     [Fact]
@@ -1406,12 +1079,10 @@ public sealed partial class SettingsWindowTests
         [
             ("Save", w => { w.APause.IsChecked = false; Click(w.ASave); }, new Probe { Declined = true }),
             ("Delete logs", w => { w.AKeepLogs.IsChecked = false; Click(w.ADeleteLogs); }, new Probe { Declined = true }),
-            ("Countries", w => Click(w.ACountryButton), new Probe { Declined = true, Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) }),
         ];
         foreach ((string name, Action<SettingsWindow> press, Probe p) in buttons)
         {
             SettingsWindow w = Make(p);
-            Settle(Looked(w));
             List<UIElement> said = [];
             using (LiveRegion.Watch(said))
             {
@@ -1429,40 +1100,26 @@ public sealed partial class SettingsWindowTests
         }
     });
 
-    [Theory]
-    [InlineData("Save")]
-    [InlineData("Countries")]
-    public void AnUnfinishedRunSaysWhyAndTheNextTryClearsIt(string which) => Sta.Run(() =>
+    [Fact]
+    public void AnUnfinishedRunSaysWhyAndTheNextTryClearsIt() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        Probe p = new() { SaveDone = false, CountryDone = false, Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
+        Probe p = new() { SaveDone = false };
         SettingsWindow w = Make(p);
-        Settle(Looked(w));
-        void Press()
-        {
-            if (which == "Save") { w.APause.IsChecked = false; Click(w.ASave); }
-            else { Click(w.ACountryButton); }
-        }
-        Press();
+        w.APause.IsChecked = false;
+        Click(w.ASave);
         Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled));
         Assert.Equal("no", w.AProblem.Text);   // the sentence the run ended with (the progress window said it too, and is gone once it is closed)
         Assert.Equal(SummaryLevel.Problem, w.AMark.Level);
         Assert.False(p.Closed);
         // the next try starts by taking the old words away
-        p.HoldRun = new TaskCompletionSource();
-        p.SaveDone = true;
-        p.CountryDone = true;
-        Press();
-        if (which == "Save") { Assert.True(Sta.Until(() => p.Closed)); }
-        else
-        {
-            Assert.True(Sta.Until(() => !w.ASave.IsEnabled));
-            Assert.Equal(Visibility.Collapsed, w.AProblem.Visibility);   // while it works, nothing is said about the last try
-            p.HoldRun.SetResult();
-            Assert.True(Sta.Until(() => w.ASave.IsEnabled));
-            Assert.Equal(Visibility.Collapsed, w.AProblem.Visibility);
-            w.Close();
-        }
+        TaskCompletionSource<ElevatedOutcome> held = new();
+        w.RunSave = _ => held.Task;
+        Click(w.ASave);
+        Assert.True(Sta.Until(() => !w.ASave.IsEnabled));
+        Assert.Equal(Visibility.Collapsed, w.AProblem.Visibility);   // while it works, nothing is said about the last try
+        held.SetResult(Result(p, done: true));
+        Assert.True(Sta.Until(() => p.Closed));
     });
 
     [Fact]
@@ -1545,20 +1202,6 @@ public sealed partial class SettingsWindowTests
         Looks.ShowOutOfSight(w);
         TextBlock heading = Looks.Walk(w).OfType<TextBlock>().First(t => t.Text == "Remove" && System.Windows.Automation.AutomationProperties.GetHeadingLevel(t) == System.Windows.Automation.AutomationHeadingLevel.Level1);
         Assert.Equal(InClient(heading, w).Left, InClient(w.ARemoveAll, w).Left, 0.5);   // the box's edge, not its words, is on the column
-        w.Close();
-    });
-
-    /// <summary>Inside a card, the countries' fix button has its edge on the card's 20 px inset, under the words of the row's line, as Delete logs has it under its switch's words.</summary>
-    [Fact]
-    public void TheCountriesButtonEndsWhereTheSwitchesEnd() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        Probe p = new() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
-        SettingsWindow w = Make(p);
-        SettingsScenes.Whole(w);
-        Looks.ShowOutOfSight(w);
-        Assert.True(Sta.Until(() => w.ACountryButton.IsVisible));
-        Assert.Equal(InClient(w.ALimitPeople, w).Right, InClient(w.ACountryButton, w).Right, 0.6);
         w.Close();
     });
 }

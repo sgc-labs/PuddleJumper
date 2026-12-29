@@ -147,7 +147,7 @@ public sealed class RealAboutProgressTests
     private const int FailedBudget = 27;
 
     /// <summary>
-    /// The words a finished run may show (design, section 10): the job's headline, at most six words ("The list of countries is updated"), and Close.
+    /// The words a finished run may show (design, section 10): the job's headline, at most six words ("Not all logs were deleted"), and Close.
     /// Raised from 4 on purpose when the headline was made to name the job instead of the plain "Done".
     /// </summary>
     private const int DoneBudget = 7;

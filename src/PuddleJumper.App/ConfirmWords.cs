@@ -64,19 +64,6 @@ internal static class ConfirmWords
         "Not now",
         GoesAheadIsMain: true);
 
-    /// <param name="action">The Settings button's text, such as "Update the list of countries".</param>
-    internal static ConfirmCopy UpdateCountries(string action)
-    {
-        bool add = action.StartsWith("Add", StringComparison.Ordinal);
-        return new(
-            action + "?",
-            "If sharing is on, it stops for a moment. Anyone you are helping moves to another volunteer.",
-            string.Empty,
-            add ? "Add" : "Update",
-            "Not now",
-            GoesAheadIsMain: true, AsksForPermission: true);
-    }
-
     /// <param name="warning">Shown whole as the line (<c>SnowflakeSettingsForm.Warning</c>).</param>
     internal static ConfirmCopy SaveDisconnects(string warning, string no) => new("Lower how many people at once?", warning, string.Empty, "Save the change", no, GoesAheadIsMain: true, AsksForPermission: true);
 

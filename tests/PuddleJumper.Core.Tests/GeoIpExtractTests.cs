@@ -264,9 +264,9 @@ public sealed class GeoIpExtractTests
         GeoIpFiles pair = GeoIpTestLists.IpFirePair(Made);
         using TestFolder blank = new();
         byte[] withBlank = GeoIpTestLists.WithLine(pair.V4, 30, string.Empty);
-        AssertRefused(blank, Go(blank, Real(new GeoIpFiles(withBlank, pair.V6, "x"))), "data/geoip has a blank line");
+        AssertRefused(blank, Go(blank, Real(new GeoIpFiles(withBlank, pair.V6))), "data/geoip has a blank line");
         using TestFolder small = new();
-        AssertRefused(small, Go(small, Real(new GeoIpFiles(pair.V4, GeoIpTestLists.MakeIpFire(true, Made, ranges: 10), "x"))), "data/geoip6 is too small");
+        AssertRefused(small, Go(small, Real(new GeoIpFiles(pair.V4, GeoIpTestLists.MakeIpFire(true, Made, ranges: 10)))), "data/geoip6 is too small");
     }
 
     // ---- the licence, from the files' own headers
@@ -299,7 +299,7 @@ public sealed class GeoIpExtractTests
     {
         using TestFolder folder = new();
         byte[] four = GeoIpTestLists.MakeIpFire(false, Made, changeHeader: line => line.Trim('#', ' ') == was.Trim('#', ' ') ? "# " + instead.Trim('#', ' ') : line);
-        AssertRefused(folder, Go(folder, Real(new GeoIpFiles(four, GeoIpTestLists.MakeIpFire(true, Made), "x"))), "data/geoip ");
+        AssertRefused(folder, Go(folder, Real(new GeoIpFiles(four, GeoIpTestLists.MakeIpFire(true, Made)))), "data/geoip ");
     }
 
     [Theory]
@@ -312,7 +312,7 @@ public sealed class GeoIpExtractTests
     {
         using TestFolder folder = new();
         byte[] six = GeoIpTestLists.MakeIpFire(true, Made, changeHeader: line => line == removed ? null : line);
-        AssertRefused(folder, Go(folder, Real(new GeoIpFiles(GeoIpTestLists.MakeIpFire(false, Made), six, "x"))), "data/geoip6 ");
+        AssertRefused(folder, Go(folder, Real(new GeoIpFiles(GeoIpTestLists.MakeIpFire(false, Made), six))), "data/geoip6 ");
     }
 
     [Theory]
@@ -329,7 +329,7 @@ public sealed class GeoIpExtractTests
         using TestFolder folder = new();
         byte[] four = GeoIpTestLists.MakeIpFire(false, Made, extraHeader: [extra]);
         Assert.NotNull(GeoIpLicence.Problem(four));
-        AssertRefused(folder, Go(folder, Real(new GeoIpFiles(four, GeoIpTestLists.MakeIpFire(true, Made), "x"))), "must be read by a person");
+        AssertRefused(folder, Go(folder, Real(new GeoIpFiles(four, GeoIpTestLists.MakeIpFire(true, Made)))), "must be read by a person");
     }
 
     [Fact]
@@ -344,11 +344,11 @@ public sealed class GeoIpExtractTests
     public void ListsMustBeDatedAndMadeTogether()
     {
         using TestFolder apart = new();
-        GeoIpFiles different = new(GeoIpTestLists.MakeIpFire(false, Made), GeoIpTestLists.MakeIpFire(true, Made.AddDays(1)), "x");
+        GeoIpFiles different = new(GeoIpTestLists.MakeIpFire(false, Made), GeoIpTestLists.MakeIpFire(true, Made.AddDays(1)));
         AssertRefused(apart, Go(apart, Real(different)), "not made at the same time");
         using TestFolder undated = new();
         byte[] noDate = GeoIpTestLists.MakeIpFire(false, Made, changeHeader: line => line.StartsWith("# Generated:", StringComparison.Ordinal) ? null : line);
-        AssertRefused(undated, Go(undated, Real(new GeoIpFiles(noDate, GeoIpTestLists.MakeIpFire(true, Made), "x"))), "does not say when it was made");
+        AssertRefused(undated, Go(undated, Real(new GeoIpFiles(noDate, GeoIpTestLists.MakeIpFire(true, Made)))), "does not say when it was made");
     }
 
     // ---- writing

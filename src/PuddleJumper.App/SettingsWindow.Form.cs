@@ -41,7 +41,7 @@ public partial class SettingsWindow
         if (_ownOff || _replaced) { ATheme.IsEnabled = AOnTop.IsEnabled = ASignIn.IsEnabled = ACheckReleases.IsEnabled = false; }
         if (_replaced)
         {
-            ASave.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = false;
+            ASave.IsEnabled = ARemoveAll.IsEnabled = false;
         }
         ASignInNote.SetResourceReference(TextBlock.ForegroundProperty, !_replaced && !_ownOff ? "Brand.TextSecondary" : "Brand.TextDisabled");
         ShowSpeed();
@@ -92,6 +92,15 @@ public partial class SettingsWindow
 
     /// <summary>Behind the "i" of "Check for new versions".</summary>
     internal const string ReleasesNoteText = "Asks GitHub after each start, then about once a day. GitHub sees your internet address.";
+
+    /// <summary>One limit for both: what is received is the same data on its other side.</summary>
+    internal const string SpeedNoteText = "Limits what Puddle Jumper sends and receives.";
+
+    /// <summary>
+    /// Keep this as true as the code. With logs off, the proxy's log and crash record stop being written and the helper writes no support
+    /// log for the runs that follow. The proxy's totals, which the monthly limit counts from, are kept either way: the README says so.
+    /// </summary>
+    internal const string LogsNoteText = "Logs show what went wrong. They stay on this PC.";
 
     /// <summary>Said while the logs are being kept.</summary>
     internal const string DeleteLogsNoteText = "Turn Keep logs off to delete them.";

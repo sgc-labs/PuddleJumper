@@ -13,15 +13,8 @@ namespace PuddleJumper.Core;
 /// </summary>
 /// <param name="V4">Lines of <c>low,high,CC</c>, with addresses as whole numbers.</param>
 /// <param name="V6">Lines of <c>low,high,CC</c>, with addresses as IPv6 text.</param>
-/// <param name="From">For the record only, never shown.</param>
-public sealed record GeoIpFiles(byte[] V4, byte[] V6, string From)
+public sealed record GeoIpFiles(byte[] V4, byte[] V6)
 {
-    /// <summary>From a tor relay on this PC.</summary>
-    public const string FromRelay = "relay";
-
-    /// <summary>Came with the app, checked against the hashes this version pins.</summary>
-    public const string FromInstalled = "installed";
-
     /// <summary>The older of the two lists' dates; null when either header does not say.</summary>
     public DateTime? Generated => GeoIpLists.GeneratedOn(V4, V6);
 }
@@ -86,11 +79,20 @@ public static class GeoIpLists
     /// <summary>How much of a list's start is read for its date and first range.</summary>
     public const int HeaderBytes = 8192;
 
-    /// <summary>Country lists are remade about monthly.</summary>
-    public static readonly TimeSpan OldAfter = TimeSpan.FromDays(180);
-
     private const string GeneratedPrefix = "# Generated: ";
     private const string GeneratedFormat = "ddd, dd MMM yyyy HH:mm:ss 'GMT'";
+
+    /// <summary>
+    /// Whether the proxy counts by country: its settings name both lists, and both files start like one. Reads the first few KB of each.
+    /// </summary>
+    /// <param name="settings">Null if they could not be read.</param>
+    public static bool InUse(IProxyLists lists, string root, SnowflakeSettings? settings)
+    {
+        ArgumentNullException.ThrowIfNull(lists);
+        return settings is { GeoIP: true, GeoIPv6: true }
+            && lists.ReadHead(root, V4Name, HeaderBytes) is { } four && HeadProblem(four, v6: false) is null
+            && lists.ReadHead(root, V6Name, HeaderBytes) is { } six && HeadProblem(six, v6: true) is null;
+    }
 
     /// <summary>Why this pair is not usable, or null.</summary>
     public static string? Problem(GeoIpFiles files)
@@ -242,82 +244,4 @@ public static class GeoIpLists
         value = BinaryPrimitives.ReadUInt128BigEndian(octets);
         return true;
     }
-}
-
-public enum GeoIpState
-{
-    /// <summary>The settings do not name them, or the files are not there.</summary>
-    NotThere,
-
-    /// <summary>They do not start like a list.</summary>
-    Unreadable,
-
-    /// <summary>Not old, or their age cannot be told.</summary>
-    Current,
-
-    /// <summary>Older than <see cref="GeoIpLists.OldAfter"/>, and no newer pair can be had.</summary>
-    Old,
-
-    /// <summary>A pair made later can be had.</summary>
-    UpdateAvailable,
-}
-
-/// <summary>Read from the first few KB of each file, so an app that is not elevated can ask as often as it likes.</summary>
-/// <param name="Generated">When the older list was made; null when not known.</param>
-/// <param name="Fixable">There is a button to press: lists can be had, and these are missing, unreadable or older.</param>
-public sealed record GeoIpReport(GeoIpState State, DateTime? Generated, bool Fixable)
-{
-    /// <summary>Said while there is no list to read.</summary>
-    public const string WhatItIsFor = "Counts the people you help by country. Sharing works the same without it.";
-
-    public string Sentence => State switch
-    {
-        GeoIpState.NotThere or GeoIpState.Unreadable => WhatItIsFor,
-        GeoIpState.UpdateAvailable => $"A newer list of countries is ready{(Generated is { } g ? $" (yours is from {Date(g)})" : string.Empty)}.",
-        GeoIpState.Old => $"Puddle Jumper's list of countries is from {Date(Generated!.Value)}, so it may be out of date.",
-        _ => Generated is { } made ? $"Puddle Jumper's list of countries is from {Date(made)}." : "Puddle Jumper has a list of countries.",
-    };
-
-    /// <summary>Without a list sharing works the same and counts everyone as unknown.</summary>
-    public bool CountsOn => State is GeoIpState.Current or GeoIpState.Old or GeoIpState.UpdateAvailable;
-
-    /// <summary>Above <see cref="Sentence"/> in Settings, stated as a fact because there is no switch for it.</summary>
-    public string Headline => CountsOn ? CountingLine : NotCountingLine;
-
-    public const string CountingLine = "Counting which countries people connect from.";
-
-    public const string NotCountingLine = "Not counting which countries people connect from.";
-
-    /// <summary>Empty when there is no button.</summary>
-    public string ButtonText => !Fixable ? string.Empty : State == GeoIpState.UpdateAvailable ? "Update the list of countries" : "Add the list of countries";
-
-    /// <param name="settings">Null if they could not be read.</param>
-    /// <param name="v4Head">The first bytes; null if the file is missing.</param>
-    /// <param name="v6Head">The first bytes; null if the file is missing.</param>
-    /// <param name="available">Lists a source can supply now, or null.</param>
-    public static GeoIpReport Of(SnowflakeSettings? settings, byte[]? v4Head, byte[]? v6Head, GeoIpFiles? available, DateTime nowUtc)
-    {
-        bool canGet = available is not null;
-        if (settings is not { GeoIP: true, GeoIPv6: true } || v4Head is null || v6Head is null) { return new GeoIpReport(GeoIpState.NotThere, null, canGet); }
-        if (GeoIpLists.HeadProblem(v4Head, v6: false) is not null || GeoIpLists.HeadProblem(v6Head, v6: true) is not null) { return new GeoIpReport(GeoIpState.Unreadable, null, canGet); }
-        DateTime? made = GeoIpLists.GeneratedOn(v4Head, v6Head);
-        if (available?.Generated is { } newer && (made is null || newer > made)) { return new GeoIpReport(GeoIpState.UpdateAvailable, made, Fixable: true); }
-        if (made is { } when && nowUtc - when > GeoIpLists.OldAfter) { return new GeoIpReport(GeoIpState.Old, made, Fixable: false); }
-        return new GeoIpReport(GeoIpState.Current, made, Fixable: false);
-    }
-
-    public static GeoIpReport Read(IProxyLists lists, string root, SnowflakeSettings? settings, GeoIpFiles? available, DateTime nowUtc)
-    {
-        ArgumentNullException.ThrowIfNull(lists);
-        byte[]? four = null, six = null;
-        if (settings is { GeoIP: true, GeoIPv6: true })
-        {
-            four = lists.ReadHead(root, GeoIpLists.V4Name, GeoIpLists.HeaderBytes);
-            six = lists.ReadHead(root, GeoIpLists.V6Name, GeoIpLists.HeaderBytes);
-        }
-        return Of(settings, four, six, available, nowUtc);
-    }
-
-    // in the PC's language, as the totals
-    private static string Date(DateTime when) => when.ToString("d MMM yyyy", CultureInfo.CurrentCulture);
 }

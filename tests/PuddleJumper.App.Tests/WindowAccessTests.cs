@@ -111,7 +111,6 @@ public sealed partial class WindowAccessTests
         PjMain main = new();
         main.Apply(Running, DateTimeOffset.Now);
         PjSettings settings = Settings();
-        settings.ReadCountries = (_, _) => Task.FromResult<GeoIpReport?>(new(GeoIpState.NotThere, null, true));   // so its button adds the list, which needs permission
         // a label says what its button does; a hint is there only for what the label leaves out, and it is a sentence
         foreach (Window w in new Window[] { About(), settings, main, ConnectionsScenes.With(ConnectionsScenes.Full), new ProgressWindow() })
         {
@@ -128,7 +127,6 @@ public sealed partial class WindowAccessTests
         }
         // the shield is drawn and never spoken, so a button whose press ends in Windows' question says it
         Assert.Contains("Windows asks for your permission.", AutomationProperties.GetHelpText(settings.ADeleteLogs), StringComparison.Ordinal);
-        Assert.Contains("Windows asks for your permission.", AutomationProperties.GetHelpText(settings.ACountryButton), StringComparison.Ordinal);
         Assert.Contains("Windows may ask for your permission.", AutomationProperties.GetHelpText(settings.ASave), StringComparison.Ordinal);
         Assert.Contains("Windows asks for your permission.", SwitchNotes.PutRightHelp, StringComparison.Ordinal);
         foreach (Window w in new Window[] { settings, main }) { w.Close(); }

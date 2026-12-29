@@ -30,7 +30,7 @@ public sealed class RealSettingsPicturesTests
     {
         using IDisposable theme = BrandTheme.Force(mode);
         using IDisposable high = Contrast.Force(mode == BrandMode.HighContrast);
-        SettingsWindow w = SettingsWindowTests.ShippedWindow(() => new(settings ?? Now, speedMbit, signIn: signIn) { ReadSharingProgram = _ => Task.FromResult(sharing) });   // a sign-in choice only from the installed copy (MainWindow.NewSettingsWindow): null hides the switch; the Countries card is hidden, as in the app (#249)
+        SettingsWindow w = new(settings ?? Now, speedMbit, signIn: signIn) { ReadSharingProgram = _ => Task.FromResult(sharing) };   // a sign-in choice only from the installed copy (MainWindow.NewSettingsWindow): null hides the switch
         SettingsScenes.Whole(w);
         if (mode == BrandMode.HighContrast)
         {
@@ -45,9 +45,8 @@ public sealed class RealSettingsPicturesTests
         }
         if (!problem)
         {
-            // the picture is of an installed copy: it has its own removal button, and the countries it can read
+            // the picture is of an installed copy: it has its own removal button
             w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);
-            w.ReadCountries = (_, _) => Task.FromResult<GeoIpReport?>(new GeoIpReport(GeoIpState.Current, new DateTime(2026, 12, 1), Fixable: false));
         }
         if (standard) { w.ForStandardAccount(); }
         if (ownOff) { w.WithoutOwnChoices(UnelevatedStart.RestartFailedNote); }
@@ -283,7 +282,7 @@ public sealed class RealSettingsPicturesTests
             Looks.LayOutAt(w, 1);
             BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
             Looks.Pixels pixels = new(picture);
-            foreach (InfoGlyphButton glyph in Looks.Walk(w).OfType<InfoGlyphButton>().Where(g => g.IsVisible))   // the hidden Countries card has none to draw
+            foreach (InfoGlyphButton glyph in Looks.Walk(w).OfType<InfoGlyphButton>().Where(g => g.IsVisible))
             {
                 FrameworkElement icon = (FrameworkElement)glyph.Template.FindName("AIcon", glyph);
                 Visibility Part(string name) => ((UIElement)glyph.Template.FindName(name, glyph)).Visibility;

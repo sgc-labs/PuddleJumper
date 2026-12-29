@@ -12,11 +12,6 @@ namespace PuddleJumper.Core.Tests;
 /// </summary>
 public sealed class SnowflakeLifecycleWindowsTests
 {
-    private sealed class Offering(GeoIpFiles files) : IGeoIpSource
-    {
-        public Task<GeoIpFiles?> FetchAsync(CancellationToken cancel) => Task.FromResult<GeoIpFiles?>(files);
-    }
-
     private static string? RepoProgram()
     {
         for (string? dir = AppContext.BaseDirectory; dir is not null; dir = Path.GetDirectoryName(dir))
@@ -158,17 +153,6 @@ public sealed class SnowflakeLifecycleWindowsTests
             Assert.True(SnowflakeConf.TryParse(conf, out SnowflakeSettings? after, out _));
             Assert.Equal((4, 2), (after!.Capacity, after.RateMbit));
             Assert.Equal(lists.V4, File.ReadAllBytes(Path.Join(root, GeoIpLists.V4Name)));   // a change of settings leaves the lists alone
-
-            // a newer pair is put in and the proxy, which reads its lists only when it starts, is started again
-            GeoIpFiles newer = GeoIpTestLists.Pair(new DateTime(2026, 12, 1, 4, 0, 0, DateTimeKind.Utc), country: "NZ");
-            int before = await control.ProcessIdAsync(service, CancellationToken.None);
-            SnowflakeGeoIpUpdate update = new(sc, files, new ProxyConfFile(), new ProxyLists(), new Offering(newer), runtime, root, new RegistryServiceRecords(), service);
-            ElevatedResult updated = await RunAsync(update, said, ("userSid", "S-1-5-21-1-2-3-1001"));
-            Assert.True(updated.Done, updated.Reason + " | " + string.Join("; ", said));
-            Assert.Equal("RUNNING", await control.StateAsync(service, CancellationToken.None));
-            Assert.NotEqual(before, await control.ProcessIdAsync(service, CancellationToken.None));
-            Assert.Equal(newer.V4, File.ReadAllBytes(Path.Join(root, GeoIpLists.V4Name)));
-            Assert.Equal(newer.V6, File.ReadAllBytes(Path.Join(root, GeoIpLists.V6Name)));
 
             RegistryServiceRecords records = new();   // the record on a real service's key
             records.Write(service);

@@ -38,10 +38,5 @@ public sealed partial class PjVocabularyTests
         yield return SettingsWindow.SpeedGuideText;
         yield return SettingsWindow.StandardText;   // what a standard account reads in place of the buttons
         yield return SettingsWindow.StandardSaveHelp;
-        foreach (GeoIpState state in Enum.GetValues<GeoIpState>())
-        {
-            foreach (bool fixable in new[] { false, true }) { yield return SettingsWindow.CountryReason(new GeoIpReport(state, new DateTime(2026, 11, 13, 0, 0, 0, DateTimeKind.Utc), fixable)); }
-        }
-        yield return SettingsWindow.CountryReason(null);
     }
 }

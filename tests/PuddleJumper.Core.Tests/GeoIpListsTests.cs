@@ -200,17 +200,17 @@ public sealed class GeoIpListsTests
     public void APairIsDatedByItsOlderListOrUndatedIfEitherIs()
     {
         DateTime older = Made.AddDays(-10);
-        GeoIpFiles files = new(GeoIpTestLists.Make(false, Made), GeoIpTestLists.Make(true, older), GeoIpFiles.FromInstalled);
+        GeoIpFiles files = new(GeoIpTestLists.Make(false, Made), GeoIpTestLists.Make(true, older));
         Assert.Equal(older, files.Generated);
-        Assert.Null(new GeoIpFiles(GeoIpTestLists.Make(false, Made), GeoIpTestLists.Make(true), GeoIpFiles.FromInstalled).Generated);
+        Assert.Null(new GeoIpFiles(GeoIpTestLists.Make(false, Made), GeoIpTestLists.Make(true)).Generated);
     }
 
     [Fact]
     public void ABadIPv4OrIPv6ListRefusesThePairAndIsNamed()
     {
         Assert.Null(GeoIpLists.Problem(GeoIpTestLists.Pair(Made)));
-        GeoIpFiles badFour = new([1, 2, 3], GeoIpTestLists.Make(true, Made), GeoIpFiles.FromInstalled);
-        GeoIpFiles badSix = new(GeoIpTestLists.Make(false, Made), [1, 2, 3], GeoIpFiles.FromInstalled);
+        GeoIpFiles badFour = new([1, 2, 3], GeoIpTestLists.Make(true, Made));
+        GeoIpFiles badSix = new(GeoIpTestLists.Make(false, Made), [1, 2, 3]);
         Assert.StartsWith("the IPv4 list", GeoIpLists.Problem(badFour), StringComparison.Ordinal);
         Assert.StartsWith("the IPv6 list", GeoIpLists.Problem(badSix), StringComparison.Ordinal);
     }
@@ -229,6 +229,42 @@ public sealed class GeoIpListsTests
         Assert.NotNull(GeoIpLists.HeadProblem(list.AsSpan(0, 160), v6: false));   // the head ends inside the header: no range to judge
     }
 
+    /// <summary>The app asks once a minute, so it reads the start of each file and never a whole one.</summary>
+    [Fact]
+    public async Task ListsAreInUseOnlyWhenNamedThereAndReadable()
+    {
+        const string root = @"C:\ProgramData\SGC Labs\Snowflake";
+        FakePc pc = new() { Offered = GeoIpTestLists.Pair(Made) };
+        Assert.True((await Proxy.RunAsync(Proxy.SetUp(pc, geoIp: pc), Proxy.SetUpArgs())).Done);
+        SnowflakeSettings named = pc.Settings();
+        Assert.True(GeoIpLists.InUse(new HeadsOnly(pc), root, named));
+        Assert.False(GeoIpLists.InUse(pc, root, null));   // a settings file that could not be read
+        Assert.False(GeoIpLists.InUse(pc, root, named with { GeoIP = false }));   // the proxy needs both
+        Assert.False(GeoIpLists.InUse(pc, root, named with { GeoIPv6 = false }));
+        foreach (string list in new[] { GeoIpLists.V4Name, GeoIpLists.V6Name })
+        {
+            byte[] good = pc.Folder![list];
+            pc.Folder[list] = Encoding.ASCII.GetBytes("<html>not a list</html>\n");
+            Assert.False(GeoIpLists.InUse(pc, root, named));
+            pc.Folder[list] = [];
+            Assert.False(GeoIpLists.InUse(pc, root, named));
+            pc.Folder.Remove(list);
+            Assert.False(GeoIpLists.InUse(pc, root, named));
+            pc.Folder[list] = good;
+        }
+    }
+
+    private sealed class HeadsOnly(IProxyLists lists) : IProxyLists
+    {
+        public byte[]? Read(string root, string name) => throw new InvalidOperationException("only the start of a list is read");
+
+        public byte[]? ReadHead(string root, string name, int count) => count == GeoIpLists.HeaderBytes ? lists.ReadHead(root, name, count) : throw new InvalidOperationException("more than the start");
+
+        public void Write(string root, string name, byte[] bytes) => throw new InvalidOperationException("never written");
+
+        public void Delete(string root, string name) => throw new InvalidOperationException("never deleted");
+    }
+
     [Fact]
     public void APinMustBeTwoSha256sAndMatchesOnlyThatExactPair()
     {
@@ -237,7 +273,7 @@ public sealed class GeoIpListsTests
         Assert.True(pin.Matches(files));
         Assert.False(pin.Matches(files with { V4 = GeoIpTestLists.Make(false, Made, country: "NZ") }));
         Assert.False(pin.Matches(files with { V6 = GeoIpTestLists.Make(true, Made, country: "NZ") }));
-        Assert.False(pin.Matches(new GeoIpFiles(files.V6, files.V4, files.From)));   // swapped
+        Assert.False(pin.Matches(new GeoIpFiles(files.V6, files.V4)));   // swapped
         foreach (string bad in new[] { "", "abc", new string('A', 64), new string('g', 64), new string('a', 63), new string('a', 65) })
         {
             _ = Assert.Throws<ArgumentException>(() => new GeoIpPin(bad, new string('a', 64)));

@@ -88,7 +88,6 @@ public sealed class DialogWindowPictureTests
     {
         yield return ("real-confirm", ConfirmWords.CloseUnsaved, false);
         yield return ("real-confirm-remove-app-open", ConfirmWords.RemoveApp(), true);
-        yield return ("real-confirm-countries", ConfirmWords.UpdateCountries("Update the list of countries"), false);
         foreach (ConfirmCopies.Real q in ConfirmCopies.Questions)
         {
             yield return ("real-confirm-" + FileName(q.Name), q.Copy, false);

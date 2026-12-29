@@ -159,16 +159,6 @@ public sealed class ConfirmWindowTests
 
         Assert.Equal((ConfirmWords.CloseUnsavedYes, ConfirmWords.CloseUnsavedNo), (ConfirmWords.CloseUnsaved.Yes, ConfirmWords.CloseUnsaved.No));
         Assert.Equal((UpdatedWhileOpen.Button, "Not now"), (ConfirmWords.OpenNewVersion.Yes, ConfirmWords.OpenNewVersion.No));
-
-        ConfirmCopy update = ConfirmWords.UpdateCountries("Update the list of countries");
-        Assert.Equal("Update the list of countries?", update.Question);
-        Assert.Equal("Update", update.Yes);
-        Assert.Equal("Not now", update.No);
-        Assert.Contains("stops for a moment", update.Line, StringComparison.Ordinal);   // the consequence is on show
-        Assert.StartsWith("If sharing is on, ", update.Line, StringComparison.Ordinal);   // sharing a person stopped is left stopped
-        Assert.Contains("moves to another volunteer", update.Line, StringComparison.Ordinal);
-        Assert.True(update.AsksForPermission);
-        Assert.Equal("Add", ConfirmWords.UpdateCountries("Add the list of countries").Yes);
     }
 
     /// <summary>The warning for a lowered number of people is the form's own sentence, shown whole as the line.</summary>
@@ -205,7 +195,7 @@ public sealed class ConfirmWindowTests
         string[] expected =
         [
             "Open the new version",
-            "Update the list of countries", "Add the list of countries", "Changed number of people",
+            "Changed number of people",
         ];
         foreach (ConfirmCopies.Real q in ConfirmCopies.Questions)
         {
@@ -271,8 +261,6 @@ internal static class ConfirmCopies
         new("Delete the logs (button, other changes saved with it)", ConfirmWords.DeleteLogs(ConfirmWords.KeepThem, savesOthers: true)),
         new("Open the new version", ConfirmWords.OpenNewVersion),
         new("Close Settings without saving", ConfirmWords.CloseUnsaved),
-        new("Update the list of countries", ConfirmWords.UpdateCountries("Update the list of countries")),
-        new("Add the list of countries", ConfirmWords.UpdateCountries("Add the list of countries")),
         new("Changed number of people", ConfirmWords.SaveDisconnects(CapacityWarning(), ConfirmWords.DoNotSave)),
         new("Tor bridge warning", ConfirmWords.TorOnThisPc(TorWarning("BridgeRelay 1"))),
         new("Tor unreadable warning", ConfirmWords.TorOnThisPc(TorWarning(null))),

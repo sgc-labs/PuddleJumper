@@ -50,6 +50,25 @@ public sealed class ElevatedHostSafetyTests
         Assert.Empty(log);
     }
 
+    /// <summary>What the Settings of versions up to 0.9.3 could ask for, sent to this helper as an app left open over an upgrade would send it.</summary>
+    [Fact]
+    public async Task TheOldCountryListsRequestIsRefusedAsUnknown()
+    {
+        const string gone = "snowflake-geoip";
+        IReadOnlyDictionary<string, IElevatedOperation> real = SnowflakeOperations.Allowlist(@"C:\Program Files\Puddle Jumper");
+        Assert.DoesNotContain(gone, real.Keys);
+        string name = ElevatedPipe.NewName();
+        await using NamedPipeServerStream server = ElevatedPipe.CreateServer(name);
+        using CancellationTokenSource limit = new(Wait);
+        AnyPeerRule rule = new();
+        Task<int> helper = ElevatedHost.RunAsync(name, real, gone, rule, limit.Token);
+        await server.WaitForConnectionAsync(limit.Token);
+        await ElevatedPipe.WriteLineAsync(server, RequestLine(gone, ("userSid", rule.UserSid)), limit.Token);
+        Assert.True(ElevatedMessage.TryReadResult(await ElevatedPipe.ReadLineAsync(server, limit.Token), out ElevatedResult? r));   // the first line back is the refusal: no step was begun
+        Assert.Equal(ElevatedHost.Refused, await helper);
+        Assert.Equal((false, true, ElevatedRunner.NotUnderstood), (r!.Done, r.Undone, r.Reason));
+    }
+
     [Fact]
     public async Task ARequestThatNamesTheAccountOfTheAppRuns()
     {

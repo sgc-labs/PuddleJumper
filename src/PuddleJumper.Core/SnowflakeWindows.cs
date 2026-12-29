@@ -766,8 +766,7 @@ public sealed class WindowsPcInventory : IPcInventory
             if (!image.Contains("tor.exe", StringComparison.OrdinalIgnoreCase)) { continue; }
             (string exe, string torrc) = TorOnPc.SplitImagePath(image);
             if (!string.Equals(Path.GetFileName(exe), "tor.exe", StringComparison.OrdinalIgnoreCase)) { continue; }
-            (string? text, bool adminOnly) = ReadTorrc(torrc);
-            found.Add(new TorService(name, torrc, text, exe, adminOnly, TorOnPc.SaysMore(image) || (DefaultsAreThere(AccountOf(name), ProfileOf) ?? Environment.IsPrivilegedProcess)));
+            found.Add(new TorService(name, torrc, ReadText(torrc), TorOnPc.SaysMore(image) || (DefaultsAreThere(AccountOf(name), ProfileOf) ?? Environment.IsPrivilegedProcess)));
         }
         return found;
     }
@@ -899,24 +898,6 @@ public sealed class WindowsPcInventory : IPcInventory
             return key?.GetValue("ProfileImagePath", null, RegistryValueOptions.DoNotExpandEnvironmentNames) is string path ? SystemEnvironment.Expand(path) : null;
         }
         catch (Exception e) when (e is SecurityException or UnauthorizedAccessException or IOException or System.ComponentModel.Win32Exception) { return null; }
-    }
-
-    /// <summary>
-    /// A torrc that others than administrators can change, or a folder above it, is still read, to see whether tor is a bridge and which
-    /// ports it uses, but no file it names is used (<see cref="RelayGeoIpSource"/>).
-    /// </summary>
-    internal static (string? Text, bool AdminOnly) ReadTorrc(string path)
-    {
-        if (!Path.IsPathFullyQualified(path)) { return (null, false); }
-        try
-        {
-            using SafeNode file = AdminOnly.OpenChecked(path, directory: false, SafeAccess.Read);
-            return (Decode(SafeFs.ReadAll(file, MaxTextBytes)), true);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            return (ReadText(path), false);
-        }
     }
 
     /// <summary>Null if it cannot be read in full: not a full local path, a link, too big, or not plain text (UTF-16 included).</summary>

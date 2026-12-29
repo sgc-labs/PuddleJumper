@@ -20,7 +20,6 @@ public sealed class RealPcSeamTests
         RealPcSeam.ServiceAction => MainWindow.TestRunAction is not null,
         RealPcSeam.ProgramCheck => ThisProgram.TestCheck is not null,
         RealPcSeam.CountsOn => MainWindow.TestReadCountsOn is not null,
-        RealPcSeam.CountryLists => SettingsWindow.TestReadCountries is not null,
         RealPcSeam.Uninstall => SettingsWindow.TestStartUninstall is not null,
         RealPcSeam.SharingProgram => SharingProgramReader.TestReader is not null,
         RealPcSeam.ElevatedHelper => RefusalFixes.TestRun is not null,
@@ -81,7 +80,6 @@ public sealed class RealPcSeamTests
             Assert.False(main.ReadCountsOn());
             Assert.False(main.ProgramCheck.HasBeenReplacedAsync().GetAwaiter().GetResult());
             Assert.False(settings.ProgramCheck.HasBeenReplacedAsync().GetAwaiter().GetResult());
-            Assert.Null(settings.ReadCountries(new SnowflakeSettings(7, 1234, 0, 1, false, true), CancellationToken.None).GetAwaiter().GetResult());
             Assert.Equal(UninstallStart.Failed, settings.StartUninstall(null!));
             Assert.Equal(SharingProgramState.UpToDate, main.ReadSharingProgram(CancellationToken.None).GetAwaiter().GetResult());
             // every default that would start the elevated helper, read this PC's files, registry or Windows' management interface, ask who is signed in, start the installed copy or put up a window
@@ -97,7 +95,6 @@ public sealed class RealPcSeamTests
             settings.OpenNewVersion();
             Dictionary<string, JsonElement> none = [];
             Assert.True(settings.RunSave(none).GetAwaiter().GetResult().Declined);
-            Assert.True(settings.RunCountries().GetAwaiter().GetResult().Declined);
             Assert.Equal(RealPc.TestUserSid!(), settings.UserSid());
             Assert.Equal(before, Reached());   // none was counted by this test (the run's own end asserts that none was, in any test)
         }
@@ -120,14 +117,14 @@ public sealed class RealPcSeamTests
         }
         counts.Reached(RealPcSeam.ProgramCheck);
         counts.Reached(RealPcSeam.ProgramCheck);
-        counts.Reached(RealPcSeam.CountryLists);
+        counts.Reached(RealPcSeam.CountsOn);
         Assert.Equal(2, counts.Of(RealPcSeam.ProgramCheck));
-        Assert.Equal(1, counts.Of(RealPcSeam.CountryLists));
+        Assert.Equal(1, counts.Of(RealPcSeam.CountsOn));
         Assert.Equal(0, counts.Of(RealPcSeam.ServiceProbe));
         string? problem = RealPcReport.Problem(counts);
         Assert.NotNull(problem);
         Assert.Contains("ProgramCheck x2", problem);
-        Assert.Contains("CountryLists x1", problem);
+        Assert.Contains("CountsOn x1", problem);
         Assert.DoesNotContain("ServiceProbe", problem);
     }
 }

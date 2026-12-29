@@ -23,11 +23,6 @@ internal enum RealPcSeam
     /// <summary>The main window's look at the country lists (<see cref="MainWindow.ReadCountsOn"/>).</summary>
     CountsOn,
 
-    /// <summary>
-    /// Settings' look at the country lists, the shipped ones and the proxy's (<see cref="SettingsWindow.ReadCountries"/>).
-    /// </summary>
-    CountryLists,
-
     /// <summary><see cref="SettingsWindow.StartUninstall"/>.</summary>
     Uninstall,
 

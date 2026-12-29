@@ -196,7 +196,7 @@ public partial class MainWindow : Window, IPressOwner
         try
         {
             SnowflakeSettings? settings = ReadSettingsFile();
-            return settings is not null && GeoIpReport.Read(new ProxyLists(), SnowflakeProxy.RootPath, settings, available: null, DateTime.UtcNow).CountsOn;
+            return GeoIpLists.InUse(new ProxyLists(), SnowflakeProxy.RootPath, settings);
         }
         catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or InvalidOperationException)
         {

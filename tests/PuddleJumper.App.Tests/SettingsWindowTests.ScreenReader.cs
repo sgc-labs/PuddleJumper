@@ -50,36 +50,6 @@ public sealed partial class SettingsWindowTests
         known.Close();
     });
 
-    [Theory]
-    [InlineData(GeoIpState.NotThere, false)]
-    [InlineData(GeoIpState.Unreadable, true)]
-    [InlineData(GeoIpState.Old, false)]
-    public void WhyCountsAreOffOrOldIsInGlyphHelpAndSaid(GeoIpState state, bool fixable) => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        // the first look, as the window opens, is read with the window and not announced (SettingsWindowTests holds that); a reason that appears after a later look is said as it appears
-        Probe p = new() { Report = new GeoIpReport(GeoIpState.Current, Made, Fixable: false) };
-        SettingsWindow w = Make(p);
-        Settle(Looked(w));
-        p.Report = new GeoIpReport(state, state is GeoIpState.NotThere or GeoIpState.Unreadable ? null : Made, fixable);
-        List<UIElement> said = [];
-        using (LiveRegion.Watch(said))
-        {
-            Settle(Looked(w));
-        }
-        string reason = SettingsWindow.CountryReason(p.Report);
-        Assert.NotEmpty(reason);
-        Assert.Equal(reason, w.ACountryReason.Text);
-        Assert.Equal(reason, HelpOf(w.ACountryInfo));   // tabbing to the glyph is enough to hear why
-        Assert.Contains(w.ACountryReason, said);
-        Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, System.Windows.Automation.AutomationProperties.GetLiveSetting(w.ACountryReason));
-        // and when counts are on and current there is nothing to explain, so the glyph says only its name
-        p.Report = new GeoIpReport(GeoIpState.Current, Made, Fixable: false);
-        Settle(Looked(w));
-        Assert.Empty(HelpOf(w.ACountryInfo));
-        w.Close();
-    });
-
     private static readonly string[] SpreadFacts = ["Stops each day", "1/30 of the monthly amount"];
 
     [Fact]

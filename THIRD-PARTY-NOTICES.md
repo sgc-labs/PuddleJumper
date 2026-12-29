@@ -194,7 +194,7 @@ This license governs use of the accompanying software. If you use the software, 
 
 **Tor's country lists (`geoip`, `geoip6`)**, from the Tor Expert Bundle 16.0.3, converted by the Tor Project from the IPFire Location database, made 13 Nov 2026. IPFire Project, https://location.ipfire.org/. Licence: Creative Commons Attribution-ShareAlike 4.0 International, https://creativecommons.org/licenses/by-sa/4.0/. The files are shipped unchanged, with their headers.
 
-These are data files, not code. Puddle Jumper copies them, unchanged, into the proxy's folder (or, when a tor relay on this PC has a pair of its own, that relay's pair, also unchanged), where the proxy reads them to count the people it helps by country. They are not part of the program's own code and were not changed or added to.
+These are data files, not code. Puddle Jumper copies them, unchanged, into the proxy's folder, where the proxy reads them to count the people it helps by country. They are not part of the program's own code and were not changed or added to.
 
 ### Elevated launcher
 
@@ -1191,8 +1191,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 - **tor and the other programs in the Tor Project's expert bundle.** Puddle Jumper neither ships
   nor runs them: of the expert bundle it carries only the two country lists above. It looks for a
   tor relay that is already on the PC so that the proxy does not get in its way (it warns before
-  setting up beside a bridge and keeps the proxy off the relay's ports), and it may use that
-  relay's own `geoip` and `geoip6` files, unchanged, in place of the ones it carries.
+  setting up beside a bridge and keeps the proxy off the relay's ports).
 - **Tools used only to build or test** (the .NET SDK, the WiX Toolset's compiler, Go, xUnit, coverlet) are not shipped.
 
 ## Not yet checked

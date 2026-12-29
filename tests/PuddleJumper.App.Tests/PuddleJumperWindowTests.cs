@@ -733,10 +733,10 @@ public sealed class PuddleJumperWindowTests
         string? warning = PjWindow.CheckTorOn(refused);
         Assert.Equal(TorOnPc.CouldNotCheckWarning, warning);
         Assert.DoesNotContain("Tor is set up", warning, StringComparison.Ordinal);                                  // it could not look: it does not say what it does not know
-        Assert.NotEqual(TorOnPc.Warning([new TorService("tor", "C:\\tor\\torrc", null, "C:\\tor\\tor.exe")]), warning);   // the warning for a torrc that could not be read does say Tor is here
+        Assert.NotEqual(TorOnPc.Warning([new TorService("tor", "C:\\tor\\torrc", null)]), warning);   // the warning for a torrc that could not be read does say Tor is here
         Assert.Throws<InvalidOperationException>(() => PjWindow.CheckTorOn(() => throw new InvalidOperationException("a bug is not a refusal")));   // nothing else is taken for one
         Assert.Null(PjWindow.CheckTorOn(() => []));                                                       // and a PC with no Tor still gets no warning
-        Assert.NotNull(PjWindow.CheckTorOn(() => [new TorService("tor", "C:\\tor\\torrc", "BridgeRelay 1", "C:\\tor\\tor.exe")]));   // a bridge still gets its own
+        Assert.NotNull(PjWindow.CheckTorOn(() => [new TorService("tor", "C:\\tor\\torrc", "BridgeRelay 1")]));   // a bridge still gets its own
     }
 
     [Fact]

@@ -43,11 +43,7 @@ public partial class SettingsWindow : Window
     /// question.
     /// </summary>
     private bool _personCloses;
-    private SnowflakeSettings _settings;
-    private GeoIpReport? _report;
-
-    /// <summary>The first look at the country lists is read with the window; later ones are changes, and are announced.</summary>
-    private bool _countriesShown;
+    private readonly SnowflakeSettings _settings;
     private readonly int _originalDay;
     private AppUninstallPlan? _uninstallPlan;
     private SharingProgramState _sharing = SharingProgramState.Unknown;
@@ -137,25 +133,18 @@ public partial class SettingsWindow : Window
         foreach ((InfoGlyphButton glyph, FrameworkElement note) in new (InfoGlyphButton, FrameworkElement)[]
         {
             (APeopleInfo, APeopleNote), (AMonthInfo, AMonthNote), (ASpreadInfo, ASpreadInfoNote), (ASpeedInfo, ASpeedNote),
-            (AMeteredInfo, AMeteredAbout), (ALogsInfo, ALogsNote), (AReleasesInfo, AReleasesNote), (ACountryInfo, ACountryNotes),
+            (AMeteredInfo, AMeteredAbout), (ALogsInfo, ALogsNote), (AReleasesInfo, AReleasesNote),
         })
         {
             glyph.Note = note;
         }
-        // what opens there is a panel, which a screen reader does not read
-        ACountryInfo.Checked += (_, _) => { if (ACountryText.Visibility == Visibility.Visible) { LiveRegion.Announce(ACountryText); } };
         ADeleteLogs.Click += async (_, _) => await SaveAsync(deleteKept: true);
         AGB.TextChanged += (_, _) => ShowSpreadNote();
         AOpenNew.Click += (_, _) => OpenNewVersion();
         ASave.Click += async (_, _) => await SaveAsync();
         ARemoveAll.Click += async (_, _) => await RemoveAllAsync();
         UninstallPlan = AppUninstall.PlanForThisCopy();
-        // after a failed look the button looks again
-        ACountryButton.Click += async (_, _) => await (_report is null ? LoadCountriesAsync() : UpdateCountriesAsync());
-        bool countriesShown = ShowCountriesCard;   // as it is when the window is made
-        // hidden for now (#249): nothing here looks at the lists
-        if (!countriesShown) { ACountriesTitle.Visibility = ACountriesCard.Visibility = Visibility.Collapsed; }
-        Loaded += async (_, _) => await Task.WhenAll(CheckProgramAsync(), countriesShown ? LoadCountriesAsync() : Task.CompletedTask, LookAtLimitsAsync());
+        Loaded += async (_, _) => await Task.WhenAll(CheckProgramAsync(), LookAtLimitsAsync());
         Loaded += async (_, _) =>   // the keyboard starts on a switch below the note
         {
             await Task.Delay(SayResetAfter);
@@ -172,7 +161,6 @@ public partial class SettingsWindow : Window
         AClose.Click += (_, _) => _personCloses = true;   // Esc presses it too
         SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(SeeTitleBarClose);
         RunSave = changes => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeSettingsChange.OperationName, ForThePerson(changes, UserSid()), _closed, RefusalFixes.SaveHeadlinesFor(changes));
-        RunCountries = () => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeGeoIpUpdate.OperationName, ForThePerson(new Dictionary<string, JsonElement>(), UserSid()), _closed);
     }
 
     internal const string StandardText = "Only an administrator can change how sharing works.";
@@ -220,7 +208,7 @@ public partial class SettingsWindow : Window
     {
         _standard = true;
         SayAtTheTop(StandardText + Environment.NewLine + SnowflakeSummary.AskAnAdministrator);
-        ADeleteLogsRow.Visibility = ACountryButton.Visibility = Visibility.Collapsed;
+        ADeleteLogsRow.Visibility = Visibility.Collapsed;
         ARemoveTitle.Visibility = ARemoveAll.Visibility = Visibility.Collapsed;
         AutomationProperties.SetHelpText(ASave, StandardSaveHelp);
         Sync();
@@ -467,18 +455,8 @@ public partial class SettingsWindow : Window
     /// <summary>For every window a test makes; null in the app. The other Test hooks here work the same way.</summary>
     internal static Func<AppUninstallPlan, UninstallStart>? TestStartUninstall { get; set; }
 
-    /// <summary>
-    /// False in the app: the Countries card is hidden until it comes back (#249). Its code and tests stay, and those tests set this.
-    /// </summary>
-    internal static bool ShowCountriesCard { get; set; }
-
-    internal static Func<SnowflakeSettings, CancellationToken, Task<GeoIpReport?>>? TestReadCountries { get; set; }
-
     /// <summary>Tells the person something in an app window; true when the notice's fix was pressed.</summary>
     internal Func<UninstallNotice, bool> Tell { get; set; }
-
-    /// <summary>Adds or updates the proxy's list of countries through the helper.</summary>
-    internal Func<Task<ElevatedOutcome>> RunCountries { get; set; }
 
     /// <summary>
     /// Whether the sharing program in use is the one that comes with this app. It hashes one file, so never on the window's thread.
@@ -493,18 +471,6 @@ public partial class SettingsWindow : Window
     /// </summary>
     internal static Dictionary<string, JsonElement> ForThePerson(IReadOnlyDictionary<string, JsonElement> args, string userSid) =>
         new(args) { ["userSid"] = JsonSerializer.SerializeToElement(userSid) };
-
-    /// <summary>
-    /// Checks the proxy's country list and whether a newer one is available; null when it could not. It reads about 26 MB, so never on the
-    /// window's thread.
-    /// </summary>
-    internal Func<SnowflakeSettings, CancellationToken, Task<GeoIpReport?>> ReadCountries { get; set; } =
-        (settings, cancel) =>
-        {
-            if (TestReadCountries is { } fake) { return fake(settings, cancel); }
-            RealPc.Counts.Reached(RealPcSeam.CountryLists);
-            return Task.Run(() => GeoIpCheck.ForThisPcAsync(settings, AppContext.BaseDirectory, cancel), cancel);
-        };
 
     /// <summary>The keyboard starts on the button that changes nothing.</summary>
     internal Func<ConfirmCopy, bool> Confirm { get; set; }

@@ -176,19 +176,13 @@ public sealed class TorOnPcTests
     }
 
     [Fact]
-    public void ATorrcOthersCanChangeIsReadButNotTrusted()
+    public void ATorrcOthersCanChangeIsRead()
     {
         using TestFolder temp = new();   // the person's own folder
         string torrc = temp.Combine("torrc");
         File.WriteAllText(torrc, "BridgeRelay 1");
-        Assert.Equal(("BridgeRelay 1", false), WindowsPcInventory.ReadTorrc(torrc));
-        Assert.Equal((null, false), WindowsPcInventory.ReadTorrc(temp.Combine("missing")));
-        Assert.Equal((null, false), WindowsPcInventory.ReadTorrc("relative.txt"));
-        Assert.Equal((null, false), WindowsPcInventory.ReadTorrc(string.Empty));
-        // a text file every Windows has, in a folder only administrators and Windows can change
-        (string? text, bool adminOnly) = WindowsPcInventory.ReadTorrc(Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "win.ini"));
-        Assert.True(adminOnly);
-        Assert.NotNull(text);
+        Assert.Equal("BridgeRelay 1", WindowsPcInventory.ReadText(torrc));
+        foreach (string none in new[] { temp.Combine("missing"), "relative.txt", string.Empty }) { Assert.Null(WindowsPcInventory.ReadText(none)); }
     }
 
     [Fact]
