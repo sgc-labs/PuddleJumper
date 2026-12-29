@@ -445,9 +445,10 @@ public sealed partial class MainWindowStatusTests
     /// The helper would refuse the run, so Windows is not asked. Looked at on each press: a folder that was mended is seen.
     /// </summary>
     [Theory]
-    [InlineData(SharingProgramState.UpToDate)]
-    [InlineData(SharingProgramState.NeedsRepair)]
-    public void StartSaysThatOthersCanChangeTheFolderUntilItIsMended(SharingProgramState found) => Sta.Run(() =>
+    [InlineData(SharingProgramState.UpToDate, true)]
+    [InlineData(SharingProgramState.NeedsRepair, true)]
+    [InlineData(SharingProgramState.UpToDate, false)]
+    public void StartSaysThatOthersCanChangeTheFolderUntilItIsMended(SharingProgramState found, bool administrator) => Sta.Run(() =>
     {
         bool open = true;
         List<string> order = [];
@@ -455,8 +456,12 @@ public sealed partial class MainWindowStatusTests
         {
             order.Add("put right");
             return await RefusalFixes.ThenStart(PutRightDone, start, cancel);
-        });
-        w.IsFolderOpen = () => Task.FromResult(open);
+        }, new ProxyStatus { AccountCanApprove = administrator });
+        w.IsFolderOpen = helperFollows =>
+        {
+            Assert.Equal(found == SharingProgramState.NeedsRepair, helperFollows);
+            return Task.FromResult(open);
+        };
         w.RunAction = (action, _) => { order.Add(action.ToString()); return Task.FromResult(ControlResult.Done); };
         w.AskYesNo = _ => throw new InvalidOperationException("nothing is asked for a start that cannot be");
         for (int press = 1; press <= 2; press++)

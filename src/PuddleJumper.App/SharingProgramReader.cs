@@ -29,11 +29,12 @@ internal static class SharingProgramReader
     /// Whether others can change sharing's folder, looked at on a background thread. No while tests read a fake program instead of the
     /// PC.
     /// </summary>
-    internal static Task<bool> IsFolderOpenAsync()
+    /// <param name="helperFollows">As for <see cref="SharingProgramUpdate.IsOpenToOthers(string, bool)"/>.</param>
+    internal static Task<bool> IsFolderOpenAsync(bool helperFollows)
     {
         if (TestReader is not null) { return Task.FromResult(false); }
         RealPc.Counts.Reached(RealPcSeam.SharingProgram);
-        return Task.Run(() => SharingProgramUpdate.IsOpenToOthers(SnowflakeProxy.RootPath));
+        return Task.Run(() => SharingProgramUpdate.IsOpenToOthers(SnowflakeProxy.RootPath, helperFollows));
     }
 
     /// <summary>

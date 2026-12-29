@@ -89,28 +89,56 @@ public static class SharingProgramUpdate
 
     /// <summary>
     /// Whether another account or program can change sharing's folder or the one above it, by the helper's own rule: the helper then
-    /// refuses every run. False for a folder this account cannot look at, and for an empty one, which a set-up replaces.
+    /// refuses every run. False for an empty folder, which a set-up replaces. A set-up lets one person read sharing's folder, the one in
+    /// the service's rules: refused to them it counts as open, and refused to anybody else it is as it should be.
     /// </summary>
-    public static bool IsOpenToOthers(string proxyRoot) => IsOpenToOthers(proxyRoot, RightsOf);
+    /// <param name="proxyRoot">Sharing's folder.</param>
+    /// <param name="helperFollows">The helper runs next. It may look into a folder closed to this account, and puts its rights
+    /// right.</param>
+    public static bool IsOpenToOthers(string proxyRoot, bool helperFollows = false) =>
+        IsOpenToOthers(proxyRoot, RightsOf,
+            () => !helperFollows && NamesOnly(() => WindowsServiceQuery.Rules(SnowflakeProxy.ServiceName), ThisAccount));
 
-    internal static bool IsOpenToOthers(string proxyRoot, Func<string, byte[]> rightsOf)
+    internal static bool IsOpenToOthers(string proxyRoot, Func<string, byte[]> rightsOf, Func<bool> mayRead)
     {
         ArgumentNullException.ThrowIfNull(proxyRoot);
-        if (!HasSomethingInIt(proxyRoot)) { return false; }
-        if (OthersCanChange(proxyRoot, parent: false, rightsOf)) { return true; }
+        bool open = false, refused = false;
+        try { open = AdminOnly.CheckDescriptor(proxyRoot, rightsOf(proxyRoot), parent: false) is not null; }
+        catch (UnsafePathException) { return true; }   // a link, which the helper refuses too
+        catch (Exception e) when (KeptSharing.IsDenied(e)) { refused = true; }
+        catch (Exception e) when (e is not OutOfMemoryException) { }   // not known: as if it had not been looked at
+        try
+        {
+            if (!Directory.EnumerateFileSystemEntries(proxyRoot).Any()) { return false; }
+        }
+        catch (Exception e) when (KeptSharing.IsDenied(e)) { refused = true; }
+        catch (Exception e) when (KeptSharing.IsHeld(e)) { }   // a program can keep it from being listed, but not its rights from being read
+        catch (IOException) { return false; }
+        if (open || (refused && mayRead())) { return true; }
         return Path.GetDirectoryName(proxyRoot) is { } above && OthersCanChange(above, parent: true, rightsOf);
     }
 
-    private static byte[] RightsOf(string folder)
+    /// <summary>Whether the service's rules name this account and no other person. False when they cannot be read.</summary>
+    internal static bool NamesOnly(Func<string?> rules, Func<string?> account)
     {
-        using SafeNode node = SafeFs.OpenRoot(folder, directory: true);
-        return SafeFs.GetSecurity(node);
+        try
+        {
+            return rules() is { } sddl && ServiceSddl.PeopleNamed(sddl) is [string one]
+                && string.Equals(one, account(), StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException) { return false; }
     }
 
-    private static bool HasSomethingInIt(string folder)
+    private static string? ThisAccount()
     {
-        try { return Directory.EnumerateFileSystemEntries(folder).Any(); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+        using System.Security.Principal.WindowsIdentity me = System.Security.Principal.WindowsIdentity.GetCurrent();
+        return me.User?.Value;
+    }
+
+    internal static byte[] RightsOf(string folder)
+    {
+        using SafeNode node = SafeFs.OpenRootForPermissions(folder);
+        return SafeFs.GetSecurity(node);
     }
 
     /// <summary>Each folder on its own: the one above sharing's is closed to this account, which stops a look down the path.</summary>

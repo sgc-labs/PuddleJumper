@@ -105,7 +105,7 @@ internal sealed record TrayParts(
         cancel => SnowflakeServiceControl.ProbeAsync(cancel: cancel),
         SharingProgramReader.ReadAsync,
         SnowflakeServiceControl.DetailsAsync,
-        SharingProgramReader.IsFolderOpenAsync);
+        () => SharingProgramReader.IsFolderOpenAsync(helperFollows: false));
 }
 
 internal interface ITrayHost : Sgc.Shell.IShellTray;
