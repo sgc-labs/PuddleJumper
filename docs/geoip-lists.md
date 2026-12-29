@@ -31,7 +31,7 @@ A monthly check (`.github/workflows/geoip-freshness.yml`) opens an issue when To
 3. Read the header of each list again. The licence must still be CC BY-SA 4.0.
 4. Put the new version and date in `THIRD-PARTY-NOTICES.md` (below), and commit it together with `assets\geoip`. `GeoIpShippingTests` fails if they do not match.
 
-Always give `--key`. Without it, the tool uses the saved copy of the key, which could still trust a signing key the Tor Project has withdrawn.
+The tool refuses without `--key`: a saved copy of the key could still trust a signing key the Tor Project has withdrawn.
 
 ### What the tool checks
 

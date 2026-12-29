@@ -282,7 +282,23 @@ public sealed class GeoIpVerifyTests
         Assert.Equal(1, RunCommand(bundle, "--verify", "--sha256", Sha(File.ReadAllBytes(bundle))).Code);
         Assert.Equal(1, RunCommand(bundle, "--sha256", Sha(File.ReadAllBytes(bundle)), "--key", folder.Combine("key.asc")).Code);
         Assert.Equal(1, RunCommand(bundle, "--verify", "--what").Code);
-        Assert.Equal(1, RunCommand(bundle, "--verify").Code);   // no repository, so no default key or output folder
+        Assert.Empty(Written(folder));
+    }
+
+    /// <summary>A key withdrawn since would still pass by a saved copy.</summary>
+    [Theory]
+    [InlineData("tools")]
+    [InlineData("lib/sgc-shared/tools")]
+    public void WithoutTheKeyNothingIsVerifiedByASavedCopy(string saved)
+    {
+        using TestFolder folder = Folder();
+        string bundle = new Release().Write(folder);
+        _ = Directory.CreateDirectory(folder.Combine(saved));
+        File.Copy(folder.Combine("key.asc"), folder.Combine(saved, "tor-browser-developers.asc"));
+        using StringWriter output = new(), error = new();
+        Assert.Equal(1, Program.Run([bundle, "--verify", "--out", folder.Combine("out")], output, error, Now, folder.Path, Pin));
+        Assert.StartsWith("--verify needs --key", error.ToString(), StringComparison.Ordinal);
+        Assert.Empty(output.ToString());
         Assert.Empty(Written(folder));
     }
 

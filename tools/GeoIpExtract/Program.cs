@@ -4,14 +4,14 @@ namespace GeoIpExtract;
 
 /// <summary>
 /// <code>
-/// dotnet run -c Release --project tools\GeoIpExtract -- &lt;full path of tor-expert-bundle-windows-x86_64-&lt;version&gt;.tar.gz&gt; --verify [--key &lt;file&gt;] [--out &lt;folder&gt;] [--allow-older]
+/// dotnet run -c Release --project tools\GeoIpExtract -- &lt;full path of tor-expert-bundle-windows-x86_64-&lt;version&gt;.tar.gz&gt; --verify --key &lt;file&gt; [--out &lt;folder&gt;] [--allow-older]
 /// dotnet run -c Release --project tools\GeoIpExtract -- &lt;full path of the bundle&gt; --sha256 &lt;64 hex digits&gt; [--out &lt;folder&gt;] [--allow-older]
 /// </code>
 /// <para>
 /// Takes the two country lists out of a Tor Expert Bundle and writes assets\geoip: geoip, geoip6, SHA256SUMS and NOTICE.txt.
 /// With <c>--verify</c> it first checks the bundle itself, offline, from the three small files downloaded beside it
 /// (<c>&lt;bundle&gt;.asc</c>, <c>sha256sums-signed-build.txt</c> and <c>sha256sums-signed-build.txt.asc</c>): both signatures are by the Tor
-/// Browser Developers key (pinned by fingerprint; <c>--key</c> names a copy fetched live, else Chappa'ai's own copy in tools\ is used), the
+/// Browser Developers key (pinned by fingerprint; <c>--key</c> names a copy fetched just now, as a saved one could still trust a key withdrawn since), the
 /// signed list names exactly this file with this hash, the release is under 90 days old and not older than the one already in the folder
 /// (<see cref="TorBundleVerifier"/>). With <c>--sha256</c> it takes the hash from someone who verified the bundle by other means.
 /// Either way it refuses, and writes nothing, when the file is not the one checked or the lists or their headers are not what is
@@ -28,7 +28,7 @@ public static class Program
     /// <param name="output">Where the result goes.</param>
     /// <param name="error">Where a wrong command line is told.</param>
     /// <param name="now">The current time, for the signatures' age.</param>
-    /// <param name="repository">The folder holding the solution (*.sln; for the default output folder and key copy), or null when not in a checkout.</param>
+    /// <param name="repository">The folder holding the solution (*.sln; for the default output folder), or null when not in a checkout.</param>
     /// <param name="pinnedFingerprint">The key fingerprint to accept (only a test changes it).</param>
     public static int Run(string[] args, TextWriter output, TextWriter error, DateTimeOffset now, string? repository, string pinnedFingerprint = TorBundleVerifier.PinnedFingerprint)
     {
@@ -55,15 +55,14 @@ public static class Program
         if (bundle is null) { return Usage(error, "The bundle is needed."); }
         if (verify == (sha is not null)) { return Usage(error, "Give exactly one of --verify (check the bundle's signatures here) and --sha256 (its hash from a list you verified yourself)."); }
         if (key is not null && !verify) { return Usage(error, "--key is only used with --verify."); }
+        if (verify && key is null) { return Usage(error, "--verify needs --key: the Tor Browser Developers key, fetched now (docs\\geoip-lists.md)."); }
         outFolder ??= repository is null ? null : Path.Join(repository, "assets", "geoip");
         if (outFolder is null) { return Usage(error, "assets\\geoip was not found above the current folder: give --out."); }
         bundle = Path.GetFullPath(bundle);
         outFolder = Path.GetFullPath(outFolder);
 
-        if (verify)
+        if (key is not null)   // with --verify, always
         {
-            key ??= repository is null ? null : KeyCopy(repository);
-            if (key is null) { return Usage(error, "The copy of the key (tools\\tor-browser-developers.asc, here or in the shared library's tools folder) was not found above the current folder: give --key."); }
             string beside = Path.GetDirectoryName(bundle) ?? string.Empty;
             VerifyOutcome verified = TorBundleVerifier.Verify(
                 bundle,
@@ -94,18 +93,10 @@ public static class Program
     private static int Usage(TextWriter error, string problem)
     {
         error.WriteLine(problem);
-        error.WriteLine("GeoIpExtract <full path of tor-expert-bundle-windows-x86_64-<version>.tar.gz> --verify [--key <file>] [--out <folder>] [--allow-older]");
+        error.WriteLine("GeoIpExtract <full path of tor-expert-bundle-windows-x86_64-<version>.tar.gz> --verify --key <file> [--out <folder>] [--allow-older]");
         error.WriteLine("  (with the bundle's .asc, sha256sums-signed-build.txt and sha256sums-signed-build.txt.asc in the same folder)");
         error.WriteLine("GeoIpExtract <full path of the bundle> --sha256 <64 hex digits> [--out <folder>] [--allow-older]");
         return 1;
-    }
-
-    /// <summary>The copy of the Tor Browser Developers key in the checkout: its own tools folder (the one repository that holds everything), else the shared library's (lib\sgc-shared, which holds it).</summary>
-    private static string? KeyCopy(string repository)
-    {
-        string own = Path.Join(repository, "tools", "tor-browser-developers.asc");
-        string library = Path.Join(repository, "lib", "sgc-shared", "tools", "tor-browser-developers.asc");
-        return File.Exists(own) || !File.Exists(library) ? own : library;
     }
 
     /// <summary>The folder with the solution (*.sln) that the current folder is in, or null.</summary>
