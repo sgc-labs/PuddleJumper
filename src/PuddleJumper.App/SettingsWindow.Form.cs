@@ -131,7 +131,8 @@ public partial class SettingsWindow
     /// yet, or for an account that changes none of them: no note names a button this account does not have.
     /// </summary>
     private string ProgramNote => _standard || !_sharingLooked || ProgramKnowsThem ? string.Empty
-        : _sharing is SharingProgramState.UpdateReady or SharingProgramState.Different or SharingProgramState.NeedsRepair && !ReplacedLeads ? MeteredFirstText : MeteredUnavailableText;
+        : _sharing is SharingProgramState.UpdateReady or SharingProgramState.UpdateReadyKeepsStop or SharingProgramState.Different
+            or SharingProgramState.NeedsRepair && !ReplacedLeads ? MeteredFirstText : MeteredUnavailableText;
 
     /// <summary>Only the program that comes with this version knows the metered choice and the speed limit.</summary>
     private bool ProgramKnowsThem => _sharing is SharingProgramState.UpToDate;

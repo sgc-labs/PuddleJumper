@@ -871,7 +871,9 @@ public sealed class PuddleJumperWindowTests
     [Fact]
     public void StopAndStartSayWhatTheyDoToAScreenReader() => Sta.Run(() =>
     {
-        var w = new PjWindow();
+        ProxyStatus status = new();
+        _ = status.NoteProgram(SharingProgramState.UpToDate);
+        PjWindow w = new(status);
         w.Apply(Reading(), Taken);
         Assert.Equal("Nobody can connect until it starts again.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));   // true of an earlier sharing program too, which forgets a stop at a restart
         w.Apply(Reading(ProxyState.PausedByUser), Taken);

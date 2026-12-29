@@ -119,7 +119,7 @@ public partial class AboutWindow : Window
     }
 
     /// <summary>Each question a heading with its answer under it, and the legal FAQ button right under the answer about the law.</summary>
-    private void AddAnswers(IReadOnlyList<SafetyAnswers.Answer> answers)
+    internal void AddAnswers(IReadOnlyList<SafetyAnswers.Answer> answers)
     {
         AAnswers.Children.Clear();
         foreach (SafetyAnswers.Answer answer in answers)
@@ -171,8 +171,6 @@ public partial class AboutWindow : Window
         FocusManager.SetFocusedElement(this, ANews);
         ANews.IsChecked = true;
     }
-
-    internal void ForStandardAccount() => AddAnswers(SafetyAnswers.ForStandardAccount);
 
     /// <summary>Each question with its answer, top to bottom.</summary>
     internal IReadOnlyList<string> Answers => [.. AAnswers.Children.OfType<TextBlock>().Select(t => t.Text).Chunk(2).Select(pair => string.Join(' ', pair))];

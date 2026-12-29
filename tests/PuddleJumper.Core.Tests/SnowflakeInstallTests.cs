@@ -1461,6 +1461,23 @@ public sealed class SnowflakeInstallTests
         Assert.Equal("disabled", pc.StartType);
     }
 
+    /// <summary>Other accounts tell by everyone's rule that a stop lasts, so an earlier program never comes back under it.</summary>
+    [Theory]
+    [InlineData("RUNNING", false)]
+    [InlineData("PAUSED", false)]
+    [InlineData("RUNNING", true)]
+    [InlineData("PAUSED", true)]
+    public async Task AnUndoneUpdatePutsTheEarlierProgramBackOnlyWithTheEarlierRules(string state, bool rulesStay)
+    {
+        FakePc pc = await WithEarlierSetUpAsync(state);
+        pc.Sddl = ServiceSddl.WithEveryone(pc.Sddl, grant: false);   // as 0.9.1 left them
+        (pc.RulesLockOnceSet, pc.FailCommand) = (rulesStay, rulesStay ? null : "sdset");
+        Assert.False((await RunAsync(pc)).Done);
+        Assert.Equal(rulesStay, SnowflakeServiceControl.KeepsStops(() => pc.Sddl));
+        Assert.Equal(rulesStay ? FakePc.ExeBytes : OldProgram, pc.ProgramInUse);
+        if (rulesStay && state == "PAUSED") { Assert.NotNull(pc.StopContent); }
+    }
+
     [Fact]
     public async Task ASharingFolderOfOursBesideAServiceThatRunsAnotherProgramIsNotCleared()
     {

@@ -55,6 +55,28 @@ public sealed class SharingProgramUpdateTests
         Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(root.Path, Pin, bad, Earlier));   // the helper would refuse: no button either way
     }
 
+    /// <summary>Only an earlier program known to keep a stop is taken to: one of ours that is not in that list, and any other, is not.</summary>
+    [Fact]
+    public void AnEarlierProgramKeepsAStopOnlyWhereThatIsKnown()
+    {
+        using TestFolder root = new();
+        _ = Program(root, SnowflakeLayout.ExeName, Older);
+        Assert.Equal(SharingProgramState.UpdateReadyKeepsStop, SharingProgramUpdate.Check(root.Path, Pin, earlierSha256: Earlier, keepsStopSha256: Earlier));
+        Assert.Equal(SharingProgramState.UpdateReady, SharingProgramUpdate.Check(root.Path, Pin, earlierSha256: Earlier, keepsStopSha256: []));
+        Assert.Equal(SharingProgramState.Different, SharingProgramUpdate.Check(root.Path, Pin, earlierSha256: [], keepsStopSha256: Earlier));
+    }
+
+    /// <summary>The programs of the releases, by the start of their hash.</summary>
+    [Theory]
+    [InlineData("8b517c92", false)]   // 0.9.1
+    [InlineData("1d962ee7", true)]    // 0.9.2
+    [InlineData("34186ec9", true)]    // 0.9.3
+    public void TheProgramsOfTheReleasesAreKnownToKeepAStopOrNot(string start, bool keeps)
+    {
+        string released = Assert.Single(SnowflakeOperations.EarlierExeSha256, h => h.StartsWith(start, StringComparison.Ordinal));
+        Assert.Equal(keeps, SnowflakeOperations.EarlierKeepsStopExeSha256.Contains(released, StringComparer.Ordinal));
+    }
+
     [Fact]
     public void EarlierPinsAreUniqueHashesNotTheCurrent()
     {

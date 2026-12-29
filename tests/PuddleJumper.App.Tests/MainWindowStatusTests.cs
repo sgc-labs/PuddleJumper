@@ -700,7 +700,7 @@ public sealed partial class MainWindowStatusTests
         {
             Read = _ => Task.FromResult<SnowflakeReading?>(null),
             Probe = _ => Task.FromResult(now),
-            Details = (_, _) => Task.FromResult(new ServiceDetails(Closed: true)),
+            Details = (_, _) => Task.FromResult(new ServiceDetails(Closed: true, KeepsStops: true)),
             Clock = () => clock,
             Settle = TimeSpan.Zero,
             RunAction = (action, _) => { asked.Add(action); now = action == ControlAction.Stop ? ControlResult.Paused : ControlResult.Done; return Task.FromResult(ControlResult.Done); },

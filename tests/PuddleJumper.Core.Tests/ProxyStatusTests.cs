@@ -188,6 +188,7 @@ public sealed class ProxyStatusTests
 
     [Theory]
     [InlineData(SharingProgramState.UpdateReady)]
+    [InlineData(SharingProgramState.UpdateReadyKeepsStop)]
     [InlineData(SharingProgramState.Different)]
     [InlineData(SharingProgramState.NeedsRepair)]
     public void AnEarlierProgramIsReplacedByTheNextStartAndNothingIsSaidWhileItRuns(SharingProgramState state)
@@ -205,6 +206,7 @@ public sealed class ProxyStatusTests
 
     [Theory]
     [InlineData(SharingProgramState.UpdateReady, true)]
+    [InlineData(SharingProgramState.UpdateReadyKeepsStop, true)]
     [InlineData(SharingProgramState.Different, false)]   // it may be a newer app's
     [InlineData(SharingProgramState.NeedsRepair, false)]
     [InlineData(SharingProgramState.UpToDate, false)]
@@ -524,16 +526,17 @@ public sealed class ProxyStatusTests
 
     /// <summary>A stop is promised to last only where the program that keeps it is known to be in use.</summary>
     [Theory]
-    [InlineData(SharingProgramState.UpToDate, true, "It stays off until you start it.")]
+    [InlineData(SharingProgramState.UpToDate, false, "It stays off until you start it.")]
     [InlineData(SharingProgramState.Unknown, true, "It stays off until you start it.")]      // another account's sharing, which it may start and stop: only the new program's set-up allows that
     [InlineData(SharingProgramState.Unknown, false, "")]
-    [InlineData(SharingProgramState.Different, true, "")]
-    [InlineData(SharingProgramState.UpdateReady, true, "Stopped until this PC restarts.")]
-    public void AStopThisAccountCannotReadPromisesOnlyWhatIsKnown(SharingProgramState program, bool may, string line)
+    [InlineData(SharingProgramState.UpdateReadyKeepsStop, false, "It stays off until you start it.")]
+    [InlineData(SharingProgramState.Different, false, "Stopped until this PC restarts.")]     // one the app does not know may forget it
+    [InlineData(SharingProgramState.UpdateReady, false, "Stopped until this PC restarts.")]
+    public void AStopThisAccountCannotReadPromisesOnlyWhatIsKnown(SharingProgramState program, bool rulesSayIt, string line)
     {
-        ProxyStatus s = new() { MayControl = () => may };
+        ProxyStatus s = new();   // it may start and stop sharing, which proves nothing
         _ = s.NoteProgram(program);
-        s.NoteDetails(new ServiceDetails(Closed: true));
+        s.NoteDetails(new ServiceDetails(Closed: true, KeepsStops: rulesSayIt));
         s.NotePaused();
         SnowflakeSummary said = s.Show(null, T).Summary;
         Assert.Equal("Stopped", said.Headline);
@@ -543,13 +546,18 @@ public sealed class ProxyStatusTests
 
     [Theory]
     [InlineData(SharingProgramState.UpToDate, "Since ")]
+    [InlineData(SharingProgramState.UpdateReadyKeepsStop, "Since ")]
     [InlineData(SharingProgramState.UpdateReady, "Stopped until this PC restarts.")]   // the earlier program forgets it at a restart
+    [InlineData(SharingProgramState.Different, "Stopped until this PC restarts.")]
+    [InlineData(SharingProgramState.Unknown, "")]
     public void AStopJustPressedSaysAtOnceWhetherItLasts(SharingProgramState program, string line)
     {
         ProxyStatus s = new();
         _ = s.NoteProgram(program);
         s.NoteStopDone(T);
-        Assert.StartsWith(line, s.Show(null, T).Summary.Line, StringComparison.Ordinal);
+        string said = s.Show(null, T).Summary.Line;
+        Assert.StartsWith(line, said, StringComparison.Ordinal);
+        Assert.Equal(line.Length == 0, said.Length == 0);
     }
 
     /// <summary>A stop carried over from an earlier version is a person's, so it is never "Ready to start", and it names no day.</summary>
@@ -565,6 +573,7 @@ public sealed class ProxyStatusTests
     {
         List<string> remembered = [];
         ProxyStatus s = new() { RememberStarted = () => remembered.Add("started"), RememberStopped = () => remembered.Add("stopped") };
+        _ = s.NoteProgram(SharingProgramState.UpToDate);
         _ = s.NoteStartPressed(T);
         s.NoteStartNotAccepted();
         Assert.Empty(remembered);   // a press Windows did not take is not a start
@@ -885,6 +894,7 @@ public sealed class ProxyStatusTests
     public void AStoppedServiceOffersStartAtOnce(bool forWindow)
     {
         ProxyStatus s = new();
+        _ = s.NoteProgram(SharingProgramState.UpToDate);
         s.NotePaused();
         ProxyView paused = s.Observe(null, T, forWindow)!;                // in the first seconds: what Windows said is known, so there is nothing to wait for
         Assert.Equal(SnowflakeSummary.Of(new SnowflakeReading { State = ProxyState.PausedByUser }), paused.Summary);   // the words its own page would give
@@ -1307,7 +1317,7 @@ public sealed class ProxyStatusTests
         foreach (bool stopped in new[] { false, true })
         {
             ProxyStatus s = new() { AccountCanApprove = administrator, AccountCanBeNamed = administrator };
-            s.NoteDetails(new ServiceDetails(Closed: true, NobodyNamed: nobody, NoPlaceForNumbers: noPlace));
+            s.NoteDetails(new ServiceDetails(Closed: true, NobodyNamed: nobody, NoPlaceForNumbers: noPlace, KeepsStops: true));
             if (stopped) { s.NotePaused(); } else { s.NoteStopped(false); }
             ProxyView view = s.Show(null, DateTimeOffset.Now);
             Assert.Equal(offered, view.Summary.OffersSettings);
@@ -1333,7 +1343,7 @@ public sealed class ProxyStatusTests
             DateTimeOffset hour = new(new DateTime(2026, 12, 23, 14, 0, 0, DateTimeKind.Local));
             SharedNumbers numbers = new(hour.ToUniversalTime(), 8, 350, new DateOnly(2026, 12, 1), 44, 4600);
             ProxyStatus s = new() { AccountCanApprove = offered, AccountCanBeNamed = offered };
-            s.NoteDetails(new ServiceDetails(Closed: true, NobodyNamed: offered, Numbers: numbers));
+            s.NoteDetails(new ServiceDetails(Closed: true, NobodyNamed: offered, Numbers: numbers, KeepsStops: true));
             s.NoteStopped(false);
             ProxyView on = s.Show(null, hour);
             Assert.Equal("Switched on", on.Summary.Headline);
@@ -1377,7 +1387,7 @@ public sealed class ProxyStatusTests
             DateTimeOffset hour = new(new DateTime(2026, 12, 23, 14, 0, 0, DateTimeKind.Local));
             SharedNumbers numbers = new(hour.ToUniversalTime(), 8, 350, new DateOnly(2026, 12, 1), 44, 4600) { ServersAnswered = answered };
             ProxyStatus s = new();
-            s.NoteDetails(new ServiceDetails(Closed: true, Numbers: numbers));
+            s.NoteDetails(new ServiceDetails(Closed: true, Numbers: numbers, KeepsStops: true));
             s.NoteStopped(false);
             ProxyView on = s.Show(null, hour);
             Assert.Equal(("Switched on", line, SummaryLevel.Paused), (on.Summary.Headline, on.Summary.Line, on.Summary.Level));
@@ -1420,5 +1430,9 @@ public sealed class ProxyStatusTests
         Assert.False(SnowflakeServiceControl.NobodyNamed(() => null));
         Assert.False(SnowflakeServiceControl.NobodyNamed(() => "no rules"));
         Assert.False(SnowflakeServiceControl.NobodyNamed(() => throw new System.ComponentModel.Win32Exception(5)));
+        Assert.True(SnowflakeServiceControl.KeepsStops(() => ServiceSddl.WithEveryone(windows, grant: true)));
+        Assert.False(SnowflakeServiceControl.KeepsStops(() => windows));   // as 0.9.1 and before left it: only the person's own rule
+        Assert.False(SnowflakeServiceControl.KeepsStops(() => null));
+        Assert.False(SnowflakeServiceControl.KeepsStops(() => throw new System.ComponentModel.Win32Exception(5)));
     }
 }

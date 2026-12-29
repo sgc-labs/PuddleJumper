@@ -85,4 +85,15 @@ public sealed class EarlierPinsTests
         Assert.Equal(metered, SnowflakeOperations.EarlierExeSha256.Skip(before));
         Assert.DoesNotContain(SnowflakeOperations.PinnedExeSha256, metered);
     }
+
+    /// <summary>Every program since 0.9.2's keeps a stop through a restart, so the ones that forget it are a closed list too.</summary>
+    [Fact]
+    public void EveryEarlierPinSinceTheFirstThatKeepsAStopIsInItsList()
+    {
+        IReadOnlyList<string> keeps = SnowflakeOperations.EarlierKeepsStopExeSha256;
+        int before = SnowflakeOperations.EarlierExeSha256.Count - keeps.Count;
+        Assert.True(before == 27, "a later pin goes into SnowflakeOperations.EarlierKeepsStopExeSha256, not the older ones");
+        Assert.Equal(keeps, SnowflakeOperations.EarlierExeSha256.Skip(before));
+        Assert.StartsWith("8b517c92", SnowflakeOperations.EarlierExeSha256[before - 1], StringComparison.Ordinal);   // 0.9.1's, the last that forgets
+    }
 }

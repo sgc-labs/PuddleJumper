@@ -23,6 +23,9 @@ public enum SharingProgramState
     /// </summary>
     UpdateReady,
 
+    /// <summary>As <see cref="UpdateReady"/>, for a program known to keep a stop through a restart.</summary>
+    UpdateReadyKeepsStop,
+
     /// <summary>
     /// An update was cut short between its two renames: the program is missing and the old one sits beside it, so sharing cannot start.
     /// Start sharing or the next install finishes the job. Offered only when the bundled program is the pinned one, as for
@@ -84,8 +87,15 @@ public static class SharingProgramUpdate
     /// <param name="cancel">Stops the reading; the result is then <see cref="SharingProgramState.Unknown"/>.</param>
     /// <param name="earlierSha256">Hashes of programs earlier versions came with. A match gives
     /// <see cref="SharingProgramState.UpdateReady"/>; any other program gives <see cref="SharingProgramState.Different"/>.</param>
-    public static Task<SharingProgramState> CheckAsync(string proxyRoot, string pinnedSha256, string? installedExe = null, IReadOnlyCollection<string>? earlierSha256 = null, CancellationToken cancel = default) =>
-        Task.Run(() => Check(proxyRoot, pinnedSha256, installedExe, earlierSha256, cancel), CancellationToken.None);
+    /// <param name="keepsStopSha256">Those of them that keep a stop through a restart.</param>
+    public static Task<SharingProgramState> CheckAsync(
+        string proxyRoot,
+        string pinnedSha256,
+        string? installedExe = null,
+        IReadOnlyCollection<string>? earlierSha256 = null,
+        IReadOnlyCollection<string>? keepsStopSha256 = null,
+        CancellationToken cancel = default) =>
+        Task.Run(() => Check(proxyRoot, pinnedSha256, installedExe, earlierSha256, keepsStopSha256, cancel), CancellationToken.None);
 
     /// <summary>
     /// Whether another account or program can change sharing's folder or the one above it, by the helper's own rule: the helper then
@@ -154,8 +164,15 @@ public static class SharingProgramUpdate
     /// look.</param>
     /// <param name="earlierSha256">Hashes of programs earlier versions came with. A match gives
     /// <see cref="SharingProgramState.UpdateReady"/>; any other program gives <see cref="SharingProgramState.Different"/>.</param>
+    /// <param name="keepsStopSha256">Those of them that keep a stop through a restart.</param>
     /// <param name="cancel">If cancelled, the result is <see cref="SharingProgramState.Unknown"/>.</param>
-    public static SharingProgramState Check(string proxyRoot, string pinnedSha256, string? installedExe = null, IReadOnlyCollection<string>? earlierSha256 = null, CancellationToken cancel = default)
+    public static SharingProgramState Check(
+        string proxyRoot,
+        string pinnedSha256,
+        string? installedExe = null,
+        IReadOnlyCollection<string>? earlierSha256 = null,
+        IReadOnlyCollection<string>? keepsStopSha256 = null,
+        CancellationToken cancel = default)
     {
         try
         {
@@ -185,7 +202,9 @@ public static class SharingProgramUpdate
             }
             if (string.Equals(inUse, pinnedSha256, StringComparison.Ordinal)) { return SharingProgramState.UpToDate; }
             if (!Offerable(pinnedSha256, installedExe, cancel)) { return SharingProgramState.Unknown; }
-            return earlierSha256 is not null && earlierSha256.Contains(inUse, StringComparer.Ordinal) ? SharingProgramState.UpdateReady : SharingProgramState.Different;
+            if (earlierSha256?.Contains(inUse, StringComparer.Ordinal) is not true) { return SharingProgramState.Different; }
+            bool keepsStop = keepsStopSha256?.Contains(inUse, StringComparer.Ordinal) is true;
+            return keepsStop ? SharingProgramState.UpdateReadyKeepsStop : SharingProgramState.UpdateReady;
         }
         catch (Exception)
         {
@@ -213,6 +232,20 @@ public static class SharingProgramUpdate
         }
     }
 
+    private static bool IsThere(string path, out FileAttributes kind)
+    {
+        try
+        {
+            kind = File.GetAttributes(path);
+            return true;
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            kind = default;
+            return false;
+        }
+    }
+
     /// <summary>The helper puts in place only the pinned copy that comes with the app: no button for a run that would be refused.</summary>
     private static bool Offerable(string pinnedSha256, string? installedExe, CancellationToken cancel) =>
         installedExe is null || string.Equals(Hash(installedExe, cancel), pinnedSha256, StringComparison.Ordinal);
@@ -232,20 +265,6 @@ public static class SharingProgramUpdate
             while ((got = stream.Read(buffer, 0, buffer.Length)) > 0)
             {
                 cancel.ThrowIfCancellationRequested();
-    private static bool IsThere(string path, out FileAttributes kind)
-    {
-        try
-        {
-            kind = File.GetAttributes(path);
-            return true;
-        }
-        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
-        {
-            kind = default;
-            return false;
-        }
-    }
-
                 total += got;
                 if (total > MaxBytes) { return null; }   // it grew while it was read
                 hash.AppendData(buffer, 0, got);

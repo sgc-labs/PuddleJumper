@@ -68,7 +68,7 @@ public sealed class PjSafetyAnswersTests
         Assert.Contains("unless an administrator sets a limit", answers[2].Reply, StringComparison.Ordinal);
         Assert.Equal([2], Enumerable.Range(0, answers.Count).Where(i => answers[i] != SafetyAnswers.All[i]));   // only the limits are an administrator's
         PjAbout w = new(_ => null, Path.GetTempPath(), () => true);
-        w.ForStandardAccount();
+        w.AddAnswers(answers);
         Assert.Equal(answers.Select(a => a.Text), w.Answers);
         int legal = w.AAnswers.Children.IndexOf(w.ALegalFaq);
         Assert.Equal(SafetyAnswers.Legal.Reply, ((TextBlock)w.AAnswers.Children[legal - 1]).Text);
@@ -81,13 +81,46 @@ public sealed class PjSafetyAnswersTests
     [InlineData(false)]
     public void AboutIsOpenedForTheAccount(bool canApprove) => Sta.Run(() =>
     {
-        PjWindow main = new(new ProxyStatus { AccountCanApprove = canApprove });
+        ProxyStatus status = new() { AccountCanApprove = canApprove };
+        _ = status.NoteProgram(SharingProgramState.UpToDate);
+        PjWindow main = new(status);
         IReadOnlyList<string> shown = [];
         using IDisposable shows = SecondWindow.UseShow(window => { shown = ((PjAbout)window).Answers; window.Close(); return true; });
         Looks.ShowOutOfSight(main);
         Click(main.AAbout);
         Assert.Equal((canApprove ? SafetyAnswers.All : SafetyAnswers.ForStandardAccount).Select(a => a.Text), shown);
         main.Close();
+    });
+
+    private static readonly bool[] BothKindsOfAccount = [true, false];
+
+    /// <summary>About promises that a stop lasts only where the sharing program in use is known to keep it.</summary>
+    [Theory]
+    [InlineData(SharingProgramState.UpToDate, false, "It stays off, even after a restart.")]
+    [InlineData(SharingProgramState.UpdateReadyKeepsStop, false, "It stays off, even after a restart.")]
+    [InlineData(SharingProgramState.UpdateReady, false, SafetyAnswers.StopBeforeYouGoAndAgain)]
+    [InlineData(SharingProgramState.Different, false, SafetyAnswers.StopBeforeYouGoAndAgain)]
+    [InlineData(SharingProgramState.Unknown, false, SafetyAnswers.StopFirst)]                    // it could not be looked at
+    [InlineData(SharingProgramState.Unknown, true, "It stays off, even after a restart.")]       // another account's, whose service's rules say it
+    public void AboutSaysWhetherAStopLastsWithTheProgramInUse(SharingProgramState program, bool rulesSayIt, string ends) => Sta.Run(() =>
+    {
+        foreach (bool canApprove in BothKindsOfAccount)
+        {
+            ProxyStatus status = new() { AccountCanApprove = canApprove };
+            PjWindow main = new(status) { ReadSharingProgram = _ => Task.FromResult(program) };
+            _ = status.NoteProgram(program);
+            ServiceDetails details = new(Closed: rulesSayIt, KeepsStops: rulesSayIt);
+            main.Details = (_, _) => Task.FromResult(details);
+            status.NoteDetails(details);
+            IReadOnlyList<string> shown = [];
+            using IDisposable shows = SecondWindow.UseShow(window => { shown = ((PjAbout)window).Answers; window.Close(); return true; });
+            Looks.ShowOutOfSight(main);
+            Click(main.AAbout);
+            Assert.EndsWith(ends, shown[^1], StringComparison.Ordinal);
+            Assert.Equal((canApprove ? SafetyAnswers.All : SafetyAnswers.ForStandardAccount).SkipLast(1).Select(a => a.Text), shown.SkipLast(1));
+            main.Close();
+        }
+        Assert.Equal(18, SafetyAnswers.StopBeforeYouGoAndAgain.Split(' ').Length);
     });
 
     [Fact]

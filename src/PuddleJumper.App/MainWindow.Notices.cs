@@ -248,7 +248,7 @@ public partial class MainWindow
         _ = SecondWindow.Show(() =>
         {
             AboutWindow about = new(News) { OpensWhatsNew = showNews };
-            if (!_status.AccountCanApprove) { about.ForStandardAccount(); }   // no answer may name a button this account does not have
+            about.AddAnswers(SafetyAnswers.For(_status.AccountCanApprove, _status.StopLasts));   // none names a button this account lacks
             return about;
         }, this);
     }

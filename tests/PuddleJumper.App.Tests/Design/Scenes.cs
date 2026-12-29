@@ -203,9 +203,10 @@ internal static class Scenes
     /// A shown window's picture as a person with a laptop screen sees it: no taller than the screen, every scroll area at its top, or (<paramref name="bottom"/>)
     /// every one scrolled to its end. Null for <paramref name="bottom"/> when nothing in the window scrolls at this scale.
     /// </summary>
-    internal static BitmapSource? LaptopPicture(Window window, double scale, Color backdrop, bool bottom) => LaptopWith(window, scale, bottom, () => Looks.Picture(window, scale, backdrop));
+    internal static BitmapSource? LaptopPicture(Window window, double scale, Color backdrop, bool bottom, FrameworkElement? show = null) =>
+        LaptopWith(window, scale, bottom, () => Looks.Picture(window, scale, backdrop), show);
 
-    private static T? LaptopWith<T>(Window window, double scale, bool bottom, Func<T> draw) where T : class
+    private static T? LaptopWith<T>(Window window, double scale, bool bottom, Func<T> draw, FrameworkElement? show = null) where T : class
     {
         double was = HoldToLaptop(window, scale);
         try
@@ -215,6 +216,11 @@ internal static class Scenes
                 ScrollViewer[] scrolls = [.. Looks.Walk(window).OfType<ScrollViewer>()];
                 foreach (ScrollViewer scroll in scrolls) { scroll.ScrollToTop(); }
                 window.UpdateLayout();
+                if (show is not null)
+                {
+                    show.BringIntoView();
+                    window.UpdateLayout();
+                }
                 if (bottom)
                 {
                     if (!scrolls.Any(s => s.ScrollableHeight > 0.5)) { return null; }

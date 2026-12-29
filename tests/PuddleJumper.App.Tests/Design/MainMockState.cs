@@ -164,7 +164,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
         else if (name == SharingHourly.Name || name == SharingNoNumbers.Name || name == StoppedNoNumbers.Name)
         {
             SharedNumbers hourly = new(new DateTimeOffset(new DateTime(2026, 12, 2, 10, 0, 0, DateTimeKind.Local)), 5, 350, new DateOnly(2026, 12, 1), 41, 4600);
-            status.NoteDetails(new ServiceDetails(Closed: true, Numbers: name == SharingHourly.Name ? hourly : null));
+            status.NoteDetails(new ServiceDetails(Closed: true, Numbers: name == SharingHourly.Name ? hourly : null, KeepsStops: true));
             if (name != StoppedNoNumbers.Name) { status.NoteStopped(false); } else { status.NotePaused(); }
         }
         else if (name == NeedsPuttingRight.Name)

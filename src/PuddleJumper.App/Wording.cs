@@ -30,6 +30,22 @@ internal static class SafetyAnswers
         new("What if I take this PC to work, school or abroad?", StopBeforeYouGo),
     ];
 
+    /// <summary>The answers for an account, and for the sharing program in use.</summary>
+    /// <param name="canApprove">The account can approve Windows' question.</param>
+    /// <param name="stopLasts">As <see cref="PuddleJumper.Core.ProxyStatus.StopLasts"/>.</param>
+    internal static IReadOnlyList<Answer> For(bool canApprove, bool? stopLasts)
+    {
+        IReadOnlyList<Answer> answers = canApprove ? All : ForStandardAccount;
+        if (stopLasts is true) { return answers; }
+        return [.. answers.SkipLast(1), answers[^1] with { Reply = stopLasts is null ? StopFirst : StopBeforeYouGoAndAgain }];
+    }
+
+    /// <summary>With a program that could not be looked at: nothing is said of how long a stop lasts.</summary>
+    internal const string StopFirst = "Press Stop sharing before you go.";
+
+    /// <summary>With an earlier sharing program, or one the app does not know.</summary>
+    internal const string StopBeforeYouGoAndAgain = "Press Stop sharing before you go. Sharing starts again when this PC restarts, so press it again then.";
+
     /// <summary>What to do before this PC goes to a network sharing is not for: a stop lasts until the person starts it.</summary>
     private const string StopBeforeYouGo = "Press Stop sharing before you go. It stays off, even after a restart.";
 

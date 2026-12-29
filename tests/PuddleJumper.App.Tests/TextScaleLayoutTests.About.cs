@@ -26,6 +26,7 @@ public sealed partial class TextScaleLayoutTests
         {
             PjAbout openAbout = new(_ => null, Path.GetTempPath(), () => true);
             openAbout.ShowChanges(WhatsNewTests.SampleEntry);
+            openAbout.AddAnswers(SafetyAnswers.For(canApprove: true, stopLasts: false));   // the longest answers
             (answers ? openAbout.ASafe : openAbout.ANews).IsChecked = true;
             CheckNothingClipped(openAbout, where + (answers ? "About, the answers open" : "About, What's new open"), scale, theme, workWidth, workHeight);
             openAbout.Close();

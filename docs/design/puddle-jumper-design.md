@@ -103,7 +103,7 @@ The words of each state are in `SnowflakeSummary`. This is when each is said, wh
 | Cannot check sharing | Windows says the service runs, and its status page does not answer | Stop sharing |
 | Sharing did not start | a start was refused and nothing says why. It gives way to the next state that is known | Start sharing |
 | Stopped, with no line | it cannot be told whether the stop lasts through a restart | Start sharing |
-| Stopped until this PC restarts | an earlier sharing program is still in use, which keeps no stop | Start sharing |
+| Stopped until this PC restarts | the sharing program in use is from 0.9.1 or before, or one the app does not know: those may forget a stop | Start sharing |
 | Settings were reset | the settings were damaged, so the data limit could not be read back. A limit may be gone, so sharing starts only once the settings are saved. Every account is told, and any administrator may save them. The tray offers no Start sharing | Open Settings |
 | The data count was lost | a data limit was set, and the file with the totals was damaged or a newer version wrote it. Learn more says that this month can go over the limit. The tray opens the window and offers no Start sharing | Start sharing |
 | Data count not saved | a data limit is set, and the totals could not be saved for five minutes. Sharing goes on by itself once they can be | Stop sharing |
@@ -201,7 +201,7 @@ The menu begins with the state, as text. Then come **Open Puddle Jumper**, the o
 - While nothing answers, the tray asks Windows about the service every 30 seconds at most. Once Windows says it is stopped it asks no more, except where this account may not see the numbers.
 - An open menu is never swapped for a new one. It is restyled where it stands when Windows' look changes.
 - The icon is added with no tooltip and given its words straight after. Windows builds the name a screen reader says from both, so one added with words was heard with the old words and the new.
-- **Stop sharing** is followed by one notification, "Stopped until this PC restarts.", only while an earlier sharing program is in use. It has no title: Windows already shows the app's name.
+- **Stop sharing** is followed by one notification, "Stopped until this PC restarts.", only while a sharing program that may forget a stop is in use. It has no title: Windows already shows the app's name.
 
 ### 11.8 Windows on the screen
 

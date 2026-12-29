@@ -288,7 +288,8 @@ public sealed class RealAboutProgressTests
     /// <summary>The same window held to a laptop screen and scrolled to its end; null when nothing in it scrolls.</summary>
     private static BitmapSource? ShotBottom(BrandMode mode, Func<Window> make, Action<Window>? then = null, double scale = 1) => Take(mode, make, then, scale, whole: false, bottom: true);
 
-    private static BitmapSource? Take(BrandMode mode, Func<Window> make, Action<Window>? then, double scale, bool whole, bool bottom)
+    private static BitmapSource? Take(
+        BrandMode mode, Func<Window> make, Action<Window>? then, double scale, bool whole, bool bottom, Func<Window, FrameworkElement>? show = null)
     {
         using IDisposable brand = BrandTheme.Force(mode);
         using IDisposable contrast = Contrast.Force(mode == BrandMode.HighContrast);
@@ -302,7 +303,7 @@ public sealed class RealAboutProgressTests
         PictureChecks.AssertOneMainButton(w, $"{w.GetType().Name} {mode}");
         BitmapSource? picture = whole
             ? Looks.Picture(w, scale, Scenes.Backdrop(mode))
-            : Scenes.LaptopPicture(w, scale, Scenes.Backdrop(mode), bottom);
+            : Scenes.LaptopPicture(w, scale, Scenes.Backdrop(mode), bottom, show?.Invoke(w));
         w.Close();
         return picture;
     }
@@ -331,6 +332,17 @@ public sealed class RealAboutProgressTests
             Scenes.Cell(Shot(BrandMode.Light, About, scale: s)),
             Scenes.Cell(Shot(BrandMode.Light, About, w => ((AboutWindow)w).ASafe.IsChecked = true, s)),
         ], width: 3600);
+        Scenes.Sheet(BrandMode.Light, "real-about-225-forgets", s =>
+            [Scenes.Cell(Take(BrandMode.Light, About, OpenWithAStopThatEnds, s, whole: false, bottom: false, show: LastAnswer)!)], width: 1800);
+
+        static FrameworkElement LastAnswer(Window w) => ((AboutWindow)w).AAnswers.Children.OfType<TextBlock>().Last();
+
+        static void OpenWithAStopThatEnds(Window w)
+        {
+            AboutWindow about = (AboutWindow)w;
+            about.AddAnswers(SafetyAnswers.For(canApprove: true, stopLasts: false));
+            about.ASafe.IsChecked = true;
+        }
         Scenes.Sheet(BrandMode.Light, "real-about-225-bottom", s => AboutBottoms(BrandMode.Light, s), width: 3600);
     });
 
