@@ -7,59 +7,46 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Asked before a window changes anything through the elevated helper: has the program file been replaced since this copy started? An
-/// upgrade while the app is open removes the helper from its folder, so the old copy cannot change anything and should open the new one.
+/// Has the program file been replaced since this copy started? An upgrade while the app is open removes the helper from its folder, so the
+/// old copy can change nothing and should open the new one.
 /// </summary>
 internal interface IProgramReplaced
 {
-    /// <summary>
-    /// True when the program this copy started from is known to have been replaced (false for "not sure"). Never on the caller's thread,
-    /// never throws.
-    /// </summary>
+    /// <summary>False for "not sure". Never on the caller's thread, never throws.</summary>
     Task<bool> HasBeenReplacedAsync();
 }
 
-/// <summary>The real check, run off the window's thread because it reads the file's size, time and version resource.</summary>
-/// <param name="program">The program as it was when this copy started.</param>
+/// <summary>Off the window's thread, because it reads the file's size, time and version resource.</summary>
 internal sealed class ReplacedProgramCheck(RunningProgram program) : IProgramReplaced
 {
-    /// <summary>The program as it was at the start.</summary>
     internal RunningProgram Program => program;
 
-    /// <inheritdoc />
     public Task<bool> HasBeenReplacedAsync() => Task.Run(() =>
     {
         try { return program.HasBeenReplaced(); }
-        // not sure is not "replaced": never a guess that sends the person away
+        // not sure is not "replaced": never send the person away on a guess
         catch (Exception e) when (e is not OutOfMemoryException) { return false; }
     });
 }
 
-/// <summary>This copy of the program and whether it is still the one on disk.</summary>
 internal static class ThisProgram
 {
     private static readonly Lock s_lock = new();
     private static ReplacedProgramCheck? s_check;
 
-    /// <summary>
-    /// Takes note of the program file as it is now. The app calls it first thing when it starts; calling it again starts the noting afresh.
-    /// </summary>
+    /// <summary>Called first thing at start. Calling it again starts afresh.</summary>
     internal static void Remember()
     {
         ReplacedProgramCheck check = new(RunningProgram.RememberThisProgram());
         lock (s_lock) { s_check = check; }
     }
 
-    /// <summary>Stand-in check set by the tests' start-up so no test depends on the program file on its PC; null in the app.</summary>
+    /// <summary>Null in the app. Set for every test, so that none depends on the program file on its PC.</summary>
     internal static IProgramReplaced? TestCheck { get; set; }
 
-    /// <summary>The check windows ask: the stand-in a test start-up set, else the real one (counted).</summary>
     internal static IProgramReplaced Check => Choose(TestCheck, () => RealPc.Counts.Reached(RealPcSeam.ProgramCheck));
 
-    /// <summary>
-    /// Returns <paramref name="standIn"/> if set, else calls <paramref name="reached"/> and returns the real check. If nothing was
-    /// remembered at start-up (a window in a test host), the program is remembered on first use.
-    /// </summary>
+    /// <summary>A window in a test host remembers the program on first use.</summary>
     internal static IProgramReplaced Choose(IProgramReplaced? standIn, Action reached)
     {
         if (standIn is { } fake) { return fake; }
@@ -72,21 +59,16 @@ internal static class ThisProgram
     }
 }
 
-/// <summary>What a person is told, and what the button does, when the app was replaced by an upgrade while it was open.</summary>
 internal static class UpdatedWhileOpen
 {
-    /// <summary>Said where a change would have been made: what happened, and what to do.</summary>
     internal const string Sentence = "A newer Puddle Jumper is installed. Open it to make changes.";
 
-    /// <summary>The button that goes with it.</summary>
     internal const string Button = "Open the new version";
 
-    /// <summary>
-    /// Default stand-in for starting the installed copy, used by every window a test builds unless the test sets its own. Null in the app.
-    /// </summary>
+    /// <summary>Null in the app. For every window a test builds, unless it sets its own.</summary>
     internal static Action? TestOpenNew { get; set; }
 
-    /// <summary>Opens the installed copy and ends this one; says by itself when the installed copy could not be started.</summary>
+    /// <summary>Opens the installed copy and ends this one, or tells the person that it could not be opened.</summary>
     internal static void OpenNew()
     {
         if (TestOpenNew is { } fake) { fake(); return; }
@@ -94,7 +76,7 @@ internal static class UpdatedWhileOpen
         string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
         string app = Path.Join(programFiles, RefusalFixes.InstallFolderName, RefusalFixes.InstalledApp);
         if (!File.Exists(app)) { ConfirmWindow.Tell(MainWindow.AppName, null, RefusalFixes.CouldNotOpen); return; }
-        // says by itself when the installed copy could not be started; the same path as this program's, now the new version's file
+        // it tells the person itself when it could not
         _ = App.HandOver(app);
     }
 }

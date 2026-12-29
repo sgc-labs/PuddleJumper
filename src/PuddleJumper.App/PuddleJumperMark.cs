@@ -20,34 +20,21 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Puddle Jumper's mark drawn in WPF, on assets\logo-pj\mark.svg's 256 by 256 grid: still, or in its slow snowfall, as
-/// assets\logo-pj\build-animated.ps1 moves it in the README's lockup.
+/// Puddle Jumper's mark in WPF, on the grid of assets\logo-pj\mark.svg: still, or in the slow snowfall of build-animated.ps1. Moving, a
+/// craft glides off every 12 s and the next comes through the ring. Only transforms and opacities are animated, and nothing while the mark
+/// is hidden. High contrast has mark-mono.svg instead, still.
 /// </summary>
-/// <remarks>
-/// Moving, the snow falls slowly behind the ring, each flake with its own sway, never outside the tile. Every 12 s the craft glides off
-/// towards the top-right, under the tile's rim, and after a short pause the next slides out of the ring (its surface brightening as it
-/// comes through) and rests. The ring, the tile and the rim never move. Only transforms and opacities are animated, and nothing at all
-/// while the mark is hidden. In Windows' high contrast the mark is assets\logo-pj\mark-mono.svg's instead: the ring and the craft in
-/// Windows' text colour, still.
-/// </remarks>
 public sealed class PuddleJumperMark
 {
-    /// <summary>
-    /// The frames a second the moving mark asks for, as in Chappa'ai's. The snow moves under a pixel a frame in the About banner, and only
-    /// the craft moves faster, for under two seconds in twelve, so more frames would add little anyone could see, and each costs about the
-    /// same whatever moves in it.
-    /// </summary>
+    /// <summary>The snow moves under a pixel a frame in the About banner: more frames cost more and show nothing new.</summary>
     public const int FrameRate = 20;
 
-    /// <summary>
-    /// The far side of the ring's plane (mark.svg's pj-far): a craft behind the plane is hidden, never over the ring's near half.
-    /// </summary>
+    /// <summary>The far side of the ring's plane (mark.svg's pj-far): the craft is drawn only there.</summary>
     internal const string FarSide = "M-40 34 L200 274 L340 -106 Z";
 
-    /// <summary>The width and height of the mark's grid, as in mark.svg.</summary>
+    /// <summary>The width and height of mark.svg.</summary>
     public const double GridSize = 256;
 
-    /// <summary>How often the craft glides off and the next comes through.</summary>
     public static readonly TimeSpan CycleLength = TimeSpan.FromSeconds(12);
 
     // x, y, radius, still opacity, snowing opacity, fall period (s), sway (units either side), sway cycle (s). The first five are
@@ -60,19 +47,18 @@ public sealed class PuddleJumperMark
         new(192, 186, 2.0, .8, .8, 17.0, 6.0, 14.5), new(206, 70, 1.6, .7, .7, 20.0, 4.5, 11.5),
     ];
 
-    /// <summary>How many of <see cref="Flakes"/> the still mark shows: mark.svg's own stars.</summary>
+    /// <summary>The first of <see cref="Flakes"/>, mark.svg's own stars, are all the still mark shows.</summary>
     internal const int StillStars = 5;
 
-    /// <summary>A flake falls from this y to <see cref="Bottom"/>, both outside the tile's inside edge, so it wraps out of sight.</summary>
+    /// <summary>Flakes fall from here to <see cref="Bottom"/>, both outside the tile's inside edge, so they wrap out of sight.</summary>
     internal const double Top = 6;
 
-    /// <summary>Where a flake wraps (see <see cref="Top"/>).</summary>
     internal const double Bottom = 250;
 
-    /// <summary>How far, along the craft's path to the top-right, it starts and ends its glide (grid units from where it rests).</summary>
+    /// <summary>Where the craft comes from, in grid units along its path from where it rests.</summary>
     internal const double Behind = -142;
 
-    /// <summary>How far past its resting place, along the same path, the craft has glided when it is under the rim.</summary>
+    /// <summary>Where the craft is gone under the rim, along the same path.</summary>
     internal const double Ahead = 158;
 
     // A new PropertyPath per use, not a shared static one: Storyboard.Begin briefly keeps its target in the path, so two UI threads
@@ -91,39 +77,35 @@ public sealed class PuddleJumperMark
         Story = story;
     }
 
-    /// <summary>The mark: a 256 by 256 canvas, to be put in a <see cref="MarkView"/>.</summary>
+    /// <summary>To be put in a <see cref="MarkView"/>.</summary>
     public Canvas Root { get; }
 
-    /// <summary>The storyboard that moves it, or null for the still mark.</summary>
+    /// <summary>Null for the still mark.</summary>
     public Storyboard? Story { get; }
 
-    /// <summary>True for the still mark.</summary>
     public bool IsStill => Story is null;
 
-    /// <summary>True while the storyboard runs: from when the mark is shown until it is hidden or stopped.</summary>
+    /// <summary>From when the mark is shown until it is hidden or stopped.</summary>
     public bool IsMoving { get; private set; }
 
-    /// <summary>Where in its cycles the storyboard was when last hidden, so showing it again carries on from there.</summary>
+    /// <summary>Showing the mark again carries on from here.</summary>
     internal TimeSpan StoppedAt { get; private set; }
 
     /// <summary>The stars or snow, clipped to the tile, under the ring.</summary>
     internal Canvas Sky { get; }
 
-    /// <summary>The craft's own canvas, which glides.</summary>
     internal Canvas Craft { get; }
 
     /// <summary>The ring's surface glow, brightened as the craft comes through.</summary>
     internal Path Glow { get; }
 
-    /// <summary>The 12 s cycle of the craft and the glow, or null when still.</summary>
+    /// <summary>The craft and the glow; null when still.</summary>
     internal ParallelTimeline? Cycle { get; }
 
-    /// <summary>
-    /// True when Windows' animation effects are off, over Remote Desktop, or without hardware drawing: the mark is then still.
-    /// </summary>
+    /// <summary>True when Windows' animation effects are off, over Remote Desktop, or without hardware drawing.</summary>
     public static bool PrefersStill() => MotionPreference.PrefersStill();
 
-    /// <summary>Builds the mark, moving or still. In high contrast it is the one-colour mark, which is always still.</summary>
+    /// <summary>In high contrast it is the one-colour mark, which is always still.</summary>
     public static PuddleJumperMark Create(bool still)
     {
         if (Contrast.IsHigh) { return OneColour(); }
@@ -132,8 +114,8 @@ public sealed class PuddleJumperMark
         Canvas sky = NewCanvas();   // the snow, clipped inside the tile's rim (and, moving, round the ring's surface), under the ring
         root.Children.Add(sky);
         Rectangle rim = Tile(17, 17, 222, 222, 51, null);
-        // The mark's own dark grey in light and dark. A reference to the token, not the brush itself: high contrast may come on before a
-        // window has drawn its mark again, and the dark tile must still have an edge.
+        // A reference to the token, not the brush: high contrast may come on before a window has drawn its mark again, and the dark tile
+        // must still have an edge.
         rim.SetResourceReference(Shape.StrokeProperty, "Brand.HeaderRim");
         rim.StrokeThickness = 2;
         root.Children.Add(rim);
@@ -208,9 +190,8 @@ public sealed class PuddleJumperMark
             }, sway, TranslateX));
         }
 
-        // The craft's 12 s: at rest from 0 to 7, gliding off (easing in) to 8.8, gone under the rim, back behind the ring's plane at 9, and
-        // from 9.5 sliding out (easing to a stop) to rest at 11. The surface brightens as it crosses (from 9.35, most at 9.8) and is back
-        // by 11.3. A move of d along the path is d * sqrt(.5) across and as much up.
+        // At rest from 0 to 7 s, gone under the rim at 8.8, behind the ring's plane at 9, sliding out from 9.5 to rest at 11. The surface
+        // brightens as it crosses.
         ParallelTimeline cycle = new() { Duration = CycleLength, RepeatBehavior = RepeatBehavior.Forever };
         KeySpline glide = new(.45, 0, .8, .7);
         KeySpline arrive = new(.2, .7, .3, 1);
@@ -231,9 +212,7 @@ public sealed class PuddleJumperMark
     /// <summary>The cut lines behind each wing's leading edge in mark-mono.svg, in the ship's frame.</summary>
     internal const string MonoCuts = PuddleJumperCraft.Cuts;
 
-    /// <summary>
-    /// How much larger than mark-mono.svg draws them the ring and the craft are, to fill the room the tile takes in the colour mark.
-    /// </summary>
+    /// <summary>Fills the room the tile takes in the colour mark.</summary>
     internal const double OneColourScale = 1.55;
 
     /// <summary>The craft in one colour: the wings and the fuselage, less the canopy and the cut lines.</summary>
@@ -242,9 +221,7 @@ public sealed class PuddleJumperMark
         Frozen(new CombinedGeometry(GeometryCombineMode.Union, Geo(PuddleJumperCraft.Wings), Geo(PuddleJumperCraft.Hull))),
         Frozen(new CombinedGeometry(GeometryCombineMode.Union, Geo(PuddleJumperCraft.Canopy), Geo(MonoCuts)))));
 
-    /// <summary>
-    /// The high contrast mark (mark-mono.svg): ring and craft only, in Brand.HeaderText by reference so they follow contrast theme changes.
-    /// </summary>
+    /// <summary>The high contrast mark: its colour is a reference, so it follows a change of the contrast theme.</summary>
     private static PuddleJumperMark OneColour()
     {
         Path ring = new()
@@ -279,8 +256,8 @@ public sealed class PuddleJumperMark
     }
 
     /// <summary>
-    /// The mark for the family's title bar: the ring and the craft with no tile and no stars, as large as they fit, frozen. In high
-    /// contrast it is one colour, Windows' text colour now. Made on the calling thread, so no window waits for another's.
+    /// The mark for the family's title bar: no tile and no stars, frozen. In high contrast it has Windows' text colour of now. Made on the
+    /// calling thread, so no window waits for another's.
     /// </summary>
     internal static ImageSource Image()
     {
@@ -309,8 +286,8 @@ public sealed class PuddleJumperMark
     }
 
     /// <summary>
-    /// Shows or hides the moving mark. Shown, the storyboard begins, where it was stopped if it ran before; hidden, it is stopped and
-    /// released. Not paused: WPF keeps working every frame for a paused storyboard. Does nothing for the still mark.
+    /// Shown, the storyboard goes on where it was. Hidden, it is stopped, not paused: WPF keeps working every frame for a paused one. Does
+    /// nothing for the still mark.
     /// </summary>
     public void SetShown(bool shown)
     {
@@ -326,7 +303,6 @@ public sealed class PuddleJumperMark
         IsMoving = true;
     }
 
-    /// <summary>Stops and releases the storyboard, so nothing keeps animating once the mark is gone.</summary>
     public void Stop()
     {
         if (Story is null || !IsMoving) { return; }
@@ -361,9 +337,7 @@ public sealed class PuddleJumperMark
         return e;
     }
 
-    /// <summary>
-    /// The ring: an ellipse about (80, 154), its long axis turned 45 degrees, filled (its surface) or as a stroke (the ring itself).
-    /// </summary>
+    /// <summary>Filled it is the ring's surface, as a stroke the ring itself.</summary>
     private static Path Ring(double rx, double ry, Brush? fill, Brush? stroke, double width)
     {
         Path p = new()
@@ -377,10 +351,7 @@ public sealed class PuddleJumperMark
         return p;
     }
 
-    /// <summary>
-    /// Path data and fill colour of each ship part, in mark.svg's order and the ship's own frame (nose toward +x): engine glow, wings,
-    /// leading-edge strips, fuselage, nozzle, canopy.
-    /// </summary>
+    /// <summary>In mark.svg's order and the ship's own frame, nose toward +x.</summary>
     internal static readonly (string Data, string Colour)[] ShipParts =
     [
         (PuddleJumperCraft.Engine, "#E76624"),
@@ -391,9 +362,7 @@ public sealed class PuddleJumperMark
         (PuddleJumperCraft.Canopy, "#24405E"),
     ];
 
-    /// <summary>
-    /// The craft at rest: <see cref="ShipParts"/> turned -45 degrees and set at (139.4, 94.6), 84 units out along its path from the ring.
-    /// </summary>
+    /// <summary>The craft at rest.</summary>
     private static Canvas Hull()
     {
         Canvas c = NewCanvas();
@@ -420,10 +389,7 @@ public sealed class PuddleJumperMark
         return b;
     }
 
-    /// <summary>
-    /// A colour from '#RRGGBB', parsed as one number so the same code builds for the app (.NET 11) and the setup window (.NET Framework
-    /// 4.8).
-    /// </summary>
+    /// <summary>A colour from '#RRGGBB'.</summary>
     internal static Color Hex(string hex)
     {
         uint rgb = Convert.ToUInt32(hex.Substring(1, 6), 16);   // base 16 is culture-free; no span form, so the same call builds for both
@@ -445,6 +411,6 @@ public sealed class PuddleJumperMark
         return a;
     }
 
-    /// <summary>One flake of snow, or one still star: its centre, radius and opacities on mark.svg's grid, and its fall and sway.</summary>
+    /// <summary>One flake of snow, or one still star, on mark.svg's grid.</summary>
     internal readonly record struct Flake(double X, double Y, double Radius, double StillOpacity, double SnowOpacity, double FallSeconds, double Sway, double SwayCycle);
 }

@@ -5,23 +5,14 @@ using System.IO;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Only the installed <c>Program Files\PuddleJumper\current\PuddleJumper.App.exe</c> may own the sign-in entry. Any other copy (a build, a
-/// test run, a copy in Downloads) neither offers Settings' "Open Puddle Jumper when I sign in to Windows" nor points an existing entry at
-/// itself: it may be deleted later, leaving the entry starting nothing, and removal from Windows' list of apps takes away only an entry
-/// naming the installed program.
+/// Only the installed copy may own the sign-in entry. Any other (a build, a copy in Downloads) may be deleted later and leave an entry that
+/// starts nothing, and a removal takes away only an entry that names the installed program.
 /// </summary>
 internal static class SignInEntry
 {
-    /// <summary>The installed program's file name.</summary>
     internal const string ProgramName = "PuddleJumper.App.exe";
 
-    /// <summary>
-    /// True when <paramref name="exePath"/> is the installed program, so this copy may offer the choice and keep the entry pointing at
-    /// itself.
-    /// </summary>
-    /// <param name="exePath">The program this copy runs as (<see cref="Environment.ProcessPath"/>; a copy run through dotnet.exe gives that
-    /// one).</param>
-    /// <param name="programFiles">Windows' Program Files folder.</param>
+    /// <param name="exePath">The program this copy runs as; a copy run through dotnet.exe gives that one.</param>
     internal static bool Owns(string? exePath, string? programFiles)
     {
         if (string.IsNullOrWhiteSpace(exePath) || string.IsNullOrWhiteSpace(programFiles) || !Path.IsPathFullyQualified(exePath)) { return false; }

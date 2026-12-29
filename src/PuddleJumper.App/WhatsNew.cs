@@ -9,8 +9,8 @@ using Sgc.Core;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// The lines of a version's Added part in <c>CHANGELOG.md</c>, which is built into the program. A line keeps the file's <c>**bold**</c>;
-/// code marks go, and a link keeps only its words. The rest of the entry is on the page About links to.
+/// The lines of a version's Added part in <c>CHANGELOG.md</c>, which is built into the program. A line keeps its <c>**bold**</c>; code
+/// marks go, and a link keeps only its words.
 /// </summary>
 internal sealed partial class WhatsNew
 {
@@ -31,13 +31,13 @@ internal sealed partial class WhatsNew
     /// <summary>Never empty.</summary>
     internal IReadOnlyList<string> Added { get; }
 
-    /// <summary>Null for a build of its own, or when the file has no entry for this version or the entry has nothing added.</summary>
+    /// <summary>Null for a build of its own, or when nothing was added.</summary>
     internal static WhatsNew? Running => s_running.Value;
 
     /// <summary>About has the version at its top, so it is not said again.</summary>
     internal const string Title = "What's new";
 
-    /// <summary>Null when <paramref name="version"/> has no entry in <paramref name="changelog"/>, or nothing in it was added.</summary>
+    /// <summary>Null when <paramref name="changelog"/> has no entry for it, or nothing in the entry was added.</summary>
     internal static WhatsNew? For(string changelog, ReleaseVersion version)
     {
         ArgumentNullException.ThrowIfNull(changelog);
@@ -70,7 +70,6 @@ internal sealed partial class WhatsNew
         return Link().Replace(line, "${text}").Replace("`", string.Empty, StringComparison.Ordinal);
     }
 
-    /// <summary>A line cut into its plain and bold pieces, without the marks.</summary>
     internal static IReadOnlyList<(string Text, bool Bold)> Spans(string line)
     {
         ArgumentNullException.ThrowIfNull(line);
@@ -84,7 +83,7 @@ internal sealed partial class WhatsNew
         return spans;
     }
 
-    /// <summary>A line for a screen reader, without the bold marks.</summary>
+    /// <summary>For a screen reader, without the bold marks.</summary>
     internal static string Spoken(string line) => string.Concat(Spans(line).Select(s => s.Text));
 
     /// <summary>Null if <c>CHANGELOG.md</c> is missing from the program.</summary>
@@ -109,8 +108,7 @@ internal enum UpdatedNote
     Nothing,
 
     /// <summary>
-    /// No note: a new install, an update from 0.9.1 or older (which kept no value), a value that is not a version, or a version older than
-    /// the one seen.
+    /// No note, because this was no update that can be known: no value, one that is not a version, or a newer version than this.
     /// </summary>
     Remember,
 
@@ -119,9 +117,8 @@ internal enum UpdatedNote
 }
 
 /// <summary>
-/// The last version whose start a person has seen, kept as HKEY_CURRENT_USER\Software\SGC Labs\Puddle Jumper, VersionSeen (a string such as
-/// 0.9.2). It tells a start after an update from the first one after a new install. A removal by the installer takes it away with the
-/// person's other values.
+/// The last version whose start a person has seen, kept as HKEY_CURRENT_USER\Software\SGC Labs\Puddle Jumper, VersionSeen. It tells a start
+/// after an update from the first one after a new install.
 /// </summary>
 internal static class VersionSeen
 {
@@ -134,10 +131,10 @@ internal static class VersionSeen
     internal static Action<ReleaseVersion>? TestWrite { get; set; }
 
     /// <summary>
-    /// Decides whether the main window shows the note that Puddle Jumper was updated, and remembers this version at once when it does not.
+    /// Decides whether the main window says that Puddle Jumper was updated, and remembers this version at once when it does not.
     /// </summary>
     /// <param name="mayWrite">False in a copy that could not start again without administrator rights: it could be led to write in another
-    /// account's part of the registry (Program.Main refuses setup's choices there for the same reason).</param>
+    /// account's part of the registry.</param>
     internal static void AtStart(ReleaseNews news, bool mayWrite) => AtStart(news, mayWrite, ReleaseCheck.Running, WhatsNew.Running);
 
     internal static void AtStart(ReleaseNews news, bool mayWrite, ReleaseVersion? running, WhatsNew? entry)
@@ -165,10 +162,7 @@ internal static class VersionSeen
         }
     }
 
-    /// <summary>
-    /// The value as it was written; null when there is none. A refusal by Windows is thrown (<see cref="AtStart(ReleaseNews, bool)"/> takes
-    /// it).
-    /// </summary>
+    /// <summary>Null when there is no value. A refusal by Windows is thrown.</summary>
     internal static string? Read()
     {
         if (TestRead is { } fake) { return fake(); }
@@ -183,7 +177,7 @@ internal static class VersionSeen
         return key?.GetValue(ValueName) as string;
     }
 
-    /// <summary>A refusal by Windows is let go: the note is then shown again at the next start.</summary>
+    /// <summary>When Windows refuses, the note is shown again at the next start.</summary>
     internal static void Write(ReleaseVersion version)
     {
         ArgumentNullException.ThrowIfNull(version);
@@ -210,9 +204,8 @@ internal static class VersionSeen
     }
 
     /// <summary>
-    /// An update is a value that names an older version, and nothing else. With no value this may be a new install, the same version
-    /// installed again, or an update from 0.9.1 or older: they cannot be told apart. The value of an account that was not signed in
-    /// outlives a removal. An update that added nothing shows the note too: it is how a person who pressed Install sees that it worked.
+    /// Only a value that names an older version is an update. With no value it cannot be told from a new install. An update that added
+    /// nothing shows the note too: it is how a person who pressed Install sees that it worked.
     /// </summary>
     internal static UpdatedNote Decide(string? seen, ReleaseVersion? running)
     {

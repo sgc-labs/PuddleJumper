@@ -4,22 +4,17 @@ using System.Windows.Threading;
 
 namespace PuddleJumper.App;
 
-/// <summary>
-/// Where an unexpected error came from. A closed list: nothing about the error itself is kept, only which of these it was.
-/// </summary>
+/// <summary>A closed list: nothing about the error itself is kept.</summary>
 internal enum ErrorSource
 {
-    /// <summary>A callback on the window's thread: a timer tick, a button, or the rest of an async method that was started there.</summary>
+    /// <summary>A timer tick, a button, or the rest of an async method that was started on the window's thread.</summary>
     Window = 0,
 
-    /// <summary>A background task that nobody was waiting for.</summary>
+    /// <summary>A task that nobody was waiting for.</summary>
     Task,
 }
 
-/// <summary>
-/// Allows one notice per time window, so the tray reports a problem once an hour rather than on every failed poll. Safe to call from any
-/// thread.
-/// </summary>
+/// <summary>Allows one notice in each stretch of time, from any thread.</summary>
 internal sealed class NoticeLimit
 {
     private readonly TimeSpan _every;
@@ -27,14 +22,9 @@ internal sealed class NoticeLimit
     private readonly object _gate = new();
     private DateTimeOffset? _last;
 
-    /// <summary>Makes a limit that allows one notice in each <paramref name="every"/>.</summary>
-    /// <param name="every">The shortest time between two notices.</param>
-    /// <param name="clock">The time now; the real one is <see cref="DateTimeOffset.UtcNow"/>.</param>
     internal NoticeLimit(TimeSpan every, Func<DateTimeOffset> clock) => (_every, _clock) = (every, clock);
 
-    /// <summary>
-    /// Asks for the next notice. True (and the time is noted) when enough time has passed since the last one, or there was none.
-    /// </summary>
+    /// <summary>True, and the time is noted, when a notice may be shown now.</summary>
     internal bool TryTake()
     {
         DateTimeOffset now = _clock();
@@ -49,18 +39,14 @@ internal sealed class NoticeLimit
 }
 
 /// <summary>
-/// The last resort: an error nobody expected must not end Puddle Jumper, because the tray icon is how the person knows the proxy is being
-/// looked after. A bug in a timer's callback or in the rest of an async method is caught here, counted, and said once an hour in a tray
-/// notification. The error's own text and stack are never read, so they can reach no message and no file; only <see cref="ErrorSource"/>
-/// and a count are kept. Installed only by the running app (<see cref="Install"/>), never in a test host, so a test still sees its own
-/// failures.
+/// An error nobody expected must not end Puddle Jumper: the tray icon is how the person knows that sharing is looked after. It is counted,
+/// and said in the tray once an hour at most. Its text and stack are never read, so they reach no message and no file. Never installed in a
+/// test host, so a test still sees its own failures.
 /// </summary>
 internal sealed class UnexpectedErrors : IDisposable
 {
-    /// <summary>What the tray says, once an hour at most.</summary>
     internal const string Notice = "Puddle Jumper hit a problem. If this keeps happening, close it from the tray and open it again.";
 
-    /// <summary>The shortest time between two notices.</summary>
     internal static readonly TimeSpan NoticeEvery = TimeSpan.FromHours(1);
 
     private readonly Action<string> _say;
@@ -69,22 +55,14 @@ internal sealed class UnexpectedErrors : IDisposable
     private readonly List<Action> _undo = [];
     private volatile bool _disposed;
 
-    /// <summary>
-    /// Shows <see cref="Notice"/> through <paramref name="say"/> as often as <paramref name="limit"/> allows. <paramref name="say"/> may be
-    /// called from any thread.
-    /// </summary>
+    /// <param name="say">May be called from any thread.</param>
     internal UnexpectedErrors(Action<string> say, NoticeLimit limit) => (_say, _limit) = (say, limit);
 
-    /// <summary>The errors caught so far, of every kind.</summary>
     internal int Count => Enum.GetValues<ErrorSource>().Sum(CountOf);
 
-    /// <summary>The errors caught so far from one place.</summary>
     internal int CountOf(ErrorSource source) => Volatile.Read(ref _counts[(int)source]);
 
-    /// <summary>
-    /// Starts catching errors on the window's thread and in unobserved tasks. Calls to <paramref name="say"/> are moved to the window's
-    /// thread.
-    /// </summary>
+    /// <summary>Calls to <paramref name="say"/> are moved to the window's thread.</summary>
     internal static UnexpectedErrors Install(Dispatcher window, Action<string> say)
     {
         UnexpectedErrors guard = new(text => _ = window.BeginInvoke(() => say(text)), new NoticeLimit(NoticeEvery, () => DateTimeOffset.UtcNow));
@@ -93,25 +71,20 @@ internal sealed class UnexpectedErrors : IDisposable
         return guard;
     }
 
-    /// <summary>
-    /// Catches what escapes a callback on <paramref name="window"/>'s thread (an <c>async</c> lambda's too) and lets that thread carry on.
-    /// </summary>
+    /// <summary>Catches what escapes a callback on that thread, and lets the thread carry on.</summary>
     internal void WatchWindow(Dispatcher window)
     {
         window.UnhandledException += OnWindowError;
         _undo.Add(() => window.UnhandledException -= OnWindowError);
     }
 
-    /// <summary>Catches the error of a task that failed and that nobody was waiting for.</summary>
     internal void WatchTasks()
     {
         TaskScheduler.UnobservedTaskException += OnTaskError;
         _undo.Add(() => TaskScheduler.UnobservedTaskException -= OnTaskError);
     }
 
-    /// <summary>
-    /// Counts an error and, if an hour has passed since the last notice, says so. Never throws: it runs where nothing else could catch it.
-    /// </summary>
+    /// <summary>Never throws: it runs where nothing else could catch it.</summary>
     internal void Note(ErrorSource source)
     {
         _ = Interlocked.Increment(ref _counts[(int)source]);
@@ -125,7 +98,6 @@ internal sealed class UnexpectedErrors : IDisposable
         }
     }
 
-    /// <summary>Stops watching.</summary>
     public void Dispose()
     {
         _disposed = true;

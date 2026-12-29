@@ -17,31 +17,25 @@ namespace PuddleJumper.App;
 
 /// <summary>
 /// The craft of assets\logo-pj\mark.svg by itself, for the picture at the top of the main window and of setup
-/// (<see cref="RingPicture.Craft"/>): about 100 long, its nose to the right and its middle at 0,0. On its way it wears the mark's own
-/// colours, dark on a light sky; standing beside the ring it is grey, with no glow; in high contrast it is Windows' text colour with its
-/// canopy and wing lines cut out.
+/// (<see cref="RingPicture.Craft"/>): about 100 long, its nose to the right and its middle at 0,0. Setup's window builds this for .NET
+/// Framework 4.8 too.
 /// </summary>
-/// <remarks>It builds for .NET Framework 4.8 too: setup's window draws the same craft.</remarks>
 internal static class PuddleJumperCraft
 {
-    /// <summary>The parts' shapes, as in mark.svg, in the ship's own frame.</summary>
+    /// <summary>As in mark.svg, in the ship's own frame.</summary>
     internal const string Engine = "M-44 -6 L-49 -5 Q-52 0 -49 5 L-44 6 Z",
         Wings = "M6 -10 L-16 -36 L-28 -36 L-28 -10 Z M6 10 L-16 36 L-28 36 L-28 10 Z",
         Edges = "M6 -10 L-16 -36 L-23 -36 L-1 -10 Z M6 10 L-16 36 L-23 36 L-1 10 Z",
         Hull = "M56 0 Q42 -11 26 -12 L-42 -12 L-44 -10 L-44 10 L-42 12 L26 12 Q42 11 56 0 Z",
         Canopy = "M36 0 Q34 -6.5 23 -6.5 Q12 -6.5 10 0 Q12 6.5 23 6.5 Q34 6.5 36 0 Z";
 
-    /// <summary>
-    /// The cut lines behind each wing's leading edge in mark-mono.svg, which stand for the edges where there is one colour.
-    /// </summary>
+    /// <summary>The lines behind each wing's leading edge in mark-mono.svg: they stand for the edges where there is one colour.</summary>
     internal const string Cuts = "M-1 -10 L-23 -36 L-27 -36 L-5 -10 Z M-1 10 L-23 36 L-27 36 L-5 10 Z";
 
-    /// <summary>The colours of one look, as RRGGBB; no edges where it stands parked.</summary>
+    /// <summary>Colours as RRGGBB; no edges where the craft stands parked.</summary>
     internal readonly record struct Paint(uint Body, uint? Edges, uint Canopy, uint Engine);
 
-    /// <summary>
-    /// The colours on a light sky or a dark one, on its way or parked (DESIGN_SYSTEM.md section 2.5: the craft's colours are its app's).
-    /// </summary>
+    /// <summary>The craft's colours are its app's (DESIGN_SYSTEM.md, section 2.5).</summary>
     internal static Paint For(BrandMode mode, bool flying) => (mode == BrandMode.Dark, flying) switch
     {
         (false, true) => new(0x1E2227, 0x6B737C, 0x338CED, 0xE76624),
@@ -50,7 +44,7 @@ internal static class PuddleJumperCraft
         (true, false) => new(0xAFB9C6, null, 0x333C48, 0x566273),
     };
 
-    /// <summary>The craft for <see cref="RingPicture.Craft"/>, frozen.</summary>
+    /// <summary>For <see cref="RingPicture.Craft"/>, frozen.</summary>
     internal static Drawing Draw(CraftLook look)
     {
         DrawingGroup craft = new();
@@ -74,7 +68,7 @@ internal static class PuddleJumperCraft
         return craft;
     }
 
-    // the colour as it is now: in high contrast the ink and the page are Windows' own live colours, which cannot be frozen
+    // in high contrast the ink and the page are Windows' own live colours, which cannot be frozen
     private static void Add(DrawingGroup to, Brush fill, string shape) => to.Children.Add(new GeometryDrawing(fill.CloneCurrentValue(), null, Geometry.Parse(shape)));
 
     private static SolidColorBrush Brush(uint rgb) => new(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));

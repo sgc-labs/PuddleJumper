@@ -8,7 +8,7 @@ namespace PuddleJumper.App;
 /// </summary>
 internal static class PersonalWrites
 {
-    /// <summary>What the person is told instead (<see cref="UnelevatedStart.NoteFor"/>), set once at start; null where it may.</summary>
+    /// <summary>Told to the person instead, and set once at start; null where it may.</summary>
     internal static string? WhyNot { get; set; }
 
     internal static bool Allowed => WhyNot is null;

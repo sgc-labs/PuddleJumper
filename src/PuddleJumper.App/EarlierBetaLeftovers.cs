@@ -6,23 +6,17 @@ using Sgc.Core;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// At each start of the installed copy, removes the per-user copy the 0.8.0 beta's installer left in this user's profile. The setup window
-/// cleans up only for the person who ran it; this covers every other user who opened the beta.
-/// <see cref="VelopackLeftovers.RemoveForThisPerson"/> does the work: only the beta's exact layout, never through a link, and nothing when
-/// running as SYSTEM or with an administrator's full token. Results go only to <see cref="Trace"/>, so it adds no file to the profile.
+/// Removes the per-user copy that the 0.8.0 beta's installer left in this person's profile. The setup window cleans up only for the person
+/// who ran it; this covers everybody else who opened the beta. <see cref="VelopackLeftovers.RemoveForThisPerson"/> takes only the beta's
+/// exact layout, never through a link, and nothing as SYSTEM or with an administrator's full token.
 /// </summary>
 internal static class EarlierBetaLeftovers
 {
-    /// <summary>
-    /// The 0.8.0 beta's id: the name of its folder in %LOCALAPPDATA% and of its log (<c>SetupWording.Facts.EarlierVelopackAppId</c>).
-    /// </summary>
+    /// <summary>The name of the beta's folder in %LOCALAPPDATA% and of its log (<c>SetupWording.Facts.EarlierVelopackAppId</c>).</summary>
     internal const string BetaAppId = "PuddleJumper";
 
-    /// <summary>
-    /// Starts the removal on a worker thread, so it never delays the window, and only for the copy installed in Program Files.
-    /// </summary>
-    /// <param name="remove">Takes the beta's id and a log, and returns what it removed. Tests pass a fake profile.</param>
-    /// <returns>The running task, or null when nothing started. The task never fails: errors are caught and logged.</returns>
+    /// <param name="remove">Takes the beta's id and a log, and returns what it removed.</param>
+    /// <returns>Null when nothing started. The task never fails: errors are caught and logged.</returns>
     internal static Task? Start(bool installedCopy, Func<string, Action<string>, IReadOnlyList<string>> remove, Action<string> log)
     {
         if (!installedCopy) { return null; }
@@ -33,7 +27,7 @@ internal static class EarlierBetaLeftovers
         });
     }
 
-    /// <summary>The app's own log for this: the debugger's output, never a file.</summary>
+    /// <summary>To the debugger, never to a file.</summary>
     internal static void TraceLine(string line) => Trace.WriteLine("Puddle Jumper: " + line);
 
     private static void Say(Action<string> log, string line)

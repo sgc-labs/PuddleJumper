@@ -28,13 +28,13 @@ public partial class AboutWindow
     /// <summary>This copy cannot update itself, or the setup could not be started.</summary>
     private bool OnlyThePage => News.Update.Step is UpdateStep.PageOnly or UpdateStep.NotStarted;
 
-    /// <summary>What a screen reader says the button does when it opens the download page.</summary>
+    /// <summary>For a screen reader, when the button opens the download page.</summary>
     internal const string GetVersionHelp = "Opens the download page in your browser.";
 
-    /// <summary>What a screen reader says the button does when it updates: the main window's words.</summary>
+    /// <summary>For a screen reader, when the button updates.</summary>
     internal const string UpdateHelp = "Downloads it, then opens setup.";
 
-    /// <summary>The same once the download has come.</summary>
+    /// <summary>For a screen reader, once the download has come.</summary>
     internal const string InstallHelp = "Opens setup.";
 
     private readonly INotice _notice;   // the update in words, the same as the main window's
@@ -44,8 +44,8 @@ public partial class AboutWindow
     private string? _toldOfUpdate;           // what was last said of it under the button; null when the line there is not of the update
 
     /// <summary>
-    /// Swaps the check button for the one for the newer version, or back. Keyboard focus on the check moves with it, so a screen reader
-    /// reads the new button.
+    /// Swaps the check button for the one for the newer version, or back. The keyboard focus moves with it, so a screen reader reads the
+    /// new button.
     /// </summary>
     private void ShowNewer()
     {
@@ -92,10 +92,7 @@ public partial class AboutWindow
         ActionButton.Dress(AClose, removes: false, givesWay: updateLeads || AOpenNew.Visibility == Visibility.Visible);
     }
 
-    /// <summary>
-    /// How far the update is, under its button; nothing while it only waits for the press. A screen reader hears each step once, and no
-    /// percentages.
-    /// </summary>
+    /// <summary>Nothing while the update only waits for the press. A screen reader hears each step once, and no percentages.</summary>
     private void ShowProgress(UpdateStep step)
     {
         NoticeWords? words = step is UpdateStep.None or UpdateStep.Found or UpdateStep.PageOnly ? null : _notice.Words;
@@ -113,7 +110,7 @@ public partial class AboutWindow
         ShowNewState(words.Text, step is UpdateStep.Stopped or UpdateStep.FailedCheck or UpdateStep.NoSpace or UpdateStep.NotStarted ? SummaryLevel.Problem : null);
     }
 
-    /// <summary>After an update that came to nothing: the check says why there is none now, and the button says what there is.</summary>
+    /// <summary>After an update that came to nothing.</summary>
     private void SayWhatBecameOfIt(UpdateStep step)
     {
         if (step == UpdateStep.None) { _ = CheckNewAsync(); }
@@ -173,8 +170,8 @@ public partial class AboutWindow
     }
 
     /// <summary>
-    /// Not when the person moved the keyboard while it asked, which can take ten seconds: then false. Where About scrolls, Windows itself
-    /// moves it from the pressed button to the scrolling area: that is not the person's doing.
+    /// False when the person moved the keyboard while it asked, which can take ten seconds. Where About scrolls, Windows itself moves it
+    /// from the pressed button to the scrolling area: that is not the person's doing.
     /// </summary>
     private bool FocusUnlessMoved(Button to)
     {
@@ -192,9 +189,7 @@ public partial class AboutWindow
         LiveRegion.Say(ANewState, sentence, always: true);
     }
 
-    /// <summary>
-    /// Starts the update, whose steps are then said under the button. A copy that cannot update itself opens the download page.
-    /// </summary>
+    /// <summary>A copy that cannot update itself opens the download page.</summary>
     private void OnGetNew(object sender, RoutedEventArgs e)
     {
         if (OnlyThePage) { OpenDownloadPage(); return; }

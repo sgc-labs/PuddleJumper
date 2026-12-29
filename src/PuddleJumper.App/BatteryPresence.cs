@@ -6,37 +6,28 @@ using System.Runtime.InteropServices;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Whether Windows reports a battery, so "Pause on battery" is shown only where it can matter. Hiding the choice leaves the saved setting
-/// as it is, so a drive moved to a laptop still pauses on battery. A UPS reported as a battery counts, and pausing on it is right. In
-/// <c>GetSystemPowerStatus</c>'s <c>BatteryFlag</c>, 128 is "no system battery" and 255 is "unknown".
+/// "Pause on battery" is shown only where Windows reports a battery. Hiding it leaves the saved setting as it is, so a drive moved to a
+/// laptop still pauses. A UPS reported as a battery counts, and pausing on it is right.
 /// </summary>
 internal static class BatteryPresence
 {
-    /// <summary>The <c>BatteryFlag</c> bit for "no system battery".</summary>
+    /// <summary>A bit of <c>GetSystemPowerStatus</c>'s <c>BatteryFlag</c>.</summary>
     internal const byte NoSystemBattery = 128;
 
-    /// <summary>The <c>BatteryFlag</c> value for "status unknown".</summary>
+    /// <summary>The whole value of <c>BatteryFlag</c> when Windows does not know.</summary>
     internal const byte StatusUnknown = 255;
 
-    /// <summary>
-    /// Hidden only when the "no system battery" bit is set. Shown if the call failed or the flag is 255 (unknown), which also has that bit
-    /// set.
-    /// </summary>
+    /// <summary>The unknown value has the "no system battery" bit set too, and is shown.</summary>
     internal static bool IsShown(bool callWorked, byte batteryFlag) =>
         !callWorked || batteryFlag == StatusUnknown || (batteryFlag & NoSystemBattery) == 0;
 
-    /// <summary>
-    /// For the tests: what answers instead of Windows (they must not depend on the PC they run on); null in the running app.
-    /// </summary>
+    /// <summary>Null in the app. A test must not depend on the PC it runs on.</summary>
     internal static Func<bool>? Reader { get; set; }
 
-    /// <summary>Whether Windows reports a battery, or could not say (true then); read each time, since a PC can gain or lose one.</summary>
+    /// <summary>True when Windows could not say. Read each time, since a PC can gain or lose a battery.</summary>
     internal static bool Reported() => Reader is { } fake ? fake() : Read(AskWindows);
 
-    /// <summary>
-    /// Whether the choice is shown, using <paramref name="ask"/> (<see cref="AskWindows"/> in the app). A native-call error counts as
-    /// "could not say", so the choice is shown.
-    /// </summary>
+    /// <summary>True when the call itself fails.</summary>
     internal static bool Read(Func<(bool Worked, byte BatteryFlag)> ask)
     {
         ArgumentNullException.ThrowIfNull(ask);
@@ -51,15 +42,13 @@ internal static class BatteryPresence
         }
     }
 
-    /// <summary>Windows' answer: whether <c>GetSystemPowerStatus</c> worked, and the <c>BatteryFlag</c> it filled in.</summary>
     internal static (bool Worked, byte BatteryFlag) AskWindows()
     {
         bool worked = NativeMethods.GetSystemPowerStatus(out SystemPowerStatus status);
         return (worked, status.BatteryFlag);
     }
 
-    /// <summary>For the tests: answers as if Windows said there is (or is not) a battery, until the result is disposed.</summary>
-    /// <param name="present">What to answer.</param>
+    /// <summary>For the tests: Windows' answer until the result is disposed.</summary>
     internal static IDisposable Force(bool present)
     {
         Func<bool>? before = Reader;

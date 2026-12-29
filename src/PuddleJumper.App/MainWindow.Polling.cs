@@ -16,7 +16,7 @@ namespace PuddleJumper.App;
 
 public partial class MainWindow
 {
-    /// <summary>Asks Windows whether the proxy's service exists.</summary>
+    /// <summary>Whether the proxy's service exists.</summary>
     internal Func<CancellationToken, Task<ControlResult>> Probe { get; set; } = cancel =>
     {
         if (TestProbe is { } fake) { return fake(cancel); }
@@ -24,7 +24,9 @@ public partial class MainWindow
         return SnowflakeServiceControl.ProbeAsync(cancel: cancel);
     };
 
-    /// <summary>Test start-up sets these to a PC with no sharing set up, so no test depends on the PC it runs on.</summary>
+    /// <summary>
+    /// Null in the app. Test start-up sets these to a PC with no sharing set up, so no test depends on the PC it runs on.
+    /// </summary>
     internal static Func<CancellationToken, Task<ControlResult>>? TestProbe { get; set; }
 
     /// <summary>What more there is to know about the service in the state <see cref="Probe"/> found.</summary>
@@ -57,7 +59,7 @@ public partial class MainWindow
         _timer.Start();
         if (_wasWatching && _status.Current is { } now)
         {
-            // Show what is known now, not what was shown when it went. No lock-in, since that change was not seen.
+            // Show what is known now, not what was shown when it went. No lock-in: that change was not seen.
             _wasWatching = false;
             _shown = null;
             ApplyView(now);
@@ -66,25 +68,21 @@ public partial class MainWindow
         _ = CheckSharingAsync();   // an update brings a newer sharing program with it
     }
 
-    /// <summary>
-    /// With the ellipsis the design gives a button that asks a question first. Its name for a screen reader stays without.
-    /// </summary>
+    /// <summary>For a button that asks a question first. Its name for a screen reader stays without the ellipsis.</summary>
     internal static string AsksFirst(string words) => words + ProgressLine.Ellipsis;
 
     private Task? _sharingCheck;
 
     private SharingProgramPresence _presenceAtLook = SharingProgramPresence.Unknown;
 
-    /// <summary>
-    /// Whether sharing's folder and program are on disk. It does not read the program, so it is cheap enough for every poll.
-    /// </summary>
+    /// <summary>Whether sharing's folder and program are on disk. Cheap enough for every poll.</summary>
     internal Func<SharingProgramPresence> ProgramPresence { get; set; } = SharingProgramReader.Presence;
 
     /// <summary>Whether the sharing program in use is the one that comes with this version.</summary>
     internal Func<CancellationToken, Task<SharingProgramState>> ReadSharingProgram { get; set; } = SharingProgramReader.ReadAsync;
 
     /// <summary>
-    /// Joins a look already under way. What it finds decides what Start sharing has to do first (<see cref="ProxyStatus.NoteProgram"/>).
+    /// Joins a look already under way. What it finds decides what Start sharing does first (<see cref="ProxyStatus.NoteProgram"/>).
     /// </summary>
     internal Task CheckSharingAsync() => _sharingCheck is { IsCompleted: false } running ? running : _sharingCheck = LookAtSharingAsync();
 
@@ -110,9 +108,8 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Notes what Windows says about the service when the proxy gave no reading. Stopped or paused offers Start sharing at once; one that
-    /// is starting keeps the grace period. A delayed-start service reads as stopped until its delay ends, so the window asks again at every
-    /// poll meanwhile.
+    /// Notes what Windows says when the proxy gave no reading. A delayed-start service reads as stopped until its delay ends, so the window
+    /// asks again at every poll meanwhile.
     /// </summary>
     private async Task NoteWhatWindowsSays(ControlResult probed)
     {
@@ -127,7 +124,7 @@ public partial class MainWindow
             case ControlResult.NotRunning:
                 bool newlyStopped = !_status.IsStopped;
                 _status.NoteStopped(true, details.StartsSoon);
-                // Stopped may be a program that is gone. Looked at once a stop, and again when the folder or the program comes or goes.
+                // The program may be gone. Looked at once a stop, and again when the folder or the program comes or goes.
                 if (newlyStopped || ProgramPresenceChanged()) { await LookAgainAtSharingAsync(); }
                 break;
             case ControlResult.Done: _status.NoteStopped(false); break;

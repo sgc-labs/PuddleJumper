@@ -9,23 +9,17 @@ namespace PuddleJumper.App;
 /// <summary>What the start of the program does about administrator rights (<see cref="UnelevatedStart.Decide"/>).</summary>
 internal enum StartDecision
 {
-    /// <summary>Nothing to do: the program runs as the person, which is how it is meant to run.</summary>
+    /// <summary>The program runs as the person, or could not run any other way.</summary>
     CarryOn,
 
-    /// <summary>Start the program again as the person, through the desktop's own shell, and end this copy.</summary>
+    /// <summary>Start the program again as the person, and end this copy.</summary>
     Restart,
 
-    /// <summary>
-    /// Carry on, and say once that the program is running with administrator rights and could not start again without them
-    /// (<see cref="UnelevatedStart.StillElevatedNote"/>).
-    /// </summary>
+    /// <summary>Carry on, and show <see cref="UnelevatedStart.StillElevatedNote"/> once.</summary>
     SayStillElevated,
 }
 
-/// <summary>
-/// What the start of the program ended up doing (<see cref="UnelevatedStart.Resolve"/>), once the restart, if one was wanted, has been
-/// tried.
-/// </summary>
+/// <summary>What the start ended up doing, once a wanted restart has been tried.</summary>
 internal enum StartOutcome
 {
     CarryOn,
@@ -33,70 +27,54 @@ internal enum StartOutcome
     /// <summary>The program was started again as the person: this copy must end at once, before any window, tray icon or lock.</summary>
     Ended,
 
-    /// <summary>
-    /// The restart was wanted but could not be done: carry on, and say once how to start the program without administrator rights
-    /// (<see cref="UnelevatedStart.RestartFailedNote"/>).
-    /// </summary>
+    /// <summary>Carry on, and show <see cref="UnelevatedStart.RestartFailedNote"/> once.</summary>
     SayRestartFailed,
 
-    /// <summary>
-    /// Carry on, and say once that the program is running with administrator rights and could not start again without them
-    /// (<see cref="UnelevatedStart.StillElevatedNote"/>).
-    /// </summary>
+    /// <summary>Carry on, and show <see cref="UnelevatedStart.StillElevatedNote"/> once.</summary>
     SayStillElevated,
 }
 
-/// <summary>The token's elevation type and flag, which is all the decision needs.</summary>
+/// <summary>What the decision needs to know of the token.</summary>
 /// <param name="ElevationType">TokenElevationType: 1 default (no split token: UAC off, the built-in Administrator, or a standard account),
 /// 2 full (an administrator's elevated half), 3 limited.</param>
 /// <param name="Elevated">TokenIsElevated: whether the token has administrator rights now.</param>
 internal readonly record struct TokenFacts(int ElevationType, bool Elevated);
 
-/// <summary>Starts a program as the person, never with administrator rights (the one place a test must never reach for real).</summary>
+/// <summary>Starts a program as the person, never with administrator rights.</summary>
 internal interface IUnelevatedStarter
 {
-    /// <summary>Starts <paramref name="program"/> (a full path) with the account's own limited token.</summary>
-    /// <param name="arguments">The command line after the program's name, already quoted.</param>
-    /// <param name="workingDirectory">The folder the program starts in.</param>
+    /// <param name="program">A full path.</param>
+    /// <param name="arguments">Already quoted.</param>
     /// <returns>True when Windows was asked to start it and did not refuse.</returns>
     bool TryStart(string program, string arguments, string workingDirectory);
 }
 
 /// <summary>
-/// The helper (<c>PuddleJumper.Elevated</c>) is the only part meant to have administrator rights, but the app can be started from an
-/// elevated prompt or by a tool that runs elevated. So, first thing at start (before the one-copy lock and any window), a program whose
-/// token is a full administrator token starts itself again through the desktop's shell, which gives the person's own token, and ends. When
-/// that cannot be done it carries on and says so once: <see cref="RestartFailedNote"/> when the restart failed, and
-/// <see cref="StillElevatedNote"/> when a copy that was already started again is still elevated.
-/// <para>A token with no limited half (elevation type 1: UAC off, or the built-in Administrator) carries on and says nothing: there is no
-/// normal-rights half of that account to start again with, and the app never moves itself to another account. That includes a copy someone
-/// starts as the built-in Administrator while another account is signed in.</para>
+/// Only the helper (<c>PuddleJumper.Elevated</c>) is meant to have administrator rights. An app started from an elevated prompt or tool
+/// starts itself again through the desktop's shell, as the person, before the one-copy lock and any window. When that cannot be done it
+/// carries on and says so once.
+/// <para>With no limited half of the token (elevation type 1) it carries on and says nothing: the account has no normal rights to start
+/// again with, and the app never moves itself to another account.</para>
 /// </summary>
 internal static class UnelevatedStart
 {
-    /// <summary>
-    /// The argument the restarted copy is given. A copy that has it and is still elevated (Explorer itself is elevated) does not restart
-    /// again.
-    /// </summary>
+    /// <summary>Given to the restarted copy. One that is still elevated (Explorer itself is) does not restart again.</summary>
     internal const string RestartedMarker = "--restarted-unelevated";
 
     /// <summary>
-    /// Shown once when the restart was wanted but failed: no desktop to ask, the shell refused or failed, or there was no full path to this
-    /// program. The Start menu belongs to the desktop, so a copy opened from it gets the person's own rights.
+    /// Shown once when the restart was wanted but failed. The Start menu belongs to the desktop, so a copy opened from it gets the person's
+    /// own rights.
     /// </summary>
     internal const string RestartFailedNote = "Puddle Jumper has administrator rights. Close it from the tray, then open it from the Start menu.";
 
     /// <summary>
-    /// Told once when a restarted copy is still elevated (the desktop itself is elevated), or the elevation type is not 1 or 2. It gives no
-    /// advice: opening from the Start menu would give the same rights again.
+    /// Shown once when a restarted copy is still elevated, or the elevation type is neither 1 nor 2. It gives no advice: opening from the
+    /// Start menu could give the same rights again.
     /// </summary>
     internal const string StillElevatedNote = "Puddle Jumper has administrator rights and could not start again without them.";
 
     private const int TypeDefault = 1, TypeFull = 2;
 
-    /// <summary>
-    /// The rule alone, on the token's elevation type and flag and whether <see cref="RestartedMarker"/> is among the arguments.
-    /// </summary>
     internal static StartDecision Decide(int elevationType, bool elevated, bool markerPresent)
     {
         if (!elevated) { return StartDecision.CarryOn; }
@@ -108,7 +86,7 @@ internal static class UnelevatedStart
         return StartDecision.SayStillElevated;
     }
 
-    /// <summary>The note the person is told once for <paramref name="outcome"/>, or null when there is nothing to say.</summary>
+    /// <summary>Null when there is nothing to say.</summary>
     internal static string? NoteFor(StartOutcome outcome) => outcome switch
     {
         StartOutcome.SayRestartFailed => RestartFailedNote,
@@ -116,16 +94,13 @@ internal static class UnelevatedStart
         _ => null,
     };
 
-    /// <summary>True when <paramref name="args"/> carry <see cref="RestartedMarker"/>.</summary>
     internal static bool HasMarker(IEnumerable<string> args)
     {
         ArgumentNullException.ThrowIfNull(args);
         return args.Contains(RestartedMarker, StringComparer.OrdinalIgnoreCase);
     }
 
-    /// <summary>
-    /// Decides, and on a restart starts the program again through <paramref name="starter"/> with the same arguments plus the marker.
-    /// </summary>
+    /// <summary>Decides, and tries the restart when one is wanted.</summary>
     /// <param name="token">Null when Windows would not say; the program then carries on.</param>
     /// <param name="program">This program's full path; empty means no restart is possible.</param>
     internal static StartOutcome Resolve(IReadOnlyList<string> args, TokenFacts? token, IUnelevatedStarter starter, string program)
@@ -143,8 +118,7 @@ internal static class UnelevatedStart
                     try { started = starter.TryStart(program, CommandLine([.. args, RestartedMarker]), folder); }
                     catch (Exception e) when (e is not OutOfMemoryException)
                     {
-                        // No shell, or the shell refused: COM errors and late-binding exceptions alike. Nothing may escape, because this
-                        // runs before anything can report an unexpected error.
+                        // No shell, or it refused. Nothing may escape: this runs before anything can report an unexpected error.
                         started = false;
                     }
                 }
@@ -156,9 +130,7 @@ internal static class UnelevatedStart
         }
     }
 
-    /// <summary>
-    /// The arguments as one command line after the program's name, each quoted the way Windows' command line parsing reads them back.
-    /// </summary>
+    /// <summary>Each argument quoted the way Windows' command line parsing reads it back.</summary>
     internal static string CommandLine(IEnumerable<string> args)
     {
         ArgumentNullException.ThrowIfNull(args);
@@ -180,23 +152,17 @@ internal static class UnelevatedStart
         return quoted.Append('\\', backslashes * 2).Append('"').ToString();
     }
 
-    /// <summary>
-    /// The token of this process, or null when Windows would not say (never throws): the family's one reader, sgc-shared's
-    /// <c>ProcessToken</c>.
-    /// </summary>
+    /// <summary>Null when Windows would not say.</summary>
     internal static TokenFacts? ReadToken() =>
         ProcessToken.OfThisProcess() is { } token ? new TokenFacts(token.ElevationType, token.Elevated) : null;
 }
 
 /// <summary>
-/// Asks the desktop's Explorer to start the program (sgc-shared's <c>UnelevatedShell.ThroughDesktop</c>), so it gets the person's
-/// unelevated token. A start handed over but not answered within <c>UnelevatedShell.Wait</c> counts as started, so this copy ends: staying
-/// could leave a second, elevated copy that the one-copy lock may not keep out. If the new copy never opens, the person opens it from the
-/// Start menu.
+/// Asks the desktop's Explorer to start the program, so it gets the person's own token. A start that was not answered in time counts as
+/// started: staying could leave a second, elevated copy that the one-copy lock may not keep out.
 /// </summary>
 internal sealed class DesktopShellStarter : IUnelevatedStarter
 {
-    /// <inheritdoc />
     public bool TryStart(string program, string arguments, string workingDirectory) =>
         UnelevatedShell.ThroughDesktop(program, arguments, workingDirectory).Outcome is ShellStartOutcome.Started or ShellStartOutcome.TimedOut;
 }

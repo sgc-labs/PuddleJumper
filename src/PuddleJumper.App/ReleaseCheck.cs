@@ -8,14 +8,14 @@ using Sgc.Core;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Where Puddle Jumper's releases are, which version this copy is, and whether it may update itself (<see cref="AppUpdate"/>). A copy that
-/// may not says a newer version is out and opens the download page (<see cref="RefusalFixes.DownloadPage"/>).
+/// Which version this copy is, and whether it may update itself (<see cref="AppUpdate"/>). A copy that may not opens the download page
+/// (<see cref="RefusalFixes.DownloadPage"/>).
 /// </summary>
 internal static class ReleaseCheck
 {
     internal static ReleaseSource Source { get; } = new("sgc-labs", "PuddleJumper", "puddle-jumper-v", "PuddleJumperSetup-", "PuddleJumper", "Puddle Jumper");
 
-    /// <summary>Null for a build of its own, whose version is not of a release's shape: nothing is ever newer then.</summary>
+    /// <summary>Null for a build of its own, whose version has not a release's shape: nothing is ever newer then.</summary>
     internal static ReleaseVersion? Running { get; } = ReleaseVersion.TryParse(AboutWindow.VersionOf(typeof(ReleaseCheck).Assembly), out ReleaseVersion? v) ? v : null;
 
     internal static Func<AppUpdate>? TestUpdate { get; set; }
@@ -34,8 +34,8 @@ internal static class ReleaseCheck
 }
 
 /// <summary>
-/// Settings' "Check for new versions", on unless the person turns it off. Off is stored as
-/// HKEY_CURRENT_USER\Software\SGC Labs\Puddle Jumper, CheckForNewVersions = 0, which needs no permission; on deletes the value.
+/// Settings' "Check for new versions", on unless the person turns it off. Off is stored as HKEY_CURRENT_USER\Software\SGC Labs\Puddle
+/// Jumper, CheckForNewVersions = 0; on deletes the value.
 /// </summary>
 internal static class ReleaseChoice
 {
@@ -51,7 +51,6 @@ internal static class ReleaseChoice
     /// </summary>
     internal const string OnArgument = "--check-for-new-versions=on", OffArgument = "--check-for-new-versions=off";
 
-    /// <summary>The choice <paramref name="args"/> ask to be saved, or null.</summary>
     internal static bool? Asked(IReadOnlyList<string> args)
     {
         ArgumentNullException.ThrowIfNull(args);
@@ -133,7 +132,7 @@ internal static class ReleaseChoice
     }
 }
 
-/// <summary>What the windows and the tray say about versions, shared by all of them. Use on the window's thread only.</summary>
+/// <summary>What the windows and the tray say about versions. Use on the window's thread only.</summary>
 internal sealed class ReleaseNews : IDisposable
 {
     private ReleaseVersion? _announced;
@@ -152,15 +151,13 @@ internal sealed class ReleaseNews : IDisposable
         Update.Changed += OnUpdateChanged;
     }
 
-    /// <summary>The one update of this run.</summary>
     internal AppUpdate Update { get; }
 
     /// <summary>Raised once for each newer version found, and when a downloaded one waits for the person's Install.</summary>
     internal event EventHandler? Found;
 
     /// <summary>
-    /// This copy's version when this start is the first after an update to it (<see cref="VersionSeen.Decide"/>), else null. Set once,
-    /// before any window is made.
+    /// Set when this start is the first after an update (<see cref="VersionSeen.Decide"/>), once, before any window is made.
     /// </summary>
     internal ReleaseVersion? Updated { get; set; }
 
@@ -172,9 +169,7 @@ internal sealed class ReleaseNews : IDisposable
     /// <summary>For as long as the app runs.</summary>
     internal void PutAwayUpdatedNote() => _updatedPutAway = true;
 
-    /// <summary>
-    /// The note was on screen: this version is remembered, so the next start does not show it again. It stays until it is put away.
-    /// </summary>
+    /// <summary>The note was on screen: the next start does not show it again. It stays until it is put away.</summary>
     internal bool UpdatedNoteSeen()
     {
         if (Updated is not { } updated || _updatedSeen) { return false; }
@@ -244,9 +239,8 @@ internal static class UpdateLeftovers
 }
 
 /// <summary>
-/// Checks for a new version at random times, so installed copies do not all ask at once and one PC's checks do not fall at the same hour:
-/// first 5 minutes to 6 hours after each start, then every 20 to 28 hours. The person's choice is read before each check. A failed check is
-/// silent.
+/// Checks for a new version at random times, so installed copies do not all ask at once. The person's choice is read before each check. A
+/// failed check is silent.
 /// </summary>
 internal sealed class ReleaseWatch : IDisposable
 {

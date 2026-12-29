@@ -7,28 +7,21 @@ using Sgc.Core;
 
 namespace PuddleJumper.App;
 
-/// <summary>
-/// The "Open Puddle Jumper when I sign in to Windows" setting: a per-user Run entry, which needs no admin rights. Only the installed copy
-/// offers it.
-/// </summary>
+/// <summary>"Open Puddle Jumper when I sign in to Windows": a Run entry of the person's own. Only the installed copy offers it.</summary>
 internal static class SignInStart
 {
     /// <summary>
-    /// Registry value under <see cref="ReleaseChoice.KeyPath"/> holding the last choice: 1 on, 0 off, absent until chosen. The Run entry
-    /// alone cannot tell "never chosen" from "turned off". Setup reads this to show the choice.
+    /// The last choice, under <see cref="ReleaseChoice.KeyPath"/>: 1 on, 0 off, absent until chosen. The Run entry alone cannot tell "never
+    /// chosen" from "turned off". Setup reads this too.
     /// </summary>
     internal const string ValueName = SnowflakeOperations.StartAtSignInName;
 
     /// <summary>
-    /// Arguments that make the program save the choice and exit without showing a window. First-install setup passes one of them, running
-    /// as the user (sgc-shared's <c>SetupChoice</c>).
+    /// Save the choice and exit without a window. The setup starts the program with one of these as the person (sgc-shared's
+    /// <c>SetupChoice</c>).
     /// </summary>
     internal const string OnArgument = "--start-at-sign-in=on", OffArgument = "--start-at-sign-in=off";
 
-    /// <summary>
-    /// The choice <paramref name="args"/> ask to be saved (<see cref="OnArgument"/>, <see cref="OffArgument"/>), or null when they ask for
-    /// none.
-    /// </summary>
     internal static bool? Asked(IReadOnlyList<string> args)
     {
         ArgumentNullException.ThrowIfNull(args);
@@ -36,18 +29,15 @@ internal static class SignInStart
         return args.Contains(OnArgument, StringComparer.Ordinal) ? true : null;
     }
 
-    /// <summary>Test replacement for <see cref="Read"/>; null in the app.</summary>
     internal static Func<bool?>? TestRead { get; set; }
 
-    /// <summary>Test replacement for <see cref="Write"/>; null in the app.</summary>
     internal static Action<bool>? TestWrite { get; set; }
 
     private static StartWithWindows Entry => new(SnowflakeOperations.StartEntryName);
 
-    /// <summary>Whether this copy may offer the choice: only the installed one.</summary>
     internal static bool Owns() => SignInEntry.Owns(Environment.ProcessPath, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
 
-    /// <summary>Whether Puddle Jumper starts when the person signs in; null when this copy does not offer the choice.</summary>
+    /// <summary>Null when this copy does not offer the choice.</summary>
     internal static bool? Read()
     {
         if (TestRead is { } fake) { return fake(); }
@@ -58,9 +48,8 @@ internal static class SignInStart
     }
 
     /// <summary>
-    /// Turns it on once this account has started sharing for the first time, so the tray icon shows sharing status after a restart. Leaves
-    /// it alone if this copy does not offer the choice, it is already on, or the user turned it off (in setup, Settings or Windows' Startup
-    /// apps). If Windows refuses the write it stays off; sharing starts either way.
+    /// Turns it on once this account has started sharing for the first time, so the tray icon is there after a restart; never when the
+    /// person turned it off (in setup, Settings or Windows' Startup apps). If Windows refuses, it stays off.
     /// </summary>
     /// <returns>True when it was turned on here.</returns>
     internal static bool TurnOnAfterFirstStart() => !Refused() && TurnOnAfterFirstStart(Read, Write);
@@ -73,8 +62,7 @@ internal static class SignInStart
     }
 
     /// <summary>
-    /// Whether Windows' Startup apps switch is off for Puddle Jumper: the first byte of its value is odd (as sgc-shared's
-    /// <see cref="StartWithWindows"/> reads it).
+    /// Windows' Startup apps switch is off when the first byte of its value is odd, as <see cref="StartWithWindows"/> reads it.
     /// </summary>
     private static bool SwitchedOffInWindows(RegistryKey user)
     {
@@ -83,7 +71,7 @@ internal static class SignInStart
     }
 
     /// <summary>
-    /// Whether the user turned it off, here or in Windows' Startup apps. An unreadable choice counts as off, so nothing gets turned on.
+    /// Whether the person turned it off, here or in Windows. An unreadable choice counts as off, so nothing gets turned on.
     /// </summary>
     internal static bool Refused(RegistryKey user)
     {
@@ -99,16 +87,14 @@ internal static class SignInStart
         }
     }
 
-    /// <summary>At each start the entry is written for where the program is now, by the installed copy where it may.</summary>
+    /// <summary>The program may have moved since the entry was written.</summary>
     internal static void Refresh(bool owns, Action refresh)
     {
         ArgumentNullException.ThrowIfNull(refresh);
         if (owns && PersonalWrites.Allowed) { refresh(); }
     }
 
-    /// <summary>The logic of <see cref="TurnOnAfterFirstStart()"/> with injectable read and write, for tests.</summary>
-    /// <param name="read">Whether it is on; null when this copy does not offer the choice.</param>
-    /// <param name="write">Turns it on or off.</param>
+    /// <param name="read">Null when this copy does not offer the choice.</param>
     internal static bool TurnOnAfterFirstStart(Func<bool?> read, Action<bool> write)
     {
         if (!PersonalWrites.Allowed || read() is not false) { return false; }
@@ -120,7 +106,7 @@ internal static class SignInStart
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return false; }
     }
 
-    /// <summary>Turns it on or off, and keeps that as the person's choice. Throws what the registry throws when Windows refuses.</summary>
+    /// <summary>Keeps it as the person's choice too. Throws what the registry throws when Windows refuses.</summary>
     internal static void Write(bool on)
     {
         if (TestWrite is { } fake) { fake(on); return; }
@@ -131,12 +117,8 @@ internal static class SignInStart
         static void Set(bool on) => Entry.Set(on, Environment.ProcessPath ?? string.Empty);
     }
 
-    /// <summary>The rule of <see cref="Write(bool)"/>, on the key given and with what writes the Run entry (for the tests).</summary>
-    /// <param name="user">The person's own part of the registry.</param>
-    /// <param name="on">The choice.</param>
-    /// <param name="entry">Turns the Run entry on or off.</param>
-    /// <param name="was">Whether it was on: it is turned back on or off when the choice cannot be kept. An off chosen in Windows' Startup
-    /// apps comes back as no entry.</param>
+    /// <param name="was">The entry goes back to this when the choice cannot be kept. An off chosen in Windows' Startup apps comes back as
+    /// no entry.</param>
     internal static void Write(RegistryKey user, bool on, Action<bool> entry, bool was)
     {
         ArgumentNullException.ThrowIfNull(user);

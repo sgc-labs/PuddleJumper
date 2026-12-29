@@ -10,16 +10,16 @@ using Sgc.Shell.Design;
 
 namespace PuddleJumper.App;
 
-/// <summary>What there is to say about connections besides the state.</summary>
-/// <param name="Figures">Today's figure and the month's, or null while there are none.</param>
-/// <param name="Countries">The sentence on where connections came from, or empty.</param>
+/// <summary>What the Connections window shows. Null or empty hides that part.</summary>
+/// <param name="Figures">Today's and the month's.</param>
+/// <param name="Countries">The sentence on where connections came from.</param>
 /// <param name="Past">The finished months, newest first.</param>
-/// <param name="Checked">When it was looked at, to the minute, or empty where this account sees no numbers of now.</param>
-/// <param name="Days">Each day's count, today last, or null where there is no chart to show.</param>
-/// <param name="Nothing">What the window says while there is nothing to show.</param>
+/// <param name="Checked">When it was looked at, to the minute, or <see cref="Hourly"/>.</param>
+/// <param name="Days">Each day's count, today last.</param>
+/// <param name="Nothing">Said while there is nothing to show.</param>
 internal sealed record ConnectionNumbers(IReadOnlyList<SnowflakeSummary.Figure>? Figures, string Countries, IReadOnlyList<PastMonth> Past, string Checked, IReadOnlyList<DayCount>? Days, string Nothing)
 {
-    /// <summary>What the figures count, to a screen reader; the hourly numbers leave out the connections that are open.</summary>
+    /// <summary>For a screen reader; the hourly numbers leave out the connections that are open.</summary>
     internal string Counts => (Checked == Hourly ? "Finished connections." : "Open and finished connections.") + " Data sent and received.";
 
     /// <summary>Said when sharing did not answer, or was never started.</summary>
@@ -48,8 +48,8 @@ internal sealed record ConnectionNumbers(IReadOnlyList<SnowflakeSummary.Figure>?
     }
 
     /// <summary>
-    /// The finished days and today, which counts who is connected now. Null when nothing was counted on any of them and there are other
-    /// numbers on show: the chart would say "Nothing counted yet." beside them.
+    /// Today counts who is connected now. Null when nothing was counted on any day and there are other numbers on show: the chart would say
+    /// "Nothing counted yet." beside them.
     /// </summary>
     private static List<DayCount>? DaysOf(SnowflakeReading reading, DateTime today)
     {
@@ -60,7 +60,7 @@ internal sealed record ConnectionNumbers(IReadOnlyList<SnowflakeSummary.Figure>?
     }
 }
 
-/// <summary>The totals, where connections came from, and the past months. It is told of each look the main window makes.</summary>
+/// <summary>The totals, where connections came from, and the past months. The main window tells it of each look.</summary>
 public partial class ConnectionsWindow : Window
 {
     public ConnectionsWindow()
@@ -87,7 +87,7 @@ public partial class ConnectionsWindow : Window
         AChecked.Text = numbers.Checked;
     }
 
-    /// <summary>Nothing while there are no figures: the numbers of a proxy that did not answer would be a guess.</summary>
+    /// <summary>No figures when the proxy did not answer: its numbers would be a guess.</summary>
     private void ShowFigures(IReadOnlyList<SnowflakeSummary.Figure>? figures)
     {
         AFigures.Visibility = figures is null ? Visibility.Collapsed : Visibility.Visible;
@@ -109,9 +109,7 @@ public partial class ConnectionsWindow : Window
         ADays.Show(days, days[days.Count - 1].Day);
     }
 
-    /// <summary>
-    /// The months on show. Their rows are made again only for other months, so a person reading them is not disturbed by each look.
-    /// </summary>
+    /// <summary>The rows are made again only for other months, so a person reading them is not disturbed by each look.</summary>
     private IReadOnlyList<PastMonth> _past = [];
 
     private void ShowPast(IReadOnlyList<PastMonth> months)
@@ -147,7 +145,7 @@ public partial class ConnectionsWindow : Window
         APastState.BringIntoView();
     }
 
-    /// <summary>False when Windows would not: another program has the clipboard open.</summary>
+    /// <summary>False when another program has the clipboard open.</summary>
     internal Func<string, bool> CopyToClipboard { get; set; } = text =>
     {
         if (TestCopyToClipboard is { } fake) { return fake(text); }
@@ -156,6 +154,6 @@ public partial class ConnectionsWindow : Window
         catch (System.Runtime.InteropServices.ExternalException) { return false; }
     };
 
-    /// <summary>For every window a test makes, unless it sets its own; null in the app.</summary>
+    /// <summary>Null in the app. For every window a test makes, unless it sets its own.</summary>
     internal static Func<string, bool>? TestCopyToClipboard { get; set; }
 }

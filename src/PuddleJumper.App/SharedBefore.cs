@@ -8,7 +8,7 @@ namespace PuddleJumper.App;
 
 /// <summary>
 /// Whether this Windows account has started sharing before (<see cref="ProxyStatus.HasStarted"/>), or only stopped it
-/// (<see cref="ProxyStatus.HasShared"/> is either), kept with the person's other choices. A removal of the app takes it away with them
+/// (<see cref="ProxyStatus.HasShared"/> is either). A removal of the app takes this away
 /// (<see cref="SnowflakeOperations.UninstallRemoval"/>).
 /// </summary>
 internal static class SharedBefore
@@ -17,16 +17,16 @@ internal static class SharedBefore
 
     private static int _known;   // once known it stays known while the app runs: it is asked with every look at sharing
 
-    /// <summary>Whether it has started or stopped sharing. When it cannot be read, no: what sharing means is then said again.</summary>
+    /// <summary>Whether it has started or stopped sharing. No when it cannot be read: what sharing means is then said again.</summary>
     internal static bool Read() => Known() != 0;
 
-    /// <summary>Whether it has started sharing. When it cannot be read, no: the question about Tor is then asked again.</summary>
+    /// <summary>No when it cannot be read: the question about Tor is then asked again.</summary>
     internal static bool ReadStarted() => Known() == Started;
 
-    /// <summary>Remembers that it has started sharing. When Windows refuses, it holds until the app closes.</summary>
+    /// <summary>When Windows refuses, it holds until the app closes.</summary>
     internal static void RememberStarted() => Remember(Started);
 
-    /// <summary>Remembers that it has stopped sharing, unless it is known to have started it.</summary>
+    /// <summary>Does nothing when the account is known to have started sharing.</summary>
     internal static void RememberStopped()
     {
         if (!Read()) { Remember(OnlyStopped); }
@@ -41,7 +41,7 @@ internal static class SharedBefore
         _known = what;
     }
 
-    /// <summary>What the key given remembers: 1 for started, 2 for only stopped, 0 for neither or anything else.</summary>
+    /// <summary>0 for neither, or for anything else that stands there.</summary>
     internal static int Read(RegistryKey user)
     {
         ArgumentNullException.ThrowIfNull(user);
@@ -53,7 +53,6 @@ internal static class SharedBefore
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return 0; }
     }
 
-    /// <summary>Writes it in the key given, where this copy may.</summary>
     internal static void Remember(RegistryKey user, int what)
     {
         ArgumentNullException.ThrowIfNull(user);

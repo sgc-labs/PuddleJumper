@@ -8,24 +8,24 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// The person's two choices about the app's own windows, in Settings' "Window" section: the theme, and whether they stay in front. Kept for
-/// the person, so saving needs no permission. A choice put back to what a new PC has leaves no value behind.
+/// The theme, and whether the windows stay in front: Settings' "Window" section. Kept for the person, so saving needs no permission. A
+/// choice put back to what a new PC has leaves no value behind.
 /// </summary>
 internal static class WindowChoice
 {
-    /// <summary>The value that holds the theme, by <see cref="ThemeChoice"/>'s numbers.</summary>
+    /// <summary>Holds a <see cref="ThemeChoice"/> by its number.</summary>
     internal const string ThemeName = SnowflakeOperations.ThemeName;
 
-    /// <summary>The value that, at 1, keeps the windows in front.</summary>
+    /// <summary>At 1 the windows stay in front.</summary>
     internal const string OnTopName = SnowflakeOperations.KeepOnTopName;
 
-    /// <summary>Test replacement for reading both choices; null in the app.</summary>
+    /// <summary>Null in the app.</summary>
     internal static Func<(ThemeChoice Theme, bool OnTop)>? TestRead { get; set; }
 
-    /// <summary>Test replacement for writing a value; null in the app.</summary>
+    /// <summary>Null in the app.</summary>
     internal static Action<string, int>? TestWrite { get; set; }
 
-    /// <summary>Puts both choices to work, as the app starts and before its first window is made.</summary>
+    /// <summary>As the app starts, before its first window is made.</summary>
     internal static void Apply()
     {
         (ThemeChoice theme, bool onTop) = Read();
@@ -33,7 +33,7 @@ internal static class WindowChoice
         AppLook.KeepOnTop(onTop);
     }
 
-    /// <summary>Both choices as kept; what a new PC has where one was never made or cannot be read.</summary>
+    /// <summary>What a new PC has, where a choice was never made or cannot be read.</summary>
     internal static (ThemeChoice Theme, bool OnTop) Read()
     {
         if (TestRead is { } fake) { return fake(); }
@@ -41,7 +41,6 @@ internal static class WindowChoice
         return Read(Registry.CurrentUser);
     }
 
-    /// <summary>The rule of <see cref="Read()"/>, on the key given (for the tests).</summary>
     internal static (ThemeChoice Theme, bool OnTop) Read(RegistryKey user)
     {
         ArgumentNullException.ThrowIfNull(user);
@@ -58,8 +57,7 @@ internal static class WindowChoice
     }
 
     /// <summary>
-    /// Keeps the theme and puts it to work in every open window. Throws what the registry throws when Windows refuses, and then nothing
-    /// changes on screen.
+    /// Changes every open window at once. Throws what the registry throws when Windows refuses, and then nothing changes on screen.
     /// </summary>
     internal static void WriteTheme(ThemeChoice theme)
     {
@@ -67,7 +65,7 @@ internal static class WindowChoice
         AppLook.UseTheme(theme);
     }
 
-    /// <summary>Keeps whether the windows stay in front, and does it at once. Throws as <see cref="WriteTheme"/> does.</summary>
+    /// <summary>Throws as <see cref="WriteTheme"/> does.</summary>
     internal static void WriteOnTop(bool on)
     {
         Write(OnTopName, on ? 1 : 0);
@@ -81,7 +79,7 @@ internal static class WindowChoice
         Write(Registry.CurrentUser, name, value);
     }
 
-    /// <summary>The rule of the two writes, on the key given (for the tests). A 0 takes the value away.</summary>
+    /// <summary>A 0 takes the value away.</summary>
     internal static void Write(RegistryKey user, string name, int value)
     {
         ArgumentNullException.ThrowIfNull(user);

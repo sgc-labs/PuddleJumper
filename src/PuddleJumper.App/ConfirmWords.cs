@@ -6,38 +6,29 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Puddle Jumper's confirmations, in the shape set by docs\design\puddle-jumper-design.md section 11.6: a question, one line saying what
-/// happens, "Learn more" for the detail, and two buttons that say what they do. Anything a person must know before agreeing goes on the
-/// line.
+/// Puddle Jumper's questions (docs\design\puddle-jumper-design.md, 11.6). What a person must know before agreeing goes on the line, never
+/// under "Learn more".
 /// </summary>
 internal static class ConfirmWords
 {
-    /// <summary>
-    /// The "no" button's label while a person turns logs off and says they keep the logs: the save of everything else still goes ahead.
-    /// </summary>
+    /// <summary>For turning logs off while keeping the old ones: everything else is still saved.</summary>
     internal const string KeepWhatIsThere = "Keep what is there";
 
-    /// <summary>The "no" button of the button that deletes the logs: nothing is saved.</summary>
+    /// <summary>For the button that deletes the logs: nothing is saved.</summary>
     internal const string KeepThem = "Keep the logs";
 
-    /// <summary>The "no" button of the question for a lowered number of people.</summary>
     internal const string DoNotSave = "Do not save";
 
-    /// <summary>The button that closes Settings and leaves the changes unsaved.</summary>
     internal const string CloseUnsavedYes = "Close without saving";
 
-    /// <summary>The button that goes back to Settings with the changes still there.</summary>
     internal const string CloseUnsavedNo = "Go back";
 
-    /// <summary>The button that starts sharing while Tor is on this PC.</summary>
     internal const string TorYes = "Start sharing anyway";
 
-    /// <summary>The button that does not.</summary>
     internal const string TorNo = "Do not share";
 
-    /// <summary>Remove Puddle Jumper, sharing included, by its own setup program, which asks nothing more itself.</summary>
-    /// <param name="helping">Sharing is running, or the app could not tell (<c>MainWindow.HelpingNow</c>): only then does the line say that
-    /// anyone moves.</param>
+    /// <summary>The setup program that this starts asks nothing more itself.</summary>
+    /// <param name="helping">Sharing is running, or the app could not tell (<c>MainWindow.HelpingNow</c>).</param>
     internal static ConfirmCopy RemoveApp(bool helping = true) => new(
         "Remove Puddle Jumper from this PC?",
         "Sharing stops for good, and its settings, logs and totals are deleted." + (helping ? " Anyone using it is moved to another volunteer's computer." : string.Empty),
@@ -46,14 +37,9 @@ internal static class ConfirmWords
         AppUninstall.NoLabel,
         Removes: true, AsksForPermission: true);
 
-    /// <summary>
-    /// Asks before deleting the logs. The line says what goes, that it is for good, what is spared (the totals) and what else gets saved.
-    /// </summary>
-    /// <param name="keep">Label of the button that keeps the logs. When logs are being turned off, "Keep what is there" says the save still
-    /// goes ahead.</param>
-    /// <param name="savesOthers">True when the window's other changes are saved with the delete. The line says so, not Learn more.</param>
-    /// <param name="turnsOff">True when Save was pressed with logs turned off. That change is saved whichever button is pressed, and the
-    /// line says so.</param>
+    /// <param name="keep">The label of the button that keeps the logs: <see cref="KeepWhatIsThere"/> or <see cref="KeepThem"/>.</param>
+    /// <param name="savesOthers">The window's other changes are saved with the delete.</param>
+    /// <param name="turnsOff">Save was pressed with logs turned off: that change is saved whichever button is pressed.</param>
     internal static ConfirmCopy DeleteLogs(string keep, bool savesOthers = false, bool turnsOff = false) => new(
         "Delete the logs?",
         "They are deleted for good. Your totals are kept." + (savesOthers ? " Your other changes are saved too." : "") + (turnsOff ? " Turning logs off is saved either way." : ""),
@@ -63,7 +49,6 @@ internal static class ConfirmWords
         keep == KeepWhatIsThere ? "Keeps the logs. The rest is saved. " + ConfirmWindow.AsksForPermissionHelp : "Keeps the logs. Nothing is saved.",
         Removes: true, AsksForPermission: true);
 
-    /// <summary>Close Settings with unsaved changes. "No" goes back to the window with the changes kept.</summary>
     internal static ConfirmCopy CloseUnsaved { get; } = new(
         "Close without saving?",
         "Your changes will be lost.",
@@ -71,7 +56,6 @@ internal static class ConfirmWords
         CloseUnsavedYes,
         CloseUnsavedNo);
 
-    /// <summary>The app was replaced by an upgrade while it was open: the one thing to do is open the new version.</summary>
     internal static ConfirmCopy OpenNewVersion { get; } = new(
         "Open the new version?",
         "A newer Puddle Jumper is installed, so this one cannot make changes.",
@@ -80,10 +64,7 @@ internal static class ConfirmWords
         "Not now",
         GoesAheadIsMain: true);
 
-    /// <summary>
-    /// Add or update the list of countries. Sharing that is on stops for a moment; sharing that a person stopped is left stopped.
-    /// </summary>
-    /// <param name="action">The Settings button text, such as "Update the list of countries".</param>
+    /// <param name="action">The Settings button's text, such as "Update the list of countries".</param>
     internal static ConfirmCopy UpdateCountries(string action)
     {
         bool add = action.StartsWith("Add", StringComparison.Ordinal);
@@ -96,17 +77,12 @@ internal static class ConfirmWords
             GoesAheadIsMain: true, AsksForPermission: true);
     }
 
-    /// <summary>
-    /// Confirm lowering the number of people at once. <paramref name="warning"/> says what the change does and is shown whole as the line
-    /// (it is <c>SnowflakeSettingsForm.Warning</c>). <paramref name="no"/> is the text of the button that does not save.
-    /// </summary>
+    /// <param name="warning">Shown whole as the line (<c>SnowflakeSettingsForm.Warning</c>).</param>
     internal static ConfirmCopy SaveDisconnects(string warning, string no) => new("Lower how many people at once?", warning, string.Empty, "Save the change", no, GoesAheadIsMain: true, AsksForPermission: true);
 
-    /// <summary>
-    /// Confirm starting sharing while Tor is on this PC. The heading says what was found (<see cref="TorOnPc.Headline"/>), not a question.
-    /// The warning (<see cref="TorOnPc.Warning"/>) is the line, shown whole and never cut. <paramref name="asksForPermission"/> is true
-    /// when the yes goes straight to Windows' permission prompt (<see cref="ControlAction.PutRight"/>).
-    /// </summary>
+    /// <param name="warning">Shown whole, never cut (<see cref="TorOnPc.Warning"/>). The heading says what was found and is not a
+    /// question.</param>
+    /// <param name="asksForPermission">The yes goes straight to Windows' permission prompt (<see cref="ControlAction.PutRight"/>).</param>
     internal static ConfirmCopy TorOnThisPc(string warning, bool asksForPermission = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(warning);
