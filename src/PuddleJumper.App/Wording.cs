@@ -4,7 +4,7 @@ namespace PuddleJumper.App;
 
 /// <summary>
 /// A beginner's questions before sharing, answered in About under "Is it safe for me?" and word for word in the README. More:
-/// docs/csharp-design-notes.md, "Sources of the safety answers".
+/// docs/proxy-host-facts.md, "Sources of the safety answers".
 /// </summary>
 internal static class SafetyAnswers
 {

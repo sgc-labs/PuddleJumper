@@ -17,8 +17,7 @@ using Sgc.Setup;
 namespace PuddleJumper.Setup;
 
 /// <summary>
-/// Every word the setup window shows. Words the app also says must match the app's own (docs/csharp-design-notes.md, "Setup window
-/// wording").
+/// Every word the setup window shows. Words the app also says must match the app's own (PjSetupWordingTests).
 /// </summary>
 internal static class SetupWording
 {

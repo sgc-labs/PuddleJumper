@@ -153,3 +153,12 @@ The sentence is "They cannot reach your files." (#12). The app says it behind Le
 - The app's words for it are `SnowflakeSummary.AddressesMore`. That these addresses stand under `sgc-snowflake.exe` in Resource Monitor and in the firewall log is read from the code. It has not been seen in a live Resource Monitor or firewall log.
 - Where they come from, in the library: the people helped (`makePeerConnectionFromOffer`, `remoteIPFromSDP`, over UDP), the server that matches them (`pollOffer`, `sendAnswer`), the Snowflake server (`connectToRelay`, which is sent the person's address as `client_ip`), Google's and BlackBerry's servers (`DefaultSTUNURL`) and the network check (`checkNATType`). That this is normal for sharing is a judgement, not something observed.
 - Nothing kept names an address: the totals are counts only, the log drops the lines that carry one and goes through the library's scrubber, and a crash record is scrubbed at the next start (`logcap.go`, `crashlog.go`). Until that start, a crash record is unscrubbed and only administrators, SYSTEM and the service can open it.
+
+## Sources of the safety answers
+What About and the README say under "Is it safe for me?" rests on these:
+- The sharing program only passes on other people's traffic (`snowflake\host\host.go`), so the person at this PC does not use Tor.
+- Helpers reach the PC over WebRTC, whose data channels are always encrypted with DTLS. Data goes on to the Tor Project's server only over TLS (`RelayDomainNamePattern`, and no `AllowNonTLSRelay`, in `host.go`). Tor's own encryption sits inside both. That the internet provider sees connections and not content follows from this. No Tor Project page says it.
+- The people helped see the PC's address, as the library's help for its outbound address says. Sites they visit see a Tor exit relay's address (the Tor Project, "Types of relays").
+- Not sharing while a VPN is connected is asked for on the Tor Project's support page on running a Snowflake proxy.
+- The answer about the law points to the Tor Project's "Legal FAQ for Tor Relay Operators". It covers United States law and is not legal advice.
+- The answer about travel says Stop sharing, because a stop is kept in a file and stays through a restart ("Stop and Start" above).

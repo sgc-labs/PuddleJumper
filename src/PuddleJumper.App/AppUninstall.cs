@@ -41,8 +41,8 @@ internal sealed record UninstallNotice(string Statement, string Text, string? Fi
 
 /// <summary>
 /// Removes Puddle Jumper, sharing included, by asking the setup program's cached copy to uninstall it. Only a single match in the
-/// admin-only Package Cache is started. Anything else opens Windows' Installed apps page. More: docs/csharp-design-notes.md, "Uninstalling
-/// through the setup".
+/// admin-only Package Cache is started. Anything else opens Windows' Installed apps page. More: docs/packaging-puddle-jumper.md,
+/// "Uninstall and the proxy".
 /// </summary>
 internal static partial class AppUninstall
 {

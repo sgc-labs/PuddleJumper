@@ -168,8 +168,8 @@ So a quiet update, which asks nobody, moves the people being helped too. The set
 **Remove Puddle Jumper…** in Settings is shown only in the installed copy (`AppUninstall.cs`):
 
 1. The app asks its own question.
-2. It starts the setup program Windows keeps, with `/uninstall /passive /norestart /startedbyapp` and the person's own rights, and ends. WiX's engine asks Windows' permission for its own part. The setup window is never started as administrator, since it would then take variables that the person's account sets.
-3. It finds that program by the upgrade code, in `ProgramData\Package Cache`, and only when there is exactly one. Otherwise it opens Windows' list of apps.
+2. It starts the setup program Windows keeps, since running Windows Installer on the MSI inside would leave the setup's entry in Windows' list of apps. It starts it with `/uninstall /passive /norestart /startedbyapp` and the person's own rights, and ends. WiX's engine asks Windows' permission for its own part. The setup window is never started as administrator, since it would then take variables that the person's account sets.
+3. It finds that program by the upgrade code, in `ProgramData\Package Cache`, which only administrators can change, and only when there is exactly one. Otherwise it opens Windows' list of apps.
 4. After a "no" to Windows, the setup window says that nothing was changed, because nothing ran. Where the removal was stopped later, it says so, and that sharing may be off.
 
 ## The app at start
