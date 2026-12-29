@@ -102,7 +102,7 @@ public sealed class PjProseNamesTests
             ["README.md"] = 1,
             ["PRIVACY.md"] = 5,
             ["src/PuddleJumper.App/README.md"] = 1,   // 25 until the page's account of every window went
-            ["docs/design/puddle-jumper-design.md"] = 26,   // 38 until the page stopped listing every word of the windows; 27 until a newer version was a line with links, not a card
+            ["docs/design/puddle-jumper-design.md"] = 17,   // 26 until its table kept only the states that follow a rule
             ["docs/puddle-jumper-store-listing.md"] = 5,   // 7 until the listing was shortened
             ["docs/elevated-operations.md"] = 3,
             ["docs/packaging-puddle-jumper.md"] = 5,   // 6 until the Velopack installer's text went

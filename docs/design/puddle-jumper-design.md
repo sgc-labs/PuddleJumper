@@ -87,35 +87,21 @@ Puddle Jumper is the thing that shares. Nothing says "the proxy" to a person.
 - **The picture** says what the statement says, in shapes, so a screen reader does not meet it. The ring is lit while sharing works, and the craft comes through it while people are being helped. In every other state the ring is dark. The first people after sharing was off are the app's one signature moment.
 - **Nothing moves.** A notice, and the text Learn more opens, take their room from the picture. The button and the bar stay where they are in every state, and with no button its room is kept (`MainWindowDesignedSizeTests`). At large text the picture gives way before a word does, and the statement scrolls last (`MainWindowTextSizeTests`).
 
-The words of each state are in `SnowflakeSummary`. This is when each is said, where that is not plain:
+The words of each state are in `SnowflakeSummary`, and when each is said in `ProxyStatus`. These follow a rule that the words do not show:
 
 | State | Said when | Button |
 |---|---|---|
-| Ready to start | this account has never started or stopped sharing | Start sharing |
-| Not sharing yet | the same, on a standard account where something must be put in place first | none |
 | Switched on, or Stopped, on another account | sharing's folder is closed to this account, so only what Windows says of the service and the numbers written once an hour are known. Sharing may have paused itself, so it is drawn as paused, never green, and the line says "It may be paused." With the numbers Learn more says "Numbers up to 14:00."; the line says "The server was not answering at 14:00." when that was so. There are none before the first are written, or when they are over two hours old | by what Windows says. Settings is there, with the shield, only for an administrator while no account sees the numbers |
-| Checking… | nothing has answered, in the first three minutes after Puddle Jumper started | none |
-| Sharing is not ready yet | an open window has had no answer for 15 seconds. The tray stays at Checking | Start sharing |
-| Starting up | from the press, for 30 seconds, and up to three minutes while Windows says it is starting | none, then Stop sharing once sharing itself says it is starting |
-| Starting soon | the service is stopped, starts a while after Windows does, and Windows started less than five minutes ago | Start sharing |
-| Not running | Windows says the service is there and stopped. In the first three minutes Learn more says sharing may start by itself | Start sharing |
-| Did not stay on | a start was accepted, and then Windows says it stopped, or nothing answers for three minutes | Start sharing |
-| Cannot check sharing | Windows says the service runs, and its status page does not answer | Stop sharing |
-| Sharing did not start | a start was refused and nothing says why. It gives way to the next state that is known | Start sharing |
 | Stopped, with its day or no line | it cannot be told whether the stop lasts through a restart | Start sharing |
 | Stopped until this PC restarts | the sharing program in use is from 0.9.1 or before, or one the app does not know: those may forget a stop | Start sharing |
 | Settings were reset | the settings were damaged, so the data limit could not be read back. A limit may be gone, so sharing starts only once the settings are saved. Every account is told, and any administrator may save them. The tray offers no Start sharing | Open Settings |
 | The data count was lost | a data limit was set, and the file with the totals was damaged or a newer version wrote it. Learn more says that this month can go over the limit. The tray opens the window and offers no Start sharing | Start sharing |
 | Data count not saved | a data limit is set, and the totals could not be saved for five minutes. Sharing goes on by itself once they can be | Stop sharing |
-| Switched off | the service is disabled in Windows, or sharing's settings say it is off | Start sharing |
-| Snowflake is missing | the program is not at its name. Start sharing puts it back from Puddle Jumper's copy | Start sharing, or Open the download page when there is no copy |
 | Blocked by your antivirus | Windows answered a start with "virus infected". A missing program comes first | Check again and Open Windows Security. Once that was opened the line says where to look in any antivirus, and Check again is the main one |
 | Connections are failing | the last 6 people in a row could not connect, the Tor Project's servers answer, and nobody is connected | Stop sharing |
 | This PC is offline | sharing is on, a Tor Project server does not answer, nobody is connected, no working adapter has a way out over IPv4 or IPv6, and Windows says there is no connection, or, where it does not look for a proxy, a local one only. A web filter alone never makes it say so, and it is never said where a proxy is set, or before Windows 10 version 2004. It comes before a rule | Stop sharing, and Open network settings |
 | Blocked by Windows Firewall | nobody is connected, and a rule made on this PC stops the kind of traffic that is failing, for the sharing program or every program, on every network this PC is on. Learn more names the rule | Stop sharing, and Open firewall settings. An account that cannot change it gets no link, and Learn more says who can |
-| No new connections | people are connected, and a Tor Project server did not answer or its name is blocked. The line says how many are being helped | Stop sharing |
 | Data limit reached | the month's limit or the day's share of it is used. The line says when sharing goes on, and Learn more which of the two it was. In a month still to come (the PC's date was or is wrong) it says to raise the limit | Stop sharing |
-| Something went wrong | a run could not start. Nobody is connected in it | Stop sharing |
 | Cannot check sharing, with a newer version to get | this version does not know the state it was told, so it may still be on | Open the download page |
 
 - **Connections are failing.** With outbound UDP blocked, every match failed (4 of 4 in a test machine) while the window said that sharing was ready. A stricter home router alone sees some fail (2 of 6 one evening). Six in a row is about 9 minutes on a blocked network, and rare on one that works. The app cannot tell what blocks the connections, so it names what may, and not how to unblock it.
