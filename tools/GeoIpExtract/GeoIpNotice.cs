@@ -6,8 +6,8 @@ using System.Text;
 namespace GeoIpExtract;
 
 /// <summary>
-/// The attribution that goes with the lists: the one line for THIRD-PARTY-NOTICES.md (its wording is the same as the template in
-/// docs\geoip-lists.md, which a test keeps equal), and the NOTICE.txt that is written beside the lists and shipped with them.
+/// The attribution that goes with the lists: a line for THIRD-PARTY-NOTICES.md, which a test keeps equal to the one in docs\geoip-lists.md,
+/// and the NOTICE.txt shipped beside them.
 /// </summary>
 public static class GeoIpNotice
 {
@@ -22,14 +22,7 @@ public static class GeoIpNotice
         EntryTemplate.Replace("{version}", version, StringComparison.Ordinal).Replace("{date}", made.ToString("d MMM yyyy", CultureInfo.InvariantCulture), StringComparison.Ordinal);
 
     /// <summary>The whole NOTICE.txt (LF line ends): what the files are and their licence in plain words, the entry, and where they came from.</summary>
-    /// <param name="bundleName">The file name of the Tor Expert Bundle they were taken from.</param>
-    /// <param name="bundleSha256">The bundle's SHA-256, which the file was checked against.</param>
-    /// <param name="version">The bundle's release number.</param>
     /// <param name="made">When the lists were made, from their headers.</param>
-    /// <param name="v4Sha256">The IPv4 list's SHA-256.</param>
-    /// <param name="v6Sha256">The IPv6 list's SHA-256.</param>
-    /// <param name="v4Bytes">The IPv4 list's size.</param>
-    /// <param name="v6Bytes">The IPv6 list's size.</param>
     public static string Notice(string bundleName, string bundleSha256, string version, DateTime made, string v4Sha256, string v6Sha256, int v4Bytes, int v6Bytes)
     {
         StringBuilder text = new();

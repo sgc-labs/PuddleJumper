@@ -6,10 +6,9 @@ using System.Text.RegularExpressions;
 namespace GeoIpExtract;
 
 /// <summary>
-/// What a country list's own header must say before it is shipped: that it is the IPFire Project's data, under CC BY-SA 4.0, as Tor's
-/// <c>geoip-db-tool</c> writes it (the header of the lists in Tor Expert Bundle releases, read from the files themselves). Anything
-/// else, and any line that talks of redistribution, rights or commercial use, is refused: a licence nobody here has
-/// read is for a person to decide on.
+/// What a country list's own header must say before it is shipped: the IPFire Project's data, under CC BY-SA 4.0, in the words of Tor's
+/// <c>geoip-db-tool</c>. Without them, or with any line that talks of redistribution, rights or commercial use, it is refused: a licence
+/// nobody here has read is for a person to decide on.
 /// </summary>
 public static partial class GeoIpLicence
 {
@@ -38,8 +37,7 @@ public static partial class GeoIpLicence
         return lines;
     }
 
-    /// <summary>Why this list may not be shipped (a plain phrase), or null when its header says what is expected and nothing that forbids redistribution.</summary>
-    /// <param name="list">The whole list.</param>
+    /// <summary>Why this list may not be shipped, or null when it may.</summary>
     public static string? Problem(ReadOnlySpan<byte> list)
     {
         IReadOnlyList<string> header = Header(list);

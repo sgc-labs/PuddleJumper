@@ -10,19 +10,13 @@ using PuddleJumper.Core;
 namespace GeoIpExtract;
 
 /// <summary>What a run came to. When <see cref="Done"/> is false nothing was written.</summary>
-/// <param name="Done">True when the four files were written.</param>
-/// <param name="Message">One plain sentence saying what happened, or why not.</param>
 /// <param name="Entry">The line for THIRD-PARTY-NOTICES.md when done, else empty.</param>
 public sealed record ExtractOutcome(bool Done, string Message, string Entry = "");
 
 /// <summary>
-/// Takes <c>data/geoip</c> and <c>data/geoip6</c> out of a Tor Expert Bundle that was downloaded and verified by someone else, and
-/// writes the four files the app ships: the two lists unchanged, SHA256SUMS (their pin) and NOTICE.txt. It checks, in this order, and
-/// stops at the first that fails without writing anything: the bundle's name and size, that it is not a link, that its SHA-256 is the
-/// one given (from the release's signed checksum list), that it is a tar.gz with each list once as a plain file, that each is a list
-/// the proxy can read (<see cref="GeoIpLists.Problem(ReadOnlySpan{byte}, bool)"/>), that each header says what the IPFire data's licence
-/// says and nothing that forbids redistribution (<see cref="GeoIpLicence"/>), that both were made at the same time, and that they are not
-/// older than the pair already in the folder. It reads no network and starts no program.
+/// Takes the two country lists out of a Tor Expert Bundle that someone else verified, and writes the four files the app ships. Stops at the
+/// first check that fails, with nothing written. A list whose header does not say the IPFire data's licence, or that says anything about
+/// redistribution, is refused (<see cref="GeoIpLicence"/>). Reads no network and starts no program.
 /// </summary>
 public static partial class Extractor
 {
@@ -32,12 +26,9 @@ public static partial class Extractor
     /// <summary>The names the tool writes, in the folder.</summary>
     public const string NoticeName = "NOTICE.txt";
 
-    /// <summary>Does the whole job.</summary>
-    /// <param name="bundlePath">The full path of the bundle, named <c>tor-expert-bundle-windows-&lt;arch&gt;-&lt;version&gt;.tar.gz</c> as Tor names it.</param>
-    /// <param name="expectedSha256">Its SHA-256 from the release's signed checksum list (64 hex digits).</param>
-    /// <param name="outFolder">Where the four files go (assets\geoip).</param>
+    /// <param name="bundlePath">A full path, with the file name Tor gave it.</param>
+    /// <param name="expectedSha256">From the release's signed checksum list.</param>
     /// <param name="allowOlder">Write even when the pair already in the folder is newer.</param>
-    /// <param name="mostUnpackedBytes">The most the bundle may unpack to (only a test changes it).</param>
     public static ExtractOutcome Run(string bundlePath, string expectedSha256, string outFolder, bool allowOlder = false, long mostUnpackedBytes = MaxUnpackedBytes)
     {
         ArgumentException.ThrowIfNullOrEmpty(bundlePath);
@@ -105,7 +96,7 @@ public static partial class Extractor
         return new ExtractOutcome(true, $"Wrote geoip, geoip6, {GeoIpManifest.FileName} and {NoticeName} to {outFolder} (lists made {Date(made)}, from Tor Expert Bundle {version}).", entry);
     }
 
-    /// <summary>The release number in a bundle's file name (<c>tor-expert-bundle-windows-x86_64-16.0.3.tar.gz</c> gives <c>16.0.3</c>), or null when it is not named like one.</summary>
+    /// <summary>16.0.3 from <c>tor-expert-bundle-windows-x86_64-16.0.3.tar.gz</c>; null for any other kind of name.</summary>
     internal static string? BundleVersion(string fileName) => BundleName().Match(fileName) is { Success: true } m ? m.Groups["version"].Value : null;
 
     private static ExtractOutcome Refused(string why) => new(false, why + " Nothing was written.");
@@ -137,7 +128,7 @@ public static partial class Extractor
         return head[..got];
     }
 
-    /// <summary>The two lists of the bundle, or why they cannot be had (each exactly once, as a plain file, at most 64 MB, inside a bundle that unpacks to at most <see cref="MaxUnpackedBytes"/>).</summary>
+    /// <summary>The two lists of the bundle, or why they cannot be had.</summary>
     private static (byte[]? Four, byte[]? Six, string? Why) Unpack(byte[] bundle, long mostUnpackedBytes)
     {
         using MemoryStream packed = new(bundle, writable: false);
