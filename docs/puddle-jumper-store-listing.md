@@ -44,7 +44,7 @@ Puddle Jumper lets people in countries that censor the internet connect to the T
 
 **This version**
 
-A pre-release. It works on 64-bit Windows 10 and Windows 11, on an Intel or AMD processor. Install the latest Windows updates first. It is not signed yet, so Windows may warn you: choose **More info**, then **Run anyway**. If Smart App Control blocks it, it can't be installed while that is on. Installing it, changing its settings and removing it need an administrator account. Starting and stopping does not.
+A pre-release. It works on 64-bit Windows 10 and Windows 11, on an Intel or AMD processor. It also ran on Windows 11 on Arm, in a virtual machine. Install the latest Windows updates first. It is not signed yet, so Windows may warn you: choose **More info**, then **Run anyway**. If Smart App Control blocks it, it can't be installed while that is on. Installing it, changing its settings and removing it need an administrator account. Starting and stopping does not.
 
 **Free software**
 

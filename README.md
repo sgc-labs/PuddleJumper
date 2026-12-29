@@ -28,7 +28,7 @@ One person makes this app, and AI writes most of the code.
 
 Installing it, changing its settings and removing it need an administrator account. Starting and stopping does not.
 
-It works on 64-bit Windows 10 and Windows 11, on an Intel or AMD processor. Install the latest Windows updates first.
+It works on 64-bit Windows 10 and Windows 11, on an Intel or AMD processor. It also ran on Windows 11 on Arm, in a virtual machine. Install the latest Windows updates first.
 
 **To update,** press **Update** in the app (0.9.3 or later), or run the new version's installer. Sharing is updated too, and stays on or stopped as it was. If sharing was removed, it is set up again and left stopped.
 
