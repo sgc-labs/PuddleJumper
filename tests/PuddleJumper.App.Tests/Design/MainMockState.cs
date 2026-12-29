@@ -98,7 +98,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
 
     /// <summary>Start sharing was pressed, and Windows has not answered yet.</summary>
     public static MainMockState StartingUp { get; } =
-        new("starting up", SummaryLevel.Paused, "Starting up", "This can take a few minutes.", null, null, string.Empty);
+        new("starting up", SummaryLevel.Paused, "Starting up", "This can take a few minutes.", null, null, string.Empty, RingState.Filling);
 
     /// <summary>Nothing has answered for a few seconds, and Windows has not said that sharing is stopped.</summary>
     public static MainMockState NotReadyYet { get; } =
