@@ -132,7 +132,7 @@ public static partial class TorOnPc
         _ => throw new ArgumentException("not one of the Tor warnings", nameof(warning)),
     };
 
-    /// <summary>Behind Learn more under every warning, since each says the word.</summary>
+    /// <summary>Behind Learn more under every warning, since each says "bridge".</summary>
     public const string LearnMore = "A Tor bridge gives people whose internet is censored a private way into Tor.";
 
     /// <summary>

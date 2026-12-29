@@ -50,7 +50,7 @@ internal static class SupportReportFile
     /// install. Null only when the helper has nothing to report and logs are turned off.
     /// </summary>
     /// <param name="logsOff">Whether logs are turned off in Settings; asked only when the helper has nothing to report.</param>
-    /// <param name="check">Whether the log's folder can be trusted.</param>
+    /// <param name="check">What is wrong with the log's folder, or null when it can be trusted.</param>
     internal static string? Make(string helperFolder, string version, DateTime nowUtc, Func<bool> logsOff, Func<string, string?>? check = null, Func<string>? sharing = null)
     {
         string? helper = SupportReport.Build(SupportLogStore.ReadFrom(helperFolder, check), AppName, version, nowUtc);

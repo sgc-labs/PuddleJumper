@@ -16,9 +16,7 @@ using Sgc.Setup;
 
 namespace PuddleJumper.Setup;
 
-/// <summary>
-/// Every word the setup window shows. Words the app also says must match the app's own (PjSetupWordingTests).
-/// </summary>
+/// <summary>Every word the setup window shows. Words the app also says must match the app's own (PjSetupWordingTests).</summary>
 internal static class SetupWording
 {
     /// <summary>Under the 64-bit Program Files folder, where the MSI puts it (installer\Package.wxs).</summary>

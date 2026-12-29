@@ -27,7 +27,7 @@ internal enum SharingOnThisPc
     /// <summary>A person stopped it, it was never started, it is switched off, or it did not start.</summary>
     Stopped,
 
-    /// <summary>Or starting.</summary>
+    /// <summary>Or on its way to another state.</summary>
     Running,
 
     /// <summary>

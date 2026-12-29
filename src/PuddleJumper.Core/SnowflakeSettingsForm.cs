@@ -68,7 +68,6 @@ public sealed class SnowflakeSettingsForm
             : string.Create(System.Globalization.CultureInfo.CurrentCulture, $"about {Math.Max(1, (long)Math.Round(kb / 1000.0))} MB a day");
     }
 
-    /// <summary>Counts both ways together.</summary>
     public bool LimitSpeed { get; set; }
 
     /// <summary>In megabits a second, both ways together.</summary>
@@ -82,7 +81,7 @@ public sealed class SnowflakeSettingsForm
     /// <summary>The proxy's log, its crash log and the helper's support log.</summary>
     public bool KeepLogs { get; set; }
 
-    /// <summary>Counts only while <see cref="KeepLogs"/> is off.</summary>
+    /// <summary>Deletes the logs kept so far with this save; only while <see cref="KeepLogs"/> is off.</summary>
     public bool DeleteKept { get; set; }
 
     /// <summary>True when this save turns logs off where they are on now: the moment to offer to delete what is kept.</summary>

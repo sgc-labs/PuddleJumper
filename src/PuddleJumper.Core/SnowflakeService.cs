@@ -16,6 +16,7 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     /// <summary>As long as one sc.exe run may take (<c>ScExe</c>).</summary>
     public static readonly TimeSpan ReadLimit = TimeSpan.FromSeconds(15);
 
+    /// <summary>sc.exe's exit code, as is the next: there is no such service.</summary>
     public const int NotFound = 1060;
 
     /// <summary>The service is already marked for deletion.</summary>
@@ -67,9 +68,7 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
         catch (Exception e) when (e is InvalidOperationException or TimeoutException) { return Task.FromResult(0); }
     }
 
-    /// <summary>
-    /// Null when there is no such service or Windows would not say: either way it cannot be proven to be this proxy's.
-    /// </summary>
+    /// <summary>Null when there is no such service or Windows would not say: either way it cannot be proven to be this proxy's.</summary>
     /// <exception cref="TimeoutException">Windows did not answer in time.</exception>
     public ServiceConfig? Config(string name, CancellationToken cancel = default)
     {

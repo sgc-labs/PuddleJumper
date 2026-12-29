@@ -217,7 +217,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         /// <summary>
         /// Ours when its marker says so, or when it has no marker and is empty (a removal takes the marker last). A marker that is not ours
         /// to trust counts as none, so a folder holding it is not empty; one that cannot be opened just now stops the run, to be tried
-        /// again.
+        /// again. A removal goes by the same rule (<see cref="SnowflakeRemove"/>).
         /// </summary>
         private bool LeftByUs()
         {

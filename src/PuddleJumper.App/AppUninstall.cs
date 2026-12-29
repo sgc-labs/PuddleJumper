@@ -87,7 +87,7 @@ internal static partial class AppUninstall
         Plan(AppContext.BaseDirectory, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), SetupRegistrations.CachedSetups,
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), File.Exists);
 
-    /// <param name="cachedSetups">The setup programs Windows keeps for the entries with this upgrade code.</param>
+    /// <param name="cachedSetups">Gives the setup programs Windows keeps for an upgrade code.</param>
     internal static AppUninstallPlan? Plan(string appDir, string programFiles, Func<string, IReadOnlyList<string>> cachedSetups, string programData, Func<string, bool> exists)
     {
         ArgumentNullException.ThrowIfNull(cachedSetups);

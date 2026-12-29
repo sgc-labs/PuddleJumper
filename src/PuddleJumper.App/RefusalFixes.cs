@@ -118,7 +118,7 @@ internal static class RefusalFixes
 
     internal static ProgressHeadlines StartSharing { get; } = new("Sharing has started", "Sharing did not start");
 
-    /// <summary>For an account that did not see them yet.</summary>
+    /// <summary>For Settings where no account sees them yet.</summary>
     internal static ProgressHeadlines OpenSettings { get; } = new("Settings are open to you", "Settings did not open");
 
     internal static ProgressHeadlines Saved { get; } = new("Settings are saved", "Settings were not saved");
