@@ -262,7 +262,7 @@ public sealed class PageOpenerTests
         foreach (bool opened in Either)
         {
             Task applied = RefusalFixes.ApplyAsync(RefusalFixes.InstallAgain, _ => true, _ => null,
-                (statement, _) => told.Add(statement), new PageOpener { Away = windows.Ask });
+                said => told.Add(said.Statement), new PageOpener { Away = windows.Ask });
             Assert.False(applied.IsCompleted);
             Assert.Empty(told);
             windows.Answers(opened);
@@ -280,7 +280,7 @@ public sealed class PageOpenerTests
         Sta.UseDispatcherContext();
         Window owner = new() { ShowInTaskbar = false };
         Looks.ShowOutOfSight(owner);
-        Action<string, string> tell = RefusalFixes.TellOver(owner);
+        Action<RefusalFixes.FixNotOpened> tell = RefusalFixes.TellOver(owner);
         if (closed) { owner.Close(); }
         int seen = 0;
         DispatcherTimer looks = new(TimeSpan.FromMilliseconds(20), DispatcherPriority.Background, (_, _) =>
@@ -292,7 +292,7 @@ public sealed class PageOpenerTests
                 c.Close();
             }
         }, Dispatcher.CurrentDispatcher);
-        tell("It did not open", "Try again.");
+        tell(new("It did not open", "Try again."));
         if (closed) { _ = Sta.Until(() => seen > 0, TimeSpan.FromMilliseconds(300)); } else { Assert.True(Sta.Until(() => seen > 0)); }
         looks.Stop();
         Assert.Equal(closed ? 0 : 1, seen);
