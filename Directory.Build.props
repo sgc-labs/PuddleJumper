@@ -57,7 +57,7 @@
        when a package, a version or a hash differs from what is committed instead of quietly taking another. Dependabot's own restore
        also runs under GITHUB_ACTIONS, but its updater image sets DEPENDABOT, and it must be free to rewrite the lock files it updates.
        Here for the C# projects. Of the two WiX projects only installer\PuddleJumper.Package.wixproj uses a package, and it names a lock file of its own.
-       To change a package on purpose, change its version in the project and refresh the lock files as README.md says ("Building from source"). -->
+       To change a package on purpose, change its version in the project and refresh the lock files (CONTRIBUTING.md, "Building"). -->
   <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
