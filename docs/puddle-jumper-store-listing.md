@@ -18,7 +18,7 @@ SGC Labs contributors `[still to confirm]`
 
 ## One line (about 80 characters)
 
-Lend a little of your PC's internet to people whose own is censored.
+Share some of your PC's internet with people whose own is censored.
 
 ## Short description (about 250 characters)
 

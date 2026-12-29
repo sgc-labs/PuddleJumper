@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-**Lend a little of your PC's internet to people whose own is censored.**
+**Share some of your PC's internet with people whose own is censored.**
 
 Puddle Jumper is a Windows app for [Snowflake](https://snowflake.torproject.org/), the Tor Project's volunteer network. While it runs, people in countries that censor the internet can reach the Tor network through your PC. The sites they visit see a Tor server's address, not yours.
 
